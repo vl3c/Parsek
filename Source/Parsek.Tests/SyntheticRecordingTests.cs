@@ -12279,6 +12279,109 @@ namespace Parsek.Tests
         }
 
         // ---------------------------------------------------------------------------------
+        // chain-born-later preset (CSB-1-chain-stand-in-waits-for-birth, todo
+        // CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN): chain-tip-dock's shape on the same host, with
+        // the claimed vessel BORN AFTER the save's clock, as a lander undocked mid-mission is
+        // after a rewind to the launch. ONE committed two-recording tree: a Destroyed root
+        // ended before the save (it plays nothing and claims nothing) and a PARENTLESS
+        // background recording of a vessel absent from the save (its own derived pid and
+        // launch guid) that starts 30 s after the save UT, fires an engine ignite / shutdown
+        // (the trigger) and coasts 120 s on the focused Kerbal X's orbit about 700 m ahead to
+        // an Orbiting end. So the walker claims it via BACKGROUND_EVENT with GhostStartUT =
+        // save + 30 and SpawnUT = save + 150, and the flight load is before the vessel exists.
+        // ---------------------------------------------------------------------------------
+
+        internal const string ChainBornLaterCarrierName = "CSB Carrier";
+        internal const string ChainBornLaterLanderName = "CSB Lander";
+        internal const string ChainBornLaterRootRecordingId = "csb-carrier-rec";
+        internal const string ChainBornLaterTipRecordingId = "csb-lander-rec";
+
+        /// <summary>Seconds after the save UT at which the claimed vessel comes into being.</summary>
+        internal const double ChainBornLaterBirthOffsetSeconds = 30.0;
+
+        /// <summary>Seconds of orbit tail after the birth; the chain's spawn UT is its end.</summary>
+        internal const double ChainBornLaterWindowSeconds = 120.0;
+
+        /// <summary>Mean-anomaly lead (radians) over the Kerbal X: about 700 m along track.</summary>
+        internal const double ChainBornLaterMnaLead = 1.0e-3;
+
+        internal static uint ChainBornLaterLanderPid =>
+            ScenarioWriter.DeriveVesselPersistentId(ChainBornLaterTipRecordingId);
+        internal static string ChainBornLaterLanderGuid =>
+            ScenarioWriter.DeriveVesselLaunchGuid(ChainBornLaterTipRecordingId);
+
+        internal static RecordingBuilder[] ChainBornLaterTree(double saveUT)
+        {
+            var carrier = new RecordingBuilder(ChainBornLaterCarrierName)
+                .WithRecordingId(ChainBornLaterRootRecordingId);
+            carrier.AddPoint(saveUT - 40.0, ChainTipDockKerbalXLat, ChainTipDockKerbalXLon, ChainTipDockKerbalXAlt);
+            carrier.AddPoint(saveUT - 20.0, ChainTipDockKerbalXLat, ChainTipDockKerbalXLon, ChainTipDockKerbalXAlt);
+            carrier.WithTerminalState((int)TerminalState.Destroyed);
+            carrier.WithVesselSnapshot(VesselSnapshotBuilder.ProbeShip(ChainBornLaterCarrierName, pid: 71000501));
+
+            double birthUT = saveUT + ChainBornLaterBirthOffsetSeconds;
+            double mna = ChainTipDockKerbalXMna + ChainBornLaterMnaLead;
+            var lander = new RecordingBuilder(ChainBornLaterLanderName)
+                .WithRecordingId(ChainBornLaterTipRecordingId)
+                .WithVesselPersistentId(ChainBornLaterLanderPid)
+                .WithRecordedVesselGuid(ChainBornLaterLanderGuid);
+            lander.AddPoint(birthUT, ChainTipDockKerbalXLat, ChainTipDockKerbalXLon, ChainTipDockKerbalXAlt);
+            lander.AddPartEvent(birthUT + 2.0, ChainTipDockEnginePartPid, (int)PartEventType.EngineIgnited,
+                "liquidEngineMini.v2", value: 1f);
+            lander.AddPartEvent(birthUT + 4.0, ChainTipDockEnginePartPid, (int)PartEventType.EngineShutdown,
+                "liquidEngineMini.v2");
+            lander.AddOrbitSegment(birthUT, birthUT + ChainBornLaterWindowSeconds,
+                inc: ChainTipDockKerbalXInc, ecc: ChainTipDockKerbalXEcc,
+                sma: ChainTipDockKerbalXSma, lan: ChainTipDockKerbalXLan,
+                argPe: ChainTipDockKerbalXLpe, mna: mna,
+                epoch: SinglePointHoldSaveUT);
+            lander.WithTerminalState((int)TerminalState.Orbiting);
+            lander.WithTerminalOrbit("Kerbin", ChainTipDockKerbalXSma, ChainTipDockKerbalXEcc,
+                ChainTipDockKerbalXInc, ChainTipDockKerbalXLan, ChainTipDockKerbalXLpe,
+                mna, SinglePointHoldSaveUT);
+            ConfigNode snapshot = VesselSnapshotBuilder.ProbeShip(ChainBornLaterLanderName, pid: ChainBornLaterLanderPid)
+                .WithLaunchGuid(ChainBornLaterLanderGuid)
+                .AddPart("liquidEngineMini.v2", position: "0,-0.6,0")
+                .AsOrbiting(ChainTipDockKerbalXSma, ChainTipDockKerbalXEcc,
+                    ChainTipDockKerbalXInc, lan: ChainTipDockKerbalXLan,
+                    argPe: ChainTipDockKerbalXLpe, mna: mna,
+                    epoch: SinglePointHoldSaveUT)
+                .Build();
+            lander.WithGhostVisualSnapshot(snapshot);
+            lander.WithVesselSnapshot(snapshot.CreateCopy());
+            return new[] { carrier, lander };
+        }
+
+        /// <summary>
+        /// Injects ONLY <see cref="ChainBornLaterTree"/> (the <c>chain-born-later</c> preset
+        /// behind <c>CSB-1-chain-stand-in-waits-for-birth</c>): one committed two-recording
+        /// tree, no RewindPoint sidecar. Authored against <c>eva2-lko-crewed</c>'s focused
+        /// Kerbal X, so a target save at any other UT is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("chain-born-later-fixture")]
+        public void InjectChainBornLater()
+        {
+            InjectSingleSubjectPreset("chain-born-later-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - SinglePointHoldSaveUT) < 1e-3,
+                        "chain-born-later is authored against eva2-lko-crewed (UT="
+                        + SinglePointHoldSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                        + "); target save UT is "
+                        + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    writer.AddRecordingsAsTree(ChainBornLaterTree(baseUT));
+                },
+                content =>
+                {
+                    Assert.Contains("persistentId = "
+                        + ChainTipDockKerbalXPid.ToString(CultureInfo.InvariantCulture), content);
+                    Assert.Contains("vesselName = " + ChainBornLaterCarrierName, content);
+                    Assert.Contains(ChainBornLaterTipRecordingId, content);
+                });
+        }
+
+        // ---------------------------------------------------------------------------------
         // leaves-departure preset (RSC-2-leaves-warp): ONE committed single-recording tree on
         // eva2-lko-crewed (CI-9's host) whose ghost is a Real Spawn Control `Leaves` row IN
         // ORBIT. The recording rides the focused Kerbal X's own orbit about 140 m ahead

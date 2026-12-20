@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **A rewatch or rewind no longer shows a ship's map icon before that ship has separated.**
+  (CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN)
 - **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
   leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
 - **A ghost coasting in orbit no longer bobs up and down beside a real ship:** it follows its

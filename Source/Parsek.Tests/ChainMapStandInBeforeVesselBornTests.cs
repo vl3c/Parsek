@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.Serialization;
+using Parsek.Tests.Generators;
 using Xunit;
 
 namespace Parsek.Tests
@@ -300,6 +301,63 @@ namespace Parsek.Tests
 
             Assert.Empty(created);
             Assert.Equal(0, flight.SpawnHost.DeferredChainMapStandInCount);
+        }
+
+        // ---------------------------------------------------------------- the lane's preset
+
+        private static RecordingTree MaterializePreset(double saveUT)
+        {
+            RecordingBuilder[] builders = SyntheticRecordingTests.ChainBornLaterTree(saveUT);
+            RecordingTree tree = ScenarioWriter.MaterializeTree(builders);
+            for (int i = 0; i < builders.Length; i++)
+            {
+                Recording rec = tree.Recordings[builders[i].GetRecordingId()];
+                TrajectoryTextSidecarCodec.DeserializeTrajectoryFrom(builders[i].BuildTrajectoryNode(), rec);
+            }
+            return tree;
+        }
+
+        // CSB-1's host shape: the walker builds a non-terminated BACKGROUND_EVENT chain whose
+        // vessel is born 30 s after the save, ending Orbiting, and the flight feed at the
+        // save's clock defers its stand-in and builds it at the birth.
+        [Fact]
+        public void ChainBornLaterPreset_ChainIsBornAfterTheSave_FeedDefersThenBuildsAtBirth()
+        {
+            double saveUT = SyntheticRecordingTests.SinglePointHoldSaveUT;
+            RecordingTree tree = MaterializePreset(saveUT);
+            uint pid = SyntheticRecordingTests.ChainBornLaterLanderPid;
+            Recording tip = tree.Recordings[SyntheticRecordingTests.ChainBornLaterTipRecordingId];
+            Assert.True(GhostingTriggerClassifier.HasGhostingTriggerEvents(tip));
+            Assert.DoesNotContain(pid, GhostChainWalker.GetRootLineageVesselPids(tree));
+
+            var chains = GhostChainWalker.ComputeAllGhostChains(
+                new List<RecordingTree> { tree }, saveUT, null);
+
+            Assert.Single(chains);
+            GhostChain chain = chains[pid];
+            Assert.Equal("BACKGROUND_EVENT", chain.Links[0].interactionType);
+            Assert.Equal(SyntheticRecordingTests.ChainBornLaterTipRecordingId, chain.TipRecordingId);
+            Assert.Equal(saveUT + SyntheticRecordingTests.ChainBornLaterBirthOffsetSeconds, chain.GhostStartUT, 6);
+            Assert.Equal(chain.GhostStartUT + SyntheticRecordingTests.ChainBornLaterWindowSeconds, chain.SpawnUT, 6);
+            Assert.False(chain.IsTerminated);
+            Assert.True(GhostChainWalker.ShouldGhostChainAtUT(chain, saveUT));
+
+            RecordingStore.AddCommittedInternal(tip);
+            Assert.True(ParsekFlightSpawnHost.ShouldCreateGhostMapVesselForChainTip(tip));
+            ParsekFlight flight = Flight(new VesselGhoster());
+            flight.SpawnHost.FilterAndGhostChains(
+                chains, saveUT, out Dictionary<uint, GhostChain> active, out int _);
+            flight.activeGhostChains = active;
+            Assert.Empty(created);
+            Assert.Contains(logLines, l => l.Contains("Chain map stand-in deferred: chain=" + pid)
+                && l.Contains("vessel=\"CSB Lander\" tip=csb-lander-rec reason=before-vessel-born ut=421.2 ghostStartUT=451.2 spawnUT=571.2"));
+
+            flight.SpawnHost.CreateDueChainMapStandIns(saveUT + 29.0);
+            Assert.Empty(created);
+            flight.SpawnHost.CreateDueChainMapStandIns(saveUT + 31.0);
+            Assert.Equal(new List<string> { pid + "|csb-lander-rec" }, created);
+            Assert.Contains(logLines, l => l.Contains("Chain map stand-in due: chain=" + pid)
+                && l.Contains("vessel=\"CSB Lander\" tip=csb-lander-rec ut=452.2 ghostStartUT=451.2 spawnUT=571.2"));
         }
 
         // The wiring: the per-frame playback asks for due stand-ins every frame.

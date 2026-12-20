@@ -1,0 +1,115 @@
+schema = 1
+id = "CSB-1-chain-stand-in-waits-for-birth"
+# =====================================================================================
+# CSB-1: A CHAIN'S MAP STAND-IN WAITS UNTIL ITS VESSEL EXISTS.
+#
+# THE BUG (todo CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN, the owner's second Steam rewatch of
+# "Duna 4 - CL Test 1", 2026-12-20). A chain whose vessel comes into being inside a mission
+# (a lander undocked mid-mission, mission debris) got its map stand-in `Ghost: <vessel>`,
+# drawn on its FINAL orbit (`orbitSource=endpoint-terminal-orbit`), from the first second of
+# any visit earlier than that birth: a rewatch, or any plain rewind to before the undock.
+# `ParsekFlightSpawnHost.FilterAndGhostChains` built it whenever the clock was before the
+# chain's spawn UT, never asking whether the vessel existed yet. THE FIX: at the flight load
+# the stand-in is built only when a vessel the chain holds back is in the scene or the clock
+# has reached the chain's GhostStartUT; otherwise it is deferred (`Chain map stand-in
+# deferred: ... reason=before-vessel-born`), and the per-frame timeline playback builds it
+# once the clock reaches GhostStartUT (`Chain map stand-in due: ...`,
+# `ParsekFlightSpawnHost.CreateDueChainMapStandIns`).
+#
+# THE HOST: `eva2-lko-crewed` (CI-5 / CI-9 / GC-4's host: the focused Kerbal X in a 100 km
+# orbit, UT 421.19) plus the synthetic preset `chain-born-later`
+# (SyntheticRecordingTests.ChainBornLaterTree, fact InjectChainBornLater): CI-9's
+# chain-tip-dock shape with the claimed vessel born later. A Destroyed root ended before the
+# save, and a PARENTLESS background recording of `CSB Lander` (its own derived pid 376223239
+# and launch guid, absent from the save) that starts at save + 30 s = 451.19, fires an engine
+# ignite / shutdown and coasts 120 s on the Kerbal X's orbit about 700 m ahead to an Orbiting
+# end. The walker claims it via BACKGROUND_EVENT: GhostStartUT 451.2, spawnUT 571.2. The xUnit
+# cell ChainMapStandInBeforeVesselBornTests.ChainBornLaterPreset_* pins that chain and the two
+# log lines below against the preset itself.
+#
+# THE STEPS: load into flight at 421.2 (the chain feed runs at OnFlightReady and defers);
+# 1x to UT 440 and mark (before the birth); 1x to UT 458 (7 s past the birth) and mark; quit,
+# long before the tip spawn at 571.2.
+#
+# WHAT IT PROVES. Before the first mark: the deferral line and NO chain stand-in (the build
+# before the fix prints `Created ghost vessel 'Ghost: CSB Lander' ... for chain pid=376223239`
+# at the load, so this lane reds on it). Between the marks: the due line, then the stand-in's
+# creation (the mirror: the deferral does not lose it).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse - GC-4 / CI-9's host, one injected tree, no flight, no mission.
+#   2 no idle waits - two explicit-UT WarpToUT waits.
+#   3 minimal dwells - 19 s and 18 s of 1x; the birth falls inside the second.
+#   4/5 not applicable (no burn, no coast mission). 6 fail fast - retry "none" (deterministic).
+#   7 tight windows - the UTs are pinned to the preset's, one decimal.
+#   8 tier - operator until measured. 9 flight_efficiency.py owed after the first flight.
+#
+# STATUS: AUTHORED 2026-12-20 with the fix, NOT YET FLOWN.
+# =====================================================================================
+tier = "operator"
+description = "Regression lane for todo CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN: on eva2-lko-crewed plus the chain-born-later preset (a chain whose vessel, absent from the save, is born 30 s after the save's clock and ends Orbiting), the flight load defers the chain's map stand-in instead of drawing it on its final orbit, and the per-frame playback builds it once the clock reaches the vessel's birth."
+instanceProfile = "stock-minimal"
+tags = ["CSB-1", "ghost-chain", "ghost-map-presence", "injected-recordings", "kerbin",
+        "sandbox", "regression"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "chain-born-later"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Before the birth at 451.2.
+  { cmd = "WarpToUT",    args = { ut = "440", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "csb-before-birth" }, expect = "OK" },
+  # 7 s past the birth, 113 s before the tip spawn.
+  { cmd = "WarpToUT",    args = { ut = "458", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "csb-after-birth" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D6  = ["ghost-map-presence"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+# The two injected recordings; nothing records (both auto-record switches are off).
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  # HOST: the chain, born at 451.2, spawning at 571.2.
+  "\\[ChainWalker\\] Chain built: vessel=376223239 links=1 tip=csb-lander-rec spawnUT=571\\.2 terminated=False",
+  # THE FIX, at the load: deferred, before the first mark.
+  "\\[Ghoster\\] Chain map stand-in deferred: chain=376223239 vessel=\"CSB Lander\" tip=csb-lander-rec reason=before-vessel-born ut=4(?:2[1-9]|3[0-9])\\.[0-9] ghostStartUT=451\\.2 spawnUT=571\\.2 [\\s\\S]*MISSIONMARK label=csb-before-birth ut=",
+  # THE MIRROR: built once the clock reaches the birth, between the marks.
+  "MISSIONMARK label=csb-before-birth ut=[\\s\\S]*\\[Ghoster\\] Chain map stand-in due: chain=376223239 vessel=\"CSB Lander\" tip=csb-lander-rec ut=45[1-8]\\.[0-9] ghostStartUT=451\\.2 spawnUT=571\\.2 [\\s\\S]*\\[GhostMap\\] Created ghost vessel 'Ghost: CSB Lander' ghostPid=[0-9]+ type=Probe body=Kerbin sma=[0-9]+ for chain pid=376223239 [\\s\\S]*MISSIONMARK label=csb-after-birth ut=",
+  "MISSIONMARK label=csb-before-birth ut=[\\s\\S]*create-chain-done: rec=csb-lander-rec [^\\n]*reason=chainPid=376223239[\\s\\S]*MISSIONMARK label=csb-after-birth ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The bug: the chain's stand-in before the vessel exists.
+  "Created ghost vessel 'Ghost: CSB Lander' [^\\n]*for chain pid=376223239 [\\s\\S]*MISSIONMARK label=csb-before-birth ut=",
+  "create-chain-done: rec=csb-lander-rec [\\s\\S]*MISSIONMARK label=csb-before-birth ut=",
+  # A deferred stand-in is never dropped here: the chain stays active and its spawn is ahead.
+  "Chain map stand-in dropped: chain=376223239",
+  # The tip must not spawn before the quit (its spawn UT is 571.2).
+  "Chain tip spawn: pid=376223239",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
