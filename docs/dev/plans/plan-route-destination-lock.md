@@ -23,8 +23,8 @@ cells) merged in PR #3317; step 0b (the seam verb `SetVesselOrbit`, LSD-5 re-aim
 destination lock and its hold, with R-4 made) and step 1b merged in PR #3323 (e08c66c21a), lane
 LSD-6's hold half green (`2026-12-20_0001_LSD-6-route-destination-lock`); the warp catch-up
 (#3336) is merged. Step 2a (rung 4 alone, Q6) is merged (#3349), lane LSD-9 green
-(`2026-12-20_0155`). Step 2b part 1 (the pure ladder) is BUILT on `claude/route-ladder-2b`, part 2
-(the route wiring) owed (section 8). The trajectory solver's W1
+(`2026-12-20_0155`). Step 2b part 1 (the pure ladder) is merged (#3351); part 2 (the route wiring)
+is BUILT on `claude/route-ladder-2b-wire`, LSD-6 re-pinned, re-flight owed (section 8). The trajectory solver's W1
 orbit-arrival PR this plan waited on is merged (#3315). Rev 3 records the owner's rulings of
 2026-12-19 (section 2), which replace rev 2's "timed to the destination only" with a per-run
 fallback ladder (section 4), and re-plans the build (section 8). Rev 2 (commit 664d2cde22, `git show
@@ -575,16 +575,43 @@ For 1.0.6 (rungs 1, 2, 4):
   ladder skipped for equal periods reds sixteen, the drift cell among them; the release flag
   removed reds the released-with-the-rest cell; the due-time check disabled reds the at-or-after
   due cell; the old ladder without the strict-increase step reds the four zero-spacing cases.
-  Part 2 (owed, the wiring): the route's sparse base keys (`ladderBaseUT` / `Cycle` / `Rung` /
-  `Laps` and the next launch for the commitment after a load) in `RouteCodec`, the load
-  reconcile, the trim copy and every reset site, with the Appendix B row; the builder calling
-  `TryApplyLadderRoles` after the origin reading and passing the base, the pins and the route tag;
-  the origin bias in `SO:` and the `LB:` token; the `Route ladder base:` Verbose write;
-  `ReconcileCursorClock` / the first-build rule for an existing route (a stamped lattice cursor
-  maps to ladder cycle numbering explicitly: the old clock's launch for cursor + 1 passed gives a
-  real base, else a virtual base at the cursor), and ROUTE-SCHEDULED-CURSOR-AFTER-STATION-MOVE if
-  it falls out; the direct dock instant with its bisection property cell; the route-side cells
-  listed above; the LSD-6 re-pin (its route is two-station, so its clock pins move).
+  Part 2 (the route wiring) BUILT 2026-12-20 on branch `claude/route-ladder-2b-wire`: the
+  route's sparse keys `ladderBaseCycle` / `UT` / `Rung` / `Laps` and `ladderNextCycle` / `UT` /
+  `Rung` / `Laps` (`Route.cs`, `RouteCodec`: a half-written point, a next launch without a base,
+  one not after the base and a virtual next are dropped), copied by the load reconcile, taken from
+  the scratch by a trim (cleared) and cleared at every reset site (catch-up plan Appendix B, the
+  ladder base table); `RouteLadderChain` (pure: `ResolveForBuild`, the base a build starts from,
+  and `ComputeRecord`, what a tick records); `RouteBackingMission.CopyLadderChain` (the runtime
+  `Mission.RouteLadderBase` / `RouteLadderNext`); the builder's `TryApplyStationLadder` after the
+  origin reading and ahead of the Solve gate (pins from the session's commitment, else the
+  route's announced launch; the mission id as tag); `SO:` already carries the origin bias to
+  0.1 s (the shared `StationLockMemo.SignatureToken`), and the `LB:` token; the `Route ladder
+  base:` lines (Verbose on a recorded change and a derived base, Warn on a dropped future base,
+  Info when a unit leaves the ladder); `ReconcileCursorClock`'s ladder case (records the base,
+  drops the lattice stamp) and the first-build rule for an existing route (a stamped cursor `c`
+  whose old clock's launch of `c + 1` has passed gives a real base at that launch, else a
+  virtual base at `c` with the build UT as its floor; a cold-load UT of 0 defers, `LB:?`);
+  ROUTE-SCHEDULED-CURSOR-AFTER-STATION-MOVE fixed beside it (`ClampStampedCursorsIntoSchedule`);
+  the direct dock instant `RouteLoopClock.TryComputeLadderDockInstant` (method `Ladder`, checked
+  against the drawn clock, else the bisection). Pre-first-launch rule: a fresh route stores no
+  base before its first launch (the chain from the floor is the same at every build), so the
+  token reads `-` until cycle 0 launches and `0` after (one rebuild). Moved stations: no ladder,
+  the existing hold applies, the base is cleared. xUnit `RouteStationLadderTests` (synthetic: one
+  long tick equals 25 s ticks over 15 ladder runs on rungs 1 and 4, each once and in order; the
+  pre-first-launch and virtual base across a codec round trip; the run in flight owed once; a bias
+  change owes no backlog; a cold load keeps the announced launch; the dock instant equals the
+  bisection on rungs 1 and 4; every reset clears the base; the lattice switch clears it; the cap
+  at the smallest stop cursor; a future base dropped; the scheduled-unit clamp; the codec; the
+  load reconcile) and `RouteStationLadderFixtureTests` (the LSD-6 host: a fresh route on rung 1
+  every start lap drifting to rung 4 at cycle 15, the first base recorded, the LSD-6 restore's
+  real base 23 at 7996.57 and next launch 24 at 8298.90, the same chain when the pre-move
+  build's session commitment is still in force, a virtual base and a 1.0.5 save, the
+  cold-load defer, the `LB:` token, the origin bias in the signature, moved stations, three
+  stations timed to B). Mutation checks run (12, each reds at least one cell, 46 cells over three classes): the builder branch off, no
+  record, no clamp, the record cap ignored, no run-in-flight base, the dock instant off by 1 s,
+  the codec's next-after-base check, the reconcile copy, the Activate clear, the token constant,
+  the future base kept, the lattice clear. LSD-6 re-pinned for the ladder (its header carries the
+  arithmetic), re-flight owed.
 - Step 3 (wiring, approach, lanes): gap 9 (the plan's dock); gap 7 (pad + station pending state in
   the Next cell). Lanes: LSD-6's timing half (host in step: `rung=1`, `station approach plan:
   mode=TimingOnly station=2710513000`, a FIRED run on the window) with a phase that moves D during
@@ -636,8 +663,8 @@ build; the Mission fields are runtime only. Step 7's per-run charge is the next 
 | Lane | Step | Host | What it proves | State |
 |---|---|---|---|---|
 | LSD-5 | 0b | `station-pair-lko` | start station moved holds, resumes | green `2026-12-19_1702` |
-| LSD-6 hold half | 1a | `bdock-redock-transfer-recorded` | destination moved holds, resumes; `lock=Locked` | authored on #3323, never flown |
-| LSD-9 (the Q6 lane) | 2a | `bdock-redock-transfer-recorded` (the tug leg) | non-route orbit-start mission timed to its station by the lone station schedule | authored, never flown |
+| LSD-6 hold half | 1a, 2b | `bdock-redock-transfer-recorded` | destination moved holds, resumes; `lock=Locked`; from 2b the restore switches the route onto the ladder (base 23, cycles 23 to 25 FIRED) | green `2026-12-20_0001` on the lattice; re-pinned for the ladder, re-flight owed |
+| LSD-9 (the Q6 lane) | 2a | `bdock-redock-transfer-recorded` (the tug leg) | non-route orbit-start mission timed to its station by the lone station schedule | green `2026-12-20_0155` |
 | LSD-6 timing half + B6 | 3 | same | rung 1, approach plan on B's dock, cargo at the visible dock; D moved mid-wait; load mid-wait | to write |
 | LSD-7 | 3 | same | out of step: rung 4, no hold | to write (seam op) |
 | LSD-8 | 3 | `station-pair-lko` | near-equal laps in step: rung 1 every lap; warp across many runs, 1 s ticks = one long tick | to write |

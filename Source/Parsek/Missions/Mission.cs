@@ -79,6 +79,18 @@ namespace Parsek
         public string RouteDestinationStationGuid;
         public double RouteDestinationDockUT = double.NaN;
 
+        // Route-owned backing missions only (never saved): the base of the route's station ladder
+        // chain (docs/dev/plans/plan-route-destination-lock.md 4.6 item 4), copied from the route
+        // or, on the first ladder build of a route that has none, derived from its cursors
+        // (RouteLadderChain.ResolveForBuild), and the launch the route announced after it, which
+        // seeds the schedule's commitment when no build of this session published one (after a
+        // load). RouteLadderBaseDeferred: the route's cursors need a base that cannot be derived
+        // yet (no usable UT), so the build keeps the unit off the ladder until it can.
+        public StationLadderBase RouteLadderBase;
+        public StationCommittedLaunch RouteLadderNext;
+        public bool RouteLadderNextSet;
+        public bool RouteLadderBaseDeferred;
+
         // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved):
         // the route's span floor (Route.SpanStartFloorUT), the UT a mining-site start's loop
         // begins at inside a recording. MissionLoopUnitBuilder clips every member window to

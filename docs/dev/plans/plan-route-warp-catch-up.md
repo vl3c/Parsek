@@ -497,6 +497,24 @@ Cursor resets:
 | `RouteOrchestrator.OwedWindows.cs:267-296` `SeedPendingCursors` | the seed itself | - | clears |
 | `RouteOrchestrator.LoopCrossings.cs:314, 360, 403, 686-689, 785-788, 890, 920` | the tick's fire and snap advances | not a reset | untouched (step 2b rewrites them) |
 
+The station ladder base (lock plan `plan-route-destination-lock.md` 4.6 item 4, step 2b part 2,
+branch `claude/route-ladder-2b-wire`): a two-station route's cursors count the ladder chain's
+absolute cycles from a base the route stores (`Route.LadderBase*`, `Route.LadderNext*`), so every
+site above that moves the cursors names it too:
+
+| Site (file:line) | What it does to the base |
+|---|---|
+| `RouteOrchestrator.cs:320` `RestartLoopObservation` (Activate, Send once from Paused, endpoint rescan) | cleared with the cursors |
+| `RouteCadence.cs:353` `ApplyMultiplier`, unwindowed | cleared |
+| `RouteCadence.cs:321` `ApplyMultiplier`, windowed | cleared (the windowed unit is no ladder) |
+| `RouteRewindClassifier.cs:160` `ResetCycleStateForRewind` | cleared |
+| `RouteLoadReconcile.cs:442` `RestoreLoopPositionFromSave` | the save's, with its cursors |
+| `RouteRewindClassifier.cs:681` `ResetToFreshForMaterialize` | cleared |
+| `RouteTrimService.Apply.cs:473` | the scratch route's (none: cleared) |
+| `RouteCodec.cs:494` load | a half-written or invalid point dropped |
+| `RouteOrchestrator.LoopCrossings.cs:778` `ReconcileCursorClock` | cleared when the unit is no ladder (one Info line); recorded on a ladder unit (`RecordLadderBase`) |
+| `RouteOrchestrator.OwedWindows.cs` `SeedPendingCursors`, `RouteOrchestrator.LoopCrossings.cs` `ApplyWindowBasisTransition` | untouched: the seed raises cursors inside the chain the base already numbers; a windowed unit is never a ladder, so the next tick clears the base there |
+
 Ways back to a ghost-driving status (the eight `TransitionTo(RouteStatus.Active` sites, and one
 more the plan's count missed: `RouteStore.cs:1763` `TransitionTo(next)` in `RevalidateSources`):
 

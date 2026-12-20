@@ -25,15 +25,15 @@ namespace Parsek.Tests
         private readonly ITestOutputHelper output;
 
         private const string Fixture = "bdock-redock-transfer-recorded";
-        private const string TreeId = "78573ea3346d4deea0750c6db983ed67";
-        private const uint StationAPid = 2710512000u;
-        private const uint StationBPid = 2710513000u;
-        private const string TugToB = "1902b5ead92b41f38d67f75aae94e4ee"; // 471.57 .. 633.95
+        internal const string TreeId = "78573ea3346d4deea0750c6db983ed67";
+        internal const uint StationAPid = 2710512000u;
+        internal const uint StationBPid = 2710513000u;
+        internal const string TugToB = "1902b5ead92b41f38d67f75aae94e4ee"; // 471.57 .. 633.95
         private const string TugBackToB = "7377d37224ef4c5c8e2ccf53568d9649"; // 640.41 .. 958.55
         private const string StationAPiece = "4d13592ffc0c48978029999056e44069";
         private const string FirstBDock = "fea94d8cf31448db849c46a6805a4ff3"; // 633.95, single parent
         private const string SecondBDock = "5b9fcfc52458458fbe494ae40773b39f"; // 958.55, two parents
-        private const double FirstBDockUT = 633.95153320279144;
+        internal const double FirstBDockUT = 633.95153320279144;
         private const double SecondBDockUT = 958.55153320249622;
 
         public RouteDestinationLockTests(ITestOutputHelper output)
@@ -63,14 +63,14 @@ namespace Parsek.Tests
 
         // ---- Fixture loading (FixtureCorpus only) ------------------------------------------
 
-        private sealed class Loaded
+        internal sealed class Loaded
         {
             public RecordingTree Tree;
             public List<Recording> Committed;
             public SaveStations Source;
         }
 
-        private static Loaded Load()
+        internal static Loaded Load()
         {
             string saveDir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), Fixture);
             Assert.True(Directory.Exists(saveDir), "fixture missing: " + saveDir);
@@ -104,7 +104,7 @@ namespace Parsek.Tests
             };
         }
 
-        private static int IndexOf(Loaded f, string recordingId)
+        internal static int IndexOf(Loaded f, string recordingId)
         {
             int i = f.Committed.FindIndex(r => r.RecordingId == recordingId);
             Assert.True(i >= 0, "recording not loaded: " + recordingId);
@@ -434,7 +434,7 @@ namespace Parsek.Tests
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, StationLockFocus focus)
             => MissionPeriodicity.ExtractConstraints(null, windows, f.Committed, f.Source, focus);
 
-        private static void MoveStation(Loaded f, uint pid, double dSmaMeters)
+        internal static void MoveStation(Loaded f, uint pid, double dSmaMeters)
         {
             StationLiveOrbit o = f.Source.Live[pid];
             o.Elements.semiMajorAxis += dSmaMeters;
@@ -707,7 +707,7 @@ namespace Parsek.Tests
 
         // ---- The reading and the hold -----------------------------------------------------
 
-        private static Parsek.Logistics.Route TwoStationRoute()
+        internal static Parsek.Logistics.Route TwoStationRoute()
         {
             return new Parsek.Logistics.Route
             {
@@ -1143,10 +1143,10 @@ namespace Parsek.Tests
         // dock with B again) as the mission's one included interval locks Station B as its only
         // constraint (Match, the relative source of DestinationDockedEarlierInTheTree_TwoParentDock_NotForeign);
         // before step 2a the unit was the station-period lattice (cadence 1957.13, no schedule).
-        // The route's backing mission over the same fixture keeps that lattice: its cursors count
-        // it until the route ladder (step 2b).
+        // The route's backing mission over the same fixture takes the station ladder instead
+        // (step 2b): two stations, not one.
         [Fact]
-        public void Q6Host_OneStationLegAsAPlayerMission_TakesTheLoneStationSchedule_RouteDoesNot()
+        public void Q6Host_OneStationLegAsAPlayerMission_TakesTheLoneStationSchedule_RouteTakesTheLadder()
         {
             Loaded f = Load();
             var trees = new[] { f.Tree };
@@ -1197,16 +1197,19 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
 
-            // The route's backing mission over the same fixture: still the station-period
-            // lattice (no schedule) in step 2a.
+            // The route's backing mission over the same fixture: a route between two stations
+            // takes the station ladder (step 2b), never the lone station schedule.
             StationLockMemo.ResetForTesting();
             StationLaunchCommitment.ResetForTesting();
             Mission backing = Parsek.Logistics.RouteBackingMission.BuildMission(TwoStationRoute(), 4000.0);
             GhostPlaybackLogic.LoopUnitSet routeSet = MissionLoopUnitBuilder.Build(
                 new List<Mission> { backing }, trees, f.Committed, 30.0, f.Source);
-            foreach (GhostPlaybackLogic.LoopUnit u in routeSet.UnitsByOwner.Values)
-                Assert.Null(u.RelaunchSchedule);
-            Assert.NotEmpty(routeSet.UnitsByOwner);
+            GhostPlaybackLogic.LoopUnit routeUnit = Assert.Single(routeSet.UnitsByOwner.Values);
+            Assert.NotNull(routeUnit.RelaunchSchedule);
+            Assert.True(routeUnit.RelaunchSchedule.IsStationLadder);
+            Assert.False(routeUnit.RelaunchSchedule.IsLoneStation);
+            Assert.Equal(0L, routeUnit.RelaunchSchedule.LadderFirstCycle);
+            Assert.Equal(routeUnit.RelaunchSchedule.FirstLaunchUT, routeUnit.PhaseAnchorUT);
         }
 
         // catches: lane LSD-9's two seam selects drifting from the Q6 mission the cell above
