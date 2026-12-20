@@ -61,6 +61,7 @@ namespace Parsek.Tests
             ParsekLog.ClockOverrideForTesting = () => logClock;
             FlightRecorder.FrameCountProviderForTesting = () => 321;
             RecordingStore.ResetForTesting();
+            CommittedChainIndexScope.ResetForTesting();
             PlaybackScopeTracker.ResetForTesting();
             ReFlySettleStabilityTracker.Reset();
             RelativeAnchorResolver.ResetForTesting();
@@ -75,6 +76,7 @@ namespace Parsek.Tests
         {
             ParsekScenario.SetInstanceForTesting(null);
             RecordingStore.ResetForTesting();
+            CommittedChainIndexScope.ResetForTesting();
             PlaybackScopeTracker.ResetForTesting();
             ReFlySettleStabilityTracker.Reset();
             RelativeAnchorResolver.ResetForTesting();
@@ -243,12 +245,99 @@ namespace Parsek.Tests
             // Every piece took the chain-suppression branch (one rate-limited line each, clock held).
             Assert.Equal(missions * pieces, intermediateLines);
             Assert.All(flags, f => Assert.False(f.needsSpawn));
+            // Todo PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC: every chain query of the pass answered from
+            // the pass's one index, none by a walk of the committed list: looping, mid-segment, end
+            // and linked old tip for every piece, the predecessor for every piece but a head, and the
+            // spawn gate's mid-segment for every piece but the tips whose terminal spawn is
+            // superseded (every other mission's), which the spawn decision refuses before it.
+            int n = missions * pieces;
+            int expectedLookups = 4 * n + (n - missions) + (n - (missions + 1) / 2);
+            output.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                "chain index of the last pass: lookups={0} walkFallbacks={1}",
+                CommittedChainIndexScope.Lookups, CommittedChainIndexScope.Fallbacks));
+            Assert.False(CommittedChainIndexScope.IsOpen);
+            Assert.Equal(0, CommittedChainIndexScope.Fallbacks);
+            Assert.Equal(expectedLookups, CommittedChainIndexScope.Lookups);
             Assert.True(median < MedianBudgetMs, string.Format(CultureInfo.InvariantCulture,
                 "the flags pass over {0} chain pieces took a median {1:F1} ms",
                 missions * pieces, median));
             if (bytesPerPass >= 0)
                 Assert.True(bytesPerPass < 16, string.Format(CultureInfo.InvariantCulture,
                     "the flags pass over {0} chain pieces allocated {1} bytes per pass", missions * pieces, bytesPerPass));
+        }
+
+        private static double MedianMs(int runs, Func<int> body)
+        {
+            var samples = new double[runs];
+            int sink = 0;
+            for (int r = 0; r < runs; r++)
+            {
+                long t0 = Stopwatch.GetTimestamp();
+                sink += body();
+                samples[r] = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            }
+            Assert.True(sink >= 0);
+            Array.Sort(samples);
+            return samples[runs / 2];
+        }
+
+        /// <summary>
+        /// Todo PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC: the chain queries the pass asks for every
+        /// piece (looping, mid-segment twice, end, linked old tip, predecessor: seven walks), once by
+        /// walking the committed list per query as before, once from one index built per pass. Same
+        /// answers (pinned in <see cref="CommittedChainIndexTests"/>); the index is the cheaper by
+        /// far, since the walks are quadratic in chain pieces and the index linear.
+        /// </summary>
+        [Theory]
+        [InlineData(40, 10)]
+        [InlineData(4, 100)]
+        [InlineData(1, 400)]
+        public void ChainQueries_OneIndexPerPass_AgainstAWalkPerQuery(int missions, int pieces)
+        {
+            BuildChainHeavyCareer(missions, pieces);
+            IReadOnlyList<Recording> rows = RecordingStore.CommittedRecordings;
+            var index = new CommittedChainIndex();
+
+            Func<int> walks = () =>
+            {
+                int hits = 0;
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    Recording rec = rows[i];
+                    if (RecordingChainQueries.IsChainLoopingWalk(rec.ChainId, rows)) hits++;
+                    if (RecordingChainQueries.IsChainMidSegmentWalk(rec, rows)) hits++;
+                    if (RecordingChainQueries.IsChainMidSegmentWalk(rec, rows)) hits++;
+                    if (RecordingChainQueries.GetChainEndUTWalk(rec, rows) > 0.0) hits++;
+                    if (LinkedOldTip.Is(rec, rows)) hits++;
+                    hits += RecordingChainQueries.GetChainPredecessorIndexWalk(rec, rows) >= 0 ? 1 : 0;
+                }
+                return hits;
+            };
+            Func<int> indexed = () =>
+            {
+                int hits = 0;
+                index.Build(rows);
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    Recording rec = rows[i];
+                    if (index.IsChainLooping(rec.ChainId)) hits++;
+                    if (index.IsChainMidSegment(rec)) hits++;
+                    if (index.IsChainMidSegment(rec)) hits++;
+                    if (index.GetChainEndUT(rec) > 0.0) hits++;
+                    if (index.IsLinkedOldTip(rec)) hits++;
+                    hits += index.GetChainPredecessorIndex(rec) >= 0 ? 1 : 0;
+                }
+                return hits;
+            };
+            Assert.Equal(walks(), indexed());
+
+            double walkMs = MedianMs(11, walks);
+            double indexMs = MedianMs(11, indexed);
+            output.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                "chain queries over {0} pieces ({1} x {2}): a walk per query {3:F3} ms, one index per pass {4:F3} ms",
+                rows.Count, missions, pieces, walkMs, indexMs));
+            Assert.True(indexMs * 4.0 < walkMs, string.Format(CultureInfo.InvariantCulture,
+                "the index took {0:F3} ms against {1:F3} ms for the walks", indexMs, walkMs));
         }
     }
 }

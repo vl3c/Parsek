@@ -223,6 +223,31 @@ namespace Parsek.Logistics
             unchecked { StateVersion++; }
         }
 
+        // The run being flown (plan-route-warp-catch-up.md 4.3): every row the route writes
+        // while it is set carries the run's instant as RunUT. Set and cleared by the tick's
+        // run queue around one window; null outside it.
+        private static string runStampRouteId;
+        private static double runStampUT = double.NaN;
+
+        /// <summary>
+        /// Starts stamping <paramref name="runUT"/> on every row <paramref name="routeId"/>
+        /// writes until <see cref="EndRunStamp"/>: the run queue calls the pair around one
+        /// window, so the rows of a caught-up run carry its instant while their UT stays the
+        /// write time.
+        /// </summary>
+        internal static void BeginRunStamp(string routeId, double runUT)
+        {
+            runStampRouteId = routeId;
+            runStampUT = runUT;
+        }
+
+        /// <summary>Stops the stamping <see cref="BeginRunStamp"/> started.</summary>
+        internal static void EndRunStamp()
+        {
+            runStampRouteId = null;
+            runStampUT = double.NaN;
+        }
+
         /// <summary>Appends one event. A null event or one with no route id is refused with a Warn.</summary>
         internal static void Add(RouteEvent e)
         {
@@ -233,12 +258,16 @@ namespace Parsek.Logistics
                     $"(type={(e != null ? e.Type.ToString() : "(null)")})");
                 return;
             }
+            if (runStampRouteId != null && double.IsNaN(e.RunUT)
+                && string.Equals(e.RouteId, runStampRouteId, StringComparison.Ordinal))
+                e.RunUT = runStampUT;
             events.Add(e);
             IndexAppend(e);
             Bump();
             ParsekLog.Verbose(Tag,
                 $"Added event: type={e.Type} route={RouteIds.Short(e.RouteId)} " +
-                $"cycle={e.RouteCycleId ?? "(none)"} ut={e.UT.ToString("R", IC)} total={events.Count.ToString(IC)}");
+                $"cycle={e.RouteCycleId ?? "(none)"} ut={e.UT.ToString("R", IC)} total={events.Count.ToString(IC)}" +
+                (double.IsNaN(e.RunUT) ? "" : $" runUT={e.RunUT.ToString("R", IC)}"));
         }
 
         /// <summary>Appends several events in order (one cycle's dispatch and debit).</summary>
@@ -566,6 +595,7 @@ namespace Parsek.Logistics
             rowsByRoute.Clear();
             rowsByRouteCycle.Clear();
             IndexDisabledForTesting = false;
+            EndRunStamp();
             Bump();
         }
     }

@@ -243,14 +243,11 @@ namespace Parsek.Logistics
             if (route == null || !route.CursorSeedPending)
                 return false;
 
-            long newest;
             int raised = 0;
             long prevObserved = route.LastObservedLoopCycleIndex;
+            long newest = NewestPassedCycleDockIndex(route, unit, tickUT, out _);
             if (route.Stops == null || route.Stops.Count <= 1)
             {
-                newest = RouteLoopClock.IsDockUTInSpan(unit, route.RecordedDockUT)
-                    ? RouteLoopClock.DockCycleIndexAt(unit, route.RecordedDockUT, tickUT)
-                    : -1L;
                 long seed = Math.Max(-1L, newest - 1);
                 if (route.LastObservedLoopCycleIndex < seed)
                 {
@@ -260,17 +257,6 @@ namespace Parsek.Logistics
             }
             else
             {
-                double firstDockUT = double.PositiveInfinity;
-                for (int i = 0; i < route.Stops.Count; i++)
-                {
-                    RouteStop s = route.Stops[i];
-                    if (s != null && RouteLoopClock.IsDockUTInSpan(unit, s.RecordedDockUT)
-                        && s.RecordedDockUT < firstDockUT)
-                        firstDockUT = s.RecordedDockUT;
-                }
-                newest = double.IsPositiveInfinity(firstDockUT)
-                    ? -1L
-                    : RouteLoopClock.DockCycleIndexAt(unit, firstDockUT, tickUT);
                 long seed = Math.Max(-1L, newest - 1);
                 for (int i = 0; i < route.Stops.Count; i++)
                 {

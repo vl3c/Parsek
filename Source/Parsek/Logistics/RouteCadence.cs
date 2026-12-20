@@ -317,6 +317,8 @@ namespace Parsek.Logistics
                 }
                 long prevAnchor = route.WindowAnchorCycleIndex;
                 route.WindowAnchorCycleIndex = -1;
+                // The snapped cursors count the windowed unit's clock, never a ladder chain.
+                route.ClearLadderBase();
                 // The snapped cursors count the unit's current clock (W1 landings PR M).
                 RouteOrchestrator.StampCursorClock(route, windowedUnit);
                 // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the anchor is
@@ -348,6 +350,7 @@ namespace Parsek.Logistics
             route.LastObservedLoopCycleIndex = -1;
             // The reset cursors count no clock (W1 landings PR M).
             route.ClearBackingClock();
+            route.ClearLadderBase();
 
             // M4a A3 (OQ3 / C1): the per-stop fire sub-gates rebase with the
             // route-level cursor. A multi-stop route's later windows would

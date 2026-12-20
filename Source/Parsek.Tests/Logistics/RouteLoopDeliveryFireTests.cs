@@ -31,6 +31,7 @@ namespace Parsek.Tests.Logistics
             ParsekLog.SuppressLogging = false;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             RouteStore.ResetForTesting();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
             Ledger.ResetForTesting();
             RouteOrchestrator.LoopUnitResolverForTesting = null;
             RouteOrchestrator.DeliveryApplierForTesting = null;
@@ -404,6 +405,10 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(0, route.CompletedCycles);
             Assert.Equal(-1, route.LastObservedLoopCycleIndex); // not consumed
             Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("no dock crossing"));
+            // V18T pins this line's shape (dockCycleIdx before the clock state); the
+            // regex is the lane's with this cell's values.
+            Assert.Contains(logLines, l => System.Text.RegularExpressions.Regex.IsMatch(l,
+                @"LoopRoute: route route-lo no dock crossing \(dockCycleIdx=-1\) .* ut=1050 spanStart=1000 spanEnd=1300 cadence=[0-9.]+ anchor=[0-9.]+ loopUT=1050 cycleIdx=0 tail=0 dockUT=1150 lastObserved=-1"));
 
             // ut 1200 -> cycle 0, loopUT 1200 >= dock 1150 -> NOW fires.
             RouteOrchestrator.Tick(1200.0, env);
@@ -413,19 +418,21 @@ namespace Parsek.Tests.Logistics
             Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("DOCK CROSSING confirmed"));
         }
 
-        // catches: a multi-cycle warp jump replaying each skipped cycle instead
-        // of firing once and snapping forward. DEL-2: the tick lands in cycle 5
-        // BEFORE that cycle's dock (loopUT 1100 < dock 1150), so the highest cycle
-        // whose dock instant HAS passed is cycle 4. The route fires once for cycle
-        // 4 and snaps to 4 (cycle 5's delivery fires once its own dock is reached).
+        // catches: a multi-cycle warp collapsing its owed runs into one (the retired design
+        // 10.7 fire-once rule; owner ruling 2026-12-16: a warp delivers every run that came
+        // due). The tick lands in cycle 5 BEFORE that cycle's dock (loopUT 1100 < dock 1150),
+        // so cycles 1..4 are owed: four runs, in order, each stamped with its own instant;
+        // cycle 5 fires once its own dock is reached.
         [Fact]
-        public void WarpJump_FiresOnce_SnapsForward()
+        public void WarpJump_FliesEveryOwedRun_NotTheDockAhead()
         {
-            // lastObserved = 0; next tick lands in cycle 5 (fast warp). The clock
-            // built from anchor 1000 cadence 300 at ut = 1000 + 5*300 + 100 = 2600
-            // is cycle 5 with loopUT 1100 (phase 100, still before dock 1150).
+            // lastObserved = 0; the next tick lands at ut = 1000 + 5*300 + 100 = 2600:
+            // cycle 5 with loopUT 1100 (phase 100, still before dock 1150).
             var route = BuildLoopRoute(lastObservedLoopCycleIndex: 0);
             route.CompletedCycles = 1; // one already done
+            // An in-session warp: the cursors already count this clock (stamped), so the
+            // first tick does not clamp them as an old save's.
+            RouteOrchestrator.StampCursorClock(route, BuildUnit());
             RouteStore.AddRoute(route);
             InstallUnitResolver(BuildUnit());
             InstallFakeDeliveryApplier();
@@ -433,23 +440,34 @@ namespace Parsek.Tests.Logistics
 
             RouteOrchestrator.Tick(2600.0, env);
 
-            // Fired exactly ONCE (3 rows), snapped to the highest passed-dock cycle
-            // (4), NOT the raw span-clock cycle 5 whose dock is still ahead.
-            Assert.Equal(2, RouteEventLog.Events.Count); // dispatched + delivered (Space Center origin: no debit row)
+            // Four runs (dispatched + delivered each; Space Center origin: no debit row).
+            Assert.Equal(8, RouteEventLog.Events.Count);
             Assert.Equal(4, route.LastObservedLoopCycleIndex);
-            Assert.Equal(2, route.CompletedCycles); // 1 + this one
-            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("warp jump"));
+            Assert.Equal(5, route.CompletedCycles); // 1 + four
+            var dispatched = RouteEventLog.Events.Where(e => e.Type == RouteEventType.RouteDispatched).ToList();
+            Assert.Equal(new[] { "cycle-1", "cycle-2", "cycle-3", "cycle-4" },
+                dispatched.Select(e => e.RouteCycleId).ToArray());
+            Assert.Equal(new[] { 1450.0, 1750.0, 2050.0, 2350.0 },
+                dispatched.Select(e => e.RunUT).ToArray());
+            Assert.All(RouteEventLog.Events, e => Assert.Equal(2600.0, e.UT, 6));
+            Assert.DoesNotContain(logLines, l => l.Contains("warp jump"));
+            Assert.Contains(logLines, l => l.Contains("[Route]")
+                && l.Contains("Route catch-up: flew 4 window(s) for 1 route(s)")
+                && l.Contains("first=1450") && l.Contains("last=2350") && l.Contains("carried=0"));
         }
 
-        // catches DEL-2 warp: a single warp frame that jumps PAST the recorded
-        // dock of the landing cycle fires once for THAT cycle (loopUT >= dock).
+        // catches DEL-2 under warp: a single warp frame that jumps PAST the recorded dock of
+        // the landing cycle flies that cycle too (loopUT >= dock), after the earlier ones.
         [Fact]
-        public void WarpJump_PastDock_FiresLandingCycleOnce()
+        public void WarpJump_PastDock_FliesTheLandingCycleLast()
         {
             // lastObserved 0; tick at ut = 1000 + 5*300 + 200 = 2700 -> cycle 5,
             // phase 200, loopUT 1200 (>= dock 1150) -> dock of cycle 5 has passed.
             var route = BuildLoopRoute(lastObservedLoopCycleIndex: 0);
             route.CompletedCycles = 1;
+            // An in-session warp: the cursors already count this clock (stamped), so the
+            // first tick does not clamp them as an old save's.
+            RouteOrchestrator.StampCursorClock(route, BuildUnit());
             RouteStore.AddRoute(route);
             InstallUnitResolver(BuildUnit());
             InstallFakeDeliveryApplier();
@@ -457,10 +475,12 @@ namespace Parsek.Tests.Logistics
 
             RouteOrchestrator.Tick(2700.0, env);
 
-            Assert.Equal(2, RouteEventLog.Events.Count); // fired ONCE
-            Assert.Equal(5, route.LastObservedLoopCycleIndex); // snapped to the landing cycle
-            Assert.Equal(2, route.CompletedCycles);
-            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("warp jump"));
+            Assert.Equal(10, RouteEventLog.Events.Count); // five runs
+            Assert.Equal(5, route.LastObservedLoopCycleIndex);
+            Assert.Equal(6, route.CompletedCycles);
+            Assert.Equal(2650.0, RouteEventLog.Events.Last().RunUT, 6);
+            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("FIRED full cycle")
+                && l.Contains("runUT=2650"));
         }
 
         // catches DEL-2: a cold start parked in the cadence>span tail whose cycle

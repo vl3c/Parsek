@@ -416,13 +416,13 @@ namespace Parsek
                         unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
                         unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
                         out _, unit.ArrivalHoldAtUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                        unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods)
+                        unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource)
                     : GhostPlaybackLogic.ComputeBoundaryOverlapAdvanceSeconds(
                         anchor, unit.SpanStartUT, unit.SpanEndUT, interval, win,
                         unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
                         unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
                         unit.ArrivalHoldAtUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                        unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods);
+                        unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
                 next = next - delta;
                 if (next < nowUT - 1e-6)
                 {
@@ -431,7 +431,7 @@ namespace Parsek
                         unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
                         unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
                         unit.ArrivalHoldAtUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                        unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods);
+                        unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
                     next = anchor + (win + 1) * interval - deltaNext;
                 }
             }

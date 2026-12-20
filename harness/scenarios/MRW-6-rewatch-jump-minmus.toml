@@ -20,10 +20,10 @@ id = "MRW-6-rewatch-jump-minmus"
 # a42f8e2f0d6d438084c8dbf4b9875c51 ("Minmus III - SPL"): launch UT 520154.4, a Minmus transfer,
 # capture and orbit, landed at UT 1171464.6, with its launch save `parsek_rw_4e3237`. Every
 # Profile row sits on the root line aeeec27038ea49be9bbe2cba35a61067 (the tree's root recording).
-# The rows this lane jumps to (key -> target UT, lead 10 s, 30 s before a touchdown):
-#   event Burn 520762.44 (the circularization burn)      -> 520752.44
-#   event SoiEntry 655726.27 (Entered Minmus SOI)        -> 655716.27
-#   burns Deorbit 1170689.18 (Descent, Deorbit burns (4)) -> 1170679.18
+# The rows this lane jumps to (key -> target UT, lead 5 s, 30 s before a touchdown):
+#   event Burn 520762.44 (the circularization burn)      -> 520757.44
+#   event SoiEntry 655726.27 (Entered Minmus SOI)        -> 655721.27
+#   burns Deorbit 1170689.18 (Descent, Deorbit burns (4)) -> 1170684.18
 #   event Touchdown 1171374.12                           -> 1171344.12
 # and Liftoff 520155.53, already passed when it is pressed. The watched line's chain seams sit
 # at 520327.7, 520783.6, 664480.5, 1171195.6 and 1171374.1.

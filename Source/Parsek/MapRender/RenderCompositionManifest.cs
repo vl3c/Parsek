@@ -855,11 +855,16 @@ namespace Parsek.MapRender
         /// it is written only when the caller actually measured one, so an event kind that carries no
         /// fourth value keeps the exact node shape it had before. <c>descent-phase</c> uses it for the
         /// resolved descent head UT.</para>
+        ///
+        /// <para><paramref name="hasDetailE"/> gates the OPTIONAL fifth numeric slot the same way.
+        /// <c>descent-phase</c> uses it for the capture shift the window's trigger and entry were
+        /// timed off. Neither optional slot is part of the debounce key.</para>
         /// </summary>
         internal bool AppendClockEventIfChanged(
             string kind, int ownerIndex, long cycleIndex, double ut,
             double detailA, double detailB, double detailC, string detailS,
-            bool hasDetailD = false, double detailD = 0.0)
+            bool hasDetailD = false, double detailD = 0.0,
+            bool hasDetailE = false, double detailE = 0.0)
         {
             string key = BuildClockEventKey(kind, ownerIndex, cycleIndex, detailA, detailS);
             if (clockEventSeen.ContainsKey(key))
@@ -890,6 +895,8 @@ namespace Parsek.MapRender
                 DetailS = detailS,
                 HasDetailD = hasDetailD,
                 DetailD = detailD,
+                HasDetailE = hasDetailE,
+                DetailE = detailE,
             });
             return true;
         }
@@ -1380,6 +1387,8 @@ namespace Parsek.MapRender
                 n.AddValue("detailS", c.DetailS ?? "");
                 if (c.HasDetailD)
                     n.AddValue("detailD", D(c.DetailD));
+                if (c.HasDetailE)
+                    n.AddValue("detailE", D(c.DetailE));
             }
 
             for (int i = 0; i < lineBranches.Count; i++)
@@ -1775,6 +1784,10 @@ namespace Parsek.MapRender
             /// <summary>True when <see cref="DetailD"/> was measured (schema v1.1 optional slot).</summary>
             internal bool HasDetailD;
             internal double DetailD;
+            /// <summary>True when <see cref="DetailE"/> was measured (optional fifth slot;
+            /// <c>descent-phase</c>: the window's applied capture shift).</summary>
+            internal bool HasDetailE;
+            internal double DetailE;
         }
 
         internal sealed class LineBranchRecord

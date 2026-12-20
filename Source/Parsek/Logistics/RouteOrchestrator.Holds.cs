@@ -379,7 +379,7 @@ namespace Parsek.Logistics
         /// (the single-stop DELIVERED resolution).
         ///
         /// <para>Two callers, both of which own a cycle completion that no
-        /// delivery tail can: <see cref="ProcessMultiStopCrossings"/>'s
+        /// delivery tail can: <see cref="FlyMultiStopWindow"/>'s
         /// <c>cycleLastDockReached</c> branch (item 1), and
         /// <see cref="EmitLoopCycle"/>'s pure-PICKUP branch (item 4), which
         /// completes a single-stop cycle without ever calling
@@ -393,7 +393,7 @@ namespace Parsek.Logistics
         /// to Active. The route kept looping with the toast already claiming
         /// "Paused". Cycle completion is exactly where
         /// <see cref="Route.CompletedCycles"/> is bumped and the cycle-complete escrow
-        /// sweep runs (<see cref="ProcessMultiStopCrossings"/>), so the one-shot's
+        /// sweep runs (<see cref="FlyMultiStopWindow"/>), so the one-shot's
         /// resolution belongs on the same seam - it fires ONCE per cycle regardless of
         /// which windows emitted, which halves they emitted, or how many ticks the
         /// cycle spanned.</para>
