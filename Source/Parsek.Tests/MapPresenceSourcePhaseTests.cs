@@ -43,6 +43,8 @@ namespace Parsek.Tests
         {
             GhostMapPresence.ResetForTesting();
             RecordingStore.ResetForTesting();
+            Ledger.ResetForTesting();
+            EffectiveState.ResetRecoveredIndexForTesting();
             EffectiveState.ResetCachesForTesting();
             ParsekScenario.ResetInstanceForTesting();
             ParsekLog.ResetTestOverrides();
@@ -777,6 +779,127 @@ namespace Parsek.Tests
             Assert.Null(reason);
             Assert.Equal(GhostMapPresence.TrackingStationGhostSource.TerminalOrbit,
                 ResolveSource(tip, 350, out string _));
+        }
+
+        // ---------- TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS: structural successors --
+
+        private static Recording Leg(string id, uint pid, double startUT, double endUT,
+            string parentBp = null, string childBp = null, TerminalState? terminal = TerminalState.Orbiting)
+        {
+            var rec = Orbiting(id, startUT, endUT);
+            rec.VesselPersistentId = pid;
+            rec.ParentBranchPointId = parentBp;
+            rec.ChildBranchPointId = childBp;
+            rec.TerminalStateValue = terminal;
+            RecordingStore.AddCommittedInternal(rec);
+            return rec;
+        }
+
+        private static bool Gone(Recording rec, double ut, out string reason)
+            => GhostMapPresence.TryDecideVesselGonePastEnd(rec, ut, out reason, out string _);
+
+        // catches: both ships of a dock keeping their map vessels after it (save 42 #307 / #312:
+        // the merged ship carries one partner's PID, so the other one shares none with it).
+        [Fact]
+        public void ResolveSource_BothShipsOfADock_GoWhenTheMergedShipStarts()
+        {
+            var ship = Leg("dock-a", 11u, 100, 200, childBp: "bp-dock", terminal: TerminalState.Docked);
+            var lander = Leg("dock-b", 22u, 100, 200, childBp: "bp-dock", terminal: TerminalState.Docked);
+            Leg("dock-merged", 11u, 200, 300, parentBp: "bp-dock");
+
+            foreach (Recording rec in new[] { ship, lander })
+            {
+                Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None,
+                    ResolveSource(rec, 500, out string reason));
+                Assert.Equal(GhostMapPresence.TrackingStationGhostSkipBranchContinued, reason);
+                Assert.Equal(GhostMapPresence.TrackingStationGhostSkipBranchContinued,
+                    GhostMapPresence.ResolveTrackingStationRefreshRemovalReason(
+                        rec, false, false, true, false, false, 500.0, 500.0, 0.0, rec.OrbitSegments, out _));
+            }
+        }
+
+        // catches: a ship an EVA or undock left keeping its map vessel (save 42 #333, #341, #357),
+        // and the kerbal or the part that left being taken for the ship.
+        [Fact]
+        public void SuccessorTookOver_SplitParent_GoesOnlyToTheChildThatFliesTheShipOn()
+        {
+            var ship = Leg("eva-ship", 11u, 100, 200, childBp: "bp-eva", terminal: null);
+            var kerbal = Leg("eva-kerbal", 33u, 200, 260, parentBp: "bp-eva");
+            kerbal.EvaCrewName = "Jeb";
+            Assert.False(Gone(ship, 500, out string alone));
+            Assert.Null(alone);
+
+            Leg("eva-ship-on", 11u, 200.02, 300, parentBp: "bp-eva");
+            Assert.False(Gone(ship, 150, out _));
+            Assert.True(Gone(ship, 500, out string reason));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipBranchContinued, reason);
+        }
+
+        // catches: a ship left in orbit and flown again later losing its map vessel in the gap.
+        [Fact]
+        public void SuccessorTookOver_SwitchContinuationWithANewPid_HoldsThroughTheGap()
+        {
+            var parked = Leg("parked", 11u, 100, 200, childBp: "bp-switch");
+            var later = Leg("later", 99u, 600, 700, parentBp: "bp-switch");
+            Assert.False(Gone(parked, 800, out _));
+            later.SwitchSegmentSessionId = "session";
+            Assert.False(Gone(parked, 599, out _));
+            Assert.True(Gone(parked, 600, out string reason));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipBranchContinued, reason);
+        }
+
+        // catches: a chain piece whose next piece has a new vessel PID keeping its map vessel
+        // (save 42 #121 / #122).
+        [Fact]
+        public void SuccessorTookOver_NextChainPieceWithANewPid_TakesOver()
+        {
+            var chain = CommitThreeMemberChain(tipStartUT: 450);
+            chain.tip.VesselPersistentId = 777u;
+            chain.tip.RecordedVesselGuid = "6f1b0c2e-0000-4000-8000-0000000000c2";
+            Assert.False(Gone(chain.mid, 449, out _));
+            Assert.True(Gone(chain.mid, 450, out string reason));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipChainContinued, reason);
+            Assert.False(Gone(chain.tip, 900, out _));
+        }
+
+        // catches: the vessel given to a branch child a rewind retired.
+        [Fact]
+        public void SuccessorTookOver_RetiredBranchChild_LeavesTheMapVessel()
+        {
+            var ship = Leg("undock-ship", 11u, 100, 200, childBp: "bp-undock");
+            Leg("undock-ship-on", 11u, 200, 300, parentBp: "bp-undock");
+            var scenario = new ParsekScenario();
+            scenario.RecordingRewindRetirements.Add(
+                new RecordingRewindRetirement { RecordingId = "undock-ship-on" });
+            ParsekScenario.SetInstanceForTesting(scenario);
+            Assert.False(Gone(ship, 500, out string reason));
+            Assert.Null(reason);
+        }
+
+        // ---------- TS-GHOST-OF-TERMINATED-VESSEL --
+
+        // catches: a vessel the player terminated or recovered coming back as a map ghost for
+        // good (save 42 #130, #137, #205), and the ghost going before the moment it was removed.
+        [Theory]
+        [InlineData(GameActionType.VesselTerminated)]
+        [InlineData(GameActionType.VesselRecovered)]
+        public void ResolveSource_VesselThePlayerRemoved_GoesFromThatMomentOn(GameActionType type)
+        {
+            var rec = Leg("removed", 11u, 100, 200);
+            Ledger.AddAction(new GameAction { UT = 900, Type = type, RecordingId = "removed" });
+            Ledger.AddAction(new GameAction { UT = 600, Type = type, RecordingId = "removed" });
+            EffectiveState.ResetCachesForTesting();
+
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.TerminalOrbit,
+                ResolveSource(rec, 599, out _));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None,
+                ResolveSource(rec, 600, out string reason));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipVesselRemoved, reason);
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipVesselRemoved,
+                GhostMapPresence.ResolveTrackingStationRefreshRemovalReason(
+                    rec, false, false, true, false, false, 600.0, 600.0, 0.0, rec.OrbitSegments, out _));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.TerminalOrbit,
+                ResolveSource(rec, 600, out _, loopMemberInWindow: true));
         }
 
         [Fact]

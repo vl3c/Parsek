@@ -13,8 +13,9 @@ namespace Parsek
         // tombstones change, so the per-recording lookup is O(1) on the spawn path.
         private static readonly object indexLock = new object();
         private static IReadOnlyList<GameAction> indexedEls;
-        private static HashSet<string> recoveryRowRecordingIds;
-        private static HashSet<string> terminatedRowRecordingIds;
+        // Recording id to the UT of its earliest recovery / termination row.
+        private static Dictionary<string, double> recoveryRowRecordingIds;
+        private static Dictionary<string, double> terminatedRowRecordingIds;
 
         /// <summary>
         /// Live wrapper of <see cref="RecoveredRecordingEvidence.IsRecoveredByLedgerRow"/> over
@@ -32,7 +33,7 @@ namespace Parsek
             lock (indexLock)
             {
                 EnsureEvidenceIndex(els);
-                return recoveryRowRecordingIds.Contains(rec.RecordingId);
+                return recoveryRowRecordingIds.ContainsKey(rec.RecordingId);
             }
         }
 
@@ -51,7 +52,31 @@ namespace Parsek
             lock (indexLock)
             {
                 EnsureEvidenceIndex(els);
-                return terminatedRowRecordingIds.Contains(rec.RecordingId);
+                return terminatedRowRecordingIds.ContainsKey(rec.RecordingId);
+            }
+        }
+
+        /// <summary>
+        /// Live: when the player removed the vessel this recording's end left in the world, the
+        /// UT of its earliest recovery or termination row in the effective ledger, or NaN when it
+        /// holds none (the same rows as <see cref="IsRecoveredByLedgerRowLive"/> and
+        /// <see cref="IsTerminatedByLedgerRowLive"/>). Those two refuse the end spawn at every
+        /// UT; map presence needs the moment, because until then the vessel was there.
+        /// </summary>
+        internal static double EarliestVesselRemovalRowUTLive(Recording rec)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) return double.NaN;
+            if (!ResurrectionRetirementEligibility.VesselOutlivedTerminal(rec.TerminalStateValue))
+                return double.NaN;
+
+            IReadOnlyList<GameAction> els = ComputeELS();
+            lock (indexLock)
+            {
+                EnsureEvidenceIndex(els);
+                bool recovered = recoveryRowRecordingIds.TryGetValue(rec.RecordingId, out double recoveredUT);
+                bool terminated = terminatedRowRecordingIds.TryGetValue(rec.RecordingId, out double terminatedUT);
+                if (recovered && terminated) return Math.Min(recoveredUT, terminatedUT);
+                return recovered ? recoveredUT : terminated ? terminatedUT : double.NaN;
             }
         }
 
@@ -69,8 +94,8 @@ namespace Parsek
             lock (indexLock)
             {
                 EnsureEvidenceIndex(els);
-                return recoveryRowRecordingIds.Contains(rec.RecordingId)
-                    || terminatedRowRecordingIds.Contains(rec.RecordingId);
+                return recoveryRowRecordingIds.ContainsKey(rec.RecordingId)
+                    || terminatedRowRecordingIds.ContainsKey(rec.RecordingId);
             }
         }
 
@@ -97,8 +122,8 @@ namespace Parsek
                 && recoveryRowRecordingIds != null
                 && terminatedRowRecordingIds != null)
                 return;
-            var recovered = new HashSet<string>(StringComparer.Ordinal);
-            var terminated = new HashSet<string>(StringComparer.Ordinal);
+            var recovered = new Dictionary<string, double>(StringComparer.Ordinal);
+            var terminated = new Dictionary<string, double>(StringComparer.Ordinal);
             if (els != null)
             {
                 for (int i = 0; i < els.Count; i++)
@@ -106,14 +131,20 @@ namespace Parsek
                     var a = els[i];
                     if (a == null || string.IsNullOrEmpty(a.RecordingId)) continue;
                     if (RecoveredRecordingEvidence.IsRecoveryRow(a, a.RecordingId, double.NegativeInfinity))
-                        recovered.Add(a.RecordingId);
+                        NoteEarliestRow(recovered, a);
                     else if (RecoveredRecordingEvidence.IsVesselTerminatedRow(a, a.RecordingId, double.NegativeInfinity))
-                        terminated.Add(a.RecordingId);
+                        NoteEarliestRow(terminated, a);
                 }
             }
             recoveryRowRecordingIds = recovered;
             terminatedRowRecordingIds = terminated;
             indexedEls = els;
+        }
+
+        private static void NoteEarliestRow(Dictionary<string, double> index, GameAction row)
+        {
+            if (!index.TryGetValue(row.RecordingId, out double ut) || row.UT < ut)
+                index[row.RecordingId] = row.UT;
         }
 
         internal static void ResetRecoveredIndexForTesting()

@@ -1848,8 +1848,8 @@ namespace Parsek
         /// The terminal-fallback gates of <see cref="ResolveMapPresenceGhostSource"/>: no
         /// terminal fallback allowed, no orbit data, a terminal state the terminal orbit may
         /// not show, before activation, before the terminal orbit, and, past the recording's
-        /// end, a successor that has taken the vessel over
-        /// (<see cref="TryDecideSuccessorTookOverPastEnd(Recording, double, IReadOnlyList{Recording}, out string, out string)"/>).
+        /// end, a vessel that is no longer where the recording left it
+        /// (<see cref="TryDecideVesselGonePastEnd"/>).
         /// True when one decides (source None), with the skip reason and detail.
         /// <paramref name="loopMemberInWindow"/> exempts a loop replay from the takeover gate:
         /// its sample UT is the loop clock's, not live time.
@@ -1935,33 +1935,61 @@ namespace Parsek
             }
 
             // Past the recording's own end only (the sparse-orbit-gap fallback above stays
-            // inside the window), once a successor has taken the vessel over.
+            // inside the window), once a successor has taken the vessel over or the player
+            // removed it.
             if (!loopMemberInWindow
                 && traj is Recording rec
-                && TryDecideSuccessorTookOverPastEnd(
-                    rec, currentUT, out string successorReason, out string successorDetail))
+                && TryDecideVesselGonePastEnd(
+                    rec, currentUT, out string goneReason, out string goneDetail))
             {
-                skipReason = successorReason;
-                detail = CombineSourceDetails(successorDetail, checkpointFallbackDetail);
+                skipReason = goneReason;
+                detail = CombineSourceDetails(goneDetail, checkpointFallbackDetail);
                 return true;
             }
             return false;
         }
 
         /// <summary>
-        /// Live form of <see cref="TryDecideSuccessorTookOverPastEnd(Recording, double, IReadOnlyList{Recording}, out string, out string)"/>
-        /// over the committed store.
+        /// The one live question every map-presence site asks past a recording's end (the
+        /// terminal-orbit fallback gate, the Tracking Station create and its refresh removal):
+        /// is the vessel no longer where the recording left it? True once a later recording
+        /// carries it (<see cref="TryDecideSuccessorTookOverPastEnd"/> over the committed store)
+        /// or once the player removed it
+        /// (<see cref="TryDecideVesselRemovedPastEnd"/> over the effective ledger).
         /// </summary>
-        internal static bool TryDecideSuccessorTookOverPastEnd(
+        internal static bool TryDecideVesselGonePastEnd(
             Recording rec, double sampleUT, out string reason, out string detail)
         {
-            return TryDecideSuccessorTookOverPastEnd(
-                rec, sampleUT, RecordingStore.CommittedRecordings, out reason, out detail);
+            if (TryDecideSuccessorTookOverPastEnd(
+                    rec, sampleUT, RecordingStore.CommittedRecordings, out reason, out detail))
+                return true;
+            if (rec == null || sampleUT < rec.EndUT)
+                return false;
+            return TryDecideVesselRemovedPastEnd(
+                rec, sampleUT, EffectiveState.EarliestVesselRemovalRowUTLive(rec), out reason, out detail);
         }
 
         /// <summary>
-        /// The one past-end ownership rule every map-presence site reads (the terminal-orbit
-        /// fallback gate and the Tracking Station refresh removal), over the continuation
+        /// Past its end a recording keeps no map vessel once the player terminated or recovered
+        /// the vessel it left in the world, at <paramref name="removalUT"/> (NaN: never). Between
+        /// the end and that moment the vessel really sat there, so after a rewind to that stretch
+        /// the recording keeps it, though its end spawn is refused at every UT. Pure.
+        /// </summary>
+        internal static bool TryDecideVesselRemovedPastEnd(
+            Recording rec, double sampleUT, double removalUT, out string reason, out string detail)
+        {
+            reason = null;
+            detail = null;
+            if (rec == null || double.IsNaN(removalUT) || sampleUT < rec.EndUT || sampleUT < removalUT)
+                return false;
+            reason = TrackingStationGhostSkipVesselRemoved;
+            detail = string.Format(ic, "endUT={0:F1} removedUT={1:F1}", rec.EndUT, removalUT);
+            return true;
+        }
+
+        /// <summary>
+        /// The past-end ownership rule of <see cref="TryDecideVesselGonePastEnd"/>, over the
+        /// structural successors (<see cref="TryResolveStructuralSuccessor"/>) and the continuation
         /// lookup CommNet's gap hold reads (<see cref="GhostCommNetMath.ResolveContinuationTakeover(Recording, IReadOnlyList{Recording}, GhostChain, out Recording)"/>,
         /// no ghost chain here). Past its own end a recording keeps no map vessel once a later
         /// recording of the vessel carries it: at once when that carrier already runs at the
@@ -1982,32 +2010,98 @@ namespace Parsek
             detail = null;
             if (rec == null || committed == null || sampleUT < rec.EndUT)
                 return false;
-            // Only a recording whose ownership a later one provably took (a chain middle, or
-            // a tip whose terminal spawn a continuation superseded), as CommNet's gap hold
-            // scopes it (ContinuationOwnsTerminalSpawn). Any other same-launch recording
-            // (a toggled-off, superseded or rewind-retired one) is no proof the vessel moved
-            // on, so an unspawned tip keeps its map vessel.
-            if (string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
-                && !IsChainMidSegmentIn(rec, committed))
-                return false;
+            // The same-launch lookup only for a recording whose ownership a later one provably
+            // took (a chain middle, or a tip whose terminal spawn a continuation superseded), as
+            // CommNet's gap hold scopes it (ContinuationOwnsTerminalSpawn). Any other same-launch
+            // recording (a toggled-off, superseded or rewind-retired one) is no proof the vessel
+            // moved on, so an unspawned tip keeps its map vessel.
+            if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
+                || IsChainMidSegmentIn(rec, committed))
+            {
+                ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
+                    rec, committed, chain: null, out Recording carrier);
+                if (carrier != null
+                    && (takeover.Kind == ContinuationTakeoverKind.CarriedAtEnd
+                        || (takeover.Kind == ContinuationTakeoverKind.HoldUntil
+                            && sampleUT >= takeover.TakeoverUT)))
+                {
+                    bool superseding = !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
+                        && string.Equals(carrier.RecordingId, rec.TerminalSpawnSupersededByRecordingId,
+                            StringComparison.Ordinal);
+                    reason = superseding
+                        ? TrackingStationGhostSkipTerminalSpawnSuperseded
+                        : TrackingStationGhostSkipChainContinued;
+                    detail = string.Format(ic,
+                        "endUT={0:F1} takeover={1} successor={2} successorStartUT={3:F1}",
+                        rec.EndUT, takeover.Kind, carrier.RecordingId ?? "(null)", takeover.TakeoverUT);
+                    return true;
+                }
+            }
 
-            ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
-                rec, committed, chain: null, out Recording carrier);
-            if (carrier == null
-                || takeover.Kind == ContinuationTakeoverKind.None
-                || (takeover.Kind == ContinuationTakeoverKind.HoldUntil && sampleUT < takeover.TakeoverUT))
+            if (!TryResolveStructuralSuccessor(rec, committed, out Recording successor, out double startUT)
+                || sampleUT < startUT)
                 return false;
-
-            bool superseding = !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
-                && string.Equals(carrier.RecordingId, rec.TerminalSpawnSupersededByRecordingId,
-                    StringComparison.Ordinal);
-            reason = superseding
-                ? TrackingStationGhostSkipTerminalSpawnSuperseded
+            bool branch = !string.IsNullOrEmpty(rec.ChildBranchPointId)
+                && string.Equals(successor.ParentBranchPointId, rec.ChildBranchPointId, StringComparison.Ordinal);
+            reason = branch
+                ? TrackingStationGhostSkipBranchContinued
                 : TrackingStationGhostSkipChainContinued;
             detail = string.Format(ic,
-                "endUT={0:F1} takeover={1} successor={2} successorStartUT={3:F1}",
-                rec.EndUT, takeover.Kind, carrier.RecordingId ?? "(null)", takeover.TakeoverUT);
+                "endUT={0:F1} takeover=Structural successor={1} successorStartUT={2:F1}",
+                rec.EndUT, successor.RecordingId ?? "(null)", startUT);
             return true;
+        }
+
+        /// <summary>
+        /// The recording the flight's own structure names as the next one of
+        /// <paramref name="rec"/>'s vessel, whatever its vessel PID: a later branch-0 member of
+        /// the same chain (a ship Parsek put back has a new PID), or a child of the branch point
+        /// the recording ends at that flies the vessel on
+        /// (<see cref="RecordingTree.ChildFliesVesselOn(Recording, Recording)"/>: an undock, an
+        /// EVA, a switch), or any child of it when the recording ended Docked or Boarded (the
+        /// merged ship, which may carry the partner's PID). A recording that is not on the
+        /// timeline (superseded, rewind-retired) is no successor. The earliest activation wins.
+        /// </summary>
+        internal static bool TryResolveStructuralSuccessor(
+            Recording rec,
+            IReadOnlyList<Recording> committed,
+            out Recording successor,
+            out double startUT)
+        {
+            successor = null;
+            startUT = double.PositiveInfinity;
+            if (rec == null || committed == null)
+                return false;
+            bool chained = !string.IsNullOrEmpty(rec.ChainId) && rec.ChainIndex >= 0 && rec.ChainBranch == 0;
+            bool branched = !string.IsNullOrEmpty(rec.ChildBranchPointId);
+            if (!chained && !branched)
+                return false;
+            bool merged = rec.TerminalStateValue == TerminalState.Docked
+                || rec.TerminalStateValue == TerminalState.Boarded;
+            Dictionary<string, TimelineInactiveReason> inactive = null;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording other = committed[i];
+                if (other == null || ReferenceEquals(other, rec))
+                    continue;
+                bool next = chained && other.ChainBranch == 0 && other.ChainIndex > rec.ChainIndex
+                    && string.Equals(other.ChainId, rec.ChainId, StringComparison.Ordinal);
+                if (!next && branched
+                    && string.Equals(other.ParentBranchPointId, rec.ChildBranchPointId, StringComparison.Ordinal))
+                    next = merged || RecordingTree.ChildFliesVesselOn(rec, other);
+                if (!next)
+                    continue;
+                if (inactive == null)
+                    inactive = EffectiveState.ComputeLiveTimelineInactiveRecordingIds(committed);
+                if (!GhostCommNetMath.IsContinuationCarrierCandidate(other, inactive))
+                    continue;
+                double start = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(other);
+                if (double.IsNaN(start) || start >= startUT)
+                    continue;
+                startUT = start;
+                successor = other;
+            }
+            return successor != null;
         }
 
         /// <summary>
@@ -2441,15 +2535,15 @@ namespace Parsek
                 transferMemberDescentContinuation: transferMemberDescentContinuation,
                 allowPlacedSource: allowPlacedSource);
 
-            // Map icons step 9, one map vessel per chain: past its own end a chain member whose
-            // later member took the vessel over resolves nothing, even where it would borrow that
-            // member's coast; the later member's own vessel shows the ship. The refresh removal
+            // Map icons step 9, one map vessel per ship: past its own end a recording whose vessel
+            // a later recording took over, or the player removed, resolves nothing, even where it
+            // would borrow a later chain member's coast. The refresh removal
             // reads the same rule (GetTrackingStationGhostRemovalReason), so a create here no
             // longer churns against it.
             if (oneOwnerPerChain
                 && source != TrackingStationGhostSource.None
                 && !loopMemberInWindow
-                && TryDecideSuccessorTookOverPastEnd(rec, currentUT, out string tookOverReason, out _))
+                && TryDecideVesselGonePastEnd(rec, currentUT, out string tookOverReason, out _))
             {
                 source = TrackingStationGhostSource.None;
                 segment = default(OrbitSegment);

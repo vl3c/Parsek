@@ -120,7 +120,8 @@ namespace Parsek
 
         /// <summary>
         /// PURE: a "no conic here" refusal reason that also refuses presence inside the life:
-        /// the ghost has not started, a later recording has taken the vessel over, debris
+        /// the ghost has not started, a later recording has taken the vessel over, the player
+        /// removed the vessel, debris
         /// geometry is unavailable, or an active Re-Fly session holds the ghost. Every other
         /// reason (no covering segment, the state-vector thresholds, no terminal orbit yet, an
         /// unseedable terminal orbit, a Relative section's segment gap or unresolved anchor)
@@ -133,6 +134,8 @@ namespace Parsek
                 case "before-activation":
                 case TrackingStationGhostSkipChainContinued:
                 case TrackingStationGhostSkipTerminalSpawnSuperseded:
+                case TrackingStationGhostSkipBranchContinued:
+                case TrackingStationGhostSkipVesselRemoved:
                 case TrackingStationGhostSkipBodyFixedPrimaryUnavailable:
                 case TrackingStationGhostSkipActiveReFlyRelativeLookahead:
                 case TrackingStationGhostSkipActiveReFlyRelativeUpdate:

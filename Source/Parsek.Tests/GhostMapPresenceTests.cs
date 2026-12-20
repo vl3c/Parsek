@@ -1299,7 +1299,7 @@ namespace Parsek.Tests
                     l.Contains(" terminal=0 ") &&
                     l.Contains("beforeTerminalOrbit=2") &&
                     l.Contains("noOrbit=0") &&
-                    l.Contains("loopMemberHidden=0 chainContinued=1 spawnSuperseded=1)"));
+                    l.Contains("loopMemberHidden=0 chainContinued=1 spawnSuperseded=1 branchContinued=0 vesselRemoved=0)"));
             }
             finally
             {

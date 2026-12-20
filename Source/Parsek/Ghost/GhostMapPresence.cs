@@ -154,9 +154,13 @@ namespace Parsek
         internal const string TrackingStationGhostSkipUnseedableTerminalOrbit = "terminal-orbit-unseedable";
         // Past its own end, once its chain successor (or the continuation that supersedes its
         // terminal spawn) has started, a recording keeps no map vessel: the successor owns the
-        // vessel then. See TryDecideSuccessorTookOverPastEnd.
+        // vessel then. Branch-continued is the same across a dock, undock, EVA, boarding or switch
+        // (the recording ends at a branch point); vessel-removed is the player's Terminate or
+        // Recover. See TryDecideVesselGonePastEnd.
         internal const string TrackingStationGhostSkipChainContinued = "chain-continued";
         internal const string TrackingStationGhostSkipTerminalSpawnSuperseded = "terminal-spawn-superseded";
+        internal const string TrackingStationGhostSkipBranchContinued = "branch-continued";
+        internal const string TrackingStationGhostSkipVesselRemoved = "vessel-removed";
         internal const string TrackingStationGhostSkipStateVectorThreshold = "state-vector-threshold";
         internal const string TrackingStationGhostSkipRelativeFrame = "relative-frame";
         internal const string TrackingStationGhostSkipRelativeStateVectorSegmentGap =

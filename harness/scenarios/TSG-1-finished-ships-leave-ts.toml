@@ -1,0 +1,78 @@
+schema = 1
+id = "TSG-1-finished-ships-leave-ts"
+# =====================================================================================
+# TSG-1: NO TRACKING STATION GHOST OF A SHIP WHOSE FLIGHT WENT ON OR THAT THE PLAYER REMOVED.
+#
+# AUTHORED 2026-12-20 (todos TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS and TS-GHOST-OF-TERMINATED-VESSEL).
+# The owner opened the Tracking Station at UT 149661667 and saw 13 ghosts where one ship was
+# flying: 3 vessels he had terminated, 8 pieces that went on through a dock, an undock or an
+# EVA, 1 chain piece whose next piece has a new vessel PID, and Moho 2 - PL, the one ghost that
+# belongs there.
+#
+# HOST: the operator-local fixture `steam-c1-save42` (GITIGNORED, 551 recordings), staged from the
+# copy of the owner's save made that evening (never from the Steam install):
+#   python harness/tools/stage_local_fixture.py \
+#       --from "<umbrella>/logs/survey/2026-12-20/ts-ghosts/save" --as steam-c1-save42
+# It flies on c1-career (CommunityTechTree, ReStock), which holds the career's parts; the map
+# ghosts are built from the recordings, so no other mod matters here.
+#
+# THE FLIGHT: load the named save "42" (UT 149661668.5) at the Space Center, open the Tracking
+# Station the way the owner did, hold 15 s of game time so the refresh passes run, leave.
+#
+# WHAT IT PROVES: the create pass makes exactly one ghost, the refusals are the two new reasons
+# (branchContinued, vesselRemoved), and the settled count stays 1.
+# =====================================================================================
+tier = "operator"
+description = "The Tracking Station on the owner's save 42 (551 recordings) shows one ghost, the ship in flight: pieces that went on through a dock, an undock or an EVA and vessels the player terminated keep no map ghost (13 ghosts before the fix)."
+instanceProfile = "c1-career"
+tags = ["TSG-1", "career", "tracking-station", "ghost-map", "operator-local-fixture"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/steam-c1-save42"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "42", scene = "spacecenter" }, expect = "OK", budget = 540 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" },            expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },                 expect = "OK" },
+  { cmd = "MissionMark", args = { label = "tsg1-before-ts" },                                expect = "OK" },
+  { cmd = "GoToTrackingStation",                                        label = "ts",        expect = "OK", budget = 240 },
+  { cmd = "MissionMark", args = { label = "tsg1-in-ts" },               label = "in",        expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "${in.ut+15}", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "tsg1-tracking-station" },                   expect = "OK" },
+  { cmd = "MissionMark", args = { label = "tsg1-settled" },                                  expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                            expect = "OK", budget = 240 },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+# Months of the owner's recordings: this lane neither causes nor observes their findings.
+[expectations.analyzer]
+gating = false
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=tsg1-before-ts (?:(?!MISSIONMARK)[\\s\\S])*CreateGhostVesselsFromCommittedRecordings: created=1 from [0-9]+ [^\\n]*branchContinued=[1-9][0-9]* vesselRemoved=[1-9][0-9]*\\)",
+  "MISSIONMARK label=tsg1-in-ts (?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=1 (?:(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=tsg1-settled ",
+]
+forbidden = [
+  "lifecycle-summary: scope=tracking-station vesselsTracked=(?:[2-9]|[1-9][0-9]+) ",
+  "\\[Parsek\\]\\[ERROR\\]\\[GhostMap\\]",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
