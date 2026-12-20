@@ -216,7 +216,7 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
   last point's UT, the last section's end UT and frame count, the last segment's end UT. Not
   `EndUT`, whose `Recording` getter walks the sections and segments on every aligned
   placement of every ghost every frame.
-- The aligned display sites (`PositionGhostFromOrbit`, the checkpoint frames branch) receive the
+- The aligned display sites (`PositionGhostFromOrbit`, the checkpoint section branch) receive the
   trajectory (threaded where they get none today), pick the signed aligned ofr rolled by the
   run's recorded roll (`GhostCoastRun.RollDeg`, read by the plan with the lead), and register
   the run key, lead, run end UT and pre-turn target on the `GhostPosEntry`, so the LateUpdate

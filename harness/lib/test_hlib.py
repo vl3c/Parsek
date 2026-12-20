@@ -5188,6 +5188,11 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # GFR-1-ghost-fire-reach-frame-time ENTERED on 2026-12-16 (todo REENTRY-FIRE-300M-REACH: the
     # new GhostFireReach category, `total=1` literal with the split regexed) and LEFT on
     # 2026-12-17 (`_1943`, 1 / 0), pinned whole.
+    # CKP-1-checkpoint-framed-orbit-placement ENTERED on 2026-12-19 (todo
+    # COAST-CHECKPOINT-SINGLE-FRAME-HOLD, PR #3337: the new CheckpointPlacement category,
+    # `total=6` literal with the split regexed, 6 / 0 predicted on gloops-airshow). Not an
+    # H-series id; CommittedBatchTallySourceSyncTests gates its `total=`. LEFT on
+    # 2026-12-19 (`_2324`, 6 / 0), pinned whole.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "RW-28-cheat-rows-kept-on-rewind",
