@@ -1110,5 +1110,132 @@ namespace Parsek.Tests.Logistics
                 l.Contains("ComputeAutoExcludedNewIntervalKeys") &&
                 l.Contains("startTrimAdded=0"));
         }
+
+        // -----------------------------------------------------------------
+        // The destination station (todo ROUTES-FINISH-1-0-6 C3)
+        // -----------------------------------------------------------------
+
+        private static RouteStop StationStop(uint pid, double dockUT, string guid = null, bool surface = false)
+        {
+            return new RouteStop
+            {
+                Endpoint = new RouteEndpoint { VesselPersistentId = pid, LaunchGuid = guid, IsSurface = surface },
+                RecordedDockUT = dockUT,
+            };
+        }
+
+        private static Route DestinationRoute(params RouteStop[] stops)
+        {
+            return new Route
+            {
+                Id = "route-dest",
+                Name = "Dest",
+                Origin = new RouteEndpoint { VesselPersistentId = 100u, LaunchGuid = "aaaa0000aaaa0000aaaa0000aaaa0000" },
+                BackingMissionTreeId = "t1",
+                RecordedDockUT = 900.0,
+                Stops = new List<RouteStop>(stops),
+            };
+        }
+
+        // catches: the destination rule naming the wrong stop (lock plan R-4). The FIRST orbital
+        // stop that is not the start station is the destination (A-B-C is timed to B, the first
+        // leg, on the open Q1's recommended answer), a return to the start station is not (A-B-A
+        // is timed to B), a surface stop is skipped (a station after it is still the
+        // destination), a single stop falls back to the route-level dock UT, and a chosen stop
+        // with no dock UT gives none (no fall-through to a later stop).
+        [Fact]
+        public void ResolveDestinationStation_TheFirstStationStopThatIsNotTheStartStation()
+        {
+            Route abc = DestinationRoute(StationStop(200u, 300.0, "bbbb"), StationStop(300u, 600.0, "cccc"));
+            Assert.Equal(0, RouteBackingMission.ChooseDestinationStopIndex(abc));
+            RouteBackingMission.RouteDestinationStation d = RouteBackingMission.ResolveDestinationStation(abc);
+            Assert.True(d.Found);
+            Assert.Equal(0, d.StopIndex);
+            Assert.Equal(200u, d.StationPid);
+            Assert.Equal("bbbb", d.StationGuid);
+            Assert.Equal(300.0, d.DockUT);
+
+            // Round trip: the last stop is the start station (same pid, same guid).
+            Route aba = DestinationRoute(StationStop(200u, 300.0),
+                StationStop(100u, 600.0, "aaaa0000aaaa0000aaaa0000aaaa0000"));
+            d = RouteBackingMission.ResolveDestinationStation(aba);
+            Assert.True(d.Found);
+            Assert.Equal(0, d.StopIndex);
+            Assert.Equal(200u, d.StationPid);
+            Assert.Equal(300.0, d.DockUT);
+            // A stop at the start station before another station is skipped too.
+            Route aab = DestinationRoute(StationStop(100u, 300.0, "aaaa0000aaaa0000aaaa0000aaaa0000"),
+                StationStop(200u, 600.0));
+            Assert.Equal(1, RouteBackingMission.ResolveDestinationStation(aab).StopIndex);
+            // A Space Center route has no start station: its first stop with that pid is the destination.
+            Route ksc = DestinationRoute(StationStop(100u, 300.0), StationStop(200u, 600.0));
+            ksc.IsKscOrigin = true;
+            Assert.Equal(0, RouteBackingMission.ResolveDestinationStation(ksc).StopIndex);
+
+            // A surface stop is not a station: skipped before a station, and a surface-only
+            // route has no destination lock.
+            Route surfaceFirst = DestinationRoute(StationStop(300u, 300.0, surface: true), StationStop(200u, 600.0));
+            d = RouteBackingMission.ResolveDestinationStation(surfaceFirst);
+            Assert.True(d.Found);
+            Assert.Equal(1, d.StopIndex);
+            Assert.Equal(200u, d.StationPid);
+            Route surfaceLast = DestinationRoute(StationStop(200u, 300.0), StationStop(300u, 600.0, surface: true));
+            Assert.Equal(0, RouteBackingMission.ResolveDestinationStation(surfaceLast).StopIndex);
+            Route surfaceOnly = DestinationRoute(StationStop(300u, 600.0, surface: true));
+            Assert.False(RouteBackingMission.ResolveDestinationStation(surfaceOnly).Found);
+            Assert.Equal(-1, RouteBackingMission.ChooseDestinationStopIndex(surfaceOnly));
+            // Only the start station: none.
+            Route startOnly = DestinationRoute(StationStop(100u, 600.0, "aaaa0000aaaa0000aaaa0000aaaa0000"));
+            Assert.False(RouteBackingMission.ResolveDestinationStation(startOnly).Found);
+
+            // A single stop with no stop dock UT uses the route-level one; two stops do not, and
+            // the walk does not fall through to the next station.
+            Route single = DestinationRoute(StationStop(300u, -1.0));
+            d = RouteBackingMission.ResolveDestinationStation(single);
+            Assert.True(d.Found);
+            Assert.Equal(900.0, d.DockUT);
+            Route noDock = DestinationRoute(StationStop(200u, -1.0), StationStop(300u, 600.0));
+            Assert.False(RouteBackingMission.ResolveDestinationStation(noDock).Found);
+            Assert.False(RouteBackingMission.ResolveDestinationStation(DestinationRoute()).Found);
+            Assert.False(RouteBackingMission.ResolveDestinationStation(null).Found);
+        }
+
+        // catches: BuildMission not naming the destination to the backing mission (or naming one
+        // for a route that has none), and the build line not saying which.
+        [Fact]
+        public void BuildMission_NamesTheDestinationStation()
+        {
+            Route abc = DestinationRoute(StationStop(200u, 300.0, "bbbb"), StationStop(300u, 600.0, "cccc"));
+            Mission m = RouteBackingMission.BuildMission(abc, 1000.0);
+            Assert.Equal(200u, m.RouteDestinationStationPid);
+            Assert.Equal("bbbb", m.RouteDestinationStationGuid);
+            Assert.Equal(300.0, m.RouteDestinationDockUT);
+            Assert.True(StationPhaseLock.RouteFocusFor(m).IsSet);
+            Assert.Contains(logLines, l => l.Contains("BuildMission: id=route-dest-backing")
+                && l.Contains("destinationStation=200 destinationStop=0 dockUT=300 "));
+
+            Route surface = DestinationRoute(StationStop(300u, 600.0, surface: true));
+            surface.Id = "route-surf";
+            Mission ms = RouteBackingMission.BuildMission(surface, 1000.0);
+            Assert.Equal(0u, ms.RouteDestinationStationPid);
+            Assert.True(double.IsNaN(ms.RouteDestinationDockUT));
+            Assert.False(StationPhaseLock.RouteFocusFor(ms).IsSet);
+            Assert.Contains(logLines, l => l.Contains("BuildMission: id=route-surf-backing")
+                && l.Contains("destinationStation=none "));
+        }
+
+        // catches: a held reading naming the wrong stop. A reading of the destination (the first
+        // station stop, R-4) names the destination stop even when the route visits that station
+        // again later; a reading of another station names its first stop; an unknown one none.
+        [Fact]
+        public void FindHeldStop_PrefersTheDestinationStop()
+        {
+            Route route = DestinationRoute(StationStop(300u, 300.0), StationStop(200u, 450.0), StationStop(300u, 600.0));
+            Assert.Equal(0, RouteStationOrbitGate.FindStationStop(route.Stops, 300u, null));
+            Assert.Equal(0, RouteBackingMission.ResolveDestinationStation(route).StopIndex);
+            Assert.Equal(0, RouteStationOrbitGate.FindHeldStop(route, 300u, null));
+            Assert.Equal(1, RouteStationOrbitGate.FindHeldStop(route, 200u, null));
+            Assert.Equal(-1, RouteStationOrbitGate.FindHeldStop(route, 400u, null));
+        }
     }
 }

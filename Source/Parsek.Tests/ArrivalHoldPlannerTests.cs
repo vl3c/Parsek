@@ -97,13 +97,16 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Landing_AlreadyAligned_ReturnsNone()
+        public void Landing_AlreadyAligned_StoresOneWholePeriod()
         {
-            // phaseAnchor 0 -> liveEntry = 1000 == recordedArrival (mod 100): already aligned, no hold.
+            // phaseAnchor 0 -> liveEntry = 1000 == recordedArrival (mod 100): window 0 is aligned.
+            // W1 landings A2 (review R8): the hold is stored as one whole period, so window 0
+            // still waits 0 s (W_0 mod T) and every later window is re-aligned per loop.
             var r = ArrivalHoldPlanner.ComputeArrivalHold(
                 DunaLanding, "Duna", 1000.0, TransitedBodyRotationMode.Loose, 0.0, 0.0, null, new HoldFake(100.0));
-            Assert.False(r.Applied);
-            Assert.Equal(0.0, r.HoldSeconds);
+            Assert.True(r.Applied);
+            Assert.Equal(100.0, r.HoldSeconds);
+            Assert.Equal(0.0, GhostPlaybackLogic.ComputePerLoopArrivalHoldSeconds(r.HoldSeconds, 0, 1234.5, 100.0));
         }
 
         [Fact]

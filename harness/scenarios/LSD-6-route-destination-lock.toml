@@ -1,0 +1,239 @@
+schema = 1
+id = "LSD-6-route-destination-lock"
+tier = "operator"
+# =====================================================================================
+# LSD-6 (HOLD HALF): A SUPPLY ROUTE BETWEEN TWO ORBITING STATIONS IS LOCKED TO ITS DESTINATION
+# STATION, PAUSES WHILE THAT STATION IS OFF ITS RECORDED ORBIT AND RESUMES WHEN IT IS BACK
+# (owner decision card 2026-12-16 "Lock to the destination", todo ROUTES-FINISH-1-0-6 C3 and
+# B2's destination half; docs/dev/plans/plan-route-destination-lock.md step 1a,
+# plan-routes-1-0-6.md T2.1a).
+#
+# NEVER FLOWN. Authored 2026-12-19 on branch `claude/route-destination-lock-1a`; its seam verb
+# `SetVesselOrbit` came with PR #3319 (merged, LSD-5 green on it). Every pattern was dry-checked
+# against a line built from its C# format string with the values derived here (`re.search` on
+# the sample), none measured yet.
+#
+# THE TIMING HALF (lock plan rev 4 step 3: `rung=1` on the ladder line, `station approach plan:
+# mode=TimingOnly station=2710513000`, a FIRED run on the window) is NOT in this spec; it joins
+# with its step. The reading lines end their tokens with ` lock=<State>` (step 1b).
+#
+# THE FIXTURE: `bdock-redock-transfer-recorded` (RDK-0's `2026-12-18_2039` PASS, the host of
+# RDK-1). Station A (pid 2710512000) 150 Ore, Station B (pid 2710513000) 45 Ore, the tug 30
+# Ore, all on the LABX orbit near each other, Station B active, save UT 3900.37. One committed,
+# unsealed tree of 10 recordings (tree 78573ea3346d4deea0750c6db983ed67, read here through
+# `ListHandles kind=committed`): the tug took 75 Ore at A, undocked (UT 471.57), docked with B
+# (UT 633.95), gave 75, undocked, re-docked with B and took 30 back.
+#
+# THE ROUTE (RDK-1's, measured there): a mid-tree docked origin at Station A, one stop at
+# Station B (the two B docks folded into one visit), net 45 Ore, the run ends at the FIRST B
+# dock (stop 0 `RecordedDockUT` = 633.95...). Its destination (the first station stop that is not the
+# start station, `RouteBackingMission.ChooseDestinationStopIndex`) is stop 0, Station B, dock
+# UT 633.95; `xUnit RouteFocus_StartStationAnchorsOnly_LockedOnTheDestinationDock` reads the
+# same fixture headless: the extraction ignores the A anchors, the lock finds the B dock by
+# that UT and reads it live: Locked, dock-sourced, class Match.
+#
+# THE DRIVE:
+#   1. LoadGame focused on Station A (`focusPid`): the seam's SetVesselOrbit refuses the active
+#      vessel, and the fixture flies Station B.
+#   2. Seal the tree, `RouteCommand create` ("LSD6 Ore Run", Paused), TimeJump to UT 4200 (a
+#      Paused route runs nothing; the jump only fixes the clock for the waits below).
+#   3. `activate`, a 1x wait to UT 4210 (the route tick runs at 1 Hz game time, so the hold
+#      memory seeds UNHELD, a Verbose line), `SetVesselOrbit op=shift dSma=20000` on Station B,
+#      a 1x wait to UT 4225 (the next tick rebuilds, reads B Moved, posts the paused message),
+#      TimeJump to UT 8000 across the dock crossings: the first is BLOCKED (EndpointLost, the
+#      stop detail `stop-0-endpoint-station-off-orbit:Moved`, one RouteHeld row), the jump snaps
+#      past the rest; A and B read back unchanged (150 / 45).
+#   4. `SetVesselOrbit op=restore` on Station B, a 1x wait to UT 8008: the destination reading
+#      reads Match again and the route posts its resumed message.
+#   5. TimeJump to UT 12000: at least one FIRED run, 45 Ore out of A into B; A + B = 195.
+#
+# THE NUMBERS, derived (none measured):
+#   The move: Station B's saved orbit sma=699760.95 ecc=0.010282 (scan of the fixture's
+#        persistent.sfs). op=shift keeps the eccentricity, the angles and the mean anomaly at
+#        the move's UT and adds 20000 m: sma 719760.95, periapsis 719760.95 x (1 - 0.010282) -
+#        600000 = about 112360 m, apoapsis about 127162 m (inside Kerbin's SOI, far over the
+#        seam's 71 km floor). At UT 4210 B's mean anomaly is about 0.86 rad (0.5045 at 3900.37
+#        plus 310 s of a 1957 s period), its radius about 695.1 km, scaled by 1.02858 at the same
+#        anomaly: posDelta about 19.9 km (the pattern allows 19.7 to 20.2 km).
+#   The verdict: `StationOrbitMatch` moves a station by its meeting-point miss against
+#        `ComputeMoveLimitMeters` (about 500 m in LKO) or by a speed delta over 2.0 m/s: a 20 km
+#        higher orbit of the same shape is Moved by distance (the patterns still allow `:speed`).
+#   The clock: activation re-anchors the loop at its UT; the first dock crossing falls one span
+#        (A undock 471.57 -> B dock 633.95, 162 s) later, about UT 4362, past the move (4210) and
+#        the 1x wait (4225). The 4225 -> 8000 jump and the 8008 -> 12000 jump each cover at least
+#        one crossing (the route's interval is at most the 3775 s between them; RDK-1's
+#        3900 -> 7000 send covered one). The setup before the 4200 jump takes about 60 game s
+#        (RDK-1's whole flight was 65 s wall), so 4200 is past it.
+#   The route's clock changes with B (first flight `2026-12-19_2244`, PARSEK-FAIL(expectations)):
+#        Locked, the loop is timed to B (cadence 1957.13, anchor 4386.01); while B is moved the lock
+#        drops and the loop runs its plain clock (cadence 165, anchor 4201.57), on which the held
+#        crossing at 8000 snapped the cursor to 22. That flight carried 22 back onto the 1957 s clock
+#        (around cycle 3 at 12000) and never ran again. Fixed on the branch: the cursors carry the
+#        clock they count and convert at every clock change (`Route cursor clock: ... cursors moved
+#        from the stamped clock`), 22 -> 1 at the restore (window 1, dock about 6505, passed in the
+#        hold and not owed). The 8008 -> 12000 jump then crosses windows 2 (dock about 8462) and 3
+#        (about 10420) and fires once; window 4 (about 12377) is after the jump.
+#   Ore: A 150, B 45 through the hold (a hold that failed would fire and read A 105, B 90); after
+#        the resume A + B = 195 whatever the number of runs the last jump fires (each moves 45).
+#   Recordings: the fixture's 10; this lane records nothing.
+#
+# FIRST-FLIGHT WATCH ITEMS (not verified here): the backing mission's windows hold the cross-
+# parent shape the extraction leaves unfocused (the headless cells read the tug leg as Supported
+# and focused; `Route destination lock: ... (not applied: cross-parent ...)` would show it); the
+# activation re-anchor puts the first crossing past the move (a crossing before it would show as
+# a FIRED cycle inside the `lsd6-active` .. `lsd6-held` window, which the forbidden list names);
+# the seam's move on a loaded B next to the active A reads Moved, not NotAnOrbit; the restore
+# reads Match; the delivery to Station B while A is active (B loaded and packed, or unloaded)
+# writes 45 Ore; the held and the resumed messages are more than 10 real seconds apart (the
+# hold message spacing; the 1x waits and the jump between them take longer).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: RDK-0's recorded flight is the host (RDK-1's route); no flight here.
+#   2 explicit-UT waits only (TimeJump 4200 / 8000 / 12000, WarpToUT 4210 / 4225 / 8008).
+#   3 minimal dwells: 10 s, 15 s and 8 s at 1x around the move and the restore (the route tick
+#     runs at 1 Hz game time).
+#   4 the long waits are instant TimeJumps; the move is instant (no reload, no burn).
+#   5 no coast lead needed (no burn, no approach).
+#   6 fail fast: a seam lane; retry once.
+#   7 tight windows: recordings 10..10, Ore pinned by `expect` reads, the move pinned to its
+#     derived orbit, the hold pinned to the derived class and the stop detail.
+#   8 tier operator until the first green flight (expected wall about 2 to 3 min).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "LSD-6 hold half (todo ROUTES-FINISH-1-0-6 C3, lock plan step 1a), never flown: on bdock-redock-transfer-recorded the route from Station A to Station B is locked to its destination B (BuildMission names it, the lock reads it Locked from the B dock by its UT); the seam moves Station B 20 km up and the route pauses (reading Moved, a BLOCKED crossing with stop-0-endpoint-station-off-orbit, one RouteHeld row, the paused message, no Ore moved); the seam puts B back and the route resumes (the resumed message, a FIRED run, A + B = 195)."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "station-hold", "destination-station", "dock", "LSD-6",
+        "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # As recorded: A 150, B 45.
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd6-create" },                        expect = "OK" },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "LSD6 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump",            args = { ut = "4200" },                                  expect = "OK", budget = 300 },
+  # 3: activate, let the hold memory seed unheld, move Station B 20 km up on rails.
+  { cmd = "RouteCommand",        args = { action = "activate", route = "LSD6 Ore Run" },  expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd6-active" },                        expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "4210", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd6-move" },                          expect = "OK" },
+  { cmd = "SetVesselOrbit",      args = { pid = "2710513000", op = "shift", dSma = "20000" }, label = "mv", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "4225", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "TimeJump",            args = { ut = "8000" },                                  expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "lsd6-held" },                          expect = "OK" },
+  # Held: neither station's Ore moved.
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "rha", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "rhb", expect = "OK" },
+  # 4: Station B put back: the reading matches again and the route resumes.
+  { cmd = "MissionMark",         args = { label = "lsd6-restore" },                       expect = "OK" },
+  { cmd = "SetVesselOrbit",      args = { pid = "2710513000", op = "restore" }, label = "back", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "8008", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd6-resumed" },                       expect = "OK" },
+  # 5: the route runs again: Ore conserved between the two stations.
+  { cmd = "TimeJump",            args = { ut = "12000" },                                 expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "lsd6-ran" },                           expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000,2710513000", resources = "Ore", expect = "Ore:195", tolerance = "0.01" }, label = "rr", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RDK-0's committed tree (derived); this lane records nothing.
+count = { min = 10, max = 10 }
+
+[expectations.routes]
+# REPORT-ONLY, derived: one route of one DockingPort stop at Station B, Active, the held
+# crossing skipped, at least one run completed after the resume.
+gating                = false
+count                 = { min = 1, max = 1 }
+dormant               = { max = 0 }
+stops                 = { min = 1, max = 1 }
+completedCycles       = { min = 1 }
+skippedCycles         = { min = 1 }
+statuses              = { Active = { min = 1, max = 1 } }
+connectionKinds       = { DockingPort = { min = 1, max = 1 } }
+destinationVesselPids = ["2710513000"]
+
+[expectations.logContracts]
+required = [
+  "sealslot complete mode=tree tree=[0-9a-f]{32} ",
+  # 1. THE ROUTE (RDK-1's shape): the mid-tree docked origin at A, one stop at B.
+  "Built route id=[^ \\r\\n]+ origin=midtree:pid=2710512000 originSurface=0 [^\\r\\n]* stops=1 stop-resources=1 ",
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='LSD6 Ore Run' status=Paused ",
+  # 2. THE DESTINATION: the backing mission names Station B (stop 0, the first B dock), and the
+  # lock considers B only and reads it Locked from that dock.
+  "BuildMission: id=[^ \\r\\n]+ tree=[0-9a-f]{32} [^\\r\\n]*originStation=2710512000 destinationStation=2710513000 destinationStop=0 dockUT=633\\.95[0-9]* ",
+  "Route destination lock: mission='[^'\\r\\n]*' tree=[0-9a-f]{32} focus pid=2710513000 dockUT=633\\.95 ignoredAnchors=[0-9]+ unresolvedAnchors=0 ignoredDocks=0 lock=Locked source=(?:dock|relative) bp=[^ \\r\\n]+ meetingUT=[0-9.]+",
+  "Station route reading seeded: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=false [^\\r\\n]* lock=Locked -> the route runs",
+  # 3. THE HOLD: activated, seeded unheld before the move, Station B moved 20 km up by the seam,
+  # the destination reading turns Moved, the paused message, the blocked crossing and its
+  # history row at stop 0, and neither station's Ore moved.
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD6 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "(?s)MISSIONMARK label=lsd6-active (?:(?!MISSIONMARK label=lsd6-move ).)*?Station route hold seeded: route='LSD6 Ore Run' id=[^ \\r\\n]+ held=false ",
+  "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?setvesselorbit applied: op=shift pid=2710513000 vessel='Station B' body=Kerbin ut=42[0-9]{2}\\.[0-9] loaded=(?:true|false) packedBefore=(?:true|false) dSma=20000\\.0 dInc=0\\.000 smaBefore=6997[0-9]{2}\\.[0-9] smaAfter=7197[0-9]{2}\\.[0-9] incBefore=[0-9.]+ incAfter=[0-9.]+ ecc=0\\.010[0-9]{3} peAfter=112[0-9]{3} apAfter=127[0-9]{3} posDelta=(?:19[7-9]|20[0-2])[0-9]{2}\\.[0-9] memory=new",
+  "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?Station route reading changed: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=true class=Moved [^\\r\\n]* lock=NotMatched -> the route holds its runs and hides its ghost until the station matches again",
+  "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?Station route hold screen message: route='LSD6 Ore Run' id=[^ \\r\\n]+ held text='Supply route LSD6 Ore Run paused: Station B (?:was moved off the orbit the route was recorded to\\. Put it back to resume deliveries|now passes the docking point at a different speed\\. Put it back on its recorded orbit to resume deliveries)\\.'",
+  "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED kind=EndpointLost reason=stop-0-endpoint-station-off-orbit:Moved(?::speed)? shortfall=0 - no run, holdRow=1, ",
+  "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?RouteHeld: route [^ \\r\\n]+ kind=EndpointLost detail=stop-0-endpoint-station-off-orbit:Moved(?::speed)? shortfall=0 cycle=cycle-[0-9]+ ut=[0-9.E+]+ - hold row written",
+  "(?s)MISSIONMARK label=lsd6-held (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=150\\.0000 actual=1(?:49|50)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=45\\.0000 actual=4[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  # 4. THE RESUME: Station B back on its remembered orbit, the reading matches again, the
+  # resumed message names it.
+  "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?setvesselorbit applied: op=restore pid=2710513000 vessel='Station B' body=Kerbin ut=80[0-9]{2}\\.[0-9] [^\\r\\n]*smaAfter=6997[0-9]{2}\\.[0-9] [^\\r\\n]*memory=restored",
+  "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?Station route reading changed: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=false [^\\r\\n]* lock=Locked -> the route runs",
+  # The restore moves the cursors from the moved station's plain clock onto the locked one.
+  "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?Route cursor clock: route [^ \\r\\n]+ cursors moved from the stamped clock cadence=[0-9.E+]+ anchor=[0-9.E+]+ to cadence=19[0-9]{2}(?:\\.[0-9]+)? anchor=[0-9.E+]+ \\(reserved=0\\): lastObserved [0-9]+->[0-9]+ ",
+  "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?Station route hold screen message: route='LSD6 Ore Run' id=[^ \\r\\n]+ released text='Supply route LSD6 Ore Run resumed: Station B is back on its recorded orbit\\.'",
+  # 5. THE RUN: at least one FIRED cycle after the restore, 45 Ore out of A into B, conserved.
+  "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-ran ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ FIRED full cycle \\(dispatch\\+debit\\+delivered\\)",
+  "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-ran ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) ",
+  "(?s)MISSIONMARK label=lsd6-ran (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=195\\.0000 actual=19[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "setvesselorbit rejected",
+  "routecommand rejected",
+  "routecommand refused",
+  "timejump refused",
+  "warptout refused",
+  "BLOCKED kind=DestinationFull",
+  # The start station never holds this route (it never moves here).
+  "origin-endpoint-station-off-orbit",
+  # No run between the activation and the held read-back: a crossing before the move, or a
+  # hold that failed, would fire (and debit and deliver) here.
+  "(?s)MISSIONMARK label=lsd6-active (?:(?!MISSIONMARK label=lsd6-held ).)*?FIRED full cycle",
+  "(?s)MISSIONMARK label=lsd6-active (?:(?!MISSIONMARK label=lsd6-held ).)*?Delivery write: ",
+  # Seeded HELD means the move's reading landed before the hold memory seeded: no message.
+  "Station route hold seeded: route='LSD6 Ore Run' id=[^ \\r\\n]+ held=true",
+  # The route met two stations (today's MultipleStations on a two-station route).
+  "Route destination lock: [^\\r\\n]* lock=MultipleStations ",
+]
+
+[runtime]
+# One LoadGame (300 s), a seal, a route create, three TimeJumps, about 33 s at 1x, five reads,
+# two seam moves and a save.
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
