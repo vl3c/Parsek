@@ -30,11 +30,15 @@ for the how:
 
 ## 2. Waiting on the owner
 
-Both are asked on decision cards (2026-12-20); the work around them goes ahead.
+Asked on decision cards (2026-12-20); the work around them goes ahead.
+
+Ruled 2026-12-20 14:57Z (card "Same station stop"): T6.6, a re-dock flown from the station half
+(the player flies the station back onto the tanker) is the same station: the flipped dock window is
+mapped to its station by the part sets and treated like any re-dock there (folded into that
+visit by the repeated-docking rules), never a stop named after the tanker itself.
 
 | Question | What waits on it | Until answered |
 |---|---|---|
-| T6.6: a re-dock flown from the station half of a route becomes a second stop. Is that right? | step R11's T6.6 | today's behaviour stays |
 | F3: does the moon-system "no per-leg Lambert" ruling also cover a station transfer round one planet? | rung 3a of step R9 only | rung 3b and the rest of R9 go ahead |
 
 ## 3. In flight now (2026-12-20)
@@ -68,7 +72,7 @@ a refinery's input charged (#3331); the forward jump no longer turns orbits (#33
 | R8 | T5.0b, T2.6 | lock step 6: A to B to C, waiting docked at B (Q1) | R4, R7 |
 | R9 | T2.7 | lock step 7, rung 3: a solver near-copy of the transfer within +10% delta-v, extra fuel charged to the source; rung 3b (catch-up hop) first, rung 3a (bent transfer) after the F3 answer | R4, F3 for 3a |
 | R10 | T4.1d, T4.2 | trim: a loop unit that cannot be built is refused in the preview; flights that qualify only once trimmed are offered | nothing |
-| R11 | `ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST`, T6.1, T6.2, T6.4, T6.5, T6.6, T6.7 | route bugs; T6.6 as the owner answers | nothing |
+| R11 | `ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST`, T6.1, T6.2, T6.4, T6.5, T6.6, T6.7 | route bugs; T6.6 a re-dock flown from the station is that station's stop (ruled 2026-12-20) | nothing |
 | R12 | T5.0a, T5.0e, T2.0c, T5.3, T5.4, T5.5, T5.7a to T5.7d, T5.8 to T5.15 | the proving lanes for every route feature; each lane right after the step it proves where it has one | the step it proves |
 | R13 | T7.1 to T7.3 | docs, PDFs, the owner's career play (A6) | the rest |
 

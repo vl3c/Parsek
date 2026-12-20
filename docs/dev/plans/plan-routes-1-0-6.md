@@ -160,7 +160,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | T6.3 | `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` | The forward jump in low orbit turned loaded ships' orbits, the active vessel's included (confirmed by code and decompile read; characterization cell). Fixed per vessel: an orbit that holds stays on rails under the unpack hold and stock places it at its first fixed update; vessels already on rails before the jump too. Gates T5.10 and steers T1.5 and T3.3. Owner Q7: yes, in 1.0.6. | DONE, PR #3332 |
 | T6.4 | D6 | Multi-stop middle-stop part mask never un-hides on a unit-set change and is not in `BuildSignature` (#3177 review). | open; sequence step R11 |
 | T6.5 | D7 | GUIClip error on defocusing the Logistics rename field (owner logs 2026-12-12); reproduce first. | open; sequence step R11 |
-| T6.6 | A7's D6 | A re-dock flown from the station half becomes a second stop (`RD_RoleFlippedRedock_StaysASecondStop`): an owner decision whether that is right. | owner question, asked 2026-12-20; sequence step R11 |
+| T6.6 | A7's D6 | A re-dock flown from the station half becomes a second stop (`RD_RoleFlippedRedock_StaysASecondStop`): an owner decision whether that is right. | RULED 2026-12-20 "Same station stop": map the flipped window to its station by part set and fold it like any re-dock there; to build; sequence step R11 |
 | T6.7 | `ROUTE-CREATION-TREE-IDS-UNREAD`, `LOOPED-DOCK-LIVE-STATION` leftovers, `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`, `WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE` | Re-read against F2; close what F2 makes moot, keep the rest. | re-read owed; sequence step R11 |
 
 ## 7. F5 Proving lanes (section B; owner card C6: every item gets a lane)
@@ -226,8 +226,8 @@ Owner questions:
   routes ships only with the solver thread's delivery-offset fix; no fallback instant.
 - OPEN, waiting on the owner: F3, does the moon-system "no per-leg Lambert" ruling cover a
   one-planet station transfer (rung 3a only; rung 3b and every other step go ahead without it).
-- OPEN, waiting on the owner: T6.6, a re-dock flown from the station half becomes a second stop;
-  is that right?
+- ~~T6.6~~ RULED 2026-12-20 14:57Z (card "Same station stop"): a re-dock flown from the station
+  half is the same station; the flipped window maps to it by part set and folds like any re-dock.
 
 ## 10. Changes from rev 1 (Fable review 2026-12-19)
 
