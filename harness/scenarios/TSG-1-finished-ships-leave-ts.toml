@@ -23,9 +23,9 @@ id = "TSG-1-finished-ships-leave-ts"
 # (branchContinued, vesselRemoved), and the settled count stays 1.
 # =====================================================================================
 tier = "operator"
-description = "The Tracking Station on the owner's save 42 (551 recordings) shows one ghost, the ship in flight: pieces that went on through a dock, an undock or an EVA and vessels the player terminated keep no map ghost (13 ghosts before the fix)."
+description = "LIVE-PROVEN 2026-12-20. The Tracking Station on the owner's save 42 (551 recordings) shows one ghost, the ship in flight: pieces that went on through a dock, an undock or an EVA and vessels the player terminated keep no map ghost (13 ghosts before the fix)."
 instanceProfile = "c1-career"
-tags = ["TSG-1", "career", "tracking-station", "ghost-map", "operator-local-fixture"]
+tags = ["TSG-1", "career", "tracking-station", "ghost-map", "operator-local-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/local-saves/steam-c1-save42"
