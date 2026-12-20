@@ -1684,6 +1684,21 @@ BUILT (S7, 2026-11-22): `Source/Parsek/TestCommands/PartParityAirContext.cs`, th
   down), far beyond the canopy cap: todo GHOST-CHUTE-CANOPY-AIM; the ReStock semi read-back:
   todo PARTPARITY-RESTOCK-SEMI-READBACK. The 3 deg window caught every case at its first done
   frame, so it needs no re-pin (D.12).
+- RealChute (2026-12-20, todo REALCHUTE-SUPPORT; install `modded-realchute`, lane PP-16,
+  never flown). A part whose first RealChute module (`RealChuteModule`, no `ModuleParachute`)
+  has canopies gets a semi and a full case PER CANOPY (`PartParityStateOption.Canopy`, case
+  tiebreak `-m<module>c<canopy>`; a stock chute's options and words are unchanged). The spawn
+  authors the target canopy's `deploymentAlt` at the deploy altitude and `cutAlt = -1`, and
+  holds every other canopy of the part stowed (`minIsPressure`, `minPressure = 1e9`;
+  `PartParityAirPlan.AuthorRealChuteCanopies`). The press calls the canopy's own
+  `Parachute.PreDeploy()` by reflection and sets the module `staged` (and clears `armed` /
+  `wait`), so RealChute's FixedUpdate runs the canopy without its arming or charge wait
+  (`PartParityRealChute.PressPreDeploy`); a full case raises the canopy's `deploymentAlt` to
+  5000 once it reads PREDEPLOYED and RealChute deploys it itself. The canopy window measures
+  the canopy transform (`parachuteName`) against RealChute's aim, minus the part's drag
+  direction (flipped by `reverseOrientation`). The air controls keep the Mk16: on this install
+  it is a one-canopy RealChute part, so `ctl-state-events-dropped-air` is its canopy 0 at semi
+  and `ctl-real-vs-real` photographs it stowed (the arm press drives `ModuleParachute` only).
 
 ### D.5 The ghost side: three ghosts per state case
 

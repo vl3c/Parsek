@@ -177,5 +177,33 @@ namespace Parsek.Tests
                 "RealChuteModule", null, out double alt));
             Assert.True(double.IsNaN(alt));
         }
-    }
+    
+        [Fact]
+        public void CopyRealChuteCanopyNodes_CopiesTheNthRealChuteModulesCanopies()
+        {
+            var part = new ConfigNode("PART");
+            ConfigNode other = part.AddNode("MODULE");
+            other.AddValue("name", "ModuleTestSubject");
+            ConfigNode first = part.AddNode("MODULE");
+            first.AddValue("name", "RealChuteModule");
+            first.AddNode("PARACHUTE").AddValue("parachuteName", "a");
+            first.AddNode("PARACHUTE").AddValue("parachuteName", "b");
+            ConfigNode second = part.AddNode("MODULE");
+            second.AddValue("name", "RealChuteModule");
+            second.AddNode("PARACHUTE").AddValue("parachuteName", "c");
+
+            var target = new ConfigNode("MODULE");
+            Assert.Equal(2, ParachuteProtoModuleRead.CopyRealChuteCanopyNodes(part, 0, target));
+            ConfigNode[] copied = target.GetNodes("PARACHUTE");
+            Assert.Equal(new[] { "a", "b" }, System.Array.ConvertAll(copied, n => n.GetValue("parachuteName")));
+            copied[0].SetValue("parachuteName", "changed");
+            Assert.Equal("a", first.GetNodes("PARACHUTE")[0].GetValue("parachuteName"));
+
+            var target2 = new ConfigNode("MODULE");
+            Assert.Equal(1, ParachuteProtoModuleRead.CopyRealChuteCanopyNodes(part, 1, target2));
+            Assert.Equal(0, ParachuteProtoModuleRead.CopyRealChuteCanopyNodes(part, 2, new ConfigNode("MODULE")));
+            Assert.Equal(0, ParachuteProtoModuleRead.CopyRealChuteCanopyNodes(null, 0, new ConfigNode("MODULE")));
+            Assert.Equal(0, ParachuteProtoModuleRead.CopyRealChuteCanopyNodes(part, 0, null));
+        }
+}
 }

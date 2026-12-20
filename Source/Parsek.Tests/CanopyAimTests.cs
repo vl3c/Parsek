@@ -241,5 +241,22 @@ namespace Parsek.Tests
             Assert.Equal(PartParityStateRules.StateStowed, PartParityStateDriver.ClassifyCanopyStage(
                 false, true, false, true, true));
         }
-    }
+    
+        // A RealChute canopy whose semi and full poses share one scale reads the stage the
+        // ghost applied (REALCHUTE-SUPPORT); every other reading keeps the classifier's word.
+        [Fact]
+        public void ReadBack_RealChuteTie_ReadsTheShownStage()
+        {
+            Assert.Equal(PartParityStateRules.StateSemi, PartParityStateDriver.ResolveRealChuteCanopyTie(
+                PartParityStateRules.StateFull, true, true, CanopyPoseStage.SemiDeployed));
+            Assert.Equal(PartParityStateRules.StateFull, PartParityStateDriver.ResolveRealChuteCanopyTie(
+                PartParityStateRules.StateFull, true, true, CanopyPoseStage.Deployed));
+            Assert.Equal(PartParityStateRules.StateFull, PartParityStateDriver.ResolveRealChuteCanopyTie(
+                PartParityStateRules.StateFull, true, true, CanopyPoseStage.Stowed));
+            Assert.Equal(PartParityStateRules.StateFull, PartParityStateDriver.ResolveRealChuteCanopyTie(
+                PartParityStateRules.StateFull, true, false, CanopyPoseStage.SemiDeployed));
+            Assert.Equal(PartParityStateRules.StateStowed, PartParityStateDriver.ResolveRealChuteCanopyTie(
+                PartParityStateRules.StateStowed, false, false, CanopyPoseStage.Deployed));
+        }
+}
 }

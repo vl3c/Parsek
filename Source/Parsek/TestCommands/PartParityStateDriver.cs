@@ -594,6 +594,8 @@ namespace Parsek.TestCommands
             {
                 if (run.Option.Action == PartParityStateRules.ActionSeparate)
                     result = PressSeparate(wc, run, part, out detail);
+                else if (run.Option.Canopy >= 0)
+                    result = PartParityRealChute.PressPreDeploy(part, run.Option.Canopy, out detail);
                 else
                     result = PressModules(run, part, out detail);
             }
@@ -601,6 +603,7 @@ namespace Parsek.TestCommands
             ParsekLog.Info(Tag, $"case {wc.CaseId}: pressed {run.Option.Module}.{run.Option.Action} " +
                 (run.Option.PreAction != null ? "pre=" + run.Option.PreAction + " " : string.Empty) +
                 $"modules=[{string.Join(",", run.Option.ModuleIndices.ConvertAll(i => i.ToString(Ic)).ToArray())}] " +
+                (run.Option.Canopy >= 0 ? "canopy=" + run.Option.Canopy.ToString(Ic) + " " : string.Empty) +
                 $"kspAction={(run.Option.ActionIsKspAction ? "true" : "false")} " +
                 $"eventVisible={(run.EventVisible.HasValue ? (run.EventVisible.Value ? "true" : "false") : "-")} " +
                 $"result={result}{(detail != null ? " detail=" + detail : string.Empty)}");
@@ -925,6 +928,13 @@ namespace Parsek.TestCommands
                     field = "animState"; value = o.LightOn.HasValue ? (o.LightOn.Value ? "True" : "False") : null;
                     break;
                 case PartParityStateRules.FamilyParachute:
+                    if (opt.Canopy >= 0)
+                    {
+                        // A RealChute canopy: its own depState (RealChute's DeploymentState).
+                        o.ParachuteState = PartParityRealChute.CanopyState(part, opt.Canopy);
+                        field = "depState[" + opt.Canopy.ToString(Ic) + "]"; value = o.ParachuteState;
+                        break;
+                    }
                     var chute = part.FindModuleImplementing<ModuleParachute>();
                     o.ParachuteState = chute != null ? chute.deploymentState.ToString() : null;
                     field = "deploymentState"; value = o.ParachuteState;
@@ -1013,6 +1023,10 @@ namespace Parsek.TestCommands
                 foreach (AnimationState st in an)
                     if (st != null) sb.Append(st.name).Append('@').Append(st.normalizedTime.ToString("0.000", Ic)).Append(';');
             }
+            // A RealChute canopy's state lives on its Parachute object, not in a KSPField.
+            if (opt.Canopy >= 0)
+                sb.Append("depState[").Append(opt.Canopy.ToString(Ic)).Append("]=")
+                  .Append(PartParityRealChute.CanopyState(part, opt.Canopy) ?? "null").Append(';');
             return sb.ToString();
         }
 
@@ -1260,11 +1274,24 @@ namespace Parsek.TestCommands
             if (state?.deployableInfos != null && state.deployableInfos.TryGetValue(pid, out DeployableGhostInfo d) && d != null)
                 return GhostPlaybackLogic.ClampDeployableClipSeconds(d.clipLengthSeconds);
             // A chute grows each stage from its event over stock's clip time, so the event route
-            // is primed after the longer stage has opened.
-            if (state?.parachuteInfos != null && GhostPlaybackLogic.TryGetParachuteInfo(state.parachuteInfos, pid, 0, out ParachuteGhostInfo pc) && pc != null)
-                return GhostPlaybackLogic.ParachuteSettleSeconds(pc, GhostPlaybackLogic.ClampDeployableClipSeconds(0f));
-            return GhostPlaybackLogic.ClampDeployableClipSeconds(0f);
+            // is primed after the longer stage has opened (a RealChute part: its slowest canopy).
+            double fallback = GhostPlaybackLogic.ClampDeployableClipSeconds(0f);
+            if (state?.parachuteInfos == null) return fallback;
+            double longest = double.NaN;
+            for (int c = 0; c < MaxCanopiesRead; c++)
+            {
+                if (!GhostPlaybackLogic.TryGetParachuteInfo(state.parachuteInfos, pid, c, out ParachuteGhostInfo pc) || pc == null)
+                    break;
+                double s = GhostPlaybackLogic.ParachuteSettleSeconds(pc, fallback);
+                if (double.IsNaN(longest) || s > longest) longest = s;
+                if (!pc.isRealChute) break;
+            }
+            return double.IsNaN(longest) ? fallback : longest;
         }
+
+        /// <summary>The canopies of one part the ghost reads look at (RealChute parts carry one
+        /// or two; the info key holds up to 256).</summary>
+        private const int MaxCanopiesRead = 16;
 
         private static string OutcomeOf(PartParityStateRun run, GhostPlaybackState state, uint pid)
             => run.GhostOutcomeOverride != null ? run.GhostOutcomeOverride(state, pid) : GhostOutcome(run.Option, state, pid);
@@ -1291,7 +1318,8 @@ namespace Parsek.TestCommands
                         g.On = false;
                     break;
                 case PartParityStateRules.FamilyParachute:
-                    if (state.parachuteInfos != null && GhostPlaybackLogic.TryGetParachuteInfo(state.parachuteInfos, pid, 0, out ParachuteGhostInfo pc) && pc != null)
+                    if (state.parachuteInfos != null && GhostPlaybackLogic.TryGetParachuteInfo(state.parachuteInfos, pid,
+                            Math.Max(0, opt.Canopy), out ParachuteGhostInfo pc) && pc != null)
                     {
                         g.HasInfo = true;
                         g.PoseSampled = pc.canopyTransform != null && (opt.State != PartParityStateRules.StateSemi || pc.semiDeployedSampled);
@@ -1366,12 +1394,34 @@ namespace Parsek.TestCommands
         {
             if (pc.canopyTransform == null) return null;
             Vector3 s = pc.canopyTransform.localScale;
-            return ClassifyCanopyStage(
-                (s - pc.deployedCanopyScale).sqrMagnitude < 1e-6f,
-                CanopyBonesAt(pc, CanopyPoseStage.Deployed),
-                pc.semiDeployedSampled,
-                (s - pc.semiDeployedCanopyScale).sqrMagnitude < 1e-6f,
-                CanopyBonesAt(pc, CanopyPoseStage.SemiDeployed));
+            bool fullScale = (s - pc.deployedCanopyScale).sqrMagnitude < 1e-6f;
+            bool fullBones = CanopyBonesAt(pc, CanopyPoseStage.Deployed);
+            bool semiScale = (s - pc.semiDeployedCanopyScale).sqrMagnitude < 1e-6f;
+            bool semiBones = CanopyBonesAt(pc, CanopyPoseStage.SemiDeployed);
+            string word = ClassifyCanopyStage(fullScale, fullBones, pc.semiDeployedSampled, semiScale, semiBones);
+            return pc.isRealChute
+                ? ResolveRealChuteCanopyTie(word, fullScale && fullBones,
+                    pc.semiDeployedSampled && semiScale && semiBones, pc.shownStage)
+                : word;
+        }
+
+        /// <summary>
+        /// A RealChute canopy whose semi and full poses are the same scale (RealChute's module
+        /// scale sets both, and a clip that moves no bone leaves nothing else to tell them
+        /// apart) matches both stages; the stage the ghost applied
+        /// (<c>ParachuteGhostInfo.shownStage</c>) then names it. Any other reading keeps
+        /// <paramref name="classified"/> (<see cref="ClassifyCanopyStage"/>'s word).
+        /// </summary>
+        internal static string ResolveRealChuteCanopyTie(string classified, bool matchesFull, bool matchesSemi,
+            CanopyPoseStage shownStage)
+        {
+            if (!(matchesFull && matchesSemi)) return classified;
+            switch (shownStage)
+            {
+                case CanopyPoseStage.SemiDeployed: return PartParityStateRules.StateSemi;
+                case CanopyPoseStage.Deployed: return PartParityStateRules.StateFull;
+                default: return classified;
+            }
         }
 
         /// <summary>

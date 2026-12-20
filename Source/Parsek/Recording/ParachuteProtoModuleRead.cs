@@ -36,6 +36,33 @@ namespace Parsek
         private const string Deployed = "DEPLOYED";
         private const string SemiDeployed = "SEMIDEPLOYED";
 
+        /// <summary>
+        /// Pure: copies the <c>PARACHUTE</c> canopy children of the <paramref name="ordinal"/>-th
+        /// RealChute <c>MODULE</c> node of a part config into <paramref name="target"/> (an
+        /// authored part's MODULE node). RealChute builds its canopy list only from those
+        /// children (<c>RealChuteModule.OnLoad</c> -> <c>LoadParachutes</c>), so a part authored
+        /// with a bare MODULE node loads with no canopy, and its <c>ProceduralChute.OnStart</c>
+        /// throws on <c>parachutes[0]</c>. Returns how many were copied (0 for no such module).
+        /// </summary>
+        internal static int CopyRealChuteCanopyNodes(ConfigNode partConfig, int ordinal, ConfigNode target)
+        {
+            if (partConfig == null || target == null || ordinal < 0) return 0;
+            int seen = 0;
+            foreach (ConfigNode module in partConfig.GetNodes("MODULE"))
+            {
+                if (!string.Equals(module.GetValue("name"), RealChuteModuleName, StringComparison.Ordinal)) continue;
+                if (seen++ != ordinal) continue;
+                int copied = 0;
+                foreach (ConfigNode canopy in module.GetNodes(RealChuteCanopyNodeName))
+                {
+                    target.AddNode(canopy.CreateCopy());
+                    copied++;
+                }
+                return copied;
+            }
+            return 0;
+        }
+
         /// <summary>Pure: is <paramref name="moduleName"/> a parachute module this reader reads?</summary>
         internal static bool IsChuteModuleName(string moduleName)
         {

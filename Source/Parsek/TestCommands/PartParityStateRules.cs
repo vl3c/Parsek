@@ -89,6 +89,11 @@ namespace Parsek.TestCommands
         /// <summary>The FGV context the case authors (<see cref="PartParityStateRules.FgvContextTable"/>);
         /// null for every other case.</summary>
         internal PartParityFgvContext Fgv;
+
+        /// <summary>A RealChute canopy case: the canopy's index in the module's <c>PARACHUTE</c>
+        /// nodes (the index the recorder writes as the event's <c>moduleIndex</c>); -1 for every
+        /// other case.</summary>
+        internal int Canopy = -1;
     }
 
     /// <summary>
@@ -330,6 +335,10 @@ namespace Parsek.TestCommands
         internal const string ActionLightsOn = "LightsOn";
         internal const string ActionToggleEvent = "ToggleEvent";
         internal const string ActionDeploy = "Deploy";
+
+        /// <summary>A RealChute canopy's own <c>Parachute.PreDeploy()</c> (not a KSPEvent: the
+        /// driver calls it by reflection on the module's <c>parachutes[canopy]</c>).</summary>
+        internal const string ActionPreDeploy = "PreDeploy";
         internal const string ActionJettison = "Jettison";
         internal const string ActionDeployFairing = "DeployFairing";
 
@@ -359,6 +368,15 @@ namespace Parsek.TestCommands
         internal const string TypeLight = "ModuleLight";
         internal const string TypeColorChanger = "ModuleColorChanger";
         internal const string TypeParachute = "ModuleParachute";
+
+        /// <summary>RealChute's module (<c>PartStatePoller.FindRealChuteModule</c>: the first
+        /// module of this <c>moduleName</c>, on a part with no <c>ModuleParachute</c>).</summary>
+        internal const string ModuleRealChute = ParachuteProtoModuleRead.RealChuteModuleName;
+
+        /// <summary>The RealChute <c>depState</c> words a canopy case waits for: semi is
+        /// <c>PREDEPLOYED</c>, full <c>DEPLOYED</c> (RealChute's <c>DeploymentStates</c>).</summary>
+        internal const string RealChuteStatePreDeployed = "PREDEPLOYED";
+        internal const string RealChuteStateDeployed = "DEPLOYED";
         internal const string TypeJettison = "ModuleJettison";
         internal const string TypeProceduralFairing = "ModuleProceduralFairing";
         internal const string TypeGroundPart = "ModuleGroundPart";
@@ -728,8 +746,33 @@ namespace Parsek.TestCommands
             {
                 acc.Case(FamilyParachute, mods[chute], StateSemi, ActionDeploy, false, ContextAir);
                 acc.Case(FamilyParachute, mods[chute], StateFull, ActionDeploy, false, ContextAir);
+                return;
+            }
+
+            // RealChute: PollRealChuteCanopies (the first RealChuteModule, on a part with no
+            // ModuleParachute); semi and full per canopy, in the air, each canopy its own case.
+            int rc = FirstNamed(mods, ModuleRealChute);
+            if (rc < 0) return;
+            int canopies = RealChuteCanopyCount(mods[rc].Config);
+            for (int c = 0; c < canopies; c++)
+            {
+                foreach (string state in new[] { StateSemi, StateFull })
+                {
+                    acc.Cases.Add(new PartParityStateOption
+                    {
+                        Family = FamilyParachute, Module = mods[rc].Name, ModuleIndex = mods[rc].Index,
+                        ModuleIndices = new List<int> { mods[rc].Index }, State = state,
+                        Action = ActionPreDeploy, Canopy = c,
+                    });
+                    acc.Contexts.Add(ContextAir);
+                }
             }
         }
+
+        /// <summary>The canopies of a RealChute MODULE node: its <c>PARACHUTE</c> children
+        /// (RealChute's <c>LoadParachutes</c>); 0 for a null node.</summary>
+        internal static int RealChuteCanopyCount(ConfigNode moduleNode)
+            => moduleNode != null ? moduleNode.GetNodes(ParachuteProtoModuleRead.RealChuteCanopyNodeName).Length : 0;
 
         /// <summary>
         /// The FGV contexts whose subject is this part (D.10 S8), one case per state: a
@@ -889,12 +932,24 @@ namespace Parsek.TestCommands
                 int same = 0;
                 for (int j = 0; j < cases.Count; j++)
                     if (cases[j].State == cases[i].State && contexts[j] == contexts[i]) same++;
-                words.Add(same > 1 ? TiebreakWord(cases[i].State, cases[i].ModuleIndex) : cases[i].State);
+                words.Add(same > 1 ? TiebreakWord(cases[i].State, cases[i].ModuleIndex, cases[i].Canopy) : cases[i].State);
             }
         }
 
         internal static string TiebreakWord(string word, int moduleIndex)
             => (word ?? string.Empty) + ModuleTiebreakPrefix + moduleIndex.ToString(Ic);
+
+        /// <summary>The tiebreak of a RealChute canopy case on a part with two or more canopies
+        /// (one module, so the module index alone would tie): <c>&lt;word&gt;-m&lt;module&gt;c&lt;canopy&gt;</c>,
+        /// which still splits at <c>-m</c> to its state word. Any other case (canopy -1) keeps
+        /// <see cref="TiebreakWord(string, int)"/>.</summary>
+        internal static string TiebreakWord(string word, int moduleIndex, int canopy)
+            => canopy < 0
+                ? TiebreakWord(word, moduleIndex)
+                : TiebreakWord(word, moduleIndex) + CanopyTiebreakInfix + canopy.ToString(Ic);
+
+        /// <summary>The canopy part of a RealChute canopy case's tiebreak (<c>semi-m0c1</c>).</summary>
+        internal const string CanopyTiebreakInfix = "c";
 
         /// <summary>Mirror of <c>FlightRecorder.HasDedicatedAnimateHandler</c> over module names
         /// and type chains (its FindModuleImplementing checks and its exact names).</summary>
@@ -1046,7 +1101,9 @@ namespace Parsek.TestCommands
                 case FamilyCabinLight:
                     return o.LightOn == true;
                 case FamilyParachute:
-                    string want = option.State == StateFull ? "DEPLOYED" : "SEMIDEPLOYED";
+                    string want = option.Canopy >= 0
+                        ? (option.State == StateFull ? RealChuteStateDeployed : RealChuteStatePreDeployed)
+                        : (option.State == StateFull ? "DEPLOYED" : "SEMIDEPLOYED");
                     return string.Equals(o.ParachuteState, want, StringComparison.Ordinal) && o.AnimationPlaying == false;
                 case FamilyJettison:
                     return o.JettisonModules > 0 && o.JettisonedModules >= o.JettisonModules;

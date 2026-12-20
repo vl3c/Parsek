@@ -58,6 +58,7 @@ namespace Parsek.InGameTests
             bool hasVariant = !string.IsNullOrEmpty(variantName);
             if (hasVariant)
                 p.SetValue("moduleVariantName", variantName, true);
+            int realChuteOrdinal = 0;
             for (int i = 0; i < prefab.Modules.Count; i++)
             {
                 PartModule m = prefab.Modules[i];
@@ -67,6 +68,9 @@ namespace Parsek.InGameTests
                 mn.AddValue("isEnabled", "True");
                 if (hasVariant && m.moduleName == "ModulePartVariants")
                     mn.AddValue("selectedVariant", variantName);
+                // RealChute loads its canopies only from the MODULE node's PARACHUTE children.
+                if (m.moduleName == ParachuteProtoModuleRead.RealChuteModuleName)
+                    ParachuteProtoModuleRead.CopyRealChuteCanopyNodes(info.partConfig, realChuteOrdinal++, mn);
                 customize?.Invoke(mn, m.moduleName);
             }
             return p;

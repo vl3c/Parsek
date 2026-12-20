@@ -328,5 +328,60 @@ namespace Parsek.Tests
             string finish = air.Substring(prepare, view - prepare);
             Assert.DoesNotContain("yield", finish);
         }
-    }
+    
+        // ----- RealChute (todo REALCHUTE-SUPPORT) -----
+
+        [Fact]
+        public void ShouldRaiseForFull_RealChute_WaitsForPreDeployed()
+        {
+            Assert.True(PartParityAirPlan.ShouldRaiseForFull("full", "PREDEPLOYED", false, false, true));
+            Assert.False(PartParityAirPlan.ShouldRaiseForFull("full", "SEMIDEPLOYED", false, false, true));
+            Assert.False(PartParityAirPlan.ShouldRaiseForFull("full", "PREDEPLOYED", true, false, true));
+            Assert.False(PartParityAirPlan.ShouldRaiseForFull("full", "PREDEPLOYED", false, true, true));
+            Assert.False(PartParityAirPlan.ShouldRaiseForFull("semi", "PREDEPLOYED", false, false, true));
+            // The stock overload is unchanged.
+            Assert.False(PartParityAirPlan.ShouldRaiseForFull("full", "PREDEPLOYED", false, false));
+        }
+
+        private static ConfigNode RealChuteModuleNode(int canopies)
+        {
+            var m = new ConfigNode("MODULE");
+            m.AddValue("name", "RealChuteModule");
+            for (int c = 0; c < canopies; c++)
+            {
+                ConfigNode p = m.AddNode("PARACHUTE");
+                p.AddValue("minIsPressure", "false");
+                p.AddValue("minDeployment", "900");
+                p.AddValue("deploymentAlt", "700");
+                p.AddValue("cutAlt", "250");
+            }
+            return m;
+        }
+
+        [Fact]
+        public void AuthorRealChuteCanopies_TargetAtTheDeployAltitude_OthersHeldStowed()
+        {
+            ConfigNode m = RealChuteModuleNode(2);
+            Assert.Equal(2, PartParityAirPlan.AuthorRealChuteCanopies(m, 1, 500.0));
+            ConfigNode[] c = m.GetNodes("PARACHUTE");
+            Assert.Equal("500", c[1].GetValue("deploymentAlt"));
+            Assert.Equal("-1", c[1].GetValue("cutAlt"));
+            Assert.Equal("false", c[1].GetValue("minIsPressure"));
+            Assert.Equal("True", c[0].GetValue("minIsPressure"));
+            Assert.Equal("1000000000", c[0].GetValue("minPressure"));
+            Assert.Equal("700", c[0].GetValue("deploymentAlt"));
+            Assert.Single(c[0].GetValues("minIsPressure"));
+        }
+
+        [Fact]
+        public void AuthorRealChuteCanopies_NoTarget_HoldsEveryCanopyStowed()
+        {
+            ConfigNode m = RealChuteModuleNode(2);
+            Assert.Equal(2, PartParityAirPlan.AuthorRealChuteCanopies(m, -1, 500.0));
+            Assert.All(m.GetNodes("PARACHUTE"), p => Assert.Equal("True", p.GetValue("minIsPressure")));
+            Assert.All(m.GetNodes("PARACHUTE"), p => Assert.Equal("700", p.GetValue("deploymentAlt")));
+            Assert.Equal(0, PartParityAirPlan.AuthorRealChuteCanopies(null, 0, 500.0));
+            Assert.Equal(0, PartParityAirPlan.AuthorRealChuteCanopies(RealChuteModuleNode(0), 0, 500.0));
+        }
+}
 }
