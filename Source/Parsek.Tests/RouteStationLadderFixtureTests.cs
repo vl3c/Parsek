@@ -276,6 +276,68 @@ namespace Parsek.Tests
                 Assert.Equal(Launch(cold.RelaunchSchedule, c).LaunchUT, Launch(s, c).LaunchUT, 6);
         }
 
+        // Advances a live station along its own orbit by `seconds` of its period (the orbit's
+        // path, and so its Match reading, unchanged; positive = ahead, passing its points earlier).
+        private static void ShiftStationPhase(F.Loaded f, uint pid, double seconds)
+        {
+            StationLiveOrbit o = f.Source.Live[pid];
+            double a = o.Elements.semiMajorAxis;
+            double period = 2.0 * Math.PI * Math.Sqrt(a * a * a / o.BodyGravParameter);
+            o.Elements.meanAnomalyAtEpoch += 2.0 * Math.PI * seconds / period;
+            f.Source.Live[pid] = o;
+        }
+
+        // catches: the LSD-6 restore taking a rung-1 launch whose destination error is outside
+        // its tolerance, or waiting past the 2 Kd lookahead instead of flying at once on rung 4
+        // (R-1), when the start station is out of step with the destination. The first ladder
+        // flight (`2026-12-20_0622`) read Station A at least 4.5 s off the save's phase: with A
+        // 5 s ahead every start-station launch in the lookahead misses B by more than its
+        // 5.24 s tolerance (-5.75 s at the first and falling 0.31 s a lap), so the fresh chain
+        // is rung 4 from cycle 0 (4386.01, one B lap apart) and the restore's cycle 24 is rung 4
+        // at 8300.26 (B's lap after the due 8158.95), docking 8462.64; 25 docks 10419.76 and 26
+        // launches 12214.51: the flight's lines to the hundredth.
+        [Fact]
+        public void Lsd6Restore_StartStationOutOfStep_Cycle24FliesOnRung4AtOnce()
+        {
+            F.Loaded f = F.Load();
+            ShiftStationPhase(f, F.StationAPid, 5.0);
+            Route route = Lsd6Route(f);
+            route.DispatchInterval = 162.38;
+            GhostPlaybackLogic.LoopUnit fresh = BuildUnit(f, route, 4201.57, out _);
+            MissionRelaunchSchedule s0 = fresh.RelaunchSchedule;
+            Assert.True(s0.IsStationLadder);
+            Assert.Equal((byte)4, Launch(s0, 0).Rung);
+            Assert.Equal(4386.01, Launch(s0, 0).LaunchUT, 2);
+            Assert.Equal(1957.13, fresh.CadenceSeconds, 2);
+
+            StationLaunchCommitment.ResetForTesting();
+            StationLockMemo.ResetForTesting();
+            StampLatticeCursors(route, 22);
+            CaptureLogs();
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 8000.5, out Mission backing);
+            MissionRelaunchSchedule s = unit.RelaunchSchedule;
+            Assert.True(s.IsStationLadder);
+            Assert.Equal(23L, backing.RouteLadderBase.Cycle);
+            LadderLaunch c24 = Launch(s, 24);
+            Assert.Equal((byte)4, c24.Rung);
+            Assert.Equal(8158.95, c24.DueUT, 2);
+            Assert.Equal(8300.26, c24.LaunchUT, 2);
+            Assert.True(c24.LaunchUT - c24.DueUT < 1957.13, "rung 4 waited past one destination lap");
+            double leg = route.RecordedDockUT - unit.SpanStartUT;
+            Assert.Equal(8462.64, c24.LaunchUT + leg, 2);
+            Assert.Equal(10419.76, Launch(s, 25).LaunchUT + leg, 2);
+            Assert.Equal(12214.51, Launch(s, 26).LaunchUT, 2);
+            AssertLine(l => l.Contains("station ladder: base=[cycle=23 rung=1 laps=0 ut=7996.57")
+                && l.Contains("cadence=303.69s"));
+
+            Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit, 8001.0));
+            Assert.Equal(24L, route.LadderNextCycle);
+            Assert.Equal(8300.26, route.LadderNextUT, 2);
+            AssertLine(l => l.Contains("Route ladder base: route ")
+                && l.Contains(" base cycle=23 rung=1 laps=0 ut=7996.57")
+                && l.Contains("(was none) next cycle=24 rung=4 laps=0 ut=8300.2"));
+        }
+
         // catches: a stamped cursor whose old clock has not launched its next cycle getting a
         // real base it never flew (a phantom owed run), or the chain restarting at cycle 0.
         // At 7990 the old clock's cycle 23 (7996.57) is still ahead: the base is virtual at 22,
