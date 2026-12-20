@@ -144,7 +144,8 @@ namespace Parsek
                 header.IsInferred = lone.LastOrbit.Tier == ProfileEvidenceTier.Inferred;
             }
             header.Hover = LineHover(ctx, line, lone);
-            if (foldedEva != null && foldedEva.Predicted) header.Hover += " " + PredictedSentence;
+            if (foldedEva != null && foldedEva.Predicted && !header.Hover.Contains(PredictedSentence))
+                header.Hover += " " + PredictedSentence;
             ctx.Profile.Rows.Add(header);
             bool hasTopPhase = PlaceOtherMissionDocks(ctx, line);
             if (lone != null)
