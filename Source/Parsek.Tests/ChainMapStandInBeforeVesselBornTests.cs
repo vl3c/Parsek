@@ -25,6 +25,8 @@ namespace Parsek.Tests
 
         private readonly List<string> logLines = new List<string>();
         private readonly List<string> created = new List<string>();
+        private readonly List<uint> removed = new List<uint>();
+        private readonly HashSet<string> mapVesselRecordingIds = new HashSet<string>();
 
         public ChainMapStandInBeforeVesselBornTests()
         {
@@ -39,11 +41,15 @@ namespace Parsek.Tests
             RewindVesselHold.ResetForTesting();
             ParsekFlightSpawnHost.CreateChainMapStandInForTesting =
                 (chain, tip) => created.Add(chain.OriginalVesselPid + "|" + (tip != null ? tip.RecordingId : "null"));
+            ParsekFlightSpawnHost.RemoveChainMapStandInForTesting = pid => removed.Add(pid);
+            ParsekFlightSpawnHost.CollectMapVesselRecordingIdsForTesting = ids => ids.UnionWith(mapVesselRecordingIds);
         }
 
         public void Dispose()
         {
             ParsekFlightSpawnHost.CreateChainMapStandInForTesting = null;
+            ParsekFlightSpawnHost.RemoveChainMapStandInForTesting = null;
+            ParsekFlightSpawnHost.CollectMapVesselRecordingIdsForTesting = null;
             VesselGhoster.ResolveClaimedVesselForTesting = null;
             RewindVesselHold.ResetForTesting();
             GhostPlaybackLogic.SetIsGhostedOverride(null);
@@ -191,17 +197,17 @@ namespace Parsek.Tests
                 Feed(), VisitStartUT, out Dictionary<uint, GhostChain> active, out int _);
             flight.activeGhostChains = active;
 
-            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT - 1.0);
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT - 1.0, 0.0);
             Assert.Empty(created);
 
-            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT);
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT, 0.0);
             Assert.Equal(new List<string> { Lander + "|" + TipId }, created);
             Assert.Equal(0, flight.SpawnHost.DeferredChainMapStandInCount);
             Assert.Contains(logLines, l => l.Contains("[Ghoster]")
                 && l.Contains("Chain map stand-in due: chain=2747893727")
                 && l.Contains("ut=111948398.8"));
 
-            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 1.0);
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 1.0, 0.0);
             Assert.Single(created);
         }
 
@@ -214,7 +220,7 @@ namespace Parsek.Tests
                 Feed(), VisitStartUT, out Dictionary<uint, GhostChain> active, out int _);
             flight.activeGhostChains = active;
 
-            flight.SpawnHost.CreateDueChainMapStandIns(SpawnUT + 1.0);
+            flight.SpawnHost.CreateDueChainMapStandIns(SpawnUT + 1.0, 0.0);
 
             Assert.Empty(created);
             Assert.Equal(0, flight.SpawnHost.DeferredChainMapStandInCount);
@@ -231,7 +237,7 @@ namespace Parsek.Tests
                 Feed(), VisitStartUT, out Dictionary<uint, GhostChain> active, out int _);
             flight.activeGhostChains = new Dictionary<uint, GhostChain>();
 
-            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 1.0);
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 1.0, 0.0);
 
             Assert.Empty(created);
             Assert.Equal(0, flight.SpawnHost.DeferredChainMapStandInCount);
@@ -510,12 +516,174 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("Chain map stand-in deferred: chain=" + pid)
                 && l.Contains("vessel=\"CSB Lander\" tip=csb-lander-rec reason=before-vessel-born ut=421.2 ghostStartUT=451.2 spawnUT=571.2"));
 
-            flight.SpawnHost.CreateDueChainMapStandIns(saveUT + 29.0);
+            flight.SpawnHost.CreateDueChainMapStandIns(saveUT + 29.0, 0.0);
             Assert.Empty(created);
-            flight.SpawnHost.CreateDueChainMapStandIns(saveUT + 31.0);
-            Assert.Equal(new List<string> { pid + "|csb-lander-rec" }, created);
-            Assert.Contains(logLines, l => l.Contains("Chain map stand-in due: chain=" + pid)
-                && l.Contains("vessel=\"CSB Lander\" tip=csb-lander-rec ut=452.2 ghostStartUT=451.2 spawnUT=571.2"));
+            // At the birth the vessel's own recording plays: its own ghost is the vessel, so
+            // the stand-in stays held for the whole window (todo CHAIN-STAND-IN-BESIDE-RECORDING-GHOST).
+            flight.SpawnHost.CreateDueChainMapStandIns(saveUT + 31.0, 0.0);
+            Assert.Empty(created);
+            Assert.Equal(1, flight.SpawnHost.DeferredChainMapStandInCount);
+            Assert.Contains(logLines, l => l.Contains("Chain map stand-in held: chain=" + pid)
+                && l.Contains("vessel=\"CSB Lander\" tip=csb-lander-rec rec=csb-lander-rec by=playback ut=452.2 ghostStartUT=451.2 spawnUT=571.2"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Chain map stand-in due: chain=" + pid));
+            flight.SpawnHost.CreateDueChainMapStandIns(chain.SpawnUT - 1.0, 100.0);
+            Assert.Empty(created);
+        }
+
+        // ---------------------------------------------------------------- beside its own recording
+        // todo CHAIN-STAND-IN-BESIDE-RECORDING-GHOST: the stand-in on the tip's final orbit and
+        // the vessel's own recording ghost drew the same vessel twice (CSB-1 at the birth, the
+        // owner's Duna 4 rewatch for the whole lander flight).
+
+        private static Recording OwnRecording(string id, double startUT, double endUT,
+            uint pid = Lander, string guid = "0ca84f8005b34d658a54cb879e2fbfac")
+        {
+            return new Recording
+            {
+                RecordingId = id,
+                VesselName = "Duna 4 - CL Test 1 Lander",
+                VesselPersistentId = pid,
+                RecordedVesselGuid = guid,
+                ExplicitStartUT = startUT,
+                ExplicitEndUT = endUT,
+            };
+        }
+
+        [Fact]
+        public void OwnRecording_TipPidAndTipChainPieces_NotAnotherLaunchOrAnEarlierPiece()
+        {
+            GhostChain chain = LanderChain();
+            var tip = new Recording { RecordingId = TipId, ChainId = "c1", TreeId = "t1" };
+
+            Assert.True(ParsekFlightSpawnHost.IsChainOwnRecording(chain, tip, tip));
+            Assert.True(ParsekFlightSpawnHost.IsChainOwnRecording(chain, tip, OwnRecording("a", 1, 2)));
+            Assert.True(ParsekFlightSpawnHost.IsChainOwnRecording(chain, tip, OwnRecording("b", 1, 2, guid: null)));
+            Assert.False(ParsekFlightSpawnHost.IsChainOwnRecording(
+                chain, tip, OwnRecording("c", 1, 2, guid: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")));
+            Assert.False(ParsekFlightSpawnHost.IsChainOwnRecording(chain, tip, OwnRecording("d", 1, 2, pid: 42u)));
+
+            Recording piece = OwnRecording("e", UndockUT, UndockUT + 5.0, pid: 7u);
+            piece.ChainId = "c1";
+            piece.TreeId = "t1";
+            Assert.True(ParsekFlightSpawnHost.IsChainOwnRecording(chain, tip, piece));
+            Recording earlier = OwnRecording("f", UndockUT - 50.0, UndockUT - 1.0, pid: 7u);
+            earlier.ChainId = "c1";
+            earlier.TreeId = "t1";
+            Assert.False(ParsekFlightSpawnHost.IsChainOwnRecording(chain, tip, earlier));
+        }
+
+        [Fact]
+        public void OwnRecordingShown_ByMapVessel_OrWhilePlaying_NotOutsideItsSpanOrWithPlaybackOff()
+        {
+            GhostChain chain = LanderChain();
+            Recording rec = OwnRecording("own", UndockUT, UndockUT + 5.0);
+            var list = new List<Recording> { rec };
+
+            Assert.Equal("own", ParsekFlightSpawnHost.ResolveChainOwnRecordingShown(
+                chain, null, list, UndockUT + 1.0, null, out bool byMap));
+            Assert.False(byMap);
+            Assert.Null(ParsekFlightSpawnHost.ResolveChainOwnRecordingShown(
+                chain, null, list, UndockUT + 5.0, null, out byMap));
+            Assert.Equal("own", ParsekFlightSpawnHost.ResolveChainOwnRecordingShown(
+                chain, null, list, UndockUT + 9.0, new HashSet<string> { "own" }, out byMap));
+            Assert.True(byMap);
+
+            rec.PlaybackEnabled = false;
+            Assert.Null(ParsekFlightSpawnHost.ResolveChainOwnRecordingShown(
+                chain, null, list, UndockUT + 1.0, null, out byMap));
+        }
+
+        // The stand-in built at the load hides once the vessel's own recording has its map
+        // vessel, and comes back only after the re-show delay with nothing showing the vessel.
+        [Fact]
+        public void PerFrame_BuiltStandIn_HiddenByOwnMapVessel_ReshownAfterTheDelay()
+        {
+            CommitOrbitingTip();
+            ParsekFlight flight = Flight(new VesselGhoster());
+            flight.SpawnHost.FilterAndGhostChains(
+                Feed(), UndockUT + 2.0, out Dictionary<uint, GhostChain> active, out int _);
+            flight.activeGhostChains = active;
+            Assert.Single(created);
+            Assert.Equal(1, flight.SpawnHost.BuiltChainMapStandInCount);
+
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 3.0, 10.0);
+            Assert.Empty(removed);
+
+            mapVesselRecordingIds.Add(TipId);
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 4.0, 11.0);
+            Assert.Equal(new List<uint> { Lander }, removed);
+            Assert.Equal(0, flight.SpawnHost.BuiltChainMapStandInCount);
+            Assert.Equal(1, flight.SpawnHost.DeferredChainMapStandInCount);
+            Assert.Contains(logLines, l => l.Contains("[Ghoster]")
+                && l.Contains("Chain map stand-in hidden: chain=2747893727")
+                && l.Contains("rec=" + TipId + " by=map-vessel"));
+
+            // Still shown: nothing happens.
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 5.0, 12.0);
+            Assert.Single(created);
+            Assert.Single(removed);
+
+            // The map vessel goes for one frame and comes back: no blink.
+            mapVesselRecordingIds.Clear();
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 5.1, 12.1);
+            mapVesselRecordingIds.Add(TipId);
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 5.2, 12.2);
+            mapVesselRecordingIds.Clear();
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 5.3, 12.3);
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 5.4, 12.6);
+            Assert.Single(created);
+
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 5.5, 12.81);
+            Assert.Equal(2, created.Count);
+            Assert.Equal(1, flight.SpawnHost.BuiltChainMapStandInCount);
+            Assert.Equal(0, flight.SpawnHost.DeferredChainMapStandInCount);
+            Assert.Contains(logLines, l => l.Contains("Chain map stand-in due: chain=2747893727")
+                && l.Contains("no recording of the vessel shows it now"));
+        }
+
+        // The mirror at the birth: a stand-in waiting for its vessel is held, never built, while
+        // the vessel's own recording plays, and comes once that recording ended (a gap before the
+        // tip) after the delay.
+        [Fact]
+        public void PerFrame_DeferredStandIn_HeldWhileOwnRecordingPlays_BuiltInTheGapAfterIt()
+        {
+            CommitOrbitingTip();
+            RecordingStore.AddCommittedInternal(OwnRecording("lander-early", UndockUT, UndockUT + 4.0));
+            ParsekFlight flight = Flight(new VesselGhoster());
+            flight.SpawnHost.FilterAndGhostChains(
+                Feed(), VisitStartUT, out Dictionary<uint, GhostChain> active, out int _);
+            flight.activeGhostChains = active;
+
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 1.0, 1.0);
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 2.0, 2.0);
+            Assert.Empty(created);
+            Assert.Single(logLines.FindAll(l => l.Contains("Chain map stand-in held: chain=2747893727")
+                && l.Contains("rec=lander-early by=playback")));
+
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 4.0, 3.0);
+            Assert.Empty(created);
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 5.0, 3.6);
+            Assert.Equal(new List<string> { Lander + "|" + TipId }, created);
+        }
+
+        // A Re-Fly suppressed or superseded recording is out of the effective set: the stand-in
+        // is not held for it.
+        [Fact]
+        public void PerFrame_OwnRecordingWithPlaybackOff_DoesNotHoldTheStandIn()
+        {
+            CommitOrbitingTip();
+            Recording off = OwnRecording("lander-off", UndockUT, UndockUT + 4.0);
+            off.PlaybackEnabled = false;
+            RecordingStore.AddCommittedInternal(off);
+            ParsekFlight flight = Flight(new VesselGhoster());
+            flight.SpawnHost.FilterAndGhostChains(
+                Feed(), VisitStartUT, out Dictionary<uint, GhostChain> active, out int _);
+            flight.activeGhostChains = active;
+
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 1.0, 1.0);
+
+            Assert.Single(created);
+            Assert.DoesNotContain(logLines, l => l.Contains("Chain map stand-in held"));
         }
 
         // The wiring: the per-frame playback asks for due stand-ins every frame.
@@ -530,7 +698,7 @@ namespace Parsek.Tests
             int next = src.IndexOf("host.policy.RunSpawnDeathChecks();", at, StringComparison.Ordinal);
             Assert.True(next > at, "RunSpawnDeathChecks not found after UpdateTimelinePlaybackViaEngine");
             string body = src.Substring(at, next - at);
-            Assert.Contains("host.SpawnHost.CreateDueChainMapStandIns(currentUT);", body);
+            Assert.Contains("host.SpawnHost.CreateDueChainMapStandIns(currentUT, Time.realtimeSinceStartup);", body);
         }
     }
 }
