@@ -2273,6 +2273,13 @@ namespace Parsek
         /// watched overlap copy, else the slot's primary), or null: the far watch resolves the ghost
         /// through it so the positioner applies the same loop turn-back the engine draws with.
         /// </summary>
+        /// <summary>
+        /// The trajectory the engine plays for <paramref name="index"/> (a re-aim loop member's
+        /// window transfer), so the far watch resolves the ghost where it is drawn.
+        /// </summary>
+        internal IPlaybackTrajectory PlaybackTrajectoryForFarWatch(int index, Recording rec)
+            => PlaybackHost.PlaybackTrajectoryFor(index, rec);
+
         internal GhostPlaybackState WatchedGhostStateForFarWatch(int index)
         {
             GhostPlaybackState state = FindWatchedOverlapCopyForFarWatch(index);

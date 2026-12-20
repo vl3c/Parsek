@@ -159,12 +159,59 @@ namespace Parsek.Tests
         {
             string sourceDir = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek"));
-            string text = ParsekFlightGhostPositionerSourceFiles.ReadAll(sourceDir);
+            string text = StripLineComments(ParsekFlightGhostPositionerSourceFiles.ReadAll(sourceDir));
             Assert.Equal(1, Regex.Matches(text, @"new Orbit\(").Count);
             Assert.Equal(1, Regex.Matches(text, @"host\.orbitCache\[[^\]]+\]\s*=").Count);
             Assert.Equal(1, Regex.Matches(text, @"host\.orbitCacheSources\[[^\]]+\]\s*=").Count);
             Assert.Contains("OrbitCacheElements.IsCurrent(host.orbitCacheSources, cacheKey, segment)", text);
             Assert.Contains("host.orbitCacheSources?.Clear();", text);
+        }
+
+        // A resolve-only reader shares the engine's orbit cache key, so it must resolve the
+        // trajectory the engine plays (a re-aim member's window transfer), never the raw
+        // committed recording: with the cache now checked per source segment, the two would
+        // otherwise rebuild each other's conic every tick and the far watch drone would follow
+        // the recorded transfer, millions of km from the drawn ghost.
+        [Fact]
+        public void SelectPlaybackTrajectory_PrefersTheEnginesEntryForTheSameRecording()
+        {
+            var rec = new Recording { RecordingId = "rec-400" };
+            var reaimed = new Recording { RecordingId = "rec-400" };
+            var other = new Recording { RecordingId = "rec-401" };
+            Assert.Same(reaimed, ParsekFlightPlaybackHost.SelectPlaybackTrajectory(reaimed, rec));
+            Assert.Same(rec, ParsekFlightPlaybackHost.SelectPlaybackTrajectory(other, rec));
+            Assert.Same(rec, ParsekFlightPlaybackHost.SelectPlaybackTrajectory(null, rec));
+            Assert.Same(reaimed, ParsekFlightPlaybackHost.SelectPlaybackTrajectory(reaimed, null));
+        }
+
+        [Theory]
+        [InlineData("Controllers/FarWatchController.Gaps.cs", 3)]
+        [InlineData("Controllers/ParsekFlightPlaybackHost.cs", 1)]
+        public void ResolveOnlyReaders_ResolveTheEnginesTrajectory(string file, int expectedCalls)
+        {
+            string path = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", file));
+            string text = StripLineComments(File.ReadAllText(path));
+            MatchCollection calls = Regex.Matches(text, @"Positioner\.TryResolvePlaybackWorldPosition\(([^;]*)\)");
+            Assert.Equal(expectedCalls, calls.Count);
+            foreach (Match call in calls)
+            {
+                string[] args = call.Groups[1].Value.Split(new[] { ',' }, 3);
+                Assert.True(args.Length == 3 && args[1].Contains("PlaybackTrajectoryFor"),
+                    file + ": " + call.Value);
+            }
+        }
+
+        private static string StripLineComments(string source)
+        {
+            var lines = source.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                int c = lines[i].IndexOf("//", StringComparison.Ordinal);
+                if (c >= 0)
+                    lines[i] = lines[i].Substring(0, c);
+            }
+            return string.Join("\n", lines);
         }
     }
 }

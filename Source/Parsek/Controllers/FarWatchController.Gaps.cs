@@ -441,7 +441,7 @@ namespace Parsek
                     // The watched copy's state carries the engine's loop turn-back stamp: without
                     // it a looping ghost's body-fixed stretch on an orbit-only body resolves
                     // unturned, a body rotation away from where the engine draws it (FW-5).
-                    if (host.Positioner.TryResolvePlaybackWorldPosition(index, rec, host.WatchedGhostStateForFarWatch(index), playbackUT, out world))
+                    if (host.Positioner.TryResolvePlaybackWorldPosition(index, host.PlaybackTrajectoryForFarWatch(index, rec), host.WatchedGhostStateForFarWatch(index), playbackUT, out world))
                         return true;
                     HoldUnwrittenFollow("no-position", index);
                     return false;
@@ -801,7 +801,7 @@ namespace Parsek
             if (!resolved)
             {
                 source = "trajectory";
-                resolved = host.Positioner.TryResolvePlaybackWorldPosition(index, rec, null, endUT, out ghost);
+                resolved = host.Positioner.TryResolvePlaybackWorldPosition(index, host.PlaybackTrajectoryForFarWatch(index, rec), null, endUT, out ghost);
             }
             CelestialBody body = null;
             if (resolved)
@@ -925,7 +925,7 @@ namespace Parsek
             bool betweenLaunches = host.IsMissionBetweenLaunchesForFarWatch(root, rec, ut);
             bool flying = FarWatchGapDecisions.IsCopyFlying(loopUT, rec.StartUT, rec.EndUT, betweenLaunches);
             Vector3d world = Vector3d.zero;
-            bool resolved = flying && host.Positioner.TryResolvePlaybackWorldPosition(root, rec, null, loopUT, out world);
+            bool resolved = flying && host.Positioner.TryResolvePlaybackWorldPosition(root, host.PlaybackTrajectoryForFarWatch(root, rec), null, loopUT, out world);
             CelestialBody body = resolved ? FlightGlobals.getMainBody(world) : null;
             bool onShipBody = ship != null && body != null && ship.mainBody == body;
             double dist = resolved && ship != null ? (world - ship.GetWorldPos3D()).magnitude : double.NaN;

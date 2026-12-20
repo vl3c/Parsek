@@ -59,7 +59,7 @@ namespace Parsek.Tests
                 "private bool TryResolveFollowTarget(");
             Assert.DoesNotContain("TryResolvePlaybackWorldPosition(index, rec, null,", resolve);
             Assert.Contains(
-                "host.Positioner.TryResolvePlaybackWorldPosition(index, rec, host.WatchedGhostStateForFarWatch(index), playbackUT, out world)",
+                "host.Positioner.TryResolvePlaybackWorldPosition(index, host.PlaybackTrajectoryForFarWatch(index, rec), host.WatchedGhostStateForFarWatch(index), playbackUT, out world)",
                 resolve);
 
             // The state is the one whose clock the follow's playbackUT came from.
