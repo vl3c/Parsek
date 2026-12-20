@@ -17,7 +17,8 @@ vessel-less stock template the derived fixtures start from) with a ParsekScenari
 holding only the selected tree, its MISSION row and the supersede rows / folders that
 name it, plus the tree's `.prec` / `_vessel.craft` / `_ghost.craft` sidecars. Nothing
 else of the source save is read beyond `persistent.sfs` and those sidecars:
-`Parsek/GameState/`, rewind points, quicksaves, logs and `.txt` mirrors stay on the PC.
+`Parsek/GameState/`, rewind points, quicksaves and logs stay on the PC. Each `.prec`
+carries its `.prec.txt` readable mirror, with the same mappings applied.
 
 Every refusal, and every edit the copy makes, is documented in `harness/lib/
 stocklandingcopy.py`. In short it refuses non-stock parts with no `--map-part OLD=NEW`,

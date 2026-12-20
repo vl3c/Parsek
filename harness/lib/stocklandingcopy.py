@@ -31,7 +31,12 @@ WHAT IT REFUSES (``CopyRefused``, every reason listed at once, nothing written):
     part (bare or as ``part=<name> pid=<n>``), a recording id of the tree, a roster
     crew name, the ``unknown`` placeholder or a stock flag URL, or it is one of the
     operator's ``keep_strings``, or the copy is refused naming it;
-  - a template that already carries a vessel.
+  - a template that already carries a vessel;
+  - a `.prec` with no readable `.prec.txt` mirror beside it (for a `.prec` the save
+    names from `_versions/`, the retained `_versions/<id>.<hash>.prec.txt`), a mirror
+    whose `recordingId` or `sidecarEpoch` is not the recording's, or a mirror value
+    that is neither a number, a bool, a recording id of the tree nor a string the `.prec`
+    rule above accepts (``classify_mirror_value``).
 
 WHAT IT CHANGES, and nothing else:
 
@@ -45,8 +50,9 @@ WHAT IT CHANGES, and nothing else:
     `build_stock_landing_copy.py --print-stock-modules <Assembly-CSharp.dll>` prints
     the derivation and its difference from these lists);
   - every value equal to a ``part_map`` / ``crew_map`` key is rewritten to its value,
-    in the tree, the snapshots and the `.prec` string table (``part=<name> pid=<n>``
-    segment details too);
+    in the tree, the snapshots, the `.prec` string table (``part=<name> pid=<n>``
+    segment details too) and the `.prec.txt` readable mirror (``map_mirror``: the
+    value of each `key = value` line, every other byte the source's);
   - `rewindSave = parsek_rw_*` values and BRANCH_POINT `rewindPointId` values are
     cleared (the save files they name are not carried, the harvester's rule);
   - a re-encoded sidecar's `precHash` / `vesselHash` / `ghostHash` is set to its new
@@ -62,7 +68,9 @@ deflate) and PSK0 trajectories (`TrajectorySidecarBinary` layout 1: the string t
 right after the header flags byte, uncompressed; `TrajectorySidecarV2` layout 2: the
 same table at the start of a raw-deflate body, CRC-32 over the flags byte and the body).
 Only the string table of a `.prec` is rewritten; every later byte is the source's, so
-indexes into the table keep their meaning.
+indexes into the table keep their meaning. The `.prec.txt` mirror (the readable copy of
+the trajectory Parsek writes beside it, which the committed-fixture mirror gate and the
+C# fixture sweeps read) is carried for every `.prec`, line endings and all.
 
 BYTE STABILITY. Pure over its inputs; sidecars are emitted in sorted order and every
 re-encode uses zlib level 9 raw deflate, so the same inputs on the same zlib give the
@@ -566,6 +574,82 @@ def classify_prec_string(s: str, stock_parts: frozenset, tree_ids: Set[str],
     return None
 
 
+_MIRROR_SUFFIX = ".prec.txt"
+_MIRROR_BOOLS = frozenset(("True", "False"))
+_NUMBER_RE = re.compile(r"^[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[Ee][-+]?[0-9]+)?$")
+_MIRROR_RECORDING_KEYS = frozenset(("recordingId", "anchorRecordingId"))
+
+
+def _mirror_lines(text: str) -> List[Tuple[str, Optional[Tuple[str, str, str, str]]]]:
+    """(raw line with its ending, (indent, key, value, ending) or None) per line."""
+    out = []
+    for raw in text.splitlines(True):
+        body = raw.rstrip("\r\n")
+        ending = raw[len(body):]
+        stripped = body.lstrip()
+        if " = " in stripped:
+            key, value = stripped.split(" = ", 1)
+            out.append((raw, (body[:len(body) - len(stripped)], key, value, ending)))
+        else:
+            out.append((raw, None))
+    return out
+
+
+def mirror_values(text: str) -> List[Tuple[str, str]]:
+    """Every `key = value` pair of a `.prec.txt` mirror, in file order."""
+    return [(kv[1], kv[2]) for _raw, kv in _mirror_lines(text) if kv is not None]
+
+
+def classify_mirror_value(key: str, value: str, stock_parts: frozenset, tree_ids: Set[str],
+                          roster: Set[str], keep_strings: frozenset) -> Optional[str]:
+    """The class of one `.prec.txt` mirror value, or None when it is unclassified."""
+    if _NUMBER_RE.match(value) or value in ("NaN", "Infinity", "-Infinity"):
+        return "number"
+    if value in _MIRROR_BOOLS:
+        return "bool"
+    if key in _MIRROR_RECORDING_KEYS:
+        return "recording" if value in tree_ids else None
+    return classify_prec_string(value, stock_parts, tree_ids, roster, keep_strings)
+
+
+def map_mirror(text: str, value_map: Dict[str, str], part_map: Dict[str, str]) -> str:
+    """The mirror with every mapped value rewritten; every other byte kept."""
+    out = []
+    for raw, kv in _mirror_lines(text):
+        if kv is None:
+            out.append(raw)
+            continue
+        indent, key, value, ending = kv
+        new = _map_prec_string(value, value_map, part_map)
+        out.append(raw if new == value else "%s%s = %s%s" % (indent, key, new, ending))
+    return "".join(out)
+
+
+def check_mirror(text: str, what: str, rid: str, epoch: Optional[str],
+                 stock_parts: frozenset, tree_ids: Set[str], roster: Set[str],
+                 keep_strings: frozenset, mapped_away: Iterable[str] = ()) -> List[str]:
+    """Problems of one (mapped) mirror: its id and epoch, and every value classified."""
+    problems: List[str] = []
+    pairs = mirror_values(text)
+    ids = [v for k, v in pairs if k == "recordingId"]
+    if ids != [rid]:
+        problems.append("%s: recordingId %s is not %s" % (what, ids or "missing", rid))
+    epochs = [v for k, v in pairs if k == "sidecarEpoch"]
+    if epoch is not None and epochs and epochs[0] != epoch:
+        problems.append("%s: sidecarEpoch %s, the save names %s" % (what, epochs[0], epoch))
+    gone = set(mapped_away)
+    bad: Set[str] = set()
+    for k, v in pairs:
+        m = _PART_DETAIL_RE.match(v)
+        if v in gone or (m and m.group(1) in gone):
+            problems.append("%s: mapped name %r is still there (%s)" % (what, v, k))
+        elif classify_mirror_value(k, v, stock_parts, tree_ids, roster, keep_strings) is None:
+            bad.add("%s = %s" % (k, v))
+    if bad:
+        problems.append("%s: unclassified value(s): %s" % (what, ", ".join(sorted(bad))))
+    return problems
+
+
 def _map_value(v: str, value_map: Dict[str, str]) -> str:
     return value_map.get(v, v)
 
@@ -811,6 +895,29 @@ def build_copy(source_sfs: str, read_sidecar: Callable[[str], Optional[bytes]],
                                             opts.keep_strings) is None:
                         findings.prec_strings.add((rid, orig))
                 out = encode_prec(prec, strings)
+                # The mirror of the bytes the save names: the head's, or the retained
+                # `_versions/<id>.<hash>.prec.txt` when the `.prec` came from there (the
+                # head mirror describes another epoch of the trajectory).
+                mname = rid + _MIRROR_SUFFIX
+                source_mname = mname
+                if read_sidecar(rid + suffix) != data:
+                    source_mname = "_versions/%s.%s%s" % (rid, named, _MIRROR_SUFFIX)
+                mirror = read_sidecar(source_mname)
+                if mirror is None:
+                    findings.other.append("%s is missing (the readable mirror of %s)"
+                                          % (source_mname, what))
+                else:
+                    try:
+                        mtext = mirror.decode("utf-8")
+                    except UnicodeDecodeError:
+                        findings.other.append("%s is not UTF-8" % mname)
+                    else:
+                        mapped = map_mirror(mtext, value_map, opts.part_map)
+                        findings.other.extend(check_mirror(
+                            mapped, source_mname, rid, rec.value("sidecarEpoch"), opts.stock_parts,
+                            tree_ids, roster, opts.keep_strings, value_map.keys()))
+                        files["Parsek/Recordings/" + mname] = (
+                            mirror if mapped == mtext else mapped.encode("utf-8"))
             else:
                 header, text = decode_snapshot(data, what)
                 new_text = _edit_snapshot(text, what, value_map, opts, roster, findings)
@@ -1010,6 +1117,19 @@ def verify_copy(files: Dict[str, bytes], stock_parts: frozenset,
                 for s in prec.strings:
                     if classify_prec_string(s, stock_parts, tree_ids, roster, keep_strings) is None:
                         problems.append("%s: unclassified string %r" % (name, s))
+                mname = name[:-len(suffix)] + _MIRROR_SUFFIX
+                mirror = files.get(mname)
+                if mirror is None:
+                    problems.append(mname + " missing")
+                    continue
+                expected.add(mname)
+                try:
+                    mtext = mirror.decode("utf-8")
+                except UnicodeDecodeError:
+                    problems.append(mname + " is not UTF-8")
+                    continue
+                problems.extend(check_mirror(mtext, mname, rid, rec.value("sidecarEpoch"),
+                                             stock_parts, tree_ids, roster, keep_strings))
                 continue
             try:
                 _header, text = decode_snapshot(data, name)

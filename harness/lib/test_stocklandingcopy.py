@@ -59,7 +59,7 @@ def _recordings(name):
     out = {}
     for dirpath, _d, files in os.walk(root):
         for f in files:
-            if f.endswith(".txt") or f.endswith(".pann"):
+            if (f.endswith(".txt") and not f.endswith(".prec.txt")) or f.endswith(".pann"):
                 continue
             full = os.path.join(dirpath, f)
             out[os.path.relpath(full, root).replace(os.sep, "/")] = _read(full)
@@ -105,7 +105,36 @@ def synthetic_source():
     lines[at:at] = graft
     side = _recordings(MUN)
     side.update(_recordings(FW))
+    _add_versioned_mirrors(side)
     return "\n".join(lines), side
+
+
+def _add_versioned_mirrors(side):
+    """The committed mun fixture keeps a retained `_versions/<id>.<hash>.prec` that its
+    committed tree names, but only the head `.prec.txt` mirror. A real save keeps the
+    mirror the named bytes had; the synthetic source stands one in: the head mirror
+    with that version's `sidecarEpoch` (read from the version's own header)."""
+    for name in sorted(side):
+        m = re.match(r"_versions/([0-9a-f]{32})\.([0-9a-f]{16})\.prec$", name)
+        head_mirror = m and side.get(m.group(1) + ".prec.txt")
+        if not head_mirror:
+            continue
+        epoch = re.search(rb"sidecarEpoch = (\d+)", head_mirror)
+        version_epoch = _prec_epoch(side[name])
+        text = head_mirror
+        if epoch and version_epoch is not None:
+            text = (head_mirror[:epoch.start(1)] + str(version_epoch).encode()
+                    + head_mirror[epoch.end(1):])
+        side[name + ".txt"] = text
+
+
+def _prec_epoch(data):
+    """The sidecarEpoch a PSK0 `.prec` header carries, or None (header: magic, int32
+    layout, int32 schema generation, int32 epoch, in both layouts)."""
+    import struct
+    if len(data) < 16 or data[:4] != b"PSK0":
+        return None
+    return struct.unpack_from("<i", data, 12)[0]
 
 
 def _template():
@@ -167,7 +196,10 @@ def _repoint(side, lines, k, name, data):
         rid, _old_hash, suffix = re.match(r"_versions/([^.]+)\.([0-9a-f]{16})(\S+)$",
                                           name).groups()
         del side[name]
+        mirror = side.pop(name + ".txt", None) if suffix == ".prec" else None
         name = "_versions/%s.%s%s" % (rid, slc.sidecar_content_hash(data), suffix)
+        if mirror is not None:
+            side[name + ".txt"] = mirror
     side[name] = data
     lines[k] = lines[k].split(" = ", 1)[0] + " = " + slc.sidecar_content_hash(data)
     return "\n".join(lines)
@@ -470,6 +502,107 @@ class StringAndCrewTests(unittest.TestCase):
         self.assertEqual("kept", c("plaque"))
         self.assertEqual("placeholder", c("unknown"))
         self.assertIsNone(c("Kopernicus Planet"))
+
+
+class MirrorTests(unittest.TestCase):
+    """The `.prec.txt` readable mirror travels with every `.prec`, mapped like it."""
+
+    def setUp(self):
+        self.sfs, self.side = synthetic_source()
+        res = build(self.sfs, self.side)
+        # A recording whose committed `.prec` is the head file, so its mirror is the
+        # head mirror (a `_versions/` one is covered by its own cell).
+        self.rid = next(r for r in res.recording_ids
+                        if _named_source(self.side, self.sfs, r, "precHash", ".prec")[2]
+                        == r + ".prec")
+        self.mirror = self.rid + ".prec.txt"
+
+    def _with_mirror(self, data):
+        side = dict(self.side)
+        side[self.mirror] = data
+        return side
+
+    def test_every_prec_carries_its_mirror_byte_for_byte(self):
+        res = build(self.sfs, self.side)
+        precs = [f for f in res.files if f.endswith(".prec")]
+        self.assertTrue(precs)
+        for f in precs:
+            self.assertIn(f + ".txt", res.files, f)
+        self.assertEqual(self.side[self.mirror],
+                         res.files["Parsek/Recordings/" + self.mirror])
+        self.assertEqual([], slc.verify_copy(res.files, STOCK_PARTS))
+
+    def test_a_versions_prec_carries_the_versions_mirror(self):
+        res = build(self.sfs, self.side)
+        versioned = sorted(k for k in self.side
+                           if k.startswith("_versions/") and k.endswith(".prec.txt"))
+        self.assertTrue(versioned, "the synthetic source names no _versions .prec")
+        for k in versioned:
+            rid = k.split("/", 1)[1].split(".", 1)[0]
+            if rid in res.recording_ids and _named_source(
+                    self.side, self.sfs, rid, "precHash", ".prec")[2] == k[:-len(".txt")]:
+                self.assertEqual(self.side[k], res.files["Parsek/Recordings/%s.prec.txt" % rid])
+                break
+        else:
+            self.fail("no committed recording names a _versions .prec")
+        side = dict(self.side)
+        for k in versioned:
+            del side[k]
+        with self.assertRaises(slc.CopyRefused) as cm:
+            build(self.sfs, side)
+        self.assertIn("is missing (the readable mirror of", str(cm.exception))
+
+    def test_the_mapping_reaches_the_mirror_and_keeps_its_line_endings(self):
+        crlf = self.side[self.mirror].replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+        part = re.search(rb"\tpart = (\S+)\r\n", crlf)
+        self.assertIsNotNone(part, "the chosen mirror has no part event")
+        stock = part.group(1).decode()
+        modded = crlf.replace(b"part = " + part.group(1) + b"\r\n",
+                              b"part = restock-test-part\r\n")
+        with self.assertRaises(slc.CopyRefused) as cm:
+            build(self.sfs, self._with_mirror(modded))
+        self.assertIn("part = restock-test-part", str(cm.exception))
+        res = build(self.sfs, self._with_mirror(modded),
+                    part_map={"restock-test-part": stock})
+        out = res.files["Parsek/Recordings/" + self.mirror]
+        self.assertEqual(crlf, out)
+        self.assertNotIn(b"restock-test-part", out)
+        again = build(self.sfs, self._with_mirror(modded),
+                      part_map={"restock-test-part": stock})
+        self.assertEqual(res.files, again.files)
+
+    def test_a_mirror_of_another_recording_is_refused(self):
+        other = b"recordingId = " + b"0" * 32
+        bad = re.sub(rb"recordingId = [0-9a-f]{32}", other, self.side[self.mirror], 1)
+        with self.assertRaises(slc.CopyRefused) as cm:
+            build(self.sfs, self._with_mirror(bad))
+        self.assertIn("%s: recordingId" % self.mirror, str(cm.exception))
+
+    def test_a_mirror_of_another_epoch_is_refused(self):
+        bad = re.sub(rb"sidecarEpoch = \d+", b"sidecarEpoch = 999", self.side[self.mirror], 1)
+        with self.assertRaises(slc.CopyRefused) as cm:
+            build(self.sfs, self._with_mirror(bad))
+        self.assertIn("sidecarEpoch 999", str(cm.exception))
+
+    def test_a_missing_mirror_is_refused(self):
+        side = dict(self.side)
+        del side[self.mirror]
+        with self.assertRaises(slc.CopyRefused) as cm:
+            build(self.sfs, side)
+        self.assertIn("%s is missing" % self.mirror, str(cm.exception))
+
+    def test_check_reds_on_a_missing_or_foreign_mirror(self):
+        res = build(self.sfs, self.side)
+        key = "Parsek/Recordings/" + self.mirror
+        files = dict(res.files)
+        del files[key]
+        self.assertIn(key + " missing", slc.verify_copy(files, STOCK_PARTS))
+        files[key] = re.sub(rb"recordingId = [0-9a-f]{32}", b"recordingId = " + b"0" * 32,
+                            res.files[key], 1)
+        self.assertTrue(any("recordingId" in p for p in slc.verify_copy(files, STOCK_PARTS)))
+        files[key] = res.files[key] + b"part = restock-test-part\r\n"
+        self.assertTrue(any("unclassified value" in p
+                            for p in slc.verify_copy(files, STOCK_PARTS)))
 
 
 class ByteStabilityTests(unittest.TestCase):
