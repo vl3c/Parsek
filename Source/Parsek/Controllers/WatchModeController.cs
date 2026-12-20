@@ -3773,6 +3773,7 @@ namespace Parsek
                 $" pivotPos=({gs.cameraPivot.position.x:F1},{gs.cameraPivot.position.y:F1},{gs.cameraPivot.position.z:F1})" +
                 $" camDist={FlightCamera.fetch.Distance:F1}" +
                 $" watchStartTime={watchStartTime.ToString("F2", CultureInfo.InvariantCulture)}");
+            GhostAudioCensus.Request("watch-transfer:'" + newName + "'", null);
             LogWatchFocusStateChanged(gs, force: true, context: "transfer");
             return true;
         }

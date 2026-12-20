@@ -571,6 +571,13 @@ LastClockSetPreJumpUT = "scene: the clock before the last jump; stamped and clea
 LastClockSetUT = "scene: the clock the last jump left; stamped and cleared with LastClockSetFrame"
 
 [[type]]
+name = "Parsek.GhostAudioCensus"
+default = "scene"
+reason = "the running audio census sequence and its per-scene count, dropped by ResetForScene from ParsekFlight.Start"
+[type.fields]
+sequenceId = "process: a counter naming each census sequence in the log"
+
+[[type]]
 name = "Parsek.MapMarkerRenderer"
 default = "scene"
 reason = "marker textures and icon tables, dropped by ResetForSceneChange"

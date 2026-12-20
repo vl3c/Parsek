@@ -1336,6 +1336,7 @@ namespace Parsek
 
         void Start()
         {
+            GhostAudioCensus.ResetForScene();
             // S9 game-mode gate: in a mission / scenario game the flight controller never
             // becomes Instance, subscribes nothing, builds no UI or toolbar button, and
             // removes itself, so no recorder, auto-record trigger, ghost or map presence runs.
@@ -1495,6 +1496,8 @@ namespace Parsek
             farWatch?.Update();
             // The watch warp cap: a rate above it goes down while a ghost is watched.
             watchWarpCap?.Tick();
+            // The audio census's due sample after a near ghost build (todo REWATCH-EVA-BLEEP).
+            GhostAudioCensus.Tick();
 
             // Frame F+1 of a Real Spawn Control placement jump: FixedUpdate has run since the
             // clock set, so body rotation and Zup are the new clock's.
