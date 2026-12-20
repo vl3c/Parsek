@@ -21,6 +21,49 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## MAP-FORWARD-ONESIDED-LEG-ROTATED: the map line drawn ahead of a returning ghost bent and missed the end of its incoming orbit [FILED 2026-12-20, found in the owner's second Steam rewatch of the Duna 4 mission (save "Parsek C1", build main 38276a8473); analysis `logs/2026-12-20_1439_steam-duna-rewatch2/analysis/map-lines.md` on the owner's PC; map, rewatch, medium]
+
+- What the owner saw: on the Kerbin approach, the curve that should join the incoming hyperbola to the landing trajectory did not meet the end of the hyperbola and had a strong bend.
+- Cause: the descent leg of recording 966ee34d (leg 9, UT 149655010.1 to 149655294.1) has an orbit before it and none after it, so the anchor skips it (`Anchor leg SKIPPED (one-sided)`, `Anchoring.cs` 90-108, 391). The map-group forward pass then draws it body-fixed with Kerbin's CURRENT rotation (`GhostTrajectoryPolylineRenderer.cs` 3721-3775, `requireConicAnchor=false` at 3752). Its start is therefore turned by omega * (149655009.9 - now) from where the hyperbola ends. The bend is the hermite seam bridge (`TryDrawSeamBridge`, 3095-3230) spanning that offset: 10 to 26 deg, gaps of 52 to 552 km. Where the bridge is refused (overshoot, 91 deg) the line simply breaks. The gap closes only when the ghost reaches the leg. The sidecar seam itself has no gap. The same defect drew 5c97110b's last Duna leg 52 to 101 deg off its orbit while the game was paused in Duna orbit.
+- Fix: rotate a one-sided forward leg, and the legs after it in its group, by omega * (seamUT - liveUT), the seam's inertial basis. The two-sided case already does this through `BodyFixedLongitudeAtUT`. Update `docs/dev/design-map-lines-by-section.md` 3.6 to match.
+- Proof: an xUnit test on the rotation helper (the drawn seam gap is 0 at any head UT), a forward-pass source gate, and a map-dwell or rewatch lane asserting no one-sided `Seam bridge drawn` over about 1 km, plus a `.map.json` dump.
+
+---
+
+## GHOSTMAP-CHECKPOINT-STATEVECTOR-WARN-FLOOD: a refused state-vector update logs a Warn every frame [FILED 2026-12-20 with MAP-FORWARD-ONESIDED-LEG-ROTATED; logging, low]
+
+- The second Duna rewatch logged 2585 `update-state-vector-skip ... state-vector-from-orbital-checkpoint` Warns on 966ee34d (KSP.log lines 89312 to 107135). The refusal is by design (`GhostMapPresence.StateVectors.cs` 1024-1052); only the level and rate are wrong. Fix: rate-limit it with the reason in the key, at Info or Verbose.
+
+---
+
+## CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN: a rewatch showed the map stand-in of a vessel that did not exist yet at that time [FILED 2026-12-20, found in the owner's second Steam rewatch of the Duna 4 mission; analysis `logs/2026-12-20_1439_steam-duna-rewatch2/analysis/future-lander-and-bleep.md` section 1 on the owner's PC; rewatch, rewind, map, medium]
+
+- What the owner saw: the Duna lander, left in Duna orbit after the mission, appeared in the rewatch from its start, at a time when it did not exist.
+- What it was: not the real vessel. The real one was correctly kept out of the restored world (`copied=0`) and spawned only after the jump past the undock. It was the map stand-in `Ghost: Duna 4 - CL Test 1 Lander` (ghostPid 2776963895), drawn on the lander's final Duna orbit from the first second of the visit (`orbitSource=endpoint-terminal-orbit`). The mission debris got the same stand-in.
+- Cause: `ParsekFlightSpawnHost.FilterAndGhostChains` (about lines 179 and 199-205) creates a chain's map stand-in whenever the clock is before the chain's spawn time. It never checks that the vessel exists yet (`GhostStartUT`), or that a claimed vessel is in the scene; the next log line even says "not loaded in scene". This affects every plain Rewind to a time before an in-mission undock, not only rewatches.
+- Fix: create the stand-in only when a claimed vessel is in the scene or the clock has reached `GhostStartUT`; otherwise skip it and log the skip. Leave `ShouldGhostChainAtUT` alone, because two other callers rely on it.
+- Proof: an xUnit test on the skip decision, and a rewatch lane on a fixture whose mission undocks a vessel, asserting no stand-in before the undock UT.
+
+---
+
+## REWATCH-EVA-BLEEP: a short bleep plays at every EVA exit and boarding in a rewatch [FILED 2026-12-20, found in the owner's second Steam rewatch of the Duna 4 mission; analysis `logs/2026-12-20_1439_steam-duna-rewatch2/analysis/future-lander-and-bleep.md` section 2 on the owner's PC; SOURCE NOT FOUND; ghosts, audio, low]
+
+- At every EVA exit and boarding, Parsek rebuilds the vessel ghost. It moves 4 engine sound sources onto the camera, which go silent about 50 ms later once the ghost is found to be in vacuum. It also deletes and rebuilds the map stand-in, refocuses the map camera and changes kerbal reservations. No `Engine audio started` line, screen message or explosion sound appears.
+- Lonapse 1.1.0 (radio chatter, on the Steam install) is very likely not the source: it logs `Sound effect:` for every effect and none appears; it was gated off by the crewless camera drone; and Parsek fires no EVA or board game event. Decompile: `logs/decompile/lonapse-2026-12-20/`.
+- Leading guess, unproven: a sound source inside an engine or RCS effect copy, or a temporary model copy, that the ghost rebuild instantiates without muting (`RcsFx.cs` 311, `EngineFxBuilder.cs` 461 / 500 / 777 / 1172, AnimationSampling, AnimationRestState, NozzleGlow, HeatAndReentryFx). The transient-effect, launch-dust and explosion copies are muted.
+- Next step: a one-shot census line listing every playing sound source in the scene at each watch handoff and 2-3 frames later. One more rewatch then names the sound. Then mute the copies and pin it with a source gate. Open questions for the owner: does it also happen at staging or undock, and is it a radio chirp or a click?
+
+---
+
+## PROFILE-EVA-ONE-ROW: the Mission Profile still shows three rows for one EVA on the surface [FILED 2026-12-20, found in the owner's second Steam rewatch of the Duna 4 mission (screenshot `logs/2026-12-20_1439_steam-duna-rewatch2/analysis/profile-eva-duplicate.png`); analysis `profile-eva-duplicate.md` beside it on the owner's PC; follows PR #3344; profile, UI, low]
+
+- What the owner saw: at T+7348:36:53, three rows: `EVA: Bob Kerman` (the event on the lander's line), `EVA: Bob Kerman` (Bob's line header, Duna) and `On the surface (EVA)` (Bob's only phase). The trace shows `quietParts=10 lonePhasesDropped=1 rows=117`.
+- Cause: R3 (`LoneGenericEvaPhase`, `MissionProfileBuilder` Rows.cs line 468) drops only a lone `ProfilePhaseKind.Eva` phase and keeps `EvaSurface` on purpose (`SurfaceEva_LonePhaseKept`). The event row repeating the header comes from R2, which was never approved (Appendix A.3, a separation). So even the space EVA still shows two `EVA: Bob Kerman` rows.
+- Proposed rule R4 (needs the owner's yes, design-mission-profile.md): (a) for person lines only, fold the EVA event and the kerbal header into one bold Line row (key `line:<kerbal>`, the header's cells, both hovers); separations keep two rows, so A.3 is unchanged. (b) Widen R3 to a lone `EvaSurface` phase, with the location in the Location cell and the hover. Keep `JetpackFlight` rows. Expected: `evaFolded=2 lonePhasesDropped=2 rows=114`.
+- Proof: `SurfaceEva_OneRowPerEva` replacing `SurfaceEva_LonePhaseKept`, updated `SpaceEva_LoneEva...` and `ShortEva_...` asserts, a fixture-wide `NoRowRepeatsItsParentAtTheSameInstant`, and the rewatch jump and current-row tests.
+
+---
+
 ## ~~GHOST-EVA-JETPACK-PUFFS-INVISIBLE~~: a ghost EVA kerbal using the jetpack in space showed no visible puffs [FILED and FIXED 2026-12-20, found in the owner's Steam play session of 2026-12-19 (rewatch of the Duna 4 mission, save 40; analysis `logs/steam-playtest-2026-12-19/2026-12-19_2214_steam-duna-save40-rewatch/analysis/profile-eva.md`, Issue B; owner approval of option A 2026-12-19), branch `ghost-jetpack-puffs` (1.0.6); xUnit `PartEventFidelityTests` (`EvaThrustDebounce_*`, `TheThrustMinimumRunIsTwoTenthsOfASecond`, `ATapOfExactlyTheMinimum_IsRecordedWhole_AtItsIdleFrame`, `TryUpdateEvaFlags_ReportsThrustStartEdge`, `ShouldEmitEvaJetpackPuffBurst_TruthTable`, `ShouldEmitEvaJetpackPuffBurst_SkipsAStartAtTheTrajectoryStart`, `ASeamHandoverDuringAHeldThrust_DoesNotPuffAgain`, `TheFrameVisualsSetFxSuppressionBeforeThePartEventWalk`, `TenStartStopPairsInOneWalk_PuffAtMostOnce`, `ACatchUpWalkOfOldBursts_NeverPuffs`, `EvaJetpackPlumeConstants_ArePinned`), in-game `PartEventFidelity.EvaJetpackPuffBurstShowsASameFrameBurst` (lane H37, not flown); ghosts, recording, low (visual only)]
 
 - What happened: the plume pipeline ran (`EVA jetpack plume emitting` on Bob's ghost, no Warn), but nothing showed. Two causes. (1) The recorder stamped `EvaJetpackThrustStarted` at the UT of the 8th consecutive thrusting frame (the debounce threshold shared with RCS), so every recorded burst lost its first ~0.16 s and the player's 0.2 to 0.3 s taps were recorded as 16 to 108 ms bursts (six in the 152 s EVA). (2) The ghost puff was 45 particles/s of 0.18 m, 0.35 s, alpha 0.45 x 0.55: a 0.1 s burst emitted about 5 faint dots, invisible at the 13.6 m watch distance, and at warp Started and Stopped were applied in the same frame, so Play() was followed by Stop before a single particle was emitted.
