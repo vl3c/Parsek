@@ -87,6 +87,27 @@ namespace Parsek
             return true;
         }
 
+        bool IStationApproachPositioner.TryBlendReanchoredStationApproach(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state,
+            in LoopStationApproachFrame frame, out StationApproachMeasure measure)
+        {
+            measure = NewStationApproachMeasure();
+            if (state == null || traj == null || !frame.IsReanchored)
+                return false;
+            // The run is recorded against another vessel, so the section decision does not apply:
+            // the plan's station decides, through the same identity rule.
+            LoopStationAnchorDecision decision = DecideStationIdentity(frame.StationPid, frame.StationGuid);
+            if (decision != LoopStationAnchorDecision.LiveAnchored)
+            {
+                measure.StationLive = false;
+                return true;
+            }
+            bool haveOffset = LoopStationAnchor.TryInterpolateRelativeOffset(
+                frame.ReanchoredFrames, frame.PositionUT, out Vector3d offset, out Quaternion relativeRot);
+            ApplyStationApproachBlendCore(index, traj, state, frame, haveOffset, offset, relativeRot, ref measure);
+            return true;
+        }
+
         bool IStationApproachPositioner.TryMeasureStation(
             uint stationPid, string stationGuid, GhostPlaybackState state, out StationApproachMeasure measure)
         {
@@ -203,12 +224,8 @@ namespace Parsek
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
             in LoopStationApproachFrame frame, TrackSection section, ref StationApproachMeasure measure)
         {
-            GameObject ghost = state.ghost;
-            if (ghost == null)
+            if (state.ghost == null)
                 return;
-            Vector3d bodyFixedPos = ghost.transform.position;
-            Quaternion bodyFixedRot = ghost.transform.rotation;
-
             // The recorded offset reads across the approach run, so a hand-over or final stretch
             // that spans the pieces of one split approach follows it without a step at a seam.
             bool haveOffset = LoopStationAnchor.TryInterpolateRunOffset(
@@ -216,6 +233,26 @@ namespace Parsek
                     out Vector3d offset, out Quaternion relativeRot)
                 || LoopStationAnchor.TryInterpolateRelativeOffset(
                     section.frames, frame.PositionUT, out offset, out relativeRot);
+            ApplyStationApproachBlendCore(index, traj, state, frame, haveOffset, offset, relativeRot, ref measure);
+        }
+
+        /// <summary>
+        /// Blends the ghost as already drawn (the body-fixed sample, or for a re-anchored plan the
+        /// ordinary draw against the vessel the run was recorded on) toward the live-anchored pose
+        /// of <paramref name="offset"/> / <paramref name="relativeRot"/> by the frame's weight, and
+        /// measures it against the live station.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ApplyStationApproachBlendCore(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state,
+            in LoopStationApproachFrame frame, bool haveOffset, Vector3d offset, Quaternion relativeRot,
+            ref StationApproachMeasure measure)
+        {
+            GameObject ghost = state.ghost;
+            if (ghost == null)
+                return;
+            Vector3d bodyFixedPos = ghost.transform.position;
+            Quaternion bodyFixedRot = ghost.transform.rotation;
             if (haveOffset)
             {
                 measure.HasRecordedOffset = true;

@@ -364,6 +364,39 @@ namespace Parsek.Tests
                 measure = default;
                 return false;
             }
+
+            // A re-anchored frame: the ordinary draw stands at OrdinaryPosition; the blend moves
+            // it toward the live station plus the re-anchored offset (no rotation in this world).
+            internal readonly List<LoopStationApproachFrame> ReanchoredDraws = new List<LoopStationApproachFrame>();
+            internal Vector3d OrdinaryPosition;
+
+            public bool TryBlendReanchoredStationApproach(int index, IPlaybackTrajectory traj, GhostPlaybackState state,
+                in LoopStationApproachFrame frame, out StationApproachMeasure measure)
+            {
+                ReanchoredDraws.Add(frame);
+                measure = new StationApproachMeasure
+                {
+                    DistanceMeters = double.NaN, RecordedOffsetMeters = double.NaN, HandOverGapMeters = double.NaN,
+                };
+                if (!frame.IsReanchored)
+                    return false;
+                if (!StationLive)
+                {
+                    DrawnPosition = OrdinaryPosition;
+                    return true;
+                }
+                if (!LoopStationAnchor.TryInterpolateRelativeOffset(
+                        frame.ReanchoredFrames, frame.PositionUT, out Vector3d offset, out _))
+                    return false;
+                measure.HasRecordedOffset = true;
+                measure.RecordedOffset = offset;
+                measure.RecordedOffsetMeters = offset.magnitude;
+                DrawnPosition = LoopStationAnchor.BlendPosition(OrdinaryPosition, LiveStationPosition + offset, frame.Weight);
+                measure.StationLive = true;
+                measure.RelativeToStation = DrawnPosition - LiveStationPosition;
+                measure.DistanceMeters = measure.RelativeToStation.magnitude;
+                return true;
+            }
             // When set, the station's liveness is resolved the production way: LiveStationIdentity
             // over these live vessels (guid, link row, pid).
             internal List<TestLiveVessel> LiveVessels;

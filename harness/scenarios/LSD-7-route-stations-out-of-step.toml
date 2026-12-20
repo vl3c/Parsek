@@ -19,7 +19,8 @@ tier = "operator"
 # docking at B is 359 km from the player, so it is Beyond (`Zone transition: ghost=#3 "LSD5
 # Tug" Physics->Beyond dist=359421m`) and not measured (`ghostToStation=n/a`), which is right.
 # Re-pinned the same day to fly the case the fix is for: the player waits at Station B and sees
-# the ship dock (save after the activation, a player's load focused on B). Re-flight owed (tag
+# the ship dock (save after the activation, a player's load focused on B), and again for the
+# re-anchored approach (todo ROUTE-APPROACH-ANCHORED-TO-START-STATION). Re-flight owed (tag
 # `pending-flight`).
 #
 # THE FIXTURE: `bdock-redock-transfer-recorded` (LSD-6's host). Station A (pid 2710512000)
@@ -86,9 +87,16 @@ tier = "operator"
 #   The dock at B: the recorded A -> B offset at the dock is 473 m, so the ship docks at live B
 #        (`RouteStationLadderFixtureTests.LaneLsd7_StartStationReadWhereTheRecordingHadIt_ShipDocksAtB`:
 #        357842 m read the old way, 0.3 m the new way between the CoMs; the flights read part
-#        positions: 335.38 m in the second flight, 335 to 409 m on LSD-8). With B focused the
-#        ghost is within 5 km of the player (Physics zone) and measured: pinned under 5 km,
-#        `ghostToStation=n/a` forbidden. B is the active vessel, so the delivery writes on the
+#        positions: 335.38 m in the second flight, 335 to 409 m on LSD-8, because the whole
+#        approach was recorded against Station A's recording 4d13592 and the plan stayed timing
+#        only). Since todo ROUTE-APPROACH-ANCHORED-TO-START-STATION the plan re-anchors that run
+#        onto B from where the recording has B at the dock (the docked stack 191b0849's first
+#        A-relative frame, 0.67 m from the tug's root): `mode=LiveApproach ... meeting=527.99
+#        handOverEnd=580.97 ... reanchoredFrom=recording 4d13592... via docked stack 191b0849...
+#        reanchoredFrames=724` (`RouteDestinationLockTests.FirstBVisit_ApproachAgainstStationA_
+#        ReanchoredOntoB`), the hand-over blends the ship from its A-relative draw onto live B
+#        and it docks at B's port: `dock reached: ... mode=LiveApproach ... ghostToStation=`
+#        pinned under 10 m, `ghostToStation=n/a` forbidden (B focused: Physics zone). B is the active vessel, so the delivery writes on the
 #        loaded path (`Delivery write: ... path=loaded`).
 #   The zone: forbidden only from `lsd7-near` (4383) to `lsd7-ran`, the last 2.3 s of the
 #        approach, the dock and the after-dock hide (a docked carrier is hidden, not judged).
@@ -123,7 +131,7 @@ tier = "operator"
 #   8 tier operator (green flights about 85 to 91 s; with the reload about 2 min).
 #   9 flight_efficiency.py owed after the next green flight.
 # =====================================================================================
-description = "LSD-7 stations out of step (todo ROUTES-FINISH-1-0-6 C3, lock plan step 3), live-proven, re-pinned to fly from Station B, re-flight owed: on bdock-redock-transfer-recorded the route from Station A to Station B is created, the seam moves Station B 30 degrees ahead along its own orbit (SetVesselOrbit op=phase), the destination reading stays Match and Locked (no hold), the station ladder times every run on rung 4 at B's grid (cycle 0 launches at 4222.91), a save and a player's load focused on Station B rebuild the same chain, and the ship docks at 4385.29 next to the player at B (the start station read 162.34 s ahead, ghostToStation under 5 km, the delivery on the loaded path), one FIRED run, A 105, B 90."
+description = "LSD-7 stations out of step (todo ROUTES-FINISH-1-0-6 C3, lock plan step 3), live-proven, re-pinned to fly from Station B, re-flight owed: on bdock-redock-transfer-recorded the route from Station A to Station B is created, the seam moves Station B 30 degrees ahead along its own orbit (SetVesselOrbit op=phase), the destination reading stays Match and Locked (no hold), the station ladder times every run on rung 4 at B's grid (cycle 0 launches at 4222.91), a save and a player's load focused on Station B rebuild the same chain, and the ship docks at 4385.29 next to the player at B (the start station read 162.34 s ahead, the approach re-anchored onto B, ghostToStation under 10 m, the delivery on the loaded path), one FIRED run, A 105, B 90."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "destination-station", "dock", "LSD-7",
         "pending-flight"]
@@ -213,7 +221,7 @@ required = [
   "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD7 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
   "(?s)MISSIONMARK label=lsd7-active (?:(?!MISSIONMARK label=lsd7-ran ).)*?station ladder schedule: mission=[^ \\r\\n]+ origin=2710512000 T_S=1956\\.[0-9]{2}s biasS=-?[0-9]+\\.[0-9]{2}s dest=2710513000 T_D=1957\\.1[0-9]s biasD=162\\.(?:8|9)[0-9]s tolD=5\\.2[0-9]s strict=1 cap=43200s floor=(?:39|40)[0-9]{2}\\.[0-9]{2} minSpacing=162\\.38s base=\\[none\\] firstCycle=0 firstLaunch=422[23]\\.[0-9]{2} firstRung=4 ",
   "(?s)MISSIONMARK label=lsd7-phase (?:(?!MISSIONMARK label=lsd7-ran ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=0 due=[0-9]+\\.[0-9]{2} rung=4 extraLaps=0 destErr=-?[0-9]+\\.[0-9]{2} tol=5\\.2[0-9] wait=[0-9]+\\.[0-9]{2} cap=43200 launchUT=422[23]\\.[0-9]{2} from=scan",
-  "station approach plan: mode=TimingOnly station=2710513000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=[0-9a-f]{32} rampStart=471\\.[56][0-9] meeting=633\\.95 handOverEnd=n/a dock=633\\.95 section=-?[0-9]+ dockBp=fea94d8cf31448db849c46a6805a4ff3 ",
+  "station approach plan: mode=LiveApproach station=2710513000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=1902b5ead92b41f38d67f75aae94e4ee rampStart=471\\.[56][0-9] meeting=527\\.99 handOverEnd=580\\.97 dock=633\\.95 section=2 dockBp=fea94d8cf31448db849c46a6805a4ff3 hiddenAfterDock=\\[[^\\]\\r\\n]*\\] reanchoredFrom=recording 4d13592ffc0c48978029999056e44069 via docked stack 191b0849fc54442691d5d79e13b1d535 reanchoredFrames=724",
   # 4b. THE LOAD focused on Station B (a player's load, so the routes reload): the same
   # chain again from the floor by the scan, B's moved orbit read back from the save.
   "loadgame focus pid=2710513000 idx=[0-9]+ name='Station B' ",
@@ -223,7 +231,7 @@ required = [
   # dock at 4547.63) next to the player and measured there (the first flight read 357806.76 m,
   # the third, focused on A, n/a: the ship was Beyond), the cargo on the loaded path.
   "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?start station read where the recording had it: pid=2710512000 recordedUT=[0-9]+\\.[0-9]{2} ut=4[23][0-9]{2}\\.[0-9]{2} bias=-?[0-9]+\\.[0-9]{2}s lead=162\\.[0-9]{2}s moved=3[4-7][0-9]{4}\\.[0-9]m",
-  "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=TimingOnly origin=(?:skewed-clock|window-end) dockUT=633\\.95 [^\\r\\n]*? ghostToStation=(?:[0-9]{1,3}|[1-4][0-9]{3})\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=LiveApproach origin=(?:skewed-clock|window-end) dockUT=633\\.95 [^\\r\\n]*? ghostToStation=[0-9]\\.[0-9]{2}m ",
   "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=4385\\.[23][0-9]*",
   "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) [^\\r\\n]* path=loaded ",
   # 6. Ore conserved: A 105, B 90.
@@ -233,6 +241,8 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
+  # The approach is re-anchored onto B: never a timing-only plan on the run's dock.
+  "station approach plan: mode=TimingOnly station=2710513000 ",
   "setvesselorbit rejected",
   "routecommand rejected",
   "routecommand refused",

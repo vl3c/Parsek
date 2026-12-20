@@ -505,6 +505,42 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The relative-section dispatch's route for a re-anchored plan (todo
+        /// ROUTE-APPROACH-ANCHORED-TO-START-STATION): the run is recorded against another vessel,
+        /// so the ordinary chain draws it first (disarmed, so it takes the path it takes outside
+        /// the approach and the ship leaves the hand-over from where the lead drew it), then the
+        /// positioner blends that pose onto the live station through the plan's re-anchored
+        /// frames. Returns what the ordinary draw returned.
+        /// </summary>
+        private bool TryPositionReanchoredStationApproach(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT,
+            bool suppressFx, out bool usedBodyFixedPrimary)
+        {
+            bool drawn;
+            stationApproachDrawActive = false;
+            try
+            {
+                drawn = TryPositionRelativeSectionAtPlaybackUT(
+                    index, traj, state, playbackUT, suppressFx, out usedBodyFixedPrimary);
+            }
+            finally
+            {
+                stationApproachDrawActive = true;
+            }
+            if (!drawn)
+                return false;
+            var sap = positioner as IStationApproachPositioner;
+            if (sap != null
+                && sap.TryBlendReanchoredStationApproach(
+                    index, traj, state, stationApproachDrawFrame, out StationApproachMeasure measure))
+            {
+                stationApproachDrawMeasured = true;
+                stationApproachDrawMeasure = measure;
+            }
+            return true;
+        }
+
+        /// <summary>
         /// After the carrier's render: reads the ghost against the live station (the positioner's
         /// own measure on a live frame, a separate read on a lead frame), marks a station lost
         /// mid-cycle, tracks the seam-continuity witness and the final stretch's step check, and

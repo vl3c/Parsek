@@ -279,6 +279,14 @@ namespace Parsek
             if (!parentAnchored
                 && stationApproachDrawActive
                 && stationApproachDrawIndex == index
+                && stationApproachDrawFrame.IsReanchored
+                && TryResolveStationApproachTarget(
+                    traj, stationApproachDrawFrame, playbackUT, stationApproachDrawStationLost, out _))
+                return TryPositionReanchoredStationApproach(
+                    index, traj, state, playbackUT, suppressFx, out usedBodyFixedPrimary);
+            if (!parentAnchored
+                && stationApproachDrawActive
+                && stationApproachDrawIndex == index
                 && TryResolveStationApproachTarget(
                     traj, stationApproachDrawFrame, playbackUT, stationApproachDrawStationLost,
                     out RelativeSectionPlaybackTarget approachTarget)

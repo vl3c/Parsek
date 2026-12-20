@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -128,6 +129,28 @@ namespace Parsek
                 plan.StationName = ForeignAnchorName(carrier, firstSec.anchorVesselId, firstSec.startUT)
                     ?? ForeignAnchorName(carrier, plan.StationPid, firstSec.startUT);
             }
+            else if (TryBuildReanchoredRun(tree, carrier, win, dock, plan.StationPid, stationGuid, dockUT,
+                         out int reFirst, out int reLast, out List<TrajectoryPoint> reFrames, out string reFrom)
+                     && LoopStationAnchor.ComputeReanchoredStretches(
+                         carrier.TrackSections[reFirst].startUT, win.StartUT, dockUT,
+                         out double reMeeting, out double reHandOverEnd))
+            {
+                // The approach was recorded against another vessel (the station a route ship
+                // undocked from): its frames, turned into the station's own frame from where the
+                // recording has the station at the dock, carry the hand-over onto the live
+                // station (todo ROUTE-APPROACH-ANCHORED-TO-START-STATION).
+                TrackSection firstSec = carrier.TrackSections[reFirst];
+                TrackSection lastSec = carrier.TrackSections[reLast];
+                plan.Mode = StationApproachMode.LiveApproach;
+                plan.SectionIndex = reFirst;
+                plan.LastSectionIndex = reLast;
+                plan.SectionStartUT = firstSec.startUT;
+                plan.SectionEndUT = lastSec.endUT;
+                plan.MeetingUT = reMeeting;
+                plan.HandOverEndUT = reHandOverEnd;
+                plan.ReanchoredFrames = reFrames;
+                plan.ReanchoredFrom = reFrom;
+            }
             else
             {
                 plan.Mode = StationApproachMode.TimingOnly;
@@ -216,6 +239,222 @@ namespace Parsek
             firstSection = first;
             lastSection = last;
             return true;
+        }
+
+        /// <summary>How far past the dock the station's first anchor-local frame may sit (the
+        /// recorder writes the docked stack's first sample a frame or two after the couple).</summary>
+        internal const double StationPoseAfterDockSeconds = 1.0;
+
+        /// <summary>
+        /// A re-anchored approach (todo ROUTE-APPROACH-ANCHORED-TO-START-STATION): the carrier's
+        /// run of Relative sections on ONE other anchor X (the same anchor recording, or the same
+        /// pid where no recording is named) that runs to the dock
+        /// (<see cref="LoopStationAnchor.SectionReachesDockToleranceSeconds"/>), walked back like
+        /// <see cref="FindApproachRun"/> (gaps up to <see cref="LoopStationAnchor.RunGapToleranceSeconds"/>,
+        /// a piece starting at or before the member window's start not added), with the station's
+        /// pose in X's frame at the dock: X is the station itself (its own in-tree recording, the
+        /// identity), else the first frame on X of the station's docked stack (the dock's merged
+        /// child that keeps the station's identity, so its root is the station's) at or after the
+        /// dock and within <see cref="StationPoseAfterDockSeconds"/>, else the last frame on X of
+        /// the station's own recording that is the dock's other parent, within the same window
+        /// before the dock. <paramref name="frames"/> are the run's frames in the station's frame
+        /// (<see cref="LoopStationAnchor.ReanchorFrames"/>). False when any part is missing; the
+        /// plan then stays timing only. Pure apart from the installed link rule.
+        /// </summary>
+        internal static bool TryBuildReanchoredRun(
+            RecordingTree tree, Recording carrier, GhostPlaybackLogic.LoopUnit.MemberWindow win,
+            in StationMeetingCandidate dock, uint stationPid, string stationGuid, double dockUT,
+            out int firstSection, out int lastSection, out List<TrajectoryPoint> frames, out string from)
+        {
+            firstSection = -1;
+            lastSection = -1;
+            frames = null;
+            from = null;
+            if (tree == null || carrier?.TrackSections == null)
+                return false;
+            List<TrackSection> sections = carrier.TrackSections;
+            int last = -1;
+            for (int i = 0; i < sections.Count; i++)
+            {
+                TrackSection sec = sections[i];
+                if (!IsAnchoredRelative(sec) || sec.frames == null || sec.frames.Count == 0)
+                    continue;
+                if (!(sec.startUT < dockUT) || sec.endUT < win.StartUT + WindowEpsilonSeconds)
+                    continue;
+                if (sec.endUT < dockUT - LoopStationAnchor.SectionReachesDockToleranceSeconds)
+                    continue;
+                last = i;
+            }
+            if (last < 0)
+                return false;
+            int first = last;
+            while (first > 0)
+            {
+                TrackSection prev = sections[first - 1];
+                TrackSection cur = sections[first];
+                if (!IsAnchoredRelative(prev) || !SameAnchor(prev, sections[last])
+                    || prev.endUT < win.StartUT + WindowEpsilonSeconds
+                    || prev.startUT <= win.StartUT + WindowEpsilonSeconds
+                    || cur.startUT - prev.endUT > LoopStationAnchor.RunGapToleranceSeconds
+                    || prev.startUT > cur.startUT)
+                    break;
+                first--;
+            }
+            List<TrajectoryPoint> runFrames = LoopStationAnchor.CollectRunFrames(sections, first, last);
+            if (runFrames.Count < 2)
+                return false;
+
+            TrackSection anchorSec = sections[last];
+            Vector3d stationOffset;
+            Quaternion stationRotation;
+            if (IsStationAnchor(tree, anchorSec, stationPid, stationGuid))
+            {
+                stationOffset = Vector3d.zero;
+                stationRotation = Quaternion.identity;
+                from = "station";
+            }
+            else if (TryFindStationPoseOnAnchor(tree, dock, carrier, anchorSec, stationPid, stationGuid, dockUT,
+                         out stationOffset, out stationRotation, out string source))
+            {
+                from = DescribeAnchor(anchorSec) + " via " + source;
+            }
+            else
+            {
+                return false;
+            }
+            frames = LoopStationAnchor.ReanchorFrames(runFrames, stationOffset, stationRotation);
+            firstSection = first;
+            lastSection = last;
+            return true;
+        }
+
+        private static bool IsAnchoredRelative(in TrackSection sec)
+            => sec.referenceFrame == ReferenceFrame.Relative
+                && (!string.IsNullOrEmpty(sec.anchorRecordingId) || sec.anchorVesselId != 0u);
+
+        /// <summary>True when the two Relative sections are recorded against the same anchor: the
+        /// same anchor recording, or (neither naming one) the same anchor pid. Pure.</summary>
+        internal static bool SameAnchor(in TrackSection a, in TrackSection b)
+        {
+            bool aRec = !string.IsNullOrEmpty(a.anchorRecordingId);
+            bool bRec = !string.IsNullOrEmpty(b.anchorRecordingId);
+            if (aRec || bRec)
+                return aRec && bRec && string.Equals(a.anchorRecordingId, b.anchorRecordingId, StringComparison.Ordinal);
+            return a.anchorVesselId != 0u && a.anchorVesselId == b.anchorVesselId;
+        }
+
+        private static string DescribeAnchor(in TrackSection sec)
+            => !string.IsNullOrEmpty(sec.anchorRecordingId)
+                ? "recording " + sec.anchorRecordingId
+                : "pid " + sec.anchorVesselId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        // True when the anchor of sec IS the station: the in-tree recording it names belongs to
+        // the station's launch (a carrier recorded against the station's own recording, a dock
+        // whose other parent is that recording).
+        private static bool IsStationAnchor(RecordingTree tree, in TrackSection sec, uint stationPid, string stationGuid)
+        {
+            if (string.IsNullOrEmpty(sec.anchorRecordingId))
+                return false;
+            if (tree.Recordings == null
+                || !tree.Recordings.TryGetValue(sec.anchorRecordingId, out Recording anchor) || anchor == null)
+                return false;
+            return IsStationRecording(anchor, stationPid, stationGuid);
+        }
+
+        private static bool IsStationRecording(Recording rec, uint stationPid, string stationGuid)
+            => rec != null && rec.VesselPersistentId != 0u
+                && MissionPeriodicity.IsSameAnchorIdentity(
+                    stationPid, stationGuid, rec.VesselPersistentId, rec.RecordedVesselGuid);
+
+        /// <summary>
+        /// The station's pose in the frame of <paramref name="anchorSec"/>'s anchor at the dock:
+        /// a frame on the same anchor of a recording that IS the station, nearest the dock: the
+        /// docked stack (the dock's merged child, and every other child of the dock branch point
+        /// that keeps the station's identity) at or after the dock, else the station's own
+        /// recording among the dock's other parents at or before it, each within
+        /// <see cref="StationPoseAfterDockSeconds"/>. Pure apart from the installed link rule.
+        /// </summary>
+        internal static bool TryFindStationPoseOnAnchor(
+            RecordingTree tree, in StationMeetingCandidate dock, Recording carrier, in TrackSection anchorSec,
+            uint stationPid, string stationGuid, double dockUT,
+            out Vector3d stationOffset, out Quaternion stationRotation, out string source)
+        {
+            stationOffset = Vector3d.zero;
+            stationRotation = Quaternion.identity;
+            source = null;
+            BranchPoint bp = tree != null && tree.BranchPoints != null && !string.IsNullOrEmpty(dock.BranchPointId)
+                ? FindBranchPoint(tree, dock.BranchPointId)
+                : null;
+
+            var after = new List<Recording>();
+            if (IsStationRecording(dock.DockedStack, stationPid, stationGuid))
+                after.Add(dock.DockedStack);
+            if (bp?.ChildRecordingIds != null && tree.Recordings != null)
+                for (int i = 0; i < bp.ChildRecordingIds.Count; i++)
+                    if (tree.Recordings.TryGetValue(bp.ChildRecordingIds[i] ?? "", out Recording child)
+                        && !after.Contains(child) && IsStationRecording(child, stationPid, stationGuid))
+                        after.Add(child);
+            for (int i = 0; i < after.Count; i++)
+            {
+                if (TryFrameOnAnchorNear(after[i], anchorSec, dockUT, true, out TrajectoryPoint p))
+                {
+                    stationOffset = new Vector3d(p.latitude, p.longitude, p.altitude);
+                    stationRotation = p.rotation;
+                    source = "docked stack " + after[i].RecordingId;
+                    return true;
+                }
+            }
+
+            if (bp?.ParentRecordingIds != null && tree.Recordings != null)
+            {
+                for (int i = 0; i < bp.ParentRecordingIds.Count; i++)
+                {
+                    if (!tree.Recordings.TryGetValue(bp.ParentRecordingIds[i] ?? "", out Recording parent)
+                        || parent == null || ReferenceEquals(parent, carrier)
+                        || !IsStationRecording(parent, stationPid, stationGuid))
+                        continue;
+                    if (TryFrameOnAnchorNear(parent, anchorSec, dockUT, false, out TrajectoryPoint p))
+                    {
+                        stationOffset = new Vector3d(p.latitude, p.longitude, p.altitude);
+                        stationRotation = p.rotation;
+                        source = "station recording " + parent.RecordingId;
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // The frame of rec on anchorSec's anchor nearest the dock: the first at or after it
+        // (afterDock) or the last at or before it, within StationPoseAfterDockSeconds.
+        private static bool TryFrameOnAnchorNear(
+            Recording rec, in TrackSection anchorSec, double dockUT, bool afterDock, out TrajectoryPoint point)
+        {
+            point = default;
+            if (rec?.TrackSections == null)
+                return false;
+            bool found = false;
+            double best = double.MaxValue;
+            for (int s = 0; s < rec.TrackSections.Count; s++)
+            {
+                TrackSection sec = rec.TrackSections[s];
+                if (sec.referenceFrame != ReferenceFrame.Relative || sec.frames == null || !SameAnchor(sec, anchorSec))
+                    continue;
+                for (int i = 0; i < sec.frames.Count; i++)
+                {
+                    TrajectoryPoint p = sec.frames[i];
+                    double d = afterDock ? p.ut - dockUT : dockUT - p.ut;
+                    if (d < -WindowEpsilonSeconds || d > StationPoseAfterDockSeconds)
+                        continue;
+                    if (d < best)
+                    {
+                        best = d;
+                        point = p;
+                        found = true;
+                    }
+                }
+            }
+            return found;
         }
 
         /// <summary>
