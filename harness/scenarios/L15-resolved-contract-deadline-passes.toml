@@ -3,7 +3,14 @@ id = "L15-resolved-contract-deadline-passes"
 # =====================================================================================
 # L15: THE FLIGHT CLOCK PASSES THE DEADLINE OF A CONTRACT COMPLETED LONG BEFORE WITH NO
 # LEDGER WALK FOR IT (todo REWATCH-ATMO-ENTRY-RECALC, PR #3347).
-# AUTHORED 2026-12-20 (branch rewatch-atmo-entry-recalc), NEVER FLOWN.
+# AUTHORED 2026-12-20 (branch rewatch-atmo-entry-recalc). LIVE-PROVEN 2026-12-20 on its first
+# flight, `2026-12-20_0203` PASS attempt 1 (225 s wall, copy lease, branch head cacadb65ce):
+#   Flight clock crossing: window=(408.97341644277947, 1147.586745910538] passed, crew
+#   assignments only (deadlines of contracts resolved before the stretch read as nothing due: 1)
+# right after the warp exit's own recalculation (reason=time-jump, the held-through floor
+# 423.79 expiring; it walks on every warp exit and is not the crossing rule), and 0
+# `recalculates for: contract deadline` lines. B's commit crossing (469.97, 1229.88] read
+# `last row of the ledger` with the same note, as pre-registered.
 #
 # WHY. A Mission Rewatch's Kerbin atmosphere entry hitched about 0.25 s: the flight clock
 # crossed a crew-only stretch of the ledger that also held the deadline of a contract
@@ -49,7 +56,7 @@ id = "L15-resolved-contract-deadline-passes"
 # deadline, no Parsek ERROR. careerCompare is not used: the host is SANDBOX (no pools),
 # and the rule's no-change claim is proven by the xUnit equivalence cells.
 #
-# PRE-REGISTERED READINGS the first flight confirms:
+# PRE-REGISTERED READINGS (both confirmed by `2026-12-20_0203`):
 #   - the crossing window reads (408.9x, 1147.5x]. If the warp exit lands past 1199.9
 #     the line reads `recalculates for: last row of the ledger` and the lane is red on
 #     the required pass: lower the 1150 target, not the code.
@@ -62,12 +69,12 @@ id = "L15-resolved-contract-deadline-passes"
 #     3 dwells: the recordings keep FW-22's 46 s and 30 s at 1x (the measured windows
 #     depend on them); the gap and the crossing at 50x, the most stock allows below
 #     120 km. 4 burns: none. 5 b5 coasts: none. 6 fail fast: retry "none", the outcome
-#     is deterministic. 7 count: exact 2. 8 tier: nightly, estimated wall about 5 min
-#     (two loads, a rewind); re-tier on the measured p50. 9 flight_efficiency.py owed
-#     after the first green flight. Takes no mouse and no focus.
+#     is deterministic. 7 count: exact 2. 8 tier: nightly, measured wall 225 s on the
+#     first flight (two loads, a rewind). 9 flight_efficiency.py: one run so far, the
+#     dwells are FW-22's measured ones. Takes no mouse and no focus.
 # =====================================================================================
 tier = "nightly"
-description = "NEVER FLOWN (todo REWATCH-ATMO-ENTRY-RECALC). On eva2-lko-contract-done (eva2-lko-crewed plus a contract accepted at UT 100 and completed on time at UT 200, deadline UT 800) Kerbal X is recorded twice (A 424-470, B 1200-1230) and committed, Rewind-to-Launch on A's tree, the rewound save reloaded on the probe and warped to 1150: the flight clock's crossing over A's crew rows holds the completed contract's deadline and must pass as crew assignments only with the note that 1 resolved deadline read as nothing due, and no crossing may recalculate for a contract deadline."
+description = "LIVE-PROVEN 2026-12-20_0203 (todo REWATCH-ATMO-ENTRY-RECALC). On eva2-lko-contract-done (eva2-lko-crewed plus a contract accepted at UT 100 and completed on time at UT 200, deadline UT 800) Kerbal X is recorded twice (A 424-470, B 1200-1230) and committed, Rewind-to-Launch on A's tree, the rewound save reloaded on the probe and warped to 1150: the flight clock's crossing over A's crew rows holds the completed contract's deadline and must pass as crew assignments only with the note that 1 resolved deadline read as nothing due, and no crossing may recalculate for a contract deadline."
 instanceProfile = "stock-minimal"
 tags = ["L15", "ledger", "contracts", "flight-clock", "rewind-to-launch", "kerbin", "sandbox"]
 
@@ -151,7 +158,7 @@ required = [
   "MISSIONMARK label=l15-a-([0-9a-f]{32})-tree-([0-9a-f]{32})-[\\s\\S]*invokerewindtolaunch complete rec=\\1 tree=\\2 adjustedUT=",
   "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
   # ---- the claim: the crossing over A's crew rows passes, with the resolved deadline counted ----
-  "(?s)MISSIONMARK label=l15-crossing-start .*?Flight clock crossing: window=\\(4[0-9]{2}\\.[0-9]+, 11[0-9]{2}\\.[0-9]+\\] passed, crew assignments only \\(deadlines of contracts resolved before the stretch read as nothing due: 1\\).*?MISSIONMARK label=l15-crossing-done ",
+  "(?s)MISSIONMARK label=l15-crossing-start .*?Flight clock crossing: window=\\(40[89]\\.[0-9]+, 114[0-9]\\.[0-9]+\\] passed, crew assignments only \\(deadlines of contracts resolved before the stretch read as nothing due: 1\\).*?MISSIONMARK label=l15-crossing-done ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

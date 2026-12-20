@@ -21,8 +21,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 180 |
 | seam-only lanes | 684 |
-| LIVE-PROVEN date in status row | 744 |
-| no LIVE-PROVEN date | 120 |
+| LIVE-PROVEN date in status row | 745 |
+| no LIVE-PROVEN date | 119 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -95,7 +95,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | KD | 1 | - | - | 1 | - | 1 | 1 |
 | KEY | 2 | - | - | 2 | - | 1 | 2 |
 | KSS | 2 | - | - | 2 | - | 1 | 2 |
-| L | 23 | 6 | 14 | 3 | - | 6 | 14 |
+| L | 23 | 6 | 14 | 3 | - | 6 | 15 |
 | LAB | 18 | - | 1 | 17 | - | 1 | 18 |
 | LABX | 1 | - | - | 1 | - | 1 | 1 |
 | LAY | 1 | - | - | 1 | - | 1 | 1 |
@@ -430,7 +430,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 575 | 148 | 504 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +127 |
+| Kerbin | 575 | 148 | 505 | RF 30, RW 28, FW 27, V 26, QL 25, B 24, EVA 20, GUI 19 +127 |
 | Mun | 95 | 15 | 85 | RW 24, V 8, FW 7, B 5, CS 5, RSQ 5, MRW 4, TP 4, SOI 3 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -1709,7 +1709,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | L12-contract-reached-outcome-blocks-fail | nightly | career-earned-pad | seam | - | - | ContractReachedOutcome | LIVE-PROVEN 2026-10-24 |
 | L13-career-ground-truth-after-refly-and-f9 | operator | career-gs1-two-stage-pad | gs1_auto_chute_booster_ca... | Kerbin | re-fly, reload, save, warp, physics-warp +1 | LedgerGroundTruth | LIVE-PROVEN 2026-10-25 |
 | L14-contract-requirements-loss-terminal-row | nightly | career-requirements-loss-pad | seam | Kerbin | save, warp | - | LIVE-PROVEN 2026-10-24 |
-| L15-resolved-contract-deadline-passes | nightly | eva2-lko-contract-done | seam | Kerbin | rewind-to-launch, reload, save, warp | - | AUTHORED 2026-12-20, NEVER FLOWN |
+| L15-resolved-contract-deadline-passes | nightly | eva2-lko-contract-done | seam | Kerbin | rewind-to-launch, reload, save, warp | - | LIVE-PROVEN 2026-12-20 |
 | L2-ledger-groundtruth-career | nightly | career-pad-craft | seam | - | - | LedgerGroundTruth | RE-FLOWN GREEN 2026-10-22 for PR #2175: 2... |
 | L3-career-science-recover | nightly | career-science-pad | science_bench_recover | Kerbin | - | - | RE-FLOWN 2026-10-16 2026-10-16_2221 PASS... |
 | L3-strategy-currency-conversion | nightly | strategy-career | seam | Kerbin | - | StrategyLifecycle | RE-FLOWN 2026-10-16 2026-10-16_2228 PASS... |
