@@ -64,7 +64,9 @@ namespace Parsek.Tests.Logistics
             // not touched: the gate saw enough, the apply did not get it, as a docked origin can).
             RouteOrchestrator.OriginDebitApplierForTesting = (route, ut, env) =>
             {
-                double actual = Manifest * DeficitFractionFor(ModelDockCycle(ut));
+                // The run being flown is the cycle after the cursor (the cursor moves after
+                // the run; ut is the tick's write UT, which several runs of a warp share).
+                double actual = Manifest * DeficitFractionFor(route.LastObservedLoopCycleIndex + 1);
                 bool isShort = actual < Manifest - 1e-9;
                 return new RouteOrchestrator.OriginDebitOutcome
                 {
@@ -101,20 +103,22 @@ namespace Parsek.Tests.Logistics
         {
             m.UT = ut;
             long dock = ModelDockCycle(ut);
-            if (dock <= m.LastFired)
-                return;
-            m.LastFired = dock;
-            // The destination gate is all-or-nothing on the RECORDED manifest.
-            if (m.Outpost + Manifest > DeficitOutpostCapacity + 1e-9)
+            // Every owed cycle runs, oldest first (warp catch-up).
+            while (m.LastFired < dock)
             {
-                m.Blocked++;
-                return;
+                long cycle = ++m.LastFired;
+                // The destination gate is all-or-nothing on the RECORDED manifest.
+                if (m.Outpost + Manifest > DeficitOutpostCapacity + 1e-9)
+                {
+                    m.Blocked++;
+                    continue;
+                }
+                double got = Manifest * DeficitFractionFor(cycle);
+                m.Outpost += got;
+                m.Delivered++;
+                if (got < Manifest - 1e-9)
+                    m.ShortDelivered++;
             }
-            double got = Manifest * DeficitFractionFor(dock);
-            m.Outpost += got;
-            m.Delivered++;
-            if (got < Manifest - 1e-9)
-                m.ShortDelivered++;
         }
 
         private static double LiquidFuelIn(Dictionary<string, double> manifest) =>
@@ -161,7 +165,7 @@ namespace Parsek.Tests.Logistics
                 Assert.True(Math.Abs(got - expected) < 1e-6,
                     $"cycle {d.RouteCycleId} delivered {got}, full-scan deficit says {expected}\n{trace}");
                 // (c) the model's fraction for the dock cycle its fire UT falls in.
-                double model = Manifest * DeficitFractionFor(ModelDockCycle(d.UT));
+                double model = Manifest * DeficitFractionFor(ModelDockCycle(d.HistoryUT));
                 Assert.True(Math.Abs(got - model) < 1e-6,
                     $"cycle {d.RouteCycleId} at ut={d.UT} delivered {got}, model {model}\n{trace}");
             }

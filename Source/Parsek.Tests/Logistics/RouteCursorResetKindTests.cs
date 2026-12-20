@@ -12,8 +12,9 @@ namespace Parsek.Tests.Logistics
     /// every loop cursor reset and every way back to a running status leaves
     /// <see cref="Route.CursorSeedPending"/> in the state its kind asks for. A kind-1 reset
     /// (the anchor moves to the press: <c>RestartLoopObservation</c>) clears it; a kind-2
-    /// reset (the anchor is kept) sets it. Nothing in the tick reads the flag yet (step 2b),
-    /// so the cells pin only the flag, the cursors and the anchor each site leaves.
+    /// reset (the anchor is kept) sets it; the tick's run queue applies the seed (step 2b,
+    /// <c>RouteWarpCatchUpTests</c>), so the cells here pin only the flag, the cursors and the
+    /// anchor each site leaves.
     /// The source-recovery site is pinned in <c>RouteStoreValidationTests</c>, beside its
     /// ERS fixtures.
     /// </summary>
@@ -313,11 +314,13 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(1, SeedPendingLines("basis-decline"));
         }
 
-        // catches: a tick with no resolvable loop unit leaving the cursors standing on the
+        // catches: a stretch with no resolvable loop unit leaving the cursors standing on the
         // kept anchor with no request (they would read as a backlog when the unit returns),
-        // or re-logging the request every tick.
+        // re-logging the request every tick, or asking on the first frame (open point "no
+        // unit after a load": a short gap must keep the backlog). The request comes once the
+        // stretch has lasted NoLoopUnitSeedGraceSeconds of game time.
         [Fact]
-        public void NoLoopUnitTick_SetsTheSeedOnce_MovesNoCursor()
+        public void NoLoopUnitTick_SetsTheSeedOnceAfterTheGrace_MovesNoCursor()
         {
             Route route = LoopRoute(cursor: 2);
             RouteStore.AddRoute(route);
@@ -325,6 +328,10 @@ namespace Parsek.Tests.Logistics
 
             RouteOrchestrator.Tick(2600.0, new EligibleEnv());
             RouteOrchestrator.Tick(2601.0, new EligibleEnv());
+            Assert.False(route.CursorSeedPending);
+
+            RouteOrchestrator.Tick(2600.0 + RouteOrchestrator.NoLoopUnitSeedGraceSeconds, new EligibleEnv());
+            RouteOrchestrator.Tick(2700.0, new EligibleEnv());
 
             Assert.True(route.CursorSeedPending);
             Assert.Equal(2L, route.LastObservedLoopCycleIndex);

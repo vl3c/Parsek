@@ -72,7 +72,7 @@ namespace Parsek.InGameTests
     /// <c>SourceRefs</c> at a REAL id out of the live ERS snapshot and its stop at
     /// a REAL live vessel pid, then hand it a delivery manifest no craft can hold
     /// (see <see cref="ResolutionBlockKind"/>). Both halves drive the SAME
-    /// <c>ProcessLoopRoute</c> branch (<c>!elig.Eligible</c>); what differs is only
+    /// <c>the loop-route run queue</c> branch (<c>!elig.Eligible</c>); what differs is only
     /// which side of <c>IsPostponementHold</c> the recorded hold lands on.</para>
     ///
     /// <para><b>Why the resolution cells are still world-safe.</b> The capacity

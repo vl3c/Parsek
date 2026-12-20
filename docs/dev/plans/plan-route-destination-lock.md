@@ -19,8 +19,9 @@ Rev 4 (2026-12-19), after the Fable review of rev 3 (SOUND WITH CHANGES; project
 Status 2026-12-19: rev 4 (rev 3 text below unless the change log names it). Step 0 (characterization
 cells) merged in PR #3317; step 0b (the seam verb `SetVesselOrbit`, LSD-5 re-aimed) merged in PR
 #3319 and LSD-5 flew green (`2026-12-19_1702_LSD-5-route-start-station-moved`); step 1a (the
-destination lock and its hold) is BUILT on branch `claude/route-destination-lock-1a`, draft PR
-#3323, not merged, lane LSD-6's hold half authored and never flown. The trajectory solver's W1
+destination lock and its hold, with R-4 made) and step 1b are BUILT on branch
+`claude/route-destination-lock-1a`, draft PR #3323, not merged, lane LSD-6's hold half authored
+and never flown. The trajectory solver's W1
 orbit-arrival PR this plan waited on is merged (#3315). Rev 3 records the owner's rulings of
 2026-12-19 (section 2), which replace rev 2's "timed to the destination only" with a per-run
 fallback ladder (section 4), and re-plans the build (section 8). Rev 2 (commit 664d2cde22, `git show
@@ -103,8 +104,9 @@ here as technical decisions.
 - R-4, DECIDED (technical, per the review). Q1's default makes the first leg's station time a
   three-station route's launch: A to B to C is timed to B, not to C (the last stop, which step 1a
   picks). #3323 switches `RouteBackingMission.ChooseDestinationStopIndex` to "the first station
-  stop after the start that is not the start station" before it merges, with one cell; every
-  station still holds the route. This follows the open Q1 recommendation, so 1.0.6 never ships a
+  stop after the start that is not the start station" before it merges, with one cell. Until
+  step 6 a station after the first stop (C) has no reading of its own, so a moved C does not hold
+  the route; the start (A) and the first stop (B) do. This follows the open Q1 recommendation, so 1.0.6 never ships a
   timing a later version flips; if Q1 is ruled otherwise, that one function flips back.
 
 ## 4. The ladder
@@ -333,7 +335,7 @@ flown in 1.0.6.
 
 ### 5.4 Round trip A to B to A
 
-Timed to B (1a's choice, the last stop that is not the start); A is the start and exact. Fable's
+Timed to B (R-4: the first station stop that is not the start); A is the start and exact. Fable's
 "the return lines up for free" holds on rung 1 only to A's live period error times the trip, and not
 at all on rung 2 (R-3). Rule (R-3, decided): the return dock is a second STRICT constraint, A's
 period with A's tolerance, scored in the schedule's convention at the return dock's offset plus `n *
@@ -441,7 +443,7 @@ hold half. All of it is rung 4's lock and the hold every rung needs.
 Changes: `ChooseDestinationStopIndex`'s comment (Q2 is answered by the ladder: A to B to A is
 timed to B with A exact; the index does not move) and, with the Q1 default, its rule for three
 stations (R-4, decided: the first-leg station, following the open Q1 recommendation). Made in
-#3323 before it merges, with a cell (A to B to C timed to B, every station still holding); a
+#3323 before it merges, with a cell (A to B to C timed to B; A and B hold, C has no reading until step 6); a
 different Q1 answer flips that one function. The design doc's 7.2 paragraph ("the start station
 only holds the route") changes with step 2b.
 
@@ -460,11 +462,28 @@ row; after the first green flight, `flight_efficiency.py`.
 
 For 1.0.6 (rungs 1, 2, 4):
 
-- Step 1a: PR #3323. Owed: its clean review; the R-4 change (decided, section 7); LSD-6's hold
-  half flown (PR #3319 is merged, so the lane can fly; its patterns were dry-checked against the C#
-  formats, status row on the branch). Then merge.
+- Step 1a: PR #3323. R-4 made (2026-12-19: `ChooseDestinationStopIndex` names the first station
+  stop that is not the start station; cell `RouteFocus_ThreeStations_TimedToTheFirstLegStation_StationsStillHold`:
+  A to B to C timed to B, B and A hold, a later station has no reading until step 6). LSD-6's
+  first flight (`2026-12-19_2244`, PARSEK-FAIL(expectations)) showed the lock and the hold working
+  and the route never running after the restore: the lock is what times the loop (Locked: the
+  station's period; NotMatched: no constraint, the plain clock), so the clock changes with the
+  station, and the held crossing's cursor, snapped on the plain clock, was carried verbatim onto
+  the locked one (cursor 22 there, about cycle 3 on the locked clock). Fixed on the PR: the route
+  stamps the clock its cursors count on every lattice unit, not only a reserved one, and
+  `RouteOrchestrator.ReconcileCursorClock` converts them at any clock change (both directions;
+  a scheduled unit keeps today's rule), so held windows stay unowed, no window is owed twice and
+  the route resumes at the next due window of its own timing. A route saved before the stamp
+  (1.0.5) counted a clock that is not known, often not the one it loads on (Q5: a two-station
+  route now runs the destination's period at once), so its first tick clamps its cursors into
+  the load clock's current cycle (`RouteOrchestrator.ClampUnstampedCursorsToLoadClock`, review
+  of the PR): it owes at most the current window, never stalls, and then runs each window once.
+  Open beside it: ROUTE-SCHEDULED-CURSOR-AFTER-STATION-MOVE (a pad-to-station route). Owed: its clean review; LSD-6's hold half re-flown (PR #3319 is merged, so the lane can fly; its patterns were
+  dry-checked against the C# formats, status row on the branch). Then merge.
 - Step 1b: the ` lock=` field of `FormatReading` (`Missions/StationLoopCancel.cs`) alone, with the
-  six xUnit captures and the committed LSD patterns it touches.
+  six xUnit captures and the committed LSD patterns it touches. BUILT 2026-12-19 in its own commit
+  on PR #3323: ` lock=<State>` is the last token of every reading line; LSD-6 pins `lock=Locked` /
+  `lock=NotMatched` on Station B's lines; no other committed pattern changes.
 - Before step 2a starts (one hour, no PC turn): read whether `bdock-redock-transfer-recorded` can
   give a looped player mission whose excluded keys leave one station leg (the Q6 host); if not, a
   fixture task joins T5.0f.
@@ -535,7 +554,7 @@ After 1.0.6:
 
 - Step 6 (A to B to C, Q1): after Q1 is ruled and instant docks' docked wait (its step 4) exists:
   the per-leg ladder, the docked wait at each middle station, every station's hold (one
-  origin-style reading per middle station). Lane on the three-station fixture (T5.0b).
+  origin-style reading per station after the first stop). Lane on the three-station fixture (T5.0b).
 - Step 7 (rung 3): 3b catch-up hop first (stations on one orbit out of step; the textbook phasing
   sum, no Lambert): two added small burns, a synthesized phasing orbit, joins at both ends, a live
   departure from S, per-launch run length; then 3a, the bent transfer (one-planet Lambert, F3),

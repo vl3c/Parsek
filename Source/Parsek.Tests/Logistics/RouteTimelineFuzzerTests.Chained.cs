@@ -20,8 +20,9 @@ namespace Parsek.Tests.Logistics
     /// unloaded origin debit; the environment's two gates use the same production probes.
     ///
     /// <para>An independent model runs both loop clocks (closed form, as the single-route
-    /// fuzzer) against one shared depot in the as-built tick order (lower
-    /// <c>DispatchPriority</c> first, design D8). After every operation: each route's counters
+    /// fuzzer) against one shared depot, every owed run of both routes in the order of its
+    /// dock instant (the tick's run queue; the tick order, lower <c>DispatchPriority</c> first,
+    /// design D8, breaks a tie). After every operation: each route's counters
     /// and cursor equal the model's; the depot and the tank equal the model's and stay inside
     /// [0, capacity]; cargo is conserved across the chain (depot + tank above their start fill
     /// is exactly what A delivered; what B debited is what B delivered); and, walking the route
@@ -254,12 +255,10 @@ namespace Parsek.Tests.Logistics
             internal List<Route> Routes;
         }
 
-        private static void ChainModelTickA(ChainModel m, double ut)
+        // One run of A (cycle m.LastA + 1).
+        private static void ChainModelRunA(ChainModel m)
         {
-            long dock = ChainDockCycle(ut, ChainDockOffsetA, ChainCadenceA);
-            if (dock <= m.LastA)
-                return;
-            m.LastA = dock;
+            m.LastA++;
             if (m.Depot + ChainManifestA <= DepotCapacity + 1e-9)
             {
                 m.Depot += ChainManifestA;
@@ -271,12 +270,10 @@ namespace Parsek.Tests.Logistics
             }
         }
 
-        private static void ChainModelTickB(ChainModel m, double ut)
+        // One run of B (cycle m.LastB + 1).
+        private static void ChainModelRunB(ChainModel m)
         {
-            long dock = ChainDockCycle(ut, ChainDockOffsetB, ChainCadenceB);
-            if (dock <= m.LastB)
-                return;
-            m.LastB = dock;
+            m.LastB++;
             if (m.Depot >= ChainManifestB - 1e-9 && m.Outpost + ChainManifestB <= OutpostCapacity + 1e-9)
             {
                 m.Depot -= ChainManifestB;
@@ -289,18 +286,25 @@ namespace Parsek.Tests.Logistics
             }
         }
 
+        // Every owed run of both routes, in the order of their dock instants (the tick's run
+        // queue, plan 4.3); the tick order (priority) breaks a tie, which these cadences never
+        // produce.
         private static void ChainModelTick(ChainModel m, double ut)
         {
             m.UT = ut;
-            if (m.AFirst)
+            long dockA = ChainDockCycle(ut, ChainDockOffsetA, ChainCadenceA);
+            long dockB = ChainDockCycle(ut, ChainDockOffsetB, ChainCadenceB);
+            while (m.LastA < dockA || m.LastB < dockB)
             {
-                ChainModelTickA(m, ut);
-                ChainModelTickB(m, ut);
-            }
-            else
-            {
-                ChainModelTickB(m, ut);
-                ChainModelTickA(m, ut);
+                double instantA = m.LastA < dockA
+                    ? Anchor + ChainDockOffsetA + (m.LastA + 1) * ChainCadenceA : double.PositiveInfinity;
+                double instantB = m.LastB < dockB
+                    ? Anchor + ChainDockOffsetB + (m.LastB + 1) * ChainCadenceB : double.PositiveInfinity;
+                bool runA = instantA < instantB || (instantA == instantB && m.AFirst);
+                if (runA)
+                    ChainModelRunA(m);
+                else
+                    ChainModelRunB(m);
             }
         }
 
@@ -377,12 +381,18 @@ namespace Parsek.Tests.Logistics
             // start fill plus A deliveries logged at or before t.
             double balance = depot0;
             double lastUT = double.NegativeInfinity;
+            double lastRunUT = double.NegativeInfinity;
             for (int i = 0; i < events.Count; i++)
             {
                 RouteEvent e = events[i];
                 if (e == null) continue;
                 Assert.True(e.UT >= lastUT, $"route event log out of UT order at row {i} ut={e.UT} after {lastUT}\n{trace}");
+                // Within one tick the runs are written in the order of their instants.
+                if (e.UT == lastUT)
+                    Assert.True(e.HistoryUT >= lastRunUT - 1e-9,
+                        $"route event log out of run order at row {i} runUT={e.HistoryUT} after {lastRunUT}\n{trace}");
                 lastUT = e.UT;
+                lastRunUT = e.HistoryUT;
                 if (e.RouteId == ChainRouteA && e.Type == RouteEventType.RouteCargoDelivered)
                     balance += LiquidFuelOf(e);
                 else if (e.RouteId == ChainRouteB && e.Type == RouteEventType.RouteCargoDebited)
@@ -399,12 +409,13 @@ namespace Parsek.Tests.Logistics
         // Deterministic cells: the same-tick order rule
         // ------------------------------------------------------------------
 
-        // catches: the tick order deciding the wrong way when the depot holds 50: A first lets B
-        // draw the 150 (50 + A's 100 delivered earlier in this tick); B first must block, because
-        // at B's turn the depot still holds 50.
+        // catches: a tick that crosses both docks deciding by the tick order (priority)
+        // instead of by the runs' instants (warp catch-up 4.3). The depot holds 50; A docks at
+        // 1150, B at 1200, one tick at 1250. A's run is earlier, so B draws the 150 (50 + A's
+        // 100) whichever route has the higher priority.
         [Theory]
         [InlineData(true, 1, 0.0, 150.0)]
-        [InlineData(false, 0, 150.0, 0.0)]
+        [InlineData(false, 1, 0.0, 150.0)]
         public void Chained_SameTickDraw_SeesOnlyWhatAlreadyArrived(
             bool aFirst, int expectedB, double expectedDepot, double expectedOutpost)
         {

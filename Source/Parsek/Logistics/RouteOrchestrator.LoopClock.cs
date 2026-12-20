@@ -19,10 +19,10 @@ namespace Parsek.Logistics
         /// read stays behind <see cref="ResolveLoopUnit"/> in this allowlisted file).
         ///
         /// <para><b>Strictly read-only.</b> Mirrors the
-        /// <see cref="ProcessLoopRoute"/> resolve path
+        /// <see cref="PrepareLoopRoute"/> resolve path
         /// (<see cref="ResolveLoopUnit"/>) but mutates NOTHING: it never touches
         /// <see cref="Route.LastObservedLoopCycleIndex"/> or any loop-clock state.
-        /// Only <see cref="ProcessLoopRoute"/> advances the dispatch phase.</para>
+        /// Only <see cref="PrepareLoopRoute"/> advances the dispatch phase.</para>
         ///
         /// <para>Returns <c>false</c> (<paramref name="seconds"/> = 0) when the route
         /// is not ghost-driving (<see cref="RouteStatusPolicy.GhostDriving"/> false:
@@ -45,7 +45,7 @@ namespace Parsek.Logistics
                 return false;
 
             // Status gate: only ghost-driving routes run the loop clock, so only
-            // they have a next-crossing. Mirrors ProcessLoopRoute's first gate.
+            // they have a next-crossing. Mirrors the loop-route run queue's first gate.
             if (!RouteStatusPolicy.GhostDriving(route.Status))
             {
                 ParsekLog.VerboseRateLimited(Tag, "next-cross-" + route.Id,
@@ -350,7 +350,7 @@ namespace Parsek.Logistics
             // Suppress the pure-derivation diagnostic logs the builder pipeline emits
             // (BuildMissionStructure / BuildComposition / ExtractConstraints / Solve /
             // ReaimDiag / MissionLoopUnit / PhaseLock). This resolver runs on EVERY delivery-clock
-            // tick (ProcessLoopRoute) and every Logistics-window OnGUI frame
+            // tick (the loop-route run queue) and every Logistics-window OnGUI frame
             // (ComputeRouteLegibility -> TryComputeSecondsToNextDockCrossing); the
             // signature cache above collapses steady-state calls, but a genuinely
             // changing input set (e.g. an in-progress tree gaining recordings) can
