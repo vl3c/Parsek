@@ -20,8 +20,9 @@ namespace Parsek.Reaim
     /// a direct transfer about the system root; the vessel line ending Landed or Splashed on the
     /// target; a single-period rotation hold at the SOI edge (the only hold the turn moves); no
     /// descent trigger; room in the cadence for a whole extra target day; no moon pass; later
-    /// pieces of the line body-fixed only; nothing else of the unit (another member, or a dropped
-    /// stage still in orbit) at the target after the arrival. Pure.</para>
+    /// pieces of the line body-fixed only; no other member at the target after the arrival, and
+    /// every dropped stage there either body-fixed or one the planet turn carries
+    /// (<see cref="ClassifyLandingRider"/>). Pure.</para>
     /// </summary>
     internal static partial class OrbitArrivalTurn
     {
@@ -33,8 +34,69 @@ namespace Parsek.Reaim
         internal const string ReasonNoRoom = "no-room";
         internal const string ReasonMoonPass = "moon-pass";
         internal const string ReasonPieceHasConic = "piece-has-conic";
-        internal const string ReasonDebrisInOrbitAtTarget = "debris-in-orbit-at-target";
         internal const string ReasonPredictedGroundTail = "predicted-ground-tail";
+
+        // ---- loop rider (dropped stage, debris) reasons (ClassifyLandingRider, fixed order). A
+        // rider is classified only when it holds inertial data in the destination system after the
+        // arrival (HoldsInertialDataAfter, the rule that alone declined before); every other rider
+        // rides the clock unchanged and is not listed. Each reason names a stage the turn cannot
+        // carry, so the landing keeps today's look. ----
+        /// <summary>The rider is not drawn on this unit's clock (its loop-sync parent is not a member
+        /// of this unit): nothing would turn it.</summary>
+        internal const string ReasonDebrisUnlinked = "debris-unlinked";
+        /// <summary>The rider is loop-anchored to a live vessel.</summary>
+        internal const string ReasonDebrisLoopAnchor = "debris-loop-anchor";
+        /// <summary>The rider separated at or before the SOI entry and still has data at the
+        /// target: its approach is its own recorded, un-re-aimed path.</summary>
+        internal const string ReasonDebrisReleasedBeforeArrival = "debris-released-before-arrival";
+        /// <summary>The rider has data before the end of a loiter cut that ends after the arrival
+        /// (a destination parking stretch the clock excises): until that cut the planet stands
+        /// short of the window's turn by the cut's rotation, so the planet turn would not meet the
+        /// ship's turned conics there.</summary>
+        internal const string ReasonDebrisBeforeLoiterCut = "debris-before-loiter-cut";
+        /// <summary>The rider has data on a moon of the target after the arrival (the moon is not
+        /// turned).</summary>
+        internal const string ReasonDebrisMoon = "debris-moon";
+        /// <summary>The rider has data outside the destination system after the arrival (an
+        /// escape would leave a turned conic).</summary>
+        internal const string ReasonDebrisLeavesTarget = "debris-leaves-target";
+        /// <summary>A Relative section of the rider after the arrival is not covered by its
+        /// body-fixed frames and its anchor's data over it is not body-fixed (the anchor-local
+        /// fallback resolves the raw recorded anchor, which the planet turn does not reach).</summary>
+        internal const string ReasonDebrisRelativeAnchor = "debris-relative-anchor";
+        /// <summary>Any other rider the accept rule does not admit (no datum to place).</summary>
+        internal const string ReasonDebrisNotTurnable = "debris-not-turnable";
+
+        /// <summary>The longest stretch of a Relative section its body-fixed frames may leave
+        /// uncovered at either end and still count as covering it: one debris sample interval, the
+        /// seam the flat points draw across through the body-fixed shadow
+        /// (<c>DebrisRelativePlaybackPolicy</c>).</summary>
+        internal const double RiderBodyFixedCoverSlackSeconds = 0.5;
+
+        /// <summary>A rider is released after the arrival when its first datum is later than the
+        /// recorded SOI entry by more than this (the recorder starts a debris recording at the
+        /// split, so the first datum is the separation).</summary>
+        internal const double RiderReleaseAfterArrivalSlackSeconds = 1.0;
+
+        /// <summary>The per-rider outcome of <see cref="ClassifyLandingRider"/>.</summary>
+        internal enum LandingRiderKind
+        {
+            /// <summary>No inertial data in the destination system after the arrival: rides the
+            /// clock unchanged (body-fixed data turns with the planet), not listed.</summary>
+            Untouched,
+            /// <summary>Follows the ship: its orbit pieces on the target take the planet turn.</summary>
+            Turned,
+            /// <summary>The turn cannot carry it: the landing keeps today's look.</summary>
+            Declined,
+        }
+
+        /// <summary>The riders a landing-turn decision accepted (turned, in rider order) and the
+        /// one that declined the unit.</summary>
+        internal sealed class LandingRiderOutcome
+        {
+            internal readonly List<string> TurnedRiderIds = new List<string>();
+            internal string DeclinedRiderId;
+        }
 
         /// <summary>The rotation hold must sit at the recorded SOI entry (the turn's wait is added
         /// there, before any turned or body-fixed data replays).</summary>
@@ -68,7 +130,16 @@ namespace Parsek.Reaim
             public Recording TransferMember;
             public IReadOnlyList<Recording> Members;
             public IReadOnlyList<Recording> LoopRiders;
+            /// <summary>The committed indices of the unit's members: a rider rides this unit's
+            /// clock when its <see cref="Recording.LoopSyncParentIdx"/> names one (the engine's
+            /// clock test). Null: no rider rides it.</summary>
+            public IReadOnlyCollection<int> MemberIndices;
             public Func<string, string> ReferenceBodyOf;
+            /// <summary>The end UT of each of the unit's loiter cuts (the clock's own list, as
+            /// recorded UTs; plain numbers so the re-aim rules name no playback type). A rider needs
+            /// the live minus recorded offset to be the window's turn wherever it is drawn, which
+            /// holds only after the last cut that ends after the arrival. Null: no cut.</summary>
+            public IReadOnlyList<double> LoiterCutEndUTs;
         }
 
         /// <summary>
@@ -90,10 +161,29 @@ namespace Parsek.Reaim
         /// ruling R4b, an offset that already holds the turned wait, so the two turns would add
         /// and the ghost would come down psi east of its recorded spot); another member holding any
         /// data in the destination system after the arrival; a loop rider (a dropped stage or
-        /// debris) holding inertial data there (body-fixed debris rides the clock unchanged and
-        /// stays on its recorded ground track). Pure.
+        /// debris) holding inertial data there that the turn cannot carry
+        /// (<see cref="ClassifyLandingRider"/>; body-fixed debris rides the clock unchanged and
+        /// stays on its recorded ground track, and a stage released at the target on this unit's
+        /// clock follows the ship). Pure.
         /// </summary>
         internal static string DecideLandingEligibility(in LandingEligibilityInputs i)
+            => DecideLandingEligibility(i, null);
+
+        /// <summary>
+        /// <see cref="DecideLandingEligibility(in LandingEligibilityInputs)"/>, filling
+        /// <paramref name="riders"/> (when given) with the turned riders' ids on an eligible unit,
+        /// or with the declining rider's id when a rider declines it (the turned list is left
+        /// empty on any decline). Pure.
+        /// </summary>
+        internal static string DecideLandingEligibility(in LandingEligibilityInputs i, LandingRiderOutcome riders)
+        {
+            string reason = DecideLandingEligibilityCore(i, riders);
+            if (reason != null && riders != null)
+                riders.TurnedRiderIds.Clear();
+            return reason;
+        }
+
+        private static string DecideLandingEligibilityCore(in LandingEligibilityInputs i, LandingRiderOutcome riders)
         {
             Recording tm = i.TransferMember;
             if (tm == null || string.IsNullOrEmpty(i.TargetBody))
@@ -166,11 +256,203 @@ namespace Parsek.Reaim
                     Recording rider = i.LoopRiders[r];
                     if (rider == null || ReferenceEquals(rider, tm))
                         continue;
-                    if (HoldsInertialDataAfter(rider, target, arr, i.ReferenceBodyOf))
-                        return ReasonDebrisInOrbitAtTarget;
+                    LandingRiderKind kind = ClassifyLandingRider(rider, i, out string riderReason);
+                    if (kind == LandingRiderKind.Declined)
+                    {
+                        if (riders != null)
+                            riders.DeclinedRiderId = rider.RecordingId;
+                        return riderReason;
+                    }
+                    if (kind == LandingRiderKind.Turned && riders != null)
+                        riders.TurnedRiderIds.Add(rider.RecordingId);
                 }
             }
             return null;
+        }
+
+        /// <summary>
+        /// One loop rider of a landing-turn candidate (todo REAIM-LANDING-DROPPED-STAGE-TURN, owner
+        /// ruling 2026-12-20 "Turn the stages with the ship"). After the arrival hold the turned
+        /// landing replays the recorded scene carried round by the planet (recorded-to-live time is
+        /// one constant offset after the SOI entry), so a dropped stage looks right exactly when it
+        /// is drawn surface-congruent: its body-fixed data needs nothing, and its inertial pieces on
+        /// the target take the planet turn by the replay offset (owner ruling R4b's rule, applied
+        /// by the flight positioner to every orbit placement of a marked rider). This rule is the
+        /// landing turn's only: an orbit arrival has no hold, so the same turn would not meet its
+        /// LAN-turned conics there, and its riders keep <c>debris-at-target</c>.
+        ///
+        /// <para>A rider with no inertial data in the destination system after the arrival
+        /// (<see cref="HoldsInertialDataAfter"/>) is <see cref="LandingRiderKind.Untouched"/>, so no
+        /// landing that turned before is declined here. Every other rider is
+        /// <see cref="LandingRiderKind.Turned"/> when the engine draws it on this unit's clock (its
+        /// loop-sync parent is a member), it is not loop-anchored, its first datum is after the
+        /// arrival and after the end of every loiter cut that ends after the arrival, all its data
+        /// after the arrival is on the target, and each of its Relative
+        /// sections after the arrival is covered by its body-fixed frames or anchored on a
+        /// recording whose data over the section is body-fixed; a stage left in orbit while the
+        /// ship lands is turned too (decision D2). Otherwise <see cref="LandingRiderKind.Declined"/>
+        /// with the first failing reason in that order (<paramref name="reason"/>). Pure.</para>
+        /// </summary>
+        internal static LandingRiderKind ClassifyLandingRider(
+            Recording rider, in LandingEligibilityInputs i, out string reason)
+        {
+            reason = null;
+            string target = i.TargetBody;
+            double arr = i.RecordedArrivalUT;
+            Func<string, string> refOf = i.ReferenceBodyOf;
+            if (rider == null || !HoldsInertialDataAfter(rider, target, arr, refOf))
+                return LandingRiderKind.Untouched;
+
+            if (!RidesUnitClock(rider, i.MemberIndices))
+                reason = ReasonDebrisUnlinked;
+            else if (rider.LoopAnchorVesselId != 0)
+                reason = ReasonDebrisLoopAnchor;
+            else
+            {
+                double first = FirstDataUT(rider);
+                if (double.IsNaN(first))
+                    reason = ReasonDebrisNotTurnable;
+                else if (first <= arr + RiderReleaseAfterArrivalSlackSeconds)
+                    reason = ReasonDebrisReleasedBeforeArrival;
+                else if (StartsBeforeDestinationCutEnds(first, arr, i.LoiterCutEndUTs))
+                    reason = ReasonDebrisBeforeLoiterCut;
+                else if (AnyBodyAfter(rider, arr, b => IsMoonOf(b, target, refOf)))
+                    reason = ReasonDebrisMoon;
+                else if (AnyBodyAfter(rider, arr, b => !string.IsNullOrEmpty(b)
+                        && !InDestinationSystem(b, target, refOf)))
+                    reason = ReasonDebrisLeavesTarget;
+                else if (!RelativeSectionsAreBodyFixed(rider, arr, i.Members, i.LoopRiders))
+                    reason = ReasonDebrisRelativeAnchor;
+            }
+            return reason == null ? LandingRiderKind.Turned : LandingRiderKind.Declined;
+        }
+
+        // True when a loiter cut ending after the arrival ends after the rider's first datum.
+        private static bool StartsBeforeDestinationCutEnds(
+            double first, double arr, IReadOnlyList<double> cutEndUTs)
+        {
+            if (cutEndUTs == null)
+                return false;
+            for (int c = 0; c < cutEndUTs.Count; c++)
+                if (cutEndUTs[c] > arr && cutEndUTs[c] > first)
+                    return true;
+            return false;
+        }
+
+        private static bool RidesUnitClock(Recording rider, IReadOnlyCollection<int> memberIndices)
+        {
+            if (memberIndices == null || rider.LoopSyncParentIdx < 0)
+                return false;
+            foreach (int m in memberIndices)
+                if (m == rider.LoopSyncParentIdx)
+                    return true;
+            return false;
+        }
+
+        /// <summary>The earliest UT of any datum of <paramref name="rec"/>: points, section frames,
+        /// body-fixed frames and checkpoints, and orbit segments. NaN when it has none. Pure.</summary>
+        internal static double FirstDataUT(Recording rec)
+        {
+            if (rec == null)
+                return double.NaN;
+            double first = double.PositiveInfinity;
+            if (rec.Points != null && rec.Points.Count > 0)
+                first = Math.Min(first, rec.Points[0].ut);
+            if (rec.OrbitSegments != null)
+                for (int s = 0; s < rec.OrbitSegments.Count; s++)
+                    first = Math.Min(first, rec.OrbitSegments[s].startUT);
+            if (rec.TrackSections != null)
+            {
+                for (int t = 0; t < rec.TrackSections.Count; t++)
+                {
+                    TrackSection sec = rec.TrackSections[t];
+                    if (sec.frames != null && sec.frames.Count > 0)
+                        first = Math.Min(first, sec.frames[0].ut);
+                    if (sec.bodyFixedFrames != null && sec.bodyFixedFrames.Count > 0)
+                        first = Math.Min(first, sec.bodyFixedFrames[0].ut);
+                    if (sec.checkpoints != null)
+                        for (int c = 0; c < sec.checkpoints.Count; c++)
+                            first = Math.Min(first, sec.checkpoints[c].startUT);
+                }
+            }
+            return double.IsPositiveInfinity(first) || double.IsNaN(first) ? double.NaN : first;
+        }
+
+        // Every Relative section of the rider ending after the arrival is drawn body-fixed: its
+        // body-fixed frames cover it (the primary surface of parent-anchored data), or its anchor
+        // recording (found by the section's own anchor id among the unit's members and riders)
+        // holds only body-fixed data over the section, so the anchor-local fallback is placed on a
+        // pose the planet carries.
+        private static bool RelativeSectionsAreBodyFixed(Recording rider, double arr,
+            IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders)
+        {
+            if (rider.TrackSections == null)
+                return true;
+            for (int t = 0; t < rider.TrackSections.Count; t++)
+            {
+                TrackSection sec = rider.TrackSections[t];
+                if (sec.endUT <= arr || sec.referenceFrame != ReferenceFrame.Relative)
+                    continue;
+                if (BodyFixedFramesCoverSection(sec))
+                    continue;
+                Recording anchor = FindRecordingById(sec.anchorRecordingId, members, riders);
+                if (anchor == null || ReferenceEquals(anchor, rider)
+                    || !IsBodyFixedOver(anchor, sec.startUT, sec.endUT))
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool BodyFixedFramesCoverSection(TrackSection sec)
+        {
+            List<TrajectoryPoint> bff = sec.bodyFixedFrames;
+            if (bff == null || bff.Count < 2)
+                return false;
+            return bff[0].ut <= sec.startUT + RiderBodyFixedCoverSlackSeconds
+                && bff[bff.Count - 1].ut >= sec.endUT - RiderBodyFixedCoverSlackSeconds;
+        }
+
+        private static Recording FindRecordingById(
+            string id, IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+                return null;
+            string key = id.Trim();
+            if (members != null)
+                for (int m = 0; m < members.Count; m++)
+                    if (members[m] != null && string.Equals(members[m].RecordingId, key, StringComparison.Ordinal))
+                        return members[m];
+            if (riders != null)
+                for (int r = 0; r < riders.Count; r++)
+                    if (riders[r] != null && string.Equals(riders[r].RecordingId, key, StringComparison.Ordinal))
+                        return riders[r];
+            return null;
+        }
+
+        // True when rec has Absolute (body-fixed) section data overlapping [startUT, endUT] and
+        // nothing inertial or anchor-relative there: no orbit segment, no checkpoint or
+        // OrbitalCheckpoint section, no Relative section.
+        private static bool IsBodyFixedOver(Recording rec, double startUT, double endUT)
+        {
+            if (rec.OrbitSegments != null)
+                for (int s = 0; s < rec.OrbitSegments.Count; s++)
+                    if (rec.OrbitSegments[s].startUT < endUT && rec.OrbitSegments[s].endUT > startUT)
+                        return false;
+            bool absolute = false;
+            if (rec.TrackSections != null)
+            {
+                for (int t = 0; t < rec.TrackSections.Count; t++)
+                {
+                    TrackSection sec = rec.TrackSections[t];
+                    if (!(sec.startUT < endUT && sec.endUT > startUT))
+                        continue;
+                    if (sec.referenceFrame != ReferenceFrame.Absolute
+                        || (sec.checkpoints != null && sec.checkpoints.Count > 0))
+                        return false;
+                    absolute = true;
+                }
+            }
+            return absolute;
         }
 
         /// <summary>True when <paramref name="tm"/> holds a predicted orbit segment ending after

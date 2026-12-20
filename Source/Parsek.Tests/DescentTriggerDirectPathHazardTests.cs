@@ -274,7 +274,8 @@ namespace Parsek.Tests
             };
         }
 
-        internal static Shape Build(string fixture, int parkRevs, Ending ending, int lowerOrbitRevs = 0)
+        internal static Shape Build(string fixture, int parkRevs, Ending ending, int lowerOrbitRevs = 0,
+            Action<List<Recording>, int, Shape> afterArrival = null)
         {
             OrbitArrivalTurnFixtureTests.LoadedUnit baseline = OrbitArrivalTurnFixtureTests.BuildUnit(fixture);
             string target = baseline.Plan.TargetBody;
@@ -284,7 +285,11 @@ namespace Parsek.Tests
                 : new OrbitArrivalTurnFixtureTests.RotatingStockBodies();
             Shape shape = null;
             OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
-                committed => shape = AppendArrival(committed, tmIndex, target, parkRevs, ending, bodies, lowerOrbitRevs),
+                committed =>
+                {
+                    shape = AppendArrival(committed, tmIndex, target, parkRevs, ending, bodies, lowerOrbitRevs);
+                    afterArrival?.Invoke(committed, tmIndex, shape);
+                },
                 bodies);
             shape.U = u;
             shape.GeometricShift = GeometricShift(u.Plan, bodies);

@@ -626,9 +626,12 @@ namespace Parsek.Tests
                 Assert.Equal(want.Item1, plan.DockUT, 6);
                 Assert.Equal(want.Item3, plan.CarrierRecordingId);
                 Assert.Equal(StationBPid, plan.StationPid);
-                // Neither visit has a foreign-anchored run to B (the first leg's sections are not
-                // anchored to it, the second's are anchored in-tree): timing only at the dock.
-                Assert.Equal(StationApproachMode.TimingOnly, plan.Mode);
+                // Neither visit has a foreign-anchored run to B (the first leg's sections are
+                // anchored to Station A's recording, the second's in-tree): both re-anchor their
+                // run onto B from where the recording has B at the dock (todo
+                // ROUTE-APPROACH-ANCHORED-TO-START-STATION), a live approach.
+                Assert.Equal(StationApproachMode.LiveApproach, plan.Mode);
+                Assert.True(plan.IsReanchored, plan.Describe());
             }
 
             // The second visit's leg alone: no foreign dock in its window, so before gap 9 the
@@ -668,6 +671,85 @@ namespace Parsek.Tests
             Assert.Null(StationApproachPlanBuilder.TryBuild(rn, f.Tree, both, f.Committed, schedule, out string why));
             Assert.Equal("the route's destination dock has no carrier", why);
         }
+
+        // catches: the first B visit's approach (recorded against Station A's in-tree recording
+        // 4d13592 from 475.01 to the dock) not carried onto B, so the ghost docks beside A's
+        // recorded spot carried with live A, 330-410 m from live B (todo
+        // ROUTE-APPROACH-ANCHORED-TO-START-STATION). The re-anchored frames come from where the
+        // recording has B at the dock (the docked stack's first A-relative frame): the ship ends
+        // within a metre of B's frame origin, and every frame is a rigid move of the recorded one.
+        [Fact]
+        public void FirstBVisit_ApproachAgainstStationA_ReanchoredOntoB()
+        {
+            Loaded f = Load();
+            var schedule = new MissionRelaunchSchedule(0.0, 100.0, new[] { 777.0 }, new[] { 0.001 }, 0.0, 64, 0.0, null,
+                new StationLockScheduleInput { StationGroup = StationScheduleGroup.Anchor, StationIndex = -1 });
+            var leg = LegWindow(f, TugToB);
+            StationLockFocus focus = FocusOnB(f, FirstBDockUT);
+            ConstraintExtraction x = Extract(f, leg, focus);
+            StationLockResult r = StationPhaseLock.Apply(ref x, f.Tree, leg, f.Committed, f.Source, f.Source, focus);
+            Assert.True(r.HaveDock);
+            LoopStationApproachPlan plan = StationApproachPlanBuilder.TryBuild(
+                r, f.Tree, leg, f.Committed, schedule, out string reason);
+            Assert.True(plan != null, reason);
+            output.WriteLine(plan.Describe());
+            Assert.Equal(StationApproachMode.LiveApproach, plan.Mode);
+            Assert.True(plan.IsReanchored);
+            Assert.Contains("recording " + StationAPiece + " via docked stack ", plan.ReanchoredFrom);
+            Assert.Contains(" reanchoredFrom=recording " + StationAPiece, plan.Describe());
+
+            Recording carrier = f.Committed[IndexOf(f, TugToB)];
+            TrackSection run = carrier.TrackSections[plan.SectionIndex];
+            Assert.Equal(plan.SectionIndex, plan.LastSectionIndex);
+            Assert.Equal(StationAPiece, run.anchorRecordingId);
+            Assert.Equal(475.01, plan.SectionStartUT, 2);
+            Assert.Equal(run.frames.Count, plan.ReanchoredFrames.Count);
+            // The middle third of the run is the hand-over.
+            double third = (FirstBDockUT - plan.SectionStartUT) / 3.0;
+            Assert.Equal(plan.SectionStartUT + third, plan.MeetingUT, 6);
+            Assert.Equal(plan.SectionStartUT + 2.0 * third, plan.HandOverEndUT, 6);
+
+            TrajectoryPoint last = plan.ReanchoredFrames[plan.ReanchoredFrames.Count - 1];
+            double atDock = new Vector3d(last.latitude, last.longitude, last.altitude).magnitude;
+            Assert.InRange(atDock, 0.0, 2.0);
+            TrajectoryPoint first = plan.ReanchoredFrames[0];
+            Assert.InRange(new Vector3d(first.latitude, first.longitude, first.altitude).magnitude, 50.0, 400.0);
+            for (int i = 1; i < run.frames.Count; i++)
+            {
+                Vector3d a0 = Pos(run.frames[i - 1]), a1 = Pos(run.frames[i]);
+                Vector3d b0 = Pos(plan.ReanchoredFrames[i - 1]), b1 = Pos(plan.ReanchoredFrames[i]);
+                // A float quaternion carries the station's turn: millimetre agreement.
+                Assert.True(Math.Abs((a1 - a0).magnitude - (b1 - b0).magnitude) < 1e-3, "frame " + i);
+                Assert.Equal(run.frames[i].ut, plan.ReanchoredFrames[i].ut);
+            }
+
+            // The station's pose needs a recording that IS the station on the run's anchor: none
+            // for another pid, so that plan would stay timing only.
+            Assert.True(StationApproachPlanBuilder.TryFindStationPoseOnAnchor(
+                f.Tree, r.Dock, carrier, run, StationBPid, plan.StationGuid, FirstBDockUT,
+                out _, out _, out string source));
+            Assert.StartsWith("docked stack ", source);
+            Assert.False(StationApproachPlanBuilder.TryFindStationPoseOnAnchor(
+                f.Tree, r.Dock, carrier, run, 12345u, null, FirstBDockUT, out _, out _, out _));
+
+            // A parent-anchored carrier draws its sections body-fixed and never blends: it keeps
+            // the timing-only plan.
+            carrier.ParentAnchorRecordingId = StationAPiece;
+            try
+            {
+                LoopStationApproachPlan parented = StationApproachPlanBuilder.TryBuild(
+                    r, f.Tree, leg, f.Committed, schedule, out string parentedReason);
+                Assert.True(parented != null, parentedReason);
+                Assert.Equal(StationApproachMode.TimingOnly, parented.Mode);
+                Assert.False(parented.IsReanchored);
+            }
+            finally
+            {
+                carrier.ParentAnchorRecordingId = null;
+            }
+        }
+
+        private static Vector3d Pos(TrajectoryPoint p) => new Vector3d(p.latitude, p.longitude, p.altitude);
 
         // catches (review P1, the single-parent form): the same-tree claim hiding the dock from a
         // route; the focus finds it and reads the station from the claimed recording.

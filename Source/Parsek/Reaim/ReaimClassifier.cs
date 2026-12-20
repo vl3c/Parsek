@@ -83,6 +83,12 @@ namespace Parsek.Reaim
         // when it never ran). Diagnostic only.
         public string LandingTurnDecline;
 
+        // The loop riders (dropped stages) of a landing-turn plan whose orbit pieces on the target
+        // follow the ship (OrbitArrivalTurn.ClassifyLandingRider, todo
+        // REAIM-LANDING-DROPPED-STAGE-TURN); null or empty when none or not eligible. Carried to the
+        // unit's ArrivalTurnSource. Not in the window digest: a rider moves no clock and no solve.
+        public string[] LandingTurnRiderIds;
+
         internal static ReaimMissionPlan Unsupported(string launchBody, string reason)
         {
             return new ReaimMissionPlan { Supported = false, LaunchBody = launchBody, Reason = reason };

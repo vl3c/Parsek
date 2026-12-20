@@ -34,19 +34,46 @@ namespace Parsek
         {
             private readonly Func<long, double> turnDegreesForWindow;
 
+            private readonly HashSet<string> turnedRiderIds;
+
             internal ArrivalTurnSource(
                 string memberId,
                 IReadOnlyList<OrbitSegment> memberSegments,
                 Parsek.Reaim.ReaimMemberKey memberKey,
-                Func<long, double> turnDegreesForWindow)
+                Func<long, double> turnDegreesForWindow,
+                string targetBody = null,
+                IReadOnlyList<string> turnedRiderIds = null)
             {
                 MemberId = memberId;
                 MemberSegments = memberSegments;
                 MemberKey = memberKey;
                 this.turnDegreesForWindow = turnDegreesForWindow;
+                TargetBody = targetBody;
+                if (turnedRiderIds != null && turnedRiderIds.Count > 0)
+                {
+                    this.turnedRiderIds = new HashSet<string>(StringComparer.Ordinal);
+                    for (int r = 0; r < turnedRiderIds.Count; r++)
+                        if (!string.IsNullOrEmpty(turnedRiderIds[r]))
+                            this.turnedRiderIds.Add(turnedRiderIds[r]);
+                }
+                // The riders move no clock, so the change key stays the member's alone.
                 Token = (memberId ?? "?") + "#"
                     + memberKey.Digest.ToString("x16", CultureInfo.InvariantCulture);
             }
+
+            /// <summary>The landing's target body (the body a turned rider's orbit pieces are
+            /// turned on); null when the source names none.</summary>
+            internal string TargetBody { get; }
+
+            /// <summary>The number of loop riders whose orbit pieces on the target follow the
+            /// ship (todo REAIM-LANDING-DROPPED-STAGE-TURN).</summary>
+            internal int TurnedRiderCount => turnedRiderIds?.Count ?? 0;
+
+            /// <summary>True when the rider <paramref name="recordingId"/> was accepted by the
+            /// landing-turn build (OrbitArrivalTurn.ClassifyLandingRider). Pure.</summary>
+            internal bool IsTurnedRider(string recordingId)
+                => turnedRiderIds != null && !string.IsNullOrEmpty(recordingId)
+                    && turnedRiderIds.Contains(recordingId);
 
             /// <summary>The transfer member's recording id (the re-aim cache's member id).</summary>
             internal string MemberId { get; }
@@ -83,6 +110,61 @@ namespace Parsek
                     return 0.0;
                 return psi;
             }
+        }
+
+        /// <summary>
+        /// The body a loop rider's orbit pieces take the planet turn on in window
+        /// <paramref name="window"/> (todo REAIM-LANDING-DROPPED-STAGE-TURN, owner ruling
+        /// 2026-12-20 "Turn the stages with the ship"): the source's target when the build accepted
+        /// <paramref name="riderRecordingId"/> and the window turns (a nonzero psi_N), null
+        /// otherwise, so a declined, faithful or failed window draws the rider as today. Pure apart
+        /// from the source's answer.
+        /// </summary>
+        internal static string ResolveLandingTurnRiderBody(
+            ArrivalTurnSource source, string riderRecordingId, long window)
+        {
+            if (source == null || string.IsNullOrEmpty(source.TargetBody)
+                || !source.IsTurnedRider(riderRecordingId))
+                return null;
+            return source.TurnDegrees(window) != 0.0 ? source.TargetBody : null;
+        }
+
+        /// <summary>
+        /// The planet turn (seconds of longitude shift, the
+        /// <see cref="TryResolveTailPlanetTurn"/> argument) for an orbit placement on
+        /// <paramref name="bodyName"/> of a ghost stamped as a turned landing rider of
+        /// <paramref name="riderBody"/>: owner ruling R4b's replay offset,
+        /// <c>drawnUT - liveUT + bodyFixedShift</c> (the value <see cref="ResolveTailPlanetTurnSeconds"/>
+        /// gives a ground-ending tail, so the two never add), for every orbit piece on the rider
+        /// body; 0 for another body, an unstamped ghost (null body), a non-finite input or an
+        /// offset under <see cref="TailPlanetTurnMinSeconds"/>. Pure.
+        /// </summary>
+        internal static double ResolveLandingRiderTurnSeconds(
+            string riderBody, string bodyName, double drawnUT, double liveUT,
+            double bodyFixedShiftSeconds = 0.0)
+        {
+            if (string.IsNullOrEmpty(riderBody)
+                || !string.Equals(riderBody, bodyName, StringComparison.Ordinal))
+                return 0.0;
+            double offset = drawnUT - liveUT
+                + (double.IsNaN(bodyFixedShiftSeconds) || double.IsInfinity(bodyFixedShiftSeconds)
+                    ? 0.0 : bodyFixedShiftSeconds);
+            if (double.IsNaN(offset) || double.IsInfinity(offset)
+                || Math.Abs(offset) < TailPlanetTurnMinSeconds)
+                return 0.0;
+            return offset;
+        }
+
+        /// <summary>
+        /// The engine's landing-rider stamp of one driven ghost (null body for every ghost that is
+        /// not a turned rider this frame). A null state is a no-op.
+        /// </summary>
+        internal static void StampLandingTurnRider(GhostPlaybackState state, string riderBody, double liveUT)
+        {
+            if (state == null)
+                return;
+            state.landingTurnRiderBody = riderBody;
+            state.landingTurnRiderLiveUT = riderBody != null ? liveUT : double.NaN;
         }
 
         /// <summary>

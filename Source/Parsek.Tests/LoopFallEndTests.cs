@@ -40,11 +40,14 @@ namespace Parsek.Tests
         {
             public readonly List<double> PlaybackUTs = new List<double>();
             public bool HideByZone; // the copy is far away: the frame goes on to the next copy
+            // The landing-turn rider stamp each reached copy carried (body, live UT).
+            public readonly List<(string body, double liveUT)> RiderStamps = new List<(string, double)>();
 
             public ZoneRenderingResult ApplyZoneRendering(int index, GhostPlaybackState state,
                 IPlaybackTrajectory traj, double distance, double playbackUT, int protectedIndex)
             {
                 PlaybackUTs.Add(playbackUT);
+                RiderStamps.Add((state?.landingTurnRiderBody, state?.landingTurnRiderLiveUT ?? double.NaN));
                 if (HideByZone) return new ZoneRenderingResult { hiddenByZone = true };
                 throw new OperationCanceledException();
             }

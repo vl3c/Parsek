@@ -178,7 +178,7 @@ namespace Parsek.Tests
                 "internal bool TryResolvePlaybackWorldPosition(");
             string orbitRead = "else if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint && section.frames != null "
                 + "&& section.frames.Count > 0) { if (TryResolveCheckpointSectionOrbitPoint( index, sectionIdx, section, playbackUT, "
-                + "WorldPositionLoopTurnBack(state, playbackUT), traj.RecordingId, out _, out _, out CheckpointOrbitPoint checkpointOrbitPoint)) "
+                + "WorldPositionLoopTurnBack(state, playbackUT), traj.RecordingId, out _, out _, out CheckpointOrbitPoint checkpointOrbitPoint, queryRiderState: state)) "
                 + "{ worldPos = checkpointOrbitPoint.PlacedPos; return true; } if (TryResolvePointWorldPosition( section.frames,";
             Assert.Contains(orbitRead, body);
             // No other read of the checkpoint frames in the resolver.
