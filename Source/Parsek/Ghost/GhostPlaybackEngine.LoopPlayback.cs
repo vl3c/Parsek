@@ -219,7 +219,7 @@ namespace Parsek
                                 parentUnit.RecordedSoiExitUT,
                                 parentUnit.ArrivalJointSecondaryPeriodSeconds,
                                 parentUnit.ArrivalJointSecondaryToleranceSeconds,
-                                parentUnit.ArrivalJointMaxWholeHoldPeriods))
+                                parentUnit.ArrivalJointMaxWholeHoldPeriods, parentUnit.ArrivalTurnSource))
                         {
                             GhostRenderTrace.EmitGuardSkip(
                                 traj, i, ctx.currentUT, "parent-unit-span-clock-unresolved");

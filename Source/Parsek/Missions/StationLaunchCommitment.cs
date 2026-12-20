@@ -53,7 +53,8 @@ namespace Parsek
         /// (<c>MissionRelaunchSchedule.ResolvedStationLaunches</c>) and the relaunch spacing they
         /// were resolved under as the mission's commitment. The schedule keeps appending to the
         /// same list as it extends, so the commitment follows every launch it resolves until the
-        /// next build replaces it.</summary>
+        /// next build replaces it. A lone station schedule's list is its build prefix: its later
+        /// launches follow from the prefix's last one by the spacing alone.</summary>
         internal static void Publish(
             string missionId, double minSpacingSeconds, List<StationCommittedLaunch> resolvedLaunches)
         {

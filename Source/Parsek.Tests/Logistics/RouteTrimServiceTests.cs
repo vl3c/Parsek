@@ -788,6 +788,50 @@ namespace Parsek.Tests.Logistics
             Assert.Equal("w-a", current.EndWindowId);
         }
 
+        // catches (C3, lock plan R-4): the destination lock reading a trimmed route's dropped
+        // stops. The destination is the built route's FIRST kept station stop that is not the
+        // start station: the untrimmed Space Center route (stops B, A, C) is timed to B, the
+        // route trimmed to start docked at B and end at A to A. (The fixture's depots
+        // sit on the Mun's surface; the cell reads them as orbital stations, since the point is
+        // which stops the trim keeps.)
+        [Fact]
+        public void Apply_Trim_DestinationIsTheFirstKeptStationStop()
+        {
+            RouteBackingMission.RouteDestinationStation Resolve(Route r)
+            {
+                var orbital = new Route
+                {
+                    Origin = r.Origin,
+                    IsKscOrigin = r.IsKscOrigin,
+                    RecordedDockUT = r.RecordedDockUT,
+                    Stops = r.Stops.Select(st =>
+                    {
+                        RouteEndpoint e = st.Endpoint;
+                        e.IsSurface = false;
+                        return new RouteStop { Endpoint = e, RecordedDockUT = st.RecordedDockUT };
+                    }).ToList(),
+                };
+                return RouteBackingMission.ResolveDestinationStation(orbital);
+            }
+
+            RecordingTree tree = F.BuildKscShuttleTree(thirdStop: true);
+            Route route = BuildDefaultPausedRoute(tree);
+            Assert.False(RouteBackingMission.ResolveDestinationStation(route).Found, "a surface depot is no station");
+            RouteBackingMission.RouteDestinationStation before = Resolve(route);
+            Assert.True(before.Found);
+            Assert.Equal(0, before.StopIndex);
+            Assert.Equal(F.DepotBPid, before.StationPid);
+            Assert.Equal(1000.0, before.DockUT);
+
+            RouteTrimApplyOutcome trim = RouteTrimService.Apply(
+                route, F.EndAt("w-a", "w-b"), Context(tree, new List<RouteEvent>()));
+            Assert.True(trim.Applied, trim.Refusal + " " + trim.RefusalDetail);
+            RouteBackingMission.RouteDestinationStation after = Resolve(route);
+            Assert.True(after.Found);
+            Assert.Equal(F.DepotAPid, after.StationPid);
+            Assert.Equal(F.DeliveryDockUT, after.DockUT);
+        }
+
         // catches: each standing refusal, in the gate order, leaving the route untouched.
         [Fact]
         public void Apply_Refusals_LeaveTheRouteUntouched()
@@ -938,6 +982,19 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.WindowAnchorCycleIndex):
                 case nameof(Route.ReaimWindowBasisEngaged):
                 case nameof(Route.CursorSeedPending):
+                case nameof(Route.BackingCadenceSeconds):
+                case nameof(Route.BackingPhaseAnchorUT):
+                case nameof(Route.HasBackingClock):
+                case nameof(Route.LadderBaseCycle):
+                case nameof(Route.LadderBaseUT):
+                case nameof(Route.LadderBaseRung):
+                case nameof(Route.LadderBaseLaps):
+                case nameof(Route.LadderNextCycle):
+                case nameof(Route.LadderNextUT):
+                case nameof(Route.LadderNextRung):
+                case nameof(Route.LadderNextLaps):
+                case nameof(Route.HasLadderBase):
+                case nameof(Route.HasLadderNext):
                 case nameof(Route.IsLoopRoute):
                     return RouteTrimFieldClass.Definition;
                 case nameof(Route.Id):
@@ -1046,6 +1103,10 @@ namespace Parsek.Tests.Logistics
             route.Name = "Kept";
             route.DispatchPriority = 7;
             route.RecordHold(RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, "Ore", 12.5, 4000.0);
+            // A station ladder base counts the old cursors: the trim takes the scratch's (none).
+            route.LadderBaseCycle = 7; route.LadderBaseUT = 3000.0; route.LadderBaseRung = 1;
+            route.LadderNextCycle = 8; route.LadderNextUT = 5000.0; route.LadderNextRung = 4;
+            Assert.True(route.HasLadderBase);
             var before = new Dictionary<string, object>();
             foreach (MemberInfo m in RouteMembers(typeof(Route)))
                 before[m.Name] = Read(m, route);
@@ -1053,6 +1114,8 @@ namespace Parsek.Tests.Logistics
             RouteTrimApplyOutcome outcome = RouteTrimService.Apply(route, F.StopAt("w-b"), Context(tree, new List<RouteEvent>()));
             Assert.True(outcome.Applied);
             Route scratch = outcome.Preview.Scratch;
+            Assert.False(route.HasLadderBase);
+            Assert.False(route.HasLadderNext);
 
             foreach (MemberInfo m in RouteMembers(typeof(Route)))
             {

@@ -434,6 +434,12 @@ namespace Parsek.Logistics
                 kept.WindowAnchorCycleIndex = saved.WindowAnchorCycleIndex;
                 // The save's warp catch-up seed request goes with the save's cursors.
                 kept.CursorSeedPending = saved.CursorSeedPending;
+                // The clock the save's cursors count travels with them (W1 landings PR M), so the
+                // next tick converts them if the unit's clock is another.
+                kept.BackingCadenceSeconds = saved.BackingCadenceSeconds;
+                kept.BackingPhaseAnchorUT = saved.BackingPhaseAnchorUT;
+                // So does the ladder chain those cursors count in (lock plan 4.6 item 4).
+                kept.CopyLadderBaseFrom(saved);
                 int stops = kept.Stops?.Count ?? 0;
                 for (int s = 0; s < stops; s++)
                 {

@@ -60,7 +60,7 @@ namespace Parsek.Logistics
             // the dispatch row up front and emit NOTHING on a replay - the caller
             // still snaps LastObservedLoopCycleIndex forward.
             // M4a A3: EmitLoopCycle is the SINGLE-STOP full-cycle emitter (the
-            // multi-stop cycle runs through ProcessMultiStopCrossings /
+            // multi-stop cycle runs through FlyMultiStopWindow /
             // EmitMultiStopWindow). Its dispatch row carries the v0 sentinel stop
             // index -1, so the re-keyed dispatch guard is checked against -1
             // (byte-identical to pre-A3: one dispatch per cycle, stopIndex -1).
@@ -199,7 +199,7 @@ namespace Parsek.Logistics
             }
 
             // M4b escrow-strand fix (PR #1180 review): the single-stop analogue of the
-            // multi-stop cycle-complete sweep (ProcessMultiStopCrossings). The cycle is
+            // multi-stop cycle-complete sweep (FlyMultiStopWindow). The cycle is
             // fully emitted here (dispatch + pickup-release + delivery), so ANY residual
             // reservation is stale - e.g. a reserve-pid != release-pid divergence where
             // EmitPickupHalf's release missed the dispatch-time reserved key. Drop it so
@@ -897,7 +897,7 @@ namespace Parsek.Logistics
             // State transition: Active/Wait* → InTransit, advance the next-due
             // UT by one DispatchInterval, clear the retry timer. (Loop-routes do
             // NOT reach this method — their EmitLoopCycle path skips the InTransit
-            // self-timer entirely; see ProcessLoopRoute.)
+            // self-timer entirely; see the loop-route run queue.)
             route.TransitionTo(RouteStatus.InTransit, "dispatched");
             route.CurrentCycleStartUT = currentUT;
             route.NextDispatchUT = currentUT + route.DispatchInterval;

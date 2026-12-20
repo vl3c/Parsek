@@ -530,12 +530,45 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
   and it is in range of the active vessel, near the moved origin, so no part is unpacked up to
   twice the semi-major axis from the origin and rounded to float spacing. A kept vessel goes
   off rails at once, as before, ahead of the origin step (`ForwardJumpStepsAfterPlacement`,
-  pure, pins the order); with nothing placed the jump is exactly as before. One Verbose line per
+  pure, pins the order); while the active vessel stays packed, the Krakensbane frame is zeroed
+  first (`Krakensbane.ResetVelocityFrame(false)`), since `Part.ResumeVelocity` subtracts the
+  frame velocity and the next `Krakensbane.FixedUpdate` zeroes it without moving unpacked
+  vessels while the active one is packed (a kept vessel would lose about 2.1 km/s in low
+  Kerbin orbit); with nothing placed the jump is exactly as before. One Verbose line per
   vessel (`Forward jump: placed pid=...` or `kept pid=... reason=...`), one summary, the origin
   and hold lines. A loaded station's token carries no bias, so that re-phase showed only at the
   next pack (the warp), not at the jump. Open: the timing change (a placed vessel unpacks about
   10 physics ticks after the jump instead of in its frame) is unit-tested by its step order
-  only; a low orbit in the rotating frame (under 100 km on Kerbin) keeps the old re-phase.
+  only. In a rotating frame (under 100 km on Kerbin), or for an active vessel whose periapsis
+  is under the threshold, a vessel whose orbit holds stays on rails under the same hold and
+  stock places it from its orbit at its first fixed update (`PlaceAtFirstFixedUpdate`), and so
+  does a vessel already on rails before the jump; taking it off rails in the jump frame turned
+  its orbit with the body (todo FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS).
+- **A lone station (owner ruling Q6, 2026-12-19; lock plan
+  `docs/dev/plans/plan-route-destination-lock.md` step 2a).** A looped mission that starts in
+  orbit and meets one station has the locked station as its only constraint (no pad, no moon).
+  The zero-drift schedule needs two constraints, so such a mission used to loop on the
+  station-period lattice with no schedule. It now builds the lone station schedule
+  (`MissionPeriodicity.TryBuildLoneStationSchedule`, reached from `TryBuildRelaunchSchedule`
+  by its `loneStation` flag before the two-constraint guard): the station is the only pinned
+  anchor, launches at `UT0 - bias + k * T_station`, leftover 0 at every launch, never pending,
+  the commitment kept as above. A run flies at the station's first window at or after it comes
+  due (the previous launch plus the relaunch spacing, or the floor), never later (owner ruling
+  R-1: no wait past that window). `MissionLoopUnitBuilder.ShouldBuildLoneStationSchedule` sets
+  the flag for every mission but a supply route's backing mission (id suffix `-backing`):
+  a route's cursors count the station-period lattice, so a route keeps it until the route
+  ladder (lock plan step 2b), with one Verbose `lone station <pid>: a supply route keeps the
+  station-period cadence` line. One Info line per mission and station, rate-limited:
+  `MissionLoopUnit: mission='<name>' tree=<id> lone station schedule: station=<pid>
+  period=<s>s bias=<s>s spacing=<s>s firstLaunch=<ut> leftover=<s>s source=<dock|relative>`.
+  The timing equals the lattice's whenever the relaunch spacing is under one station period
+  (both launch on every station pass); what the schedule adds is the measured leftover, the
+  commitment and the schedule's own pending, warp and drift readings. Unlike every other
+  schedule it has no `MaxScheduleSteps` cap: its launches are uniform, so it caches only the
+  build's prefix (the first launch and the launches kept from the previous build) and resolves
+  every later launch in closed form, byte-identical to the cached walk inside the old 8192
+  launches and still launching past them (a cached schedule parked after about 1.7 Kerbin years
+  at one launch per lap in low Kerbin orbit).
 - **What it does not change.** Missions with no station, whose station does not match, or
   that meet two or more different vessels outside them, build exactly as before; the
   Missions window's display extraction (basis label, drift amber) has no live source and
@@ -731,7 +764,8 @@ at the recorded phase against a station that was no longer there.
 - **Logs** (`[MissionPeriodicity]`): `Station loop seeded:` on the first reading of a mission
   after a load, `Station loop cancelled:` / `Station loop still cancelled, reading changed:` /
   `Station loop resumed:` once per change, with the class, miss, limit, reason and the speed
-  difference (`speedDelta=` / `speedLimit=` / `speedFrom=`, appended), rate-limited
+  difference (`speedDelta=` / `speedLimit=` / `speedFrom=`, appended) and the lock state
+  last (`lock=<State>`, also the whole reading when no live read ran), rate-limited
   over the same 10 s with the mission and the new state in the key (the Missions window rebuilds
   every frame, so a loaded station at the limit would otherwise log every frame; a real change
   still prints at once), and `Station loop screen message:` / `... suppressed` for the message.

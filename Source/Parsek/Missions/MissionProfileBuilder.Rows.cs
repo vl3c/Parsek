@@ -116,6 +116,7 @@ namespace Parsek
             ctx.EmittedLines.Add(line.LineId ?? "");
             PhasePlan plan = line.Plan;
             string key = UniqueKey(ctx, LineKeyPrefix + line.LineId);
+            ProfilePhase lone = LoneGenericEvaPhase(line);
             var header = new MissionProfileRow
             {
                 Kind = MissionProfileRowKind.Line, Depth = depth, Key = key, ParentKey = parentKey,
@@ -129,9 +130,27 @@ namespace Parsek
                 IsClipped = line.ExcludedSpans.Count > 0,
             };
             SetRecorded(header, plan.SpentRecorded, plan.LeftAtEnd);
-            header.Hover = LineHover(ctx, line);
+            if (lone != null)
+            {
+                // What the dropped phase row said that the header does not: its Spent / Left
+                // (the same figures for a one-phase line, filled only where the line's are
+                // missing) and its inferred mark. Its hover's extras go to the header's hover.
+                if (!header.HasSpent && !double.IsNaN(lone.SpentRecorded)) SetRecorded(header, lone.SpentRecorded, double.NaN);
+                if (string.IsNullOrEmpty(header.Left) && !double.IsNaN(lone.LeftAtEnd)) SetRecorded(header, double.NaN, lone.LeftAtEnd);
+                header.IsInferred = lone.LastOrbit.Tier == ProfileEvidenceTier.Inferred;
+            }
+            header.Hover = LineHover(ctx, line, lone);
             ctx.Profile.Rows.Add(header);
             bool hasTopPhase = PlaceOtherMissionDocks(ctx, line);
+            if (lone != null)
+            {
+                // The bare EVA phase would repeat the header (same start, span, place and an
+                // empty result): its events hang under the header instead.
+                ctx.Profile.LoneEvaPhasesDropped++;
+                EmitChildren(ctx, line, lone, depth + 1, key);
+                foreach (MissionProfileLine c in line.Children) EmitLineTree(ctx, c, depth + 1, key);
+                return;
+            }
             foreach (ProfilePhase p in plan.Phases)
             {
                 if (p.Kind == ProfilePhaseKind.Prelaunch)
@@ -370,10 +389,11 @@ namespace Parsek
             string label = ProfileLabels.EventLabel(e, name, line.Plan.EndBody);
             string key = UniqueKey(ctx, "event:" + line.LineId + ":" + e.Kind + ":" + e.UT.ToString("F2", Ic));
             MissionProfileLine child = ChildLineOf(line, e);
+            bool quietPart = e.Kind == ProfileEventKind.PartPlaced && IsQuietPlacedPart(child);
             var row = new MissionProfileRow
             {
                 Kind = MissionProfileRowKind.Event, Depth = depth, Key = key, ParentKey = parentKey,
-                HasCaret = child != null, LineId = line.LineId, UT = e.UT, EventKind = e.Kind,
+                HasCaret = child != null && !quietPart, LineId = line.LineId, UT = e.UT, EventKind = e.Kind,
                 BurnKind = e.Kind == ProfileEventKind.Burn ? e.BurnKind : (ProfileBurnKind?)null,
                 Time = TimeCell(ctx, e.UT),
                 Element = label,
@@ -384,8 +404,76 @@ namespace Parsek
             };
             FillEventNumbers(row, e);
             row.Hover = EventHover(ctx, line, e, label);
+            if (quietPart)
+            {
+                // The part's line would repeat this row three times (its header, one surface
+                // stay, its End): the event row carries the part's outcome instead, and keeps the
+                // kerbal's line, so a jump from it keeps watching the kerbal. Marked emitted so
+                // the parent's trailing child walk does not draw the part's line after all.
+                ctx.EmittedLines.Add(child.LineId ?? "");
+                ctx.Profile.QuietPlacedParts++;
+                row.FoldedLineId = child.LineId;
+                row.Result = QuietPartResult(child.Plan, phase);
+                row.Hover = row.Hover + " " + ProfileLabels.QuietPartSentence;
+                ctx.Profile.Rows.Add(row);
+                return;
+            }
             ctx.Profile.Rows.Add(row);
             if (child != null) EmitLineTree(ctx, child, depth + 1, key);
+        }
+
+        /// <summary>
+        /// A placed ground part that did nothing after its placement (rule R1 of the 2026-12-19
+        /// profile cleanup): a drawn line of one surface stay with no sub-phases, no event but its
+        /// End, a Landed or Splashed end, nothing clipped or flown again, no other mission's dock
+        /// and no drawn line under it. Such a part is drawn as its Part placed row alone. Pure.
+        /// </summary>
+        internal static bool IsQuietPlacedPart(MissionProfileLine part)
+        {
+            PhasePlan plan = part?.Plan;
+            if (plan == null || plan.Phases.Count != 1) return false;
+            if (plan.Terminal != TerminalState.Landed && plan.Terminal != TerminalState.Splashed) return false;
+            if (part.IsPerson || part.Reflown || part.ExcludedSpans.Count > 0 || part.OtherMissionDocks.Count > 0)
+                return false;
+            ProfilePhase stay = plan.Phases[0];
+            if (stay.Kind != ProfilePhaseKind.SurfaceStay || stay.SubPhases.Count > 0 || stay.Clipped) return false;
+            foreach (ProfileEvent ev in stay.Events)
+                if (ev.Kind != ProfileEventKind.End) return false;
+            return !HasDrawnDescendant(part);
+        }
+
+        private static bool HasDrawnDescendant(MissionProfileLine line)
+        {
+            foreach (MissionProfileLine c in line.Children)
+                if ((c.Plan != null && c.Plan.Phases.Count > 0) || HasDrawnDescendant(c)) return true;
+            return false;
+        }
+
+        // "Landed", or "Landed, Duna" when the part ended on another body than the phase the
+        // placement sits in (the row's Location stays empty on the phase's own body).
+        private static string QuietPartResult(PhasePlan plan, ProfilePhase placedIn)
+        {
+            string body = plan.EndBody;
+            if (placedIn != null && string.Equals(body, placedIn.Body, StringComparison.Ordinal)) body = null;
+            return ProfileLabels.Outcome(plan.Terminal, body);
+        }
+
+        /// <summary>
+        /// A kerbal line's one generic phase (rule R3 of the 2026-12-19 profile cleanup): a
+        /// person line whose plan is exactly one EVA phase (the bare <c>EVA</c> label, never
+        /// <c>On the surface (EVA)</c> or <c>Jetpack flight</c>, which say where) with no
+        /// sub-phases, not clipped. Its row would repeat the header, so the
+        /// builder drops it and hangs its events under the header. Null otherwise. Pure.
+        /// </summary>
+        internal static ProfilePhase LoneGenericEvaPhase(MissionProfileLine line)
+        {
+            PhasePlan plan = line?.Plan;
+            if (plan == null || !line.IsPerson || plan.Phases.Count != 1) return null;
+            ProfilePhase p = plan.Phases[0];
+            // An inferred orbit tier is no reason to keep it: an EVA phase shows no orbit,
+            // neither in its cells nor in its hover.
+            if (p.Kind != ProfilePhaseKind.Eva || p.SubPhases.Count > 0 || p.Clipped) return null;
+            return p;
         }
 
         private static MissionProfileLine ChildLineOf(MissionProfileLine line, ProfileEvent e)

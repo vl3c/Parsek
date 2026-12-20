@@ -507,6 +507,8 @@ namespace Parsek.Tests
             [typeof(Parsek.Logistics.RouteStore)] = () => Parsek.Logistics.RouteStore.LoadRoutesFrom(EmptyScenarioNode()),
             // RouteStore.LoadRoutesFrom calls RouteEventLog.LoadFrom(node).
             [typeof(Parsek.Logistics.RouteEventLog)] = () => Parsek.Logistics.RouteStore.LoadRoutesFrom(EmptyScenarioNode()),
+            // RouteStore.LoadRoutesFrom calls RouteOrchestrator.ResetCatchUpSessionState("load").
+            [typeof(Parsek.Logistics.RouteOrchestrator)] = () => Parsek.Logistics.RouteStore.LoadRoutesFrom(EmptyScenarioNode()),
             // LoadCrewAndGroupState: the group hierarchy and the hidden groups.
             [typeof(GroupHierarchyStore)] = () =>
             {

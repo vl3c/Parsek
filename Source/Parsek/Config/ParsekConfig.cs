@@ -157,18 +157,29 @@ namespace Parsek
             internal const double GroundedGhostMinClearanceMeters = -1.0;
 
             /// <summary>
+            /// The highest recorded clearance a grounded ghost is snapped at. A standing EVA
+            /// kerbal's origin records 0.7 to 0.9 m above the PQS height where the ground
+            /// collider stands above it (Duna, 2026-12-19: the collider 0.4 to 0.66 m above
+            /// PQS plus the origin about 0.25 m above the feet), a part on the ground up to
+            /// about 0.65 m, a rover a metre or two. A boat (its clearance is the depth of
+            /// the sea floor under it) or anything higher keeps the render-time correction.
+            /// </summary>
+            internal const double GroundedGhostMaxSnapClearanceMeters = 3.0;
+
+            /// <summary>
             /// The altitude a grounded ghost (one placed from samples recorded on the ground)
             /// is drawn at inside the physics bubble: the live PQS terrain under it plus its
             /// recorded clearance. The render-time terrain
             /// correction reads a terrain cache keyed by 0.001 degree buckets (about 10 m on
-            /// Kerbin) that keeps the first height read in a bucket, so on a slope a ghost
-            /// standing a few metres from that first read is drawn off the ground by the
-            /// slope times the offset; the floor pass reads the terrain at the ghost itself
-            /// and sets the height both ways. Only for the clearances the floor reaches (at
-            /// most <see cref="InBubbleTerrainClearanceMeters"/>: a standing kerbal, a part on
-            /// the ground); a rover, a boat or a submarine keeps the render-time correction.
-            /// NaN when the ghost is not grounded (a NaN or infinite clearance), stands
-            /// higher, or is past the bubble, where the floor only lifts.
+            /// Kerbin, 5.6 m on Duna) that keeps the first height read in a bucket, so on a
+            /// slope a ghost standing a few metres from that first read is drawn off the
+            /// ground by the slope times the offset; the floor pass reads the terrain at the
+            /// ghost itself (a read it makes anyway) and sets the height both ways. For
+            /// clearances from <see cref="GroundedGhostMinClearanceMeters"/> to
+            /// <see cref="GroundedGhostMaxSnapClearanceMeters"/>: a standing kerbal, a part
+            /// on the ground, a rover. NaN when the ghost is not grounded (a NaN or infinite
+            /// clearance), stands outside that band, or is past the bubble, where the floor
+            /// only lifts.
             /// </summary>
             internal static double ResolveGroundedGhostSnapAltitude(
                 double terrainHeightMeters, double floorClearanceMeters,
@@ -180,7 +191,7 @@ namespace Parsek
                     || double.IsInfinity(terrainHeightMeters))
                     return double.NaN;
                 if (floorClearanceMeters > InBubbleTerrainClearanceMeters
-                    || recordedGroundClearanceMeters > InBubbleTerrainClearanceMeters
+                    || recordedGroundClearanceMeters > GroundedGhostMaxSnapClearanceMeters
                     || recordedGroundClearanceMeters < GroundedGhostMinClearanceMeters)
                     return double.NaN;
                 return terrainHeightMeters + recordedGroundClearanceMeters;

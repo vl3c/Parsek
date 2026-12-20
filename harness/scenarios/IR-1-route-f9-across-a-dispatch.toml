@@ -39,8 +39,9 @@ tier = "nightly"
 # armed one-shot flag is part of the comparison. Activation restarts the loop clock at the
 # activation UT, so the first crossing lies about one 45 s loop period later: the F5
 # below runs a few frames after the activation and lands before any crossing.
-# `TimeJump ut=1600` crosses many loop periods and fires ONCE (measured on RVR-2:
-# `warp jump=21 ... firing ONCE and snapping forward`).
+# `TimeJump ut=1600` crosses many loop periods. Since warp catch-up (step 2b) the jump
+# owes every run in the skipped time: cycle 0 delivers and cycles 1..11 are held by the
+# full tank (measured 2026-12-19_2241: skipped=11 cursor=11).
 # =====================================================================================
 description = "IR-1, LIVE-PROVEN 2026-10-24: create and activate the rover route on rover-route-recorded, F5, TimeJump across a dispatch (one 97.6 LiquidFuel delivery, endpoint 297.6 -> 395.2), F9 (a Cold save-file load). The new route read-back (ListHandles kind=routes) must show the quicksave's route (Active, cursor -1, no cycle, no route event), the endpoint tank must read 297.6 again, and the next crossing must dispatch and deliver exactly once (395.2, dispatched=1 delivered=1). Pins the 2026-10-07 A1 fix (ROUTE-STATE-NOT-RECONCILED-ON-F9-REVERT-DISCARD) for the F9 half now that an F9 is a cold load."
 instanceProfile = "stock-minimal"
@@ -128,7 +129,13 @@ required = [
   # The writer logs round-trip floats (97.599999999998431 on the first flight), so each
   # amount accepts both spellings.
   "(?s)savegame name=quicksave (?:(?!loadgame start ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=97\\.(?:6|599999)[0-9]* written=97\\.(?:6|599999)[0-9]* tankBefore=297\\.(?:6|599999)[0-9]* tankAfter=395\\.(?:2|199999)[0-9]* capacity=400 path=loaded",
-  "(?s)MISSIONMARK label=ir1-delivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR1 Rover Supply' status=Active completed=1 skipped=0 cursor=[0-9]+ [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 ",
+  # Warp catch-up: the jump to 1600 owes cycles 0..11; cycle 0 delivers (97.6), the tank
+  # then has 4.8 of headroom, so cycles 1..11 are each held DestinationFull (skipped=11).
+  "Route catch-up: time jump epoch-shift from ut=[0-9.]+ to ut=1600",
+  "cycle=cycle-1 BLOCKED kind=DestinationFull",
+  "cycle=cycle-11 BLOCKED kind=DestinationFull",
+  "Route catch-up: time jump backlog drained at ut=1600 ",
+  "(?s)MISSIONMARK label=ir1-delivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR1 Rover Supply' status=Active completed=1 skipped=11 cursor=11 [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 ",
   "(?s)MISSIONMARK label=ir1-delivered (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=395\\.2000 actual=395\\.[0-9]{4} [^\\r\\n]*match=true",
   # THE F9 is a Cold save-file load that reads the quicksave's routes.
   "loadgame start save=\\S+ name=quicksave scene=FLIGHT requestedScene=Unspecified allowLiveRecorder=\\(none\\) recorderLive=false playerLoad=true",
@@ -139,7 +146,7 @@ required = [
   "(?s)MISSIONMARK label=ir1-reloaded (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=297\\.6000 actual=297\\.6[0-9]{3} [^\\r\\n]*match=true",
   # THE RE-FLOWN FUTURE: exactly one re-dispatch, exactly one delivery.
   "(?s)MISSIONMARK label=ir1-reloaded (?:(?!MISSIONMARK label=ir1-redelivered ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=97\\.(?:6|599999)[0-9]* written=97\\.(?:6|599999)[0-9]* tankBefore=297\\.(?:6|599999)[0-9]* tankAfter=395\\.(?:2|199999)[0-9]* capacity=400 path=loaded",
-  "(?s)MISSIONMARK label=ir1-redelivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR1 Rover Supply' status=Active completed=1 skipped=0 cursor=[0-9]+ [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=ir1-redelivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR1 Rover Supply' status=Active completed=1 skipped=11 cursor=11 [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 ",
   "(?s)MISSIONMARK label=ir1-redelivered (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=395\\.2000 actual=395\\.[0-9]{4} [^\\r\\n]*match=true",
 ]
 forbidden = [
@@ -147,8 +154,11 @@ forbidden = [
   "listhandles rejected",
   "readvesselresources rejected",
   "readvesselresources expect [^\\r\\n]*match=false",
-  # A second delivery in either future (a double fire meets the 4.8 of headroom).
-  "BLOCKED kind=DestinationFull",
+  # A second delivery in either future (a double fire meets the 4.8 of headroom): the two
+  # `Delivery write` forbids below. Since warp catch-up (todo ROUTES-FINISH-1-0-6 A1, owner
+  # ruling 2026-12-16: a jump owes every run in the skipped time) the jump to 1600 flies
+  # cycles 0..11; cycle 0 delivers and cycles 1..11 are held by the full tank, which is
+  # required above rather than forbidden.
   "(?s)savegame name=quicksave (?:(?!MISSIONMARK label=ir1-delivered ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir1-delivered ).)*Delivery write: route=",
   "(?s)MISSIONMARK label=ir1-reloaded (?:(?!MISSIONMARK label=ir1-redelivered ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir1-redelivered ).)*Delivery write: route=",
 ]

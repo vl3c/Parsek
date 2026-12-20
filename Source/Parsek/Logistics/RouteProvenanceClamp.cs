@@ -16,6 +16,14 @@ namespace Parsek.Logistics
         public Dictionary<string, double> Load;
         public List<InventoryPayloadItem> InventoryLoad;
         public Dictionary<string, double> HarvestBefore;
+        /// <summary>
+        /// The input the transport's converters turned into route cargo since the
+        /// previous point (owner ruling 2026-12-19, "Charge the converted input"):
+        /// a sink drawn like a delivery, from the harvest and earlier loads and the
+        /// origin pool, but never delivered; what no pool covers is
+        /// <see cref="RouteProvenanceClampResult.UncoveredConverted"/>.
+        /// </summary>
+        public Dictionary<string, double> ConvertedBefore;
     }
 
     /// <summary>
@@ -39,6 +47,10 @@ namespace Parsek.Logistics
         /// <summary>Per stored-part kind, the delivered copies neither pool
         /// covered, summed over the stops. Never null.</summary>
         public List<InventoryPayloadItem> UncoveredInventory;
+        /// <summary>Per resource, the converted input (<see cref="RouteProvenanceClampStop.ConvertedBefore"/>)
+        /// neither pool covered, summed over the stops: the input the route's source
+        /// must pay for, or, with no source, the reason the route cannot run. Never null.</summary>
+        public Dictionary<string, double> UncoveredConverted;
     }
 
     /// <summary>
@@ -88,7 +100,8 @@ namespace Parsek.Logistics
                 OriginDraw = new Dictionary<string, double>(),
                 OriginInventoryDraw = new List<InventoryPayloadItem>(),
                 Uncovered = new Dictionary<string, double>(StringComparer.Ordinal),
-                UncoveredInventory = new List<InventoryPayloadItem>()
+                UncoveredInventory = new List<InventoryPayloadItem>(),
+                UncoveredConverted = new Dictionary<string, double>(StringComparer.Ordinal)
             };
 
             var originPool = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -109,6 +122,10 @@ namespace Parsek.Logistics
             {
                 RouteProvenanceClampStop stop = stops[i];
                 AddPositive(otherPool, stop?.HarvestBefore);
+                // The converters ran before this dock, so their input draws on what
+                // was aboard before the stop's own load.
+                DrawConverted(stop?.ConvertedBefore, originPool, otherPool, result.OriginDraw,
+                    result.UncoveredConverted, originFirst);
                 AddPositive(otherPool, stop?.Load);
                 AddParts(otherParts, null, stop?.InventoryLoad);
 
@@ -144,6 +161,54 @@ namespace Parsek.Logistics
             result.ReducedEntries = reduced;
             result.DroppedEntries = dropped;
             return result;
+        }
+
+        // The converted input of one stretch: drawn in the stop's order like a
+        // delivery, but kept out of the deliveries and their counters.
+        private static void DrawConverted(
+            Dictionary<string, double> converted,
+            Dictionary<string, double> originPool,
+            Dictionary<string, double> otherPool,
+            Dictionary<string, double> originDraw,
+            Dictionary<string, double> uncovered,
+            bool originFirst)
+        {
+            if (converted == null || converted.Count == 0)
+                return;
+            var names = new List<string>(converted.Keys);
+            names.Sort(StringComparer.Ordinal);
+            for (int i = 0; i < names.Count; i++)
+            {
+                string name = names[i];
+                double wanted = converted[name];
+                if (!(wanted > 0.0))
+                    continue;
+                double fromOrigin;
+                double fromOther;
+                if (originFirst)
+                {
+                    fromOrigin = Math.Min(wanted, Pool(originPool, name));
+                    fromOther = Math.Min(wanted - fromOrigin, Pool(otherPool, name));
+                }
+                else
+                {
+                    fromOther = Math.Min(wanted, Pool(otherPool, name));
+                    fromOrigin = Math.Min(wanted - fromOther, Pool(originPool, name));
+                }
+                originPool[name] = Pool(originPool, name) - fromOrigin;
+                otherPool[name] = Pool(otherPool, name) - fromOther;
+                if (fromOrigin > AmountEpsilon)
+                {
+                    originDraw.TryGetValue(name, out double drawnSoFar);
+                    originDraw[name] = drawnSoFar + fromOrigin;
+                }
+                double missing = wanted - fromOrigin - fromOther;
+                if (missing > AmountEpsilon)
+                {
+                    uncovered.TryGetValue(name, out double missingSoFar);
+                    uncovered[name] = missingSoFar + missing;
+                }
+            }
         }
 
         private static Dictionary<string, double> ClampResources(

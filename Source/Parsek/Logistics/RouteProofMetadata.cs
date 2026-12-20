@@ -433,6 +433,15 @@ namespace Parsek
         // so the route analysis credits none of this window's harvest. Sparse codec
         // key, hash-excluded (set at capture, read only by the analysis).
         public bool FreeInputsCheat;
+        // The input resource names of the transport's converters that make a
+        // routable output (owner ruling 2026-12-19, "Charge the converted input";
+        // RouteHarvestCapture.AddConverterInputNames), the union of the samples
+        // taken where PlausibleRates is sampled. Only losses of these resources are
+        // read as input converted into route cargo, so a fuel cell's propellant
+        // (its output is ElectricCharge) is never charged. Null = unknown (a window
+        // recorded before this field): the window charges no converted input.
+        // Sparse codec node, hash-excluded (set at capture, read only by the analysis).
+        public List<string> ConverterInputs;
 
         internal bool IsOpen => double.IsNaN(EndUT);
 
@@ -456,7 +465,8 @@ namespace Parsek
                 PlausibleRates = PlausibleRates != null
                     ? new Dictionary<string, double>(PlausibleRates)
                     : null,
-                FreeInputsCheat = FreeInputsCheat
+                FreeInputsCheat = FreeInputsCheat,
+                ConverterInputs = ConverterInputs != null ? new List<string>(ConverterInputs) : null
             };
         }
     }

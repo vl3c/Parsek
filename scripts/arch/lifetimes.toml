@@ -333,12 +333,18 @@ reason = "LoadFrom replaces the event list from the save"
 StateVersion = "process: change counter"
 rowsByRoute = "save: the per-route index derived from the event list; every mutator extends or rebuilds it, LoadFrom rebuilds it"
 rowsByRouteCycle = "save: the per-route, per-cycle half of the same index, kept and rebuilt with it"
+runStampRouteId = "scoped: the run queue sets it around one window and clears it after, so rows the window writes carry the run instant"
+runStampUT = "scoped: set and cleared with runStampRouteId around one window"
 
 [[type]]
 name = "Parsek.Logistics.RouteOrchestrator"
 reason = "the route tick's caches"
 [type.fields]
 loopRouteLogKeys = "process: the per-tick log keys composed from a route id, which never change meaning for that id"
+catchUpBacklogOpen = "save: whether the run queue left owed runs for the next tick; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
+timeJumpDrainPending = "save: a Parsek time jump raised the run budget until the backlog drains; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
+noLoopUnitSinceUT = "save: when each route's loop unit went missing, for the no-loop-unit seed grace; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
+loopRunPool = "process: pooled per-tick scratch rows of the run queue, refilled on every tick"
 
 [[type]]
 name = "Parsek.GroupHierarchyStore"
@@ -990,6 +996,11 @@ reason = "the far-watch camera drone's ids and the player ship it stands in for 
 SwitchTokenHeld = "scoped: true only inside Parsek's own ForceSetActiveVessel call (BeginSwitch / EndSwitch in a try / finally)"
 
 [[type]]
+name = "Parsek.ParsekNavTargetScope"
+default = "scoped"
+reason = "the depth of Parsek's own navigation-target change (the target handed from a ghost to its spawned vessel), opened by Begin and closed by the handle's Dispose around one SetVesselTarget call; 0 between calls"
+
+[[type]]
 name = "Parsek.RewatchSession"
 default = "load-transition"
 reason = "the Mission Rewatch session (design-mission-rewatch.md 4): armed at the Space Center and carried across the rewind's load, the visit's flight start and the cold return; never written into a save; OnScenarioLoad ends it at the cold return and clears it on any other Cold load"
@@ -1113,6 +1124,11 @@ reason = "map icons step 6: the Placed writer's per-ghost pose and held conic, a
 name = "Parsek.GhostIconPlacementPass"
 default = "process"
 reason = "the DontDestroyOnLoad placement pass singleton (KSPAddon once)"
+
+[[type]]
+name = "Parsek.CommittedChainIndexScope"
+default = "scoped"
+reason = "todo PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC: opened around one flight playback flags pass (ParsekFlightPlaybackHost.ComputePlaybackFlags, try/finally); the outermost close clears the index, so between passes the depth is 0 and the index holds no recording (the lookup and fallback counts of the last pass stay readable until the next open)"
 
 [[type]]
 name = "Parsek.LiveRecalcBatch"

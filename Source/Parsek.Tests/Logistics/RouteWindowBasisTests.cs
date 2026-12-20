@@ -261,39 +261,6 @@ namespace Parsek.Tests.Logistics
         }
 
         // ==================================================================
-        // D5 - ComputeHighestDeliverableWindow (warp rule)
-        // ==================================================================
-
-        // catches: a warp jump over K windows picking a non-deliverable window
-        // or missing the highest deliverable one in (lastObserved, dock].
-        [Fact]
-        public void ComputeHighestDeliverableWindow_WarpJump_PicksHighestDeliverable()
-        {
-            // Anchor 0, N=2 (deliverable: 0, 2, 4, ...). lastObserved 0, warp to
-            // dock 5: highest deliverable in (0, 5] is 4.
-            Assert.Equal(4L, RouteLoopClock.ComputeHighestDeliverableWindow(0, 5, 0, 2));
-            // Dock lands ON a deliverable window: picked directly.
-            Assert.Equal(6L, RouteLoopClock.ComputeHighestDeliverableWindow(0, 6, 0, 2));
-            // Modulo off / unset anchor: the newest window wins (existing warp
-            // fire-once semantics / D3 adoption).
-            Assert.Equal(5L, RouteLoopClock.ComputeHighestDeliverableWindow(0, 5, 0, 1));
-            Assert.Equal(5L, RouteLoopClock.ComputeHighestDeliverableWindow(0, 5, -1, 4));
-        }
-
-        [Fact]
-        public void ComputeHighestDeliverableWindow_NoneInRange_ReturnsNone()
-        {
-            // Anchor 0, N=2: only window 1 is owed -> none deliverable.
-            Assert.Equal(RouteLoopClock.NoDeliverableWindow,
-                RouteLoopClock.ComputeHighestDeliverableWindow(0, 1, 0, 2));
-            // Nothing owed at all (dock <= lastObserved).
-            Assert.Equal(RouteLoopClock.NoDeliverableWindow,
-                RouteLoopClock.ComputeHighestDeliverableWindow(5, 5, 0, 2));
-            Assert.Equal(RouteLoopClock.NoDeliverableWindow,
-                RouteLoopClock.ComputeHighestDeliverableWindow(6, 5, 0, 1));
-        }
-
-        // ==================================================================
         // D6 - transition evaluator (pure) + applier (re-baselines + logs)
         // ==================================================================
 
