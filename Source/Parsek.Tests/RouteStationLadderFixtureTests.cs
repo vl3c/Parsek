@@ -1,0 +1,556 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Parsek.Logistics;
+using Xunit;
+using F = Parsek.Tests.RouteDestinationLockTests;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// The station ladder wired into a two-station supply route (docs/dev/plans/plan-route-destination-lock.md
+    /// step 2b part 2) over the LSD-6 host fixture (`station-pair-dock`, the tug's leg from
+    /// Station A to Station B, 471.57 .. 633.95): the route builds a ladder unit, an existing
+    /// route switches to it at once from its cursors (4.6 item 4), the start station's bias
+    /// rebuilds the unit, and a moved station keeps the route off the ladder (it holds).
+    /// Readings: S = Station A (T 1956.82 s, bias -0.04 s), D = Station B (T 1957.13 s, bias
+    /// -0.19 s), spacing 165 s, floor 4201.57.
+    /// </summary>
+    [Collection("Sequential")]
+    public class RouteStationLadderFixtureTests : IDisposable
+    {
+        private readonly List<string> lines = new List<string>();
+
+        public RouteStationLadderFixtureTests()
+        {
+            VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            MissionPeriodicity.SuppressLogging = true;
+            StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
+            StationLoopCancel.ResetForTesting();
+            VesselNameStore.ResetForTesting();
+        }
+
+        public void Dispose()
+        {
+            VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            MissionPeriodicity.SuppressLogging = false;
+            StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
+            StationLoopCancel.ResetForTesting();
+            VesselNameStore.ResetForTesting();
+        }
+
+        private void AssertLine(Func<string, bool> match)
+        {
+            Assert.True(lines.Any(match), "no matching log line in:\n"
+                + string.Join("\n", lines.Where(l => l.Contains("ladder") || l.Contains("cursor clock"))));
+        }
+
+        private void CaptureLogs()
+        {
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            ParsekLog.VerboseOverrideForTesting = true;
+            MissionLoopUnitBuilder.SuppressLogging = false;
+        }
+
+        // The LSD-6 route: the tug's A-to-B leg alone (the trim the lane's route carries), the
+        // lane's loop anchor and dispatch interval.
+        internal static Route Lsd6Route(F.Loaded f)
+        {
+            Route route = F.TwoStationRoute();
+            route.LoopAnchorUT = 4201.57;
+            route.SpanStartFloorUT = 471.57;
+            route.DockMemberRecordingId = F.TugToB;
+            route.ExcludedIntervalKeys = RouteBackingMission.ComputeExcludedIntervalKeys(f.Tree, F.FirstBDockUT, 471.57);
+            route.DispatchInterval = 165.0;
+            route.TransitDuration = 162.38;
+            route.CadenceMultiplier = 1;
+            return route;
+        }
+
+        // The LSD-6 restore save: 22 cycles consumed on the 1.0.5-era plain clock (165 s from
+        // the anchor), stamped.
+        private static void StampLatticeCursors(Route route, long cursor)
+        {
+            route.LastObservedLoopCycleIndex = cursor;
+            foreach (RouteStop s in route.Stops)
+                s.LastFiredCycleIndex = cursor;
+            route.BackingCadenceSeconds = 165.0;
+            route.BackingPhaseAnchorUT = 4201.57;
+        }
+
+        private static GhostPlaybackLogic.LoopUnit BuildUnit(F.Loaded f, Route route, double ut, out Mission backing)
+        {
+            backing = RouteBackingMission.BuildMission(route, ut);
+            GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
+                new List<Mission> { backing }, new[] { f.Tree }, f.Committed, 30.0, f.Source);
+            return Assert.Single(set.UnitsByOwner.Values);
+        }
+
+        private static LadderLaunch Launch(MissionRelaunchSchedule s, long cycle)
+        {
+            Assert.True(s.TryGetLadderLaunch(cycle, out LadderLaunch l), "no ladder launch for cycle " + cycle);
+            return l;
+        }
+
+        // catches: a two-station route not on the station ladder (the builder never calling the
+        // ladder, or the Solve gate still deciding first). A fresh route's chain starts at the
+        // floor with cycle 0 on rung 1 (both stations line up as flown), one launch per
+        // start-station lap; the destination drifts 0.30 s per lap against it and leaves its
+        // tolerance at cycle 15, which flies on rung 4 (timed to the destination). The unit
+        // keeps the TimingOnly approach plan and logs one ladder line.
+        [Fact]
+        public void FreshRoute_StationLadder_Rung1EveryStartLap_DriftsToRung4()
+        {
+            F.Loaded f = F.Load();
+            Route route = Lsd6Route(f);
+            CaptureLogs();
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 4201.57, out Mission backing);
+
+            MissionRelaunchSchedule s = unit.RelaunchSchedule;
+            Assert.NotNull(s);
+            Assert.True(s.IsStationLadder);
+            Assert.Equal(0L, s.LadderFirstCycle);
+            Assert.Equal(4385.25, s.FirstLaunchUT, 2);
+            Assert.Equal(s.FirstLaunchUT, unit.PhaseAnchorUT);
+            Assert.Equal(1956.82, unit.CadenceSeconds, 2);
+            double[] expected = { 4385.25, 6342.08, 8298.90, 10255.72, 12212.55 };
+            for (int c = 0; c < expected.Length; c++)
+            {
+                LadderLaunch l = Launch(s, c);
+                Assert.Equal(expected[c], l.LaunchUT, 2);
+                Assert.Equal((byte)1, l.Rung);
+            }
+            Assert.Equal((byte)1, Launch(s, 14).Rung);
+            Assert.Equal((byte)4, Launch(s, 15).Rung);
+            Assert.Equal(33742.89, Launch(s, 15).LaunchUT, 2);
+            // The dock of cycle 0: the launch plus the recorded leg's launch-to-dock time.
+            Assert.Equal(4547.63, Launch(s, 0).LaunchUT + route.RecordedDockUT - unit.SpanStartUT, 2);
+
+            Assert.NotNull(unit.StationApproach);
+            Assert.Equal(StationApproachMode.TimingOnly, unit.StationApproach.Mode);
+            Assert.Equal("-", MissionLoopUnitBuilder.LadderBaseSignatureToken(backing));
+            AssertLine(l => l.Contains("[INFO][Mission]")
+                && l.Contains("station ladder: base=[none] pins=none firstCycle=0 firstLaunch=4385.25 spacing=165.00s"));
+        }
+
+        // catches: a fresh route recording a base before anything launched (a stall or a
+        // double run after a load), or not recording the first launch once it flew. Before the
+        // first launch nothing is stored (the chain is the same from the floor); once cycle 0
+        // launched it is the base and cycle 1 the announced launch, and the token becomes "0"
+        // (one rebuild).
+        [Fact]
+        public void FreshRoute_TickRecordsTheFirstLaunchAsTheBase_NothingBefore()
+        {
+            F.Loaded f = F.Load();
+            Route route = Lsd6Route(f);
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 4201.57, out _);
+
+            Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit, 4300.0));
+            Assert.False(route.HasLadderBase);
+            Assert.False(route.HasLadderNext);
+
+            CaptureLogs();
+            Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit, 4400.0));
+            Assert.True(route.HasLadderBase);
+            Assert.Equal(0L, route.LadderBaseCycle);
+            Assert.Equal(4385.25, route.LadderBaseUT, 2);
+            Assert.Equal((byte)1, route.LadderBaseRung);
+            Assert.True(route.HasLadderNext);
+            Assert.Equal(1L, route.LadderNextCycle);
+            Assert.Equal(6342.08, route.LadderNextUT, 2);
+            AssertLine(l => l.Contains("[VERBOSE][Route]")
+                && l.Contains("Route ladder base: route ") && l.Contains(" base cycle=0 rung=1 laps=0 ut=4385.25")
+                && l.Contains("(was none) next cycle=1 rung=1 laps=0 ut=6342.07") && l.Contains("consumed=-1"));
+
+            Mission backing = RouteBackingMission.BuildMission(route, 4400.0);
+            Assert.Equal("0", MissionLoopUnitBuilder.LadderBaseSignatureToken(backing));
+            Assert.True(backing.RouteLadderNextSet);
+            Assert.Equal(1L, backing.RouteLadderNext.Cycle);
+        }
+
+        // catches: the LSD-6 restore (22 cycles consumed on the stamped 165 s clock, ut 8000.5)
+        // converting through the lattice formula, dropping the run in flight, or owing every
+        // ladder cycle up to now. The old clock's launch of cycle 23 (7996.57) has passed, so it
+        // is the chain's real base (rung 1, the run in flight); cycle 24 is the next ladder
+        // launch at 8298.90 (dock 8461.28). The tick records base and next, drops the stamp and
+        // leaves the cursors alone; a rebuild from the stored base (a cold load: the pin comes
+        // from the route) keeps the announced launch.
+        [Fact]
+        public void Lsd6Restore_StampedCursorRunInFlight_RealBaseAtTheOldClocksLaunch()
+        {
+            F.Loaded f = F.Load();
+            Route route = Lsd6Route(f);
+            StampLatticeCursors(route, 22);
+            CaptureLogs();
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 8000.5, out Mission backing);
+
+            Assert.True(backing.RouteLadderBase.Set);
+            Assert.Equal(23L, backing.RouteLadderBase.Cycle);
+            Assert.Equal(7996.57, backing.RouteLadderBase.LaunchUT, 6);
+            Assert.Equal((byte)1, backing.RouteLadderBase.Rung);
+            AssertLine(l => l.Contains("[VERBOSE][Route]")
+                && l.Contains("Route ladder base: route ") && l.Contains("derived source=StampedRunInFlight")
+                && l.Contains("base=[cycle=23 rung=1 laps=0 ut=7996.57") && l.Contains("consumed=22 stamped=yes"));
+            AssertLine(l => l.Contains("station ladder: base=[cycle=23 rung=1 laps=0 ut=7996.57")
+                && l.Contains("firstCycle=23 firstLaunch=7996.57 "));
+
+            MissionRelaunchSchedule s = unit.RelaunchSchedule;
+            Assert.True(s.IsStationLadder);
+            Assert.Equal(23L, s.LadderFirstCycle);
+            Assert.Equal(7996.57, s.FirstLaunchUT, 2);
+            Assert.Equal(7996.57, Launch(s, 23).LaunchUT, 2);
+            Assert.Equal(8298.90, Launch(s, 24).LaunchUT, 2);
+            Assert.Equal(10255.72, Launch(s, 25).LaunchUT, 2);
+            Assert.Equal(12212.55, Launch(s, 26).LaunchUT, 2);
+            Assert.Equal(8461.28, Launch(s, 24).LaunchUT + route.RecordedDockUT - unit.SpanStartUT, 2);
+
+            Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit, 8000.5));
+            Assert.False(route.HasBackingClock);
+            Assert.Equal(22L, route.LastObservedLoopCycleIndex);
+            Assert.Equal(22L, route.Stops[0].LastFiredCycleIndex);
+            Assert.Equal(23L, route.LadderBaseCycle);
+            Assert.Equal(7996.57, route.LadderBaseUT, 6);
+            Assert.Equal(24L, route.LadderNextCycle);
+            Assert.Equal(8298.90, route.LadderNextUT, 2);
+            Assert.DoesNotContain(lines, l => l.Contains("cursors moved from the stamped clock"));
+
+            // A cold load: the session's commitment is gone, the route's announced launch pins.
+            StationLaunchCommitment.ResetForTesting();
+            StationLockMemo.ResetForTesting();
+            lines.Clear();
+            ParsekLog.ResetRateLimitsForTesting();
+            GhostPlaybackLogic.LoopUnit reloaded = BuildUnit(f, route, 8001.0, out Mission again);
+            Assert.True(again.RouteLadderNextSet);
+            Assert.Equal(23L, reloaded.RelaunchSchedule.LadderFirstCycle);
+            Assert.Equal(Launch(s, 24).LaunchUT, Launch(reloaded.RelaunchSchedule, 24).LaunchUT, 6);
+            Assert.Equal(1, reloaded.RelaunchSchedule.CommittedLaunchesKept);
+            AssertLine(l => l.Contains("station ladder: base=[cycle=23 rung=1 laps=0 ut=7996.57") && l.Contains("pins=route"));
+        }
+
+        // catches: the LSD-6 sequence in one session: the commitment the pre-move ladder build
+        // published (cycles from 0) still in force when the restore build starts the chain at
+        // base 23, pinning a stale launch or re-deriving the chain differently from a cold
+        // build. The moved build publishes nothing; the restore build's chain matches the cold
+        // one (cycle 24 at 8298.90, 25 at 10255.72) whether the old pins are kept or released.
+        [Fact]
+        public void Lsd6Sequence_PreMoveCommitmentKept_RestoreChainMatchesTheColdBuild()
+        {
+            F.Loaded f = F.Load();
+            Route route = Lsd6Route(f);
+            GhostPlaybackLogic.LoopUnit fresh = BuildUnit(f, route, 4201.57, out _);
+            Assert.True(fresh.RelaunchSchedule.IsStationLadder);
+            Assert.Equal(0L, fresh.RelaunchSchedule.LadderFirstCycle);
+
+            F.MoveStation(f, F.StationBPid, 5000.0);
+            StationLockMemo.ResetForTesting();
+            GhostPlaybackLogic.LoopUnit moved = BuildUnit(f, route, 4210.0, out _);
+            Assert.False(moved.RelaunchSchedule != null && moved.RelaunchSchedule.IsStationLadder);
+
+            StampLatticeCursors(route, 22);
+            F.MoveStation(f, F.StationBPid, -5000.0);
+            StationLockMemo.ResetForTesting();
+            CaptureLogs();
+            GhostPlaybackLogic.LoopUnit restored = BuildUnit(f, route, 8000.5, out Mission backing);
+            MissionRelaunchSchedule s = restored.RelaunchSchedule;
+            Assert.True(s.IsStationLadder);
+            Assert.Equal(23L, backing.RouteLadderBase.Cycle);
+            Assert.Equal(23L, s.LadderFirstCycle);
+            Assert.Equal(8298.90, Launch(s, 24).LaunchUT, 2);
+            Assert.Equal(10255.72, Launch(s, 25).LaunchUT, 2);
+            Assert.Equal(12212.55, Launch(s, 26).LaunchUT, 2);
+            AssertLine(l => l.Contains("station ladder: base=[cycle=23 rung=1 laps=0 ut=7996.57")
+                && l.Contains("pins=session"));
+
+            StationLaunchCommitment.ResetForTesting();
+            StationLockMemo.ResetForTesting();
+            GhostPlaybackLogic.LoopUnit cold = BuildUnit(f, route, 8000.5, out _);
+            for (long c = 24; c <= 26; c++)
+                Assert.Equal(Launch(cold.RelaunchSchedule, c).LaunchUT, Launch(s, c).LaunchUT, 6);
+        }
+
+        // Advances a live station along its own orbit by `seconds` of its period (the orbit's
+        // path, and so its Match reading, unchanged; positive = ahead, passing its points earlier).
+        private static void ShiftStationPhase(F.Loaded f, uint pid, double seconds)
+        {
+            StationLiveOrbit o = f.Source.Live[pid];
+            double a = o.Elements.semiMajorAxis;
+            double period = 2.0 * Math.PI * Math.Sqrt(a * a * a / o.BodyGravParameter);
+            o.Elements.meanAnomalyAtEpoch += 2.0 * Math.PI * seconds / period;
+            f.Source.Live[pid] = o;
+        }
+
+        // catches: the LSD-6 restore taking a rung-1 launch whose destination error is outside
+        // its tolerance, or waiting past the 2 Kd lookahead instead of flying at once on rung 4
+        // (R-1), when the start station is out of step with the destination. The first ladder
+        // flight (`2026-12-20_0622`) read Station A at least 4.5 s off the save's phase: with A
+        // 5 s ahead every start-station launch in the lookahead misses B by more than its
+        // 5.24 s tolerance (-5.75 s at the first and falling 0.31 s a lap), so the fresh chain
+        // is rung 4 from cycle 0 (4386.01, one B lap apart) and the restore's cycle 24 is rung 4
+        // at 8300.26 (B's lap after the due 8158.95), docking 8462.64; 25 docks 10419.76 and 26
+        // launches 12214.51: the flight's lines to the hundredth.
+        [Fact]
+        public void Lsd6Restore_StartStationOutOfStep_Cycle24FliesOnRung4AtOnce()
+        {
+            F.Loaded f = F.Load();
+            ShiftStationPhase(f, F.StationAPid, 5.0);
+            Route route = Lsd6Route(f);
+            route.DispatchInterval = 162.38;
+            GhostPlaybackLogic.LoopUnit fresh = BuildUnit(f, route, 4201.57, out _);
+            MissionRelaunchSchedule s0 = fresh.RelaunchSchedule;
+            Assert.True(s0.IsStationLadder);
+            Assert.Equal((byte)4, Launch(s0, 0).Rung);
+            Assert.Equal(4386.01, Launch(s0, 0).LaunchUT, 2);
+            Assert.Equal(1957.13, fresh.CadenceSeconds, 2);
+
+            StationLaunchCommitment.ResetForTesting();
+            StationLockMemo.ResetForTesting();
+            StampLatticeCursors(route, 22);
+            CaptureLogs();
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 8000.5, out Mission backing);
+            MissionRelaunchSchedule s = unit.RelaunchSchedule;
+            Assert.True(s.IsStationLadder);
+            Assert.Equal(23L, backing.RouteLadderBase.Cycle);
+            LadderLaunch c24 = Launch(s, 24);
+            Assert.Equal((byte)4, c24.Rung);
+            Assert.Equal(8158.95, c24.DueUT, 2);
+            Assert.Equal(8300.26, c24.LaunchUT, 2);
+            Assert.True(c24.LaunchUT - c24.DueUT < 1957.13, "rung 4 waited past one destination lap");
+            double leg = route.RecordedDockUT - unit.SpanStartUT;
+            Assert.Equal(8462.64, c24.LaunchUT + leg, 2);
+            Assert.Equal(10419.76, Launch(s, 25).LaunchUT + leg, 2);
+            Assert.Equal(12214.51, Launch(s, 26).LaunchUT, 2);
+            AssertLine(l => l.Contains("station ladder: base=[cycle=23 rung=1 laps=0 ut=7996.57")
+                && l.Contains("cadence=303.69s"));
+
+            Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit, 8001.0));
+            Assert.Equal(24L, route.LadderNextCycle);
+            Assert.Equal(8300.26, route.LadderNextUT, 2);
+            AssertLine(l => l.Contains("Route ladder base: route ")
+                && l.Contains(" base cycle=23 rung=1 laps=0 ut=7996.57")
+                && l.Contains("(was none) next cycle=24 rung=4 laps=0 ut=8300.2"));
+        }
+
+        // catches: a stamped cursor whose old clock has not launched its next cycle getting a
+        // real base it never flew (a phantom owed run), or the chain restarting at cycle 0.
+        // At 7990 the old clock's cycle 23 (7996.57) is still ahead: the base is virtual at 22,
+        // and the first ladder launch is cycle 23 at the start station's next lap, 8298.90.
+        [Fact]
+        public void StampedCursor_NextOldLaunchAhead_VirtualBase_FirstLadderLaunchIsTheNextCycle()
+        {
+            F.Loaded f = F.Load();
+            Route route = Lsd6Route(f);
+            StampLatticeCursors(route, 22);
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 7990.0, out Mission backing);
+
+            Assert.True(backing.RouteLadderBase.IsVirtual);
+            Assert.Equal(22L, backing.RouteLadderBase.Cycle);
+            MissionRelaunchSchedule s = unit.RelaunchSchedule;
+            Assert.True(s.IsStationLadder);
+            Assert.Equal(23L, s.LadderFirstCycle);
+            Assert.Equal(8298.90, s.FirstLaunchUT, 2);
+            Assert.False(s.TryGetLadderLaunch(22, out _));
+
+            // The tick before the first ladder launch records the virtual base it was built from.
+            Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit, 7991.0));
+            Assert.True(route.HasLadderBase);
+            Assert.Equal(22L, route.LadderBaseCycle);
+            Assert.Equal((byte)0, route.LadderBaseRung);
+            Assert.Equal(7990.0, route.LadderBaseUT);
+            Assert.Equal(23L, route.LadderNextCycle);
+            Assert.False(route.HasBackingClock);
+        }
+
+        // catches: a 1.0.5 save (cursors with no clock stamp) not switching at once. The base is
+        // virtual at the cursor with the build UT as its floor: the next ladder launch is the
+        // next cycle, and no consumed cycle is delivered again.
+        [Fact]
+        public void UnstampedCursor_105Save_VirtualBaseAtTheBuild()
+        {
+            F.Loaded f = F.Load();
+            Route route = Lsd6Route(f);
+            route.LastObservedLoopCycleIndex = 22;
+            route.Stops[0].LastFiredCycleIndex = 22;
+            CaptureLogs();
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 8000.5, out Mission backing);
+
+            Assert.True(backing.RouteLadderBase.IsVirtual);
+            Assert.Equal(22L, backing.RouteLadderBase.Cycle);
+            Assert.Equal(8000.5, backing.RouteLadderBase.LaunchUT);
+            AssertLine(l => l.Contains("derived source=UnstampedVirtual") && l.Contains("stamped=no"));
+            Assert.Equal(23L, unit.RelaunchSchedule.LadderFirstCycle);
+            Assert.Equal(8298.90, unit.RelaunchSchedule.FirstLaunchUT, 2);
+        }
+
+        // catches: a cold load (UT 0) on a route with consumed cursors and no base putting the
+        // unit on a ladder from a guessed base. The base is deferred: the token reads "?", the
+        // unit keeps the destination lock alone this build, and the next build at a real UT
+        // derives the base (the token changes, so the unit rebuilds).
+        [Fact]
+        public void ColdLoadUT0_CursorsWithoutABase_DeferredOffTheLadder()
+        {
+            F.Loaded f = F.Load();
+            Route route = Lsd6Route(f);
+            StampLatticeCursors(route, 22);
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 0.0, out Mission backing);
+            Assert.True(backing.RouteLadderBaseDeferred);
+            Assert.Equal("?", MissionLoopUnitBuilder.LadderBaseSignatureToken(backing));
+            Assert.False(unit.RelaunchSchedule != null && unit.RelaunchSchedule.IsStationLadder);
+
+            Mission later = RouteBackingMission.BuildMission(route, 8000.5);
+            Assert.False(later.RouteLadderBaseDeferred);
+            Assert.Equal("0", MissionLoopUnitBuilder.LadderBaseSignatureToken(later));
+        }
+
+        // catches: the LB: token not following the base (no rebuild when it is set, cleared or
+        // deferred, or every 4096 cycles). Pure over the mission's fields.
+        // catches: the Solve gate (now a predicate, so the ladder can sit ahead of it) locking
+        // on a solution that did not ask for it or that has no usable window or period.
+        [Fact]
+        public void SolveLocksPhase_NeedsTheAskAWindowAndAPositivePeriod()
+        {
+            var ok = new PeriodicitySolution { ShouldPhaseLock = true, NextWindowUT = 100.0, P = 50.0 };
+            Assert.True(MissionLoopUnitBuilder.SolveLocksPhase(ok));
+            var notAsked = ok; notAsked.ShouldPhaseLock = false;
+            var noWindow = ok; noWindow.NextWindowUT = double.NaN;
+            var noPeriod = ok; noPeriod.P = double.NaN;
+            var zeroPeriod = ok; zeroPeriod.P = 0.0;
+            Assert.False(MissionLoopUnitBuilder.SolveLocksPhase(notAsked));
+            Assert.False(MissionLoopUnitBuilder.SolveLocksPhase(noWindow));
+            Assert.False(MissionLoopUnitBuilder.SolveLocksPhase(noPeriod));
+            Assert.False(MissionLoopUnitBuilder.SolveLocksPhase(zeroPeriod));
+        }
+
+        [Fact]
+        public void LadderBaseToken_NoneDeferredAndEvery4096Cycles()
+        {
+            var m = new Mission("m", "t", "n");
+            Assert.Equal("-", MissionLoopUnitBuilder.LadderBaseSignatureToken(null));
+            Assert.Equal("-", MissionLoopUnitBuilder.LadderBaseSignatureToken(m));
+            m.RouteLadderBase = new StationLadderBase { Set = true, Cycle = 0, LaunchUT = 10.0, Rung = 1 };
+            Assert.Equal("0", MissionLoopUnitBuilder.LadderBaseSignatureToken(m));
+            m.RouteLadderBase.Cycle = 4095;
+            Assert.Equal("0", MissionLoopUnitBuilder.LadderBaseSignatureToken(m));
+            m.RouteLadderBase.Cycle = 4096;
+            Assert.Equal("1", MissionLoopUnitBuilder.LadderBaseSignatureToken(m));
+            m.RouteLadderBaseDeferred = true;
+            Assert.Equal("?", MissionLoopUnitBuilder.LadderBaseSignatureToken(m));
+        }
+
+        // catches: a start station that drifts in phase not rebuilding the unit (the SO: token
+        // carrying the class alone). Shifting Station A along its orbit by 0.01 rad (about 3.1 s)
+        // keeps it Match, changes the origin token's bias and the build signature, and moves the
+        // ladder's first launch.
+        [Fact]
+        public void OriginBias_ChangesTheSignatureAndTheChain()
+        {
+            F.Loaded f = F.Load();
+            Route route = Lsd6Route(f);
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 4201.57, out Mission backing);
+            var missions = new List<Mission> { backing };
+            string sig0 = MissionLoopUnitBuilder.BuildSignature(missions, new[] { f.Tree }, f.Committed, 30.0, f.Source);
+            string so0 = StationLockMemo.SignatureToken(StationOriginLock.MemoKey(backing.Id), f.Source);
+            Assert.Contains(StationAPidText + "=Match", so0);
+            double first0 = unit.RelaunchSchedule.FirstLaunchUT;
+
+            StationLiveOrbit a = f.Source.Live[F.StationAPid];
+            a.Elements.meanAnomalyAtEpoch += 0.01;
+            f.Source.Live[F.StationAPid] = a;
+            string so1 = StationLockMemo.SignatureToken(StationOriginLock.MemoKey(backing.Id), f.Source);
+            Assert.Contains(StationAPidText + "=Match", so1);
+            Assert.NotEqual(so0, so1);
+            string sig1 = MissionLoopUnitBuilder.BuildSignature(missions, new[] { f.Tree }, f.Committed, 30.0, f.Source);
+            Assert.NotEqual(sig0, sig1);
+
+            StationLaunchCommitment.ResetForTesting();
+            GhostPlaybackLogic.LoopUnit moved = BuildUnit(f, route, 4201.57, out _);
+            Assert.True(moved.RelaunchSchedule.IsStationLadder);
+            Assert.True(Math.Abs(moved.RelaunchSchedule.FirstLaunchUT - first0) > 1.0,
+                "first launch did not move: " + first0 + " vs " + moved.RelaunchSchedule.FirstLaunchUT);
+        }
+
+        private static readonly string StationAPidText = F.StationAPid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        // catches: a moved station still timed by the ladder (a launch on a stale reading). A
+        // moved destination fails the lock and a moved start station fails the origin reading:
+        // either way the unit is not a ladder, and the route holds on that station (the hold
+        // gate the destination-lock cells pin). The token cleared when the unit left the ladder.
+        [Fact]
+        public void MovedStation_NoLadder_TheRouteHolds_BaseCleared()
+        {
+            F.Loaded f = F.Load();
+            Route route = Lsd6Route(f);
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 4201.57, out Mission backing);
+            Assert.True(unit.RelaunchSchedule.IsStationLadder);
+            Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit, 4400.0));
+            Assert.True(route.HasLadderBase);
+
+            F.MoveStation(f, F.StationBPid, 5000.0);
+            StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
+            GhostPlaybackLogic.LoopUnit movedB = BuildUnit(f, route, 4400.0, out Mission b2);
+            Assert.False(movedB.RelaunchSchedule != null && movedB.RelaunchSchedule.IsStationLadder);
+            Assert.True(RouteStationOrbitGate.TryGetHold(route, b2.Id, out string detail, out int stop, out _));
+            Assert.Equal(0, stop);
+            Assert.StartsWith("stop-0-endpoint-station-off-orbit:Moved", detail);
+
+            CaptureLogs();
+            RouteOrchestrator.ReconcileCursorClock(route, movedB, 4400.0);
+            Assert.False(route.HasLadderBase);
+            Assert.False(route.HasLadderNext);
+            AssertLine(l => l.Contains("[INFO][Route]")
+                && l.Contains("Route ladder base: route ") && l.Contains("cleared (was cycle=0 rung=1")
+                && l.Contains("the unit is not a station ladder now"));
+
+            F.MoveStation(f, F.StationBPid, -5000.0);
+            F.MoveStation(f, F.StationAPid, 5000.0);
+            StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
+            StationLoopCancel.ResetForTesting();
+            GhostPlaybackLogic.LoopUnit movedA = BuildUnit(f, route, 4400.0, out Mission a2);
+            Assert.False(movedA.RelaunchSchedule != null && movedA.RelaunchSchedule.IsStationLadder);
+            Assert.True(RouteStationOrbitGate.TryGetHold(route, a2.Id, out string originDetail, out int originStop, out _));
+            Assert.Equal(-1, originStop);
+            Assert.True(RouteStationOrbitGate.IsOriginStationHold(originDetail));
+        }
+
+        // catches (lock plan R-4): a route A to B to C not timed to B, or its base derived from
+        // the route's own cursor while a later stop still owes a cycle. The ladder times the
+        // first leg (A to B); the consumed cursor is the smallest stop cursor (20), so the base
+        // is the old clock's launch of cycle 21 (7666.57, passed at 8000.5) and stop 1's owed
+        // runs stay in the chain.
+        [Fact]
+        public void ThreeStations_TimedToB_BaseFromTheSmallestStopCursor()
+        {
+            const uint StationCPid = 2710519999u;
+            F.Loaded f = F.Load();
+            Route route = Lsd6Route(f);
+            route.Stops = new List<RouteStop>
+            {
+                new RouteStop { Endpoint = new RouteEndpoint { VesselPersistentId = F.StationBPid }, RecordedDockUT = F.FirstBDockUT },
+                new RouteStop { Endpoint = new RouteEndpoint { VesselPersistentId = StationCPid }, RecordedDockUT = 900.0 },
+            };
+            StampLatticeCursors(route, 22);
+            route.Stops[1].LastFiredCycleIndex = 20;
+            Assert.Equal(20L, RouteLadderChain.ConsumedCursor(route));
+
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 8000.5, out Mission backing);
+            Assert.Equal(F.StationBPid, backing.RouteDestinationStationPid);
+            Assert.Equal(21L, backing.RouteLadderBase.Cycle);
+            Assert.Equal(7666.57, backing.RouteLadderBase.LaunchUT, 6);
+            Assert.True(unit.RelaunchSchedule.IsStationLadder);
+            Assert.Equal(21L, unit.RelaunchSchedule.LadderFirstCycle);
+
+            // The tick records no base past the smallest cursor + 1, so the owed cycle stays.
+            Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit, 8000.5));
+            Assert.Equal(21L, route.LadderBaseCycle);
+        }
+    }
+}

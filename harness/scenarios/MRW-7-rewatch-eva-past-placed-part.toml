@@ -193,7 +193,9 @@ forbidden = [
   "\\[Rewatch\\] Cycle key [^\\n]*: no other vessel of the mission is flying",
   # The mark stays on the camera's vessel (owner 2026-12-13): once the window is open the watch
   # is on the kerbal, so no current-row line names another line (the pod's EVA row is earlier,
-  # the placed part's own rows sit on the part's line).
+  # the placed part's own rows sit on the part's line; a part that only stayed where it was
+  # put draws no row of its own line at all, its one Part placed row is the kerbal's, Profile
+  # rule R1).
   "Ground part placement detected: part='DeployedSeismicSensor' vesselPid=[0-9]+ kerbalRec=([0-9a-f]+) [\\s\\S]*\\[UI\\] Profile window current row: [^\\n]* line=(?!\\1 |<none> )[^ \\n]+ ",
   "\\[Rewatch\\] Entry refused",
   "\\[Rewatch\\] Aborted phase=",

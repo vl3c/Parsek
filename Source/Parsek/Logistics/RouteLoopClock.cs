@@ -98,6 +98,10 @@ namespace Parsek.Logistics
         /// <summary>Bisection on <see cref="RouteLoopClock.TryGetRouteLoopState"/>, the
         /// clock the ghost is drawn on, for every other unit.</summary>
         Bisection = 2,
+
+        /// <summary>The direct form of a station ladder unit (lock plan 4.6 item 6): the cycle's
+        /// ladder launch plus the recorded dock offset, checked against the drawn clock.</summary>
+        Ladder = 3,
     }
 
     /// <summary>
@@ -277,8 +281,9 @@ namespace Parsek.Logistics
         /// from its backing-mission <paramref name="unit"/>. Pass-through to
         /// <see cref="GhostPlaybackLogic.TryComputeSpanLoopUT"/> threading EVERY
         /// optional argument the unit carries - the relaunch schedule, the loiter
-        /// cuts AND the nine hold / launch-alignment arguments the RENDER side
-        /// passes from the same <see cref="GhostPlaybackLogic.LoopUnit"/>.
+        /// cuts AND the ten hold / launch-alignment arguments (the arrival turn source
+        /// among them) the RENDER side passes from the same
+        /// <see cref="GhostPlaybackLogic.LoopUnit"/>.
         ///
         /// <para>ONE UNIT, ONE CLOCK, and that is the contract this method exists to
         /// hold. The span clock FREEZES <paramref name="loopUT"/> for the duration of
@@ -298,7 +303,7 @@ namespace Parsek.Logistics
         /// shared forwarding helper: the span clock's optional surface is hand-copied at
         /// four call sites (<c>GhostPlaybackEngine</c> twice, <c>ReaimPlaybackResolver</c>
         /// with a deliberate <c>schedule: null</c>, and this method), and the wiring
-        /// suite's own render call is a fifth hand-written replica - so a 12th optional
+        /// suite's own render call is a fifth hand-written replica - so a 13th optional
         /// left at its default HERE would default identically THERE and every equality
         /// would still pass. <c>RouteLoopClockHoldArgWiringTests</c>'
         /// <c>SpanClockOptionalArguments_AreExactlyTheForwardedSet</c> pins
@@ -335,7 +340,8 @@ namespace Parsek.Logistics
             // THE WHOLE OPTIONAL SURFACE, not a subset. Phase 6 threaded the relaunch
             // schedule + the loiter cuts; the nine hold / launch-alignment arguments
             // below kept their defaults and made this a second clock on any unit that
-            // carried one. All eleven now come from the unit, so this is the same call
+            // carried one. All twelve (the arrival turn source too) now come from the
+            // unit, so this is the same call
             // the render side makes. Consumed read-only.
             bool ok = GhostPlaybackLogic.TryComputeSpanLoopUT(
                 currentUT,
@@ -356,7 +362,8 @@ namespace Parsek.Logistics
                 soiExitAtUT: unit.RecordedSoiExitUT,
                 arrivalJointSecondaryPeriod: unit.ArrivalJointSecondaryPeriodSeconds,
                 arrivalJointSecondaryTolerance: unit.ArrivalJointSecondaryToleranceSeconds,
-                arrivalJointMaxWholeHoldPeriods: unit.ArrivalJointMaxWholeHoldPeriods);
+                arrivalJointMaxWholeHoldPeriods: unit.ArrivalJointMaxWholeHoldPeriods,
+                arrivalTurnSource: unit.ArrivalTurnSource);
             if (!ok || !unit.HasDescentTrigger)
                 return ok;
 
@@ -390,7 +397,8 @@ namespace Parsek.Logistics
         /// raw clock can run up to |captureShift| ahead of the rendered descent or up to one
         /// destination day behind it, which is how far cargo used to drift from the ghost.
         /// Returns <paramref name="rawLoopUT"/> for every non-descent unit, a negative cycle, or
-        /// degenerate descent inputs (the renderer's own Inert collapse). Pure: no logging.
+        /// degenerate descent inputs (the renderer's own Inert collapse). Pure apart from the capture
+        /// shift source's once-per-window Verbose line.
         /// </summary>
         internal static double ResolveDescentDeliveryLoopUT(
             GhostPlaybackLogic.LoopUnit unit,
@@ -402,11 +410,14 @@ namespace Parsek.Logistics
             if (!unit.HasDescentTrigger || cycleIndex < 0)
                 return rawLoopUT;
 
+            // The window's applied capture shift, the one the drawn descent fires off (todo
+            // REAIM-PARKING-SHIFT-ROUTE-DELIVERY): a faithful parking-path window applies 0.
+            double captureShift = GhostPlaybackLogic.ResolveDescentCaptureShiftSeconds(unit, cycleIndex);
             Parsek.Reaim.DescentTrigger.DescentHeadPhase phase =
                 Parsek.Reaim.DescentTrigger.ComputeDescentMemberHead(
                     currentUT, cycleIndex, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
                     unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
-                    unit.LoiterPeriodSeconds, unit.CaptureShiftSeconds, unit.LoiterCuts,
+                    unit.LoiterPeriodSeconds, captureShift, unit.LoiterCuts,
                     out _, siteAlignOffsetSeconds);
             if (phase == Parsek.Reaim.DescentTrigger.DescentHeadPhase.Inert)
                 return rawLoopUT;
@@ -414,7 +425,7 @@ namespace Parsek.Logistics
             Parsek.Reaim.DescentTrigger.ComputeDescentTiming(
                 cycleIndex, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
                 unit.RecordedDeorbitUT, unit.DestinationBodyRotationPeriodSeconds,
-                unit.CaptureShiftSeconds, unit.LoiterCuts,
+                captureShift, unit.LoiterCuts,
                 out double conicEnd, out _, out double triggerUT, siteAlignOffsetSeconds);
             if (double.IsNaN(triggerUT) || double.IsNaN(conicEnd))
                 return rawLoopUT;
@@ -446,12 +457,15 @@ namespace Parsek.Logistics
                 || !double.IsNaN(unit.RecordedSoiExitUT)
                 || !double.IsNaN(unit.ArrivalJointSecondaryPeriodSeconds)
                 || !double.IsNaN(unit.ArrivalJointSecondaryToleranceSeconds)
-                || unit.ArrivalJointMaxWholeHoldPeriods != 0;
+                || unit.ArrivalJointMaxWholeHoldPeriods != 0
+                || unit.ArrivalTurnSource != null;
         }
 
         /// <summary>
-        /// The nine hold / launch-alignment arguments <see cref="TryGetRouteLoopState"/>
-        /// forwards, in the order the span clock declares them. Pure and
+        /// The ten hold / launch-alignment arguments <see cref="TryGetRouteLoopState"/>
+        /// forwards, in the order the span clock declares them. The arrival turn source is
+        /// described by its text token (member id and plan digest), never by reference, so a
+        /// rebuilt unit with the same source reads as no change. Pure and
         /// InvariantCulture (a unit test reads it), so an operator reading a KSP.log can
         /// see WHICH clock the delivery side ran without inferring it from the unit.
         /// </summary>
@@ -466,7 +480,8 @@ namespace Parsek.Logistics
                 + " arrivalJointSecondaryPeriod=" + unit.ArrivalJointSecondaryPeriodSeconds.ToString("R", IC)
                 + " arrivalJointSecondaryTolerance=" + unit.ArrivalJointSecondaryToleranceSeconds.ToString("R", IC)
                 + " arrivalJointMaxWholeHoldPeriods="
-                + unit.ArrivalJointMaxWholeHoldPeriods.ToString(IC);
+                + unit.ArrivalJointMaxWholeHoldPeriods.ToString(IC)
+                + " arrivalTurnSource=" + (unit.ArrivalTurnSource?.Token ?? "none");
         }
 
         /// <summary>
@@ -646,6 +661,11 @@ namespace Parsek.Logistics
         /// for those rather than approximating with the uniform formula. A unit with
         /// a hold or launch-alignment argument (<see cref="CarriesHoldArgs"/>) counts down to
         /// its window's drawn instant (<see cref="TryComputeSecondsToNextDockInstant"/>).</para>
+        ///
+        /// <para><b>Held units.</b> A unit carrying a hold or launch-alignment argument
+        /// (<see cref="CarriesHoldArgs"/>) plays its dock later or earlier than the uniform
+        /// instant by its per-window hold, so its countdown reads the window instant off the
+        /// drawn clock (<see cref="TryComputeSecondsToNextDockInstant"/>).</para>
         ///
         /// <para>Pure: no logging (the orchestrator-side accessor owns the
         /// rate-limited per-route summary, mirroring
@@ -827,6 +847,39 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// True when a window's instant has the station ladder's direct form (lock plan 4.6
+        /// item 6): a ladder schedule with no loiter cut, no hold or launch-alignment argument
+        /// and no descent trigger. Pure.
+        /// </summary>
+        internal static bool IsLadderDockInstantUnit(GhostPlaybackLogic.LoopUnit unit)
+        {
+            return unit.RelaunchSchedule != null
+                && unit.RelaunchSchedule.IsStationLadder
+                && (unit.LoiterCuts == null || unit.LoiterCuts.Count == 0)
+                && !unit.HasDescentTrigger
+                && !CarriesHoldArgs(unit);
+        }
+
+        /// <summary>
+        /// The direct instant of cycle <paramref name="cycle"/>'s dock on a station ladder unit:
+        /// the cycle's ladder launch plus <c>recordedDockUT - SpanStartUT</c> (the scheduled span
+        /// clock runs one game second per second from a launch). False when the chain has no
+        /// launch for the cycle or the launch flies extra laps (rung 2 is not built: its run is
+        /// longer by the laps, so the bisection reads it). Pure.
+        /// </summary>
+        internal static bool TryComputeLadderDockInstant(
+            GhostPlaybackLogic.LoopUnit unit, double recordedDockUT, long cycle, out double instant)
+        {
+            instant = double.NaN;
+            MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
+            if (schedule == null || !schedule.IsStationLadder
+                || !schedule.TryGetLadderLaunch(cycle, out LadderLaunch launch) || launch.Laps != 0)
+                return false;
+            instant = launch.LaunchUT + (recordedDockUT - unit.SpanStartUT);
+            return !double.IsNaN(instant) && !double.IsInfinity(instant);
+        }
+
+        /// <summary>
         /// The closed-form instant of cycle <paramref name="cycle"/>'s dock on a flat unit:
         /// <c>PhaseAnchorUT + cycle * clampedCadence + (recordedDockUT - SpanStartUT)</c>, the
         /// arithmetic <see cref="TryComputeSecondsToNextDockCrossing"/> uses, with the cadence
@@ -911,6 +964,39 @@ namespace Parsek.Logistics
                 method = DockInstantMethod.ClosedForm;
                 refusal = DockInstantRefusal.None;
                 return true;
+            }
+
+            if (IsLadderDockInstantUnit(unit)
+                && TryComputeLadderDockInstant(unit, recordedDockUT, cycle, out double ladderInstant))
+            {
+                if (ladderInstant > hiUT)
+                {
+                    refusal = DockInstantRefusal.NotReachedByHigh;
+                    return false;
+                }
+                if (ladderInstant <= loUT)
+                {
+                    refusal = DockInstantRefusal.ReachedAtOrBeforeLow;
+                    return false;
+                }
+                // The drawn clock must agree: the dock reached at the instant (or half a
+                // tolerance after it, for the rounding of launch + offset) and not one tolerance
+                // before it. A unit where it does not falls back to the bisection.
+                double reachedAt = ladderInstant;
+                if (DockCycleIndexAt(unit, recordedDockUT, reachedAt) < cycle)
+                    reachedAt = ladderInstant + 0.5 * DockInstantToleranceSeconds;
+                if (reachedAt <= hiUT
+                    && DockCycleIndexAt(unit, recordedDockUT, reachedAt) >= cycle
+                    && DockCycleIndexAt(unit, recordedDockUT, ladderInstant - DockInstantToleranceSeconds) < cycle)
+                {
+                    ut = reachedAt;
+                    method = DockInstantMethod.Ladder;
+                    refusal = DockInstantRefusal.None;
+                    return true;
+                }
+                ParsekLog.WarnRateLimited("Route", "ladder-dock-instant-mismatch",
+                    $"RouteLoopClock: ladder dock instant {ladderInstant.ToString("R", IC)} of cycle " +
+                    $"{cycle.ToString(IC)} disagrees with the drawn clock; bisecting", 30.0);
             }
 
             if (double.IsInfinity(loUT))

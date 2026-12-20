@@ -1913,6 +1913,12 @@ namespace Parsek.Logistics
                 mission.RouteDestinationDockUT = destination.DockUT;
             }
 
+            // A route between two orbiting stations runs the station ladder (lock plan 4.6): its
+            // chain starts at the route's base, or at one derived from its cursors on the first
+            // ladder build (an existing route switches at once, owner ruling Q5).
+            if (originStation && destination.Found)
+                CopyLadderChain(route, mission, currentUT);
+
             mission.LoopPlayback = true;
             mission.LoopIntervalSeconds = route.DispatchInterval;
             mission.LoopTimeUnit = LoopTimeUnit.Sec;
@@ -1938,6 +1944,51 @@ namespace Parsek.Logistics
                 $"currentUT={currentUT.ToString("R", ic)} (render phase owned by loop clock, anchor floored to spanEnd)",
                 5.0);
             return mission;
+        }
+
+        /// <summary>
+        /// Copies the route's station ladder chain base into its backing mission
+        /// (<see cref="RouteLadderChain.ResolveForBuild"/>), and the announced next launch when
+        /// the route's own base is used (a derived base has no announcement of its own). A
+        /// stored base later than <paramref name="currentUT"/> is dropped with one rate-limited
+        /// Warn; the derived rule applies then.
+        /// </summary>
+        internal static void CopyLadderChain(Route route, Mission mission, double currentUT)
+        {
+            if (route == null || mission == null)
+                return;
+            var ic = CultureInfo.InvariantCulture;
+            StationLadderBase b = RouteLadderChain.ResolveForBuild(
+                route, currentUT, out RouteLadderChain.BaseSource source, out bool dropped);
+            if (dropped)
+                ParsekLog.WarnRateLimited(Tag, "ladder-base-future-" + route.Id,
+                    $"Route ladder base: route {RouteIds.Short(route.Id)} stored base " +
+                    RouteLadderChain.Format(route.LadderBaseCycle, route.LadderBaseRung, route.LadderBaseLaps, route.LadderBaseUT) +
+                    $" is later than ut={currentUT.ToString("R", ic)}; dropped, the build derives one from the cursors",
+                    30.0);
+            mission.RouteLadderBase = b;
+            mission.RouteLadderBaseDeferred = source == RouteLadderChain.BaseSource.Deferred;
+            mission.RouteLadderNextSet = false;
+            mission.RouteLadderNext = default;
+            if (source == RouteLadderChain.BaseSource.Route && route.HasLadderNext)
+            {
+                mission.RouteLadderNextSet = true;
+                mission.RouteLadderNext = new StationCommittedLaunch
+                {
+                    LaunchUT = route.LadderNextUT,
+                    ShiftRevs = route.LadderNextLaps,
+                    Cycle = route.LadderNextCycle,
+                    Rung = route.LadderNextRung,
+                    GridOriginUT = double.NaN,
+                    GridOriginKnown = false,
+                };
+            }
+            if (source != RouteLadderChain.BaseSource.Route && source != RouteLadderChain.BaseSource.None)
+                ParsekLog.VerboseRateLimited(Tag, "ladder-base-derived-" + route.Id + "|" + source + "|" + (b.Set ? b.Cycle.ToString(ic) : "-"),
+                    $"Route ladder base: route {RouteIds.Short(route.Id)} derived source={source} " +
+                    $"base=[{b}] consumed={RouteLadderChain.ConsumedCursor(route).ToString(ic)} " +
+                    $"stamped={(route.HasBackingClock ? "yes" : "no")} at ut={currentUT.ToString("R", ic)}",
+                    5.0);
         }
 
         /// <summary>The station a supply route is locked to (<see cref="ResolveDestinationStation"/>).</summary>

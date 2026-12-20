@@ -495,14 +495,37 @@ namespace Parsek.Tests
             Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, -1.5)));
         }
 
+        // catches: a standing EVA kerbal whose recorded clearance is above the in-bubble floor
+        // (Duna 2026-12-19: 0.7 to 0.9 m above PQS where the collider stands above it) left on
+        // the bucketed terrain cache, hovering or sinking by up to a metre on a slope (todo
+        // REWATCH-EVA-GHOST-HOVER).
         [Fact]
-        public void GroundedSnap_ClearanceAboveTheFloor_NotSnapped()
+        public void GroundedSnap_KerbalAboveTheFloor_SitsAtLiveTerrainPlusRecordedClearance()
         {
-            // A lander root (4.7 m), a rover, or a submarine over the sea floor keep the
-            // render-time correction; only what the floor reached is set both ways.
+            Assert.Equal(3361.10, ParsekFlight.ResolveGroundedGhostSnapAltitude(3360.25, 0.5, 0.85), 9);
+            Assert.Equal(13.2, ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, 1.2), 9);
+            Assert.Equal(12.5, ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, 0.5), 9);
+            Assert.Equal(15.0, ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5,
+                DistanceThresholds.GhostFlight.GroundedGhostMaxSnapClearanceMeters), 9);
+        }
+
+        // catches: the snap widened to everything with a clearance: a lander root (4.7 m) or a
+        // boat over the sea floor keep the render-time correction.
+        [Fact]
+        public void GroundedSnap_ClearanceAboveTheSnapBand_NotSnapped()
+        {
             Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, 4.7)));
             Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(-100.0, 0.5, 70.0)));
-            Assert.Equal(12.5, ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, 0.5), 9);
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5,
+                DistanceThresholds.GhostFlight.GroundedGhostMaxSnapClearanceMeters + 0.001)));
+        }
+
+        // catches: a kerbal past the bubble (the far floor) or an untrusted clearance snapped.
+        [Fact]
+        public void GroundedSnap_KerbalPastTheBubbleOrBelowTheBand_NotSnapped()
+        {
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(3360.25, 2.0, 0.85)));
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(3360.25, 0.5, -1.1)));
         }
 
         [Fact]

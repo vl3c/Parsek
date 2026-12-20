@@ -2273,6 +2273,13 @@ namespace Parsek
         /// watched overlap copy, else the slot's primary), or null: the far watch resolves the ghost
         /// through it so the positioner applies the same loop turn-back the engine draws with.
         /// </summary>
+        /// <summary>
+        /// The trajectory the engine plays for <paramref name="index"/> (a re-aim loop member's
+        /// window transfer), so the far watch resolves the ghost where it is drawn.
+        /// </summary>
+        internal IPlaybackTrajectory PlaybackTrajectoryForFarWatch(int index, Recording rec)
+            => PlaybackHost.PlaybackTrajectoryFor(index, rec);
+
         internal GhostPlaybackState WatchedGhostStateForFarWatch(int index)
         {
             GhostPlaybackState state = FindWatchedOverlapCopyForFarWatch(index);
@@ -3732,6 +3739,10 @@ namespace Parsek
 
         // Cache to avoid reconstructing Orbit objects every frame
         internal Dictionary<long, Orbit> orbitCache = new Dictionary<long, Orbit>();
+        // The elements each orbitCache entry was built from (same keys); a key whose segment
+        // changed under it (a re-aimed loop window) rebuilds instead of reusing the old conic.
+        internal readonly Dictionary<long, OrbitCacheElements> orbitCacheSources =
+            new Dictionary<long, OrbitCacheElements>();
 
         // Tracks which (recording index, anchor PID) combos have been logged for loop-relative playback start.
         internal readonly HashSet<long> loggedRelativeStart = new HashSet<long>();

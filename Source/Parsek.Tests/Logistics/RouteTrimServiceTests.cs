@@ -985,6 +985,16 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.BackingCadenceSeconds):
                 case nameof(Route.BackingPhaseAnchorUT):
                 case nameof(Route.HasBackingClock):
+                case nameof(Route.LadderBaseCycle):
+                case nameof(Route.LadderBaseUT):
+                case nameof(Route.LadderBaseRung):
+                case nameof(Route.LadderBaseLaps):
+                case nameof(Route.LadderNextCycle):
+                case nameof(Route.LadderNextUT):
+                case nameof(Route.LadderNextRung):
+                case nameof(Route.LadderNextLaps):
+                case nameof(Route.HasLadderBase):
+                case nameof(Route.HasLadderNext):
                 case nameof(Route.IsLoopRoute):
                     return RouteTrimFieldClass.Definition;
                 case nameof(Route.Id):
@@ -1093,6 +1103,10 @@ namespace Parsek.Tests.Logistics
             route.Name = "Kept";
             route.DispatchPriority = 7;
             route.RecordHold(RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, "Ore", 12.5, 4000.0);
+            // A station ladder base counts the old cursors: the trim takes the scratch's (none).
+            route.LadderBaseCycle = 7; route.LadderBaseUT = 3000.0; route.LadderBaseRung = 1;
+            route.LadderNextCycle = 8; route.LadderNextUT = 5000.0; route.LadderNextRung = 4;
+            Assert.True(route.HasLadderBase);
             var before = new Dictionary<string, object>();
             foreach (MemberInfo m in RouteMembers(typeof(Route)))
                 before[m.Name] = Read(m, route);
@@ -1100,6 +1114,8 @@ namespace Parsek.Tests.Logistics
             RouteTrimApplyOutcome outcome = RouteTrimService.Apply(route, F.StopAt("w-b"), Context(tree, new List<RouteEvent>()));
             Assert.True(outcome.Applied);
             Route scratch = outcome.Preview.Scratch;
+            Assert.False(route.HasLadderBase);
+            Assert.False(route.HasLadderNext);
 
             foreach (MemberInfo m in RouteMembers(typeof(Route)))
             {

@@ -3883,6 +3883,11 @@ namespace Parsek
                 return;
             }
 
+            // A split the watched recording flies on past, where control left it (owner
+            // 2026-12-19): the watch goes to the ship that took the controllers.
+            if (TryFollowControlAtContinuingSplit())
+                return;
+
             // Safety net: orphaned -2 state with invalid timer -- clear to -1 so
             // normal logic can take over (or exit watch mode via safety net below)
             if (watchedOverlapCycleIndex == -2 && overlapRetargetAfterUT <= 0)

@@ -30,7 +30,7 @@ id = "MRW-13-rewatch-warp-cap"
 # WHAT IT PROVES (design-far-watch.md 8.6):
 #   1. The cap's stretches are built from the watched recording (`stretches built`).
 #   2. Manual warp (the WarpToUT verb presses TimeWarp.SetRate the way the warp keys do, at up
-#      to 100000x, from 10 s before the circularization burn): the first request above the cap
+#      to 100000x, from 5 s before the circularization burn): the first request above the cap
 #      (100x, the nearest rung: 125x on this copy's ladder) is refused while the ghost is on its
 #      suborbital path (`refused a request ... granted=125x`) and the message posts
 #      (`message posted text="Cannot warp faster than 125x ..."`).
@@ -90,7 +90,7 @@ steps = [
   { cmd = "SaveGame",   args = { name = "mrw13-ref" },                                           expect = "OK", budget = 120 },
   { cmd = "Rewatch",    args = { op = "start", tree = "a42f8e2f0d6d438084c8dbf4b9875c51" }, label = "rw", expect = "OK", budget = 420 },
   { cmd = "Rewatch",    args = { op = "profile", show = "open" },                    label = "pf",  expect = "OK" },
-  # 10 s before the circularization burn: still on the suborbital coast to apoapsis.
+  # 5 s before the circularization burn: still on the suborbital coast to apoapsis.
   { cmd = "Rewatch",    args = { op = "jump", row = "event:aeeec27038ea49be9bbe2cba35a61067:Burn:520762.44" },     label = "j1", expect = "OK", budget = 240 },
   # A manual warp at up to 100000x toward the Minmus SOI entry: capped until the burn lifts
   # the orbit, then free.
