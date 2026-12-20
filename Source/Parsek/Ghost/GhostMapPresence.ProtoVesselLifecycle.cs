@@ -1003,6 +1003,32 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Adds the recording id of every recording that has its own ghost map vessel now (the
+        /// recording-index map vessels; chain stand-ins and loop overlap copies are not
+        /// included). Read by the flight chain feed, which hides a chain's map stand-in while a
+        /// recording of the chain's vessel shows it (todo CHAIN-STAND-IN-BESIDE-RECORDING-GHOST).
+        /// </summary>
+        internal static void CollectRecordingIdsWithMapVessel(HashSet<string> into)
+        {
+            if (into == null || vesselsByRecordingIndex.Count == 0)
+                return;
+            var committed = RecordingStore.CommittedRecordings;
+            if (committed == null)
+                return;
+            foreach (KeyValuePair<int, Vessel> kv in vesselsByRecordingIndex)
+            {
+                if (object.ReferenceEquals(kv.Value, null))
+                    continue;
+                int index = kv.Key;
+                if (index < 0 || index >= committed.Count || committed[index] == null)
+                    continue;
+                string recordingId = committed[index].RecordingId;
+                if (!string.IsNullOrEmpty(recordingId))
+                    into.Add(recordingId);
+            }
+        }
+
+        /// <summary>
         /// Remove all ghost map presence for a given recording index: both the
         /// recording-index-based ProtoVessel AND any chain-based ProtoVessel for
         /// the same vessel PID. Centralizes the dual-dict cleanup so callers

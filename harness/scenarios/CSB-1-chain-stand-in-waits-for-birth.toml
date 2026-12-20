@@ -34,8 +34,12 @@ id = "CSB-1-chain-stand-in-waits-for-birth"
 #
 # WHAT IT PROVES. Before the first mark: the deferral line and NO chain stand-in (the build
 # before the fix prints `Created ghost vessel 'Ghost: CSB Lander' ... for chain pid=376223239`
-# at the load, so this lane reds on it). Between the marks: the due line, then the stand-in's
-# creation (the mirror: the deferral does not lose it).
+# at the load, so this lane reds on it). Between the marks: the held line (the mirror: the
+# deferral reaches the birth). RE-PINNED 2026-12-20 (todo CHAIN-STAND-IN-BESIDE-RECORDING-GHOST):
+# the first flight `2026-12-20_1612` built the stand-in at the birth beside the lander's own
+# recording ghost, at the same spot, both drawn; the lander's recording plays from the birth to
+# the tip spawn, so the stand-in is now held (`Chain map stand-in held: ... by=playback`) and
+# never built before the quit.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
 #   1 reuse - GC-4 / CI-9's host, one injected tree, no flight, no mission.
@@ -91,15 +95,18 @@ required = [
   "\\[ChainWalker\\] Chain built: vessel=376223239 links=1 tip=csb-lander-rec spawnUT=571\\.2 terminated=False",
   # THE FIX, at the load: deferred, before the first mark.
   "\\[Ghoster\\] Chain map stand-in deferred: chain=376223239 vessel=\"CSB Lander\" tip=csb-lander-rec reason=before-vessel-born ut=4(?:2[1-9]|3[0-9])\\.[0-9] ghostStartUT=451\\.2 spawnUT=571\\.2 [\\s\\S]*MISSIONMARK label=csb-before-birth ut=",
-  # THE MIRROR: built once the clock reaches the birth, between the marks.
-  "MISSIONMARK label=csb-before-birth ut=[\\s\\S]*\\[Ghoster\\] Chain map stand-in due: chain=376223239 vessel=\"CSB Lander\" tip=csb-lander-rec ut=45[1-8]\\.[0-9] ghostStartUT=451\\.2 spawnUT=571\\.2 [\\s\\S]*\\[GhostMap\\] Created ghost vessel 'Ghost: CSB Lander' ghostPid=[0-9]+ type=Probe body=Kerbin sma=[0-9]+ for chain pid=376223239 [\\s\\S]*MISSIONMARK label=csb-after-birth ut=",
-  "MISSIONMARK label=csb-before-birth ut=[\\s\\S]*create-chain-done: rec=csb-lander-rec [^\\n]*reason=chainPid=376223239[\\s\\S]*MISSIONMARK label=csb-after-birth ut=",
+  # THE MIRROR (todo CHAIN-STAND-IN-BESIDE-RECORDING-GHOST): at the birth the lander's own
+  # recording plays, so the stand-in is held, between the marks, instead of built beside it.
+  "MISSIONMARK label=csb-before-birth ut=[\\s\\S]*\\[Ghoster\\] Chain map stand-in held: chain=376223239 vessel=\"CSB Lander\" tip=csb-lander-rec rec=csb-lander-rec by=(?:playback|map-vessel) ut=45[1-8]\\.[0-9] ghostStartUT=451\\.2 spawnUT=571\\.2 [\\s\\S]*MISSIONMARK label=csb-after-birth ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  # The bug: the chain's stand-in before the vessel exists.
-  "Created ghost vessel 'Ghost: CSB Lander' [^\\n]*for chain pid=376223239 [\\s\\S]*MISSIONMARK label=csb-before-birth ut=",
-  "create-chain-done: rec=csb-lander-rec [\\s\\S]*MISSIONMARK label=csb-before-birth ut=",
+  # The bugs: the chain's stand-in before the vessel exists (CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN),
+  # or beside the lander's own recording while it plays (CHAIN-STAND-IN-BESIDE-RECORDING-GHOST):
+  # that recording covers the whole window, so no stand-in is built before the quit.
+  "Created ghost vessel 'Ghost: CSB Lander' [^\\n]*for chain pid=376223239 ",
+  "create-chain-done: rec=csb-lander-rec ",
+  "Chain map stand-in due: chain=376223239",
   # A deferred stand-in is never dropped here: the chain stays active and its spawn is ahead.
   "Chain map stand-in dropped: chain=376223239",
   # The tip must not spawn before the quit (its spawn UT is 571.2).
