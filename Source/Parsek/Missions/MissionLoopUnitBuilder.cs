@@ -747,9 +747,10 @@ namespace Parsek
                 reaimMemberKeys,
                 unreservedCadenceSeconds,
                 unreservedPhaseAnchorUT,
-                // No arrival turn yet (W1 landings PR C): every clock reader forwards the unit's
-                // source, and a null source keeps every hold, launch advance and countdown as it was.
-                arrivalTurnSource: null);
+                // Only a landing-turn unit carries one (every clock reader forwards it); a null
+                // source keeps every hold, launch advance and countdown as it was.
+                arrivalTurnSource: BuildLandingArrivalTurnSource(
+                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys));
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -777,6 +778,45 @@ namespace Parsek
         /// it changes nothing and leaves both NaN. One Info line when a cadence is raised, one when
         /// no multiple up to the bound fits (today's cadence and look kept). Pure apart from the log.
         /// </summary>
+        /// <summary>
+        /// The arrival turn source of a landing-turn unit (W1 landings PR E1): the transfer
+        /// member's id, recorded segments and re-aim cache key, answering each window's angle from
+        /// that window's ONE cached entry (<see cref="Parsek.Reaim.ReaimPlaybackResolver.TryGetWindowDecision"/>,
+        /// the entry the flight render and the map draw the turned arrival from), so the drawn turn
+        /// and the clock's extra wait never disagree. A declined, faithful or failed window answers
+        /// 0 (today's hold). Null for every unit the plan did not stamp landing-turn eligible, so
+        /// every other clock is byte-identical. Pure apart from the resolver's cache.
+        /// </summary>
+        internal static GhostPlaybackLogic.ArrivalTurnSource BuildLandingArrivalTurnSource(
+            IReadOnlyList<Recording> committed,
+            int transferMemberIndex,
+            ReaimMissionPlan? reaimPlan,
+            ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule,
+            Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys)
+        {
+            if (!reaimPlan.HasValue || !reaimSchedule.HasValue
+                || !Parsek.Reaim.ReaimPlaybackResolver.ShouldSolveLandingTurn(reaimPlan.Value))
+                return null;
+            if (committed == null || transferMemberIndex < 0 || transferMemberIndex >= committed.Count)
+                return null;
+            Recording tm = committed[transferMemberIndex];
+            if (tm == null || string.IsNullOrEmpty(tm.RecordingId) || reaimMemberKeys == null
+                || !reaimMemberKeys.TryGetValue(tm.RecordingId, out Parsek.Reaim.ReaimMemberKey key)
+                || !key.Eligible)
+                return null;
+            string memberId = tm.RecordingId;
+            IReadOnlyList<OrbitSegment> segments = tm.OrbitSegments;
+            ReaimMissionPlan plan = reaimPlan.Value;
+            ReaimWindowPlanner.ReaimWindowSchedule schedule = reaimSchedule.Value;
+            return new GhostPlaybackLogic.ArrivalTurnSource(memberId, segments, key,
+                window => Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetWindowDecision(
+                        key, segments, plan, schedule, window,
+                        out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision)
+                    && decision.Reaimed
+                    ? decision.OrbitArrivalTurnDeg
+                    : 0.0);
+        }
+
         private static void TryReserveLandingHoldRoom(
             string missionName,
             ConstraintExtraction extraction,
@@ -2208,6 +2248,64 @@ namespace Parsek
                                 (turnDecline == null
                                     ? $"ELIGIBLE ({plan.LaunchBody}->{plan.TargetBody}): each window's leg aims at the {plan.TargetBody} SOI shell"
                                     : $"not eligible reason={turnDecline} ({plan.LaunchBody}->{plan.TargetBody}): today's arrival look"));
+
+                        // LANDING TURN eligibility (W1 landings PR E1, owner rulings 2026-12-19): a
+                        // looped DIRECT landing that holds at the SOI edge turns its arrival like an
+                        // orbit arrival, and its clock waits psi / 360 of a target day longer at the
+                        // edge so the body-fixed descent replays on its recorded spot
+                        // (OrbitArrivalTurn.DecideLandingEligibility; the unit carries the window's
+                        // angle as its ArrivalTurnSource below). A declined unit keeps today's look and
+                        // says why here, once per build.
+                        if (!plan.OrbitArrivalTurnEligible)
+                        {
+                            double turnCompressedSpan =
+                                GhostPlaybackLogic.CompressSpanUT(spanEndUT, loiterCuts)
+                                - GhostPlaybackLogic.CompressSpanUT(spanStartUT, loiterCuts);
+                            var landingInputs = new Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs
+                            {
+                                TargetBody = plan.TargetBody,
+                                CommonAncestor = plan.CommonAncestor,
+                                RecordedArrivalUT = plan.RecordedArrivalUT,
+                                DepartedFromHeliocentricPark = plan.DepartedFromHeliocentricPark,
+                                DescentTriggerEngaged = descentEngage || plan.ArrivalRestitchEligible,
+                                HasStation = turnDestSet.HasStation,
+                                ConstrainedMoonCount = turnDestSet.ConstrainedMoonCount,
+                                DropMode = transitedBodyRotationMode == TransitedBodyRotationMode.Drop,
+                                HoldApplied = arrivalHold.Applied,
+                                HoldIsPlainRotation = !arrivalHold.IsStationHold && !arrivalHold.IsJointHold
+                                    && !arrivalHold.IsConfigHold,
+                                HoldSeconds = arrivalHold.HoldSeconds,
+                                HoldAlignPeriodSeconds = arrivalHold.AlignPeriodSeconds,
+                                HoldAtUT = arrivalHold.HoldAtUT,
+                                TargetRotationPeriodSeconds = bodyInfo.RotationPeriod(plan.TargetBody),
+                                CompressedSpanSeconds = turnCompressedSpan,
+                                CadenceSeconds = effectiveCadence,
+                                LaunchHoldPeriodSeconds = launchHoldEngaged
+                                    ? Math.Abs(launchHoldRotationPeriod) : double.NaN,
+                                TransferMember = turnInputs.TransferMember,
+                                Members = turnMembers,
+                                LoopRiders = turnRiders,
+                                ReferenceBodyOf = turnInputs.ReferenceBodyOf,
+                            };
+                            string landingDecline =
+                                Parsek.Reaim.OrbitArrivalTurn.DecideLandingEligibility(landingInputs);
+                            plan.LandingTurnEligible = landingDecline == null;
+                            plan.LandingTurnDecline = landingDecline;
+                            reaimPlan = plan;
+                            if (!SuppressLogging)
+                            {
+                                var lic = CultureInfo.InvariantCulture;
+                                ParsekLog.Info("Reaim",
+                                    $"MissionLoopUnit: mission='{mission.Name}' landing turn " +
+                                    (landingDecline == null
+                                        ? $"ELIGIBLE ({plan.LaunchBody}->{plan.TargetBody}): each window's leg aims at the " +
+                                          $"{plan.TargetBody} SOI shell and the arrival hold waits the turn " +
+                                          $"(hold={arrivalHold.HoldSeconds.ToString("R", lic)}s " +
+                                          $"Trot={landingInputs.TargetRotationPeriodSeconds.ToString("R", lic)}s " +
+                                          $"room={(effectiveCadence - turnCompressedSpan).ToString("R", lic)}s)"
+                                        : $"not eligible reason={landingDecline} ({plan.LaunchBody}->{plan.TargetBody}): today's landing look"));
+                            }
+                        }
                     }
                 }
                 else if (!SuppressLogging)

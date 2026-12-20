@@ -11,10 +11,15 @@ namespace Parsek.Tests
     /// W1 landings PR A census (todo REAIM-DIRECT-DESCENT-TRIGGER-EARLY): every re-aimed loop
     /// unit the committed harness fixtures build, through the REAL builder over stock bodies,
     /// with its path (parking or direct), whether the descent trigger engages, the arrival
-    /// hold's align period, what the direct-path fence said, the unit's cadence (whole seconds)
-    /// and whether the landing room reserve raised it (W1 landings PR M). Pinned so a change that
-    /// moves any committed re-aim unit onto or off the trigger, or changes its hold or its
-    /// cadence, is seen here.
+    /// hold's align period, what the direct-path fence said, the unit's cadence (whole seconds),
+    /// whether the landing room reserve raised it (W1 landings PR M) and the landing turn's answer
+    /// (W1 landings PR E1: "-" for an orbit-turn unit, which the landing gate never reads, else
+    /// ELIGIBLE or the first declining reason). Pinned so a change that moves any committed re-aim
+    /// unit onto or off the trigger, or changes its hold, its cadence or its landing turn, is seen
+    /// here. No committed unit is landing-turn eligible: the one direct planet landing
+    /// (duna-one) passes Ike on the way in (moon-pass, today's look by owner ruling), duna-park
+    /// departs from a solar parking orbit, the Duna-Ike, Eve-Gilly and Jool-moon lines end on a
+    /// moon or in orbit and the interbody route ends docked (not-landing).
     /// The one committed direct-path trigger unit is the interbody route's dock to its Duna
     /// depot (5-revolution parking orbit, cut): no station hold applies (review F1, the dock
     /// hold is PR A2's), so the fence keeps today's trigger and says so.
@@ -43,27 +48,27 @@ namespace Parsek.Tests
 
         private static readonly string[] Expected =
         {
-            "dres-orbit-recorded f0c17a69 direct trig=False T=none fence=- cad=22785808 reserved=False",
-            "duna-direct-recorded ccb5e4af direct trig=False T=none fence=- cad=19653076 reserved=False",
-            "duna-ike-recorded ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False",
-            "duna-ike-recorded-career ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False",
-            "duna-ike-recorded-replay-scope ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False",
-            "duna-one-recorded 1ccdb192 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False",
-            "duna-park-recorded ced78481 park trig=True T=65517.859 fence=- cad=39291398 reserved=False",
-            "eeloo-orbit-recorded d4ce5c45 direct trig=False T=none fence=- cad=48883484 reserved=False",
-            "eve-gilly-recorded 16af6b5e direct trig=False T=388587.42 fence=- cad=29374070 reserved=False",
-            "eve-orbit-recorded 16af6b5e direct trig=False T=none fence=- cad=29374070 reserved=False",
-            "interbody-route-recorded 54c5efe5 direct trig=False T=none fence=- cad=19653076 reserved=False",
-            "interbody-route-recorded 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19653076 reserved=False",
-            "jool-bop-recorded 6ec68e87 direct trig=False T=544507.43 fence=- cad=30272707 reserved=False",
-            "jool-laythe-bop-recorded 6ec68e87 direct trig=False T=none fence=- cad=30272707 reserved=False",
-            "jool-laythe-recorded 6ec68e87 direct trig=False T=52980.879 fence=- cad=30272707 reserved=False",
-            "jool-orbit-recorded 6ec68e87 direct trig=False T=none fence=- cad=30272707 reserved=False",
-            "jool-pol-recorded 6ec68e87 direct trig=False T=901902.62 fence=- cad=30272707 reserved=False",
-            "jool-tour-recorded 6ec68e87 direct trig=False T=211923.516 fence=- cad=30272707 reserved=False",
-            "jool-tylo-recorded 6ec68e87 direct trig=False T=211926.36 fence=- cad=30272707 reserved=False",
-            "jool-vall-recorded 6ec68e87 direct trig=False T=105962.09 fence=- cad=30272707 reserved=False",
-            "moho-orbit-recorded da917056 direct trig=False T=none fence=- cad=2909172 reserved=False",
+            "dres-orbit-recorded f0c17a69 direct trig=False T=none fence=- cad=22785808 reserved=False landingTurn=-",
+            "duna-direct-recorded ccb5e4af direct trig=False T=none fence=- cad=19653076 reserved=False landingTurn=-",
+            "duna-ike-recorded ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=not-landing",
+            "duna-ike-recorded-career ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=not-landing",
+            "duna-ike-recorded-replay-scope ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=not-landing",
+            "duna-one-recorded 1ccdb192 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=moon-pass",
+            "duna-park-recorded ced78481 park trig=True T=65517.859 fence=- cad=39291398 reserved=False landingTurn=solar-park",
+            "eeloo-orbit-recorded d4ce5c45 direct trig=False T=none fence=- cad=48883484 reserved=False landingTurn=-",
+            "eve-gilly-recorded 16af6b5e direct trig=False T=388587.42 fence=- cad=29374070 reserved=False landingTurn=not-landing",
+            "eve-orbit-recorded 16af6b5e direct trig=False T=none fence=- cad=29374070 reserved=False landingTurn=-",
+            "interbody-route-recorded 54c5efe5 direct trig=False T=none fence=- cad=19653076 reserved=False landingTurn=not-landing",
+            "interbody-route-recorded 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19653076 reserved=False landingTurn=not-landing",
+            "jool-bop-recorded 6ec68e87 direct trig=False T=544507.43 fence=- cad=30272707 reserved=False landingTurn=not-landing",
+            "jool-laythe-bop-recorded 6ec68e87 direct trig=False T=none fence=- cad=30272707 reserved=False landingTurn=not-landing",
+            "jool-laythe-recorded 6ec68e87 direct trig=False T=52980.879 fence=- cad=30272707 reserved=False landingTurn=not-landing",
+            "jool-orbit-recorded 6ec68e87 direct trig=False T=none fence=- cad=30272707 reserved=False landingTurn=-",
+            "jool-pol-recorded 6ec68e87 direct trig=False T=901902.62 fence=- cad=30272707 reserved=False landingTurn=not-landing",
+            "jool-tour-recorded 6ec68e87 direct trig=False T=211923.516 fence=- cad=30272707 reserved=False landingTurn=not-landing",
+            "jool-tylo-recorded 6ec68e87 direct trig=False T=211926.36 fence=- cad=30272707 reserved=False landingTurn=not-landing",
+            "jool-vall-recorded 6ec68e87 direct trig=False T=105962.09 fence=- cad=30272707 reserved=False landingTurn=not-landing",
+            "moho-orbit-recorded da917056 direct trig=False T=none fence=- cad=2909172 reserved=False landingTurn=-",
         };
 
         [Fact]
@@ -108,7 +113,9 @@ namespace Parsek.Tests
                         + (plan.DepartedFromHeliocentricPark ? "park" : "direct")
                         + " trig=" + unit.HasDescentTrigger + " T=" + t + " fence=" + fence
                         + " cad=" + unit.CadenceSeconds.ToString("F0", ic)
-                        + " reserved=" + unit.IsCadenceReserved);
+                        + " reserved=" + unit.IsCadenceReserved
+                        + " landingTurn=" + (plan.OrbitArrivalTurnEligible ? "-"
+                            : plan.LandingTurnEligible ? "ELIGIBLE" : (plan.LandingTurnDecline ?? "?")));
                 }
             }
             Assert.True(Expected.SequenceEqual(rows),
@@ -174,7 +181,8 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// W1 landings PR C: no committed unit carries an arrival turn source yet, and every clock
+        /// W1 landings PR C (still true after PR E1, which turns only the landing-turn eligible units
+        /// and the census above has none): no committed unit carries an arrival turn source, and every clock
         /// reader of every committed looped unit (the span clock, the dual-clock frame, the route
         /// delivery clock, the Tracking Station sample, the loop falls, the Missions T- and the first
         /// launch instant) reads the same bits it read before the source was plumbed through. The
