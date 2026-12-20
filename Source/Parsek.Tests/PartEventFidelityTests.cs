@@ -1005,6 +1005,12 @@ namespace Parsek.Tests
 
         #region S4 thrust debounce
 
+        // The physics step the frames are 0.02 s apart by (50 Hz), and the frames that make the
+        // 0.2 s minimum run at that step.
+        private const double ThrustFrameDt = 0.02;
+        private static int MinRunFrames =>
+            (int)Math.Round(FlightRecorder.EvaThrustMinRunSeconds / ThrustFrameDt);
+
         private static List<PartEvent> RunThrustFrames(params bool[] thrustingPerFrame)
         {
             var counts = new Dictionary<uint, int>();
@@ -1014,7 +1020,7 @@ namespace Parsek.Tests
             for (int i = 0; i < thrustingPerFrame.Length; i++)
             {
                 FlightRecorder.ProcessEvaThrustDebounce(
-                    KerbalPid, KerbalName, thrustingPerFrame[i], ut: 1000.0 + i,
+                    KerbalPid, KerbalName, thrustingPerFrame[i], ut: 1000.0 + ThrustFrameDt * i,
                     counts, runStarts, thrusting, events);
             }
             return events;
@@ -1028,12 +1034,31 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheThrustDebounceReusesTheRcsThreshold()
+        public void TheThrustMinimumRunIsTwoTenthsOfASecond()
         {
-            // Pinned deliberately: JetpackIsThrusting flickers for the same reason RCS does (both
-            // are recomputed per FixedUpdate from a fuel-flow comparison), so a SECOND independent
-            // number would be a second thing to keep in step for no reason.
-            Assert.Equal(8, FlightRecorder.RcsDebounceFrameThreshold);
+            // Owner ruling 2026-12-20: taps under 0.2 s of game time are not recorded (the old
+            // limit was the RCS frame threshold, 8 frames, about 0.16 s at 50 Hz).
+            Assert.Equal(0.2, FlightRecorder.EvaThrustMinRunSeconds);
+            Assert.Equal(10, MinRunFrames);
+            Assert.True(FlightRecorder.IsEvaThrustRunLongEnough(10.00, 10.00 + 0.02 * 10));
+            Assert.False(FlightRecorder.IsEvaThrustRunLongEnough(10.00, 10.00 + 0.02 * 9));
+            Assert.True(FlightRecorder.IsEvaThrustRunLongEnough(5.0, 5.2));
+            Assert.False(FlightRecorder.IsEvaThrustRunLongEnough(5.0, 5.199));
+        }
+
+        [Fact]
+        public void ATapOfExactlyTheMinimum_IsRecordedWhole_AtItsIdleFrame()
+        {
+            // Ten thrusting frames (0.2 s) then idle: the start was never emitted while held, so the
+            // idle frame emits both edges, the start at the run's first frame.
+            var frames = new List<bool>(Frames(true, MinRunFrames)) { false };
+            var events = RunThrustFrames(frames.ToArray());
+            Assert.Equal(2, events.Count);
+            Assert.Equal(PartEventType.EvaJetpackThrustStarted, events[0].eventType);
+            Assert.Equal(1000.0, events[0].ut, 9);
+            Assert.Equal(1f, events[0].value);
+            Assert.Equal(PartEventType.EvaJetpackThrustStopped, events[1].eventType);
+            Assert.Equal(1000.2, events[1].ut, 9);
         }
 
         [Fact]
@@ -1048,7 +1073,8 @@ namespace Parsek.Tests
         [Fact]
         public void ATapJustShortOfTheThreshold_EmitsNothing_AndLeavesNoStaleState()
         {
-            int threshold = FlightRecorder.RcsDebounceFrameThreshold;
+            // Nine frames: 0.18 s, under the 0.2 s minimum.
+            int threshold = MinRunFrames;
             var frames = new List<bool>(Frames(true, threshold - 1)) { false };
             Assert.Empty(RunThrustFrames(frames.ToArray()));
         }
@@ -1056,7 +1082,7 @@ namespace Parsek.Tests
         [Fact]
         public void ASustainedBurst_EmitsExactlyOneStartAndOneStop_TheStatedBudget()
         {
-            int threshold = FlightRecorder.RcsDebounceFrameThreshold;
+            int threshold = MinRunFrames;
             var frames = new List<bool>(Frames(true, threshold + 40)) { false };
 
             var events = RunThrustFrames(frames.ToArray());
@@ -1067,19 +1093,20 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheStartEventFiresOnTheThresholdFrame_StampedAtTheRunsFirstFrame_AndCarriesValueOne()
+        public void TheStartEventFiresOnTheFrameTheRunReachesTheMinimum_StampedAtTheRunsFirstFrame_AndCarriesValueOne()
         {
             // GHOST-EVA-JETPACK-PUFFS-INVISIBLE: the debounce decides WHETHER a run is a burst,
-            // never WHEN it began. Stamped at the threshold frame, every burst lost its first
-            // threshold-1 frames (about 0.14 s at 50 Hz), so a short tap replayed as a few frames.
-            int threshold = FlightRecorder.RcsDebounceFrameThreshold;
-            Assert.Empty(RunThrustFrames(Frames(true, threshold - 1)));
+            // never WHEN it began. Stamped at the confirming frame, every burst lost its first
+            // frames, so a short tap replayed as a few frames. While held, the start fires on the
+            // first frame 0.2 s past the run's first frame (the eleventh at 50 Hz).
+            int threshold = MinRunFrames;
+            Assert.Empty(RunThrustFrames(Frames(true, threshold)));
 
-            var events = RunThrustFrames(Frames(true, threshold));
+            var events = RunThrustFrames(Frames(true, threshold + 1));
             PartEvent start = Assert.Single(events);
             Assert.Equal(PartEventType.EvaJetpackThrustStarted, start.eventType);
             // The run's FIRST frame: frames start at 1000.
-            Assert.Equal(1000.0, start.ut);
+            Assert.Equal(1000.0, start.ut, 9);
             // Binary, not power-valued: a jetpack has no throttle a player can set.
             Assert.Equal(1f, start.value);
         }
@@ -1087,13 +1114,13 @@ namespace Parsek.Tests
         [Fact]
         public void EvaThrustDebounce_StartStampedAtRunStart()
         {
-            // The worked case: eight thrusting frames 0.02 s apart from ut 10.00, then the first
-            // idle frame at 10.30.
+            // The worked case: eleven thrusting frames 0.02 s apart from ut 10.00 (the eleventh, at
+            // 10.20, reaches the 0.2 s minimum), then the first idle frame at 10.30.
             var counts = new Dictionary<uint, int>();
             var runStarts = new Dictionary<uint, double>();
             var thrusting = new HashSet<uint>();
             var events = new List<PartEvent>();
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < 11; i++)
             {
                 FlightRecorder.ProcessEvaThrustDebounce(
                     KerbalPid, KerbalName, true, 10.00 + 0.02 * i,
@@ -1115,7 +1142,7 @@ namespace Parsek.Tests
         [Fact]
         public void EvaThrustDebounce_MicroTapStillFiltered_RunStartCleared()
         {
-            int threshold = FlightRecorder.RcsDebounceFrameThreshold;
+            int threshold = MinRunFrames;
             var counts = new Dictionary<uint, int>();
             var runStarts = new Dictionary<uint, double>();
             var thrusting = new HashSet<uint>();
@@ -1125,10 +1152,12 @@ namespace Parsek.Tests
             for (int i = 0; i < threshold - 1; i++)
             {
                 FlightRecorder.ProcessEvaThrustDebounce(
-                    KerbalPid, KerbalName, true, 100.0 + i, counts, runStarts, thrusting, events);
+                    KerbalPid, KerbalName, true, 100.0 + ThrustFrameDt * i, counts, runStarts,
+                    thrusting, events);
             }
             FlightRecorder.ProcessEvaThrustDebounce(
-                KerbalPid, KerbalName, false, 200.0, counts, runStarts, thrusting, events);
+                KerbalPid, KerbalName, false, 100.0 + ThrustFrameDt * (threshold - 1), counts,
+                runStarts, thrusting, events);
             Assert.Empty(events);
             Assert.Empty(runStarts);
 
@@ -1136,9 +1165,10 @@ namespace Parsek.Tests
             for (int i = 0; i < threshold + 2; i++)
             {
                 FlightRecorder.ProcessEvaThrustDebounce(
-                    KerbalPid, KerbalName, true, 300.0 + i, counts, runStarts, thrusting, events);
+                    KerbalPid, KerbalName, true, 300.0 + ThrustFrameDt * i, counts, runStarts,
+                    thrusting, events);
             }
-            Assert.Equal(300.0, Assert.Single(events).ut);
+            Assert.Equal(300.0, Assert.Single(events).ut, 9);
         }
 
         [Fact]
@@ -1154,7 +1184,8 @@ namespace Parsek.Tests
             for (int i = 0; i < 3; i++)
             {
                 FlightRecorder.ProcessEvaThrustDebounce(
-                    KerbalPid, KerbalName, true, 50.0 + i, counts, runStarts, thrusting, events);
+                    KerbalPid, KerbalName, true, 50.0 + ThrustFrameDt * i, counts, runStarts,
+                    thrusting, events);
             }
             Assert.Equal(50.0, runStarts[KerbalPid]);
 
@@ -1163,12 +1194,12 @@ namespace Parsek.Tests
             counts.Clear();
             runStarts.Clear();
             const double recordingStartUT = 53.0;
-            int threshold = FlightRecorder.RcsDebounceFrameThreshold;
-            for (int i = 0; i < threshold; i++)
+            int threshold = MinRunFrames;
+            for (int i = 0; i <= threshold; i++)
             {
                 FlightRecorder.ProcessEvaThrustDebounce(
-                    KerbalPid, KerbalName, true, recordingStartUT + i, counts, runStarts, thrusting,
-                    events);
+                    KerbalPid, KerbalName, true, recordingStartUT + ThrustFrameDt * i, counts,
+                    runStarts, thrusting, events);
             }
             PartEvent start = Assert.Single(events);
             Assert.True(start.ut >= recordingStartUT,
@@ -1209,7 +1240,7 @@ namespace Parsek.Tests
         [Fact]
         public void TwoSeparateSustainedBursts_EmitTwoPairs()
         {
-            int threshold = FlightRecorder.RcsDebounceFrameThreshold;
+            int threshold = MinRunFrames;
             var frames = new List<bool>();
             frames.AddRange(Frames(true, threshold + 5));
             frames.AddRange(Frames(false, 10));
@@ -1231,7 +1262,7 @@ namespace Parsek.Tests
             // The state-leak this guards: if the filtered-tap branch forgot to clear membership, the
             // next stop would emit without a matching start and playback would see a stop for a
             // plume it never lit.
-            int threshold = FlightRecorder.RcsDebounceFrameThreshold;
+            int threshold = MinRunFrames;
             var frames = new List<bool>();
             frames.AddRange(Frames(true, threshold + 3));
             frames.Add(false);                    // -> real stop
@@ -1251,7 +1282,7 @@ namespace Parsek.Tests
         {
             // A burst still running when the recording ends emits only the start. The playback loop
             // reset and the ghost teardown both stop the plume, so there is nothing left lit.
-            int threshold = FlightRecorder.RcsDebounceFrameThreshold;
+            int threshold = MinRunFrames;
             var events = RunThrustFrames(Frames(true, threshold + 20));
             Assert.Single(events);
             Assert.Equal(PartEventType.EvaJetpackThrustStarted, events[0].eventType);
@@ -1496,7 +1527,7 @@ namespace Parsek.Tests
             // `thrustingParts.Remove(pid) == false` in ProcessEvaThrustDebounce and emitted
             // NOTHING — the pair stayed open to recording end, which is precisely the failure the
             // terminal emit exists to prevent.
-            int threshold = FlightRecorder.RcsDebounceFrameThreshold;
+            int threshold = MinRunFrames;
             var counts = new Dictionary<uint, int>();
             var runStarts = new Dictionary<uint, double>();
             var thrusting = new HashSet<uint>();

@@ -690,8 +690,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// S4: the EVA jetpack THRUST edge, debounced on the same frame threshold as RCS
-        /// (<see cref="RcsDebounceFrameThreshold"/>).
+        /// S4: the EVA jetpack THRUST edge, debounced by run LENGTH in game time: a run is
+        /// recorded only once it has lasted <see cref="EvaThrustMinRunSeconds"/> (0.2 s, owner
+        /// ruling 2026-12-20).
         ///
         /// WHY THIS ONE NEEDS A DEBOUNCE WHILE THE OTHER TWO DO NOT.
         /// <c>KerbalEVA.JetpackIsThrusting</c> is not a state a player sets — it is RECOMPUTED every
@@ -699,8 +700,14 @@ namespace Parsek
         /// (decompiled, KSP 1.12.5). A single tap of a translation key, or fuel flow hovering at the
         /// comparison boundary, flips it on and off across consecutive frames. Recorded raw, one
         /// kerbal nudging himself into a hatch would write dozens of start/stop pairs, which is
-        /// exactly the noise the RCS debounce exists to filter — so it reuses that threshold rather
-        /// than inventing a second number to keep in step.
+        /// exactly the noise the RCS debounce exists to filter. It used the RCS frame threshold (8
+        /// frames, about 0.16 s at 50 Hz) until the owner set the limit at 0.2 s of game time
+        /// instead, so it no longer depends on the physics step.
+        ///
+        /// A run counts on the thrusting frame whose UT is at least the minimum past the run's
+        /// first frame (the start is emitted then), or, for a run that ends first, at its idle frame
+        /// when the idle frame's UT is at least the minimum past the first frame (start and stop are
+        /// emitted together). So a run of exactly 0.2 s is kept and a shorter one is dropped whole.
         ///
         /// Binary rather than power-valued: a jetpack has no throttle a player can set, so
         /// <c>value = 1.0</c> on the start event says "full", and the plume needs no magnitude.
@@ -712,7 +719,8 @@ namespace Parsek
         /// is a burst; it must not move WHEN the burst began. Stamping the confirming frame cut the
         /// first ~0.16 s off every burst, so a player's 0.2 to 0.3 s tap replayed as a 16 to 108 ms
         /// burst the ghost could not show. <paramref name="thrustRunStartUTs"/> holds the first
-        /// frame's UT from the 0 -> 1 count edge until the run ends (or is filtered). The backdated
+        /// frame's UT from the 0 -> 1 count edge until the run ends (or is filtered);
+        /// <paramref name="thrustFrameCounts"/> marks the run as open. The backdated
         /// event lands before events appended during the run's first frames, which is safe: every
         /// stop, flush and append sorts the list stably by UT (<c>StableSortPartEventsByUT</c>), and
         /// the run cannot predate the recording, because the counts and run starts are cleared at
@@ -739,9 +747,9 @@ namespace Parsek
                     thrustRunStartUTs[partPersistentId] = ut;
                 }
 
-                // Only the frame that EXACTLY reaches the threshold emits. Past it there is nothing
-                // to say: unlike RCS there is no continuous power to re-report.
-                if (ShouldStartRcsRecording(count, RcsDebounceFrameThreshold)
+                // Only the first frame past the minimum emits (the set Add fails after it). Past it
+                // there is nothing to say: unlike RCS there is no continuous power to re-report.
+                if (IsEvaThrustRunLongEnough(runStartUT, ut)
                     && thrustingParts.Add(partPersistentId))
                 {
                     events.Add(new PartEvent
@@ -756,33 +764,52 @@ namespace Parsek
                 return;
             }
 
-            int held;
-            if (!thrustFrameCounts.TryGetValue(partPersistentId, out held))
+            if (!thrustFrameCounts.ContainsKey(partPersistentId))
                 return;
 
+            double startUT;
+            bool hasStart = thrustRunStartUTs.TryGetValue(partPersistentId, out startUT);
             thrustFrameCounts.Remove(partPersistentId);
             // The run is over either way (a burst's end or a filtered micro-tap), so the next run
             // is stamped at ITS first frame, never at this one's.
             thrustRunStartUTs.Remove(partPersistentId);
-            if (IsRcsRecordingSustained(held, RcsDebounceFrameThreshold))
+
+            if (thrustingParts.Remove(partPersistentId))
             {
-                if (thrustingParts.Remove(partPersistentId))
-                {
-                    events.Add(new PartEvent
-                    {
-                        ut = ut,
-                        partPersistentId = partPersistentId,
-                        eventType = PartEventType.EvaJetpackThrustStopped,
-                        partName = partName
-                    });
-                }
+                events.Add(EvaThrustStopEvent(partPersistentId, partName, ut));
                 return;
             }
 
-            // A filtered micro-tap: nothing was ever emitted, so clear any stale membership
-            // rather than emitting an unpaired stop.
-            thrustingParts.Remove(partPersistentId);
+            // A run that reached the minimum only at its idle frame (exactly 0.2 s, or a frame
+            // stretched past it): its start was never emitted, so both edges go in now.
+            if (hasStart && IsEvaThrustRunLongEnough(startUT, ut))
+            {
+                events.Add(new PartEvent
+                {
+                    ut = startUT,
+                    partPersistentId = partPersistentId,
+                    eventType = PartEventType.EvaJetpackThrustStarted,
+                    partName = partName,
+                    value = 1f
+                });
+                events.Add(EvaThrustStopEvent(partPersistentId, partName, ut));
+            }
+            // Otherwise a filtered micro-tap: nothing is emitted.
         }
+
+        /// <summary>True when a thrust run from <paramref name="runStartUT"/> has lasted at least
+        /// <see cref="EvaThrustMinRunSeconds"/> of game time by <paramref name="ut"/>.</summary>
+        internal static bool IsEvaThrustRunLongEnough(double runStartUT, double ut)
+            => ut - runStartUT >= EvaThrustMinRunSeconds - EvaThrustMinRunToleranceSeconds;
+
+        private static PartEvent EvaThrustStopEvent(uint partPersistentId, string partName, double ut)
+            => new PartEvent
+            {
+                ut = ut,
+                partPersistentId = partPersistentId,
+                eventType = PartEventType.EvaJetpackThrustStopped,
+                partName = partName
+            };
 
         /// <summary>
         /// S4 flight-side poll for the three KerbalEVA signals.
@@ -841,7 +868,7 @@ namespace Parsek
                 {
                     PartEvents.Add(reusableEventBuffer[e]);
                     ParsekLog.Verbose("Recorder", $"Part event: {reusableEventBuffer[e].eventType} '{partName}' " +
-                        $"pid={pid} (eva thrust, debounce={RcsDebounceFrameThreshold} frames)");
+                        $"pid={pid} ut={reusableEventBuffer[e].ut:F3} (eva thrust, minRun={EvaThrustMinRunSeconds:F1}s)");
                 }
             }
         }

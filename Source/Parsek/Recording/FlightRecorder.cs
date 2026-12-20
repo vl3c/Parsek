@@ -265,6 +265,17 @@ namespace Parsek
         private HashSet<ulong> loggedRcsModuleKeys = new HashSet<ulong>();
         // RCS debounce: filters SAS micro-corrections (1-3 frames) while preserving intentional burns (>0.15s)
         internal const int RcsDebounceFrameThreshold = 8; // ~0.15s at 50Hz
+
+        /// <summary>
+        /// The shortest EVA jetpack thrust run the recorder keeps, in game seconds (owner ruling
+        /// 2026-12-20: very short taps are not worth recording, and 0.2 s is the round limit). A
+        /// run's length is the game time from its first thrusting frame to its first idle frame.
+        /// </summary>
+        internal const double EvaThrustMinRunSeconds = 0.2;
+
+        /// <summary>Floating-point slack on <see cref="EvaThrustMinRunSeconds"/>: a run of ten
+        /// 0.02 s frames sums to 0.2 s give or take a few ULPs.</summary>
+        internal const double EvaThrustMinRunToleranceSeconds = 1e-6;
         // RCS stop debounce: a recording module whose thrusters fall silent (RCS still toggled on)
         // records RCSStopped only after this many consecutive quiet frames, so the gaps between
         // SAS pulses do not write a stop / start pair each.
