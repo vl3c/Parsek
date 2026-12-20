@@ -25,14 +25,15 @@ for the how:
 - No Fable review unless the owner asks for one (14:34Z). Every PR still gets one clean-context
   review before it merges, and a behaviour change still needs a green lane.
 - One leased KSP copy in total, flights one after another, while the owner plays (14:35Z).
+- W2, a mission longer than its window launching only every Nth window (Dres 2, Jool 3, Eeloo 5):
+  build the overlapping copies so it launches every window, in 1.0.6 (14:56Z: "yes, this version").
 
 ## 2. Waiting on the owner
 
-These are asked or to be asked on decision cards; the work around them goes ahead.
+Both are asked on decision cards (2026-12-20); the work around them goes ahead.
 
 | Question | What waits on it | Until answered |
 |---|---|---|
-| W2: a mission longer than its window launches only every Nth window (Dres 2, Jool 3, Eeloo 5). Build overlapping copies, one per window, in 1.0.6? It is a large map-render build. | step S7 | S7 is planned last in track S |
 | T6.6: a re-dock flown from the station half of a route becomes a second stop. Is that right? | step R11's T6.6 | today's behaviour stays |
 | F3: does the moon-system "no per-leg Lambert" ruling also cover a station transfer round one planet? | rung 3a of step R9 only | rung 3b and the rest of R9 go ahead |
 
@@ -93,7 +94,7 @@ landings (#3357).
 | S4 | `FLYBY-SEAM-CENSUS-MISSES-JUMPS`, the census part | the map seam census flags every jump, so lanes can trust it | nothing |
 | S5 | W3 shapes, the moon launch first, then the fly-by set (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`'s missions) | a Minmus base to Duna and similar shapes loop aimed | S4 |
 | S6 | W4, one schedule over every wait (ruling O10), one design pass with R7 | mixed shapes stop failing closed | R7's design pass |
-| S7 | W2, overlapping copies (every window) | outer-planet routes deliver every window | the owner's W2 answer |
+| S7 | W2, overlapping copies (every window; in 1.0.6, owner 2026-12-20) | outer-planet routes deliver every window | S6 (a large map-render build in all three scenes) |
 | S8 | W6 and W7 (Lambert limits, the transfer plane) | fewer windows drawn off the planet | nothing |
 | S9 | W8 moon tours | moon systems loop aimed | the moon-mission gate of S5 |
 | S10 | W11, W12 (fixed search horizons, slow drift) | long careers keep their windows | nothing |
