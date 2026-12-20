@@ -1069,7 +1069,7 @@ namespace Parsek.InGameTests
                 ParsekLog.Verbose("TestRunner",
                     $"EscrowContention: cell={Label} tick ut={ut.ToString("R", IC)} "
                     + $"routeA={ShortA} routeB={ShortB}");
-                RouteOrchestrator.Tick(ut);
+                RouteOrchestrator.TickWithFrozenCatchUpClockForTesting(ut);
             }
 
             internal void ClearLog()

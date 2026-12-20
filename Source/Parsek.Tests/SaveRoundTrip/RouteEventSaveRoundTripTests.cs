@@ -46,6 +46,12 @@ namespace Parsek.Tests.SaveRoundTrip
                 ["rowsByRouteCycle"] = StaticFieldRule.Persisted(),
                 ["NoRows"] = StaticFieldRule.Constant(),
                 ["IndexDisabledForTesting"] = StaticFieldRule.NotPersisted("test seam, false outside tests"),
+                // The run stamp lives only inside one catch-up window of one tick
+                // (BeginRunStamp / EndRunStamp); no save happens while it is set.
+                ["runStampRouteId"] = StaticFieldRule.NotPersisted(
+                    "run stamp, set only inside one catch-up window of a tick, null between ticks"),
+                ["runStampUT"] = StaticFieldRule.NotPersisted(
+                    "run stamp, set only inside one catch-up window of a tick, NaN between ticks"),
             };
 
         public static IEnumerable<object[]> EventTypes() =>

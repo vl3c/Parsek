@@ -56,7 +56,8 @@ namespace Parsek
         /// <summary>True when the read ran (the match numbers are meaningful).</summary>
         public bool LiveRead;
         /// <summary>True when the locked constraint was added from the Dock branch point (the
-        /// extraction emitted none).</summary>
+        /// extraction emitted none), or, in route focus (<see cref="RouteFocus"/>), when the
+        /// lock met the destination at its dock rather than on an approach run.</summary>
         public bool DockSourced;
         /// <summary>The chaser's lead stretch before the meeting instant (seconds, capped at one
         /// station period and at the docking member's own window,
@@ -70,17 +71,74 @@ namespace Parsek
         /// <summary>The live station's name when the read found it, else null (the loop
         /// cancel message's station name, <c>StationLoopCancel</c>).</summary>
         public string StationName;
+        /// <summary>True when the build was focused on a supply route's destination station
+        /// (<see cref="StationLockFocus"/>): only that station was a candidate.</summary>
+        public bool RouteFocus;
+        /// <summary>Route focus only: the foreign Dock branch points in the windows with another
+        /// station (the origin's, a middle stop's), logged and ignored instead of making the
+        /// state <see cref="StationLockState.MultipleStations"/>.</summary>
+        public int IgnoredDockCount;
+    }
+
+    /// <summary>
+    /// The supply route destination a loop-unit build is focused on (todo ROUTES-FINISH-1-0-6
+    /// C3, docs/dev/plans/plan-route-destination-lock.md 4.2 and 4.3): the station the route is
+    /// locked to and the recorded dock with it that is the meeting. With a focus the extraction
+    /// counts only that station as the mission's rendezvous and the station lock picks that dock
+    /// by its UT, in or out of the tree; <see cref="None"/> keeps today's rules for every other
+    /// mission (<see cref="StationPhaseLock.RouteFocusFor"/>). Pure value.
+    /// </summary>
+    internal struct StationLockFocus
+    {
+        public uint StationPid;
+        public string StationGuid;
+        public double DockUT;
+
+        /// <summary>No focus: today's rules.</summary>
+        internal static StationLockFocus None => default(StationLockFocus);
+
+        /// <summary>True when a station and a finite dock UT are named.</summary>
+        public bool IsSet => StationPid != 0 && !double.IsNaN(DockUT) && !double.IsInfinity(DockUT);
+
+        /// <summary>The focus for a log line: <c>pid=&lt;p&gt; dockUT=&lt;t&gt;</c>. Pure.</summary>
+        internal string Describe()
+        {
+            return "pid=" + StationPid.ToString(CultureInfo.InvariantCulture) +
+                " dockUT=" + DockUT.ToString("F2", CultureInfo.InvariantCulture);
+        }
     }
 
     internal static class StationPhaseLock
     {
         internal const string Tag = "MissionPeriodicity";
 
+        /// <summary>The route destination focus a mission names
+        /// (<see cref="Mission.RouteDestinationStationPid"/>, set by the route's
+        /// <c>BuildMission</c>): set only for a route's backing mission with a station and a
+        /// finite dock UT; <see cref="StationLockFocus.None"/> for every other mission. Pure.</summary>
+        internal static StationLockFocus RouteFocusFor(Mission mission)
+        {
+            if (mission == null || mission.RouteDestinationStationPid == 0
+                || !StationLoopCancel.IsRouteBackingMissionId(mission.Id))
+                return StationLockFocus.None;
+            var focus = new StationLockFocus
+            {
+                StationPid = mission.RouteDestinationStationPid,
+                StationGuid = mission.RouteDestinationStationGuid,
+                DockUT = mission.RouteDestinationDockUT,
+            };
+            return focus.IsSet ? focus : StationLockFocus.None;
+        }
+
         private const double LeadGapToleranceSeconds = 1.0;
 
         /// <summary>
         /// Locks the mission's station constraint to the live station, or adds one from a foreign
-        /// Dock branch point, when the live station matches the recorded meeting point. Mutates
+        /// Dock branch point, when the live station matches the recorded meeting point. With a
+        /// <paramref name="focus"/> (a supply route's destination) the candidate is that station
+        /// alone, met at the dock the focus names (<see cref="StationMeetingDiagnostic.TryFindFocusedStation"/>),
+        /// other stations' docks are ignored instead of making the state MultipleStations, and a
+        /// locked emitted constraint's phase offset moves to the meeting instant. Mutates
         /// <paramref name="extraction"/> only when Locked (the VesselOrbital constraint's bias /
         /// lock / tolerance set, or a dock-sourced VesselOrbital appended); every other state,
         /// MultipleStations included, leaves it untouched. Reads the live station at most once
@@ -92,7 +150,8 @@ namespace Parsek
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> timingWindows,
             IReadOnlyList<Recording> committed,
             IBodyInfo bodyInfo,
-            IStationGeometrySource source)
+            IStationGeometrySource source,
+            StationLockFocus focus = default(StationLockFocus))
         {
             var result = new StationLockResult
             {
@@ -108,31 +167,58 @@ namespace Parsek
             int emittedIdx = FindVesselOrbitalIndex(extraction.Constraints);
             uint emittedPid = emittedIdx >= 0 ? extraction.Constraints[emittedIdx].AnchorVesselPid : 0;
 
-            if (!StationMeetingDiagnostic.TryFindStation(tree, timingWindows, committed, emittedPid,
-                    out StationMeetingCandidate candidate))
+            StationMeetingCandidate candidate;
+            // The docks the lead clip reads its carrier from: every foreign dock today, the one
+            // destination dock the focus chose in route mode.
+            List<StationMeetingCandidate> docks;
+            if (focus.IsSet)
             {
-                result.State = StationLockState.NoStation;
-                return result;
+                // A supply route's destination (C3): only that station is a candidate, met at the
+                // dock the route names by its UT, in the tree or out of it. Other stations' docks
+                // are counted and ignored, never MultipleStations.
+                result.RouteFocus = true;
+                bool found = StationMeetingDiagnostic.TryFindFocusedStation(
+                    tree, timingWindows, committed, focus,
+                    out candidate, out StationMeetingCandidate destinationDock,
+                    out int ignoredDocks, out string notFound);
+                result.IgnoredDockCount = ignoredDocks;
+                if (!found)
+                {
+                    result.State = StationLockState.NoStation;
+                    result.Reason = notFound;
+                    return result;
+                }
+                result.HaveCandidate = true;
+                result.Candidate = candidate;
+                docks = new List<StationMeetingCandidate> { destinationDock };
             }
-            result.HaveCandidate = true;
-            result.Candidate = candidate;
-
-            // Two or more different vessels outside the mission (every foreign dock must name the
-            // candidate's vessel): no lock to either, and the extraction stays today's. Today's
-            // extraction sees no Dock branch point, so rejecting here would turn a mission that
-            // phase-locks today into a free loop whatever the live stations do; its own
-            // relative-section multi-rendezvous rule has already run.
-            List<StationMeetingCandidate> docks =
-                StationMeetingDiagnostic.FindForeignDocks(tree, timingWindows, committed);
-            for (int i = 0; i < docks.Count; i++)
+            else
             {
-                if (IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i]))
-                    continue;
-                result.State = StationLockState.MultipleStations;
-                result.Reason = "the mission meets two different vessels (station pid=" +
-                    candidate.StationPid.ToString(CultureInfo.InvariantCulture) + " and dock target pid=" +
-                    docks[i].StationPid.ToString(CultureInfo.InvariantCulture) + "); no lock";
-                return result;
+                if (!StationMeetingDiagnostic.TryFindStation(tree, timingWindows, committed, emittedPid,
+                        out candidate))
+                {
+                    result.State = StationLockState.NoStation;
+                    return result;
+                }
+                result.HaveCandidate = true;
+                result.Candidate = candidate;
+
+                // Two or more different vessels outside the mission (every foreign dock must name the
+                // candidate's vessel): no lock to either, and the extraction stays today's. Today's
+                // extraction sees no Dock branch point, so rejecting here would turn a mission that
+                // phase-locks today into a free loop whatever the live stations do; its own
+                // relative-section multi-rendezvous rule has already run.
+                docks = StationMeetingDiagnostic.FindForeignDocks(tree, timingWindows, committed);
+                for (int i = 0; i < docks.Count; i++)
+                {
+                    if (IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i]))
+                        continue;
+                    result.State = StationLockState.MultipleStations;
+                    result.Reason = "the mission meets two different vessels (station pid=" +
+                        candidate.StationPid.ToString(CultureInfo.InvariantCulture) + " and dock target pid=" +
+                        docks[i].StationPid.ToString(CultureInfo.InvariantCulture) + "); no lock";
+                    return result;
+                }
             }
 
             result.HaveMeeting = StationMeetingDiagnostic.TryReadMeetingPoint(
@@ -170,10 +256,21 @@ namespace Parsek
             if (emittedIdx >= 0)
             {
                 PhaseConstraint c = extraction.Constraints[emittedIdx];
+                // Route focus: the constraint's phase reference is the lock's meeting instant (the
+                // destination dock, or the start of the approach run that reaches it), not the
+                // earliest anchored instant, which for a destination the tree met earlier is the
+                // undock minutes before the dock (plan 4.3, review P1). The extraction's focus
+                // already made the emitted constraint the destination's.
+                if (focus.IsSet && !double.IsNaN(extraction.UT0))
+                    c.PhaseOffsetSeconds = candidate.UT - extraction.UT0;
                 c.LivePhaseBiasSeconds = match.BiasSeconds;
                 c.StationLocked = true;
                 c.StationToleranceSeconds = tolerance;
                 extraction.Constraints[emittedIdx] = c;
+                // In route focus the lock's source is where it met the station: the dock when the
+                // carrier has no foreign-anchored approach run to it.
+                if (focus.IsSet)
+                    result.DockSourced = candidate.Origin == StationMeetingOrigin.DockBranchPoint;
             }
             else
             {

@@ -59,6 +59,8 @@ Not released yet.
   transfer meets the recorded arrival at the planet's edge. (REAIM-SOI-EDGE-ARRIVAL-JUMP)
 - **A looped landing on another planet no longer starts down before its ship arrives;** a docking
   after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
+- **More looped landings flown straight to another planet now wait at its edge and land on their
+  spot;** a docking after a long parking orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
 - **A looped landing with no time to wait for its spot in every window now flies every second one**
   and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
 
@@ -98,10 +100,14 @@ Not released yet.
 
 ### Supply routes
 
+- **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,
+  each delivering or held as it would have been at its own time, not only the last one.
 - **A depot route with several stops now takes from the depot what every stop gets from it.** A
   route made before 1.0.6 keeps its old charge: create it again. (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY)
 - **Docking several times at one station in a flight now makes one route stop** with the net cargo;
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
+- **A supply route between orbiting stations now pauses when its first station stop is moved,**
+  and runs again on its usual timing once that station is back on its orbit. (ROUTES-FINISH-1-0-6)
 - **A looped landing route to another planet delivers when its ship lands,** no longer up to a
   day early or late when the ship was not on screen. (REAIM-S4-DELIVERY-OFFSET-COLD-CACHE)
 - **Mining earlier in a ship's recording now still counts when you fly that ship on,** so a supply
@@ -116,6 +122,8 @@ Not released yet.
 
 - **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
   every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
+- **Flight runs faster in a big career with flights stored in many pieces.**
+  (PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC)
 - **Recovering a ship that brings back a lot of science no longer freezes the game for seconds;**
   its results are booked in one go. (LEDGER-RECOVERY-RECALC-PER-SUBJECT)
 

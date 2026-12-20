@@ -232,7 +232,7 @@ namespace Parsek.Logistics
                 try
                 {
                     string cycleId = "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC);
-                    // 0 = the cycle-stable dispatch carrier stop index ProcessMultiStopCrossings writes.
+                    // 0 = the cycle-stable dispatch carrier stop index FlyMultiStopWindow writes.
                     if (!IsDispatchAlreadyLogged(route.Id, cycleId, 0))
                     {
                         ParsekLog.VerboseRateLimited(Tag, "escrow-prepass-nodispatch-" + route.Id,

@@ -115,7 +115,13 @@ required = [
   "(?s)MISSIONMARK label=ir2-launched (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=297\\.6000 actual=297\\.6[0-9]{3} [^\\r\\n]*match=true",
   # THE ABANDONED FUTURE.
   "(?s)MISSIONMARK label=ir2-launched (?:(?!MISSIONMARK label=ir2-delivered ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=97\\.(?:6|599999)[0-9]* written=97\\.(?:6|599999)[0-9]* tankBefore=297\\.(?:6|599999)[0-9]* tankAfter=395\\.(?:2|199999)[0-9]* capacity=400 path=(?:loaded|unloaded)",
-  "(?s)MISSIONMARK label=ir2-delivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR2 Rover Supply' status=Active completed=1 skipped=0 cursor=[0-9]+ [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 ",
+  # Warp catch-up: the jump to 1600 owes cycles 0..11; cycle 0 delivers (97.6), the tank
+  # then has 4.8 of headroom, so cycles 1..11 are each held DestinationFull (skipped=11).
+  "Route catch-up: time jump epoch-shift from ut=[0-9.]+ to ut=1600",
+  "cycle=cycle-1 BLOCKED kind=DestinationFull",
+  "cycle=cycle-11 BLOCKED kind=DestinationFull",
+  "Route catch-up: time jump backlog drained at ut=1600 ",
+  "(?s)MISSIONMARK label=ir2-delivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR2 Rover Supply' status=Active completed=1 skipped=11 cursor=11 [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 ",
   "(?s)MISSIONMARK label=ir2-delivered (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=395\\.2000 actual=395\\.[0-9]{4} [^\\r\\n]*match=true",
   # THE REVERT: classified StockRevert, the route rows after the launch retired.
   "reverttolaunch start pid=[0-9]+ name='Kerbal X' situation=PRELAUNCH ",
@@ -127,7 +133,7 @@ required = [
   "(?s)MISSIONMARK label=ir2-reverted (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=297\\.6000 actual=297\\.6[0-9]{3} [^\\r\\n]*match=true",
   # THE RE-FLOWN FUTURE: exactly one re-dispatch, exactly one delivery.
   "(?s)MISSIONMARK label=ir2-reverted (?:(?!MISSIONMARK label=ir2-redelivered ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=97\\.(?:6|599999)[0-9]* written=97\\.(?:6|599999)[0-9]* tankBefore=297\\.(?:6|599999)[0-9]* tankAfter=395\\.(?:2|199999)[0-9]* capacity=400 path=(?:loaded|unloaded)",
-  "(?s)MISSIONMARK label=ir2-redelivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR2 Rover Supply' status=Active completed=1 skipped=0 cursor=[0-9]+ [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=ir2-redelivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR2 Rover Supply' status=Active completed=1 skipped=11 cursor=11 [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 ",
   "(?s)MISSIONMARK label=ir2-redelivered (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=395\\.2000 actual=395\\.[0-9]{4} [^\\r\\n]*match=true",
 ]
 forbidden = [
@@ -140,8 +146,11 @@ forbidden = [
   # A delivery before the launch would sit inside the state the revert returns to.
   "(?s)name='IR2 Rover Supply' status=Paused(?:(?!MISSIONMARK label=ir2-launched ).)*Delivery write: route=",
   "(?s)MISSIONMARK label=ir2-launched (?:(?!MISSIONMARK label=ir2-delivered ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir2-delivered ).)*Delivery write: route=",
-  # A second delivery in either future (a double fire meets the 4.8 of headroom).
-  "BLOCKED kind=DestinationFull",
+  # A second delivery in either future (a double fire meets the 4.8 of headroom): the two
+  # `Delivery write` forbids below. Since warp catch-up (todo ROUTES-FINISH-1-0-6 A1, owner
+  # ruling 2026-12-16: a jump owes every run in the skipped time) the jump to 1600 flies
+  # cycles 0..11; cycle 0 delivers and cycles 1..11 are held by the full tank, which is
+  # required above rather than forbidden.
   "(?s)MISSIONMARK label=ir2-reverted (?:(?!MISSIONMARK label=ir2-redelivered ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir2-redelivered ).)*Delivery write: route=",
 ]
 

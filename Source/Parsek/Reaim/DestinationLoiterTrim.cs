@@ -244,7 +244,8 @@ namespace Parsek.Reaim
                     }
                     : default(GhostPlaybackLogic.LoopCut),
                 HasDestinationCut = keepHasCut,
-                HoldSeconds = bestW,
+                // An aligned window 0 stores one whole period so later windows stay aligned.
+                HoldSeconds = ArrivalHoldPlanner.WholePeriodWhenAligned(bestW, rotationPeriod),
                 HoldAtUT = recordedArrivalUT,
                 AlignPeriodSeconds = rotationPeriod,
             };

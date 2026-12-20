@@ -86,8 +86,25 @@ namespace Parsek.Logistics
             if (!StationLoopCancel.TryGetRouteBackingReading(backingMissionId, out reading)
                 || !reading.NotMatched)
                 return false;
-            stopIndex = FindStationStop(route.Stops, reading.StationPid, reading.StationGuid);
+            stopIndex = FindHeldStop(route, reading.StationPid, reading.StationGuid);
             return stopIndex >= 0;
+        }
+
+        /// <summary>
+        /// The stop a not-matched reading holds: the route's destination stop
+        /// (<see cref="RouteBackingMission.ResolveDestinationStation"/>, the station the route is
+        /// locked to) when the reading names it, so a station visited at an earlier stop too is
+        /// named at the stop the route is timed to; else the first orbital stop that is the station
+        /// (<see cref="FindStationStop"/>). -1 when no stop is. Pure apart from the link rows.
+        /// </summary>
+        internal static int FindHeldStop(Route route, uint stationPid, string stationGuid)
+        {
+            if (route?.Stops == null || stationPid == 0)
+                return -1;
+            RouteBackingMission.RouteDestinationStation destination = RouteBackingMission.ResolveDestinationStation(route);
+            if (destination.Found && IsStation(route.Stops[destination.StopIndex].Endpoint, stationPid, stationGuid))
+                return destination.StopIndex;
+            return FindStationStop(route.Stops, stationPid, stationGuid);
         }
 
         /// <summary>

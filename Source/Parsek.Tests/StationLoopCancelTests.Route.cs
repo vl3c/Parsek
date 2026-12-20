@@ -138,7 +138,8 @@ namespace Parsek.Tests
             Assert.Equal(D.StationPid, reading.StationPid);
             Assert.False(RouteStationOrbitGate.TryGetBlock(route, out _, out _));
             Assert.True(RouteDispatchEvaluator.CheckEligibility(route, 1150.0, new EligibleEnv()).Eligible);
-            Assert.Contains(logLines, l => l.Contains("Station route reading seeded"));
+            Assert.Contains(logLines, l => l.Contains("Station route reading seeded")
+                && l.Contains("class=Match") && l.Contains(" lock=Locked -> the route runs"));
         }
 
         // catches: a station off its recorded orbit not reaching the route as EndpointLost, the
@@ -398,6 +399,128 @@ namespace Parsek.Tests
             Assert.Equal(1, deliveries);
             Assert.Equal(0, route.SkippedCycles);
             Assert.Empty(RowsOf(route, RouteEventType.RouteHeld));
+        }
+
+        // --- The route's clock across the hold ---
+
+        // The backing unit's clock follows the station reading, as in the LSD-6 flight: a locked
+        // station times the loop to it (cadence 2000, anchor 4400, dock 1150 + 2000 n + 3400:
+        // docks at 4550, 6550, 8550, 10550, 12550), a moved one drops the lock and the loop runs
+        // on its plain clock (cadence 300, anchor 4200: docks at 4350 + 300 n). Same span [1000,
+        // 1300] and recorded dock 1150 on both.
+        private bool stationMoved;
+
+        private void InstallStationClockSeams()
+        {
+            InstallLoopSeams();
+            var locked = new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: 0, memberIndices: new[] { 0 },
+                spanStartUT: 1000.0, spanEndUT: 1300.0,
+                cadenceSeconds: 2000.0, phaseAnchorUT: 4400.0);
+            var plain = new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: 0, memberIndices: new[] { 0 },
+                spanStartUT: 1000.0, spanEndUT: 1300.0,
+                cadenceSeconds: 300.0, phaseAnchorUT: 4200.0);
+            RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => stationMoved ? plain : locked;
+        }
+
+        private void SetStation(Fixture f, Route route, bool moved)
+        {
+            stationMoved = moved;
+            f.Source.Station = moved ? MovedStation() : MatchStation();
+            BuildBacking(f, route);
+        }
+
+        private static List<double> DeliveryUTsOf(Route route)
+            => RowsOf(route, RouteEventType.RouteCargoDelivered).Select(e => e.UT).ToList();
+
+        // catches (LSD-6, 2026-12-19): the cycle cursor a held crossing snapped on the moved
+        // station's clock (window 12 of the 300 s clock) carried verbatim onto the locked clock
+        // when the station is back, where window 12 is twenty days away: the route never runs
+        // again. Carried over, the held windows stay unowed, the route runs at the next due
+        // window of its own timing (8550), once per window after it, and a warp jump over one
+        // window fires it once.
+        [Fact]
+        public void RouteHold_ClockChangesWithTheStation_ResumesAtTheNextDueWindowOnce()
+        {
+            Route route = StationRoute();
+            RouteStore.AddRoute(route);
+            InstallStationClockSeams();
+            var env = new EligibleEnv();
+            Fixture f = DockFixture(MatchStation());
+            SetStation(f, route, moved: false);
+
+            RouteOrchestrator.Tick(4210.0, env);           // locked clock, before its anchor
+            SetStation(f, route, moved: true);
+            RouteOrchestrator.Tick(4225.0, env);           // plain clock, before its first dock
+            RouteOrchestrator.Tick(8000.0, env);           // plain windows 0..12 owed (warp catch-up), each held
+            Assert.Equal(13, route.SkippedCycles);
+            Assert.Single(RowsOf(route, RouteEventType.RouteHeld));
+            Assert.Empty(DeliveryUTsOf(route));
+
+            SetStation(f, route, moved: false);
+            RouteOrchestrator.Tick(8004.0, env);           // window 1 (6550) passed in the hold: not owed
+            RouteOrchestrator.Tick(8549.0, env);
+            Assert.Empty(DeliveryUTsOf(route));
+            Assert.Equal(1L, route.LastObservedLoopCycleIndex);
+
+            RouteOrchestrator.Tick(8551.0, env);           // window 2's dock
+            RouteOrchestrator.Tick(8600.0, env);
+            Assert.Equal(new[] { 8551.0 }, DeliveryUTsOf(route));
+
+            RouteOrchestrator.Tick(12000.0, env);          // a jump past window 3 (10550)
+            RouteOrchestrator.Tick(12549.0, env);
+            RouteOrchestrator.Tick(12551.0, env);          // window 4
+            Assert.Equal(new[] { 8551.0, 12000.0, 12551.0 }, DeliveryUTsOf(route));
+            Assert.Equal(3, route.CompletedCycles);
+            Assert.Equal(13, route.SkippedCycles);
+            Assert.Equal(3, deliveries);
+            Assert.Equal(3, originDebits);
+            Assert.Contains(logLines, l => l.Contains("Route cursor clock:")
+                && l.Contains("cadence=300 anchor=4200 to cadence=2000 anchor=4400")
+                && l.Contains("lastObserved 12->1"));
+        }
+
+        // catches the mirror: a window delivered on the locked clock (window 1, 6550) owed again
+        // after the station moved and came back (the cursor carried verbatim onto the plain clock
+        // and back, or converted on one side only), or the route stalling after the return. A
+        // move and return between two ticks owes nothing; a longer hold holds the plain clock's
+        // windows and the route resumes at window 2.
+        [Fact]
+        public void RouteHold_WindowDeliveredBeforeTheMove_NotOwedAgainAfterTheReturn()
+        {
+            Route route = StationRoute();
+            RouteStore.AddRoute(route);
+            InstallStationClockSeams();
+            var env = new EligibleEnv();
+            Fixture f = DockFixture(MatchStation());
+            SetStation(f, route, moved: false);
+
+            RouteOrchestrator.Tick(4560.0, env);           // window 0
+            RouteOrchestrator.Tick(6560.0, env);           // window 1
+            Assert.Equal(new[] { 4560.0, 6560.0 }, DeliveryUTsOf(route));
+
+            // Moved and back between two ticks.
+            SetStation(f, route, moved: true);
+            RouteOrchestrator.Tick(6600.0, env);
+            SetStation(f, route, moved: false);
+            RouteOrchestrator.Tick(6610.0, env);
+            Assert.Equal(1L, route.LastObservedLoopCycleIndex);
+
+            // Moved across a plain-clock window, then back.
+            SetStation(f, route, moved: true);
+            RouteOrchestrator.Tick(6620.0, env);
+            RouteOrchestrator.Tick(6760.0, env);           // plain window 8 (6750): held
+            Assert.Equal(1, route.SkippedCycles);
+            SetStation(f, route, moved: false);
+            RouteOrchestrator.Tick(6800.0, env);
+            RouteOrchestrator.Tick(8549.0, env);
+            Assert.Equal(new[] { 4560.0, 6560.0 }, DeliveryUTsOf(route));
+
+            RouteOrchestrator.Tick(8551.0, env);           // window 2
+            Assert.Equal(new[] { 4560.0, 6560.0, 8551.0 }, DeliveryUTsOf(route));
+            Assert.Equal(3, route.CompletedCycles);
+            Assert.Equal(1, route.SkippedCycles);
         }
 
         // --- The ghost and the text ---

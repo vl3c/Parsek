@@ -43,13 +43,13 @@ namespace Parsek.Logistics
             // Cycle id matches the dispatch/debit pair (cycle-{Completed + Skipped}).
             // M4a A3 (Horn A): NEITHER half bumps CompletedCycles any more (the
             // cycle-complete bump moved OUT of the per-window path to the loop
-            // caller, ProcessLoopRoute / EmitLoopCycle, so a multi-stop cycle's
+            // caller, the loop-route run queue / EmitLoopCycle, so a multi-stop cycle's
             // N windows all recompute the SAME cycleId here). The recompute stays
             // in sync with the tick-start computation precisely because Completed
             // and Skipped are stable across the windows of one cycle.
             string cycleId = "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC);
 
-            // Stop index from the per-crossing hand-off (M4a A3: ProcessLoopRoute
+            // Stop index from the per-crossing hand-off (M4a A3: the loop-route run queue
             // drives PendingStopIndex to the firing window's index per crossing;
             // single-stop / legacy paths leave it -1 -> stop 0). Both cycleId and
             // stopIndex feed the per-window idempotency guard below.
@@ -101,7 +101,7 @@ namespace Parsek.Logistics
                 // SENDONCE-RESIDUAL-PATHS item 1: gated on bumpCompletedCycle,
                 // the cycle-RESOLUTION signal (true exactly when this delivery IS
                 // the whole cycle - the single-stop / legacy path). Every
-                // multi-stop window passes false because ProcessMultiStopCrossings
+                // multi-stop window passes false because FlyMultiStopWindow
                 // owns cycle completion, and it owns the armed pause with it
                 // (TryHonorArmedPauseOnCompletedCycle). Without the gate, window
                 // A's replay consumed the arm and paused, then window B's ordinary
@@ -186,7 +186,7 @@ namespace Parsek.Logistics
                 EmitEndpointLostAction(route, currentUT, lostReason);
                 // M6 hold reasons: this hold is recorded INSIDE EmitLoopCycle on
                 // the loop path, AFTER the pre-emit "crossing-eligible" clear in
-                // ProcessLoopRoute, so it survives the crossing (the clear must
+                // the loop-route run queue, so it survives the crossing (the clear must
                 // never move after EmitLoopCycle).
                 route.RecordHold(
                     RouteDispatchEvaluator.EligibilityFailureKind.EndpointLost,
@@ -469,7 +469,7 @@ namespace Parsek.Logistics
             // completion, not per WINDOW. ctx.BumpCompletedCycle is the
             // authoritative "this delivery IS the cycle's completion" signal:
             // true only on the single-stop / legacy path, false on EVERY
-            // multi-stop window (ProcessMultiStopCrossings owns the once-per-cycle
+            // multi-stop window (FlyMultiStopWindow owns the once-per-cycle
             // bump, and owns the armed pause with it - see
             // TryHonorArmedPauseOnCompletedCycle). Before the gate, a multi-stop
             // cycle with both windows due in one pass paused on window A (toast:
@@ -498,7 +498,7 @@ namespace Parsek.Logistics
                 // M4b escrow-strand fix (PR #1180 clean-review Finding 1): a Send-Once-armed
                 // MULTI-STOP route can pause HERE mid-PARTIAL-cycle (an early window delivered
                 // this tick, a later window still pending), so it never reaches the
-                // cycle-complete escrow sweep (ProcessMultiStopCrossings) and the pending
+                // cycle-complete escrow sweep (FlyMultiStopWindow) and the pending
                 // window's source reservation would strand, mis-gating a competing route.
                 // Drop it. Idempotent no-op on the complete-cycle / single-stop / no-escrow
                 // paths (this is the sixth quiesce transition; the seventh is the
@@ -914,7 +914,7 @@ namespace Parsek.Logistics
             /// M4a A3 (Horn A): true when this delivery IS the cycle's completion -
             /// i.e. the single-stop / legacy path, where one delivery is the whole
             /// cycle. EVERY multi-stop window passes FALSE, including the last:
-            /// <see cref="ProcessMultiStopCrossings"/> owns the once-per-cycle
+            /// <see cref="FlyMultiStopWindow"/> owns the once-per-cycle
             /// completion (a pickup-only last window still completes the cycle, so
             /// no delivery window can be trusted to be "the" one). The
             /// CompletedCycles bump is gated on this flag, so an earlier window of a
