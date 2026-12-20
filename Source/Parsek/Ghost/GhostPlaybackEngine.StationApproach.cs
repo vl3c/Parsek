@@ -261,6 +261,26 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The start station a station approach carrier's in-tree Relative sections are drawn
+        /// against where the recording had it (<see cref="StartStationPhase"/>): the unit's
+        /// station ladder start station when the unit carries a plan and
+        /// <paramref name="memberIndex"/> is its carrier, on every frame of the carrier's flight
+        /// (from its departure, so the ship never jumps when its lead starts), else unset (a
+        /// mission loop's plan, which has no ladder, keeps the live station as it is). Pure over
+        /// the unit.
+        /// </summary>
+        internal static StartStationPhase ResolveCarrierStartStationPhase(
+            in GhostPlaybackLogic.LoopUnit unit, int memberIndex)
+        {
+            LoopStationApproachPlan plan = unit.StationApproach;
+            if (plan == null || plan.CarrierIndex != memberIndex || unit.RelaunchSchedule == null
+                || !unit.RelaunchSchedule.TryGetLadderStartStation(
+                    out uint pid, out double bias, out double period))
+                return default(StartStationPhase);
+            return new StartStationPhase(pid, bias, period);
+        }
+
+        /// <summary>
         /// Before step (3): the carrier's frame (a timing-only ship whose skewed clock reached the
         /// dock hides as docked), the dock line when the carrier's window closes, and the
         /// after-dock hide of the members that descend from the dock while the live station

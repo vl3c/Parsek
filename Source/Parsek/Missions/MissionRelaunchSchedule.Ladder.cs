@@ -41,6 +41,25 @@ namespace Parsek
 
         private StationLadderBase ladderBuiltBase;
 
+        /// <summary>
+        /// The start station this ladder reads (its pid, its live phase bias and its period, the
+        /// build's reading): the live station at <c>u</c> stands where the recording had it at
+        /// <c>u + bias</c>. False on every other schedule. Pure.
+        /// </summary>
+        internal bool TryGetLadderStartStation(out uint pid, out double biasSeconds, out double periodSeconds)
+        {
+            pid = 0u;
+            biasSeconds = double.NaN;
+            periodSeconds = double.NaN;
+            if (ladder == null || ladder.OriginPid == 0u || !IsPositiveFinite(ladder.OriginPeriodSeconds)
+                || double.IsNaN(ladder.OriginBiasSeconds) || double.IsInfinity(ladder.OriginBiasSeconds))
+                return false;
+            pid = ladder.OriginPid;
+            biasSeconds = ladder.OriginBiasSeconds;
+            periodSeconds = ladder.OriginPeriodSeconds;
+            return true;
+        }
+
         internal MissionRelaunchSchedule(
             StationLadderInput ladderInput, double floorUT, double minSpacingSeconds,
             StationLadderBase ladderBase, IReadOnlyList<StationCommittedLaunch> committed)

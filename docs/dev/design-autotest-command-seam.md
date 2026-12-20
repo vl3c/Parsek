@@ -796,6 +796,11 @@ the updates below record how each verb arrived.
 > LSD5-SEPRATRON-NO-PUSH, lane LSD-5: a route's start station moved off its orbit and back). Full
 > contract below (`#### SetVesselOrbit`).
 
+> Update (SetVesselOrbit op=phase, 2026-12-20): one ADDITIVE op on the same verb, `op=phase
+> dDeg=<deg>` (the table stays **76 implemented / 4 reserved**): a station moved along its own
+> orbit without changing it, so two stations fall out of step (lock plan step 3, lane LSD-7).
+> Contract below (`#### SetVesselOrbit`).
+
 > Update (MenusKey, 2026-12-14): one ADDITIVE verb, `MenusKey op=press|bind|status`, taking the
 > table to **75 implemented / 4 reserved** (CheatTeleport took it to 74). The Parsek menus key
 > pressed as a real key (a posted WM_KEYDOWN / WM_KEYUP read back through Unity's input),
@@ -6078,7 +6083,7 @@ failed. Pure half `TestCommandMenusKey`, applier `ParsekTestCommandAddon.MenusKe
 **Unproven:** whether Unity's legacy input reads a posted (not sent) key message on every build
 the harness flies, focused or not; the first KEY-1 flight answers it.
 
-#### SetVesselOrbit (additive; a non-active orbiting vessel moved off its orbit on rails, and back)
+#### SetVesselOrbit (additive; a non-active orbiting vessel moved off its orbit or along it on rails, and back)
 
 **Why.** A supply route or a looped mission that docks with a station outside it holds while that
 station is off the orbit it was recorded on, and resumes when it is back. A lane has to move the
@@ -6086,13 +6091,15 @@ station without flying it: a part on the station (LSD-5's Sepratron) gave no pus
 (todo LSD5-SEPRATRON-NO-PUSH), `CheatTeleport` and `PlaceBeside` move only the ACTIVE vessel, and
 no other verb puts a vessel back on its recorded orbit for the resume half.
 
-**Grammar.** `cmd=SetVesselOrbit pid=<persistentId> op=shift|restore [dSma=<m>] [dInc=<deg>]`,
-issued in FLIGHT. `pid=` required, a positive uint (`setvesselorbit-pid-arg-missing` /
-`-pid-arg-invalid`); `op=` required, ordinal `shift` or `restore` (`-op-arg-missing` /
+**Grammar.** `cmd=SetVesselOrbit pid=<persistentId> op=shift|restore|phase [dSma=<m>] [dInc=<deg>]
+[dDeg=<deg>]`, issued in FLIGHT. `pid=` required, a positive uint (`setvesselorbit-pid-arg-missing` /
+`-pid-arg-invalid`); `op=` required, ordinal `shift`, `restore` or `phase` (`-op-arg-missing` /
 `-op-arg-invalid`). `op=shift` reads `dSma=` (metres, finite, |dSma| <= 1,000,000) and `dInc=`
 (degrees, finite, |dInc| <= 90), both optional, InvariantCulture (`-dsma-arg-invalid` /
-`-dinc-arg-invalid`), and needs at least one non-zero (`-shift-arg-missing`); `op=restore`
-ignores them. The seven arg reasons are deterministic.
+`-dinc-arg-invalid`), and needs at least one non-zero (`-shift-arg-missing`); `op=phase` reads only `dDeg=` (degrees
+of mean anomaly, finite, |dDeg| <= 180, InvariantCulture, `-ddeg-arg-invalid`), required and
+non-zero (`-phase-arg-missing`); `op=restore` ignores them all. The nine arg reasons are
+deterministic.
 
 **Behavior.** Collects every live vessel that is not a Parsek ghost map vessel and picks the
 target: none with that pid (`-vessel-not-found`), the active vessel (`-vessel-is-active`), landed,
@@ -6102,12 +6109,16 @@ epoch is now) and adds the deltas to the semi-major axis and inclination, keepin
 eccentricity, LAN and argument of periapsis; it refuses an inclination outside [0, 180]
 (`-inclination-out-of-range`), an orbit that is not closed or whose periapsis is under the
 atmosphere top (the surface on an airless body) plus 1 km (`-periapsis-too-low`), or whose
-apoapsis reaches the SOI (`-apoapsis-past-soi`). `op=restore` puts back the orbit the FIRST shift
+apoapsis reaches the SOI (`-apoapsis-past-soi`). `op=phase` keeps every element and moves the
+vessel `dDeg` degrees of mean anomaly ahead on it (the new epoch is now, the mean anomaly the
+current one plus `dDeg`, wrapped to [0, 360)): the vessel passes every point of its orbit
+`dDeg / 360` of a period earlier, which is how a lane puts two stations out of step without a
+burn; it remembers the first orbit like a shift. `op=restore` puts back the orbit the FIRST shift
 of that vessel remembered, at its own epoch, so the vessel sits where it would have been had
 nobody moved it; it refuses with nothing remembered (`-no-saved-orbit`) or a vessel now orbiting
 another body (`-restore-body-changed`), and forgets the memory once applied. The memory is per
 pid on the addon (runtime only; it survives scene changes and loads, not a restart); a second
-shift keeps the first orbit (`memory=kept`). The orbit is set the stock cheat's way
+shift or phase keeps the first orbit (`memory=kept`). The orbit is set the stock cheat's way
 (`FlightGlobals.SetShipOrbit` decompiled: `PrepForOrbitSet` / `Orbit.SetOrbit` /
 `PostOrbitSet`), on the target alone: an unpacked target goes on rails first (`-pack-failed` if
 it does not), then `Orbit.SetOrbit` with the new elements, `orbitDriver.updateFromParameters()`
@@ -6115,8 +6126,9 @@ and `OrbitPhysicsManager.HoldVesselUnpack` for 10 fixed updates; an unloaded tar
 writes the new orbit (`Vessel.BackupVessel`). No recording, ledger or Parsek store is touched: a
 route or loop sees the station where it now is, as after a player's burn. It logs
 `setvesselorbit applied: op= pid= vessel= body= ut= loaded= packedBefore= dSma= dInc= smaBefore=
-smaAfter= incBefore= incAfter= ecc= peAfter= apAfter= posDelta= memory=new|kept|restored`
-(`posDelta=` the metres the vessel moved at this instant); a refusal logs Warn `setvesselorbit
+smaAfter= incBefore= incAfter= ecc= peAfter= apAfter= posDelta= memory=new|kept|restored dDeg= ahead=<s>s`
+(`posDelta=` the metres the vessel moved at this instant; `dDeg=` the phase move, 0 for a shift or
+restore, and `ahead=` its share of the period in seconds); a refusal logs Warn `setvesselorbit
 rejected reason=`. All values are InvariantCulture.
 
 **Phases.** SINGLE-PHASE (the orbit is set inside the call), `RequiresFlight`, default 60 s

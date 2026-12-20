@@ -78,6 +78,50 @@ namespace Parsek.Tests
             Assert.Equal(0.0, parsedDInc);
         }
 
+        [Theory]
+        [InlineData("30", 30.0)]
+        [InlineData("-12.5", -12.5)]
+        [InlineData("180", 180.0)]
+        [InlineData("-180", -180.0)]
+        [InlineData("1e-3", 0.001)]
+        public void ParseArgs_Phase_ReadsDDegOnly(string dDeg, double expected)
+        {
+            // op=phase reads dDeg and ignores the shift deltas, as op=restore does.
+            Assert.Null(TestCommandSetVesselOrbit.ParseArgs("2710513000", "phase", "junk", "junk", dDeg,
+                out uint pid, out string op, out double dSma, out double dInc, out double parsed));
+            Assert.Equal(2710513000u, pid);
+            Assert.Equal("phase", op);
+            Assert.Equal(0.0, dSma);
+            Assert.Equal(0.0, dInc);
+            Assert.Equal(expected, parsed);
+        }
+
+        [Theory]
+        [InlineData(null, "setvesselorbit-phase-arg-missing")]
+        [InlineData("", "setvesselorbit-phase-arg-missing")]
+        [InlineData("0", "setvesselorbit-phase-arg-missing")]
+        [InlineData("-0.0", "setvesselorbit-phase-arg-missing")]
+        [InlineData("180.5", "setvesselorbit-ddeg-arg-invalid")]
+        [InlineData("NaN", "setvesselorbit-ddeg-arg-invalid")]
+        [InlineData("ahead", "setvesselorbit-ddeg-arg-invalid")]
+        [InlineData("1,5", "setvesselorbit-ddeg-arg-invalid")]
+        public void ParseArgs_Phase_Refuses(string dDeg, string reason)
+        {
+            Assert.Equal(reason, TestCommandSetVesselOrbit.ParseArgs("42", "phase", null, null, dDeg,
+                out uint pid, out string op, out _, out _, out double parsed));
+            Assert.Equal(0u, pid);
+            Assert.Null(op);
+            Assert.Equal(0.0, parsed);
+            // The four-argument parse has no dDeg, so op=phase is refused as missing it, and a
+            // shift ignores a dDeg it was given.
+            Assert.Equal("setvesselorbit-phase-arg-missing", TestCommandSetVesselOrbit.ParseArgs(
+                "42", "phase", null, null, out _, out _, out _, out _));
+            Assert.Null(TestCommandSetVesselOrbit.ParseArgs("42", "shift", "5", null, "junk",
+                out _, out _, out double dSma, out _, out double ignored));
+            Assert.Equal(5.0, dSma);
+            Assert.Equal(0.0, ignored);
+        }
+
         [Fact]
         public void ParseArgs_IsInvariantCulture()
         {
@@ -146,6 +190,45 @@ namespace Parsek.Tests
             // LSD-5's move: periapsis about 112 km, apoapsis about 127 km.
             Assert.Equal(111948.0, TestCommandSetVesselOrbit.PeriapsisAltitude(s, Kerbin.Radius), 0);
             Assert.Equal(127429.0, TestCommandSetVesselOrbit.ApoapsisAltitude(s, Kerbin.Radius), 0);
+        }
+
+        // catches: a phase move that changes the orbit (the station would read Moved instead of
+        // out of step) or moves the wrong way. The orbit keeps every element; only the mean
+        // anomaly at the move's UT moves dDeg ahead, wrapped to [0, 2 pi).
+        [Fact]
+        public void ComputePhase_KeepsTheOrbitAndMovesTheMeanAnomalyAhead()
+        {
+            TestCommandSetVesselOrbit.OrbitElements a = StationA();
+            Assert.Null(TestCommandSetVesselOrbit.ComputePhase(a, 2.5, 3905.0, 30.0, Kerbin,
+                out TestCommandSetVesselOrbit.OrbitElements p));
+            Assert.Equal(a.SemiMajorAxis, p.SemiMajorAxis);
+            Assert.Equal(a.Eccentricity, p.Eccentricity);
+            Assert.Equal(a.Inclination, p.Inclination);
+            Assert.Equal(a.Lan, p.Lan);
+            Assert.Equal(a.ArgumentOfPeriapsis, p.ArgumentOfPeriapsis);
+            Assert.Equal("Kerbin", p.BodyName);
+            Assert.Equal(3905.0, p.Epoch);
+            Assert.Equal(2.5 + System.Math.PI / 6.0, p.MeanAnomalyAtEpoch, 12);
+
+            // Behind, across zero: wrapped into [0, 2 pi).
+            Assert.Null(TestCommandSetVesselOrbit.ComputePhase(a, 0.1, 3905.0, -30.0, Kerbin,
+                out TestCommandSetVesselOrbit.OrbitElements back));
+            Assert.Equal(0.1 - System.Math.PI / 6.0 + 2.0 * System.Math.PI, back.MeanAnomalyAtEpoch, 12);
+            Assert.Null(TestCommandSetVesselOrbit.ComputePhase(a, 6.2, 3905.0, 180.0, Kerbin,
+                out TestCommandSetVesselOrbit.OrbitElements over));
+            Assert.Equal(6.2 + System.Math.PI - 2.0 * System.Math.PI, over.MeanAnomalyAtEpoch, 12);
+        }
+
+        [Theory]
+        // Station B of the LSD-6 host: 1957.13 s a lap, so 30 degrees is 163.09 s ahead.
+        [InlineData(30.0, 1957.1254780953732, 163.0938)]
+        [InlineData(-30.0, 1957.1254780953732, -163.0938)]
+        [InlineData(360.0, 2000.0, 2000.0)]
+        [InlineData(30.0, 0.0, 0.0)]
+        [InlineData(30.0, double.NaN, 0.0)]
+        public void PhaseAheadSeconds_IsTheShareOfAPeriod(double dDeg, double period, double expected)
+        {
+            Assert.Equal(expected, TestCommandSetVesselOrbit.PhaseAheadSeconds(dDeg, period), 4);
         }
 
         [Fact]
@@ -240,7 +323,18 @@ namespace Parsek.Tests
                 Assert.Equal("setvesselorbit applied: op=shift pid=2710512000 vessel='Station A' body=Kerbin"
                     + " ut=6010.0 loaded=false packedBefore=true dSma=20000.0 dInc=0.000"
                     + " smaBefore=699688.9 smaAfter=719688.9 incBefore=0.000 incAfter=0.000"
-                    + " ecc=0.010755 peAfter=111948 apAfter=127429 posDelta=20012.3 memory=new", line);
+                    + " ecc=0.010755 peAfter=111948 apAfter=127429 posDelta=20012.3 memory=new"
+                    + " dDeg=0.000 ahead=0.00s", line);
+
+                // op=phase closes the line with the degrees and the seconds ahead.
+                Assert.Null(TestCommandSetVesselOrbit.ComputePhase(a, 2.5, 6010.0, 30.0, Kerbin,
+                    out TestCommandSetVesselOrbit.OrbitElements p));
+                string phaseLine = TestCommandSetVesselOrbit.FormatAppliedLine("phase", 2710513000u,
+                    "Station B", "Kerbin", 3905.5, false, true, 0.0, 0.0, a, p, Kerbin.Radius, 361980.5,
+                    "new", 30.0, TestCommandSetVesselOrbit.PhaseAheadSeconds(30.0, 1957.1254780953732));
+                Assert.EndsWith(" smaBefore=699688.9 smaAfter=699688.9 incBefore=0.000 incAfter=0.000"
+                    + " ecc=0.010755 peAfter=92163 apAfter=107214 posDelta=361980.5 memory=new"
+                    + " dDeg=30.000 ahead=163.09s", phaseLine);
 
                 List<KeyValuePair<string, string>> payload = TestCommandSetVesselOrbit.BuildOkPayload(
                     "shift", 2710512000u, "Station A", "Kerbin", 6010.04, s, Kerbin.Radius, 20012.34);
@@ -270,7 +364,8 @@ namespace Parsek.Tests
                 TestCommandSetVesselOrbit.ApoapsisPastSoiReason,
                 TestCommandSetVesselOrbit.InclinationOutOfRangeReason,
                 TestCommandSetVesselOrbit.NoSavedOrbitReason, TestCommandSetVesselOrbit.RestoreBodyChangedReason,
-                TestCommandSetVesselOrbit.PackFailedReason,
+                TestCommandSetVesselOrbit.PackFailedReason, TestCommandSetVesselOrbit.DDegArgInvalidReason,
+                TestCommandSetVesselOrbit.PhaseArgMissingReason,
             };
             Assert.Equal(constants, TestCommandSetVesselOrbit.Reasons);
         }

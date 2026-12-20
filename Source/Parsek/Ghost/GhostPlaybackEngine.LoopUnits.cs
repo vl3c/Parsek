@@ -590,6 +590,13 @@ namespace Parsek
             }
             if (state != null)
                 state.bodyFixedShiftSeconds = bodyFixedShift;
+            // (5e) A route's docking ship drawn in-tree relative to its start station: the
+            // station is read where the recording had it at the drawn UT (StartStationPhase), so
+            // the ship docks at the live destination on every rung. Unset for every other member
+            // and unit (the loop turn-back stamp cleared it this entry).
+            StartStationPhase startStation = ResolveCarrierStartStationPhase(unit, i);
+            if (state != null)
+                state.startStationPhase = startStation;
 
             // (6) Render THIS member at the shared loopUT via the normal in-range path. Override the
             // frame UT for positioning (same technique as TryUpdateLoopSyncedDebris). The station
@@ -631,6 +638,7 @@ namespace Parsek
                     // A ghost spawned THIS frame got positioned before the stash above could reach
                     // its fresh state object; stamp it now so the next frame derotates.
                     state.bodyFixedShiftSeconds = bodyFixedShift;
+                    state.startStationPhase = startStation;
                 }
             }
 
