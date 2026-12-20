@@ -7,7 +7,7 @@ tier = "operator"
 # ROUTES-FINISH-1-0-6 C3; docs/dev/plans/plan-route-destination-lock.md step 2a, the
 # "Q6 lane" of its section 9).
 #
-# NEVER FLOWN. Authored 2026-12-20 on branch `claude/route-ladder-2a`. Every pattern was
+# LIVE-PROVEN 2026-12-20 (`2026-12-20_0128`, re-flown `2026-12-20_0155`). Authored 2026-12-20 on branch `claude/route-ladder-2a`. Every pattern was
 # dry-checked against a line rendered from its C# format string (the build's own lines
 # captured headless over this fixture by xUnit
 # `RouteDestinationLockTests.Q6Host_OneStationLegAsAPlayerMission_TakesTheLoneStationSchedule_RouteDoesNot`,
@@ -79,7 +79,7 @@ tier = "operator"
 #   8 tier operator until the first green flight (expected wall about 2 min).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "LSD-9 (todo ROUTES-FINISH-1-0-6 C3, lock plan step 2a, owner ruling Q6), never flown: on bdock-redock-transfer-recorded the tree's mission trimmed to its one tug leg (undock from Station B, dock with B again) is looped; its only constraint is Station B, so it builds the lone station schedule (scheduled=yes, zeroDrift=yes, leftover 0.00 s at the first launch) and runs on Station B's windows: the first launch about UT 4554.84, the next one station lap (1957.13 s) later."
+description = "LSD-9 (todo ROUTES-FINISH-1-0-6 C3, lock plan step 2a, owner ruling Q6), LIVE-PROVEN 2026-12-20: on bdock-redock-transfer-recorded the tree's mission trimmed to its one tug leg (undock from Station B, dock with B again) is looped; its only constraint is Station B, so it builds the lone station schedule (scheduled=yes, zeroDrift=yes, leftover 0.00 s at the first launch) and runs on Station B's windows: the first launch about UT 4554.84, the next one station lap (1957.13 s) later."
 instanceProfile = "stock-minimal"
 tags = ["missions", "loop", "station-phase-lock", "lone-station", "dock", "LSD-9",
         "pending-flight"]
