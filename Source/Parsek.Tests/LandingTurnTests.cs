@@ -368,6 +368,196 @@ namespace Parsek.Tests
                 Decide(Inputs(d, riders: new List<Recording> { stage })));
         }
 
+        // ---- a transfer member that itself comes down on a predicted ground tail (todo
+        // REAIM-LANDING-TURN-PREDICTED-TAIL-DOUBLE-TURN) ----
+
+        private const double DunaMu = 3.0136321e11;
+        private const double DunaTouchdownUT = 1500.0;
+
+        /// <summary>A predicted Duna fall from the SOI entry to the ground: an inclined,
+        /// eccentric conic with its periapsis under the surface.</summary>
+        private static OrbitSegment DunaFall(bool predicted = true)
+            => new OrbitSegment
+            {
+                bodyName = "Duna", startUT = Arr, endUT = DunaTouchdownUT, isPredicted = predicted,
+                semiMajorAxis = 330000.0, eccentricity = 0.12, inclination = 37.5,
+                longitudeOfAscendingNode = 3.25, argumentOfPeriapsis = 71.0,
+                meanAnomalyAtEpoch = 2.6, epoch = Arr,
+            };
+
+        /// <summary>The line is the transfer member alone: its Sun leg to the arrival, then a
+        /// predicted Duna fall ending Landed on Duna (the shape a scene-exit tail would write).</summary>
+        private static Recording PredictedLandingMember(TerminalState terminal = TerminalState.Landed)
+        {
+            var tm = new Recording { RecordingId = "tm", RecordedVesselGuid = "g1" };
+            tm.OrbitSegments.Add(Seg("Sun", 0.0, Arr));
+            tm.OrbitSegments.Add(DunaFall());
+            tm.TerminalStateValue = terminal;
+            tm.TerminalPosition = new SurfacePosition { body = "Duna", latitude = 1.0, longitude = 2.0 };
+            return tm;
+        }
+
+        [Fact]
+        public void Eligibility_PredictedGroundTailOnTheTransferMember_Declines()
+        {
+            Recording tm = PredictedLandingMember();
+            var line = new Line { Tm = tm, Descent = null, Surface = null };
+            Assert.Equal(OrbitArrivalTurn.ReasonPredictedGroundTail,
+                Decide(Inputs(line, members: new List<Recording> { tm })));
+            Recording splashed = PredictedLandingMember(TerminalState.Splashed);
+            Assert.Equal(OrbitArrivalTurn.ReasonPredictedGroundTail,
+                Decide(Inputs(new Line { Tm = splashed }, members: new List<Recording> { splashed })));
+
+            // The same fall recorded (not predicted): the playback never turns it with the
+            // planet, so only the window's psi turns it and the gate admits it.
+            Recording recorded = PredictedLandingMember();
+            recorded.OrbitSegments[1] = DunaFall(predicted: false);
+            Assert.Null(Decide(Inputs(new Line { Tm = recorded }, members: new List<Recording> { recorded })));
+
+            // A predicted Duna segment on a transfer member the line continues past (an
+            // unterminated chain piece) is not a ground-ending tail: the playback turns it by psi
+            // only, like the rest of the arrival, and the gate admits it.
+            Line chain = EligibleLine();
+            chain.Tm.OrbitSegments[1] = new OrbitSegment
+            {
+                bodyName = "Duna", startUT = Arr, endUT = 1500.0, isPredicted = true,
+                semiMajorAxis = 1e6, eccentricity = 0.1, epoch = Arr,
+            };
+            Assert.False(GhostPlaybackLogic.IsGroundEndingPredictedTail(chain.Tm, chain.Tm.OrbitSegments[1]));
+            Assert.Null(Decide(Inputs(chain)));
+        }
+
+        /// <summary>The gate's copy of the R4b rule answers like the playback's own
+        /// (<see cref="GhostPlaybackLogic.IsGroundEndingPredictedTail"/>) on every ending, a
+        /// recorded final segment, a final segment about another body, and segments before and
+        /// after the arrival.</summary>
+        [Fact]
+        public void HasGroundEndingPredictedTailAfter_IsThePlaybackRule()
+        {
+            var endings = new TerminalState?[]
+            {
+                null, TerminalState.Orbiting, TerminalState.SubOrbital, TerminalState.Docked,
+                TerminalState.Destroyed, TerminalState.Landed, TerminalState.Splashed, TerminalState.Recovered,
+            };
+            var shapes = new List<Func<Recording>>
+            {
+                () => PredictedLandingMember(),
+                () => { var r = PredictedLandingMember(); r.OrbitSegments[1] = DunaFall(predicted: false); return r; },
+                () => { var r = PredictedLandingMember(); r.OrbitSegments.Add(Seg("Ike", 1500.0, 1600.0, predicted: true)); return r; },
+                () => { var r = PredictedLandingMember(); r.OrbitSegments.Add(Seg("Duna", 1500.0, 1600.0)); return r; },
+                () => { var r = PredictedLandingMember(); r.OrbitSegments.Insert(1, Seg("Duna", Arr, 1100.0, predicted: true)); return r; },
+                () => { var r = new Recording(); r.OrbitSegments.Add(Seg("Duna", 100.0, 900.0, predicted: true)); return r; },
+                () => new Recording(),
+            };
+            int checkedCount = 0;
+            for (int k = 0; k < shapes.Count; k++)
+            {
+                foreach (TerminalState? ending in endings)
+                {
+                    Recording r = shapes[k]();
+                    r.TerminalStateValue = ending;
+                    bool want = false;
+                    foreach (OrbitSegment seg in r.OrbitSegments)
+                        want |= seg.endUT > Arr && GhostPlaybackLogic.IsGroundEndingPredictedTail(r, seg);
+                    Assert.True(want == OrbitArrivalTurn.HasGroundEndingPredictedTailAfter(r, Arr),
+                        "shape " + k + " ending " + (ending?.ToString() ?? "none") + ": playback " + want);
+                    checkedCount++;
+                }
+            }
+            Assert.Equal(shapes.Count * endings.Length, checkedCount);
+            Assert.True(OrbitArrivalTurn.HasGroundEndingPredictedTailAfter(PredictedLandingMember(), Arr));
+            Assert.False(OrbitArrivalTurn.HasGroundEndingPredictedTailAfter(PredictedLandingMember(), DunaTouchdownUT));
+        }
+
+        /// <summary>
+        /// Why the gate declines that shape. A turned window's assembler call
+        /// (<see cref="ReaimPlaybackResolver.AssembleWindowArrival"/>) turns the predicted fall by
+        /// psi with the other target conics, and the playback then turns the same segment with
+        /// the planet by the whole replay offset (owner ruling R4b:
+        /// <see cref="GhostPlaybackLogic.ResolveTailPlanetTurnSeconds"/> on the window's
+        /// <see cref="ReaimedTrajectory"/>, which delegates the Landed ending; the node turn is
+        /// <see cref="GhostPlaybackLogic.TurnOrbitSegmentWithPlanet"/>, the flight's rigid turn).
+        /// R4b alone puts the touchdown on its recorded spot, and the replay offset already holds
+        /// the turned wait psi / 360 * T_rot, so the composed turn brings the ghost down psi east
+        /// of that spot, hundreds of km off. A declined window assembles the fall bit for bit and
+        /// R4b alone places it.
+        /// </summary>
+        [Theory]
+        [InlineData(30.0, 0)]
+        [InlineData(30.0, 3)]
+        [InlineData(-75.0, 7)]
+        public void PredictedGroundTail_ATurnedWindowWouldTurnItTwice_OffTheRecordedSpot(double psi, int window)
+        {
+            const double cadence = 2e7;
+            TrajectoryMath.FrameTransform.RotationPeriodForTesting = b => Trot;
+            try
+            {
+                CelestialBody duna = (CelestialBody)System.Runtime.Serialization.FormatterServices
+                    .GetUninitializedObject(typeof(CelestialBody));
+                Recording tm = PredictedLandingMember();
+                OrbitSegment raw = tm.OrbitSegments[1];
+                var plan = new ReaimMissionPlan
+                {
+                    TargetBody = "Duna", CommonAncestor = "Sun",
+                    RecordedDepartureUT = 0.0, RecordedArrivalUT = Arr,
+                };
+                OrbitSegment transfer = Seg("Sun", 0.0, Arr);
+
+                List<OrbitSegment> turnedWindow = ReaimPlaybackResolver.AssembleWindowArrival(
+                    tm.OrbitSegments, transfer, plan, double.NaN, double.NaN, 0.0, 0.0,
+                    hasDepartureOverride: false, arrivalTurned: true, arrivalTurnDeg: psi, restitchDeg: 0.0);
+                List<OrbitSegment> declinedWindow = ReaimPlaybackResolver.AssembleWindowArrival(
+                    tm.OrbitSegments, transfer, plan, double.NaN, double.NaN, 0.0, 0.0,
+                    hasDepartureOverride: false, arrivalTurned: false, arrivalTurnDeg: 0.0, restitchDeg: 0.0);
+                OrbitSegment turnedFall = turnedWindow.Single(x => x.bodyName == "Duna");
+                OrbitSegment declinedFall = declinedWindow.Single(x => x.bodyName == "Duna");
+                Assert.Equal(raw.longitudeOfAscendingNode, declinedFall.longitudeOfAscendingNode);
+                double lanTurn = turnedFall.longitudeOfAscendingNode - raw.longitudeOfAscendingNode;
+                Assert.Equal(0.0, Math.IEEERemainder(lanTurn - psi, 360.0), 9);
+
+                // The live clock at the replayed touchdown: window * cadence later, plus the
+                // turned wait at the SOI edge.
+                double replayOffset = window * cadence + psi / 360.0 * Trot + (psi < 0 ? Trot : 0.0);
+                var turnedTraj = new ReaimedTrajectory(tm, turnedWindow);
+                var declinedTraj = new ReaimedTrajectory(tm, declinedWindow);
+                double r4bTurned = GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
+                    turnedTraj, turnedFall, isReplay: true,
+                    playbackUT: DunaTouchdownUT, currentUT: DunaTouchdownUT + replayOffset);
+                double r4bDeclined = GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
+                    declinedTraj, declinedFall, isReplay: true,
+                    playbackUT: DunaTouchdownUT, currentUT: DunaTouchdownUT + replayOffset);
+                Assert.Equal(-replayOffset, r4bTurned, 6);
+                Assert.Equal(-replayOffset, r4bDeclined, 6);
+
+                OrbitSegment drawnTurned = GhostPlaybackLogic.TurnOrbitSegmentWithPlanet(turnedFall, r4bTurned, duna);
+                OrbitSegment drawnDeclined = GhostPlaybackLogic.TurnOrbitSegmentWithPlanet(declinedFall, r4bDeclined, duna);
+                OrbitSegment r4bOnly = GhostPlaybackLogic.TurnOrbitSegmentWithPlanet(raw, r4bDeclined, duna);
+                Assert.True(GhostPlaybackLogic.TryComputeTailWorldOffset(
+                    drawnTurned, DunaMu, DunaTouchdownUT, out Vector3d turnedSpot, out _));
+                Assert.True(GhostPlaybackLogic.TryComputeTailWorldOffset(
+                    drawnDeclined, DunaMu, DunaTouchdownUT, out Vector3d declinedSpot, out _));
+                Assert.True(GhostPlaybackLogic.TryComputeTailWorldOffset(
+                    r4bOnly, DunaMu, DunaTouchdownUT, out Vector3d recordedSpot, out _));
+
+                // The declined window comes down where R4b alone puts the recorded fall.
+                Assert.True((declinedSpot - recordedSpot).magnitude < 1e-3,
+                    "declined window off the recorded spot by " + (declinedSpot - recordedSpot).magnitude + " m");
+                // The turned window comes down psi round the spin axis from it.
+                var pole = new Vector3d(0.0, 1.0, 0.0);
+                double offDeg = GhostPlaybackLogic.SignedAngleAboutAxis(recordedSpot, turnedSpot, pole)
+                    * 180.0 / Math.PI;
+                double miss = (turnedSpot - recordedSpot).magnitude;
+                output.WriteLine($"psi={psi.ToString("R", IC)} window={window} turnedOff={offDeg.ToString("F6", IC)}deg " +
+                    $"miss={miss.ToString("F0", IC)}m");
+                Assert.Equal(0.0, Math.IEEERemainder(Math.Abs(offDeg) - Math.Abs(psi), 360.0), 6);
+                Assert.True(miss > 100000.0, "the composed turn misses by " + miss + " m");
+            }
+            finally
+            {
+                TrajectoryMath.FrameTransform.ResetForTesting();
+            }
+        }
+
         [Fact]
         public void Eligibility_IsReadOnlyAndRepeatable()
         {
