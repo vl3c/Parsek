@@ -1105,7 +1105,9 @@ ACTION_MJ_SET_NODE_AUTOWARP = "mj_set_node_autowarp"       # value = 1.0 / 0.0
 # control.sas_mode = stability_assist (separate try/except). SET_RCS: control.rcs
 # = (value != 0). Emitted after each SEPARATE (separation torque with no SAS = the
 # tumble the operator watched) and at DOCK entry (hand the AP a stabilized ship).
-ACTION_SET_SAS = "set_sas"                                 # value = None
+# SET_SAS with value 0.0 turns SAS OFF instead (station_pair_dock's phasing burns: stock
+# SAS fights the kRPC AutoPilot); every other emitter passes no value.
+ACTION_SET_SAS = "set_sas"                                 # value = None (on) / 0.0 (off)
 ACTION_SET_RCS = "set_rcs"                                 # value = 1.0 on / 0.0 off
 # Start a kRPC ResourceTransfer between the captured transport / station tanks
 # (text = resource name, value = amount, limit = direction code
@@ -21461,6 +21463,43 @@ def evaluate_tdock_assertions(frames, params: TDockParams, phases_reached=(),
 # gate lines per hold carry the measured spin: holdStartAngV (the read on the frame SAS
 # was asked) and holdCalmAngV (the read that passed).
 #
+# THE PHASING TRANSFER (phasing, OFF by default; lane PHC-0, plan T5.0f): the second
+# station is NOT parked beside the first. The spec has already put it on the first
+# station's orbit with a lead (two seam SetVesselOrbit shifts before the recording),
+# and leg 1's coast does not hand over to SP-TARGET2. The tug instead flies an RCS
+# Hohmann-style transfer DOWN to a lower orbit with whole laps on rails in between, and
+# the seam lowers the second station onto the tug's orbit when the tug passes under it:
+#
+#   SP-XF-SEP    target the first station; wait until it reads xfer_min_separation away
+#                (so the retrograde burn cannot run the tug back into it)
+#   SP-XF-ALIGN  SAS off, RCS on, kRPC AutoPilot prograde (the port axis); ap_error
+#                under xfer_align_error for SPAIR_STEADY_FRAMES frames. Burn 2's align
+#                also waits for the scheduled burn start, and gives up past it
+#   SP-XF-BURN   translate backward (retrograde) until the orbit's semi-major axis reads
+#                the leg's target (xfer_phasing_sma, then xfer_arrival_sma): coarse, then
+#                fine inside xfer_fine_band, paused while ap_error is over
+#                xfer_burn_max_ap_error. Burn 1 also gives up if the first station closes
+#                inside xfer_guard_distance
+#   SP-XF-COAST  (after burn 1) AutoPilot off, SAS on, target the second station; once the
+#                orbit settles, schedule burn 2 half a lap past xfer_laps whole laps of the
+#                measured transfer orbit after burn 1's midpoint (so it burns opposite
+#                burn 1 and the arrival orbit keeps the start orbit's shape), and rails-warp
+#                to xfer_align_lead before it
+#   SP-XF-ALIGN / SP-XF-BURN again (burn 2)
+#   SP-XF-MEET   AutoPilot off, SAS on; fit the last target distances (squared distance is
+#                quadratic in time for straight relative motion) and, at the predicted
+#                closest approach less meet_fire_lead, ask the seam to shift the second
+#                station's semi-major axis so its radius lands meet_radial_offset above
+#                the tug's (spair_shift_dsma). The approach must fall inside
+#                [meet_min_separation, meet_max_separation]
+#   SP-XF-SHIFT  the shift's tagged OK, then dwell xfer_settle_seconds; then SP-TARGET2 as
+#                before (leg 2's dock)
+#
+# The shift keeps the station's eccentricity, LAN, argument of periapsis and mean anomaly
+# at the shift UT (a pure radial move), so the station keeps the start orbit's shape and
+# meets the tug a few hundred metres away at well under 1 m/s. With phasing off every
+# phase, action and assertion is what it was.
+#
 # The machine never reads what Parsek recorded; the spec's log contract and save
 # facets do. Every wait has its own give-up (fail fast: a missed dock is a FLAKE the
 # retry policy flies again, never a long hang).
@@ -21480,12 +21519,20 @@ SPAIR_SETTLE3 = "SP-SETTLE3"
 SPAIR_HOLD = "SP-HOLD"
 SPAIR_STEADY = "SP-STEADY"
 SPAIR_TERMINAL = "SP-TERMINAL"
+SPAIR_XF_SEP = "SP-XF-SEP"
+SPAIR_XF_ALIGN = "SP-XF-ALIGN"
+SPAIR_XF_BURN = "SP-XF-BURN"
+SPAIR_XF_COAST = "SP-XF-COAST"
+SPAIR_XF_MEET = "SP-XF-MEET"
+SPAIR_XF_SHIFT = "SP-XF-SHIFT"
+SPAIR_XF_SETTLE = "SP-XF-SETTLE"
 # Both legs run B-DOCK's own DOCK phase under its own name, so its flake reasons
 # read the same; ``SPairState.leg`` says which.
 SPAIR_PHASES: Tuple[str, ...] = (
     SPAIR_START, SPAIR_TARGET1, BDOCK_DOCK, SPAIR_SETTLE1, SPAIR_SEAM, SPAIR_HOLD,
     SPAIR_SWITCH, SPAIR_STEADY, SPAIR_BACKOFF, SPAIR_COAST, SPAIR_TARGET2, SPAIR_SETTLE2,
-    SPAIR_TARGET3, SPAIR_SETTLE3, SPAIR_TERMINAL)
+    SPAIR_TARGET3, SPAIR_SETTLE3, SPAIR_XF_SEP, SPAIR_XF_ALIGN, SPAIR_XF_BURN,
+    SPAIR_XF_COAST, SPAIR_XF_MEET, SPAIR_XF_SHIFT, SPAIR_XF_SETTLE, SPAIR_TERMINAL)
 # SPairState.steady_next: what SP-STEADY hands over to once the tug reads calm.
 SPAIR_STEADY_THEN_BACKOFF = "backoff"
 SPAIR_STEADY_THEN_TARGET = "target"
@@ -21501,6 +21548,18 @@ SPAIR_TAG_UNDOCK_2 = "sp-undock-2"
 # frame after the undock can still read the docked stack's name, and a kRPC switch
 # lands over a frame or two.
 SPAIR_SWITCH_DEBOUNCE = 3
+# The phasing transfer's seam shift (phasing only): its own wire id.
+SPAIR_TAG_SHIFT = "sp-shift"
+# SP-XF-COAST's rails warp: re-issue a warp that never started at most this many times,
+# this many game seconds apart (the B-DOCK-2 launch hold's shape).
+SPAIR_XF_WARP_MAX_ISSUES = 3
+SPAIR_XF_WARP_REISSUE_SECONDS = 30.0
+# SP-XF-COAST hands over to burn 2's align within this many game seconds of its target.
+SPAIR_XF_WARP_ARRIVE_TOLERANCE = 1.0
+# SP-XF-MEET keeps this many (ut, distance) samples and fits the first, middle and last
+# once they span at least SPAIR_XF_FIT_MIN_SPAN game seconds.
+SPAIR_XF_FIT_SAMPLES = 5
+SPAIR_XF_FIT_MIN_SPAN = 1.0
 
 
 @dataclass(frozen=True)
@@ -21538,6 +21597,35 @@ class SPairParams:
     stabilize: bool = False
     steady_max_angv: float = 0.03
     steady_timeout: float = 30.0
+    # The phasing transfer (SP-XF-*, see the section comment). Off: leg 1's coast hands
+    # over to SP-TARGET2 as before. Lengths in metres, times in game seconds.
+    phasing: bool = False
+    xfer_phasing_sma: float = float("nan")
+    xfer_arrival_sma: float = float("nan")
+    xfer_laps: float = 2.0
+    xfer_min_separation: float = 50.0
+    xfer_separation_timeout: float = 300.0
+    xfer_guard_distance: float = 20.0
+    xfer_align_error: float = 3.0
+    xfer_align_timeout: float = 120.0
+    xfer_align_lead: float = 120.0
+    xfer_burn_translation: float = 0.3
+    xfer_fine_translation: float = 0.1
+    xfer_fine_band: float = 600.0
+    xfer_burn_max_ap_error: float = 10.0
+    xfer_burn_timeout: float = 180.0
+    xfer_burn2_late: float = 30.0
+    xfer_settle_seconds: float = 2.0
+    station_pid: str = ""
+    station_sma: float = float("nan")
+    meet_radial_offset: float = 150.0
+    meet_fire_lead: float = 0.3
+    meet_late_seconds: float = 5.0
+    meet_min_separation: float = 5000.0
+    meet_max_separation: float = 30000.0
+    meet_timeout: float = 900.0
+    body_radius: float = 600000.0
+    body_mu: float = 3.5316e12
 
 
 def spair_params_from_dict(params: Dict) -> SPairParams:
@@ -21565,6 +21653,33 @@ def spair_params_from_dict(params: Dict) -> SPairParams:
         stabilize=_spair_bool(params.get("stabilizeAfterUndock", False)),
         steady_max_angv=float(params.get("stabilizeMaxAngularVelocity", 0.03)),
         steady_timeout=float(params.get("stabilizeTimeoutSeconds", 30)),
+        phasing=_spair_bool(params.get("phasingTransfer", False)),
+        xfer_phasing_sma=float(params.get("phasingSmaMeters", float("nan"))),
+        xfer_arrival_sma=float(params.get("arrivalSmaMeters", float("nan"))),
+        xfer_laps=float(params.get("phasingCoastLaps", 2)),
+        xfer_min_separation=float(params.get("phasingMinSeparationMeters", 50)),
+        xfer_separation_timeout=float(params.get("phasingSeparationTimeoutSeconds", 300)),
+        xfer_guard_distance=float(params.get("phasingGuardDistanceMeters", 20)),
+        xfer_align_error=float(params.get("phasingAlignErrorDegrees", 3)),
+        xfer_align_timeout=float(params.get("phasingAlignTimeoutSeconds", 120)),
+        xfer_align_lead=float(params.get("phasingAlignLeadSeconds", 120)),
+        xfer_burn_translation=float(params.get("phasingBurnTranslation", 0.3)),
+        xfer_fine_translation=float(params.get("phasingFineTranslation", 0.1)),
+        xfer_fine_band=float(params.get("phasingFineBandMeters", 600)),
+        xfer_burn_max_ap_error=float(params.get("phasingBurnMaxApErrorDegrees", 10)),
+        xfer_burn_timeout=float(params.get("phasingBurnTimeoutSeconds", 180)),
+        xfer_burn2_late=float(params.get("phasingBurn2LateSeconds", 30)),
+        xfer_settle_seconds=float(params.get("phasingSettleSeconds", 2)),
+        station_pid=str(params.get("secondStationPid", "")),
+        station_sma=float(params.get("secondStationSmaMeters", float("nan"))),
+        meet_radial_offset=float(params.get("meetRadialOffsetMeters", 150)),
+        meet_fire_lead=float(params.get("meetFireLeadSeconds", 0.3)),
+        meet_late_seconds=float(params.get("meetLateSeconds", 5)),
+        meet_min_separation=float(params.get("meetMinSeparationMeters", 5000)),
+        meet_max_separation=float(params.get("meetMaxSeparationMeters", 30000)),
+        meet_timeout=float(params.get("meetTimeoutSeconds", 900)),
+        body_radius=float(params.get("bodyRadiusMeters", 600000)),
+        body_mu=float(params.get("bodyGravParameter", 3.5316e12)),
     )
 
 
@@ -21586,11 +21701,25 @@ def spair_game_time_bound(start_ut: float, p: "SPairParams") -> float:
     seams = 4 if p.redock_second else 2
     turns = 2 if p.redock_second else 1
     holds = 3 * turns if p.stabilize else 0
-    return (start_ut + p.start_settle_seconds
-            + docks * (p.target_timeout + p.bdock.dock_timeout + p.settle_seconds)
-            + seams * p.seam_timeout
-            + turns * (p.switch_timeout + p.backoff_seconds + p.coast_seconds)
-            + holds * p.steady_timeout)
+    bound = (start_ut + p.start_settle_seconds
+             + docks * (p.target_timeout + p.bdock.dock_timeout + p.settle_seconds)
+             + seams * p.seam_timeout
+             + turns * (p.switch_timeout + p.backoff_seconds + p.coast_seconds)
+             + holds * p.steady_timeout)
+    if p.phasing:
+        bound += spair_transfer_time_bound(p)
+    return bound
+
+
+def spair_transfer_time_bound(p: "SPairParams") -> float:
+    """The phasing transfer's own give-up budgets (game seconds): the separation wait,
+    burn 1's align and burn, the coast (xfer_laps + 0.5 laps of the phasing orbit, plus
+    one burn length of slack), burn 2's late limit and burn, the meet, the shift's seam
+    command and its settle. A non-finite phasing SMA reads as NaN (an unusable bound)."""
+    lap = spair_orbit_period(p.xfer_phasing_sma, p.body_mu)
+    return (p.xfer_separation_timeout + p.xfer_align_timeout + 2.0 * p.xfer_burn_timeout
+            + p.xfer_settle_seconds + (p.xfer_laps + 0.5) * lap + p.xfer_burn_timeout
+            + p.xfer_burn2_late + p.meet_timeout + p.seam_timeout + p.xfer_settle_seconds)
 
 
 @dataclass(frozen=True)
@@ -21633,6 +21762,34 @@ class SPairState:
     hold_start_angv: float = float("nan")
     hold_calm_angv: float = float("nan")
     holds_skipped: int = 0
+    # The phasing transfer (phasing only). xfer_burn: the burn SP-XF-ALIGN / SP-XF-BURN
+    # fly (1 or 2, 0 = none yet); xfer_streak: consecutive aligned frames. Per burn: the
+    # UT and semi-major axis it started at, the UT it crossed half its change, the UT it
+    # cut. Burn 1's midpoint and length, the settled phasing-orbit SMA, burn 2's
+    # scheduled start and the warp target are gate lines (MACHINE_DIFF_FIELDS).
+    xfer_burn: int = 0
+    xfer_streak: int = 0
+    xfer_burn_start_ut: float = float("nan")
+    xfer_burn_start_sma: float = float("nan")
+    xfer_burn_mid_ut: float = float("nan")
+    xfer_burn1_mid_ut: float = float("nan")
+    xfer_burn1_seconds: float = float("nan")
+    xfer_coast_sma: float = float("nan")
+    xfer_burn2_start_ut: float = float("nan")
+    xfer_warp_target_ut: float = float("nan")
+    xfer_warp_issues: int = 0
+    xfer_warp_last_issue_ut: float = float("nan")
+    xfer_warp_cancelled: bool = False
+    # SP-XF-MEET: the (ut, distance) samples, and what the fire read: the predicted
+    # closest-approach UT and distance, the tug's radius and the SMA shift asked.
+    xfer_samples: Tuple[Tuple[float, float], ...] = ()
+    xfer_meet_ut: float = float("nan")
+    xfer_meet_dmin: float = float("nan")
+    xfer_tug_radius: float = float("nan")
+    xfer_shift_dsma: float = float("nan")
+    # Evidence: both burns reached their SMA; the seam shifted the second station.
+    xfer_burned: bool = False
+    station_shifted: bool = False
 
 
 def spair_initial_state(params: SPairParams) -> SPairState:
@@ -21768,6 +21925,352 @@ def _spair_backoff_actions(p: SPairParams) -> List[Action]:
     return actions
 
 
+# --- The phasing transfer's pure orbit helpers (phasing only). Two-body, metres and
+# seconds; every one returns NaN (or None) on an input it cannot use, never raises.
+
+def spair_orbit_period(sma: float, mu: float) -> float:
+    """The period of an orbit of semi-major axis ``sma`` around a body of gravitational
+    parameter ``mu``; NaN unless both are finite and positive."""
+    if not (_is_finite(sma) and _is_finite(mu)) or sma <= 0.0 or mu <= 0.0:
+        return float("nan")
+    return 2.0 * math.pi * math.sqrt(sma ** 3 / mu)
+
+
+def spair_snapshot_sma(snapshot: TelemetrySnapshot, body_radius: float) -> float:
+    """The active vessel's semi-major axis from the apoapsis and periapsis ALTITUDES the
+    snapshot carries: body_radius + (apoapsis + periapsis) / 2. NaN unless both read
+    finite and above the surface (the snapshot's 0.0 defaults read as unread)."""
+    apo, peri = snapshot.apoapsis, snapshot.periapsis
+    if not (_is_finite(apo) and _is_finite(peri) and _is_finite(body_radius)):
+        return float("nan")
+    if apo <= 0.0 or peri <= 0.0:
+        return float("nan")
+    return body_radius + 0.5 * (apo + peri)
+
+
+def spair_orbit_radius(sma: float, ecc: float, time_to_periapsis: float,
+                       mu: float) -> float:
+    """The orbital radius now, from the semi-major axis, the eccentricity and the seconds
+    to the next periapsis: mean anomaly M = 2 pi - n * time_to_periapsis, Kepler's
+    equation for E, r = a (1 - e cos E). NaN on an unusable input (not elliptic, an
+    unread clock)."""
+    if not (_is_finite(sma) and _is_finite(ecc) and _is_finite(time_to_periapsis)
+            and _is_finite(mu)) or sma <= 0.0 or mu <= 0.0 or not (0.0 <= ecc < 1.0):
+        return float("nan")
+    n = math.sqrt(mu / sma ** 3)
+    m = (2.0 * math.pi - n * time_to_periapsis) % (2.0 * math.pi)
+    e_anom = m if ecc < 0.8 else math.pi
+    for _ in range(50):
+        step = (e_anom - ecc * math.sin(e_anom) - m) / (1.0 - ecc * math.cos(e_anom))
+        e_anom -= step
+        if abs(step) < 1e-13:
+            break
+    return sma * (1.0 - ecc * math.cos(e_anom))
+
+
+def spair_conjunction_fit(samples) -> "Optional[Tuple[float, float]]":
+    """The closest approach (ut, distance) predicted from three (ut, distance) samples:
+    for straight-line relative motion the squared distance is exactly quadratic in time,
+    d^2 = A t^2 + B t + C, so the vertex is t0 = -B / 2A and d_min^2 = C - B^2 / 4A.
+    The first, middle and last sample are fitted (times taken relative to the first).
+    None unless there are three samples at distinct UTs and the parabola opens upward."""
+    pts = [(float(t), float(d)) for t, d in (samples or ())
+           if _is_finite(t) and _is_finite(d)]
+    if len(pts) < 3:
+        return None
+    (t1, d1), (t2, d2), (t3, d3) = pts[0], pts[len(pts) // 2], pts[-1]
+    x2, x3 = t2 - t1, t3 - t1
+    if x2 <= 0.0 or x3 <= x2:
+        return None
+    y1, y2, y3 = d1 * d1, d2 * d2, d3 * d3
+    # Divided differences: y = y1 + b x + a x (x - x2) with x = t - t1.
+    s12 = (y2 - y1) / x2
+    s23 = (y3 - y2) / (x3 - x2)
+    a = (s23 - s12) / x3
+    if not a > 0.0:
+        return None
+    b = s12 - a * x2
+    x0 = -b / (2.0 * a)
+    dmin2 = y1 + b * x0 + a * x0 * x0
+    return t1 + x0, math.sqrt(max(dmin2, 0.0))
+
+
+def spair_shift_dsma(station_sma: float, tug_radius: float, separation: float,
+                     radial_offset: float) -> float:
+    """The semi-major-axis change that moves a station at ``separation`` metres radially
+    above the tug down to ``radial_offset`` metres above it. The seam's shift keeps the
+    eccentric anomaly, so the station's radius scales with its semi-major axis: the new
+    SMA is station_sma * (tug_radius + radial_offset) / (tug_radius + separation). NaN on
+    an unusable input."""
+    if not all(_is_finite(v) for v in (station_sma, tug_radius, separation, radial_offset)):
+        return float("nan")
+    if station_sma <= 0.0 or tug_radius <= 0.0 or tug_radius + separation <= 0.0:
+        return float("nan")
+    return station_sma * ((tug_radius + radial_offset) / (tug_radius + separation) - 1.0)
+
+
+def spair_burn2_schedule(burn1_mid_ut: float, burn1_seconds: float, coast_sma: float,
+                         laps: float, mu: float, align_lead: float
+                         ) -> "Tuple[float, float]":
+    """Burn 2's (start UT, warp target UT): its middle lies xfer_laps + 0.5 periods of
+    the measured phasing orbit after burn 1's middle (opposite burn 1, so the two burns'
+    changes to the orbit's shape cancel), it starts half burn 1's length before that,
+    and the coast warps to align_lead before the start. (NaN, NaN) on an unusable
+    input."""
+    lap = spair_orbit_period(coast_sma, mu)
+    if not all(_is_finite(v) for v in (burn1_mid_ut, burn1_seconds, lap, laps, align_lead)):
+        return float("nan"), float("nan")
+    start = burn1_mid_ut + (laps + 0.5) * lap - 0.5 * max(burn1_seconds, 0.0)
+    return start, start - align_lead
+
+
+# The phasing coast's rails warp, and the ramp-down a warp can still read on the first
+# frames of burn 2's align. Every other phase is a 1x proximity operation.
+SPAIR_RAILS_WARP_PHASES = frozenset((SPAIR_XF_COAST, SPAIR_XF_ALIGN))
+
+
+def spair_rails_warp_permitted(state) -> bool:
+    """station_pair_dock's per-state ``allow_rails_warp``: rails warp is permitted only in
+    the phasing transfer's coast (and burn 2's align right after it), never with phasing
+    off."""
+    params = getattr(state, "params", None)
+    if params is None or not getattr(params, "phasing", False):
+        return False
+    return getattr(state, "phase", "") in SPAIR_RAILS_WARP_PHASES
+
+
+def spair_shift_action(params: SPairParams, dsma: float) -> Action:
+    """SP-XF-MEET's seam shift: SetVesselOrbit op=shift on the second station."""
+    return Action(ACTION_PARSEK_SEAM_COMMAND, seam_verb="SetVesselOrbit",
+                  seam_args=(("pid", params.station_pid), ("op", "shift"),
+                             ("dSma", "%.1f" % dsma)),
+                  seam_tag=SPAIR_TAG_SHIFT)
+
+
+def _spair_xfer_align_actions() -> List[Action]:
+    """SP-XF-ALIGN's entry: SAS off (stock SAS fights the kRPC AutoPilot), RCS on, the
+    AutoPilot pointing the port axis prograde."""
+    return [Action(ACTION_SET_SAS, value=0.0), Action(ACTION_SET_RCS, value=1.0),
+            Action(ACTION_AP_POINT_PROGRADE)]
+
+
+def _spair_xfer_hold_actions() -> List[Action]:
+    """A burn's cut: no translation, the AutoPilot off, SAS holding."""
+    return [Action(ACTION_SET_TRANSLATION, translation=ZERO_TRANSLATION),
+            Action(ACTION_AP_DISENGAGE), Action(ACTION_SET_SAS)]
+
+
+def _spair_after_coast(state: SPairState, ut: float) -> Tuple[SPairState, List[Action]]:
+    """Leg 1's coast ends: with phasing, the transfer to the second station's orbit
+    (SP-XF-SEP); else the second station's target as before."""
+    p = state.params
+    if p.phasing and state.leg == 1 and not state.xfer_burned:
+        return (_spair_enter(state, SPAIR_XF_SEP, ut),
+                [Action(ACTION_TARGET_NEAREST_NAMED_VESSEL, text=p.first_target_name)])
+    return _spair_to_target(state, ut)
+
+
+def _spair_xfer_target_sma(state: SPairState) -> float:
+    p = state.params
+    return p.xfer_phasing_sma if state.xfer_burn == 1 else p.xfer_arrival_sma
+
+
+def _spair_xfer_decide(state: SPairState,
+                       snapshot: TelemetrySnapshot) -> Tuple[SPairState, List[Action]]:
+    """The SP-XF-* phases (phasing only); see the section comment."""
+    p = state.params
+    ut = snapshot.ut
+
+    if state.phase == SPAIR_XF_SEP:
+        d = snapshot.target_distance
+        if _is_finite(d) and d >= p.xfer_min_separation:
+            return (_spair_enter(state, SPAIR_XF_ALIGN, ut, xfer_burn=1, xfer_streak=0),
+                    _spair_xfer_align_actions())
+        if _spair_elapsed(state, snapshot) > p.xfer_separation_timeout:
+            return _spair_flake(state, (
+                "the tug never drew %.0f m clear of %r (target_distance=%s after %.0f s)"
+                % (p.xfer_min_separation, p.first_target_name, _obs_fmt(d),
+                   p.xfer_separation_timeout))), []
+        return state, []
+
+    if state.phase == SPAIR_XF_ALIGN:
+        err = snapshot.ap_error
+        aligned = _is_finite(err) and abs(err) <= p.xfer_align_error
+        streak = state.xfer_streak + 1 if aligned else 0
+        due = state.xfer_burn != 2 or (_is_finite(ut) and ut >= state.xfer_burn2_start_ut)
+        if streak >= SPAIR_STEADY_FRAMES and due:
+            sma = spair_snapshot_sma(snapshot, p.body_radius)
+            return (_spair_enter(state, SPAIR_XF_BURN, ut, xfer_streak=streak,
+                                 xfer_burn_start_ut=ut, xfer_burn_start_sma=sma,
+                                 xfer_burn_mid_ut=float("nan")),
+                    [Action(ACTION_SET_TRANSLATION,
+                            translation=(0.0, -abs(p.xfer_burn_translation), 0.0))])
+        if state.xfer_burn == 2:
+            late = _is_finite(ut) and ut > state.xfer_burn2_start_ut + p.xfer_burn2_late
+            if late:
+                return _spair_flake(state, (
+                    "burn 2 never aligned by %.1f s past its start ut=%.1f "
+                    "(ap_error=%s deg, limit %.1f)"
+                    % (p.xfer_burn2_late, state.xfer_burn2_start_ut, _obs_fmt(err),
+                       p.xfer_align_error))), []
+        elif _spair_elapsed(state, snapshot) > p.xfer_align_timeout:
+            return _spair_flake(state, (
+                "burn 1 never aligned prograde in %.0f s (ap_error=%s deg, limit %.1f)"
+                % (p.xfer_align_timeout, _obs_fmt(err), p.xfer_align_error))), []
+        return replace(state, xfer_streak=streak), []
+
+    if state.phase == SPAIR_XF_BURN:
+        target = _spair_xfer_target_sma(state)
+        sma = spair_snapshot_sma(snapshot, p.body_radius)
+        if state.xfer_burn == 1:
+            d = snapshot.target_distance
+            if _is_finite(d) and d < p.xfer_guard_distance:
+                return _spair_flake(state, (
+                    "burn 1 brought the tug within %.1f m of %r (guard %.0f m)"
+                    % (d, p.first_target_name, p.xfer_guard_distance))), []
+        if _is_finite(sma) and _is_finite(target) and sma <= target:
+            mid = state.xfer_burn_mid_ut if _is_finite(state.xfer_burn_mid_ut) else ut
+            if state.xfer_burn == 1:
+                seconds = (ut - state.xfer_burn_start_ut
+                           if _is_finite(ut) and _is_finite(state.xfer_burn_start_ut)
+                           else float("nan"))
+                return (_spair_enter(state, SPAIR_XF_COAST, ut, xfer_burn_mid_ut=mid,
+                                     xfer_burn1_mid_ut=mid, xfer_burn1_seconds=seconds),
+                        _spair_xfer_hold_actions()
+                        + [Action(ACTION_TARGET_NEAREST_NAMED_VESSEL,
+                                  text=p.second_target_name)])
+            return (_spair_enter(state, SPAIR_XF_MEET, ut, xfer_burn_mid_ut=mid,
+                                 xfer_burned=True, xfer_samples=()),
+                    _spair_xfer_hold_actions()
+                    + [Action(ACTION_TARGET_NEAREST_NAMED_VESSEL,
+                              text=p.second_target_name)])
+        if _spair_elapsed(state, snapshot) > p.xfer_burn_timeout:
+            return _spair_flake(state, (
+                "burn %d never brought the semi-major axis to %.1f m in %.0f s "
+                "(sma=%s m, started at %s m)"
+                % (state.xfer_burn, target, p.xfer_burn_timeout, _obs_fmt(sma),
+                   _obs_fmt(state.xfer_burn_start_sma)))), \
+                [Action(ACTION_SET_TRANSLATION, translation=ZERO_TRANSLATION)]
+        if (not _is_finite(state.xfer_burn_mid_ut) and _is_finite(sma)
+                and _is_finite(state.xfer_burn_start_sma) and _is_finite(target)
+                and sma <= 0.5 * (state.xfer_burn_start_sma + target)):
+            state = replace(state, xfer_burn_mid_ut=ut)
+        err = snapshot.ap_error
+        if not (_is_finite(err) and abs(err) <= p.xfer_burn_max_ap_error):
+            level = 0.0
+        elif _is_finite(sma) and _is_finite(target) and sma - target <= p.xfer_fine_band:
+            level = abs(p.xfer_fine_translation)
+        else:
+            level = abs(p.xfer_burn_translation)
+        return state, [Action(ACTION_SET_TRANSLATION, translation=(0.0, -level, 0.0))]
+
+    if state.phase == SPAIR_XF_COAST:
+        if not _is_finite(state.xfer_warp_target_ut):
+            if _spair_elapsed(state, snapshot) < p.xfer_settle_seconds:
+                return state, []
+            sma = spair_snapshot_sma(snapshot, p.body_radius)
+            start, warp_to = spair_burn2_schedule(
+                state.xfer_burn1_mid_ut, state.xfer_burn1_seconds, sma, p.xfer_laps,
+                p.body_mu, p.xfer_align_lead)
+            if not (_is_finite(start) and _is_finite(warp_to)):
+                return _spair_flake(state, (
+                    "burn 2 could not be scheduled (sma=%s m, burn 1 mid=%s ut, %s s)"
+                    % (_obs_fmt(sma), _obs_fmt(state.xfer_burn1_mid_ut),
+                       _obs_fmt(state.xfer_burn1_seconds)))), []
+            state = replace(state, xfer_coast_sma=sma, xfer_burn2_start_ut=start,
+                            xfer_warp_target_ut=warp_to)
+        target = state.xfer_warp_target_ut
+        warping = snapshot.warp_mode != WARP_NONE or _is_finite(snapshot.warping_to)
+        if _is_finite(ut) and ut >= target - SPAIR_XF_WARP_ARRIVE_TOLERANCE:
+            if warping:
+                if state.xfer_warp_cancelled:
+                    return state, []
+                return (replace(state, xfer_warp_cancelled=True),
+                        [Action(ACTION_CANCEL_WARP,
+                                text="phasing coast reached (ut=%.1f target=%.1f)"
+                                % (ut, target))])
+            return (_spair_enter(state, SPAIR_XF_ALIGN, ut, xfer_burn=2, xfer_streak=0),
+                    _spair_xfer_align_actions())
+        due = (state.xfer_warp_issues == 0
+               or (state.xfer_warp_issues < SPAIR_XF_WARP_MAX_ISSUES
+                   and _is_finite(state.xfer_warp_last_issue_ut) and _is_finite(ut)
+                   and ut - state.xfer_warp_last_issue_ut >= SPAIR_XF_WARP_REISSUE_SECONDS))
+        if not warping and due:
+            return (replace(state, xfer_warp_issues=state.xfer_warp_issues + 1,
+                            xfer_warp_last_issue_ut=ut),
+                    [Action(ACTION_WARP_TO_UT, float(target),
+                            text=("phasing coast: warp to burn 2's align ut=%.1f (burn 2 "
+                                  "at %.1f, now %.1f, issue %d)"
+                                  % (target, state.xfer_burn2_start_ut, ut,
+                                     state.xfer_warp_issues + 1)))])
+        return state, []
+
+    if state.phase == SPAIR_XF_MEET:
+        d = snapshot.target_distance
+        samples = state.xfer_samples
+        if (_is_finite(ut) and _is_finite(d)
+                and (not samples or ut > samples[-1][0])):
+            samples = (samples + ((float(ut), float(d)),))[-SPAIR_XF_FIT_SAMPLES:]
+            state = replace(state, xfer_samples=samples)
+        fit = None
+        if len(samples) >= 3 and samples[-1][0] - samples[0][0] >= SPAIR_XF_FIT_MIN_SPAN:
+            fit = spair_conjunction_fit(samples)
+        if fit is not None:
+            t0, dmin = fit
+            if ut > t0 + p.meet_late_seconds:
+                return _spair_flake(state, (
+                    "the closest approach to %r passed at ut=%.1f (%.0f m) before the "
+                    "shift fired (now %.1f)" % (p.second_target_name, t0, dmin, ut))), []
+            if ut >= t0 - p.meet_fire_lead:
+                if not (p.meet_min_separation <= dmin <= p.meet_max_separation):
+                    return _spair_flake(state, (
+                        "the closest approach to %r is %.0f m at ut=%.1f, outside "
+                        "[%.0f, %.0f] m" % (p.second_target_name, dmin, t0,
+                                            p.meet_min_separation,
+                                            p.meet_max_separation))), []
+                sma = spair_snapshot_sma(snapshot, p.body_radius)
+                r_tug = spair_orbit_radius(sma, snapshot.eccentricity,
+                                           snapshot.time_to_periapsis, p.body_mu)
+                sep = d if _is_finite(d) else dmin
+                dsma = spair_shift_dsma(p.station_sma, r_tug, sep, p.meet_radial_offset)
+                if not _is_finite(dsma):
+                    return _spair_flake(state, (
+                        "the shift could not be computed (sma=%s ecc=%s "
+                        "timeToPeriapsis=%s radius=%s distance=%s)"
+                        % (_obs_fmt(sma), _obs_fmt(snapshot.eccentricity),
+                           _obs_fmt(snapshot.time_to_periapsis), _obs_fmt(r_tug),
+                           _obs_fmt(d)))), []
+                return (_spair_enter(state, SPAIR_XF_SHIFT, ut, seam_tag=SPAIR_TAG_SHIFT,
+                                     xfer_meet_ut=t0, xfer_meet_dmin=dmin,
+                                     xfer_tug_radius=r_tug, xfer_shift_dsma=dsma),
+                        [spair_shift_action(p, dsma)])
+        if _spair_elapsed(state, snapshot) > p.meet_timeout:
+            return _spair_flake(state, (
+                "no closest approach to %r within %.0f s of burn 2 (target_distance=%s)"
+                % (p.second_target_name, p.meet_timeout, _obs_fmt(d)))), []
+        return state, []
+
+    if state.phase == SPAIR_XF_SHIFT:
+        result = _seam_result(snapshot, SPAIR_TAG_SHIFT)
+        if result in ("ERROR", "TIMEOUT"):
+            return _spair_flake(state, "seam command %s returned %s"
+                                % (SPAIR_TAG_SHIFT, result)), []
+        if result != "OK":
+            if _spair_elapsed(state, snapshot) > p.seam_timeout:
+                return _spair_flake(state, "seam command %s never answered"
+                                    % SPAIR_TAG_SHIFT), []
+            return state, []
+        return _spair_enter(state, SPAIR_XF_SETTLE, ut, seam_tag="",
+                            station_shifted=True), []
+
+    if state.phase == SPAIR_XF_SETTLE:
+        if _spair_elapsed(state, snapshot) < p.xfer_settle_seconds:
+            return state, []
+        return _spair_to_target(state, ut)
+
+    return _spair_flake(state, "unknown phase"), []
+
+
 def spair_decide(state: SPairState,
                  snapshot: TelemetrySnapshot) -> Tuple[SPairState, List[Action]]:
     """Advance the STATION-PAIR DOCK machine one frame; return (new_state, actions)."""
@@ -21890,7 +22393,7 @@ def spair_decide(state: SPairState,
             if state.steady_next == SPAIR_STEADY_THEN_BACKOFF:
                 return (_spair_enter(state, SPAIR_BACKOFF, snapshot.ut, **done),
                         _spair_backoff_actions(p))
-            return _spair_to_target(replace(state, **done), snapshot.ut)
+            return _spair_after_coast(replace(state, **done), snapshot.ut)
         if _spair_elapsed(state, snapshot) > p.steady_timeout:
             return _spair_flake(state, (
                 "the tug %r still turning at %s rad/s after %.0f s of SAS (limit %.3f "
@@ -21935,7 +22438,10 @@ def spair_decide(state: SPairState,
                                  steady_next=SPAIR_STEADY_THEN_TARGET,
                                  hold_start_angv=snapshot.angular_velocity),
                     [Action(ACTION_SET_SAS)])
-        return _spair_to_target(state, snapshot.ut)
+        return _spair_after_coast(state, snapshot.ut)
+
+    if state.phase.startswith("SP-XF-"):
+        return _spair_xfer_decide(state, snapshot)
 
     if state.phase == SPAIR_SETTLE2:
         if _spair_elapsed(state, snapshot) < p.settle_seconds:
@@ -21964,6 +22470,11 @@ def evaluate_spair_assertions(frames, params: SPairParams, phases_reached=(),
     - ``switched``      the active vessel read craft_name after the undock.
     - ``secondDocked``  leg 2's DOCK completed on a corroborated Docked read.
 
+    With phasing, also:
+
+    - ``transferBurned``  both transfer burns brought the semi-major axis to its target.
+    - ``stationShifted``  the seam shift lowering the second station answered OK.
+
     With redock_second, also:
 
     - ``secondTransferred``  (second_transfer_part set) leg 2's seam transfer answered OK.
@@ -21990,6 +22501,15 @@ def evaluate_spair_assertions(frames, params: SPairParams, phases_reached=(),
         AssertionOutcome("secondDocked", (SPAIR_SETTLE2 in phases) and second, second,
                          {"required": SPAIR_SETTLE2}),
     ]
+    if params is not None and params.phasing:
+        burned = bool(getattr(state, "xfer_burned", False))
+        shifted = bool(getattr(state, "station_shifted", False))
+        out += [
+            AssertionOutcome("transferBurned", (SPAIR_XF_MEET in phases) and burned, burned,
+                             {"required": SPAIR_XF_MEET}),
+            AssertionOutcome("stationShifted", (SPAIR_XF_SETTLE in phases) and shifted,
+                             shifted, {"required": SPAIR_XF_SETTLE}),
+        ]
     if params is not None and params.redock_second:
         if params.second_transfer_part:
             moved2 = bool(getattr(state, "second_transferred", False))
@@ -24637,6 +25157,22 @@ MACHINE_DIFF_FIELDS: Tuple[Tuple[str, str], ...] = (
     ("hold_start_angv", "holdStartAngV"),
     ("hold_calm_angv", "holdCalmAngV"),
     ("holds_skipped", "holdsSkipped"),
+    # station_pair_dock's phasing transfer (phasing only; absent elsewhere): which burn
+    # flies, burn 1's midpoint and length, the settled phasing orbit, burn 2's scheduled
+    # start and the coast's warp target, and what the meet fired on (the predicted
+    # closest approach, the tug's radius, the SMA shift asked). Each changes a few times
+    # per flight.
+    ("xfer_burn", "xferBurn"),
+    ("xfer_burn1_mid_ut", "xferBurn1MidUt"),
+    ("xfer_burn1_seconds", "xferBurn1Seconds"),
+    ("xfer_coast_sma", "xferCoastSma"),
+    ("xfer_burn2_start_ut", "xferBurn2StartUt"),
+    ("xfer_warp_target_ut", "xferWarpTargetUt"),
+    ("xfer_warp_issues", "xferWarpIssues"),
+    ("xfer_meet_ut", "xferMeetUt"),
+    ("xfer_meet_dmin", "xferMeetDmin"),
+    ("xfer_tug_radius", "xferTugRadius"),
+    ("xfer_shift_dsma", "xferShiftDSma"),
     ("transfers_done", "transfersDone"),
     ("current_transfer_started", "transferStarted"),
     ("docked_confirmed", "docked"),

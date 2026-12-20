@@ -106,7 +106,7 @@ namespace Parsek.Tests
         // floor with cycle 0 on rung 1 (both stations line up as flown), one launch per
         // start-station lap; the destination drifts 0.30 s per lap against it and leaves its
         // tolerance at cycle 15, which flies on rung 4 (timed to the destination). The unit
-        // keeps the TimingOnly approach plan and logs one ladder line.
+        // keeps the re-anchored LiveApproach plan and logs one ladder line.
         [Fact]
         public void FreshRoute_StationLadder_Rung1EveryStartLap_DriftsToRung4()
         {
@@ -136,7 +136,8 @@ namespace Parsek.Tests
             Assert.Equal(4547.63, Launch(s, 0).LaunchUT + route.RecordedDockUT - unit.SpanStartUT, 2);
 
             Assert.NotNull(unit.StationApproach);
-            Assert.Equal(StationApproachMode.TimingOnly, unit.StationApproach.Mode);
+            Assert.Equal(StationApproachMode.LiveApproach, unit.StationApproach.Mode);
+            Assert.True(unit.StationApproach.IsReanchored);
             Assert.Equal("-", MissionLoopUnitBuilder.LadderBaseSignatureToken(backing));
             AssertLine(l => l.Contains("[INFO][Mission]")
                 && l.Contains("station ladder: base=[none] pins=none firstCycle=0 firstLaunch=4385.25 spacing=165.00s"));
@@ -558,7 +559,7 @@ namespace Parsek.Tests
 
         // catches: the LSD-10 timing half reading another chain than the lane pins. Activated
         // anywhere in (2428.43, 4385.25] the fresh chain is rung 1 at 4385.25 / 6342.08 /
-        // 8298.90 (docks 4547.63 / 6504.46 / 8461.28) with the TimingOnly plan at the first B
+        // 8298.90 (docks 4547.63 / 6504.46 / 8461.28) with the re-anchored LiveApproach plan at the first B
         // dock. A save and load mid-wait (the session pins gone, the route's announced launch
         // pins) keeps cycle 1 at 6342.08. Station B moved 30 degrees ahead during the wait for
         // cycle 2 (bias +163.09 s) leaves no rung-1 launch in the lookahead: cycle 2 flies on
@@ -586,11 +587,14 @@ namespace Parsek.Tests
             Assert.Equal(6504.46, Launch(s, 1).LaunchUT + leg, 2);
             Assert.Equal(8461.28, Launch(s, 2).LaunchUT + leg, 2);
             Assert.NotNull(unit.StationApproach);
-            Assert.Equal(StationApproachMode.TimingOnly, unit.StationApproach.Mode);
+            Assert.Equal(StationApproachMode.LiveApproach, unit.StationApproach.Mode);
+            Assert.True(unit.StationApproach.IsReanchored);
             Assert.Equal(F.StationBPid, unit.StationApproach.StationPid);
             Assert.Equal(F.FirstBDockUT, unit.StationApproach.DockUT, 6);
-            AssertLine(l => l.Contains("station approach plan: mode=TimingOnly station=2710513000 ")
-                && l.Contains(" dock=633.95 ") && l.Contains(" dockBp=fea94d8cf31448db849c46a6805a4ff3 "));
+            AssertLine(l => l.Contains("station approach plan: mode=LiveApproach station=2710513000 ")
+                && l.Contains(" meeting=527.99 handOverEnd=580.97 dock=633.95 section=2 ")
+                && l.Contains(" dockBp=fea94d8cf31448db849c46a6805a4ff3 ")
+                && l.Contains(" reanchoredFrom=recording 4d13592ffc0c48978029999056e44069 via docked stack 191b0849fc54442691d5d79e13b1d535 reanchoredFrames=724"));
             AssertLine(l => l.Contains("station ladder schedule: ") && l.Contains(" T_S=1956.82s ")
                 && l.Contains(" floor=3960.00 ") && l.Contains(" firstCycle=0 firstLaunch=4385.25 firstRung=1 "));
             // Activated later, up to the first launch, the chain is the same.
@@ -708,7 +712,8 @@ namespace Parsek.Tests
             Assert.Equal((byte)4, c1.Rung);
             Assert.Equal(6180.04, c1.LaunchUT, 2);
             Assert.NotNull(unit.StationApproach);
-            Assert.Equal(StationApproachMode.TimingOnly, unit.StationApproach.Mode);
+            Assert.Equal(StationApproachMode.LiveApproach, unit.StationApproach.Mode);
+            Assert.True(unit.StationApproach.IsReanchored);
             Assert.False(RouteStationOrbitGate.TryGetHold(route, backing.Id, out _, out _, out _));
             AssertLine(l => l.Contains("station ladder schedule: ") && l.Contains(" biasD=162.9")
                 && l.Contains(" firstCycle=0 firstLaunch=4222.91 firstRung=4 "));
@@ -769,8 +774,10 @@ namespace Parsek.Tests
             Route recRoute = FreshLaneRoute(rec, 3960.0);
             GhostPlaybackLogic.LoopUnit recUnit = BuildUnit(rec, recRoute, 3960.0, out _);
             double recDock = Launch(recUnit.RelaunchSchedule, 0).LaunchUT + recRoute.RecordedDockUT - recUnit.SpanStartUT;
-            double recSkew = GhostPlaybackEngine.ResolveStationApproachFrame(recUnit, recUnit.StationApproach.CarrierIndex,
-                recDock - 0.5, Clock(recUnit, recDock - 0.5).LoopUT).SkewSeconds;
+            // The destination error is the launch's stored leftover (what a timing-only lead skew
+            // applied in full; the re-anchored plan's final stretch returns it to 0 at the dock).
+            Assert.True(recUnit.RelaunchSchedule.TryGetStationLeftoverSeconds(0, out double recSkew));
+            Assert.InRange(recSkew, -0.80, -0.70);
             Vector3d recordedOffset = LiveOrbit(rec, F.StationBPid).GetPositionAtUT(recDock - recSkew)
                 - LiveOrbit(rec, F.StationAPid).GetPositionAtUT(recDock);
             StationLaunchCommitment.ResetForTesting();
@@ -782,7 +789,8 @@ namespace Parsek.Tests
             GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 3960.0, out _);
             LoopStationApproachPlan plan = unit.StationApproach;
             Assert.NotNull(plan);
-            Assert.Equal(StationApproachMode.TimingOnly, plan.Mode);
+            Assert.Equal(StationApproachMode.LiveApproach, plan.Mode);
+            Assert.True(plan.IsReanchored);
             LadderLaunch c0 = Launch(unit.RelaunchSchedule, 0);
             Assert.Equal((byte)4, c0.Rung);
             double dockLive = c0.LaunchUT + route.RecordedDockUT - unit.SpanStartUT;
@@ -807,10 +815,12 @@ namespace Parsek.Tests
             Assert.InRange(asRecorded, 0.0, 5.0);
         }
 
-        // catches: the rung-1 docking ship drawn against live Station A while its TimingOnly
-        // clock is skewed by B's destination error (LSD-10 / LSD-8: `ghostToStation=1662.52 m`
-        // at leftover -0.75, about 0.75 s of orbital travel). On rung 1 live A is at its
-        // recorded phase at the loop clock, so the start-station lead is the frame's skew.
+        // catches: the rung-1 docking ship drawn against live Station A while its lead clock is
+        // skewed by B's destination error (LSD-10 / LSD-8: `ghostToStation=1662.52 m` at
+        // leftover -0.75, about 0.75 s of orbital travel). On rung 1 live A is at its recorded
+        // phase at the loop clock, so the start-station lead is the frame's skew. Read 1 s
+        // before the re-anchored plan's meeting, where the lead stretch holds the whole skew
+        // (the hand-over and final stretches then carry the ship onto live B).
         [Fact]
         public void LaneLsd10_Rung1_StartStationLeadIsTheApproachSkew()
         {
@@ -820,7 +830,7 @@ namespace Parsek.Tests
             LoopStationApproachPlan plan = unit.StationApproach;
             LadderLaunch c0 = Launch(unit.RelaunchSchedule, 0);
             Assert.Equal((byte)1, c0.Rung);
-            double live = c0.LaunchUT + route.RecordedDockUT - unit.SpanStartUT - 0.5;
+            double live = c0.LaunchUT + plan.MeetingUT - unit.SpanStartUT - 1.0;
             GhostPlaybackLogic.SpanLoopFrame clock = Clock(unit, live);
             Assert.True(clock.Resolved);
             LoopStationApproachFrame frame = GhostPlaybackEngine.ResolveStationApproachFrame(

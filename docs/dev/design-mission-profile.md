@@ -259,17 +259,28 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
   kerbal. A part that did anything after its placement (moved, flew, was destroyed) keeps its own
   line under the row. The part's 13 s line in the play test was the recording stopping, not the
   part ending, so its header, phase and End row said nothing the event row does not.
-- R3, a kerbal line's lone generic phase is left out. When a kerbal's line is exactly one bare
-  `EVA` phase (no sub-phase, not clipped; `MissionProfileBuilder.LoneGenericEvaPhase`), that phase
-  row would repeat the header (same start, span and body, empty result), so the phase's events hang
-  directly under the header one indent deeper. The header then stands in for that row: its hover
-  counts no phase and carries the phase hover's extras (burn, EVA and flag counts, the predicted-time
-  sentence), and it takes the phase's inferred mark and, where the line has none, its Spent / Left. `On the surface (EVA)` and `Jetpack flight` are
-  kept: they say where, which the header does not.
-
-The event row that opens a child line and the child line's header still both draw (folding the
-header into the event, rule R2 of the same report, was not approved: it would change the worked
-example of Appendix A.3).
+- R3, a kerbal line's lone phase is left out. When a kerbal's line is exactly one `EVA` or
+  `On the surface (EVA)` phase (no sub-phase, not clipped; `MissionProfileBuilder.LoneGenericEvaPhase`;
+  the surface phase since R4, Steam rewatch 2026-12-20), that phase row would repeat the header
+  (same start, span and body, empty result), so the phase's events hang directly under the header
+  one indent deeper. The header then stands in for that row: its hover counts no phase and carries
+  the phase hover's extras (burn, EVA and flag counts, the predicted-time sentence), and it takes the
+  phase's inferred mark and, where the line has none, its Spent / Left. For the surface phase the
+  header's Location names the body and its hover adds `On the surface the whole EVA.`
+  (`MissionProfileBuilder.SurfaceEvaSentence`). `Jetpack flight` is kept: its result (the height
+  reached) says what the header does not, and the analyzer only names one between two surface
+  stays, so it is never a line's only phase.
+- R4, one row per EVA (owner approval 2026-12-20, todo PROFILE-EVA-ONE-ROW). The EVA event on the
+  ship's line and the kerbal's header both read `EVA: <name>` at the same instant, so for a kerbal
+  line (and only a kerbal line) the header is drawn in the event's place and stands for both: a Line
+  row (key `line:<kerbal line>`, bold, the kerbal's line id) at the event's depth under the ship's
+  phase, with the EVA's time, the header's Location, Duration, Result, Spent and Left, and the
+  header's hover (plus the predicted sentence when the EVA event was predicted). With R3, a long
+  EVA on the surface that was three rows (event, header, `On the surface (EVA)`) is one row with its
+  flags, placed parts and board under it. Separations, undocks and breakups keep their event row
+  and the child line's header (rule R2 of the 2026-12-19 report, which folded those too, stays
+  unapproved: it would change the worked example of Appendix A.3). The build log counts the folds
+  as `evaFolded=N`.
 
 ### 3.1 Phase kinds
 
@@ -1445,8 +1456,10 @@ R1) is the kerbal's row, so its jump watches the kerbal, never the part; when th
 the part itself (`[` / `]` can land on it while it is flying), its line draws no row, so the current
 mark falls back to that Part placed row (`MissionProfileRow.FoldedLineId`, read by
 `RewatchJumpRows.FindCurrentRowKey`); a kerbal line whose lone
-`EVA` phase row is left out (R3) marks its header as the current row until one of its events has
-passed. At the Space Center, in a normal flight
+`EVA` or `On the surface (EVA)` phase row is left out (R3) marks its header as the current row
+until one of its events has passed. Since R4 the EVA moment is the kerbal's folded header row: its
+jump watches the kerbal (as the header's always did), and while the camera watches the ship the
+mark stays on the ship's phase, since the ship's line no longer has an EVA event row. At the Space Center, in a normal flight
 or watch, and in a rewatch of another mission the window is exactly as sections 2 to 6 describe.
 The rules are pure (`Missions/RewatchJumpRows.cs`), the press goes to the rewatch session through
 `RewatchHooks` and runs from its next Update; the warp itself is `docs/dev/design-mission-rewatch.md`
@@ -1580,7 +1593,7 @@ section 10): every flight flown after it ships carries real figures.
 - `[Profile]` Verbose, one summary per build: `lines=N phases=N events=N burns=N dvEstimated=a/b
   inferred=N orbitUnknown=N unclassified=N reflown=N clippedByInclude=N` (batch counters), and since
   4.8.6 the maneuver and measured-orbit counts (10.3, 10.4), `mergedPiecesLeft=N` (section 5), and
-  `quietParts=N lonePhasesDropped=N` (section 3, R1 and R3).
+  `quietParts=N lonePhasesDropped=N evaFolded=N` (section 3, R1, R3 and R4).
 - `[Profile]` Verbose per merged piece a line leaves to the run that reached it first (section 5):
   `Profile line stops at a merge: line= owner= piece= origin= pieceStart= rowEnd=`.
 - `[Profile]` Verbose per line (bounded by the line count, under 20 in practice): line id, pieces,
@@ -1961,8 +1974,10 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   partner absorbed case), per-interval include clipping, debris dropped, cross-tree partner named.
 - EVA lines: short EVA collapse, EVA in space, surface EVA, jetpack hop, part placed; R1 (a quiet
   placed part is one row on the kerbal's line, a part that moved or was destroyed keeps its line)
-  and R3 (a space EVA's lone `EVA` phase row left out, `On the surface (EVA)` kept), and the fixture
-  sweep's check that neither rule leaves a row behind.
+  and R3 (a kerbal line's lone `EVA` or `On the surface (EVA)` phase row left out, a line with a
+  jetpack hop keeping its phases), R4 (the EVA event folded into the kerbal's header: one
+  `EVA: <name>` row, a Line row the rewatch jumps and marks on), and the fixture sweep's checks that
+  no rule leaves a row behind and that no row repeats its parent at the same instant.
 - Builder: row order and depth, collapse keys stable across a rebuild, location never equal to the
   label, hover sentences, empty state, title.
 - Log assertions on the summary, the per-line line and the rate-limited unclassified line.

@@ -603,8 +603,9 @@ fold (another vessel's dock lies between; the fold rule reads the windows before
 
 Later: D6, as a decision. The trace exists: `RouteAnalysisEngineTests.RepeatedDocks.cs`
 `RD_RoleFlippedRedock_StaysASecondStop` pins that a re-dock flown from the station half is eligible
-and becomes a second stop whose endpoint is the transport ship's own pid. Open: is a stop at the
-transport ship itself correct, or should the flipped window map into its visit by part set?
+and becomes a second stop whose endpoint is the transport ship's own pid. RULED 2026-12-20 14:57Z (owner card "Same station stop"): the
+flipped window maps into its station's visit by part set (a stop at the transport ship itself is
+wrong); to build, plan `plan-routes-1-0-6.md` T6.6.
 
 Coordination: the instant-docks step 1a reader lives on an unmerged branch
 (`claude/project-thread-y3qgsm`); whoever resumes it reads visits, not windows, as stays. The warp

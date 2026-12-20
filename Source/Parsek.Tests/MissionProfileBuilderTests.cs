@@ -526,9 +526,10 @@ namespace Parsek.Tests
             Assert.DoesNotContain(shortEva.Rows, r => r.Kind == MissionProfileRowKind.Line && r.Element.StartsWith("EVA:", StringComparison.Ordinal));
             Assert.True(MissionProfileLineBuilder.All(shortEva.Lines).Single(l => l.IsPerson).CollapsedToEvent);
 
+            // Rule R4: a long EVA is ONE row, the kerbal's header in the EVA event's place.
             MissionProfile longEva = Build(Shape(400));
-            Assert.Contains(longEva.Rows, r => r.Kind == MissionProfileRowKind.Line && r.Element == "EVA: Jebediah Kerman");
-            Assert.Contains(longEva.Rows, r => r.Element == "EVA: Jebediah Kerman");
+            MissionProfileRow evaRow = Assert.Single(longEva.Rows, r => r.Element == "EVA: Jebediah Kerman");
+            Assert.Equal(MissionProfileRowKind.Line, evaRow.Kind);
         }
 
         // catches: a ground part an EVA kerbal placed read as the kerbal's continuation (it is
@@ -627,7 +628,7 @@ namespace Parsek.Tests
             Assert.DoesNotContain(p.Rows, r => r.LineId == "panel" || r.LineId == "panel2");
             Assert.DoesNotContain(p.Rows, r => r.ParentKey != null && placed.Any(pr => pr.Key == r.ParentKey));
             Assert.Contains(logLines, l => l.Contains("[Profile]") && l.Contains("Profile build:")
-                && l.Contains("quietParts=2") && l.Contains("lonePhasesDropped=0"));
+                && l.Contains("quietParts=2") && l.Contains("lonePhasesDropped=1") && l.Contains("evaFolded=1"));
         }
 
         // catches: a rewatch whose `[` / `]` lands on a quiet placed part marking no row while
@@ -723,7 +724,12 @@ namespace Parsek.Tests
             // inferred mark carried.
             Assert.DoesNotContain(" phase", header.Hover);
             Assert.True(header.IsInferred, header.Hover);
-            Assert.Contains(logLines, l => l.Contains("Profile build:") && l.Contains("lonePhasesDropped=1"));
+            // Rule R4: the EVA event is folded into the header, so one row reads the EVA.
+            Assert.DoesNotContain(p.Rows, r => r.EventKind == ProfileEventKind.Eva);
+            Assert.Single(p.Rows, r => r.Element.StartsWith("EVA: Jebediah Kerman", StringComparison.Ordinal));
+            Assert.DoesNotContain(MissionProfileBuilder.SurfaceEvaSentence, header.Hover);
+            Assert.Contains(logLines, l => l.Contains("Profile build:") && l.Contains("lonePhasesDropped=1")
+                && l.Contains("evaFolded=1"));
         }
 
         // catches: a header standing in for a dropped phase row losing that phase hover's
@@ -748,18 +754,82 @@ namespace Parsek.Tests
             Assert.Equal("x.", sb.ToString());
         }
 
-        // catches: R3 dropping a kerbal phase that says where he was (On the surface (EVA)).
+        // catches (rule R4, Steam rewatch 2026-12-20, todo PROFILE-EVA-ONE-ROW): a surface EVA
+        // drawn as three rows at one instant (the EVA event on the ship's line, the kerbal's
+        // header with the same text, and his one `On the surface (EVA)` phase).
         [Fact]
-        public void SurfaceEva_LonePhaseKept()
+        public void SurfaceEva_OneRowPerEva()
         {
             MissionProfile p = Build(EvaShape(SegmentEnvironment.SurfaceMobile, 400));
-            MissionProfileRow header = p.Rows.Single(r => r.Kind == MissionProfileRowKind.Line && r.LineId == "jeb");
-            MissionProfileRow phase = p.Rows.Single(r => r.Kind == MissionProfileRowKind.Phase && r.LineId == "jeb");
-            Assert.Equal("On the surface (EVA)", phase.Element);
-            Assert.Equal(header.Key, phase.ParentKey);
-            Assert.Null(MissionProfileBuilder.LoneGenericEvaPhase(
+            string rows = string.Join(" // ", p.Rows.Select(MissionProfileFixtureTests.Row));
+            MissionProfileRow eva = Assert.Single(p.Rows, r => r.Element.StartsWith("EVA: Jebediah Kerman", StringComparison.Ordinal));
+            Assert.Equal(MissionProfileRowKind.Line, eva.Kind);
+            Assert.Equal(MissionProfileBuilder.LineKeyPrefix + "jeb", eva.Key);
+            Assert.Equal("jeb", eva.LineId);
+            Assert.Equal(100, eva.UT);
+            Assert.True(eva.HasCaret, rows);
+            Assert.DoesNotContain(p.Rows, r => r.Kind == MissionProfileRowKind.Phase && r.LineId == "jeb");
+            Assert.DoesNotContain(p.Rows, r => r.EventKind == ProfileEventKind.Eva);
+            // The folded row sits where the event did: under the ship's phase, one indent below it.
+            MissionProfileRow shipPhase = p.Rows.Single(r => r.Key == eva.ParentKey);
+            Assert.Equal(MissionProfileRowKind.Phase, shipPhase.Kind);
+            Assert.Equal(shipPhase.Depth + 1, eva.Depth);
+            MissionProfileRow board = p.Rows.Single(r => r.LineId == "jeb" && r.EventKind == ProfileEventKind.Board);
+            Assert.Equal(eva.Key, board.ParentKey);
+            Assert.Equal(eva.Depth + 1, board.Depth);
+            // The header says where the dropped phase row did.
+            Assert.Contains(MissionProfileBuilder.SurfaceEvaSentence, eva.Hover);
+            Assert.False(string.IsNullOrEmpty(eva.Location), rows);
+            Assert.NotNull(MissionProfileBuilder.LoneGenericEvaPhase(
                 MissionProfileLineBuilder.All(p.Lines).Single(l => l.LineId == "jeb")));
-            Assert.Contains(logLines, l => l.Contains("Profile build:") && l.Contains("lonePhasesDropped=0"));
+            Assert.Contains(logLines, l => l.Contains("Profile build:") && l.Contains("lonePhasesDropped=1")
+                && l.Contains("evaFolded=1"));
+
+            // The rewatch reads the folded row as the kerbal's moment: its jump watches him, and
+            // watching him before his first event has passed marks it.
+            Assert.True(RewatchJumpRows.IsMoment(eva));
+            Assert.Equal("jeb", RewatchJumpRows.BuildRequest(p.Rows, eva, "test").LineId);
+            Assert.Equal(eva.Key, RewatchJumpRows.FindCurrentRowKey(p.Rows, "jeb", 300));
+        }
+
+        // catches: R4 widening R3 past the phases that repeat the header: a kerbal line with more
+        // than one phase (a jetpack hop between two surface stays) keeps every phase row, and a
+        // lone Jetpack flight phase (its result says the height reached) is never dropped.
+        [Fact]
+        public void SurfaceEvaWithAHop_KeepsItsPhases_JetpackNeverDropped()
+        {
+            Recording ship = Leg(Orbiting("ship", 0, 100), 0, 100, 1);
+            Recording shipDuring = Leg(Orbiting("during", 100, 500), 100, 500, 1, TerminalState.Boarded);
+            Recording kerbal = Leg(new ProfilePiece("jeb", "Jebediah Kerman").Eva("Jebediah Kerman")
+                .Sec(SegmentEnvironment.SurfaceStationary, 100, 200)
+                .Sec(SegmentEnvironment.Approach, 200, 260, "Kerbin", 3000, 3100)
+                .Sec(SegmentEnvironment.SurfaceMobile, 260, 500), 100, 500, 9, TerminalState.Boarded);
+            kerbal.EvaCrewName = "Jebediah Kerman";
+            Recording after = Leg(Orbiting("after", 500, 900), 500, 900, 1, TerminalState.Orbiting);
+            foreach (Recording r in new[] { ship, shipDuring, after }) r.VesselName = "Ship";
+            kerbal.VesselName = "Jebediah Kerman";
+            RecordingTree t = Tree("ship", new[] { ship, shipDuring, kerbal, after }, new[]
+            {
+                BP("eva", BranchPointType.EVA, 100, new[] { "ship" }, new[] { "during", "jeb" }),
+                BP("board", BranchPointType.Board, 500, new[] { "jeb", "during" }, new[] { "after" }),
+            });
+            MissionProfile p = Build(t);
+            string rows = string.Join(" // ", p.Rows.Select(MissionProfileFixtureTests.Row));
+            MissionProfileLine jeb = MissionProfileLineBuilder.All(p.Lines).Single(l => l.LineId == "jeb");
+            Assert.True(jeb.Plan.Phases.Count > 1, rows);
+            Assert.Null(MissionProfileBuilder.LoneGenericEvaPhase(jeb));
+            Assert.Equal(jeb.Plan.Phases.Count,
+                p.Rows.Count(r => r.Kind == MissionProfileRowKind.Phase && r.LineId == "jeb" && r.Depth == p.Rows.Single(h => h.Key == MissionProfileBuilder.LineKeyPrefix + "jeb").Depth + 1));
+            // The event is still folded into the header (R4a holds for any kerbal line).
+            Assert.Single(p.Rows, r => r.Element.StartsWith("EVA: Jebediah Kerman", StringComparison.Ordinal));
+
+            var hop = new MissionProfileLine { LineId = "k", IsPerson = true, Plan = new PhasePlan() };
+            hop.Plan.Phases.Add(new ProfilePhase { Kind = ProfilePhaseKind.JetpackFlight, StartUT = 0, EndUT = 10 });
+            Assert.Null(MissionProfileBuilder.LoneGenericEvaPhase(hop));
+            hop.Plan.Phases[0].Kind = ProfilePhaseKind.EvaSurface;
+            Assert.NotNull(MissionProfileBuilder.LoneGenericEvaPhase(hop));
+            hop.IsPerson = false;
+            Assert.Null(MissionProfileBuilder.LoneGenericEvaPhase(hop));
         }
 
         private static RecordingTree EvaShape(SegmentEnvironment env, double evaSeconds)

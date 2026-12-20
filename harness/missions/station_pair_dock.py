@@ -15,6 +15,12 @@ the second station) and `stabilizeAfterUndock`: after each undock the station is
 under SAS until its spin dies, and the tug is steadied under SAS before it backs off
 and again before it targets, each hold bounded (the section comment in mlib says why).
 
+The phasing lane (PHC-0) turns on `phasingTransfer`: the second station is on the first
+station's orbit far ahead, and after the first undock the tug flies a two-burn RCS transfer
+down to a lower orbit with whole laps on rails in between, and the seam lowers the second
+station onto the tug's orbit as the tug passes under it (the section comment in mlib says
+how). That coast is the only rails warp the mission ever asks for.
+
 A THIN shell: every decision is the pure ``mlib.spair_decide`` (which delegates both
 DOCK legs to ``mlib.bdock_decide``) and ``mlib.evaluate_spair_assertions``; the connect
 / flight / seam bridge / result write are the shared ``mission_runner`` runtime.
@@ -57,10 +63,11 @@ def evaluate(frames, params: dict, state=None) -> List[mlib.AssertionOutcome]:
 
 def make_control() -> mission_runner.MissionControl:
     # MechJeb for both DOCK legs, the docking telemetry (target distance, port state,
-    # part count) and the active vessel's name (the SP-SWITCH read-back gate).
+    # part count), the active vessel's name (the SP-SWITCH read-back gate) and the
+    # periapsis clock (the phasing meet's tug radius).
     return mission_runner.KrpcMissionControl(
         use_mechjeb=True, client_name=MISSION_NAME, read_docking=True,
-        read_vessel_name=True)
+        read_vessel_name=True, read_periapsis=True)
 
 
 SPEC = mission_runner.MissionSpec(
@@ -69,8 +76,9 @@ SPEC = mission_runner.MissionSpec(
     decide=decide,
     evaluate=evaluate,
     make_control=make_control,
-    # A 1x proximity operation throughout: no warp of either kind.
-    allow_rails_warp=False,
+    # A 1x proximity operation, except the phasing coast (mlib's per-state predicate);
+    # never physics warp.
+    allow_rails_warp=mlib.spair_rails_warp_permitted,
     max_physics_warp=0.0,
     settle_frames=0,
 )

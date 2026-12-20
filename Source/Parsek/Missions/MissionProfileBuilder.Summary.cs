@@ -22,8 +22,13 @@ namespace Parsek
 
         // ------------------------------------------------------------------ hovers
 
-        // lonePhase: the line's one bare EVA phase whose row rule R3 left out (section 3); the
+        // The header of a kerbal line whose one surface phase row was left out (rule R4) says
+        // where the dropped row did.
+        internal const string SurfaceEvaSentence = "On the surface the whole EVA.";
+
+        // lonePhase: the line's one EVA phase whose row rule R3 left out (section 3); the
         // header then counts no phase row and carries that phase's hover extras.
+
         private static string LineHover(ProfileRowContext ctx, MissionProfileLine line, ProfilePhase lonePhase = null)
         {
             PhasePlan plan = line.Plan;
@@ -43,6 +48,7 @@ namespace Parsek
             if (!string.IsNullOrEmpty(aboard)) sb.Append(" Aboard: ").Append(aboard).Append('.');
             if (line.Reflown) sb.Append(' ').Append(ReflownSentence(ctx, line.ReflownUT));
             if (line.ExcludedSpans.Count > 0) sb.Append(' ').Append(ExcludedSentence);
+            if (lonePhase != null && lonePhase.Kind == ProfilePhaseKind.EvaSurface) sb.Append(' ').Append(SurfaceEvaSentence);
             if (lonePhase != null) AppendPhaseExtras(sb, lonePhase);
             return sb.ToString();
         }

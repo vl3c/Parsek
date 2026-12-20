@@ -73,8 +73,8 @@ Not released yet.
   small to be recorded. (QUICKLOAD-TRIM-DROPS-CHILDLESS-BRANCH-POINT)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
-- **The Mission Profile shows a placed ground part as one "Part placed" row,** and drops the bare
-  "EVA" row under a spacewalk's line. (PROFILE-QUIET-REPEAT-ROWS)
+- **The Mission Profile shows each EVA and each placed ground part as one row,** instead of
+  repeating the kerbal's name or the part two or three times. (PROFILE-EVA-ONE-ROW)
 - **A looped trip to Moho or Eeloo now draws its transfer ending on the planet** in every window,
   instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 - **A looped trip that ends in orbit at another planet no longer jumps where it arrives:** its
@@ -87,8 +87,8 @@ Not released yet.
   and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
 - **A looped mission that starts in orbit and docks with one station now launches on a schedule of
   that station's passes,** meeting the station where it is on every run.
-- **Some looped landings flown straight to another planet no longer jump where they arrive;**
-  those that pass a moon or park around the Sun first look as before. (REAIM-LANDING-ARRIVAL-TURN)
+- **Some looped landings flown straight to another planet no longer jump where they arrive,**
+  nor do stages they drop; a moon pass or Sun park keeps the old look. (REAIM-LANDING-ARRIVAL-TURN)
 
 ### Installing Parsek into a running career
 
@@ -134,6 +134,8 @@ Not released yet.
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 - **A supply route between orbiting stations launches when both line up as flown within 2 days,**
   else at once timed to its first stop, and pauses while that stop is moved. (ROUTES-FINISH-1-0-6)
+- **A route ship flying from one station to another now docks at the destination's port,** not
+  a few hundred metres away. (ROUTE-APPROACH-ANCHORED-TO-START-STATION)
 - **A route from the pad to a station that waits for its station to line up now shows when it looks
   again** in its Next column, instead of "No run scheduled".
 - **A looped landing route to another planet delivers when its ship lands,** no longer up to a

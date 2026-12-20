@@ -79,6 +79,12 @@ namespace Parsek
         // Never persisted.
         internal LoopTurnBackBodies loopTurnBackBodies;
         internal double loopTurnBackLiveUT;
+        // Landing-turn rider stamp (todo REAIM-LANDING-DROPPED-STAGE-TURN): the target body when
+        // this ghost is a dropped stage of a turned landing window (its orbit pieces on that body
+        // take the planet turn), null otherwise; and the frame's live UT. Written by the engine
+        // (GhostPlaybackLogic.StampLandingTurnRider) before anything positions the ghost.
+        internal string landingTurnRiderBody;
+        internal double landingTurnRiderLiveUT = double.NaN;
         internal double loopReplayOffsetSeconds;
         // The station ladder's start station of a route's docking ship (StartStationPhase):
         // stamped by GhostPlaybackEngine.UpdateUnitMemberPlayback on the station approach

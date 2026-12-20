@@ -20,8 +20,9 @@ namespace Parsek.Tests
     /// (duna-one) passes Ike on the way in (moon-pass, today's look by owner ruling), duna-park
     /// departs from a solar parking orbit, the Duna-Ike, Eve-Gilly and Jool-moon lines end on a
     /// moon or in orbit and the interbody route ends docked (not-landing), and the stock Eve
-    /// landing copy (eve3-landing-stock) leaves debris in orbit at Eve
-    /// (debris-in-orbit-at-target). The stock Duna landing copy (duna3-landing-stock) builds
+    /// landing copy (eve3-landing-stock) drops two stages at Eve that this census load leaves
+    /// unlinked (debris-unlinked; with the optimizer's loop-sync links, as the game loads it,
+    /// both stages turn with the ship, see LandingTurnTests.DroppedStage). The stock Duna landing copy (duna3-landing-stock) builds
     /// no re-aimed unit, so it is not listed.
     /// The one committed direct-path trigger unit is the interbody route's dock to its Duna
     /// depot (5-revolution parking orbit, cut): no station hold applies (review F1, the dock
@@ -61,7 +62,7 @@ namespace Parsek.Tests
             "eeloo-orbit-recorded d4ce5c45 direct trig=False T=none fence=- cad=48883484 reserved=False landingTurn=-",
             "eve-gilly-recorded 16af6b5e direct trig=False T=388587.42 fence=- cad=29374070 reserved=False landingTurn=not-landing",
             "eve-orbit-recorded 16af6b5e direct trig=False T=none fence=- cad=29374070 reserved=False landingTurn=-",
-            "eve3-landing-stock 2361705a direct trig=False T=80500 fence=- cad=14696708 reserved=False landingTurn=debris-in-orbit-at-target",
+            "eve3-landing-stock 2361705a direct trig=False T=80500 fence=- cad=14696708 reserved=False landingTurn=debris-unlinked",
             "interbody-route-recorded 54c5efe5 direct trig=False T=none fence=- cad=19653076 reserved=False landingTurn=not-landing",
             "interbody-route-recorded 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19653076 reserved=False landingTurn=not-landing",
             "jool-bop-recorded 6ec68e87 direct trig=False T=544507.43 fence=- cad=30272707 reserved=False landingTurn=not-landing",
@@ -273,7 +274,7 @@ namespace Parsek.Tests
             }
             string got = units.ToString(CultureInfo.InvariantCulture) + " units digest="
                 + digest.ToString("x16", CultureInfo.InvariantCulture);
-            Assert.Equal("127 units digest=1c1ea60c1b2dc607", got);
+            Assert.Equal("128 units digest=aa385a8e9ddec6d3", got);
         }
     }
 }
