@@ -19986,12 +19986,22 @@ class SetVesselOrbitSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string OpKey = "%s";' % hlib.SETVESSELORBIT_OP_KEY, text)
         self.assertIn('internal const string DSmaKey = "%s";' % hlib.SETVESSELORBIT_DSMA_KEY, text)
         self.assertIn('internal const string DIncKey = "%s";' % hlib.SETVESSELORBIT_DINC_KEY, text)
-        self.assertEqual(("shift", "restore"), hlib.SETVESSELORBIT_OPS)
+        self.assertIn('internal const string DDegKey = "%s";' % hlib.SETVESSELORBIT_DDEG_KEY, text)
+        self.assertEqual(("shift", "restore", "phase"), hlib.SETVESSELORBIT_OPS)
         self.assertIn('internal const string ShiftOp = "shift";', text)
         self.assertIn('internal const string RestoreOp = "restore";', text)
+        self.assertIn('internal const string PhaseOp = "phase";', text)
         self.assertEqual((hlib.SETVESSELORBIT_PID_KEY, hlib.SETVESSELORBIT_OP_KEY,
-                          hlib.SETVESSELORBIT_DSMA_KEY, hlib.SETVESSELORBIT_DINC_KEY),
+                          hlib.SETVESSELORBIT_DSMA_KEY, hlib.SETVESSELORBIT_DINC_KEY,
+                          hlib.SETVESSELORBIT_DDEG_KEY),
                          hlib.SETVESSELORBIT_ARG_KEYS)
+        self.assertIn("internal const double MaxAbsDDegDegrees = %r;"
+                      % hlib.SETVESSELORBIT_MAX_ABS_DDEG, text)
+        # op=phase parses dDeg only on its own branch, and the applier computes the phase move
+        # through ComputePhase.
+        self.assertIn("if (!TryParseDelta(rawDDeg, MaxAbsDDegDegrees, out double d)) "
+                      "return DDegArgInvalidReason;", text)
+        self.assertIn("if (d == 0.0) return PhaseArgMissingReason;", text)
         self.assertIn("internal const double MaxAbsDSmaMeters = %r;"
                       % hlib.SETVESSELORBIT_MAX_ABS_DSMA, text)
         self.assertIn("internal const double MaxAbsDIncDegrees = %r;"
@@ -20014,6 +20024,9 @@ class SetVesselOrbitSourceSyncTests(unittest.TestCase):
                       "after.Lan,", applier)
         self.assertIn("target.orbitDriver.updateFromParameters();", applier)
         self.assertIn("OrbitPhysicsManager.HoldVesselUnpack(", applier)
+        self.assertIn("TestCommandSetVesselOrbit.ComputePhase(before, orbit.getMeanAnomalyAtUT(ut), ut,",
+                      applier)
+        self.assertIn("ArgOrNull(cmd, TestCommandSetVesselOrbit.DDegKey)", applier)
         # The pack comes before the orbit set.
         self.assertLess(applier.index("target.GoOnRails();"), applier.index("orbit.SetOrbit("))
 
@@ -20033,6 +20046,22 @@ class SetVesselOrbitSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"pid": "2710512000", "op": "shift", "dInc": "-1.5"}))
         self.assertEqual([], v(0, {"pid": "${a.pid}", "op": "shift", "dSma": 20000, "dInc": 0}))
         self.assertEqual([], v(0, {"pid": "2710512000", "op": "restore"}))
+        self.assertEqual([], v(0, {"pid": "2710513000", "op": "phase", "dDeg": "30"}))
+        self.assertEqual([], v(0, {"pid": "2710513000", "op": "phase", "dDeg": -180}))
+        self.assertEqual([], v(0, {"pid": "2710513000", "op": "phase", "dDeg": "${a.deg}"}))
+        self.assertIn("setvesselorbit-phase-arg-missing", v(0, {"pid": "1", "op": "phase"})[0])
+        self.assertIn("setvesselorbit-phase-arg-missing",
+                      v(0, {"pid": "1", "op": "phase", "dDeg": "0"})[0])
+        self.assertIn("setvesselorbit-ddeg-arg-invalid",
+                      v(0, {"pid": "1", "op": "phase", "dDeg": "180.5"})[0])
+        self.assertIn("setvesselorbit-ddeg-arg-invalid",
+                      v(0, {"pid": "1", "op": "phase", "dDeg": "ahead"})[0])
+        errs = v(0, {"pid": "1", "op": "phase", "dDeg": "30", "dSma": "5"})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("silently ignored", errs[0])
+        errs = v(0, {"pid": "1", "op": "shift", "dSma": "5", "dDeg": "30"})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("silently ignored", errs[0])
         self.assertIn("setvesselorbit-pid-arg-missing", v(0, {"op": "restore"})[0])
         self.assertIn("setvesselorbit-pid-arg-invalid", v(0, {"pid": "0", "op": "restore"})[0])
         self.assertIn("setvesselorbit-pid-arg-invalid", v(0, {"pid": "A", "op": "restore"})[0])

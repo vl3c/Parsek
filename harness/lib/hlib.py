@@ -1133,7 +1133,9 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     axis and inclination shifted, shape and phase at now kept) the way stock's Set Orbit
     #     cheat sets the active vessel's, and put back on the orbit its first shift left
     #     (op=restore). OK `op= pid= vessel= body= ut= sma= inc= ecc= pe= ap= posDelta=
-    #     settleUT=`; world-mutating.
+    #     settleUT=`; world-mutating. ADDITIVE op (lock plan step 3, lane LSD-7):
+    #     op=phase dDeg=<deg> keeps the orbit and moves the vessel along it (mean anomaly at
+    #     now + dDeg; restore undoes it too).
     "SetVesselOrbit",
 )
 
@@ -6365,21 +6367,25 @@ def _menus_key_name_shape_ok(raw: str) -> bool:
 
 
 # SetVesselOrbit: mirrored from TestCommands/TestCommandSetVesselOrbit.cs
-# (SetVesselOrbitSourceSyncTests). `pid=` and `op=shift|restore` REQUIRED; op=shift reads
-# `dSma=` (metres) and `dInc=` (degrees), at least one non-zero, within the bounds below.
+# (SetVesselOrbitSourceSyncTests). `pid=` and `op=shift|restore|phase` REQUIRED; op=shift reads
+# `dSma=` (metres) and `dInc=` (degrees), at least one non-zero, within the bounds below; op=phase
+# reads `dDeg=` (degrees of mean anomaly, non-zero, within +-180).
 SETVESSELORBIT_VERB = "SetVesselOrbit"
 SETVESSELORBIT_PID_KEY = "pid"
 SETVESSELORBIT_OP_KEY = "op"
 SETVESSELORBIT_DSMA_KEY = "dSma"
 SETVESSELORBIT_DINC_KEY = "dInc"
-SETVESSELORBIT_OPS: Tuple[str, ...] = ("shift", "restore")
-SETVESSELORBIT_ARG_KEYS: Tuple[str, ...] = ("pid", "op", "dSma", "dInc")
+SETVESSELORBIT_DDEG_KEY = "dDeg"
+SETVESSELORBIT_OPS: Tuple[str, ...] = ("shift", "restore", "phase")
+SETVESSELORBIT_ARG_KEYS: Tuple[str, ...] = ("pid", "op", "dSma", "dInc", "dDeg")
 SETVESSELORBIT_ARG_KEYS_BY_OP: Dict[str, Tuple[str, ...]] = {
     "shift": ("pid", "op", "dSma", "dInc"),
     "restore": ("pid", "op"),
+    "phase": ("pid", "op", "dDeg"),
 }
 SETVESSELORBIT_MAX_ABS_DSMA = 1000000.0
 SETVESSELORBIT_MAX_ABS_DINC = 90.0
+SETVESSELORBIT_MAX_ABS_DDEG = 180.0
 SETVESSELORBIT_REASONS: Tuple[str, ...] = (
     "setvesselorbit-pid-arg-missing", "setvesselorbit-pid-arg-invalid",
     "setvesselorbit-op-arg-missing", "setvesselorbit-op-arg-invalid",
@@ -6389,7 +6395,8 @@ SETVESSELORBIT_REASONS: Tuple[str, ...] = (
     "setvesselorbit-vessel-not-orbiting", "setvesselorbit-periapsis-too-low",
     "setvesselorbit-apoapsis-past-soi", "setvesselorbit-inclination-out-of-range",
     "setvesselorbit-no-saved-orbit", "setvesselorbit-restore-body-changed",
-    "setvesselorbit-pack-failed",
+    "setvesselorbit-pack-failed", "setvesselorbit-ddeg-arg-invalid",
+    "setvesselorbit-phase-arg-missing",
 )
 
 
@@ -6408,9 +6415,9 @@ def _set_vessel_orbit_delta(raw, max_abs: float) -> Optional[float]:
 
 def validate_set_vessel_orbit_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``SetVesselOrbit`` step: ``pid=`` a positive uint (or a
-    ``${label.key}`` handle) and ``op=shift|restore`` REQUIRED; op=shift needs ``dSma=`` and / or
-    ``dInc=`` in range with one non-zero (a ``${...}`` handle is not checked); no key the op does
-    not read."""
+    ``${label.key}`` handle) and ``op=shift|restore|phase`` REQUIRED; op=shift needs ``dSma=`` and
+    / or ``dInc=`` in range with one non-zero, op=phase a non-zero ``dDeg=`` in range (a ``${...}``
+    handle is not checked); no key the op does not read."""
     errors: List[str] = []
     pid = step_args.get(SETVESSELORBIT_PID_KEY)
     if pid is None or str(pid).strip() == "":
@@ -6456,6 +6463,19 @@ def validate_set_vessel_orbit_step(index: int, step_args: Dict) -> List[str]:
                           "answers REJECTED setvesselorbit-shift-arg-missing"
                           % (index, SETVESSELORBIT_VERB, SETVESSELORBIT_DSMA_KEY,
                              SETVESSELORBIT_DINC_KEY))
+    if op == "phase":
+        raw_deg = step_args.get(SETVESSELORBIT_DDEG_KEY)
+        if not (raw_deg is not None and "${" in str(raw_deg)):
+            d_deg = _set_vessel_orbit_delta(raw_deg, SETVESSELORBIT_MAX_ABS_DDEG)
+            if d_deg is None:
+                errors.append("driver.steps[%d].args.%s: %r is not degrees within +-%g; the seam "
+                              "answers REJECTED setvesselorbit-ddeg-arg-invalid"
+                              % (index, SETVESSELORBIT_DDEG_KEY, raw_deg,
+                                 SETVESSELORBIT_MAX_ABS_DDEG))
+            elif d_deg == 0.0:
+                errors.append("driver.steps[%d].args: %s op=phase needs a non-zero %s; the seam "
+                              "answers REJECTED setvesselorbit-phase-arg-missing"
+                              % (index, SETVESSELORBIT_VERB, SETVESSELORBIT_DDEG_KEY))
     known = SETVESSELORBIT_ARG_KEYS_BY_OP[op]
     extra = sorted(str(k) for k in step_args if k not in known)
     if extra:
@@ -10483,7 +10503,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # MenusKey reads its own `op=` (press|bind|status); validate_menus_key_step checks it.
             if cmd == MENUSKEY_VERB and arg_key in MENUSKEY_ARG_KEYS:
                 continue
-            # SetVesselOrbit reads its own `op=` (shift|restore);
+            # SetVesselOrbit reads its own `op=` (shift|restore|phase);
             # validate_set_vessel_orbit_step checks it.
             if cmd == SETVESSELORBIT_VERB and arg_key in SETVESSELORBIT_ARG_KEYS:
                 continue
@@ -15498,6 +15518,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "setvesselorbit-no-saved-orbit": "driver-gate",
     "setvesselorbit-restore-body-changed": "driver-gate",
     "setvesselorbit-pack-failed": "driver-gate",
+    "setvesselorbit-ddeg-arg-invalid": "driver-arg",
+    "setvesselorbit-phase-arg-missing": "driver-arg",
     # EvaSeatBoard / EvaSeatLeave read no args, so every refusal is a live state the move
     # would not act in (the kerbal not out, no free seat in reach, nobody seated, a tourist,
     # or stock's FSM declining the board) (EvaSeatSourceSyncTests).
@@ -16411,6 +16433,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "setvesselorbit-op-arg-missing", "setvesselorbit-op-arg-invalid",
     "setvesselorbit-dsma-arg-invalid", "setvesselorbit-dinc-arg-invalid",
     "setvesselorbit-shift-arg-missing",
+    "setvesselorbit-ddeg-arg-invalid", "setvesselorbit-phase-arg-missing",
     "edit-commit-arg-invalid",
     "edit-field-arg-missing", "edit-key-arg-missing", "expand-key-arg-missing",
     "exittospacecenter-quitwithoutsaving-arg-invalid",
