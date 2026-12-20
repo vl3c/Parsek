@@ -501,12 +501,15 @@ namespace Parsek
         /// "Orbit frames"): the conic is propagated in the segment's stored element frame
         /// (<c>TwoBodyOrbit.TryCreateFromSegmentStoredFrame</c>, z = the body's polar axis) and its
         /// longitude becomes <c>inertial longitude - rotationAngle(ut)</c>
-        /// (<see cref="TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed"/>). A densified
-        /// checkpoint frame is read back by playback through the body's rotation at its own UT
-        /// (<c>GetWorldSurfacePosition</c> at that UT), so this is the only lowering that puts the
-        /// frame on its conic. A live <c>Orbit.getPositionAtUT</c> + <c>CelestialBody.GetLongitude</c>
-        /// reads the body's CURRENT rotation instead (the moment the recorder stopped), which turned
-        /// every densified frame about the spin axis by the rotation between its UT and the stop
+        /// (<see cref="TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed"/>), so a frame
+        /// raised back through the rotation of its own UT lies on its conic. Not every reader
+        /// raises it that way: the flight checkpoint positioner raises the two frames around the
+        /// playback UT with the body's CURRENT rotation (<c>GetWorldSurfacePosition</c>) and lerps
+        /// between them, and a loop copy raises with the current rotation too, so a drawn point is
+        /// off its conic by up to one sample step of body rotation (open in the todo). A live
+        /// <c>Orbit.getPositionAtUT</c> + <c>CelestialBody.GetLongitude</c> reads the body's
+        /// current rotation at the LOWERING (the moment the recorder stopped), which turned every
+        /// densified frame about the spin axis by the whole rotation between its UT and the stop
         /// (todo COAST-CHECKPOINT-FRAME-ROTATION-RECORDER). Latitude and altitude do not depend on
         /// the rotation. Altitude below sea level is clamped to 0. Pure: no Unity or KSP call.
         /// </summary>
@@ -552,7 +555,10 @@ namespace Parsek
                 if (!TryLowerCheckpointSampleToBodyFixed(
                         segment, ut, rotation, out double latitude, out double longitude, out double altitude))
                 {
-                    ParsekLog.Warn("Recorder",
+                    // Every sample of a section on that body fails the same way, so one line per
+                    // body per interval, not one per sample (the suffix counts the ones held back).
+                    ParsekLog.WarnRateLimited("Recorder",
+                        "checkpoint-densify-lowering-failed|" + (segment.bodyName ?? "(null)"),
                         string.Format(ic,
                             "OrbitalCheckpoint densify sample failed: body={0} UT={1:F1} err=stored-frame-lowering-failed rotates={2} rotationPeriod={3:R}",
                             segment.bodyName ?? "(null)",
@@ -607,6 +613,11 @@ namespace Parsek
             }
         }
 
+        // The same read as AnchorPropagator.ReadBodyRotationCore (and the Missions copy in
+        // FlightGlobalsBodyInfo.StationGeometry). Calling AnchorPropagator from here would add a
+        // new backward Recording -> Rendering pair (model -> features), which the pinned layer
+        // ratchet (scripts/arch/layer_pins.toml) refuses, and the shared home below both,
+        // Trajectory, is a headless module where a CelestialBody read is a pinned leak.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static TrajectoryMath.BoundaryFrame.BodyRotation ReadBodyRotationCore(CelestialBody body)
         {

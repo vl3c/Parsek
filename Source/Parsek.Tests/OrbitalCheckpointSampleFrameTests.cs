@@ -13,6 +13,12 @@ namespace Parsek.Tests
     /// rotation of that UT) puts it on its conic (todo COAST-CHECKPOINT-FRAME-ROTATION-RECORDER;
     /// the owner's Duna rewatch of 2026-12-19 drew a densified capture orbit 94 deg off its conic
     /// because the frames were lowered with Duna's rotation at the recorder stop).
+    /// These cells raise a frame back with the same rotation angle they lowered it with, so they
+    /// prove the lowering is the inverse of that raise at the frame's own UT, not that the frame
+    /// convention matches the game's: the cell that proves the convention against live game
+    /// samples is <c>AnchorEpsilonRebuildClockTests.FixtureBubbleBoundaries_StoredFrameKeplerAndSampleAgreeAtTheBoundaryUT</c>
+    /// (stored-frame Kepler lowered through the same <c>BoundaryFrame</c> path agrees with the
+    /// recorder's own boundary samples of the committed fixtures).
     /// </summary>
     public class OrbitalCheckpointSampleFrameTests
     {
@@ -20,7 +26,8 @@ namespace Parsek.Tests
         private const double KerbinMu = 3.5316e12;
         private const double KerbinRotationPeriod = 21549.425;
 
-        // Duna is tidally locked to Ike: its rotation period is Ike's orbital period.
+        // Ike is tidally locked to Duna, and Duna's rotation period equals Ike's orbital period
+        // (stock's config), so a Duna orbit at Ike's period is synchronous.
         private const double DunaRadius = 320000.0;
         private const double DunaMu = 3.0136321e11;
         private const double DunaRotationPeriod = 65517.859375;
@@ -137,7 +144,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TidallyLockedDuna_SynchronousOrbitStaysOnOneBodyFixedLongitude()
+        public void DunaSpinEqualsIkePeriod_SynchronousOrbitStaysOnOneBodyFixedLongitude()
         {
             // A circular equatorial orbit whose period is Duna's rotation period is Ike's: it is
             // fixed in Duna's rotating frame, so every frame of it must carry one longitude. A
@@ -163,7 +170,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TidallyLockedDuna_CaptureOrbitFramesLieOnTheirConic()
+        public void DunaSpinEqualsIkePeriod_CaptureOrbitFramesLieOnTheirConic()
         {
             // The owner's section[56]: a 17,168 s elliptic capture orbit at Duna that ends at the
             // recorder stop. Lowered with the stop's rotation, its first frame was turned
@@ -178,6 +185,36 @@ namespace Parsek.Tests
                 Assert.True(OrbitalCheckpointDensifier.TryLowerCheckpointSampleToBodyFixed(
                     seg, ut, duna, out double lat, out double lon, out double alt));
                 double miss = DistanceFromConic(seg, duna, ut, lat, lon, alt);
+                Assert.True(miss < 1.0, $"ut={ut:R} frame is {miss:F3} m off its conic");
+            }
+        }
+
+        [Fact]
+        public void TidallyLockedMun_FramesLieOnTheirConic()
+        {
+            // A tidally locked body: stock's CBUpdate overwrites its rotationPeriod with its own
+            // orbital period (decompiled 1.12.5), here the Mun's around Kerbin. The lowering needs
+            // nothing special for it; this pins that a period read that way is used as is.
+            const double munSmaAroundKerbin = 12000000.0;
+            double munOrbitalPeriod = 2.0 * Math.PI * Math.Sqrt(
+                Math.Pow(munSmaAroundKerbin, 3.0) / KerbinMu);
+            var mun = new BodyRotation
+            {
+                BodyName = "Mun",
+                Radius = 200000.0,
+                GravParameter = 6.5138398e10,
+                RotationPeriod = munOrbitalPeriod,
+                InitialRotationDeg = 230.0,
+                Rotates = true,
+            };
+            const double startUT = 2400000.0;
+            OrbitSegment seg = Segment("Mun", startUT, startUT + 9000.0, 700000.0, 0.5, 20.0, 75.0, 120.0, 2.0);
+
+            foreach (double ut in new[] { startUT, startUT + 777.0, startUT + 4500.0, startUT + 9000.0 })
+            {
+                Assert.True(OrbitalCheckpointDensifier.TryLowerCheckpointSampleToBodyFixed(
+                    seg, ut, mun, out double lat, out double lon, out double alt));
+                double miss = DistanceFromConic(seg, mun, ut, lat, lon, alt);
                 Assert.True(miss < 1.0, $"ut={ut:R} frame is {miss:F3} m off its conic");
             }
         }
