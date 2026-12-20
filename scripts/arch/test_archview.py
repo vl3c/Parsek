@@ -4216,12 +4216,14 @@ class RealTreeSmokeTests(unittest.TestCase):
         # and its context, called only from the scenario module's tree loads, join: 485.
         # The route warp catch-up's run row (RouteOrchestrator.LoopRouteRun, step 2b), which
         # the route tick builds and which holds the route and its loop unit, joins: 486.
+        # The station timing ladder (StationLadder, C3 step 2b), which builds the relaunch
+        # schedule and which MissionPeriodicity's schedule build dispatches to, joins: 487.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [486, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [487, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4467,10 +4469,12 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The route warp catch-up's run row (RouteOrchestrator.LoopRouteRun, step 2b) sits on
         # the uncut side of the first three cuts and goes with the route cut (486 -> 450,
         # 450 -> 424, 424 -> 403, 403 -> 382).
+        # The station timing ladder (StationLadder, step 2b) sits on the uncut side of the
+        # first cut and goes with the ghost playback cut (487 -> 451, 451 -> 424).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 486)
-        self.assertEqual(first["sizeAfter"], 450)
+        self.assertEqual(first["sizeBefore"], 487)
+        self.assertEqual(first["sizeAfter"], 451)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4478,7 +4482,7 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 450)
+        self.assertEqual(second["sizeBefore"], 451)
         self.assertEqual(second["sizeAfter"], 424)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])

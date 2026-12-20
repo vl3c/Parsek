@@ -22,8 +22,9 @@ cells) merged in PR #3317; step 0b (the seam verb `SetVesselOrbit`, LSD-5 re-aim
 #3319 and LSD-5 flew green (`2026-12-19_1702_LSD-5-route-start-station-moved`); step 1a (the
 destination lock and its hold, with R-4 made) and step 1b merged in PR #3323 (e08c66c21a), lane
 LSD-6's hold half green (`2026-12-20_0001_LSD-6-route-destination-lock`); the warp catch-up
-(#3336) is merged. Step 2a (rung 4 alone, Q6) is BUILT on branch `claude/route-ladder-2a`, its
-lane LSD-9 authored and never flown (section 8). The trajectory solver's W1
+(#3336) is merged. Step 2a (rung 4 alone, Q6) is merged (#3349), lane LSD-9 green
+(`2026-12-20_0155`). Step 2b part 1 (the pure ladder) is BUILT on `claude/route-ladder-2b`, part 2
+(the route wiring) owed (section 8). The trajectory solver's W1
 orbit-arrival PR this plan waited on is merged (#3315). Rev 3 records the owner's rulings of
 2026-12-19 (section 2), which replace rev 2's "timed to the destination only" with a per-run
 fallback ladder (section 4), and re-plans the build (section 8). Rev 2 (commit 664d2cde22, `git show
@@ -549,6 +550,41 @@ For 1.0.6 (rungs 1, 2, 4):
   the equal-lap skip removed reds the drift cell; the cap removed reds the boundary cell; the base
   ignored reds the 1.0.5 load and bias-change cells. The 1.0.6 plan's T5.10 (B10) lists a ladder
   route on rung 4 beside rung 1.
+  Step 2b is built in two parts. Part 1 (the pure ladder, routes untouched) BUILT 2026-12-20 on
+  branch `claude/route-ladder-2b`: `StationLadder.cs` (`StationRole` on `PhaseConstraint`, the
+  origin constraint from a matched origin reading `TryBuildOriginConstraint`, gap 1;
+  `TryApplyLadderRoles` marks the destination and appends the origin; the forced S anchor in
+  `SelectAnchorConstraintIndex`, gap 2; the strict list, destination first and a `Return` role
+  for a round trip, gap 3; no equal-lap special case, gap 4; the 2 Kd lookahead cap
+  `WaitCapSeconds`, gap 6 and R-1; the earliest rung-1 S-grid launch in `[due, due + cap]`, else
+  rung 4 at D's first grid point at or after `due`, on either grid never before the first step
+  strictly after the previous launch, so a zero spacing still steps forward) and `MissionRelaunchSchedule.Ladder.cs` (the
+  ladder mode: the `LadderLaunch` list with absolute cycles, `TryGetLadderLaunch` /
+  `...AtOrBefore` / `...After`, the base installed verbatim or as a virtual base, 4.6 item 4's
+  schedule side; the commitment kept per cycle on its rung's grid and released with every later
+  pin when it no longer fits, item 3; the valve `MaxLaunchesFromBase` 65536 counted from the base
+  and `BaseToken` for `LB:`, item 5; per-launch `Rung` / `Laps` / errors, item 6's data). Reached
+  from `TryBuildRelaunchSchedule` only when every constraint carries a role, which no production
+  caller sets yet, so every unit is byte-identical. One `Route station ladder: mission=... cycle=
+  ... due=... rung=... extraLaps=... destErr=... tol=... wait=... cap=... launchUT=... from=...`
+  Info line per resolved launch (rate-limited per mission and rung) and one Verbose
+  `station ladder schedule:` line per build. xUnit `StationLadderScheduleTests` (35 cases: every
+  pure cell of the list above but the three-station route, which is route side). Mutation
+  checks run: cap x10 reds the cap boundary and mixed chain cells; the forced anchor removed reds
+  the anchor and roles cells; the base ignored reds seven base / rebuild / long-route cells; the
+  ladder skipped for equal periods reds sixteen, the drift cell among them; the release flag
+  removed reds the released-with-the-rest cell; the due-time check disabled reds the at-or-after
+  due cell; the old ladder without the strict-increase step reds the four zero-spacing cases.
+  Part 2 (owed, the wiring): the route's sparse base keys (`ladderBaseUT` / `Cycle` / `Rung` /
+  `Laps` and the next launch for the commitment after a load) in `RouteCodec`, the load
+  reconcile, the trim copy and every reset site, with the Appendix B row; the builder calling
+  `TryApplyLadderRoles` after the origin reading and passing the base, the pins and the route tag;
+  the origin bias in `SO:` and the `LB:` token; the `Route ladder base:` Verbose write;
+  `ReconcileCursorClock` / the first-build rule for an existing route (a stamped lattice cursor
+  maps to ladder cycle numbering explicitly: the old clock's launch for cursor + 1 passed gives a
+  real base, else a virtual base at the cursor), and ROUTE-SCHEDULED-CURSOR-AFTER-STATION-MOVE if
+  it falls out; the direct dock instant with its bisection property cell; the route-side cells
+  listed above; the LSD-6 re-pin (its route is two-station, so its clock pins move).
 - Step 3 (wiring, approach, lanes): gap 9 (the plan's dock); gap 7 (pad + station pending state in
   the Next cell). Lanes: LSD-6's timing half (host in step: `rung=1`, `station approach plan:
   mode=TimingOnly station=2710513000`, a FIRED run on the window) with a phase that moves D during

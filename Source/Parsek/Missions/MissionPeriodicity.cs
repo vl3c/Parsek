@@ -40,6 +40,27 @@ namespace Parsek
     }
 
     /// <summary>
+    /// The part a locked station plays in a supply route's station ladder
+    /// (docs/dev/plans/plan-route-destination-lock.md section 4). <see cref="None"/> on every
+    /// constraint outside a ladder route, so nothing else reads it.
+    /// </summary>
+    internal enum StationRole : byte
+    {
+        /// <summary>Not a ladder station (every non-route constraint, and a route constraint
+        /// that is not part of a ladder).</summary>
+        None = 0,
+        /// <summary>The station the route docks at (the strict constraint of rung 1, the grid of
+        /// rung 4).</summary>
+        Destination = 1,
+        /// <summary>The station the route undocks from: the ladder's exact anchor (gap 1 and
+        /// 2).</summary>
+        Origin = 2,
+        /// <summary>The start station met again at a round trip's return dock (R-3): a second
+        /// strict constraint of rungs 1 and 2.</summary>
+        Return = 3,
+    }
+
+    /// <summary>
     /// One phase requirement imposed by one constraining included segment. Derived (computed
     /// each loop-unit build); never persisted. See the design doc Data Model.
     /// </summary>
@@ -92,6 +113,10 @@ namespace Parsek
         /// <see cref="StationLocked"/>.</summary>
         public double StationToleranceSeconds;
 
+        /// <summary>The station's part in a supply route's station ladder (lock plan gap 1):
+        /// <see cref="StationRole.None"/> everywhere else, which every non-ladder rule ignores.</summary>
+        public StationRole Role;
+
         public override string ToString()
         {
             var ic = CultureInfo.InvariantCulture;
@@ -100,7 +125,8 @@ namespace Parsek
                        $"P={PeriodSeconds.ToString("R", ic)} off={PhaseOffsetSeconds.ToString("R", ic)}" +
                        (StationLocked
                            ? $" bias={LivePhaseBiasSeconds.ToString("R", ic)} tol={StationToleranceSeconds.ToString("R", ic)}"
-                           : "");
+                           : "") +
+                       (Role != StationRole.None ? " role=" + Role.ToString() : "");
             string rel = Kind == ConstraintKind.Orbital
                 ? (RelativeToParent ? " cross-parent" : " same-parent")
                 : "";
@@ -1496,6 +1522,12 @@ namespace Parsek
             string launchBodyName = null,
             TransitedBodyRotationMode mode = TransitedBodyRotationMode.Tight)
         {
+            // A supply route's origin station is the exact anchor of its station ladder (lock
+            // plan gap 2), whatever the tolerances: the ship leaves the live start station at its
+            // recorded undock phase. No other mission carries the role.
+            int origin = FindOriginStationIndex(constraints);
+            if (origin >= 0)
+                return origin;
             int best = 0;
             double bestDuty = double.PositiveInfinity;
             double bestPeriod = double.PositiveInfinity;
@@ -1515,6 +1547,24 @@ namespace Parsek
                 }
             }
             return best;
+        }
+
+        /// <summary>The index of the first origin-role station (<see cref="StationRole.Origin"/>)
+        /// with a finite positive period, or -1. Pure.</summary>
+        internal static int FindOriginStationIndex(IReadOnlyList<PhaseConstraint> constraints)
+        {
+            int count = constraints?.Count ?? 0;
+            for (int i = 0; i < count; i++)
+            {
+                PhaseConstraint c = constraints[i];
+                if (c.Role != StationRole.Origin)
+                    continue;
+                double p = c.PeriodSeconds;
+                if (double.IsNaN(p) || double.IsInfinity(p) || p <= 0.0)
+                    continue;
+                return i;
+            }
+            return -1;
         }
 
         /// <summary>
@@ -1590,13 +1640,24 @@ namespace Parsek
             TransitedBodyRotationMode mode = TransitedBodyRotationMode.Tight,
             PhasingKnobInput knobInput = null,
             IReadOnlyList<StationCommittedLaunch> committedLaunches = null,
-            bool loneStation = false)
+            bool loneStation = false,
+            StationLadderBase ladderBase = default,
+            string ladderTag = null)
         {
             schedule = null;
             if (support != Support.Supported)
                 return false;
             if (double.IsNaN(ut0) || double.IsNaN(floorUT))
                 return false;
+            // The station ladder (lock plan section 4, step 2b): a supply route between two
+            // orbiting stations, the origin station exact and every other station strict. Ahead
+            // of the two-constraint guards and the equal-lap rule (gap 4): a ladder pair is
+            // scored at every launch with its real periods, never collapsed. Only a constraint
+            // set the route builder marked with station roles reaches it.
+            if (StationLadder.IsLadderConstraintSet(constraints))
+                return StationLadder.TryBuildSchedule(
+                    constraints, ut0, floorUT, out schedule, minSpacingSeconds,
+                    committedLaunches, ladderBase, ladderTag);
             // The lone station (lock plan gap 5, rung 4 and owner ruling Q6): a locked station
             // that is the mission's only constraint builds a schedule anchored on that station,
             // ahead of the two-constraint guards below, so no other input reaches this branch.
@@ -3237,6 +3298,24 @@ namespace Parsek
     {
         public double LaunchUT;
         public long ShiftRevs;
+
+        /// <summary>Station ladder only (lock plan 4.6 item 2): the launch's absolute cycle
+        /// (0 elsewhere).</summary>
+        public long Cycle;
+
+        /// <summary>Station ladder only: the rung the launch was taken on (1, 2 or 4; 0 on
+        /// every other schedule).</summary>
+        public byte Rung;
+
+        /// <summary>Station ladder only: the origin UT of the grid the launch sits on (the
+        /// start station's for rungs 1 and 2, the destination's for rung 4) when it was
+        /// resolved, so a rebuild can tell a bias change from a moved launch. Read only when
+        /// <see cref="GridOriginKnown"/> is set.</summary>
+        public double GridOriginUT;
+
+        /// <summary>Station ladder only: <see cref="GridOriginUT"/> holds the grid origin. Clear
+        /// (the default, a launch seeded from the save) allows a pin no move beyond 1 ms.</summary>
+        public bool GridOriginKnown;
     }
 
     /// <summary>
@@ -3256,7 +3335,7 @@ namespace Parsek
         public int StationIndex;
     }
 
-    internal sealed class MissionRelaunchSchedule
+    internal sealed partial class MissionRelaunchSchedule
     {
         // Eagerly probe this many launches at construction to determine MinIntervalSeconds (the
         // builder's overlap-REJECT estimate). A bounded prefix; the rest is generated lazily. This
@@ -3342,7 +3421,7 @@ namespace Parsek
         internal double FirstLaunchUT { get; private set; }
 
         /// <summary>True when the schedule carries a locked station (step 3).</summary>
-        internal bool IsStationLocked => stationLock != null;
+        internal bool IsStationLocked => stationLock != null || ladder != null;
 
         /// <summary>True when the locked station is the schedule's only constraint and its
         /// anchor (<see cref="MissionPeriodicity.TryBuildLoneStationSchedule"/>): every launch
@@ -3912,6 +3991,8 @@ namespace Parsek
         internal bool TryGetStationLeftoverSeconds(long cycleIndex, out double leftoverSeconds)
         {
             leftoverSeconds = double.NaN;
+            if (ladder != null)
+                return LadderTryGetLeftover(cycleIndex, out leftoverSeconds);
             if (loneGrid && cycleIndex >= stationLeftovers.Count && launches.Count > 0
                 && cycleIndex <= MaxLoneLaunchIndex)
             {
@@ -4077,6 +4158,8 @@ namespace Parsek
         {
             launchUT = double.NaN;
             cycleIndex = 0;
+            if (ladder != null)
+                return LadderTryResolveActive(currentUT, out launchUT, out cycleIndex);
             if (stationLock != null && double.IsNaN(FirstLaunchUT) && !double.IsNaN(currentUT))
                 TryResolveFirstLaunchStrict(currentUT);
             if (double.IsNaN(FirstLaunchUT) || double.IsNaN(currentUT) || currentUT < FirstLaunchUT)
@@ -4114,6 +4197,8 @@ namespace Parsek
         internal bool TryGetLaunchUT(long cycleIndex, out double launchUT)
         {
             launchUT = double.NaN;
+            if (ladder != null)
+                return LadderTryGetLaunchUT(cycleIndex, out launchUT);
             if (loneGrid && cycleIndex >= launches.Count && launches.Count > 0)
             {
                 if (cycleIndex > MaxLoneLaunchIndex)
@@ -4138,6 +4223,8 @@ namespace Parsek
         /// </summary>
         internal double NextLaunchAfter(double currentUT)
         {
+            if (ladder != null)
+                return LadderNextLaunchAfter(currentUT);
             if (stationLock != null && double.IsNaN(FirstLaunchUT) && !double.IsNaN(currentUT))
                 TryResolveFirstLaunchStrict(currentUT);
             if (double.IsNaN(FirstLaunchUT))
