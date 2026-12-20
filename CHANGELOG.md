@@ -28,6 +28,8 @@ Not released yet.
   markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
 - **Fewer hitches when time warp starts with far-away ghosts in orbit:** their models are no
   longer rebuilt on every warp. (FAR-GHOST-REBUILT-ON-EACH-WARP)
+- **Ghosts coasting on rails no longer jump to the end of their coast,** which also moved the
+  watch camera and made planets look out of place. (COAST-CHECKPOINT-SINGLE-FRAME-HOLD)
 - **Long orbits you record now keep their true place around a spinning planet** when replayed,
   instead of being turned around it. (COAST-CHECKPOINT-FRAME-ROTATION-RECORDER)
 
