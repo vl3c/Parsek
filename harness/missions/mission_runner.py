@@ -2686,6 +2686,14 @@ class KrpcMissionControl(MissionControl):
             except Exception as exc:
                 _stdout_sink(mlib.format_mission_log_line(
                     "Warn", "Dock", "remove_nodes at DOCK entry failed: %s" % (exc,)))
+        elif kind == mlib.ACTION_SET_SAS and action.value is not None \
+                and float(action.value) == 0.0:
+            # SAS OFF (station_pair_dock's phasing burns, before the kRPC AutoPilot).
+            try:
+                control.sas = False
+            except Exception as exc:
+                _stdout_sink(mlib.format_mission_log_line(
+                    "Warn", "Attitude", "set sas=False failed: %s" % (exc,)))
         elif kind == mlib.ACTION_SET_SAS:
             # Flight-10 tumble fix: hold attitude after a stage separation / before
             # the docking AP takes over. control.sas is the primary; sas_mode is a

@@ -61,6 +61,13 @@ namespace Parsek
                     long parentCycle;
                     bool parentPaused;
                     bool debrisFallEnded = false;
+                    // The landing-turn rider body of this frame (todo
+                    // REAIM-LANDING-DROPPED-STAGE-TURN): set below on the single span-clock
+                    // instance only. The overlap path draws its copies untouched: a landing-turn
+                    // unit has room for a whole extra target day, so it never overlaps itself, and
+                    // its arrival hold makes its cycles non-uniform, so no fall copy is drawn per
+                    // launch (LandingTurnTests.DroppedStage.cs pins both).
+                    string landingRiderBody = null;
 
                     // Edge 9: when the loop-sync parent is itself a Mission loop unit member, its timing
                     // is governed by the unit's SHARED span clock, not its own per-recording loop
@@ -246,6 +253,21 @@ namespace Parsek
                             state = null;
                             ghostActive = false;
                         }
+                        landingRiderBody = GhostPlaybackLogic.ResolveLandingTurnRiderBody(
+                            parentUnit.ArrivalTurnSource, traj.RecordingId, parentCycle);
+                        if (parentUnit.ArrivalTurnSource != null
+                            && parentUnit.ArrivalTurnSource.IsTurnedRider(traj.RecordingId))
+                            ParsekLog.VerboseOnChange(
+                                "Engine",
+                                "landing-turn-rider-" + i.ToString(CultureInfo.InvariantCulture),
+                                parentCycle.ToString(CultureInfo.InvariantCulture) + "|" + (landingRiderBody ?? "-"),
+                                "landing-turn rider #" + i.ToString(CultureInfo.InvariantCulture)
+                                    + " rec=" + (traj.RecordingId ?? "?")
+                                    + " parent #" + parentIdx.ToString(CultureInfo.InvariantCulture)
+                                    + " window=" + parentCycle.ToString(CultureInfo.InvariantCulture)
+                                    + (landingRiderBody != null
+                                        ? " turned with the ship on " + landingRiderBody
+                                        : " window not turned: drawn as recorded"));
                         ParsekLog.VerboseOnChange(
                             "Engine",
                             "loop-sync-debris-unit-" + i.ToString(CultureInfo.InvariantCulture),
@@ -298,13 +320,23 @@ namespace Parsek
                         // Override UT for positioning — use parent's loop clock
                         var syncCtx = ctx;
                         syncCtx.currentUT = parentLoopUT;
-                        if (RenderInRangeGhost(i, traj, f, syncCtx, suppressVisualFx,
-                                hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
-                                allowEarlyDestroyedDebrisCompletion: false,
-                                ref state, ref ghostActive))
+                        // A turned rider is stamped before anything places it or measures its
+                        // distance, the state created inside the render included (review C3).
+                        SetLandingRiderScope(state, landingRiderBody, ctx.currentUT);
+                        try
                         {
-                            if (state != null)
-                                state.loopCycleIndex = parentCycle;
+                            if (RenderInRangeGhost(i, traj, f, syncCtx, suppressVisualFx,
+                                    hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
+                                    allowEarlyDestroyedDebrisCompletion: false,
+                                    ref state, ref ghostActive))
+                            {
+                                if (state != null)
+                                    state.loopCycleIndex = parentCycle;
+                            }
+                        }
+                        finally
+                        {
+                            landingRiderScopeBody = null;
                         }
                     }
                     else if (debrisFallEnded && state != null && state.loopCycleIndex >= 0)

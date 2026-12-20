@@ -20,7 +20,7 @@ Rev 4 (2026-12-19), after the Fable review of rev 3 (SOUND WITH CHANGES; project
 Status 2026-12-20: Q1 is RULED (owner card 2026-12-20 14:43Z, "Wait docked at B", section 2),
 and the owner put every remaining step of this plan in 1.0.6, steps 6 and 7 included (2026-12-20
 14:45Z: "these all look like things we can work during the next few days and integrate in this
-version"). Step 4's fixture T5.0f is PR #3359 (PHC-0 flown green, fixture not yet committed). The
+version"). Step 4's fixture T5.0f is merged (PR #3359, PHC-0 green, fixture `station-phasing-recorded`). The
 order of the remaining steps, beside the other 1.0.6 route, loop and solver work, is
 `docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md`.
 
@@ -664,6 +664,14 @@ For 1.0.6 (rungs 1, 2, 4):
 - T5.0f (record before step 4 starts; needs a PC turn, can run beside 2b): two stations on
   different orbits with a recorded whole-lap phasing coast between them (an RDK-0-style record
   lane, harvested at once). Step 4 does not start without it, or step 4 has no lane in 1.0.6.
+  Authored 2026-12-20 as `PHC-0-station-phasing-coast-record` on `station-pair-lko`: Station B is
+  phased 0.2620 rad ahead of A by seam orbit shifts before the recording; the tug docks with A,
+  burns down to SMA 692245.83, coasts 2.5 laps on rails (wholeRevs 2), burns down to 684745.83,
+  and B is shifted to 150 m above it at the meet, so B ends on its own lower orbit (lap about
+  1895 s against A's 1957 s); dock with B, 75 Ore delivered. FLOWN GREEN
+  2026-12-20 (`2026-12-20_1335`, attempt 1) and harvested into `station-phasing-recorded`: the
+  coast is one on-rails orbit segment of 4721.26 s at SMA 692185.95 (2.45 laps, wholeRevs 2), A
+  on SMA 699745.83 and B on 684611.9, one committed unsealed tree of seven recordings.
 - Step 4 (rung 2 on recorded whole-lap coasts): gap 8; the A to B to A return constraint (5.4).
   xUnit: the knob engages with S as anchor; extra laps chosen inside the cap; negative n (fewer
   laps than recorded, at least one kept); the earlier of a rung-1 and a rung-2 launch taken, and
@@ -706,7 +714,7 @@ build; the Mission fields are runtime only. Step 7's per-run charge is the next 
 | LSD-10 (LSD-6's timing half + B6) | 3 | same | rung 1, approach plan on B's dock, cargo at the visible dock; D moved mid-wait; load mid-wait | green `2026-12-20_1047` |
 | LSD-7 | 3 | same | out of step: rung 4, no hold | green `2026-12-20_1124` |
 | LSD-8 | 3 | `bdock-redock-transfer-recorded` (`station-pair-lko` has no route flight) | warp across three runs = one jump of three start laps: same cycles, rungs, cargo | green `2026-12-20_1035` |
-| rung 2 lane | 4, 5 | new fixture (T5.0f, PR #3359: PHC-0 flown green, fixture to commit) | free laps on a different-orbit pair | fixture owed |
+| rung 2 lane | 4, 5 | new fixture (T5.0f `station-phasing-recorded`, from lane PHC-0) | free laps on a different-orbit pair | fixture committed (PHC-0 `2026-12-20_1335`), lane not written |
 | three-station lane | 6 | T5.0b fixture | per-leg ladder, docked wait at B | in 1.0.6 (owner 2026-12-20), not started |
 
 ## 10. Risks and unverified points

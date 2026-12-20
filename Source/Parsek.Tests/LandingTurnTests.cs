@@ -29,7 +29,7 @@ namespace Parsek.Tests
     /// the cached angle, on windows 0 to 20.</para>
     /// </summary>
     [Collection("Sequential")]
-    public class LandingTurnTests : IDisposable
+    public partial class LandingTurnTests : IDisposable
     {
         private const int LastWindow = 20;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
@@ -359,13 +359,29 @@ namespace Parsek.Tests
             members.Add(other);
             Assert.Equal(OrbitArrivalTurn.ReasonMemberAtTarget, Decide(Inputs(l, members)));
 
+            // Decision D2 (todo REAIM-LANDING-DROPPED-STAGE-TURN, owner ruling 2026-12-20): a stage
+            // left in orbit at the target while the ship lands is turned with the ship when the
+            // engine draws it on this unit's clock (its loop-sync parent is a member). It used to
+            // decline the landing (debris-in-orbit-at-target).
             Line d = EligibleLine();
-            var stage = new Recording { RecordingId = "stage" };
+            var stage = new Recording { RecordingId = "stage", LoopSyncParentIdx = 0 };
             stage.OrbitSegments.Add(Seg("Duna", 1100.0, 1900.0));
             stage.TerminalStateValue = TerminalState.Orbiting;
             stage.TerminalOrbitBody = "Duna";
-            Assert.Equal(OrbitArrivalTurn.ReasonDebrisInOrbitAtTarget,
-                Decide(Inputs(d, riders: new List<Recording> { stage })));
+            var linked = Inputs(d, riders: new List<Recording> { stage });
+            linked.MemberIndices = new[] { 0, 1, 2 };
+            var outcome = new OrbitArrivalTurn.LandingRiderOutcome();
+            Assert.Null(OrbitArrivalTurn.DecideLandingEligibility(linked, outcome));
+            Assert.Equal(new[] { "stage" }, outcome.TurnedRiderIds.ToArray());
+            Assert.Null(outcome.DeclinedRiderId);
+
+            // The same stage on no clock of this unit cannot be turned: today's look, named.
+            var unlinked = Inputs(EligibleLine(), riders: new List<Recording> { stage });
+            var unlinkedOutcome = new OrbitArrivalTurn.LandingRiderOutcome();
+            Assert.Equal(OrbitArrivalTurn.ReasonDebrisUnlinked,
+                OrbitArrivalTurn.DecideLandingEligibility(unlinked, unlinkedOutcome));
+            Assert.Equal("stage", unlinkedOutcome.DeclinedRiderId);
+            Assert.Empty(unlinkedOutcome.TurnedRiderIds);
         }
 
         // ---- a transfer member that itself comes down on a predicted ground tail (todo
@@ -619,10 +635,11 @@ namespace Parsek.Tests
         // the turned arrival conics the flight and the map draw (the recorded heliocentric leg
         // stands in for the window's transfer conic, which no landing cell reads).
         private static Fixture Load(string fixture, int parkRevs,
-            Func<long, double> psiOverride = null, bool assemble = false)
+            Func<long, double> psiOverride = null, bool assemble = false,
+            Action<List<Recording>, int, DescentTriggerDirectPathHazardTests.Shape> afterArrival = null)
         {
             var f = new Fixture { Shape = DescentTriggerDirectPathHazardTests.Build(fixture, parkRevs,
-                DescentTriggerDirectPathHazardTests.Ending.Landing) };
+                DescentTriggerDirectPathHazardTests.Ending.Landing, afterArrival: afterArrival) };
             f.Unit = f.Shape.U.Unit;
             f.Tm = f.Shape.U.Committed[f.Shape.U.TransferMemberIndex];
             f.T = f.Shape.AlignPeriod;

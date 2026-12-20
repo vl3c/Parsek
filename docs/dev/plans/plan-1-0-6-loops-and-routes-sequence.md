@@ -47,9 +47,9 @@ Lambert" ruling still holds.
 
 | Work | Where | Next |
 |---|---|---|
-| Dropped stages turn with a looped landing ship (W1 riders) | PR #3358 | lane W1E-eve3-landing-loop flew PARSEK-FAIL (anomaly) on 2026-12-20 and is to be read and filed; the seven stock-minimal lanes passed on an older head and are re-flown on the final head |
-| Fixture T5.0f, two stations with a whole-lap phasing coast | PR #3359 | lane PHC-0 flew green; the harvested fixture is to be committed, then review and merge |
-| Close `SPLIT-RULE-MUTATIONS-UNCAUGHT` (docs only) | PR #3361 | merge |
+| Dropped stages turn with a looped landing ship (W1 riders) | MERGED, PR #3358 | the PARSEK-FAIL (anomaly) of lane W1E-eve3-landing-loop flown 2026-12-20 on an earlier head is still to be read and filed if it is real |
+| Fixture T5.0f, two stations with a whole-lap phasing coast | MERGED, PR #3359 (fixture `station-phasing-recorded`) | the direct-hop flight for T2.5 is still owed |
+| Close `SPLIT-RULE-MUTATIONS-UNCAUGHT` (docs only) | MERGED, PR #3361 | nothing |
 | A two-station route's ghost docks a few hundred metres off the destination port | todo `ROUTE-APPROACH-ANCHORED-TO-START-STATION` | its own thread; fix and lane |
 | A faithful looped Eve mission's map icons jump after a short time jump | todo `V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP` | its own thread; lane V8F red on main since #3298 |
 | The Mission Profile shows three rows for one EVA on the surface | todo `PROFILE-EVA-ONE-ROW` | its own thread (outside routes and loops) |
@@ -64,7 +64,7 @@ a refinery's input charged (#3331); the forward jump no longer turns orbits (#33
 
 | Step | Tasks | What the player gets | Waits on |
 |---|---|---|---|
-| R1 | T5.0f (PR #3359) | the fixture rung 2 is built on | nothing |
+| R1 | T5.0f (PR #3359, merged 2026-12-20; the direct-hop flight still owed) | the fixture rung 2 is built on | nothing |
 | R2 | `ROUTE-APPROACH-ANCHORED-TO-START-STATION` | the route ship docks at the destination's port, not beside it | nothing (in flight) |
 | R3 | T2.4, lock step 4 | rung 2: a route waits extra whole laps of a coast it already flew, so two stations line up sooner | R1 |
 | R4 | T2.5, lock step 5 | rung 2 on a direct transfer under one lap | R3 |
@@ -94,7 +94,7 @@ landings (#3357).
 
 | Step | Work | What the player gets | Waits on |
 |---|---|---|---|
-| S1 | PR #3358, W1 riders | dropped stages turn with the landing ship | its flights (section 3) |
+| S1 | PR #3358, W1 riders, MERGED 2026-12-20 | dropped stages turn with the landing ship | read the W1E-eve3 result (section 3) |
 | S2 | W1 landings, the rest of the W1 landing build plan (outside the repo, PC handoff `w1-reaim-landings`): lanes V3L / V3LD on the stock copies, step D (a later-piece turn, built off), step E2, the arrival hold on the parking path (none today), step F; the S4 site-align offset into the RC-DESCENT reading; a controlled child's turn | every looped landing lands on its recorded spot with no jump | S1 |
 | S3 | W1 departure restitch, mirroring the arrival restitch (not designed yet) | the escape leaves the launch planet in the new transfer's direction | S2 |
 | S4 | `FLYBY-SEAM-CENSUS-MISSES-JUMPS`, the census part | the map seam census flags every jump, so lanes can trust it | nothing |
