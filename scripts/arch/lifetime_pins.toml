@@ -477,6 +477,8 @@ keys = [
     "Parsek.SupersedeCommit::worldActionSafetyCacheSupersedeVersion",
     "Parsek.SupersedeCommit::worldActionSafetyCacheTombstoneVersion",
     "Parsek.TimeJumpManager::<LastClockSetFrame>k__BackingField",
+    "Parsek.TimeJumpManager::<LastClockSetPreJumpUT>k__BackingField",
+    "Parsek.TimeJumpManager::<LastClockSetUT>k__BackingField",
     "Parsek.TimeJumpManager::isTimeJumpLaunchAutoRecordInProgress",
     "Parsek.TimeJumpManager::pendingPlacement",
     "Parsek.TimeJumpManager::readyEndCache",

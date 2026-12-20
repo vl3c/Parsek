@@ -896,6 +896,77 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The clock just before the last time jump set it, and the clock the jump left; production
+        /// reads <see cref="TimeJumpManager.LastClockSetPreJumpUT"/> /
+        /// <see cref="TimeJumpManager.LastClockSetUT"/>, xUnit overrides via
+        /// <see cref="TimeJumpClocksOverrideForTesting"/> (pre, post).
+        /// </summary>
+        internal static System.Func<(double pre, double post)> TimeJumpClocksOverrideForTesting;
+
+        internal static void LastTimeJumpClocks(out double preJumpUT, out double postJumpUT)
+        {
+            var ovr = TimeJumpClocksOverrideForTesting;
+            if (ovr != null)
+            {
+                var clocks = ovr();
+                preJumpUT = clocks.pre;
+                postJumpUT = clocks.post;
+                return;
+            }
+            preJumpUT = TimeJumpManager.LastClockSetPreJumpUT;
+            postJumpUT = TimeJumpManager.LastClockSetUT;
+        }
+
+        /// <summary>
+        /// Tolerance (seconds) for "the previous sample still read the clock the jump left": the
+        /// probe reads back the very value the jump stored, so this only absorbs rounding.
+        /// </summary>
+        internal const double TimeJumpClockMatchToleranceSeconds = 1e-6;
+
+        /// <summary>
+        /// Pure: the game-clock span the conic <c>icon-teleport</c> step covers, which bounds the
+        /// icon's expected motion. Normally the clock advance since the previous sample
+        /// (<paramref name="currentUT"/> - <paramref name="prevSampleUT"/>; 0 with no previous
+        /// sample). A time jump sets the clock mid-frame (in <c>Update</c>) while every on-rails
+        /// position (each ghost's <c>CoMD</c>, every body) was computed by the fixed update before
+        /// it, at the pre-jump clock, and stays there until the next fixed update. So a previous
+        /// sample taken on or after the jump frame (<paramref name="prevSampleFrame"/> &gt;=
+        /// <paramref name="lastTimeJumpFrame"/>) that still read the clock the jump left
+        /// (<paramref name="lastTimeJumpPostUT"/>: no fixed update ran since) shows its icon at the
+        /// pre-jump clock, and the step to the first sample after a fixed update carries the whole
+        /// jump's motion. The span is then measured from <paramref name="lastTimeJumpPreUT"/>
+        /// (<paramref name="spansTimeJump"/> true). The span never shrinks: a previous sample taken
+        /// before the jump in its frame (a jump made after the probe ran) keeps its own clock.
+        /// </summary>
+        internal static double ResolveIconStepDeltaUT(
+            double currentUT,
+            bool hasPrevSample,
+            double prevSampleUT,
+            int prevSampleFrame,
+            int lastTimeJumpFrame,
+            double lastTimeJumpPreUT,
+            double lastTimeJumpPostUT,
+            out bool spansTimeJump)
+        {
+            spansTimeJump = false;
+            if (!hasPrevSample)
+                return 0.0;
+            double delta = currentUT - prevSampleUT;
+            if (lastTimeJumpFrame == int.MinValue || prevSampleFrame < lastTimeJumpFrame)
+                return delta;
+            if (double.IsNaN(lastTimeJumpPreUT) || double.IsInfinity(lastTimeJumpPreUT)
+                || double.IsNaN(lastTimeJumpPostUT) || double.IsInfinity(lastTimeJumpPostUT))
+                return delta;
+            if (Math.Abs(prevSampleUT - lastTimeJumpPostUT) > TimeJumpClockMatchToleranceSeconds)
+                return delta;
+            double span = currentUT - lastTimeJumpPreUT;
+            if (!(span > delta))
+                return delta;
+            spansTimeJump = true;
+            return span;
+        }
+
+        /// <summary>
         /// Pure: is <paramref name="currentFrame"/> inside the settle window of the time jump that
         /// set the clock on <paramref name="lastTimeJumpFrame"/>
         /// (see <see cref="TimeJumpSettleFrameWindow"/>)? int.MinValue means no jump yet.

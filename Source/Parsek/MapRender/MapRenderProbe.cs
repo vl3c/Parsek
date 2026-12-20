@@ -169,6 +169,10 @@ namespace Parsek
         // TimeWarp.CurrentRate, which under-counts the real on-rails warp step by ~20x at high warp and
         // produced false icon-teleports on short-period / eccentric orbits. Cleared on scene change.
         private readonly Dictionary<uint, double> prevSampleUT = new Dictionary<uint, double>();
+        // Unity frame of the previous sample per pid, so the conic step that crosses a time jump is
+        // measured over the jump's clock span (MapRenderTrace.ResolveIconStepDeltaUT). Cleared with
+        // prevSampleUT.
+        private readonly Dictionary<uint, int> prevSampleFrame = new Dictionary<uint, int>();
         // Pids whose proto icon was SUPPRESSED on the PREVIOUS sample. While suppressed the proto is parked
         // at a clamped endpoint UT and HIDDEN; the first visible frame after suppression lifts re-propagates
         // it to its live phase, a position delta the user never saw. The teleport + off-orbit checks are
@@ -294,6 +298,7 @@ namespace Parsek
             lastLineToggleVerdict.Clear();
             lineOffWindowUncovered.Clear();
             prevSampleUT.Clear();
+            prevSampleFrame.Clear();
             suppressedLastSample.Clear();
             lastJumpEmitRealtime.Clear();
             lastSnapshotEmitRealtime.Clear();
@@ -1108,8 +1113,32 @@ namespace Parsek
                     // warp and false-fired on short-period / eccentric orbits). prevSampleUT always has an
                     // entry here (the first sample is guarded by justReset), so the lookup hits; 0.0 only
                     // on the impossible miss, which yields expected=0 -> floor (matching the old degenerate).
+                    // A step whose previous sample was taken after a time jump set the clock but
+                    // before a fixed update moved the icons there spans the whole jump: measure it
+                    // over the jump's clock span (MapRenderTrace.ResolveIconStepDeltaUT).
                     double prevUT;
-                    double deltaUT = prevSampleUT.TryGetValue(pid, out prevUT) ? currentUT - prevUT : 0.0;
+                    bool hasPrevUT = prevSampleUT.TryGetValue(pid, out prevUT);
+                    int prevFrame;
+                    if (!prevSampleFrame.TryGetValue(pid, out prevFrame))
+                        prevFrame = int.MinValue;
+                    int timeJumpFrame = MapRenderTrace.LastTimeJumpFrame();
+                    MapRenderTrace.LastTimeJumpClocks(out double timeJumpPreUT, out double timeJumpPostUT);
+                    double deltaUT = MapRenderTrace.ResolveIconStepDeltaUT(
+                        currentUT, hasPrevUT, prevUT, prevFrame, timeJumpFrame,
+                        timeJumpPreUT, timeJumpPostUT, out bool stepSpansTimeJump);
+                    if (stepSpansTimeJump)
+                    {
+                        ParsekLog.VerboseRateLimited(MapRenderTrace.Tag, "icon-teleport-timejump-span",
+                            string.Format(ic,
+                                "icon-teleport step measured across a time jump: frame={0} jumpFrame={1} prevSampleFrame={2} "
+                                + "pid={3} prevSampleUT={4} jumpClock={5}->{6} deltaUT={7} (the previous sample still showed the pre-jump clock's positions)",
+                                frame, timeJumpFrame, prevFrame, pid,
+                                MapRenderTrace.FormatDouble(prevUT, "F3"),
+                                MapRenderTrace.FormatDouble(timeJumpPreUT, "F3"),
+                                MapRenderTrace.FormatDouble(timeJumpPostUT, "F3"),
+                                MapRenderTrace.FormatDouble(deltaUT, "F3")),
+                            1.0);
+                    }
                     double expectedMotion = ComputeExpectedMotionMeters(conicMaxSpeed, deltaUT);
                     if (MapRenderTrace.IsIconJump(
                             dPos: dPos,
@@ -1376,6 +1405,7 @@ namespace Parsek
             else
                 suppressedLastSample.Remove(pid);
             prevSampleUT[pid] = currentUT;
+            prevSampleFrame[pid] = frame;
 
             // --- In-window full per-frame snapshot (Tier-B detail) ---
             // While a detailed window is open for this pid (opened by a structural
