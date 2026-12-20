@@ -302,8 +302,9 @@ namespace Parsek.Tests
             "GhostPlaybackLogic.ResolveDescentCaptureShiftSeconds(unit, unitCycle)")]
         public void EveryDescentTriggerCallSite_PassesTheWindowShift(string relPath, string expectedArg)
         {
-            string src = SourceTextCache.ReadAllText(Path.Combine(
-                FixtureCorpus.RepoRoot(), "Source", "Parsek", relPath.Replace('/', Path.DirectorySeparatorChar)));
+            // Comments blanked first: a needle quoted in a comment must not satisfy the gate.
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                FixtureCorpus.RepoRoot(), "Source", "Parsek", relPath.Replace('/', Path.DirectorySeparatorChar))));
             string[] calls =
             {
                 "Parsek.Reaim.DescentTrigger.TryResolveDescentMemberHead(",
@@ -338,11 +339,33 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void DescentTraceNote_CarriesTheWindowShift_ToTheRenderManifest()
+        {
+            // The render-composition verifier recomputes triggerUT / entryUT from the event's own
+            // shift (detailE); the trace must hand it the value the timing call used.
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                FixtureCorpus.RepoRoot(), "Source", "Parsek", "Ghost", "GhostPlaybackLogic.SpanClock.cs")));
+            const string call = "Parsek.Reaim.DescentRenderTrace.Note(";
+            int i = src.IndexOf(call, StringComparison.Ordinal);
+            Assert.True(i >= 0);
+            Assert.Equal(-1, src.IndexOf(call, i + call.Length, StringComparison.Ordinal));
+            int k = i + call.Length;
+            int depth = 1;
+            while (depth > 0 && k < src.Length)
+            {
+                if (src[k] == '(') depth++;
+                else if (src[k] == ')') depth--;
+                k++;
+            }
+            Assert.Contains("ResolveDescentCaptureShiftSeconds(unit, unitCycle)", src.Substring(i, k - i));
+        }
+
+        [Fact]
         public void LoiterClampReaders_PassTheirCycleOrLiveUT()
         {
             string root = Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek");
-            string Read(string rel) => SourceTextCache.ReadAllText(Path.Combine(root,
-                rel.Replace('/', Path.DirectorySeparatorChar))).Replace("\r\n", "\n");
+            string Read(string rel) => SourceScanText.StripCSharpComments(
+                SourceScanText.ReadSourceText(Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar))));
             Assert.Contains("IsDescentTransferMemberInLoiterGap(unit, i, loopUT, unitCycle)",
                 Read("Ghost/GhostPlaybackLogic.SpanClock.cs"));
             Assert.Contains("ClampTransferMemberHeadToLoiterGap(unit, i, loopUT, unitCycle)",

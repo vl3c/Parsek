@@ -2882,7 +2882,8 @@ namespace Parsek
                     $"{unit.PhaseAnchorUT.ToString("R", dic)}.{unit.SpanStartUT.ToString("R", dic)}",
                     i, unitCycle, descentPhase, liveUT, dscEntryUT, dscTriggerUT,
                     unit.RecordedDeorbitUT, unit.DescentEndUT, unit.CadenceSeconds,
-                    unit.DestinationBodyRotationPeriodSeconds);
+                    unit.DestinationBodyRotationPeriodSeconds,
+                    ResolveDescentCaptureShiftSeconds(unit, unitCycle));
 
                 if (renderDescent)
                 {
