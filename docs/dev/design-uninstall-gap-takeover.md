@@ -160,7 +160,10 @@ removed (`<guid>/advance`); when a committed parameter row dated after the last 
 parameter stock completed in the gap, that row's own funds, science and reputation are removed
 (`<guid>/<parameter id>`), unless the takeover files the contract's outcome at ResumeUT and the row is
 dated after it: the walk counts no parameter row after a contract's first outcome (ruling 9), so that
-row pays nothing and nothing is removed for it. `UninstallGapTakeover.SelectContractAcceptDuplicateRewards`
+row pays nothing and nothing is removed for it. Nothing is removed either for a parameter an effective
+row at or before the last Parsek save already credits (stock paid it before the gap) or when an
+outcome row of the contract is dated before the committed parameter row (the walk does not pay that
+row). `UninstallGapTakeover.SelectContractAcceptDuplicateRewards`
 over stock's accepted contracts (Active and finished, `ContractSystem.Contracts` and
 `ContractsFinished`); an unreadable list removes nothing and holds nothing back. The amounts join the
 contracts category's removal line above.

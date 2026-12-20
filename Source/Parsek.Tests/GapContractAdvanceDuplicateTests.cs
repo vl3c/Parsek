@@ -198,6 +198,32 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "c-late/advance", "c-late/0" }, dups.Select(d => d.Identity).ToArray());
         }
 
+        // catches (review of PR 3370): removing a parameter reward stock paid BEFORE the gap -
+        // a row at or before the last save already credits it, or the contract ended before
+        // the later row - so the walk pays the later row nothing and the player loses money.
+        [Fact]
+        public void Parameter_PaidBeforeTheGap_OrAfterAnEarlierOutcome_IsNotRemoved()
+        {
+            var effective = new List<GameAction>
+            {
+                Accept("c-early", 50),
+                Param("c-early", "0", 200, fundsReward: 1000f),
+                new GameAction { Type = GameActionType.ContractComplete, ContractId = "c-early", UT = 250 },
+                Param("c-early", "0", 400, fundsReward: 1000f),
+                Accept("c-credited", 50),
+                Param("c-credited", "0", 200),
+                Param("c-credited", "0", 800),
+                Accept("c-ended-in-gap", 50),
+                new GameAction { Type = GameActionType.ContractComplete, ContractId = "c-ended-in-gap", UT = 350 },
+                Param("c-ended-in-gap", "1", 400),
+            };
+            List<UninstallGapTakeover.DuplicateReward> dups = Select(effective, new[] { "c-credited" },
+                Stock("c-early", acceptedAt: 50, completedParams: new[] { "0" }),
+                Stock("c-credited", acceptedAt: 50, completedParams: new[] { "0" }),
+                Stock("c-ended-in-gap", acceptedAt: 50, completedParams: new[] { "1" }));
+            Assert.Empty(dups);
+        }
+
         // ================================================================== the pool
 
         private HashSet<string> IdsInLedger() => new HashSet<string>(

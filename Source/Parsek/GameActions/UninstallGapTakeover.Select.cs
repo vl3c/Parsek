@@ -364,7 +364,9 @@ namespace Parsek
         /// contract's gap outcome at ResumeUT (owner ruling 9: the ledger holds it Active there
         /// and stock no longer holds it current) and the row is dated after ResumeUT: the walk
         /// counts no parameter after the contract's first outcome, so that row pays
-        /// nothing.</item>
+        /// nothing. Nor when an effective row at or before the last Parsek save already
+        /// credits the parameter (stock paid it before the gap), or any outcome row of the
+        /// contract is dated before the committed row (the walk does not pay it).</item>
         /// </list>
         /// </summary>
         internal static List<DuplicateReward> SelectContractAcceptDuplicateRewards(
@@ -378,6 +380,29 @@ namespace Parsek
                 return result;
             var laterAccepts = new HashSet<string>(StringComparer.Ordinal);
             var laterParameters = new Dictionary<string, GameAction>(StringComparer.Ordinal);
+            // What the walk already paid or ended before the gap: a parameter credited at or
+            // before the last Parsek save pays nothing again (stock paid it then, not in the
+            // gap), and a parameter row after the contract's first outcome pays nothing.
+            var creditedBefore = new HashSet<string>(StringComparer.Ordinal);
+            var firstOutcomeUT = new Dictionary<string, double>(StringComparer.Ordinal);
+            for (int i = 0; i < effectiveActions.Count; i++)
+            {
+                GameAction a = effectiveActions[i];
+                if (a == null || string.IsNullOrEmpty(a.ContractId))
+                    continue;
+                if (a.Type == GameActionType.ContractComplete || a.Type == GameActionType.ContractFail
+                    || a.Type == GameActionType.ContractCancel)
+                {
+                    double ut;
+                    if (!firstOutcomeUT.TryGetValue(a.ContractId, out ut) || a.UT < ut)
+                        firstOutcomeUT[a.ContractId] = a.UT;
+                }
+                else if (a.Type == GameActionType.ContractParameterComplete
+                    && !string.IsNullOrEmpty(a.ContractParameterId) && a.UT <= gap.LastParsekSaveUT)
+                {
+                    creditedBefore.Add(ParameterKey(a.ContractId, a.ContractParameterId));
+                }
+            }
             for (int i = 0; i < effectiveActions.Count; i++)
             {
                 GameAction a = effectiveActions[i];
@@ -441,6 +466,10 @@ namespace Parsek
                         || !laterParameters.TryGetValue(ParameterKey(c.Guid, pid), out row))
                         continue;
                     if (outcomeAtResume.Contains(c.Guid) && row.UT > gap.ResumeUT)
+                        continue;
+                    double outcomeUT;
+                    if (creditedBefore.Contains(ParameterKey(c.Guid, pid))
+                        || (firstOutcomeUT.TryGetValue(c.Guid, out outcomeUT) && row.UT > outcomeUT))
                         continue;
                     result.Add(new DuplicateReward
                     {
