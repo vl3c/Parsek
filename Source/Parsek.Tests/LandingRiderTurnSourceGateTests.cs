@@ -174,7 +174,7 @@ namespace Parsek.Tests
             Assert.Contains("TryResolveOrbitTailWorldPosition( traj, playbackUT, index * 10000, out worldPos, state)", query);
             Assert.Contains("index * 10000 + CoastBridgePlayback.FlightOrbitCacheOffset, out worldPos, state)", query);
             Assert.Contains("TryResolveOrbitWorldPosition(traj.OrbitSegments, playbackUT, index * 10000, out worldPos, state)", query);
-            string rule = Body(p, "private static GhostPlaybackLogic.TailPlanetTurn ResolveQueryLandingRiderTurn(");
+            string rule = Body(p, "private static double ResolveQueryLandingRiderTurnSeconds(");
             Assert.Contains("GhostPlaybackLogic.ResolveLandingRiderTurnSeconds( riderState.landingTurnRiderBody, bodyName, drawnUT, "
                 + "riderState.landingTurnRiderLiveUT, riderState.bodyFixedShiftSeconds)", rule);
             string begin = Body(p, "private void BeginLandingRiderTurn(");
