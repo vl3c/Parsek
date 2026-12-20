@@ -42,6 +42,12 @@ Not released yet.
   waiting at 1x (touchdowns and docks keep their 30 s approach).
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
+- **Science parts a kerbal placed now stand on the ground when they turn real** in a rewatch,
+  instead of floating up to half a metre above it. (PLACED-PART-SPAWN-HOVERS)
+- **A ghost kerbal on a slope near your ship keeps its recorded height above the exact ground,**
+  not a nearby spot's height, so it drifts less above or into the ground. (REWATCH-EVA-GHOST-HOVER)
+- **Real ships can no longer be targeted or lit up under the mouse in a rewatch,** like their part
+  menus, which were already locked. (REWATCH-REAL-VESSEL-TARGETABLE)
 - **The watch camera now stays with the ship when it undocks a piece without controls,** even
   when KSP keeps that piece as the original vessel.
 

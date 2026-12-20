@@ -996,6 +996,11 @@ reason = "the far-watch camera drone's ids and the player ship it stands in for 
 SwitchTokenHeld = "scoped: true only inside Parsek's own ForceSetActiveVessel call (BeginSwitch / EndSwitch in a try / finally)"
 
 [[type]]
+name = "Parsek.ParsekNavTargetScope"
+default = "scoped"
+reason = "the depth of Parsek's own navigation-target change (the target handed from a ghost to its spawned vessel), opened by Begin and closed by the handle's Dispose around one SetVesselTarget call; 0 between calls"
+
+[[type]]
 name = "Parsek.RewatchSession"
 default = "load-transition"
 reason = "the Mission Rewatch session (design-mission-rewatch.md 4): armed at the Space Center and carried across the rewind's load, the visit's flight start and the cold return; never written into a save; OnScenarioLoad ends it at the cold return and clears it on any other Cold load"
