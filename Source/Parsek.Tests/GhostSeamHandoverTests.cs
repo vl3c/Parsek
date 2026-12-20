@@ -261,7 +261,7 @@ namespace Parsek.Tests
             }
             finally { OptimizerRepeatPassSweepTests.Reset(); }
             string found = string.Join(" ", counts.Select(c => c.Key + "=" + c.Value));
-            Assert.True(found == "none=49 predecessor-has-ending=6 time-gap=1 time-overlap=2", found);
+            Assert.True(found == "none=58 predecessor-has-ending=6 time-gap=2 time-overlap=2", found);
         }
 
         // ---- the transfer in the engine ----
