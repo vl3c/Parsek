@@ -13,6 +13,7 @@ namespace Parsek
 
         /// <summary>Test seams for the takeover's live reads; null in production. Cleared by ResetForTesting.</summary>
         internal static Func<List<UninstallGapTakeover.FinishedContract>> GapFinishedContractsForTesting;
+        internal static Func<List<UninstallGapTakeover.AcceptedContract>> GapAcceptedContractsForTesting;
         internal static Func<string, bool> GapContractTypeRegisteredForTesting;
         internal static Func<HashSet<string>> GapResearchedTechForTesting;
         internal static Func<Dictionary<string, int>> GapFacilityLevelsForTesting;
@@ -23,6 +24,7 @@ namespace Parsek
         internal static void ResetUninstallGapSeamsForTesting()
         {
             GapFinishedContractsForTesting = null;
+            GapAcceptedContractsForTesting = null;
             GapContractTypeRegisteredForTesting = null;
             GapResearchedTechForTesting = null;
             GapFacilityLevelsForTesting = null;
@@ -257,8 +259,93 @@ namespace Parsek
             stats.Duplicates += UninstallGapTakeover.CountContractDuplicates(gap, ledgerActions, activeIds);
             int filed = FileGapRows(gap, GapTakeoverRecord.Contracts, rows, stats,
                 r => r.Type + ":" + (string.IsNullOrEmpty(r.ContractTitle) ? r.ContractId : r.ContractTitle));
-            return filed + FileGapDuplicateRemovals(gap, GapTakeoverRecord.Contracts,
-                UninstallGapTakeover.SelectContractDuplicateRewards(gap, els(), finished));
+            List<UninstallGapTakeover.DuplicateReward> removals =
+                UninstallGapTakeover.SelectContractDuplicateRewards(gap, els(), finished);
+            // The advance and parameter rewards of a gap accept the timeline also pays (todo
+            // GAP-DUP-CONTRACT-ADVANCE). An unreadable list files none and holds nothing back.
+            List<UninstallGapTakeover.AcceptedContract> accepted = ReadGapAcceptedContracts();
+            if (accepted != null)
+                removals.AddRange(UninstallGapTakeover.SelectContractAcceptDuplicateRewards(
+                    gap, els(), accepted, currentIds));
+            return filed + FileGapDuplicateRemovals(gap, GapTakeoverRecord.Contracts, removals);
+        }
+
+        private static List<UninstallGapTakeover.AcceptedContract> ReadGapAcceptedContracts()
+        {
+            var seam = GapAcceptedContractsForTesting;
+            if (seam != null)
+                return seam();
+            try
+            {
+                return ReadGapAcceptedContractsLive();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Verbose(UninstallGapTakeover.Tag,
+                    "could not read stock's accepted contracts (" + ex.GetType().Name
+                    + "); no advance or parameter reward of a gap accept is removed");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Stock's accepted contracts at the reinstall: the Active ones and the finished ones
+        /// whose state means they were accepted (Completed, Failed, DeadlineExpired, Cancelled),
+        /// with each one's advance, accept date and Complete parameters.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static List<UninstallGapTakeover.AcceptedContract> ReadGapAcceptedContractsLive()
+        {
+            var system = ContractSystem.Instance;
+            if (system == null)
+                return null;
+            var result = new List<UninstallGapTakeover.AcceptedContract>();
+            AddGapAcceptedContracts(system.Contracts, result);
+            AddGapAcceptedContracts(system.ContractsFinished, result);
+            return result;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void AddGapAcceptedContracts(List<Contract> contracts,
+            List<UninstallGapTakeover.AcceptedContract> result)
+        {
+            if (contracts == null)
+                return;
+            for (int i = 0; i < contracts.Count; i++)
+            {
+                Contract c = contracts[i];
+                if (c == null)
+                    continue;
+                switch (c.ContractState)
+                {
+                    case Contract.State.Active:
+                    case Contract.State.Completed:
+                    case Contract.State.Failed:
+                    case Contract.State.DeadlineExpired:
+                    case Contract.State.Cancelled:
+                        break;
+                    default:
+                        continue;
+                }
+                var parameterIds = new List<string>();
+                foreach (ContractParameter p in c.AllParameters)
+                {
+                    if (p == null || p.State != ParameterState.Complete)
+                        continue;
+                    string id = Parsek.Patches.ContractParameterRewardCapturePatch.ResolveParameterId(p);
+                    if (!string.IsNullOrEmpty(id))
+                        parameterIds.Add(id);
+                }
+                result.Add(new UninstallGapTakeover.AcceptedContract
+                {
+                    Guid = c.ContractGuid.ToString(),
+                    DateAccepted = c.DateAccepted,
+                    FundsAdvance = c.FundsAdvance,
+                    CompletedParameterIds = parameterIds,
+                });
+            }
         }
 
         private static List<UninstallGapTakeover.FinishedContract> ReadGapFinishedContracts()

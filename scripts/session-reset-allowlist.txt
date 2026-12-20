@@ -53,6 +53,7 @@ LedgerOrchestrator.SubjectSeedProbeForTesting test seam
 LedgerOrchestrator.LoadedFlightStateUTForTesting test seam
 LedgerOrchestrator.UncommittedRecordingIdsForTesting test seam
 LedgerOrchestrator.GapFinishedContractsForTesting test seam
+LedgerOrchestrator.GapAcceptedContractsForTesting test seam
 LedgerOrchestrator.GapContractTypeRegisteredForTesting test seam
 LedgerOrchestrator.GapResearchedTechForTesting test seam
 LedgerOrchestrator.GapFacilityLevelsForTesting test seam

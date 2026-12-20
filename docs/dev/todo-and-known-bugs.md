@@ -432,10 +432,10 @@ Seen and fixed (log level and volume only; every decision is unchanged):
 
 ---
 
-## GAP-DUP-CONTRACT-ADVANCE: a contract advance stock paid in an uninstall gap for a contract the committed timeline also accepts is paid twice [FILED 2026-12-18 from owner ruling 8 (MID-CAREER-REINSTALL-GAP); career, ledger, low]
+## ~~GAP-DUP-CONTRACT-ADVANCE~~: a contract advance stock paid in an uninstall gap for a contract the committed timeline also accepts is paid twice [FILED 2026-12-18 from owner ruling 8 (MID-CAREER-REINSTALL-GAP); DONE 2026-12-20; career, ledger, low]
 
 - What happens: ruling 8 removes the completion reward stock paid in the gap for a contract a committed row dated after the last Parsek save ends (`SelectContractDuplicateRewards`). The advance stock paid at a gap accept of the same contract, and the contract parameter rewards paid in the gap, are not removed, so the committed accept and parameter rows pay them again.
-- Fix (not built): read stock's `FundsAdvance` and the completed parameters' rewards of a contract a later committed accept or parameter row names, and add them to the removal (`docs/dev/design-uninstall-gap-takeover.md` 2.1). Since owner ruling 9 a committed parameter row dated after the gap completion the takeover keeps at the reinstall pays nothing, so the parameter part remains only for parameter rows dated inside the gap.
+- Fix (2026-12-20): the contracts takeover reads stock's accepted contracts (Active and finished: guid, `DateAccepted`, `FundsAdvance`, the completed parameters' ids) and `UninstallGapTakeover.SelectContractAcceptDuplicateRewards` adds to the ruling 8 removal (a) stock's `FundsAdvance` of a contract stock accepted after the last Parsek save (or at an unknown date) that a later committed accept row with a nonzero advance also accepts, and (b) the funds, science and reputation of the earliest later committed parameter row for each parameter stock completed in the gap (the row's amounts, since stock zeroes a parameter's after paying), except a row dated after ResumeUT of a contract whose outcome the takeover files at ResumeUT (the walk counts no parameter row after a contract's first outcome, ruling 9, so it pays nothing). An unreadable list removes nothing (Verbose line). Design `docs/dev/design-uninstall-gap-takeover.md` 2.1. Tests: `GapContractAdvanceDuplicateTests` (pure cells, the real walk and funds pool reference for an accept inside the gap and after the reinstall, the runner end to end; disabling the wiring reds the runner cell).
 
 ---
 
