@@ -46,6 +46,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## CHAIN-STAND-IN-BESIDE-RECORDING-GHOST: a chain's map stand-in and the recording's own map ghost exist together while the vessel's recording plays [FILED 2026-12-20 from lane CSB-1 `2026-12-20_1612` and the owner's second Duna 4 rewatch log; NOT DIAGNOSED; map, low]
+
+- CSB-1 (branch `claude/project-thread-qpb1ky`): at UT 451.2 the deferred chain stand-in (`Ghost: CSB Lander`, pid 4035792469, `for chain pid=376223239`) and the recording's own map ghost (pid 1579801218) were created 0.05 s apart at the same position, both logged with the icon and orbit line shown, and no removal of either before the quit at about 458.
+- Not new with CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN: on main the Duna 4 rewatch log shows the lander's chain stand-in (pid 2776963895, created at the load) alive beside the lander recordings' own map ghosts (#499 at 14:29:49, #503, #517) until `destroy-chain` at 14:34:13. Whether both icons are drawn (or one is hidden by the icon pass) is not checked.
+- Next step: read a `.map.json` dump or the icon placement lines at that moment; if both draw, the stand-in should stay hidden while a recording of its chain is shown.
+
+---
+
 ## ~~CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN~~: a rewatch showed the map stand-in of a vessel that did not exist yet at that time [FILED 2026-12-20 and FIXED 2026-12-20, found in the owner's second Steam rewatch of the Duna 4 mission; analysis `logs/2026-12-20_1439_steam-duna-rewatch2/analysis/future-lander-and-bleep.md` section 1 on the owner's PC; rewatch, rewind, map, medium]
 
 - What the owner saw: the Duna lander, left in Duna orbit after the mission, appeared in the rewatch from its start, at a time when it did not exist.
