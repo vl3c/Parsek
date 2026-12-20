@@ -27,12 +27,25 @@ id = "MAPBR-1-rewatch-seam-bridge-later-piece"
 # from that member's leg (`Seam bridge drawn: rec=M`). Negative control owed: the same lane
 # on a build before the fix lacks both lines.
 #
+# EXTENDED 2026-12-20 (todo MAP-FORWARD-ONESIDED-LEG-ROTATED; not yet flown with these
+# tokens, read from the code): while the ghost rides the deorbit piece, the reentry piece's
+# leg ahead of it (a suborbital coast before it, no orbit after: one-sided) used to be drawn
+# body-fixed at the live rotation, omega * (reentry start - head) around Kerbin from the end
+# of the coast it continues, joined by a bent seam bridge. It is now turned to its seam:
+# `Forward leg turned to its seam: ... turnDeg=` (non-zero) and its start-side bridge
+# measures a seam that meets (`seamTurnDeg=` on the bridge line names the turn measured
+# against). Forbidden: a turned leg whose start still needs a bridge of 10 km or more, or
+# whose start-side bridge is refused as too large or as an overshoot (the defect's shapes:
+# 52 to 552 km gaps, 10 to 91 deg in the Duna rewatch). 10 km, not the 1.2 km meet floor,
+# leaves room for the few seconds between the coast's last conic instant and the reentry
+# leg's first sample.
+#
 # FAST-LANE CHECKLIST: 1 reuse - MRW-5's flight shape (a picture of the map needs its own
 # rewatch, MRW-5's contract is left unchanged); 2 no idle waits - explicit-UT WarpToUT at 1x;
 # 3 minimal dwells - 40 s per burn; 6 fail fast - retry none; 8 tier operator (MRW family).
 # =====================================================================================
 tier = "operator"
-description = "Map seam bridge on a later chain piece (todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE): MRW-5's B4 reentry flight on b2-lko-craft, then a Mission Rewatch in map view jumping to the next four moments; the burn leg the ghost rides opens a later chain piece and the bridge curve to the next conic is drawn from it (Seam bridge head leg on chain member, Seam bridge drawn on that member); op=stop restores the save."
+description = "Map seam bridge on a later chain piece (todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE) and the reentry leg ahead turned to its seam (todo MAP-FORWARD-ONESIDED-LEG-ROTATED): MRW-5's B4 reentry flight on b2-lko-craft, then a Mission Rewatch in map view jumping to the next four moments; the burn leg the ghost rides opens a later chain piece and the bridge curve to the next conic is drawn from it (Seam bridge head leg on chain member, Seam bridge drawn on that member); op=stop restores the save."
 instanceProfile = "stock-minimal"
 tags = ["MAPBR-1", "rewatch", "far-watch", "map", "map-render", "seam-bridge", "kerbin", "mechjeb", "save-compare"]
 
@@ -109,6 +122,10 @@ required = [
   # The head leg came from a later chain piece, and a bridge was drawn from that piece's leg.
   "\\[GhostMap\\] Seam bridge head leg on chain member: run=([0-9a-f]+) member=(?!\\1 )[0-9a-f]+ headUT=[0-9.]+",
   "(?s)\\[GhostMap\\] Seam bridge head leg on chain member: run=[0-9a-f]+ member=([0-9a-f]+) .*?\\[GhostMap\\] Seam bridge drawn: rec=\\1 leg=[0-9]+ side=(start|end) [^\\n]*shape=hermite",
+  # MAP-FORWARD-ONESIDED-LEG-ROTATED: a forward leg after an orbit is turned to its seam, and
+  # a turned leg's start-side bridge meets its conic (or needs only a short one, see forbidden).
+  "\\[GhostMap\\] Forward leg turned to its seam: rec=[0-9a-f]+ leg=[0-9]+ \\[[0-9.]+,[0-9.]+\\] body=Kerbin seamUT=[0-9.]+ headUT=[0-9.]+ spinS=[0-9.]+ turnDeg=(?!0\\.00)[0-9]+\\.[0-9]{2}",
+  "\\[GhostMap\\] Seam bridge (skipped \\(leg already meets conic\\)|drawn): rec=[0-9a-f]+ leg=[0-9]+ side=start [^\\n]*seamTurnDeg=(?!0\\.00)[0-9]+\\.[0-9]{2}",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Return restore folder=b2-lko-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
@@ -122,6 +139,8 @@ forbidden = [
   "\\[Rewatch\\] Return restore [^\\n]*verified=False",
   "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
   "\\[Rewatch\\] Scene load refused",
+  "\\[GhostMap\\] Seam bridge drawn: [^\\n]* side=start [^\\n]*gapKm=[1-9][0-9]+\\.[0-9] [^\\n]*seamTurnDeg=(?!0\\.00)",
+  "\\[GhostMap\\] Seam bridge skipped \\((angle too large|overshoot)\\): [^\\n]* side=start [^\\n]*seamTurnDeg=(?!0\\.00)",
 ]
 
 [runtime]
