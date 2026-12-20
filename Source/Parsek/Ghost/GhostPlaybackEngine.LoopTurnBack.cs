@@ -16,6 +16,12 @@ namespace Parsek
         // its dispatch (CreatePendingSpawnState) is stamped with, and the live UT.
         private LoopTurnBackBodies loopTurnBackScopeBodies;
         private double loopTurnBackScopeLiveUT;
+        // The landing-turn rider body of the entry (todo REAIM-LANDING-DROPPED-STAGE-TURN): set by
+        // TryUpdateLoopSyncedDebris for a turned rider of a turned window, null otherwise. A state
+        // created inside the entry is stamped with it (review C3: the stamp exists before the
+        // first placement and the first distance query).
+        private string landingRiderScopeBody;
+        private double landingRiderScopeLiveUT = double.NaN;
 
         /// <summary>
         /// True when index <paramref name="i"/> replays on a loop clock this frame: a Mission
@@ -46,25 +52,48 @@ namespace Parsek
                 ? GhostPlaybackLogic.ResolveLoopTurnBackBodies(loopTurnBackCache, i, trajectories, currentLoopUnits)
                 : null;
             loopTurnBackScopeLiveUT = liveUT;
+            // Every entry starts unstamped as a landing rider; TryUpdateLoopSyncedDebris stamps a
+            // turned rider again once its parent clock has named the window.
+            landingRiderScopeBody = null;
 
             if (ghostStates.TryGetValue(i, out GhostPlaybackState primary))
+            {
                 GhostPlaybackLogic.StampLoopTurnBack(primary, loopTurnBackScopeBodies, liveUT);
+                GhostPlaybackLogic.StampLandingTurnRider(primary, null, liveUT);
+            }
             if (overlapGhosts.TryGetValue(i, out List<GhostPlaybackState> copies) && copies != null)
             {
                 for (int k = 0; k < copies.Count; k++)
+                {
                     GhostPlaybackLogic.StampLoopTurnBack(copies[k], loopTurnBackScopeBodies, liveUT);
+                    GhostPlaybackLogic.StampLandingTurnRider(copies[k], null, liveUT);
+                }
             }
         }
 
         private void EndLoopTurnBackScope()
         {
             loopTurnBackScopeBodies = null;
+            landingRiderScopeBody = null;
+        }
+
+        /// <summary>
+        /// Opens the landing-rider part of the entry's scope (todo REAIM-LANDING-DROPPED-STAGE-TURN)
+        /// at the frame's live UT <paramref name="liveUT"/> and stamps the entry's live primary
+        /// state with it. <paramref name="riderBody"/> null clears it.
+        /// </summary>
+        private void SetLandingRiderScope(GhostPlaybackState primary, string riderBody, double liveUT)
+        {
+            landingRiderScopeBody = riderBody;
+            landingRiderScopeLiveUT = liveUT;
+            GhostPlaybackLogic.StampLandingTurnRider(primary, riderBody, liveUT);
         }
 
         /// <summary>Stamps a state created inside the current entry's scope.</summary>
         private void StampNewStateLoopTurnBack(GhostPlaybackState state)
         {
             GhostPlaybackLogic.StampLoopTurnBack(state, loopTurnBackScopeBodies, loopTurnBackScopeLiveUT);
+            GhostPlaybackLogic.StampLandingTurnRider(state, landingRiderScopeBody, landingRiderScopeLiveUT);
         }
     }
 }

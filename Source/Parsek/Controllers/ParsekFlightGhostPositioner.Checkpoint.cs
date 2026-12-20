@@ -132,7 +132,8 @@ namespace Parsek
             string recordingId,
             out CheckpointPlacementSurface surface,
             out string reason,
-            out CheckpointOrbitPoint point)
+            out CheckpointOrbitPoint point,
+            GhostPlaybackState queryRiderState = null)
         {
             point = default(CheckpointOrbitPoint);
             bool hasCoveringSegment = TryFindCheckpointOrbitSegment(section, playbackUT, out _, out _);
@@ -140,7 +141,8 @@ namespace Parsek
             if (surface != CheckpointPlacementSurface.Orbit)
                 return false;
             return TryComputeCheckpointOrbitPoint(
-                recordingIndex, sectionIdx, section, playbackUT, turnBack, recordingId, out point);
+                recordingIndex, sectionIdx, section, playbackUT, turnBack, recordingId, out point,
+                queryRiderState);
         }
 
         bool TryComputeCheckpointOrbitPoint(
@@ -150,7 +152,8 @@ namespace Parsek
             double playbackUT,
             LoopTurnBack turnBack,
             string recordingId,
-            out CheckpointOrbitPoint point)
+            out CheckpointOrbitPoint point,
+            GhostPlaybackState queryRiderState = null)
         {
             point = default(CheckpointOrbitPoint);
             if (!TryFindCheckpointOrbitSegment(section, playbackUT, out OrbitSegment segment, out int checkpointIdx))
@@ -182,10 +185,32 @@ namespace Parsek
             // the turn-back of an orbit-only body); the conic takes the same turn so a looped
             // coast keeps its place over the ground.
             double turnSeconds = ResolveCheckpointOrbitTurnSeconds(turnBack, orbitBody.bodyName);
+            // A turned landing rider (todo REAIM-LANDING-DROPPED-STAGE-TURN) takes the rider turn
+            // instead, the same value every other orbit placement of the rider takes
+            // (PositionGhostFromOrbit), never added to the loop turn: its conic is placed where
+            // its body-fixed frames would put it with the ship's landing turn. The draw reads the
+            // positioning call's ambient, the world-position query the ghost's own stamp.
+            double riderTurnSeconds = queryRiderState != null
+                ? ResolveQueryLandingRiderTurnSeconds(queryRiderState, orbitBody.bodyName, playbackUT)
+                : ActiveLandingRiderTurnSeconds(orbitBody.bodyName);
+            bool riderTurned = riderTurnSeconds != 0.0;
+            if (riderTurned)
+                turnSeconds = riderTurnSeconds;
             GhostPlaybackLogic.TailPlanetTurn planetTurn = default(GhostPlaybackLogic.TailPlanetTurn);
             if (turnSeconds != 0.0
                 && GhostPlaybackLogic.TryResolveTailPlanetTurn(orbitBody, turnSeconds, out planetTurn))
-                LogLoopTurnBack(orbitBody, turnSeconds);
+            {
+                if (riderTurned)
+                    ParsekLog.VerboseRateLimited("Playback",
+                        "checkpoint-rider-planet-turn|" + (recordingId ?? "<no-rec>"),
+                        string.Format(CultureInfo.InvariantCulture,
+                            "Checkpoint conic turned with the planet: rec={0} ut={1:F2} section={2} shiftSeconds={3:F2} turnDeg={4:F4} body={5} rider=landing-turn (replaces the loop turn)",
+                            ShortRecordingId(recordingId), playbackUT, sectionIdx, turnSeconds,
+                            planetTurn.AngleRad * (180.0 / Math.PI), orbitBody.bodyName ?? "<none>"),
+                        5.0);
+                else
+                    LogLoopTurnBack(orbitBody, turnSeconds);
+            }
             Vector3d orbitPos = planetTurn.Apply(orbitBody.position, rawOrbitPos);
 
             double pointLat = orbitBody.GetLatitude(orbitPos);
@@ -334,15 +359,20 @@ namespace Parsek
             PositionGhostFromOrbit(ghost, segment, playbackUT, cacheKey, recordingId,
                 attitudeTraj: traj);
 
-            Vector3d orbitWorldPos = orbit.getPositionAtUT(playbackUT);
+            // A frameless checkpoint of a turned landing rider is placed turned with the planet
+            // (the full turn, review C1); the reported place and surface velocity are the drawn
+            // ones (the unturned surface velocity turned with it). Identity when nothing turned.
+            GhostPlaybackLogic.TailPlanetTurn checkpointTurn = lastOrbitPlacementTurn;
+            Vector3d rawOrbitWorldPos = orbit.getPositionAtUT(playbackUT);
+            Vector3d orbitWorldPos = checkpointTurn.Apply(orbitBody.position, rawOrbitWorldPos);
             Vector3d orbitVelocity = orbit.getOrbitalVelocityAtUT(playbackUT);
             double orbitAltitude = orbitBody.GetAltitude(orbitWorldPos);
             interpResult = new InterpolationResult(
                 (Vector3)orbitVelocity,
                 segment.bodyName,
                 orbitAltitude).WithSurfaceVelocity(
-                    GhostSurfaceVelocity.FromOrbitVelocity(
-                        orbitVelocity, orbitBody.getRFrmVel(orbitWorldPos)),
+                    checkpointTurn.ApplyVector(GhostSurfaceVelocity.FromOrbitVelocity(
+                        orbitVelocity, orbitBody.getRFrmVel(rawOrbitWorldPos))),
                     GhostSurfaceVelocitySource.Orbit);
 
             string recId = string.IsNullOrEmpty(recordingId) ? "(null)" : recordingId;

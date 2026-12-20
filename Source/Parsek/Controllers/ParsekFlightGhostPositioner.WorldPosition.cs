@@ -85,7 +85,7 @@ namespace Parsek
 
             if (!authoredGapHasShadow
                 && TryResolveOrbitTailWorldPosition(
-                    traj, playbackUT, index * 10000, out worldPos))
+                    traj, playbackUT, index * 10000, out worldPos, state))
             {
                 return true;
             }
@@ -174,7 +174,8 @@ namespace Parsek
                         if (TryResolveCheckpointSectionOrbitPoint(
                                 index, sectionIdx, section, playbackUT,
                                 WorldPositionLoopTurnBack(state, playbackUT), traj.RecordingId,
-                                out _, out _, out CheckpointOrbitPoint checkpointOrbitPoint))
+                                out _, out _, out CheckpointOrbitPoint checkpointOrbitPoint,
+                                queryRiderState: state))
                         {
                             worldPos = checkpointOrbitPoint.PlacedPos;
                             return true;
@@ -221,14 +222,14 @@ namespace Parsek
             // the ghost (same cache slots), never the flat chord through the body.
             if (CoastBridgePlayback.TryGetBridgeAtUT(traj, playbackUT, out OrbitSegment _, out int _)
                 && TryResolveOrbitWorldPosition(CoastBridgePlayback.Bridges(traj), playbackUT,
-                    index * 10000 + CoastBridgePlayback.FlightOrbitCacheOffset, out worldPos))
+                    index * 10000 + CoastBridgePlayback.FlightOrbitCacheOffset, out worldPos, state))
             {
                 return true;
             }
 
             bool surfaceSkip = TrajectoryMath.IsSurfaceAtUT(traj.TrackSections, playbackUT);
             if (!surfaceSkip
-                && TryResolveOrbitWorldPosition(traj.OrbitSegments, playbackUT, index * 10000, out worldPos))
+                && TryResolveOrbitWorldPosition(traj.OrbitSegments, playbackUT, index * 10000, out worldPos, state))
             {
                 return true;
             }

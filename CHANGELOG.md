@@ -85,8 +85,8 @@ Not released yet.
   and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
 - **A looped mission that starts in orbit and docks with one station now launches on a schedule of
   that station's passes,** meeting the station where it is on every run.
-- **Some looped landings flown straight to another planet no longer jump where they arrive;**
-  those that pass a moon or park around the Sun first look as before. (REAIM-LANDING-ARRIVAL-TURN)
+- **Some looped landings flown straight to another planet no longer jump where they arrive,**
+  nor do stages they drop; a moon pass or Sun park keeps the old look. (REAIM-LANDING-ARRIVAL-TURN)
 
 ### Installing Parsek into a running career
 
