@@ -2027,12 +2027,25 @@ namespace Parsek
         internal static bool ClockPassesCrewRowsOnly(double afterUT, double currentUT)
         {
             Func<string, RescueFlightRecordingInfo?> recordingInfo = null;
+            HashSet<string> tombstoned = null;
+            bool tombstonesRead = false;
+            int resolvedDeadlinesPassed;
             string why = WhyCrossingRecalculates(Ledger.Actions, afterUT, currentUT, rescue =>
             {
                 recordingInfo = recordingInfo ?? EffectiveRescueFlightInfo();
                 return ResolveRescueFlightEndUT(Ledger.Actions, rescue, IsCommittedRowRecording, recordingInfo);
             }, row => kerbalsModule != null
-                && kerbalsModule.ReachedAssignmentLeavesSlots(row.KerbalName, currentUT));
+                && kerbalsModule.ReachedAssignmentLeavesSlots(row.KerbalName, currentUT),
+            row =>
+            {
+                // The walk reads the effective ledger: a tombstoned row resolves nothing there.
+                if (!tombstonesRead)
+                {
+                    tombstoned = BuildTombstonedActionIds();
+                    tombstonesRead = true;
+                }
+                return tombstoned != null && row.ActionId != null && tombstoned.Contains(row.ActionId);
+            }, out resolvedDeadlinesPassed);
             // A walk that threw partway, a crew hold release's included, is tried again here.
             if (why == null && lastRecalculationUnfinished)
                 why = "the last recalculation did not finish";
@@ -2047,7 +2060,11 @@ namespace Parsek
                 "Flight clock crossing: window=(" +
                 afterUT.ToString("R", CultureInfo.InvariantCulture) + ", " +
                 currentUT.ToString("R", CultureInfo.InvariantCulture) + "] " +
-                (why == null ? "passed, crew assignments only" : "recalculates for: " + why));
+                (why == null ? "passed, crew assignments only" : "recalculates for: " + why) +
+                (resolvedDeadlinesPassed > 0
+                    ? " (deadlines of contracts resolved before the stretch read as nothing due: "
+                        + resolvedDeadlinesPassed.ToString(CultureInfo.InvariantCulture) + ")"
+                    : ""));
             return why == null;
         }
 
@@ -2066,6 +2083,28 @@ namespace Parsek
             IReadOnlyList<GameAction> actions, double afterUT, double currentUT,
             Func<GameAction, double> rescueFlightEndUT, Func<GameAction, bool> assignmentLeavesSlots)
         {
+            int resolvedDeadlinesPassed;
+            return WhyCrossingRecalculates(actions, afterUT, currentUT, rescueFlightEndUT,
+                assignmentLeavesSlots, null, out resolvedDeadlinesPassed);
+        }
+
+        /// <summary>
+        /// <see cref="WhyCrossingRecalculates(IReadOnlyList{GameAction}, double, double, Func{GameAction, double}, Func{GameAction, bool})"/>
+        /// with the effective ledger's tombstones (<paramref name="isTombstoned"/>, null: none) and
+        /// the count of contract deadlines in the stretch that need nothing because the contract
+        /// was resolved before it (<see cref="IsContractResolvedForDeadlineByClock"/>). The walk
+        /// charges a deadline only to a contract it still tracks
+        /// (<see cref="ContractsModule.PrePass(List{GameAction}, double?, double?)"/>), so the
+        /// deadline of a contract completed on time, failed or cancelled long before changes no
+        /// career value (todo REWATCH-ATMO-ENTRY-RECALC: a rewatch's atmosphere entry walked the
+        /// whole ledger for the deadline of a contract completed years earlier).
+        /// </summary>
+        internal static string WhyCrossingRecalculates(
+            IReadOnlyList<GameAction> actions, double afterUT, double currentUT,
+            Func<GameAction, double> rescueFlightEndUT, Func<GameAction, bool> assignmentLeavesSlots,
+            Func<GameAction, bool> isTombstoned, out int resolvedDeadlinesPassed)
+        {
+            resolvedDeadlinesPassed = 0;
             bool rowAhead = false;
             for (int i = 0; i < actions.Count; i++)
             {
@@ -2084,7 +2123,11 @@ namespace Parsek
                 // At afterUT itself counts: the last walk may have judged it a moment too early.
                 if (a.Type == GameActionType.ContractAccept
                     && a.DeadlineUT >= afterUT && a.DeadlineUT <= currentUT)
-                    return "contract deadline";
+                {
+                    if (!IsContractResolvedForDeadlineByClock(actions, a, currentUT, isTombstoned))
+                        return "contract deadline";
+                    resolvedDeadlinesPassed++;
+                }
                 if (a.Type == GameActionType.KerbalRescue)
                 {
                     double endUT = rescueFlightEndUT(a);
@@ -2093,6 +2136,52 @@ namespace Parsek
                 }
             }
             return rowAhead ? null : "last row of the ledger";
+        }
+
+        /// <summary>
+        /// Pure: true when the walk at a clock of <paramref name="clockUT"/> no longer tracks
+        /// <paramref name="accept"/>'s deadline, so reaching it charges nothing: a later row of
+        /// the same contract at or before the clock, not tombstoned, resolves it the way
+        /// <see cref="ContractsModule.PrePass(List{GameAction}, double?, double?)"/> reads one (a
+        /// fail or a cancel; a completion before the deadline, or a gap takeover row). Only
+        /// rows strictly after the accept count: the walk's order between two rows at one UT
+        /// is not read here, so such a pair keeps the recalculation. A row after the clock
+        /// is the committed future and resolves nothing yet.
+        /// </summary>
+        internal static bool IsContractResolvedForDeadlineByClock(
+            IReadOnlyList<GameAction> actions, GameAction accept, double clockUT,
+            Func<GameAction, bool> isTombstoned)
+        {
+            if (actions == null || accept == null || string.IsNullOrEmpty(accept.ContractId))
+                return false;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                GameAction r = actions[i];
+                if (r == null || ReferenceEquals(r, accept))
+                    continue;
+                if (!string.Equals(r.ContractId, accept.ContractId, StringComparison.Ordinal))
+                    continue;
+                if (!(r.UT > accept.UT) || r.UT > clockUT)
+                    continue;
+                bool resolves;
+                switch (r.Type)
+                {
+                    case GameActionType.ContractFail:
+                    case GameActionType.ContractCancel:
+                        resolves = true;
+                        break;
+                    case GameActionType.ContractComplete:
+                        resolves = r.IsGapTakeoverRow
+                            || ContractsModule.IsBeforeContractDeadline(r.UT, accept.DeadlineUT, accept.UT);
+                        break;
+                    default:
+                        resolves = false;
+                        break;
+                }
+                if (resolves && (isTombstoned == null || !isTombstoned(r)))
+                    return true;
+            }
+            return false;
         }
 
         private static string GetKspPatchDeferralReason()
