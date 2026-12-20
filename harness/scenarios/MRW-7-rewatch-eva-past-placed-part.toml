@@ -176,6 +176,10 @@ required = [
   # THE CURRENT ROW: past the placement the Profile's green mark sits on the kerbal's own
   # Part placed event row (an event, not a top-level phase: todo REWATCH-PROFILE-CURRENT-ROW).
   "Ground part placement detected: part='DeployedSeismicSensor' vesselPid=[0-9]+ kerbalRec=([0-9a-f]+) [\\s\\S]*\\[UI\\] Profile window current row: key=event:\\1:PartPlaced:[0-9.]+ kind=Event event=PartPlaced depth=[1-9][0-9]* line=\\1 shown=event:\\1:PartPlaced:[0-9.]+ ",
+  # ONE ROW PER EVA (added 2026-12-20, todo PROFILE-EVA-ONE-ROW, Profile rule R4): the kerbal's
+  # EVA event is folded into his header (evaFolded) and his one `On the surface (EVA)` phase row
+  # is left out (lonePhasesDropped); the old build logged `lonePhasesDropped=0` and no evaFolded.
+  "\\[Profile\\] Profile build: [^\\n]* lonePhasesDropped=[1-9][0-9]* evaFolded=[1-9][0-9]*",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",

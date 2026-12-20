@@ -45,6 +45,17 @@ namespace Parsek
         // ghost's own replay set. Null for the ghost's own Absolute frames.
         private string activeRelativeAnchorRecordingId;
 
+        // Landing-turn rider (todo REAIM-LANDING-DROPPED-STAGE-TURN, owner ruling 2026-12-20 "Turn
+        // the stages with the ship"): the body and the planet-turn seconds of the call on the
+        // stack when the engine stamped the ghost as a turned rider of a turned landing window
+        // (GhostPlaybackLogic.ResolveLandingRiderTurnSeconds at the call's drawn UT), set at the
+        // same entries as activeLoopTurnBack; null / 0 for every other ghost. Every orbit
+        // placement on that body (PositionGhostFromOrbit) takes the turn, owner ruling R4b's
+        // value, never added to it. The orbit-arrival turn does not use this rule: it has no
+        // hold, so a planet turn would not meet its LAN-turned conics.
+        private string activeLandingRiderBody;
+        private double activeLandingRiderTurnSeconds;
+
         // Per-member last re-aim ghost frame, for seam-teleport detection (segment change -> log the jump).
         private readonly Dictionary<int, (int segIdx, Vector3 pos, double loopUT)> reaimLastGhostFrame
             = new Dictionary<int, (int, Vector3, double)>();
@@ -124,6 +135,29 @@ namespace Parsek
             activeLoopTurnBack = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, drawnUT);
             activeLoopTurnBackLogBodies = activeLoopTurnBack.Bodies;
             activeLoopTurnBackRecordingId = recordingId;
+            BeginLandingRiderTurn(state, drawnUT);
+        }
+
+        // Opens the landing-rider ambient of one positioning call from the engine's stamp.
+        private void BeginLandingRiderTurn(GhostPlaybackState state, double drawnUT)
+        {
+            string riderBody = state?.landingTurnRiderBody;
+            activeLandingRiderTurnSeconds = riderBody == null
+                ? 0.0
+                : GhostPlaybackLogic.ResolveLandingRiderTurnSeconds(
+                    riderBody, riderBody, drawnUT, state.landingTurnRiderLiveUT, state.bodyFixedShiftSeconds);
+            activeLandingRiderBody = activeLandingRiderTurnSeconds != 0.0 ? riderBody : null;
+        }
+
+        /// <summary>The landing-rider planet turn (seconds) for an orbit placement on
+        /// <paramref name="bodyName"/> in the call on the stack; 0 outside a turned rider or
+        /// for another body.</summary>
+        private double ActiveLandingRiderTurnSeconds(string bodyName)
+        {
+            return activeLandingRiderBody != null
+                && string.Equals(activeLandingRiderBody, bodyName, StringComparison.Ordinal)
+                ? activeLandingRiderTurnSeconds
+                : 0.0;
         }
 
         // Opens the turn-back ambient for a Relative section's body-fixed primary: its samples
@@ -141,6 +175,8 @@ namespace Parsek
             activeLoopTurnBackLogBodies = null;
             activeLoopTurnBackRecordingId = null;
             activeRelativeAnchorRecordingId = null;
+            activeLandingRiderBody = null;
+            activeLandingRiderTurnSeconds = 0.0;
         }
 
         /// <summary>

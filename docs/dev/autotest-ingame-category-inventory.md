@@ -178,7 +178,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `PartEventFidelity` | 7 | 7 | 0 | 0 | 0 | 7 | H37 (sixth cell, wheel damage, added 2026-11-07; seventh, the jetpack puff burst, added 2026-12-20 and not yet flown) | A |
 | `PartEventTiming` | 2 | 2 | 0 | 0 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips; its deployable cell asserted the retired pre-S2 snap on the census and is re-pinned to the shipped animated contract) | A |
 | `PartParity` | 2 | 0 | 0 | 0 | 2 | 2 | NOT DRIVEN (2026-11-21, P2 of the part ghost parity tool, `design-part-ghost-parity.md`; the second cell 2026-11-22, P6 S3). Two FLIGHT cells, `AllowBatchExecution = false` (it spawns and removes one-part vessels around the active vessel and skips unless that vessel is in a stable orbit): a Ctrl+Shift+T entry that resets `parsek-partparity/ingame/` and runs one sweep step over the eight controls plus the first five stock parts; `SweepStateAcceptanceSet` runs one `states=all` step per P6 acceptance part (`parsek-partparity/ingame-state-<n>/`, the nine orbit-state controls on the first). The lanes drive the same engine through the `PartParitySweep` seam verb, not `RunTests`, so no batch tally exists to pin | C |
-| `Periodicity` | 16 | 1 | 12 | 0 | 3 | 6 | M2 (14th cell, the re-aim eccentric loop windows, added 2026-12-18; 15th cell, the orbit-arrival turn on five Duna windows, added 2026-12-19; 16th cell, the landing turn on five Duna windows through the live resolver build, added 2026-12-20; the last two not yet flown; todos REAIM-ECCENTRIC-FIXED-VINF-SEARCH, REAIM-SOI-EDGE-ARRIVAL-JUMP, REAIM-LANDING-ARRIVAL-TURN) | B |
+| `Periodicity` | 17 | 2 | 12 | 0 | 3 | 7 | M2 (14th cell, the re-aim eccentric loop windows, added 2026-12-18; 15th cell, the orbit-arrival turn on five Duna windows, added 2026-12-19; 16th cell, the landing turn on five Duna windows through the live resolver build, added 2026-12-20; M2 flew all three green `2026-12-20_1421`; 17th cell, FLIGHT, added 2026-12-20: a dropped stage of a turned landing placed through the real positioner turns with the planet, which M2 scene-skips, so it runs by hand in FLIGHT (PASS in a local lane `2026-12-20_1417`); todos REAIM-ECCENTRIC-FIXED-VINF-SEARCH, REAIM-SOI-EDGE-ARRIVAL-JUMP, REAIM-LANDING-ARRIVAL-TURN, REAIM-LANDING-DROPPED-STAGE-TURN) | B |
 | `Pipeline-Anchor` | 7 | 7 | 0 | 0 | 0 | 0 | H11 | A |
 | `Pipeline-Anchor-BubbleEntry` | 2 | 2 | 0 | 0 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips) | A |
 | `Pipeline-AnchorPropagate` | 1 | 1 | 0 | 0 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 1 - the whole category at FLIGHT with zero skips) | A |
@@ -262,9 +262,11 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-20: **168 categories / 800 declarations**.
-Buckets **A 130 categories (474 declarations)**, **B 32 categories (313 declarations)**,
-**C 6 categories (13 declarations)**: on 2026-12-20 todo GHOST-EVA-JETPACK-PUFFS-INVISIBLE
+Totals, re-derived from the table on 2026-12-20: **168 categories / 801 declarations**.
+Buckets **A 130 categories (474 declarations)**, **B 32 categories (314 declarations)**,
+**C 6 categories (13 declarations)**: on 2026-12-20 todo REAIM-LANDING-DROPPED-STAGE-TURN added
+`Periodicity`'s seventeenth cell, FLIGHT (lane M2 scene-skips it; B 313 -> 314 declarations),
+800 -> 801 declarations. Before it, on 2026-12-20 todo GHOST-EVA-JETPACK-PUFFS-INVISIBLE
 added `PartEventFidelity`'s seventh cell, FLIGHT (lane H37; A 473 -> 474 declarations), 799 ->
 800 declarations. Before it, on 2026-12-19 todo COAST-CHECKPOINT-SINGLE-FRAME-HOLD added
 the FLIGHT category `CheckpointPlacement` 6 in **A** (lane CKP-1; A 129 -> 130 categories, 467 -> 473

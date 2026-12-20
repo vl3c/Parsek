@@ -156,23 +156,25 @@ count = { min = 0, max = 0 }
 # live line confirmed it token for token. This category is the one where a naive
 # "total=N passed=N skipped=0" pin would be WRONG, so the derivation is kept as the
 # explanation of WHY each number is what it is:
-#  - total=16: exactly 16 [InGameTest(Category = "Periodicity")] methods exist
+#  - total=17: exactly 17 [InGameTest(Category = "Periodicity")] methods exist
 #    (ReaimEndToEndInGameTest 11, CrossParentReaimCanaryInGameTest 1,
 #    ReaimEccentricLoopWindowsInGameTest 1, OrbitArrivalTurnInGameTest 1,
-#    LandingTurnInGameTest 1, ReaimLandingCoincidenceInGameTest 1 - and that last one is
-#    FLIGHT-scene). Re-derive with `grep -c 'Category = "Periodicity"'` over those six files;
-#    the 11 + 1 + 1 + 1 + 1 + 1 must equal the pinned total. BATCH_COMPLETE's total is
-#    `allTests.Count(Status != NotRun)`, which counts every filtered test too.
-#  - skipped=4, from TWO different filters applied in order by RunCategory:
-#      * FilterSceneEligibleBatchCandidates first drops the 1 Scene = GameScenes.FLIGHT
-#        member (S4Restitch_RotatedDeorbitPoint_MeetsRecordedSiteAtTrigger, which needs a
-#        real landing site);
+#    LandingTurnInGameTest 1, ReaimLandingCoincidenceInGameTest 1, LandingRiderTurnInGameTest 1 -
+#    and the last two are FLIGHT-scene). Re-derive with `grep -c 'Category = "Periodicity"'` over
+#    those seven files; the 11 + 1 + 1 + 1 + 1 + 1 + 1 must equal the pinned total. BATCH_COMPLETE's
+#    total is `allTests.Count(Status != NotRun)`, which counts every filtered test too.
+#  - skipped=5, from TWO different filters applied in order by RunCategory:
+#      * FilterSceneEligibleBatchCandidates first drops the 2 Scene = GameScenes.FLIGHT
+#        members (S4Restitch_RotatedDeorbitPoint_MeetsRecordedSiteAtTrigger, which needs a
+#        real landing site, and Reaim_LandingRider_PlacedTurnedWithThePlanet_OnKerbin, which needs
+#        the flight positioner; re-pinned 2026-12-20 for todo REAIM-LANDING-DROPPED-STAGE-TURN,
+#        +1 total, +1 skipped, passed unchanged);
 #      * PrepareBatchExecution then drops the 3 that declare AllowBatchExecution = false
 #        (Reaim_KerbinTo{Moho,Eeloo,Duna}_FeasibilitySweep_Diagnostic at
 #        ReaimEndToEndInGameTest.cs:1098/1107/1286 - measurement artifacts, single-run-only
 #        by design; re-measured at HEAD 2026-08-15, having been stale by 35 lines since before this
 #        branch and by 271 after its insertion).
-#    Both filters mark the test Skipped, so all 4 land in the skipped tally.
+#    Both filters mark the test Skipped, so all 5 land in the skipped tally.
 #  - passed=12: the remaining 12 batch-eligible SPACECENTER tests execute - the other 8 of
 #    ReaimEndToEndInGameTest's 11 (EveryWindowResolvesSaneTransfer, BandEdgeWindows,
 #    ObservedEdgeDeparture, KerbinToMoho / KerbinToEeloo StructuralContract,
@@ -191,7 +193,7 @@ count = { min = 0, max = 0 }
 # That is the intended behavior. Do NOT relax this back to a bare failed=0 - the whole
 # point of the scenario is that these solvers actually ran.
 required  = [
-  "BATCH_COMPLETE v1 total=16 passed=12 failed=0 skipped=4 category=Periodicity scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=17 passed=12 failed=0 skipped=5 category=Periodicity scene=SPACECENTER",
 
   # ---- THE LANDING TURN IN THE GAME, armed 2026-12-20 BEFORE A FLIGHT. ----
   # LandingTurnInGameTest (todo REAIM-LANDING-ARRIVAL-TURN) builds a synthetic looped Kerbin->Duna

@@ -1622,6 +1622,25 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "f97f1ee3bb2e4d80ab7482e42203379a"],
             "schemaGeneration": 4,
         },
+        # --- TWO STATIONS ON DIFFERENT ORBITS, A WHOLE-LAP COAST BETWEEN THEM --
+        # PROVENANCE: station-phasing-recorded <- PHC-0-station-phasing-coast-record,
+        # run 2026-12-20_1335, PASS attempt 1, --keep-parsek. On station-pair-lko the
+        # tug docks with Station A and takes 75 Ore, undocks, coasts 4721 s (2.45 laps)
+        # on rails in one orbit segment of recording bb1348c6, docks with Station B on
+        # its own lower orbit and gives it the 75: two docks, two undocks, seven
+        # recordings in one committed, unsealed tree; no route.
+        "station-phasing-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 7,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 2,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 2, "Orbiting": 3},
+            "branchPoints": {"Dock": 2, "Undock": 2},
+            "minAuthoritativeSidecars": 24,
+            "recordingIds": ["4c24a4fd985a44aeb2f4094dd05d0981",
+                             "bb1348c6f8c54dc48471d47b4fe550af",
+                             "db1bb850768542ab8bebe1682b2da667"],
+            "schemaGeneration": 4,
+        },
         # --- A 1.0.5 SAVE WITH A LOST SWITCH LINK (SWL-2's host) ---------
         # PROVENANCE: fw24-switch-link-105 <- FW-24-watch-coasts-to-switch-child,
         # run 2026-12-16_2332 (a 1.0.5-shaped build, `parsekWrittenBy = 1.0.5.0`),

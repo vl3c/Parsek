@@ -17,6 +17,13 @@ Rev 4 (2026-12-19), after the Fable review of rev 3 (SOUND WITH CHANGES; project
 - Step 2 split into 2a (rung 4 alone, Q6) and 2b (the ladder for routes, after #3336); T5.0f is
   recorded before step 4; new cells and lanes (section 8, 9).
 
+Status 2026-12-20: Q1 is RULED (owner card 2026-12-20 14:43Z, "Wait docked at B", section 2),
+and the owner put every remaining step of this plan in 1.0.6, steps 6 and 7 included (2026-12-20
+14:45Z: "these all look like things we can work during the next few days and integrate in this
+version"). Step 4's fixture T5.0f is merged (PR #3359, PHC-0 green, fixture `station-phasing-recorded`). The
+order of the remaining steps, beside the other 1.0.6 route, loop and solver work, is
+`docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md`.
+
 Status 2026-12-19: rev 4 (rev 3 text below unless the change log names it). Step 0 (characterization
 cells) merged in PR #3317; step 0b (the seam verb `SetVesselOrbit`, LSD-5 re-aimed) merged in PR
 #3319 and LSD-5 flew green (`2026-12-19_1702_LSD-5-route-start-station-moved`); step 1a (the
@@ -24,8 +31,9 @@ destination lock and its hold, with R-4 made) and step 1b merged in PR #3323 (e0
 LSD-6's hold half green (`2026-12-20_0001_LSD-6-route-destination-lock`); the warp catch-up
 (#3336) is merged. Step 2a (rung 4 alone, Q6) is merged (#3349), lane LSD-9 green
 (`2026-12-20_0155`). Step 2b part 1 (the pure ladder) is merged (#3351); part 2 (the route wiring)
-is merged (#3353), LSD-6 re-pinned for the ladder. Step 3 is BUILT on
-`claude/route-ladder-3` (section 8), its three lanes never flown. The trajectory solver's W1
+is merged (#3353), LSD-6 re-pinned for the ladder. Step 3 is merged (#3356, 880c1965f9), its
+three lanes green (LSD-10 `2026-12-20_1047`, LSD-7 `2026-12-20_1124`, LSD-8 `2026-12-20_1035`).
+The trajectory solver's W1
 orbit-arrival PR this plan waited on is merged (#3315). Rev 3 records the owner's rulings of
 2026-12-19 (section 2), which replace rev 2's "timed to the destination only" with a per-run
 fallback ladder (section 4), and re-plans the build (section 8). Rev 2 (commit 664d2cde22, `git show
@@ -68,19 +76,22 @@ recorded orbit) still holds the route until it is back.
 | 2026-12-19 | The earlier Q4 card (accept a ship leaving from where the start was recorded) is superseded by the ladder: that look is rung 4, only as the last rung. "Option A is not acceptable." | words, card |
 | 2026-12-19 | R-1: the ~2 Kerbin day cap is a LOOKAHEAD, not a wait: when no rung 1 or rung 2 launch exists within the next ~2 Kd, the run flies at once on rung 4. | card "Lookahead, fly at once", 23:33Z |
 | 2026-12-19 | R-2: when rungs 1 and 2 both have launches inside the cap, the EARLIEST of the two is taken, not strict rung order (fewest extra laps on a tie, so rung 1 wins at the same launch). | card "Earliest of the two", 23:33Z |
+| 2026-12-20 | Q1: a route A to B to C waits docked at B: the ship leaves A when B lines up (leg 1 on its ladder), stays docked at B whole B laps until C lines up, then flies the recorded B to C leg (its own ladder). Each leg waits for its own station, so the waits add instead of multiplying. | card "Wait docked at B", 14:43Z |
+| 2026-12-20 | Every remaining step of this plan is in 1.0.6, steps 6 (A to B to C) and 7 (rung 3) included. | words, 14:45Z |
+| 2026-12-20 | F3: rung 3a may fly a solver-made (Lambert) transfer between two stations round ONE planet; inside moon systems the "no per-leg Lambert" ruling still holds. | card "Yes, at one planet only", 14:57Z |
 
-Open, not ruled (section 3): Q1 (A to B to C), F3 (does the moon-system Lambert ruling cover a
-one-planet transfer). R-1 and R-2 are ruled (above). R-3 and R-4 are taken here as technical
+Every owner question of this plan is ruled (above): Q1, F3, R-1 and R-2. R-3 and R-4 are taken here as technical
 decisions.
 
 ## 3. Open questions
 
-- Q1 (card asked, open): "Route A to B to C: how should the ship meet station C?" Recommended: the
-  ship waits docked at B whole laps of B until C lines up, each leg on its own ladder, built with
-  instant docks' docked wait (`plan-route-instant-docks.md` 5 "The wait slot", O3 / O6, its step
-  4). The plan uses the recommendation as its default and marks every place it decides
-  (sections 5.5, 6, 8 step 6).
-- F3 (for rung 3a, not needed before it): the ruling "no per-leg Lambert inside moon systems"
+- Q1, RULED 2026-12-20 14:43Z (card "Wait docked at B", the recommendation): "Route A to B to C:
+  how should the ship meet station C?" The ship waits docked at B whole laps of B until C lines
+  up, each leg on its own ladder, built with instant docks' docked wait
+  (`plan-route-instant-docks.md` 5 "The wait slot", O3 / O6, its step 4). The places that used
+  it as the default (sections 5.5, 6, 8 step 6) now follow the ruling; nothing built changes.
+- F3, RULED 2026-12-20 14:57Z (card "Yes, at one planet only"): rung 3a may solve a new transfer
+  between two stations round one planet; moon systems keep the ban. The question was: the ruling "no per-leg Lambert inside moon systems"
   (multimoon design, todo M-MIS-7; restated in `design-mission-phasing-alignment.md` 5.5 "still a
   hold on the station's own period, never a per-leg Lambert" and
   `plan-reaim-fixed-vinf-transfer-search.md` 5, `reaim-loop-solver-weaknesses-2026-12-18.md` W-list
@@ -112,8 +123,8 @@ decisions.
   picks). #3323 switches `RouteBackingMission.ChooseDestinationStopIndex` to "the first station
   stop after the start that is not the start station" before it merges, with one cell. Until
   step 6 a station after the first stop (C) has no reading of its own, so a moved C does not hold
-  the route; the start (A) and the first stop (B) do. This follows the open Q1 recommendation, so 1.0.6 never ships a
-  timing a later version flips; if Q1 is ruled otherwise, that one function flips back.
+  the route; the start (A) and the first stop (B) do. This follows Q1 (ruled 2026-12-20 as
+  recommended), so the timing stays; step 6 adds C's own reading.
 
 ## 4. The ladder
 
@@ -184,7 +195,7 @@ strict station inside its tolerance is taken, with the fewest |n| at that launch
    `wholeRevs >= 1`); n in `[1 - R, +30]` (R recorded whole laps; at least one lap kept, as the
    knob does), ties by fewest |n|. Step 5 extends it to a coast under one lap (the usual direct
    transfer, section 8). The run is longer by `n * T_c`; burns and fuel are unchanged.
-3. Rung 3, near-copy (after 1.0.6, section 7): a solver-made run inside +10% delta-v or 5 m/s,
+3. Rung 3, near-copy (step 7; in 1.0.6 since the owner's word of 2026-12-20, was after 1.0.6): a solver-made run inside +10% delta-v or 5 m/s,
    whichever is larger, extra fuel charged to the route's source.
 4. Rung 4, timed to the destination only: the first launch at or after `due` with D EXACT
    (anchored on D, `L = UT0 - biasD + k * T_D`, leftover 0). The ship is drawn leaving from where S
@@ -353,7 +364,7 @@ cut of the docked stay at B must also keep A in place ("plus whole orbits a late
 `plan-route-instant-docks.md` table row "at a station in orbit"); the instant docks build owes that
 rule for a round trip.
 
-### 5.5 A to B to C (Q1, open; default = the recommendation)
+### 5.5 A to B to C (Q1, ruled 2026-12-20: wait docked at B)
 
 Per leg: leg 1 (A to B) runs the ladder with A exact and B in tolerance, so the launch is timed to
 B (R-4: `ChooseDestinationStopIndex` becomes "the first station stop after the start that is not
@@ -446,7 +457,7 @@ hold half. All of it is rung 4's lock and the hold every rung needs.
 
 Changes: `ChooseDestinationStopIndex`'s comment (Q2 is answered by the ladder: A to B to A is
 timed to B with A exact; the index does not move) and, with the Q1 default, its rule for three
-stations (R-4, decided: the first-leg station, following the open Q1 recommendation). Made in
+stations (R-4, decided: the first-leg station, following Q1, ruled 2026-12-20). Made in
 #3323 before it merges, with a cell (A to B to C timed to B; A and B hold, C has no reading until step 6); a
 different Q1 answer flips that one function. The design doc's 7.2 paragraph ("the start station
 only holds the route") changes with step 2b.
@@ -653,6 +664,14 @@ For 1.0.6 (rungs 1, 2, 4):
 - T5.0f (record before step 4 starts; needs a PC turn, can run beside 2b): two stations on
   different orbits with a recorded whole-lap phasing coast between them (an RDK-0-style record
   lane, harvested at once). Step 4 does not start without it, or step 4 has no lane in 1.0.6.
+  Authored 2026-12-20 as `PHC-0-station-phasing-coast-record` on `station-pair-lko`: Station B is
+  phased 0.2620 rad ahead of A by seam orbit shifts before the recording; the tug docks with A,
+  burns down to SMA 692245.83, coasts 2.5 laps on rails (wholeRevs 2), burns down to 684745.83,
+  and B is shifted to 150 m above it at the meet, so B ends on its own lower orbit (lap about
+  1895 s against A's 1957 s); dock with B, 75 Ore delivered. FLOWN GREEN
+  2026-12-20 (`2026-12-20_1335`, attempt 1) and harvested into `station-phasing-recorded`: the
+  coast is one on-rails orbit segment of 4721.26 s at SMA 692185.95 (2.45 laps, wholeRevs 2), A
+  on SMA 699745.83 and B on 684611.9, one committed unsealed tree of seven recordings.
 - Step 4 (rung 2 on recorded whole-lap coasts): gap 8; the A to B to A return constraint (5.4).
   xUnit: the knob engages with S as anchor; extra laps chosen inside the cap; negative n (fewer
   laps than recorded, at least one kept); the earlier of a rung-1 and a rung-2 launch taken, and
@@ -665,9 +684,9 @@ For 1.0.6 (rungs 1, 2, 4):
   Lane on a direct-hop different-orbit fixture (the step 4 fixture recorded twice, or one flight
   with both shapes).
 
-After 1.0.6:
+Also in 1.0.6 (owner, 2026-12-20 14:45Z; until then these were after 1.0.6):
 
-- Step 6 (A to B to C, Q1): after Q1 is ruled and instant docks' docked wait (its step 4) exists:
+- Step 6 (A to B to C, Q1 ruled 2026-12-20: wait docked at B): after instant docks' docked wait (its step 4) exists:
   the per-leg ladder, the docked wait at each middle station, every station's hold (one
   origin-style reading per station after the first stop). Lane on the three-station fixture (T5.0b).
 - Step 7 (rung 3): 3b catch-up hop first (stations on one orbit out of step; the textbook phasing
@@ -692,11 +711,11 @@ build; the Mission fields are runtime only. Step 7's per-run charge is the next 
 | LSD-5 | 0b | `station-pair-lko` | start station moved holds, resumes | green `2026-12-19_1702` |
 | LSD-6 hold half | 1a, 2b | `bdock-redock-transfer-recorded` | destination moved holds, resumes; `lock=Locked`; from 2b the restore switches the route onto the ladder (base 23, cycles 23 to 25 FIRED) | green `2026-12-20_0001` on the lattice; re-pinned for the ladder |
 | LSD-9 (the Q6 lane) | 2a | `bdock-redock-transfer-recorded` (the tug leg) | non-route orbit-start mission timed to its station by the lone station schedule | green `2026-12-20_0155` |
-| LSD-10 (LSD-6's timing half + B6) | 3 | same | rung 1, approach plan on B's dock, cargo at the visible dock; D moved mid-wait; load mid-wait | authored, flight owed |
-| LSD-7 | 3 | same | out of step: rung 4, no hold | authored (seam op `op=phase`), flight owed |
-| LSD-8 | 3 | `bdock-redock-transfer-recorded` (`station-pair-lko` has no route flight) | warp across three runs = one jump of three start laps: same cycles, rungs, cargo | authored, flight owed |
-| rung 2 lane | 4, 5 | new fixture (T5.0f, recorded before step 4) | free laps on a different-orbit pair | fixture owed |
-| three-station lane | 6 | T5.0b fixture | per-leg ladder | after 1.0.6 |
+| LSD-10 (LSD-6's timing half + B6) | 3 | same | rung 1, approach plan on B's dock, cargo at the visible dock; D moved mid-wait; load mid-wait | green `2026-12-20_1047` |
+| LSD-7 | 3 | same | out of step: rung 4, no hold | green `2026-12-20_1124` |
+| LSD-8 | 3 | `bdock-redock-transfer-recorded` (`station-pair-lko` has no route flight) | warp across three runs = one jump of three start laps: same cycles, rungs, cargo | green `2026-12-20_1035` |
+| rung 2 lane | 4, 5 | new fixture (T5.0f `station-phasing-recorded`, from lane PHC-0) | free laps on a different-orbit pair | fixture committed (PHC-0 `2026-12-20_1335`), lane not written |
+| three-station lane | 6 | T5.0b fixture | per-leg ladder, docked wait at B | in 1.0.6 (owner 2026-12-20), not started |
 
 ## 10. Risks and unverified points
 

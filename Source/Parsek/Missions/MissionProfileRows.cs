@@ -133,6 +133,8 @@ namespace Parsek
         // bare EVA phase row was left out (design section 3, rules R1 and R3).
         public int QuietPlacedParts;
         public int LoneEvaPhasesDropped;
+        // EVA event rows folded into the kerbal's header row (design section 3, rule R4).
+        public int EvasFolded;
         public double BuildMilliseconds;
     }
 }
