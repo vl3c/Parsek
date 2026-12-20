@@ -276,9 +276,9 @@ key), and the harness builder cells.
   finished inside the gap that the timeline accepts after the reinstall (no gap outcome is filed for
   it, the timeline's accept and ending count, its gap reward removed); the reputation removal reads the curve at the live reputation, an
   approximation of where stock applied it; a gap-dead kerbal stock later respawns (Missing with
-  respawn on) is not made dead again, only kept off the committed flight's spawn; a chain tip or KSC
-  spawn of an EVA recording of a gap-dead kerbal is not refused (the EVA paths there skip the crew
-  check; todo GAP-DUP-EVA-SPAWN-PATHS).
+  respawn on) is not made dead again, only kept off the committed flight's spawn. (The chain tip and
+  Space Center spawn of an EVA recording of a gap-dead kerbal are refused since todo
+  GAP-DUP-EVA-SPAWN-PATHS.)
 - R2 (built as recommended): a gap load never writes a pool down, even with a Re-Fly marker, merge
   journal or zombie attempt in the save.
 - R4: a save written before the stamp existed gets no takeover (the pre-W11 losses remain for it).
