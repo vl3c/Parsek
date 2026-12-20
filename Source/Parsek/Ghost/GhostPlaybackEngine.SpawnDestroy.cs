@@ -594,6 +594,8 @@ namespace Parsek
             string name = ResolveDestroyedGhostName(state, traj);
             ParsekLog.VerboseRateLimited("Engine", $"destroy-{index}",
                 $"Ghost #{index} \"{name}\" destroyed ({reason ?? "unknown"})", 1.0);
+            if (state.ghost != null)
+                GhostAudioCensus.Request("ghost-destroy:'" + name + "'", state.ghost);
 
             // Mesh DISAPPEAR EVENT (map-render-event-logging): mirror the map's GhostDestroyed.
             EmitMeshLifecycleTrace("MeshDestroyed", index, traj, state, reason);

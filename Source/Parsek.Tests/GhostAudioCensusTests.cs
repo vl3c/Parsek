@@ -9,37 +9,45 @@ namespace Parsek.Tests
     // The audio census of todo REWATCH-EVA-BLEEP: the pure gate, sample schedule and line format.
     public class GhostAudioCensusTests
     {
-        // catches: a census running with Verbose off, outside FLIGHT, for a far ghost, on top of
-        // a running sequence, past the per-scene cap or more often than once a second.
+        // catches: a census running with Verbose off, outside FLIGHT, for a far ghost, past the
+        // per-scene cap, or a second window started on top of a running one instead of
+        // extending it.
         [Fact]
-        public void ShouldStartSequence_TruthTable()
+        public void DecideRequest_TruthTable()
         {
-            Assert.True(GhostAudioCensus.ShouldStartSequence(true, true, 10, false, 5, 0, 0));
-            Assert.False(GhostAudioCensus.ShouldStartSequence(false, true, 10, false, 5, 0, 0));
-            Assert.False(GhostAudioCensus.ShouldStartSequence(true, false, 10, false, 5, 0, 0));
-            Assert.False(GhostAudioCensus.ShouldStartSequence(true, true, GhostAudioCensus.NearCameraMeters + 1, false, 5, 0, 0));
-            Assert.True(GhostAudioCensus.ShouldStartSequence(true, true, GhostAudioCensus.NearCameraMeters, false, 5, 0, 0));
-            Assert.False(GhostAudioCensus.ShouldStartSequence(true, true, double.NaN, false, 5, 0, 0));
-            Assert.False(GhostAudioCensus.ShouldStartSequence(true, true, 10, true, 5, 0, 0));
-            Assert.False(GhostAudioCensus.ShouldStartSequence(true, true, 10, false, 5, 0, GhostAudioCensus.MaxSequencesPerScene));
-            Assert.False(GhostAudioCensus.ShouldStartSequence(true, true, 10, false, 5.5, 5, 0));
-            Assert.True(GhostAudioCensus.ShouldStartSequence(true, true, 10, false, 6, 5, 0));
-            Assert.True(GhostAudioCensus.ShouldStartSequence(true, true, 10, false, 0, double.NegativeInfinity, 0));
+            Assert.Equal(CensusRequestAction.Start, GhostAudioCensus.DecideRequest(true, true, 10, false, 0));
+            Assert.Equal(CensusRequestAction.None, GhostAudioCensus.DecideRequest(false, true, 10, false, 0));
+            Assert.Equal(CensusRequestAction.None, GhostAudioCensus.DecideRequest(true, false, 10, false, 0));
+            Assert.Equal(CensusRequestAction.None, GhostAudioCensus.DecideRequest(true, true, GhostAudioCensus.NearCameraMeters + 1, false, 0));
+            Assert.Equal(CensusRequestAction.Start, GhostAudioCensus.DecideRequest(true, true, GhostAudioCensus.NearCameraMeters, false, 0));
+            Assert.Equal(CensusRequestAction.None, GhostAudioCensus.DecideRequest(true, true, double.NaN, false, 0));
+            Assert.Equal(CensusRequestAction.Extend, GhostAudioCensus.DecideRequest(true, true, 10, true, 0));
+            Assert.Equal(CensusRequestAction.Extend, GhostAudioCensus.DecideRequest(true, true, 10, true, GhostAudioCensus.MaxSequencesPerScene));
+            Assert.Equal(CensusRequestAction.None, GhostAudioCensus.DecideRequest(true, true, 10, false, GhostAudioCensus.MaxSequencesPerScene));
+            Assert.Equal(CensusRequestAction.None, GhostAudioCensus.DecideRequest(true, true, GhostAudioCensus.NearCameraMeters + 1, true, 0));
         }
 
-        // catches: a sample taken early, skipped, or taken past the last offset.
+        // catches: a one-frame blip missed (a source that starts and the next frame stops must
+        // read as started, then stopped) or a steady loop reported on every frame.
         [Fact]
-        public void DueSample_FollowsTheOffsets()
+        public void DiffPlaying_ReportsStartsAndStopsOnly()
         {
-            Assert.Equal(new[] { 0, 1, 3, 10, 30 }, GhostAudioCensus.SampleFrameOffsets);
-            Assert.Equal(0, GhostAudioCensus.DueSample(0, 0));
-            Assert.Equal(-1, GhostAudioCensus.DueSample(1, 0));
-            Assert.Equal(1, GhostAudioCensus.DueSample(1, 1));
-            Assert.Equal(-1, GhostAudioCensus.DueSample(2, 2));
-            Assert.Equal(2, GhostAudioCensus.DueSample(2, 5));
-            Assert.Equal(4, GhostAudioCensus.DueSample(4, 31));
-            Assert.Equal(-1, GhostAudioCensus.DueSample(5, 100));
-            Assert.Equal(-1, GhostAudioCensus.DueSample(-1, 100));
+            var a = new Dictionary<int, string> { { 1, "loop" } };
+            var b = new Dictionary<int, string> { { 1, "loop t moved" }, { 2, "blip" } };
+            var c = new Dictionary<int, string> { { 1, "loop" } };
+            var started = new List<string>();
+            var stopped = new List<string>();
+            GhostAudioCensus.DiffPlaying(a, b, started, stopped);
+            Assert.Equal(new[] { "blip" }, started);
+            Assert.Empty(stopped);
+            started.Clear();
+            GhostAudioCensus.DiffPlaying(b, c, started, stopped);
+            Assert.Empty(started);
+            Assert.Equal(new[] { "blip" }, stopped);
+            started.Clear(); stopped.Clear();
+            GhostAudioCensus.DiffPlaying(null, a, started, stopped);
+            Assert.Equal(new[] { "loop" }, started);
+            Assert.Empty(stopped);
         }
 
         // catches: the census line printing a comma decimal under a comma culture (the line is
@@ -58,12 +66,17 @@ namespace Parsek.Tests
                     + "mute=False loop=True playOnAwake=False t=1.25 blend=0.70 ghost=True}", ghost);
                 Assert.Contains("clip='<none>'", other);
                 Assert.Contains("ghost=False", other);
-                string line = GhostAudioCensus.FormatLine(7, 2, 3, "ghost-build:'Ship'@12m", 40,
-                    new List<string> { ghost, other }, 5);
-                Assert.StartsWith("Audio census seq=7 sample=2 frame=+3 reason=ghost-build:'Ship'@12m sources=40 playing=5 list={", line);
-                Assert.EndsWith(" (+3 more)", line);
-                Assert.Equal("Audio census seq=1 sample=0 frame=+0 reason=r sources=0 playing=0",
-                    GhostAudioCensus.FormatLine(1, 0, 0, "r", 0, new List<string>(), 0));
+                string line = GhostAudioCensus.FormatLine(7, "changed", 3, "ghost-build:'Ship'@12m", 40, 5,
+                    new List<string> { ghost }, new List<string> { other });
+                Assert.Equal("Audio census seq=7 changed frame=+3 reason=ghost-build:'Ship'@12m sources=40 playing=5 started="
+                    + ghost + " stopped=" + other, line);
+                Assert.Equal("Audio census seq=1 full frame=+0 reason=r sources=0 playing=0",
+                    GhostAudioCensus.FormatLine(1, "full", 0, "r", 0, 0, new List<string>(), null));
+                var many = new List<string>();
+                for (int k = 0; k < GhostAudioCensus.MaxEntriesPerLine + 3; k++) many.Add("{e}");
+                string full = GhostAudioCensus.FormatLine(2, "full", 0, "r", 30, 27, many, null);
+                Assert.Contains(" list={e}", full);
+                Assert.EndsWith(" (+3 more)", full);
             }
             finally
             {

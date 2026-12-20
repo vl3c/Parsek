@@ -206,7 +206,7 @@ namespace Parsek
 
             InitializeBuiltGhostVisuals(state, buildResult, traj);
             GhostVisualBuilder.AttachGhostAudioToWatchPivot(buildResult, state.cameraPivot);
-            GhostAudioCensus.RequestAfterGhostBuild(state.vesselName, ghost);
+            GhostAudioCensus.Request("ghost-build:'" + state.vesselName + "'", ghost);
             buildDictionariesStopwatch.Stop();
             lastSpawnDictionariesTicks += buildDictionariesStopwatch.ElapsedTicks - dictionariesPre;
 
