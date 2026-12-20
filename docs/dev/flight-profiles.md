@@ -457,7 +457,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | rewind-to-launch | 145 | RW 27, EVA 13, MINE 10, SPW 9, RSQ 5, L 4, PADX 3, SEAT 3, SRV 3 +48 |
 | re-fly | 75 | RF 25, QL 6, RB 5, RW 5, S 5, CI 4, VN 3, LAB 2, RFK 2, RFN 2 +15 |
 | revert | 25 | QL 4, RW 4, IR 3, VN 3, LAB 2, FAR 1, FXR 1, LX 1, REV 1, RF 1 +4 |
-| reload | 233 | V 30, QL 24, RF 17, EVA 11, LAB 10, SPW 9, RW 8, FW 7, MINE 7 +64 |
+| reload | 234 | V 30, QL 24, RF 17, EVA 11, LAB 10, SPW 9, RW 8, FW 7, MINE 7 +64 |
 | save | 389 | RW 28, QL 25, V 21, RVR 18, MRW 17, EVA 15, LAB 14, RF 14, CS 13 +93 |
 | warp | 421 | FW 32, RW 28, V 21, LAB 18, EVA 15, MINE 15, MRW 15, QL 15 +109 |
 | physics-warp | 25 | QL 5, ASR 4, MRW 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1 +2 |
@@ -473,7 +473,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Kerbin | 578 | 132 | 61 | 19 | 193 | 300 | 346 | 23 | 66 | 230 | 34 | - |
+| Kerbin | 578 | 132 | 61 | 19 | 194 | 300 | 346 | 23 | 66 | 230 | 34 | - |
 | Mun | 95 | 39 | 12 | 7 | 26 | 61 | 71 | - | 20 | 57 | 1 | 1 |
 | Minmus | 16 | - | - | - | 2 | 4 | 8 | 1 | 8 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | - | - | 1 | - | - | - |
@@ -567,7 +567,7 @@ Lanes per family (rows) per timeline operation (columns).
 | LGT | 2 | - | - | - | - | - | - | - | - | - | - | - |
 | LH | 1 | - | - | - | - | - | 1 | - | - | - | - | - |
 | LS | 2 | - | - | - | - | - | - | - | - | 2 | 1 | - |
-| LSD | 9 | - | - | - | 2 | 5 | 8 | - | 3 | - | - | - |
+| LSD | 9 | - | - | - | 3 | 5 | 8 | - | 3 | - | - | - |
 | LT | 5 | - | - | - | - | - | - | - | 1 | - | - | - |
 | LX | 2 | - | 1 | 1 | 2 | 2 | 2 | - | - | 2 | - | - |
 | M | 3 | - | - | - | - | - | - | - | - | - | - | - |
@@ -1807,7 +1807,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | LSD-2-looped-dock-timing-only | operator | bdock-recorded | seam | - | warp | - | LIVE-PROVEN 2026-12-11 |
 | LSD-5-route-start-station-moved | operator | station-pair-lko | station_pair_dock | Kerbin | save, warp, time-jump | - | LIVE-PROVEN 2026-12-19 |
 | LSD-6-route-destination-lock | operator | bdock-redock-transfer-recorded | seam | Kerbin | save, warp, time-jump | - | LIVE-PROVEN 2026-12-19 |
-| LSD-7-route-stations-out-of-step | operator | bdock-redock-transfer-recorded | seam | Kerbin | save, warp | - | LIVE-PROVEN 2026-12-20 |
+| LSD-7-route-stations-out-of-step | operator | bdock-redock-transfer-recorded | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-12-20 |
 | LSD-8-route-ladder-warp-vs-jump | operator | bdock-redock-transfer-recorded | seam | Kerbin | reload, save, warp, time-jump | - | LIVE-PROVEN 2026-12-20 |
 | LSD-9-lone-station-loop | operator | bdock-redock-transfer-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-20 |
 

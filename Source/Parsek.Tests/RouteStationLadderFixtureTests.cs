@@ -714,6 +714,24 @@ namespace Parsek.Tests
                 && l.Contains(" firstCycle=0 firstLaunch=4222.91 firstRung=4 "));
             AssertLine(l => l.Contains("Route station ladder: ") && l.Contains(" cycle=0 due=3960.00 rung=4 ")
                 && l.Contains(" launchUT=4222.91 from=scan"));
+
+            // The lane saves and loads (focused on Station B) before the first launch: a tick
+            // before it records no base and so no announced launch, and the cold load (the
+            // session pins gone) builds the same chain again from the floor, by the scan.
+            Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit, 3970.0));
+            Assert.False(route.HasLadderBase);
+            Assert.False(route.HasLadderNext);
+            StationLaunchCommitment.ResetForTesting();
+            StationLockMemo.ResetForTesting();
+            lines.Clear();
+            ParsekLog.ResetRateLimitsForTesting();
+            GhostPlaybackLogic.LoopUnit loaded = BuildUnit(f, route, 3975.0, out _);
+            LadderLaunch l0 = Launch(loaded.RelaunchSchedule, 0);
+            Assert.Equal((byte)4, l0.Rung);
+            Assert.Equal(4222.91, l0.LaunchUT, 2);
+            Assert.Equal(LadderLaunchSource.Scan, l0.Source);
+            AssertLine(l => l.Contains("station ladder schedule: ") && l.Contains(" biasD=162.9")
+                && l.Contains(" floor=3960.00 ") && l.Contains(" base=[none] firstCycle=0 firstLaunch=4222.91 firstRung=4 "));
             DumpLinesForLane("lsd7");
         }
 

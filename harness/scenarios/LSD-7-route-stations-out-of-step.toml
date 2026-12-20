@@ -9,11 +9,18 @@ tier = "operator"
 # Authored 2026-12-20 on branch `claude/route-ladder-3` with its seam op `SetVesselOrbit
 # op=phase dDeg=<deg>` (the same branch). FIRST FLIGHT 2026-12-20 (PR 3356 at 9c45df3786):
 # PARSEK-FAIL(expectations), not re-run; the route behaved (rung 4 at 4222.91 from the scan,
-# cycle 0 FIRED at 4386.14, A 105 / B 90, no hold). Its one red was the rampStart pin (below);
-# its watch item was a Parsek defect, now fixed and pinned: `dock reached: ... mode=TimingOnly
-# ... ghostToStation=357806.76m`, the ship drawn docking beside the start station 357 km from
-# B (todo ROUTE-LADDER-START-STATION-LIVE-PHASE). Re-pinned; the first green flight is owed
-# (tag `pending-flight`).
+# cycle 0 FIRED at 4386.14, A 105 / B 90). Its one red was the rampStart pin (below); its watch
+# item was a Parsek defect, now fixed and pinned: `dock reached: ... mode=TimingOnly ...
+# ghostToStation=357806.76m`, the ship drawn docking beside the start station 357 km from B
+# (todo ROUTE-LADDER-START-STATION-LIVE-PHASE). SECOND FLIGHT `2026-12-20_1029` PASS (head
+# d0735ecd18, the draw fixed: `ghostToStation=335.38m`): LIVE-PROVEN. THIRD FLIGHT
+# `2026-12-20_1051` (head f887f0ba2f, the ghost also JUDGED where it is drawn) PARSEK-FAIL
+# (expectations) on the dock pin alone, the spec's fault: with Station A focused the ship
+# docking at B is 359 km from the player, so it is Beyond (`Zone transition: ghost=#3 "LSD5
+# Tug" Physics->Beyond dist=359421m`) and not measured (`ghostToStation=n/a`), which is right.
+# Re-pinned the same day to fly the case the fix is for: the player waits at Station B and sees
+# the ship dock (save after the activation, a player's load focused on B). Re-flight owed (tag
+# `pending-flight`).
 #
 # THE FIXTURE: `bdock-redock-transfer-recorded` (LSD-6's host). Station A (pid 2710512000)
 # 150 Ore, Station B (pid 2710513000) 45 Ore, save UT 3900.37; the tree's route from A to B
@@ -27,8 +34,13 @@ tier = "operator"
 #      orbit (same elements, mean anomaly + 30 degrees). The destination lock compares the
 #      orbit at the recorded meeting point, so B still reads Match and the route is not held;
 #      only its phase is out of step with A.
-#   4. `activate`, rails warp at 50x to UT 4383, 1x to UT 4388: cycle 0 docks at 4385.29.
-#   5. Ore read-back: A 105, B 90.
+#   4. `activate` (about UT 3902), SaveGame `lsd7-mid`, a player's load of it focused on
+#      Station B (`playerLoad=true`: routes reload only on a cold load), StopRecording +
+#      DiscardTree (the load restores the committed tree for the focused vessel as a new
+#      segment, an 11th recording; LSD-10's pattern).
+#   5. Rails warp at 50x to UT 4383 (`lsd7-near`), 1x to UT 4388: cycle 0 docks at 4385.29 at
+#      Station B, next to the player.
+#   6. Ore read-back: A 105, B 90.
 #
 # THE NUMBERS, derived (the headless cell
 # `RouteStationLadderFixtureTests.LaneLsd7_StationsOutOfStep_Rung4FromTheFirstLaunch` builds
@@ -43,44 +55,75 @@ tier = "operator"
 #        5.24 s, the lookahead 43200 s (22 A laps). B's bias reads -0.19 + 163.09 = 162.91 s
 #        (`biasD=162.91s`); B drifts 0.31 s a lap against A, so no A launch of the lookahead
 #        has B within 5.24 s (it would take about 500 laps) and every launch is rung 4: B's
-#        first grid point at or after the due time (the activation UT, about 3960 to 4000,
+#        first grid point at or after the due time (the activation UT, about 3900 to 4000,
 #        floor and due of cycle 0): 4222.91 (the one before, 2265.78, is before any floor),
-#        then one B lap later, 6180.04. B is unloaded and on rails here (3.3 km from A at the
-#        save, about 1200 km after the move), so these are exact to the hundredth.
+#        then one B lap later, 6180.04.
+#   The save and load (before the first launch): a tick before the first launch records no
+#        base and so no announced launch on the route (`RouteOrchestrator.RecordLadderBase`
+#        keeps the next launch only with a valid base; `RouteBackingMission.CopyLadderChain`
+#        passes it only from a stored base), and the cold load clears the session pins
+#        (`StationLaunchCommitment.ResetForLoad`), so the load rebuilds the same chain from the
+#        floor (the route's `LoopAnchorUT`, the activation, saved with it) by the scan:
+#        `base=[none] firstCycle=0 firstLaunch=4222.91 firstRung=4` again, with B's moved orbit
+#        read back from the save (`biasD=162.9`; a save that lost the move would read rung 1 at
+#        4385.25 and red the rung-1 forbids). The same cell rebuilds it at 3975 after the
+#        session pins are gone and pins that line. With B focused A is unloaded on rails
+#        (about 359 km away after the move), so A's reading is exact.
 #   The dock: the leg's launch-to-dock time 162.38 s, cycle 0 docks at 4222.91 + 162.38 =
 #        4385.29 (`runUT=4385.29...`); on rung 1 (the stations in step) it would have docked at
 #        4547.63, after this lane. Cycle 1 docks at 6342.42, after this lane.
+#   The start station's lead: the tug's approach sections are Relative to Station A's piece,
+#        drawn against the live Station A (bound by pid and launch guid, loaded or not: an
+#        unloaded vessel's transform follows its orbit, stock `OrbitDriver.updateFromParameters`
+#        calls `vessel.SetPosition` for every vessel). On rung 4 live A stands where A's rung-1
+#        launch would have it, 4385.25 - 4222.91 = 162.34 s behind where the recording had it
+#        at the drawn UT; `ApplyStartStationLead` reads A that far ahead along its own orbit
+#        (`start station read where the recording had it: pid=2710512000 ... lead=162.34s`,
+#        `StartStationPhase.LeadSeconds` = recordedUT - bias - now wrapped into half a period:
+#        473.62 + 0.04 - 4224.97 + 2 x 1956.82 = 162.33 in the third flight), and `moved=` is
+#        the chord of 162.34 s of A's orbit (29.9 degrees), 350 to 372 km (the flight read
+#        359422.0 m). Pinned 162.xx and 340 to 379 km.
+#   The dock at B: the recorded A -> B offset at the dock is 473 m, so the ship docks at live B
+#        (`RouteStationLadderFixtureTests.LaneLsd7_StartStationReadWhereTheRecordingHadIt_ShipDocksAtB`:
+#        357842 m read the old way, 0.3 m the new way between the CoMs; the flights read part
+#        positions: 335.38 m in the second flight, 335 to 409 m on LSD-8). With B focused the
+#        ghost is within 5 km of the player (Physics zone) and measured: pinned under 5 km,
+#        `ghostToStation=n/a` forbidden. B is the active vessel, so the delivery writes on the
+#        loaded path (`Delivery write: ... path=loaded`).
+#   The zone: forbidden only from `lsd7-near` (4383) to `lsd7-ran`, the last 2.3 s of the
+#        approach, the dock and the after-dock hide (a docked carrier is hidden, not judged).
+#        Not over the whole post-load window: on the carrier's spawn frame (cycle 0 at 4222.91,
+#        during the 50x warp, which draws ghosts: the warp hide is `> 50x`) the engine stamps
+#        the start station on the fresh state only after the render
+#        (`GhostPlaybackEngine.UpdateUnitMemberPlayback` step 5e), so that one frame may judge
+#        the ghost beside live A, 359 km off (`Physics->Beyond`), and the next one back near B.
+#        `Zone transition:` lines share one 5 s rate-limit key, so the way back is usually not
+#        printed and is not pinned either.
 #   Ore: one run of 45: A 105, B 90.
 #   Recordings: the fixture's 10; this lane records nothing.
 #   The approach plan's rampStart: the plan's ramp starts at the carrier's window start, the
 #        tug's first recorded sample 471.61 in flight; the headless cell reads the route's
 #        span floor, the undock 471.57, one 0.04 s sample earlier. Pinned 471.5x to 471.6x.
-#   The dock: the tug's approach sections are Relative to Station A's piece, drawn against the
-#        loaded live Station A. On rung 4 live A stands 162.34 s (30 degrees) behind where the
-#        recording had it at the drawn UT; the fix reads A that far ahead along its own orbit,
-#        so the ship docks at live B (the recorded A -> B offset at the dock is 473 m;
-#        `RouteStationLadderFixtureTests.LaneLsd7_StartStationReadWhereTheRecordingHadIt_ShipDocksAtB`:
-#        357842 m read the old way, 0.3 m the new way). Pinned under 5 km.
 #
-# FIRST-FLIGHT WATCH ITEMS (not verified here): the Paused route's create-time build has the
-# stations in step (rung 1 lines at create are expected and not pinned); the phase move may
-# land before or after a build that published rung-1 commitments, which the rung-4 rebuild
-# releases (step 2b's release rule, `a strict station is out of tolerance under the new
-# reading`).
+# WATCH ITEMS (not verified here): the spawn-frame `Physics->Beyond` above (one frame, not
+# visible; a candidate for a one-frame fix if it prints); the debit from Station A on the
+# unloaded path (A was loaded in every earlier flight); B physics-loaded at 1x after the load
+# keeps its bias within the 162.8x to 162.9x pin.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: RDK-0's recorded flight is the host (RDK-1's route); no flight here.
 #   2 explicit-UT waits only (WarpToUT 4383 / 4388).
 #   3 minimal dwells: 5 s at 1x around the dock (the route tick runs at 1 Hz game time).
-#   4 the long wait is rails warp at 50x (about 9 s wall); the move is instant.
+#   4 the long wait is rails warp at 50x (about 9 s wall); the move is instant; one reload,
+#     the case the lane is for (the player at B).
 #   5 no coast lead needed (no burn, no approach).
 #   6 fail fast: a seam lane; retry once.
 #   7 tight windows: recordings 10..10, Ore pinned by `expect` reads, the move pinned to its
 #     derived orbit, the launch and dock to the hundredth.
-#   8 tier operator until the first green flight (expected wall about 2 min).
-#   9 flight_efficiency.py owed after the first green flight.
+#   8 tier operator (green flights about 85 to 91 s; with the reload about 2 min).
+#   9 flight_efficiency.py owed after the next green flight.
 # =====================================================================================
-description = "LSD-7 stations out of step (todo ROUTES-FINISH-1-0-6 C3, lock plan step 3), first flight red on spec pins and re-pinned, first green flight owed: on bdock-redock-transfer-recorded the route from Station A to Station B is created, the seam moves Station B 30 degrees ahead along its own orbit (SetVesselOrbit op=phase), the destination reading stays Match and Locked (no hold), and the station ladder times every run on rung 4 at B's grid: cycle 0 launches at 4222.91 and docks at 4385.29 at live Station B (ghostToStation under 5 km, the start station read where the recording had it), one FIRED run, A 105, B 90."
+description = "LSD-7 stations out of step (todo ROUTES-FINISH-1-0-6 C3, lock plan step 3), live-proven, re-pinned to fly from Station B, re-flight owed: on bdock-redock-transfer-recorded the route from Station A to Station B is created, the seam moves Station B 30 degrees ahead along its own orbit (SetVesselOrbit op=phase), the destination reading stays Match and Locked (no hold), the station ladder times every run on rung 4 at B's grid (cycle 0 launches at 4222.91), a save and a player's load focused on Station B rebuild the same chain, and the ship docks at 4385.29 next to the player at B (the start station read 162.34 s ahead, ghostToStation under 5 km, the delivery on the loaded path), one FIRED run, A 105, B 90."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "destination-station", "dock", "LSD-7",
         "pending-flight"]
@@ -108,13 +151,22 @@ steps = [
   # 3: Station B 30 degrees ahead on its own orbit.
   { cmd = "MissionMark",         args = { label = "lsd7-phase" },                         expect = "OK" },
   { cmd = "SetVesselOrbit",      args = { pid = "2710513000", op = "phase", dDeg = "30" }, label = "ph", expect = "OK" },
-  # 4: activate and warp to the rung-4 dock.
+  # 4: activate, then a save and a player's load focused on Station B (the player waits there).
   { cmd = "RouteCommand",        args = { action = "activate", route = "LSD7 Ore Run" },  expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "lsd7-active" },                        expect = "OK" },
+  { cmd = "SaveGame",            args = { name = "lsd7-mid" },                            expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "lsd7-mid", focusPid = "2710513000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  # The load restores the committed tree for the focused Station B as a new segment: drop it.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "lsd7-loaded" },                        expect = "OK" },
+  # 5: warp to the rung-4 dock, the last seconds at 1x next to Station B.
   { cmd = "WarpToUT",            args = { ut = "4383", maxRate = "50" },                  expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "lsd7-near" },                          expect = "OK" },
   { cmd = "WarpToUT",            args = { ut = "4388", maxRate = "1" },                   expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "lsd7-ran" },                           expect = "OK" },
-  # 5: one run of 45.
+  # 6: one run of 45.
   { cmd = "ReadVesselResources", args = { pid = "2710512000,2710513000", resources = "Ore", expect = "Ore:195", tolerance = "0.01" }, label = "rr", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:105", tolerance = "0.01" }, label = "rra", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:90", tolerance = "0.01" }, label = "rrb", expect = "OK" },
@@ -162,13 +214,19 @@ required = [
   "(?s)MISSIONMARK label=lsd7-active (?:(?!MISSIONMARK label=lsd7-ran ).)*?station ladder schedule: mission=[^ \\r\\n]+ origin=2710512000 T_S=1956\\.[0-9]{2}s biasS=-?[0-9]+\\.[0-9]{2}s dest=2710513000 T_D=1957\\.1[0-9]s biasD=162\\.(?:8|9)[0-9]s tolD=5\\.2[0-9]s strict=1 cap=43200s floor=(?:39|40)[0-9]{2}\\.[0-9]{2} minSpacing=162\\.38s base=\\[none\\] firstCycle=0 firstLaunch=422[23]\\.[0-9]{2} firstRung=4 ",
   "(?s)MISSIONMARK label=lsd7-phase (?:(?!MISSIONMARK label=lsd7-ran ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=0 due=[0-9]+\\.[0-9]{2} rung=4 extraLaps=0 destErr=-?[0-9]+\\.[0-9]{2} tol=5\\.2[0-9] wait=[0-9]+\\.[0-9]{2} cap=43200 launchUT=422[23]\\.[0-9]{2} from=scan",
   "station approach plan: mode=TimingOnly station=2710513000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=[0-9a-f]{32} rampStart=471\\.[56][0-9] meeting=633\\.95 handOverEnd=n/a dock=633\\.95 section=-?[0-9]+ dockBp=fea94d8cf31448db849c46a6805a4ff3 ",
-  # The run: cycle 0 docks at 4385.29 (rung 1 would dock at 4547.63), at live Station B: the
-  # first flight read 357806.76 m here (the start station read where it is, not where the
-  # recording had it).
-  "(?s)MISSIONMARK label=lsd7-active (?:(?!MISSIONMARK label=lsd7-ran ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=TimingOnly origin=(?:skewed-clock|window-end) dockUT=633\\.95 [^\\r\\n]*? ghostToStation=(?:[0-9]{1,3}|[1-4][0-9]{3})\\.[0-9]{2}m ",
-  "(?s)MISSIONMARK label=lsd7-active (?:(?!MISSIONMARK label=lsd7-ran ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=4385\\.[23][0-9]*",
-  "(?s)MISSIONMARK label=lsd7-active (?:(?!MISSIONMARK label=lsd7-ran ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) ",
-  # 5. Ore conserved: A 105, B 90.
+  # 4b. THE LOAD focused on Station B (a player's load, so the routes reload): the same
+  # chain again from the floor by the scan, B's moved orbit read back from the save.
+  "loadgame focus pid=2710513000 idx=[0-9]+ name='Station B' ",
+  "(?s)loadgame player-load: firing onGameStatePostLoad save=[^ \\r\\n]* name=lsd7-mid (?:(?!MISSIONMARK label=lsd7-ran ).)*?station ladder schedule: mission=[^ \\r\\n]+ origin=2710512000 T_S=1956\\.[0-9]{2}s biasS=-?[0-9]+\\.[0-9]{2}s dest=2710513000 T_D=1957\\.1[0-9]s biasD=162\\.(?:8|9)[0-9]s tolD=5\\.2[0-9]s strict=1 cap=43200s floor=(?:39|40)[0-9]{2}\\.[0-9]{2} minSpacing=162\\.38s base=\\[none\\] firstCycle=0 firstLaunch=422[23]\\.[0-9]{2} firstRung=4 ",
+  # 5. THE RUN with the player at B: the start station read where the recording had it
+  # (162.34 s ahead along A's orbit, about 359 km), cycle 0 docks at 4385.29 (rung 1 would
+  # dock at 4547.63) next to the player and measured there (the first flight read 357806.76 m,
+  # the third, focused on A, n/a: the ship was Beyond), the cargo on the loaded path.
+  "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?start station read where the recording had it: pid=2710512000 recordedUT=[0-9]+\\.[0-9]{2} ut=4[23][0-9]{2}\\.[0-9]{2} bias=-?[0-9]+\\.[0-9]{2}s lead=162\\.[0-9]{2}s moved=3[4-7][0-9]{4}\\.[0-9]m",
+  "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=TimingOnly origin=(?:skewed-clock|window-end) dockUT=633\\.95 [^\\r\\n]*? ghostToStation=(?:[0-9]{1,3}|[1-4][0-9]{3})\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=4385\\.[23][0-9]*",
+  "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) [^\\r\\n]* path=loaded ",
+  # 6. Ore conserved: A 105, B 90.
   "(?s)MISSIONMARK label=lsd7-ran (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=195\\.0000 actual=19[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
   "(?s)MISSIONMARK label=lsd7-ran (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=105\\.0000 actual=10[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=90\\.0000 actual=(?:89|90)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
   "(?s)MISSIONMARK label=lsd7-ran (?:(?!MISSIONMARK label=).)*?listhandles route index=0 id=\\S+ name='LSD7 Ore Run' status=Active completed=1 skipped=0 ",
@@ -188,14 +246,19 @@ forbidden = [
   # After the move no launch of the lookahead is rung 1.
   "(?s)MISSIONMARK label=lsd7-active (?:(?!MISSIONMARK label=lsd7-ran ).)*?Route station ladder: [^\\r\\n]* rung=1 ",
   "(?s)MISSIONMARK label=lsd7-active (?:(?!MISSIONMARK label=lsd7-ran ).)*?station ladder schedule: [^\\r\\n]* firstRung=1 ",
+  # With the player at B the docking ship is near and measured (the third flight, focused on
+  # A, read n/a), and it does not go Beyond in its last seconds (the spawn frame at 4222.91
+  # may: header, "The zone").
+  "dock reached: [^\\r\\n]* ghostToStation=n/a ",
+  "(?s)MISSIONMARK label=lsd7-near (?:(?!MISSIONMARK label=lsd7-ran ).)*?Zone transition: ghost=#[0-9]+ \"LSD5 Tug\" [A-Za-z]+->Beyond ",
   # Cycle 1 docks at 6342.42, after this lane.
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED",
 ]
 
 [runtime]
-# One LoadGame (300 s), a seal, a route create, one seam move, about 400 game s of rails
-# warp at 50x, 5 s at 1x, three reads and a save.
-budgetSeconds = 900
+# Two LoadGames (300 s each), a seal, a route create, one seam move, about 480 game s of
+# rails warp at 50x, 5 s at 1x, five reads and two saves.
+budgetSeconds = 1200
 
 [retry]
 policy = "once"
