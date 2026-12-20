@@ -1,0 +1,178 @@
+schema = 1
+id = "L15-resolved-contract-deadline-passes"
+# =====================================================================================
+# L15: THE FLIGHT CLOCK PASSES THE DEADLINE OF A CONTRACT COMPLETED LONG BEFORE WITH NO
+# LEDGER WALK FOR IT (todo REWATCH-ATMO-ENTRY-RECALC, PR #3347).
+# AUTHORED 2026-12-20 (branch rewatch-atmo-entry-recalc), NEVER FLOWN.
+#
+# WHY. A Mission Rewatch's Kerbin atmosphere entry hitched about 0.25 s: the flight clock
+# crossed a crew-only stretch of the ledger that also held the deadline of a contract
+# completed years earlier, and `LedgerOrchestrator.WhyCrossingRecalculates` answered
+# `contract deadline`, so the whole ledger was walked. The walk charges a deadline only
+# to a contract it still tracks (`ContractsModule.PrePass`), so a deadline of a contract
+# completed on time, failed or cancelled before the stretch changes nothing; the rule now
+# counts it and the stretch passes:
+#   Flight clock crossing: window=(a, b] passed, crew assignments only (deadlines of
+#   contracts resolved before the stretch read as nothing due: N)
+# xUnit `CrewRowCrossingTests` drives the rule; no committed lane reached it (none of the
+# last 400 archived runs logged a `recalculates for: contract deadline` line, and every
+# lane with a crew-only stretch flies a fixture whose ledger holds no contract).
+#
+# THE HOST. `eva2-lko-contract-done` (built by `harness/tools/build_eva2_lko_contract_done.py`,
+# gated by `harness/lib/test_eva2_lko_contract_done.py`) is FW-22's host `eva2-lko-crewed`
+# (SANDBOX, Kerbal X in a 93 x 106 km orbit, the probe 16 m beside it, clock UT 421.19)
+# with its Title restamped and one ledger sidecar: contract 54865488 accepted at UT 100,
+# completed on time at UT 200, deadline UT 800. The rule reads ledger rows only, in every
+# game mode; the rewards are 0 and sandbox has no ContractSystem, so nothing else moves.
+#
+# THE FLIGHT IS FW-22's PREFIX, numbers unchanged, so its measured windows hold:
+#   424-470   A: Kerbal X recorded at 1x and committed (tree T1); the in-place resume
+#             is stopped and dropped.
+#   470-1200  the gap at 50x, nothing records.
+#   1200-1230 B: Kerbal X recorded again into tree T2 and committed. Its crew rows at
+#             about 1199.9 are the row ahead that keeps the later stretch crew-only.
+#   Rewind-to-Launch on T1 by id, SaveGame `l15-rewound`, reload it with the probe
+#   focused (FW-22 act 1, no watch), 1x to 428, then 50x to 1150.
+# MEASURED on FW-22 `2026-12-19_2301` (acts 1 and 2): that reload's warp exit at about
+# 1147.5 logs `Flight clock crossing: window=(408.91, 1147.52] passed, crew assignments
+# only` (A's crew rows at 423.79 crossed, B's at 1199.91 still ahead; the crossing is
+# asked at the warp exit, where the held-through floor of the rewind expires). The
+# deadline 800 is inside that window, so the same line must carry the note with N = 1.
+# Outside it: A's commit window (421.23, 469.91] does not hold 800; B's (469.91, 1229.89]
+# does, and that walk runs anyway for the last row of the ledger (its note is not gated).
+#
+# WHAT IS GATED: the contract rows loaded (Accept and an effective on-time Complete for
+# 54865488), the shape (A committed alone, two committed recordings, the rewind of A's
+# tree), the reload on the probe, and between the crossing marks the crew-only pass with
+# `nothing due: 1`. Everywhere: no `recalculates for: contract deadline`, no synthetic
+# fail or deadline expiry for 54865488, no ineffective completion, no implausible
+# deadline, no Parsek ERROR. careerCompare is not used: the host is SANDBOX (no pools),
+# and the rule's no-change claim is proven by the xUnit equivalence cells.
+#
+# PRE-REGISTERED READINGS the first flight confirms:
+#   - the crossing window reads (408.9x, 1147.5x]. If the warp exit lands past 1199.9
+#     the line reads `recalculates for: last row of the ledger` and the lane is red on
+#     the required pass: lower the 1150 target, not the code.
+#   - 1 committed recording count after A, 2 after B (FW-22's marks).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse: FW-22's flight prefix and host; folding the claim into FW-22 would put a
+#     contract ledger under a watch lane's four acts, and this lane stops after the
+#     first crossing (one reload instead of four). 2 waits: explicit-UT WarpToUT only.
+#     3 dwells: the recordings keep FW-22's 46 s and 30 s at 1x (the measured windows
+#     depend on them); the gap and the crossing at 50x, the most stock allows below
+#     120 km. 4 burns: none. 5 b5 coasts: none. 6 fail fast: retry "none", the outcome
+#     is deterministic. 7 count: exact 2. 8 tier: nightly, estimated wall about 5 min
+#     (two loads, a rewind); re-tier on the measured p50. 9 flight_efficiency.py owed
+#     after the first green flight. Takes no mouse and no focus.
+# =====================================================================================
+tier = "nightly"
+description = "NEVER FLOWN (todo REWATCH-ATMO-ENTRY-RECALC). On eva2-lko-contract-done (eva2-lko-crewed plus a contract accepted at UT 100 and completed on time at UT 200, deadline UT 800) Kerbal X is recorded twice (A 424-470, B 1200-1230) and committed, Rewind-to-Launch on A's tree, the rewound save reloaded on the probe and warped to 1150: the flight clock's crossing over A's crew rows holds the completed contract's deadline and must pass as crew assignments only with the note that 1 resolved deadline read as nothing due, and no crossing may recalculate for a contract deadline."
+instanceProfile = "stock-minimal"
+tags = ["L15", "ledger", "contracts", "flight-clock", "rewind-to-launch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-contract-done"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (FW-22's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: the `Flight clock crossing` line is Verbose.
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "MissionMark", args = { label = "l15-boot" },                      expect = "OK" },
+  # ---- A: Kerbal X, committed alone (T1) ----
+  { cmd = "WarpToUT",   args = { ut = "424", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "470", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "l15-a-${ca.rec0}-tree-${ca.rec0tree}-count-${ca.count}-end" }, expect = "OK" },
+  # ---- the gap, nothing recording ----
+  { cmd = "WarpToUT",   args = { ut = "1200", maxRate = "50" },                expect = "OK", budget = 180 },
+  # ---- B: Kerbal X again, a second tree (T2): the row ahead ----
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "1230", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "cb",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "l15-b-count-${cb.count}-end" },   expect = "OK" },
+  # ---- Rewind-to-Launch on A's tree (not `latest`, which is T2) ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ca.rec0tree}" },        expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "l15-rewound" },                     expect = "OK", budget = 120 },
+  # ---- the reload, on the probe; the clock crosses A's crew rows and the deadline ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "l15-rewound", focusPid = "2614652043" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "MissionMark", args = { label = "l15-reloaded" },                  expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "428", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "l15-crossing-start" },            expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "1150", maxRate = "50" },                expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "l15-crossing-done" },             expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  # ---- the fixture's contract rows loaded and walked ----
+  "\\[Contracts\\] Accept: contractId='54865488-96c1-4414-b81b-3e421d4d4a93' type='PartTest' ",
+  "\\[Contracts\\] Complete: contractId='54865488-96c1-4414-b81b-3e421d4d4a93' effective=true, fundsReward=0 repReward=0 scienceReward=0",
+  # ---- the shape ----
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  "committree committed=true",
+  "MISSIONMARK label=l15-a-[0-9a-f]{32}-tree-[0-9a-f]{32}-count-1-end ",
+  "MISSIONMARK label=l15-b-count-2-end ",
+  "MISSIONMARK label=l15-a-([0-9a-f]{32})-tree-([0-9a-f]{32})-[\\s\\S]*invokerewindtolaunch complete rec=\\1 tree=\\2 adjustedUT=",
+  "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
+  # ---- the claim: the crossing over A's crew rows passes, with the resolved deadline counted ----
+  "(?s)MISSIONMARK label=l15-crossing-start .*?Flight clock crossing: window=\\(4[0-9]{2}\\.[0-9]+, 11[0-9]{2}\\.[0-9]+\\] passed, crew assignments only \\(deadlines of contracts resolved before the stretch read as nothing due: 1\\).*?MISSIONMARK label=l15-crossing-done ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "invokerewindtolaunch refused",
+  "invokerewindtolaunch failed",
+  "warptout refused",
+  "timejump ",
+  # The resolved deadline never makes a crossing walk the ledger.
+  "Flight clock crossing: window=[^\\r\\n]*recalculates for: contract deadline",
+  # The completed contract is never failed, expired or read as late.
+  "PrePass: injected synthetic ContractFail for contractId='54865488-96c1-4414-b81b-3e421d4d4a93'",
+  "DeadlineExpired: contractId='54865488-96c1-4414-b81b-3e421d4d4a93'",
+  "Complete: contractId='54865488-96c1-4414-b81b-3e421d4d4a93' effective=false",
+  "Implausible contract deadline IGNORED",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
