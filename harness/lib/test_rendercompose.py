@@ -2115,6 +2115,91 @@ class OracleIndependenceTests(unittest.TestCase):
         self.assertTrue(all("leg 2" in f.message for f in fails(leg2)))
 
 
+# The cycle-1 descent event of POSITIVE_MANIFEST, as the anchor the per-window
+# capture shift cells rewrite.
+CYCLE1_DESCENT_ANCHOR = ("\t\t\tcycleIndex = 1\n\t\t\tut = 16700.0\n"
+                         "\t\t\tdetailA = 16700.0\n\t\t\tdetailB = 14400.0\n"
+                         "\t\t\tdetailC = 0.0\n\t\t\tdetailS = Descent\n"
+                         "\t\t\tdetailD = 1700.0\n")
+
+
+class DescentWindowCaptureShiftTests(unittest.TestCase):
+    """RC-DESCENT leg 2 on a heliocentric parking-path unit (W1 landings A3): the
+    trigger of each window is timed off that window's APPLIED capture shift, which
+    the writer stamps on the event as ``detailE``. The plan unit's
+    ``captureShiftSeconds`` is the builder's one geometric estimate, so a recompute
+    from it alone reds a correct render."""
+
+    WINDOW_SHIFT = -1000.0
+
+    def _window_timing(self):
+        snap = rc.parse_render_manifest(fill(POSITIVE_MANIFEST))
+        unit = [u for u in snap.units if 1 in u.descent_member_indices][0]
+        self.assertEqual(0.0, unit.capture_shift_seconds)
+        _c, entry, trigger = rc.compute_descent_timing(
+            1, unit.phase_anchor_ut, unit.cadence_seconds, unit.span_start_ut,
+            unit.recorded_deorbit_ut, unit.destination_body_rotation_period_seconds,
+            self.WINDOW_SHIFT, unit.loiter_cuts)
+        # The window shift must move BOTH instants, or the cells below prove nothing.
+        self.assertNotAlmostEqual(16700.0, trigger)
+        self.assertNotAlmostEqual(14400.0, entry)
+        return entry, trigger
+
+    def _event(self, entry, trigger, detail_e=None):
+        tail = "" if detail_e is None else "\t\t\tdetailE = %r\n" % detail_e
+        return ("\t\t\tcycleIndex = 1\n\t\t\tut = %r\n\t\t\tdetailA = %r\n"
+                "\t\t\tdetailB = %r\n\t\t\tdetailC = 0.0\n\t\t\tdetailS = Descent\n"
+                "\t\t\tdetailD = 1700.0\n%s" % (trigger, trigger, entry, tail))
+
+    def test_a_build_shift_only_recompute_reds_the_window_timed_event(self):
+        entry, trigger = self._window_timing()
+        _s, (findings, _u, _m) = rules_for(variant(
+            (CYCLE1_DESCENT_ANCHOR, self._event(entry, trigger))))
+        descent = fails(findings, rc.RULE_DESCENT)
+        self.assertEqual(2, len(descent), [f.message for f in descent])
+        self.assertTrue(all("leg 2 (render drift)" in f.message for f in descent))
+        self.assertTrue(any("triggerUT" in f.message for f in descent))
+        self.assertTrue(any("entryUT" in f.message for f in descent))
+
+    def test_the_events_own_shift_makes_the_same_event_pass(self):
+        entry, trigger = self._window_timing()
+        _s, (findings, _u, _m) = rules_for(variant(
+            (CYCLE1_DESCENT_ANCHOR, self._event(entry, trigger, self.WINDOW_SHIFT))))
+        self.assertEqual([], fails(findings, rc.RULE_DESCENT))
+
+    def test_the_events_shift_still_reds_a_real_drift(self):
+        entry, trigger = self._window_timing()
+        _s, (findings, _u, _m) = rules_for(variant(
+            (CYCLE1_DESCENT_ANCHOR,
+             self._event(entry, trigger + 50.0, self.WINDOW_SHIFT))))
+        descent = fails(findings, rc.RULE_DESCENT)
+        self.assertEqual(1, len(descent))
+        self.assertIn("triggerUT", descent[0].message)
+
+    def test_a_faithful_window_stamps_zero_and_is_read_as_zero(self):
+        # A window that falls back faithful applies shift 0 on a unit whose build
+        # shift is not 0: the event's 0.0 must be USED, not treated as absent.
+        text = variant(("captureShiftSeconds = 0.0", "captureShiftSeconds = -1000.0"),
+                       (CYCLE1_DESCENT_ANCHOR, self._event(14400.0, 16700.0, 0.0)))
+        _s, (findings, _u, _m) = rules_for(text)
+        descent = fails(findings, rc.RULE_DESCENT)
+        self.assertEqual([], [f for f in descent if "cycle=1" in f.target])
+        # The cycle-0 event carries no detailE, so it is recomputed from the plan
+        # unit's (now -1000 s) build shift and reds: the fallback is the plan value.
+        self.assertTrue([f for f in descent if "cycle=0" in f.target])
+
+    def test_detail_e_parses_and_is_nan_when_absent(self):
+        snap = rc.parse_render_manifest(fill(variant(
+            (CYCLE1_DESCENT_ANCHOR, self._event(14400.0, 16700.0, -1234.5)))))
+        descent = {e.cycle_index: e for e in snap.clock_events
+                   if e.kind == "descent-phase"}
+        self.assertAlmostEqual(-1234.5, descent[1].detail_e)
+        self.assertTrue(math.isnan(descent[0].detail_e))
+        for e in snap.clock_events:
+            if e.kind != "descent-phase":
+                self.assertTrue(math.isnan(e.detail_e), e.kind)
+
+
 # ---------------------------------------------------------------------------
 # Spec surface: window grammar + the three anti-vacuity notches.
 # ---------------------------------------------------------------------------

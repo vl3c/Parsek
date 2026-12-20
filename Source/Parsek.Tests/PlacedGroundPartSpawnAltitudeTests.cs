@@ -71,16 +71,17 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ColliderHit_SeatsAtClearanceAboveTheCollider_Mun9Shape()
+        public void ColliderHit_GroundDiffersFromTheRecordedRest_RootOnTheHit_Mun9Shape()
         {
-            // The Mun 9 OX-Stat-PD: recorded 3774.15 over a stored terrain of 3774.0. The ground
-            // collider under it reads 3774.40 on this load: the part is seated on it, 0.15 m up.
+            // The Mun 9 OX-Stat-PD: recorded 3774.15. The ground collider under it reads 3774.40
+            // on this load, 0.25 m above the recorded rest: the root goes on the hit, and the
+            // PQS-based clearance (0.15) is not added on top of it.
             double result = VesselSpawner.ResolvePlacedGroundPartAltitude(3774.15, 0.15, 3774.40, 3774.02,
-                292, "OX-Stat-PD Photovoltaic Panel", "test");
-            Assert.Equal(3774.55, result, 6);
+                292, "OX-Stat-PD Photovoltaic Panel", "test", null, 3774.15);
+            Assert.Equal(3774.40, result, 6);
             Assert.Contains(logLines, l => l.Contains("[Spawner]")
                 && l.Contains("Placed ground part spawn #292 (OX-Stat-PD Photovoltaic Panel) seated on the ground collider")
-                && l.Contains("collider=3774.40") && l.Contains("-> 3774.55"));
+                && l.Contains("collider=3774.40") && l.Contains("clearance=0.00 source=on-collider -> 3774.40"));
             Assert.DoesNotContain(logLines, l => l.Contains("below-pqs-floor"));
         }
 
@@ -89,8 +90,46 @@ namespace Parsek.Tests
         {
             // The ground on this load is lower than when recorded: the part goes down onto it,
             // so it does not hang over a dip.
-            double result = VesselSpawner.ResolvePlacedGroundPartAltitude(100.0, 0.1, 99.2, 99.5, 3, "p", "test");
-            Assert.Equal(99.3, result, 6);
+            double result = VesselSpawner.ResolvePlacedGroundPartAltitude(100.0, 0.1, 99.2, 99.5, 3, "p", "test",
+                null, 100.0);
+            Assert.Equal(99.2, result, 6);
+        }
+
+        // catches: the PQS-to-collider gap stored as a clearance added again on top of the
+        // collider (Duna 2026-12-19: ten parts spawned 0.15 to 0.50 m above stock's rest and
+        // stayed there, the rewatch holding every unpack). Numbers from that play test's log
+        // and its save: recorded rest, stored PQS terrain, collider found in the rewatch.
+        [Theory]
+        // part            recordedRest  storedPqs   collider  stock rest (save)
+        [InlineData(3361.0366, 3360.5606, 3361.06, 3361.037)] // Seismometer, was 3361.54
+        [InlineData(3361.2448, 3360.5924, 3361.25, 3361.245)] // Go-ob ED Monitor, was 3361.40
+        [InlineData(3361.176, 3360.736, 3361.21, 3361.176)]   // OX-Stat-PD a301, was 3361.65
+        [InlineData(3360.802, 3360.322, 3360.82, 3360.802)]   // OX-Stat-PD 5412, was 3361.30
+        public void ColliderHit_DunaPlayTest_SpawnsWhereStockRestsIt(double recordedRest, double storedPqs,
+            double collider, double stockRest)
+        {
+            double clearance = VesselSpawner.ResolvePlacedGroundPartClearance(recordedRest, storedPqs);
+            double result = VesselSpawner.ResolvePlacedGroundPartAltitude(recordedRest, clearance, collider,
+                storedPqs, -1, "part", "test", null, recordedRest);
+            Assert.InRange(result - stockRest, -0.005, 0.005);
+            Assert.Contains(logLines, l => l.Contains("source=recorded-rest"));
+        }
+
+        [Theory]
+        [InlineData(10.00, 10.00, 0.0, "recorded-rest")]
+        [InlineData(9.96, 10.00, -0.04, "recorded-rest")]  // stock's rest a few cm under the hit
+        [InlineData(10.09, 10.00, 0.09, "recorded-rest")]  // a root a little above its base
+        [InlineData(9.90, 10.00, 0.0, "on-collider")]      // the ground rose on this load
+        [InlineData(10.30, 10.00, 0.0, "on-collider")]     // the ground fell on this load
+        [InlineData(double.NaN, 10.00, 0.0, "on-collider")] // no recorded rest
+        [InlineData(double.PositiveInfinity, 10.00, 0.0, "on-collider")]
+        public void ColliderOffset_KeepsTheRecordedRestOnlyWhenItAgreesWithTheGround(double recordedRest,
+            double collider, double expected, string expectedSource)
+        {
+            string source;
+            double offset = VesselSpawner.ResolvePlacedGroundPartColliderOffset(recordedRest, collider, out source);
+            Assert.Equal(expected, offset, 6);
+            Assert.Equal(expectedSource, source);
         }
 
         [Fact]
@@ -121,8 +160,9 @@ namespace Parsek.Tests
         public void SeatedAltitude_NeverMoreThanMaxClearanceAboveTheGround()
         {
             double clearance = VesselSpawner.ResolvePlacedGroundPartClearance(500.0, 63.3);
-            double result = VesselSpawner.ResolvePlacedGroundPartAltitude(500.0, clearance, 63.0, 63.3, 8, "p", "test");
-            Assert.True(result - 63.0 <= VesselSpawner.PlacedGroundPartMaxClearanceMeters + 1e-9);
+            double result = VesselSpawner.ResolvePlacedGroundPartAltitude(500.0, clearance, 63.0, 63.3, 8, "p", "test",
+                null, 500.0);
+            Assert.True(result - 63.0 <= VesselSpawner.PlacedGroundPartRestAboveColliderMeters + 1e-9);
         }
 
         [Fact]

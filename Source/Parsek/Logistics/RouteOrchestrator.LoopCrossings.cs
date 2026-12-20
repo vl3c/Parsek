@@ -754,10 +754,41 @@ namespace Parsek.Logistics
         {
             if (route == null || !route.IsLoopRoute)
                 return false;
+
+            // A station ladder unit (lock plan 4.6 item 4): the cursors count the chain's
+            // absolute cycles, which the build already started from the route's base or from one
+            // derived from these very cursors (RouteLadderChain.ResolveForBuild). Nothing to
+            // convert: the tick records the base and the announced launch, and the lattice stamp
+            // (it named the clock the cursors were counted on before) is dropped.
+            MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
+            if (schedule != null && schedule.IsStationLadder)
+            {
+                RecordLadderBase(route, schedule, currentUT);
+                if (route.HasBackingClock)
+                    route.ClearBackingClock();
+                return false;
+            }
+            if (route.HasLadderBase || route.HasLadderNext)
+            {
+                ParsekLog.Info(Tag,
+                    $"Route ladder base: route {ShortIdForLog(route)} cleared " +
+                    $"(was {RouteLadderChain.Format(route.LadderBaseCycle, route.LadderBaseRung, route.LadderBaseLaps, route.LadderBaseUT)}; " +
+                    $"the unit is not a station ladder now, reserved={(unit.IsCadenceReserved ? "1" : "0")} " +
+                    $"scheduled={(schedule != null ? "1" : "0")})");
+                route.ClearLadderBase();
+            }
+
             double toCadence = unit.CadenceSeconds;
             double toAnchor = unit.PhaseAnchorUT;
             if (double.IsNaN(toCadence) || toCadence <= 0.0 || double.IsNaN(toAnchor))
                 return false;
+
+            // A scheduled unit's cycle index counts its launch list, not a lattice
+            // (todo ROUTE-SCHEDULED-CURSOR-AFTER-STATION-MOVE): cursors stamped on a lattice (the
+            // plain clock while a station was moved) are clamped into the schedule's current
+            // launch the way an unstamped save is, never converted through the lattice formula.
+            if (route.HasBackingClock && schedule != null && !unit.IsCadenceReserved)
+                return ClampStampedCursorsIntoSchedule(route, unit, currentUT);
 
             double fromCadence, fromAnchor;
             string fromKind;
@@ -902,6 +933,124 @@ namespace Parsek.Logistics
                 ParsekLog.Verbose(Tag, line);
             return true;
         }
+
+        /// <summary>
+        /// Cursors stamped on a lattice clock meeting a scheduled unit (todo
+        /// ROUTE-SCHEDULED-CURSOR-AFTER-STATION-MOVE: a pad-to-station route whose station was
+        /// moved ran the plain clock, and is back on its relaunch schedule). The schedule's index
+        /// counts its launch list, so no lattice conversion applies: every consumed cursor is
+        /// clamped into <c>[newest - 1, newest]</c> of the schedule's dock cycles at
+        /// <paramref name="currentUT"/> (<see cref="NewestPassedCycleDockIndex"/>), as
+        /// <see cref="ClampUnstampedCursorsToLoadClock"/> does for a save with no stamp, and the
+        /// stamp is cleared (a scheduled unit is never stamped). So the route neither stalls nor
+        /// owes more than the current window. Deferred while the schedule has no dock cycle at
+        /// <paramref name="currentUT"/> (before its first launch, NaN UT). Returns true when a
+        /// cursor moved.
+        /// </summary>
+        internal static bool ClampStampedCursorsIntoSchedule(
+            Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        {
+            if (route == null || !route.HasBackingClock || unit.RelaunchSchedule == null)
+                return false;
+            if (double.IsNaN(currentUT) || double.IsInfinity(currentUT) || currentUT <= 0.0
+                || !RouteLoopClock.TryGetRouteLoopState(unit, currentUT, out _, out _, out _))
+            {
+                ParsekLog.VerboseRateLimited(Tag, "cursor-clock-schedule-wait-" + route.Id,
+                    $"Route cursor clock: route {ShortIdForLog(route)} stamped cursors meet a relaunch " +
+                    $"schedule with no launch yet at ut={currentUT.ToString("R", IC)} - clamp deferred", 5.0);
+                return false;
+            }
+
+            long newest = NewestPassedCycleDockIndex(route, unit, currentUT, out bool inSpan);
+            long lo = Math.Max(-1L, newest - 1);
+            long hi = Math.Max(-1L, newest);
+            long prevObserved = route.LastObservedLoopCycleIndex;
+            long prevAnchor = route.WindowAnchorCycleIndex;
+            double fromCadence = route.BackingCadenceSeconds;
+            double fromAnchor = route.BackingPhaseAnchorUT;
+            int moved = 0;
+            if (inSpan)
+            {
+                route.LastObservedLoopCycleIndex = ClampCursor(route.LastObservedLoopCycleIndex, lo, hi, ref moved);
+                int stopCount = route.Stops?.Count ?? 0;
+                for (int i = 0; i < stopCount; i++)
+                {
+                    RouteStop s = route.Stops[i];
+                    if (s == null)
+                        continue;
+                    s.LastFiredCycleIndex = ClampCursor(s.LastFiredCycleIndex, lo, hi, ref moved);
+                }
+                if (moved > 0)
+                    route.WindowAnchorCycleIndex = -1;
+            }
+            route.ClearBackingClock();
+
+            string line =
+                $"Route cursor clock: route {ShortIdForLog(route)} cursors moved from the stamped clock " +
+                $"cadence={fromCadence.ToString("R", IC)} anchor={fromAnchor.ToString("R", IC)} onto the " +
+                $"relaunch schedule (clamped into its current launch) dockCycle={newest.ToString(IC)} " +
+                $"lastObserved {prevObserved.ToString(IC)}->{route.LastObservedLoopCycleIndex.ToString(IC)} " +
+                $"windowAnchor {prevAnchor.ToString(IC)}->{route.WindowAnchorCycleIndex.ToString(IC)} " +
+                $"stops={(route.Stops?.Count ?? 0).ToString(IC)} cursorsClamped={moved.ToString(IC)} " +
+                $"at ut={currentUT.ToString("R", IC)}";
+            if (moved > 0)
+                ParsekLog.Info(Tag, line);
+            else
+                ParsekLog.Verbose(Tag, line);
+            return moved > 0;
+        }
+
+        /// <summary>
+        /// Records the station ladder chain's base and announced launch on
+        /// <paramref name="route"/> (lock plan 4.6 item 4), from the unit's schedule at
+        /// <paramref name="currentUT"/> (<see cref="RouteLadderChain.ComputeRecord"/>). One Verbose
+        /// <c>Route ladder base:</c> line when either changes. Returns true on a change.
+        /// </summary>
+        internal static bool RecordLadderBase(Route route, MissionRelaunchSchedule schedule, double currentUT)
+        {
+            if (!RouteLadderChain.ComputeRecord(route, schedule, currentUT,
+                    out StationLadderBase b, out bool haveNext, out LadderLaunch next))
+                return false;
+            long baseCycle = b.Set ? b.Cycle : -1;
+            double baseUT = b.Set ? b.LaunchUT : double.NaN;
+            byte baseRung = b.Set ? b.Rung : (byte)0;
+            long baseLaps = b.Set ? b.Laps : 0;
+            long nextCycle = haveNext ? next.Cycle : -1;
+            double nextUT = haveNext ? next.LaunchUT : double.NaN;
+            byte nextRung = haveNext ? next.Rung : (byte)0;
+            long nextLaps = haveNext ? next.Laps : 0;
+            if (!Route.IsValidLadderPoint(baseCycle, baseUT, baseRung, true))
+            {
+                baseCycle = -1; baseUT = double.NaN; baseRung = 0; baseLaps = 0;
+                nextCycle = -1; nextUT = double.NaN; nextRung = 0; nextLaps = 0;
+            }
+            bool same = route.LadderBaseCycle == baseCycle && SameUT(route.LadderBaseUT, baseUT)
+                && route.LadderBaseRung == baseRung && route.LadderBaseLaps == baseLaps
+                && route.LadderNextCycle == nextCycle && SameUT(route.LadderNextUT, nextUT)
+                && route.LadderNextRung == nextRung && route.LadderNextLaps == nextLaps;
+            if (same)
+                return false;
+            string was = RouteLadderChain.Format(route.LadderBaseCycle, route.LadderBaseRung,
+                route.LadderBaseLaps, route.LadderBaseUT);
+            route.LadderBaseCycle = baseCycle;
+            route.LadderBaseUT = baseUT;
+            route.LadderBaseRung = baseRung;
+            route.LadderBaseLaps = baseLaps;
+            route.LadderNextCycle = nextCycle;
+            route.LadderNextUT = nextUT;
+            route.LadderNextRung = nextRung;
+            route.LadderNextLaps = nextLaps;
+            ParsekLog.Verbose(Tag,
+                $"Route ladder base: route {ShortIdForLog(route)} base " +
+                $"{RouteLadderChain.Format(baseCycle, baseRung, baseLaps, baseUT)} (was {was}) " +
+                $"next {RouteLadderChain.Format(nextCycle, nextRung, nextLaps, nextUT)} " +
+                $"consumed={RouteLadderChain.ConsumedCursor(route).ToString(IC)} " +
+                $"at ut={currentUT.ToString("R", IC)}");
+            return true;
+        }
+
+        private static bool SameUT(double a, double b)
+            => (double.IsNaN(a) && double.IsNaN(b)) || a == b;
 
         /// <summary>Clamps one consumed cursor into [lo, hi]; -1 (never fired) stays. Pure.</summary>
         private static long ClampCursor(long cursor, long lo, long hi, ref int moved)

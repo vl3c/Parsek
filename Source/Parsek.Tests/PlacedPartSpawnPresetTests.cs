@@ -145,8 +145,11 @@ namespace Parsek.Tests
             double seated = VesselSpawner.ResolvePlacedGroundPartAltitude(
                 SyntheticRecordingTests.PlacedPartSpawnSiteAlt, clearance, SampleColliderAlt,
                 SyntheticRecordingTests.PlacedPartSpawnSitePqsTerrain,
-                -1, SyntheticRecordingTests.PlacedPartSpawnPartVesselName, "resolve-spawn-position");
-            Assert.Equal(SampleColliderAlt + 0.15, seated, 9);
+                -1, SyntheticRecordingTests.PlacedPartSpawnPartVesselName, "resolve-spawn-position",
+                null, SyntheticRecordingTests.PlacedPartSpawnSiteAlt);
+            // The pad grounds stand metres above the recorded rest: the root goes on the hit and
+            // the PQS-based clearance is not added on top (todo PLACED-PART-SPAWN-HOVERS).
+            Assert.Equal(SampleColliderAlt, seated, 9);
 
             string text = string.Join("\n", logLines);
             Assert.Matches(new Regex(SpecPatterns(spec, "required")[0]), text);

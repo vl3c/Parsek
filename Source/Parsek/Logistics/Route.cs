@@ -654,6 +654,95 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// The base of the route's station ladder chain (docs/dev/plans/plan-route-destination-lock.md
+        /// 4.6 item 4): a supply route between two orbiting stations counts its cursors in the
+        /// absolute cycles of a ladder chain that starts here, so a rebuild (a station's phase
+        /// moved, a load) re-derives only the launches after it and the count of launches before
+        /// now never changes. The cycle (-1 = unset), the launch UT, the rung (1, 2 or 4; 0 = a
+        /// virtual base, which has no launch: the cycle is the last one the cursors consumed and
+        /// the UT the first ladder launch may not precede) and the extra laps. Written by every
+        /// loop tick on a ladder unit (<c>RouteOrchestrator.RecordLadderBase</c>), copied into the
+        /// backing mission by <see cref="RouteBackingMission.BuildMission"/>, cleared with the
+        /// cursors at every reset that does not restore the save's cursors and when the unit
+        /// stops being a ladder. Sparse in the codec (additive keys, no format bump).
+        /// </summary>
+        public long LadderBaseCycle = -1;
+
+        /// <summary>The base launch's UT (see <see cref="LadderBaseCycle"/>).</summary>
+        public double LadderBaseUT = double.NaN;
+
+        /// <summary>The base launch's rung; 0 for a virtual base.</summary>
+        public byte LadderBaseRung;
+
+        /// <summary>The base launch's extra laps (rung 2).</summary>
+        public long LadderBaseLaps;
+
+        /// <summary>
+        /// The ladder launch announced after the base (4.6 item 4): seeds the schedule's
+        /// commitment after a load, so an announced launch keeps its cycle, rung and UT while it
+        /// is still admissible. -1 = none. Same lifecycle and codec rule as the base.
+        /// </summary>
+        public long LadderNextCycle = -1;
+
+        /// <summary>The announced launch's UT.</summary>
+        public double LadderNextUT = double.NaN;
+
+        /// <summary>The announced launch's rung (1, 2 or 4).</summary>
+        public byte LadderNextRung;
+
+        /// <summary>The announced launch's extra laps.</summary>
+        public long LadderNextLaps;
+
+        /// <summary>True when the route stores a ladder base: a cycle, a known rung, and a
+        /// finite UT (a virtual base carries its floor UT).</summary>
+        internal bool HasLadderBase => IsValidLadderPoint(LadderBaseCycle, LadderBaseUT, LadderBaseRung, true);
+
+        /// <summary>True when the route stores an announced next ladder launch.</summary>
+        internal bool HasLadderNext => IsValidLadderPoint(LadderNextCycle, LadderNextUT, LadderNextRung, false);
+
+        /// <summary>True for a stored ladder point: cycle at least 0, a finite UT, rung 1, 2 or
+        /// 4 (or 0 where a virtual point is allowed). Pure.</summary>
+        internal static bool IsValidLadderPoint(long cycle, double ut, byte rung, bool allowVirtual)
+        {
+            if (cycle < 0 || double.IsNaN(ut) || double.IsInfinity(ut))
+                return false;
+            return rung == 1 || rung == 2 || rung == 4 || (allowVirtual && rung == 0);
+        }
+
+        /// <summary>Copies the ladder base and the announced launch from <paramref name="from"/>
+        /// (they travel with the cursors they count).</summary>
+        internal void CopyLadderBaseFrom(Route from)
+        {
+            if (from == null)
+            {
+                ClearLadderBase();
+                return;
+            }
+            LadderBaseCycle = from.LadderBaseCycle;
+            LadderBaseUT = from.LadderBaseUT;
+            LadderBaseRung = from.LadderBaseRung;
+            LadderBaseLaps = from.LadderBaseLaps;
+            LadderNextCycle = from.LadderNextCycle;
+            LadderNextUT = from.LadderNextUT;
+            LadderNextRung = from.LadderNextRung;
+            LadderNextLaps = from.LadderNextLaps;
+        }
+
+        /// <summary>Forgets the ladder base and the announced launch (the cursors were reset,
+        /// or now count another clock).</summary>
+        internal void ClearLadderBase()
+        {
+            LadderBaseCycle = -1;
+            LadderBaseUT = double.NaN;
+            LadderBaseRung = 0;
+            LadderBaseLaps = 0;
+            LadderNextCycle = -1;
+            LadderNextUT = double.NaN;
+            LadderNextRung = 0;
+            LadderNextLaps = 0;
+        }
+
+        /// <summary>
         /// The player's re-captured endpoint part sets (owner ruling 2026-10-07): one entry per
         /// endpoint (origin or stop) whose current parts were adopted by
         /// <see cref="RouteEndpointPartAdoption.AdoptCurrentParts(Route)"/>, keyed to that

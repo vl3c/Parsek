@@ -569,6 +569,216 @@ namespace Parsek.Tests
             Assert.Equal("line-ends-boarded", why);
         }
 
+        // An EVA kerbal who places two ground parts on the surface and boards again; each
+        // part's recording ends Landed (or with partTerminal) 15 s after its placement.
+        private static RecordingTree PlacedPartsShape(TerminalState partTerminal = TerminalState.Landed,
+            bool firstPartMoves = false)
+        {
+            Recording ship = Leg(Orbiting("ship", 0, 100), 0, 100, 1);
+            Recording shipDuring = Leg(Orbiting("during", 100, 500), 100, 500, 1, TerminalState.Boarded);
+            Recording kerbal = Leg(new ProfilePiece("jeb", "Jebediah Kerman").Eva("Jebediah Kerman")
+                .Sec(SegmentEnvironment.SurfaceMobile, 100, 500), 100, 500, 9, TerminalState.Boarded);
+            kerbal.EvaCrewName = "Jebediah Kerman";
+            ProfilePiece panelPiece = new ProfilePiece("panel", "Panel")
+                .Sec(SegmentEnvironment.SurfaceStationary, 150, 165);
+            if (firstPartMoves)
+                panelPiece = new ProfilePiece("panel", "Panel")
+                    .Sec(SegmentEnvironment.SurfaceStationary, 150, 160)
+                    .Sec(SegmentEnvironment.Atmospheric, 160, 200, alt0: 5, alt1: 2000)
+                    .Sec(SegmentEnvironment.SurfaceStationary, 200, 215);
+            Recording panel = Leg(panelPiece, 150, firstPartMoves ? 215 : 165, 20, partTerminal);
+            Recording panel2 = Leg(new ProfilePiece("panel2", "Panel")
+                .Sec(SegmentEnvironment.SurfaceStationary, 300, 315), 300, 315, 21, TerminalState.Landed);
+            Recording after = Leg(Orbiting("after", 500, 900), 500, 900, 1, TerminalState.Orbiting);
+            foreach (Recording r in new[] { ship, shipDuring, after }) r.VesselName = "Ship";
+            kerbal.VesselName = "Jebediah Kerman";
+            return Tree("ship", new[] { ship, shipDuring, kerbal, panel, panel2, after }, new[]
+            {
+                BP("eva", BranchPointType.EVA, 100, new[] { "ship" }, new[] { "during", "jeb" }),
+                BP("place1", BranchPointType.GroundPartPlaced, 150, new[] { "jeb" }, new[] { "panel" }),
+                BP("place2", BranchPointType.GroundPartPlaced, 300, new[] { "jeb" }, new[] { "panel2" }),
+                BP("board", BranchPointType.Board, 500, new[] { "jeb", "during" }, new[] { "after" }),
+            });
+        }
+
+        // catches (rule R1, Steam play test 2026-12-19): a placed part that only stayed where it
+        // was put drawn as four rows (Part placed, its line header, On the surface, End: Landed)
+        // instead of the Part placed row alone; the part's line re-drawn by the kerbal line's
+        // trailing child walk; or the row handing a rewatch jump to the part's line.
+        [Fact]
+        public void PlacedGroundPart_QuietPart_IsOneEventRow()
+        {
+            MissionProfile p = Build(PlacedPartsShape());
+            string rows = string.Join(" // ", p.Rows.Select(MissionProfileFixtureTests.Row));
+
+            List<MissionProfileRow> placed = p.Rows.Where(r => r.Element == "Part placed: Panel").ToList();
+            Assert.True(placed.Count == 2, rows);
+            foreach (MissionProfileRow r in placed)
+            {
+                Assert.Equal(MissionProfileRowKind.Event, r.Kind);
+                Assert.Equal(ProfileEventKind.PartPlaced, r.EventKind);
+                Assert.False(r.HasCaret);
+                Assert.Equal("jeb", r.LineId);
+                Assert.Equal("Landed", r.Result);
+                Assert.EndsWith(" It stays where it was placed.", r.Hover);
+                Assert.True(RewatchJumpRows.IsMoment(r));
+                Assert.Equal("jeb", RewatchJumpRows.BuildRequest(p.Rows, r, "test").LineId);
+            }
+            Assert.DoesNotContain(p.Rows, r => r.LineId == "panel" || r.LineId == "panel2");
+            Assert.DoesNotContain(p.Rows, r => r.ParentKey != null && placed.Any(pr => pr.Key == r.ParentKey));
+            Assert.Contains(logLines, l => l.Contains("[Profile]") && l.Contains("Profile build:")
+                && l.Contains("quietParts=2") && l.Contains("lonePhasesDropped=0"));
+        }
+
+        // catches: a rewatch whose `[` / `]` lands on a quiet placed part marking no row while
+        // the part is watched (its line draws none): the mark must fall back to the part's own
+        // Part placed row, and only once its placement has passed.
+        [Fact]
+        public void QuietPlacedPart_Watched_MarksItsPartPlacedRow()
+        {
+            MissionProfile p = Build(PlacedPartsShape());
+            MissionProfileRow first = p.Rows.Single(r => r.Element == "Part placed: Panel" && r.UT == 150);
+            MissionProfileRow second = p.Rows.Single(r => r.Element == "Part placed: Panel" && r.UT == 300);
+            Assert.Equal("panel", first.FoldedLineId);
+            Assert.Equal("panel2", second.FoldedLineId);
+
+            Assert.Equal("panel", RewatchJumpRows.ResolveMarkedLineId(p, "panel"));
+            Assert.Equal(first.Key, RewatchJumpRows.FindCurrentRowKey(p.Rows, "panel", 160));
+            Assert.Equal(second.Key, RewatchJumpRows.FindCurrentRowKey(p.Rows, "panel2", 310));
+            Assert.Null(RewatchJumpRows.FindCurrentRowKey(p.Rows, "panel2", 200));
+            // Watching the kerbal still marks his own rows, and the row's jump still watches him.
+            Assert.Equal(second.Key, RewatchJumpRows.FindCurrentRowKey(p.Rows, "jeb", 310));
+            Assert.Equal("jeb", RewatchJumpRows.BuildRequest(p.Rows, first, "test").LineId);
+            Assert.Null(p.Rows.Single(r => r.Kind == MissionProfileRowKind.Line && r.LineId == "jeb").FoldedLineId);
+        }
+
+        // catches: R1 swallowing a placed part that did something after its placement (it was
+        // destroyed, or it moved): such a part keeps its own line under the Part placed row.
+        [Theory]
+        [InlineData(TerminalState.Destroyed, false)]
+        [InlineData(TerminalState.Landed, true)]
+        public void PlacedGroundPart_ThatDidSomething_KeepsItsLine(TerminalState terminal, bool moves)
+        {
+            MissionProfile p = Build(PlacedPartsShape(terminal, moves));
+            string rows = string.Join(" // ", p.Rows.Select(MissionProfileFixtureTests.Row));
+            MissionProfileLine panelLine = MissionProfileLineBuilder.All(p.Lines).Single(l => l.LineId == "panel");
+            Assert.False(MissionProfileBuilder.IsQuietPlacedPart(panelLine), rows);
+
+            MissionProfileRow placed = p.Rows.First(r => r.Element == "Part placed: Panel" && r.UT == 150);
+            Assert.True(placed.HasCaret, rows);
+            MissionProfileRow header = p.Rows.Single(r => r.Kind == MissionProfileRowKind.Line && r.LineId == "panel");
+            Assert.Equal(placed.Key, header.ParentKey);
+            Assert.Contains(p.Rows, r => r.Kind == MissionProfileRowKind.Phase && r.LineId == "panel");
+            // The other part stayed put and is still one row.
+            Assert.DoesNotContain(p.Rows, r => r.LineId == "panel2");
+            Assert.Contains(logLines, l => l.Contains("Profile build:") && l.Contains("quietParts=1"));
+        }
+
+        // catches: the quiet-part test reading a line it must keep (one with a drawn child, a
+        // clipped span or another mission's dock, a person, or a missing plan) as quiet.
+        [Fact]
+        public void IsQuietPlacedPart_RefusesEveryLineThatCarriesMore()
+        {
+            MissionProfile p = Build(PlacedPartsShape());
+            MissionProfileLine part = MissionProfileLineBuilder.All(p.Lines).Single(l => l.LineId == "panel");
+            MissionProfileLine kerbal = MissionProfileLineBuilder.All(p.Lines).Single(l => l.LineId == "jeb");
+            Assert.True(MissionProfileBuilder.IsQuietPlacedPart(part));
+            Assert.False(MissionProfileBuilder.IsQuietPlacedPart(null));
+            Assert.False(MissionProfileBuilder.IsQuietPlacedPart(kerbal));
+            Assert.False(MissionProfileBuilder.IsQuietPlacedPart(new MissionProfileLine { LineId = "x" }));
+
+            part.Children.Add(new MissionProfileLine { LineId = "c", Plan = kerbal.Plan });
+            Assert.False(MissionProfileBuilder.IsQuietPlacedPart(part));
+            part.Children.Clear();
+            part.ExcludedSpans.Add(new ProfileSpan());
+            Assert.False(MissionProfileBuilder.IsQuietPlacedPart(part));
+            part.ExcludedSpans.Clear();
+            part.OtherMissionDocks.Add(new ProfileOtherMissionDock());
+            Assert.False(MissionProfileBuilder.IsQuietPlacedPart(part));
+            part.OtherMissionDocks.Clear();
+            part.Reflown = true;
+            Assert.False(MissionProfileBuilder.IsQuietPlacedPart(part));
+            part.Reflown = false;
+            Assert.True(MissionProfileBuilder.IsQuietPlacedPart(part));
+        }
+
+        // catches (rule R3): a kerbal line in space drawn as header + a bare `EVA` phase row that
+        // repeats it (same start, span and place, empty result); its events must hang under the
+        // header one indent deeper.
+        [Fact]
+        public void SpaceEva_LoneEvaPhase_EventsHangUnderTheLineRow()
+        {
+            MissionProfile p = Build(EvaShape(SegmentEnvironment.ExoBallistic, 400));
+            string rows = string.Join(" // ", p.Rows.Select(MissionProfileFixtureTests.Row));
+            MissionProfileRow header = p.Rows.Single(r => r.Kind == MissionProfileRowKind.Line && r.LineId == "jeb");
+            MissionProfileLine jeb = MissionProfileLineBuilder.All(p.Lines).Single(l => l.LineId == "jeb");
+            Assert.True(MissionProfileBuilder.LoneGenericEvaPhase(jeb) != null, rows + " phases="
+                + string.Join(",", jeb.Plan.Phases.Select(ph => ph.Kind + "/" + ph.SubPhases.Count + "/" + ph.LastOrbit.Tier)));
+            Assert.DoesNotContain(p.Rows, r => r.Kind == MissionProfileRowKind.Phase && r.LineId == "jeb");
+            MissionProfileRow board = p.Rows.Single(r => r.LineId == "jeb" && r.EventKind == ProfileEventKind.Board);
+            Assert.Equal(header.Key, board.ParentKey);
+            Assert.Equal(header.Depth + 1, board.Depth);
+            Assert.True(header.HasCaret, rows);
+            // The header stands in for the dropped phase row: no phase count, the phase's
+            // inferred mark carried.
+            Assert.DoesNotContain(" phase", header.Hover);
+            Assert.True(header.IsInferred, header.Hover);
+            Assert.Contains(logLines, l => l.Contains("Profile build:") && l.Contains("lonePhasesDropped=1"));
+        }
+
+        // catches: a header standing in for a dropped phase row losing that phase hover's
+        // counts or its predicted-time sentence.
+        [Fact]
+        public void PhaseExtras_CarryCountsAndPredictedSentence()
+        {
+            var phase = new ProfilePhase { Kind = ProfilePhaseKind.Eva, StartUT = 100, EndUT = 200, PredictedSeconds = 40 };
+            phase.Events.Add(new ProfileEvent { Kind = ProfileEventKind.Burn, UT = 120, MergedBurns = 2 });
+            phase.Events.Add(new ProfileEvent { Kind = ProfileEventKind.FlagPlanted, UT = 150 });
+            var sb = new System.Text.StringBuilder("x.");
+            MissionProfileBuilder.AppendPhaseExtras(sb, phase);
+            Assert.Equal("x. 2 burns, 1 flag planted. " + MissionProfileBuilder.PredictedTailSentence(40), sb.ToString());
+
+            var whole = new ProfilePhase { Kind = ProfilePhaseKind.Eva, StartUT = 100, EndUT = 200, PredictedSeconds = 100 };
+            sb = new System.Text.StringBuilder("x.");
+            MissionProfileBuilder.AppendPhaseExtras(sb, whole);
+            Assert.Equal("x. " + MissionProfileBuilder.PredictedSentence, sb.ToString());
+
+            sb = new System.Text.StringBuilder("x.");
+            MissionProfileBuilder.AppendPhaseExtras(sb, new ProfilePhase { Kind = ProfilePhaseKind.Eva, StartUT = 0, EndUT = 10 });
+            Assert.Equal("x.", sb.ToString());
+        }
+
+        // catches: R3 dropping a kerbal phase that says where he was (On the surface (EVA)).
+        [Fact]
+        public void SurfaceEva_LonePhaseKept()
+        {
+            MissionProfile p = Build(EvaShape(SegmentEnvironment.SurfaceMobile, 400));
+            MissionProfileRow header = p.Rows.Single(r => r.Kind == MissionProfileRowKind.Line && r.LineId == "jeb");
+            MissionProfileRow phase = p.Rows.Single(r => r.Kind == MissionProfileRowKind.Phase && r.LineId == "jeb");
+            Assert.Equal("On the surface (EVA)", phase.Element);
+            Assert.Equal(header.Key, phase.ParentKey);
+            Assert.Null(MissionProfileBuilder.LoneGenericEvaPhase(
+                MissionProfileLineBuilder.All(p.Lines).Single(l => l.LineId == "jeb")));
+            Assert.Contains(logLines, l => l.Contains("Profile build:") && l.Contains("lonePhasesDropped=0"));
+        }
+
+        private static RecordingTree EvaShape(SegmentEnvironment env, double evaSeconds)
+        {
+            Recording ship = Leg(Orbiting("ship", 0, 100), 0, 100, 1);
+            Recording shipDuring = Leg(Orbiting("during", 100, 100 + evaSeconds), 100, 100 + evaSeconds, 1, TerminalState.Boarded);
+            Recording kerbal = Leg(new ProfilePiece("jeb", "Jebediah Kerman").Eva("Jebediah Kerman")
+                .Sec(env, 100, 100 + evaSeconds), 100, 100 + evaSeconds, 9, TerminalState.Boarded);
+            kerbal.EvaCrewName = "Jebediah Kerman";
+            Recording after = Leg(Orbiting("after", 100 + evaSeconds, 900), 100 + evaSeconds, 900, 1, TerminalState.Orbiting);
+            foreach (Recording r in new[] { ship, shipDuring, after }) r.VesselName = "Ship";
+            kerbal.VesselName = "Jebediah Kerman";
+            return Tree("ship", new[] { ship, shipDuring, kerbal, after }, new[]
+            {
+                BP("eva", BranchPointType.EVA, 100, new[] { "ship" }, new[] { "during", "jeb" }),
+                BP("board", BranchPointType.Board, 100 + evaSeconds, new[] { "jeb", "during" }, new[] { "after" }),
+            });
+        }
+
         // The live shape of a board (lanes MRW-7 / MRW-12): the Board branch point sits at the
         // kerbal's last sample and both parents' recordings run on a little past it (the
         // boarding animation; MRW-12 kerbal 184.94 vs Board 183.06, MRW-7 pod 185.07 vs 184.55),

@@ -143,6 +143,12 @@ namespace Parsek
         /// </summary>
         internal static Func<string, bool> JumpFollowWarpExempt;
 
+        /// <summary>
+        /// A Profile jump's follow moves the watch (design 13.9), so the watch's own
+        /// control-split follow stands down.
+        /// </summary>
+        internal static Func<bool> JumpFollowActive;
+
         /// <summary>The answer of <see cref="GhostRecordingIndexForPid"/> for a vessel that is no ghost.</summary>
         internal const int NotAGhostMapVessel = -2;
 
@@ -227,15 +233,22 @@ namespace Parsek
         }
 
         /// <summary>The jump follow's read (design 13.9), installed by the session.</summary>
-        internal static void InstallJumpFollow(Func<string, bool> jumpFollowWarpExempt)
+        internal static void InstallJumpFollow(Func<string, bool> jumpFollowWarpExempt, Func<bool> jumpFollowActive)
         {
             JumpFollowWarpExempt = jumpFollowWarpExempt;
+            JumpFollowActive = jumpFollowActive;
         }
 
         /// <summary>False (nothing exempt) until the session installs the read.</summary>
         internal static bool CallIsJumpFollowWarpExempt(string recordingId)
         {
             return JumpFollowWarpExempt != null && JumpFollowWarpExempt(recordingId);
+        }
+
+        /// <summary>False (no follow) until the session installs the read.</summary>
+        internal static bool CallIsJumpFollowActive()
+        {
+            return JumpFollowActive != null && JumpFollowActive();
         }
 
         /// <summary>A member line's original-pass end; NaN (no loop term) until the session installs it.</summary>

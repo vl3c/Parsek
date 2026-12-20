@@ -35,6 +35,12 @@ namespace Parsek
         private static float jumpStartReal;
         private static int jumpLastApplied = -1;
         private static int jumpLastRequested = -1;
+        // The rate moved without the player since the last request: the rung is asked once more.
+        private static bool jumpReaskPending;
+        // Real seconds of the last request or of the last rate move the drive saw (NaN: none).
+        private static double jumpLastRateEventReal = double.NaN;
+        // The stock warp control the player used since the last tick (null: none).
+        private static string jumpPlayerWarpControl;
         private static double jumpMaxRate = 1.0;
         // Ladder requests of this jump the watch warp cap held below the rung the jump wanted.
         private static int jumpCapHeld;
@@ -55,6 +61,8 @@ namespace Parsek
         internal static Func<IList<float>> WarpRatesForTesting;
         /// <summary>Test seam: a rate request (index, instant), which also moves the test's warp (null = the game's).</summary>
         internal static Action<int, bool> SetWarpRateForTesting;
+        /// <summary>Test seam: cancels a running stock warp-to and answers whether one ran (null = the game's).</summary>
+        internal static Func<bool> CancelAutoWarpForTesting;
         /// <summary>Test seam: the screen message of a jump start (null = the game's).</summary>
         internal static Action<string> JumpMessageForTesting;
         /// <summary>Test seam: the chain seams of the rewatched mission (null = read from the committed recordings).</summary>
@@ -97,10 +105,31 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The player used one of stock's warp controls (<c>RewatchJumpWarpControlPatch</c>: the
+        /// warp gauge's buttons, a "Warp to", the alarm app's warp): the running jump stops at
+        /// its next tick and leaves the rate to the player. Ignored while no jump runs.
+        /// </summary>
+        internal static void NotePlayerWarpControl(string source)
+        {
+            if (!jumpRunning)
+                return;
+            jumpPlayerWarpControl = string.IsNullOrEmpty(source) ? "unknown" : source;
+            ParsekLog.Verbose(Tag, "Jump: the player used a stock warp control source=" + jumpPlayerWarpControl);
+        }
+
+        /// <summary>Reads and clears the warp control the player used since the last tick (null: none).</summary>
+        private static string ConsumePlayerWarpControl()
+        {
+            string source = jumpPlayerWarpControl;
+            jumpPlayerWarpControl = null;
+            return source;
+        }
+
         private static void InstallJumpHooks()
         {
             RewatchHooks.InstallJump(ReadJumpFacts, RequestJump, RequestCancelJump);
-            RewatchHooks.InstallJumpFollow(IsJumpFollowWarpExempt);
+            RewatchHooks.InstallJumpFollow(IsJumpFollowWarpExempt, () => followActive);
         }
 
         /// <summary>The Profile window's facts for a tree: only the rewatched mission's window shows the cells.</summary>
@@ -215,7 +244,11 @@ namespace Parsek
                 jumpCapHeld = 0;
                 jumpLastApplied = -1;
                 jumpLastRequested = -1;
+                jumpReaskPending = false;
+                jumpLastRateEventReal = double.NaN;
             }
+            jumpPlayerWarpControl = null;
+            CancelStockAutoWarp(retarget);
             jumpCurrentSeam = double.NaN;
             jumpSeams.Clear();
             IList<double> seams = JumpSeamsForTesting != null ? JumpSeamsForTesting() : CollectChainSeams(missionTreeId);
@@ -260,16 +293,21 @@ namespace Parsek
                     rate.ToString("0.##", ic), jumpSeamsCrossed, ReadWatchedRecordingId() ?? "(none)"));
             }
             jumpCurrentSeam = seam;
+            string control = ConsumePlayerWarpControl();
             var inputs = new RewatchJumpTickInputs
             {
                 Watching = state == RewatchState.Watching && !restoreQueued && !pendingLeave,
                 StateName = state.ToString(),
                 Paused = ReadPaused(),
                 WarpKeyPressed = ReadWarpKeyPressed(),
+                PlayerWarpControl = control != null,
                 CurrentRateIndex = rateIndex,
                 CurrentRate = rate,
                 LastAppliedIndex = jumpLastApplied,
                 LastRequestedIndex = jumpLastRequested,
+                ReaskPending = jumpReaskPending,
+                RealNow = RealNow(),
+                LastRateEventReal = jumpLastRateEventReal,
                 NowUT = now,
                 TargetUT = jumpRequest.TargetUT,
                 SeamUT = seam,
@@ -279,11 +317,26 @@ namespace Parsek
                 CapSecondsAhead = ReadWatchWarpCapSecondsAhead(),
             };
             inputs.CapAhead = !double.IsNaN(inputs.CapSecondsAhead);
-            inputs.CeilingIndex = inputs.Rates != null ? inputs.Rates.Count - 1 : 0;
+            inputs.CeilingIndex = RewatchJumpDrive.CeilingIndexFor(inputs.Rates);
             RewatchJumpTickResult result = RewatchJumpDrive.DecideTick(inputs);
+            if (result.Moved)
+            {
+                // Stock's limits, an alarm or another Parsek step moved the rate: the jump plans
+                // from the rate there is and asks its rung once more after a quiet second.
+                ParsekLog.InfoRateLimited(Tag, "jump-rate-moved-" + jumpLastApplied.ToString(ic) + "-" + rateIndex.ToString(ic),
+                    string.Format(ic,
+                        "Jump rate moved without the player from={0} to={1} rate={2} remainingS={3} ut={4}: the jump plans from it",
+                        jumpLastApplied, rateIndex, rate.ToString("0.##", ic), (jumpRequest.TargetUT - now).ToString("F1", ic),
+                        RewatchJumpDrive.FormatUT(now)), 5.0);
+                jumpLastApplied = rateIndex;
+                jumpReaskPending = true;
+                jumpLastRateEventReal = inputs.RealNow;
+            }
             switch (result.Step)
             {
                 case RewatchJumpStep.Cancel:
+                    if (result.Reason == RewatchJumpDrive.CancelWarpControl)
+                        ParsekLog.Info(Tag, "Jump: stopped by the player's stock warp control source=" + control);
                     EndJumpCancelled(result.Reason);
                     return;
                 case RewatchJumpStep.Paused:
@@ -305,12 +358,18 @@ namespace Parsek
                     ReadWarp(out applied, out appliedRate);
                     jumpLastRequested = result.RateIndex;
                     jumpLastApplied = applied;
+                    jumpReaskPending = false;
+                    jumpLastRateEventReal = inputs.RealNow;
                     NoteJumpCapHeld(inputs, result.RateIndex);
                     // The rung's own rate: stock eases an upshift, so the live rate lags the rung.
                     float rungRate = inputs.Rates != null && applied >= 0 && applied < inputs.Rates.Count
                         ? inputs.Rates[applied] : appliedRate;
                     if (rungRate > jumpMaxRate)
                         jumpMaxRate = rungRate;
+                    if (applied < result.RateIndex)
+                        ParsekLog.Verbose(Tag, string.Format(ic,
+                            "Jump ladder granted lower requested={0} applied={1}: kept until the plan changes",
+                            result.RateIndex, applied));
                     ParsekLog.Verbose(Tag, string.Format(ic,
                         "Jump ladder requested={0} applied={1} rate={2} instant={3} remainingS={4} seamUT={5} ut={6} capInS={7}",
                         result.RateIndex, applied, appliedRate.ToString("0.##", ic), result.Instant ? "true" : "false",
@@ -320,6 +379,11 @@ namespace Parsek
                     return;
                 }
                 default:
+                    if (result.Reason != null)
+                        ParsekLog.VerboseRateLimited(Tag, "jump-hold-" + result.Reason, string.Format(ic,
+                            "Jump holds rateIndex={0} rate={1} reason={2} lastRequested={3} remainingS={4}",
+                            rateIndex, rate.ToString("0.##", ic), result.Reason, jumpLastRequested,
+                            (jumpRequest.TargetUT - now).ToString("F1", ic)), 2.0);
                     return;
             }
         }
@@ -368,6 +432,9 @@ namespace Parsek
             jumpStartReal = 0f;
             jumpLastApplied = -1;
             jumpLastRequested = -1;
+            jumpReaskPending = false;
+            jumpLastRateEventReal = double.NaN;
+            jumpPlayerWarpControl = null;
             jumpMaxRate = 1.0;
             jumpCapHeld = 0;
             jumpSeams.Clear();
@@ -386,6 +453,7 @@ namespace Parsek
             WarpKeyPressedForTesting = null;
             WarpRatesForTesting = null;
             SetWarpRateForTesting = null;
+            CancelAutoWarpForTesting = null;
             LowWarpModeForTesting = null;
             JumpMessageForTesting = null;
             JumpSeamsForTesting = null;
@@ -530,6 +598,39 @@ namespace Parsek
             catch (Exception)
             {
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// Ends a running stock warp-to (the map's Warp Here, a maneuver node's or an alarm's
+        /// warp) before the jump drives the rate, as stock's own gauge buttons do
+        /// (decompiled <c>UITimeWarpController.ClickTimewarpN</c>: <c>CancelAutoWarp()</c> then
+        /// <c>SetRate</c>). Left running, stock's <c>autoWarpTo</c> coroutine re-raises the rate
+        /// every physics tick while it sits below its own pick (TimeWarp.cs 2258, 2286, 2323),
+        /// so the jump's slowdown would never hold. <c>CancelAutoWarp</c> (TimeWarp.cs 2187)
+        /// acts only while <c>autoWarpEngaged</c> and, with no rate argument, leaves the rate.
+        /// </summary>
+        private static void CancelStockAutoWarp(bool retarget)
+        {
+            bool cancelled = CancelAutoWarpForTesting != null ? CancelAutoWarpForTesting() : CancelStockAutoWarpCore();
+            if (cancelled)
+                ParsekLog.Info(Tag, "Jump: cancelled a running stock warp-to at the jump's "
+                    + (retarget ? "retarget" : "start") + " ut=" + NowUT().ToString("F1", ic));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool CancelStockAutoWarpCore()
+        {
+            try
+            {
+                TimeWarp warp = TimeWarp.fetch;
+                return warp != null && warp.CancelAutoWarp();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(Tag, "jump-cancelautowarp-threw", "Jump: time warp CancelAutoWarp threw "
+                    + ex.GetType().Name + ": " + ex.Message, 5.0);
+                return false;
             }
         }
 

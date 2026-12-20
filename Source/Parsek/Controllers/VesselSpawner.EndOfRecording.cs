@@ -1722,18 +1722,39 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The clearance a placed ground part is seated at when its recording gives none or
-        /// gives one that cannot be right: such parts rest 0.06 to 0.16 m above the ground
-        /// (measured on the Mun, 2026-12-13).
+        /// The clearance above the PQS height a placed ground part is put at when the seating
+        /// ray found no collider and its recording gives no clearance or one that cannot be
+        /// right: such parts were recorded 0.06 to 0.16 m above the PQS height (measured on
+        /// the Mun, 2026-12-13). Only the no-hit fallback reads it.
         /// </summary>
         internal const double PlacedGroundPartDefaultClearanceMeters = 0.15;
 
         /// <summary>
-        /// The largest recorded clearance a placed ground part keeps. A larger one, like a
-        /// negative one, means the stored terrain height was not the ground the part stood on
-        /// (a PQS height, or a height above ground stored in its place), so the default is used.
+        /// The largest recorded clearance above the PQS height a placed ground part keeps on
+        /// the no-hit fallback. A larger one, like a negative one, means the stored terrain
+        /// height was not the ground the part stood on, so the default is used.
         /// </summary>
         internal const double PlacedGroundPartMaxClearanceMeters = 0.5;
+
+        /// <summary>
+        /// The height above the collider hit a placed ground part's root is put at when its
+        /// recorded resting altitude does not agree with the ground found now. Stock rests such
+        /// a part with its lowest point on the raycast ground on every unpack, with no dead band
+        /// for a <c>ModuleGroundPart</c> root (KSP 1.12.5 <c>Vessel.CheckGroundCollision</c>,
+        /// decompiled), and a stock deployed part's root sits at its base: measured 0.005 to
+        /// 0.034 m below the hit (Duna, 2026-12-19). The PQS-based recorded clearance is never
+        /// added on top of the collider: the collider and the PQS height differ by up to a
+        /// metre, so that sum hung the part up to 0.5 m in the air.
+        /// </summary>
+        internal const double PlacedGroundPartOnColliderClearanceMeters = 0.0;
+
+        /// <summary>How far below the collider found now the recorded resting altitude may lie
+        /// and still be kept (stock's own rest on the same ground).</summary>
+        internal const double PlacedGroundPartRestBelowColliderMeters = 0.05;
+
+        /// <summary>How far above the collider found now the recorded resting altitude may lie
+        /// and still be kept (a part whose root is a little above its base).</summary>
+        internal const double PlacedGroundPartRestAboveColliderMeters = 0.10;
 
         /// <summary>How far above the candidate altitude the seating ray starts. Small on
         /// purpose: a roof, an arch or a building edge over the spot must not be taken for the
@@ -1767,6 +1788,39 @@ namespace Parsek
             return clearance;
         }
 
+        /// <summary>The seated line's <c>source=</c> when the recorded rest is kept.</summary>
+        internal const string PlacedGroundPartSourceRecordedRest = "recorded-rest";
+
+        /// <summary>The seated line's <c>source=</c> when the part is put on the hit.</summary>
+        internal const string PlacedGroundPartSourceOnCollider = "on-collider";
+
+        /// <summary>
+        /// Pure: a placed ground part's root height above the ground collider found now. The
+        /// recorded resting altitude is where stock itself rested the part on the ground of the
+        /// recorded flight; when it lies within <see cref="PlacedGroundPartRestBelowColliderMeters"/>
+        /// below to <see cref="PlacedGroundPartRestAboveColliderMeters"/> above the collider
+        /// found now, it is the same rest on the same ground and its offset is kept. Otherwise
+        /// (the ground differs on this load, no finite recorded rest, a nudged spot) the root
+        /// goes on the hit (<see cref="PlacedGroundPartOnColliderClearanceMeters"/>).
+        /// </summary>
+        internal static double ResolvePlacedGroundPartColliderOffset(double recordedRestAlt,
+            double colliderSurfaceAlt, out string source)
+        {
+            if (!double.IsNaN(recordedRestAlt) && !double.IsInfinity(recordedRestAlt)
+                && !double.IsNaN(colliderSurfaceAlt) && !double.IsInfinity(colliderSurfaceAlt))
+            {
+                double offset = recordedRestAlt - colliderSurfaceAlt;
+                if (offset >= -PlacedGroundPartRestBelowColliderMeters
+                    && offset <= PlacedGroundPartRestAboveColliderMeters)
+                {
+                    source = PlacedGroundPartSourceRecordedRest;
+                    return offset;
+                }
+            }
+            source = PlacedGroundPartSourceOnCollider;
+            return PlacedGroundPartOnColliderClearanceMeters;
+        }
+
         /// <summary>
         /// Pure: the spawn altitude of a ground part a kerbal placed (deployed science, a
         /// deployed ground part). Stock never drops such a part once it loads, so it must spawn
@@ -1775,26 +1829,31 @@ namespace Parsek
         /// legs), and not inside it. The ground is the real collider under the spot when the
         /// seating ray hit one (<paramref name="colliderSurfaceAlt"/>): the surface detail
         /// differs from the PQS height and is not the same on every load, so the part is put
-        /// at its clearance above the hit. With no hit (the ground under the spot not loaded,
-        /// or out of the ray's short reach) the PQS height is the fallback: the candidate
-        /// altitude is kept when at or above it, and one below it is put at the clearance
-        /// above it.
+        /// where stock rests it on the hit (<see cref="ResolvePlacedGroundPartColliderOffset"/>,
+        /// from <paramref name="recordedRestAlt"/>). The PQS-based <paramref name="clearance"/>
+        /// is not used on a hit. With no hit (the ground under the spot not loaded, or out of
+        /// the ray's short reach) the PQS height is the fallback: the candidate altitude is kept
+        /// when at or above it, and one below it is put at the clearance above it.
         /// </summary>
         internal static double ResolvePlacedGroundPartAltitude(double candidateAlt, double clearance,
             double colliderSurfaceAlt, double pqsTerrainAlt, int index, string vesselName, string site,
-            string colliderInfo = null)
+            string colliderInfo = null, double recordedRestAlt = double.NaN)
         {
             var ic = CultureInfo.InvariantCulture;
             string rateKey = "ground-part-seat|" + index.ToString(ic) + "|" + (vesselName ?? "")
                 + "|" + (site ?? "");
             if (!double.IsNaN(colliderSurfaceAlt) && !double.IsInfinity(colliderSurfaceAlt))
             {
-                double seated = colliderSurfaceAlt + clearance;
+                string source;
+                double offset = ResolvePlacedGroundPartColliderOffset(recordedRestAlt, colliderSurfaceAlt,
+                    out source);
+                double seated = colliderSurfaceAlt + offset;
                 ParsekLog.VerboseRateLimited("Spawner", rateKey,
                     $"Placed ground part spawn #{index} ({vesselName}) seated on the ground collider: " +
                     $"recorded={candidateAlt.ToString("F2", ic)} collider={colliderSurfaceAlt.ToString("F2", ic)} " +
-                    $"clearance={clearance.ToString("F2", ic)} -> {seated.ToString("F2", ic)} " +
-                    $"pqsTerrain={pqsTerrainAlt.ToString("F2", ic)} site={site}" +
+                    $"clearance={offset.ToString("F2", ic)} source={source} -> {seated.ToString("F2", ic)} " +
+                    $"pqsTerrain={pqsTerrainAlt.ToString("F2", ic)} " +
+                    $"recordedRest={recordedRestAlt.ToString("F3", ic)} site={site}" +
                     (string.IsNullOrEmpty(colliderInfo) ? "" : " " + colliderInfo));
                 return seated;
             }
@@ -1835,7 +1894,8 @@ namespace Parsek
         /// Seats a placed ground part's spawn on the ground at (<paramref name="lat"/>,
         /// <paramref name="lon"/>): casts a short ray down onto the terrain colliders, reads
         /// the PQS height as the fallback, and resolves through
-        /// <see cref="ResolvePlacedGroundPartAltitude"/> with the recording's clearance.
+        /// <see cref="ResolvePlacedGroundPartAltitude"/> with the recording's resting altitude
+        /// (for the hit) and its clearance above the PQS height (for the no-hit fallback).
         /// Seating the same spot twice gives the same altitude.
         /// </summary>
         internal static double SeatPlacedGroundPartSpawnAltitude(Recording rec, CelestialBody body,
@@ -1844,13 +1904,13 @@ namespace Parsek
             if (rec == null || body == null)
                 return candidateAlt;
             double pqsTerrain = body.TerrainAltitude(lat, lon);
-            double clearance = ResolvePlacedGroundPartClearance(
-                PlacedGroundPartClearanceSourceAltitude(rec, candidateAlt), rec.TerrainHeightAtEnd);
+            double recordedRest = PlacedGroundPartClearanceSourceAltitude(rec, candidateAlt);
+            double clearance = ResolvePlacedGroundPartClearance(recordedRest, rec.TerrainHeightAtEnd);
             string colliderInfo;
             double collider = TryFindPlacedGroundPartColliderAltitude(body, lat, lon, candidateAlt,
                 out colliderInfo);
             return ResolvePlacedGroundPartAltitude(candidateAlt, clearance, collider, pqsTerrain,
-                index, rec.VesselName, site, colliderInfo);
+                index, rec.VesselName, site, colliderInfo, recordedRest);
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]

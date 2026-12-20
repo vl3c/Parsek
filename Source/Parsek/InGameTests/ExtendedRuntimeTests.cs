@@ -634,7 +634,7 @@ namespace Parsek.InGameTests
                     unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                     unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                     unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods);
+                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
                 bool secondLive = decision == GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render;
                 if (!secondLive)
                     continue;
@@ -758,7 +758,7 @@ namespace Parsek.InGameTests
                     unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                     unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                     unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods);
+                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
                 if (decision != GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render)
                     continue;
                 checkedMembers++;

@@ -730,9 +730,9 @@ namespace Parsek
                 double floorClearance = ParsekFlight.ComputeTerrainClearance(distToVessel);
                 // A ghost placed from a sample recorded on the ground is drawn where it
                 // stood: inside the bubble it sits at the live terrain under it plus its
-                // recorded clearance (an EVA kerbal's origin is about 0.25 m above its
-                // feet, a deployed ground experiment's about 0), set both ways, so neither
-                // the floor nor the bucketed terrain cache leaves it off the ground.
+                // recorded clearance (a standing EVA kerbal, a part on the ground, a
+                // rover; up to GroundedGhostMaxSnapClearanceMeters), set both ways, so
+                // neither the floor nor the bucketed terrain cache leaves it off the ground.
                 double snapAlt = e.hasRecordedGroundClearance
                     ? ParsekFlight.ResolveGroundedGhostSnapAltitude(
                         terrainHeight, floorClearance, e.recordedGroundClearance)
@@ -2523,7 +2523,36 @@ namespace Parsek
                 if (index < 0)
                     return false;
             }
-            return host.Positioner.TryResolvePlaybackWorldPosition(index, committed[index], null, ut, out worldPos);
+            return host.Positioner.TryResolvePlaybackWorldPosition(index, PlaybackTrajectoryFor(index, committed[index]), null, ut, out worldPos);
+        }
+
+        /// <summary>
+        /// The trajectory the engine plays for committed index <paramref name="index"/> this
+        /// frame: the re-aimed window transfer a re-aim loop member was handed by
+        /// <see cref="SubstituteReaimTrajectories"/>, else <paramref name="rec"/> itself. A
+        /// resolve-only reader (far watch, ghost CommNet) must read the same one, or it resolves
+        /// the recorded transfer under the engine's orbit cache key and lands millions of km from
+        /// the drawn ghost (todo REAIM-STALE-ORBIT-CACHE-SEAM-JUMP).
+        /// </summary>
+        internal IPlaybackTrajectory PlaybackTrajectoryFor(int index, Recording rec)
+        {
+            if (rec == null || index < 0 || index >= cachedTrajectories.Count)
+                return rec;
+            return SelectPlaybackTrajectory(cachedTrajectories[index], rec);
+        }
+
+        /// <summary>
+        /// Pure pick for <see cref="PlaybackTrajectoryFor"/>: the engine's entry only when it is
+        /// the same recording (the list is rebuilt from the committed list every frame, so a stale
+        /// index between a mutation and the next rebuild falls back to the recording).
+        /// </summary>
+        internal static IPlaybackTrajectory SelectPlaybackTrajectory(IPlaybackTrajectory engineEntry, Recording rec)
+        {
+            if (rec == null)
+                return engineEntry;
+            if (engineEntry == null || engineEntry.RecordingId != rec.RecordingId)
+                return rec;
+            return engineEntry;
         }
 
         // Replaces each re-aim loop unit member's heliocentric leg in cachedTrajectories with the
@@ -3720,6 +3749,7 @@ namespace Parsek
                 string id = heldOrbitGhostReleaseScratch[i];
                 if (host.orbitCache != null)
                     host.orbitCache.Remove(heldOrbitGhosts[id].OrbitCacheKey);
+                host.orbitCacheSources?.Remove(heldOrbitGhosts[id].OrbitCacheKey);
                 heldOrbitGhosts.Remove(id);
                 ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
                     "Held ghost released from its end orbit: id={0} ut={1:F1}", id, currentUT));
@@ -4036,6 +4066,8 @@ namespace Parsek
                 return;
             if (watchedHoldGhost.Placement == WatchedHoldPlacement.EndOrbit && host.orbitCache != null)
                 host.orbitCache.Remove(watchedHoldGhost.OrbitCacheKey);
+            if (watchedHoldGhost.Placement == WatchedHoldPlacement.EndOrbit)
+                host.orbitCacheSources?.Remove(watchedHoldGhost.OrbitCacheKey);
             if (watchedHoldGhost.Placement != WatchedHoldPlacement.None)
                 ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
                     "Watched hold ghost released: id={0} ut={1:F1} reason={2}",

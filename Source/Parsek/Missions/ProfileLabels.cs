@@ -16,6 +16,8 @@ namespace Parsek
         internal const string Missing = "-";
         internal const string EstimateMark = "~";
         internal const string Arrow = " -> ";
+        // The hover tail of a placed part drawn as its Part placed row alone (design section 3).
+        internal const string QuietPartSentence = "It stays where it was placed.";
         // The in-game cell prints the degree sign as stock KSP does.
         internal const string Degree = "\u00B0";
 

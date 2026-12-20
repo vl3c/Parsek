@@ -423,11 +423,13 @@ namespace Parsek.Patches
                     if (loopUnits.TryGetUnitForMember(rec, out GhostPlaybackLogic.LoopUnit loiterUnit))
                     {
                         double rawEffUT = GhostMapPresence.MapLiveUTToEffUT(currentUT, shift);
-                        if (GhostPlaybackLogic.IsDescentTransferMemberInLoiterGap(loiterUnit, rec, rawEffUT))
+                        long loiterCycle = GhostPlaybackLogic.ResolveDescentShiftCycleAt(loiterUnit, currentUT);
+                        if (GhostPlaybackLogic.IsDescentTransferMemberInLoiterGap(
+                                loiterUnit, rec, rawEffUT, loiterCycle))
                         {
                             loiterCircleActive = true;
-                            loiterCircleEffUT =
-                                GhostPlaybackLogic.ClampTransferMemberHeadToLoiterGap(loiterUnit, rec, rawEffUT);
+                            loiterCircleEffUT = GhostPlaybackLogic.ClampTransferMemberHeadToLoiterGap(
+                                loiterUnit, rec, rawEffUT, loiterCycle);
                             if (ParsekLog.IsVerboseEnabled)
                             {
                                 ParsekLog.VerboseRateLimitedComposed("GhostOrbitIcon",
@@ -438,7 +440,8 @@ namespace Parsek.Patches
                                         Member = rec,
                                         RawEffUT = rawEffUT,
                                         WrappedEffUT = loiterCircleEffUT,
-                                        ParkingConicEndUT = loiterUnit.ParkingConicEndUT,
+                                        ParkingConicEndUT = GhostPlaybackLogic.ResolveDescentParkingConicEndUT(
+                                            loiterUnit, loiterCycle),
                                         LoiterPeriodSeconds = loiterUnit.LoiterPeriodSeconds,
                                         Scene = HighLogic.LoadedScene,
                                     },
