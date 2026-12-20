@@ -23,7 +23,7 @@ namespace Parsek.Logistics
         /// <summary>
         /// Per-cycle eligibility-failure kinds shared by the legacy self-timer
         /// path (<see cref="EvaluateRoute"/>) and the loop-clock path
-        /// (<see cref="RouteOrchestrator"/>'s <c>ProcessLoopRoute</c>, plan
+        /// (<see cref="RouteOrchestrator"/>'s <c>the loop-route run queue</c>, plan
         /// Phase 4). The loop path only cares whether the cycle is eligible at
         /// all; the legacy path maps each kind onto its specific
         /// <see cref="RouteDispatchDecision"/>.
@@ -173,7 +173,7 @@ namespace Parsek.Logistics
                     // wait to a plain Skip (the chain constraint is not a route
                     // STATUS, so there is no Wait* decision for it) - the route
                     // simply does not dispatch this evaluation. The loop-clock path
-                    // (ProcessLoopRoute) is the live consumer; it records the hold.
+                    // (the loop-route run queue) is the live consumer; it records the hold.
                     return RouteDispatchDecision.Skip(elig.Reason);
 
                 default:

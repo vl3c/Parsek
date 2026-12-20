@@ -111,6 +111,8 @@ namespace Parsek.Tests.SaveRoundTrip
                             "RouteHiddenPartPidsByRecordingId")
                         .NotPersisted("supply route origin station, set only on a route-owned Mission that is never stored",
                             "RouteOriginStationPid", "RouteOriginStationGuid", "RouteOriginUndockUT")
+                        .NotPersisted("supply route destination station, set only on a route-owned Mission that is never stored",
+                            "RouteDestinationStationPid", "RouteDestinationStationGuid", "RouteDestinationDockUT")
                         .NotPersisted("supply route mining-start floor, set only on a route-owned Mission that is never stored",
                             "SpanStartFloorUT"),
                 },

@@ -190,6 +190,20 @@ namespace Parsek
         /// rendezvous-time orbit (when anchor recording data exists to compare). Display-only:
         /// never affects <see cref="Support"/> or the emitted period (live wins). Null = none.</summary>
         public string DriftAmberReason;
+
+        /// <summary>True when the extraction ran with a supply route's destination focus
+        /// (<see cref="StationLockFocus"/>): only that station counted as the rendezvous. False
+        /// with no focus and when the body rules made the mission cross-parent (left to the
+        /// re-aim path); the station lock is focused only when this is true.</summary>
+        public bool RendezvousFocusApplied;
+
+        /// <summary>Route focus only: resolved anchors of other vessels the classification
+        /// ignored (<see cref="MissionPeriodicity.RendezvousFocusTally.Ignored"/>).</summary>
+        public int RendezvousFocusIgnoredAnchors;
+
+        /// <summary>Route focus only: anchors that did not resolve and were skipped
+        /// (<see cref="MissionPeriodicity.RendezvousFocusTally.Unresolved"/>).</summary>
+        public int RendezvousFocusUnresolvedAnchors;
     }
 
     /// <summary>
@@ -431,7 +445,8 @@ namespace Parsek
             MissionThroughLineView view,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed,
-            IBodyInfo bodyInfo)
+            IBodyInfo bodyInfo,
+            StationLockFocus rendezvousFocus = default(StationLockFocus))
         {
             var result = new ConstraintExtraction
             {
@@ -706,13 +721,35 @@ namespace Parsek
             //    cross-parent for the report (it is never solvable, even in Phase 4), so it is
             //    set last, preserving the pre-M4a ordering.
             string missionTag = BuildMissionTag(view);
+            // A supply route's destination focus (todo ROUTES-FINISH-1-0-6 C3, plan 4.2): only the
+            // destination station counts as the rendezvous; every other vessel's anchor, and every
+            // anchor that does not resolve, is ignored and counted. A cross-parent mission keeps
+            // today's extraction: the re-aim arrival hold owns those.
+            StationLockFocus focus = rendezvousFocus;
+            if (focus.IsSet && result.Support == Support.UnsupportedCrossParent)
+            {
+                if (!SuppressLogging)
+                    ParsekLog.Verbose("MissionPeriodicity",
+                        $"ExtractConstraints: {missionTag} route destination focus {focus.Describe()}: " +
+                        "cross-parent, left to the re-aim path");
+                focus = StationLockFocus.None;
+            }
+            result.RendezvousFocusApplied = focus.IsSet;
             if (vesselAnchors.Count > 0)
             {
                 VesselOrbitalClassification cls = ClassifyVesselOrbitalConstraint(
                     vesselAnchors, launchBody, ut0, selfPid, selfGuid, bodyInfo, committed,
-                    result.Constraints,
+                    result.Constraints, focus,
                     out PhaseConstraint stationConstraint, out string rejectReason,
-                    out string driftAmber);
+                    out string driftAmber, out RendezvousFocusTally tally);
+                result.RendezvousFocusIgnoredAnchors = tally.Ignored;
+                result.RendezvousFocusUnresolvedAnchors = tally.Unresolved;
+                if (focus.IsSet && !SuppressLogging)
+                    ParsekLog.Verbose("MissionPeriodicity",
+                        $"ExtractConstraints: {missionTag} route destination focus {focus.Describe()}: " +
+                        $"ignored {tally.Ignored.ToString(CultureInfo.InvariantCulture)} anchor(s) of other vessels " +
+                        $"({(tally.IgnoredPids.Count > 0 ? string.Join(",", tally.IgnoredPids) : "-")}), " +
+                        $"{tally.Unresolved.ToString(CultureInfo.InvariantCulture)} unresolved -> {cls}");
                 if (cls == VesselOrbitalClassification.Emitted)
                 {
                     result.Constraints.Add(stationConstraint);
@@ -2554,9 +2591,51 @@ namespace Parsek
             out string rejectReason,
             out string driftAmberReason)
         {
+            return ClassifyVesselOrbitalConstraint(
+                anchors, launchBody, ut0, selfPid, selfGuid, bodyInfo, committed, bodyConstraints,
+                StationLockFocus.None, out constraint, out rejectReason, out driftAmberReason, out _);
+        }
+
+        /// <summary>What a route destination focus left out of the rendezvous classification.</summary>
+        internal struct RendezvousFocusTally
+        {
+            /// <summary>Resolved anchors naming another vessel than the focus station.</summary>
+            public int Ignored;
+            /// <summary>Anchors that did not resolve (their recording is not committed or carries
+            /// no pid, or a pid-less partner member): skipped instead of rejecting.</summary>
+            public int Unresolved;
+            /// <summary>The ignored vessels' pids, in first-seen order, each once.</summary>
+            public List<string> IgnoredPids;
+        }
+
+        /// <summary>
+        /// As the plain overload; with a <paramref name="focus"/> (a supply route's destination,
+        /// todo ROUTES-FINISH-1-0-6 C3, plan 4.2) every resolved anchor that is not the focus
+        /// station (<see cref="IsSameAnchorIdentity"/>, links included) is skipped and counted
+        /// before the merge, and an anchor that does not resolve is skipped and counted instead of
+        /// rejecting the rendezvous (review P2: an anchor that cannot name a vessel cannot time
+        /// one, and the route names its destination by the dock). Without a focus the rules are
+        /// exactly the plain overload's. Pure apart from the installed link rule.
+        /// </summary>
+        internal static VesselOrbitalClassification ClassifyVesselOrbitalConstraint(
+            Dictionary<string, VesselAnchorInfo> anchors,
+            string launchBody,
+            double ut0,
+            uint selfPid,
+            string selfGuid,
+            IBodyInfo bodyInfo,
+            IReadOnlyList<Recording> committed,
+            IReadOnlyList<PhaseConstraint> bodyConstraints,
+            in StationLockFocus focus,
+            out PhaseConstraint constraint,
+            out string rejectReason,
+            out string driftAmberReason,
+            out RendezvousFocusTally tally)
+        {
             constraint = default;
             rejectReason = null;
             driftAmberReason = null;
+            tally = new RendezvousFocusTally { IgnoredPids = new List<string>() };
 
             // Rule 0: no launch body (an orbit-only / degenerate config) - fail closed; the
             // same-parent check below is meaningless without it.
@@ -2581,9 +2660,23 @@ namespace Parsek
                     raw, selfPid, selfGuid, committed,
                     out uint candPid, out string candGuid, out string candRecId, out rejectReason);
                 if (outcome == AnchorCandidateOutcome.Rejected)
-                    return VesselOrbitalClassification.Rejected;
+                {
+                    if (!focus.IsSet)
+                        return VesselOrbitalClassification.Rejected;
+                    tally.Unresolved++;
+                    rejectReason = null;
+                    continue;
+                }
                 if (outcome == AnchorCandidateOutcome.Skip)
                     continue; // an intra-self relative pair carries no foreign target
+                if (focus.IsSet && !IsSameAnchorIdentity(focus.StationPid, focus.StationGuid, candPid, candGuid))
+                {
+                    tally.Ignored++;
+                    string ignoredPid = candPid.ToString(CultureInfo.InvariantCulture);
+                    if (!tally.IgnoredPids.Contains(ignoredPid))
+                        tally.IgnoredPids.Add(ignoredPid);
+                    continue;
+                }
 
                 if (!haveCandidate)
                 {
