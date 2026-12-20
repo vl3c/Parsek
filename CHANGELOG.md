@@ -61,8 +61,8 @@ Not released yet.
   spot;** a docking after a long parking orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
 - **A looped landing with no time to wait for its spot in every window now flies every second one**
   and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
-- **A looped landing flown straight to another planet no longer jumps where it arrives,** and it
-  still lands on its spot. (REAIM-LANDING-ARRIVAL-TURN)
+- **Some looped landings flown straight to another planet no longer jump where they arrive;**
+  those that pass a moon or park around the Sun first look as before. (REAIM-LANDING-ARRIVAL-TURN)
 
 ### Installing Parsek into a running career
 

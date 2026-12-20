@@ -986,15 +986,9 @@ namespace Parsek.Reaim
                     memberId, windowIndex, plan, targetBody, transferOrbit, soiEntryUT, encounterBody,
                     usedTofSeconds, out restitchEngageDetail);
             }
-            // The orbit-arrival turn and S4 are exclusive by construction (S4 needs the parking
-            // departure, the turn refuses it), so at most one of them rotates the arrival chain.
-            List<OrbitSegment> assembled = ReaimSegmentAssembler.ReplaceHeliocentricLeg(
-                memberSegments, transferSeg, plan.CommonAncestor,
-                plan.RecordedDepartureUT, plan.RecordedArrivalUT,
-                renderStartUT, renderEndUT, parkDeltaLonDeg,
-                captureShift, (hasDepartureOverride || arrivalTurned) ? plan.TargetBody : null,
-                arrivalTurned ? arrivalTurnDeg : restitchDeg,
-                includePredictedArrivalSegments: arrivalTurned);
+            List<OrbitSegment> assembled = AssembleWindowArrival(
+                memberSegments, transferSeg, plan, renderStartUT, renderEndUT, parkDeltaLonDeg,
+                captureShift, hasDepartureOverride, arrivalTurned, arrivalTurnDeg, restitchDeg);
             if (assembled == null || assembled.Count == 0)
             {
                 ParsekLog.Warn("ReaimPlayback",
@@ -1040,6 +1034,30 @@ namespace Parsek.Reaim
                 ParsekLog.Info("Reaim", restitchEngageDetail);
             return assembled;
         }
+
+        /// <summary>
+        /// The window's segment list from the solved pieces: the heliocentric leg replaced by
+        /// <paramref name="transferSeg"/> and the target-body arrival chain turned about the
+        /// target's spin axis by the window's angle (the orbit-arrival or landing turn
+        /// <paramref name="arrivalTurnDeg"/> on a turned window, else the S4 re-stitch
+        /// <paramref name="restitchDeg"/>). The two are exclusive by construction (S4 needs the
+        /// parking departure, the turn refuses it), so at most one of them rotates the chain. The
+        /// landing turn's sign is the clock's: the conics turn by +psi (a LAN advance) and the
+        /// clock waits +psi / 360 of a target day (GhostPlaybackLogic.ApplyArrivalTurnToHold), so
+        /// the planet turns the same way under them. Pure; the one call BuildWindowSegments makes
+        /// and the call LandingTurnTests' hand-off cell makes.
+        /// </summary>
+        internal static List<OrbitSegment> AssembleWindowArrival(
+            IReadOnlyList<OrbitSegment> memberSegments, OrbitSegment transferSeg, ReaimMissionPlan plan,
+            double renderStartUT, double renderEndUT, double parkDeltaLonDeg, double captureShift,
+            bool hasDepartureOverride, bool arrivalTurned, double arrivalTurnDeg, double restitchDeg)
+            => ReaimSegmentAssembler.ReplaceHeliocentricLeg(
+                memberSegments, transferSeg, plan.CommonAncestor,
+                plan.RecordedDepartureUT, plan.RecordedArrivalUT,
+                renderStartUT, renderEndUT, parkDeltaLonDeg,
+                captureShift, (hasDepartureOverride || arrivalTurned) ? plan.TargetBody : null,
+                arrivalTurned ? arrivalTurnDeg : restitchDeg,
+                includePredictedArrivalSegments: arrivalTurned);
 
         // Live (Unity-bound) inputs for the orbit-arrival shell solve of one window (the pure solve and
         // its gates are OrbitArrivalTurn.SolveShell). Every vector is read in ONE synchronous pass in

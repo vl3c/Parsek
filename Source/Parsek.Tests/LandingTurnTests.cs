@@ -422,9 +422,14 @@ namespace Parsek.Tests
 
         // The resolver's test builder: the member's own segments stand in for the window's
         // re-aimed list (the clock reads only the angle), and the angle is the shell's own, so the
-        // cached entry carries what BuildWindowSegments would put in it.
+        // cached entry carries what BuildWindowSegments would put in it. With
+        // <paramref name="assemble"/> the builder returns what BuildWindowSegments returns on the
+        // direct path instead: its own assembler call (ReaimPlaybackResolver.AssembleWindowArrival)
+        // over the member's segments, the window's turn and decline, so the cached list carries
+        // the turned arrival conics the flight and the map draw (the recorded heliocentric leg
+        // stands in for the window's transfer conic, which no landing cell reads).
         private static Fixture Load(string fixture, int parkRevs,
-            Func<long, double> psiOverride = null)
+            Func<long, double> psiOverride = null, bool assemble = false)
         {
             var f = new Fixture { Shape = DescentTriggerDirectPathHazardTests.Build(fixture, parkRevs,
                 DescentTriggerDirectPathHazardTests.Ending.Landing) };
@@ -445,7 +450,13 @@ namespace Parsek.Tests
                     ReaimWindowPlanner.ReaimWindowSchedule s, long w, out double shift) =>
                 {
                     shift = 0.0;
-                    return new List<OrbitSegment>(segs ?? new List<OrbitSegment>());
+                    if (!assemble)
+                        return new List<OrbitSegment>(segs ?? new List<OrbitSegment>());
+                    bool turned = f.Outcomes.TryGetValue(w, out var o) && o.Reason == null;
+                    double psi = psiOverride != null ? psiOverride(w) : f.Psi(w);
+                    return ReaimPlaybackResolver.AssembleWindowArrival(
+                        segs, p.HeliocentricLeg, p, double.NaN, double.NaN, 0.0, 0.0,
+                        hasDepartureOverride: false, arrivalTurned: turned, arrivalTurnDeg: psi, restitchDeg: 0.0);
                 };
             ReaimPlaybackResolver.Shared.ArrivalTurnOverrideForTesting = (id, w) =>
             {
@@ -616,6 +627,183 @@ namespace Parsek.Tests
             output.WriteLine(string.Join("\n", rows));
             Assert.True(expectedDeclined == declined, fixture + ": declined " + declined + "\n" + string.Join("\n", rows));
             Assert.Equal(LastWindow + 1, turned + declined);
+        }
+
+        // ================================================================== the hand-off (review F4)
+
+        private static Vector3d StoredPosition(OrbitSegment seg, double mu, double ut)
+        {
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(seg, mu, out var orbit));
+            return orbit.GetPositionAtUT(ut);
+        }
+
+        // A body-fixed sample placed at live UT ut, in the stored element frame (z = the polar axis):
+        // the inverse of TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed, inertial longitude
+        // = body-fixed longitude + rotationAngle(ut).
+        private static Vector3d Place(TrajectoryPoint p, in TrajectoryMath.BoundaryFrame.BodyRotation rot, double ut)
+            => TrajectoryMath.BoundaryFrame.BodyFixedCartesian(
+                p.latitude, p.longitude + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(rot, ut), p.altitude, rot.Radius);
+
+        // The target conic the descent starts from: the latest target-body segment ending at the seam.
+        private static OrbitSegment ArcEndingAt(IReadOnlyList<OrbitSegment> segs, string body, double seam)
+        {
+            OrbitSegment? arc = null;
+            foreach (OrbitSegment x in segs)
+                if (x.bodyName == body && x.startUT < seam && Math.Abs(x.endUT - seam) < 1e-6
+                    && (!arc.HasValue || x.startUT > arc.Value.startUT))
+                    arc = x;
+            Assert.True(arc.HasValue, body + " arc ending at " + seam.ToString("R", IC));
+            return arc.Value;
+        }
+
+        private static void SetFirstSample(Recording descent, double lat, double lon, double alt)
+        {
+            TrackSection section = descent.TrackSections[0];
+            TrajectoryPoint p = section.frames[0];
+            p.latitude = lat; p.longitude = lon; p.altitude = alt;
+            section.frames[0] = p;
+            descent.TrackSections[0] = section;
+            TrajectoryPoint q = descent.Points[0];
+            q.latitude = lat; q.longitude = lon; q.altitude = alt;
+            descent.Points[0] = q;
+        }
+
+        /// <summary>
+        /// The hand-off the turn exists for (plan review F4), through the assembler call the flight
+        /// draws (<see cref="ReaimPlaybackResolver.AssembleWindowArrival"/>, cached by the resolver)
+        /// and the held clock: on windows 0 to 20 of each direct landing, the drawn deorbit conic,
+        /// propagated on its own clock to the descent start, meets the descent's first body-fixed
+        /// sample placed with the planet's rotation at the live UT the held clock starts the
+        /// descent, within 1 m. The shape's synthetic descent starts 60 km up at (5, 30); a recorded
+        /// descent starts where the arc ends, so the cell writes that point, lowered through the
+        /// product's frame relation at the recorded UT, into the first sample. The sign: the
+        /// conics turn by +psi about the pole (a LAN advance) and the clock waits +psi / 360 of a
+        /// target day, which turns the planet by +psi under them; a flipped sign on either side
+        /// misses by 2 r sin(psi) (red under both mutations, todo REAIM-LANDING-ARRIVAL-TURN).
+        /// </summary>
+        [Theory]
+        [InlineData("duna-direct-recorded", 3)]
+        [InlineData("eve-orbit-recorded", 3)]
+        [InlineData("eve-orbit-recorded", 1)]
+        [InlineData("dres-orbit-recorded", 3)]
+        [InlineData("eeloo-orbit-recorded", 3)]
+        [InlineData("moho-orbit-recorded", 3)]
+        public void DirectLanding_TurnedArrivalConic_MeetsTheDescentAtTheHeldClock(string fixture, int parkRevs)
+        {
+            Fixture f = Load(fixture, parkRevs, assemble: true);
+            DescentTriggerDirectPathHazardTests.Shape s = f.Shape;
+            ReaimMissionPlan plan = s.U.Plan;
+            Assert.True(plan.LandingTurnEligible, fixture + ": " + plan.LandingTurnDecline);
+            Assert.NotNull(f.Unit.ArrivalTurnSource);
+            Assert.False(f.Unit.HasDescentTrigger);
+            string target = s.Target;
+            var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies();
+            var rot = new TrajectoryMath.BoundaryFrame.BodyRotation
+            {
+                BodyName = target, Radius = bodies.Radius(target), GravParameter = bodies.GravParameter(target),
+                RotationPeriod = f.T, InitialRotationDeg = 37.0, Rotates = true,
+            };
+            Assert.True(TrajectoryMath.BoundaryFrame.IsUsable(rot));
+            double mu = rot.GravParameter, seam = s.SeamUT;
+
+            // The recorded flight: the deorbit arc ends where the descent's first sample starts.
+            OrbitSegment recordedArc = ArcEndingAt(f.Tm.OrbitSegments, target, seam);
+            Vector3d recordedEnd = StoredPosition(recordedArc, mu, seam);
+            Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
+                recordedEnd, rot, seam, out double lat, out double lon, out double alt));
+            Recording descent = s.U.Committed[s.FirstPieceIndex];
+            SetFirstSample(descent, lat, lon, alt);
+            TrajectoryPoint first = descent.TrackSections[0].frames[0];
+            Assert.Equal(seam, first.ut);
+            Assert.True((Place(first, rot, seam) - recordedEnd).magnitude < 1e-3, "the recorded hand-off");
+
+            ReaimMemberKey key = f.Unit.ResolveReaimMemberKey(f.Tm.RecordingId, f.Tm.OrbitSegments);
+            int turned = 0;
+            double worst = 0.0;
+            var rows = new List<string>();
+            for (long n = 0; n <= LastWindow; n++)
+            {
+                string at = fixture + " w" + n;
+                // The held clock: the live UT the descent starts, nudged onto the loop UT that is
+                // exactly the recorded descent start (the clock runs at rate 1 after the hold).
+                double held = DescentTriggerDirectPathHazardTests.DescentStartLive(s, n);
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(f.Unit, held, out double loopAtHeld, out long c), at);
+                Assert.Equal(n, c);
+                Assert.True(Math.Abs(loopAtHeld - seam) < 1e-3, at + ": loop UT " + loopAtHeld.ToString("R", IC));
+                double handoff = held + (seam - loopAtHeld);
+
+                // The window the flight draws at the hand-off, from the resolver's cache.
+                Assert.True(ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
+                    key, f.Tm.OrbitSegments, plan, s.U.Schedule,
+                    f.Unit.PhaseAnchorUT, f.Unit.SpanStartUT, f.Unit.SpanEndUT, f.Unit.CadenceSeconds, handoff - 1.0,
+                    out List<OrbitSegment> drawn, out long window), at + ": drawn window");
+                Assert.Equal(n, window);
+                double psi = f.Psi(n);
+                Assert.Equal(psi, f.Unit.ArrivalTurnSource.TurnDegrees(n));
+                OrbitSegment drawnArc = ArcEndingAt(drawn, target, seam);
+                Vector3d conicEnd = StoredPosition(drawnArc, mu, seam);
+                Vector3d sample = Place(first, rot, handoff);
+                double gap = (conicEnd - sample).magnitude;
+                if (gap > worst) worst = gap;
+                rows.Add(string.Format(IC, "w{0} psi={1:F3} gap={2:G3}m turnedBy={3:G3}m",
+                    n, psi, gap, (conicEnd - recordedEnd).magnitude));
+                Assert.True(gap < 1.0, at + ": the turned arc ends " + gap.ToString("R", IC)
+                    + " m from the descent's first sample at the held clock (psi " + psi.ToString("R", IC) + ")");
+                if (psi != 0.0)
+                {
+                    turned++;
+                    // Not vacuous: the drawn arc did turn away from the recorded one.
+                    Assert.True((conicEnd - recordedEnd).magnitude > 1000.0, at + ": the drawn arc is not turned");
+                }
+                else
+                {
+                    Assert.Equal(recordedArc.longitudeOfAscendingNode, drawnArc.longitudeOfAscendingNode);
+                }
+            }
+            output.WriteLine(string.Join("\n", rows));
+            Assert.True(turned > 0, fixture + ": no turned window");
+            output.WriteLine(fixture + ": worst hand-off gap " + worst.ToString("R", IC) + " m over " + turned + " turned windows");
+        }
+
+        /// <summary>
+        /// The route delivery instant through warp catch-up
+        /// (<see cref="RouteLoopClock.TryComputeSecondsToNextDockInstant"/>, the countdown the run
+        /// queue fires a held window at) on a turned landing unit: on windows 0 to 20 it is the
+        /// instant the turned clock reaches the touchdown, the planet turned psi past whole days
+        /// there, and on a turned window it differs from today's (no source) instant.
+        /// </summary>
+        [Theory]
+        [InlineData("eve-orbit-recorded", 3)]
+        [InlineData("dres-orbit-recorded", 3)]
+        [InlineData("moho-orbit-recorded", 3)]
+        public void TheRouteDockInstant_ThroughWarpCatchUp_IsTheTurnedTouchdown(string fixture, int parkRevs)
+        {
+            Fixture f = Load(fixture, parkRevs);
+            GhostPlaybackLogic.LoopUnit today = WithoutSource(f.Unit);
+            double dock = f.Shape.TouchdownUT;
+            int turned = 0;
+            for (long n = 0; n <= LastWindow; n++)
+            {
+                string at = fixture + " w" + n;
+                double now = f.Unit.PhaseAnchorUT + n * f.Unit.CadenceSeconds + 1.0;
+                Assert.True(RouteLoopClock.TryComputeSecondsToNextDockInstant(f.Unit, now, dock, n - 1, out double sec), at);
+                double instant = now + sec;
+                double expected = DescentTriggerDirectPathHazardTests.ClockLiveAt(f.Unit, n, dock, at);
+                Assert.True(Math.Abs(instant - expected) < 5.0 * RouteLoopClock.DockInstantToleranceSeconds,
+                    at + ": dock instant " + instant.ToString("R", IC) + " vs the clock's " + expected.ToString("R", IC));
+                double psi = f.Psi(n);
+                double residual = DescentTriggerDirectPathHazardTests.WrapHalf(
+                    360.0 * DescentTriggerDirectPathHazardTests.Mod(instant - dock, f.T) / f.T - psi, 360.0);
+                Assert.True(Math.Abs(residual) < 360.0 * 5.0 * RouteLoopClock.DockInstantToleranceSeconds / f.T + 1e-6,
+                    at + ": the planet stands " + residual.ToString("R", IC) + " deg off the turned arrival at delivery");
+                if (psi != 0.0)
+                {
+                    turned++;
+                    Assert.True(RouteLoopClock.TryComputeSecondsToNextDockInstant(today, now, dock, n - 1, out double secToday), at);
+                    Assert.True(Math.Abs(now + secToday - instant) > 1.0, at + ": the turned instant is today's");
+                }
+            }
+            Assert.True(turned > 0, fixture + ": no turned window");
         }
 
         /// <summary>
