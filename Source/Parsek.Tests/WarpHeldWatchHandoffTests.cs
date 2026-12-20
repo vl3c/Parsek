@@ -188,7 +188,19 @@ namespace Parsek.Tests
                 StartEndCountdownOverrideForTesting = (reason, i, id, pid) => calls.Add("countdown:" + pid),
             };
 
-            engine.RunPastEndFrameTailForTesting(index, rec, MakeFlags(rec), rec.EndUT + 1.0, queueCompletion: true);
+            // A running Mission Rewatch jump stops at the drop (it would warp again past the spawn).
+            var jumpCancels = new List<string>();
+            Action<string> savedCancel = RewatchHooks.RequestCancelJump;
+            RewatchHooks.RequestCancelJump = why => jumpCancels.Add(why);
+            try
+            {
+                engine.RunPastEndFrameTailForTesting(index, rec, MakeFlags(rec), rec.EndUT + 1.0, queueCompletion: true);
+            }
+            finally
+            {
+                RewatchHooks.RequestCancelJump = savedCancel;
+            }
+            Assert.Equal(new List<string> { "end-spawn" }, jumpCancels);
 
             // No ghost to hold: no countdown, the hand-off runs at once after the spawn.
             Assert.Equal(new List<string> { "spawn", "exit-watch", "activate:77" }, calls);

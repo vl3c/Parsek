@@ -438,6 +438,8 @@ namespace Parsek.Logistics
                 // next tick converts them if the unit's clock is another.
                 kept.BackingCadenceSeconds = saved.BackingCadenceSeconds;
                 kept.BackingPhaseAnchorUT = saved.BackingPhaseAnchorUT;
+                // So does the ladder chain those cursors count in (lock plan 4.6 item 4).
+                kept.CopyLadderBaseFrom(saved);
                 int stops = kept.Stops?.Count ?? 0;
                 for (int s = 0; s < stops; s++)
                 {

@@ -30,6 +30,10 @@ Not released yet.
   longer rebuilt on every warp. (FAR-GHOST-REBUILT-ON-EACH-WARP)
 - **A ghost kerbal's jetpack now shows a clear puff for every burst of 0.2 s or more,** also
   under time warp up to 10x; shorter taps are not recorded. (GHOST-EVA-JETPACK-PUFFS-INVISIBLE)
+- **Ghosts coasting on rails no longer jump to the end of their coast,** which also moved the
+  watch camera and made planets look out of place. (COAST-CHECKPOINT-SINGLE-FRAME-HOLD)
+- **Long orbits you record now keep their true place around a spinning planet** when replayed,
+  instead of being turned around it. (COAST-CHECKPOINT-FRAME-ROTATION-RECORDER)
 
 - **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
@@ -38,11 +42,25 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **A rewatch's `>>>` warp starts at full speed, slows faster and stops 5 s before the moment**
+  (30 s before a touchdown or dock); only your own warp keys or clicks stop it. (REWATCH-JUMP-WARP)
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
+- **No short hitch in flight when the clock passes the deadline of a contract done long ago,**
+  as at a rewatch's reentry; a rewatch's career updates cost less. (REWATCH-ATMO-ENTRY-RECALC)
+- **Science parts a kerbal placed now stand on the ground when they turn real** in a rewatch,
+  instead of floating up to half a metre above it. (PLACED-PART-SPAWN-HOVERS)
+- **A ghost kerbal on a slope near your ship keeps its recorded height above the exact ground,**
+  not a nearby spot's height, so it drifts less above or into the ground. (REWATCH-EVA-GHOST-HOVER)
+- **Real ships can no longer be targeted or lit up under the mouse in a rewatch,** like their part
+  menus, which were already locked. (REWATCH-REAL-VESSEL-TARGETABLE)
+- **The watch camera now stays with the ship when it undocks a piece without controls,** even
+  when KSP keeps that piece as the original vessel.
 
 ### Missions and Re-Fly
 
+- **A looped mission to another planet no longer jumps millions of km at each planet after its
+  first loop:** every loop draws its own transfer. (REAIM-STALE-ORBIT-CACHE-SEAM-JUMP)
 - **Fewer hitches with the Missions window open:** a mission is worked out again only when
   something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
 - **A ship flown on from a saved mission** shows its whole flight in Missions again, and a probe
@@ -53,14 +71,22 @@ Not released yet.
   small to be recorded. (QUICKLOAD-TRIM-DROPS-CHILDLESS-BRANCH-POINT)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
+- **The Mission Profile shows a placed ground part as one "Part placed" row,** and drops the bare
+  "EVA" row under a spacewalk's line. (PROFILE-QUIET-REPEAT-ROWS)
 - **A looped trip to Moho or Eeloo now draws its transfer ending on the planet** in every window,
   instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 - **A looped trip that ends in orbit at another planet no longer jumps where it arrives:** its
   transfer meets the recorded arrival at the planet's edge. (REAIM-SOI-EDGE-ARRIVAL-JUMP)
-- **A looped landing on another planet no longer starts down before its ship arrives;** a docking
-  after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
+- **A looped landing on another planet no longer starts down before its ship arrives,** also after
+  a park around the Sun; a docking after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
+- **More looped landings flown straight to another planet now wait at its edge and land on their
+  spot;** a docking after a long parking orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
 - **A looped landing with no time to wait for its spot in every window now flies every second one**
   and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
+- **A looped mission that starts in orbit and docks with one station now launches on a schedule of
+  that station's passes,** meeting the station where it is on every run.
+- **Some looped landings flown straight to another planet no longer jump where they arrive;**
+  those that pass a moon or park around the Sun first look as before. (REAIM-LANDING-ARRIVAL-TURN)
 
 ### Installing Parsek into a running career
 
@@ -98,10 +124,14 @@ Not released yet.
 
 ### Supply routes
 
+- **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,
+  each delivering or held as it would have been at its own time, not only the last one.
 - **A depot route with several stops now takes from the depot what every stop gets from it.** A
   route made before 1.0.6 keeps its old charge: create it again. (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY)
 - **Docking several times at one station in a flight now makes one route stop** with the net cargo;
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
+- **A supply route between orbiting stations launches when both line up as flown within 2 days,**
+  else at once timed to its first stop, and pauses while that stop is moved. (ROUTES-FINISH-1-0-6)
 - **A looped landing route to another planet delivers when its ship lands,** no longer up to a
   day early or late when the ship was not on screen. (REAIM-S4-DELIVERY-OFFSET-COLD-CACHE)
 - **Mining earlier in a ship's recording now still counts when you fly that ship on,** so a supply
@@ -116,6 +146,8 @@ Not released yet.
 
 - **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
   every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
+- **Flight runs faster in a big career with flights stored in many pieces.**
+  (PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC)
 - **Recovering a ship that brings back a lot of science no longer freezes the game for seconds;**
   its results are booked in one go. (LEDGER-RECOVERY-RECALC-PER-SUBJECT)
 

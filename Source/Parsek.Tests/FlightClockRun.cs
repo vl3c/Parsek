@@ -16,6 +16,9 @@ namespace Parsek.Tests
         internal bool PassCrewRows = true;
         /// <summary>False is the flight scene before it released crew holds on time.</summary>
         internal bool ReleaseHolds = true;
+        /// <summary>True: a crossed row walks through the flight scene's own wrapper
+        /// (<see cref="ParsekFlight.RecalculateLedgerAtFlightClockCrossing"/>), as Update does.</summary>
+        internal bool ThroughFlightWrapper;
         internal readonly List<double> Recalculated = new List<double>();
         internal readonly List<string> Reasons = new List<string>();
         internal readonly List<double> Passed = new List<double>();
@@ -42,7 +45,10 @@ namespace Parsek.Tests
                 {
                     Recalculated.Add(clock);
                     Reasons.Add(reason);
-                    LedgerOrchestrator.RecalculateAndPatchForClockAdvance(clock, reason);
+                    if (ThroughFlightWrapper)
+                        ParsekFlight.RecalculateLedgerAtFlightClockCrossing(clock, reason);
+                    else
+                        LedgerOrchestrator.RecalculateAndPatchForClockAdvance(clock, reason);
                 },
                 afterRecalculate: (after, upTo, reason) => Windows.Add(new KeyValuePair<double, double>(after, upTo)),
                 passesWithoutRecalculation: !PassCrewRows ? (Func<double, double, bool>)null : (after, upTo) =>

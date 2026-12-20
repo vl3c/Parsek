@@ -1,0 +1,26 @@
+version = 0
+recordingSchemaGeneration = 4
+GAME_ACTION
+{
+	ut = 100
+	type = 5
+	actionId = act_27a2924832dc4873a99f58c5f8d2618a
+	seq = 1
+	contractId = 54865488-96c1-4414-b81b-3e421d4d4a93
+	contractType = PartTest
+	contractTitle = Test RT-5 "Flea" Solid Fuel Booster in orbit around Kerbin.
+	advanceFunds = 0
+	deadlineAbsUT = 800
+}
+GAME_ACTION
+{
+	ut = 200
+	type = 6
+	actionId = act_1ab3d585b2754f15a68e59e5740188e8
+	seq = 2
+	contractId = 54865488-96c1-4414-b81b-3e421d4d4a93
+	contractTitle = Test RT-5 "Flea" Solid Fuel Booster in orbit around Kerbin.
+	fundsReward = 0
+	repReward = 0
+	scienceReward = 0
+}

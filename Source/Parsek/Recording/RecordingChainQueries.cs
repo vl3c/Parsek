@@ -103,21 +103,33 @@ namespace Parsek
         /// </summary>
         internal static bool IsLinkedOldTip(Recording rec)
         {
-            return LinkedOldTip.Is(rec, RecordingStore.CommittedRecordings);
+            var committed = RecordingStore.CommittedRecordings;
+            CommittedChainIndex index = CommittedChainIndexScope.ActiveFor(committed, RecordingStore.StateVersion);
+            return index != null ? index.IsLinkedOldTip(rec) : LinkedOldTip.Is(rec, committed);
         }
 
         /// <summary>
         /// Returns true if this recording is a mid-chain segment (not the last in its chain).
         /// Mid-chain ghosts should hold at their final position instead of being despawned.
+        /// Inside a <see cref="CommittedChainIndexScope"/> the answer comes from its index
+        /// (the same answer as the walk).
         /// </summary>
         internal static bool IsChainMidSegment(Recording rec)
+        {
+            var committed = RecordingStore.CommittedRecordings;
+            CommittedChainIndex index = CommittedChainIndexScope.ActiveFor(committed, RecordingStore.StateVersion);
+            return index != null ? index.IsChainMidSegment(rec) : IsChainMidSegmentWalk(rec, committed);
+        }
+
+        /// <summary><see cref="IsChainMidSegment"/> by walking <paramref name="rows"/>.</summary>
+        internal static bool IsChainMidSegmentWalk(Recording rec, IReadOnlyList<Recording> rows)
         {
             if (string.IsNullOrEmpty(rec.ChainId) || rec.ChainIndex < 0) return false;
             // Branch > 0 segments are parallel continuations (ghost-only); they despawn normally
             if (rec.ChainBranch > 0) return false;
-            for (int i = 0; i < RecordingStore.CommittedRecordings.Count; i++)
+            for (int i = 0; i < rows.Count; i++)
             {
-                var other = RecordingStore.CommittedRecordings[i];
+                var other = rows[i];
                 if (other.ChainId == rec.ChainId && other.ChainBranch == 0 && other.ChainIndex > rec.ChainIndex)
                     return true;
             }
@@ -130,18 +142,27 @@ namespace Parsek
         /// ChainBranch=0, and ChainIndex = rec.ChainIndex - 1), or -1 if no such predecessor
         /// exists, if rec is not on branch 0, if rec is a chain head (ChainIndex &lt;= 0), or if
         /// rec is not part of a chain at all. Used by the playback flag builder to detect chain-seam first-spawns
-        /// (see <c>TrajectoryPlaybackFlags.isChainSeamSuccessor</c>).
+        /// (see <c>TrajectoryPlaybackFlags.isChainSeamSuccessor</c>). Inside a
+        /// <see cref="CommittedChainIndexScope"/> the answer comes from its index.
         /// </summary>
         internal static int GetChainPredecessorIndex(Recording rec)
+        {
+            var committed = RecordingStore.CommittedRecordings;
+            CommittedChainIndex index = CommittedChainIndexScope.ActiveFor(committed, RecordingStore.StateVersion);
+            return index != null ? index.GetChainPredecessorIndex(rec) : GetChainPredecessorIndexWalk(rec, committed);
+        }
+
+        /// <summary><see cref="GetChainPredecessorIndex"/> by walking <paramref name="rows"/>.</summary>
+        internal static int GetChainPredecessorIndexWalk(Recording rec, IReadOnlyList<Recording> rows)
         {
             if (rec == null) return -1;
             if (string.IsNullOrEmpty(rec.ChainId)) return -1;
             if (rec.ChainBranch != 0) return -1;
             if (rec.ChainIndex <= 0) return -1;
-            int expectedPredecessorIndex = PreviousChainIndexBefore(rec, RecordingStore.CommittedRecordings);
-            for (int i = 0; i < RecordingStore.CommittedRecordings.Count; i++)
+            int expectedPredecessorIndex = PreviousChainIndexBefore(rec, rows);
+            for (int i = 0; i < rows.Count; i++)
             {
-                var other = RecordingStore.CommittedRecordings[i];
+                var other = rows[i];
                 if (other.ChainId == rec.ChainId
                     && other.ChainBranch == 0
                     && other.ChainIndex == expectedPredecessorIndex)
@@ -161,15 +182,24 @@ namespace Parsek
 
         /// <summary>
         /// Returns the EndUT of the last segment in this recording's chain.
-        /// Returns rec.EndUT if the recording is not part of a chain.
+        /// Returns rec.EndUT if the recording is not part of a chain. Inside a
+        /// <see cref="CommittedChainIndexScope"/> the answer comes from its index.
         /// </summary>
         internal static double GetChainEndUT(Recording rec)
         {
+            var committed = RecordingStore.CommittedRecordings;
+            CommittedChainIndex index = CommittedChainIndexScope.ActiveFor(committed, RecordingStore.StateVersion);
+            return index != null ? index.GetChainEndUT(rec) : GetChainEndUTWalk(rec, committed);
+        }
+
+        /// <summary><see cref="GetChainEndUT"/> by walking <paramref name="rows"/>.</summary>
+        internal static double GetChainEndUTWalk(Recording rec, IReadOnlyList<Recording> rows)
+        {
             if (string.IsNullOrEmpty(rec.ChainId) || rec.ChainIndex < 0) return rec.EndUT;
             double maxEnd = rec.EndUT;
-            for (int i = 0; i < RecordingStore.CommittedRecordings.Count; i++)
+            for (int i = 0; i < rows.Count; i++)
             {
-                var other = RecordingStore.CommittedRecordings[i];
+                var other = rows[i];
                 // Only branch 0 determines the chain's end (primary path)
                 if (other.ChainId == rec.ChainId && other.ChainBranch == 0 && other.EndUT > maxEnd)
                     maxEnd = other.EndUT;
@@ -289,14 +319,23 @@ namespace Parsek
         /// looped phase keeps the chain's first run real, so the tip spawns once and later
         /// loop replays stay ghost-only (design 12.7, operator ruling 2026-09-27). It marks
         /// the chain's segments as looping-like for the replay-scope render gate and names
-        /// the tip spawn in the log (GhostPlaybackLogic.LogChainLoopFirstRunSpawn).
+        /// the tip spawn in the log (GhostPlaybackLogic.LogChainLoopFirstRunSpawn). Inside a
+        /// <see cref="CommittedChainIndexScope"/> the answer comes from its index.
         /// </summary>
         internal static bool IsChainLooping(string chainId)
         {
+            var committed = RecordingStore.CommittedRecordings;
+            CommittedChainIndex index = CommittedChainIndexScope.ActiveFor(committed, RecordingStore.StateVersion);
+            return index != null ? index.IsChainLooping(chainId) : IsChainLoopingWalk(chainId, committed);
+        }
+
+        /// <summary><see cref="IsChainLooping"/> by walking <paramref name="rows"/>.</summary>
+        internal static bool IsChainLoopingWalk(string chainId, IReadOnlyList<Recording> rows)
+        {
             if (string.IsNullOrEmpty(chainId)) return false;
-            for (int i = 0; i < RecordingStore.CommittedRecordings.Count; i++)
+            for (int i = 0; i < rows.Count; i++)
             {
-                var rec = RecordingStore.CommittedRecordings[i];
+                var rec = rows[i];
                 if (rec.ChainId == chainId && rec.ChainBranch == 0 &&
                     rec.LoopPlayback)
                     return true;

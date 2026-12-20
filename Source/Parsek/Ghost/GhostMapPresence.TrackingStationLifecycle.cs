@@ -685,9 +685,9 @@ namespace Parsek
             // different/unshifted frame, and every descent-set member), for non-re-aim units, and once the
             // descent trigger fires (the transfer member then retires elsewhere).
             double segmentLookupUT = effUT;
-            if (GhostPlaybackLogic.IsDescentTransferMemberInLoiterGap(loopUnits, idx, effUT))
+            if (GhostPlaybackLogic.IsDescentTransferMemberInLoiterGap(loopUnits, idx, effUT, currentUT))
             {
-                segmentLookupUT = GhostPlaybackLogic.ResolveLoiterGapConicEndUT(loopUnits, idx);
+                segmentLookupUT = GhostPlaybackLogic.ResolveLoiterGapConicEndUT(loopUnits, idx, currentUT);
                 ParsekLog.VerboseRateLimited(Tag,
                     "ts-loiter-gap-clamp-" + idx,
                     string.Format(ic,

@@ -171,7 +171,7 @@ namespace Parsek.Tests
         /// starting at the seam (the arc's end): a landing or a station dock.
         /// </summary>
         private static Shape AppendArrival(List<Recording> committed, int tmIndex, string target,
-            int parkRevs, Ending ending, IBodyInfo bodies)
+            int parkRevs, Ending ending, IBodyInfo bodies, int lowerOrbitRevs = 0)
         {
             Recording tm = committed[tmIndex];
             double radius = bodies.Radius(target);
@@ -181,10 +181,23 @@ namespace Parsek.Tests
             double t0 = tm.EndUT + 1.0;
 
             OrbitSegment park = Conic(target, a, 0.01, t0, t0 + (parkRevs + 0.4) * tPark);
-            OrbitSegment deorbit = Conic(target, a * 0.8, 0.2, park.endUT, park.endUT + 300.0);
             tm.OrbitSegments.Add(park);
-            tm.OrbitSegments.Add(deorbit);
             tm.TrackSections.Add(CheckpointSection(park));
+            double deorbitStart = park.endUT;
+            if (lowerOrbitRevs > 0)
+            {
+                // A second, lower parking orbit before the deorbit (a capture orbit, then a lower
+                // one): the landing re-timer picks the run before the deorbit, too short to cut,
+                // while the capture run is still cut.
+                double aLow = a * 0.85;
+                double tLow = 2.0 * Math.PI * Math.Sqrt(aLow * aLow * aLow / mu);
+                OrbitSegment lower = Conic(target, aLow, 0.01, park.endUT, park.endUT + (lowerOrbitRevs + 0.4) * tLow);
+                tm.OrbitSegments.Add(lower);
+                tm.TrackSections.Add(CheckpointSection(lower));
+                deorbitStart = lower.endUT;
+            }
+            OrbitSegment deorbit = Conic(target, a * 0.8, 0.2, deorbitStart, deorbitStart + 300.0);
+            tm.OrbitSegments.Add(deorbit);
             tm.TrackSections.Add(CheckpointSection(deorbit));
             tm.TerminalStateValue = null;
             tm.TerminalOrbitBody = null;
@@ -261,7 +274,7 @@ namespace Parsek.Tests
             };
         }
 
-        private static Shape Build(string fixture, int parkRevs, Ending ending)
+        internal static Shape Build(string fixture, int parkRevs, Ending ending, int lowerOrbitRevs = 0)
         {
             OrbitArrivalTurnFixtureTests.LoadedUnit baseline = OrbitArrivalTurnFixtureTests.BuildUnit(fixture);
             string target = baseline.Plan.TargetBody;
@@ -271,7 +284,7 @@ namespace Parsek.Tests
                 : new OrbitArrivalTurnFixtureTests.RotatingStockBodies();
             Shape shape = null;
             OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
-                committed => shape = AppendArrival(committed, tmIndex, target, parkRevs, ending, bodies),
+                committed => shape = AppendArrival(committed, tmIndex, target, parkRevs, ending, bodies, lowerOrbitRevs),
                 bodies);
             shape.U = u;
             shape.GeometricShift = GeometricShift(u.Plan, bodies);
@@ -282,7 +295,7 @@ namespace Parsek.Tests
             return shape;
         }
 
-        private static double GeometricShift(ReaimMissionPlan plan, IBodyInfo bodies)
+        internal static double GeometricShift(ReaimMissionPlan plan, IBodyInfo bodies)
             => TransferWindowMath.HohmannTransferTimeSeconds(
                     ReaimClassifier.HeliocentricSemiMajorAxis(plan.LaunchBody, plan.CommonAncestor, bodies),
                     ReaimClassifier.HeliocentricSemiMajorAxis(plan.TargetBody, plan.CommonAncestor, bodies),
@@ -291,13 +304,13 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ clock reads
 
-        private static double Mod(double x, double m)
+        internal static double Mod(double x, double m)
         {
             double r = x % m;
             return r < 0.0 ? r + m : r;
         }
 
-        private static double WrapHalf(double x, double m)
+        internal static double WrapHalf(double x, double m)
         {
             double r = Mod(x, m);
             return r > m / 2.0 ? r - m : r;
@@ -305,7 +318,7 @@ namespace Parsek.Tests
 
         /// <summary>The live UT at which the span clock (arrival hold included) reaches
         /// <paramref name="loopUT"/> in cycle <paramref name="cycle"/>.</summary>
-        private static double ClockLiveAt(in GhostPlaybackLogic.LoopUnit unit, long cycle, double loopUT, string at)
+        internal static double ClockLiveAt(in GhostPlaybackLogic.LoopUnit unit, long cycle, double loopUT, string at)
         {
             double start = unit.PhaseAnchorUT + cycle * unit.CadenceSeconds + 1.0;
             Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, start, out _, out long c), at + ": clock");
@@ -317,7 +330,7 @@ namespace Parsek.Tests
         /// <summary>The live UT the first descent / approach piece starts playing in cycle
         /// <paramref name="cycle"/>: the trigger when one is engaged (the production timing, on
         /// the direct path with no S4 offset), else the span clock reaching the seam.</summary>
-        private static double DescentStartLive(Shape s, long cycle)
+        internal static double DescentStartLive(Shape s, long cycle)
         {
             GhostPlaybackLogic.LoopUnit unit = s.U.Unit;
             if (unit.HasDescentTrigger)
@@ -331,7 +344,7 @@ namespace Parsek.Tests
             return ClockLiveAt(unit, cycle, s.SeamUT, "seam");
         }
 
-        private static GhostPlaybackLogic.LoopUnitSet UnitSet(in GhostPlaybackLogic.LoopUnit unit)
+        internal static GhostPlaybackLogic.LoopUnitSet UnitSet(in GhostPlaybackLogic.LoopUnit unit)
         {
             var owner = new Dictionary<int, int>();
             foreach (int m in unit.MemberIndices)
@@ -456,33 +469,16 @@ namespace Parsek.Tests
             }
         }
 
-        /// <summary>
-        /// Review F1: a direct dock whose parking orbit is 2+ revolutions has its loiter cut, the
-        /// plain hold refuses a cut after the arrival and the landing re-timer is landing-only, so
-        /// there is no station hold. The fence keeps today's trigger on the geometric shift
-        /// (byte-identical) and says so once per build. The dock hold is PR A2's.
-        /// </summary>
-        [Fact]
-        public void DirectDock_ThreeRevPark_HasNoStationHold_AndKeepsTodaysTrigger()
-        {
-            ParsekLog.ResetTestOverrides();
-            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
-            MissionLoopUnitBuilder.SuppressLogging = false;
-            Shape s = Build("eve-orbit-recorded", 3, Ending.Dock);
-            GhostPlaybackLogic.LoopUnit unit = s.U.Unit;
-            Assert.True(unit.HasDescentTrigger, "no station hold: today's trigger stays");
-            Assert.Equal(s.GeometricShift, unit.CaptureShiftSeconds);
-            Assert.Equal(0.0, unit.ArrivalHoldSeconds);
-            Assert.Contains(logLines, l => l.Contains("[ReaimDescent]")
-                && l.Contains("descent trigger kept path=direct reason=no-hold")
-                && l.Contains("shape=dock") && l.Contains("hold=none"));
-        }
+        // A direct dock after a 2+ revolution parking orbit (review F1) takes the station hold
+        // with its loiter whole since PR A2: ArrivalHoldEveryLandingTests.
 
         /// <summary>The committed direct dock (interbody-route-recorded, Duna Supply 1 to the
-        /// Duna depot after a 5-revolution parking orbit) with its station live: no station hold
-        /// (the loiter is cut), so it keeps today's trigger on the geometric shift.</summary>
+        /// Duna depot after a 5-revolution parking orbit) with its station live. Before PR A2 the
+        /// loiter cut left it with no station hold and today's early trigger (review F1); since A2
+        /// it takes the station hold with its parking orbit whole and leaves the trigger, so the
+        /// approach plays after the arrival at the recorded station phase.</summary>
         [Fact]
-        public void InterbodyRoute_CommittedDirectDock_KeepsTodaysTrigger()
+        public void InterbodyRoute_CommittedDirectDock_TakesTheStationHold()
         {
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
@@ -501,12 +497,16 @@ namespace Parsek.Tests
             Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
                 mission, trees, committed, 30.0, bodies, TransitedBodyRotationMode.Loose, false,
                 out GhostPlaybackLogic.LoopUnit unit));
+            string log = string.Join("\n", logLines.Where(l => l.Contains("Reaim")));
             Assert.True(unit.IsReaim);
             Assert.False(unit.ReaimPlan.Value.DepartedFromHeliocentricPark);
-            Assert.True(unit.HasDescentTrigger);
-            Assert.Equal(GeometricShift(unit.ReaimPlan.Value, bodies), unit.CaptureShiftSeconds);
-            Assert.Contains(logLines, l => l.Contains("descent trigger kept path=direct reason=no-hold")
-                && l.Contains("shape=dock") && l.Contains("hold=none"));
+            Assert.False(unit.HasDescentTrigger, log);
+            Assert.Equal(5400.0, unit.ArrivalAlignPeriodSeconds);
+            Assert.True(unit.ArrivalHoldSeconds > 0.0);
+            Assert.Contains(logLines, l => l.Contains("whole-loiter hold keeps the destination loiter whole")
+                && l.Contains("shape=dock"));
+            Assert.Contains(logLines, l => l.Contains("descent trigger left path=direct reason=hold")
+                && l.Contains("shape=dock") && l.Contains("hold=station"));
         }
 
         // ------------------------------------------------------------------ fences

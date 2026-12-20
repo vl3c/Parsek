@@ -20,7 +20,7 @@ namespace Parsek.InGameTests
     /// pin the part only live KSP can exercise: a multi-window route firing the
     /// per-window SOURCE debits through the production
     /// <see cref="RouteOrchestrator.Tick(double)"/> -&gt;
-    /// <see cref="RouteOrchestrator.ProcessMultiStopCrossings"/> -&gt;
+    /// <c>RouteOrchestrator.FlyMultiStopWindow</c> -&gt;
     /// <see cref="RouteOrchestrator.EmitPickupHalf"/> -&gt;
     /// <see cref="RouteOrchestrator.ApplyPickupDebit"/> path against LIVE source
     /// vessels (the auto-spawned depots), the all-or-nothing source hold naming a
@@ -55,7 +55,7 @@ namespace Parsek.InGameTests
     /// anchor == spanStart. The consolidation route's two pickup docks sit at loop
     /// UT 1500 (depot A) and 2000 (depot B), with the delivery dock at 2500 (the
     /// LAST dock). A tick at 2500 reaches every dock phase for cycle 0, so
-    /// ProcessMultiStopCrossings fires both source debits + the delivery under ONE
+    /// FlyMultiStopWindow fires both source debits + the delivery under ONE
     /// cycleId and bumps CompletedCycles exactly once. The shuttle uses two docks
     /// (refinery load at 1500, station deliver at 2500).</para>
     /// </summary>
@@ -102,7 +102,7 @@ namespace Parsek.InGameTests
             AllowBatchExecution = false,
             RestoreBatchFlightBaselineAfterExecution = true,
             BatchSkipReason = IsolatedOnlyBatchSkipReason,
-            Description = "A multi-ORIGIN route with TWO pickup sources (depot A + depot B, each an auto-spawned unloaded vessel) and a delivery stop, crossing through RouteOrchestrator.Tick (ProcessMultiStopCrossings -> EmitPickupHalf -> ApplyPickupDebit), debits BOTH depots at their window phases (depot A's LiquidFuel drops by its window manifest, depot B's by its own), credits the consolidated cargo at the station window, and lands TWO RouteCargoPickedUp rows (one per source stop) plus the RouteDispatched row under ONE cycle with CompletedCycles == 1. Auto-spawns the two depots; skips with a named reason when either cannot be provided")]
+            Description = "A multi-ORIGIN route with TWO pickup sources (depot A + depot B, each an auto-spawned unloaded vessel) and a delivery stop, crossing through RouteOrchestrator.Tick (FlyMultiStopWindow -> EmitPickupHalf -> ApplyPickupDebit), debits BOTH depots at their window phases (depot A's LiquidFuel drops by its window manifest, depot B's by its own), credits the consolidated cargo at the station window, and lands TWO RouteCargoPickedUp rows (one per source stop) plus the RouteDispatched row under ONE cycle with CompletedCycles == 1. Auto-spawns the two depots; skips with a named reason when either cannot be provided")]
         public IEnumerator MultiOrigin_TwoSources_BothDebitedAndConsolidated()
         {
             IEnumerator unpackWait = LogisticsOriginDebitRuntimeTests.WaitForActiveVesselUnpack();
@@ -354,7 +354,7 @@ namespace Parsek.InGameTests
             AllowBatchExecution = false,
             RestoreBatchFlightBaselineAfterExecution = true,
             BatchSkipReason = IsolatedOnlyBatchSkipReason,
-            Description = "The shuttle (5.2): a 2-window non-KSC route loads LiquidFuel from a refinery source at its window phase, then delivers it at the station window, through the production ProcessMultiStopCrossings -> EmitPickupHalf / ApplyDelivery path. The refinery's LiquidFuel drops by the loaded amount at its window, one RouteCargoPickedUp row + one RouteDispatched + one RouteCargoDelivered land, and CompletedCycles == 1. Auto-spawns the unloaded refinery source; skips when it cannot be provided")]
+            Description = "The shuttle (5.2): a 2-window non-KSC route loads LiquidFuel from a refinery source at its window phase, then delivers it at the station window, through the production FlyMultiStopWindow -> EmitPickupHalf / ApplyDelivery path. The refinery's LiquidFuel drops by the loaded amount at its window, one RouteCargoPickedUp row + one RouteDispatched + one RouteCargoDelivered land, and CompletedCycles == 1. Auto-spawns the unloaded refinery source; skips when it cannot be provided")]
         public IEnumerator Shuttle_RefineryLoadThenStationDeliver_DebitsRefinery()
         {
             IEnumerator unpackWait = LogisticsOriginDebitRuntimeTests.WaitForActiveVesselUnpack();
@@ -737,7 +737,7 @@ namespace Parsek.InGameTests
                     int beforeResumeLedger = RouteEventLog.Events != null ? RouteEventLog.Events.Count : 0;
                     double depotAStoredAtResume = new LiveOriginCargoProbe(depotA, false).ProbeResourceStored(LiquidFuelName);
 
-                    RouteOrchestrator.Tick(TickUtAllDocks);
+                    RouteOrchestrator.TickWithFrozenCatchUpClockForTesting(TickUtAllDocks);
 
                     InGameAssert.IsTrue(RouteStore.TryGetRoute(routeId, out Route afterTick2),
                         "Route disappeared after the resume tick");
@@ -934,7 +934,7 @@ namespace Parsek.InGameTests
                     $"{label}: pre-tick routeId={routeId} treeId={treeId} tickUT={tickUT.ToString("R", IC)}");
 
                 // ACT - one production no-env tick through the multi-stop loop branch.
-                RouteOrchestrator.Tick(tickUT);
+                RouteOrchestrator.TickWithFrozenCatchUpClockForTesting(tickUT);
 
                 assertions(capturedLog);
             }
@@ -1098,7 +1098,7 @@ namespace Parsek.InGameTests
         /// Synthetic non-KSC SHUTTLE route (5.2): a refinery PICKUP stop at
         /// <see cref="DockUtA"/> + a station DELIVERY stop at
         /// <see cref="DockUtStation"/> (the LAST dock). Two windows, so the route
-        /// drives ProcessMultiStopCrossings; the refinery is physically debited at
+        /// drives FlyMultiStopWindow; the refinery is physically debited at
         /// its window, the station credited at its window.
         /// </summary>
         private static Route BuildShuttleRoute(string routeId, string treeId, Vessel refinery, Vessel station)
@@ -1175,7 +1175,7 @@ namespace Parsek.InGameTests
         /// LiquidFuel pickup manifest. Used by the escrow-hold + the M3a-regression
         /// tests to drive the live OriginHasCargo source gate (which routes through
         /// PickupSourcesHaveCargo for a non-KSC / non-harvest route). Single-stop, so
-        /// it never enters ProcessMultiStopCrossings - these tests call the GATE only.
+        /// it never enters FlyMultiStopWindow - these tests call the GATE only.
         /// </summary>
         private static Route BuildSingleSourcePickupRoute(string routeId, Vessel source, double amount)
         {

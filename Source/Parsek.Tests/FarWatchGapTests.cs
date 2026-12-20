@@ -597,7 +597,7 @@ namespace Parsek.Tests
                 "the past-end hold spot must gate the hold where the drone stands");
             string atGhost = Body(src, "private bool TryPlacePastEndHoldAtGhost(");
             int drawn = atGhost.IndexOf("host.TryGetWatchedGhostRootPoseForFarWatch(", StringComparison.Ordinal);
-            int traj = atGhost.IndexOf("TryResolvePlaybackWorldPosition(index, rec, null, endUT,", StringComparison.Ordinal);
+            int traj = atGhost.IndexOf("TryResolvePlaybackWorldPosition(index, host.PlaybackTrajectoryForFarWatch(index, rec), null, endUT,", StringComparison.Ordinal);
             int holdReset = atGhost.IndexOf("surfaceHeld = false;", StringComparison.Ordinal);
             int near = atGhost.IndexOf("PlaceDroneNear(body, ghost, Vector3d.zero, true, CameraDrone.SpawnOffsetMeters,", StringComparison.Ordinal);
             Assert.True(drawn >= 0 && drawn < traj && traj < holdReset && holdReset < near,
