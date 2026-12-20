@@ -1,0 +1,125 @@
+# Plan: the order of the remaining 1.0.6 route, path-solving and mission loop work
+
+Written 2026-12-20 on main 8c707d52d. The owner listed what is left of supply routes, the loop
+path solver and mission loops on 2026-12-20 and answered (14:45Z): "these all look like things we
+can work during the next few days and integrate in this version; lets update the related todos
+and plans so we know exactly what has been done and what comes next in which sequence". So
+everything below is 1.0.6 work, including the items the plans had put after 1.0.6 (destination
+lock steps 6 and 7, instant docks step 5).
+
+This page is the ORDER only. Each item keeps its own plan or todo entry, which stays the authority
+for the how:
+
+- Routes: `plan-routes-1-0-6.md` (tasks T1.x to T7.x, rev 3), with `plan-route-warp-catch-up.md`,
+  `plan-route-destination-lock.md`, `plan-route-instant-docks.md` and todo `ROUTES-FINISH-1-0-6`.
+- Path solver: `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md` (weaknesses W1 to
+  W13, each with a status line of 2026-12-20) and the re-aim todo entries.
+- Mission loops: the todo entries named in track L.
+
+## 1. Rulings and rules of 2026-12-20
+
+- Q1, a supply route A to B to C (card 14:43Z "Wait docked at B"): the ship leaves A when B lines
+  up, waits docked at B for whole B laps until C lines up, then flies B to C as recorded; each leg
+  runs on its own station timing ladder. Lock plan step 6 (task T2.6), now in 1.0.6.
+- Every remaining step on this page is in 1.0.6 (14:45Z, quoted above).
+- No Fable review unless the owner asks for one (14:34Z). Every PR still gets one clean-context
+  review before it merges, and a behaviour change still needs a green lane.
+- One leased KSP copy in total, flights one after another, while the owner plays (14:35Z).
+
+## 2. Waiting on the owner
+
+These are asked or to be asked on decision cards; the work around them goes ahead.
+
+| Question | What waits on it | Until answered |
+|---|---|---|
+| W2: a mission longer than its window launches only every Nth window (Dres 2, Jool 3, Eeloo 5). Build overlapping copies, one per window, in 1.0.6? It is a large map-render build. | step S7 | S7 is planned last in track S |
+| T6.6: a re-dock flown from the station half of a route becomes a second stop. Is that right? | step R11's T6.6 | today's behaviour stays |
+| F3: does the moon-system "no per-leg Lambert" ruling also cover a station transfer round one planet? | rung 3a of step R9 only | rung 3b and the rest of R9 go ahead |
+
+## 3. In flight now (2026-12-20)
+
+| Work | Where | Next |
+|---|---|---|
+| Dropped stages turn with a looped landing ship (W1 riders) | PR #3358 | lane W1E-eve3-landing-loop flew PARSEK-FAIL (anomaly) on 2026-12-20 and is to be read and filed; the seven stock-minimal lanes passed on an older head and are re-flown on the final head |
+| Fixture T5.0f, two stations with a whole-lap phasing coast | PR #3359 | lane PHC-0 flew green; the harvested fixture is to be committed, then review and merge |
+| Close `SPLIT-RULE-MUTATIONS-UNCAUGHT` (docs only) | PR #3361 | merge |
+| A two-station route's ghost docks a few hundred metres off the destination port | todo `ROUTE-APPROACH-ANCHORED-TO-START-STATION` | its own thread; fix and lane |
+| A faithful looped Eve mission's map icons jump after a short time jump | todo `V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP` | its own thread; lane V8F red on main since #3298 |
+| The Mission Profile shows three rows for one EVA on the surface | todo `PROFILE-EVA-ONE-ROW` | its own thread (outside routes and loops) |
+
+## 4. Track R: supply routes
+
+Done since 2026-12-16: warp catch-up steps 1 and 2 (#3316, #3321, #3336); destination lock steps 1
+to 3 with the station timing ladder, rungs 1 and 4 (#3317, #3323, #3339, #3349, #3351, #3353,
+#3356; lanes LSD-5, LSD-6, LSD-7, LSD-8, LSD-10 green); instant docks step 1a, the docked-stay
+reader (#3320); the trim build fixes and mining windows on a resumed recording (#3318, #3322);
+a refinery's input charged (#3331); the forward jump no longer turns orbits (#3332).
+
+| Step | Tasks | What the player gets | Waits on |
+|---|---|---|---|
+| R1 | T5.0f (PR #3359) | the fixture rung 2 is built on | nothing |
+| R2 | `ROUTE-APPROACH-ANCHORED-TO-START-STATION` | the route ship docks at the destination's port, not beside it | nothing (in flight) |
+| R3 | T2.4, lock step 4 | rung 2: a route waits extra whole laps of a coast it already flew, so two stations line up sooner | R1 |
+| R4 | T2.5, lock step 5 | rung 2 on a direct transfer under one lap | R3 |
+| R5 | T1.3, T1.4, T1.6, then T1.5 | warp catch-up rest: compact run rows, one Route History summary row for a long catch-up, cargo landing at each caught-up run's instant, the rest of its lanes | nothing |
+| R6 | T3.1, T3.2a, T3.2b, T3.2c, T5.0c, T3.3 | instant docks steps 1b to 3: docked time leaves the run, ground stops pause about 10 s, station stops wait whole orbits | R5's T1.3 for T3.2c |
+| R7 | T5.0d, T3.4 | instant docks step 4: one up-front schedule over every wait place; one design pass shared with track S step S6 | R6 |
+| R8 | T5.0b, T2.6 | lock step 6: A to B to C, waiting docked at B (Q1) | R4, R7 |
+| R9 | T2.7 | lock step 7, rung 3: a solver near-copy of the transfer within +10% delta-v, extra fuel charged to the source; rung 3b (catch-up hop) first, rung 3a (bent transfer) after the F3 answer | R4, F3 for 3a |
+| R10 | T4.1d, T4.2 | trim: a loop unit that cannot be built is refused in the preview; flights that qualify only once trimmed are offered | nothing |
+| R11 | `ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST`, T6.1, T6.2, T6.4, T6.5, T6.6, T6.7 | route bugs; T6.6 as the owner answers | nothing |
+| R12 | T5.0a, T5.0e, T2.0c, T5.3, T5.4, T5.5, T5.7a to T5.7d, T5.8 to T5.15 | the proving lanes for every route feature; each lane right after the step it proves where it has one | the step it proves |
+| R13 | T7.1 to T7.3 | docs, PDFs, the owner's career play (A6) | the rest |
+
+R2, R5, R10 and R11 touch other files than R3 and R4 and may run beside them. Lane PRs merge one
+at a time (`plan-routes-1-0-6.md` section 0).
+
+## 5. Track S: the loop path solver (re-aim)
+
+Done since 2026-12-18: eccentric Moho / Eeloo windows, 20 of 20 on the planet (#3308, todo
+`REAIM-ECCENTRIC-FIXED-VINF-SEARCH`; its step 4 stays unbuilt and not recommended); W1 orbit
+arrivals turned at the SOI edge (#3315); W1 looped landings: one window answer for every reader
+(#3324), descent no longer early on the direct path (#3333), every second window when the wait does
+not fit (#3335), holds for every landing (#3340), the arrival turn carried through every loop clock
+(#3348), the landing turn (#3350), a stale cached orbit seam jump (#3352), the predicted-fall guard
+(#3354), the parking-path capture shift (#3355), stock-part copies of the Eve 3 and Duna 3
+landings (#3357).
+
+| Step | Work | What the player gets | Waits on |
+|---|---|---|---|
+| S1 | PR #3358, W1 riders | dropped stages turn with the landing ship | its flights (section 3) |
+| S2 | W1 landings, the rest of the W1 landing build plan (outside the repo, PC handoff `w1-reaim-landings`): lanes V3L / V3LD on the stock copies, step D (a later-piece turn, built off), step E2, the arrival hold on the parking path (none today), step F; the S4 site-align offset into the RC-DESCENT reading; a controlled child's turn | every looped landing lands on its recorded spot with no jump | S1 |
+| S3 | W1 departure restitch, mirroring the arrival restitch (not designed yet) | the escape leaves the launch planet in the new transfer's direction | S2 |
+| S4 | `FLYBY-SEAM-CENSUS-MISSES-JUMPS`, the census part | the map seam census flags every jump, so lanes can trust it | nothing |
+| S5 | W3 shapes, the moon launch first, then the fly-by set (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`'s missions) | a Minmus base to Duna and similar shapes loop aimed | S4 |
+| S6 | W4, one schedule over every wait (ruling O10), one design pass with R7 | mixed shapes stop failing closed | R7's design pass |
+| S7 | W2, overlapping copies (every window) | outer-planet routes deliver every window | the owner's W2 answer |
+| S8 | W6 and W7 (Lambert limits, the transfer plane) | fewer windows drawn off the planet | nothing |
+| S9 | W8 moon tours | moon systems loop aimed | the moon-mission gate of S5 |
+| S10 | W11, W12 (fixed search horizons, slow drift) | long careers keep their windows | nothing |
+| S11 | W13 (what is proven only in a model) | lanes for the model-only proofs | each step it covers |
+| S12 | `MAP-LINE-BLINK-CHAIN-HANDOFF-PREVIOUS-ORBIT`, `V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP` (in flight) | no blink or icon jump on looped interplanetary ghosts | nothing |
+
+W5 is done (#3308); W9 (stations) is the routes ladder of track R; W10 (route counting) is warp
+catch-up, R5.
+
+## 6. Track L: mission loops
+
+| Step | Work | What the player gets | Waits on |
+|---|---|---|---|
+| L1 | `WATCH-HOLD-FAMILY-LEFTOVERS`, `LOOP-WATCH-HOLD-HAS-NO-LIMIT`, `FAR-WATCH-OLDER-COPY-EXTRA-TICKS-FALL` | a watched loop never pins a ship to the ground or holds forever | nothing |
+| L2 | `LOOP-MAP-POLYLINE-PHASING-KNOB`, `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED` | with a phasing knob, the map path and an anchored section sit where the ghost flies | nothing |
+| L3 | `NEAR-WARP-ANCHORED-WATCH-LAG` | no flicker beside a live station at 50x to 100x (prove it first: read from code only) | nothing |
+| L4 | `LOOPED-DOCK-LIVE-STATION` leftovers | a looped dock with an outside station meets it where it is | nothing |
+| L5 | T3.5, instant docks step 5 | looped missions that are not routes leave docked time out too | R7 |
+| L6 | `ABANDONED-STAGE-ASTEROID-AND-MULTI-SOI-LOOP` | asteroid captures and multi-SOI looped tails checked | nothing |
+
+## 7. How the three tracks run together
+
+- One build agent per track at a time, so R, S and L each move one step after another; the three
+  tracks run side by side. Track R goes first where they compete for the one KSP copy, because it
+  is the largest, then S, then L.
+- R7 and S6 are one design pass (one schedule for route waits and loop waits), written once and
+  built in both tracks.
+- A step is done when its PR is merged, its lane is green, and its plan row and todo entry say so;
+  this page is updated with the plan rows.
