@@ -288,7 +288,7 @@ never becomes a line (as in the Missions tab).
 | Switched to | `Switched to <vessel>` | the first recording of a vessel that joined the tree at a vessel switch (`VesselSwitchContinuation`); its line starts there, top level unless its identity already has a line, which it then continues |
 | EVA / Board | `EVA: <kerbal>` / `Boarded: <kerbal>` | EVA / Board branch points |
 | Ground parts | `Part placed: <part>` / `Inventory transfer` | `GroundPartPlaced` / `InventoryTransfer` branch points, on the EVA line that made them |
-| Flag planted | `Flag planted: <flag name>` (`Flag planted` with no name); hover `Flag planted: <name>, by <kerbal> on <body>.` | `Recording.FlagEvents` of the line's recordings (owner request 2026-12-09): the kerbal's line, or, for a short EVA drawn as one row (section 5), the vessel it left; a plant on two of a line's recordings is one event. The Summary lists the flags (`Flag planted: <name> (<body>)`), a phase hover counts them, and in a rewatch the row is a jump target with the ordinary 10 s lead |
+| Flag planted | `Flag planted: <flag name>` (`Flag planted` with no name); hover `Flag planted: <name>, by <kerbal> on <body>.` | `Recording.FlagEvents` of the line's recordings (owner request 2026-12-09): the kerbal's line, or, for a short EVA drawn as one row (section 5), the vessel it left; a plant on two of a line's recordings is one event. The Summary lists the flags (`Flag planted: <name> (<body>)`), a phase hover counts them, and in a rewatch the row is a jump target with the ordinary 5 s lead |
 | Parachutes | `Parachutes deployed` | first `ParachuteSemiDeployed` / `ParachuteDeployed` of a reentry |
 | Touchdown / Splashdown | `Touchdown` / `Splashdown` | surface boundary at the end of a descent / reentry (splashdown when the terminal or the boundary point says splashed) |
 | Re-flown | `Flown again from here` | the rewind UT of a supersede bridge (section 5) |
@@ -1405,7 +1405,7 @@ window's mission (and only then) the window gains a first column headed `Warp to
 skin's default button height, like the Missions window's buttons; owner 2026-12-02 20:43Z), and
 the rewatch's F key opens and closes the window on the rewatched mission (owner, 2026-12-01: "maybe
 F should open the profile window so the player can choose what to fast forward to"; "F is good").
-A row ahead of the clock carries a `>>>` button, which warps there through a real time warp and arrives 10 s
+A row ahead of the clock carries a `>>>` button, which warps there through a real time warp and arrives 5 s
 before the row's moment (30 s before a touchdown, splashdown or dock); the running warp's row
 carries `1x` (stop: the warp drops to 1x; owner 2026-12-10, centred in the button); rows behind the clock carry a greyed `>>>` ("Already passed. Time only moves
 forward in a rewatch"); the row the mission is at now (the deepest moment of the watched line whose cell has greyed:
