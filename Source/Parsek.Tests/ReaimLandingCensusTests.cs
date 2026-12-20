@@ -179,7 +179,7 @@ namespace Parsek.Tests
         /// delivery clock, the Tracking Station sample, the loop falls, the Missions T- and the first
         /// launch instant) reads the same bits it read before the source was plumbed through. The
         /// pinned digest was computed by this cell, less its two reads of the source, on the parent
-        /// commit (origin/main 98a302537).
+        /// commit (origin/main 98a302537), with every reading rounded to the millisecond.
         /// </summary>
         [Fact]
         public void EveryCommittedLoopUnit_ClockReadings_AreByteIdenticalWithTheTurnPlumbing()
@@ -188,6 +188,11 @@ namespace Parsek.Tests
             int units = 0;
             void Mix(double v)
             {
+                // Millisecond rounding keeps the pin stable across the mono and .NET Framework
+                // maths libraries (last-digit differences in the planners' trig) while any real
+                // clock change (a hold, a turn, a shifted window) still moves the digest.
+                if (!double.IsNaN(v) && !double.IsInfinity(v))
+                    v = Math.Round(v, 3, MidpointRounding.AwayFromZero);
                 ulong bits = (ulong)BitConverter.DoubleToInt64Bits(v);
                 for (int b = 0; b < 8; b++)
                 {
@@ -256,7 +261,7 @@ namespace Parsek.Tests
             }
             string got = units.ToString(CultureInfo.InvariantCulture) + " units digest="
                 + digest.ToString("x16", CultureInfo.InvariantCulture);
-            Assert.Equal("125 units digest=e84e862b58f79a43", got);
+            Assert.Equal("125 units digest=321ca96b8dcd85a0", got);
         }
     }
 }
