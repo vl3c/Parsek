@@ -20,8 +20,9 @@ tier = "operator"
 # Tug" Physics->Beyond dist=359421m`) and not measured (`ghostToStation=n/a`), which is right.
 # Re-pinned the same day to fly the case the fix is for: the player waits at Station B and sees
 # the ship dock (save after the activation, a player's load focused on B), and again for the
-# re-anchored approach (todo ROUTE-APPROACH-ANCHORED-TO-START-STATION). Re-flight owed (tag
-# `pending-flight`).
+# re-anchored approach (todo ROUTE-APPROACH-ANCHORED-TO-START-STATION): flown green
+# `2026-12-20_1537_LSD-7-route-stations-out-of-step` (PR #3368 at 0b86cec9d9), `mode=LiveApproach`,
+# `ghostToStation=0.67m` (was 332.06 m).
 #
 # THE FIXTURE: `bdock-redock-transfer-recorded` (LSD-6's host). Station A (pid 2710512000)
 # 150 Ore, Station B (pid 2710513000) 45 Ore, save UT 3900.37; the tree's route from A to B
@@ -131,7 +132,7 @@ tier = "operator"
 #   8 tier operator (green flights about 85 to 91 s; with the reload about 2 min).
 #   9 flight_efficiency.py owed after the next green flight.
 # =====================================================================================
-description = "LSD-7 stations out of step (todo ROUTES-FINISH-1-0-6 C3, lock plan step 3), live-proven, re-pinned to fly from Station B, re-flight owed: on bdock-redock-transfer-recorded the route from Station A to Station B is created, the seam moves Station B 30 degrees ahead along its own orbit (SetVesselOrbit op=phase), the destination reading stays Match and Locked (no hold), the station ladder times every run on rung 4 at B's grid (cycle 0 launches at 4222.91), a save and a player's load focused on Station B rebuild the same chain, and the ship docks at 4385.29 next to the player at B (the start station read 162.34 s ahead, the approach re-anchored onto B, ghostToStation under 10 m, the delivery on the loaded path), one FIRED run, A 105, B 90."
+description = "LSD-7 stations out of step (todo ROUTES-FINISH-1-0-6 C3, lock plan step 3), live-proven, flown green from Station B with the approach re-anchored onto B (2026-12-20_1537, ghostToStation 0.67 m): on bdock-redock-transfer-recorded the route from Station A to Station B is created, the seam moves Station B 30 degrees ahead along its own orbit (SetVesselOrbit op=phase), the destination reading stays Match and Locked (no hold), the station ladder times every run on rung 4 at B's grid (cycle 0 launches at 4222.91), a save and a player's load focused on Station B rebuild the same chain, and the ship docks at 4385.29 next to the player at B (the start station read 162.34 s ahead, the approach re-anchored onto B, ghostToStation under 10 m, the delivery on the loaded path), one FIRED run, A 105, B 90."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "destination-station", "dock", "LSD-7",
         "pending-flight"]

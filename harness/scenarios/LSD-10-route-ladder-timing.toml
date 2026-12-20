@@ -21,7 +21,9 @@ tier = "operator"
 # for the approach re-anchored onto B (todo ROUTE-APPROACH-ANCHORED-TO-START-STATION: the run is
 # recorded against Station A's recording, so the plan was timing only and the ship docked 1.6 km
 # off B on rung 1; now `mode=LiveApproach ... reanchoredFrames=724` and `dock reached: ...
-# ghostToStation=` under 10 m). The first green flight is owed (tag `pending-flight`).
+# ghostToStation=` under 10 m): flown green `2026-12-20_1540_LSD-10-route-ladder-timing` (PR #3368
+# at 0b86cec9d9), three docks `mode=LiveApproach` at 0.68 / 0.76 / 0.67 m (was 336.81 / 367.99 /
+# 406.93 m), 45 Ore each.
 #
 # THE FIXTURE: `bdock-redock-transfer-recorded` (LSD-6's host): Station A (pid 2710512000) 150
 # Ore, Station B (pid 2710513000) 45 Ore, save UT 3900.37; the route from A to B (RDK-1's
@@ -128,7 +130,7 @@ tier = "operator"
 #   8 tier operator until the first green flight (expected wall about 4 min).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "LSD-10 the station ladder's timing half (todo ROUTES-FINISH-1-0-6 C3 and B6, lock plan step 3), first flight red on spec pins and re-pinned, first green flight owed: on bdock-redock-transfer-recorded with no time jump the route from Station A to Station B launches on rung 1 at 4385.25 with its approach re-anchored onto B's dock (LiveApproach), docks at 4547.63 at B's port with Station B loaded (dock reached under 10 m, Delivery write path=loaded); a save and a player's load at 5600 keep cycle 1 at 6342.08; Station B moved 30 degrees ahead at 6600 puts cycle 2 on rung 4 at 8137.16, put back at 7000 the kept rung-4 launch follows B's grid to 8300.26 and docks at 8462.64; A 15, B 180."
+description = "LSD-10 the station ladder's timing half (todo ROUTES-FINISH-1-0-6 C3 and B6, lock plan step 3), live-proven, re-flown green with the approach re-anchored onto B (2026-12-20_1540, docks 0.67 to 0.76 m): on bdock-redock-transfer-recorded with no time jump the route from Station A to Station B launches on rung 1 at 4385.25 with its approach re-anchored onto B's dock (LiveApproach), docks at 4547.63 at B's port with Station B loaded (dock reached under 10 m, Delivery write path=loaded); a save and a player's load at 5600 keep cycle 1 at 6342.08; Station B moved 30 degrees ahead at 6600 puts cycle 2 on rung 4 at 8137.16, put back at 7000 the kept rung-4 launch follows B's grid to 8300.26 and docks at 8462.64; A 15, B 180."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "destination-station", "dock", "save-load",
         "LSD-10", "pending-flight"]
