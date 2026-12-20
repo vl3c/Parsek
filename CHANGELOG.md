@@ -51,6 +51,8 @@ Not released yet.
   small to be recorded. (QUICKLOAD-TRIM-DROPS-CHILDLESS-BRANCH-POINT)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
+- **The Mission Profile shows a placed ground part as one "Part placed" row,** and drops the bare
+  "EVA" row under a spacewalk's line. (PROFILE-QUIET-REPEAT-ROWS)
 - **A looped trip to Moho or Eeloo now draws its transfer ending on the planet** in every window,
   instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 - **A looped trip that ends in orbit at another planet no longer jumps where it arrives:** its

@@ -126,6 +126,10 @@ namespace Parsek
         public int Gaps;
         // Docked by another mission events placed on the lines (docks and undocks).
         public int OtherMissionEvents;
+        // Placed ground parts drawn as their Part placed row alone, and kerbal lines whose one
+        // bare EVA phase row was left out (design section 3, rules R1 and R3).
+        public int QuietPlacedParts;
+        public int LoneEvaPhasesDropped;
         public double BuildMilliseconds;
     }
 }
