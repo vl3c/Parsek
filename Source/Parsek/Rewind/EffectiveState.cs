@@ -2328,6 +2328,13 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when the raw ledger holds no action, so the effective ledger is empty too. A
+        /// per-recording reader may answer from it without building the ELS (the build logs a
+        /// line, and a reader that runs once per map ghost per tick should not add one).
+        /// </summary>
+        internal static bool LedgerHoldsNoActions => Ledger.Actions.Count == 0;
+
+        /// <summary>
         /// The complement of <see cref="ComputeELS"/>: the ledger actions a
         /// <see cref="LedgerTombstone"/> retires. Display-only consumers use it to hide what a
         /// retired row would otherwise leave behind (the Timeline's legacy twin of a

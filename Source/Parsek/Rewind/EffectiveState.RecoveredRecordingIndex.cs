@@ -68,6 +68,7 @@ namespace Parsek
             if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) return double.NaN;
             if (!ResurrectionRetirementEligibility.VesselOutlivedTerminal(rec.TerminalStateValue))
                 return double.NaN;
+            if (LedgerHoldsNoActions) return double.NaN;
 
             IReadOnlyList<GameAction> els = ComputeELS();
             lock (indexLock)
