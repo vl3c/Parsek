@@ -34,6 +34,7 @@ namespace Parsek.Reaim
         internal const string ReasonMoonPass = "moon-pass";
         internal const string ReasonPieceHasConic = "piece-has-conic";
         internal const string ReasonDebrisInOrbitAtTarget = "debris-in-orbit-at-target";
+        internal const string ReasonPredictedGroundTail = "predicted-ground-tail";
 
         /// <summary>The rotation hold must sit at the recorded SOI entry (the turn's wait is added
         /// there, before any turned or body-fixed data replays).</summary>
@@ -82,7 +83,12 @@ namespace Parsek.Reaim
         /// the arrival); line data after the arrival off the destination system; a later piece of
         /// the line holding inertial data (an orbit segment, a section checkpoint, a terminal orbit
         /// in flight, a Relative section: the turn reaches only the transfer member's conics); a
-        /// Relative section on the transfer member after the arrival; another member holding any
+        /// Relative section on the transfer member after the arrival; a predicted segment of the
+        /// transfer member after the arrival that ends on the ground (the assembler turns it by
+        /// psi with the other target conics, and the flight, Space Center and map playback turn a
+        /// looped ground-ending predicted tail with the planet by the whole replay offset, owner
+        /// ruling R4b, an offset that already holds the turned wait, so the two turns would add
+        /// and the ghost would come down psi east of its recorded spot); another member holding any
         /// data in the destination system after the arrival; a loop rider (a dropped stage or
         /// debris) holding inertial data there (body-fixed debris rides the clock unchanged and
         /// stays on its recorded ground track). Pure.
@@ -140,6 +146,8 @@ namespace Parsek.Reaim
                         return ReasonRelativeSection;
                 }
             }
+            if (HasGroundEndingPredictedTailAfter(tm, arr))
+                return ReasonPredictedGroundTail;
             if (i.Members != null)
             {
                 for (int m = 0; m < i.Members.Count; m++)
@@ -163,6 +171,43 @@ namespace Parsek.Reaim
                 }
             }
             return null;
+        }
+
+        /// <summary>True when <paramref name="tm"/> holds a predicted orbit segment ending after
+        /// <paramref name="arrivalUT"/> that the playback turns with the planet (owner ruling R4b):
+        /// the recording ends Destroyed, Landed or Splashed and its final orbit segment is a
+        /// predicted one about the segment's body. The same rule as
+        /// <c>GhostPlaybackLogic.IsGroundEndingPredictedTail</c>, which the flight, Space Center
+        /// and map tail turns read on the re-aimed window (it delegates the ending); kept here as
+        /// a copy so the re-aim rules do not call into the playback type, and held equal to it by
+        /// <c>LandingTurnTests</c>. Pure.</summary>
+        internal static bool HasGroundEndingPredictedTailAfter(Recording tm, double arrivalUT)
+        {
+            List<OrbitSegment> segs = tm?.OrbitSegments;
+            if (segs == null || segs.Count == 0)
+                return false;
+            TerminalState? terminal = tm.TerminalStateValue;
+            if (terminal != TerminalState.Destroyed
+                && terminal != TerminalState.Landed
+                && terminal != TerminalState.Splashed)
+                return false;
+            int finalIdx = 0;
+            for (int s = 1; s < segs.Count; s++)
+            {
+                if (segs[s].endUT >= segs[finalIdx].endUT)
+                    finalIdx = s;
+            }
+            OrbitSegment final = segs[finalIdx];
+            if (!final.isPredicted)
+                return false;
+            for (int s = 0; s < segs.Count; s++)
+            {
+                OrbitSegment seg = segs[s];
+                if (seg.isPredicted && seg.endUT > arrivalUT
+                    && string.Equals(seg.bodyName, final.bodyName, StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>The members other than <paramref name="tm"/> that continue its vessel line past
