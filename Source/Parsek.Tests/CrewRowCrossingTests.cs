@@ -34,7 +34,11 @@ namespace Parsek.Tests
             CareerSaveFixture.Reset();
         }
 
-        public void Dispose() => CareerSaveFixture.Reset();
+        public void Dispose()
+        {
+            ParsekFlight.RewatchVisitForLedgerWalksOverrideForTesting = null;
+            CareerSaveFixture.Reset();
+        }
 
         // ---- a small career ----
 
@@ -472,6 +476,211 @@ namespace Parsek.Tests
                 accept.DeadlineUT = cell.Item1;
                 Assert.Equal(cell.Item2, Why(accept, assignment, ahead) == "contract deadline");
             }
+        }
+
+        private static GameAction ContractRow(GameActionType type, double ut, string contractId = "c1") =>
+            new GameAction { Type = type, UT = ut, ContractId = contractId, DeadlineUT = double.NaN };
+
+        // The stretch is (100, 200]; the contract was accepted at 10 with its deadline at 150.
+        [Theory]
+        [InlineData(GameActionType.ContractComplete, 50.0, "c1", false, null)]        // completed on time, long before
+        [InlineData(GameActionType.ContractFail, 50.0, "c1", false, null)]            // failed before
+        [InlineData(GameActionType.ContractCancel, 50.0, "c1", false, null)]          // cancelled before
+        [InlineData(GameActionType.ContractComplete, 250.0, "c1", false, "contract deadline")] // resolved in the future
+        [InlineData(GameActionType.ContractComplete, 10.0, "c1", false, "contract deadline")]  // at the accept's UT: order unread
+        [InlineData(GameActionType.ContractComplete, 50.0, "c2", false, "contract deadline")]  // another contract
+        [InlineData(GameActionType.ContractComplete, 50.0, "c1", true, "contract deadline")]   // tombstoned
+        [InlineData(GameActionType.ContractParameterComplete, 50.0, "c1", false, "contract deadline")]
+        public void AContractDeadlineInTheStretch_OfAContractResolvedBeforeIt_IsPassed(
+            GameActionType resolution, double resolutionUT, string contractId, bool tombstoned, string expected)
+        {
+            GameAction accept = ContractRow(GameActionType.ContractAccept, 10.0);
+            accept.DeadlineUT = 150.0;
+            GameAction resolved = ContractRow(resolution, resolutionUT, contractId);
+            resolved.ActionId = "resolution";
+            GameAction[] rows =
+            {
+                accept, resolved, Row(GameActionType.KerbalAssignment, 150.0), Row(GameActionType.FundsEarning, 300.0)
+            };
+            // A resolution in the future lies ahead of the stretch: the row itself is not crossed.
+            int passedDeadlines;
+            string why = LedgerOrchestrator.WhyCrossingRecalculates(rows, 100.0, 200.0, r => 180.0, r => true,
+                r => tombstoned && r.ActionId == "resolution", out passedDeadlines);
+            Assert.Equal(expected, why);
+            Assert.Equal(expected == null ? 1 : 0, passedDeadlines);
+            // The overload without tombstones reads the same rows the same way.
+            if (!tombstoned)
+                Assert.Equal(expected, Why(rows));
+        }
+
+        [Fact]
+        public void ACompletionAtTheDeadline_IsLate_UnlessItIsAGapTakeoverRow()
+        {
+            // The walk reads a completion at the deadline as late: the deadline still fails it.
+            GameAction accept = ContractRow(GameActionType.ContractAccept, 10.0);
+            accept.DeadlineUT = 50.0;
+            GameAction complete = ContractRow(GameActionType.ContractComplete, 50.0);
+            Assert.False(LedgerOrchestrator.IsContractResolvedForDeadlineByClock(
+                new[] { accept, complete }, accept, 200.0, null));
+            complete.TakeoverId = "gap-1";
+            Assert.True(LedgerOrchestrator.IsContractResolvedForDeadlineByClock(
+                new[] { accept, complete }, accept, 200.0, null));
+            // A resolution after the clock resolves nothing yet.
+            Assert.False(LedgerOrchestrator.IsContractResolvedForDeadlineByClock(
+                new[] { accept, complete }, accept, 40.0, null));
+        }
+
+        private static void Contract(double acceptUT, double deadlineUT, GameActionType? resolution, double resolutionUT)
+        {
+            Add(new GameAction
+            {
+                UT = acceptUT, Type = GameActionType.ContractAccept, ContractId = "c1", ContractType = "PartTest",
+                AdvanceFunds = 1000f, DeadlineUT = deadlineUT, FundsPenalty = 4000f, RepPenalty = 5f
+            });
+            if (resolution.HasValue)
+                Add(new GameAction
+                {
+                    UT = resolutionUT, Type = resolution.Value, ContractId = "c1", ContractType = "PartTest",
+                    FundsReward = 3000f, RepReward = 4f, FundsPenalty = 4000f, RepPenalty = 5f
+                });
+        }
+
+        private static void CareerWithAContract(GameActionType? resolution) => Career(() =>
+        {
+            Contract(20.0, 250.0, resolution, 60.0);
+            Flight("a", Jeb, 100.0, 900.0, KerbalEndState.Recovered);
+            Flight("b", Jeb, 300.0, 800.0, KerbalEndState.Recovered);
+        });
+
+        [Theory]
+        [InlineData(GameActionType.ContractComplete)]
+        [InlineData(GameActionType.ContractFail)]
+        [InlineData(GameActionType.ContractCancel)]
+        public void TheDeadlineOfAContractResolvedLongBefore_IsPassed_AndLeavesTheSameCareer(GameActionType resolution)
+        {
+            // The rewatch of 2026-12-19 (todo REWATCH-ATMO-ENTRY-RECALC): the clock reached two
+            // crew rows at the atmosphere entry, and the deadline of a contract completed years
+            // before lay in the stretch since the last recalculation.
+            FlightClockRun run = SameCareer(() => CareerWithAContract(resolution),
+                70, 100, 200, 260, 300, 400, 800, 900, 1000);
+            Assert.Equal(new[] { 100.0, 300.0 }, run.Passed);
+            Assert.Empty(run.Recalculated);
+        }
+
+        [Fact]
+        public void TheDeadlineOfAnOpenContract_KeepsTheRecalculation()
+        {
+            FlightClockRun run = SameCareer(() => CareerWithAContract(null), 70, 100, 200, 260, 300, 400);
+            Assert.Equal(new[] { 100.0 }, run.Passed);
+            Assert.Equal(new[] { 300.0 }, run.Recalculated);
+            Assert.Equal(new[] { "flight-clock" }, run.Reasons);
+        }
+
+        [Fact]
+        public void APassedResolvedDeadline_IsLogged()
+        {
+            CareerSaveFixture.Reset();
+            CareerWithAContract(GameActionType.ContractComplete);
+            var run = new FlightClockRun();
+            run.LoadAt(70.0);
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            run.Frame(100.0);
+            run.Frame(300.0);
+            Assert.Contains(lines, l => l.Contains("[LedgerOrchestrator]")
+                && l.Contains("Flight clock crossing: window=(100, 300] passed, crew assignments only")
+                && l.Contains("deadlines of contracts resolved before the stretch read as nothing due: 1"));
+        }
+
+        // ---- the same walks inside a Mission Rewatch visit, with their Verbose lines off ----
+
+        private static List<string> FlyRewatch(bool inVisit, Action career, double[] clocks, List<string> lines)
+        {
+            ParsekFlight.RewatchVisitForLedgerWalksOverrideForTesting = () => inVisit;
+            CareerSaveFixture.Reset();
+            career();
+            var run = new FlightClockRun { ThroughFlightWrapper = true };
+            run.LoadAt(clocks[0]);
+            if (lines != null)
+            {
+                ParsekLog.TestSinkForTesting = line => lines.Add(line);
+                ParsekLog.VerboseOverrideForTesting = true;
+            }
+            var digests = new List<string>();
+            for (int i = 1; i < clocks.Length; i++)
+            {
+                run.Frame(clocks[i]);
+                // The warp exit's walk, through the flight scene's own wrapper.
+                ParsekFlight.RecalculateLedgerAfterWarpExit(clocks[i],
+                    ut => LedgerOrchestrator.RecalculateAndPatchForTimeJump(ut));
+                digests.Add(clocks[i] + " " + Digest(run.Career()));
+            }
+            ParsekLog.TestSinkForTesting = null;
+            return digests;
+        }
+
+        [Fact]
+        public void InARewatchVisit_TheFlightClockWalks_LeaveTheSameCareer_WithTheirVerboseLinesOff()
+        {
+            Action career = () => Career(() =>
+            {
+                Funds(150.0, 500f);
+                Flight("a", Jeb, 100.0, 300.0, KerbalEndState.Recovered);
+                Funds(250.0, 300f);
+                Flight("b", Bill, 350.0, 600.0, KerbalEndState.Recovered);
+            });
+            double[] clocks = { 50, 100, 160, 260, 300, 350, 700 };
+            var normalLines = new List<string>();
+            var quietLines = new List<string>();
+            List<string> normal = FlyRewatch(false, career, clocks, normalLines);
+            List<string> quiet = FlyRewatch(true, career, clocks, quietLines);
+            Assert.Equal(normal, quiet);
+
+            Assert.Contains(normalLines, l => l.Contains("[VERBOSE][Funds]"));
+            Assert.DoesNotContain(quietLines, l => l.Contains("[VERBOSE][Funds]"));
+            // The headline Info lines and one summary per walk still write.
+            Assert.Contains(quietLines, l => l.Contains("[INFO][LedgerOrchestrator] Flight clock reached a committed ledger row"));
+            Assert.Contains(quietLines, l => l.Contains("[INFO][LedgerOrchestrator] Warp exit ledger recalculation complete"));
+            // Each quiet walk is bounded by an Info start and end line (the ledger audit's
+            // walk boundaries, since its Verbose boundaries are off), in that order.
+            foreach (string reason in new[] { "flight-clock", "time-jump", "flight-reservation-release" })
+            {
+                int first = quietLines.FindIndex(l => l.Contains(
+                    "[INFO][LedgerOrchestrator] Mission Rewatch visit: ledger walk starts reason=" + reason + " "));
+                Assert.True(first >= 0, reason);
+                int end = quietLines.FindIndex(first, l => l.Contains(
+                    "[INFO][LedgerOrchestrator] Mission Rewatch visit: ledger walk ended reason=" + reason + " in "));
+                Assert.True(end > first, reason);
+                Assert.DoesNotContain(quietLines.GetRange(first + 1, end - first - 1),
+                    l => l.Contains("Mission Rewatch visit: ledger walk starts"));
+            }
+            int releaseDue = quietLines.FindIndex(l => l.Contains("Kerbal reservation release due:"));
+            Assert.True(releaseDue >= 0 && quietLines[releaseDue + 1].Contains(
+                "ledger walk starts reason=flight-reservation-release"));
+            Assert.DoesNotContain(normalLines, l => l.Contains("Mission Rewatch visit:"));
+            Assert.True(quietLines.Count * 2 < normalLines.Count,
+                "quiet=" + quietLines.Count + " normal=" + normalLines.Count);
+        }
+
+        [Fact]
+        public void TheQuietScope_DropsVerboseOnly_AndNests()
+        {
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            using (ParsekLog.VerboseQuietScope())
+            {
+                ParsekLog.EnterVerboseQuiet();
+                ParsekLog.Verbose("T", "inner verbose");
+                ParsekLog.ExitVerboseQuiet();
+                ParsekLog.Verbose("T", "outer verbose");
+                ParsekLog.VerboseRateLimited("T", "key", "rate limited verbose");
+                ParsekLog.Info("T", "info");
+                ParsekLog.Warn("T", "warn");
+            }
+            ParsekLog.Verbose("T", "after");
+            Assert.Equal(new[] { "[Parsek][INFO][T] info", "[Parsek][WARN][T] warn", "[Parsek][VERBOSE][T] after" }, lines);
         }
 
         [Fact]

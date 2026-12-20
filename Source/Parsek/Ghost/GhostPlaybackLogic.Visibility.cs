@@ -320,6 +320,7 @@ namespace Parsek
             state.evaJetpackDeployed = false;
             state.evaJetpackThrusting = false;
             state.evaRagdoll = false;
+            state.evaJetpackPuffBurstWalkUT = double.NaN;
 
             if (state.colorChangerInfos != null)
             {

@@ -84,7 +84,7 @@ namespace Parsek.Tests
             List<PartEvent> all = recorded.Concat(Close(recorded, CutUT)).ToList();
             var state = new GhostPlaybackState();
             foreach (PartEvent evt in FlightRecorder.StableSortPartEventsByUT(all))
-                GhostPlaybackLogic.TryUpdateEvaFlags(state, evt.eventType);
+                GhostPlaybackLogic.TryUpdateEvaFlags(state, evt.eventType, out _);
             Assert.False(GhostPlaybackLogic.ShouldEmitEvaJetpackPlume(
                 state.evaJetpackDeployed, state.evaJetpackThrusting, state.evaRagdoll));
         }

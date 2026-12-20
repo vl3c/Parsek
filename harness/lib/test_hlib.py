@@ -4328,7 +4328,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # skipped=0`) after a first flight that red 3/5 on one product defect and one
         # fixture bug; the pin is whole and the id has left INTERIM_PIN_IDS.
         # 2026-11-07: a sixth cell (wheel damage mesh swap), unflown while PC flights are paused.
-        "H37-part-event-fidelity":   ("PartEventFidelity", 6, "FLIGHT"),
+        # 2026-12-20: a seventh (the jetpack puff burst on a same-frame start and stop), unflown.
+        "H37-part-event-fidelity":   ("PartEventFidelity", 7, "FLIGHT"),
         # PHASE-4 WAVE 1 (2026-08-29), thirteen lanes from the roster audit. They are
         # NOT a homogeneous block and the table should not be read as one: four boot
         # outside FLIGHT (two TRACKSTATION, two SPACECENTER), four inject the corpus,
@@ -5188,6 +5189,11 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # GFR-1-ghost-fire-reach-frame-time ENTERED on 2026-12-16 (todo REENTRY-FIRE-300M-REACH: the
     # new GhostFireReach category, `total=1` literal with the split regexed) and LEFT on
     # 2026-12-17 (`_1943`, 1 / 0), pinned whole.
+    # CKP-1-checkpoint-framed-orbit-placement ENTERED on 2026-12-19 (todo
+    # COAST-CHECKPOINT-SINGLE-FRAME-HOLD, PR #3337: the new CheckpointPlacement category,
+    # `total=6` literal with the split regexed, 6 / 0 predicted on gloops-airshow). Not an
+    # H-series id; CommittedBatchTallySourceSyncTests gates its `total=`. LEFT on
+    # 2026-12-19 (`_2324`, 6 / 0), pinned whole.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "RW-28-cheat-rows-kept-on-rewind",

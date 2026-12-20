@@ -115,7 +115,56 @@ namespace Parsek
         internal static Func<bool> VerboseProvider;
 
         public static bool IsVerboseEnabled =>
-            VerboseOverrideForTesting ?? (VerboseProvider?.Invoke() ?? true);
+            quietVerboseDepth <= 0
+            && (VerboseOverrideForTesting ?? (VerboseProvider?.Invoke() ?? true));
+
+        // Open VerboseQuietScopes on this thread: Verbose lines are dropped, Info, Warn and
+        // Error lines still write.
+        [ThreadStatic]
+        private static int quietVerboseDepth;
+
+        /// <summary>
+        /// Drops every Verbose line (the keyed helpers included, which then touch no per-key
+        /// state, as with verbose off) until disposed; Info, Warn and Error still write. For
+        /// a walk whose per-row lines no reader needs (a ledger walk inside a Mission Rewatch
+        /// visit, whose career the return throws away): the caller logs its own summary.
+        /// </summary>
+        internal static IDisposable VerboseQuietScope()
+        {
+            return new QuietVerboseScopeHandle();
+        }
+
+        /// <summary>The scope's allocation-free form for a per-frame caller: every
+        /// <see cref="EnterVerboseQuiet"/> is paired with one <see cref="ExitVerboseQuiet"/>
+        /// in a finally block.</summary>
+        internal static void EnterVerboseQuiet()
+        {
+            quietVerboseDepth++;
+        }
+
+        internal static void ExitVerboseQuiet()
+        {
+            if (quietVerboseDepth > 0)
+                quietVerboseDepth--;
+        }
+
+        private sealed class QuietVerboseScopeHandle : IDisposable
+        {
+            private bool disposed;
+
+            internal QuietVerboseScopeHandle()
+            {
+                EnterVerboseQuiet();
+            }
+
+            public void Dispose()
+            {
+                if (disposed)
+                    return;
+                disposed = true;
+                ExitVerboseQuiet();
+            }
+        }
 
         /// <summary>
         /// True when a <see cref="Verbose"/> line would be written now: verbose is on and no
@@ -148,6 +197,7 @@ namespace Parsek
         internal static void ResetTestOverrides()
         {
             SuppressLogging = false;
+            quietVerboseDepth = 0;
             t_captureLines = null;
             ClockOverrideForTesting = null;
             TestSinkForTesting = null;

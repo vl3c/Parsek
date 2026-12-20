@@ -674,7 +674,19 @@ namespace Parsek
         ///
         /// Deliberately small and short-lived. A jetpack is a few newtons of cold gas, so a plume
         /// scaled like an engine's would read as a rocket strapped to a spacesuit. What has to be
-        /// legible at playback speed is simply "he is under power", which a brief puff carries.
+        /// legible at playback speed is simply "he is under power", which a brief puff carries,
+        /// and it has to stay legible at the distance a watched kerbal is seen from (about 13 m).
+        /// The particle size, lifetime and rate follow stock's own jet emitters (lane H37's
+        /// <c>S4 stock kerbal FX</c> lines: 0.08 to 0.1 m, 0.2 s, 150/s each), and every thrust
+        /// start also emits a burst at once (<see cref="EvaJetpackPuffBurstCount"/>, todo
+        /// GHOST-EVA-JETPACK-PUFFS-INVISIBLE).
+        ///
+        /// Stock draws a jetpack differently: <c>KerbalEVA.updateJetpackEffects</c> latches twelve
+        /// FXGroups on the kerbal part (X, Y, Z, pitch, yaw, roll, each sign) from the commanded
+        /// linear and rotation vectors (latch at 0.02 linear, 0.01 rotation), with visual power
+        /// 0.2 to 0.9 (<c>linFXMinPower</c> / <c>linFXMaxPower</c>), which <c>FXGroup.SetPowerLatch</c>
+        /// multiplies into each emitter's prefab start size and lifetime. One backward cone stands
+        /// in for all twelve (part parity table, row 11).
         ///
         /// Returns null when the additive particle shader is unavailable — the same condition that
         /// makes launch dust and reentry FX unbuildable, and the caller then never re-tries.
@@ -706,15 +718,16 @@ namespace Parsek
             main.playOnAwake = false;
             main.prewarm = false;
             main.loop = true;
-            main.startLifetime = 0.35f;
+            main.startLifetime = EvaJetpackPlumeLifetime;
             main.startSpeed = 3.5f;
-            main.startSize = 0.18f;
-            main.maxParticles = 60;
+            main.startSize = new ParticleSystem.MinMaxCurve(
+                EvaJetpackPlumeStartSizeMin, EvaJetpackPlumeStartSizeMax);
+            main.maxParticles = EvaJetpackPlumeMaxParticles;
             // LOCAL space, unlike launch dust's world space: the puff belongs to a kerbal who is
             // himself moving, and world-space particles would leave a trail hanging in the air
             // behind him rather than a jet leaving the pack.
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
-            main.startColor = new Color(0.85f, 0.88f, 0.95f, 0.45f);
+            main.startColor = new Color(0.85f, 0.88f, 0.95f, EvaJetpackPlumeStartAlpha);
 
             // A narrow cone pointing BACKWARD along the ghost's local -Z.
             var shape = ps.shape;
@@ -744,7 +757,8 @@ namespace Parsek
                 },
                 new GradientAlphaKey[]
                 {
-                    new GradientAlphaKey(0.55f, 0f),
+                    // Full at birth, so the start alpha is EvaJetpackPlumeStartAlpha itself.
+                    new GradientAlphaKey(1f, 0f),
                     new GradientAlphaKey(0f, 1f)
                 });
             colorOverLifetime.color = gradient;
@@ -761,7 +775,10 @@ namespace Parsek
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             ps.Clear(true);
 
-            ParsekLog.Verbose("GhostVisual", $"EVA jetpack plume built for '{vesselName}'");
+            ParsekLog.Verbose("GhostVisual", $"EVA jetpack plume built for '{vesselName}' " +
+                $"(rate={EvaJetpackPlumeEmissionRate} burst={EvaJetpackPuffBurstCount} " +
+                $"size={EvaJetpackPlumeStartSizeMin}..{EvaJetpackPlumeStartSizeMax} lifetime={EvaJetpackPlumeLifetime} " +
+                $"alpha={EvaJetpackPlumeStartAlpha} max={EvaJetpackPlumeMaxParticles})");
             return new EvaJetpackPlumeInfo
             {
                 plumeObject = plumeObj,

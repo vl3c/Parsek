@@ -825,6 +825,20 @@ the save. Every other file is copied verbatim. Built and drift-gated by
 after a re-forge of `eva-construct-pad`. Host of `SEAT-2-seat-occupant-survives-spawn` and
 `SEAT-3-foreign-seat-claim-rewind` (both authored 2026-10-24, never flown).
 
+## eva2-lko-contract-done (GAME Mode = SANDBOX, 2 VESSELS + 1 asteroid + pad debris, 0 recordings, derived from eva2-lko-crewed)
+
+`eva2-lko-crewed` with its `Title` restamped and ONE new sidecar,
+`Parsek/GameState/ledger.pgld`: contract `54865488-96c1-4414-b81b-3e421d4d4a93` accepted
+at UT 100 (`type = 5`, `deadlineAbsUT = 800`, advance 0, no penalty) and completed on time
+at UT 200 (`type = 6`, every reward 0), both below the save clock 421.19 (Reconcile prunes a
+contract row past it) and neither tagged with a recording. Built by
+`harness/tools/build_eva2_lko_contract_done.py`, byte-gated by
+`harness/lib/test_eva2_lko_contract_done.py`. Used by `L15-resolved-contract-deadline-passes`,
+which flies FW-22's record / commit / rewind prefix on it: the deadline 800 sits inside the
+crossing window FW-22 measured after its Rewind-to-Launch reload, `(408.91, 1147.52]`, so the
+flight clock passes the deadline of a contract the ledger resolved before the stretch
+(todo REWATCH-ATMO-ENTRY-RECALC). Sandbox: no pool and no stock contract moves.
+
 ## miner-rover-landed (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from fresh-sandbox)
 
 `fresh-sandbox`'s save plus V's real `Mining Rover RC` (the VESSEL node from his dev save `isru`,
@@ -1848,3 +1862,24 @@ in-flight copy. Craft come from the shared library (`../shared-ships.toml`). It 
 carries the retained `Parsek/Recordings/_versions` bodies of the tail `192d9252` (`.prec`
 and `_vessel.craft`) that the save names; the harvest keeps exactly the versions the save
 names. Payload pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
+
+## eve3-landing-stock / duna3-landing-stock (GAME Mode = SANDBOX, 0 VESSELS, 1 committed tree each)
+
+PROVENANCE: stock copies of the operator's own "Eve 3 - PL" (9 recordings, tree
+`2361705ae77d4a9a9bdc45d6578b97b5`) and "Duna 3 - PL" (10 recordings, tree
+`3b58b100326e4084bae00c66f682a19e`) landing missions, flown by hand in his modded career,
+for the W1 landings plan (step F1). Built by `harness/tools/build_stock_landing_copy.py`
+over the `fresh-sandbox` template from the local fixtures `eve3-pl` / `duna3-pl` (staged
+read-only with `stage_local_fixture.py --no-quicksaves` from a collected copy of that
+save, never from the install). Each holds only `persistent.sfs` (the template plus one
+ParsekScenario tree, its MISSION row and folders) and that tree's `Parsek/Recordings`
+sidecars with their `.prec.txt` readable mirrors; the template's `persistent.loadmeta` and `AddOns/DistantObject/Settings.cfg`
+come along unchanged. The builder dropped the other trees, the ledger, the rewind point and
+every non-stock part and vessel module. Two ReStock+ parts were mapped to stock with
+`--map-part`: `restock-fuel-tank-0625-3 = miniFuelTank` (a 0.625 m LF/O tank, 16.2 / 19.8
+units, to the Oscar-B) and `restock-reactionwheel-radial-1 = sasModule` (a small radial
+reaction wheel, 2.5 kN m, to the small inline wheel; stock has no radial one). No crew,
+value or string mapping was needed: the crew are template roster kerbals. Rebuild with
+`build_stock_landing_copy.py --from <leaf> --mission "<name>" --as <fixture>` with the same
+two `--map-part` entries; `--as <fixture> --check` re-verifies a committed copy. Payload
+pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.

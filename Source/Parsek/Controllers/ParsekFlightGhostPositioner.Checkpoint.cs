@@ -8,6 +8,230 @@ namespace Parsek
     // OrbitalCheckpoint section placement.
     internal sealed partial class ParsekFlightGhostPositioner
     {
+        /// <summary>
+        /// Which recorded surface places a ghost inside an OrbitalCheckpoint section.
+        /// </summary>
+        internal enum CheckpointPlacementSurface
+        {
+            /// <summary>The section's recorded orbit segment (the conic) at the playback UT.</summary>
+            Orbit,
+            /// <summary>The section's frames, only when no orbit segment covers the playback UT.</summary>
+            Frames,
+        }
+
+        /// <summary>
+        /// A playback UT this close outside the first or last checkpoint frame still counts as
+        /// covered by the frames (log classification only).
+        /// </summary>
+        internal const double CheckpointFrameCoverageEpsilonSeconds = 1e-6;
+
+        /// <summary>
+        /// How the section's frames relate to <paramref name="playbackUT"/>: <c>none</c> (no
+        /// frames), <c>single</c> (one frame: nothing to interpolate), <c>before-first</c>,
+        /// <c>after-last</c>, or <c>cover</c> (two or more frames bracket the UT). Pure.
+        /// </summary>
+        internal static string ClassifyCheckpointFrameCoverage(List<TrajectoryPoint> frames, double playbackUT)
+        {
+            if (frames == null || frames.Count == 0)
+                return "none";
+            if (frames.Count == 1)
+                return "single";
+            if (playbackUT < frames[0].ut - CheckpointFrameCoverageEpsilonSeconds)
+                return "before-first";
+            if (playbackUT > frames[frames.Count - 1].ut + CheckpointFrameCoverageEpsilonSeconds)
+                return "after-last";
+            return "cover";
+        }
+
+        /// <summary>
+        /// The placement surface of an OrbitalCheckpoint section at <paramref name="playbackUT"/>:
+        /// the recorded orbit segment whenever one covers the UT, the frames otherwise. The frames
+        /// are never the placement surface while a segment covers the UT: a section often holds
+        /// only its closing sample (one frame at the section's END), and the densified frames of
+        /// recordings made so far carry a longitude lowered with the body's rotation at the
+        /// recorder's stop, not at the sample's UT (todo COAST-CHECKPOINT-FRAME-ROTATION), so
+        /// either would put the ghost off its coast. <paramref name="reason"/> names the choice
+        /// and the frames' coverage for the log. Pure.
+        /// </summary>
+        internal static CheckpointPlacementSurface DecideCheckpointPlacementSurface(
+            bool hasCoveringSegment,
+            List<TrajectoryPoint> frames,
+            double playbackUT,
+            out string reason)
+        {
+            string coverage = ClassifyCheckpointFrameCoverage(frames, playbackUT);
+            if (hasCoveringSegment)
+            {
+                reason = "segment-covers frames=" + coverage;
+                return CheckpointPlacementSurface.Orbit;
+            }
+
+            reason = "no-covering-segment frames=" + coverage;
+            return CheckpointPlacementSurface.Frames;
+        }
+
+        /// <summary>
+        /// The planet turn (seconds of spin, the
+        /// <see cref="TrajectoryMath.FrameTransform.ShiftLongitudeDegrees"/> argument) a checkpoint
+        /// section drawn from its orbit takes, so it sits where its correct body-fixed frames would:
+        /// in a loop a frame is drawn turned with the planet by the replay offset, less the
+        /// turn-back an orbit-only body takes (<see cref="LoopTurnBack.TurnBackOnlyFor"/>). 0 outside
+        /// a loop and on an orbit-only body; minus the replay offset on a surface-coupled body. Pure.
+        /// </summary>
+        internal static double ResolveCheckpointOrbitTurnSeconds(LoopTurnBack turnBack, string bodyName)
+        {
+            if (!turnBack.IsActive)
+                return 0.0;
+            return turnBack.TurnBackOnlyFor(bodyName) - turnBack.ReplayOffsetSeconds;
+        }
+
+        /// <summary>
+        /// One OrbitalCheckpoint conic point at a playback UT, as both the ghost draw
+        /// (<see cref="TryInterpolateAndPositionCheckpointSection"/>) and the world-position
+        /// read (<see cref="TryResolvePlaybackWorldPosition"/>) place it: the conic at the UT,
+        /// turned with the planet in a loop, clamped to the surface, with the anchor epsilon.
+        /// </summary>
+        internal struct CheckpointOrbitPoint
+        {
+            public OrbitSegment Segment;
+            public int CheckpointIdx;
+            public long CacheKey;
+            public Orbit Orbit;
+            public CelestialBody Body;
+            public Vector3d RawOrbitPos;
+            /// <summary>The conic's own (unturned) Zup orbital velocity.</summary>
+            public Vector3d Velocity;
+            /// <summary>The loop planet turn applied (0: none); re-resolved by the draw.</summary>
+            public double TurnSeconds;
+            public double Lat;
+            public double Lon;
+            public double Alt;
+            public bool TerrainClamped;
+            /// <summary>The turned, clamped point without the anchor epsilon.</summary>
+            public Vector3d PointPos;
+            /// <summary><see cref="PointPos"/> plus the anchor epsilon: where the ghost goes.</summary>
+            public Vector3d PlacedPos;
+            public bool HasAnchorEps;
+            public Vector3d AnchorEps;
+            public string AnchorCorrectionReason;
+        }
+
+        /// <summary>
+        /// The one placement decision for an OrbitalCheckpoint section that holds frames, shared
+        /// by the ghost draw and the world-position read so the two cannot drift: when
+        /// <see cref="DecideCheckpointPlacementSurface"/> picks the orbit, the conic point
+        /// (<see cref="TryComputeCheckpointOrbitPoint"/>); false otherwise, and the caller falls
+        /// back to the section's frames.
+        /// </summary>
+        bool TryResolveCheckpointSectionOrbitPoint(
+            int recordingIndex,
+            int sectionIdx,
+            TrackSection section,
+            double playbackUT,
+            LoopTurnBack turnBack,
+            string recordingId,
+            out CheckpointPlacementSurface surface,
+            out string reason,
+            out CheckpointOrbitPoint point)
+        {
+            point = default(CheckpointOrbitPoint);
+            bool hasCoveringSegment = TryFindCheckpointOrbitSegment(section, playbackUT, out _, out _);
+            surface = DecideCheckpointPlacementSurface(hasCoveringSegment, section.frames, playbackUT, out reason);
+            if (surface != CheckpointPlacementSurface.Orbit)
+                return false;
+            return TryComputeCheckpointOrbitPoint(
+                recordingIndex, sectionIdx, section, playbackUT, turnBack, recordingId, out point);
+        }
+
+        bool TryComputeCheckpointOrbitPoint(
+            int recordingIndex,
+            int sectionIdx,
+            TrackSection section,
+            double playbackUT,
+            LoopTurnBack turnBack,
+            string recordingId,
+            out CheckpointOrbitPoint point)
+        {
+            point = default(CheckpointOrbitPoint);
+            if (!TryFindCheckpointOrbitSegment(section, playbackUT, out OrbitSegment segment, out int checkpointIdx))
+                return false;
+
+            long cacheKey = BuildCheckpointOrbitCacheKey(recordingIndex, sectionIdx, checkpointIdx);
+            if (!TryGetOrbitForSegment(segment, cacheKey, out Orbit orbit, out CelestialBody orbitBody))
+                return false;
+
+            Vector3d rawOrbitPos;
+            Vector3d velocity;
+            try
+            {
+                rawOrbitPos = orbit.getPositionAtUT(playbackUT);
+                velocity = orbit.getOrbitalVelocityAtUT(playbackUT);
+            }
+            catch (Exception ex)
+            {
+                host.Log($"Checkpoint orbit propagation failed: body={segment.bodyName}, " +
+                    $"sma={segment.semiMajorAxis:F0}, error={ex.GetType().Name}");
+                return false;
+            }
+            if (!ParsekFlight.IsFiniteVector3d(rawOrbitPos))
+                return false;
+            if (!ParsekFlight.IsFiniteVector3d(velocity))
+                velocity = Vector3d.zero;
+
+            // A loop draws a body-fixed frame turned with the planet by the replay offset (less
+            // the turn-back of an orbit-only body); the conic takes the same turn so a looped
+            // coast keeps its place over the ground.
+            double turnSeconds = ResolveCheckpointOrbitTurnSeconds(turnBack, orbitBody.bodyName);
+            GhostPlaybackLogic.TailPlanetTurn planetTurn = default(GhostPlaybackLogic.TailPlanetTurn);
+            if (turnSeconds != 0.0
+                && GhostPlaybackLogic.TryResolveTailPlanetTurn(orbitBody, turnSeconds, out planetTurn))
+                LogLoopTurnBack(orbitBody, turnSeconds);
+            Vector3d orbitPos = planetTurn.Apply(orbitBody.position, rawOrbitPos);
+
+            double pointLat = orbitBody.GetLatitude(orbitPos);
+            double pointLon = orbitBody.GetLongitude(orbitPos);
+            double pointAlt = orbitBody.GetAltitude(orbitPos);
+            if (!ParsekFlight.IsFinite(pointLat) || !ParsekFlight.IsFinite(pointLon) || !ParsekFlight.IsFinite(pointAlt))
+                return false;
+            bool terrainClamped = pointAlt < 0.0;
+            if (terrainClamped)
+                pointAlt = 0.0;
+            Vector3d pointPos = orbitBody.GetWorldSurfacePosition(pointLat, pointLon, pointAlt);
+            if (!ParsekFlight.IsFiniteVector3d(pointPos))
+                return false;
+
+            // Section 7.7 BubbleEntry/Exit (and any other section 7.x candidate landing on a
+            // Checkpoint section): the rigid translation epsilon goes on top of the conic
+            // position. It is measured against this section's Kepler point
+            // (AnchorPropagator.TryResolveBoundaryInstantEpsilon), so it adds to the orbit
+            // placement exactly (additive in world space, HR-15 frozen-once).
+            bool hasAnchorEps = ParsekFlight.allowRenderAnchorCorrectionInterval(
+                recordingId, sectionIdx, playbackUT, false,
+                out Vector3d anchorEps, out string anchorCorrectionReason);
+
+            point = new CheckpointOrbitPoint
+            {
+                Segment = segment,
+                CheckpointIdx = checkpointIdx,
+                CacheKey = cacheKey,
+                Orbit = orbit,
+                Body = orbitBody,
+                RawOrbitPos = rawOrbitPos,
+                Velocity = velocity,
+                TurnSeconds = planetTurn.Active ? turnSeconds : 0.0,
+                Lat = pointLat,
+                Lon = pointLon,
+                Alt = pointAlt,
+                TerrainClamped = terrainClamped,
+                PointPos = pointPos,
+                PlacedPos = hasAnchorEps ? pointPos + anchorEps : pointPos,
+                HasAnchorEps = hasAnchorEps,
+                AnchorEps = hasAnchorEps ? anchorEps : Vector3d.zero,
+                AnchorCorrectionReason = anchorCorrectionReason,
+            };
+            return true;
+        }
+
         bool TryInterpolateAndPositionCheckpointSection(
             int recordingIndex,
             IPlaybackTrajectory traj,
@@ -21,33 +245,62 @@ namespace Parsek
             if (!TryGetCheckpointTrackSection(traj, playbackUT, out int sectionIdx, out TrackSection section))
                 return false;
 
-            if (!TryInterpolateAndPositionCheckpointSectionWithOrbitRotation(
-                    recordingIndex,
-                    sectionIdx,
-                    section,
-                    ghost,
-                    ref playbackIdx,
-                    playbackUT,
-                    allowActivation,
-                    recordingId: traj?.RecordingId,
-                    out interpResult,
-                    traj: traj))
+            bool hasCheckpointFrames = section.frames != null && section.frames.Count > 0;
+            CheckpointPlacementSurface surface;
+            string reason;
+            bool placedFromOrbit;
+            if (!hasCheckpointFrames)
             {
-                // Phase 1: pass section context. Checkpoint sections are
-                // OrbitalCheckpoint reference frame, which ShouldFitSection
-                // filters out — the spline gate will naturally fall through
-                // to legacy lerp here. Threaded so a future spline-on-
-                // checkpoint extension wouldn't need to revisit the call site.
-                InterpolateAndPosition(
-                    ghost,
-                    section.frames,
-                    ref playbackIdx,
-                    playbackUT,
-                    allowActivation,
-                    out interpResult,
-                    recordingId: traj?.RecordingId,
-                    sectionIndex: sectionIdx);
+                bool hasCoveringSegment = TryFindCheckpointOrbitSegment(section, playbackUT, out _, out _);
+                surface = DecideCheckpointPlacementSurface(
+                    hasCoveringSegment, section.frames, playbackUT, out reason);
+                placedFromOrbit = surface == CheckpointPlacementSurface.Orbit
+                    && TryPositionFramelessCheckpointSectionFromOrbit(
+                        recordingIndex, sectionIdx, section, ghost, playbackUT, allowActivation,
+                        traj?.RecordingId, out interpResult, traj);
             }
+            else
+            {
+                placedFromOrbit = TryResolveCheckpointSectionOrbitPoint(
+                        recordingIndex, sectionIdx, section, playbackUT, activeLoopTurnBack,
+                        traj?.RecordingId, out surface, out reason, out CheckpointOrbitPoint orbitPoint)
+                    && PlaceGhostAtCheckpointOrbitPoint(
+                        recordingIndex, sectionIdx, ghost, playbackUT, allowActivation,
+                        traj?.RecordingId, traj, orbitPoint, out interpResult);
+            }
+
+            if (ParsekLog.WritesVerbose)
+            {
+                string recId = string.IsNullOrEmpty(traj?.RecordingId) ? "(null)" : traj.RecordingId;
+                string placedWith = placedFromOrbit ? "Orbit" : "Frames";
+                string orbitMiss = surface == CheckpointPlacementSurface.Orbit && !placedFromOrbit
+                    ? " orbit-unplaceable"
+                    : "";
+                ParsekLog.VerboseRateLimited(
+                    "Playback",
+                    $"checkpoint-placement-{recId}-{sectionIdx}-{placedWith}",
+                    CultureInfo.InvariantCulture,
+                    $"OrbitalCheckpoint placement: rec={recId} section[{sectionIdx}] sectionUT={section.startUT:F1}-{section.endUT:F1} currentUT={playbackUT:F1} surface={placedWith} decided={surface} reason={reason}{orbitMiss} frames={section.frames?.Count ?? 0}",
+                    5.0);
+            }
+
+            if (placedFromOrbit)
+                return true;
+
+            // Phase 1: pass section context. Checkpoint sections are
+            // OrbitalCheckpoint reference frame, which ShouldFitSection
+            // filters out - the spline gate will naturally fall through
+            // to legacy lerp here. Threaded so a future spline-on-
+            // checkpoint extension wouldn't need to revisit the call site.
+            InterpolateAndPosition(
+                ghost,
+                section.frames,
+                ref playbackIdx,
+                playbackUT,
+                allowActivation,
+                out interpResult,
+                recordingId: traj?.RecordingId,
+                sectionIndex: sectionIdx);
 
             int logIndex = playbackIdx;
             if (TryResolvePointWorldPosition(section.frames, ref logIndex, playbackUT, out Vector3d worldPos))
@@ -56,12 +309,11 @@ namespace Parsek
             return true;
         }
 
-        bool TryInterpolateAndPositionCheckpointSectionWithOrbitRotation(
+        bool TryPositionFramelessCheckpointSectionFromOrbit(
             int recordingIndex,
             int sectionIdx,
             TrackSection section,
             GameObject ghost,
-            ref int playbackIdx,
             double playbackUT,
             bool allowActivation,
             string recordingId,
@@ -76,124 +328,86 @@ namespace Parsek
             if (!TryGetOrbitForSegment(segment, cacheKey, out Orbit orbit, out CelestialBody orbitBody))
                 return false;
 
-            bool hasCheckpointFrames = section.frames != null && section.frames.Count > 0;
-            if (!hasCheckpointFrames)
-            {
-                if (allowActivation && !ghost.activeSelf)
-                    ghost.SetActive(true);
-
-                PositionGhostFromOrbit(ghost, segment, playbackUT, cacheKey, recordingId,
-                    attitudeTraj: traj);
-
-                Vector3d orbitWorldPos = orbit.getPositionAtUT(playbackUT);
-                Vector3d orbitVelocity = orbit.getOrbitalVelocityAtUT(playbackUT);
-                double orbitAltitude = orbitBody.GetAltitude(orbitWorldPos);
-                interpResult = new InterpolationResult(
-                    (Vector3)orbitVelocity,
-                    segment.bodyName,
-                    orbitAltitude).WithSurfaceVelocity(
-                        GhostSurfaceVelocity.FromOrbitVelocity(
-                            orbitVelocity, orbitBody.getRFrmVel(orbitWorldPos)),
-                        GhostSurfaceVelocitySource.Orbit);
-
-                string recId = string.IsNullOrEmpty(recordingId) ? "(null)" : recordingId;
-                ParsekLog.VerboseRateLimited(
-                    "Playback",
-                    $"orbital-checkpoint-orbit-only-{recId}-{sectionIdx}-{checkpointIdx}",
-                    CultureInfo.InvariantCulture,
-                    $"OrbitalCheckpoint orbit-only playback: rec={recId} currentUT={playbackUT:F1} " +
-                    $"section[{sectionIdx}] sectionUT={section.startUT:F1}-{section.endUT:F1} " +
-                    $"checkpointIdx={checkpointIdx} segmentUT={segment.startUT:F1}-{segment.endUT:F1} " +
-                    $"world={GhostRenderTrace.FormatVector3d(orbitWorldPos)} alt={orbitAltitude:F1}",
-                    5.0);
-                return true;
-            }
-
-            bool hasPointInterpolation = TryResolveCheckpointPointInterpolation(
-                section.frames,
-                ref playbackIdx,
-                playbackUT,
-                out TrajectoryPoint before,
-                out TrajectoryPoint after,
-                out float t);
-            if (!hasPointInterpolation)
-            {
-                if (section.frames == null || section.frames.Count == 0)
-                {
-                    ghost.SetActive(false);
-                    return true;
-                }
-
-                before = section.frames[0];
-                after = before;
-                t = 0f;
-            }
-
-            CelestialBody bodyBefore = FindBodyByNameOrNull(FlightGlobals.Bodies, before.bodyName);
-            CelestialBody bodyAfter = FindBodyByNameOrNull(FlightGlobals.Bodies, after.bodyName);
-            if (bodyBefore == null || bodyAfter == null)
-                return false;
-
             if (allowActivation && !ghost.activeSelf)
                 ghost.SetActive(true);
 
-            // Loop turn-back only (the phasing knob never shifted checkpoint frames): a frame on
-            // an orbit-only body is turned back by the replay offset so it sits on the conic the
-            // same section draws from its orbit. Identity outside a loop.
-            double shiftBefore = ResolveBodyFixedTurnBackOnlySeconds(bodyBefore);
-            double shiftAfter = ReferenceEquals(bodyAfter, bodyBefore)
-                ? shiftBefore
-                : ResolveBodyFixedTurnBackOnlySeconds(bodyAfter);
-            double lonBeforeShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                before.longitude, shiftBefore, bodyBefore);
-            double lonAfterShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                after.longitude, shiftAfter, bodyAfter);
-            Vector3d posBefore = bodyBefore.GetWorldSurfacePosition(
-                before.latitude, lonBeforeShifted, before.altitude);
-            Vector3d posAfter = bodyAfter.GetWorldSurfacePosition(
-                after.latitude, lonAfterShifted, after.altitude);
-            Vector3d interpolatedPos = Vector3d.Lerp(posBefore, posAfter, t);
-            if (double.IsNaN(interpolatedPos.x) || double.IsNaN(interpolatedPos.y) || double.IsNaN(interpolatedPos.z))
-                interpolatedPos = posBefore;
+            PositionGhostFromOrbit(ghost, segment, playbackUT, cacheKey, recordingId,
+                attitudeTraj: traj);
 
-            // §7.7 BubbleEntry/Exit (and any other §7.x candidate landing on
-            // a Checkpoint section): apply the rigid-translation ε on top of
-            // the Kepler-bracketed lerp before assigning the transform.
-            // Without this, the ε computed by AnchorPropagator and stored in
-            // RenderSessionState would be invisible — the spline / lerp paths
-            // already query allowAnchorCorrectionInterval, but the checkpoint
-            // path used to skip it because the original §7.5 OrbitalCheckpoint
-            // anchor lands on the ABSOLUTE neighbour rather than the
-            // Checkpoint section itself; §7.7 changed that, and so did the
-            // Phase 6 anchor-bound resolver work that produces ε at the
-            // Checkpoint side. Same lookup as the PointInterp path uses
-            // (Phase 2/3 ε, additive in world-space, HR-15 frozen-once).
-            bool hasAnchorEps = ParsekFlight.allowRenderAnchorCorrectionInterval(
-                recordingId, sectionIdx, playbackUT, false,
-                out Vector3d anchorEps, out string anchorCorrectionReason);
-            if (hasAnchorEps)
-                interpolatedPos += anchorEps;
+            Vector3d orbitWorldPos = orbit.getPositionAtUT(playbackUT);
+            Vector3d orbitVelocity = orbit.getOrbitalVelocityAtUT(playbackUT);
+            double orbitAltitude = orbitBody.GetAltitude(orbitWorldPos);
+            interpResult = new InterpolationResult(
+                (Vector3)orbitVelocity,
+                segment.bodyName,
+                orbitAltitude).WithSurfaceVelocity(
+                    GhostSurfaceVelocity.FromOrbitVelocity(
+                        orbitVelocity, orbitBody.getRFrmVel(orbitWorldPos)),
+                    GhostSurfaceVelocitySource.Orbit);
 
-            Vector3d velocity = orbit.getOrbitalVelocityAtUT(playbackUT);
+            string recId = string.IsNullOrEmpty(recordingId) ? "(null)" : recordingId;
+            ParsekLog.VerboseRateLimited(
+                "Playback",
+                $"orbital-checkpoint-orbit-only-{recId}-{sectionIdx}-{checkpointIdx}",
+                CultureInfo.InvariantCulture,
+                $"OrbitalCheckpoint orbit-only playback: rec={recId} currentUT={playbackUT:F1} " +
+                $"section[{sectionIdx}] sectionUT={section.startUT:F1}-{section.endUT:F1} " +
+                $"checkpointIdx={checkpointIdx} segmentUT={segment.startUT:F1}-{segment.endUT:F1} " +
+                $"world={GhostRenderTrace.FormatVector3d(orbitWorldPos)} alt={orbitAltitude:F1}",
+                5.0);
+            return true;
+        }
+
+        /// <summary>
+        /// Draws the ghost at a resolved checkpoint conic point. The attitude is decoded in the
+        /// conic's own (unturned) frame and turned with it, as <see cref="PositionGhostFromOrbit"/>
+        /// does; a turned pose is held in the body-fixed frame for the re-apply (the
+        /// CheckpointPoint re-apply re-decodes the unturned conic), an unturned one as a
+        /// CheckpointPoint entry that re-adds the anchor epsilon.
+        /// </summary>
+        bool PlaceGhostAtCheckpointOrbitPoint(
+            int recordingIndex,
+            int sectionIdx,
+            GameObject ghost,
+            double playbackUT,
+            bool allowActivation,
+            string recordingId,
+            IPlaybackTrajectory traj,
+            CheckpointOrbitPoint cp,
+            out InterpolationResult interpResult)
+        {
+            if (allowActivation && !ghost.activeSelf)
+                ghost.SetActive(true);
+
+            CelestialBody orbitBody = cp.Body;
+            OrbitSegment segment = cp.Segment;
+            // The same turn the point took (same body, same seconds, same frame).
+            GhostPlaybackLogic.TailPlanetTurn planetTurn = default(GhostPlaybackLogic.TailPlanetTurn);
+            if (cp.TurnSeconds != 0.0)
+                GhostPlaybackLogic.TryResolveTailPlanetTurn(orbitBody, cp.TurnSeconds, out planetTurn);
+
             bool hasOfr = TrajectoryMath.HasOrbitalFrameRotation(segment);
             bool spinning = TrajectoryMath.IsSpinning(segment);
             // A controllable ghost shows the aligned attitude (display copy, no spin).
             bool attitudeAligned = TryApplyAlignedAttitude(
                 ghost, segment, traj, playbackUT, ref hasOfr, ref spinning,
                 out OrbitSegment attitudeSegment, out GhostCoastPlacement coast);
-            var (ghostRot, _) = ParsekFlight.ComputeOrbitalRotation(
+            var (unturnedRot, _) = ParsekFlight.ComputeOrbitalRotation(
                 attitudeSegment,
-                orbit,
+                cp.Orbit,
                 playbackUT,
-                velocity,
-                interpolatedPos,
+                cp.Velocity,
+                planetTurn.Unapply(orbitBody.position, cp.PlacedPos),
                 orbitBody.position,
-                ghost.transform.rotation,
-                cacheKey,
+                planetTurn.Active
+                    ? TrajectoryMath.PureMultiply(TrajectoryMath.PureInverse(planetTurn.Rotation), ghost.transform.rotation)
+                    : ghost.transform.rotation,
+                cp.CacheKey,
                 hasOfr,
                 spinning);
+            Quaternion ghostRot = planetTurn.ApplyRotation(unturnedRot);
 
-            ghost.transform.position = interpolatedPos;
+            ghost.transform.position = cp.PlacedPos;
             ghost.transform.rotation = ghostRot;
             double traceCurrentUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : playbackUT;
             if (GhostRenderTrace.ShouldEmitPhase(recordingId, traceCurrentUT))
@@ -204,71 +418,77 @@ namespace Parsek
                     traceCurrentUT,
                     playbackUT,
                     "UpdatePath",
-                    "mode=CheckpointPoint sectionIndex=" + sectionIdx.ToString(CultureInfo.InvariantCulture)
-                    + " cacheKey=" + cacheKey.ToString(CultureInfo.InvariantCulture)
-                    + " beforeUT=" + before.ut.ToString("F3", CultureInfo.InvariantCulture)
-                    + " afterUT=" + after.ut.ToString("F3", CultureInfo.InvariantCulture)
-                    + " t=" + t.ToString("F4", CultureInfo.InvariantCulture)
-                    + " rawBefore=" + GhostRenderTrace.FormatVector3d(posBefore)
-                    + " rawAfter=" + GhostRenderTrace.FormatVector3d(posAfter)
-                    + " anchorCorrectionHit=" + (hasAnchorEps ? "true" : "false")
-                    + " anchorCorrectionReason=" + anchorCorrectionReason
-                    + " anchorEps=" + GhostRenderTrace.FormatVector3d(hasAnchorEps ? anchorEps : Vector3d.zero)
+                    "mode=CheckpointPoint source=Orbit sectionIndex=" + sectionIdx.ToString(CultureInfo.InvariantCulture)
+                    + " cacheKey=" + cp.CacheKey.ToString(CultureInfo.InvariantCulture)
+                    + " checkpointIdx=" + cp.CheckpointIdx.ToString(CultureInfo.InvariantCulture)
+                    + " segmentUT=[" + segment.startUT.ToString("F3", CultureInfo.InvariantCulture)
+                    + "," + segment.endUT.ToString("F3", CultureInfo.InvariantCulture) + "]"
+                    + " rawWorld=" + GhostRenderTrace.FormatVector3d(cp.RawOrbitPos)
+                    + " turnSeconds=" + cp.TurnSeconds.ToString("F3", CultureInfo.InvariantCulture)
+                    + " terrainClamp=" + (cp.TerrainClamped ? "true" : "false")
+                    + " anchorCorrectionHit=" + (cp.HasAnchorEps ? "true" : "false")
+                    + " anchorCorrectionReason=" + cp.AnchorCorrectionReason
+                    + " anchorEps=" + GhostRenderTrace.FormatVector3d(cp.AnchorEps)
                     + " final=" + GhostRenderTrace.FormatVector3d(ghost.transform.position)
                     + " rot=" + GhostRenderTrace.FormatQuaternion(ghost.transform.rotation));
             }
 
-            Quaternion pointRot = Quaternion.Slerp(before.rotation, after.rotation, t);
-            pointRot = TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
-                TrajectoryMath.SanitizeQuaternion(pointRot), shiftBefore, bodyBefore);
-            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            if (planetTurn.Active)
             {
-                ghost = ghost,
-                mode = ParsekFlight.GhostPosMode.CheckpointPoint,
-                recordingId = recordingId,
-                recordingIndex = recordingIndex,
-                hasRecordingIndex = true,
-                bodyBefore = bodyBefore,
-                bodyAfter = bodyAfter,
-                latBefore = before.latitude,
-                lonBefore = lonBeforeShifted,
-                altBefore = before.altitude,
-                latAfter = after.latitude,
-                lonAfter = lonAfterShifted,
-                altAfter = after.altitude,
-                t = t,
-                pointUT = playbackUT,
-                interpolatedRot = pointRot,
-                orbitCacheKey = cacheKey,
-                orbitUT = playbackUT,
-                orbitFrameRot = attitudeSegment.orbitalFrameRotation,
-                hasOrbitFrameRot = hasOfr,
-                orbitBody = orbitBody,
-                orbitAngularVelocity = attitudeSegment.angularVelocity,
-                isSpinning = spinning,
-                orbitSegmentStartUT = segment.startUT,
-                attitudeAligned = attitudeAligned,
-                coast = coast,
-                // §7.7 anchor lookup keys for LateUpdate re-application.
-                // Without these, the LateUpdate FloatingOrigin shift
-                // would replay the bare lerp position and the rendered
-                // ghost would drop the anchor correction every late frame.
-                anchorRecordingId = recordingId,
-                anchorSectionIndex = sectionIdx,
-            });
-
-            interpResult = new InterpolationResult(
-                (Vector3)velocity,
-                segment.bodyName,
-                TrajectoryMath.InterpolateAltitude(before.altitude, after.altitude, t));
-            if (hasPointInterpolation
-                && ReferenceEquals(bodyBefore, bodyAfter)
-                && GhostSurfaceVelocity.TryFromBracketPositions(
-                    posBefore, posAfter, after.ut - before.ut, out Vector3 checkpointSurfaceVelocity))
-            {
-                interpResult = interpResult.WithSurfaceVelocity(
-                    checkpointSurfaceVelocity, GhostSurfaceVelocitySource.Positions);
+                RegisterBodyFixedPoseEntry(ghost, orbitBody, cp.PlacedPos, recordingId, playbackUT,
+                    attitudeAligned, coast);
             }
+            else
+            {
+                // The surface-relative attitude only serves the re-apply's fallback (no cached orbit).
+                Quaternion pointRot = orbitBody.bodyTransform != null
+                    ? Quaternion.Inverse(orbitBody.bodyTransform.rotation) * ghostRot
+                    : ghostRot;
+                host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+                {
+                    ghost = ghost,
+                    mode = ParsekFlight.GhostPosMode.CheckpointPoint,
+                    recordingId = recordingId,
+                    recordingIndex = recordingIndex,
+                    hasRecordingIndex = true,
+                    bodyBefore = orbitBody,
+                    bodyAfter = orbitBody,
+                    latBefore = cp.Lat,
+                    lonBefore = cp.Lon,
+                    altBefore = cp.Alt,
+                    latAfter = cp.Lat,
+                    lonAfter = cp.Lon,
+                    altAfter = cp.Alt,
+                    t = 0f,
+                    pointUT = playbackUT,
+                    interpolatedRot = pointRot,
+                    orbitCacheKey = cp.CacheKey,
+                    orbitUT = playbackUT,
+                    orbitFrameRot = attitudeSegment.orbitalFrameRotation,
+                    hasOrbitFrameRot = hasOfr,
+                    orbitBody = orbitBody,
+                    orbitAngularVelocity = attitudeSegment.angularVelocity,
+                    isSpinning = spinning,
+                    orbitSegmentStartUT = segment.startUT,
+                    attitudeAligned = attitudeAligned,
+                    coast = coast,
+                    // Section 7.7 anchor lookup keys for the LateUpdate re-apply,
+                    // so a FloatingOrigin shift keeps the anchor correction.
+                    anchorRecordingId = recordingId,
+                    anchorSectionIndex = sectionIdx,
+                });
+            }
+
+            // The surface velocity of a turned placement is the unturned one turned with it (a
+            // rigid turn about the spin axis commutes with the rotating-frame term), as
+            // SetOrbitTailInterpolated reads a turned orbit tail.
+            interpResult = new InterpolationResult(
+                (Vector3)cp.Velocity,
+                segment.bodyName,
+                cp.Alt).WithSurfaceVelocity(
+                    planetTurn.ApplyVector(GhostSurfaceVelocity.FromOrbitVelocity(
+                        cp.Velocity, orbitBody.getRFrmVel(planetTurn.Unapply(orbitBody.position, cp.PointPos)))),
+                    GhostSurfaceVelocitySource.Orbit);
             return true;
         }
 
@@ -295,23 +515,6 @@ namespace Parsek
             }
 
             return false;
-        }
-
-        private static bool TryResolveCheckpointPointInterpolation(
-            List<TrajectoryPoint> frames,
-            ref int playbackIdx,
-            double playbackUT,
-            out TrajectoryPoint before,
-            out TrajectoryPoint after,
-            out float t)
-        {
-            return TrajectoryMath.InterpolatePoints(
-                frames,
-                ref playbackIdx,
-                playbackUT,
-                out before,
-                out after,
-                out t);
         }
 
         internal static long BuildCheckpointOrbitCacheKey(

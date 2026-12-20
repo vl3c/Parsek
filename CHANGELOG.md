@@ -28,6 +28,10 @@ Not released yet.
   markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
 - **Fewer hitches when time warp starts with far-away ghosts in orbit:** their models are no
   longer rebuilt on every warp. (FAR-GHOST-REBUILT-ON-EACH-WARP)
+- **A ghost kerbal's jetpack now shows a clear puff for every burst of 0.2 s or more,** also
+  under time warp up to 10x; shorter taps are not recorded. (GHOST-EVA-JETPACK-PUFFS-INVISIBLE)
+- **Ghosts coasting on rails no longer jump to the end of their coast,** which also moved the
+  watch camera and made planets look out of place. (COAST-CHECKPOINT-SINGLE-FRAME-HOLD)
 - **Long orbits you record now keep their true place around a spinning planet** when replayed,
   instead of being turned around it. (COAST-CHECKPOINT-FRAME-ROTATION-RECORDER)
 
@@ -42,6 +46,8 @@ Not released yet.
   (30 s before a touchdown or dock); only your own warp keys or clicks stop it. (REWATCH-JUMP-WARP)
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
+- **No short hitch in flight when the clock passes the deadline of a contract done long ago,**
+  as at a rewatch's reentry; a rewatch's career updates cost less. (REWATCH-ATMO-ENTRY-RECALC)
 - **Science parts a kerbal placed now stand on the ground when they turn real** in a rewatch,
   instead of floating up to half a metre above it. (PLACED-PART-SPAWN-HOVERS)
 - **A ghost kerbal on a slope near your ship keeps its recorded height above the exact ground,**

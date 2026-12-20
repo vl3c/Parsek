@@ -57,7 +57,7 @@ namespace Parsek.Tests
             bool opened = false;
             foreach (PartEvent evt in FlightRecorder.StableSortPartEventsByUT(events.ToList()))
             {
-                GhostPlaybackLogic.TryUpdateEvaFlags(state, evt.eventType);
+                GhostPlaybackLogic.TryUpdateEvaFlags(state, evt.eventType, out _);
                 opened |= GhostPlaybackLogic.ShouldEmitEvaJetpackPlume(
                     state.evaJetpackDeployed, state.evaJetpackThrusting, state.evaRagdoll);
             }
