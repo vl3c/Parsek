@@ -61,6 +61,8 @@ Not released yet.
   spot;** a docking after a long parking orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
 - **A looped landing with no time to wait for its spot in every window now flies every second one**
   and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
+- **A looped mission that starts in orbit and docks with one station now launches on a schedule of
+  that station's passes,** meeting the station where it is on every run.
 
 ### Installing Parsek into a running career
 

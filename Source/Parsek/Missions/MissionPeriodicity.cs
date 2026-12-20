@@ -1571,6 +1571,11 @@ namespace Parsek
         /// first-play floor (max of the loop reference and spanEndUT); the first scheduled launch is at
         /// or after it. Pure apart from the degenerate-period Warn. See
         /// docs/dev/plans/zero-drift-reschedule.md sections 2/4.
+        /// <para><paramref name="loneStation"/> (lock plan gap 5, owner ruling Q6): when true
+        /// and the only constraint is a locked station (<see cref="IsLoneStationConstraint"/>),
+        /// the schedule is <see cref="TryBuildLoneStationSchedule"/>'s. False (the default)
+        /// keeps today's rule: a lone constraint builds no schedule. The loop-unit builder sets
+        /// it for every looped mission that is not a supply route's backing mission.</para>
         /// </summary>
         internal static bool TryBuildRelaunchSchedule(
             IReadOnlyList<PhaseConstraint> constraints,
@@ -1583,13 +1588,20 @@ namespace Parsek
             string launchBodyName = null,
             TransitedBodyRotationMode mode = TransitedBodyRotationMode.Tight,
             PhasingKnobInput knobInput = null,
-            IReadOnlyList<StationCommittedLaunch> committedLaunches = null)
+            IReadOnlyList<StationCommittedLaunch> committedLaunches = null,
+            bool loneStation = false)
         {
             schedule = null;
             if (support != Support.Supported)
                 return false;
             if (double.IsNaN(ut0) || double.IsNaN(floorUT))
                 return false;
+            // The lone station (lock plan gap 5, rung 4 and owner ruling Q6): a locked station
+            // that is the mission's only constraint builds a schedule anchored on that station,
+            // ahead of the two-constraint guards below, so no other input reaches this branch.
+            if (loneStation && IsLoneStationConstraint(constraints))
+                return TryBuildLoneStationSchedule(
+                    constraints[0], ut0, floorUT, out schedule, minSpacingSeconds, committedLaunches);
             int rawCount = constraints?.Count ?? 0;
             if (rawCount < 2)
                 return false; // need at least two constraints to drift
@@ -1696,6 +1708,86 @@ namespace Parsek
                 return false; // could not resolve a first launch (degenerate)
 
             schedule = candidate;
+            return true;
+        }
+
+        /// <summary>
+        /// True when <paramref name="constraints"/> is exactly one locked station
+        /// (<see cref="ConstraintKind.VesselOrbital"/> with <see cref="PhaseConstraint.StationLocked"/>)
+        /// with a finite positive period and a finite bias: the shape of a looped mission that
+        /// starts in orbit and meets one station (no pad, no other body). Pure.
+        /// </summary>
+        internal static bool IsLoneStationConstraint(IReadOnlyList<PhaseConstraint> constraints)
+        {
+            if (constraints == null || constraints.Count != 1)
+                return false;
+            PhaseConstraint c = constraints[0];
+            if (c.Kind != ConstraintKind.VesselOrbital || !c.StationLocked)
+                return false;
+            double p = c.PeriodSeconds;
+            if (double.IsNaN(p) || double.IsInfinity(p) || p <= 0.0)
+                return false;
+            double bias = c.LivePhaseBiasSeconds;
+            return !double.IsNaN(bias) && !double.IsInfinity(bias);
+        }
+
+        /// <summary>
+        /// The lone-station schedule (docs/dev/plans/plan-route-destination-lock.md gap 5: rung 4
+        /// of the ladder, "timed to the destination only", and owner ruling Q6): the locked
+        /// station is the only pinned anchor, so launch k is at <c>UT0 - bias + k * T</c> with
+        /// the live station exactly at its recorded meeting phase (leftover 0 at every launch).
+        /// A run comes due at the floor (the first launch) or at the previous launch plus the
+        /// relaunch spacing, and flies at the first station window at or after that (no other
+        /// constraint, so every window is admissible and the schedule is never pending; the
+        /// owner's cap ruling R-1 reads the same: no wait beyond the station's next pass). The
+        /// commitment (<see cref="StationLaunchCommitment"/>) keeps announced launches while they
+        /// stay on the grid. No phasing knob: it needs a shiftable constraint and there is none.
+        /// Pure apart from one Verbose line.
+        /// </summary>
+        internal static bool TryBuildLoneStationSchedule(
+            PhaseConstraint station,
+            double ut0,
+            double floorUT,
+            out MissionRelaunchSchedule schedule,
+            double minSpacingSeconds = 0.0,
+            IReadOnlyList<StationCommittedLaunch> committedLaunches = null)
+        {
+            schedule = null;
+            if (!IsLoneStationConstraint(new[] { station }))
+                return false;
+            if (double.IsNaN(ut0) || double.IsInfinity(ut0) || double.IsNaN(floorUT) || double.IsInfinity(floorUT))
+                return false;
+            double period = station.PeriodSeconds;
+            double bias = station.LivePhaseBiasSeconds;
+            var stationLock = new StationLockScheduleInput
+            {
+                AnchorBiasSeconds = bias,
+                OtherBiases = null,
+                ShiftBiases = null,
+                StationPeriodSeconds = period,
+                StationRelativeBiasSeconds = 0.0,
+                StationGroup = StationScheduleGroup.Anchor,
+                StationIndex = -1,
+            };
+            var candidate = new MissionRelaunchSchedule(
+                ut0 - bias, period, System.Array.Empty<double>(), System.Array.Empty<double>(), floorUT,
+                ScheduleLookaheadMultiples, minSpacingSeconds, null, stationLock, committedLaunches);
+            if (double.IsNaN(candidate.FirstLaunchUT))
+                return false; // degenerate (cannot happen for a valid period: every window admits)
+            schedule = candidate;
+            if (!SuppressLogging)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                double firstLeftover = candidate.TryGetStationLeftoverSeconds(0, out double lo) ? lo : double.NaN;
+                ParsekLog.Verbose("MissionPeriodicity",
+                    $"lone station schedule: station={station.AnchorVesselPid.ToString(ic)} " +
+                    $"T={period.ToString("F2", ic)}s bias={bias.ToString("F2", ic)}s " +
+                    $"gridUT0={(ut0 - bias).ToString("F2", ic)} floor={floorUT.ToString("F2", ic)} " +
+                    $"minSpacing={candidate.MinSpacingSeconds.ToString("F2", ic)}s " +
+                    $"firstLaunch={candidate.FirstLaunchUT.ToString("F2", ic)} " +
+                    $"leftover={firstLeftover.ToString("F2", ic)}s " +
+                    $"kept={candidate.CommittedLaunchesKept.ToString(ic)}");
+            }
             return true;
         }
 
@@ -3234,6 +3326,16 @@ namespace Parsek
 
         /// <summary>True when the schedule carries a locked station (step 3).</summary>
         internal bool IsStationLocked => stationLock != null;
+
+        /// <summary>True when the locked station is the schedule's only constraint and its
+        /// anchor (<see cref="MissionPeriodicity.TryBuildLoneStationSchedule"/>): every launch
+        /// meets the station exactly.</summary>
+        internal bool IsLoneStation => stationLock != null
+            && stationLock.StationGroup == StationScheduleGroup.Anchor
+            && otherPeriods.Length == 0 && knob == null;
+
+        /// <summary>The relaunch spacing the schedule throttles to (seconds, at least 0).</summary>
+        internal double MinSpacingSeconds => minSpacing;
 
         /// <summary>The launches this station-locked schedule has resolved so far, in order (it
         /// grows as the schedule extends). The builder publishes it as the mission's commitment

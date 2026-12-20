@@ -544,6 +544,28 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
   stock places it from its orbit at its first fixed update (`PlaceAtFirstFixedUpdate`), and so
   does a vessel already on rails before the jump; taking it off rails in the jump frame turned
   its orbit with the body (todo FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS).
+- **A lone station (owner ruling Q6, 2026-12-19; lock plan
+  `docs/dev/plans/plan-route-destination-lock.md` step 2a).** A looped mission that starts in
+  orbit and meets one station has the locked station as its only constraint (no pad, no moon).
+  The zero-drift schedule needs two constraints, so such a mission used to loop on the
+  station-period lattice with no schedule. It now builds the lone station schedule
+  (`MissionPeriodicity.TryBuildLoneStationSchedule`, reached from `TryBuildRelaunchSchedule`
+  by its `loneStation` flag before the two-constraint guard): the station is the only pinned
+  anchor, launches at `UT0 - bias + k * T_station`, leftover 0 at every launch, never pending,
+  the commitment kept as above. A run flies at the station's first window at or after it comes
+  due (the previous launch plus the relaunch spacing, or the floor), never later (owner ruling
+  R-1: no wait past that window). `MissionLoopUnitBuilder.ShouldBuildLoneStationSchedule` sets
+  the flag for every mission but a supply route's backing mission (id suffix `-backing`):
+  a route's cursors count the station-period lattice, so a route keeps it until the route
+  ladder (lock plan step 2b), with one Verbose `lone station <pid>: a supply route keeps the
+  station-period cadence` line. One Info line per mission and station, rate-limited:
+  `MissionLoopUnit: mission='<name>' tree=<id> lone station schedule: station=<pid>
+  period=<s>s bias=<s>s spacing=<s>s firstLaunch=<ut> leftover=<s>s source=<dock|relative>`.
+  The timing equals the lattice's whenever the relaunch spacing is under one station period
+  (both launch on every station pass); what the schedule adds is the measured leftover, the
+  commitment and the schedule's own pending, warp and drift readings. Like every schedule it
+  parks after `MaxScheduleSteps` launches (about 1.7 Kerbin years at one launch per lap in
+  low Kerbin orbit).
 - **What it does not change.** Missions with no station, whose station does not match, or
   that meet two or more different vessels outside them, build exactly as before; the
   Missions window's display extraction (basis label, drift amber) has no live source and
