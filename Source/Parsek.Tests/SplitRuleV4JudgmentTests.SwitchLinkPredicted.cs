@@ -346,6 +346,7 @@ namespace Parsek.Tests
                 c1.GhostVisualSnapshot = recordedDeath ? SwpTwoSeatSnapshot(true) : CrewSnapshot(SwpJeb);
                 if (recordedDeath)
                 {
+                    c1.VesselSnapshot = SwpTwoSeatSnapshot(false);
                     c1.PartEvents.Add(new PartEvent
                     {
                         ut = 1500, partPersistentId = SwpBillSeat, eventType = PartEventType.Destroyed, partName = "cabin",
@@ -408,6 +409,111 @@ namespace Parsek.Tests
             {
                 LedgerOrchestrator.ResetForTesting();
                 KspStatePatcher.ResetForTesting();
+                KspStatePatcher.SuppressUnityCallsForTesting = suppressed;
+            }
+        }
+
+        /// <summary>A chain piece of the transfer cell: version 4, chain "tr", Jeb's start seat the
+        /// cabin (the split copies the start snapshot to every later piece).</summary>
+        private static Recording SwpTransferPiece(string id, int index, double start, double end)
+        {
+            Recording r = Build(id, start, Lko(end - start));
+            r.SplitRuleVersion = SplitRuleV4.Version;
+            r.ChainId = "tr";
+            r.ChainIndex = index;
+            r.TreeId = "tp-tr";
+            var ghost = new ConfigNode("VESSEL");
+            ConfigNode pod = ghost.AddNode("PART");
+            pod.AddValue("persistentId", "100000");
+            ConfigNode cabin = ghost.AddNode("PART");
+            cabin.AddValue("persistentId", SwpBillSeat.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            cabin.AddValue("crew", SwpJeb);
+            r.GhostVisualSnapshot = ghost;
+            return r;
+        }
+
+        // Review 3 of PR 3385: an ordinary version-4 chain the optimizer cut is a linked old tip at
+        // every middle piece, and a cut moves the end snapshot to the later half, so a middle has
+        // none. Jeb starts in the cabin, moves to the pod inside the ship, and the empty cabin is
+        // destroyed: in middle A (his start seat), and again in middle B whose copied start snapshot
+        // still seats him in the cabin. Neither middle carries a death; the tip has him aboard.
+        // catches: a living kerbal read Dead on a chain middle (the recorded-death read run for every
+        // linked old tip, or a destroyed start seat taken for his seat with no end snapshot to say
+        // where he sat), with a death respawn stamp to match.
+        [Fact]
+        public void ChainMiddles_SeatTransferThenTheEmptyCabinDestroyed_NoDeath()
+        {
+            Recording a = SwpTransferPiece("tr-a", 0, 0, 1000);
+            a.PartEvents.Add(new PartEvent { ut = 600, partPersistentId = SwpBillSeat, eventType = PartEventType.Destroyed, partName = "cabin" });
+            Recording b = SwpTransferPiece("tr-b", 1, 1000, 2000);
+            b.PartEvents.Add(new PartEvent { ut = 1500, partPersistentId = SwpBillSeat, eventType = PartEventType.Destroyed, partName = "cabin" });
+            Recording c = SwpTransferPiece("tr-c", 2, 2000, 3000);
+            c.VesselSnapshot = CrewSnapshot(SwpJeb);
+            Orbiting(c, 680000, 0.006);
+            var tree = new RecordingTree { Id = "tp-tr", TreeName = "tr", RootRecordingId = "tr-a" };
+            tree.AddOrReplaceRecording(a);
+            tree.AddOrReplaceRecording(b);
+            tree.AddOrReplaceRecording(c);
+            Assert.True(SplitRuleV4.IsLinkedOldTip(a, tree.Recordings.Values));
+            Assert.True(SplitRuleV4.IsLinkedOldTip(b, tree.Recordings.Values));
+
+            foreach (Recording middle in new[] { a, b })
+            {
+                Assert.False(KerbalsModule.IsTakenOverPredictedEnding(middle));
+                Assert.Empty(KerbalsModule.CollectRecordedCrewDeaths(middle, tree));
+                KerbalsModule.PopulateCrewEndStates(middle, tree);
+                Assert.NotEqual(KerbalEndState.Dead, middle.CrewEndStates[SwpJeb]);
+                Assert.False(middle.CrewDeathRespawns.HasValue);
+            }
+            KerbalsModule.PopulateCrewEndStates(c, tree);
+            Assert.Equal(KerbalEndState.Aboard, c.CrewEndStates[SwpJeb]);
+        }
+
+        // Review 3, the stand-in: Zed sits in Bill's seat as his stand-in and is lost before the seam
+        // (gone from the end snapshot), so his Dead row names Zed while the recorded deaths name the
+        // slot owner Bill. His row stays; Jeb's forecast death goes.
+        // catches: the stand-in's real death retired because the row's name is not the slot owner's.
+        [Fact]
+        public void ClearLinkedOldTipCrewAnswer_StandInRecordedDeath_KeepsHisRow()
+        {
+            bool suppressed = KspStatePatcher.SuppressUnityCallsForTesting;
+            KspStatePatcher.SuppressUnityCallsForTesting = true;
+            CrewReservationManager.SeedReplacementForTesting(SwpBill, "Zed Kerman");
+            try
+            {
+                var rec = new Recording { RecordingId = "si" };
+                rec.TerminalStateValue = TerminalState.Destroyed;
+                rec.TerminalPredicted = true;
+                var ghost = new ConfigNode("VESSEL");
+                ConfigNode pod = ghost.AddNode("PART");
+                pod.AddValue("persistentId", "100000");
+                pod.AddValue("crew", SwpJeb);
+                ConfigNode cabin = ghost.AddNode("PART");
+                cabin.AddValue("persistentId", SwpBillSeat.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                cabin.AddValue("crew", "Zed Kerman");
+                rec.GhostVisualSnapshot = ghost;
+                rec.VesselSnapshot = CrewSnapshot(SwpJeb);
+                Ledger.AddAction(new GameAction
+                {
+                    UT = 10, Type = GameActionType.KerbalAssignment, RecordingId = "si", KerbalName = SwpJeb,
+                    KerbalEndStateField = KerbalEndState.Dead,
+                });
+                Ledger.AddAction(new GameAction
+                {
+                    UT = 10, Type = GameActionType.KerbalAssignment, RecordingId = "si", KerbalName = "Zed Kerman",
+                    KerbalEndStateField = KerbalEndState.Dead,
+                });
+
+                TreeCommitService.ClearLinkedOldTipCrewAnswer(rec, null, true, "cell");
+
+                GameAction kept = SwpCrewRows(GameActionType.KerbalAssignment, "si").Single();
+                Assert.Equal("Zed Kerman", kept.KerbalName);
+                Assert.Contains(logLines, l => l.Contains("[LedgerOrchestrator]")
+                    && l.Contains("retired 1 crew assignment row(s) (1 Dead); kept 1 recorded death row(s)"));
+            }
+            finally
+            {
+                CrewReservationManager.ResetReplacementsForTesting();
                 KspStatePatcher.SuppressUnityCallsForTesting = suppressed;
             }
         }

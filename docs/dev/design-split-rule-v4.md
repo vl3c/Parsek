@@ -1370,9 +1370,10 @@ For an organized version-4 row (R-LATER, "Never"):
   (`LedgerOrchestrator.RetireLinkedOldTipPredictedEndingCrewRows`) and clears the crew end
   states, since the commit keeps the committed row, so no replace retires them, and the ledger
   commit after it files the row's crew again as a chain middle's. A death the recording itself
-  carries (`KerbalsModule.CollectRecordedCrewDeaths`: the kerbal's part destroyed, or gone from
-  the end snapshot with no split child taking him) keeps its row and reads Dead on the linked old
-  tip; a kerbal-death penalty is never retired (it is filed only from a loss stock really
+  carries (`KerbalsModule.CollectRecordedCrewDeaths`, read from the end snapshot only: gone from it
+  with no split child taking him, or the part it names as his seat destroyed) keeps its row and
+  reads Dead on that old tip (`KerbalsModule.IsTakenOverPredictedEnding`; an ordinary chain middle
+  keeps the chain middle's read); a kerbal-death penalty is never retired (it is filed only from a loss stock really
   applied); the death respawn stamp goes only with the retired deaths. On the chain append the
   cut of the live copy has already moved the death rows and their penalty past the commit end
   onto the appended piece (the split's ledger retag), so the retire covers that piece too and a

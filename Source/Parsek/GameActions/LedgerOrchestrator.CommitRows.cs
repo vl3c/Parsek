@@ -112,7 +112,7 @@ namespace Parsek
                 bool onPiece = pieceId != null && string.Equals(a.RecordingId, pieceId, StringComparison.Ordinal);
                 if (!onOld && !onPiece)
                     return false;
-                return recordedDeaths == null || !recordedDeaths.Contains(a.KerbalName ?? "");
+                return !IsRecordedDeathRow(a, recordedDeaths);
             }, "linked-old-tip-predicted-ending");
             for (int i = 0; i < removed.Count; i++)
                 if (removed[i].KerbalEndStateField == KerbalEndState.Dead) deadRetired++;
@@ -146,6 +146,23 @@ namespace Parsek
                 $"{penaltiesKept.ToString(ic)} death penalty row(s), {returned.ToString(ic)} of the kept rows returned from " +
                 $"the appended piece '{pieceId ?? "none"}'; the commit files its crew again");
             return removed.Count;
+        }
+
+        /// <summary>
+        /// Whether a KerbalAssignment row is a kerbal's in <paramref name="recordedDeaths"/>, which names
+        /// slot owners (as the crew end states do). A row names the kerbal who sat there, a stand-in
+        /// who died in the seat included (<c>ResolveCrewRowName</c>), so the row's own name is mapped
+        /// back to its slot owner the way the crew read maps the snapshot.
+        /// </summary>
+        private static bool IsRecordedDeathRow(GameAction row, ICollection<string> recordedDeaths)
+        {
+            if (recordedDeaths == null || recordedDeaths.Count == 0 || string.IsNullOrEmpty(row?.KerbalName))
+                return false;
+            if (recordedDeaths.Contains(row.KerbalName))
+                return true;
+            var owner = new List<string> { row.KerbalName };
+            KerbalsModule.ReverseMapCrewNames(owner, CrewReservationManager.CrewReplacements, null);
+            return recordedDeaths.Contains(owner[0]);
         }
 
         private static int RemoveRecordingCrewRows(
