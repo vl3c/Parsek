@@ -61,6 +61,29 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void DriverWalk_ReadsTheGhostVisibilityGate_BeforeAnyDraw()
+        {
+            // Todo MAP-FORWARD-LINE-OF-LIVE-VESSEL: the walk-inclusion decision takes the shared
+            // ghost-visibility answer, so a recording with no visible ghost reaches no leg, owned
+            // TracedPath draw, forward run or leg-less entry; the forward run refuses a run whose
+            // head member is hidden; FLIGHT reads its own suppression set.
+            string src = StripComments(ReadParsekSource(RendererPath));
+            int gate = src.IndexOf("ResolveMapLineHide(recordingIndex, rec)", StringComparison.Ordinal);
+            int include = src.IndexOf("ghostVisible: ghostVisible,", StringComparison.Ordinal);
+            int legless = src.IndexOf("leglessRunScratch.Add(", StringComparison.Ordinal);
+            int owned = src.IndexOf("TracedPathTreatment.TryDrawOwnedLeg(", StringComparison.Ordinal);
+            Assert.True(gate > 0, "the walk must resolve the ghost-visibility answer");
+            Assert.True(include > gate, "the walk-inclusion decision must take that answer");
+            Assert.True(legless > include && owned > include,
+                "the gate must come before the leg-less entry and the owned TracedPath draw");
+            Assert.Contains("FindRunMemberHoldingHead(chainRunMemberScratch, headUT, isMapLineShown)", src);
+            // FLIGHT reads the engine's own skips, never the Tracking Station's parent hide.
+            Assert.Contains("flightSuppressedIds = ComputeFlightPolylineSuppressedIds(RecordingStore.CommittedRecordings);", src);
+            Assert.Contains("GhostMapPresence.ResolveMapLineGhostHideReasonNow(", src);
+            Assert.Contains("scene == GameScenes.FLIGHT ? RefreshFlightSuppressedIds() : null", src);
+        }
+
+        [Fact]
         public void DriverWalk_RetainedFallbackMechanisms_StayWired()
         {
             // The 5b fence: the walk is the SOLE feeder of the kept ownership source (8e S3b) and the
