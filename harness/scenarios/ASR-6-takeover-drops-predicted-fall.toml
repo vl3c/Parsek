@@ -41,6 +41,22 @@ id = "ASR-6-takeover-drops-predicted-fall"
 # a predicted Destroyed (its in-flight commit keeps the live situation, ASR-4's shape:
 # SubOrbital, terminalPredicted false).
 #
+# THE CREWED TAKEOVER (added 2026-12-21, review 2 of PR 3385, todo
+# PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE). The same exit commits the crewed upper
+# stage `Kerbal X` (two kerbals) on a predicted crash too (ending ~475 s, crew Dead, a Dead
+# KerbalAssignment row each). After the core's commit the lane saves, loads the Tracking
+# Station again and presses Fly on the falling `Kerbal X`, dwells to UT 320 and commits in
+# flight. Subject (C#-dependent): the commit that links the kept row to the flown-on piece
+# takes the deaths its dropped crash decided with it: `predicted ending of kept
+# recording='<id>' taken over by its continuation (kept ending Destroyed predicted=True) -
+# retired N crew assignment row(s)` with N >= 1, then the row's crew filed again with no
+# dedup against stale Dead rows (`Committed recording '<id>': ... dedup=0`). The commit
+# appends a chain piece cut from the live copy at the commit end, and the cut's ledger retag
+# moves the deaths onto that piece, so the retire covers it too; forbidden after the Fly: a
+# permanent death hold (the moved rows carried no respawn stamp). The core's
+# own takeover logs the same line with 0 crew rows (uncrewed). A step on this flight, not
+# a new lane (checklist item 1): the crewed stage is already on its predicted crash here.
+#
 # FAST-LANE CHECKLIST. 1 Reuses ASR-1's flight as the prefix (no shorter host has a probe
 # core on rails under a predicted crash); a separate lane because the takeover rewrites
 # the save ASR-1 reads. 2 Explicit-UT waits only (WarpToUT 280, 300). 3 The post-Fly
@@ -80,6 +96,17 @@ steps = [
   { cmd = "SimulateStockSwitchClick", args = { site = "ts", vessel = "Kerbal X Probe" },        expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                                     expect = "OK" },
   { cmd = "WarpToUT",                 args = { ut = "300", maxRate = "2", ladder = "phys" },    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                      expect = "OK" },
+  { cmd = "CommitTree",                                                                         expect = "OK", budget = 120 },
+  # THE CREWED TAKEOVER: the upper stage is still falling to its predicted crash (~475 s).
+  # The in-flight commit resumes recording the core; LoadGame refuses while one records.
+  { cmd = "StopRecording",                                                                      expect = "OK" },
+  { cmd = "SaveGame",                 args = { name = "persistent" },                           expect = "OK" },
+  { cmd = "LoadGame",                 args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",               args = { name = "autoRecordOnLaunch", value = "false" },  expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", vessel = "Kerbal X" },              expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                                     expect = "OK" },
+  { cmd = "WarpToUT",                 args = { ut = "320", maxRate = "2", ladder = "phys" },    expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                      expect = "OK" },
   { cmd = "CommitTree",                                                                         expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                       expect = "OK" },
@@ -126,6 +153,12 @@ required = [
   # --- THE SUBJECT (C#-DEPENDENT, owner ruling Q1b): the predicted crash is dropped ---
   "switchclick fly gate site=ts [^\\r\\n]*targetName=Kerbal X Probe[\\s\\S]*Predicted ending dropped for takeover: context=\\S+ rec=[0-9a-f]{32} vessel='Kerbal X Probe' pid=[0-9]+ ",
   "committree committed=true",
+  # --- THE CORE'S LINK (uncrewed): the drop goes through the crew-answer clear, no rows ---
+  "Predicted ending dropped for takeover: context=\\S+ rec=([0-9a-f]{32}) vessel='Kerbal X Probe' [\\s\\S]*predicted ending of kept recording='\\1' taken over by its continuation \\(kept ending Destroyed predicted=True\\) - retired 0 crew assignment row\\(s\\)",
+  # --- THE CREWED TAKEOVER (C#-DEPENDENT, review 2 of PR 3385): the crash's deaths go ---
+  "switchclick fly gate site=ts targetPid=[0-9]+ targetName=Kerbal X situation=SUB_ORBITAL [^\\r\\n]*decision=proceed",
+  "switchclick complete site=ts targetPid=[0-9]+ targetName=Kerbal X intentId=\\S+ route=stock-fly-control activeVesselPid=[0-9]+ switched=true",
+  "targetName=Kerbal X situation[\\s\\S]*Predicted ending dropped for takeover: context=\\S+ rec=([0-9a-f]{32}) vessel='Kerbal X' [\\s\\S]*predicted ending of kept recording='\\1' taken over by its continuation \\(kept ending Destroyed predicted=True\\) - retired [1-9][0-9]* crew assignment row\\(s\\) and [0-9]+ death penalty row\\(s\\)[\\s\\S]*Committed recording '\\1': [0-9]+ actions added to ledger \\(events=[0-9]+, science=[0-9]+, cost=[0-9]+, kerbals=[1-9][0-9]*, dedup=0",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -135,13 +168,17 @@ forbidden = [
   # NO GHOST BESIDE THE REAL VESSEL (owner ruling Q1b): after the Fly no flight-scene ghost
   # of the core is built (GhostPlaybackEngine's spawn lines, QL-4b's literal).
   "switchclick fly gate site=ts [^\\r\\n]*targetName=Kerbal X Probe[\\s\\S]*\\[Engine\\] Ghost #[0-9]+ \"Kerbal X Probe\" spawn(?:ed \\(|-pending notify)",
+  "targetName=Kerbal X situation[\\s\\S]*\\[Engine\\] Ghost #[0-9]+ \"Kerbal X\" spawn(?:ed \\(|-pending notify)",
+  # The crew the dropped crash killed must not stay dead on any piece (the chain append's cut
+  # moved the deaths to the appended piece, where they held with no respawn stamp).
+  "targetName=Kerbal X situation[\\s\\S]*Death hold: '[^']+' recording '[0-9a-f]{32}' is permanent \\(respawn suppressed",
 ]
 
 # REPORT-ONLY (gating absent). C#-dependent; arm after the first reading run.
 # The core's ended recording is the taken-over flight's, committed in flight with its live
 # situation (ASR-4's shape for an active vessel): not a predicted ending any more.
 [expectations.recordings.endings.vessels."Kerbal X Probe"]
-ended             = { min = 1, max = 2 }
+ended             = { min = 1, max = 3 }
 terminalPredicted = false
 
 [expectations.rewind]
@@ -156,8 +193,10 @@ vesselNames    = { "Kerbal X Probe" = { min = 1, max = 1 } }
 # ASR-1's 3400 (LoadGame 660 + SetSetting x3 360 + mission 1600 + WarpToUT 300 +
 #   ExitToSpaceCenter 240 + SaveGame 120 + FlushAndQuit 120) + LoadGame 660 + SetSetting
 #   120 + SimulateStockSwitchClick 360 + RecordingState 120 + WarpToUT 180 + StopRecording
-#   120 + CommitTree 180 = 5140. 5400 clears it.
-budgetSeconds = 5400
+#   120 + CommitTree 180 = 5140, + the crewed takeover (SaveGame 120 + LoadGame 660 +
+#   SetSetting 120 + SimulateStockSwitchClick 360 + RecordingState 120 + WarpToUT 180 +
+#   StopRecording 240 + CommitTree 180 = 1980) = 7120. 7200 clears it.
+budgetSeconds = 7200
 
 [retry]
 policy = "once"

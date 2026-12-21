@@ -227,6 +227,75 @@ namespace Parsek.Tests
             }
         }
 
+        // The chain append's mirror (ASR-6's crewed step, 2026-12-21): a crewed old tip committed on a
+        // predicted crash is taken over and flown on as the same recording, so the commit appends a
+        // chain piece cut from the live copy at the commit end. The cut's ledger retag moves the
+        // deaths past the cut onto the appended piece, where they deduped the piece's own rows and,
+        // with no respawn stamp there, made the deaths permanent. The link retires them from the
+        // piece too.
+        // catches: the old tip's predicted-crash deaths surviving on the appended piece (the flight
+        // flies them on), or on the old tip.
+        [Fact]
+        public void ChainAppendPredicted_CrewedOldTip_TheDroppedCrashsDeathsGoFromBothPieces()
+        {
+            bool suppressed = KspStatePatcher.SuppressUnityCallsForTesting;
+            KspStatePatcher.SuppressUnityCallsForTesting = true;
+            LedgerOrchestrator.ResetForTesting();
+            try
+            {
+                Recording c1 = Build("cap1", 0, Lko(3000));
+                Terminal(c1, 3000);
+                c1.OrbitSegments.Add(new OrbitSegment
+                {
+                    startUT = 3000, endUT = 5000, bodyName = "Kerbin", semiMajorAxis = 600000, eccentricity = 0.1,
+                    meanAnomalyAtEpoch = 1.0, epoch = 3000, isPredicted = true,
+                });
+                c1.ExplicitEndUT = 5000;
+                c1.TerminalStateValue = TerminalState.Destroyed;
+                c1.TerminalPredicted = true;
+                c1.GhostVisualSnapshot = CrewSnapshot(SwpJeb);
+                var tree = new RecordingTree { Id = "tp-cap", TreeName = "cap", RootRecordingId = "cap1", ActiveRecordingId = "cap1" };
+                tree.AddOrReplaceRecording(c1);
+                CommitThroughTheRealPath(tree);
+                CommittedListOptimizer.RunOptimizationPass();
+                LedgerOrchestrator.NotifyLedgerTreeCommitted(Stored(tree.Id));
+                Recording oldTip = Stored(tree.Id).Recordings.Values.Single();
+                Assert.Equal(KerbalEndState.Dead,
+                    SwpCrewRows(GameActionType.KerbalAssignment, oldTip.RecordingId).Single().KerbalEndStateField);
+
+                RecordingTree live = LiveCopy(Stored(tree.Id));
+                Recording liveTip = live.Recordings[oldTip.RecordingId];
+                liveTip.GhostVisualSnapshot = CrewSnapshot(SwpJeb);
+                Assert.True(PredictedEndingTakeover.DropPredictedEndingForTakeover(liveTip, 3000, "v4 crewed cell").Dropped);
+                FlyOn(liveTip, Build("cap-later", 3000, Burn(30), Rails(2000, "Kerbin", 900000, 0.05)));
+                Terminal(liveTip, liveTip.EndUT);
+                liveTip.VesselSnapshot = CrewSnapshot(SwpJeb);
+                Assert.True(TreeCommitService.CommitTree(live));
+                LedgerOrchestrator.NotifyLedgerTreeCommitted(Stored(tree.Id));
+
+                RecordingTree after = Stored(tree.Id);
+                output.WriteLine(RowsWithFlags(after));
+                Assert.True(after.Recordings.Count >= 2, "the later flight is appended as a chain piece");
+                Assert.Same(oldTip, after.Recordings[oldTip.RecordingId]);
+                Assert.DoesNotContain(Ledger.Actions, a => a.Type == GameActionType.KerbalAssignment
+                    && a.KerbalName == SwpJeb && a.KerbalEndStateField == KerbalEndState.Dead);
+                Assert.DoesNotContain(Ledger.Actions, a => a.Type == GameActionType.ReputationPenalty
+                    && a.RepPenaltySource == ReputationPenaltySource.KerbalDeath);
+                Recording newTip = after.Recordings.Values.OrderBy(r => r.ChainIndex).Last();
+                Assert.NotSame(oldTip, newTip);
+                Assert.Equal(KerbalEndState.Aboard,
+                    SwpCrewRows(GameActionType.KerbalAssignment, newTip.RecordingId).Single().KerbalEndStateField);
+                Assert.Contains(logLines, l => l.Contains("[LedgerOrchestrator]")
+                    && l.Contains("predicted ending of kept recording='" + oldTip.RecordingId + "' taken over"));
+            }
+            finally
+            {
+                LedgerOrchestrator.ResetForTesting();
+                KspStatePatcher.ResetForTesting();
+                KspStatePatcher.SuppressUnityCallsForTesting = suppressed;
+            }
+        }
+
         // The clear itself: the crew answer always goes with the link, the death respawn stamp after a
         // kept Destroyed, and the ledger rows only when the link dropped a predicted ending.
         // catches: crew rows retired for a confirmed ending a later flight extends (owner rule: never

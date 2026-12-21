@@ -1369,7 +1369,9 @@ For an organized version-4 row (R-LATER, "Never"):
   ending filed (`KerbalAssignment` and the kerbal-death penalty,
   `LedgerOrchestrator.RetireLinkedOldTipPredictedEndingCrewRows`): the commit keeps the committed
   row, so no replace retires them, and the ledger commit after it files the row's crew again as a
-  chain middle's. A link to
+  chain middle's. On the chain append the cut of the live copy has already moved a death past the
+  commit end onto the appended piece (the split's ledger retag), so the retire covers that piece
+  too. A link to
   a staging inside the row is replaced, as the live writer always did. The kept row also keeps its recorded
   pid, so a reader of the link never asks for a child with the same pid
   (`RecordingTree.ChildFliesVesselOn`). A save 1.0.5 wrote gets the link it dropped back on load

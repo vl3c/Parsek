@@ -76,21 +76,31 @@ namespace Parsek
         /// reputation penalty) go, and the tree commit that follows files the row's crew again from
         /// its cleared crew answer (a chain middle's). The continuation files its own crew. The
         /// replace path's <see cref="RetireTakenOverPredictedCrashCrewRows"/> never sees this row:
-        /// the commit keeps the committed object, so no replace runs for it. Returns the rows removed.
+        /// the commit keeps the committed object, so no replace runs for it. The chain append cuts the live
+        /// copy at the commit end, and the split's ledger retag moves a death past the cut onto the appended
+        /// piece (<paramref name="movedToRecordingId"/>, new in this commit): those rows are the same
+        /// forecast's and go too. Returns the rows removed.
         /// </summary>
-        internal static int RetireLinkedOldTipPredictedEndingCrewRows(Recording oldTip, string context)
+        internal static int RetireLinkedOldTipPredictedEndingCrewRows(
+            Recording oldTip, string movedToRecordingId, string context)
         {
             if (oldTip == null || string.IsNullOrEmpty(oldTip.RecordingId))
                 return 0;
             int assignments, penalties;
             int removedCount = RemoveRecordingCrewRows(
                 oldTip.RecordingId, "linked-old-tip-predicted-ending", out assignments, out penalties);
+            int movedAssignments = 0, movedPenalties = 0;
+            if (!string.IsNullOrEmpty(movedToRecordingId)
+                && !string.Equals(movedToRecordingId, oldTip.RecordingId, StringComparison.Ordinal))
+                removedCount += RemoveRecordingCrewRows(
+                    movedToRecordingId, "linked-old-tip-predicted-ending", out movedAssignments, out movedPenalties);
             ParsekLog.Info(Tag,
                 $"{context ?? "(none)"}: predicted ending of kept recording='{oldTip.RecordingId}' taken over by its " +
                 $"continuation (kept ending {(oldTip.TerminalStateValue.HasValue ? oldTip.TerminalStateValue.Value.ToString() : "null")} " +
-                $"predicted={oldTip.TerminalPredicted}) - retired {assignments.ToString(CultureInfo.InvariantCulture)} crew " +
-                $"assignment row(s) and {penalties.ToString(CultureInfo.InvariantCulture)} death penalty row(s); " +
-                "the commit files its crew again");
+                $"predicted={oldTip.TerminalPredicted}) - retired {(assignments + movedAssignments).ToString(CultureInfo.InvariantCulture)} crew " +
+                $"assignment row(s) and {(penalties + movedPenalties).ToString(CultureInfo.InvariantCulture)} death penalty row(s) " +
+                $"({movedAssignments.ToString(CultureInfo.InvariantCulture)} and {movedPenalties.ToString(CultureInfo.InvariantCulture)} " +
+                $"of them retagged to the appended piece '{movedToRecordingId ?? "none"}'); the commit files its crew again");
             return removedCount;
         }
 

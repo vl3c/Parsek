@@ -235,7 +235,7 @@ namespace Parsek
                 }
                 string dropped = SplitRuleV4.DropPredictedPartAtLink(oldTip, link.CommitEnd);
                 if (dropped != null) predictedDropped++;
-                if (ClearLinkedOldTipCrewAnswer(oldTip, dropped != null, "CommitTree link"))
+                if (ClearLinkedOldTipCrewAnswer(oldTip, dropped != null, "CommitTree link", link.Piece?.RecordingId))
                     crewCleared++;
                 written++;
                 ParsekLog.Verbose("RecordingStore",
@@ -322,9 +322,14 @@ namespace Parsek
         /// predicted terminal), the crew rows that ending filed are retired from the ledger
         /// (<see cref="LedgerOrchestrator.RetireLinkedOldTipPredictedEndingCrewRows"/>): a predicted
         /// crash killed the crew (owner ruling Q6c), the continuation flew them on, and the tree
-        /// commit that follows files the row's crew again. Returns true when the recording changed.
+        /// commit that follows files the row's crew again. On the chain append the rows may already
+        /// sit on the appended piece (<paramref name="appendedPieceId"/>): the append cuts the live copy
+        /// at the commit end and the split's ledger retag moves a death past the cut to the tail, so
+        /// they are retired there too; the piece is new in this commit, so any crew row on it came
+        /// from that retag. Returns true when the recording changed.
         /// </summary>
-        internal static bool ClearLinkedOldTipCrewAnswer(Recording oldTip, bool predictedPartDropped, string context)
+        internal static bool ClearLinkedOldTipCrewAnswer(Recording oldTip, bool predictedPartDropped, string context,
+            string appendedPieceId = null)
         {
             if (oldTip == null) return false;
             bool cleared = oldTip.CrewEndStates != null || oldTip.CrewEndStatesResolved;
@@ -342,7 +347,7 @@ namespace Parsek
             bool predictedEnding = predictedPartDropped && oldTip.TerminalPredicted
                 && Recording.IsPredictableTerminal(oldTip.TerminalStateValue);
             if (predictedEnding)
-                retired = LedgerOrchestrator.RetireLinkedOldTipPredictedEndingCrewRows(oldTip, context);
+                retired = LedgerOrchestrator.RetireLinkedOldTipPredictedEndingCrewRows(oldTip, appendedPieceId, context);
             if (cleared)
                 oldTip.MarkFilesDirty();
             if (cleared || predictedEnding)
