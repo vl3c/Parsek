@@ -19,7 +19,7 @@ namespace Parsek.Reaim
     // finds no sane transfer or no target encounter, the resolver returns the inner (recorded)
     // trajectory for that window so the ghost still plays its recorded mission rather than vanishing.
     // The miss is cached too, so a bad window is not re-solved every frame.
-    internal sealed class ReaimPlaybackResolver
+    internal sealed partial class ReaimPlaybackResolver
     {
         // Process-shared so every reader of a window's answer (the flight engine's substitution, the
         // map / Tracking Station orbit path, the span clock's S4 site-align offset and the route
@@ -48,6 +48,10 @@ namespace Parsek.Reaim
             // spin-axis angle that built the shell endpoint. 0 when the window keeps today's look.
             // ResolveForFrame turns the terminal orbit LAN by the same angle.
             public double OrbitArrivalTurnDeg;
+            // A later piece's entry (ReaimPlaybackResolver.Pieces.cs): its turned surface for the
+            // window and the body-fixed turn it took. Unset on a member's entry.
+            public OrbitArrivalTurn.TurnedPieceSurface PieceSurface;
+            public double PieceBodyFixedTurnDeg;
             // Least-recently-used stamp (useClock at the last read or the build).
             public long LastUse;
         }

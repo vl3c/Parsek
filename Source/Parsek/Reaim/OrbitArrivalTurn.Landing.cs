@@ -140,6 +140,11 @@ namespace Parsek.Reaim
             /// the live minus recorded offset to be the window's turn wherever it is drawn, which
             /// holds only after the last cut that ends after the arrival. Null: no cut.</summary>
             public IReadOnlyList<double> LoiterCutEndUTs;
+            /// <summary>The later line pieces the landing piece switch turns with the landing
+            /// (<see cref="LaterPieceSet.TurnedIds"/> of an accepted identification), given only
+            /// while that switch is on; null otherwise. A listed piece is not a
+            /// <see cref="ReasonPieceHasConic"/> blocker.</summary>
+            public IReadOnlyList<Recording> TurnedLinePieces;
         }
 
         /// <summary>
@@ -224,7 +229,8 @@ namespace Parsek.Reaim
                 return ReasonLeavesTarget;
             for (int p = 0; p < pieces.Count; p++)
             {
-                if (HoldsInertialDataAfter(pieces[p], target, arr, i.ReferenceBodyOf))
+                if (HoldsInertialDataAfter(pieces[p], target, arr, i.ReferenceBodyOf)
+                    && !ListHolds(i.TurnedLinePieces, pieces[p]))
                     return ReasonPieceHasConic;
             }
             if (tm.TrackSections != null)

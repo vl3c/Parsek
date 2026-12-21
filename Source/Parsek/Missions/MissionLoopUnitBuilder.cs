@@ -17,7 +17,7 @@ namespace Parsek
     // whole mission on that cadence so several staggered instances play concurrently, exactly
     // like a single recording with period < duration. Pure: no Unity calls, no shared mutable
     // state, no recording mutation.
-    internal static class MissionLoopUnitBuilder
+    internal static partial class MissionLoopUnitBuilder
     {
         // Set true in tests to silence the single per-build Verbose summary.
         internal static bool SuppressLogging;
@@ -635,7 +635,7 @@ namespace Parsek
                 if (!phaseLocked)
                 {
                     ApplyReaim(
-                        mission, committed, bodyInfo, memberIndices, memberWindowByIndex,
+                        mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex,
                         transitedBodyRotationMode, forceFaithful,
                         spanStartUT, spanEndUT, referenceUT, extraction, span,
                         ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence,
@@ -724,6 +724,7 @@ namespace Parsek
             // reader of this unit (flight, map, span clock, route clock, render manifest) reads the
             // same token in O(1); a rebuild (the committed set or the missions changed) computes fresh
             // ones (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE).
+            reaimPlan = StampLaterPieceDigests(committed, reaimPlan, reaimSchedule);
             Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys =
                 BuildReaimMemberKeys(committed, memberArray, reaimPlan, reaimSchedule);
             unit = new GhostPlaybackLogic.LoopUnit(
@@ -1427,6 +1428,7 @@ namespace Parsek
         /// </summary>
         private static void ApplyReaim(
             Mission mission,
+            MissionStructure structure,
             IReadOnlyList<Recording> committed,
             IBodyInfo bodyInfo,
             List<int> memberIndices,
@@ -2313,7 +2315,15 @@ namespace Parsek
                             LoopRiders = turnRiders,
                             ReferenceBodyOf = b => turnBodies.ReferenceBodyName(b),
                         };
+                        // Later pieces of the same vessel line (W1 step D): identified here, used
+                        // only while their use's switch is on (both off: nothing below changes).
+                        LaterPieceSet pieceSet = IdentifyUnitLaterPieces(
+                            mission.Name, structure, committed, memberIndices, turnInputs.TransferMember, plan, bodyInfo);
+                        turnInputs.LinePieces = OrbitTurnLinePieces(pieceSet, committed, out turnInputs.LinePiecesAccepted);
                         string turnDecline = Parsek.Reaim.OrbitArrivalTurn.DecideEligibility(turnInputs);
+                        pieceSet = SettleLaterPieces(mission.Name, pieceSet, turnDecline == null,
+                            WouldOrbitTurnTakePieces(turnInputs, turnDecline, pieceSet, committed));
+                        plan.LaterPieces = pieceSet;
                         plan.OrbitArrivalTurnEligible = turnDecline == null;
                         plan.OrbitArrivalTurnDecline = turnDecline;
                         reaimPlan = plan;
@@ -2363,10 +2373,13 @@ namespace Parsek
                                 MemberIndices = memberIndices,
                                 ReferenceBodyOf = turnInputs.ReferenceBodyOf,
                                 LoiterCutEndUTs = LoiterCutEndUTs(loiterCuts),
+                                TurnedLinePieces = LandingTurnLinePieces(pieceSet, committed),
                             };
                             var riderOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
                             string landingDecline =
                                 Parsek.Reaim.OrbitArrivalTurn.DecideLandingEligibility(landingInputs, riderOutcome);
+                            plan.LaterPieces = SettleLaterPieces(mission.Name, pieceSet, landingDecline == null,
+                                WouldLandingTurnTakePieces(landingInputs, landingDecline, pieceSet, committed));
                             plan.LandingTurnEligible = landingDecline == null;
                             plan.LandingTurnDecline = landingDecline;
                             plan.LandingTurnRiderIds = landingDecline == null && riderOutcome.TurnedRiderIds.Count > 0
