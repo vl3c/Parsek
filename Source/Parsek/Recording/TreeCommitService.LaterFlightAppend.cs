@@ -267,8 +267,9 @@ namespace Parsek
         /// every link of 5.4 makes: when the branch point's child flies the row's ship on
         /// (<see cref="RecordingTree.ChildFliesVesselOn(BranchPoint, Recording, Recording)"/>), the row's
         /// predicted part after its commit end is dropped (<see cref="DropPredictedPartPastContinuation"/>,
-        /// owner ruling Q1b), also on a row that already holds the link, so a row committed before this
-        /// rule loses the predicted part at its next commit. Returns the links written.
+        /// owner ruling Q1b). Only with a link this commit writes: a row that already holds its link is
+        /// organized and stays as it is (design 14.1). Its kept terminal fields are commit evidence and
+        /// play no ending (<see cref="LinkedOldTip"/>). Returns the links written.
         /// </summary>
         internal static int KeepLiveChildLinks(RecordingTree tree, Dictionary<string, string> liveLinks,
             IReadOnlyList<RecordingSupersedeRelation> supersedes)
@@ -287,31 +288,27 @@ namespace Parsek
                     if (string.IsNullOrEmpty(id) || !liveLinks.TryGetValue(id, out string link)
                         || !string.Equals(link, bp.Id, StringComparison.Ordinal)
                         || !tree.Recordings.TryGetValue(id, out Recording rec) || rec == null
+                        || string.Equals(rec.ChildBranchPointId, bp.Id, StringComparison.Ordinal)
                         || SplitRuleV4.HasChainSuccessor(rec, tree.Recordings.Values))
                         continue;
-                    bool alreadyLinked = string.Equals(rec.ChildBranchPointId, bp.Id, StringComparison.Ordinal);
                     if (RecordingOptimizer.IsSupersededForOptimizer(rec, supersedes))
                     {
-                        if (!alreadyLinked)
-                            ParsekLog.Info("RecordingStore",
-                                $"CommitTree: kept rec={id} does not take its live copy's child link '{bp.Id}': " +
-                                "a Re-Fly replaced the recording");
+                        ParsekLog.Info("RecordingStore",
+                            $"CommitTree: kept rec={id} does not take its live copy's child link '{bp.Id}': " +
+                            "a Re-Fly replaced the recording");
                         continue;
                     }
-                    if (!alreadyLinked)
-                    {
-                        string old = rec.ChildBranchPointId;
-                        rec.ChildBranchPointId = bp.Id;
-                        written++;
-                        ParsekLog.Verbose("RecordingStore",
-                            $"CommitTree: kept rec={id} takes its live copy's child link '{bp.Id}' " +
-                            $"type={bp.Type} ut={bp.UT.ToString("R", ic)} was={(string.IsNullOrEmpty(old) ? "none" : old)}");
-                    }
+                    string old = rec.ChildBranchPointId;
+                    rec.ChildBranchPointId = bp.Id;
+                    written++;
+                    ParsekLog.Verbose("RecordingStore",
+                        $"CommitTree: kept rec={id} takes its live copy's child link '{bp.Id}' " +
+                        $"type={bp.Type} ut={bp.UT.ToString("R", ic)} was={(string.IsNullOrEmpty(old) ? "none" : old)}");
                     if (DropPredictedPartPastContinuation(tree, bp, rec) != null)
                         predictedDropped++;
                 }
             }
-            if (written > 0 || predictedDropped > 0)
+            if (written > 0)
                 ParsekLog.Info("RecordingStore",
                     $"CommitTree: tree={tree.Id} kept rows linked to the later flight={written.ToString(ic)} " +
                     $"predictedPartsDropped={predictedDropped.ToString(ic)}");
@@ -325,7 +322,8 @@ namespace Parsek
         /// starts before the row's end, the row's predicted part after its commit end
         /// (<see cref="SplitRuleV4.CommitEndOf"/>, its last flown instant) is dropped by
         /// <see cref="SplitRuleV4.DropPredictedPartAtLink"/>, the write the chain append makes on its old
-        /// tip; the flown data and the terminal fields stay. The live copy dropped the same part at the
+        /// tip; the flown data and the terminal fields stay (commit evidence: <see cref="LinkedOldTip"/> reads
+        /// the row as a chain seam, so its ending plays no explosion or touchdown). The live copy dropped the same part at the
         /// takeover (<see cref="PredictedEndingTakeover.DropPredictedEndingForTakeover"/>), but the commit
         /// keeps the committed row, so without this the row overlaps its continuation. Kept: a row with no
         /// predicted part past its commit end, a row whose link leads to another ship (a staging the row

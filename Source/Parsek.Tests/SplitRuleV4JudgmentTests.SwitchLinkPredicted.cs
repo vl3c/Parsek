@@ -20,9 +20,10 @@ namespace Parsek.Tests
         /// <summary>A switch-link row (<see cref="SwRow"/>, UT 0 to 1000) whose ending is a predicted
         /// orbit to <see cref="SwpTailEnd"/>, the shape the finalizer leaves on a probe Parsek stopped
         /// watching.</summary>
-        private static Recording SwpRowWithPredictedTail(string id)
+        private static Recording SwpRowWithPredictedTail(string id, TerminalState terminal = TerminalState.Orbiting)
         {
             Recording r = SwRow(id, SwTransportPid, SwTransportGuid, 0, 1000);
+            r.TerminalStateValue = terminal;
             r.OrbitSegments.Add(new OrbitSegment
             {
                 startUT = 1000, endUT = SwpTailEnd, bodyName = "Kerbin", semiMajorAxis = 680000, eccentricity = 0.006,
@@ -75,10 +76,19 @@ namespace Parsek.Tests
         // catches: the commit keeping the committed row whole without the link's predicted drop
         // (fails on the code before the fix: EndUT 50000), or the drop touching the terminal fields
         // that 5.4 keeps as commit evidence.
-        [Fact]
-        public void SwitchLinkPredicted_TakenOverRow_EndsWhereItsContinuationTakesOver()
+        // Review of PR 3385: the row keeps its terminal fields (commit evidence), so a taken-over
+        // predicted crash or touchdown must not play as an ending at the take-over point. It is a
+        // linked old tip (LinkedOldTip, the predicate the chain append's old tip answers to), so the
+        // past-end path plays no explosion.
+        // catches: a Destroyed row exploding mid-air at its last flown sample, a predicted Landed
+        // playing its touchdown there (both fail with the switch-link half of LinkedOldTip removed).
+        [Theory]
+        [InlineData(TerminalState.Orbiting)]
+        [InlineData(TerminalState.Destroyed)]
+        [InlineData(TerminalState.Landed)]
+        public void SwitchLinkPredicted_TakenOverRow_EndsWhereItsContinuationTakesOver(TerminalState terminal)
         {
-            CommitThroughTheRealPath(SwTree("tsp", "ship", SwpRowWithPredictedTail("ship")));
+            CommitThroughTheRealPath(SwTree("tsp", "ship", SwpRowWithPredictedTail("ship", terminal)));
             CommittedListOptimizer.RunOptimizationPass();
             Recording ship = Stored("tsp").Recordings["ship"];
             Assert.Equal(SwpTailEnd, ship.EndUT, 3);
@@ -90,17 +100,23 @@ namespace Parsek.Tests
             Assert.Equal(SwBp, ship.ChildBranchPointId);
             AssertEndsAtItsLastFlownSample(ship, 1000);
             Assert.True(ship.EndUT <= t.Recordings["ship-on"].StartUT);
-            Assert.Equal(TerminalState.Orbiting, ship.TerminalStateValue);
-            Assert.Equal(680000, ship.TerminalOrbitSemiMajorAxis);
+            Assert.Equal(terminal, ship.TerminalStateValue);
+            Assert.True(ship.TerminalPredicted);
             Assert.Contains(logLines, l => l.Contains("[RecordingStore]") && l.Contains("kept rec=ship drops its predicted part")
                 && l.Contains("'ship-on'"));
+
+            Assert.True(LinkedOldTip.Is(ship, t.Recordings.Values));
+            Assert.True(RecordingChainQueries.IsLinkedOldTip(ship));
+            Assert.False(GhostPlaybackEngine.ShouldPlayEndingEffectsAtPastEnd(
+                new TrajectoryPlaybackFlags { endIsLinkedOldTip = RecordingChainQueries.IsLinkedOldTip(ship) }));
+            Assert.False(RecordingChainQueries.IsLinkedOldTip(t.Recordings["ship-on"]));
         }
 
-        // A save written before the fix holds the link and the tail together; the next flight's
-        // commit keeps the row again and drops the tail then (the write 5.4 gives the link).
-        // catches: the drop made only when the link is new.
+        // A row that already holds its link is organized (design 14.1): the next commit leaves it as
+        // it is, a predicted tail a build before the fix kept included. It still plays no ending.
+        // catches: a later commit trimming an organized committed row (review of PR 3385).
         [Fact]
-        public void SwitchLinkPredicted_LinkedRowStillHoldingItsTail_DropsItAtTheNextCommit()
+        public void SwitchLinkPredicted_LinkedRowStillHoldingItsTail_IsLeftAsItIs()
         {
             CommitThroughTheRealPath(SwTree("tsp", "ship", SwRow("ship", SwTransportPid, SwTransportGuid, 0, 1000)));
             CommittedListOptimizer.RunOptimizationPass();
@@ -115,13 +131,17 @@ namespace Parsek.Tests
             });
             ship.ExplicitEndUT = SwpTailEnd;
             ship.TerminalPredicted = true;
+            ship.FilesDirty = false;
             logLines.Clear();
 
             SwFlyOnAndCommit("tsp", "ship-on", "ship-on2", "bp-switch2", 3000, 500, TerminalState.Orbiting);
 
-            AssertEndsAtItsLastFlownSample(Stored("tsp").Recordings["ship"], 1000);
-            Assert.Equal(SwBp, Stored("tsp").Recordings["ship"].ChildBranchPointId);
-            Assert.Contains("rec=ship-on ", Assert.Single(logLines, l => l.Contains("takes its live copy's child link")));
+            Recording after = Stored("tsp").Recordings["ship"];
+            Assert.Equal(SwpTailEnd, after.EndUT, 3);
+            Assert.Contains(after.OrbitSegments, s => s.isPredicted && s.endUT == SwpTailEnd);
+            Assert.Equal(SwBp, after.ChildBranchPointId);
+            Assert.DoesNotContain(logLines, l => l.Contains("rec=ship ") && l.Contains("predicted part"));
+            Assert.True(LinkedOldTip.Is(after, Stored("tsp").Recordings.Values));
         }
 
         // A link to another ship (a staging, a kerbal) is no takeover: the row's own predicted ending
