@@ -366,8 +366,15 @@ namespace Parsek
             if (newActions != null)
                 walk.AddRange(newActions);
             int folded = AppendInWindowStrategyConversionRows(
-                walk, newActions, ledgerActions, startUT, endUT, recordingId);
+                walk, newActions, ledgerActions, startUT, endUT, recordingId, events,
+                out int unseenAwardRowsSkipped);
             deltas.StrategyConversionRowsFolded = folded;
+            if (unseenAwardRowsSkipped > 0)
+                ParsekLog.Verbose(Tag,
+                    $"ReconcileEarningsWindow: left {unseenAwardRowsSkipped.ToString(CultureInfo.InvariantCulture)} " +
+                    $"strategy conversion row(s) off the emitted side: neither the store side nor this commit's rows " +
+                    $"hold the award they divert from (an earlier commit converted and pruned it) " +
+                    $"(scope='{recordingId ?? "(none)"}', window=[{PostWalkActionReconciler.FormatFixed1(startUT)},{PostWalkActionReconciler.FormatFixed1(endUT)}])");
             IReadOnlyDictionary<string, double> repTakeBackDeltas = reputationModule?.GetTakeBackDeltas();
 
             // A conversion leg is read after every other row, so the cause it names has
@@ -710,8 +717,13 @@ namespace Parsek
         /// new rows, while the award's captured event is the NET pool move. The scope and
         /// window rule is the store side's own (<c>ComputeEarningsWindowStoreDeltas</c>):
         /// with a recording id, only rows carrying that tag, and a tagged row counts past
-        /// <paramref name="endUT"/>; with none, every row in the window. Returns how many
-        /// rows it appended. Pure over its inputs.
+        /// <paramref name="endUT"/>; with none, every row in the window. A row is folded only
+        /// while its award is on one side of the comparison (<see cref="IsConversionRowAwardSeen"/>):
+        /// a re-commit of a recording whose award an earlier commit already converted and
+        /// pruned holds neither the award's event nor its row, and folding the conversion
+        /// legs alone read as a missing earning channel. Those rows are counted in
+        /// <paramref name="unseenAwardRowsSkipped"/>. Returns how many rows it appended. Pure
+        /// over its inputs.
         /// </summary>
         internal static int AppendInWindowStrategyConversionRows(
             List<GameAction> walk,
@@ -719,8 +731,11 @@ namespace Parsek
             IReadOnlyList<GameAction> ledgerActions,
             double startUT,
             double endUT,
-            string recordingId)
+            string recordingId,
+            IReadOnlyList<GameStateEvent> events,
+            out int unseenAwardRowsSkipped)
         {
+            unseenAwardRowsSkipped = 0;
             if (walk == null || ledgerActions == null)
                 return 0;
 
@@ -736,11 +751,70 @@ namespace Parsek
                 if (!scoped) continue;
                 bool ownedByTag = !string.IsNullOrEmpty(recordingId);
                 if (a.UT < startUT || (a.UT > endUT && !ownedByTag)) continue;
+                if (!IsConversionRowAwardSeen(a, newActions, events, startUT, endUT, recordingId))
+                {
+                    unseenAwardRowsSkipped++;
+                    continue;
+                }
 
                 walk.Add(a);
                 folded++;
             }
             return folded;
+        }
+
+        /// <summary>
+        /// True when the award strategy conversion row <paramref name="row"/> diverts from is on
+        /// a side of <see cref="ReconcileEarningsWindow"/>: the store side holds an in-scope,
+        /// in-window (the store side's own rule) funds, reputation or science change within
+        /// <see cref="PostWalkActionReconciler.PostWalkReconcileEpsilonSeconds"/> of the row (stock
+        /// pays the award and the converter's legs in one call, so its net move is captured at the
+        /// row's moment), or <paramref name="newActions"/> carries the cause row the leg names
+        /// (<see cref="ConversionCause"/>: its type and key, at the row's moment), whose gross the
+        /// leg nets down whether or not the store saw it. Pure.
+        /// </summary>
+        internal static bool IsConversionRowAwardSeen(
+            GameAction row,
+            IReadOnlyList<GameAction> newActions,
+            IReadOnlyList<GameStateEvent> events,
+            double startUT,
+            double endUT,
+            string recordingId)
+        {
+            if (row == null)
+                return false;
+            double eps = PostWalkActionReconciler.PostWalkReconcileEpsilonSeconds;
+            if (events != null)
+            {
+                for (int i = 0; i < events.Count; i++)
+                {
+                    var e = events[i];
+                    if (e.eventType != GameStateEventType.FundsChanged
+                        && e.eventType != GameStateEventType.ReputationChanged
+                        && e.eventType != GameStateEventType.ScienceChanged)
+                        continue;
+                    bool scoped = EventMatchesRecordingScope(e, recordingId);
+                    if (!scoped) continue;
+                    bool ownedByTag = !string.IsNullOrEmpty(recordingId);
+                    if (e.ut < startUT || (e.ut > endUT && !ownedByTag)) continue;
+                    if (Math.Abs(e.ut - row.UT) > eps) continue;
+                    return true;
+                }
+            }
+            ConversionCause cause;
+            if (newActions != null && ConversionCause.TryParse(row.ConversionCause, out cause))
+            {
+                for (int i = 0; i < newActions.Count; i++)
+                {
+                    var a = newActions[i];
+                    if (a == null || a.Type != cause.Type) continue;
+                    if (Math.Abs(a.UT - row.UT) > eps) continue;
+                    if (!string.Equals(ConversionCause.KeyOf(a), cause.Key, StringComparison.Ordinal))
+                        continue;
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static bool IsSameRowIn(IReadOnlyList<GameAction> actions, GameAction row)

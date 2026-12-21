@@ -531,13 +531,14 @@ namespace Parsek.Tests
             var tree = MakeTree("tree001", "rec-flush");
             PendingTreeSlot.StashPendingTree(tree);
 
-            // Simulate F5 mid-flight — flush pulls the event into a committed milestone,
-            // PruneProcessedEvents then removes it from the live events list.
+            // Simulate F5 mid-flight: the flush copies the event into a committed milestone.
+            // A later prune keeps it in the live list, because the pending tree's own commit
+            // has not converted it yet (WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE).
             var milestone = MilestoneStore.FlushPendingEvents(150.0);
             Assert.NotNull(milestone);
             GameStateStore.PruneProcessedEvents();
 
-            Assert.DoesNotContain(GameStateStore.Events, e => e.key == "guid-flush");
+            Assert.Contains(GameStateStore.Events, e => e.key == "guid-flush");
             Assert.Equal(1, MilestoneStore.MilestoneCount);
             Assert.Contains(MilestoneStore.Milestones[0].Events,
                 e => e.key == "guid-flush" && e.recordingId == "rec-flush");

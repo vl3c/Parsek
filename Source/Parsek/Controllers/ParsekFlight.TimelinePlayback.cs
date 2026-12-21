@@ -548,11 +548,7 @@ namespace Parsek
         /// Route-specific narrowing stays inside the playback engine.
         /// </summary>
         internal static bool RecordingEligibleForSessionSuppressedRenderCarveOut(Recording rec)
-        {
-            return rec != null
-                && rec.MergeState != MergeState.NotCommitted
-                && !string.IsNullOrWhiteSpace(rec.RecordingId);
-        }
+            => GhostPlaybackLogic.IsSessionSuppressedRenderCarveOutEligible(rec);
 
         /// <summary>The flight scene's ghost CommNet manager (in-game tests); null before the first tick.</summary>
         internal GhostCommNetManager GhostCommNet => ghostCommNet;

@@ -1210,7 +1210,8 @@ namespace Parsek
                 GameStateStore.IsEventVisibleToCurrentTimeline,
                 GetCurrentGameMode(),
                 EffectiveState.ComputeRetiredLedgerActions(),
-                BuildLaunchRowMissionNameResolver(RecordingStore.CommittedTrees));
+                BuildLaunchRowMissionNameResolver(RecordingStore.CommittedTrees),
+                TimelineBuilder.BuildBranchPointTypeResolver(RecordingStore.CommittedTrees));
         }
 
         /// <summary>

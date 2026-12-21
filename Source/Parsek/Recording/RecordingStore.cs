@@ -805,6 +805,21 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>
+        /// True when <paramref name="recordingId"/> belongs to a tree whose commit has not
+        /// converted its events yet: the pending tree (awaiting the merge dialog or an
+        /// auto-commit) or the live active tree being recorded. An event tagged to such a
+        /// recording is turned into ledger rows only by that tree's own commit, so the event
+        /// prune of another commit keeps it (todo WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE).
+        /// </summary>
+        internal static bool IsUncommittedLiveRecordingId(string recordingId)
+        {
+            if (string.IsNullOrEmpty(recordingId))
+                return false;
+            return PendingTreeSlot.IsPendingRecordingId(recordingId)
+                || ParsekFlight.IsActiveTreeRecordingId(recordingId);
+        }
+
 
         /// <summary>
         /// Test seam for #292: lets unit tests intercept GamePersistence.SaveGame calls

@@ -544,7 +544,7 @@ STORE_FORWARDERS = {
     ("UnionActiveReFlyTreeIntoCommittedForMerge", 5): "TreeCommitService",
     ("RefreshSaveAndQuicksaveAfterDiscard", 2): "TreeDiscardService",
     ("RunOptimizationPass", 0): "CommittedListOptimizer",
-    ("TryDiscardActiveSwitchSegmentAttempt", 3): "SwitchSegmentAttempts",
+    ("TryDiscardActiveSwitchSegmentAttempt", 4): "SwitchSegmentAttempts",
 }
 
 

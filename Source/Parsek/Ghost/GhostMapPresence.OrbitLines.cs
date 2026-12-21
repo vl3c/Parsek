@@ -86,6 +86,20 @@ namespace Parsek
                 LogMapEffectiveSegments(committedIndex, "RE-AIMED", reaimed, unit.ReaimPlan.Value.CommonAncestor);
                 return reaimed;
             }
+            // A later piece of the turned arrival's vessel line (W1 step D): only on a unit whose
+            // piece set is switched on (both switches ship off); else the recorded list, unchanged.
+            Parsek.Reaim.LaterPieceSet pieces = unit.ReaimPlan.Value.LaterPieces;
+            if (pieces != null && pieces.SwitchOn && unit.TransferMemberSegments != null
+                && Parsek.Reaim.ReaimPlaybackResolver.Shared.TryResolvePieceWindowSegments(
+                    unit.ResolveReaimMemberKey(unit.TransferMemberRecordingId, unit.TransferMemberSegments),
+                    unit.TransferMemberSegments, recordingId, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
+                    unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
+                    liveCurrentUT, out List<OrbitSegment> turnedPiece, out long pieceWindow))
+            {
+                windowIndex = pieceWindow;
+                LogMapEffectiveSegments(committedIndex, "PIECE-TURNED", turnedPiece, unit.ReaimPlan.Value.CommonAncestor);
+                return turnedPiece;
+            }
             LogMapEffectiveSegments(committedIndex, "RECORDED-resolver-miss", recorded, unit.ReaimPlan.Value.CommonAncestor);
             return recorded; // no heliocentric leg / window miss / pre-first-window -> faithful (windowIndex = -1)
         }

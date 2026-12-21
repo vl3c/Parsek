@@ -1237,6 +1237,7 @@ namespace Parsek.Patches
                     var disposition = SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                         LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                         LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                        VesselNameStore.ForgetLegsOfScopedDiscard,
                         out reason);
                     ParsekLog.Warn("SwitchIntentPatch",
                         $"pre-switch-dialog scoped-discard (no flight controller) " +

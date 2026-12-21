@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 
 namespace Parsek.Tests
@@ -1388,6 +1389,163 @@ namespace Parsek.Tests
             var renamed = Continued(555u, 100.0, 200.0);
             renamed.VesselName = "Other";
             Assert.False(TreeCommitService.ShouldMarkSupersededTerminalSpawn(Prior(777u, 100.0), renamed, 90.0, out _));
+        }
+
+        // =====================================================================
+        // A recording is never superseded by its own ancestor
+        // (PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE, save 46)
+        // =====================================================================
+
+        /// <summary>root -> bp1 -> mid -> bp2 -> leaf, plus the chain piece leaf2 (leaf's chain,
+        /// index 1) and a sibling under bp1.</summary>
+        private static RecordingTree AncestryTree()
+        {
+            var root = Rec("root", childBp: "bp1");
+            var mid = Rec("mid", parentBp: "bp1", childBp: "bp2");
+            var sib = Rec("sib", parentBp: "bp1");
+            var leaf = Rec("leaf", parentBp: "bp2");
+            leaf.ChainId = "c1"; leaf.ChainIndex = 0;
+            var leaf2 = Rec("leaf2");
+            leaf2.ChainId = "c1"; leaf2.ChainIndex = 1;
+            return Tree("root", "leaf2", new[] { root, mid, sib, leaf, leaf2 },
+                new[] { Bp("bp1", new[] { "root" }, new[] { "mid", "sib" }), Bp("bp2", new[] { "mid" }, new[] { "leaf" }) });
+        }
+
+        // catches: the walk missing the branch-point hop, the chain hop (save 46's 9c7458e6 is a
+        // chain piece of its ancestor's child), or calling a sibling, a descendant or itself an ancestor.
+        [Theory]
+        [InlineData("root", "mid", true)]
+        [InlineData("root", "leaf", true)]
+        [InlineData("mid", "leaf", true)]
+        [InlineData("leaf", "leaf2", true)]
+        [InlineData("mid", "leaf2", true)]
+        [InlineData("root", "leaf2", true)]
+        [InlineData("leaf", "mid", false)]
+        [InlineData("leaf2", "leaf", false)]
+        [InlineData("sib", "leaf", false)]
+        [InlineData("mid", "sib", false)]
+        [InlineData("leaf", "leaf", false)]
+        [InlineData("absent", "leaf", false)]
+        [InlineData("root", "absent", false)]
+        [InlineData(null, "leaf", false)]
+        public void IsTreeAncestorOf_WalksBranchPointsAndChains(string ancestor, string descendant, bool expected)
+        {
+            Assert.Equal(expected, TreeCommitService.IsTreeAncestorOf(AncestryTree(), ancestor, descendant));
+        }
+
+        [Fact]
+        public void IsTreeAncestorOf_NullTree_False()
+        {
+            Assert.False(TreeCommitService.IsTreeAncestorOf(null, "a", "b"));
+        }
+
+        /// <summary>The save 46 shape: the probe row 'par' ends far past the continuation 'kid'
+        /// that flies its ship on (its predicted ending survived the commit), and both carry the
+        /// pid the ship was spawned with, so the spawned-pid match reads 'kid' as the prior and
+        /// 'par' as the continuation.</summary>
+        private static RecordingTree SelfSupersedeTree(out Recording par, out Recording kid)
+        {
+            par = new Recording
+            {
+                RecordingId = "par", TreeId = "tree-1", VesselName = "Probe", VesselPersistentId = 555u,
+                ChildBranchPointId = "bp-sw", ExplicitStartUT = 0, ExplicitEndUT = 5000, TreeOrder = 0,
+            };
+            kid = new Recording
+            {
+                RecordingId = "kid", TreeId = "tree-1", VesselName = "Probe", VesselPersistentId = 555u,
+                SpawnedVesselPersistentId = 555u, ParentBranchPointId = "bp-sw",
+                ExplicitStartUT = 1500, ExplicitEndUT = 2000, TreeOrder = 1,
+            };
+            return Tree("par", "kid", new[] { par, kid },
+                new[] { Bp("bp-sw", new[] { "par" }, new[] { "kid" }) });
+        }
+
+        // catches: the commit marking a leaf superseded by its own ancestor (fails without the
+        // guard: kid is marked 'par' and its ship never spawns again).
+        [Fact]
+        public void MarkSupersededForContinuedSources_AncestorContinuation_IsRefused()
+        {
+            RecordingTree tree = SelfSupersedeTree(out Recording par, out Recording kid);
+            RecordingStore.AddCommittedInternal(par);
+            RecordingStore.AddCommittedInternal(kid);
+            Assert.True(TreeCommitService.ShouldMarkSupersededTerminalSpawn(kid, par, 0, out _));
+
+            int marked = TreeCommitService.MarkSupersededTerminalSpawnsForContinuedSources(tree);
+
+            Assert.Equal(0, marked);
+            Assert.Null(kid.TerminalSpawnSupersededByRecordingId);
+            Assert.Null(par.TerminalSpawnSupersededByRecordingId);
+            Assert.Contains(logLines, l => l.Contains("[RecordingStore]")
+                && l.Contains("refused 1 terminal spawn supersede mark(s) whose continuation is an ancestor"));
+        }
+
+        // The mirror direction stays: a descendant continuing an ancestor that ended where it starts
+        // still supersedes the ancestor's spawn.
+        // catches: the guard refusing every in-tree pair instead of the ancestor one.
+        [Fact]
+        public void MarkSupersededForContinuedSources_DescendantContinuation_StillMarks()
+        {
+            RecordingTree tree = SelfSupersedeTree(out Recording par, out Recording kid);
+            par.ExplicitEndUT = 1500;
+            par.SpawnedVesselPersistentId = 555u;
+            kid.SpawnedVesselPersistentId = 0;
+            RecordingStore.AddCommittedInternal(par);
+            RecordingStore.AddCommittedInternal(kid);
+
+            int marked = TreeCommitService.MarkSupersededTerminalSpawnsForContinuedSources(tree);
+
+            Assert.Equal(1, marked);
+            Assert.Equal("kid", par.TerminalSpawnSupersededByRecordingId);
+            Assert.Null(kid.TerminalSpawnSupersededByRecordingId);
+        }
+
+        // A save written before the fix holds the wrong mark: the next commit or rewind re-mark of
+        // the tree clears it, on the tree's instance and on the committed instance it replaces.
+        // catches: a heal that misses the committed copy (TreeCommitService copies an existing mark
+        // onto the incoming row when that one has none).
+        [Fact]
+        public void MarkSupersededForContinuedSources_ClearsAnAncestorMarkASaveHolds()
+        {
+            RecordingTree tree = SelfSupersedeTree(out Recording par, out Recording kid);
+            kid.TerminalSpawnSupersededByRecordingId = "par";
+            var committedKid = new Recording
+            {
+                RecordingId = "kid", TreeId = "tree-1", VesselName = "Probe",
+                TerminalSpawnSupersededByRecordingId = "par",
+            };
+            RecordingStore.AddCommittedInternal(par);
+            RecordingStore.AddCommittedInternal(committedKid);
+
+            TreeCommitService.MarkSupersededTerminalSpawnsForContinuedSources(tree);
+
+            Assert.Null(kid.TerminalSpawnSupersededByRecordingId);
+            Assert.Null(committedKid.TerminalSpawnSupersededByRecordingId);
+            Assert.Equal(2, logLines.Count(l => l.Contains("terminal spawn of recording 'kid'")
+                && l.Contains("is no longer superseded by 'par'")));
+        }
+
+        // catches: the load heal clearing a mark that names a non-ancestor (a later flight of the
+        // ship in another line), or missing a chain piece of an ancestor's child.
+        [Fact]
+        public void ClearAncestorTerminalSpawnSupersedeMarks_ClearsOnlyAncestorMarks()
+        {
+            RecordingTree tree = AncestryTree();
+            tree.Recordings["leaf"].TerminalSpawnSupersededByRecordingId = "mid";
+            tree.Recordings["leaf2"].TerminalSpawnSupersededByRecordingId = "mid";
+            tree.Recordings["mid"].TerminalSpawnSupersededByRecordingId = "leaf";
+            tree.Recordings["sib"].TerminalSpawnSupersededByRecordingId = "leaf2";
+            tree.Recordings["root"].TerminalSpawnSupersededByRecordingId = "other-tree-rec";
+
+            int cleared = TreeCommitService.ClearAncestorTerminalSpawnSupersedeMarks(tree, null, "test");
+
+            Assert.Equal(2, cleared);
+            Assert.Null(tree.Recordings["leaf"].TerminalSpawnSupersededByRecordingId);
+            Assert.Null(tree.Recordings["leaf2"].TerminalSpawnSupersededByRecordingId);
+            Assert.Equal("leaf", tree.Recordings["mid"].TerminalSpawnSupersededByRecordingId);
+            Assert.Equal("leaf2", tree.Recordings["sib"].TerminalSpawnSupersededByRecordingId);
+            Assert.Equal("other-tree-rec", tree.Recordings["root"].TerminalSpawnSupersededByRecordingId);
+            Assert.Contains(logLines, l => l.Contains("test: terminal spawn of recording 'leaf2'"));
+            Assert.Equal(0, TreeCommitService.ClearAncestorTerminalSpawnSupersedeMarks(tree, null, "test"));
         }
 
         private static string[] Sorted(IEnumerable<string> values)
