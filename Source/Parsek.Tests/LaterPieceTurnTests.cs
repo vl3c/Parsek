@@ -1295,5 +1295,62 @@ namespace Parsek.Tests
             Assert.DoesNotContain(surface.RecordingId, set.TurnedIds);
             Assert.True(worstMove < 1.0 && worstSeam < 3.0, $"move {worstMove} seam {worstSeam}");
         }
+
+        // A long coast's on-rails section also holds frames, and the flight scene draws that kind
+        // from its conic with the loop's planet turn. On a turned piece the conic already carries
+        // psi, which is that planet turn over the held clock: both together draw the ghost at 2 psi.
+        [Theory]
+        [InlineData(-120.0)]
+        [InlineData(-30.0)]
+        [InlineData(45.0)]
+        [InlineData(90.0)]
+        public void ATurnedPiecesCheckpointConic_IsDrawnWhereItWasRecorded_TurnedOnce(double psi)
+        {
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            RecordingStore.SuppressLogging = true;
+            List<Recording> committed = LoadMoho2(out Recording tm, out RecordingTree tree);
+            LaterPieceSet set = IdentifyMoho2(committed, tm, tree);
+            double hold = GhostPlaybackLogic.ComputeArrivalTurnHoldSeconds(psi, MohoTrot);
+            var coupled = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Recording r in committed)
+                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled);
+            Assert.Contains("Moho", coupled);
+            var bodies = new LoopTurnBackBodies(coupled, null, null);
+
+            int checkedConics = 0;
+            foreach (string id in set.TurnedIds)
+            {
+                Recording piece = committed.Single(r => r.RecordingId == id);
+                var w = new ReaimedPieceTrajectory(piece, OrbitArrivalTurn.TurnPieceSurface(
+                    piece.OrbitSegments, piece.TrackSections, piece.Points, "Moho", psi, 0.0), psi, "Moho");
+                foreach (TrackSection sec in w.TrackSections.Where(s => s.checkpoints != null))
+                    foreach (OrbitSegment turned in sec.checkpoints.Where(c => c.bodyName == "Moho"))
+                    {
+                        OrbitSegment rec = piece.TrackSections.Where(s => s.checkpoints != null)
+                            .SelectMany(s => s.checkpoints).Single(c => c.startUT == turned.startUT && c.bodyName == "Moho");
+                        double ut = turned.startUT;
+                        // The engine's stamp, then both readers of it: the draw and the watch camera.
+                        var state = new GhostPlaybackState();
+                        GhostPlaybackLogic.StampLoopTurnBack(state, bodies, ut + hold,
+                            ReaimedPieceTrajectory.TurnedConicBodyOf(w));
+                        LoopTurnBack draw = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, ut);
+                        Assert.Equal(0.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(draw, "Moho"));
+                        Assert.Equal(0.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(
+                            ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, ut), "Moho"));
+                        // Over the ground: the conic's turn less the planet's own spin over the hold.
+                        double shift = turned.longitudeOfAscendingNode - rec.longitudeOfAscendingNode
+                            - 360.0 * hold / MohoTrot;
+                        Assert.Equal(0.0, OrbitArrivalTurn.Wrap180(shift), 6);
+                        // The body stamp is what does it: unstamped, the loop turn is still there,
+                        // and another body of the same placement keeps it.
+                        GhostPlaybackLogic.StampLoopTurnBack(state, bodies, ut + hold,
+                            ReaimedPieceTrajectory.TurnedConicBodyOf(piece));
+                        Assert.Equal(-hold, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(
+                            GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, ut), "Moho"), 3);
+                        checkedConics++;
+                    }
+            }
+            Assert.True(checkedConics >= 4, "conics " + checkedConics);
+        }
     }
 }

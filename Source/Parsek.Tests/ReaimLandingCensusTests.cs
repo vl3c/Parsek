@@ -199,6 +199,7 @@ namespace Parsek.Tests
         {
             ulong digest = 14695981039346656037UL;
             int units = 0;
+            var turned = new List<string>();
             void Mix(double v)
             {
                 // Millisecond rounding keeps the pin stable across the mono and .NET Framework
@@ -230,7 +231,12 @@ namespace Parsek.Tests
                             new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose,
                             false, out GhostPlaybackLogic.LoopUnit unit))
                         continue;
-                    Assert.Null(unit.ArrivalTurnSource);
+                    // A unit whose landing turns waits the turn by design; the pin is on every other.
+                    if (unit.ArrivalTurnSource != null)
+                    {
+                        turned.Add(fx);
+                        continue;
+                    }
                     units++;
                     var set = new GhostPlaybackLogic.LoopUnitSet(
                         new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [unit.OwnerIndex] = unit },
@@ -278,6 +284,7 @@ namespace Parsek.Tests
             // transfer leaves a five-revolution solar park); the other 128 read the earlier digest
             // unchanged, and the landing piece switch moves nothing here (same digest off and on).
             Assert.Equal("129 units digest=b4ad9adfe13b5649", got);
+            Assert.Equal(new[] { "duna-direct-landing-recorded" }, turned.Distinct());
         }
     }
 }

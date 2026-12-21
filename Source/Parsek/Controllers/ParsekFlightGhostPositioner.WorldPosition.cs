@@ -303,6 +303,7 @@ namespace Parsek
                 ? default(LoopTurnBack)
                 : new LoopTurnBack(state.loopTurnBackLiveUT - playbackUT, state.loopTurnBackBodies);
             turnBack.StartStation = state.startStationPhase;
+            turnBack.TurnedConicBody = state.turnedConicBody;
             return turnBack;
         }
 

@@ -412,5 +412,15 @@ namespace Parsek.Tests
             string kscPlayback = Src("Controllers", "ParsekKSC.Playback.cs");
             Assert.Equal(3, Count(kscPlayback, "&& ApplyKscLoopTurnBack(ref pose, rec,"));
         }
+
+        [Fact]
+        public void EngineStampsTheTurnedConicBody_OnEveryStatePath()
+        {
+            string src = Src("Ghost", "GhostPlaybackEngine.LoopTurnBack.cs");
+            Assert.Contains("turnedConicScopeBody = Reaim.ReaimedPieceTrajectory.TurnedConicBodyOf(traj);", src);
+            Assert.Contains("StampLoopTurnBack(primary, loopTurnBackScopeBodies, liveUT, turnedConicScopeBody);", src);
+            Assert.Contains("StampLoopTurnBack(copies[k], loopTurnBackScopeBodies, liveUT, turnedConicScopeBody);", src);
+            Assert.Contains("loopTurnBackScopeLiveUT,\n                turnedConicScopeBody);", src.Replace("\r\n", "\n"));
+        }
     }
 }
