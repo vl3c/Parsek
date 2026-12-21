@@ -1224,7 +1224,7 @@ namespace Parsek.Tests
             // The common case (every non-launch-hold member / aligned loop): primary in-window, no
             // secondary -> walk, draw the primary legs only. Byte-identical to the pre-fix gate.
             GhostTrajectoryPolylineRenderer.DecidePolylineWalkInclusion(
-                primaryRenders: true, hasSecondary: false,
+                ghostVisible: true, primaryRenders: true, hasSecondary: false,
                 out bool skip, out bool drawPrimary, out bool drawSecondary);
 
             Assert.False(skip);
@@ -1238,7 +1238,7 @@ namespace Parsek.Tests
             // The old renderHidden skip, unchanged: primary hidden (downstream orbital phase, no
             // in-window leg) and no live secondary -> skip the whole recording.
             GhostTrajectoryPolylineRenderer.DecidePolylineWalkInclusion(
-                primaryRenders: false, hasSecondary: false,
+                ghostVisible: true, primaryRenders: false, hasSecondary: false,
                 out bool skip, out bool drawPrimary, out bool drawSecondary);
 
             Assert.True(skip);
@@ -1256,7 +1256,7 @@ namespace Parsek.Tests
             // so the launch ascent polyline + escape conic ahead of the icon never drew. The new gate
             // WALKS the recording with the primary legs gated off and the secondary drawing.
             GhostTrajectoryPolylineRenderer.DecidePolylineWalkInclusion(
-                primaryRenders: false, hasSecondary: true,
+                ghostVisible: true, primaryRenders: false, hasSecondary: true,
                 out bool skip, out bool drawPrimary, out bool drawSecondary);
 
             Assert.False(skip);
@@ -1273,7 +1273,7 @@ namespace Parsek.Tests
             // so BOTH passes run for the same recording in one frame. That is exactly why the forward-arc
             // cache had to be namespaced per (recording, primary/secondary) - see ForwardArcDictKey_*.
             GhostTrajectoryPolylineRenderer.DecidePolylineWalkInclusion(
-                primaryRenders: true, hasSecondary: true,
+                ghostVisible: true, primaryRenders: true, hasSecondary: true,
                 out bool skip, out bool drawPrimary, out bool drawSecondary);
 
             Assert.False(skip);

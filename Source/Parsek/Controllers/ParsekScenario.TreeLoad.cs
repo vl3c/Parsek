@@ -286,6 +286,9 @@ namespace Parsek
                     // Version 1.0.5 dropped the link from a committed recording to the flight that
                     // flew its ship on; put it back where no kerbal or Re-Fly offer changes.
                     lostSwitchLinks.Add(RestoreLostSwitchLinksOnLoad(tree, "LoadRecordingTrees", isCopy: false));
+                    // A recording is never superseded by its own ancestor (the commit refuses that
+                    // mark); one a save already holds would keep the ship from spawning again.
+                    TreeCommitService.ClearAncestorTerminalSpawnSupersedeMarks(tree, null, "LoadRecordingTrees");
 
                     // Phase 8 review-pass-3: deferred co-bubble sweeps
                     // moved out of the per-tree loop. Cross-tree co-bubble

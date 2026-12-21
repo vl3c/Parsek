@@ -13,7 +13,9 @@ namespace Parsek
     /// <c>RecordingChainQueries</c> (<c>...Walk</c>) or <see cref="LinkedOldTip"/> returns
     /// over the list the index was built from, for any recording, in the list or not, with the
     /// walk's own guards first. Per chain id and branch (ordinal, as the walks compare) it keeps
-    /// the highest chain index (mid-segment, linked old tip); per chain id on branch 0 it keeps
+    /// the highest chain index (mid-segment, linked old tip); per parent branch point id the vessel
+    /// pids of the rows that start there and how many are switch continuation segments (the
+    /// switch-link half of the linked old tip); per chain id on branch 0 it keeps
     /// whether any piece loops, the end UT the walk's strict-greater fold over the list would
     /// reach (the first piece in list order holding the highest end, NaN never taken), and the
     /// distinct chain indices of its pieces in ascending order with the first list position of
@@ -22,8 +24,9 @@ namespace Parsek
     /// and entries with no chain id are skipped; no walk can match them (the mid-segment, end,
     /// looping and predecessor walks would throw on a null entry instead).</para>
     ///
-    /// <para>The answers hold while the list and the chain fields, loop flag, split rule version
-    /// and trajectory bounds of its recordings are unchanged since <see cref="Build"/>; the
+    /// <para>The answers hold while the list and the chain fields, branch point ids, vessel pids,
+    /// switch segment stamps, terminal states, loop flag, split rule version and trajectory bounds
+    /// of its recordings are unchanged since <see cref="Build"/>; the
     /// owner builds it once per synchronous pass that changes none of them. A rebuild reuses
     /// every buffer, so a steady list allocates nothing.</para>
     /// </summary>
@@ -79,6 +82,14 @@ namespace Parsek
         private int factCount;
         private Piece[] pieces = new Piece[16];
         private int pieceCount;
+        // The rows that start at a branch point, for the switch-link half of LinkedOldTip: per
+        // parent branch point id, the vessel pids of its children and whether one is a switch
+        // continuation segment.
+        private readonly Dictionary<string, List<uint>> childPidsByParentBranchPoint =
+            new Dictionary<string, List<uint>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> switchSegmentsByParentBranchPoint =
+            new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Stack<List<uint>> spareChildPidLists = new Stack<List<uint>>();
         private IReadOnlyList<Recording> builtFrom;
         private int builtCount = -1;
 
@@ -95,6 +106,13 @@ namespace Parsek
         internal void Clear()
         {
             slotByKey.Clear();
+            foreach (List<uint> pids in childPidsByParentBranchPoint.Values)
+            {
+                pids.Clear();
+                spareChildPidLists.Push(pids);
+            }
+            childPidsByParentBranchPoint.Clear();
+            switchSegmentsByParentBranchPoint.Clear();
             factCount = 0;
             pieceCount = 0;
             builtFrom = null;
@@ -109,6 +127,20 @@ namespace Parsek
             for (int i = 0; i < count; i++)
             {
                 Recording rec = rows[i];
+                if (rec != null && !string.IsNullOrEmpty(rec.ParentBranchPointId))
+                {
+                    if (!childPidsByParentBranchPoint.TryGetValue(rec.ParentBranchPointId, out List<uint> pids))
+                    {
+                        pids = spareChildPidLists.Count > 0 ? spareChildPidLists.Pop() : new List<uint>(2);
+                        childPidsByParentBranchPoint.Add(rec.ParentBranchPointId, pids);
+                    }
+                    pids.Add(rec.VesselPersistentId);
+                    if (!string.IsNullOrEmpty(rec.SwitchSegmentSessionId))
+                    {
+                        switchSegmentsByParentBranchPoint.TryGetValue(rec.ParentBranchPointId, out int n);
+                        switchSegmentsByParentBranchPoint[rec.ParentBranchPointId] = n + 1;
+                    }
+                }
                 if (rec == null || string.IsNullOrEmpty(rec.ChainId))
                     continue;
                 var key = new ChainKey { ChainId = rec.ChainId, Branch = rec.ChainBranch };
@@ -195,11 +227,37 @@ namespace Parsek
         /// built list, from the index.</summary>
         internal bool IsLinkedOldTip(Recording rec)
         {
-            if (rec == null || rec.SplitRuleVersion != LinkedOldTip.SplitRuleVersion
-                || string.IsNullOrEmpty(rec.ChainId))
+            if (!LinkedOldTip.CanBeOne(rec))
                 return false;
-            return TryGetSlot(rec.ChainId, rec.ChainBranch, out int slot)
-                && facts[slot].MaxChainIndex > rec.ChainIndex;
+            if (!string.IsNullOrEmpty(rec.ChainId)
+                && TryGetSlot(rec.ChainId, rec.ChainBranch, out int slot)
+                && facts[slot].MaxChainIndex > rec.ChainIndex)
+                return true;
+            return LinkedOldTip.IsSwitchLinkCandidate(rec) && FliesOnAtChildBranchPoint(rec);
+        }
+
+        /// <summary>A row other than <paramref name="rec"/> starts at its child branch point with its
+        /// vessel pid, or is a switch continuation segment there.</summary>
+        private bool FliesOnAtChildBranchPoint(Recording rec)
+        {
+            string bpId = rec.ChildBranchPointId;
+            // The walk skips the row itself; a row that starts at its own child branch point is not
+            // a shape any writer makes, but the counts below leave it out the same way.
+            bool selfStartsThere = string.Equals(rec.ParentBranchPointId, bpId, StringComparison.Ordinal);
+            switchSegmentsByParentBranchPoint.TryGetValue(bpId, out int segments);
+            if (selfStartsThere && !string.IsNullOrEmpty(rec.SwitchSegmentSessionId))
+                segments--;
+            if (segments > 0)
+                return true;
+            if (!childPidsByParentBranchPoint.TryGetValue(bpId, out List<uint> pids))
+                return false;
+            int same = 0;
+            for (int i = 0; i < pids.Count; i++)
+                if (pids[i] == rec.VesselPersistentId)
+                    same++;
+            if (selfStartsThere)
+                same--;
+            return same > 0;
         }
 
         /// <summary><c>RecordingChainQueries.GetChainPredecessorIndexWalk</c> from the index.</summary>

@@ -1,0 +1,98 @@
+schema = 1
+id = "TCO-1-tree-never-claims-own-vessels"
+# =====================================================================================
+# TCO-1: A RECORDING TREE NEVER CLAIMS ONE OF ITS OWN VESSELS FOR A GHOST CHAIN.
+# Regression lane for todo TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT.
+# =====================================================================================
+#
+# THE BUG. `GhostChainWalker.TraceLineagePids` followed only each recording's
+# `ChildBranchPointId`. A stage decoupled with the parent flying on (a parentContinues
+# JointBreak) whose parent later took another child branch point sat outside the "root
+# lineage", so `ScanBackgroundEventClaims` claimed the tree's OWN vessel as
+# BACKGROUND_EVENT on its engine events. On the owner's save 46 the claimed vessel was the
+# live Laythe probe: the chain despawned it at each far switch and a later commit
+# re-spawned it from its predicted final orbit at a wrong UT, so its correction burns were
+# lost four times.
+#
+# THE HOST. `kerbin-splashdown-recorded` (FW-2's / FW-10's host): the committed Kerbal X
+# launch tree c05c834cd2754892b4588e7ce9220c3f, whose staged boosters and stages fired
+# their engines after separating. Every flight on it before the fix logged six
+# `Vessel PID=... claimed by tree=c05c834c... via BACKGROUND_EVENT` lines at a load
+# (FW-10 `2026-12-15_1803`, KSP.log 15409-15419); those chains were terminated by the
+# stages' Destroyed endings, so nothing visible broke there, but the claim is the bug's
+# root. The xUnit twin `TreeClaimsOwnProbeTests.RealLaunchFixture_TreeClaimsNoneOfItsOwnVessels`
+# runs the walker over this same committed tree offline.
+#
+# THE FLIGHT. The fixture loads with the tree live (its recorder on the landed pod), so the
+# lane commits it the way a far switch does (`StopRecording`, `CommitTree`: CommitTreeFlight,
+# its tree-leaf spawn pass), with verbose logging on, then `StopRecording` (CommitTree
+# re-adopts a recorder, AIR-1's idiom), saves and loads the save again: the load's chain walk
+# runs over the committed tree (the seam's commit runs none), and `ListHandles kind=chains`
+# reads the chain set back. Drafts that discarded the live tree (`2026-12-21_1402`) or read
+# the chains straight after the commit (`2026-12-21_1406`) walked no committed tree.
+#
+# PRE-REGISTERED OUTCOMES. (A) EXPECTED: PASS, the walk reports the tree's own trigger
+# recordings left unclaimed and no BACKGROUND_EVENT claim names the tree. (B) a claim line
+# for tree c05c834c: the fix is not in the DLL (check the automation DLL) or regressed.
+#
+# FAST-LANE CHECKLIST: no mission, no warp; two loads, a commit and a read. Tier nightly.
+# =====================================================================================
+tier = "nightly"
+description = "Regression lane for todo TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT: on kerbin-splashdown-recorded, the committed Kerbal X launch tree's staged vessels fired their engines after separating; a load's ghost-chain walk must leave every one of the tree's own vessels unclaimed (no BACKGROUND_EVENT claim naming the tree), where before the fix it claimed six of them."
+instanceProfile = "stock-minimal"
+tags = ["TCO-1", "ghost-chain", "background-event-claims", "regression", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  # The commit: CommitTreeFlight, its tree-leaf spawn pass and the ghost-chain re-evaluation.
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  { cmd = "CommitTree",                                                       expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  # The seam's commit runs no chain walk; the next load of the save does, over the
+  # committed tree (FW-10's second load is where the six claims printed).
+  { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles", args = { kind = "chains" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+D18 = ["background-event-claims"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 12 }
+
+[expectations.logContracts]
+required = [
+  # THE FIX: the walk saw the tree's own trigger recordings and left them unclaimed.
+  "\\[ChainWalker\\] Background-event scan: tree=c05c834cd2754892b4588e7ce9220c3f left [1-9][0-9]* recording\\(s\\) of its own vessels unclaimed",
+  "listhandles kind=chains count=[0-9]+ truncated=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # THE BUG: the tree claiming one of its own vessels.
+  "claimed by tree=c05c834cd2754892b4588e7ce9220c3f via BACKGROUND_EVENT",
+]
+
+[runtime]
+# LoadGame 300 x2 + SetSetting x2 + CommitTree 120 + SaveGame 120 + ListHandles 120 + FlushAndQuit.
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
