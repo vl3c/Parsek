@@ -35049,6 +35049,7 @@ class MorParams:
     depart_plan_timeout: float = 300.0
     depart_plan_retry: float = 10.0
     depart_burn_timeout: float = 20000.0
+    node_wait_phases: Tuple[str, ...] = ()
     depart_coast_timeout: float = 100000.0
     depart_soi_lead: float = 30.0
 
@@ -35082,6 +35083,8 @@ def mor_params_from_dict(params: Dict) -> MorParams:
         depart_plan_timeout=float(params.get("departPlanTimeoutSeconds", 300)),
         depart_plan_retry=float(params.get("departPlanRetrySeconds", 10)),
         depart_burn_timeout=float(params.get("departBurnTimeoutSeconds", 20000)),
+        node_wait_phases=return_node_wait_phases(
+            params, (MOR_DEPART_BURN,)),
         depart_coast_timeout=float(params.get("departCoastTimeoutSeconds", 100000)),
         depart_soi_lead=float(params.get("departSoiLeadSeconds", 30)),
     )
@@ -35121,6 +35124,9 @@ class MorState:
     depart_node_ut: float = float("nan")
     depart_node_dv: float = float("nan")
     depart_exec_down_frames: int = 0
+    node_hold_ut: Optional[float] = None
+    node_hold_issues: int = 0
+    node_hold_stall_frames: int = 0
     depart_exec_reissues: int = 0
     depart_underburn_frames: int = 0
     depart_burn_end_ut: Optional[float] = None
@@ -35236,6 +35242,90 @@ def _mor_over(state: MorState, snapshot: TelemetrySnapshot, budget: float) -> bo
     return _is_finite(snapshot.ut) and snapshot.ut - state.phase_entry_ut > budget
 
 
+def return_node_wait_phases(params: Dict, legal: Tuple[str, ...]) -> Tuple[str, ...]:
+    """The spec key ``returnNodeWaitWarpPhases``: the burn phases whose executor
+    hand-off is held (``_return_node_hold_begin``). A phase the mission does not fly
+    is refused, so a typo cannot read as "armed". Pure."""
+    names = tuple(params.get("returnNodeWaitWarpPhases") or ())
+    bad = [n for n in names if n not in legal]
+    if bad:
+        raise ValueError("returnNodeWaitWarpPhases: %r is not one of %r" % (bad, legal))
+    return names
+
+
+def _return_node_hold_begin(state, snapshot: TelemetrySnapshot) -> Tuple[object, List[Action]]:
+    """The executor hand-off of a node-consuming burn phase, or the node-wait hold in
+    front of it (mission warp policy: the b5 machine's hold, for the lunar return
+    composers). ``state`` is already in its burn phase.
+
+    MechJeb's executor warps to 600 s before ignition and then aligns at 1x until the
+    craft settles; a craft that never settles idles all of it (CS-6c's two lowering
+    burns, CS-7's departure). On a phase the lane names, the machine rails-warps to
+    ``node_wait_warp_plan``'s target first. A decline is named on the hand-off."""
+    engage = Action(ACTION_MJ_EXECUTE_NODES)
+    if state.phase not in state.params.node_wait_phases:
+        return state, [engage]
+    target = None
+    if snapshot.node_executor_enabled != 0:
+        # An engaged executor owns the warp; an unread one (-1) fails closed.
+        why = "executor not observed idle (nodeExec=%d)" % snapshot.node_executor_enabled
+    else:
+        legal, why = node_wait_rails_legal(snapshot.body, snapshot.altitude,
+                                           snapshot.periapsis)
+        if not legal:
+            why = "rails-illegal " + why
+        else:
+            target, why = node_wait_warp_plan(
+                snapshot.ut, snapshot.node_ut, snapshot.node_dv,
+                snapshot.available_thrust, snapshot.vessel_mass, snapshot.time_to_soi,
+                snapshot.altitude, snapshot.periapsis, snapshot.atmosphere_depth)
+    if target is None:
+        return state, [replace(engage, text="node-wait declined: %s" % why)]
+    return (replace(state, node_hold_ut=target, node_hold_issues=1,
+                    node_hold_stall_frames=0, warp_to_cmd=target),
+            [Action(ACTION_WARP_TO_UT, target, text=why)])
+
+
+def _return_node_hold_step(state, snapshot: TelemetrySnapshot, budget: float
+                           ) -> Optional[Tuple[object, List[Action]]]:
+    """One frame of a held hand-off, or None when none is held. It owns the frame: the
+    burn phase's supervision reads an executor that was never engaged. Released (cancel
+    a live warp, then engage) on arrival, a spent budget or a warp that does not take;
+    a node gone releases with no hand-off and the phase judges the empty list."""
+    target = state.node_hold_ut
+    if target is None:
+        return None
+    release = ""
+    if snapshot.node_count < 1:
+        release = "node gone"
+    elif (_is_finite(snapshot.ut)
+          and snapshot.ut >= target - NODE_WAIT_ARRIVAL_TOLERANCE_SECONDS):
+        release = "arrived ut=%.1f target=%.1f" % (snapshot.ut, target)
+    elif _is_finite(snapshot.ut) and snapshot.ut - state.phase_entry_ut > budget:
+        release = "phase budget expired"
+    warping = _is_finite(snapshot.warping_to)
+    if not release:
+        if warping:
+            return replace(state, node_hold_stall_frames=0), []
+        stalls = state.node_hold_stall_frames + 1
+        if stalls < MOR_COAST_STALL_FRAMES:
+            return replace(state, node_hold_stall_frames=stalls), []
+        if state.node_hold_issues < MOR_COAST_REISSUE_LIMIT:
+            return (replace(state, node_hold_stall_frames=0,
+                            node_hold_issues=state.node_hold_issues + 1),
+                    [Action(ACTION_WARP_TO_UT, target,
+                            text="node-wait re-issue toward %.1f" % target)])
+        release = "warp not taking after %d issues" % state.node_hold_issues
+    actions: List[Action] = []
+    if warping:
+        actions.append(Action(ACTION_CANCEL_WARP, text="node-wait release: %s" % release))
+    if snapshot.node_count >= 1:
+        actions.append(Action(ACTION_MJ_EXECUTE_NODES,
+                              text="node-wait released: %s" % release))
+    return (replace(state, node_hold_ut=None, node_hold_stall_frames=0,
+                    warp_to_cmd=None), actions)
+
+
 def _mor_depart_plan(state: MorState, snapshot: TelemetrySnapshot
                      ) -> Tuple[MorState, List[Action]]:
     p = state.params
@@ -35258,7 +35348,7 @@ def _mor_depart_plan(state: MorState, snapshot: TelemetrySnapshot
             burn = _mfr_enter(st, MOR_DEPART, MOR_DEPART_BURN, snapshot.ut,
                               depart_node_ut=float(snapshot.node_ut),
                               depart_node_dv=float(snapshot.node_dv))
-            return burn, [Action(ACTION_MJ_EXECUTE_NODES)]
+            return _return_node_hold_begin(burn, snapshot)
     if _mor_over(st, snapshot, p.depart_plan_timeout):
         return (_mfr_flake(st, "%s: no flyable departure node after %d plan(s) in %.0f "
                                "game s" % (MOR_PLAN_REFUSED_GIVEUP,
@@ -35285,9 +35375,14 @@ def _mor_depart_burn(state: MorState, snapshot: TelemetrySnapshot
     p = state.params
     stop = [Action(ACTION_MJ_ABORT_AND_CLEAR_NODES), Action(ACTION_CUT_THROTTLE, 0.0)]
     if snapshot.vessel_lost:
-        return _mfr_fail(state, "vessel-lost (unreadable after repeated telemetry "
-                                "failures) in phase %s" % state.phase), []
+        return (_mfr_fail(replace(state, warp_to_cmd=None),
+                          "vessel-lost (unreadable after repeated telemetry "
+                          "failures) in phase %s" % state.phase),
+                [Action(ACTION_CANCEL_WARP)] if state.node_hold_ut is not None else [])
     st = replace(state, phase_frames=state.phase_frames + 1)
+    held = _return_node_hold_step(st, snapshot, p.depart_burn_timeout)
+    if held is not None:
+        return held
     escaped = mor_depart_escaped(snapshot, p)
     if snapshot.node_count == 0:
         if escaped:
@@ -35627,6 +35722,7 @@ class MlrParams:
     depart_plan_timeout: float = 300.0
     depart_plan_retry: float = 10.0
     depart_burn_timeout: float = 20000.0
+    node_wait_phases: Tuple[str, ...] = ()
     depart_coast_timeout: float = 100000.0
     depart_soi_lead: float = 30.0
     # The surface visit.
@@ -35693,6 +35789,8 @@ def mlr_params_from_dict(params: Dict) -> MlrParams:
         depart_plan_timeout=float(params.get("departPlanTimeoutSeconds", 300)),
         depart_plan_retry=float(params.get("departPlanRetrySeconds", 10)),
         depart_burn_timeout=float(params.get("departBurnTimeoutSeconds", 20000)),
+        node_wait_phases=return_node_wait_phases(
+            params, (MOR_DEPART_BURN,)),
         depart_coast_timeout=float(params.get("departCoastTimeoutSeconds", 100000)),
         depart_soi_lead=float(params.get("departSoiLeadSeconds", 30)),
         eva_kerbal=str(params.get("evaKerbalName", "") or ""),
@@ -35821,6 +35919,9 @@ class MlrState:
     depart_node_ut: float = float("nan")
     depart_node_dv: float = float("nan")
     depart_exec_down_frames: int = 0
+    node_hold_ut: Optional[float] = None
+    node_hold_issues: int = 0
+    node_hold_stall_frames: int = 0
     depart_exec_reissues: int = 0
     depart_underburn_frames: int = 0
     depart_burn_end_ut: Optional[float] = None
@@ -36623,6 +36724,7 @@ class MscParams:
     depart_plan_timeout: float = 300.0
     depart_plan_retry: float = 10.0
     depart_burn_timeout: float = 20000.0
+    node_wait_phases: Tuple[str, ...] = ()
     depart_coast_timeout: float = 100000.0
     depart_soi_lead: float = 30.0
     # The readings.
@@ -36691,6 +36793,8 @@ def msc_params_from_dict(params: Dict) -> MscParams:
         depart_plan_timeout=float(params.get("departPlanTimeoutSeconds", 300)),
         depart_plan_retry=float(params.get("departPlanRetrySeconds", 10)),
         depart_burn_timeout=float(params.get("departBurnTimeoutSeconds", 20000)),
+        node_wait_phases=return_node_wait_phases(
+            params, (MSC_LOWER_BURN_PE, MSC_LOWER_BURN_AP, MOR_DEPART_BURN)),
         depart_coast_timeout=float(params.get("departCoastTimeoutSeconds", 100000)),
         depart_soi_lead=float(params.get("departSoiLeadSeconds", 30)),
         sci_high_experiments=_msc_names(params.get("sciHighExperiments"),
@@ -36823,6 +36927,9 @@ class MscState:
     depart_node_ut: float = float("nan")
     depart_node_dv: float = float("nan")
     depart_exec_down_frames: int = 0
+    node_hold_ut: Optional[float] = None
+    node_hold_issues: int = 0
+    node_hold_stall_frames: int = 0
     depart_exec_reissues: int = 0
     depart_underburn_frames: int = 0
     depart_burn_end_ut: Optional[float] = None
@@ -37206,7 +37313,7 @@ def _msc_lower_plan(state: MscState, snapshot: TelemetrySnapshot
         burn = MSC_LOWER_BURN_PE if leg == "PE" else MSC_LOWER_BURN_AP
         st = _mfr_enter(state, MSC_LOWER, burn, snapshot.ut, lower_free_frames=0,
                         lower_done_streak=0)
-        return st, [Action(ACTION_MJ_EXECUTE_NODES)]
+        return _return_node_hold_begin(st, snapshot)
     if state.lower_plan_attempts == 0 and msc_lower_leg_met(snapshot, p, leg):
         # Already there (a capture that came in low): this leg needs no burn.
         st = replace(state, lower_skipped=state.lower_skipped + (leg,))
@@ -37248,6 +37355,9 @@ def _msc_lower_burn(state: MscState, snapshot: TelemetrySnapshot
     p = state.params
     leg = _msc_lower_leg(state)
     stop = [Action(ACTION_MJ_ABORT_AND_CLEAR_NODES), Action(ACTION_CUT_THROTTLE, 0.0)]
+    held = _return_node_hold_step(state, snapshot, p.sci_lower_burn_timeout)
+    if held is not None:
+        return held
     if snapshot.node_count == 0:
         free = state.lower_free_frames + 1
         if msc_lower_leg_met(snapshot, p, leg):
@@ -37295,13 +37405,16 @@ def _msc_lower_burn(state: MscState, snapshot: TelemetrySnapshot
 def _msc_lower(state: MscState, snapshot: TelemetrySnapshot
                ) -> Tuple[MscState, List[Action]]:
     p = state.params
+    drop = [Action(ACTION_CANCEL_WARP)] if state.node_hold_ut is not None else []
     if snapshot.vessel_lost:
-        return _mfr_fail(state, "vessel-lost (unreadable after repeated telemetry "
-                                "failures) in phase %s" % state.phase), []
+        return (_mfr_fail(replace(state, warp_to_cmd=None),
+                          "vessel-lost (unreadable after repeated telemetry "
+                          "failures) in phase %s" % state.phase), drop)
     st = replace(state, phase_frames=state.phase_frames + 1)
     if snapshot.body not in ("", p.orbit.target_body):
-        return _mfr_fail(st, "left the %s SOI while lowering: body=%r"
-                             % (p.orbit.target_body, snapshot.body)), []
+        return (_mfr_fail(replace(st, warp_to_cmd=None),
+                          "left the %s SOI while lowering: body=%r"
+                          % (p.orbit.target_body, snapshot.body)), drop)
     if state.phase in (MSC_LOWER_PLAN_PE, MSC_LOWER_PLAN_AP):
         return _msc_lower_plan(st, snapshot)
     if state.phase in (MSC_LOWER_BURN_PE, MSC_LOWER_BURN_AP):

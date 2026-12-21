@@ -636,7 +636,8 @@ class SchemaAndSpecTests(unittest.TestCase):
         for source in (b11, mfr):
             for key, decl in source.items():
                 self.assertEqual(decl, mine.get(key), key)
-        self.assertEqual(set(DEPART_PARAMS), set(mine) - set(b11) - set(mfr))
+        self.assertEqual(set(DEPART_PARAMS) | {"returnNodeWaitWarpPhases"},
+                         set(mine) - set(b11) - set(mfr))
 
     def test_the_cs6_params_validate_and_build(self):
         import hlib

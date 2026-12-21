@@ -251,12 +251,26 @@ def _whole_flight(kept=5):
     return frames
 
 
+# Fields added after the digests were taken, at the inert value they hold with their key
+# absent. Dropping exactly that text keeps the pinned digests comparable; any other value
+# stays in the trace and reds them.
+INERT_NODE_HOLD = (", node_wait_phases=()", ", node_hold_ut=None", ", node_hold_issues=0",
+                   ", node_hold_stall_frames=0")
+
+
+def state_text(state):
+    text = repr(state)
+    for inert in INERT_NODE_HOLD:
+        text = text.replace(inert, "")
+    return text
+
+
 def _trace_digest(decide, state, frames, evaluate):
     out = []
     for f in frames:
         state, acts = decide(state, f)
         out.append(repr(acts))
-        out.append(repr(state))
+        out.append(state_text(state))
     out.append(repr(evaluate([], state.params, state)))
     return hashlib.sha256("\n".join(out).encode("utf-8")).hexdigest(), state
 

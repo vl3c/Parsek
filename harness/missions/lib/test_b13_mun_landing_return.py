@@ -1409,11 +1409,12 @@ def _actions_digest(decide, state, frames):
 
 
 def _trace_digest(decide, state, frames, evaluate):
+    from test_b11_mun_science_return import state_text
     out = []
     for f in frames:
         state, acts = decide(state, f)
         out.append(repr(acts))
-        out.append(repr(state))
+        out.append(state_text(state))
     out.append(repr(evaluate([], state.params, state)))
     return hashlib.sha256("\n".join(out).encode("utf-8")).hexdigest()
 

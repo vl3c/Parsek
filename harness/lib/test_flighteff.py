@@ -657,7 +657,8 @@ class DocumentTests(unittest.TestCase):
         self.assertEqual(sorted(back), ["aggregate", "byDesignPolicy", "constants",
                                         "duplicatesDropped", "runs", "schema", "schemaVersion",
                                         "skipped"])
-        self.assertEqual(len(back["byDesignPolicy"]), len(fe.BY_DESIGN_POLICY) + 5)
+        self.assertEqual(len(back["byDesignPolicy"]), len(fe.BY_DESIGN_POLICY) + 5
+                         + len(fe.RETURN_LEAD_PHASES))
         self.assertEqual(back["constants"]["nativeWarpRampSeconds"], 2.0)
         self.assertEqual(back["constants"]["rendezvousEarlyCancelSeconds"], 15.0)
         r = back["runs"][0]
@@ -1041,6 +1042,24 @@ class CircularizeLeadTests(unittest.TestCase):
         self.assertTrue(all(r["outcomeSensitive"] for r in res["recommendations"]))
         row = [p for p in res["phases"] if p["phase"] == "CIRCULARIZE"][0]
         self.assertIsNone(row["captureLeadSeconds"])
+
+    def test_a_held_return_burn_splits_at_the_lead(self):
+        """The lunar return machines' hold (returnNodeWaitWarpPhases): by design only
+        inside the lead, and only in a visit that printed its node-wait line."""
+        for phase in fe.RETURN_LEAD_PHASES:
+            def text(hold):
+                return self._run(prefix=[self.HOLD] if hold else []).replace(
+                    "CIRCULARIZE", phase)
+            log = fe.parse_mission_log(text(True).splitlines())
+            ivs = fe.build_intervals(log)
+            fe.apply_policy(log, ivs, "msc_decide")
+            by_ut = {iv.ut: iv for iv in ivs}
+            self.assertEqual("", by_ut[2556.0].by_design)
+            self.assertEqual(fe.RETURN_LEAD_REASON, by_ut[2557.0].by_design)
+            log = fe.parse_mission_log(text(False).splitlines())
+            ivs = fe.build_intervals(log)
+            self.assertEqual({}, fe.apply_policy(log, ivs, "msc_decide"))
+            self.assertFalse(any(iv.by_design for iv in ivs))
 
     def test_render_names_the_circularize_lead(self):
         run = fe.analyze_run("2026-10-03_1106_B22-jool-orbit", None, None,

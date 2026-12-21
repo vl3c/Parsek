@@ -367,6 +367,11 @@ departPlanRetrySeconds     = 10
 # Up to one Mun orbit period of executor autowarp, MechJeb's 600 s pre-ignition hold
 # and the burn, with slack.
 departBurnTimeoutSeconds   = 20000
+# NODE WAIT (rails only, README "The mission warp policy"): the departure idled 605 s at 1x
+# waiting for MechJeb's executor to call the craft settled (2026-11-23_2306), so the machine
+# rails-warps to 120 s before the ignition first (10x at ~20 km over the Mun).
+# ARMED 2026-12-21, kept only after a check flight inside the gates.
+returnNodeWaitWarpPhases   = ["DEPART-BURN"]
 departCoastTimeoutSeconds  = 100000
 departSoiLeadSeconds       = 30
 # --- the return tail (CS-5's / CS-6's values) ---

@@ -540,7 +540,11 @@ every decision closed, which is the pre-policy 1x behaviour.
   its own 120 s lead, and the key covers the escape and the transfer burn of a
   visit alike. Both decline, rails only, when the
   executor is not observed idle, the phase's warp budget is spent or the orbit
-  is below the body's rails limit. Nor is the
+  is below the body's rails limit. The lunar return machines (`mor_decide`,
+  `mlr_decide`, `msc_decide`) have the same hold in front of their own burns, armed
+  per phase by `returnNodeWaitWarpPhases` (CS-6c: `LOWER-BURN-PE` and
+  `LOWER-BURN-AP`; CS-7: `DEPART-BURN`); tests `missions/lib/test_return_node_hold.py`.
+  Nor is the
   ascent's circularization node: MechJeb's ascent engages the executor
   internally and the 1x there is its align-and-settle, which needs physics. The
   executor's autowarp flag is never turned off: it is MechJeb GLOBAL persistent
