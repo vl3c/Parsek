@@ -180,17 +180,22 @@ namespace Parsek
         /// <c>LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard</c> and
         /// <c>LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard</c>. Both
         /// always run on this path, so neither may be null: a null one throws before
-        /// anything is discarded.</para>
+        /// anything is discarded. The vessel name cleanup comes in the same way (every
+        /// caller passes <c>VesselNameStore.ForgetLegsOfScopedDiscard</c>), so this type
+        /// does not reference the name store either; it is required too.</para>
         /// </summary>
         internal static RecordingStore.SwitchSegmentDiscardDisposition TryDiscardActiveSwitchSegmentAttempt(
             Action<ICollection<string>, string> preserveIrreversibleLiveGameplay,
             Action<IReadOnlyDictionary<string, double>, string> preserveIrreversibleTails,
+            Action<ICollection<string>, string> forgetDiscardedVesselNames,
             out string reason)
         {
             if (preserveIrreversibleLiveGameplay == null)
                 throw new ArgumentNullException(nameof(preserveIrreversibleLiveGameplay));
             if (preserveIrreversibleTails == null)
                 throw new ArgumentNullException(nameof(preserveIrreversibleTails));
+            if (forgetDiscardedVesselNames == null)
+                throw new ArgumentNullException(nameof(forgetDiscardedVesselNames));
             reason = null;
             var scenario = ParsekScenario.Instance;
             var session = scenario?.ActiveSwitchSegmentSession;
@@ -305,8 +310,7 @@ namespace Parsek
             // are gone for good, so the decision forgets them (todo
             // VESSEL-NAME-STALE-COVERED-IDS). Read after the removal: an id another tree
             // still holds is kept.
-            VesselNameStore.ForgetDiscardedLegs(ownedIds,
-                VesselNameStore.BuildKnownRecordingIdPredicate(),
+            forgetDiscardedVesselNames(ownedIds,
                 "switch-segment-scoped-discard sess=" + sessionIdStr);
 
             ParsekLog.Info("SwitchSegment",

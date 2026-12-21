@@ -130,7 +130,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 - Seen: decisions seq5 / seq6 / seq7 list covered and captured ids a425be8b, 7719936e, 457a7401, switch-segment legs discarded right after each rename (`TryDiscardActiveSwitchSegmentAttempt`, KSP.log 452483, 468756, 485452); every later load logged `Recorded name backfill ... missingLeg=3` (720428). No visible effect.
 - Cause: the scoped switch-segment discard removed the segment's recordings and left every decision's `CoveredLegIds` / `UncoveredLegIds` / `CapturedNames` (and the type row's) naming them.
-- Fix: the discard calls `VesselNameStore.ForgetDiscardedLegs(ownedIds, BuildKnownRecordingIdPredicate(), ...)` after the prune: each discarded id that no tree or loose recording still holds leaves every coverage set, the version bumps once, and one Info line `Discarded legs forgotten (...)` names the count. The decisions themselves stay (a rename made during a discarded switch is not a reverted flight); no save shape change. A save already holding such ids keeps them (log noise only).
+- Fix: the discard runs the name cleanup its callers pass in (`VesselNameStore.ForgetLegsOfScopedDiscard`, a delegate parameter like the two ledger preservations, so `SwitchSegmentAttempts` does not reference the name store and the architecture knot does not grow) after the prune: each discarded id that no tree or loose recording still holds leaves every coverage set, the version bumps once, and one Info line `Discarded legs forgotten (...)` names the count. The decisions themselves stay (a rename made during a discarded switch is not a reverted flight); no save shape change. A save already holding such ids keeps them (log noise only).
 
 ---
 

@@ -863,6 +863,17 @@ namespace Parsek
         /// trees, the pending tree, the live tree, a loose committed recording). The id set is
         /// gathered on the first call.
         /// </summary>
+        /// <summary>
+        /// The switch segment scoped discard's name cleanup: <see cref="ForgetDiscardedLegs"/>
+        /// over the ids it removed, keeping an id any loaded tree or loose recording still
+        /// holds. Passed in by every caller of the scoped discard, which does not reference
+        /// this store itself.
+        /// </summary>
+        internal static void ForgetLegsOfScopedDiscard(ICollection<string> discardedIds, string reason)
+        {
+            ForgetDiscardedLegs(discardedIds, BuildKnownRecordingIdPredicate(), reason);
+        }
+
         internal static Func<string, bool> BuildKnownRecordingIdPredicate()
         {
             HashSet<string> known = null;
