@@ -225,7 +225,7 @@ steps = [
 throttle              = 1.0
 apoapsisWindowMeters  = { min = 6000, max = 30000 }   # a WINDOW, not a golden apoapsis
 chuteArmMaxRateMps    = 30                            # arm at the apoapsis crossing
-chuteFullDeployAltMeters = 2500                       # stock deployAltitude, pinned
+chuteFullDeployAltMeters = 1400                       # stock deployAltitude, pinned
 landedSituations      = ["LANDED", "SPLASHED"]        # either accepted
 ascentTimeoutSeconds  = 90
 coastTimeoutSeconds   = 180
