@@ -18,8 +18,8 @@ tier = "operator"
 # the Kerbin-start members still render as KSC ghosts.
 #
 # HOST AND FLIGHT: B13's, byte for byte (`b2-lko-craft`, mission `b13_mun_landing`, the
-# same missionParams; LIVE-PROVEN 2026-07-25, wall 2,747.9 s): Kerbal X launches with
-# auto-record on, transfers to the Mun, parks, lands, dwells 120 s and commits through the
+# same missionParams but a shorter landed dwell; LIVE-PROVEN 2026-07-25, wall 2,747.9 s): Kerbal X launches with
+# auto-record on, transfers to the Mun, parks, lands, dwells 30 s and commits through the
 # seam's mid-mission CommitTree (`CommitTreeFlight terminal: ... terminalState=Landed
 # terminalOrbitBody=Mun`). Then, every step a player's: stop the auto-resumed recorder,
 # Rewind-to-Launch the tree (`tree=latest`; the owner strip removes the landed Kerbal X, UT
@@ -39,8 +39,9 @@ tier = "operator"
 # after MISSION-OK, rather than a new flight; a fixture harvest of B13's committed tree
 # would drop ~2,700 s but needs the rewind save the harvest does not carry (AIR-2's
 # finding), so none is taken. (2) mission waits are B13's own; the post-mission wait is
-# one explicit-UT WarpToUT. (3) no new dwell keys (B13's 120 s landed dwell IS the
-# recorded surface coverage). (4) burns are B13's at 1x. (5) b5 coasts do not apply. (6)
+# one explicit-UT WarpToUT. (3) the landed dwell is 30 s
+# (CS-7's), not B13's 120: this lane reads where the lander is spawned, and B13 keeps the
+# long recorded surface coverage. (4) burns are B13's at 1x. (5) b5 coasts do not apply. (6)
 # B13 fails fast on every named phase timeout. (7) count 13 exact, B13's. (8) tier
 # operator: B13 alone is the most expensive lane in the suite. (9) flight_efficiency.py
 # owed after the first green flight.
@@ -129,7 +130,7 @@ landingProgressMinDropMeters = 5000
 landedSituations           = ["LANDED", "SPLASHED"]
 landedMaxVerticalSpeedMps  = 1.0
 landedMaxHorizontalSpeedMps = 0.5
-landedDwellSeconds         = 120
+landedDwellSeconds         = 30
 landedDebounceFrames       = 3
 landedTimeoutSeconds       = 600
 landedSurfaceClassMark     = true

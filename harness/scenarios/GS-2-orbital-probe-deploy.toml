@@ -283,9 +283,10 @@ deployDebounceFrames = 2
 # than about KSP. Both vessels must accumulate real post-split trajectory before the
 # commit closes the tree, or the tree is two one-point stubs and
 # `PruneSinglePointDebrisLeaves` may remove the very leaf the classifier is supposed
-# to judge. 45 s at the runner's poll cadence is tens of samples per vessel and costs
-# 45 s of a 300 s mission budget.
-postDeployDwellSeconds = 45
+# to judge. Each vessel records a sample every 0.22 s here (222 over the old 45 s dwell,
+# `2026-11-24_0618`), so 15 s still leaves about 65 per vessel. GS-3, RF-18, RF-20 and
+# ST-2 carry the same value.
+postDeployDwellSeconds = 15
 postDeployDebounceFrames = 3
 postDeployTimeoutSeconds = 180
 # Kerbin's atmosphere ends at 70 km. Enforced on BOTH the settle and the post-deploy
@@ -546,7 +547,7 @@ branchPoints   = { JointBreak = { min = 1 } }
 # 180 POST-DEPLOY = 360)... which it does NOT, deliberately: those three budgets are
 # independent BACKSTOPS that cannot all be consumed on a run that reaches MISSION-OK
 # (a settle that took 120 s would flake, not proceed). The nominal path is
-# ~3 s + ~1 s + 45 s.
+# ~3 s + ~1 s + 15 s.
 budgetSeconds = 1100
 
 [retry]
