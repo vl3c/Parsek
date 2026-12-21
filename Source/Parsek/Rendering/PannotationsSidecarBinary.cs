@@ -112,7 +112,10 @@ namespace Parsek
         // Bumped to 2 when the Catmull-Rom fit began skipping a sample that
         // repeats the previous one exactly (same UT, same position): a section
         // that failed its fit on such a pair now carries a spline.
-        internal const int AlgorithmStampVersion = 2;
+        // Bumped to 3 when the bubble-radius outlier envelope began allowing
+        // for the body's rotation: a far coast in a rotating body's frame was
+        // rejected whole and now carries a spline.
+        internal const int AlgorithmStampVersion = 3;
         private const int CanonicalEncoderVersion = 0;
 
         // Configuration-hash canonical encoding length: PANC(4) + encVer(4) +

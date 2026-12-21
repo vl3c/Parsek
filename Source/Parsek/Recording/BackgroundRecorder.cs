@@ -397,7 +397,18 @@ namespace Parsek
 
             ProximitySamplingTier debrisTier = UpdateDebrisProximityState(state, treeRec, bgVessel);
 
-            UpdateBackgroundAnchorDetection(state, bgVessel, treeRec, ut);
+            // A FixedUpdate-step callback reads a pre-physics vessel against post-advance
+            // bodies (see PostPhysicsPoseCache). The anchor detection samples the live vessel
+            // when it enters or leaves a Relative section (the boundary point), so it waits
+            // for the Update-step callback that ends the same render frame, as the active
+            // recorder's boundary checks do; read in a fixed step, that point sits one physics
+            // tick behind its UT (hundreds of metres for a fast ship).
+            bool inFixedTimeStep = PostPhysicsPoseCache.ReadInFixedTimeStep();
+            bool statsRunInUpdate = PostPhysicsPoseCache.ReadStatsRunInUpdate();
+            bool deferAnchorDetection = PostPhysicsPoseCache.ShouldDeferBoundaryChecksInFixedStep(
+                inFixedTimeStep, statsRunInUpdate, bgVessel.packed);
+            if (!deferAnchorDetection)
+                UpdateBackgroundAnchorDetection(state, bgVessel, treeRec, ut);
 
             // Compute distance to focused vessel and determine proximity-based sample interval
             double distance = ComputeDistanceToFocusedVessel(bgVessel);
@@ -414,8 +425,8 @@ namespace Parsek
             // bodies; the Update-step read at the end of the render frame samples instead
             // (see PostPhysicsPoseCache).
             if (PostPhysicsPoseCache.ShouldSkipBackgroundSampleInFixedStep(
-                    PostPhysicsPoseCache.ReadInFixedTimeStep(),
-                    PostPhysicsPoseCache.ReadStatsRunInUpdate(),
+                    inFixedTimeStep,
+                    statsRunInUpdate,
                     bgVessel.packed))
             {
                 NoteBackgroundFixedStepSampleSkip(pid, ut);

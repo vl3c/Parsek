@@ -204,6 +204,22 @@ namespace Parsek.Rendering
                 }
             }
 
+            // The position delta is measured in the body-fixed frame and scaled by the body
+            // radius, so a rotating body adds an apparent displacement of up to
+            // radius * omega * dt per tick that no recorded (inertial) speed accounts for.
+            // Far from the body that term is the whole delta: a probe coasting near Jool
+            // in the Sun's SOI moved 11.4 km per 3 s tick in Sun-fixed longitude from the
+            // Sun's rotation alone, and every sample of its coast was rejected.
+            double rotationRadius = 0.0;
+            bool bodyRotates = false;
+            double bodyRotationPeriod = 0.0;
+            if (!object.ReferenceEquals(body, null))
+            {
+                rotationRadius = body.Radius;
+                bodyRotates = body.rotates;
+                bodyRotationPeriod = body.rotationPeriod;
+            }
+
             // Per-sample loop. Endpoints (i==0, i==count-1) skip delta-based
             // classifiers — see plan §2.2 for rationale (one-sided delta would
             // double false-positive probability).
@@ -267,7 +283,9 @@ namespace Parsek.Rendering
 
                 // -- Bubble-radius (position delta beyond recorded-speed envelope) --
                 double posDelta = ComputePositionDeltaMagnitude(prev, p, body);
-                double effectiveBubbleCap = ComputeBubbleRadiusLimit(prev, p, bubbleCap);
+                double effectiveBubbleCap = ComputeBubbleRadiusLimit(prev, p, bubbleCap)
+                    + ComputeBodyRotationAllowance(rotationRadius, bodyRotates,
+                        bodyRotationPeriod, prev.latitude, p.latitude, dt);
                 if (IsFiniteDouble(posDelta) && posDelta > effectiveBubbleCap)
                 {
                     if (!rejected[i])
@@ -413,6 +431,29 @@ namespace Parsek.Rendering
             // recorded as travelling across this dt, then treat only excess
             // displacement beyond that envelope as a teleport.
             return baseBubbleCap + speed * dt;
+        }
+
+        /// <summary>
+        /// Pure: the apparent body-fixed displacement a rotating body adds over
+        /// <paramref name="dt"/>, in the same metric as the position delta (arc length at
+        /// the body radius): <c>radius * 2 pi / period * cos(lat) * dt</c>, taking the larger
+        /// cos of the two samples. Zero for a body that does not rotate, an unknown radius
+        /// or period, or a non-positive dt.
+        /// </summary>
+        internal static double ComputeBodyRotationAllowance(
+            double bodyRadius, bool bodyRotates, double rotationPeriod,
+            double prevLatitudeDeg, double curLatitudeDeg, double dt)
+        {
+            if (!bodyRotates || !IsFiniteDouble(bodyRadius) || bodyRadius <= 0.0
+                || !IsFiniteDouble(rotationPeriod) || rotationPeriod <= 0.0
+                || !IsFiniteDouble(dt) || dt <= 0.0)
+                return 0.0;
+            double cosPrev = Math.Abs(Math.Cos(prevLatitudeDeg * Math.PI / 180.0));
+            double cosCur = Math.Abs(Math.Cos(curLatitudeDeg * Math.PI / 180.0));
+            double cosLat = Math.Max(cosPrev, cosCur);
+            if (!IsFiniteDouble(cosLat))
+                return 0.0;
+            return bodyRadius * (2.0 * Math.PI / rotationPeriod) * cosLat * dt;
         }
 
         private static double RecordedSpeedMagnitude(Vector3 v)

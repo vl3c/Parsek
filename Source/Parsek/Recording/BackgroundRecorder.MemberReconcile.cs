@@ -1104,6 +1104,136 @@ namespace Parsek
             return opened;
         }
 
+        /// <summary>
+        /// Pure: whether a restored member's live vessel is loaded and in physics, so it is
+        /// sampled every physics frame and needs a loaded state.
+        /// </summary>
+        internal static bool IsRestoredMemberInPhysics(RestoredMemberVesselFacts? facts)
+        {
+            return facts.HasValue && facts.Value.Loaded && !facts.Value.Packed;
+        }
+
+        /// <summary>
+        /// Run once when a recorder is attached to a restored tree, after the on-rails pass:
+        /// the constructor gives every member a minimal on-rails state, and a member whose
+        /// vessel is ALREADY loaded and in physics (an in-bubble switch to another ship of a
+        /// committed tree: the ship just left sits a few hundred metres away, unpacked) gets no
+        /// go-off-rails event to replace it with a loaded state, so every physics frame skipped
+        /// it (`loaded-without-loaded-state`) and the ship went unrecorded while it stayed in
+        /// physics, though the active ship recorded Relative to it (todo
+        /// BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE). Gives each such member the loaded state
+        /// a go-off-rails would. A member with a committed terminal is included: it is a ship of
+        /// a committed tree flying on, and the commit appends what it records past its commit
+        /// end as a new chain piece. Returns the number initialized.
+        /// </summary>
+        internal int InitializeLoadedStatesForRestoredPhysicsMembers(
+            Func<uint, Vessel> findVessel, string reason)
+        {
+            if (findVessel == null)
+                return 0;
+            return InitializeLoadedStatesForRestoredPhysicsMembers(
+                pid => ReadRestoredMemberVesselFacts(findVessel(pid)),
+                (pid, recordingId) => InitializeLoadedStateForRestoredMember(
+                    findVessel(pid), pid, recordingId),
+                reason);
+        }
+
+        /// <summary>
+        /// The restored in-physics pass with its two live inputs injected: the vessel facts
+        /// (null when the member has no vessel) and the loaded-state initializer.
+        /// </summary>
+        internal int InitializeLoadedStatesForRestoredPhysicsMembers(
+            Func<uint, RestoredMemberVesselFacts?> readFacts,
+            Action<uint, string> initializeLoaded,
+            string reason)
+        {
+            if (tree == null || tree.BackgroundMap == null || tree.Recordings == null
+                || readFacts == null || initializeLoaded == null || tree.BackgroundMap.Count == 0)
+                return 0;
+
+            string reasonText = string.IsNullOrEmpty(reason) ? "unspecified" : reason;
+            var pids = new List<uint>(tree.BackgroundMap.Keys);
+            pids.Sort();
+            int initialized = 0;
+            int notInPhysics = 0;
+            int skipped = 0;
+            int failed = 0;
+            for (int i = 0; i < pids.Count; i++)
+            {
+                uint pid = pids[i];
+                string recordingId = tree.BackgroundMap[pid];
+                Recording rec;
+                if (string.IsNullOrEmpty(recordingId)
+                    || !tree.Recordings.TryGetValue(recordingId, out rec)
+                    || rec == null
+                    || rec.VesselDestroyed
+                    || loadedStates.ContainsKey(pid))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!IsRestoredMemberInPhysics(readFacts(pid)))
+                {
+                    notInPhysics++;
+                    continue;
+                }
+
+                initializeLoaded(pid, recordingId);
+                if (loadedStates.ContainsKey(pid))
+                {
+                    initialized++;
+                    ParsekLog.Info("BgRecorder", string.Format(CultureInfo.InvariantCulture,
+                        "Restored in-physics member: loaded state initialized pid={0} rec={1} " +
+                        "committedTerminal={2} reason={3}",
+                        pid,
+                        recordingId,
+                        rec.TerminalStateValue.HasValue ? rec.TerminalStateValue.Value.ToString() : "none",
+                        reasonText));
+                }
+                else
+                {
+                    failed++;
+                    ParsekLog.Warn("BgRecorder", string.Format(CultureInfo.InvariantCulture,
+                        "Restored in-physics member: loaded state NOT initialized pid={0} rec={1} reason={2}",
+                        pid,
+                        recordingId,
+                        reasonText));
+                }
+            }
+
+            ParsekLog.Info("BgRecorder", string.Format(CultureInfo.InvariantCulture,
+                "Restored in-physics members: reason={0} map={1} initialized={2} notInPhysics={3} " +
+                "skipped={4} failed={5}",
+                reasonText,
+                pids.Count,
+                initialized,
+                notInPhysics,
+                skipped,
+                failed));
+            return initialized;
+        }
+
+        /// <summary>
+        /// The live loaded-state initializer of the restored in-physics pass: what
+        /// <see cref="OnBackgroundVesselGoOffRails"/> does for an unpacked vessel (the minimal
+        /// on-rails state ends, the loaded state starts, the finalization cache is refreshed and
+        /// a boundary point is sampled).
+        /// </summary>
+        private void InitializeLoadedStateForRestoredMember(Vessel v, uint pid, string recordingId)
+        {
+            if (v == null || v.packed || !v.loaded)
+                return;
+            double ut = Planetarium.GetUniversalTime();
+            EndOnRailsStateForGoOffRails(pid, ut);
+            InitializeLoadedState(v, pid, recordingId);
+            RefreshFinalizationCacheForVessel(v, recordingId, FinalizationCacheOwner.BackgroundLoaded,
+                "restored_in_physics", force: true);
+            Recording treeRec;
+            if (tree.Recordings.TryGetValue(recordingId, out treeRec))
+                SampleBoundaryPoint(v, treeRec, ut);
+        }
+
         [System.Runtime.CompilerServices.MethodImpl(
             System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static RestoredMemberVesselFacts? ReadRestoredMemberVesselFacts(Vessel v)
@@ -1151,6 +1281,7 @@ namespace Parsek
             public int PackedWithoutOnRailsState;
             public int PackedButLoadedState;
             public int LoadedButOnRailsState;
+            public int DestroyedUntracked;
 
             public bool HasDrift =>
                 MissingRecording > 0
@@ -1289,6 +1420,14 @@ namespace Parsek
                     && tree.Recordings.ContainsKey(recordingId);
                 if (!hasRecording)
                     summary.MissingRecording++;
+                else if (tree.Recordings[recordingId] != null
+                    && tree.Recordings[recordingId].VesselDestroyed)
+                {
+                    // A sealed Destroyed member is deliberately left untracked (the
+                    // constructor gives it no state and no frame samples it), so it is no drift.
+                    summary.DestroyedUntracked++;
+                    continue;
+                }
 
                 bool hasLoadedState = loadedStates.ContainsKey(pid);
                 bool hasOnRailsState = onRailsStates.ContainsKey(pid);
