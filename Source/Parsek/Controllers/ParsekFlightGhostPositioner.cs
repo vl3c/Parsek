@@ -63,10 +63,13 @@ namespace Parsek
         // Per-member last orbit-positioned ghost frame for the mode-agnostic
         // loop-seam teleport instrument (Tier-C, ghostRenderTracing-gated;
         // faithful AND re-aimed members). Unity frame number rides along so a
-        // hide/show gap suppresses the stale-prev comparison.
-        private readonly Dictionary<int, (int segIdx, Vector3 pos, double loopUT, double currentUT, int frame)>
+        // hide/show gap suppresses the stale-prev comparison. The world-frame
+        // regime rides along so a step in KSP's rotating frame is measured
+        // with the frame's turn taken out (RotatingFrameCompensation).
+        private readonly Dictionary<int, (int segIdx, Vector3 pos, double loopUT, double currentUT, int frame,
+            RotatingFrameSample worldFrame)>
             loopSeamLastGhostFrame
-                = new Dictionary<int, (int, Vector3, double, double, int)>();
+                = new Dictionary<int, (int, Vector3, double, double, int, RotatingFrameSample)>();
 
         // Generous upper bound on a loop ghost's own speed (m/s), added to the
         // segment body's orbital speed for the warp-scaled expected-motion term

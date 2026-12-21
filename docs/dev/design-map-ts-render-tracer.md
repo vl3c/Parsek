@@ -860,6 +860,25 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   orbital arc; comparing a raw-world delta against body-centered orbital speed
   false-positives smooth fast coasts at high warp (the body's own world motion dominates).
   SOI-crossing frames suppressed via `bodyChanged`.
+- Rotating world frame (todo TRACER-ROTATING-FRAME-FALSE-TELEPORT). With the active vessel on
+  the pad or below the inverse-rotation threshold (`FlightGlobals.RefFrameIsRotating`) the world
+  axes turn with the main body about world Y, so an inertially fixed position (an orbit icon, a
+  held heliocentric ghost) sweeps round the main body between two samples and a raw difference
+  reads that chord as motion (lane V3L `2026-12-21_0952`: 216 false `icon-teleport`). Each
+  stored sample carries a `RotatingFrameSample` (`RotatingFrameReader.Read`: the flag, the main
+  body's name and position, `Planetarium.InverseRotAngle`), and a pair of rotating samples with
+  one main body carries the previous vector forward by the `InverseRotAngle` difference about
+  world +Y before differencing (pure `RotatingFrameCompensation`; sign from the decompiled
+  `CBUpdate` / `Planetarium.Rotation` and `GetSrfVelocity`, pinned against the V3L line by
+  `RotatingFrameCompensationTests`). The conic step here and the flight loop seam
+  (`loop-seam-teleport`) are inertial and use the carried difference; the `Placed` step and the
+  flight `large-delta` check cannot tell an inertial ghost from one fixed to the main body's
+  surface (which the rotating world holds still), so they take the smaller of the raw and the
+  carried difference. A pair across a regime or main-body change is neither compensated nor
+  raised on (the `Placed` check treats it as a reset; a rate-limited Verbose `... not judged
+  across a world-frame regime change` names it); two non-rotating samples take the old
+  expression unchanged. A compensated raise ends with ` frameRot=<deg>`. This is the motion
+  check only: no stamp site and no shared formatter moved.
 - The `icon-jump` expected motion is the conic's maximum speed times the clock span the step's
   two positions cover (pure `MapRenderTrace.ResolveIconStepDeltaUT`), normally the clock advance
   since the previous sample. A time jump sets the clock in `Update`, but every on-rails position

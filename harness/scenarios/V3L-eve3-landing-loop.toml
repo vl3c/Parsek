@@ -1,7 +1,11 @@
 # V3L-eve3-landing-loop - the looped re-aimed Kerbin -> Eve direct LANDING, in game, on
 # the committed stock copy of the owner's "Eve 3 - PL" (fixture `eve3-landing-stock`, tree
 # 2361705ae77d4a9a9bdc45d6578b97b5, 9 recordings). Step F of the W1 looped-landing build
-# plan (section 4). AUTHORED 2026-12-21, NEVER FLOWN.
+# plan (section 4). AUTHORED 2026-12-21. FIRST FLIGHT 2026-12-21_0952 (PR 3380 head
+# 778279bcfa): PARSEK-FAIL(anomaly) on tracer artifacts only (216 icon-teleport, 5
+# loop-seam-teleport: the Flea on the pad puts KSP in its rotating world frame, which the
+# motion checks read as motion; todo TRACER-ROTATING-FRAME-FALSE-TELEPORT, fixed), every
+# landing claim below read live. Re-flight owed on the fixed build.
 #
 # WHAT IT PROVES (the two built changes it is the lane for):
 #   - REAIM-LANDING-ARRIVAL-TURN (PR 3350): the unit is landing-turn ELIGIBLE and each
@@ -58,9 +62,9 @@
 # and MAP-LINE-BLINK-CHAIN-HANDOFF-PREVIOUS-ORBIT). W1E raised it at live UT 158,806,089.8
 # (loop UT 41,302,424 to 41,302,557, the 133 s recorded leg 2,733 s into the compressed
 # span after the launch-side loiter cut 39,873,173.9 + 1,427,641.2). This lane does not
-# watch any Kerbin departure: mapRenderTracing is OFF until window 0's heliocentric coast
-# (switched on at 159,000,000, 90,000 s after the window-0 launch), and OFF again before
-# window 1's departure zone (173,502,768). The map tracer's probe samples only while the
+# watch any Kerbin departure: mapRenderTracing and ghostRenderTracing are OFF until window
+# 0's heliocentric coast (switched on at 159,000,000, about 197,000 s after the window-0
+# launch), and both OFF again before window 1's departure zone (173,502,768). The map tracer's probe samples only while the
 # setting is on (MapRenderProbe.LateUpdate's first line), so neither departure is judged.
 # It is never switched back on: a re-enable would compare against per-pid state the probe
 # kept from before the switch-off, a path no committed lane flies. allowedAnomalies stays
@@ -123,7 +127,7 @@ tier = "nightly"
 description = "Looped re-aimed Kerbin->Eve direct landing on the committed stock copy eve3-landing-stock (W1 landings step F, todos REAIM-LANDING-ARRIVAL-TURN / REAIM-LANDING-DROPPED-STAGE-TURN): from a Jumping Flea on the pad, loop the 'Eve 3 - PL' tree, warp with the flight map open through window 0 (heliocentric coast, Eve SOI entry and hold at 10000x, stage drops, descent and touchdown at 100x) and on through window 1. Gates the landing turn ELIGIBLE line with both dropped stages, the turn engaged with a closed SOI-shell gap in windows 0 and 1 (psi -85.056 and +124.121), both stages turned with the ship in both windows, a clean Sun->Eve seam census, and no map or flight tracer anomaly over window 0. Does not prove the touchdown lands on its recorded spot (no armed instrument compares the arrival with the descent) and watches no Kerbin departure (known map line blinks)."
 instanceProfile = "stock-minimal"
 tags = ["V3L", "reaim", "landing-turn", "landing-rider", "loop-playback", "interplanetary",
-        "eve", "map-render", "scene-map", "editor-route", "w1-landings", "never-flown"]
+        "eve", "map-render", "scene-map", "editor-route", "w1-landings"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eve3-landing-stock"
@@ -142,7 +146,8 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "2361705ae77d4a9a9bdc45d6578b97b5", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "2361705ae77d4a9a9bdc45d6578b97b5" }, expect = "OK", budget = 300 },
   # Past window 0's launch (158,803,328) and Kerbin departure zone (158,806,060), map
-  # tracing off: 9.34e6 s.
+  # tracing off: about 197,000 s (StartLoopPlayback already fast-forwarded the clock to
+  # window 0's relaunch).
   { cmd = "WarpToUT", args = { ut = "159000000", maxRate = "100000" }, expect = "OK", budget = 540 },
   { cmd = "RecordingState",                                            expect = "OK" },
   { cmd = "EnterMapView",                                              expect = "OK", budget = 60 },
@@ -158,8 +163,9 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "161951900", maxRate = "100" },    expect = "OK", budget = 180 },
   { cmd = "RecordingState",                                            expect = "OK" },
   # Off before window 1's Kerbin departure zone (173,502,768); never back on.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "false" }, expect = "OK" },
-  # Window 1 through its touchdown (176,649,542.0): 1.47e6 s.
+  # Window 1 through its touchdown (176,649,542.0): 1.47e7 s.
   { cmd = "WarpToUT", args = { ut = "176700000", maxRate = "100000" }, expect = "OK", budget = 540 },
   { cmd = "RecordingState",                                            expect = "OK" },
   { cmd = "FlushAndQuit",                                              expect = "OK" },

@@ -98,6 +98,14 @@ namespace Parsek
         // delta at high warp (KSP builds an on-rails vessel's world position as
         // referenceBody.position + orbitRelative, so the body-relative delta IS the orbital arc).
         private readonly Dictionary<uint, Vector3d> prevBodyRelPos = new Dictionary<uint, Vector3d>();
+        // The world-frame regime each prevBodyRelPos was sampled in (RotatingFrameCompensation): in
+        // KSP's rotating frame (pad / low altitude) the world axes turn with the main body, so the next
+        // step carries the previous vector forward by the frame's turn before differencing. Kept and
+        // dropped with prevBodyRelPos.
+        private readonly Dictionary<uint, RotatingFrameSample> prevBodyRelFrame =
+            new Dictionary<uint, RotatingFrameSample>();
+        // This pass's world-frame regime, read once per LateUpdate.
+        private RotatingFrameSample frameThisPass;
         // Reference-body name backing the body-relative position per pid, so an SOI crossing
         // (e.g. Kerbin -> Sun) is detected and the cross-frame body-relative delta suppressed.
         private readonly Dictionary<uint, string> lastIconJumpBody = new Dictionary<uint, string>();
@@ -113,6 +121,7 @@ namespace Parsek
             public Vector3d Pose;
             public double SampleUT;
             public double HistorySpeed;
+            public RotatingFrameSample Frame;
         }
         private readonly Dictionary<uint, PlacedMotionState> placedMotion =
             new Dictionary<uint, PlacedMotionState>();
@@ -286,6 +295,7 @@ namespace Parsek
         {
             prevWorldPos.Clear();
             prevBodyRelPos.Clear();
+            prevBodyRelFrame.Clear();
             lastIconJumpBody.Clear();
             placedMotion.Clear();
             lastLineActive.Clear();
@@ -338,6 +348,7 @@ namespace Parsek
             // suppression frame honours FloatingOriginFrameOverrideForTesting.
             int foShiftFrame = MapRenderTrace.LastFloatingOriginShiftFrame();
             double realtime = UnityRealtimeSinceStartup();
+            frameThisPass = RotatingFrameReader.Read();
 
             // Iterate the ghost-pid set directly and resolve each pid to its
             // Vessel via the PersistentVesselIds dict lookup, so the enabled-path
@@ -1101,13 +1112,36 @@ namespace Parsek
                 motion.Placed = placedThisFrame;
                 motion.Pose = iconPoseNow;
                 motion.SampleUT = placedThisFrame ? placement.SampleUT : double.NaN;
+                motion.Frame = frameThisPass;
                 placedMotion[pid] = motion;
 
                 Vector3d prevBodyRel;
                 if (motionStep == MapRenderTrace.IconMotionStep.ConicToConic
                     && prevBodyRelPos.TryGetValue(pid, out prevBodyRel))
                 {
-                    double dPos = (bodyRelPos - prevBodyRel).magnitude;
+                    // KSP's rotating world frame turns every body-relative vector about the main
+                    // body's axis between samples; an orbit icon is fixed in inertial space, so carry
+                    // the previous sample forward by that turn (RotatingFrameCompensation). A step
+                    // that crosses a regime or main-body change is not measured (frameRegimeChanged).
+                    RotatingFrameSample prevRelFrame;
+                    if (!prevBodyRelFrame.TryGetValue(pid, out prevRelFrame))
+                        prevRelFrame = default(RotatingFrameSample);
+                    RotatingFrameCompensation.PairKind framePair =
+                        RotatingFrameCompensation.ClassifyPair(prevRelFrame, frameThisPass);
+                    double frameTurnDeg = RotatingFrameCompensation.FrameTurnDegrees(prevRelFrame, frameThisPass);
+                    double dPos = framePair == RotatingFrameCompensation.PairKind.NotRotating
+                        ? (bodyRelPos - prevBodyRel).magnitude
+                        : RotatingFrameCompensation.InertialStepMeters(prevBodyRel, bodyRelPos, frameTurnDeg);
+                    bool frameRegimeChanged =
+                        framePair == RotatingFrameCompensation.PairKind.RegimeChanged;
+                    if (frameRegimeChanged)
+                        ParsekLog.VerboseRateLimited(MapRenderTrace.Tag, "icon-teleport-frame-regime",
+                            string.Format(ic,
+                                "icon-teleport step not judged across a world-frame regime change: pid={0} frame={1} "
+                                + "rotating={2}->{3} mainBody={4}->{5}",
+                                pid, frame, prevRelFrame.Rotating, frameThisPass.Rotating,
+                                prevRelFrame.MainBodyName ?? "(none)", frameThisPass.MainBodyName ?? "(none)"),
+                            1.0);
                     // Real per-frame UT advance for the expected-motion model: the actual on-rails warp
                     // step, NOT Time.unscaledDeltaTime * CurrentRate (which under-counts it ~20x at high
                     // warp and false-fired on short-period / eccentric orbits). prevSampleUT always has an
@@ -1148,6 +1182,7 @@ namespace Parsek
                             justReset: justReset,
                             bodyChanged: bodyChanged,
                             suppressionLifted: suppressionLifted)
+                        && !frameRegimeChanged
                         // Skip a SUPPRESSED icon: its proto position may still jump (stock propagates a
                         // phantom orbit) but it is not DRAWN, so it is not a visible teleport - only flag
                         // teleports the user can actually see (matches the icon-off-orbit guard).
@@ -1173,7 +1208,7 @@ namespace Parsek
                             MapRenderTrace.RenderSurface.ProtoIcon, pidKey, currentUT, currentUT,
                             "icon-teleport",
                             string.Format(ic,
-                                "TELEPORT dPos={0}m = {1}x expected({2}m) | fromOrbit=[{3}] toOrbit=[sma={4} ecc={5}] body={6} | lineActive={7} drawIcons={8} dPosWorld={9}m warpRate={10} dt={11} bodyRelPos={12}",
+                                "TELEPORT dPos={0}m = {1}x expected({2}m) | fromOrbit=[{3}] toOrbit=[sma={4} ecc={5}] body={6} | lineActive={7} drawIcons={8} dPosWorld={9}m warpRate={10} dt={11} bodyRelPos={12}{13}",
                                 MapRenderTrace.FormatDouble(dPos, "F0"),
                                 ratioStr,
                                 MapRenderTrace.FormatDouble(expectedMotion, "F0"),
@@ -1184,7 +1219,8 @@ namespace Parsek
                                 MapRenderTrace.FormatDouble(dPosWorld, "F0"),
                                 UnityWarpRate().ToString("F0", ic),
                                 UnityUnscaledDeltaTime().ToString("F4", ic),
-                                MapRenderTrace.FormatVector3d(bodyRelPos)),
+                                MapRenderTrace.FormatVector3d(bodyRelPos),
+                                RotatingFrameCompensation.FormatFrameTurnSuffix(framePair, frameTurnDeg)),
                             recId);
                     }
                 }
@@ -1383,6 +1419,7 @@ namespace Parsek
                 // Record this frame's body-relative position + body so the next
                 // frame's jump check is live (next sample has justReset == false).
                 prevBodyRelPos[pid] = bodyRelPos;
+                prevBodyRelFrame[pid] = frameThisPass;
                 lastIconJumpBody[pid] = bodyName;
             }
             else
@@ -1391,6 +1428,7 @@ namespace Parsek
                 // position. Drop any stale prev so the next resolvable-body frame
                 // is treated as just-reset rather than compared across the gap.
                 prevBodyRelPos.Remove(pid);
+                prevBodyRelFrame.Remove(pid);
                 lastIconJumpBody.Remove(pid);
                 placedMotion.Remove(pid);
             }
@@ -1522,7 +1560,32 @@ namespace Parsek
             string lineActive, string drawIcons)
         {
             bool justReset = !hasPrevious;
-            double dPos = justReset ? double.NaN : (poseNow - previous.Pose).magnitude;
+            // A Placed pose may be inertial (an orbit tail) or fixed to the main body's surface (a
+            // landed recorded point, which KSP's rotating world frame holds still), so the step is the
+            // smaller of the raw and the frame-carried difference; a step across a regime or main-body
+            // change is treated like a reset (RotatingFrameCompensation).
+            RotatingFrameCompensation.PairKind framePair = justReset
+                ? RotatingFrameCompensation.PairKind.NotRotating
+                : RotatingFrameCompensation.ClassifyPair(previous.Frame, frameThisPass);
+            double frameTurnDeg = justReset
+                ? 0.0
+                : RotatingFrameCompensation.FrameTurnDegrees(previous.Frame, frameThisPass);
+            double dPos = justReset ? double.NaN
+                : framePair == RotatingFrameCompensation.PairKind.NotRotating
+                    ? (poseNow - previous.Pose).magnitude
+                    : RotatingFrameCompensation.EitherFrameStepMeters(previous.Pose, poseNow, frameTurnDeg);
+            if (framePair == RotatingFrameCompensation.PairKind.RegimeChanged)
+            {
+                justReset = true;
+                dPos = double.NaN;
+                ParsekLog.VerboseRateLimited(MapRenderTrace.Tag, "icon-teleport-frame-regime",
+                    string.Format(ic,
+                        "icon-teleport step not judged across a world-frame regime change: pid={0} frame={1} "
+                        + "rotating={2}->{3} mainBody={4}->{5} (placed step, treated as a reset)",
+                        pid, frame, previous.Frame.Rotating, frameThisPass.Rotating,
+                        previous.Frame.MainBodyName ?? "(none)", frameThisPass.MainBodyName ?? "(none)"),
+                    1.0);
+            }
             double deltaUT = prevSampleUT.TryGetValue(pid, out double prevUT) ? currentUT - prevUT : 0.0;
             double escape = justReset
                 ? 0.0
@@ -1543,7 +1606,7 @@ namespace Parsek
                     string.Format(ic,
                         "PLACED-TELEPORT step={0} dPos={1}m threshold={2}m expected={3}m speedRef={4}m/s "
                         + "dt={5} | branch={6} pose={7} recordUT={8} sampleUT={9} prevSampleUT={10} "
-                        + "body={11} lineActive={12} drawIcons={13} poseR={14}",
+                        + "body={11} lineActive={12} drawIcons={13} poseR={14}{15}",
                         step,
                         MapRenderTrace.FormatDouble(dPos, "F0"),
                         MapRenderTrace.FormatDouble(verdict.ThresholdMeters, "F0"),
@@ -1555,7 +1618,8 @@ namespace Parsek
                         MapRenderTrace.FormatDouble(sampleUTNow, "F1"),
                         MapRenderTrace.FormatDouble(previous.SampleUT, "F1"),
                         body.bodyName, lineActive, drawIcons,
-                        MapRenderTrace.FormatDouble(poseNow.magnitude, "F0")),
+                        MapRenderTrace.FormatDouble(poseNow.magnitude, "F0"),
+                        RotatingFrameCompensation.FormatFrameTurnSuffix(framePair, frameTurnDeg)),
                     recId);
             }
             return MapRenderTrace.NextPlacedMotionHistorySpeed(
