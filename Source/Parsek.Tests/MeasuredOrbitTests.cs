@@ -961,7 +961,20 @@ namespace Parsek.Tests
         // steady RCS burn is never read as coast (todo MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN, the
         // tug's two transfer burns in station-phasing-recorded, lane PHC-0). A checkpoint checks a
         // measured pair only when no firing span lies between them: across a burn the two
-        // describe different orbits. Such a pair is counted and listed, not compared.
+        // describe different orbits. Such a pair is not compared, and the set is pinned exactly:
+        // a change that moves a pair across a burn reds here. The two station-phasing-recorded
+        // "before" / "after" rows are the todo's; the 7788 "before" row still reads the orbit
+        // after the burns as the coast's start orbit (todo MEASURED-COAST-HOLDS-A-FIRING).
+        private static readonly string[] KnownBurnBetweenRows =
+        {
+            "bdock-relative-recorded be48cb1e00854ae99cb77045cd996d56 Kerbin 7578.3-7709.7 before",
+            "bdock-relative-recorded be48cb1e00854ae99cb77045cd996d56 Kerbin 8290.5-8638.7 before",
+            "eve-gilly-recorded d10ac112aec2465b80ed4386f98d526b Eve 15769834.9-15769960.8 before",
+            "mun-landing-recorded-v4 b0c318450d144f8bade95a51f19ca011 Mun 22690.8-22843.0 before",
+            "station-phasing-recorded bb1348c6f8c54dc48471d47b4fe550af Kerbin 2952.6-3067.1 after",
+            "station-phasing-recorded bb1348c6f8c54dc48471d47b4fe550af Kerbin 7788.4-8394.9 before",
+        };
+
         [Fact]
         public void FixtureGate_EveryMeasuredCoastAgreesWithTheCheckpointBesideIt()
         {
@@ -989,6 +1002,8 @@ namespace Parsek.Tests
 
             Assert.True(tally.Comparisons >= 30, "the gate compared only " + tally.Comparisons + " coasts");
             Assert.True(tally.Outside == 0, string.Join("\n", tally.Failures));
+            Assert.Equal(KnownBurnBetweenRows.OrderBy(k => k, StringComparer.Ordinal),
+                tally.BurnBetween.OrderBy(k => k, StringComparer.Ordinal));
             // The design's script run read 0.15 % worst; a worst case far from that order means
             // the measurement is not understood and the tier must not be wired in.
             Assert.True(tally.WorstApsisRel < 0.005, "worst apsis " + tally.WorstApsisRel);

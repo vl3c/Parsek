@@ -1895,7 +1895,11 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   `RCSActivated` at power 0 (the RCS action group going on) and 0.05-step powers say when a burst
   began, never when it ended (fixture mun-landing-recorded's pod). A span with no closing event
   ends at its module's last event. Split rule version 4 keeps its own frozen copy
-  (`SplitRuleV4.Measured.cs`), which does not read spans.
+  (`SplitRuleV4.Measured.cs`), which does not read spans. In a recording from 1.0.0 to 1.0.3 (the
+  toggle-based RCS recorder) an `RCSActivated` with power whose firing faded under the 0.05 step
+  stays open to the module's next event: points are dropped and a measurement may be refused,
+  never misread. Not changed: a coast that holds a firing is still one coast, and a pair may
+  straddle a short firing (todo MEASURED-COAST-HOLDS-A-FIRING).
 - Tier: `ProfileEvidenceTier.Measured` sits between `Inferred` and `Stored` (a burn's tier is the
   weaker side). `ProfileOrbit` carries `HasMeasured` / `Measured` (no node, argument of periapsis
   or anomaly, so it never stands in for `Elements`), `HasShape` (stored or measured: the row prints
