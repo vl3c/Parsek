@@ -850,6 +850,34 @@ namespace Parsek.Tests
             AssertRefused(Analyze(kicked), MeasuredOrbit.RefuseSpanTooShort);
         }
 
+        // catches (todo MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN): the analyzer handing the solver
+        // the event clearance only, not the line's firing spans. A steady RCS firing from 100 s
+        // to 200 s writes no event between its start and stop; its points (moved 1 degree along
+        // the track here) then put the consistency midpoint off the conic and the coast is
+        // refused. With the span dropped, the clean points on both sides measure the conic.
+        [Fact]
+        public void SteadyRcsFiring_InsideACoast_ItsPointsNeverFeedTheMeasurement()
+        {
+            OrbitSegment lko = Conic("Kerbin", 100000, 120000, 0, incDeg: 0.5);
+            List<TrajectoryPoint> pts = Sampled(lko, 0, 300, 10.0)
+                .Select(p =>
+                {
+                    if (p.ut > 100 && p.ut < 200) p.longitude += 1.0;
+                    return p;
+                })
+                .ToList();
+            Recording r = new ProfilePiece("steady-rcs").StartsOn("Kerbin")
+                .Points(SegmentEnvironment.ExoBallistic, pts)
+                .PartEvent(100, PartEventType.RCSActivated, 811, 0.05f)
+                .PartEvent(200, PartEventType.RCSStopped, 811)
+                .Ends(TerminalState.Orbiting).Build();
+
+            PhasePlan plan = Analyze(r);
+            Assert.Equal(1, plan.MeasureAttempts);
+            Assert.Equal(1, plan.Measured);
+            Assert.Empty(plan.MeasureRefusals);
+        }
+
         [Fact]
         public void Refusal_UnderSurface()
         {

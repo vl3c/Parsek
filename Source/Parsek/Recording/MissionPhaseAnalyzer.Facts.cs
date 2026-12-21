@@ -802,8 +802,8 @@ namespace Parsek
                 ? new MeasuredOrbit.BodyConstants(f.Radius, f.GravParameter, f.RotationPeriod)
                 : new MeasuredOrbit.BodyConstants(double.NaN, double.NaN, double.NaN);
             ctx.Plan.MeasureAttempts++;
-            MeasuredOrbit.TryMeasureCoast(points, c.Start, c.End, ThrustEventsNear(ctx, c.Start, c.End), body,
-                out MeasuredOrbit.CoastMeasurement m);
+            MeasuredOrbit.TryMeasureCoast(points, c.Start, c.End, ThrustEventsNear(ctx, c.Start, c.End),
+                body, out MeasuredOrbit.CoastMeasurement m, FiringSpans(ctx));
             if (!m.HasFirst && !m.HasLast)
             {
                 string reason = m.LastRefusal ?? m.FirstRefusal ?? "unknown";
@@ -856,6 +856,21 @@ namespace Parsek
             var near = new List<double>();
             for (int i = from; i < all.Count && all[i] <= hi; i++) near.Add(all[i]);
             return near;
+        }
+
+        // The line's engine and RCS firing spans (MeasuredOrbit.BuildFiringSpans), built once
+        // from every piece's events: a steady burn writes events only at its start, its stop and
+        // a throttle change, so its middle is dropped by the span, not by the event clearance.
+        private static List<MeasuredOrbit.FiringSpan> FiringSpans(Ctx ctx)
+        {
+            if (ctx.FiringSpans == null)
+            {
+                var events = new List<PartEvent>();
+                foreach (Recording r in ctx.Line.Pieces)
+                    if (r?.PartEvents != null) events.AddRange(r.PartEvents);
+                ctx.FiringSpans = MeasuredOrbit.BuildFiringSpans(events);
+            }
+            return ctx.FiringSpans;
         }
 
         // An event that can move the vessel off its coast's conic (4.8.1): engine and RCS

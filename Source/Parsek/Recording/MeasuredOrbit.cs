@@ -36,7 +36,7 @@ namespace Parsek
         /// start (the orbit the previous maneuver left).</summary>
         internal const double SecondPairSpanSeconds = 600.0;
         /// <summary>A usable point keeps this far from the coast's ends and from any engine or
-        /// RCS part event.</summary>
+        /// RCS part event, and is never inside a firing span (<see cref="FiringSpan"/>).</summary>
         internal const double EdgeClearanceSeconds = 2.0;
         /// <summary>The consistency midpoint keeps this far from both ends of the pair.</summary>
         internal const double MidpointClearanceSeconds = 20.0;
@@ -103,6 +103,21 @@ namespace Parsek
             }
         }
 
+        /// <summary>A stretch in which an engine or RCS module was firing, from its start event
+        /// to its stop event (<see cref="BuildFiringSpans"/>; its last event when no stop
+        /// followed). Every point inside one is a burn, never a coast.</summary>
+        internal struct FiringSpan
+        {
+            public double StartUT;
+            public double EndUT;
+
+            public FiringSpan(double startUT, double endUT)
+            {
+                StartUT = startUT;
+                EndUT = endUT;
+            }
+        }
+
         /// <summary>A measured orbit: the facts the analyzer's tiers read. Radii are from the
         /// body's centre; <see cref="ApoapsisRadius"/> is +infinity for an open orbit.</summary>
         internal struct Elements
@@ -157,12 +172,15 @@ namespace Parsek
         /// coast's Absolute-frame (or body-fixed shadow) physics points on one body, outside the
         /// atmosphere and the low band, in any order; equal UTs are de-duplicated, the later
         /// entry winning. <paramref name="eventUTs"/> are the engine and RCS part events (may be
-        /// null). The pair rules of 4.8.1 pick one or two pairs; each is solved and checked.
-        /// Returns true when at least one slot was measured.
+        /// null). <paramref name="firingSpans"/> are the line's firing spans
+        /// (<see cref="BuildFiringSpans"/>, may be null): no point inside one is used, however far
+        /// it lies from the span's events, so a long steady burn, RCS or engine, is never
+        /// measured as part of a coast. The pair rules of 4.8.1 pick one or two pairs; each is
+        /// solved and checked. Returns true when at least one slot was measured.
         /// </summary>
         internal static bool TryMeasureCoast(
             IList<Sample> points, double coastStartUT, double coastEndUT, IList<double> eventUTs,
-            BodyConstants body, out CoastMeasurement result)
+            BodyConstants body, out CoastMeasurement result, IList<FiringSpan> firingSpans = null)
         {
             result = default(CoastMeasurement);
             string bodyRefusal = CheckBody(body);
@@ -172,7 +190,7 @@ namespace Parsek
                 return false;
             }
 
-            List<Sample> usable = SelectUsable(points, coastStartUT, coastEndUT, eventUTs);
+            List<Sample> usable = SelectUsable(points, coastStartUT, coastEndUT, eventUTs, firingSpans);
             result.UsablePoints = usable.Count;
             if (usable.Count < 2)
             {
@@ -210,14 +228,17 @@ namespace Parsek
 
         /// <summary>
         /// The usable points: finite, at least <see cref="EdgeClearanceSeconds"/> inside the
-        /// coast's ends and from every event, sorted by UT, equal UTs de-duplicated (the later
-        /// entry in <paramref name="points"/> wins, as the line's piece de-duplication does).
+        /// coast's ends and from every event, outside every firing span (both ends included),
+        /// sorted by UT, equal UTs de-duplicated (the later entry in <paramref name="points"/>
+        /// wins, as the line's piece de-duplication does).
         /// </summary>
         internal static List<Sample> SelectUsable(
-            IList<Sample> points, double coastStartUT, double coastEndUT, IList<double> eventUTs)
+            IList<Sample> points, double coastStartUT, double coastEndUT, IList<double> eventUTs,
+            IList<FiringSpan> firingSpans = null)
         {
             if (points == null) return new List<Sample>();
             double[] events = SortedEvents(eventUTs);
+            FiringSpan[] spans = MergedSpans(firingSpans);
             // Sorted input (the analyzer's line walk) takes one linear pass; anything else is
             // sorted first. Equal UTs keep the later entry either way.
             var kept = new List<Sample>(points.Count);
@@ -230,6 +251,7 @@ namespace Parsek
                 if (s.UT < coastStartUT + EdgeClearanceSeconds || s.UT > coastEndUT - EdgeClearanceSeconds)
                     continue;
                 if (NearEvent(s.UT, events)) continue;
+                if (InsideSpan(s.UT, spans)) continue;
                 if (kept.Count > 0)
                 {
                     double prev = kept[kept.Count - 1].UT;
@@ -509,6 +531,200 @@ namespace Parsek
             eventUTs.CopyTo(events, 0);
             Array.Sort(events);
             return events;
+        }
+
+        // ------------------------------------------------------------------ firing spans
+
+        /// <summary>What one engine or RCS event does to its module's firing span.</summary>
+        internal enum FiringEdge
+        {
+            /// <summary>Not an engine or RCS event.</summary>
+            None = 0,
+            /// <summary>Starts a span (a module already firing keeps its start).</summary>
+            Open,
+            /// <summary>Changes nothing but the span's last event while it is open.</summary>
+            Keep,
+            /// <summary>Ends an open span; nothing when none is open.</summary>
+            Close,
+        }
+
+        /// <summary>
+        /// The firing spans of a line's part events (one piece after another), read in UT order;
+        /// events of equal UT keep the order given, the order the recorders wrote them. Each
+        /// engine or RCS module, keyed by kind, part and module index (an engine and an RCS
+        /// module may share a pid and an index), fires from its opening event to its closing one
+        /// (<see cref="ReadFiringEdge"/>): an engine from an <c>EngineIgnited</c> or an
+        /// <c>EngineThrottle</c> at a positive throttle to an <c>EngineShutdown</c> or a zero
+        /// throttle, an RCS module from an <c>RCSActivated</c> at a positive power to an
+        /// <c>RCSStopped</c> (or a zero <c>RCSThrottle</c>).
+        ///
+        /// <para>An RCS event opens a span only when it is an <c>RCSActivated</c> with power.
+        /// The current recorder writes <c>RCSActivated</c> only for a firing thruster
+        /// (<c>FlightRecorder.IsRcsFiring</c>), and <c>RCSThrottle</c> only between it and its
+        /// <c>RCSStopped</c>, so a positive <c>RCSThrottle</c> never opens a span there that the
+        /// activation did not. An older recorder wrote <c>RCSActivated</c> when the RCS action
+        /// group went on, which stock keeps on while the thrusters are silent (decompiled
+        /// <c>ModuleRCS.FixedUpdate</c>, KSP 1.12.5), and an <c>RCSThrottle</c> only when the
+        /// power moved by 0.05, so a power that fell under that step to nothing wrote no event:
+        /// its powers tell when a burst began, never when it ended (fixture
+        /// mun-landing-recorded's pod: activated at power 0 at UT 21592.41, 0.424 down to 0.013
+        /// in one second at 21772, then silent until 23121, with no <c>RCSStopped</c>). Such a
+        /// module's points keep only the 2 s event clearance, as before.</para>
+        ///
+        /// <para>A span with no closing event ends at its module's last event: the current
+        /// recorder closes every firing when the thrusters go quiet, when the toggle goes off and
+        /// at every recording stop (its terminal events), so a missing close is a cut it did not
+        /// write, and reading it as firing to the end of the line would drop every later coast.
+        /// The result is sorted by start and not merged (the reader merges). Pure.</para>
+        /// </summary>
+        internal static List<FiringSpan> BuildFiringSpans(IEnumerable<PartEvent> events)
+        {
+            var spans = new List<FiringSpan>();
+            if (events == null) return spans;
+            // Only the engine and RCS events, in UT order, ties in the order given (a stable sort).
+            var ordered = new List<KeyValuePair<int, PartEvent>>();
+            int seq = 0;
+            foreach (PartEvent e in events)
+            {
+                if (ReadFiringEdge(e, out _) != FiringEdge.None && !double.IsNaN(e.ut))
+                    ordered.Add(new KeyValuePair<int, PartEvent>(seq, e));
+                seq++;
+            }
+            ordered.Sort((a, b) =>
+            {
+                int byUt = a.Value.ut.CompareTo(b.Value.ut);
+                return byUt != 0 ? byUt : a.Key.CompareTo(b.Key);
+            });
+            // Per open module: its span's start and its last event.
+            var open = new Dictionary<FiringKey, FiringSpan>();
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                PartEvent e = ordered[i].Value;
+                FiringEdge edge = ReadFiringEdge(e, out bool rcs);
+                var key = new FiringKey(rcs, e.partPersistentId, e.moduleIndex);
+                bool isOpen = open.TryGetValue(key, out FiringSpan span);
+                switch (edge)
+                {
+                    case FiringEdge.Open:
+                        open[key] = isOpen ? new FiringSpan(span.StartUT, e.ut) : new FiringSpan(e.ut, e.ut);
+                        break;
+                    case FiringEdge.Keep:
+                        if (isOpen) open[key] = new FiringSpan(span.StartUT, e.ut);
+                        break;
+                    case FiringEdge.Close:
+                        if (isOpen)
+                        {
+                            spans.Add(new FiringSpan(span.StartUT, Math.Max(span.StartUT, e.ut)));
+                            open.Remove(key);
+                        }
+                        break;
+                }
+            }
+            foreach (KeyValuePair<FiringKey, FiringSpan> stillOpen in open)
+                spans.Add(stillOpen.Value);
+            spans.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
+            return spans;
+        }
+
+        /// <summary>The edge an event is for its module's firing span (see
+        /// <see cref="BuildFiringSpans"/>); <paramref name="rcs"/> tells an RCS module from an
+        /// engine.</summary>
+        internal static FiringEdge ReadFiringEdge(PartEvent e, out bool rcs)
+        {
+            rcs = false;
+            switch (e.eventType)
+            {
+                case PartEventType.RCSActivated:
+                    rcs = true;
+                    return e.value > 0f ? FiringEdge.Open : FiringEdge.Keep;
+                case PartEventType.RCSThrottle:
+                    rcs = true;
+                    return e.value > 0f ? FiringEdge.Keep : FiringEdge.Close;
+                case PartEventType.RCSStopped:
+                    rcs = true;
+                    return FiringEdge.Close;
+                case PartEventType.EngineIgnited:
+                case PartEventType.EngineThrottle:
+                    return e.value > 0f ? FiringEdge.Open : FiringEdge.Close;
+                case PartEventType.EngineShutdown:
+                    return FiringEdge.Close;
+                default:
+                    return FiringEdge.None;
+            }
+        }
+
+        private struct FiringKey : IEquatable<FiringKey>
+        {
+            private readonly bool rcs;
+            private readonly uint pid;
+            private readonly int moduleIndex;
+
+            public FiringKey(bool rcs, uint pid, int moduleIndex)
+            {
+                this.rcs = rcs;
+                this.pid = pid;
+                this.moduleIndex = moduleIndex;
+            }
+
+            public bool Equals(FiringKey other)
+                => rcs == other.rcs && pid == other.pid && moduleIndex == other.moduleIndex;
+
+            public override bool Equals(object obj) => obj is FiringKey k && Equals(k);
+
+            public override int GetHashCode()
+                => unchecked(((int)pid * 397) ^ (moduleIndex * 31) ^ (rcs ? 1 : 0));
+        }
+
+        // The spans sorted by start with every overlap or touch merged, so one binary search
+        // per point answers; null when there are none.
+        private static FiringSpan[] MergedSpans(IList<FiringSpan> firingSpans)
+        {
+            if (firingSpans == null || firingSpans.Count == 0) return null;
+            var sorted = new List<FiringSpan>(firingSpans.Count);
+            for (int i = 0; i < firingSpans.Count; i++)
+            {
+                FiringSpan s = firingSpans[i];
+                if (double.IsNaN(s.StartUT) || double.IsNaN(s.EndUT) || s.EndUT < s.StartUT) continue;
+                sorted.Add(s);
+            }
+            if (sorted.Count == 0) return null;
+            sorted.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
+            var merged = new List<FiringSpan>(sorted.Count);
+            FiringSpan cur = sorted[0];
+            for (int i = 1; i < sorted.Count; i++)
+            {
+                if (sorted[i].StartUT <= cur.EndUT)
+                {
+                    if (sorted[i].EndUT > cur.EndUT) cur.EndUT = sorted[i].EndUT;
+                    continue;
+                }
+                merged.Add(cur);
+                cur = sorted[i];
+            }
+            merged.Add(cur);
+            return merged.ToArray();
+        }
+
+        // A binary search per point over the merged spans: the last span starting at or
+        // before ut holds it when it has not ended yet.
+        private static bool InsideSpan(double ut, FiringSpan[] spans)
+        {
+            if (spans == null) return false;
+            int lo = 0, hi = spans.Length - 1, found = -1;
+            while (lo <= hi)
+            {
+                int mid = lo + ((hi - lo) >> 1);
+                if (spans[mid].StartUT <= ut)
+                {
+                    found = mid;
+                    lo = mid + 1;
+                }
+                else
+                {
+                    hi = mid - 1;
+                }
+            }
+            return found >= 0 && ut <= spans[found].EndUT;
         }
 
         // A binary search per point, so a coast with many RCS taps stays near linear.
