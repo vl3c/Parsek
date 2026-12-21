@@ -609,7 +609,16 @@ namespace Parsek
             // terminal event reaches the committed recording):
             // never spawned or re-spawned (owner rulings P-STOCK / Q4d). After a rewind to
             // before the flight the stamp is cleared and the replay spawns it as usual.
-            if (PredictedTouchdownStockFate.ShouldRefuseSpawnAsStockDeleted(rec, out string stockDeletedReason))
+            // A vessel a ghost chain holds out of the world was despawned by Parsek, not deleted
+            // by stock: the chain decides its spawn.
+            if (IsVesselOfRecordingHeldByGhostChain(rec))
+            {
+                ParsekLog.VerboseRateLimited("Spawner",
+                    "stock-fate-held-by-chain|" + (rec.RecordingId ?? "(null)"),
+                    $"Stock-fate gate skipped: rec={rec.RecordingId ?? "(null)"} vessel='{rec.VesselName ?? ""}' " +
+                    "is held by a ghost chain (Parsek despawned it; stock did not delete it)");
+            }
+            else if (PredictedTouchdownStockFate.ShouldRefuseSpawnAsStockDeleted(rec, out string stockDeletedReason))
             {
                 reason = stockDeletedReason;
                 return true;

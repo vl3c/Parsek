@@ -219,6 +219,16 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The launch guid ("N" form) of a ghosted vessel, read from the snapshot taken before
+        /// its despawn; null when it is not ghosted or the snapshot carries none.
+        /// </summary>
+        internal string GhostedLaunchGuidOrNull(uint vesselPid)
+        {
+            GhostedVesselInfo info = GetGhostedInfo(vesselPid);
+            return info != null ? VesselLaunchIdentity.TryReadVesselGuid(info.snapshot) : null;
+        }
+
+        /// <summary>
         /// Get the info for a ghosted vessel (null if not ghosted).
         /// </summary>
         internal GhostedVesselInfo GetGhostedInfo(uint vesselPid)

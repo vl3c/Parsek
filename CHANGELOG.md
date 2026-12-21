@@ -77,6 +77,8 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **Switching away from a probe of your mission no longer swaps it for a copy on another path,**
+  so its correction burns stay done. (TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT)
 - **A looped mission to another planet no longer jumps millions of km at each planet after its
   first loop:** every loop draws its own transfer. (REAIM-STALE-ORBIT-CACHE-SEAM-JUMP)
 - **Fewer hitches with the Missions window open:** a mission is worked out again only when

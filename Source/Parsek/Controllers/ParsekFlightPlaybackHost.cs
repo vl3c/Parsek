@@ -3126,7 +3126,8 @@ namespace Parsek
 
             if (held.Count > 0)
                 GhostPlaybackLogic.SetIsGhostedOverride(
-                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid));
+                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid),
+                    pid => host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(pid) : null);
             return held;
         }
 
@@ -3223,7 +3224,8 @@ namespace Parsek
 
             if (restored + heldLive > 0)
                 GhostPlaybackLogic.SetIsGhostedOverride(
-                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid));
+                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid),
+                    pid => host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(pid) : null);
 
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             ParsekLog.Info(ClaimedVesselHoldGhost.Tag,
@@ -3300,7 +3302,8 @@ namespace Parsek
 
             if (restored + heldLive > 0)
                 GhostPlaybackLogic.SetIsGhostedOverride(
-                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid));
+                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid),
+                    pid => host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(pid) : null);
 
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             ParsekLog.Info(ClaimedVesselHoldGhost.Tag,
