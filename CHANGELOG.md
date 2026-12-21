@@ -101,6 +101,14 @@ Not released yet.
   that station's passes,** meeting the station where it is on every run.
 - **Some looped landings flown straight to another planet no longer jump where they arrive,**
   nor do stages they drop; a moon pass or Sun park keeps the old look. (REAIM-LANDING-ARRIVAL-TURN)
+- **The Mission Log's science hover names a renamed ship by its new name** where data went with
+  a part or moved to another ship. (MISSION-LOG-SCIENCE-HOVER-OLD-NAME)
+- **The Timeline no longer shows a Separation row each time you switch to a ship;** a staging
+  or undock still shows one. (TIMELINE-SEPARATION-ROW-AT-SWITCH)
+- **A rename made just before a discarded switch no longer leaves the name pointing at the
+  discarded flight.** (VESSEL-NAME-STALE-COVERED-IDS)
+- **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
+  to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
 
 ### Installing Parsek into a running career
 

@@ -73,7 +73,7 @@ Each committed recording contributes:
 - A **launch event** at `rec.StartUT` with vessel name and MET duration. EVA recordings show `EVA: Kerbal from Vessel (MET 5s)`.
 - A **spawn event** at `rec.EndUT` with vessel situation context: `Spawn: Vessel (Landed on Mun)`. Boarded EVA kerbals show `Board: Kerbal (Vessel)`.
 - A **crew death entry** per dead kerbal (bug #229) at `rec.EndUT`, read from `Recording.CrewEndStates`: `Lost: Bob Kerman (Vessel)`.
-- A **separation entry** at the staging split point. A re-flyable slot emits an `UnfinishedFlightSeparation` row (`Unfinished Flight: Booster`) that carries Fly/Seal buttons so the player can re-fly the sibling or close the slot directly from the timeline; a post-merge or non-re-flyable split emits a plain `Separation` row (`Separation: Booster`) with only GoTo.
+- A **separation entry** at the staging split point. A re-flyable slot emits an `UnfinishedFlightSeparation` row (`Unfinished Flight: Booster`) that carries Fly/Seal buttons so the player can re-fly the sibling or close the slot directly from the timeline; a post-merge or non-re-flyable split emits a plain `Separation` row (`Separation: Booster`) with only GoTo. A split point is a branch point where a part came off (`JointBreak`, `Undock`, `Breakup`; `TimelineBuilder.IsSeparationBranchPointType`): a switch continuation, a dock, a board, an EVA or a placed part is not one and draws no `Separation` row.
 - Debris recordings and hidden recordings are skipped.
 
 **2. Game actions** (`EffectiveState.ComputeELS()` over `Ledger.Actions`)

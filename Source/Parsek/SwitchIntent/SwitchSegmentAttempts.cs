@@ -301,6 +301,14 @@ namespace Parsek
             // map, and a parent whose continuation went away is a line end again.
             segmentTree.RebuildBackgroundMap();
 
+            // A vessel name decision recorded while the segment flew covers its legs; they
+            // are gone for good, so the decision forgets them (todo
+            // VESSEL-NAME-STALE-COVERED-IDS). Read after the removal: an id another tree
+            // still holds is kept.
+            VesselNameStore.ForgetDiscardedLegs(ownedIds,
+                VesselNameStore.BuildKnownRecordingIdPredicate(),
+                "switch-segment-scoped-discard sess=" + sessionIdStr);
+
             ParsekLog.Info("SwitchSegment",
                 $"TryDiscardActiveSwitchSegmentAttempt pruned: " +
                 $"sessionId={sessionIdStr} " +

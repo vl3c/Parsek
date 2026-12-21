@@ -27,7 +27,7 @@ Follow-up rulings (2026-10-11):
 5. **Revert drops stock renames made inside the reverted flight.** Renames made in Parsek's UI always survive; rewind and F9 keep every rename.
 6. **EVA rows refuse a Parsek rename** (their name is the kerbal's name).
 7. **One name since launch includes the launch leg**: the vessel that keeps the launch identity renames its launch leg too, even when that leg carried other vessels that later separated (worked example, UT 2400).
-8. **Discard Re-fly and Retry cancel the attempt's stock renames** (2026-10-11), like a stock revert cancels the reverted flight's (ruling 5); Parsek renames made in the attempt stay.
+8. **Discard Re-fly and Retry cancel the attempt's stock renames** (2026-10-11), like a stock revert cancels the reverted flight's (ruling 5); Parsek renames made in the attempt stay. A scoped switch-segment discard keeps every decision made during the segment, but each decision forgets the discarded segment's legs (`VesselNameStore.ForgetDiscardedLegs`: covered, uncovered and captured ids, the type row's too; an id another tree still holds is kept), so no decision names a leg the save no longer has.
 
 Follow-up ruling (2026-12-04, decision card "How should mission names show next to vessel names?", option "Launch row + rename in Missions"):
 

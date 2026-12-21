@@ -795,6 +795,95 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Forgets recordings that a scoped discard removed for good (a switch segment's
+        /// subtree, <c>SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt</c>): their ids
+        /// leave every decision's name and type coverage sets and captured entries, so a
+        /// decision recorded while the segment flew does not keep naming legs no save holds
+        /// (the backfill would count them as missing on every load). An id that still names a
+        /// recording in <paramref name="stillKnown"/> is kept. The decision itself, its guids
+        /// and its other legs stay; the revert undo's saved copies are left as they are.
+        /// Returns the number of ids removed from at least one decision; one Info line when
+        /// any was.
+        /// </summary>
+        internal static int ForgetDiscardedLegs(ICollection<string> discardedIds,
+            Func<string, bool> stillKnown, string reason)
+        {
+            if (discardedIds == null || discardedIds.Count == 0 || decisions.Count == 0) return 0;
+            int forgotten = 0;
+            int keptKnown = 0;
+            int decisionsTouched = 0;
+            string first = null;
+            var touched = new HashSet<VesselNameDecision>();
+            foreach (string id in discardedIds)
+            {
+                if (string.IsNullOrEmpty(id)) continue;
+                if (stillKnown != null && stillKnown(id)) { keptKnown++; continue; }
+                bool removed = false;
+                foreach (VesselNameDecision d in decisions)
+                {
+                    bool hit = d.CoveredLegIds.Remove(id);
+                    hit |= d.UncoveredLegIds.Remove(id);
+                    hit |= d.CapturedNames.Remove(id);
+                    if (d.TypeRow != null)
+                    {
+                        hit |= d.TypeRow.CoveredLegIds.Remove(id);
+                        hit |= d.TypeRow.UncoveredLegIds.Remove(id);
+                        hit |= d.TypeRow.CapturedTypes.Remove(id);
+                    }
+                    if (!hit) continue;
+                    removed = true;
+                    if (touched.Add(d)) decisionsTouched++;
+                }
+                if (!removed) continue;
+                forgotten++;
+                if (first == null) first = id;
+            }
+            if (forgotten > 0)
+            {
+                Version++;
+                ParsekLog.Info(Tag,
+                    "Discarded legs forgotten (" + (reason ?? "<none>") + "): legs=" +
+                    forgotten.ToString(CultureInfo.InvariantCulture) +
+                    " decisions=" + decisionsTouched.ToString(CultureInfo.InvariantCulture) +
+                    " keptStillKnown=" + keptKnown.ToString(CultureInfo.InvariantCulture) +
+                    " first=" + first);
+            }
+            else
+            {
+                ParsekLog.Verbose(Tag,
+                    "Discarded legs forgotten (" + (reason ?? "<none>") + "): none named by a decision " +
+                    "(ids=" + discardedIds.Count.ToString(CultureInfo.InvariantCulture) +
+                    " keptStillKnown=" + keptKnown.ToString(CultureInfo.InvariantCulture) + ")");
+            }
+            return forgotten;
+        }
+
+        /// <summary>
+        /// Whether a recording id still names a recording the names pass reads (the committed
+        /// trees, the pending tree, the live tree, a loose committed recording). The id set is
+        /// gathered on the first call.
+        /// </summary>
+        internal static Func<string, bool> BuildKnownRecordingIdPredicate()
+        {
+            HashSet<string> known = null;
+            return id =>
+            {
+                if (string.IsNullOrEmpty(id)) return false;
+                if (known == null)
+                {
+                    known = new HashSet<string>(StringComparer.Ordinal);
+                    List<RecordingTree> trees = GatherTrees();
+                    foreach (RecordingTree t in trees)
+                        if (t?.Recordings != null)
+                            foreach (string key in t.Recordings.Keys) known.Add(key);
+                    foreach (Recording r in GatherLoose(trees))
+                        if (!string.IsNullOrEmpty(r?.RecordingId)) known.Add(r.RecordingId);
+                }
+                return known.Contains(id);
+            };
+        }
+
+        /// <summary>
         /// Apply pass steps 1, 2 and 4 (design 7.4) over <paramref name="res"/>: classify every
         /// not-yet-classified leg of every identity with a decision from its own captured
         /// name (any copy), set every covered leg's <see cref="Recording.VesselName"/> (every
