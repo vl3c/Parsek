@@ -228,13 +228,33 @@ namespace Parsek
                     continue;
                 }
 
+                Recording tipRecording = string.IsNullOrEmpty(chain.TipRecordingId)
+                    ? null
+                    : ParsekFlightPlaybackHost.FindTipRecordingById(chain.TipRecordingId);
+
+                // The claimed vessel is the tip's own vessel, live, and the tip's recorded flight
+                // is over: only Parsek's prediction of it lies ahead, so the real vessel already
+                // exists in its final form and the chain is resolved (todo
+                // TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT).
+                string liveTipReason = ResolveChainResolvedByLiveTipVessel(
+                    pid, chain, tipRecording, currentUT,
+                    VesselGhoster.ClaimedVesselInScene, LiveVesselGuidOrNull);
+                if (liveTipReason != null)
+                {
+                    exemptCount++;
+                    ParsekLog.Info("Ghoster", string.Format(CultureInfo.InvariantCulture,
+                        "Chain vessel pid={0} kept live: {1} (tip={2} recordedEndUT={3:F1} spawnUT={4:F1} " +
+                        "currentUT={5:F1}) - the tip's own vessel past its recorded flight; only the " +
+                        "predicted tail is ahead, so the chain is resolved",
+                        pid, liveTipReason, chain.TipRecordingId ?? "(none)",
+                        PredictedEndingTakeover.ResolveRecordedEndUT(tipRecording), chain.SpawnUT, currentUT));
+                    continue;
+                }
+
                 activeChains[pid] = chain;
 
                 // Create ghost map vessel for chains ending in stable orbit
                 // (terminated chains already filtered by the continue above)
-                Recording tipRecording = string.IsNullOrEmpty(chain.TipRecordingId)
-                    ? null
-                    : ParsekFlightPlaybackHost.FindTipRecordingById(chain.TipRecordingId);
                 // Every vessel the chain holds back (its key and the claims folded into it),
                 // and only those that exist in the scene. Tree recordings may reference vessels
                 // that were never spawned (e.g., synthetic test data or vessels in a different
@@ -295,6 +315,40 @@ namespace Parsek
                 }
             }
             return ghostedCount;
+        }
+
+        internal const string ChainResolvedLiveTipVessel = "live-tip-vessel-past-recorded-end";
+
+        /// <summary>
+        /// Pure: <see cref="ChainResolvedLiveTipVessel"/> when the chain keyed <paramref name="chainPid"/>
+        /// is resolved by its own tip's live vessel, null otherwise. That holds when the tip recording
+        /// flies the claimed vessel itself, its recorded flight has ended
+        /// (<see cref="PredictedEndingTakeover.ResolveRecordedEndUT"/> at or before
+        /// <paramref name="currentUT"/>) and only a predicted tail stretches the chain's spawn UT past
+        /// it, and that very vessel is live in the scene (<paramref name="inScene"/>, same launch by
+        /// <paramref name="liveGuid"/>). The chain rule holds a vessel back until the tip's final form
+        /// spawns; here the final form is the live vessel, so ghosting it would replace a real ship with
+        /// a respawn from a prediction. Before the recorded end (an F9 onto a vessel a later flight
+        /// claims, CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY) nothing changes.
+        /// </summary>
+        internal static string ResolveChainResolvedByLiveTipVessel(
+            uint chainPid, GhostChain chain, Recording tip, double currentUT,
+            Func<uint, bool> inScene, Func<uint, string> liveGuid)
+        {
+            if (chain == null || tip == null || chainPid == 0u || tip.VesselPersistentId != chainPid)
+                return null;
+            double recordedEndUT = PredictedEndingTakeover.ResolveRecordedEndUT(tip);
+            if (double.IsNaN(recordedEndUT) || double.IsInfinity(recordedEndUT))
+                return null;
+            if (!(recordedEndUT < chain.SpawnUT) || currentUT < recordedEndUT
+                || !PredictedEndingTakeover.HasPredictedTailPast(tip, recordedEndUT))
+                return null;
+            if (inScene == null || !inScene(chainPid))
+                return null;
+            string live = liveGuid != null ? liveGuid(chainPid) : null;
+            if (VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(live, tip.RecordedVesselGuid))
+                return null;
+            return ChainResolvedLiveTipVessel;
         }
 
         /// <summary>
@@ -833,6 +887,21 @@ namespace Parsek
                     continue;
                 }
 
+                // A leaf an active ghost chain holds back is the chain's to spawn at its tip UT;
+                // spawning it now as well would put the vessel in the world before its time and
+                // twice (todo TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT).
+                GhostChain holdingChain = FindActiveChainHoldingLeaf(
+                    host.activeGhostChains, leaf, Planetarium.GetUniversalTime());
+                if (holdingChain != null)
+                {
+                    ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                        "SpawnTreeLeaves: leaf '{0}' id={1} skipped: held by ghost chain vessel={2} " +
+                        "tip={3} spawnUT={4:F1} - the chain spawns it at its tip",
+                        leaf.VesselName, leaf.RecordingId, holdingChain.OriginalVesselPid,
+                        holdingChain.TipRecordingId ?? "(none)", holdingChain.SpawnUT));
+                    continue;
+                }
+
                 // Before spawning, recover any timeline-spawned copy of the SAME vessel
                 // (by launch identity, never by name) to prevent overlap collisions (e.g. an
                 // older committed recording of this vessel already spawned it on the pad).
@@ -1009,6 +1078,33 @@ namespace Parsek
             if (leaf == null || !leaf.VesselSpawned || leaf.SpawnedVesselPersistentId == 0 || livePid == 0)
                 return false;
             return VesselLaunchIdentity.SpawnStampHeldBy(leaf, livePid, liveGuid);
+        }
+
+        /// <summary>
+        /// Pure: the active ghost chain that holds <paramref name="leaf"/> back at
+        /// <paramref name="currentUT"/>, or null. A chain holds a leaf when it is not terminated,
+        /// its spawn UT is still ahead (<see cref="GhostChainWalker.ShouldGhostChainAtUT"/>) and
+        /// the leaf is its tip or one of its intermediate links
+        /// (<see cref="GhostChainWalker.FindIntermediateLinkChain"/>). The chain spawns its tip at
+        /// that UT, so a tree-leaf spawn of the same vessel now would double it.
+        /// </summary>
+        internal static GhostChain FindActiveChainHoldingLeaf(
+            Dictionary<uint, GhostChain> chains, Recording leaf, double currentUT)
+        {
+            if (chains == null || chains.Count == 0 || leaf == null || string.IsNullOrEmpty(leaf.RecordingId))
+                return null;
+            foreach (var kvp in chains)
+            {
+                GhostChain chain = kvp.Value;
+                if (chain == null || chain.IsTerminated || !GhostChainWalker.ShouldGhostChainAtUT(chain, currentUT))
+                    continue;
+                if (string.Equals(chain.TipRecordingId, leaf.RecordingId, StringComparison.Ordinal))
+                    return chain;
+            }
+            GhostChain link = GhostChainWalker.FindIntermediateLinkChain(chains, leaf);
+            if (link != null && !link.IsTerminated && GhostChainWalker.ShouldGhostChainAtUT(link, currentUT))
+                return link;
+            return null;
         }
 
         /// <summary>

@@ -411,6 +411,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when the vessel <paramref name="rec"/> flew (its own pid, or the pid it spawned)
+        /// is held out of the world by a ghost chain (<see cref="IsGhostedByChain"/>): Parsek
+        /// despawned it, so its launch guid being absent from the game is not stock's doing.
+        /// The stock-fate questions (a predicted touchdown or final orbit "stock deleted") must
+        /// not read Parsek's own despawn as stock's verdict (todo
+        /// TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT).
+        /// </summary>
+        internal static bool IsVesselOfRecordingHeldByGhostChain(Recording rec)
+        {
+            if (rec == null)
+                return false;
+            if (rec.VesselPersistentId != 0u && IsGhostedByChain(rec.VesselPersistentId))
+                return true;
+            return rec.SpawnedVesselPersistentId != 0u && IsGhostedByChain(rec.SpawnedVesselPersistentId);
+        }
+
+        /// <summary>
         /// Production entry point for <see cref="ShouldSkipExternalVesselGhost(string, uint, bool, Recording)"/>:
         /// passes the recording itself so the "the real vessel is already its own visual"
         /// existence test is launch-Guid gated. Without the gate a preserved DIFFERENT launch of

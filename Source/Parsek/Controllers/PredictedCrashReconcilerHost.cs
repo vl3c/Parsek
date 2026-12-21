@@ -110,10 +110,13 @@ namespace Parsek
             string pendingTreeId = PendingTreeSlot.PendingTree?.Id;
             bool reFlyLive = ParsekScenario.Instance != null
                 && ParsekScenario.Instance.ActiveReFlySessionMarker != null;
+            // A vessel a ghost chain holds out of the world is Parsek's despawn, never stock's
+            // verdict (todo TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT).
             Func<Recording, bool> ownedElsewhere = rec =>
                 reFlyLive
                 || (activeTreeId != null && string.Equals(rec.TreeId, activeTreeId, StringComparison.Ordinal))
-                || (pendingTreeId != null && string.Equals(rec.TreeId, pendingTreeId, StringComparison.Ordinal));
+                || (pendingTreeId != null && string.Equals(rec.TreeId, pendingTreeId, StringComparison.Ordinal))
+                || GhostPlaybackLogic.IsVesselOfRecordingHeldByGhostChain(rec);
 
             Dictionary<string, Vessel> liveByGuid = null;
             Func<Recording, PredictedCrashLiveFacts> lookup = rec =>
