@@ -426,13 +426,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void RigAuthorsEditorState_OnlyForACaseWithSizes()
+        public void RigAuthorsEditorState_ForACaseWithSizesOrALibrary()
         {
             ConfigNode own = PartConfig(new[] { "RC_canopy" }, 3, "textureLibrary", "RealChute");
             ConfigNode patchedStock = PartConfig(new[] { "canopy" }, 0, "textureLibrary", "StockReplacement",
                 "currentCanopies", "Drogue chute", "currentCanopyModels", "Single chute");
             Assert.True(RealChuteEditorDefaults.RigAuthorsEditorState(Module(own, "ProceduralChute")));
-            Assert.False(RealChuteEditorDefaults.RigAuthorsEditorState(Module(patchedStock, "ProceduralChute")));
+            Assert.True(RealChuteEditorDefaults.RigAuthorsEditorState(Module(patchedStock, "ProceduralChute")));
+            ConfigNode bare = PartConfig(new[] { "canopy" }, 0);
+            Assert.False(RealChuteEditorDefaults.RigAuthorsEditorState(Module(bare, "ProceduralChute")));
             Assert.False(RealChuteEditorDefaults.RigAuthorsEditorState(null));
         }
 

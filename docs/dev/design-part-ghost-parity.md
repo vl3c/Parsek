@@ -1701,8 +1701,8 @@ BUILT (S7, 2026-11-22): `Source/Parsek/TestCommands/PartParityAirContext.cs`, th
   `UpdateScale` scales its case to `originalSize * SIZE = 0` and the real side of every picture
   is empty (PP-16 / PP-17 at 9920ae7: `realBox=0x0x0`); the ghost is built from the same
   snapshot, so the pictures compare the library case and canopy looks and the case size. The
-  stock chutes RealChute's patch converts (no SIZE) stay bare, with library ids -1, so their
-  cases are byte-identical; a VAB-built converted chute would carry the library ids too. The press calls the canopy's own
+  stock chutes RealChute's patch converts (library `StockReplacement`, no SIZE) get their
+  library ids the same way, as a VAB-built converted chute carries them. The press calls the canopy's own
   `Parachute.PreDeploy()` by reflection and sets the module `staged` (and clears `armed` /
   `wait`), so RealChute's FixedUpdate runs the canopy without its arming or charge wait
   (`PartParityRealChute.PressPreDeploy`); a full case raises the canopy's `deploymentAlt` to

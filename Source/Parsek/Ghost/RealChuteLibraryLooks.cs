@@ -401,11 +401,14 @@ namespace Parsek
         /// <summary>
         /// Whether a test rig authors the editor state for this part: its <c>ProceduralChute</c>
         /// config declares SIZE nodes (RealChute's own case parts; a part with several sizes
-        /// collapses to nothing in flight while <c>originalSize</c> is unset). The stock chutes
-        /// RealChute's patch converts declare none and keep the bare authoring.
+        /// collapses to nothing in flight while <c>originalSize</c> is unset) or names a texture
+        /// library (the stock chutes RealChute's patch converts: the VAB saves library ids for
+        /// them too, so in flight RealChute swaps in the library canopy model and texture).
         /// </summary>
         internal static bool RigAuthorsEditorState(ConfigNode configProcedural)
-            => configProcedural != null && configProcedural.GetNodes("SIZE").Length > 0;
+            => configProcedural != null
+               && (configProcedural.GetNodes("SIZE").Length > 0
+                   || !string.IsNullOrEmpty((configProcedural.GetValue("textureLibrary") ?? string.Empty).Trim()));
 
         /// <summary>The editor's first state for a part whose prefab config carries
         /// <paramref name="configProcedural"/> and <paramref name="configRealChute"/>, over the

@@ -87,8 +87,8 @@ namespace Parsek.InGameTests
         /// reads off the fresh part), the config's <c>size</c>, the editor's default
         /// <c>caseId</c> and one <c>CHUTE</c> per canopy with its default <c>chuteID</c> /
         /// <c>modelID</c>. Bare, such a part's flight <c>UpdateScale</c> scales its case to zero
-        /// and its library looks stay unset. The stock chutes RealChute's patch converts are
-        /// left bare.
+        /// and its library looks stay unset. The stock chutes RealChute's patch converts get
+        /// their library ids the same way (no SIZE nodes, so the case scale is untouched).
         /// </summary>
         private static void AuthorRealChuteEditorState(AvailablePart info, int ordinal, ConfigNode moduleNode)
         {
