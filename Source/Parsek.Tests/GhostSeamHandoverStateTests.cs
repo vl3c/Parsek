@@ -131,6 +131,7 @@ namespace Parsek.Tests
             { "warpZoneExemptLastRealtime", Decision.Reset },
             { "deferVisibilityUntilPlaybackSync", Decision.Derive },
             { "anchorRetiredThisFrame", Decision.Derive },
+            { "positionedFrame", Decision.Reset },
             { "positionedThisFrame", Decision.Derive },
             { "cameraPivot", Decision.Carry },
             { "horizonProxy", Decision.Carry },
