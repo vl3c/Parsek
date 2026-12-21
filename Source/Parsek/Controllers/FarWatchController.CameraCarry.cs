@@ -273,9 +273,12 @@ namespace Parsek
         /// player last had in it, else the view on screen read in its frame (Free) or that view's
         /// bearing at <see cref="FarWatchCameraCarry.ToggleDefaultElevationDeg"/> (HorizonLocked,
         /// <see cref="FarWatchCameraCarry.ToggleTargetAngles"/>). The zoom stays the player's.
+        /// With <paramref name="carryView"/> (stock's rule on the ghost, owner report 2026-12-21)
+        /// the view on screen stays whatever <paramref name="to"/> had saved, and only the part of
+        /// it outside stock's pitch range eases.
         /// False (nothing written) outside a held far watch.
         /// </summary>
-        internal bool ApplyWatchCameraModeToggle(WatchCameraMode from, WatchCameraMode to)
+        internal bool ApplyWatchCameraModeToggle(WatchCameraMode from, WatchCameraMode to, bool carryView)
         {
             if (!IsRunning || !droneFrameHoldActive || !host.IsWatchingGhost)
                 return false;
@@ -283,6 +286,9 @@ namespace Parsek
             Vessel active = FlightGlobals.ActiveVessel;
             if (cam == null || active == null || !CameraDrone.Is(active))
                 return false;
+            // The frame the view on screen is held in, before the read below may flip it.
+            FlightCamera.Modes heldBefore;
+            FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, from, freeNearGround, out heldBefore);
             // The held frame of mode `to` (the near watch has switched the mode by now).
             FlightCamera.Modes autoFor = FlightCamera.GetAutoModeForVessel(active);
             FarWatchCameraFrame toFrame = FarWatchCameraCarry.ResolveFrame(cam.mode, autoFor);
@@ -301,6 +307,7 @@ namespace Parsek
             float fromPitch = sampled ? viewSamplePitch : cam.camPitch;
             float fromHdg = sampled ? viewSampleHdg : cam.camHdg;
             float dist = sampled ? viewSampleDist : cam.Distance;
+            float shownPitch = fromPitch, shownHdg = fromHdg;
             // A mode ease under way: the mode left keeps the view it was going to.
             if (modeEase.Active && modeEase.ToMode == from)
             {
@@ -326,6 +333,10 @@ namespace Parsek
             Transform pivot = cam.GetPivot();
             Vector3 lastOffset = soiLastOffsetValid ? soiLastOffset
                 : (pivot != null ? cam.transform.position - pivot.position : Vector3.zero);
+            if (carryView)
+                lastOffset = FarWatchCameraCarry.ViewBeforeModeChange(host.IsMapViewOnForFarWatch, lastOffset,
+                    FlightGlobals.GetFoR(heldBefore == FlightCamera.Modes.ORBITAL ? FoRModes.OBT_ABS : FoRModes.SRF_NORTH),
+                    shownPitch, shownHdg);
             float onScreenPitch = cam.camPitch, onScreenHdg = cam.camHdg, onScreenDist;
             bool viewRead = FarWatchCameraCarry.TryDecomposeOffset(
                 FlightGlobals.GetFoR(toFrame == FarWatchCameraFrame.SurfaceNorth ? FoRModes.SRF_NORTH : FoRModes.OBT_ABS),
@@ -338,6 +349,12 @@ namespace Parsek
                 onScreenHdg, out toPitch, out toHdg);
             if (!remembered && onScreen && to == WatchCameraMode.Free)
                 toPitch = onScreenPitch;
+            bool carried = carryView && viewRead;
+            if (carried)
+            {
+                toPitch = FarWatchCameraCarry.ClampPitchRad(onScreenPitch, cam.minPitch, cam.maxPitch);
+                toHdg = onScreenHdg;
+            }
             if (cam.mode == FlightCamera.Modes.AUTO && cam.autoMode != autoFor)
                 cam.autoMode = autoFor;
             // Stock blends between frames when its AUTO mode changes; the angles are written for
@@ -354,6 +371,7 @@ namespace Parsek
                 modeEase = WatchCameraModeEase.Start(ReadRealtimeCore(), WatchCameraModeEase.EaseSeconds(sharpness),
                     from, to, onScreenPitch, onScreenHdg, toPitch, toHdg, host.WatchCameraModeChangeByPlayerForFarWatch ? "toggle" : "orbit");
                 modeEaseTarget = cam.Target;
+                WatchCameraModeEase.HoldPitchRange(ref modeEase, cam);
                 cam.camPitch = onScreenPitch;
                 cam.camHdg = onScreenHdg;
             }
@@ -368,7 +386,7 @@ namespace Parsek
             viewSampleValid = false;
             ParsekLog.Info(CameraTag, string.Format(CultureInfo.InvariantCulture,
                 "far watch camera mode toggle: from={0} to={1} frame={9} view={2} fromSource={3} fromPitch={4:F1} fromHdg={5:F1} toPitch={6:F1} toHdg={7:F1} dist={8:F1} applied=True eased={10}",
-                from, to, remembered ? "remembered" : (onScreen ? "on-screen" : "default"), sampled ? "last-frame" : "camera",
+                from, to, carried ? "carried" : (remembered ? "remembered" : (onScreen ? "on-screen" : "default")), sampled ? "last-frame" : "camera",
                 fromPitch * Mathf.Rad2Deg, fromHdg * Mathf.Rad2Deg, toPitch * Mathf.Rad2Deg, toHdg * Mathf.Rad2Deg, dist,
                 FarWatchCameraCarry.FrameToken(toFrame), eased));
             if (eased)
@@ -398,6 +416,28 @@ namespace Parsek
             MarkCameraSetPoint();
             if (rewatchPadFramed && !curtainLifted)
                 ApplyRewatchPadFraming();
+        }
+
+        /// <summary>
+        /// The rewatch found its lost watch again and wrote the view it had before (design 7.7):
+        /// the frame hold starts here with no blend and no carry over that view, and the two modes
+        /// keep the angles the player left them at.
+        /// </summary>
+        internal void PlaceLostWatchView()
+        {
+            FlightCamera cam = FlightCamera.fetch;
+            Vessel active = FlightGlobals.ActiveVessel;
+            if (cam == null || active == null || !CameraDrone.Is(active))
+                return;
+            bool freeValid = toggleViewFreeValid, lockedValid = toggleViewLockedValid;
+            FlightCamera.Modes held = FlightCamera.GetAutoModeForVessel(active); // starts the hold, which clears them
+            toggleViewFreeValid = freeValid;
+            toggleViewLockedValid = lockedValid;
+            if (cam.mode == FlightCamera.Modes.AUTO)
+                cam.autoMode = held;
+            SetFrameBlendDone(cam);
+            holdStartCarryPending = false;
+            MarkCameraSetPoint();
         }
 
         /// <summary>
@@ -828,11 +868,13 @@ namespace Parsek
             float now = ReadRealtimeCore();
             float p, h;
             bool done = WatchCameraModeEase.Tick(ref modeEase, now, out p, out h);
+            WatchCameraModeEase.HoldPitchRange(ref modeEase, cam);
             cam.camPitch = p;
             cam.camHdg = h;
             MarkCameraSetPoint();
             if (done)
             {
+                WatchCameraModeEase.ReleasePitchRange(ref modeEase);
                 modeEaseTarget = null;
                 ParsekLog.Verbose(CameraTag, WatchCameraModeEase.FormatDoneLine(modeEase, now, true));
             }
@@ -843,6 +885,7 @@ namespace Parsek
             if (!modeEase.Active)
                 return;
             modeEase.Active = false;
+            WatchCameraModeEase.ReleasePitchRange(ref modeEase);
             modeEaseTarget = null;
             ParsekLog.Info(CameraTag, WatchCameraModeEase.FormatStoppedLine(modeEase, ReadRealtimeCore(), reason, true));
         }

@@ -74,6 +74,8 @@ Not released yet.
   not a nearby spot's height, so it drifts less above or into the ground. (REWATCH-EVA-GHOST-HOVER)
 - **Real ships can no longer be targeted or lit up under the mouse in a rewatch,** like their part
   menus, which were already locked. (REWATCH-REAL-VESSEL-TARGETABLE)
+- **The watch camera keeps your view when it switches between Free and Horizon by itself;** V still
+  goes to the view you last had in the other mode. (WATCH-AUTO-MODE-SWITCH-TURNS-VIEW)
 - **The watch camera no longer turns away when a kerbal leaves the ship you are watching,** also in
   a rewatch under time warp. (WATCH-LOST-IN-ROW-END-HOLE)
 - **The watch camera now stays with the ship when it undocks a piece without controls,** even
