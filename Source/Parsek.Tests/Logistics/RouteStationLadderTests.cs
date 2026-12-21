@@ -632,6 +632,10 @@ namespace Parsek.Tests.Logistics
             Assert.Equal((byte)2, back.LadderNextRung);
             Assert.Equal(-1L, back.LadderNextLaps);
 
+            Route mixed = RoundTrip(WithBase(LadderRoute(cursor: 9)));
+            Assert.Equal((byte)1, mixed.LadderBaseRung);
+            Assert.Equal((byte)4, mixed.LadderNextRung);
+
             Route virt = LadderRoute(cursor: 9);
             virt.LadderBaseCycle = 9; virt.LadderBaseUT = 8000.0; virt.LadderBaseRung = 0;
             Route virtBack = RoundTrip(virt);
@@ -646,7 +650,8 @@ namespace Parsek.Tests.Logistics
                     n.AddValue(kv[i], kv[i + 1]);
                 return n;
             }
-            // A base with no UT, with no rung, with a bad rung, or with changed laps on a rung that flies none: dropped whole.
+            // A base with no UT, with no rung, with a bad rung, or with changed laps on a rung
+            // that flies none: dropped whole.
             Assert.False(RouteCodec.DeserializeFrom(Node("ladderBaseCycle", "9", "ladderBaseRung", "1")).HasLadderBase);
             Assert.False(RouteCodec.DeserializeFrom(Node("ladderBaseCycle", "9", "ladderBaseUT", "9000")).HasLadderBase);
             Assert.False(RouteCodec.DeserializeFrom(Node("ladderBaseCycle", "9", "ladderBaseUT", "9000", "ladderBaseRung", "3")).HasLadderBase);
