@@ -1976,7 +1976,7 @@ product is images somebody is about to look at.
   `Source/Parsek/bin/Debug/Parsek.dll` the invoking worktree holds, which is as
   likely to be a half-finished build as a release candidate; which worktree's
   DLL the automation instance carries is the session's explicit choice, made
-  while it holds the PC turn (Vlad's standing approval in `.claude/CLAUDE.md`),
+  under `.claude/CLAUDE.md` "Harness flights: who may fly what",
   never the tool's. The one
   exception is a full run invoked with `--provision`, where the requester named
   that choice on the command line.
@@ -3640,11 +3640,11 @@ A C# rename or a reworded log line can red `harness/lib` through one of these ce
 in `.claude/CLAUDE.md`; the text below was moved from it on 2026-12-21. A new cell of this kind is
 added here in the same commit.
 
-**Thirty-five hlib test cells read OUTSIDE `harness/`:** `test_saveparse.StockLoadabilityTests` reads `Source/Parsek/Ghost/GhostMapPresence.cs` / `GhostMapPresence.ProtoVesselLifecycle.cs` so the ghost ProtoVessel signature the stock-load scan keys on stays the `Ghost: ` prefix + lone `sensorBarometer` part, and walks `Source/Parsek` (line-comment-stripped) so a new `PartModule` / `VesselModule` subclass reds until the scan covers its name.
+`test_saveparse.StockLoadabilityTests` reads `Source/Parsek/Ghost/GhostMapPresence.cs` / `GhostMapPresence.ProtoVesselLifecycle.cs` so the ghost ProtoVessel signature the stock-load scan keys on stays the `Ghost: ` prefix + lone `sensorBarometer` part, and walks `Source/Parsek` (line-comment-stripped) so a new `PartModule` / `VesselModule` subclass reds until the scan covers its name.
 
 `test_saveparse.test_recorded_fixtures_carry_their_pinned_payload` greps `Source/Parsek/Recording/RecordingSchema.cs` for the numeric `CurrentRecordingSchemaGeneration = N` (the one file that holds the literal; `RecordingStore` forwards it by name), so a fixture stamped at another generation reds with the file named.
 
-`CommittedBatchTallySourceSyncTests` walks `Source/Parsek` to keep each spec's pinned `BATCH_COMPLETE v1 total=N ... skipped=S` tally in step with the C# `[InGameTest]` attributes it counts - adding an in-game test to ANY category a committed spec pins reds locally (since the 2026-09-07 multi-category lanes LT-1 / LT-2 that is 106 of 112 categories, `MultiCategoryBatchWiringGroupTests` reds alongside for a constituent of those two), and an attribute spelling the parse does not model also reds.
+`CommittedBatchTallySourceSyncTests` walks `Source/Parsek` to keep each spec's pinned `BATCH_COMPLETE v1 total=N ... skipped=S` tally in step with the C# `[InGameTest]` attributes it counts - adding an in-game test to ANY category a committed spec pins reds locally (since the 2026-09-07 multi-category lanes LT-1 / LT-2 that is nearly every category, `MultiCategoryBatchWiringGroupTests` reds alongside for a constituent of those two), and an attribute spelling the parse does not model also reds.
 
 `test_doc_spec_sync.py` reads `docs/dev`.
 
