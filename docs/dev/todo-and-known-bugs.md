@@ -92,7 +92,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 - Seen: 26 `+Separation` rows in the 15:19:31 Timeline build (KSP.log 1056140-1056215), e.g. `#570 'Jool 2 - Fly-By' UT=150421998.6`, whose parent branch point 7db14126 is a `VesselSwitchContinuation` (type 8): no part came off.
 - Cause: `TimelineBuilder.TryAddSeparationEntry` emitted for every non-EVA tree child, whatever its parent branch point's type.
-- Fix: `IsSeparationBranchPointType` (JointBreak, Undock, Breakup) gates the plain and Unfinished Flight separation rows; the live build passes `BuildBranchPointTypeResolver(RecordingStore.CommittedTrees)`, and an unresolved type keeps the row. The other row kinds were checked for the same leak: the start row is already suppressed for every tree child, the spawn row already reads a same-pid continuation, crew-death and flag rows are per recording. Log: the collector summary gains `notSplitSeparation=N`.
+- Fix: `IsSeparationBranchPointType` (JointBreak, Undock, Breakup) gates the plain `Separation` row; an Unfinished Flight row is still drawn for every recording the Unfinished Flight classifier reports, whatever its parent branch point; the live build passes `BuildBranchPointTypeResolver(RecordingStore.CommittedTrees)`, and an unresolved type keeps the row. The other row kinds were checked for the same leak: the start row is already suppressed for every tree child, the spawn row already reads a same-pid continuation, crew-death and flag rows are per recording. Log: the collector summary gains `notSplitSeparation=N`.
 
 ---
 
