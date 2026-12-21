@@ -1233,8 +1233,12 @@ namespace Parsek
                 && !cacheFinalizationApplied
                 && finalizeVesselFound)
             {
+                // The capture writes nothing for a landed or surface vessel; only a tuple it
+                // actually rewrote counts as this call's own live capture.
+                TerminalOrbitMetadataSnapshot beforeCapture = CaptureTerminalOrbitMetadataSnapshot(rec);
                 vesselAccess.CaptureTerminalOrbit(rec, finalizeVessel);
-                liveCaptured = true;
+                liveCaptured = TerminalOrbitTupleChanged(
+                    beforeCapture, CaptureTerminalOrbitMetadataSnapshot(rec));
             }
             else if (preserveFinalizerSuppliedTerminalOrbit)
                 ParsekLog.Verbose("Flight",

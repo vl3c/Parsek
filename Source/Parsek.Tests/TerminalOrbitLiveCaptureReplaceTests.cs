@@ -85,6 +85,47 @@ namespace Parsek.Tests
                 && l.Contains("healed stale cached terminal orbit for 'rec-stale'"));
         }
 
+        [Fact]
+        public void CaptureThatWritesNothing_StaleTupleStillWarns()
+        {
+            // A landed or surface vessel: the capture runs but leaves the tuple alone, so the
+            // stale tuple the heal replaces is not this call's capture and keeps its WARN.
+            Recording rec = SunEndingRecording("rec-landed-capture");
+            rec.TerminalOrbitBody = "Jool";
+            rec.TerminalOrbitSemiMajorAxis = -84153644.8;
+            int captures = 0;
+            var access = new ParsekFlight.FinalizationLiveVesselAccess(
+                captureTerminalOrbit: (r, v) => captures++);
+
+            ParsekFlight.RefreshLeafTerminalOrbit(rec, null, finalizeVesselFound: true,
+                sceneExitLifetimeExtended: false, sceneExitSuppliedTerminalOrbit: false,
+                cacheFinalizationApplied: false, cacheSuppliedTerminalOrbit: false,
+                vesselAccess: access);
+
+            Assert.Equal(1, captures);
+            Assert.Equal("Sun", rec.TerminalOrbitBody);
+            Assert.Contains(logLines, l => l.Contains("[WARN][Flight]")
+                && l.Contains("healed stale cached terminal orbit for 'rec-landed-capture'"));
+            Assert.DoesNotContain(logLines, l => l.Contains("replaced the live-vessel capture"));
+        }
+
+        [Fact]
+        public void TerminalOrbitTupleChanged_ComparesEveryElement()
+        {
+            var a = new ParsekFlight.TerminalOrbitMetadataSnapshot
+            {
+                body = "Jool", inclination = 1, eccentricity = 0.5, semiMajorAxis = 1e7,
+                lan = 2, argumentOfPeriapsis = 3, meanAnomalyAtEpoch = 4, epoch = 5,
+            };
+            Assert.False(ParsekFlight.TerminalOrbitTupleChanged(a, a));
+            var b = a; b.body = "Sun";
+            Assert.True(ParsekFlight.TerminalOrbitTupleChanged(a, b));
+            b = a; b.epoch = 6;
+            Assert.True(ParsekFlight.TerminalOrbitTupleChanged(a, b));
+            b = a; b.semiMajorAxis = 2e7;
+            Assert.True(ParsekFlight.TerminalOrbitTupleChanged(a, b));
+        }
+
         private static Recording SunEndingRecording(string id)
         {
             var rec = new Recording

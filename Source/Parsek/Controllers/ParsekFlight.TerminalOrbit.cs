@@ -40,6 +40,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when a terminal orbit tuple differs between two snapshots (body, or any element
+        /// compared exactly): the write between them changed the stored orbit.
+        /// </summary>
+        internal static bool TerminalOrbitTupleChanged(
+            TerminalOrbitMetadataSnapshot before, TerminalOrbitMetadataSnapshot after)
+        {
+            return !string.Equals(before.body, after.body, StringComparison.Ordinal)
+                || !before.inclination.Equals(after.inclination)
+                || !before.eccentricity.Equals(after.eccentricity)
+                || !before.semiMajorAxis.Equals(after.semiMajorAxis)
+                || !before.lan.Equals(after.lan)
+                || !before.argumentOfPeriapsis.Equals(after.argumentOfPeriapsis)
+                || !before.meanAnomalyAtEpoch.Equals(after.meanAnomalyAtEpoch)
+                || !before.epoch.Equals(after.epoch);
+        }
+
+        /// <summary>
         /// Removes zero-point leaf recordings from the tree (#173). These empty leaves have no
         /// trajectory data, no orbit segments, and no surface position. They can be same-frame
         /// debris fragments or transient placeholders left behind by split/finalize edge cases.
