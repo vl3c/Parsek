@@ -12,7 +12,7 @@ id = "B17L-duna-direct-landing"
 #   - parkDwellSeconds 5700: about ONE full revolution of the ~300 km Duna park
 #     (a = 620 km, T = 2 pi sqrt(a^3 / mu) = 5,588 s), so the committed recording has
 #     a real parked row between the capture and the deorbit (the plan's "1-2 parking
-#     revs"). The dwell runs under physics warp (mission warp policy), ~24 min wall.
+#     revs"). The dwell runs on RAILS (parkDwellOnRails), as a player waits an orbit out.
 #   - the B13 landing tail (landingEnabled): MechJeb's untargeted LandingAutopilot
 #     deorbits, descends through Duna's atmosphere and lands; the tree is committed
 #     LANDED on Duna. The recording then carries capture, park, deorbit and the
@@ -101,6 +101,7 @@ parkMaxEccentricity        = 0.2
 parkMaxAngularVelocityRadPerSec = 0.05
 parkSituations             = ["ORBITING"]
 parkDwellSeconds           = 5700
+parkDwellOnRails           = true
 parkDebounceFrames         = 3
 parkTimeoutSeconds         = 7200
 commitTimeoutSeconds       = 300
@@ -198,7 +199,7 @@ total             = { min = 100 }
 trivialRecordings = { max = 0 }
 
 [runtime]
-# LoadGame 240 + mission 8400 (B17's 4200 + the ~24 min physics-warped park + the
+# LoadGame 240 + mission 8400 (B17's 4200 + about a minute of rails-warped park + the
 # MechJeb descent + the landed dwell) + fast tail verbs + margin.
 budgetSeconds = 9000
 
