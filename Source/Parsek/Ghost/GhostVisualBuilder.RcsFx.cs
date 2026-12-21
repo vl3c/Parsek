@@ -156,7 +156,7 @@ namespace Parsek
             Transform modelRoot, Transform ghostModelNode,
             Dictionary<Transform, Transform> cloneMap,
             bool raiseRcsVisualOnly,
-            Dictionary<string, bool> selectedVariantGameObjects)
+            Dictionary<string, bool> selectedVariantGameObjects, float partScale)
         {
             // Find all ModuleRCS on the part (catches both ModuleRCS and ModuleRCSFX)
             int midx = 0;
@@ -313,11 +313,20 @@ namespace Parsek
                                 fxInstance.transform.SetParent(ghostFxParent, false);
                                 fxInstance.transform.localPosition = fxDefinitions[f].localOffset;
                                 fxInstance.transform.localRotation = fxDefinitions[f].localRotation;
-                                fxInstance.transform.localScale = fxDefinitions[f].stockNested
-                                    ? NestedModelFxScale(fxPrefab.transform.localScale,
-                                        allFxTransforms[0].lossyScale, srcFxTransform.lossyScale,
-                                        srcFxTransform == allFxTransforms[0], fxDefinitions[f].localScale)
-                                    : fxDefinitions[f].localScale;
+                                bool follows = GhostPartScaleFields.EffectsPlumesFollow;
+                                if (fxDefinitions[f].stockNested)
+                                {
+                                    fxInstance.transform.localScale = NestedModelFxScale(fxPrefab.transform.localScale,
+                                        FxMountLossyScale(allFxTransforms[0], modelRoot, partScale, follows),
+                                        FxMountLossyScale(srcFxTransform, modelRoot, partScale, follows),
+                                        srcFxTransform == allFxTransforms[0], fxDefinitions[f].localScale);
+                                }
+                                else
+                                {
+                                    fxInstance.transform.localScale = fxDefinitions[f].localScale;
+                                    ApplyFxNestScale(fxInstance.transform, ghostFxParent, ghostModelNode,
+                                        partScale, false, follows);
+                                }
 
                                 int nozzleIndex = allFxTransforms.IndexOf(srcFxTransform);
                                 int emittersBefore = info.kspEmitters.Count;

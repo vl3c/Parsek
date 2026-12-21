@@ -929,7 +929,7 @@ namespace Parsek
         private static CompoundPartGhostInfo TryFixupCompoundPartVisuals(
             Part prefab, ConfigNode partNode, Transform partRoot,
             Dictionary<Transform, Transform> cloneMap,
-            uint persistentId, string partName)
+            uint persistentId, string partName, float partScale)
         {
             // The module is found by TYPE: ReStock replaces CModuleLinkedMesh with its
             // ModuleRestockLinkedMesh subclass, whose config node carries that name.
@@ -1007,13 +1007,13 @@ namespace Parsek
             if (distance > lineMinimumLength)
             {
                 ghostLine.rotation = Quaternion.LookRotation(delta.normalized, partRoot.forward);
-                // prefab.scaleFactor is the stock prefab value (typically rescaleFactor, default
-                // 1.25). Mods like TweakScale may change scaleFactor on the live part, but the
-                // prefab retains the original value — acceptable for ghost visuals.
+                // prefab.scaleFactor undoes the model's own rescaleFactor; partScale undoes the
+                // size of a resized part, whose model node carries it too.
+                float lineScaleZ = GhostPartScale.LinkedMeshLineScaleZ(distance, prefab.scaleFactor, partScale);
                 ghostLine.localScale = new Vector3(
                     ghostLine.localScale.x,
                     ghostLine.localScale.y,
-                    distance * prefab.scaleFactor);
+                    lineScaleZ);
 
                 if (ghostTargetCap != null)
                     ghostTargetCap.rotation = ghostLine.rotation;
@@ -1201,6 +1201,15 @@ namespace Parsek
             modelNode.transform.localPosition = modelRoot.localPosition;
             modelNode.transform.localRotation = modelRoot.localRotation;
             modelNode.transform.localScale = modelRoot.localScale;
+            // Before anything below reads the node's scale (the strut end, canopy samples, effects).
+            float partScale = GhostPartScale.ResolveFactor(prefab.partInfo?.partConfig, partNode, partName, persistentId);
+            ApplyPartScale(modelNode.transform, partScale, partName, persistentId);
+            if (partScale != 1f)
+            {
+                if (appliedSkin == null)
+                    appliedSkin = new GhostAppliedSkin();
+                appliedSkin.partScale = partScale;
+            }
             // (The per-part "[DIAG] part ... localRot/localPos/localScale" line that used to sit here is folded
             //  into the single part_summary_ line above - same facts, one line per part instead of two.)
             cloneMap[modelRoot] = modelNode.transform;
@@ -1361,7 +1370,7 @@ namespace Parsek
             // Fix up compound part visuals (fuel lines, struts) — CModuleLinkedMesh
             // normally stretches the line mesh at runtime; ghosts need manual fixup.
             compoundPartInfo = TryFixupCompoundPartVisuals(prefab, partNode, partRoot.transform,
-                cloneMap, persistentId, partName);
+                cloneMap, persistentId, partName, partScale);
 
             // Detect parachute parts via cloneMap (after cloneMap is fully populated)
             ParachuteGhostInfo parachuteInfo = TryBuildParachuteInfo(prefab, partName, persistentId,
@@ -1422,12 +1431,12 @@ namespace Parsek
             // selectedVariantGameObjects is null when no variant rules exist or when
             // the base-implicit variant is selected (prefab defaults, no geometry toggling).
             engineInfos = EngineFxBuilder.TryBuildEngineFX(prefab, persistentId, partName, modelRoot,
-                modelNode.transform, cloneMap, selectedVariantGameObjects);
+                modelNode.transform, cloneMap, selectedVariantGameObjects, partScale);
             GhostFxFingerprint.LogEngineInfos(partName, engineInfos);
 
             // Detect RCS parts and clone FX particle systems
             rcsInfos = TryBuildRcsFX(prefab, persistentId, partName, modelRoot,
-                modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects);
+                modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partScale);
             GhostFxFingerprint.LogRcsInfos(partName, rcsInfos);
 
             string ladderAnimName;
@@ -1493,7 +1502,7 @@ namespace Parsek
 
             if (hasRoboticModules)
                 roboticInfos = TryBuildRoboticInfos(
-                    prefab, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
+                    prefab, persistentId, partName, modelRoot, modelNode.transform, cloneMap, partScale);
 
             // S3: discovered right after the robotic family and against the SAME resolved
             // hierarchy — needsFullHierarchy above already covers control surfaces and deployable
@@ -1521,7 +1530,7 @@ namespace Parsek
 
             // Detect light parts and clone Light components for ghost playback
             lightInfo = BuildLightGhostInfo(prefab, partNode, modelRoot, modelNode.transform, cloneMap,
-                persistentId, partName, raiseLightVisualOnly);
+                persistentId, partName, raiseLightVisualOnly, partScale);
 
             // Detect ModuleColorChanger: cabin lights (Pattern A) and heat shield char (Pattern B)
             // The prefab's own PART config is passed alongside the snapshot node because every

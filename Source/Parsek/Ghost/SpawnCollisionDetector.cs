@@ -234,11 +234,12 @@ namespace Parsek
 
         /// <summary>
         /// Half extent of one snapshot PART for the spawn bounds (ROCK-SPAWN-BOUNDS-TOO-SMALL).
-        /// An ordinary part is <see cref="DefaultPartHalfExtent"/>. An asteroid or comet part
+        /// An ordinary part is <see cref="DefaultPartHalfExtent"/>, grown when the part was enlarged
+        /// with a resize mod (<see cref="GhostPartScale.SpawnHalfExtent"/>). An asteroid or comet part
         /// (<see cref="VesselSnapshotOps.IsRockPartNode"/>) uses its size class: from its rock
         /// module's persisted <c>prefabBaseURL</c> (<c>source=prefab</c>); else, for a bare
         /// rock vessel, the VESSEL's <c>DISCOVERY size</c> (<c>source=discovery</c>); else the
-        /// largest stock class (<c>source=fallback-largest</c>). Never below the default. Pure.
+        /// largest stock class (<c>source=fallback-largest</c>). Never below the default.
         /// </summary>
         internal static float ResolvePartHalfExtent(
             ConfigNode partNode, ConfigNode vesselSnapshot, out string source)
@@ -246,7 +247,8 @@ namespace Parsek
             if (!VesselSnapshotOps.IsRockPartNode(partNode))
             {
                 source = PartExtentSourceDefault;
-                return DefaultPartHalfExtent;
+                return GhostPartScale.SpawnHalfExtent(
+                    DefaultPartHalfExtent, GhostPartScale.ResolveSnapshotFactor(partNode));
             }
 
             int sizeClass;

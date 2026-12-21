@@ -21,8 +21,11 @@ namespace Parsek.TestCommands
         /// <summary>The base skin of each part only.</summary>
         Default,
 
-        /// <summary>Every skin a part offers.</summary>
+        /// <summary>Every skin a part offers, at the prefab size.</summary>
         All,
+
+        /// <summary>The scaled cases of each part a resize mod can scale, and nothing else.</summary>
+        Scaled,
     }
 
     /// <summary>What the resume rule decides for one case at the start of its turn (design 5.3).</summary>
@@ -168,7 +171,7 @@ namespace Parsek.TestCommands
     /// belong to the applier.
     ///
     /// <para>Grammar: <c>PartParitySweep label=&lt;label&gt; [op=reset|run]
-    /// [filter=&lt;glob&gt;] [source=&lt;csv&gt;] [skins=default|all]
+    /// [filter=&lt;glob&gt;] [source=&lt;csv&gt;] [skins=default|all|scaled]
     /// [states=none|all|&lt;csv&gt;] [contexts=none|&lt;csv&gt;] [fx=none|all|&lt;csv&gt;]
     /// [motion=none|all|&lt;csv&gt;] [frames=4..16] [views=required|all|&lt;csv&gt;] [tile=256..1024] [shard=&lt;k&gt;/&lt;n&gt;]
     /// [limit=&lt;n&gt;] [controls=true|false] [maxSeconds=60..480]</c>. Every present arg
@@ -626,6 +629,7 @@ namespace Parsek.TestCommands
             {
                 if (raw == "default") a.Skins = PartParitySkinSelection.Default;
                 else if (raw == "all") a.Skins = PartParitySkinSelection.All;
+                else if (raw == "scaled") a.Skins = PartParitySkinSelection.Scaled;
                 else { rejectReason = SkinsArgInvalidReason; return Reject("skins", raw, out rejectDetail); }
             }
 
@@ -1140,7 +1144,7 @@ namespace Parsek.TestCommands
                     if (c == null) continue;
                     if (!GlobMatch(args.Filter ?? DefaultFilter, c.Part ?? string.Empty)) continue;
                     if (args.Sources != null && !SourceSelected(args.Sources, c.Source)) continue;
-                    if (args.Skins == PartParitySkinSelection.Default && c.SkinOrdinal != 0) continue;
+                    if (!PartParitySkinRules.Selected(c, args.Skins)) continue;
                     kept.Add(c);
                 }
             }

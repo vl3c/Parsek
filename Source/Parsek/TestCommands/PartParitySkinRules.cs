@@ -1,16 +1,19 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 
 namespace Parsek.TestCommands
 {
     /// <summary>One skin case of a part beyond its base skin (design-part-ghost-parity.md 3.2):
     /// one <c>ModulePartVariants</c> VARIANT, or one SUBTYPE of one <c>ModuleB9PartSwitch</c>
-    /// module with every other module of the part left at its base.</summary>
+    /// module with every other module of the part left at its base, or one size of a part a
+    /// resize mod can scale.</summary>
     internal sealed class PartParitySkinOption
     {
-        /// <summary><see cref="PartParityCaseRules.VariantModuleName"/> or
-        /// <see cref="PartParityCaseRules.B9ModuleName"/>.</summary>
+        /// <summary><see cref="PartParityCaseRules.VariantModuleName"/>,
+        /// <see cref="PartParityCaseRules.B9ModuleName"/> or
+        /// <see cref="GhostPartScaleFields.ModuleName"/>.</summary>
         internal string Module;
 
         /// <summary>The B9 module's <c>moduleID</c>; null for a variant or a B9 module without one.</summary>
@@ -28,6 +31,11 @@ namespace Parsek.TestCommands
 
         /// <summary>The case key's skin ordinal (1.., the base skin is 0).</summary>
         internal int Ordinal;
+
+        /// <summary>The size factor a scale option authors; 1 for every other option.</summary>
+        internal float ScaleFactor = 1f;
+
+        internal bool IsScale => Module == GhostPartScaleFields.ModuleName;
     }
 
     /// <summary>One <c>ModuleB9PartSwitch</c> MODULE node of a part config.</summary>
@@ -44,7 +52,8 @@ namespace Parsek.TestCommands
         internal int Base;
         internal int Variant;
         internal int B9;
-        internal int Total => Base + Variant + B9;
+        internal int Scaled;
+        internal int Total => Base + Variant + B9 + Scaled;
     }
 
     /// <summary>
@@ -184,6 +193,59 @@ namespace Parsek.TestCommands
             return options;
         }
 
+        /// <summary>The sizes the <c>skins=scaled</c> cases take: one part drawn smaller and one drawn
+        /// larger than its prefab.</summary>
+        internal static readonly float[] ScaleFactors = { 0.5f, 2f };
+
+        internal const string ScaleSkinLabel = "scale";
+
+        /// <summary>A size factor as the skin proof compares it: three decimals, so a measured
+        /// transform ratio and the authored number read the same.</summary>
+        internal static string FormatScale(float factor) => factor.ToString("0.###", CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// The scaled cases of a part whose config carries the resize module, every other module at
+        /// its base, ordinals from <paramref name="firstOrdinal"/>. Only <c>skins=scaled</c> selects
+        /// them: a resize mod patches nearly every part, so <c>skins=all</c> would triple. None while
+        /// <paramref name="fieldsKnown"/> is false (the saved fields cannot be authored yet).
+        /// </summary>
+        internal static List<PartParitySkinOption> EnumerateScaleOptions(
+            ConfigNode partConfig, int firstOrdinal, bool fieldsKnown)
+        {
+            var options = new List<PartParitySkinOption>();
+            if (!fieldsKnown || GhostPartScale.FindModule(partConfig, GhostPartScaleFields.ModuleName) == null)
+                return options;
+            for (int i = 0; i < ScaleFactors.Length; i++)
+            {
+                string value = FormatScale(ScaleFactors[i]);
+                options.Add(new PartParitySkinOption
+                {
+                    Module = GhostPartScaleFields.ModuleName, Value = value, ScaleFactor = ScaleFactors[i],
+                    Skin = ScaleSkinLabel + B9SkinSeparator + value, Ordinal = firstOrdinal + i,
+                });
+            }
+            return options;
+        }
+
+        /// <summary>Whether a case key passes the <c>skins=</c> selection, which chooses among a part's
+        /// skins (state, FX and motion keys are at the base skin, so <c>scaled</c> leaves them).</summary>
+        internal static bool Selected(PartParityCaseKey key, PartParitySkinSelection skins)
+        {
+            bool scale = key.SkinOption != null && key.SkinOption.IsScale;
+            switch (skins)
+            {
+                case PartParitySkinSelection.All: return !scale;
+                case PartParitySkinSelection.Scaled:
+                    return scale || key.StateOption != null || key.FxOption != null || key.MotionOption != null;
+                default: return key.SkinOrdinal == 0;
+            }
+        }
+
+        /// <summary>The <c>skins=</c> token of a selection.</summary>
+        internal static string SelectionToken(PartParitySkinSelection skins)
+            => skins == PartParitySkinSelection.All ? "all"
+                : skins == PartParitySkinSelection.Scaled ? "scaled" : "default";
+
         /// <summary>Every case key of one part: the base (default-skin) key, then one per skin option.</summary>
         internal static List<PartParityCaseKey> CaseKeys(PartParityPartEntry e)
         {
@@ -199,7 +261,7 @@ namespace Parsek.TestCommands
             return keys;
         }
 
-        /// <summary>Counts keys by skin kind (base, variant, B9).</summary>
+        /// <summary>Counts keys by skin kind (base, variant, B9, scaled).</summary>
         internal static PartParitySkinCounts Count(IEnumerable<PartParityCaseKey> keys)
         {
             var c = new PartParitySkinCounts();
@@ -209,6 +271,7 @@ namespace Parsek.TestCommands
                 if (k == null) continue;
                 if (k.SkinOption == null) c.Base++;
                 else if (k.SkinOption.Module == B9Module) c.B9++;
+                else if (k.SkinOption.IsScale) c.Scaled++;
                 else c.Variant++;
             }
             return c;
@@ -220,13 +283,17 @@ namespace Parsek.TestCommands
         {
             all = all ?? new PartParitySkinCounts();
             planned = planned ?? new PartParitySkinCounts();
-            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            CultureInfo ic = CultureInfo.InvariantCulture;
             return "skin cases: skins=" + (skins ?? "default")
                 + " install=" + all.Total.ToString(ic) + " (base=" + all.Base.ToString(ic)
-                + " variant=" + all.Variant.ToString(ic) + " b9=" + all.B9.ToString(ic) + ")"
+                + " variant=" + all.Variant.ToString(ic) + " b9=" + all.B9.ToString(ic) + ScaledCount(all) + ")"
                 + " planned=" + planned.Total.ToString(ic) + " (base=" + planned.Base.ToString(ic)
-                + " variant=" + planned.Variant.ToString(ic) + " b9=" + planned.B9.ToString(ic) + ")";
+                + " variant=" + planned.Variant.ToString(ic) + " b9=" + planned.B9.ToString(ic) + ScaledCount(planned) + ")";
         }
+
+        // Named only on an install whose parts can be resized.
+        private static string ScaledCount(PartParitySkinCounts c)
+            => c.Scaled > 0 ? " scaled=" + c.Scaled.ToString(CultureInfo.InvariantCulture) : string.Empty;
 
         /// <summary>The variant the real side is authored with: the option's own VARIANT, else
         /// the part's base variant (a B9 case leaves the variant at its base).</summary>
@@ -251,6 +318,20 @@ namespace Parsek.TestCommands
             if (!string.IsNullOrEmpty(option.ModuleId)) mn.SetValue(B9ModuleIdKey, option.ModuleId, true);
             mn.SetValue(B9SubtypeKey, option.Value, true);
             return true;
+        }
+
+        /// <summary>
+        /// Writes a scale option into the authored PART node's resize MODULE node through
+        /// <see cref="GhostPartScaleFields.TryAuthor"/> (<paramref name="author"/> is for tests). False
+        /// for any other option, or when the node has no such MODULE.
+        /// </summary>
+        internal static bool AuthorScale(ConfigNode partNode, ConfigNode partConfig, PartParitySkinOption option,
+            Func<ConfigNode, ConfigNode, float, bool> author = null)
+        {
+            if (option == null || !option.IsScale) return false;
+            ConfigNode module = GhostPartScale.FindModule(partNode, GhostPartScaleFields.ModuleName);
+            return module != null && (author ?? GhostPartScaleFields.TryAuthor)(
+                module, GhostPartScale.FindModule(partConfig, GhostPartScaleFields.ModuleName), option.ScaleFactor);
         }
 
         // ----- skin proof -----
@@ -286,11 +367,14 @@ namespace Parsek.TestCommands
         /// The skin the snapshot (<c>TryBackupSnapshot</c>'s PART node) carries for the proof's
         /// module: the part's <c>moduleVariantName</c> for a variant; the
         /// <see cref="B9SubtypeKey"/> of the B9 MODULE node whose <c>moduleID</c> is the proof's
-        /// (the first B9 node when the proof names none). Null when absent.
+        /// (the first B9 node when the proof names none); the size factor the ghost builder reads for
+        /// a resize module. Null when absent.
         /// </summary>
         internal static string SnapshotSkin(ConfigNode snapshotPart, PartParitySkinProof proof)
         {
             if (snapshotPart == null || proof == null || proof.Module == null) return null;
+            if (proof.Module == GhostPartScaleFields.ModuleName)
+                return FormatScale(GhostPartScale.ResolveSnapshotFactor(snapshotPart));
             if (proof.Module == VariantsModule) return snapshotPart.GetValue("moduleVariantName");
             if (proof.Module != B9Module) return null;
             ConfigNode node = FindB9Node(ModuleNodes(snapshotPart, B9Module), proof.ModuleId);
@@ -311,9 +395,12 @@ namespace Parsek.TestCommands
         /// <c>moduleID</c>; a proof with no module id takes the part's first B9 module). Null for a
         /// part it recorded nothing for, and for a B9 subtype that also carries rules the builder
         /// does not model (texture, material, module data), so such a case keeps
-        /// <c>skin-not-modelled:b9</c>.</summary>
+        /// <c>skin-not-modelled:b9</c>. For a resize module, the size factor the builder applied
+        /// (a part it recorded nothing for has the prefab size).</summary>
         internal static string GhostSkin(PartParitySkinProof proof, GhostAppliedSkin applied)
         {
+            if (proof != null && proof.Module == GhostPartScaleFields.ModuleName)
+                return FormatScale(applied != null ? applied.partScale : 1f);
             if (proof == null || applied == null) return null;
             if (proof.Module == VariantsModule) return applied.variantName;
             if (proof.Module != B9Module || applied.b9Subtypes == null || applied.b9Subtypes.Count == 0)

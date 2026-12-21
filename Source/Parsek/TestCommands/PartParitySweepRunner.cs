@@ -435,7 +435,7 @@ namespace Parsek.TestCommands
             PartParitySkinCounts all = PartParitySkinRules.Count(keys);
             PartParitySkinCounts planned = PartParitySkinRules.Count(ctx.Planned.ConvertAll(p => p.Key));
             ParsekLog.Info(Tag, PartParitySkinRules.FormatCounts(
-                ctx.Args.Skins == PartParitySkinSelection.All ? "all" : "default", all, planned));
+                PartParitySkinRules.SelectionToken(ctx.Args.Skins), all, planned));
         }
 
         /// <summary>
@@ -793,7 +793,8 @@ namespace Parsek.TestCommands
             int candidates = PartParitySweepPlan.WaveCandidateCount(soloFlags);
             var sizes = new List<double>();
             for (int i = cursor; i < cursor + candidates; i++)
-                sizes.Add(queue[i].Entry != null ? queue[i].Entry.SizeMeters : 0.0);
+                sizes.Add(queue[i].Entry != null
+                    ? queue[i].Entry.SizeMeters * (queue[i].SkinOption?.ScaleFactor ?? 1f) : 0.0);
             List<double> offsets = PartParitySweepPlan.PlanWave(sizes);
             var wave = new List<WaveCase>();
             for (int i = 0; i < offsets.Count; i++)
@@ -925,11 +926,14 @@ namespace Parsek.TestCommands
                 return;
             }
             ConfigNode node = PartParityCaseAuthoring.AuthorVesselNode(
-                wc.Entry.Info, wc.RealVariant, wc.SkinOption, wc.CaseId, ctx.Host, out bool b9Authored);
+                wc.Entry.Info, wc.RealVariant, wc.SkinOption, wc.CaseId, ctx.Host, out bool optionAuthored);
             if (wc.SkinOption != null && wc.SkinOption.Module == PartParityCaseRules.B9ModuleName)
                 ParsekLog.Verbose(Tag, $"case {wc.CaseId}: authored B9 {PartParitySkinRules.B9SubtypeKey}={wc.SkinOption.Value} " +
                     $"moduleID={wc.SkinOption.ModuleId ?? "<none>"} b9Index={wc.SkinOption.ModuleIndex.ToString(Ic)} " +
-                    $"written={(b9Authored ? "true" : "false")}");
+                    $"written={(optionAuthored ? "true" : "false")}");
+            else if (wc.SkinOption != null && wc.SkinOption.IsScale)
+                ParsekLog.Verbose(Tag, $"case {wc.CaseId}: authored size factor={wc.SkinOption.Value} " +
+                    $"written={(optionAuthored ? "true" : "false")}");
             wc.Pid = GhostCoOrbitalRig.SpawnCoOrbital(node, ctx.Host, wc.AlongTrackM, wc.CaseId, Tag);
             wc.SpawnRealtime = Time.realtimeSinceStartup;
             if (wc.Pid == 0)

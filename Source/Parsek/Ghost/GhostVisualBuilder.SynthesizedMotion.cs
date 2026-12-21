@@ -874,7 +874,8 @@ namespace Parsek
             string partName,
             Transform modelRoot,
             Transform modelNode,
-            Dictionary<Transform, Transform> cloneMap)
+            Dictionary<Transform, Transform> cloneMap,
+            float partScale)
         {
             if (prefab == null || prefab.Modules == null)
                 return null;
@@ -952,8 +953,11 @@ namespace Parsek
                     spawnValue = ResolveRoboticDefaultSpawnValue(visualMode, poseAngleOffset),
                     active = false,
                     wheelRadius = visualMode == RoboticVisualMode.WheelGroundSpeed
-                        ? ResolveWheelRadius(prefab, module, partName)
-                        : 0f
+                        ? ResolveWheelRadius(prefab, module, partName) * partScale
+                        : 0f,
+                    linearTravelFactor = visualMode == RoboticVisualMode.Linear
+                        ? GhostPartScale.LinearTravelFactor(partScale)
+                        : 1f
                 };
 
                 if (visualMode == RoboticVisualMode.Linear

@@ -375,7 +375,7 @@ namespace Parsek
             string partName, int moduleIndex,
             Transform modelRoot, Transform ghostModelNode,
             Dictionary<Transform, Transform> cloneMap,
-            Dictionary<string, bool> selectedVariantGameObjects)
+            Dictionary<string, bool> selectedVariantGameObjects, float partScale)
         {
             var legacyAnchors = new List<Transform>();
             if (engine != null && engine.thrustTransforms != null)
@@ -461,6 +461,8 @@ namespace Parsek
                         GameObject fxClone = Object.Instantiate(child.gameObject);
                         // Stock AutoPlaceFXGroup parents the group's system keeping its world scale.
                         fxClone.transform.SetParent(ghostLegacyParent, true);
+                        GhostVisualBuilder.ApplyFxNestScale(fxClone.transform, ghostLegacyParent, ghostModelNode,
+                            partScale, true, GhostPartScaleFields.LegacyPlumesFollow);
                         Vector3 legacyLocalPos = LegacyFxLocalPosition(child.name, child.localPosition, legacyFxOffset);
                         fxClone.transform.localPosition = legacyLocalPos;
                         // A system stock does not move itself keeps the child's part-frame rotation.
@@ -719,7 +721,7 @@ namespace Parsek
             string partName, int moduleIndex,
             Transform modelRoot, Transform ghostModelNode,
             Dictionary<Transform, Transform> cloneMap,
-            Dictionary<string, bool> selectedVariantGameObjects)
+            Dictionary<string, bool> selectedVariantGameObjects, float partScale)
         {
             bool hasExhaustDir = TryResolvePrefabExhaustDirection(prefab, engine, out Vector3 exhaustWorldDir);
             if (!hasExhaustDir && modelFxEntries.Count > 0)
@@ -782,15 +784,24 @@ namespace Parsek
                             fxInstance.transform.SetParent(ghostFxParent, false);
                             fxInstance.transform.localPosition = mmpLocalPos;
                             fxInstance.transform.localRotation = mmpLocalRot;
-                            if (fxCurves != null)
+                            if (fxCurves == null)
+                            {
+                                GhostVisualBuilder.ApplyFxNestScale(fxInstance.transform, ghostFxParent, ghostModelNode,
+                                    partScale, false, GhostPartScaleFields.EffectsPlumesFollow);
+                            }
+                            else
                             {
                                 // Stock's MODEL_PARTICLE has one mount; MODEL_MULTI_PARTICLE copies
                                 // its first instance for the others.
                                 bool single = nodeType == "MODEL_PARTICLE";
+                                bool follows = GhostPartScaleFields.EffectsPlumesFollow;
+                                Vector3 mountScale = GhostVisualBuilder.FxMountLossyScale(
+                                    srcFxTransform, modelRoot, partScale, follows);
                                 fxInstance.transform.localScale = GhostVisualBuilder.NestedModelFxScale(
                                     modelScale,
-                                    single ? srcFxTransform.lossyScale : firstMount.lossyScale,
-                                    srcFxTransform.lossyScale,
+                                    single ? mountScale : GhostVisualBuilder.FxMountLossyScale(
+                                        firstMount, modelRoot, partScale, follows),
+                                    mountScale,
                                     single || srcFxTransform == firstMount, Vector3.one);
                             }
 
@@ -1030,7 +1041,7 @@ namespace Parsek
             string partName, int moduleIndex,
             Transform modelRoot, Transform ghostModelNode,
             Dictionary<Transform, Transform> cloneMap,
-            Dictionary<string, bool> selectedVariantGameObjects)
+            Dictionary<string, bool> selectedVariantGameObjects, float partScale)
         {
             bool restockAuthoredEffects =
                 ReStockPatchFxIndex.HasAuthoredEffectsFor(prefab.partInfo?.name ?? partName);
@@ -1174,6 +1185,8 @@ namespace Parsek
                     // rescaled part does not scale it: the RAPIER's default rescaleFactor 1.25 leaves
                     // its trail a local scale of 0.8.
                     fxInstance.transform.SetParent(ghostFxParent, isStockAsset);
+                    GhostVisualBuilder.ApplyFxNestScale(fxInstance.transform, ghostFxParent, ghostModelNode,
+                        partScale, isStockAsset, GhostPartScaleFields.EffectsPlumesFollow);
                     fxInstance.transform.localPosition = localOffset;
 
                     Vector3 exhaustParentLocal = hasExhaustDir
@@ -1291,7 +1304,7 @@ namespace Parsek
             Part prefab, uint persistentId, string partName,
             Transform modelRoot, Transform ghostModelNode,
             Dictionary<Transform, Transform> cloneMap,
-            Dictionary<string, bool> selectedVariantGameObjects)
+            Dictionary<string, bool> selectedVariantGameObjects, float partScale)
         {
             // Find all ModuleEngines on the part
             int midx = 0;
@@ -1531,7 +1544,7 @@ namespace Parsek
 
                     bool legacyAdded = ProcessEngineLegacyFx(
                         prefab, engine, info, partName, moduleIndex,
-                        modelRoot, ghostModelNode, cloneMap, selectedVariantGameObjects);
+                        modelRoot, ghostModelNode, cloneMap, selectedVariantGameObjects, partScale);
                     if (legacyAdded)
                     {
                         info.legacySystemCount = info.particleSystems.Count;
@@ -1551,7 +1564,7 @@ namespace Parsek
 
                 // Process model FX entries (MODEL_MULTI_PARTICLE/MODEL_PARTICLE variants).
                 ProcessEngineModelFxEntries(modelFxEntries, prefab, engine, info, partName, moduleIndex,
-                    modelRoot, ghostModelNode, cloneMap, selectedVariantGameObjects);
+                    modelRoot, ghostModelNode, cloneMap, selectedVariantGameObjects, partScale);
 
                 // Process PREFAB_PARTICLE entries (Spark, Twitch, Pug, Juno, Wheesley, Goliath).
                 // EFFECTS-derived entries first, Parsek's injected supplements second, so the
@@ -1561,10 +1574,10 @@ namespace Parsek
                 var effectsPrefabEntries = prefabFxEntries.FindAll(x => !IsSupplementFxGroup(x.groupName));
                 var supplementPrefabEntries = prefabFxEntries.FindAll(x => IsSupplementFxGroup(x.groupName));
                 ProcessEnginePrefabFxEntries(effectsPrefabEntries, prefab, engine, info, partName, moduleIndex,
-                    modelRoot, ghostModelNode, cloneMap, selectedVariantGameObjects);
+                    modelRoot, ghostModelNode, cloneMap, selectedVariantGameObjects, partScale);
                 info.effectsNodeSystemCount = info.particleSystems.Count;
                 ProcessEnginePrefabFxEntries(supplementPrefabEntries, prefab, engine, info, partName, moduleIndex,
-                    modelRoot, ghostModelNode, cloneMap, selectedVariantGameObjects);
+                    modelRoot, ghostModelNode, cloneMap, selectedVariantGameObjects, partScale);
                 info.supplementSystemCount = info.particleSystems.Count - info.effectsNodeSystemCount;
                 info.fxSource = ClassifyEngineFxSource(
                     info.effectsNodeSystemCount, info.supplementSystemCount, 0);

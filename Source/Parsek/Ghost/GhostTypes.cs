@@ -1001,6 +1001,11 @@ namespace Parsek
         /// </summary>
         public float poseAngleOffsetDegrees;
         /// <summary>
+        /// Linear servos: local travel per recorded metre, below 1 on a part made larger with a
+        /// resize mod (<see cref="GhostPartScale.LinearTravelFactor"/>).
+        /// </summary>
+        public float linearTravelFactor = 1f;
+        /// <summary>
         /// The pose this servo starts every playback cycle from: the M1 snapshot value
         /// when one was read, else the prefab pose, which the builder sets to
         /// <see cref="poseAngleOffsetDegrees"/> for a Rotational servo and 0 otherwise
@@ -1374,6 +1379,10 @@ namespace Parsek
         /// <summary>The subtype the builder applied for each <c>ModuleB9PartSwitch</c> module of the
         /// part, in config order; null when the part has no B9 module.</summary>
         public List<GhostAppliedB9Subtype> b9Subtypes;
+
+        /// <summary>The size factor the builder applied to the part's model
+        /// (<see cref="GhostPartScale"/>); 1 is the prefab size.</summary>
+        public float partScale = 1f;
     }
 
     /// <summary>One <c>ModuleB9PartSwitch</c> module's subtype as the ghost builder resolved it

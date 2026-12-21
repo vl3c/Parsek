@@ -125,6 +125,16 @@ the part's `partConfig`; `skins=default` is the base case of each part only, exa
   modded-compat install B9 is used only by the Waterfall engine configs (Bobcat, Cheetah, Vernier,
   Vector), each one `plumeSwitch` module whose subtypes switch plumes: those cases are kept but
   carry little in the stowed state, and become real in phase 7.
+- **A part a resize mod can scale** (its config carries `GhostPartScaleFields.ModuleName`, tag
+  `part-scale`): two cases, `scale=0.5` and `scale=2`, every other module at its base, selected ONLY
+  by `skins=scaled` (never by `skins=all`: a resize mod patches nearly every part, so that sweep
+  would triple). The size is written by `GhostPartScaleFields.TryAuthor` and read back by
+  `GhostPartScaleFields.ReadSaved`, the one place that knows the mod's saved fields. Its proof
+  compares numbers of three decimals: `real` is MEASURED (the live `model` child's local scale over
+  the prefab's, so it does not trust the mod's own fields), `snapshot` is the factor the builder
+  reads and `ghost` the factor it applied (`GhostAppliedSkin.partScale`). PENDING: the saved fields
+  of both TweakScale mods are not known yet, so `FieldsKnown` is false, no scaled case is planned
+  and no ghost changes size.
 - Other switchers: enumerated only through a known adapter; otherwise tagged and captured in the
   default skin.
 
@@ -650,7 +660,7 @@ mismatches, every part case's verdict and reasons) beside each sweep.
 
 ## 7. The seam verb
 
-`PartParitySweep label=<label> [op=reset|run] [filter=<glob>] [source=<csv>] [skins=default|all]
+`PartParitySweep label=<label> [op=reset|run] [filter=<glob>] [source=<csv>] [skins=default|all|scaled]
 [views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false]
 [maxSeconds=<60..480>]`
 
@@ -674,8 +684,8 @@ mismatches, every part case's verdict and reasons) beside each sweep.
   the same way.
   A spec lists enough `op=run` steps for the measured case count; a step after completion answers
   `done=true` at once. `skins=all` is how a lane covers every skin of the full part list on an
-  install (3.2); each `op=run` step logs one Info `skin cases: skins=<all|default>
-  install=<n> (base= variant= b9=) planned=<n> (base= variant= b9=)` line after enumeration, the
+  install (3.2); each `op=run` step logs one Info `skin cases: skins=<all|default|scaled>
+  install=<n> (base= variant= b9=[ scaled=]) planned=<n> (...)` line after enumeration, the
   install's cases by kind and the ones its selection planned, so the chunk size can be re-read
   from a flight.
 - `shard=k/n` takes every case whose stable index mod n == k-1. The parallel runner dispatches
