@@ -101,6 +101,7 @@
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
     rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-split-parent
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -245,6 +246,7 @@
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
     rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-split-parent
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -369,6 +371,7 @@
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
     rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-split-parent
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -492,6 +495,7 @@
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
     rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-split-parent
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -616,6 +620,7 @@
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
     rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-split-parent
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -760,6 +765,7 @@
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
     rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-split-parent
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
