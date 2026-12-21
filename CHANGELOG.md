@@ -132,8 +132,8 @@ Not released yet.
 
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
   even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
-- **A probe you switched back to and flew on now ends its old recording where you took over,**
-  and comes back again after a rewind. (PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE)
+- **A ship you switched back to and flew on now ends its old recording where you took over,**
+  keeps its crew alive and comes back after a rewind. (PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE)
 
 ### Fast-forward
 

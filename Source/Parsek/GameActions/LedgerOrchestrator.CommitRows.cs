@@ -54,21 +54,9 @@ namespace Parsek
             string recordingId = existing.RecordingId;
             if (string.IsNullOrEmpty(recordingId))
                 return 0;
-            int assignments = 0, penalties = 0;
-            List<GameAction> removed = Ledger.RemoveWhere(a =>
-            {
-                if (!string.Equals(a.RecordingId, recordingId, StringComparison.Ordinal))
-                    return false;
-                if (a.Type == GameActionType.KerbalAssignment)
-                    return true;
-                return a.Type == GameActionType.ReputationPenalty
-                    && a.RepPenaltySource == ReputationPenaltySource.KerbalDeath;
-            }, "predicted-crash-takeover");
-            for (int i = 0; i < removed.Count; i++)
-            {
-                if (removed[i].Type == GameActionType.KerbalAssignment) assignments++;
-                else penalties++;
-            }
+            int assignments, penalties;
+            int removedCount = RemoveRecordingCrewRows(
+                recordingId, "predicted-crash-takeover", out assignments, out penalties);
             ParsekLog.Info(Tag,
                 $"{context ?? "(none)"}: predicted crash taken over for recording='{recordingId}' " +
                 $"(committed ending {(existing.TerminalStateValue.HasValue ? existing.TerminalStateValue.Value.ToString() : "null")} " +
@@ -77,6 +65,54 @@ namespace Parsek
                 $"predicted={incoming.TerminalPredicted} endUT={incoming.EndUT.ToString("R", CultureInfo.InvariantCulture)}) - " +
                 $"retired {assignments.ToString(CultureInfo.InvariantCulture)} crew assignment row(s) and " +
                 $"{penalties.ToString(CultureInfo.InvariantCulture)} death penalty row(s); the commit files the real flight's crew");
+            return removedCount;
+        }
+
+        /// <summary>
+        /// The ledger half of a kept row whose predicted ending a continuation took over at a
+        /// version 4 link (design 5.4, owner ruling Q1b): the row now ends where the continuation
+        /// starts and its kept terminal is commit evidence (<see cref="LinkedOldTip"/>), so the crew
+        /// rows the predicted ending filed (its KerbalAssignment rows and its kerbal-death
+        /// reputation penalty) go, and the tree commit that follows files the row's crew again from
+        /// its cleared crew answer (a chain middle's). The continuation files its own crew. The
+        /// replace path's <see cref="RetireTakenOverPredictedCrashCrewRows"/> never sees this row:
+        /// the commit keeps the committed object, so no replace runs for it. Returns the rows removed.
+        /// </summary>
+        internal static int RetireLinkedOldTipPredictedEndingCrewRows(Recording oldTip, string context)
+        {
+            if (oldTip == null || string.IsNullOrEmpty(oldTip.RecordingId))
+                return 0;
+            int assignments, penalties;
+            int removedCount = RemoveRecordingCrewRows(
+                oldTip.RecordingId, "linked-old-tip-predicted-ending", out assignments, out penalties);
+            ParsekLog.Info(Tag,
+                $"{context ?? "(none)"}: predicted ending of kept recording='{oldTip.RecordingId}' taken over by its " +
+                $"continuation (kept ending {(oldTip.TerminalStateValue.HasValue ? oldTip.TerminalStateValue.Value.ToString() : "null")} " +
+                $"predicted={oldTip.TerminalPredicted}) - retired {assignments.ToString(CultureInfo.InvariantCulture)} crew " +
+                $"assignment row(s) and {penalties.ToString(CultureInfo.InvariantCulture)} death penalty row(s); " +
+                "the commit files its crew again");
+            return removedCount;
+        }
+
+        private static int RemoveRecordingCrewRows(
+            string recordingId, string reason, out int assignments, out int penalties)
+        {
+            assignments = 0;
+            penalties = 0;
+            List<GameAction> removed = Ledger.RemoveWhere(a =>
+            {
+                if (!string.Equals(a.RecordingId, recordingId, StringComparison.Ordinal))
+                    return false;
+                if (a.Type == GameActionType.KerbalAssignment)
+                    return true;
+                return a.Type == GameActionType.ReputationPenalty
+                    && a.RepPenaltySource == ReputationPenaltySource.KerbalDeath;
+            }, reason);
+            for (int i = 0; i < removed.Count; i++)
+            {
+                if (removed[i].Type == GameActionType.KerbalAssignment) assignments++;
+                else penalties++;
+            }
             return removed.Count;
         }
 

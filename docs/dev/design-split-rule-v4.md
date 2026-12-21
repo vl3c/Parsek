@@ -1363,7 +1363,13 @@ For an organized version-4 row (R-LATER, "Never"):
   holds its link is organized and stays as it is (14.1). Its terminal fields stay as commit
   evidence, and the row is a linked old tip to every reader (`LinkedOldTip`: a version-4 row with
   an ending whose child at its child branch point flies its ship on, beside the chain-successor
-  form), so its ending plays no explosion, touchdown, spawn or crew ending. A link to
+  form), so its ending plays no explosion, touchdown, spawn or crew ending. The drop clears the
+  row's crew answer (`TreeCommitService.ClearLinkedOldTipCrewAnswer`, the helper the chain
+  append's old tip uses too) and, when it dropped a predicted ending, retires the crew rows that
+  ending filed (`KerbalAssignment` and the kerbal-death penalty,
+  `LedgerOrchestrator.RetireLinkedOldTipPredictedEndingCrewRows`): the commit keeps the committed
+  row, so no replace retires them, and the ledger commit after it files the row's crew again as a
+  chain middle's. A link to
   a staging inside the row is replaced, as the live writer always did. The kept row also keeps its recorded
   pid, so a reader of the link never asks for a child with the same pid
   (`RecordingTree.ChildFliesVesselOn`). A save 1.0.5 wrote gets the link it dropped back on load

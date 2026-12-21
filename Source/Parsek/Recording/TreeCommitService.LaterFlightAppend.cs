@@ -235,13 +235,8 @@ namespace Parsek
                 }
                 string dropped = SplitRuleV4.DropPredictedPartAtLink(oldTip, link.CommitEnd);
                 if (dropped != null) predictedDropped++;
-                if (oldTip.CrewEndStates != null || oldTip.CrewEndStatesResolved)
-                {
-                    oldTip.CrewEndStates = null;
-                    oldTip.CrewEndStatesResolved = false;
-                    oldTip.MarkFilesDirty();
+                if (ClearLinkedOldTipCrewAnswer(oldTip, dropped != null, "CommitTree link"))
                     crewCleared++;
-                }
                 written++;
                 ParsekLog.Verbose("RecordingStore",
                     $"CommitTree: split rules v4 link written on old tip '{oldTip.RecordingId}' (tree={treeId}) " +
@@ -267,7 +262,8 @@ namespace Parsek
         /// every link of 5.4 makes: when the branch point's child flies the row's ship on
         /// (<see cref="RecordingTree.ChildFliesVesselOn(BranchPoint, Recording, Recording)"/>), the row's
         /// predicted part after its commit end is dropped (<see cref="DropPredictedPartPastContinuation"/>,
-        /// owner ruling Q1b). Only with a link this commit writes: a row that already holds its link is
+        /// owner ruling Q1b), and with it the crew answer that ending decided
+        /// (<see cref="ClearLinkedOldTipCrewAnswer"/>). Only with a link this commit writes: a row that already holds its link is
         /// organized and stays as it is (design 14.1). Its kept terminal fields are commit evidence and
         /// play no ending (<see cref="LinkedOldTip"/>). Returns the links written.
         /// </summary>
@@ -305,7 +301,10 @@ namespace Parsek
                         $"CommitTree: kept rec={id} takes its live copy's child link '{bp.Id}' " +
                         $"type={bp.Type} ut={bp.UT.ToString("R", ic)} was={(string.IsNullOrEmpty(old) ? "none" : old)}");
                     if (DropPredictedPartPastContinuation(tree, bp, rec) != null)
+                    {
                         predictedDropped++;
+                        ClearLinkedOldTipCrewAnswer(rec, true, "CommitTree kept link");
+                    }
                 }
             }
             if (written > 0)
@@ -316,6 +315,45 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The crew answer of an old tip a link made a chain seam (design 5.4): its crew end states
+        /// are cleared so the next population reads it as a chain middle's (<see cref="LinkedOldTip"/>),
+        /// and after a kept Destroyed the death respawn stamp, which belonged to that death, goes too.
+        /// When the link dropped a predicted ending (<paramref name="predictedPartDropped"/> and a
+        /// predicted terminal), the crew rows that ending filed are retired from the ledger
+        /// (<see cref="LedgerOrchestrator.RetireLinkedOldTipPredictedEndingCrewRows"/>): a predicted
+        /// crash killed the crew (owner ruling Q6c), the continuation flew them on, and the tree
+        /// commit that follows files the row's crew again. Returns true when the recording changed.
+        /// </summary>
+        internal static bool ClearLinkedOldTipCrewAnswer(Recording oldTip, bool predictedPartDropped, string context)
+        {
+            if (oldTip == null) return false;
+            bool cleared = oldTip.CrewEndStates != null || oldTip.CrewEndStatesResolved;
+            oldTip.CrewEndStates = null;
+            oldTip.CrewEndStatesResolved = false;
+            bool respawnCleared = false;
+            if (oldTip.TerminalStateValue == TerminalState.Destroyed && oldTip.CrewDeathRespawns.HasValue)
+            {
+                oldTip.CrewDeathRespawns = null;
+                oldTip.CrewDeathRespawnSeconds = double.NaN;
+                respawnCleared = true;
+                cleared = true;
+            }
+            int retired = 0;
+            bool predictedEnding = predictedPartDropped && oldTip.TerminalPredicted
+                && Recording.IsPredictableTerminal(oldTip.TerminalStateValue);
+            if (predictedEnding)
+                retired = LedgerOrchestrator.RetireLinkedOldTipPredictedEndingCrewRows(oldTip, context);
+            if (cleared)
+                oldTip.MarkFilesDirty();
+            if (cleared || predictedEnding)
+                ParsekLog.Verbose("RecordingStore",
+                    $"{context ?? "(none)"}: old tip rec={oldTip.RecordingId} crew answer cleared={cleared} " +
+                    $"deathRespawnCleared={respawnCleared} predictedEndingTakenOver={predictedEnding} " +
+                    $"ledgerCrewRowsRetired={retired.ToString(CultureInfo.InvariantCulture)}");
+            return cleared;
+        }
+
+        /// <summary>
         /// The predicted part of a kept row whose ship a continuation flies on (owner ruling Q1b, design
         /// 5.4 THE PREDICTED PART): when a child of <paramref name="bp"/> flies <paramref name="rec"/>'s
         /// ship on (<see cref="RecordingTree.ChildFliesVesselOn(BranchPoint, Recording, Recording)"/>) and
@@ -323,7 +361,8 @@ namespace Parsek
         /// (<see cref="SplitRuleV4.CommitEndOf"/>, its last flown instant) is dropped by
         /// <see cref="SplitRuleV4.DropPredictedPartAtLink"/>, the write the chain append makes on its old
         /// tip; the flown data and the terminal fields stay (commit evidence: <see cref="LinkedOldTip"/> reads
-        /// the row as a chain seam, so its ending plays no explosion or touchdown). The live copy dropped the same part at the
+        /// the row as a chain seam, so its ending plays no explosion or touchdown). The caller clears the
+        /// row's crew answer after a drop (<see cref="ClearLinkedOldTipCrewAnswer"/>). The live copy dropped the same part at the
         /// takeover (<see cref="PredictedEndingTakeover.DropPredictedEndingForTakeover"/>), but the commit
         /// keeps the committed row, so without this the row overlaps its continuation. Kept: a row with no
         /// predicted part past its commit end, a row whose link leads to another ship (a staging the row
