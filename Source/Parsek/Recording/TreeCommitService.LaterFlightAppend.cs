@@ -263,7 +263,12 @@ namespace Parsek
         /// names the row as a parent. A row with a later chain piece ends at that piece and is
         /// skipped, and so is a row that a supersede row names as replaced: its Re-Fly slot goes on in the
         /// recording that replaced it, and a link would lead the slot past that one, which can close it and
-        /// delete its rewind point. Only the link is written: no file is marked dirty. Returns the links written.
+        /// delete its rewind point. The link writes nothing else of the row, except the one trajectory write
+        /// every link of 5.4 makes: when the branch point's child flies the row's ship on
+        /// (<see cref="RecordingTree.ChildFliesVesselOn(BranchPoint, Recording, Recording)"/>), the row's
+        /// predicted part after its commit end is dropped (<see cref="DropPredictedPartPastContinuation"/>,
+        /// owner ruling Q1b), also on a row that already holds the link, so a row committed before this
+        /// rule loses the predicted part at its next commit. Returns the links written.
         /// </summary>
         internal static int KeepLiveChildLinks(RecordingTree tree, Dictionary<string, string> liveLinks,
             IReadOnlyList<RecordingSupersedeRelation> supersedes)
@@ -271,7 +276,7 @@ namespace Parsek
             if (tree?.Recordings == null || tree.BranchPoints == null || liveLinks == null || liveLinks.Count == 0)
                 return 0;
             var ic = CultureInfo.InvariantCulture;
-            int written = 0;
+            int written = 0, predictedDropped = 0;
             for (int b = 0; b < tree.BranchPoints.Count; b++)
             {
                 BranchPoint bp = tree.BranchPoints[b];
@@ -282,28 +287,92 @@ namespace Parsek
                     if (string.IsNullOrEmpty(id) || !liveLinks.TryGetValue(id, out string link)
                         || !string.Equals(link, bp.Id, StringComparison.Ordinal)
                         || !tree.Recordings.TryGetValue(id, out Recording rec) || rec == null
-                        || string.Equals(rec.ChildBranchPointId, bp.Id, StringComparison.Ordinal)
                         || SplitRuleV4.HasChainSuccessor(rec, tree.Recordings.Values))
                         continue;
+                    bool alreadyLinked = string.Equals(rec.ChildBranchPointId, bp.Id, StringComparison.Ordinal);
                     if (RecordingOptimizer.IsSupersededForOptimizer(rec, supersedes))
                     {
-                        ParsekLog.Info("RecordingStore",
-                            $"CommitTree: kept rec={id} does not take its live copy's child link '{bp.Id}': " +
-                            "a Re-Fly replaced the recording");
+                        if (!alreadyLinked)
+                            ParsekLog.Info("RecordingStore",
+                                $"CommitTree: kept rec={id} does not take its live copy's child link '{bp.Id}': " +
+                                "a Re-Fly replaced the recording");
                         continue;
                     }
-                    string old = rec.ChildBranchPointId;
-                    rec.ChildBranchPointId = bp.Id;
-                    written++;
-                    ParsekLog.Verbose("RecordingStore",
-                        $"CommitTree: kept rec={id} takes its live copy's child link '{bp.Id}' " +
-                        $"type={bp.Type} ut={bp.UT.ToString("R", ic)} was={(string.IsNullOrEmpty(old) ? "none" : old)}");
+                    if (!alreadyLinked)
+                    {
+                        string old = rec.ChildBranchPointId;
+                        rec.ChildBranchPointId = bp.Id;
+                        written++;
+                        ParsekLog.Verbose("RecordingStore",
+                            $"CommitTree: kept rec={id} takes its live copy's child link '{bp.Id}' " +
+                            $"type={bp.Type} ut={bp.UT.ToString("R", ic)} was={(string.IsNullOrEmpty(old) ? "none" : old)}");
+                    }
+                    if (DropPredictedPartPastContinuation(tree, bp, rec) != null)
+                        predictedDropped++;
                 }
             }
-            if (written > 0)
+            if (written > 0 || predictedDropped > 0)
                 ParsekLog.Info("RecordingStore",
-                    $"CommitTree: tree={tree.Id} kept rows linked to the later flight={written.ToString(ic)}");
+                    $"CommitTree: tree={tree.Id} kept rows linked to the later flight={written.ToString(ic)} " +
+                    $"predictedPartsDropped={predictedDropped.ToString(ic)}");
             return written;
+        }
+
+        /// <summary>
+        /// The predicted part of a kept row whose ship a continuation flies on (owner ruling Q1b, design
+        /// 5.4 THE PREDICTED PART): when a child of <paramref name="bp"/> flies <paramref name="rec"/>'s
+        /// ship on (<see cref="RecordingTree.ChildFliesVesselOn(BranchPoint, Recording, Recording)"/>) and
+        /// starts before the row's end, the row's predicted part after its commit end
+        /// (<see cref="SplitRuleV4.CommitEndOf"/>, its last flown instant) is dropped by
+        /// <see cref="SplitRuleV4.DropPredictedPartAtLink"/>, the write the chain append makes on its old
+        /// tip; the flown data and the terminal fields stay. The live copy dropped the same part at the
+        /// takeover (<see cref="PredictedEndingTakeover.DropPredictedEndingForTakeover"/>), but the commit
+        /// keeps the committed row, so without this the row overlaps its continuation. Kept: a row with no
+        /// predicted part past its commit end, a row whose link leads to another ship (a staging the row
+        /// flew on past), and a continuation that starts at or after the row's end (the replay reached
+        /// the ending and the ship flew on from there, as the live take-over after the end keeps it).
+        /// Returns what was removed, or null. Logs one line when the row had a predicted part.
+        /// </summary>
+        internal static string DropPredictedPartPastContinuation(RecordingTree tree, BranchPoint bp, Recording rec)
+        {
+            if (tree?.Recordings == null || bp == null || rec == null) return null;
+            const double eps = 1e-6;
+            var ic = CultureInfo.InvariantCulture;
+            double commitEnd = SplitRuleV4.CommitEndOf(rec);
+            double endUT = rec.EndUT;
+            if (!double.IsNaN(commitEnd) && !(commitEnd < endUT - eps))
+                return null;
+            string flyingOnChild = null;
+            if (bp.ChildRecordingIds != null)
+                for (int c = 0; c < bp.ChildRecordingIds.Count && flyingOnChild == null; c++)
+                {
+                    string childId = bp.ChildRecordingIds[c];
+                    if (!string.IsNullOrEmpty(childId) && tree.Recordings.TryGetValue(childId, out Recording child)
+                        && RecordingTree.ChildFliesVesselOn(bp, rec, child))
+                        flyingOnChild = childId;
+                }
+            string keep = null;
+            if (double.IsNaN(commitEnd))
+                keep = "no-flown-time";
+            else if (flyingOnChild == null)
+                keep = "no-child-flies-the-ship-on";
+            else if (!(bp.UT < endUT - eps))
+                keep = "continuation-starts-at-or-after-the-end";
+            if (keep != null)
+            {
+                ParsekLog.Verbose("RecordingStore",
+                    $"CommitTree: kept rec={rec.RecordingId} keeps its predicted part past its link '{bp.Id}' " +
+                    $"type={bp.Type} reason={keep} commitEnd={commitEnd.ToString("R", ic)} end={endUT.ToString("R", ic)} " +
+                    $"bpUT={bp.UT.ToString("R", ic)}");
+                return null;
+            }
+            string dropped = SplitRuleV4.DropPredictedPartAtLink(rec, commitEnd);
+            if (dropped != null)
+                ParsekLog.Info("RecordingStore",
+                    $"CommitTree: kept rec={rec.RecordingId} drops its predicted part past the continuation " +
+                    $"'{flyingOnChild}' (link '{bp.Id}' type={bp.Type} ut={bp.UT.ToString("R", ic)}): " +
+                    $"ends at its commit end {commitEnd.ToString("R", ic)} (was {endUT.ToString("R", ic)}) {dropped}");
+            return dropped;
         }
     }
 }

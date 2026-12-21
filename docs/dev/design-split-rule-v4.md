@@ -1350,12 +1350,18 @@ For an organized version-4 row (R-LATER, "Never"):
   ("We just extend and add links to the chain.") Revision 3 had the old tip give up its terminal fields as a split's head does
   (RecordingOptimizer.cs:2131-2190); then B' could not read what A read (3.2).
 - Flying on with a ship from a saved mission adds a new piece after the saved one and links the
-  saved one to it; nothing else of the saved piece changes. When the new flight is a recording of
+  saved one to it; nothing else of the saved piece changes but the link writes listed above. When the new flight is a recording of
   its own (a Tracking Station Fly, a switch continuation branch point) the saved row has no later
   data to cut, and the link is its `ChildBranchPointId`: the commit keeps the committed row and
   takes the value its live copy holds (`TreeCommitService.KeepLiveChildLinks`, todo
-  SWITCH-LINK-LOST-AT-COMMIT), unless a supersede row names the row as replaced. A link to a staging
-  inside the row is replaced, as the live writer always did. The kept row also keeps its recorded
+  SWITCH-LINK-LOST-AT-COMMIT), unless a supersede row names the row as replaced. With the link
+  the kept row drops its predicted part after its commit end when the link's child flies its ship
+  on and starts before the row's end (`TreeCommitService.DropPredictedPartPastContinuation`, the
+  same `SplitRuleV4.DropPredictedPartAtLink` write the chain append makes; todo
+  PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE): the take-over dropped it on the live copy only,
+  and the commit keeps the committed row. A row linked by a build before that fix drops it at the
+  next commit of its tree, the same link write; no load repair touches its trajectory. A link to
+  a staging inside the row is replaced, as the live writer always did. The kept row also keeps its recorded
   pid, so a reader of the link never asks for a child with the same pid
   (`RecordingTree.ChildFliesVesselOn`). A save 1.0.5 wrote gets the link it dropped back on load
   (`LostSwitchLinkRepair`, owner card 2026-12-18 "Build the safe repair"; todo
