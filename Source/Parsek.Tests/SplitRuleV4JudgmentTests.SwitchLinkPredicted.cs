@@ -153,11 +153,14 @@ namespace Parsek.Tests
         // (owner ruling Q6c: the crew Dead, a Dead KerbalAssignment row and the kerbal-death penalty),
         // flown on before the impact through Tracking Station Fly, and committed again. The commit keeps
         // the committed row, so the replace path's crew-row retire never runs for it; the drop must take
-        // the deaths the dropped crash decided with it, as the chain append's old tip does.
-        // catches: the kept row losing its predicted crash but keeping the Dead crew answer, the Dead row
-        // and the penalty (a permanent death for a kerbal the continuation shows aboard), or the death
-        // respawn stamp of that death left on the row. A crewed predicted orbit has no death, and its
-        // crew rows are filed again as a chain middle's.
+        // the deaths the dropped crash decided with it, as the chain append's old tip does. The kerbal-
+        // death penalty stays (review 2): it is filed only from a reputation loss stock really applied
+        // under the recording's tag (here a VesselLoss of something else the recording lost, sequence A),
+        // never for the predicted crash itself, so retiring it would hand back reputation stock took.
+        // catches: the kept row losing its predicted crash but keeping the Dead crew answer or the Dead row
+        // (a permanent death for a kerbal the continuation shows aboard), the death respawn stamp of that
+        // death left on the row, or the real penalty retired. A crewed predicted orbit has no death, and
+        // its crew rows are filed again as a chain middle's.
         [Theory]
         [InlineData(TerminalState.Destroyed)]
         [InlineData(TerminalState.Orbiting)]
@@ -212,12 +215,93 @@ namespace Parsek.Tests
                 Assert.Equal(KerbalEndState.Unknown, ship.CrewEndStates[SwpJeb]);
                 GameAction assignment = SwpCrewRows(GameActionType.KerbalAssignment, "ship").Single();
                 Assert.Equal(KerbalEndState.Unknown, assignment.KerbalEndStateField);
-                Assert.Empty(SwpCrewRows(GameActionType.ReputationPenalty, "ship"));
+                Assert.Equal(terminal == TerminalState.Destroyed ? 1 : 0,
+                    SwpCrewRows(GameActionType.ReputationPenalty, "ship").Count);
                 Assert.Equal(KerbalEndState.Aboard,
                     SwpCrewRows(GameActionType.KerbalAssignment, "ship-on").Single().KerbalEndStateField);
                 Assert.Contains(logLines, l => l.Contains("[LedgerOrchestrator]")
                     && l.Contains("predicted ending of kept recording='ship' taken over")
-                    && l.Contains(terminal == TerminalState.Destroyed ? "1 death penalty row(s)" : "0 death penalty row(s)"));
+                    && l.Contains("kept 0 recorded death row(s) and "
+                        + (terminal == TerminalState.Destroyed ? "1" : "0") + " death penalty row(s)"));
+            }
+            finally
+            {
+                LedgerOrchestrator.ResetForTesting();
+                KspStatePatcher.ResetForTesting();
+                KspStatePatcher.SuppressUnityCallsForTesting = suppressed;
+            }
+        }
+
+        private const string SwpBill = "Bill Kerman";
+        private const uint SwpBillSeat = 101111;
+
+        /// <summary>A ship snapshot: Jeb in the pod, and Bill in a cabin when <paramref name="withBill"/>.</summary>
+        private static ConfigNode SwpTwoSeatSnapshot(bool withBill)
+        {
+            var v = new ConfigNode("VESSEL");
+            ConfigNode pod = v.AddNode("PART");
+            pod.AddValue("persistentId", "100000");
+            pod.AddValue("crew", SwpJeb);
+            if (withBill)
+            {
+                ConfigNode cabin = v.AddNode("PART");
+                cabin.AddValue("persistentId", SwpBillSeat.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                cabin.AddValue("crew", SwpBill);
+            }
+            return v;
+        }
+
+        // Review 2 of PR 3385, sequence B: Bill's cabin is destroyed for real (KSP destroyed his part,
+        // owner ruling Q6b) before the ship falls on into a predicted crash; Jeb dies only in the
+        // forecast. The ship is flown on before the impact. Jeb's death goes with the dropped crash;
+        // Bill's is the recording's own and stays: his Dead row is kept, he reads Dead again on the
+        // linked old tip, and the death respawn stamp (it belongs to the deaths that remain) stays.
+        // catches: a recorded death retired with the forecast (his death gone from the career), the
+        // linked old tip reading it Unknown (the refile and the next load re-derive his row from that),
+        // or the respawn stamp of a remaining death cleared.
+        [Fact]
+        public void SwitchLinkPredicted_RecordedPartDeath_StaysThroughTheTakeover()
+        {
+            bool suppressed = KspStatePatcher.SuppressUnityCallsForTesting;
+            KspStatePatcher.SuppressUnityCallsForTesting = true;
+            LedgerOrchestrator.ResetForTesting();
+            try
+            {
+                Recording row = SwpRowWithPredictedTail("ship", TerminalState.Destroyed);
+                row.GhostVisualSnapshot = SwpTwoSeatSnapshot(true);
+                row.VesselSnapshot = SwpTwoSeatSnapshot(false);
+                row.PartEvents.Add(new PartEvent
+                {
+                    ut = 500, partPersistentId = SwpBillSeat, eventType = PartEventType.Destroyed, partName = "cabin",
+                });
+                row.VesselDestroyed = true;
+                CommitThroughTheRealPath(SwTree("tsb", "ship", row));
+                CommittedListOptimizer.RunOptimizationPass();
+                LedgerOrchestrator.NotifyLedgerTreeCommitted(Stored("tsb"));
+                Recording ship = Stored("tsb").Recordings["ship"];
+                Assert.Equal(KerbalEndState.Dead, ship.CrewEndStates[SwpJeb]);
+                Assert.Equal(KerbalEndState.Dead, ship.CrewEndStates[SwpBill]);
+                ship.CrewDeathRespawns = true;
+                ship.CrewDeathRespawnSeconds = 3600;
+
+                SwpTakeOverFlyOnAndCommit("tsb", "ship", "ship-on", SwBp, 1500, 500);
+                LedgerOrchestrator.NotifyLedgerTreeCommitted(Stored("tsb"));
+
+                Assert.Same(ship, Stored("tsb").Recordings["ship"]);
+                AssertEndsAtItsLastFlownSample(ship, 1000);
+                Assert.Equal(KerbalEndState.Dead, ship.CrewEndStates[SwpBill]);
+                Assert.Equal(KerbalEndState.Unknown, ship.CrewEndStates[SwpJeb]);
+                Assert.Equal(KerbalEndState.Dead, SwpCrewRows(GameActionType.KerbalAssignment, "ship")
+                    .Single(a => a.KerbalName == SwpBill).KerbalEndStateField);
+                Assert.Equal(KerbalEndState.Unknown, SwpCrewRows(GameActionType.KerbalAssignment, "ship")
+                    .Single(a => a.KerbalName == SwpJeb).KerbalEndStateField);
+                Assert.True(ship.CrewDeathRespawns.HasValue && ship.CrewDeathRespawns.Value);
+                Assert.Equal(3600, ship.CrewDeathRespawnSeconds);
+                Assert.Equal(KerbalEndState.Aboard, SwpCrewRows(GameActionType.KerbalAssignment, "ship-on")
+                    .Single(a => a.KerbalName == SwpJeb).KerbalEndStateField);
+                Assert.Contains(logLines, l => l.Contains("[LedgerOrchestrator]")
+                    && l.Contains("predicted ending of kept recording='ship' taken over")
+                    && l.Contains("retired 1 crew assignment row(s) (1 Dead); kept 1 recorded death row(s)"));
             }
             finally
             {
@@ -233,10 +317,16 @@ namespace Parsek.Tests
         // deaths past the cut onto the appended piece, where they deduped the piece's own rows and,
         // with no respawn stamp there, made the deaths permanent. The link retires them from the
         // piece too.
+        // With a recorded death (review 2: Bill's cabin destroyed for real before the seam) and a real
+        // VesselLoss penalty under the row's tag, the cut moved Bill's Dead row and the penalty onto the
+        // piece too: both go back to the old tip, where Bill reads Dead again.
         // catches: the old tip's predicted-crash deaths surviving on the appended piece (the flight
-        // flies them on), or on the old tip.
-        [Fact]
-        public void ChainAppendPredicted_CrewedOldTip_TheDroppedCrashsDeathsGoFromBothPieces()
+        // flies them on), or on the old tip; a recorded death or a real penalty retired or left on
+        // the piece.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ChainAppendPredicted_CrewedOldTip_TheDroppedCrashsDeathsGoFromBothPieces(bool recordedDeath)
         {
             bool suppressed = KspStatePatcher.SuppressUnityCallsForTesting;
             KspStatePatcher.SuppressUnityCallsForTesting = true;
@@ -253,15 +343,30 @@ namespace Parsek.Tests
                 c1.ExplicitEndUT = 5000;
                 c1.TerminalStateValue = TerminalState.Destroyed;
                 c1.TerminalPredicted = true;
-                c1.GhostVisualSnapshot = CrewSnapshot(SwpJeb);
+                c1.GhostVisualSnapshot = recordedDeath ? SwpTwoSeatSnapshot(true) : CrewSnapshot(SwpJeb);
+                if (recordedDeath)
+                {
+                    c1.PartEvents.Add(new PartEvent
+                    {
+                        ut = 1500, partPersistentId = SwpBillSeat, eventType = PartEventType.Destroyed, partName = "cabin",
+                    });
+                    var loss = new GameStateEvent
+                    {
+                        ut = 1500, eventType = GameStateEventType.ReputationChanged,
+                        key = KerbalDeathRepPenalty.VesselLossEventKey, valueBefore = 0.0, valueAfter = -10.0,
+                        recordingId = "cap1",
+                    };
+                    GameStateStore.AddEvent(ref loss);
+                }
                 var tree = new RecordingTree { Id = "tp-cap", TreeName = "cap", RootRecordingId = "cap1", ActiveRecordingId = "cap1" };
                 tree.AddOrReplaceRecording(c1);
                 CommitThroughTheRealPath(tree);
                 CommittedListOptimizer.RunOptimizationPass();
                 LedgerOrchestrator.NotifyLedgerTreeCommitted(Stored(tree.Id));
                 Recording oldTip = Stored(tree.Id).Recordings.Values.Single();
-                Assert.Equal(KerbalEndState.Dead,
-                    SwpCrewRows(GameActionType.KerbalAssignment, oldTip.RecordingId).Single().KerbalEndStateField);
+                Assert.All(SwpCrewRows(GameActionType.KerbalAssignment, oldTip.RecordingId),
+                    a => Assert.Equal(KerbalEndState.Dead, a.KerbalEndStateField));
+                Assert.Equal(recordedDeath ? 1 : 0, SwpCrewRows(GameActionType.ReputationPenalty, oldTip.RecordingId).Count);
 
                 RecordingTree live = LiveCopy(Stored(tree.Id));
                 Recording liveTip = live.Recordings[oldTip.RecordingId];
@@ -279,12 +384,23 @@ namespace Parsek.Tests
                 Assert.Same(oldTip, after.Recordings[oldTip.RecordingId]);
                 Assert.DoesNotContain(Ledger.Actions, a => a.Type == GameActionType.KerbalAssignment
                     && a.KerbalName == SwpJeb && a.KerbalEndStateField == KerbalEndState.Dead);
-                Assert.DoesNotContain(Ledger.Actions, a => a.Type == GameActionType.ReputationPenalty
-                    && a.RepPenaltySource == ReputationPenaltySource.KerbalDeath);
+                List<GameAction> penalties = Ledger.Actions.Where(a => a.Type == GameActionType.ReputationPenalty
+                    && a.RepPenaltySource == ReputationPenaltySource.KerbalDeath).ToList();
+                Assert.Equal(recordedDeath ? 1 : 0, penalties.Count);
+                Assert.All(penalties, a => Assert.Equal(oldTip.RecordingId, a.RecordingId));
+                if (recordedDeath)
+                {
+                    GameAction bill = Ledger.Actions.Single(a => a.Type == GameActionType.KerbalAssignment
+                        && a.KerbalName == SwpBill);
+                    Assert.Equal(oldTip.RecordingId, bill.RecordingId);
+                    Assert.Equal(KerbalEndState.Dead, bill.KerbalEndStateField);
+                    KerbalsModule.PopulateCrewEndStates(oldTip, after);
+                    Assert.Equal(KerbalEndState.Dead, oldTip.CrewEndStates[SwpBill]);
+                }
                 Recording newTip = after.Recordings.Values.OrderBy(r => r.ChainIndex).Last();
                 Assert.NotSame(oldTip, newTip);
-                Assert.Equal(KerbalEndState.Aboard,
-                    SwpCrewRows(GameActionType.KerbalAssignment, newTip.RecordingId).Single().KerbalEndStateField);
+                Assert.Equal(KerbalEndState.Aboard, SwpCrewRows(GameActionType.KerbalAssignment, newTip.RecordingId)
+                    .Single(a => a.KerbalName == SwpJeb).KerbalEndStateField);
                 Assert.Contains(logLines, l => l.Contains("[LedgerOrchestrator]")
                     && l.Contains("predicted ending of kept recording='" + oldTip.RecordingId + "' taken over"));
             }
@@ -296,15 +412,21 @@ namespace Parsek.Tests
             }
         }
 
-        // The clear itself: the crew answer always goes with the link, the death respawn stamp after a
-        // kept Destroyed, and the ledger rows only when the link dropped a predicted ending.
+        // The clear itself (review 2): only a dropped predicted ending changes anything. Then the
+        // assignment row that ending decided goes, the kerbal-death penalty stays (a real stock loss),
+        // the crew answer is cleared and the death respawn stamp goes with the retired deaths. Without
+        // a dropped predicted ending (a confirmed crash over a remnant a later flight extends, a
+        // predicted ending the link did not drop) nothing changes: the stamp stays with the deaths
+        // that stand.
         // catches: crew rows retired for a confirmed ending a later flight extends (owner rule: never
-        // change past ledger behavior), or the stamp left after a taken-over crash.
+        // change past ledger behavior), a real penalty retired, the stamp left after a taken-over
+        // crash, or the stamp of a standing death cleared (the death made permanent).
         [Theory]
-        [InlineData(true, true, true)]
-        [InlineData(true, false, false)]
-        [InlineData(false, true, false)]
-        public void ClearLinkedOldTipCrewAnswer_Decides(bool predictedTerminal, bool partDropped, bool retires)
+        [InlineData(true, true, false, true)]
+        [InlineData(true, false, false, false)]
+        [InlineData(false, true, false, false)]
+        [InlineData(false, false, true, false)]
+        public void ClearLinkedOldTipCrewAnswer_Decides(bool predictedTerminal, bool partDropped, bool remnant, bool retires)
         {
             bool suppressed = KspStatePatcher.SuppressUnityCallsForTesting;
             KspStatePatcher.SuppressUnityCallsForTesting = true;
@@ -313,6 +435,8 @@ namespace Parsek.Tests
                 var rec = new Recording { RecordingId = "tip" };
                 rec.TerminalStateValue = TerminalState.Destroyed;
                 rec.TerminalPredicted = predictedTerminal;
+                rec.TerminalRemnantSurvives = remnant;
+                rec.GhostVisualSnapshot = CrewSnapshot(SwpJeb);
                 rec.CrewEndStates = new Dictionary<string, KerbalEndState> { { SwpJeb, KerbalEndState.Dead } };
                 rec.CrewEndStatesResolved = true;
                 rec.CrewDeathRespawns = false;
@@ -328,14 +452,56 @@ namespace Parsek.Tests
                 });
                 Ledger.AddAction(new GameAction { UT = 10, Type = GameActionType.KerbalAssignment, RecordingId = "other", KerbalName = SwpJeb });
 
-                Assert.True(TreeCommitService.ClearLinkedOldTipCrewAnswer(rec, partDropped, "cell"));
+                Assert.Equal(retires, TreeCommitService.ClearLinkedOldTipCrewAnswer(rec, null, partDropped, "cell"));
+
+                Assert.Equal(retires, rec.CrewEndStates == null);
+                Assert.Equal(!retires, rec.CrewEndStatesResolved);
+                Assert.Equal(!retires, rec.CrewDeathRespawns.HasValue);
+                Assert.Equal(retires ? 0 : 1, SwpCrewRows(GameActionType.KerbalAssignment, "tip").Count);
+                Assert.Single(SwpCrewRows(GameActionType.ReputationPenalty, "tip"));
+                Assert.Single(SwpCrewRows(GameActionType.KerbalAssignment, "other"));
+            }
+            finally
+            {
+                KspStatePatcher.SuppressUnityCallsForTesting = suppressed;
+            }
+        }
+
+        // Review 2, the chain append's link on a row with no predicted ending: a confirmed crash over a
+        // surviving remnant (owner ruling Q6b) a later flight extends. The link clears the crew answer
+        // as every link does (a chain middle's read), and nothing else: the Dead row and the death
+        // respawn stamp stay with the death that stands.
+        // catches: the respawn stamp cleared by the link while the real Dead row stays (the next
+        // population finds no death to stamp, and the death becomes permanent though stock respawns him).
+        [Fact]
+        public void ApplyLaterFlightLinks_ConfirmedRemnantCrash_KeepsTheRespawnStampAndTheDeath()
+        {
+            bool suppressed = KspStatePatcher.SuppressUnityCallsForTesting;
+            KspStatePatcher.SuppressUnityCallsForTesting = true;
+            try
+            {
+                var rec = new Recording { RecordingId = "rem" };
+                rec.TerminalStateValue = TerminalState.Destroyed;
+                rec.TerminalRemnantSurvives = true;
+                rec.CrewEndStates = new Dictionary<string, KerbalEndState> { { SwpJeb, KerbalEndState.Dead } };
+                rec.CrewEndStatesResolved = true;
+                rec.CrewDeathRespawns = true;
+                rec.CrewDeathRespawnSeconds = 3600;
+                Ledger.AddAction(new GameAction
+                {
+                    UT = 10, Type = GameActionType.KerbalAssignment, RecordingId = "rem", KerbalName = SwpJeb,
+                    KerbalEndStateField = KerbalEndState.Dead,
+                });
+                var piece = new Recording { RecordingId = "rem-later" };
+                TreeCommitService.ApplyLaterFlightLinks(new List<TreeCommitService.LaterFlightLink>
+                {
+                    new TreeCommitService.LaterFlightLink { OldTip = rec, Piece = piece, CommitEnd = 100, ChainIdForUnchainedOldTip = "ch" },
+                }, "t-rem");
 
                 Assert.Null(rec.CrewEndStates);
-                Assert.False(rec.CrewEndStatesResolved);
-                Assert.False(rec.CrewDeathRespawns.HasValue);
-                Assert.Equal(retires ? 0 : 1, SwpCrewRows(GameActionType.KerbalAssignment, "tip").Count);
-                Assert.Equal(retires ? 0 : 1, SwpCrewRows(GameActionType.ReputationPenalty, "tip").Count);
-                Assert.Single(SwpCrewRows(GameActionType.KerbalAssignment, "other"));
+                Assert.True(rec.CrewDeathRespawns.HasValue && rec.CrewDeathRespawns.Value);
+                Assert.Equal(3600, rec.CrewDeathRespawnSeconds);
+                Assert.Equal(KerbalEndState.Dead, SwpCrewRows(GameActionType.KerbalAssignment, "rem").Single().KerbalEndStateField);
             }
             finally
             {

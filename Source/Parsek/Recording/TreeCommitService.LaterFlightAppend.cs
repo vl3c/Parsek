@@ -235,7 +235,16 @@ namespace Parsek
                 }
                 string dropped = SplitRuleV4.DropPredictedPartAtLink(oldTip, link.CommitEnd);
                 if (dropped != null) predictedDropped++;
-                if (ClearLinkedOldTipCrewAnswer(oldTip, dropped != null, "CommitTree link", link.Piece?.RecordingId))
+                bool crewChanged = dropped != null
+                    && ClearLinkedOldTipCrewAnswer(oldTip, null, true, "CommitTree link", link.Piece?.RecordingId);
+                if (oldTip.CrewEndStates != null || oldTip.CrewEndStatesResolved)
+                {
+                    oldTip.CrewEndStates = null;
+                    oldTip.CrewEndStatesResolved = false;
+                    oldTip.MarkFilesDirty();
+                    crewChanged = true;
+                }
+                if (crewChanged)
                     crewCleared++;
                 written++;
                 ParsekLog.Verbose("RecordingStore",
@@ -303,7 +312,7 @@ namespace Parsek
                     if (DropPredictedPartPastContinuation(tree, bp, rec) != null)
                     {
                         predictedDropped++;
-                        ClearLinkedOldTipCrewAnswer(rec, true, "CommitTree kept link");
+                        ClearLinkedOldTipCrewAnswer(rec, tree, true, "CommitTree kept link");
                     }
                 }
             }
@@ -315,46 +324,57 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The crew answer of an old tip a link made a chain seam (design 5.4): its crew end states
-        /// are cleared so the next population reads it as a chain middle's (<see cref="LinkedOldTip"/>),
-        /// and after a kept Destroyed the death respawn stamp, which belonged to that death, goes too.
-        /// When the link dropped a predicted ending (<paramref name="predictedPartDropped"/> and a
-        /// predicted terminal), the crew rows that ending filed are retired from the ledger
-        /// (<see cref="LedgerOrchestrator.RetireLinkedOldTipPredictedEndingCrewRows"/>): a predicted
-        /// crash killed the crew (owner ruling Q6c), the continuation flew them on, and the tree
-        /// commit that follows files the row's crew again. On the chain append the rows may already
-        /// sit on the appended piece (<paramref name="appendedPieceId"/>): the append cuts the live copy
-        /// at the commit end and the split's ledger retag moves a death past the cut to the tail, so
-        /// they are retired there too; the piece is new in this commit, so any crew row on it came
-        /// from that retag. Returns true when the recording changed.
+        /// The crew answer of an old tip whose predicted ending a link dropped (design 5.4, owner
+        /// ruling Q1b). Runs only for a dropped predicted ending (<paramref name="predictedPartDropped"/>,
+        /// a predicted and predictable terminal); any other link leaves the row as the caller has it.
+        /// The KerbalAssignment rows that ending decided are retired
+        /// (<see cref="LedgerOrchestrator.RetireLinkedOldTipPredictedEndingCrewRows"/>) and the crew end
+        /// states cleared, so the next population reads the row as a chain middle's
+        /// (<see cref="LinkedOldTip"/>) and the tree commit that follows files its crew again; the
+        /// continuation flew them on. A death the recording itself carries
+        /// (<see cref="KerbalsModule.CollectRecordedCrewDeaths"/>: his part destroyed, or gone from the end
+        /// snapshot) and every kerbal-death penalty stay. The death respawn stamp goes only when Dead
+        /// rows were retired and no recorded death is left, since it belongs to the deaths that remain.
+        /// On the chain append the rows may sit on the appended piece (<paramref name="appendedPieceId"/>,
+        /// moved there by the split's ledger retag). Returns true when the recording changed.
         /// </summary>
-        internal static bool ClearLinkedOldTipCrewAnswer(Recording oldTip, bool predictedPartDropped, string context,
-            string appendedPieceId = null)
+        internal static bool ClearLinkedOldTipCrewAnswer(Recording oldTip, RecordingTree tree, bool predictedPartDropped,
+            string context, string appendedPieceId = null)
         {
             if (oldTip == null) return false;
+            bool predictedEnding = predictedPartDropped && oldTip.TerminalPredicted
+                && Recording.IsPredictableTerminal(oldTip.TerminalStateValue);
+            if (!predictedEnding)
+            {
+                ParsekLog.Verbose("RecordingStore",
+                    $"{context ?? "(none)"}: old tip rec={oldTip.RecordingId} crew answer kept: no predicted ending " +
+                    $"was dropped (terminal={(oldTip.TerminalStateValue.HasValue ? oldTip.TerminalStateValue.Value.ToString() : "null")} " +
+                    $"predicted={oldTip.TerminalPredicted} partDropped={predictedPartDropped})");
+                return false;
+            }
+            HashSet<string> recordedDeaths = KerbalsModule.CollectRecordedCrewDeaths(oldTip, tree);
+            int deadRetired;
+            int retired = LedgerOrchestrator.RetireLinkedOldTipPredictedEndingCrewRows(
+                oldTip, appendedPieceId, recordedDeaths, context, out deadRetired);
             bool cleared = oldTip.CrewEndStates != null || oldTip.CrewEndStatesResolved;
             oldTip.CrewEndStates = null;
             oldTip.CrewEndStatesResolved = false;
             bool respawnCleared = false;
-            if (oldTip.TerminalStateValue == TerminalState.Destroyed && oldTip.CrewDeathRespawns.HasValue)
+            if (oldTip.CrewDeathRespawns.HasValue && deadRetired > 0 && recordedDeaths.Count == 0)
             {
                 oldTip.CrewDeathRespawns = null;
                 oldTip.CrewDeathRespawnSeconds = double.NaN;
                 respawnCleared = true;
                 cleared = true;
             }
-            int retired = 0;
-            bool predictedEnding = predictedPartDropped && oldTip.TerminalPredicted
-                && Recording.IsPredictableTerminal(oldTip.TerminalStateValue);
-            if (predictedEnding)
-                retired = LedgerOrchestrator.RetireLinkedOldTipPredictedEndingCrewRows(oldTip, appendedPieceId, context);
             if (cleared)
                 oldTip.MarkFilesDirty();
-            if (cleared || predictedEnding)
-                ParsekLog.Verbose("RecordingStore",
-                    $"{context ?? "(none)"}: old tip rec={oldTip.RecordingId} crew answer cleared={cleared} " +
-                    $"deathRespawnCleared={respawnCleared} predictedEndingTakenOver={predictedEnding} " +
-                    $"ledgerCrewRowsRetired={retired.ToString(CultureInfo.InvariantCulture)}");
+            ParsekLog.Verbose("RecordingStore",
+                $"{context ?? "(none)"}: old tip rec={oldTip.RecordingId} predicted ending taken over: crew answer " +
+                $"cleared={cleared} deathRespawnCleared={respawnCleared} " +
+                $"recordedDeaths={recordedDeaths.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"ledgerCrewRowsRetired={retired.ToString(CultureInfo.InvariantCulture)} " +
+                $"deadRetired={deadRetired.ToString(CultureInfo.InvariantCulture)}");
             return cleared;
         }
 

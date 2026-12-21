@@ -71,37 +71,81 @@ namespace Parsek
         /// <summary>
         /// The ledger half of a kept row whose predicted ending a continuation took over at a
         /// version 4 link (design 5.4, owner ruling Q1b): the row now ends where the continuation
-        /// starts and its kept terminal is commit evidence (<see cref="LinkedOldTip"/>), so the crew
-        /// rows the predicted ending filed (its KerbalAssignment rows and its kerbal-death
-        /// reputation penalty) go, and the tree commit that follows files the row's crew again from
-        /// its cleared crew answer (a chain middle's). The continuation files its own crew. The
-        /// replace path's <see cref="RetireTakenOverPredictedCrashCrewRows"/> never sees this row:
-        /// the commit keeps the committed object, so no replace runs for it. The chain append cuts the live
-        /// copy at the commit end, and the split's ledger retag moves a death past the cut onto the appended
-        /// piece (<paramref name="movedToRecordingId"/>, new in this commit): those rows are the same
-        /// forecast's and go too. Returns the rows removed.
+        /// starts and its kept terminal is commit evidence (<see cref="LinkedOldTip"/>), so the
+        /// KerbalAssignment rows that ending decided go, and the tree commit that follows files the
+        /// row's crew again (a chain middle's). The continuation files its own crew. The replace
+        /// path's <see cref="RetireTakenOverPredictedCrashCrewRows"/> never sees this row: the commit
+        /// keeps the committed object, so no replace runs for it.
+        /// <para>
+        /// Nothing real goes: the rows of the kerbals in <paramref name="recordedDeaths"/> (a death the
+        /// recording itself carries, <c>KerbalsModule.CollectRecordedCrewDeaths</c>) stay, and no
+        /// kerbal-death reputation penalty is ever retired here: such a row is filed only from a
+        /// reputation loss stock really applied under the recording's tag
+        /// (<see cref="KerbalDeathRepPenalty.Decide"/>), never for a predicted crash, whose ship was
+        /// still flying.
+        /// </para>
+        /// <para>
+        /// The chain append cuts the live copy at the commit end, and the split's ledger retag has
+        /// moved the death rows and their penalty onto the appended piece
+        /// (<paramref name="movedToRecordingId"/>, new in this commit, whose own crew rows are filed
+        /// only after the link): the predicted-ending rows go from there too, and a kept row (a
+        /// recorded death, a penalty) goes back to the old tip where its death happened. Returns
+        /// the KerbalAssignment rows retired; <paramref name="deadRetired"/> counts the Dead ones.
+        /// </para>
         /// </summary>
         internal static int RetireLinkedOldTipPredictedEndingCrewRows(
-            Recording oldTip, string movedToRecordingId, string context)
+            Recording oldTip, string movedToRecordingId, ICollection<string> recordedDeaths, string context,
+            out int deadRetired)
         {
+            deadRetired = 0;
             if (oldTip == null || string.IsNullOrEmpty(oldTip.RecordingId))
                 return 0;
-            int assignments, penalties;
-            int removedCount = RemoveRecordingCrewRows(
-                oldTip.RecordingId, "linked-old-tip-predicted-ending", out assignments, out penalties);
-            int movedAssignments = 0, movedPenalties = 0;
-            if (!string.IsNullOrEmpty(movedToRecordingId)
-                && !string.Equals(movedToRecordingId, oldTip.RecordingId, StringComparison.Ordinal))
-                removedCount += RemoveRecordingCrewRows(
-                    movedToRecordingId, "linked-old-tip-predicted-ending", out movedAssignments, out movedPenalties);
+            string oldId = oldTip.RecordingId;
+            string pieceId = !string.IsNullOrEmpty(movedToRecordingId)
+                && !string.Equals(movedToRecordingId, oldId, StringComparison.Ordinal) ? movedToRecordingId : null;
+            int keptDeaths = 0, returned = 0, penaltiesKept = 0;
+            List<GameAction> removed = Ledger.RemoveWhere(a =>
+            {
+                if (a.Type != GameActionType.KerbalAssignment)
+                    return false;
+                bool onOld = string.Equals(a.RecordingId, oldId, StringComparison.Ordinal);
+                bool onPiece = pieceId != null && string.Equals(a.RecordingId, pieceId, StringComparison.Ordinal);
+                if (!onOld && !onPiece)
+                    return false;
+                return recordedDeaths == null || !recordedDeaths.Contains(a.KerbalName ?? "");
+            }, "linked-old-tip-predicted-ending");
+            for (int i = 0; i < removed.Count; i++)
+                if (removed[i].KerbalEndStateField == KerbalEndState.Dead) deadRetired++;
+            IReadOnlyList<GameAction> rows = Ledger.Actions;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                GameAction a = rows[i];
+                bool crewRow = a.Type == GameActionType.KerbalAssignment;
+                bool penalty = a.Type == GameActionType.ReputationPenalty
+                    && a.RepPenaltySource == ReputationPenaltySource.KerbalDeath;
+                if (!crewRow && !penalty)
+                    continue;
+                if (pieceId != null && string.Equals(a.RecordingId, pieceId, StringComparison.Ordinal))
+                {
+                    a.RecordingId = oldId;
+                    returned++;
+                }
+                else if (!string.Equals(a.RecordingId, oldId, StringComparison.Ordinal))
+                    continue;
+                if (crewRow) keptDeaths++;
+                else penaltiesKept++;
+            }
+            if (returned > 0)
+                Ledger.BumpStateVersion();
+            var ic = CultureInfo.InvariantCulture;
             ParsekLog.Info(Tag,
-                $"{context ?? "(none)"}: predicted ending of kept recording='{oldTip.RecordingId}' taken over by its " +
+                $"{context ?? "(none)"}: predicted ending of kept recording='{oldId}' taken over by its " +
                 $"continuation (kept ending {(oldTip.TerminalStateValue.HasValue ? oldTip.TerminalStateValue.Value.ToString() : "null")} " +
-                $"predicted={oldTip.TerminalPredicted}) - retired {(assignments + movedAssignments).ToString(CultureInfo.InvariantCulture)} crew " +
-                $"assignment row(s) and {(penalties + movedPenalties).ToString(CultureInfo.InvariantCulture)} death penalty row(s) " +
-                $"({movedAssignments.ToString(CultureInfo.InvariantCulture)} and {movedPenalties.ToString(CultureInfo.InvariantCulture)} " +
-                $"of them retagged to the appended piece '{movedToRecordingId ?? "none"}'); the commit files its crew again");
-            return removedCount;
+                $"predicted={oldTip.TerminalPredicted}) - retired {removed.Count.ToString(ic)} crew assignment row(s) " +
+                $"({deadRetired.ToString(ic)} Dead); kept {keptDeaths.ToString(ic)} recorded death row(s) and " +
+                $"{penaltiesKept.ToString(ic)} death penalty row(s), {returned.ToString(ic)} of the kept rows returned from " +
+                $"the appended piece '{pieceId ?? "none"}'; the commit files its crew again");
+            return removed.Count;
         }
 
         private static int RemoveRecordingCrewRows(

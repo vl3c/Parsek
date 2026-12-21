@@ -944,9 +944,11 @@ namespace Parsek
             // extended keeps its terminal fields as commit evidence, not an ending, so its crew
             // read as a chain middle's (no terminal: Unknown), never Aboard from the kept terminal.
             TerminalState? endTerminal = rec.TerminalStateValue;
+            HashSet<string> recordedDeaths = null;
             if (crewTree?.Recordings != null && SplitRuleV4.IsLinkedOldTip(rec, crewTree.Recordings.Values))
             {
                 endTerminal = null;
+                recordedDeaths = CollectRecordedCrewDeaths(rec, crewTree);
                 ParsekLog.Verbose(Tag,
                     $"PopulateCrewEndStates: recording='{rec.RecordingId}' is a split rules v4 old tip a later " +
                     "flight extended - its kept terminal is commit evidence, crew read as a chain middle's");
@@ -1015,6 +1017,16 @@ namespace Parsek
                     ? InferGhostOnlyChainHandoffEndState(endTerminal)
                     : InferCrewEndState(name, endTerminal, inferenceEndCrew,
                         rec.TerminalRemnantSurvives, partDestroyed);
+                if (recordedDeaths != null && state != KerbalEndState.Dead && recordedDeaths.Contains(name))
+                {
+                    // A linked old tip reads its crew as a chain middle's, but a death the
+                    // recording itself carries (his part destroyed, or gone from the end snapshot
+                    // with no split child taking him) happened before the seam and stays.
+                    ParsekLog.Verbose(Tag,
+                        $"PopulateCrewEndStates: crew='{name}' recording='{rec.RecordingId}' linked old tip " +
+                        $"was {state} -> Dead (the recording carries his death before its seam)");
+                    state = KerbalEndState.Dead;
+                }
                 state = ApplySplitDeparture(name, state, endCrewSet, carriedAway, rec.RecordingId);
                 rec.CrewEndStates[name] = state;
 
@@ -1099,6 +1111,59 @@ namespace Parsek
                 if (currentOccupant == null) break; // pending generation, stop walking
                 depth++;
             }
+        }
+
+        /// <summary>
+        /// The kerbals of <paramref name="rec"/>'s start crew whose death the recording itself
+        /// carries, independent of its ending: KSP destroyed the part he sat in (owner ruling Q6b),
+        /// or the end snapshot no longer lists him and no split child carried him away. A death
+        /// decided only by the ending (a crash, predicted or not, with the crew still aboard) is
+        /// not in the set. Read for a split rule v4 linked old tip, whose ending is commit evidence
+        /// and decides nobody's fate, so these are its only deaths. An EVA recording carries none
+        /// (its end snapshot names no crew).
+        /// </summary>
+        internal static HashSet<string> CollectRecordedCrewDeaths(Recording rec, RecordingTree crewTree)
+        {
+            var result = new HashSet<string>(StringComparer.Ordinal);
+            if (rec == null || !string.IsNullOrEmpty(rec.EvaCrewName))
+                return result;
+            var startingCrew = CrewReservationManager.ExtractCrewFromSnapshot(rec.GhostVisualSnapshot);
+            if (startingCrew.Count == 0)
+                return result;
+            var replacements = CrewReservationManager.CrewReplacements;
+            ReverseMapCrewNames(startingCrew, replacements, rec.VesselName);
+            var endCrew = CrewReservationManager.ExtractCrewFromSnapshot(rec.VesselSnapshot);
+            ReverseMapCrewNames(endCrew, replacements, null);
+            var endCrewSet = new HashSet<string>(endCrew);
+            HashSet<string> breakupSeats;
+            HashSet<string> carriedAway = CollectCrewCarriedAwayBySplit(
+                rec, crewTree ?? RecordingStore.FindCommittedTreeById(rec.TreeId), replacements, out breakupSeats);
+            Dictionary<string, uint> startSeats = ExtractCrewPartPids(rec.GhostVisualSnapshot, replacements);
+            Dictionary<string, uint> endSeats = ExtractCrewPartPids(rec.VesselSnapshot, replacements);
+            HashSet<uint> destroyedParts = CollectDestroyedPartPids(rec);
+            for (int i = 0; i < startingCrew.Count; i++)
+            {
+                string name = startingCrew[i];
+                uint endSeat;
+                if (endSeats.TryGetValue(name, out endSeat) && endSeat != 0
+                    && breakupSeats.Contains(CrewSeatKey(name, endSeat)))
+                    endCrewSet.Remove(name);
+            }
+            for (int i = 0; i < startingCrew.Count; i++)
+            {
+                string name = startingCrew[i];
+                uint seat;
+                if (!endSeats.TryGetValue(name, out seat) || !endCrewSet.Contains(name))
+                    startSeats.TryGetValue(name, out seat);
+                bool partDestroyed = seat != 0 && destroyedParts.Contains(seat);
+                bool missing = rec.VesselSnapshot != null && !endCrewSet.Contains(name);
+                if (!partDestroyed && !missing)
+                    continue;
+                if (!endCrewSet.Contains(name) && carriedAway.Contains(name))
+                    continue;
+                result.Add(name);
+            }
+            return result;
         }
 
         internal static bool ShouldUseGhostOnlyChainHandoffEndState(Recording rec)

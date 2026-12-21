@@ -49,7 +49,9 @@ id = "ASR-6-takeover-drops-predicted-fall"
 # flight. Subject (C#-dependent): the commit that links the kept row to the flown-on piece
 # takes the deaths its dropped crash decided with it: `predicted ending of kept
 # recording='<id>' taken over by its continuation (kept ending Destroyed predicted=True) -
-# retired N crew assignment row(s)` with N >= 1, then the row's crew filed again with no
+# retired N crew assignment row(s) (N Dead); kept 0 recorded death row(s) and 0 death penalty
+# row(s)` with N >= 1 (no part of the ship was lost, and nothing stock really took is retired),
+# then the row's crew filed again with no
 # dedup against stale Dead rows (`Committed recording '<id>': ... dedup=0`). The commit
 # appends a chain piece cut from the live copy at the commit end, and the cut's ledger retag
 # moves the deaths onto that piece, so the retire covers it too; forbidden after the Fly: a
@@ -158,7 +160,7 @@ required = [
   # --- THE CREWED TAKEOVER (C#-DEPENDENT, review 2 of PR 3385): the crash's deaths go ---
   "switchclick fly gate site=ts targetPid=[0-9]+ targetName=Kerbal X situation=SUB_ORBITAL [^\\r\\n]*decision=proceed",
   "switchclick complete site=ts targetPid=[0-9]+ targetName=Kerbal X intentId=\\S+ route=stock-fly-control activeVesselPid=[0-9]+ switched=true",
-  "targetName=Kerbal X situation[\\s\\S]*Predicted ending dropped for takeover: context=\\S+ rec=([0-9a-f]{32}) vessel='Kerbal X' [\\s\\S]*predicted ending of kept recording='\\1' taken over by its continuation \\(kept ending Destroyed predicted=True\\) - retired [1-9][0-9]* crew assignment row\\(s\\) and [0-9]+ death penalty row\\(s\\)[\\s\\S]*Committed recording '\\1': [0-9]+ actions added to ledger \\(events=[0-9]+, science=[0-9]+, cost=[0-9]+, kerbals=[1-9][0-9]*, dedup=0",
+  "targetName=Kerbal X situation[\\s\\S]*Predicted ending dropped for takeover: context=\\S+ rec=([0-9a-f]{32}) vessel='Kerbal X' [\\s\\S]*predicted ending of kept recording='\\1' taken over by its continuation \\(kept ending Destroyed predicted=True\\) - retired [1-9][0-9]* crew assignment row\\(s\\) \\([1-9][0-9]* Dead\\); kept 0 recorded death row\\(s\\) and 0 death penalty row\\(s\\)[\\s\\S]*Committed recording '\\1': [0-9]+ actions added to ledger \\(events=[0-9]+, science=[0-9]+, cost=[0-9]+, kerbals=[1-9][0-9]*, dedup=0",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
