@@ -274,7 +274,10 @@ namespace Parsek.Tests
             }
             string got = units.ToString(CultureInfo.InvariantCulture) + " units digest="
                 + digest.ToString("x16", CultureInfo.InvariantCulture);
-            Assert.Equal("128 units digest=aa385a8e9ddec6d3", got);
+            // 129 units since the committed fixture moho2-landing-stock (a faithful unit: its
+            // transfer leaves a five-revolution solar park); the other 128 read the earlier digest
+            // unchanged.
+            Assert.Equal("129 units digest=b4ad9adfe13b5649", got);
         }
     }
 }

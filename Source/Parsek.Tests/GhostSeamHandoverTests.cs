@@ -261,7 +261,8 @@ namespace Parsek.Tests
             }
             finally { OptimizerRepeatPassSweepTests.Reset(); }
             string found = string.Join(" ", counts.Select(c => c.Key + "=" + c.Value));
-            Assert.True(found == "none=58 predecessor-has-ending=6 time-gap=2 time-overlap=2", found);
+            // moho2-landing-stock adds six handing-over seams (58 before it).
+            Assert.True(found == "none=64 predecessor-has-ending=6 time-gap=2 time-overlap=2", found);
         }
 
         // ---- the transfer in the engine ----
