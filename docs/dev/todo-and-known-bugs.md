@@ -21,6 +21,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## B17L-PARK-ON-RAILS: the Duna landing lane waits its parking orbit out at 4x physics warp instead of on rails [FILED 2026-12-21 from the owner watching run `2026-12-21_2208` ("i think it wanted to go in on-rails warp"); low; harness; OPEN]
+
+- The B5 mission machine's PARK phase holds its dwell under physics warp by policy (`park_physics_warp`): the dwell reads the angular velocity, and the physics frames are the recorded parked coverage. `B17L-duna-direct-landing` declares `parkDwellSeconds = 5700`, so the dwell is about 24 minutes of wall time.
+- On rails the lane would be about 20 minutes shorter and its park row would be the on-rails checkpoints a player's own park records.
+- To do: an opt-in spec key for a rails-warped park dwell (the stability gate read before the warp and again after it, back to 1x before the deorbit), set in B17L, then one flight of the lane. The dwell is a fixed time, so at another capture altitude it is not one revolution (run 3 parked at 864 km, about 0.6 of a revolution); size it from the orbit at the same time.
+
 ## TEST-ROUTEHOLD-CLOCK-ORDER-FLAKE: `StationLoopCancelTests.RouteHold_ClockChangesWithTheStation_ResumesAtTheNextDueWindowOnce` failed once in CI [FILED 2026-12-21 from CI on PR 3386 head 45c3f62f2 (run 50822480703, xUnit on the PC runner: 1 of 52336 failed, `Assert.Equal() Expected: 13 Actual: 2` on `route.SkippedCycles` after the 8000 tick); OPEN; tests, low]
 
 The same class passes alone on that head (78 of 78, mono). PR 3386 touches no route, station or Logistics code, so it reads as order-dependent: some static the test's clock seams or route store read was left set by a class that ran before it in that shard. Fix: find the leaking static (run the shard's class order up to this class) and reset it in the test's constructor or the leaking class's Dispose.
