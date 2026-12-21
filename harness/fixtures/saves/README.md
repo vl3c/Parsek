@@ -1812,18 +1812,21 @@ fixture - the missing `ParsekScenario` node, edit 3 above.
 
 ## duna-direct-landing-recorded (GAME Mode = SANDBOX, 1 VESSEL, 7 recordings in 1 committed tree)
 
-PROVENANCE: `B17L-duna-direct-landing`, run `2026-12-21_1633`, PASS attempt 1 (branch
-`claude/b17l-duna-landing-1797864508` head a0b7589474, automation DLL sha256 prefix
-2cc4d98956f68da4), harvested `--keep-parsek --expect-situation LANDED` from the run's own
+PROVENANCE: `B17L-duna-direct-landing`, run `2026-12-21_2208`, PASS attempt 1 (branch
+`claude/b17l-duna-landing-1797864508` head fd9d5bdec0, automation DLL sha256 prefix
+b185502860d98d4d), harvested `--keep-parsek --expect-situation LANDED` from the run's own
 `_save` snapshot. B17's DD1 probe flies the pad-aligned direct Kerbin -> Duna transfer,
-captures into a ~300 km Duna park held about one revolution under physics warp, and
-MechJeb lands it on Duna (lat 1.578, lon -100.506, all 14 parts intact); the tree is
-committed Landed. Tree `954f61a51a2542168a49ac372a77b8c3`, cut by split rule v4 into the
-vessel line `ed82b281` ascent, `bc28a01d` circularization, `8b04ffab` orbit (Kerbin orbit,
-the transfer, the Duna capture and the whole park, which was recorded as Absolute points
-because it ran under physics warp), `b0756df3` deorbit (Absolute points only), `5a7f85a2`
-reentry and `7bebc80d` surface (Landed), plus `db8117a3` booster debris (Destroyed). It is
-the direct-landing subject of W1 step E2 (the later-piece turn) and lane V3L2. The tree is
+captures into a ~864 km Duna park held 5700 s under physics warp, deorbits, coasts down to
+the air on rails (`descentAirRailsFloorMeters = 60000`), and MechJeb lands it on Duna (lat
+0.814, lon -127.158, all 14 parts intact); the tree is committed Landed. Tree
+`d7c1c2982b1e4b4884034090503b8a87`, cut by split rule v4 into the vessel line `2c56b1bc`
+ascent, `492edadb` circularization, `0c836893` orbit (Kerbin orbit, the transfer, the Duna
+capture and the whole park, which was recorded as Absolute points because it ran under
+physics warp), `3d48ea63` deorbit (two frameless OrbitalCheckpoint sections on a Duna conic,
+9166065.9-9169062.2 and 9169064.8-9169311.9, from the rails coast, between short Absolute
+spans), `969581eb` reentry and `b0fe960c` surface (Landed), plus `e2dc8fe2` booster debris
+(Destroyed). It is the direct-landing subject of W1 step E2 (the later-piece turn: the
+deorbit row is the later piece that holds the target conic) and lane V3L2. The tree is
 also written a second time as the `isActive = True` in-flight copy (the landed probe kept
 recording after the commit). Craft come from the shared library (`../shared-ships.toml`).
 It also carries the retained `Parsek/Recordings/_versions` bodies the save names. Payload
