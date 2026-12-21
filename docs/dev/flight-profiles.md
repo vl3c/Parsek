@@ -22,8 +22,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 182 |
 | seam-only lanes | 694 |
-| LIVE-PROVEN date in status row | 754 |
-| no LIVE-PROVEN date | 122 |
+| LIVE-PROVEN date in status row | 755 |
+| no LIVE-PROVEN date | 121 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -44,7 +44,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | ASR | 10 | 5 | 5 | - | - | 5 | 10 |
 | AST | 4 | - | 4 | - | - | 4 | 4 |
 | AT | 1 | - | 1 | - | - | - | 1 |
-| B | 42 | 1 | 13 | 23 | 5 | 41 | 31 |
+| B | 42 | 1 | 13 | 23 | 5 | 41 | 32 |
 | BAY | 1 | - | - | 1 | - | 1 | 1 |
 | BDOCK | 2 | - | 1 | 1 | - | 2 | 2 |
 | BOAT | 1 | - | - | 1 | - | 1 | 1 |
@@ -438,13 +438,13 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 585 | 150 | 512 | RF 30, RW 28, FW 27, V 27, B 25, QL 25, EVA 20, GUI 19 +129 |
+| Kerbin | 585 | 150 | 513 | RF 30, RW 28, FW 27, V 27, B 25, QL 25, EVA 20, GUI 19 +129 |
 | Mun | 95 | 15 | 85 | RW 24, V 8, FW 7, B 5, CS 5, RSQ 5, MRW 4, TP 4, SOI 3 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 13 | 4 | 7 | V 8, B 4, FAR 1 |
 | Gilly | 7 | 2 | 5 | V 4, B 2, FAR 1 |
-| Duna | 36 | 11 | 25 | V 13, B 5, FAR 4, TP 3, AT 1, CN 1, DUP 1, FLY 1, FORGE 1 +6 |
+| Duna | 36 | 11 | 26 | V 13, B 5, FAR 4, TP 3, AT 1, CN 1, DUP 1, FLY 1, FORGE 1 +6 |
 | Ike | 14 | 3 | 14 | V 4, FAR 3, B 2, CHEAT 1, DUP 1, FLY 1, FW 1, RF 1 |
 | Dres | 8 | 6 | 2 | B 5, V 2, FORGE 1 |
 | Jool | 48 | 18 | 42 | V 25, B 18, SPW 2, FAR 1, S 1, TP 1 |
@@ -1126,7 +1126,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | B15-eve-flyby | nightly | b2-lko-craft | b15_eve_flyby | Kerbin, Eve | - | - | SECOND interplanetary destination, and th... |
 | B16-eve-orbit | longhaul | b2-lko-craft | b16_eve_orbit | Kerbin, Eve | - | - | LIVE-PROVEN 2026-07-29 |
 | B17-duna-direct-orbit | nightly | b17-duna-pad | b17_duna_direct | Kerbin, Duna | - | - | THE OPTION-3 PRECONDITION-(a) FIXTURE PRO... |
-| B17L-duna-direct-landing | nightly | b17-duna-pad | b17_duna_direct | Kerbin, Duna | - | - | AUTHORED 2026-12-21, NEVER FLOWN |
+| B17L-duna-direct-landing | nightly | b17-duna-pad | b17_duna_direct | Kerbin, Duna | - | - | LIVE-PROVEN 2026-12-21 |
 | B18-dres-lko-ascent | operator | b18-dres-pad | b2_lko_ascent | Kerbin, Dres | save | - | FLOWN GREEN 2026-08-11 |
 | B19-dres-orbit | longhaul | b18-dres-pad | b19_dres_orbit | Kerbin, Dres | save | - | FLOWN GREEN 2026-08-12 |
 | B20-moho-orbit | longhaul | b18-dres-pad | b20_moho_orbit | Kerbin, Moho, Dres | save | - | LIVE-PROVEN 2026-08-12 |
