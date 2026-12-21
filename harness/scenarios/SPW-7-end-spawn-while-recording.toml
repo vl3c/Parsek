@@ -19,7 +19,7 @@ id = "SPW-7-end-spawn-while-recording"
 # EVA: record Kerbal X 424 -> 470 at 1x, commit, Rewind-to-Launch, SaveGame + LoadGame at
 # once into FLIGHT on the first pad `Kerbal X Debris` (landed). Then StartRecording on that
 # debris (the player's live recording, a second tree), RecordingState, a 1x wait across
-# the end (UT 490: the completion takes the DIRECT spawn path, no warp deferral, unlike
+# the end (about UT 470: the completion takes the DIRECT spawn path, no warp deferral, unlike
 # SPW-4/5/6), RecordingState again, StopRecording, CommitTree, read.
 #
 # WHAT IS GATED: the first commit (count 1), the strip, the reload before the end; the
@@ -82,7 +82,7 @@ steps = [
   # THE SUBJECT: the player records the debris while the end passes at 1x (header).
   { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "490", maxRate = "1" },                 expect = "OK", budget = 150 },
+  { cmd = "WarpToUT",   args = { ut = "476", maxRate = "1" },                 expect = "OK", budget = 150 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c2",        expect = "OK" },
   { cmd = "MissionMark", args = { label = "spw7-spawned-count-${c2.count}-a-${c2.rec0}-${c2.rec0spawned}-${c2.rec0spawnedPid}-end" }, expect = "OK" },
