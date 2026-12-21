@@ -82,6 +82,8 @@ S:"LoadRecordingTrees"
 C:lostSwitchLinks.Add
 C:RestoreLostSwitchLinksOnLoad
 S:"LoadRecordingTrees"
+C:TreeCommitService.ClearAncestorTerminalSpawnSupersedeMarks
+S:"LoadRecordingTrees"
 C:committedTrees.Add
 C:RecordingStore.AddCommittedInternal
 A:treeRecCount
