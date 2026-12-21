@@ -1,0 +1,61 @@
+schema = 1
+id = "MRW-99-diag-rewatch-eva-sound"
+tier = "operator"
+description = "DIAGNOSTIC BRANCH ONLY (todo REWATCH-EVA-BLEEP): two EVA exits and boards on the pad, then a Mission Rewatch through all four at 1x with PARSEK_AUDIO_TRACE=1, on the copy of the owner's modded install."
+instanceProfile = "steam-mirror"
+tags = ["MRW-99", "rewatch", "far-watch", "kerbin", "steam-mods"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK" },
+  { cmd = "EvaExit",           args = { release = "true" },               label = "ex",    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+12}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "EvaBoard",                                                     label = "bd",    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${bd.ut+12}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "EvaExit",           args = { release = "true" },               label = "ex2",   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${ex2.ut+12}", maxRate = "1" },              expect = "OK", budget = 60 },
+  { cmd = "EvaBoard",                                                     label = "bd2",   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${bd2.ut+20}", maxRate = "1" },              expect = "OK", budget = 60 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+4}", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "status" },                  label = "s1",    expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${bd2.ut+12}", maxRate = "1" },              expect = "OK", budget = 180 },
+  { cmd = "Rewatch",           args = { op = "status" },                  label = "s2",    expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "\\[AudioTrace\\] armed ",
+  "\\[AudioTrace\\] tap on listener ",
+  "\\[Rewatch\\] Adopted drone=[0-9]+",
+  "\\[Rewatch\\] Returned scene=SPACECENTER",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
