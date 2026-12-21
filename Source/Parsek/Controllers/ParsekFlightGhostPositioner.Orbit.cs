@@ -830,7 +830,12 @@ namespace Parsek
             // so without this they kept the last point's frame (the Mun watch's horizon read
             // alt=21143m playbackVel=0 for the whole gap).
             if (state != null && ReferenceEquals(state.ghost, ghost))
+            {
                 SetOrbitTailInterpolated(state, segment, ut, cacheKey);
+                // The coast runs outside a placement call (no positioningState), so the write
+                // above stamps nothing; the map marker reads this model as fresh only with it.
+                StampPositionedThisFrame(state);
+            }
             return true;
         }
 

@@ -858,6 +858,27 @@ namespace Parsek.Tests
             Assert.Equal(11, writes);
         }
 
+        /// <summary>
+        /// The continuation coast places the ghost through PositionGhostFromOrbit outside a
+        /// placement call, so the write itself stamps nothing; the coast must stamp the frame
+        /// for its own ghost or the map icon refuses a model the coast did place.
+        /// </summary>
+        [Fact]
+        public void ContinuationCoast_StampsThePositionedFrame()
+        {
+            string sourceDir = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek"));
+            string code = StripComments(ParsekFlightGhostPositionerSourceFiles.ReadAll(sourceDir));
+            int start = code.IndexOf("bool TryPositionContinuationCoast(", StringComparison.Ordinal);
+            Assert.True(start >= 0, "TryPositionContinuationCoast not found");
+            int end = code.IndexOf("return true;", start, StringComparison.Ordinal);
+            Assert.True(end > start, "TryPositionContinuationCoast body end not found");
+            string body = code.Substring(start, end - start);
+            int ownGhost = body.IndexOf("ReferenceEquals(state.ghost, ghost)", StringComparison.Ordinal);
+            Assert.True(ownGhost >= 0, "own-ghost guard not found");
+            Assert.Contains("StampPositionedThisFrame(state);", body.Substring(ownGhost));
+        }
+
         private static string StripComments(string source)
         {
             string noBlock = Regex.Replace(source, @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
