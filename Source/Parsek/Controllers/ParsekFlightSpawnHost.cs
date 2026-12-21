@@ -130,7 +130,8 @@ namespace Parsek
 
             // Wire the ghosted-vessel check for ShouldSkipExternalVesselGhost (Task 6b-3b)
             GhostPlaybackLogic.SetIsGhostedOverride(
-                pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid));
+                pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid),
+                    pid => host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(pid) : null);
 
             ParsekLog.Info("Ghoster",
                 string.Format(CultureInfo.InvariantCulture,
@@ -238,7 +239,7 @@ namespace Parsek
                 // TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT).
                 string liveTipReason = ResolveChainResolvedByLiveTipVessel(
                     pid, chain, tipRecording, currentUT,
-                    VesselGhoster.ClaimedVesselInScene, LiveVesselGuidOrNull);
+                    VesselGhoster.ClaimedVesselInScene, LiveVesselGuidOrNull, freshRolloutPid);
                 if (liveTipReason != null)
                 {
                     exemptCount++;
@@ -330,10 +331,16 @@ namespace Parsek
         /// spawns; here the final form is the live vessel, so ghosting it would replace a real ship with
         /// a respawn from a prediction. Before the recorded end (an F9 onto a vessel a later flight
         /// claims, CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY) nothing changes.
+        /// <para>Releasing the chain is only safe for the very vessel, so the identity must be
+        /// positive: both launch guids known and the same identity
+        /// (<see cref="VesselLaunchIdentity.GuidsPositivelySameIdentity"/>), and the vessel not the
+        /// one that rolled out fresh in this scene (<paramref name="freshRolloutPid"/>, a new launch
+        /// of the same craft carrying the baked pid). Any doubt keeps the chain: a dropped chain lets
+        /// another launch on the pid stand in for a held vessel that then never returns.</para>
         /// </summary>
         internal static string ResolveChainResolvedByLiveTipVessel(
             uint chainPid, GhostChain chain, Recording tip, double currentUT,
-            Func<uint, bool> inScene, Func<uint, string> liveGuid)
+            Func<uint, bool> inScene, Func<uint, string> liveGuid, uint freshRolloutPid)
         {
             if (chain == null || tip == null || chainPid == 0u || tip.VesselPersistentId != chainPid)
                 return null;
@@ -345,8 +352,10 @@ namespace Parsek
                 return null;
             if (inScene == null || !inScene(chainPid))
                 return null;
+            if (freshRolloutPid != 0u && freshRolloutPid == chainPid)
+                return null;
             string live = liveGuid != null ? liveGuid(chainPid) : null;
-            if (VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(live, tip.RecordedVesselGuid))
+            if (!VesselLaunchIdentity.GuidsPositivelySameIdentity(live, tip.RecordedVesselGuid))
                 return null;
             return ChainResolvedLiveTipVessel;
         }

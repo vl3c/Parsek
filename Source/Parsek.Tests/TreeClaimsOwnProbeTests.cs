@@ -285,7 +285,7 @@ namespace Parsek.Tests
             Assert.Equal(1000, PredictedEndingTakeover.ResolveRecordedEndUT(tip));
             Assert.Equal(ParsekFlightSpawnHost.ChainResolvedLiveTipVessel,
                 ParsekFlightSpawnHost.ResolveChainResolvedByLiveTipVessel(
-                    ProbePid, ChainFor(tip), tip, 1500, pid => pid == ProbePid, pid => ProbeGuid));
+                    ProbePid, ChainFor(tip), tip, 1500, pid => pid == ProbePid, pid => ProbeGuid, 0u));
         }
 
         [Fact]
@@ -294,7 +294,7 @@ namespace Parsek.Tests
             // An F9 onto a vessel before its recorded flight ends (CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY).
             Recording tip = PredictedFinalOrbitTip();
             Assert.Null(ParsekFlightSpawnHost.ResolveChainResolvedByLiveTipVessel(
-                ProbePid, ChainFor(tip), tip, 900, pid => true, pid => ProbeGuid));
+                ProbePid, ChainFor(tip), tip, 900, pid => true, pid => ProbeGuid, 0u));
         }
 
         [Fact]
@@ -305,7 +305,7 @@ namespace Parsek.Tests
             tip.TerminalPredicted = false;
             tip.ExplicitEndUT = 1000;
             Assert.Null(ParsekFlightSpawnHost.ResolveChainResolvedByLiveTipVessel(
-                ProbePid, ChainFor(tip), tip, 1500, pid => true, pid => ProbeGuid));
+                ProbePid, ChainFor(tip), tip, 1500, pid => true, pid => ProbeGuid, 0u));
         }
 
         [Fact]
@@ -313,7 +313,7 @@ namespace Parsek.Tests
         {
             Recording tip = PredictedFinalOrbitTip();
             Assert.Null(ParsekFlightSpawnHost.ResolveChainResolvedByLiveTipVessel(
-                ProbePid, ChainFor(tip), tip, 1500, pid => false, pid => ProbeGuid));
+                ProbePid, ChainFor(tip), tip, 1500, pid => false, pid => ProbeGuid, 0u));
         }
 
         [Fact]
@@ -321,7 +321,7 @@ namespace Parsek.Tests
         {
             Recording tip = PredictedFinalOrbitTip();
             Assert.Null(ParsekFlightSpawnHost.ResolveChainResolvedByLiveTipVessel(
-                ProbePid, ChainFor(tip), tip, 1500, pid => true, pid => "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
+                ProbePid, ChainFor(tip), tip, 1500, pid => true, pid => "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 0u));
         }
 
         [Fact]
@@ -330,7 +330,30 @@ namespace Parsek.Tests
             // A station a later flight docks to: the tip flies another vessel.
             Recording tip = PredictedFinalOrbitTip();
             Assert.Null(ParsekFlightSpawnHost.ResolveChainResolvedByLiveTipVessel(
-                9999u, ChainFor(tip), tip, 1500, pid => true, pid => ProbeGuid));
+                9999u, ChainFor(tip), tip, 1500, pid => true, pid => ProbeGuid, 0u));
+        }
+
+        [Fact]
+        public void LiveTip_GuidUnknownOnEitherSide_KeepsTheChain()
+        {
+            // A guid-less tip, or a live vessel whose guid cannot be read: the vessel on the pid
+            // may be another launch of the craft, so the chain stays held (PR 3387 review B).
+            Recording tip = PredictedFinalOrbitTip();
+            Assert.Null(ParsekFlightSpawnHost.ResolveChainResolvedByLiveTipVessel(
+                ProbePid, ChainFor(tip), tip, 1500, pid => true, pid => null, 0u));
+            tip.RecordedVesselGuid = null;
+            Assert.Null(ParsekFlightSpawnHost.ResolveChainResolvedByLiveTipVessel(
+                ProbePid, ChainFor(tip), tip, 1500, pid => true, pid => ProbeGuid, 0u));
+        }
+
+        [Fact]
+        public void LiveTip_ThatRolledOutFreshInThisScene_KeepsTheChain()
+        {
+            // After a Rewind-to-Launch holds the claimed vessel, a fresh rollout of the same craft
+            // carries its baked pid: it is not the tip's vessel whatever the guids say.
+            Recording tip = PredictedFinalOrbitTip();
+            Assert.Null(ParsekFlightSpawnHost.ResolveChainResolvedByLiveTipVessel(
+                ProbePid, ChainFor(tip), tip, 1500, pid => true, pid => ProbeGuid, ProbePid));
         }
 
         // ---- (3) a tree-leaf spawn of a leaf a ghost chain holds ----
@@ -409,6 +432,35 @@ namespace Parsek.Tests
         }
 
         // ---- the stock-fate questions do not read a ghost chain's despawn as stock's ----
+
+        [Fact]
+        public void VesselHeldByGhostChain_AnotherLaunchOnTheSamePid_DoesNotHoldTheRecording()
+        {
+            // Launch A of a craft (pid P, guid gA) ended in a predicted touchdown stock deleted;
+            // relaunch B carries the baked pid P and a later mission's chain holds B. A is not
+            // held: its stock-fate refusal stands, so its capsule is not spawned back (PR 3387
+            // review A).
+            const string relaunchGuid = "cccccccccccccccccccccccccccccccc";
+            GhostPlaybackLogic.SetIsGhostedOverride(pid => pid == ProbePid,
+                pid => pid == ProbePid ? relaunchGuid : null);
+            Assert.False(GhostPlaybackLogic.IsVesselOfRecordingHeldByGhostChain(
+                new Recording { RecordingId = "A", VesselPersistentId = ProbePid, RecordedVesselGuid = ProbeGuid }));
+            Assert.Contains(logLines, l => l.Contains("[Spawner]") && l.Contains("as another launch"));
+            // The held vessel IS the recording's launch: held.
+            Assert.True(GhostPlaybackLogic.IsVesselOfRecordingHeldByGhostChain(
+                new Recording { RecordingId = "B", VesselPersistentId = ProbePid, RecordedVesselGuid = relaunchGuid }));
+            // A guid unknown on either side keeps the pid match.
+            Assert.True(GhostPlaybackLogic.IsVesselOfRecordingHeldByGhostChain(
+                new Recording { RecordingId = "C", VesselPersistentId = ProbePid }));
+            GhostPlaybackLogic.SetIsGhostedOverride(pid => pid == ProbePid, pid => null);
+            Assert.True(GhostPlaybackLogic.IsVesselOfRecordingHeldByGhostChain(
+                new Recording { RecordingId = "A", VesselPersistentId = ProbePid, RecordedVesselGuid = ProbeGuid }));
+            // The spawned pid is a Parsek spawn pid: pid-only.
+            GhostPlaybackLogic.SetIsGhostedOverride(pid => pid == ProbePid,
+                pid => pid == ProbePid ? relaunchGuid : null);
+            Assert.True(GhostPlaybackLogic.IsVesselOfRecordingHeldByGhostChain(
+                new Recording { VesselPersistentId = 1u, SpawnedVesselPersistentId = ProbePid, RecordedVesselGuid = ProbeGuid }));
+        }
 
         [Fact]
         public void VesselHeldByGhostChain_IsRecognised_ByOwnOrSpawnedPid()
