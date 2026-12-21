@@ -29,6 +29,8 @@ namespace Parsek
         private FileStream file;
         private long flushed;
         private float nextMark;
+        private string lastListeners = "";
+        private bool dumped;
 
         private void Awake()
         {
@@ -50,6 +52,13 @@ namespace Parsek
                 bool clip = m.Name == "PlayOneShot" || m.Name == "PlayClipAtPoint";
                 if (!clip && m.Name != "Play" && m.Name != "PlayDelayed" && m.Name != "PlayScheduled") continue;
                 try { h.Patch(m, prefix: clip ? preClip : pre); patched++; }
+                catch (Exception ex) { ParsekLog.Info(Tag, "patch failed " + m + ": " + ex.Message); }
+            }
+            var post = new HarmonyMethod(typeof(AudioOutputTrace).GetMethod(nameof(OnInstantiated), BindingFlags.NonPublic | BindingFlags.Static));
+            foreach (MethodInfo m in typeof(UnityEngine.Object).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            {
+                if (m.Name != "Instantiate" || m.IsGenericMethodDefinition) continue;
+                try { h.Patch(m, postfix: post); patched++; }
                 catch (Exception ex) { ParsekLog.Info(Tag, "patch failed " + m + ": " + ex.Message); }
             }
             ParsekLog.Info(Tag, "armed rate=" + AudioSettings.outputSampleRate + " patched=" + patched
@@ -87,6 +96,34 @@ namespace Parsek
             catch (Exception ex) { ParsekLog.Info(Tag, "call log failed " + ex.Message); }
         }
 
+        // A copied AudioSource with playOnAwake sounds from the copy to its destroy, even inside
+        // one frame, and no managed Play call or per-frame scan sees it.
+        private static void OnInstantiated(UnityEngine.Object __result)
+        {
+            try
+            {
+                var go = __result as GameObject;
+                if (go == null && __result is Component comp) go = comp.gameObject;
+                if (go == null) return;
+                foreach (AudioSource s in go.GetComponentsInChildren<AudioSource>(true))
+                {
+                    if (!s.isPlaying && !(s.playOnAwake && s.clip != null)) continue;
+                    var sb = new StringBuilder("copied source='").Append(PathOf(s.transform)).Append("' clip='")
+                        .Append(s.clip != null ? s.clip.name : "<none>").Append("' playing=").Append(s.isPlaying)
+                        .Append(" onAwake=").Append(s.playOnAwake).Append(" vol=").Append(F(s.volume)).Append(" mute=").Append(s.mute)
+                        .Append(" blend=").Append(F(s.spatialBlend)).Append(" pos=").Append(s.transform.position).Append(" from=");
+                    StackFrame[] frames = new StackTrace(2, false).GetFrames();
+                    for (int i = 0; frames != null && i < frames.Length && i < 7; i++)
+                    {
+                        MethodBase f = frames[i].GetMethod();
+                        if (f != null) sb.Append(f.DeclaringType != null ? f.DeclaringType.Name : "?").Append('.').Append(f.Name).Append('<');
+                    }
+                    Say(sb.ToString());
+                }
+            }
+            catch (Exception ex) { ParsekLog.Info(Tag, "copy log failed " + ex.Message); }
+        }
+
         private static void Say(string text)
         {
             ParsekLog.Info(Tag, text + " sample=" + (instance != null && instance.tap != null ? instance.flushed + instance.tap.Pending : -1)
@@ -108,12 +145,32 @@ namespace Parsek
             GameSettings.UI_VOLUME = 1f; GameSettings.AMBIENCE_VOLUME = 0.5f; GameSettings.SHIP_VOLUME = 1f;
             GameSettings.VOICE_VOLUME = 1f; GameSettings.MUSIC_VOLUME = 0f;
             AudioListener.volume = ListenerVolume;
-            AudioListener listener = tap != null && tap.isActiveAndEnabled ? null : FindObjectOfType<AudioListener>();
+            AudioListener listener = null;
+            string listeners = "";
+            foreach (AudioListener l in FindObjectsOfType<AudioListener>())
+            {
+                if (!l.isActiveAndEnabled) continue;
+                listener = l;
+                listeners += PathOf(l.transform) + ";";
+            }
+            if (listeners != lastListeners)
+            {
+                Say("listeners enabled='" + listeners + "' map=" + MapView.MapIsEnabled);
+                lastListeners = listeners;
+            }
             if (listener != null && (tap == null || tap.gameObject != listener.gameObject))
             {
                 Flush();
+                if (tap != null) Destroy(tap);
                 tap = listener.gameObject.AddComponent<AudioTraceTap>();
                 Say("tap on listener '" + PathOf(listener.transform) + "'");
+            }
+            if (!dumped && HighLogic.LoadedSceneIsFlight)
+            {
+                dumped = true;
+                foreach (AudioSource s in Resources.FindObjectsOfTypeAll<AudioSource>())
+                    if (s.playOnAwake && s.clip != null && !s.gameObject.scene.IsValid())
+                        Say("prefab source='" + PathOf(s.transform) + "' clip='" + s.clip.name + "' vol=" + F(s.volume) + " mute=" + s.mute);
             }
             Flush();
             if (Time.unscaledTime >= nextMark)

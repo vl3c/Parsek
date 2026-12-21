@@ -1,0 +1,53 @@
+schema = 1
+id = "MRW-98-diag-rewatch-eva-sound-duna"
+tier = "operator"
+description = "DIAGNOSTIC BRANCH ONLY (todo REWATCH-EVA-BLEEP): the owner's Duna 4 save (staged as fixtures/local-saves/duna4-bleep), a Rewatch jumped to 12 s before two EVA exits and watched at 1x through each exit and board, with PARSEK_AUDIO_TRACE=1."
+instanceProfile = "steam-mirror"
+tags = ["MRW-98", "rewatch", "far-watch", "duna", "steam-mods", "operator-local-fixture"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/duna4-bleep"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+# FILL IN before flying: TREE (the Duna 4 - CL Test 1 tree id) and the four UTs from the save.
+steps = [
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",   args = { name = "autoRecordOnLaunch", value = "false" },         expect = "OK" },
+  { cmd = "SetSetting",   args = { name = "verboseLogging", value = "true" },              expect = "OK" },
+  { cmd = "Rewatch",      args = { op = "start", tree = "TREE" },         label = "rw",    expect = "OK", budget = 420 },
+  { cmd = "Rewatch",      args = { op = "jump", ut = "ORBIT_EXIT_MINUS_12" }, label = "j1", expect = "OK", budget = 600 },
+  { cmd = "WarpToUT",     args = { ut = "ORBIT_BOARD_PLUS_8", maxRate = "1" },             expect = "OK", budget = 300 },
+  { cmd = "Rewatch",      args = { op = "status" },                       label = "s1",    expect = "OK" },
+  { cmd = "Rewatch",      args = { op = "jump", ut = "LANDED_EXIT_MINUS_12" }, label = "j2", expect = "OK", budget = 600 },
+  { cmd = "WarpToUT",     args = { ut = "LANDED_BOARD_PLUS_8", maxRate = "1" },            expect = "OK", budget = 300 },
+  { cmd = "Rewatch",      args = { op = "status" },                       label = "s2",    expect = "OK" },
+  { cmd = "Rewatch",      args = { op = "stop" },                         label = "out",   expect = "OK", budget = 420 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.logContracts]
+required = [
+  "\\[AudioTrace\\] armed ",
+  "\\[AudioTrace\\] tap on listener ",
+  "\\[Rewatch\\] Returned scene=SPACECENTER",
+]
+
+[runtime]
+budgetSeconds = 3600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
