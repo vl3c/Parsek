@@ -70,8 +70,8 @@ Not released yet.
   as at a rewatch's reentry; a rewatch's career updates cost less. (REWATCH-ATMO-ENTRY-RECALC)
 - **Science parts a kerbal placed now stand on the ground when they turn real** in a rewatch,
   instead of floating up to half a metre above it. (PLACED-PART-SPAWN-HOVERS)
-- **A ghost kerbal on a slope near your ship keeps its recorded height above the exact ground,**
-  not a nearby spot's height, so it drifts less above or into the ground. (REWATCH-EVA-GHOST-HOVER)
+- **Ghost kerbals and landed ghost ships on hills and slopes stand where they stood,** instead of
+  floating up to two metres above the ground. (REWATCH-EVA-GHOST-HOVER)
 - **Real ships can no longer be targeted or lit up under the mouse in a rewatch,** like their part
   menus, which were already locked. (REWATCH-REAL-VESSEL-TARGETABLE)
 - **The watch camera now stays with the ship when it undocks a piece without controls,** even
