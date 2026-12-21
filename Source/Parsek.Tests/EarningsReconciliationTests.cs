@@ -4728,13 +4728,27 @@ namespace Parsek.Tests
                 UT = 150, Type = GameActionType.StrategyScienceCredit,
                 ScienceAwarded = 2f, RecordingId = "r"
             };
-            var ledger = new List<GameAction> { inWindow, lateTagged, early, untagged, notConversion, alreadyNew };
+            var unseenAward = new GameAction
+            {
+                UT = 180, Type = GameActionType.FundsEarning,
+                FundsSource = FundsEarningSource.Strategy, FundsAwarded = 13f, RecordingId = "r"
+            };
+            var ledger = new List<GameAction> { inWindow, lateTagged, early, untagged, notConversion, alreadyNew, unseenAward };
             var newActions = new List<GameAction> { alreadyNew };
 
+            // The store side sees each award at its row's moment (the late one is owned by tag).
+            var events = new List<GameStateEvent>
+            {
+                new GameStateEvent { ut = 150, eventType = GameStateEventType.FundsChanged, valueBefore = 0, valueAfter = 10, recordingId = "r" },
+                new GameStateEvent { ut = 250, eventType = GameStateEventType.FundsChanged, valueBefore = 10, valueAfter = 20, recordingId = "r" },
+                new GameStateEvent { ut = 150, eventType = GameStateEventType.FundsChanged, valueBefore = 20, valueAfter = 30 },
+            };
             var walk = new List<GameAction>(newActions);
             int folded = LedgerOrchestrator.AppendInWindowStrategyConversionRows(
-                walk, newActions, ledger, 100, 200, "r");
+                walk, newActions, ledger, 100, 200, "r", events, out int unseen);
             Assert.Equal(2, folded);
+            Assert.Equal(1, unseen);
+            Assert.DoesNotContain(unseenAward, walk);
             Assert.Contains(inWindow, walk);
             Assert.Contains(lateTagged, walk);
             Assert.DoesNotContain(early, walk);
@@ -4746,10 +4760,123 @@ namespace Parsek.Tests
             // row past the window end is not owned by any scope.
             var unscoped = new List<GameAction>();
             int unscopedFolded = LedgerOrchestrator.AppendInWindowStrategyConversionRows(
-                unscoped, null, ledger, 100, 200, null);
+                unscoped, null, ledger, 100, 200, null, events, out _);
             Assert.Equal(3, unscopedFolded);
             Assert.Contains(untagged, unscoped);
             Assert.DoesNotContain(lateTagged, unscoped);
+        }
+
+        // ---------- Conversion rows of an award no side holds (MILESTONE-WATERMARK-AT-PREDICTED-TAIL-END) ----------
+        // Fundraising Campaign's legs of the Laythe/Flyby milestone sit in the ledger tagged to the
+        // recording. A re-commit of that recording after the award's events were pruned holds
+        // neither the award's event nor its row (deduplicated); folding the legs alone read
+        // `store delta=0.0 vs ledger emitted delta=532.6` at every later commit of the tree.
+
+        private static GameAction MakeConverterFundsCredit(double ut, string milestoneId, float funds, string recordingId)
+        {
+            return new GameAction
+            {
+                UT = ut,
+                Type = GameActionType.FundsEarning,
+                FundsSource = FundsEarningSource.Strategy,
+                FundsAwarded = funds,
+                Effective = true,
+                RecordingId = recordingId,
+                ConversionCause = new ConversionCause
+                {
+                    Type = GameActionType.MilestoneAchievement,
+                    SourcePool = StockPool.Reputation,
+                    Key = milestoneId
+                }.Format()
+            };
+        }
+
+        [Fact]
+        public void Reconcile_ReCommitAfterAwardPruned_ConversionLegsLeftOff_NoWarn()
+        {
+            Ledger.ResetForTesting();
+            try
+            {
+                ParsekLog.VerboseOverrideForTesting = true;
+                Ledger.AddActions(new List<GameAction>
+                {
+                    MakeConverterFundsCredit(222850540.9, "Laythe/Flyby", 532.6f, "74f7060e"),
+                    MakeConverterRepDebit(222850540.9, "Laythe/Flyby", 0.5f, "74f7060e"),
+                });
+
+                LedgerOrchestrator.ReconcileEarningsWindow(new List<GameStateEvent>(), new List<GameAction>(),
+                    startUT: 222850000, endUT: 222851000, recordingId: "74f7060e");
+
+                Assert.DoesNotContain(logLines, l => l.Contains("Earnings reconciliation (funds)"));
+                Assert.DoesNotContain(logLines, l => l.Contains("Earnings reconciliation (rep)"));
+                Assert.Contains(logLines, l => l.Contains("ReconcileEarningsWindow: left 2 strategy conversion row(s) off the emitted side"));
+            }
+            finally
+            {
+                Ledger.ResetForTesting();
+            }
+        }
+
+        [Fact]
+        public void Reconcile_AwardRowWithNoStoreEvent_StillWarnsAsMissingChannel()
+        {
+            // A genuine missing channel: the commit's own milestone row pays 37200 and the store
+            // captured nothing. The leg still nets the row down, and the Warn fires.
+            Ledger.ResetForTesting();
+            try
+            {
+                Ledger.AddAction(MakeConverterFundsCredit(150, "Laythe/Flyby", 532.6f, "rec-m"));
+                var newActions = new List<GameAction>
+                {
+                    new GameAction
+                    {
+                        UT = 150, Type = GameActionType.MilestoneAchievement, MilestoneId = "Laythe/Flyby",
+                        RecordingId = "rec-m", MilestoneFundsAwarded = 37200f, Effective = true
+                    }
+                };
+
+                LedgerOrchestrator.ReconcileEarningsWindow(new List<GameStateEvent>(), newActions,
+                    startUT: 100, endUT: 200, recordingId: "rec-m");
+
+                Assert.Contains(logLines, l =>
+                    l.Contains("Earnings reconciliation (funds)")
+                    && l.Contains("store delta=0.0")
+                    && l.Contains("ledger emitted delta=37732.6"));
+            }
+            finally
+            {
+                Ledger.ResetForTesting();
+            }
+        }
+
+        [Fact]
+        public void IsConversionRowAwardSeen_StoreEventAtTheMomentOrTheCauseRow()
+        {
+            var leg = MakeConverterFundsCredit(150, "Laythe/Flyby", 532.6f, "r");
+            var award = new GameAction
+            {
+                UT = 150, Type = GameActionType.MilestoneAchievement, MilestoneId = "Laythe/Flyby", RecordingId = "r"
+            };
+            var otherAward = new GameAction
+            {
+                UT = 150, Type = GameActionType.MilestoneAchievement, MilestoneId = "Pol/Flyby", RecordingId = "r"
+            };
+            var atMoment = new List<GameStateEvent> { MakeRepChanged(150.05, 10, 11.4, "Progression", "r") };
+            var otherTag = new List<GameStateEvent> { MakeRepChanged(150, 10, 11.4, "Progression", "x") };
+            var tooFar = new List<GameStateEvent> { MakeRepChanged(151, 10, 11.4, "Progression", "r") };
+            var notResource = new List<GameStateEvent>
+            {
+                new GameStateEvent { ut = 150, eventType = GameStateEventType.TechResearched, key = "t", recordingId = "r" }
+            };
+
+            Assert.True(LedgerOrchestrator.IsConversionRowAwardSeen(leg, null, atMoment, 100, 200, "r"));
+            Assert.False(LedgerOrchestrator.IsConversionRowAwardSeen(leg, null, otherTag, 100, 200, "r"));
+            Assert.False(LedgerOrchestrator.IsConversionRowAwardSeen(leg, null, tooFar, 100, 200, "r"));
+            Assert.False(LedgerOrchestrator.IsConversionRowAwardSeen(leg, null, notResource, 100, 200, "r"));
+            Assert.True(LedgerOrchestrator.IsConversionRowAwardSeen(leg, new List<GameAction> { award }, null, 100, 200, "r"));
+            Assert.False(LedgerOrchestrator.IsConversionRowAwardSeen(leg, new List<GameAction> { otherAward }, null, 100, 200, "r"));
+            Assert.False(LedgerOrchestrator.IsConversionRowAwardSeen(leg, null, null, 100, 200, "r"));
+            Assert.False(LedgerOrchestrator.IsConversionRowAwardSeen(null, null, atMoment, 100, 200, "r"));
         }
 
         // ---------- Sub-threshold reputation legs (REP-WINDOW-RECONCILE-WARNS-ON-SUB-THRESHOLD-MILESTONE) ----------

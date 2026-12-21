@@ -537,12 +537,120 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ComputeTreeEndUT_LatestEnd_ZeroForNoneOrNegative()
+        public void ComputeTreeRecordedEndUT_LatestEnd_ZeroForNoneOrNegative()
         {
-            Assert.Equal(500.0, TreeCommitService.ComputeTreeEndUT(
+            Assert.Equal(500.0, TreeCommitService.ComputeTreeRecordedEndUT(
                 Tree(null, null, Rec("a", endUT: 120), Rec("b", endUT: 500), Rec("c", endUT: 300))));
-            Assert.Equal(0.0, TreeCommitService.ComputeTreeEndUT(Tree(null, null)));
-            Assert.Equal(0.0, TreeCommitService.ComputeTreeEndUT(Tree(null, null, Rec("n", endUT: -40))));
+            Assert.Equal(0.0, TreeCommitService.ComputeTreeRecordedEndUT(Tree(null, null)));
+            Assert.Equal(0.0, TreeCommitService.ComputeTreeRecordedEndUT(Tree(null, null, Rec("n", endUT: -40))));
+            Assert.Equal(0.0, TreeCommitService.ComputeTreeRecordedEndUT(null));
+        }
+
+        // ---------- Milestone end (MILESTONE-WATERMARK-AT-PREDICTED-TAIL-END) ----------
+
+        // A probe left on a solar escape: samples to 500, then a predicted tail to the 50-year cap.
+        private const double HorizonCapUT = 683991193.2;
+
+        private static Recording ProbeWithPredictedEscape(string id, double lastSampleUT)
+        {
+            var r = new Recording
+            {
+                RecordingId = id, TreeId = "tree", VesselName = "V-" + id,
+                ExplicitStartUT = 100, ExplicitEndUT = HorizonCapUT,
+                TerminalStateValue = TerminalState.Orbiting, TerminalPredicted = true
+            };
+            r.Points.Add(new TrajectoryPoint { ut = 100, bodyName = "Jool" });
+            r.Points.Add(new TrajectoryPoint { ut = lastSampleUT, bodyName = "Jool" });
+            r.OrbitSegments.Add(new OrbitSegment
+            {
+                startUT = lastSampleUT, endUT = HorizonCapUT, isPredicted = true,
+                bodyName = "Sun", semiMajorAxis = 7e10
+            });
+            return r;
+        }
+
+        private static GameStateEvent Evt(double ut, string key)
+        {
+            return new GameStateEvent { ut = ut, eventType = GameStateEventType.TechResearched, key = key };
+        }
+
+        [Fact]
+        public void ComputeTreeRecordedEndUT_PredictedTailIsNotRecordedTime()
+        {
+            var tree = Tree("a", "a", Rec("a", endUT: 300), ProbeWithPredictedEscape("p", 500));
+            Assert.Equal(HorizonCapUT, tree.Recordings["p"].EndUT);
+            Assert.Equal(500.0, TreeCommitService.ComputeTreeRecordedEndUT(tree));
+        }
+
+        [Fact]
+        public void Finalize_TreeWithPredictedTail_MilestoneEndsAtTheLastRecordedInstant_LaterEventsSurviveThePrune()
+        {
+            // The bug: the milestone ended at the predicted tail's horizon cap, so every later
+            // event was at or below the watermark and the next prune removed it unmilestoned.
+            GameStateStore.ResetForTesting();
+            try
+            {
+                var e1 = Evt(250, "flight-event");
+                GameStateStore.AddEvent(ref e1);
+                var tree = Tree("a", "a", Rec("a", endUT: 300), ProbeWithPredictedEscape("p", 500));
+
+                TreeCommitService.FinalizeTreeCommit(tree);
+
+                Assert.Single(MilestoneStore.Milestones);
+                Assert.Equal(500.0, MilestoneStore.Milestones[0].EndUT);
+                Assert.Equal(500.0, MilestoneStore.GetLatestCommittedEndUT());
+
+                // An event of the next flight, after the commit.
+                var e2 = Evt(800, "next-flight-event");
+                GameStateStore.AddEvent(ref e2);
+                GameStateStore.PruneProcessedEvents();
+                Assert.Contains(GameStateStore.Events, e => e.key == "next-flight-event");
+                Assert.DoesNotContain(GameStateStore.Events, e => e.key == "flight-event");
+            }
+            finally
+            {
+                GameStateStore.ResetForTesting();
+            }
+        }
+
+        [Fact]
+        public void Finalize_HealsAMilestoneAnEarlierBuildEndedAtAPredictedTail()
+        {
+            // Save 46's shape: milestone of tree 'tree' ended at the horizon cap. The next commit
+            // lowers it to what the tree recorded, so its own milestone window opens again.
+            GameStateStore.ResetForTesting();
+            try
+            {
+                var tree = Tree("a", "a", Rec("a", endUT: 300), ProbeWithPredictedEscape("p", 500));
+                RecordingStore.AddCommittedTreeForTesting(tree);
+                MilestoneStore.AddMilestoneForTesting(new Milestone
+                {
+                    MilestoneId = "badbad00", StartUT = 0, EndUT = HorizonCapUT, RecordingId = "tree",
+                    Committed = true, Events = new List<GameStateEvent> { Evt(200, "old") }
+                });
+                var e = Evt(900, "after-heal");
+                GameStateStore.AddEvent(ref e);
+                var later = new RecordingTree { Id = "tree2", TreeName = "Tree2", RootRecordingId = "b" };
+                var b = Rec("b", endUT: 1000);
+                b.TreeId = "tree2";
+                later.Recordings["b"] = b;
+
+                TreeCommitService.FinalizeTreeCommit(later);
+
+                Assert.Equal(500.0, MilestoneStore.Milestones[0].EndUT);
+                Assert.Equal(2, MilestoneStore.Milestones.Count);
+                Assert.Equal(500.0, MilestoneStore.Milestones[1].StartUT);
+                Assert.Equal(1000.0, MilestoneStore.Milestones[1].EndUT);
+                Assert.Contains(MilestoneStore.Milestones[1].Events, x => x.key == "after-heal");
+                Assert.Contains(logLines, l => l.Contains("[MilestoneStore]")
+                    && l.Contains("Milestone end healed (tree commit): id=badbad00 owner=tree")
+                    && l.Contains("-> 500.0"));
+            }
+            finally
+            {
+                GameStateStore.ResetForTesting();
+            }
         }
     }
 }
+
