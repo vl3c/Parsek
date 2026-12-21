@@ -29,6 +29,12 @@ id = "EVA-15-orbiting-eva-deferred-spawn"
 # `activeVessel = 0` (measured in EX-1), which is then the first pad debris: the SaveGame +
 # LoadGame straight after the rewind boots FLIGHT on a landed vessel at the pad.
 #
+# MEASURED FOCUS (lane review 2026-12-22): the reload after the rewind does NOT boot on a pad
+# debris. Stock deletes all four at the Space Center load ("it was debris cluttering up KSC"),
+# so vessel 0 is the co-orbiting Kerbal X Probe (SPW-4 found the same and patched its host).
+# Read every "pad debris" below that way: this lane HAS CN-3's shape, the two spawns can meet
+# the loaded probe, and reasons (1) and (2) below never applied.
+#
 # WHY THE FOCUS IS A LANDED VESSEL AT THE PAD, NOT THE PROBE IN ORBIT (CN-3's shape): (1) a
 # landed active vessel lifts stock's rails altitude ceiling, so the warp is not clamped to
 # 50x by a 100 km orbit; (2) the two spawns land ~100 km up, far outside the bubble, so they
@@ -123,7 +129,7 @@ id = "EVA-15-orbiting-eva-deferred-spawn"
 #   9 run tools/flight_efficiency.py on the first green flight.
 # =====================================================================================
 tier = "nightly"
-description = "GC5 orbiting EVA spawn (fix 5218c1d): on eva2-lko-crewed (asteroid removed) Valentina steps out of the orbiting Kerbal X and floats beside it, recorded and committed; Rewind-to-Launch, reload into FLIGHT on a pad debris, and a 100x rails warp past the recording's end defers both spawns. Pins that the kerbal's spawn takes the recorded-terminal-orbit route (Orbital path label, the propagated-orbit line) behind the deferred spawn, that she lands within 10 km of the nearest vessel (her capsule or the co-orbiting probe), and that the old endpoint re-seed (EVA label, recorded spawn velocity, FromWorldPosAndRecordedVelocity) never runs for her."
+description = "GC5 orbiting EVA spawn (fix 5218c1d): on eva2-lko-crewed (asteroid removed) Valentina steps out of the orbiting Kerbal X and floats beside it, recorded and committed; Rewind-to-Launch, reload into FLIGHT on the co-orbiting probe, and a 100x rails warp past the recording's end defers both spawns. Pins that the kerbal's spawn takes the recorded-terminal-orbit route (Orbital path label, the propagated-orbit line) behind the deferred spawn, that she lands within 10 km of the nearest vessel (her capsule or the co-orbiting probe), and that the old endpoint re-seed (EVA label, recorded spawn velocity, FromWorldPosAndRecordedVelocity) never runs for her."
 instanceProfile = "stock-minimal"
 tags = ["EVA-15", "GC-5", "eva", "orbital", "spawn", "deferred-spawn", "terminal-orbit",
         "warp", "rewind-to-launch", "eva-branch", "kerbin", "sandbox"]
@@ -207,7 +213,10 @@ count = { min = 3, max = 3 }
 
 # REPORT-ONLY until a reading run (arming is a per-scenario decision). Expected: one
 # committed tree, 3 recordings, the two leaves Orbiting, one EVA branch point, and in the
-# final save the two spawned vessels once each beside the probe and the four pad debris.
+# final save the two spawned vessels once each beside the probe.
+# CORRECTED 2026-12-22 (lane review): stock removes the pad debris at the Space Center load
+# after the rewind ("it was debris cluttering up KSC"), so no archived run ever read the
+# `Kerbal X Debris` this block used to expect (report-only, so no run went red).
 [expectations.recordings.structure]
 gating         = false
 trees          = { min = 1, max = 1 }
@@ -216,7 +225,7 @@ recordings     = { min = 3, max = 3 }
 terminalStates = { Orbiting = { min = 2, max = 2 } }
 branchPoints   = { EVA = { min = 1, max = 1 } }
 spawnedVessels = { min = 2, max = 2 }
-vesselNames    = { "Kerbal X" = 1, "Valentina Kerman" = 1, "Kerbal X Probe" = 1, "Kerbal X Debris" = 4 }
+vesselNames    = { "Kerbal X" = 1, "Valentina Kerman" = 1, "Kerbal X Probe" = 1 }
 
 [expectations.logContracts]
 required = [

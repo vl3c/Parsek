@@ -48,7 +48,7 @@ id = "SPW-10-mun-orbit-end-spawn-placement"
 # 1. (8) operator until measured. (9) flight_efficiency.py after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "LIVE-PROVEN 2026-11-17 (run 2026-11-17_2325, first flight). Mun-orbit end spawn in FLIGHT: on mun-park-kerbalx (asteroid removed) ~300 s of the Kerbal X upper stage's Mun orbit is recorded and committed, Rewound-to-Launch (the strip removes it), reloaded into FLIGHT on a landed pad debris, and a rails warp past the end must create it once at the Mun through the recorded-terminal-orbit path, read back spawned with that pid and on its recorded orbit and phase (LeafVesselPlacement in FLIGHT, bodies=[Mun])."
+description = "LIVE-PROVEN 2026-11-17 (run 2026-11-17_2325, first flight). Mun-orbit end spawn in FLIGHT: on mun-park-kerbalx (asteroid removed) ~300 s of the Kerbal X upper stage's Mun orbit is recorded and committed, Rewound-to-Launch (the strip removes it), reloaded into FLIGHT on the one debris still in orbit, and a rails warp past the end must create it once at the Mun through the recorded-terminal-orbit path, read back spawned with that pid and on its recorded orbit and phase (LeafVesselPlacement in FLIGHT, bodies=[Mun])."
 instanceProfile = "stock-minimal"
 tags = ["SPW-10", "end-spawn", "far-body", "mun", "orbital", "rewind-to-launch",
         "leaf-placement", "ingame-batch", "warp", "sandbox", "flown"]
@@ -111,7 +111,11 @@ allowedAnomalies = []
 count = { min = 1, max = 1 }
 
 # REPORT-ONLY until a reading run: one tree, one Orbiting recording, one spawned vessel,
-# Kerbal X once in the produced save beside its six debris.
+# Kerbal X once in the produced save beside its one orbiting debris.
+# CORRECTED 2026-12-22 (lane review): stock removes the pad debris at the Space Center load
+# after the rewind ("it was debris cluttering up KSC"), so no archived run ever read the
+# six `Kerbal X Debris` this block used to expect (report-only, so no run went red).
+# The one left is the debris in orbit, which is also the vessel the reload focuses.
 [expectations.recordings.structure]
 gating         = false
 trees          = { min = 1, max = 1 }
@@ -119,7 +123,7 @@ committedTrees = { min = 1, max = 1 }
 recordings     = { min = 1, max = 1 }
 terminalStates = { Orbiting = { min = 1, max = 1 } }
 spawnedVessels = { min = 1, max = 1 }
-vesselNames    = { "Kerbal X Debris" = 6 }
+vesselNames    = { "Kerbal X" = 1, "Kerbal X Debris" = 1 }
 
 [expectations.logContracts]
 required = [
