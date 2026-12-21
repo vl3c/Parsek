@@ -3265,6 +3265,38 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "df77e350f78143209bd507497cd4dce2"],
             "schemaGeneration": 4,
         },
+        # PROVENANCE: moho2-landing-stock <- the operator's own "Moho 2 - PL"
+        # (12 recordings, tree c173a6905c994264a42b29064bc70996), a direct Moho
+        # landing (SOI entry to touchdown about 27 min, no parking at Moho),
+        # built by tools/build_stock_landing_copy.py over fresh-sandbox from the
+        # local fixture c1-moho2 (staged read-only, --no-quicksaves). Four
+        # ReStock+ parts mapped to stock: restock-fuel-tank-0625-5 ->
+        # miniFuelTank, restock-reactionwheel-radial-1 -> sasModule,
+        # restock-reactionwheel-1875-1 -> advSasModule, restock-antenna-stack-3
+        # -> HighGainAntenna; one --keep-string `same-recording` (the
+        # spawnSuppressedByRewindReason token). Six continuations reuse the
+        # head's _vessel.craft, so the sidecar floor is the committed count.
+        "moho2-landing-stock": {
+            "trees": 1, "committedTrees": 1, "recordings": 12,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 3, "Landed": 1, "Orbiting": 2},
+            "branchPoints": {"JointBreak": 5},
+            "minAuthoritativeSidecars": 30,
+            "recordingIds": ["073f1920edbb4ebfa0a9da931f7e73ee",
+                             "0b9533ac4b8940269e616f39209a1c92",
+                             "176a39f697354235b5cfb18869655793",
+                             "34f9e78b6b6c4d2793ee3ac738adff24",
+                             "4a79b540f84a48ac80daeb48cc125056",
+                             "75bf30bd245c4f7fbd348db08e33a646",
+                             "b3c89e30dfab4b1793e4cde20398b3c2",
+                             "b3f026e652114baf911bf62bd290cbf4",
+                             "b42390283a814e478caf5e34765d11f4",
+                             "bbdc6f08533a40fe864720396083cfcb",
+                             "f8fbe03c0d094328938e13908dbd3e2d",
+                             "fc85fc82ad6e47d49698e65bdbd7ee9d"],
+            "schemaGeneration": 4,
+        },
         # --- THE HELIOCENTRIC-PARKING DEPARTURE ---------------------------
         # PROVENANCE: duna-park-recorded <- THE SAME OPERATOR SAVE as
         # `duna-one-recorded` above (snapshot
