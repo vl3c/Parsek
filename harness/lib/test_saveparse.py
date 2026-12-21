@@ -1205,16 +1205,20 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         },
         # --- THE DIRECT DUNA LANDING (W1 STEP E2) -----------------------
         # PROVENANCE: duna-direct-landing-recorded <- B17L-duna-direct-landing,
-        # run 2026-12-21_1633, PASS attempt 1 (wall 5370 s, branch
-        # claude/b17l-duna-landing-1797864508 head a0b7589474, automation DLL
-        # sha256 prefix 2cc4d98956f68da4), --keep-parsek --expect-situation
+        # run 2026-12-21_2208, PASS attempt 1 (wall 2601 s, branch
+        # claude/b17l-duna-landing-1797864508 head fd9d5bdec0, automation DLL
+        # sha256 prefix b185502860d98d4d), --keep-parsek --expect-situation
         # LANDED, from the run's own `_save` snapshot. B17's DD1 direct
-        # Kerbin->Duna flight, captured into a ~300 km Duna park held about one
-        # revolution under physics warp, then landed by MechJeb on Duna (lat
-        # 1.578, lon -100.506, 14 parts intact) and committed. Split rule v4 cut
+        # Kerbin->Duna flight, captured into a ~864 km Duna park held 5700 s
+        # under physics warp, deorbited, coasted down to the air on RAILS
+        # (descentAirRailsFloorMeters), then landed by MechJeb on Duna (lat
+        # 0.814, lon -127.158, 14 parts intact) and committed. Split rule v4 cut
         # the vessel line into ascent / circularization / orbit (Kerbin to the
         # Duna park, the park included) / deorbit / reentry / surface, plus the
-        # booster debris (Destroyed). The save also carries the tree a SECOND
+        # booster debris (Destroyed). The rails coast leaves the deorbit row two
+        # frameless OrbitalCheckpoint sections on a Duna conic (9166065.9-
+        # 9169062.2 and 9169064.8-9169311.9), the later piece the landing's
+        # re-aim turn needs. The save also carries the tree a SECOND
         # time as `isActive = True` (the live landed probe kept recording after
         # the commit and FlushAndQuit wrote it, as in duna-ike-recorded);
         # saveparse dedupes it, so `trees` stays 1.
@@ -1225,13 +1229,13 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "terminalStates": {"Landed": 1, "Destroyed": 1},
             "branchPoints": {"JointBreak": 1},
             "minAuthoritativeSidecars": 23,
-            "recordingIds": ["5a7f85a2b8ee4e3d8d0f62ab3e9bfa05",
-                             "7bebc80df4c947aea9a1bb5dca0bd2d6",
-                             "8b04ffab61e14e3e844df55c2b603a40",
-                             "b0756df352de4383bc2bdbac873439ac",
-                             "bc28a01db13c49c6b2909558f57e08a0",
-                             "db8117a3368a4912bed40a03d284d10b",
-                             "ed82b2815cc04d9c872702234c2b7f38"],
+            "recordingIds": ["0c8368939292431e8dbf43db1e011f29",
+                             "2c56b1bc481e49f497172b234ca69bc6",
+                             "3d48ea63d91b4ef484fdb9936a438474",
+                             "492edadb9e1349518390427d6a8aff3b",
+                             "969581eb797845a59f7daca9f32900c4",
+                             "b0fe960c660a485e81984b3f6b243b43",
+                             "e2dc8fe2a5954d3c80293443e14f137e"],
             "schemaGeneration": 4,
         },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: DUNA + IKE IN ONE TREE --
