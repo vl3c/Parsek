@@ -133,6 +133,8 @@ Not released yet.
   when debris the ship dropped is still in orbit. (SCIENCE-AFTER-TAIL-TRIM-LOST)
 - **Career events stay in the save's history after a flight leaves a probe coasting away,**
   instead of being dropped at every later merge. (MILESTONE-WATERMARK-AT-PREDICTED-TAIL-END)
+- **An award earned in the flight you are flying is no longer lost** when another flight is merged
+  first, for example after a rewind. (WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE)
 
 ### Rewind
 
