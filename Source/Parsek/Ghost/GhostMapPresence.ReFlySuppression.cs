@@ -25,6 +25,14 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The active Re-Fly session marker (null when none), for the map surfaces outside this
+        /// type: the polyline walk's ghost-visibility answer exempts the session's own tree from
+        /// the historical gate, as the flight engine does.
+        /// </summary>
+        internal static ReFlySessionMarker ActiveReFlySessionMarker
+            => SessionSuppressionState.ActiveMarker;
+
+        /// <summary>
         /// Bug #587 third facet (2026-04-25 playtest): the in-place continuation
         /// Re-Fly path leaves the *parent* of the active Re-Fly recording outside
         /// the SessionSuppressedSubtree closure (the closure walks child-ward

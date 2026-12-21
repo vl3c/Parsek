@@ -1375,6 +1375,26 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   in-game `TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow` (H23), and the GS-13 / V23M
   re-point, carrier (`previous=-` only) and kept-hidden requirements, SLM-2's kept pause.
 
+### No ghost line for a ghost the player cannot see (todo MAP-FORWARD-LINE-OF-LIVE-VESSEL, 2026-12-21)
+
+- The Driver walk draws nothing for a committed recording whose ghost the flight engine would not
+  show now: one shared decision, `GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording`
+  (pure core `ResolveMapLineGhostHideReason`), composing the engine's predicates in its order:
+  the historical gate (`PlaybackScopeTracker.IsHistoricalNeverReplayed`, read never noted; the
+  active Re-Fly tree is exempt), the external-vessel suppression (`ShouldSkipExternalVesselGhost`)
+  and the predicted tail beside its live vessel (`ShouldHidePredictedTailGhostForScene`). A loop or
+  loop-unit member is never hidden by it. It is resolved once per recording per frame
+  (`BeginMapLineHideFrame` / `ResolveMapLineHide`) and fed into
+  `DecidePolylineWalkInclusion(ghostVisible, ...)`, so a hidden recording draws no traced leg, no
+  owned TracedPath leg, no forward run and no leg-less run entry, in FLIGHT and the Tracking
+  Station; the forward pass also refuses a chain run whose member holding the head is hidden
+  (`FindRunMemberHoldingHead`). Frame line token `ghostHidden=` (appended last, so regexes over the
+  older tokens still match).
+- The walk's suppression set in FLIGHT is the flight scene's own
+  (`GhostMapPresence.ComputeMapSuppressedRecordingIds`, the call the Tracking Station lifecycle
+  caches as `CachedTrackingStationSuppressedIds`), refreshed on a committed-list change and every
+  0.25 s; the Tracking Station keeps reading its cache (`SelectPolylineSuppressedIds`).
+
 ### A docked looped ship disappears on the map too (looped station dock review E3, 2026-12-12)
 
 - Owner ruling Q4 of the looped station dock: the ghost docks with the live station and

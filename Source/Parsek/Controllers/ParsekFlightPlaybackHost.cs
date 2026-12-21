@@ -2875,17 +2875,7 @@ namespace Parsek
 
         // IsActiveTreeRecording stays in ParsekFlight (reads RecordingStore.CommittedTrees)
         internal bool IsActiveTreeRecording(Recording rec)
-        {
-            if (!rec.IsTreeRecording) return false;
-            var trees = RecordingStore.CommittedTrees;
-            for (int i = 0; i < trees.Count; i++)
-            {
-                if (trees[i].Id == rec.TreeId)
-                    return trees[i].ActiveRecordingId != null
-                        && trees[i].ActiveRecordingId == rec.RecordingId;
-            }
-            return false;
-        }
+            => GhostPlaybackLogic.IsCommittedTreeActiveRecording(rec);
 
         internal bool TryGetLoopSchedule(
             Recording rec,

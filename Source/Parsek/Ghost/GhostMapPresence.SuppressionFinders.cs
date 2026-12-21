@@ -147,6 +147,22 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The whole map suppression set at <paramref name="currentUT"/>: the Tracking Station
+        /// finder (a parent whose child started, superseded and rewind-retired recordings) plus
+        /// the recordings the active Re-Fly session suppresses. The Tracking Station lifecycle
+        /// caches it; the flight scene's polyline walk computes its own from the same call.
+        /// </summary>
+        internal static HashSet<string> ComputeMapSuppressedRecordingIds(
+            IReadOnlyList<Recording> committed, double currentUT)
+        {
+            var suppressed = committed != null && committed.Count > 0
+                ? FindTrackingStationSuppressedRecordingIds(committed, currentUT)
+                : new HashSet<string>();
+            AddActiveSessionSuppressedRecordingIds(suppressed, committed);
+            return suppressed;
+        }
+
         private static void AddActiveSessionSuppressedRecordingIds(
             HashSet<string> suppressed, IReadOnlyList<Recording> recordings)
         {
