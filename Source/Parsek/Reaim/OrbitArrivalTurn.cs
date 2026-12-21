@@ -124,6 +124,13 @@ namespace Parsek.Reaim
             public IReadOnlyList<Recording> LoopRiders;
             /// <summary>Parent body name of a body (null for the Sun / unknown).</summary>
             public Func<string, string> ReferenceBodyOf;
+            /// <summary>The transfer member's later pieces of the same vessel line
+            /// (<see cref="IdentifyLaterPieces"/>), given only while the parked-ship re-fly piece
+            /// switch is on; null otherwise, and then nothing below changes.</summary>
+            public IReadOnlyList<Recording> LinePieces;
+            /// <summary>The identification accepted <see cref="LinePieces"/> (the whole line turns
+            /// with the arrival).</summary>
+            public bool LinePiecesAccepted;
         }
 
         /// <summary>
@@ -140,7 +147,10 @@ namespace Parsek.Reaim
         /// holding data on the target or one of its moons after the arrival (only the transfer
         /// member is turned, so anything else there would replay unturned); the same for any
         /// loop rider (a stage or debris dropped at the target replays on its parent's clock,
-        /// unturned, so the window keeps today's look). Pure.
+        /// unturned, so the window keeps today's look). With <see cref="EligibilityInputs.LinePieces"/>
+        /// given (the re-fly piece switch on) the other-member scan skips those pieces: accepted,
+        /// they turn with the arrival; declined, a piece holding data at the target gives
+        /// <see cref="ReasonPieceNotTurnable"/> after the scan of the other members. Pure.
         /// </summary>
         internal static string DecideEligibility(in EligibilityInputs i)
         {
@@ -217,26 +227,40 @@ namespace Parsek.Reaim
                         return ReasonRelativeSection;
                 }
             }
-            if (AnyOtherAtDestination(i.Members, tm, target, arr, i.ReferenceBodyOf))
+            if (AnyOtherAtDestination(i.Members, tm, target, arr, i.ReferenceBodyOf, i.LinePieces))
                 return ReasonMemberAtTarget;
+            if (i.LinePieces != null && !i.LinePiecesAccepted
+                && AnyOtherAtDestination(i.LinePieces, tm, target, arr, i.ReferenceBodyOf))
+                return ReasonPieceNotTurnable;
             if (AnyOtherAtDestination(i.LoopRiders, tm, target, arr, i.ReferenceBodyOf))
                 return ReasonDebrisAtTarget;
             return null;
         }
 
         private static bool AnyOtherAtDestination(IReadOnlyList<Recording> recs, Recording transferMember,
-            string target, double arrivalUT, Func<string, string> referenceBodyOf)
+            string target, double arrivalUT, Func<string, string> referenceBodyOf,
+            IReadOnlyList<Recording> skip = null)
         {
             if (recs == null)
                 return false;
             for (int m = 0; m < recs.Count; m++)
             {
                 Recording other = recs[m];
-                if (other == null || ReferenceEquals(other, transferMember))
+                if (other == null || ReferenceEquals(other, transferMember) || ListHolds(skip, other))
                     continue;
                 if (HoldsDestinationDataAfter(other, target, arrivalUT, referenceBodyOf))
                     return true;
             }
+            return false;
+        }
+
+        private static bool ListHolds(IReadOnlyList<Recording> list, Recording r)
+        {
+            if (list == null)
+                return false;
+            for (int k = 0; k < list.Count; k++)
+                if (ReferenceEquals(list[k], r))
+                    return true;
             return false;
         }
 
