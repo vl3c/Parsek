@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Xunit;
 
@@ -24,6 +25,7 @@ namespace Parsek.Tests
     public class WatchModeTargetLossWiringGateTests
     {
         private const string ControllerPath = "Controllers/WatchModeController.cs";
+        private const string HiddenGhostCameraPath = "Controllers/WatchModeController.HiddenGhostCamera.cs";
         private const string PolicyPath = "Controllers/ParsekPlaybackPolicy.cs";
 
         // ---- (a) destroy-time bridge: the policy actually calls the controller ----
@@ -185,6 +187,84 @@ namespace Parsek.Tests
                 "GhostMapPresence.FindGhostMapVesselByPid(ghostPid)", string.Empty));
         }
 
+        // ---- (d) the camera never sits under a hidden ghost (todo REWATCH-EVA-BLEEP) ----
+        // An inactive parent switches the camera and the game's AudioListener off. Lane MRW-12
+        // proves the behaviour; these cells pin the wiring.
+
+        [Fact]
+        public void BridgeLine_CarriesTheTokensTheLaneReads()
+        {
+            Assert.Equal(
+                "Watch camera waits beside a hidden ghost: context=segment-apply rec=#3 id=abc target='horizonProxy' cameraOn=True",
+                WatchModeController.FormatHiddenGhostBridgeLine("segment-apply", 3, "abc", "horizonProxy", true));
+            Assert.Equal(
+                "Watch camera waits beside a hidden ghost: context=(none) rec=#-1 id=null target='null' cameraOn=False",
+                WatchModeController.FormatHiddenGhostBridgeLine(null, -1, null, null, false));
+        }
+
+        [Fact]
+        public void EveryGhostTarget_GoesThroughTheAimHelper()
+        {
+            // A direct SetTargetTransform may only take an anchor object the watch placed, or null.
+            string[] allowed =
+            {
+                "SetTargetTransform(null)",
+                "SetTargetTransform(watchCycleBridgeAnchor.transform)",
+                "SetTargetTransform(overlapCameraAnchor.transform)",
+            };
+            string dir = Path.Combine(ParsekSourceDir(), "Controllers");
+            string[] files = Directory.GetFiles(dir, "WatchModeController*.cs");
+            Assert.True(files.Length > 5, "watch controller sources not found");
+            int seen = 0;
+            foreach (string file in files)
+            {
+                string code = StripComments(SourceTextCache.ReadAllText(file));
+                for (int at = code.IndexOf("SetTargetTransform(", StringComparison.Ordinal); at >= 0;
+                     at = code.IndexOf("SetTargetTransform(", at + 1, StringComparison.Ordinal))
+                {
+                    seen++;
+                    string call = code.Substring(at, Math.Min(70, code.Length - at));
+                    if (file.EndsWith("HiddenGhostCamera.cs", StringComparison.Ordinal)
+                        && call.StartsWith("SetTargetTransform(target)", StringComparison.Ordinal))
+                        continue;
+                    Assert.True(allowed.Any(a => call.StartsWith(a, StringComparison.Ordinal)),
+                        Path.GetFileName(file) + ": a ghost camera target must go through AimCameraAtGhostTarget: " + call);
+                }
+            }
+            Assert.True(seen >= 5, "no SetTargetTransform calls found: the scan reads nothing");
+        }
+
+        [Fact]
+        public void AimHelper_ReadsTheTargetsStateBeforeItMovesTheCamera()
+        {
+            string body = MethodBody(HiddenGhostCameraPath, "private void AimCameraAtGhostTarget(");
+            int shown = body.IndexOf("target.gameObject.activeInHierarchy", StringComparison.Ordinal);
+            int direct = body.IndexOf("SetTargetTransform(target)", StringComparison.Ordinal);
+            int bridge = body.IndexOf("SetTargetTransform(watchCycleBridgeAnchor.transform)", StringComparison.Ordinal);
+            int destroy = body.IndexOf("DestroyCameraAnchorObject(previous", StringComparison.Ordinal);
+            Assert.True(shown >= 0 && shown < direct && direct < bridge, "a hidden target must take the bridge");
+            Assert.True(bridge < destroy, "the new anchor takes the camera before the old one is destroyed");
+        }
+
+        [Fact]
+        public void TheBridge_IsLeftOnlyForAShownGhost()
+        {
+            string resolve = MethodBody(
+                ControllerPath, "private void ResolveWatchCycleBridgeAnchor(");
+            Assert.Contains("replacementTargetUsable: CanCameraRideGhost(state)", resolve);
+            Assert.Contains("SetDistance(bridgeDistance)", resolve);
+
+            string ride = MethodBody(
+                HiddenGhostCameraPath, "private static bool CanCameraRideGhost(");
+            Assert.Contains("cameraPivot.gameObject.activeInHierarchy", ride);
+
+            string update = MethodBody(
+                ControllerPath, "internal void UpdateWatchCamera(");
+            int resolved = update.IndexOf("ResolveWatchCycleBridgeAnchor(", StringComparison.Ordinal);
+            int kept = update.IndexOf("KeepCameraOnWhileGhostHidden(", StringComparison.Ordinal);
+            Assert.True(resolved >= 0 && resolved < kept, "the hidden-ghost check runs after the bridge is resolved");
+        }
+
         private static string MethodBody(string relPath, string signatureFragment)
         {
             string src = StripComments(ReadParsekSource(relPath));
@@ -216,14 +296,17 @@ namespace Parsek.Tests
             return null;
         }
 
-        private static string ReadParsekSource(string relPath)
+        private static string ParsekSourceDir()
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string path = Path.Combine(
-                root, "Source", "Parsek", relPath.Replace('/', Path.DirectorySeparatorChar));
-            if (!File.Exists(path))
-                path = Path.Combine(root, "Parsek", relPath.Replace('/', Path.DirectorySeparatorChar));
+            string dir = Path.Combine(root, "Source", "Parsek");
+            return Directory.Exists(dir) ? dir : Path.Combine(root, "Parsek");
+        }
+
+        private static string ReadParsekSource(string relPath)
+        {
+            string path = Path.Combine(ParsekSourceDir(), relPath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(path), "Source file not found at " + path);
             return File.ReadAllText(path);
         }
