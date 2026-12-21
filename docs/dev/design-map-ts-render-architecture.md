@@ -1728,7 +1728,11 @@ conic phase, the stock icon's), except a short one between two other sections, a
 `ShortCheckpointBridgeMaxSeconds` (2 s) from the end of the one before to the start of the one
 after, which the flat samples place across (`IsShortCheckpointBridge`, todo
 MAP-ICON-STALE-FLIGHT-MESH-POSE: a 0.66 s on-rails moment dropped the icon to its conic for two
-frames); a Relative stretch only through `bodyFixedFrames` that cover the
+frames; the rule lives in `Trajectory/ShortCheckpointBridge.cs`, and the Director chain
+(`ChainAssembler`, no StockConic segment for such a checkpoint's conic) and the polyline cover
+(`ComputeOrbitalCoverIntervals` with the recording's sections, so the leg spans it) read the same
+rule, so the stock line never shows for it, todo MAP-LINE-SHORT-CHECKPOINT-STOCKCONIC-FLASH); a
+Relative stretch only through `bodyFixedFrames` that cover the
 UT (`ParsekFlight.BodyFixedPrimaryCoversPlaybackUT`), never clamped; otherwise the flat points
 interpolated between the two samples around the UT, never past the first or last sample, with a
 Relative endpoint read through `FlatPointFrameDispatch` or refused; a recording that ended

@@ -1131,6 +1131,40 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void BuildLegs_ShortCheckpointBridge_StaysOneLegAcrossIt()
+        {
+            // todo MAP-LINE-SHORT-CHECKPOINT-STOCKCONIC-FLASH: the recorder goes on rails for
+            // 0.66 s between two Absolute sections (lane V3L, Eve). Its conic is no phase of its
+            // own (ShortCheckpointBridge), so the cover leaves it out and the samples on both
+            // sides stay one leg; before the fix the cover split the leg at it and the stock
+            // line drew the sub-second conic.
+            var rec = new Recording { RecordingId = "rec-short-checkpoint" };
+            AddAbsoluteDunaSection(rec, 70963373.37, 70963381.03, 20);
+            AddOrbitalCheckpointSection(rec, 70963381.40, 70963382.06);
+            AddAbsoluteDunaSection(rec, 70963382.06, 70963391.15, 20);
+            rec.OrbitSegments.Add(CleanDunaSegment(70963381.40, 70963382.06));
+
+            var legs = GhostTrajectoryPolylineRenderer.BuildLegsForRecording(rec, DunaSurface());
+            Assert.Single(legs);
+            Assert.True(legs[0].startUT <= 70963373.4 && legs[0].endUT >= 70963391.1,
+                "leg [" + legs[0].startUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
+                + ", " + legs[0].endUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "]");
+            Assert.Empty(GhostTrajectoryPolylineRenderer.ComputeOrbitalCoverIntervals(
+                rec.OrbitSegments, DunaSurface(), rec.TrackSections));
+
+            // A checkpoint longer than the bridge is a conic phase: the cover keeps it and the
+            // leg splits at it, as before.
+            var longRec = new Recording { RecordingId = "rec-long-checkpoint" };
+            AddAbsoluteDunaSection(longRec, 70963373.37, 70963381.03, 20);
+            AddOrbitalCheckpointSection(longRec, 70963381.40, 70963384.06);
+            AddAbsoluteDunaSection(longRec, 70963384.06, 70963391.15, 20);
+            longRec.OrbitSegments.Add(CleanDunaSegment(70963381.40, 70963384.06));
+            Assert.Equal(2, GhostTrajectoryPolylineRenderer.BuildLegsForRecording(longRec, DunaSurface()).Count);
+            Assert.Single(GhostTrajectoryPolylineRenderer.ComputeOrbitalCoverIntervals(
+                longRec.OrbitSegments, DunaSurface(), longRec.TrackSections));
+        }
+
+        [Fact]
         public void BuildLegs_NoDegenerateSegments_ProviderIsByteIdenticalNoOp()
         {
             // REGRESSION GUARD: a recording with no below-surface segments must

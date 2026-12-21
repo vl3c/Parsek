@@ -44,7 +44,7 @@ Not released yet.
   instead of being turned around it. (COAST-CHECKPOINT-FRAME-ROTATION-RECORDER)
 - **A ghost's map icon now starts its orbit from the right place at the end of a recorded
   stretch** that a gap follows. (STATE-VECTOR-SECTION-END-NO-SECTION)
-- **A far ghost's map icon no longer jumps or flickers under time warp,** and a looped
+- **A far ghost's map icon and line no longer jump or flicker under time warp,** and a looped
   landing's 3D ghost keeps moving after it arrives. (MAP-ICON-STALE-FLIGHT-MESH-POSE)
 - **RealChute chutes open on replays,** each canopy when you deployed, cut or repacked it, with
   the case size, textures and canopy models you picked in the VAB. (REALCHUTE-SUPPORT)

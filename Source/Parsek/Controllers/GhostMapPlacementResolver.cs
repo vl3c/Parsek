@@ -331,36 +331,25 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The longest stretch (recorded seconds, from the end of the section before an orbit
-        /// checkpoint section to the start of the one after it) the flat samples bridge across
-        /// that checkpoint (<see cref="IsShortCheckpointBridge"/>).
+        /// The longest stretch (recorded seconds) the flat samples bridge across a short orbit
+        /// checkpoint (<see cref="IsShortCheckpointBridge"/>); the one value
+        /// <see cref="ShortCheckpointBridge.MaxSeconds"/> the map chain and the polyline cover read too.
         /// </summary>
-        internal const double ShortCheckpointBridgeMaxSeconds = 2.0;
+        internal const double ShortCheckpointBridgeMaxSeconds = ShortCheckpointBridge.MaxSeconds;
 
         /// <summary>
         /// PURE: is the orbit checkpoint section at <paramref name="sectionIdx"/> a short hand-off
-        /// the flat samples place across, rather than a conic phase? True when it sits between two
-        /// sections that are not orbit checkpoints and the stretch from the end of the one before
-        /// to the start of the one after is at most <see cref="ShortCheckpointBridgeMaxSeconds"/>.
-        /// The recorder writes such a stretch when the vessel goes on rails for a moment (0.66 s
-        /// at Eve in V3L, between two Absolute sections); refusing it dropped the icon to its
-        /// conic for a frame or two at high warp (todo MAP-ICON-STALE-FLIGHT-MESH-POSE). The
-        /// samples on both sides then answer, as they already do in the gaps around the section,
-        /// so the pose stays continuous with its neighbours (and their loop turn-back). A longer
-        /// checkpoint is still refused: it is a conic phase.
+        /// the flat samples place across, rather than a conic phase
+        /// (<see cref="ShortCheckpointBridge.IsShortCheckpointBridge"/>, the one rule)? The recorder
+        /// writes such a stretch when the vessel goes on rails for a moment (0.66 s at Eve in V3L,
+        /// between two Absolute sections); refusing it dropped the icon to its conic for a frame or
+        /// two at high warp (todo MAP-ICON-STALE-FLIGHT-MESH-POSE). The samples on both sides then
+        /// answer, as they already do in the gaps around the section, so the pose stays continuous
+        /// with its neighbours (and their loop turn-back). A longer checkpoint is still refused: it
+        /// is a conic phase.
         /// </summary>
         internal static bool IsShortCheckpointBridge(List<TrackSection> sections, int sectionIdx)
-        {
-            if (sections == null || sectionIdx <= 0 || sectionIdx >= sections.Count - 1)
-                return false;
-            TrackSection before = sections[sectionIdx - 1];
-            TrackSection after = sections[sectionIdx + 1];
-            if (before.referenceFrame == ReferenceFrame.OrbitalCheckpoint
-                || after.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
-                return false;
-            double span = after.startUT - before.endUT;
-            return !double.IsNaN(span) && span >= 0.0 && span <= ShortCheckpointBridgeMaxSeconds;
-        }
+            => ShortCheckpointBridge.IsShortCheckpointBridge(sections, sectionIdx);
 
         /// <summary>
         /// True with the last flat sample's UT when <paramref name="ut"/> lies after the last
