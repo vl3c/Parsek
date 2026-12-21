@@ -1720,7 +1720,6 @@ namespace Parsek.Display
             private IReadOnlyList<Recording> mapLineHideCommitted;
             private GhostPlaybackLogic.LoopUnitSet mapLineHideLoopUnits;
             private double mapLineHideUT;
-            private ReFlySessionMarker mapLineHideMarker;
             private readonly Dictionary<string, MapLineGhostHideReason> mapLineHideLogged =
                 new Dictionary<string, MapLineGhostHideReason>(StringComparer.Ordinal);
             // The first walk frame of a scene collects its answers into one summary line instead of
@@ -3566,7 +3565,6 @@ namespace Parsek.Display
                 mapLineHideCommitted = committed;
                 mapLineHideLoopUnits = loopUnits;
                 mapLineHideUT = currentUT;
-                mapLineHideMarker = GhostMapPresence.ActiveReFlySessionMarker;
             }
 
             /// <summary>
@@ -3599,9 +3597,8 @@ namespace Parsek.Display
                 if (mapLineHideResolved[index])
                     return mapLineHideByIndex[index];
                 MapLineGhostHideReason reason =
-                    GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording(
-                        rec, index, mapLineHideCommitted, mapLineHideLoopUnits, mapLineHideUT,
-                        mapLineHideMarker, GhostPlaybackLogic.RealVesselExistsForRecording);
+                    GhostMapPresence.ResolveMapLineGhostHideReasonNow(
+                        rec, index, mapLineHideCommitted, mapLineHideLoopUnits, mapLineHideUT);
                 mapLineHideByIndex[index] = reason;
                 mapLineHideResolved[index] = true;
                 LogMapLineHideChange(rec, reason);

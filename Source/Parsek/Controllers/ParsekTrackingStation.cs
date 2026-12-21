@@ -943,11 +943,8 @@ namespace Parsek
                             out decPolylineOwning, out decIconSuppressed);
                 }
 
-                MapLineGhostHideReason ghostHide = rec == null
-                    ? MapLineGhostHideReason.None
-                    : GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording(
-                        rec, i, committed, loopUnits, currentUT, SessionSuppressionState.ActiveMarker,
-                        GhostPlaybackLogic.RealVesselExistsForRecording);
+                MapLineGhostHideReason ghostHide = GhostMapPresence.ResolveMapLineGhostHideReasonNow(
+                    rec, i, committed, loopUnits, currentUT);
                 AtmosphericMarkerSkipReason skipReason =
                     ClassifyAtmosphericMarkerSkip(rec, i, effUT, suppressed, ghostHide);
                 if (skipReason != AtmosphericMarkerSkipReason.None)

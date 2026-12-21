@@ -79,7 +79,7 @@ namespace Parsek.Tests
             Assert.Contains("FindRunMemberHoldingHead(chainRunMemberScratch, headUT, isMapLineShown)", src);
             // FLIGHT reads the engine's own skips, never the Tracking Station's parent hide.
             Assert.Contains("flightSuppressedIds = ComputeFlightPolylineSuppressedIds(RecordingStore.CommittedRecordings);", src);
-            Assert.Contains("GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording(", src);
+            Assert.Contains("GhostMapPresence.ResolveMapLineGhostHideReasonNow(", src);
             Assert.Contains("scene == GameScenes.FLIGHT ? RefreshFlightSuppressedIds() : null", src);
         }
 

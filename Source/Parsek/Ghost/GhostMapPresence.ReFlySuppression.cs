@@ -25,12 +25,21 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The active Re-Fly session marker (null when none), for the map surfaces outside this
-        /// type: the polyline walk's ghost-visibility answer exempts the session's own tree from
-        /// the historical gate, as the flight engine does.
+        /// The map's ghost-visibility answer for one committed recording now (todo
+        /// MAP-FORWARD-LINE-OF-LIVE-VESSEL): <see cref="GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording"/>
+        /// over the active Re-Fly session marker (its own tree is exempt from the historical gate,
+        /// as in the flight engine) and the live vessel lookup. The polyline walk and the Tracking
+        /// Station marker both read it, so line and marker agree.
         /// </summary>
-        internal static ReFlySessionMarker ActiveReFlySessionMarker
-            => SessionSuppressionState.ActiveMarker;
+        internal static MapLineGhostHideReason ResolveMapLineGhostHideReasonNow(
+            Recording rec, int index, IReadOnlyList<Recording> committed,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, double currentUT)
+        {
+            if (rec == null) return MapLineGhostHideReason.None;
+            return GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording(
+                rec, index, committed, loopUnits, currentUT, SessionSuppressionState.ActiveMarker,
+                GhostPlaybackLogic.RealVesselExistsForRecording);
+        }
 
         /// <summary>
         /// Bug #587 third facet (2026-04-25 playtest): the in-place continuation

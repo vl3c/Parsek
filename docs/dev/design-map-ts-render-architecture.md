@@ -1401,8 +1401,9 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   every 0.25 s. It never holds the Tracking Station's hide of a parent whose child started: in
   flight the parent's ghost replays past its children (a kerbal left on the surface by an EVA).
   The Tracking Station keeps reading its own cache (`SelectPolylineSuppressedIds`).
-- The Tracking Station's non-proto marker reads the same answer
-  (`ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(..., ghostHide)`, reason `GhostNotVisible`,
+- The walk and the Tracking Station's non-proto marker read the answer through one call,
+  `GhostMapPresence.ResolveMapLineGhostHideReasonNow` (the active Re-Fly marker and the live vessel
+  lookup), so line and marker agree (`ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(..., ghostHide)`, reason `GhostNotVisible`,
   summary token `ghostNotVisible=`), after the proto gate, so a ghost the player cannot see draws
   neither line nor marker, and a ghost map vessel keeps `ShouldDrawNonProtoMarkerForGhost` as its
   decision (still a superset of its line hide).
