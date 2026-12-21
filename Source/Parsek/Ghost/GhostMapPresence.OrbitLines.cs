@@ -90,6 +90,49 @@ namespace Parsek
             return recorded; // no heliocentric leg / window miss / pre-first-window -> faithful (windowIndex = -1)
         }
 
+        /// <summary>
+        /// The re-aimed segment list of committed member <paramref name="committedIndex"/> when its
+        /// window this frame is a LANDING-TURNED one (the target conics turned by psi and the clock
+        /// held psi / 360 of a target day: <c>ReaimPlaybackResolver.LandingTurnSectionsBody</c>), with
+        /// the target body in <paramref name="targetBody"/>; null (and a null body) for every other
+        /// member and window. The polyline's conic anchor brackets a target-body leg with this list,
+        /// so the leg meets the turned conics the map draws instead of the recorded ones (todo
+        /// MAP-REAIM-LANDING-LEG-UNTURNED). The window is the one the map draws
+        /// (<see cref="ResolveEffectiveMapOrbitSegments(int, string, List{OrbitSegment}, double, GhostPlaybackLogic.LoopUnitSet, out long)"/>'s
+        /// resolver read) and its decision is the cached entry every reader shares.
+        /// </summary>
+        internal static List<OrbitSegment> ResolveLandingTurnedMapOrbitSegments(
+            int committedIndex, string recordingId, List<OrbitSegment> recorded,
+            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out string targetBody)
+        {
+            targetBody = null;
+            if (string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null)
+                return null;
+            if (!loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
+                || !unit.IsReaim || !unit.ReaimPlan.HasValue || !unit.ReaimSchedule.HasValue)
+                return null;
+            Parsek.Reaim.ReaimMissionPlan plan = unit.ReaimPlan.Value;
+            if (!Parsek.Reaim.ReaimPlaybackResolver.ShouldSolveLandingTurn(plan))
+                return null;
+            Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
+            Parsek.Reaim.ReaimPlaybackResolver resolver = Parsek.Reaim.ReaimPlaybackResolver.Shared;
+            if (!resolver.TryResolveWindowSegments(
+                    key, recorded, plan, unit.ReaimSchedule.Value,
+                    unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
+                    liveCurrentUT, out List<OrbitSegment> reaimed, out long window)
+                || reaimed == null
+                || !resolver.TryGetWindowDecision(
+                    key, recorded, plan, unit.ReaimSchedule.Value, window,
+                    out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision))
+                return null;
+            string body = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBody(
+                plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
+            if (body == null)
+                return null;
+            targetBody = body;
+            return reaimed;
+        }
+
         // Re-aim covering-segment substitution for the FLIGHT create paths: when a Segment-source map
         // ghost is about to be created for a re-aim owner, swap the recorded covering segment for the
         // re-aimed one (transfer elements aimed at the target's CURRENT position, trimmed to the

@@ -363,15 +363,15 @@ namespace Parsek.Tests
 
             string anchoring = ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.Anchoring.cs");
             string anchor = MethodBody(anchoring, "private static bool TryAnchorLegToConicSeam(");
-            Assert.Contains("TryConicWorldAtUT(AnchorSeamSegment(rec, beforeIdx, body, turnBack, \"anchor-seam\"),", anchor);
-            Assert.Contains("TryConicWorldAtUT(AnchorSeamSegment(rec, afterIdx, body, turnBack, \"anchor-seam\"),", anchor);
-            Assert.Contains("TryAnchorLegToConicSeam(rec, leg, body, scaledXform, turnBack);",
+            Assert.Contains("TryConicWorldAtUT(AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, \"anchor-seam\"),", anchor);
+            Assert.Contains("TryConicWorldAtUT(AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, \"anchor-seam\"),", anchor);
+            Assert.Contains("TryAnchorLegToConicSeam(rec, leg, body, scaledXform, turnBack, anchorSegments);",
                 ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.LegDraw.cs"));
             string headPublish = ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.HeadPublish.cs");
             string head = MethodBody(headPublish, "private static bool TryComputeAnchoredHead(");
-            Assert.Contains("TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, beforeIdx, body, turnBack, \"head-publish\"),", head);
-            Assert.Contains("TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, afterIdx, body, turnBack, \"head-publish\"),", head);
-            Assert.Contains("out Vector3d anchored, turnBack))", headPublish);
+            Assert.Contains("TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, \"head-publish\"),", head);
+            Assert.Contains("TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, \"head-publish\"),", head);
+            Assert.Contains("out Vector3d anchored, turnBack, anchorSegments))", headPublish);
 
             // The plain marker (option A) reads the same turn.
             string resolver = ReadSource("Source", "Parsek", "Controllers", "GhostMapPlacementResolver.cs");

@@ -63,9 +63,27 @@ namespace Parsek.Display
         /// keep agreeing on every leg.
         /// </summary>
         private static OrbitSegment AnchorSeamSegment(
-            Recording rec, int segmentIndex, CelestialBody body, LoopTurnBack turnBack, string site)
+            Recording rec, List<OrbitSegment> segs, int segmentIndex, CelestialBody body, LoopTurnBack turnBack,
+            string site)
             => GhostPlaybackLogic.TurnMapTailSegment(
-                rec, rec.OrbitSegments[segmentIndex], turnBack.ReplayOffsetSeconds, body, site, turnBack);
+                rec, segs[segmentIndex], turnBack.ReplayOffsetSeconds, body, site, turnBack);
+
+        /// <summary>
+        /// PURE: the segment list a leg's conic anchor brackets with (todo
+        /// MAP-REAIM-LANDING-LEG-UNTURNED). On a landing-turned re-aim window
+        /// (<paramref name="landingTurned"/> non-null, from
+        /// <see cref="GhostMapPresence.ResolveLandingTurnedMapOrbitSegments"/>) a leg on the target
+        /// body <paramref name="landingTurnBody"/> brackets with the window's turned list, the conics
+        /// the map draws there; the turn moves only the node, never a segment's span, so the bracket
+        /// finds the same neighbours. Null (the recording's own segments) for every other leg and
+        /// window, so their anchor is byte-identical.
+        /// </summary>
+        internal static List<OrbitSegment> SelectLegAnchorSegments(
+            List<OrbitSegment> landingTurned, string landingTurnBody, string legBodyName)
+            => landingTurned != null && !string.IsNullOrEmpty(landingTurnBody)
+               && string.Equals(legBodyName, landingTurnBody, StringComparison.Ordinal)
+                ? landingTurned
+                : null;
 
         /// <summary>Finite-component guard for a Vector3d (KSP's Vector3d has no instance IsFinite).</summary>
         private static bool IsFiniteVec(Vector3d v)
@@ -409,9 +427,9 @@ namespace Parsek.Display
         /// continuous, as at the s15 "Duna One" re-aim landing). Rate-limited per rec; render-neutral.
         /// </summary>
         private static void EmitOneSidedBracketDiagnostic(
-            Recording rec, LegPolyline leg, CelestialBody body, int beforeIdx, int afterIdx)
+            Recording rec, List<OrbitSegment> segs, LegPolyline leg, CelestialBody body, int beforeIdx, int afterIdx)
         {
-            if (rec == null || body == null || leg.PointCount < 1) return;
+            if (rec == null || segs == null || body == null || leg.PointCount < 1) return;
             // The conic build (new Orbit + getPositionAtUT via TryConicWorldAtUT) +
             // GetWorldSurfacePosition + atan2 + format run ONLY when the 2s rate-limit actually emits, not
             // every frame this one-sided leg draws. The key is cached per recording and the inputs travel
@@ -419,7 +437,7 @@ namespace Parsek.Display
             ParsekLog.VerboseRateLimitedComposed(Tag, OneSidedLogKeys.Get(rec.RecordingId),
                 new OneSidedBracketLog
                 {
-                    Rec = rec, Leg = leg, Body = body, BeforeIdx = beforeIdx, AfterIdx = afterIdx,
+                    Rec = rec, Segs = segs, Leg = leg, Body = body, BeforeIdx = beforeIdx, AfterIdx = afterIdx,
                 },
                 OneSidedBracketFormatter,
                 2.0);
@@ -428,6 +446,7 @@ namespace Parsek.Display
         private struct OneSidedBracketLog
         {
             public Recording Rec;
+            public List<OrbitSegment> Segs;
             public LegPolyline Leg;
             public CelestialBody Body;
             public int BeforeIdx, AfterIdx;
@@ -443,6 +462,7 @@ namespace Parsek.Display
         private static string FormatOneSidedBracketLine(OneSidedBracketLog state)
         {
             Recording rec = state.Rec;
+            List<OrbitSegment> segs = state.Segs;
             LegPolyline leg = state.Leg;
             CelestialBody body = state.Body;
             int beforeIdx = state.BeforeIdx;
@@ -450,7 +470,7 @@ namespace Parsek.Display
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             string seamInfo = "before=none(ascent)";
             if (beforeIdx >= 0
-                && TryConicWorldAtUT(rec.OrbitSegments[beforeIdx], body, leg.startUT, out Vector3d cBefore))
+                && TryConicWorldAtUT(segs[beforeIdx], body, leg.startUT, out Vector3d cBefore))
             {
                 // Evaluate the body-fixed deorbit point on the SAME UT/rotation basis as the conic
                 // (leg.startUT), NOT the live body rotation. A raw GetWorldSurfacePosition uses the
@@ -467,7 +487,7 @@ namespace Parsek.Display
                 Vector3d relC = cBefore - body.position;
                 double lonBf = System.Math.Atan2(relBf.z, relBf.x) * (180.0 / System.Math.PI);
                 double lonSeam = System.Math.Atan2(relC.z, relC.x) * (180.0 / System.Math.PI);
-                var s = rec.OrbitSegments[beforeIdx];
+                var s = segs[beforeIdx];
                 seamInfo = string.Format(ic,
                     "before=seg{0}(ecc={1:F3} sma={2:F0}) seamGap={3:F0}km@startUT lonBodyFixed={4:F1} lonOrbitSeam={5:F1}",
                     beforeIdx, s.eccentricity, s.semiMajorAxis, seamGapKm, lonBf, lonSeam);
@@ -509,13 +529,18 @@ namespace Parsek.Display
         /// </summary>
         private static bool TryAnchorLegToConicSeam(
             Recording rec, LegPolyline leg, CelestialBody body, Transform scaledXform,
-            LoopTurnBack turnBack = default(LoopTurnBack))
+            LoopTurnBack turnBack = default(LoopTurnBack),
+            List<OrbitSegment> anchorSegments = null)
         {
             int m = leg.PointCount;
             if (rec == null || body == null || m < 2 || leg.scratchScaledSpace == null) return false;
 
+            // The bracket, the seam conics and the diagnostics all index ONE list: the window's
+            // turned list for a target-body leg of a landing-turned window
+            // (SelectLegAnchorSegments), the recording's own segments otherwise.
+            List<OrbitSegment> segs = anchorSegments ?? rec.OrbitSegments;
             FindBracketingOrbitSegments(
-                rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT,
+                segs, leg.bodyName, leg.startUT, leg.endUT,
                 out int beforeIdx, out int afterIdx);
             if (beforeIdx < 0 || afterIdx < 0)
             {
@@ -525,13 +550,13 @@ namespace Parsek.Display
                 // body-relative longitudes between the leg's body-fixed start and the preceding orbit's
                 // seam, BOTH on the leg.startUT rotation basis (so the value reads the real orbit-to-descent
                 // continuity, ~0 km when geometrically continuous, NOT live-rotation drift). Render-neutral.
-                EmitOneSidedBracketDiagnostic(rec, leg, body, beforeIdx, afterIdx);
+                EmitOneSidedBracketDiagnostic(rec, segs, leg, body, beforeIdx, afterIdx);
                 return false;
             }
 
-            if (!TryConicWorldAtUT(AnchorSeamSegment(rec, beforeIdx, body, turnBack, "anchor-seam"),
+            if (!TryConicWorldAtUT(AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, "anchor-seam"),
                     body, leg.startUT, out Vector3d cBeforeWorld)
-                || !TryConicWorldAtUT(AnchorSeamSegment(rec, afterIdx, body, turnBack, "anchor-seam"),
+                || !TryConicWorldAtUT(AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, "anchor-seam"),
                     body, leg.endUT, out Vector3d cAfterWorld))
                 return false;
 
@@ -565,8 +590,8 @@ namespace Parsek.Display
             float legRadiusKm = relStart.magnitude * sf / 1000f;
             float relResid = legRadiusKm > 1f
                 ? Mathf.Max(predResidStartKm, predResidEndKm) / legRadiusKm : 0f;
-            var segB = rec.OrbitSegments[beforeIdx];
-            var segA = rec.OrbitSegments[afterIdx];
+            var segB = segs[beforeIdx];
+            var segA = segs[afterIdx];
             if (IsSeamResidualTooLarge(predResidStartKm, predResidEndKm, legRadiusKm))
             {
                 ParsekLog.VerboseRateLimited(Tag, "polyline.anchor." + rec.RecordingId,

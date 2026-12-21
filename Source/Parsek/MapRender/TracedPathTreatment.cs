@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using Parsek.Display;
 using UnityEngine;
@@ -65,14 +66,16 @@ namespace Parsek.MapRender
             int targetLayer, int drawFrame, string recordingId, int legIndex, uint pid,
             double clipFromUT = double.NaN, double clipToUT = double.NaN,
             double turnBackSeconds = 0.0,
-            LoopTurnBack turnBack = default(LoopTurnBack))
+            LoopTurnBack turnBack = default(LoopTurnBack),
+            List<OrbitSegment> anchorSegments = null)
         {
-            // The leg clip (design-map-lines-by-section.md 3.2) is the Driver's, passed through
-            // unchanged, so an owned leg draws the same partial range as a Driver-direct one.
+            // The leg clip (design-map-lines-by-section.md 3.2) and the conic anchor's segment list
+            // are the Driver's, passed through unchanged, so an owned leg draws the same partial
+            // range, anchored the same way, as a Driver-direct one.
             bool drawn = GhostTrajectoryPolylineRenderer.TryDrawLeg(
                 ref leg, rec, body, targetLayer, drawFrame, recordingId, legIndex,
                 clipFromUT: clipFromUT, clipToUT: clipToUT, turnBackSeconds: turnBackSeconds,
-                turnBack: turnBack);
+                turnBack: turnBack, anchorSegments: anchorSegments);
 
             // §13 traced-drive line (design §13): the treatment owns this leg this frame. Rate-limited
             // per pid so a steady non-orbital phase does not spam. Reuses the recorded leg span as the
