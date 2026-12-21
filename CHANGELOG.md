@@ -66,6 +66,10 @@ Not released yet.
   (30 s before a touchdown or dock); only your own warp keys or clicks stop it. (REWATCH-JUMP-WARP)
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
+- **A rewatch no longer shows KSP's messages about science sent, contracts or world firsts,** also
+  not in the mailbox; that progress is undone when you leave. (REWATCH-SCIENCE-NOTICES)
+- **With Parallax, no more freeze near the ground when a watched ship returns to a planet,** as at
+  Kerbin's parachutes after a trip to Duna. (REWATCH-RETURN-TERRAIN-REBUILD)
 - **No short hitch in flight when the clock passes the deadline of a contract done long ago,**
   as at a rewatch's reentry; a rewatch's career updates cost less. (REWATCH-ATMO-ENTRY-RECALC)
 - **Science parts a kerbal placed now stand on the ground when they turn real** in a rewatch,
