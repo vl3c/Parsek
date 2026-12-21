@@ -89,6 +89,8 @@ Not released yet.
   you land that way leaves the Re-Fly list. (SWITCH-LINK-LOST-AT-COMMIT)
 - **Games saved by 1.0.5** get back a ship's link to the flight that flew it on where no kerbal
   is aboard. The save is backed up first, off the Load list. (SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES)
+- **Flying an Unfinished Flight again with Switch-To or Fly keeps it and its Re-Fly point** until
+  it is recovered or lands (a stashed one stays). (UNFINISHED-SLOT-CLOSED-BY-LATER-SWITCH-COMMIT)
 - **A quickload no longer drops a staging step from the Mission Log** when the staged parts were too
   small to be recorded. (QUICKLOAD-TRIM-DROPS-CHILDLESS-BRANCH-POINT)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running

@@ -531,6 +531,7 @@ namespace Parsek
 
             int promoted = 0;
             int tipsPromoted = 0;
+            int deferredToCarry = 0;
             List<GameAction> pendingRows = null;
             bool pendingRowsBuilt = false;
             foreach (var rec in tree.Recordings.Values)
@@ -556,6 +557,14 @@ namespace Parsek
                     continue;
 
                 var slot = rp.ChildSlots[slotListIndex];
+                // A slot committed before this commit keeps the open / closed state that
+                // commit gave it; only a new continuation tip is at stake now, and the
+                // carry pass below decides it from the slot's previous tip.
+                if (!IsFirstCommitForPromotion(slot.OriginChildRecordingId, committedSnapshot, supersedeForkIds))
+                {
+                    deferredToCarry++;
+                    continue;
+                }
                 if (!pendingRowsBuilt)
                 {
                     pendingRows = BuildPendingCommitRowsForPromotion(tree);
@@ -627,7 +636,16 @@ namespace Parsek
                 }
             }
 
-            if (promoted > 0 || tipsPromoted > 0)
+            if (deferredToCarry > 0)
+                ParsekLog.Verbose("UnfinishedFlights",
+                    $"CommitTree: {deferredToCarry.ToString(CultureInfo.InvariantCulture)} recording(s) " +
+                    $"of slots committed before left to the continuation-tip carry tree={tree.Id ?? "<no-id>"}");
+
+            int carried = CarryCommittedSlotsToNewContinuationTips(
+                tree, committedSnapshot, supersedeForkIds, supersedes,
+                ref pendingRows, ref pendingRowsBuilt);
+
+            if (promoted > 0 || tipsPromoted > 0 || carried > 0)
                 RecordingStore.BumpStateVersion();
         }
 
