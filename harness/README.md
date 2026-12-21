@@ -441,6 +441,11 @@ that.
    `python tools/flight_efficiency.py --scenario <id>` on the first green flight and
    act on any 1x idle or capped-coast waste it reports, or record in the spec header
    why it stays.
+10. **Open the canopy low.** A chute descent runs at 1x, and a settled canopy sinks at
+    about 6.7 m/s, so every 100 m of trigger altitude costs 15 s. Size
+    `chuteFullDeployAltMeters` as the measured brake plus about 300 m, not as a round
+    number: the pad-hop craft brakes within 935 m, so its lanes trigger at 1,400 m
+    (`missions/lib/test_pad_hop_canopy.py` holds the band).
 
 ### Harness overhead (seam polling and the verifier build)
 
@@ -528,7 +533,12 @@ every decision closed, which is the pre-policy 1x behaviour.
   rulings 2026-10-14 and 2026-11-06, each lane kept only after a check flight
   inside its gates): `circularizeNodeWaitWarp` holds the CIRCULARIZE park
   round-out (B19, B20, B21, B22) and `transferNodeWaitWarp` holds the
-  TRANSFER-BURN hand-off (B24, B29, B30). Both decline, rails only, when the
+  TRANSFER-BURN hand-off (B24, B29, B30, B37, and since 2026-12-21 B43, B46, B48,
+  RF-21 and B47's third leg). Arm it only on a lane whose burn idles: `python
+  tools/flight_efficiency.py --scenario <id>` prints about 600 s of
+  `waiting-for-node` for it. On a craft that settles in 5 to 20 s the hold costs
+  its own 120 s lead, and the key covers the escape and the transfer burn of a
+  visit alike. Both decline, rails only, when the
   executor is not observed idle, the phase's warp budget is spent or the orbit
   is below the body's rails limit. Nor is the
   ascent's circularization node: MechJeb's ascent engages the executor

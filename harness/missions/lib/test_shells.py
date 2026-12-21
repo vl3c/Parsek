@@ -104,7 +104,7 @@ class ResultSink:
 B1_PARAMS = {
     "throttle": 1.0,
     "apoapsisWindowMeters": {"min": 6000, "max": 30000},
-    "chuteArmMaxRateMps": 30, "chuteFullDeployAltMeters": 2500,
+    "chuteArmMaxRateMps": 30, "chuteFullDeployAltMeters": 1400,
     "landedSituations": ["LANDED", "SPLASHED"],
     "ascentTimeoutSeconds": 90,
     "coastTimeoutSeconds": 180,
