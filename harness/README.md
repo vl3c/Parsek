@@ -608,6 +608,14 @@ every decision closed, which is the pre-policy 1x behaviour.
   prints one `gate rvWarp` line. BDOCK-2 inherits it (its machine delegates to
   `bdock_decide`).
 
+- **Docking approaches (faster, never warped).** Warp cannot run while MechJeb's
+  docking autopilot flies, so its speed limit is the lever. `dockFarSpeedMetersPerSec`
+  (1 m/s on BDOCK-1, BDOCK-2, CI-9, VN-4 and VN-10) flies the approach faster while the
+  target port is beyond `dockFarDistanceMeters` (30), then drops once to
+  `dockSpeedMetersPerSec`, so the last 30 m and the contact are unchanged. It costs
+  monopropellant: leave it off a lane that has aborted a dock with empty tanks (AST-3,
+  LSD-5) until its craft carries more.
+
 Not warped by design: B4's retrograde slew (an attitude slew, outside the
 ruling's coasts and node waits; rails freezes rotation). Turn it faster instead:
 kRPC's AutoPilot caps the turn rate at the available angular acceleration times

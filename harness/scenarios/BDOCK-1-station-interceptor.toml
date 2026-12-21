@@ -170,6 +170,9 @@ matchSpeedMetersPerSec      = 1.0
 # bounds the phase instead of silently eating the wall.
 matchTimeoutSeconds         = 600
 dockSpeedMetersPerSec       = 0.5
+# 1 m/s beyond 30 m from the port, 0.5 m/s from there to the contact as before: the
+# archived approaches spend 150 to 270 s of the dock cruising in from beyond 30 m.
+dockFarSpeedMetersPerSec    = 1.0
 # Two small fixed transfers, opposite directions + resources (NIT 16): LiquidFuel
 # transport->station (delivery), MonoPropellant station->transport (pickup).
 # THE STATION STARTS 120 LF SHORT (BDOCK-FIXTURE-TRANSFER-INVERTED, owner question

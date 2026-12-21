@@ -6864,6 +6864,66 @@ class BDockDockTests(unittest.TestCase):
         self.assertFalse(state.dock_enable_pending)
         return state
 
+    # ---- the far-leg speed (dockFarSpeedMetersPerSec) ----
+
+    def _far_dock(self, distance):
+        state, _ = _bdock_walk_to(mlib.BDOCK_DOCK)
+        state = replace(state, params=replace(state.params, dock_far_speed=1.0))
+        return mlib.bdock_decide(state, snap(ut=502.0, target_distance=distance))
+
+    def test_far_leg_enables_fast_then_drops_once_for_good(self):
+        state, actions = self._far_dock(90.0)
+        self.assertEqual([Action(mlib.ACTION_MJ_ENABLE_DOCKING, value=1.0)], actions)
+        drop = Action(mlib.ACTION_MJ_SET_DOCKING_SPEED, value=0.5)
+        seen = []
+        for i, d in enumerate((60.0, 30.1, 30.0, 20.0, 35.0, 5.0)):
+            state, actions = mlib.bdock_decide(state, snap(
+                ut=503.0 + i, target_distance=d, mj_docking_enabled=True,
+                docking_state="Ready"))
+            seen.append(actions)
+        self.assertEqual([[], [], [drop], [], [], []], seen)
+
+    def test_far_leg_drops_on_an_unread_distance(self):
+        state, _ = self._far_dock(90.0)
+        _state, actions = mlib.bdock_decide(state, snap(
+            ut=503.0, target_distance=float("nan"), mj_docking_enabled=True,
+            docking_state="Ready"))
+        self.assertEqual([Action(mlib.ACTION_MJ_SET_DOCKING_SPEED, value=0.5)], actions)
+
+    def test_far_leg_starting_near_or_blind_uses_the_contact_speed(self):
+        for d in (30.0, 12.0, float("nan")):
+            _state, actions = self._far_dock(d)
+            self.assertEqual([Action(mlib.ACTION_MJ_ENABLE_DOCKING, value=0.5)],
+                             actions, d)
+
+    def test_without_the_far_key_the_speed_never_changes(self):
+        state = self._at_dock()
+        for i, d in enumerate((60.0, 29.0, 5.0)):
+            state, actions = mlib.bdock_decide(state, snap(
+                ut=503.0 + i, target_distance=d, mj_docking_enabled=True,
+                docking_state="Ready"))
+            self.assertEqual([], actions)
+
+    def test_the_lanes_that_arm_the_far_leg_keep_the_contact_speed(self):
+        # Not armed: AST-3, LSD-5, RDK-0 (each has run its dock out of monopropellant
+        # or budget), nor the lanes that dock from inside the far distance.
+        found = []
+        root = os.path.join(HARNESS_ROOT, "scenarios")
+        for name in sorted(os.listdir(root)):
+            if not name.endswith(".toml"):
+                continue
+            with open(os.path.join(root, name), "rb") as fh:
+                p = (tomllib.load(fh).get("driver") or {}).get("missionParams") or {}
+            if "dockFarSpeedMetersPerSec" in p:
+                found.append(name)
+                self.assertEqual((1.0, 0.5), (p["dockFarSpeedMetersPerSec"],
+                                              p["dockSpeedMetersPerSec"]), name)
+        self.assertEqual(["BDOCK-1-station-interceptor.toml",
+                          "BDOCK-2-second-dock-harvest.toml",
+                          "CI-9-chain-tip-dock.toml",
+                          "VN-10-dock-undock-dominant-rename.toml",
+                          "VN-4-dock-undock-rename.toml"], found)
+
     def test_docked_and_latch_advances_to_transfer_with_t1(self):
         state = self._at_dock()
         state, _ = mlib.bdock_decide(state, snap(

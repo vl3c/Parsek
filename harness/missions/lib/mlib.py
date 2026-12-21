@@ -1088,6 +1088,9 @@ ACTION_MJ_KILL_REL_VEL = "mj_kill_rel_vel"                 # value = None
 # BDOCK_DOCKED_TARGET_DIST_EPS. `Docked` alone is not enough - _read_docking_state
 # answers "any port on the active vessel reads docked" (MINOR-5).
 ACTION_MJ_ENABLE_DOCKING = "mj_enable_docking"             # value = speed m/s
+# Change the running docking autopilot's speed_limit (value = m/s): the drop from the
+# far-leg speed to the contact speed (dockFarSpeedMetersPerSec).
+ACTION_MJ_SET_DOCKING_SPEED = "mj_set_docking_speed"       # value = speed m/s
 # Disable the docking autopilot (give-up cleanup: stall / monoprop-out / bounce).
 ACTION_MJ_DISABLE_DOCKING = "mj_disable_docking"           # value = None
 # Abort any pending MechJeb node execution + clear the maneuver nodes (runner:
@@ -18735,6 +18738,11 @@ class BDockParams:
     match_speed: float = 1.0                   # MATCH-VELOCITY rel-speed floor (m/s)
     match_timeout: float = 600.0               # MATCH-VELOCITY give-up (GAME s; flight-5)
     dock_speed: float = 0.5                    # docking AP speed_limit (m/s)
+    # Far leg (0 = off): while the target port is farther than dock_far_distance the
+    # speed_limit is dock_far_speed; it drops to dock_speed once, for good, inside it,
+    # so the last metres and the contact are flown exactly as without the key.
+    dock_far_speed: float = 0.0
+    dock_far_distance: float = 30.0
     transfer_amount_lf: float = 40.0           # LiquidFuel deliver (transport->station)
     transfer_amount_mp: float = 15.0           # MonoPropellant pickup (station->transport)
     # Give-up budgets (GAME time; section 5.4). Phasing legs advance game time
@@ -18780,6 +18788,8 @@ def bdock_params_from_dict(params: Dict) -> BDockParams:
         match_speed=float(params.get("matchSpeedMetersPerSec", 1.0)),
         match_timeout=float(params.get("matchTimeoutSeconds", 600)),
         dock_speed=float(params.get("dockSpeedMetersPerSec", 0.5)),
+        dock_far_speed=float(params.get("dockFarSpeedMetersPerSec", 0)),
+        dock_far_distance=float(params.get("dockFarDistanceMeters", 30)),
         transfer_amount_lf=float(params.get("transferAmountLf", 40)),
         transfer_amount_mp=float(params.get("transferAmountMp", 15)),
         station_commit_timeout=float(params.get("stationCommitTimeoutSeconds", 300)),
@@ -18866,6 +18876,8 @@ class BDockState:
     # budget). Entry/retarget SET the port target and arm this flag; the
     # enable is emitted on the NEXT poll (~0.5 s, plenty of Unity frames).
     dock_enable_pending: bool = False
+    # The far-leg docking speed is the one the autopilot was last given.
+    dock_far_leg: bool = False
     # TRANSFER sequencing (T1 LiquidFuel deliver, T2 MonoPropellant pickup).
     current_transfer_started: bool = False
     transfers_done: int = 0
@@ -19145,6 +19157,16 @@ def _bdock_attitude_hold_actions() -> List[Action]:
     DOCK entry (hand the docking AP a stabilized, RCS-ready ship). SET_RCS value
     1.0 = on."""
     return [Action(ACTION_SET_SAS), Action(ACTION_SET_RCS, value=1.0)]
+
+
+def _bdock_dock_speed(params: BDockParams,
+                      snapshot: TelemetrySnapshot) -> Tuple[float, bool]:
+    """The docking autopilot's speed_limit now, and whether it is the far leg's. An
+    unread distance is never far."""
+    d = snapshot.target_distance
+    if params.dock_far_speed > 0 and _is_finite(d) and d > params.dock_far_distance:
+        return params.dock_far_speed, True
+    return params.dock_speed, False
 
 
 def _bdock_dock_progress(state: BDockState, snapshot: TelemetrySnapshot,
@@ -19842,9 +19864,10 @@ def bdock_decide(state: BDockState,
         # away - deliberately DOES reach here, so the AP has to actually close on
         # the target instead of the phase completing on a stale internal mate.)
         if st.dock_enable_pending:
+            speed, far = _bdock_dock_speed(p, snapshot)
             return (replace(st, dock_enable_pending=False,
-                            dock_enable_wait_streak=0),
-                    [Action(ACTION_MJ_ENABLE_DOCKING, value=p.dock_speed)])
+                            dock_enable_wait_streak=0, dock_far_leg=far),
+                    [Action(ACTION_MJ_ENABLE_DOCKING, value=speed)])
 
         ap_on = snapshot.mj_docking_enabled
         if ap_on:
@@ -19894,6 +19917,9 @@ def bdock_decide(state: BDockState,
                             "phase %s: docking did not complete within budget"
                             % st.phase)),
                         [Action(ACTION_MJ_DISABLE_DOCKING)])
+            if st.dock_far_leg and not _bdock_dock_speed(p, snapshot)[1]:
+                return (replace(st, dock_far_leg=False),
+                        [Action(ACTION_MJ_SET_DOCKING_SPEED, value=p.dock_speed)])
             return st, []
 
         # ---- AP NOT running (not the deferred-enable frame, not docked). ----
@@ -19904,9 +19930,10 @@ def bdock_decide(state: BDockState,
             st = replace(st, dock_enable_wait_streak=streak)
             if streak >= BDOCK_DOCK_LIVENESS_K:
                 if not st.dock_enable_reissued:
+                    speed, far = _bdock_dock_speed(p, snapshot)
                     return (replace(st, dock_enable_reissued=True,
-                                    dock_enable_wait_streak=0),
-                            [Action(ACTION_MJ_ENABLE_DOCKING, value=p.dock_speed)])
+                                    dock_enable_wait_streak=0, dock_far_leg=far),
+                            [Action(ACTION_MJ_ENABLE_DOCKING, value=speed)])
                 return (replace(_bdock_flake(st), flake_reason=(
                             "phase %s: docking AP enable did not take" % st.phase)),
                         [Action(ACTION_MJ_DISABLE_DOCKING)])
