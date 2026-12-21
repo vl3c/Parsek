@@ -174,7 +174,9 @@ allowedAnomalies = []
 [expectations.recordings]
 # Two hops of 1..2 recordings each (CS-3's measured shape); the probe launch is unrecorded
 # and the rewind removes no recording. A window until the first flight measures it.
-count = { min = 2, max = 4 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 4}: the last archived PASS
+# `2026-12-17_0107` read 2; this window holds on its last 6 PASS runs.
+count = { min = 2, max = 3 }
 
 [expectations.logContracts]
 # The Credited and Coalesced lines are Verbose (the verboseLogging pin above).

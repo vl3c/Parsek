@@ -135,7 +135,9 @@ allowedAnomalies = []
 [expectations.recordings]
 # OPEN on purpose: the sub plus up to two debris recordings per dropped pair (six
 # pairs). Tighten off the reading run.
-count = { min = 1, max = 20 }
+# RE-PINNED 2026-12-22 (lane review) from {1, 20}: the last archived PASS
+# `2026-11-24_0448` read 5; this window holds on its last 2 PASS runs.
+count = { min = 5, max = 20 }
 
 [expectations.logContracts]
 required = [

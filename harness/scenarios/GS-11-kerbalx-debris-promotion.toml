@@ -126,7 +126,9 @@ D9 = ["rewind-to-launch"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 7 }
+# RE-PINNED 2026-12-22 (lane review) from {7, none}: the last archived PASS
+# `2026-11-24_0419` read 16; this window holds on its last 6 PASS runs.
+count = { min = 8 }
 
 [expectations.logContracts]
 # THE PROMOTION TOKEN is one chain over ONE pid: the staging split set its TTL, the

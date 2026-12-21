@@ -136,7 +136,9 @@ allowedAnomalies = []
 # DERIVED, not measured: the fixture ships 2 sidecars and the load-time split of the
 # main recording reads 2-3 on V2/V3R; the commit-time optimizer may split the
 # resumed recording once or twice more. Re-pin from the first reading.
-count = { min = 2, max = 6 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 6}: the last archived PASS
+# `2026-12-01_1917` read 3 (older PASS runs read another count on older builds).
+count = { min = 3, max = 6 }
 
 [expectations.logContracts]
 # The tree identity is the whole point, so three lines carry it:

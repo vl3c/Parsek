@@ -145,7 +145,10 @@ allowedAnomalies = []
 [expectations.recordings]
 # DERIVED, not measured: the fixture ships 7 recordings; B26's relay recording kept
 # both body-change seams cohesive (1 recording), so 7-10. Re-pin from the reading.
-count = { min = 7, max = 10 }
+# FLOOR LOWERED 2026-12-22 (lane review) from 7: the host `jool-laythe-recorded` was
+# re-harvested 2026-12-01 without its stray tail, and the last archived PASS
+# `2026-12-01_2358` read 6, so a floor of 7 reds a sound flight.
+count = { min = 6, max = 10 }
 
 [expectations.logContracts]
 required  = [

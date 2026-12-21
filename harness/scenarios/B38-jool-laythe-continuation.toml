@@ -126,7 +126,9 @@ allowedAnomalies = []
 # DERIVED, not measured: the fixture ships 5 sidecars and reads 6 after the
 # load-time split (V13); the commit-time optimizer may split the resumed recording
 # once or twice more. Re-pin from the first reading.
-count = { min = 5, max = 9 }
+# RE-PINNED 2026-12-22 (lane review) from {5, 9}: the last archived PASS
+# `2026-12-01_1936` read 6 (older PASS runs read another count on older builds).
+count = { min = 6, max = 9 }
 
 [expectations.logContracts]
 # Tree identity, as B36: the restore took B22's tree back, the seam found the

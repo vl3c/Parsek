@@ -115,7 +115,9 @@ D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc", "scene-ts", "warp-
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 3, max = 5 }
+# RE-PINNED 2026-12-22 (lane review) from {3, 5}: the last archived PASS
+# `2026-12-21_1635` read 4; this window holds on its last 2 PASS runs.
+count = { min = 4, max = 4 }
 
 # REPORT-ONLY: the save after the reload keeps the rewind point (read 1 on the green flights).
 [expectations.rewind]

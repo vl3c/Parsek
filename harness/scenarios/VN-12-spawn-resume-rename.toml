@@ -114,7 +114,9 @@ allowedAnomalies = []
 [expectations.recordings]
 # The preset's one recording (resumed, so still one), the committed-restore clone's (VN-3's
 # window), and a post-commit auto-resume leg.
-count = { min = 1, max = 6 }
+# RE-PINNED 2026-12-22 (lane review) from {1, 6}: the last archived PASS
+# `2026-12-08_0312` read 2; this window holds on its last 6 PASS runs.
+count = { min = 2, max = 2 }
 
 # REPORT-ONLY until a reading run. One live probe under the row's name; the resumed
 # recording on it, nothing on an earlier name.

@@ -331,7 +331,9 @@ allowedAnomalies = []
 # GS-1's window verbatim and for GS-1's reasons (the parent plus the split's controlled
 # child, with headroom for touchdown debris), widened at the top by the re-fly's own
 # provisional. A first reading measures the real count; do not widen blindly.
-count = { min = 2, max = 8 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 8}: the last archived PASS
+# `2026-11-24_0541` read 3; this window holds on its last 6 PASS runs.
+count = { min = 3, max = 8 }
 
 [expectations.logContracts]
 # FIVE GROUPS. Groups 1-2 are GS-1's, quoted from the spec whose flights measured them.

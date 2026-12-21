@@ -123,7 +123,9 @@ allowedAnomalies = []
 [expectations.recordings]
 # The host's 34 plus G's two and at least the attempt and stand B's child; a reading run
 # sets the window.
-count = { min = 36 }
+# RE-PINNED 2026-12-22 (lane review) from {36, none}: the last archived PASS
+# `2026-11-24_0811` read 39; this window holds on its last 2 PASS runs.
+count = { min = 39 }
 
 [expectations.logContracts]
 required = [

@@ -180,7 +180,9 @@ allowedAnomalies = []
 # Predicted 3 (QL-4's flown shape: the pod, the booster split at its touchdown). The
 # ceiling absorbs an optimizer split; an abandoned EVA kerbal kept would read 4 or more,
 # which the forbidden finalize token below names directly.
-count = { min = 2, max = 8 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 8}: the last archived PASS
+# `2026-12-13_1006` read 3; this window holds on its last 6 PASS runs.
+count = { min = 3, max = 4 }
 
 # REPORT-ONLY until a reading run. Predicted: one tree committed once (the F9 detached
 # the in-flight commit, the exit re-committed), both stages Landed, the abandoned EVA

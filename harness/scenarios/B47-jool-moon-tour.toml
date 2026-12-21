@@ -274,7 +274,9 @@ allowedAnomalies = []
 # DERIVED, not measured: B38 read 7 (the pad head, Kerbin->Jool, the hop); B26's one
 # relay recording kept both body-change seams cohesive, so the tour adds 0-5 more.
 # Re-pin from the first reading.
-count = { min = 5, max = 12 }
+# RE-PINNED 2026-12-22 (lane review) from {5, 12}: the last archived PASS
+# `2026-11-23_2305` read 6; this window holds on its last 2 PASS runs.
+count = { min = 6, max = 12 }
 
 [expectations.logContracts]
 # Tree identity, as B38, and each of the five crossings recorded INTO tree 6ec68e87.

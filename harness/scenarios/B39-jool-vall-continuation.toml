@@ -133,7 +133,9 @@ allowedAnomalies = []
 # DERIVED from B38, not measured: B38 read 7 recordings in the one tree (the pad
 # head, Kerbin->Jool and the hop after the commit-time re-split). Re-pin from the
 # first reading.
-count = { min = 5, max = 9 }
+# RE-PINNED 2026-12-22 (lane review) from {5, 9}: the last archived PASS
+# `2026-11-24_0245` read 6; this window holds on its last 3 PASS runs.
+count = { min = 6, max = 9 }
 
 [expectations.logContracts]
 # Tree identity, as B38: the restore took B22's tree back, the seam found the

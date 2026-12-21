@@ -421,7 +421,9 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The Flea's recording; the ceiling absorbs an optimizer split at either commit.
-count = { min = 1, max = 3 }
+# RE-PINNED 2026-12-22 (lane review) from {1, 3}: the last archived PASS
+# `2026-12-13_0643` read 2; this window holds on its last 6 PASS runs.
+count = { min = 2, max = 3 }
 
 # REPORT-ONLY until a reading run. Predicted: one tree, committed once (the F9 detached the
 # recovery's commit and the final exit re-committed it), the Flea not Recovered, no rewind

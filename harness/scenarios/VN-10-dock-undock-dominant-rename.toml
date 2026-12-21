@@ -128,7 +128,9 @@ allowedAnomalies = []
 [expectations.recordings]
 # VN-4's window: the injected carrier root and tip, the Kerbal X's three legs, the undock's
 # target leg, optimizer splits.
-count = { min = 4, max = 12 }
+# RE-PINNED 2026-12-22 (lane review) from {4, 12}: the last archived PASS
+# `2026-12-13_0559` read 6; this window holds on its last 6 PASS runs.
+count = { min = 6, max = 7 }
 
 # REPORT-ONLY until a reading run. The Kerbal X's three committed legs on the row's name,
 # none on an earlier one; the leaving target on its own name.

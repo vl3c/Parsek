@@ -190,7 +190,9 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # RF-1's window (pod and booster legs, touchdown debris, the re-fly's provisional).
-count = { min = 2, max = 8 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 8}: the last archived PASS
+# `2026-12-13_0509` read 3; this window holds on its last 6 PASS runs.
+count = { min = 3, max = 4 }
 
 # REPORT-ONLY until a reading run (see the header's predictions). Since owner ruling Q14
 # (2026-11-21; RE-PINNED, NOT FLOWN) the booster, still in the air under canopy when the

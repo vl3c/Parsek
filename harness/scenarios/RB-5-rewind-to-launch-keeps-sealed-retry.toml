@@ -117,7 +117,9 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # RB-4's window plus one more re-fly; a first reading measures the real count.
-count = { min = 3, max = 16 }
+# RE-PINNED 2026-12-22 (lane review) from {3, 16}: the last archived PASS
+# `2026-12-13_0524` read 5; this window holds on its last 6 PASS runs.
+count = { min = 4, max = 6 }
 
 [expectations.logContracts]
 required = [
