@@ -17,11 +17,13 @@ Four groups:
 NO krpc, NO KSP, NO network.
 """
 
+import glob
 import math
 import os
 import sys
 import tomllib
 import unittest
+from dataclasses import replace
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _MISSIONS = os.path.dirname(_HERE)                       # harness/missions
@@ -188,6 +190,7 @@ class KlawParamsTests(unittest.TestCase):
              "maxClosingSpeed": 0.5, "velocityGain": 0.7, "lateralGain": 0.2,
              "maxTranslation": 0.3, "translationDeadband": 0.01,
              "approachTimeoutSeconds": 400, "approachAbortExtraMeters": 20,
+             "missDistanceMeters": 3.3,
              "holdSeconds": 9, "drillSeconds": 30, "drillPart": "RadialDrill",
              "drillDeploySeconds": 4, "seamTimeoutSeconds": 50, "release": True,
              "releaseTimeoutSeconds": 25, "backoffSeconds": 8, "backoffTranslation": 0.2,
@@ -199,12 +202,12 @@ class KlawParamsTests(unittest.TestCase):
              p.arm_seconds, p.target_timeout, p.standoff_meters, p.approach_gain,
              p.min_closing_speed, p.max_closing_speed, p.velocity_gain, p.lateral_gain,
              p.max_translation, p.translation_deadband, p.approach_timeout,
-             p.approach_abort_extra_meters, p.hold_seconds, p.drill_seconds, p.drill_part,
+             p.approach_abort_extra_meters, p.miss_distance_meters, p.hold_seconds, p.drill_seconds, p.drill_part,
              p.drill_deploy_seconds, p.seam_timeout, p.release, p.release_timeout,
              p.backoff_seconds, p.backoff_translation, p.coast_seconds,
              p.dock_target_name, p.bdock.dock_timeout, p.settle_seconds),
             ("UnknownComet", "A|B|C", "D|E|F", 1.0, 2.0, 3.0, 44.0, 0.1, 0.1, 0.5, 0.7,
-             0.2, 0.3, 0.01, 400.0, 20.0, 9.0, 30.0, "RadialDrill", 4.0, 50.0, True,
+             0.2, 0.3, 0.01, 400.0, 20.0, 3.3, 9.0, 30.0, "RadialDrill", 4.0, 50.0, True,
              25.0, 8.0, 0.2, 12.0, "AST Depot", 700.0, 6.0))
 
 
@@ -294,6 +297,55 @@ class KlawMachineTests(unittest.TestCase):
                          [(mlib.ACTION_SET_TRANSLATION, mlib.ZERO_TRANSLATION)])
         outcomes = mlib.evaluate_klaw_assertions([], PARAMS, st.phases_reached, st)
         self.assertFalse(outcomes[0].met)
+
+    def _armed_approach(self, metres):
+        st = self._approaching()
+        return replace(st, params=replace(st.params, miss_distance_meters=metres))
+
+    def test_a_rock_nearer_than_any_capture_flakes_as_missed(self):
+        st = self._armed_approach(3.2)
+        for i, d in enumerate((4.3, 3.1, 2.9)):
+            st, a = mlib.klaw_decide(st, _k(130.0 + i, pos=(0.0, d, 0.0)))
+            self.assertFalse(st.done, d)
+        st, a = mlib.klaw_decide(st, _k(133.0, pos=(0.0, 2.8, 0.0)))
+        self.assertEqual(st.verdict, mlib.MISSION_FLAKE)
+        self.assertEqual(st.flake_phase, mlib.KLAW_APPROACH)
+        self.assertIn("the Klaw missed the rock", st.flake_reason)
+        self.assertEqual([(x.kind, x.translation) for x in a],
+                         [(mlib.ACTION_SET_TRANSLATION, mlib.ZERO_TRANSLATION)])
+
+    def test_a_capture_inside_the_miss_distance_still_wins(self):
+        st = self._armed_approach(3.2)
+        for i in range(2):
+            st, _a = mlib.klaw_decide(st, _k(130.0 + i, pos=(0.0, 3.0, 0.0)))
+        st, _a = mlib.klaw_decide(st, _k(132.0, pos=(0.0, 2.9, 0.0), part_count=11))
+        self.assertEqual(st.phase, mlib.KLAW_HOLD)
+        self.assertTrue(st.grabbed)
+
+    def test_the_miss_count_needs_frames_in_a_row(self):
+        st = self._armed_approach(3.2)
+        for i, d in enumerate((3.0, 3.0, 3.4, 3.0, 3.0, NAN)):
+            st, _a = mlib.klaw_decide(st, _k(130.0 + i, pos=(0.0, d, 0.0)))
+            self.assertFalse(st.done, i)
+
+    def test_without_the_key_a_near_rock_only_times_out(self):
+        st = self._approaching()
+        for i in range(10):
+            st, _a = mlib.klaw_decide(st, _k(130.0 + i, pos=(0.0, 2.7, 0.0)))
+            self.assertFalse(st.done)
+
+    def test_the_class_a_rock_lanes_arm_the_miss_below_every_capture(self):
+        # Archived captures 3.76-4.41 m, misses 2.72-2.77 m. COM-1's comet captures at
+        # 43-47 m and never missed, so it carries no key.
+        found = {}
+        for path in sorted(glob.glob(os.path.join(SCENARIOS, "*.toml"))):
+            with open(path, "rb") as fh:
+                driver = tomllib.load(fh).get("driver") or {}
+            miss = (driver.get("missionParams") or {}).get("missDistanceMeters")
+            if miss is not None:
+                self.assertTrue(2.77 < miss < 3.76, path)
+                found[os.path.basename(path)[:5]] = driver["mission"]
+        self.assertEqual({"AST-%d" % n: "ast_klaw_grab" for n in (1, 2, 3, 4)}, found)
 
     def test_a_receding_target_flakes_named(self):
         st = self._approaching()

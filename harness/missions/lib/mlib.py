@@ -20766,6 +20766,9 @@ KLAW_START = "KG-START"
 KLAW_ARM = "KG-ARM"
 KLAW_TARGET = "KG-TARGET"
 KLAW_APPROACH = "KG-APPROACH"
+# Frames in a row inside miss_distance_meters before the grab is called missed (the
+# capture shows as a part-count rise on the frame after contact).
+KLAW_MISS_FRAMES = 3
 KLAW_HOLD = "KG-HOLD"
 KLAW_DRILL = "KG-DRILL"
 KLAW_RELEASE = "KG-RELEASE"
@@ -20867,6 +20870,12 @@ class KlawParams:
     # Give up when the target is this many metres FARTHER than at KG-TARGET (the
     # probe is flying away, never closing).
     approach_abort_extra_meters: float = 30.0
+    # Give up once the target has been closer than this for KLAW_MISS_FRAMES frames
+    # with nothing captured (0 = off). The Klaw grabs on contact, so a rock whose
+    # centre comes nearer than every contact distance slid past the claw: the
+    # archive's 31 grabs of the class-A rock captured at 3.76-4.41 m and its 6
+    # misses all went on to 2.72-2.77 m, and none of those ever captured.
+    miss_distance_meters: float = 0.0
     hold_seconds: float = 15.0
     # KG-DRILL (0 = no drill phase).
     drill_seconds: float = 0.0
@@ -20905,6 +20914,7 @@ def klaw_params_from_dict(params: Dict) -> KlawParams:
         translation_deadband=float(params.get("translationDeadband", 0.02)),
         approach_timeout=float(params.get("approachTimeoutSeconds", 300)),
         approach_abort_extra_meters=float(params.get("approachAbortExtraMeters", 30)),
+        miss_distance_meters=float(params.get("missDistanceMeters", 0)),
         hold_seconds=float(params.get("holdSeconds", 15)),
         drill_seconds=float(params.get("drillSeconds", 0)),
         drill_part=str(params.get("drillPart", "MiniDrill")),
@@ -20979,6 +20989,7 @@ class KlawState:
     # Evidence for the assertions.
     approach_start_distance: float = float("nan")
     closest_distance: float = float("nan")
+    miss_frames: int = 0
     baseline_part_count: int = 0
     held_part_count: int = 0
     grabbed: bool = False
@@ -21088,6 +21099,16 @@ def klaw_decide(state: KlawState,
         closest = state.closest_distance
         if _is_finite(dist) and (not _is_finite(closest) or dist < closest):
             state = replace(state, closest_distance=dist)
+        if p.miss_distance_meters > 0 and _is_finite(dist):
+            state = replace(state, miss_frames=(
+                state.miss_frames + 1 if dist < p.miss_distance_meters else 0))
+            if state.miss_frames >= KLAW_MISS_FRAMES:
+                return _klaw_flake(state, (
+                    "the Klaw missed the rock (distance=%s, under %.1f m for %d frames "
+                    "with nothing captured, start=%s part_count=%d baseline=%d)"
+                    % (_obs_fmt(dist), p.miss_distance_meters, state.miss_frames,
+                       _obs_fmt(state.approach_start_distance), snapshot.part_count,
+                       state.baseline_part_count))), [_klaw_stop_translation()]
         if _klaw_elapsed(state, snapshot) > p.approach_timeout:
             return _klaw_flake(state, (
                 "no capture within %.0f s (distance=%s closest=%s start=%s "

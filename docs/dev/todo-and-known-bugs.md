@@ -29,6 +29,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Left: B19, B23, B29, B36 and the lanes with a 30 s `soiLeadSeconds` keep the old behaviour. B23 and B36 would gain about 18 s each; B19 and B29 had the lead dropped by an earlier ruling (their arrival moved about 17 km).
 - Tests: `test_mlib.ArrivalWindowLeadTests`.
 
+## KLAW-GRAB-MISSES-THE-ROCK: about a quarter of the Klaw lanes' first grabs miss the asteroid and cost a second attempt [FILED 2026-12-21 from the results archive; mission library, not a Parsek defect; low]
+
+- Seen: since 2026-11-23 the AST-1 to AST-4 lanes flew 24 approaches: 18 grabbed, 6 missed (`2026-11-23_1307` AST-4, `_1331` and `_1337_a2` AST-1, `2026-12-01_1722` AST-2, `2026-12-12_1535` AST-3, `2026-12-13_0302` AST-4). Every grab in the archive captured with the rock's centre 3.76 to 4.41 m away; every miss went on to 2.72 to 2.77 m, then drifted off at 0.3 to 0.8 m/s with the RCS no longer changing the speed, until the 300 or 400 s give-up.
+- Done 2026-12-21: `missDistanceMeters = 3.2` on the four lanes calls the miss at contact, which saves about 120 to 220 s per miss.
+- Left: the miss itself. Not established: why the Klaw slides past (its angle to the rock's surface at contact is not in the telemetry), and whether a back-off and a second try inside the flight would grab.
+
 ## ~~MAP-FORWARD-LINE-OF-LIVE-VESSEL~~: map view drew ghost lines around Jool for the player's own flying probes while at the tip of the timeline [FILED and FIXED 2026-12-21 from the owner's Steam play session of 2026-12-21 12:16-15:20 (mission "Jool 2 - Fly-By", save 46 of "Parsek C1", build bdb9950443; collected `logs/2026-12-21_1522_steam-mission-46`, analysis `analysis/map-lines.md` on the owner's PC); branch `fix/map-forward-live` (1.0.6); xUnit `MapLineGhostVisibilityTests`, `PolylineDriverWalkDeleteGateTests`; lane MFL-1 LIVE-PROVEN `2026-12-21_1454`, RF-7M re-pinned; map, Tracking Station, medium]
 
 - What the owner saw: lines in map view around Jool that should not have been there, with no rewind (at the tip of the timeline).

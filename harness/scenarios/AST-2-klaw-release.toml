@@ -104,6 +104,7 @@ armSeconds             = 5
 targetTimeoutSeconds   = 30
 standoffMeters         = 2
 approachTimeoutSeconds = 300
+missDistanceMeters     = 3.2  # a missed grab fails at once (AST-1's comment)
 holdSeconds            = 15
 release                = true
 releaseTimeoutSeconds  = 30
