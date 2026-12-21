@@ -66,7 +66,7 @@ a refinery's input charged (#3331); the forward jump no longer turns orbits (#33
 |---|---|---|---|
 | R1 | T5.0f (PR #3359, merged 2026-12-20; the direct-hop flight still owed) | the fixture rung 2 is built on | nothing |
 | R2 | `ROUTE-APPROACH-ANCHORED-TO-START-STATION` | the route ship docks at the destination's port, not beside it | nothing (in flight) |
-| R3 | T2.4, lock step 4 | rung 2: a route waits extra whole laps of a coast it already flew, so two stations line up sooner | R1 |
+| R3 | T2.4, lock step 4 | rung 2: a route waits extra whole laps of a coast it already flew, so two stations line up sooner (built 2026-12-21, lane LSD-11) | R1 |
 | R4 | T2.5, lock step 5 | rung 2 on a direct transfer under one lap | R3 |
 | R5 | T1.3, T1.4, T1.6, then T1.5 | warp catch-up rest: compact run rows, one Route History summary row for a long catch-up, cargo landing at each caught-up run's instant, the rest of its lanes | nothing |
 | R6 | T3.1, T3.2a, T3.2b, T3.2c, T5.0c, T3.3 | instant docks steps 1b to 3: docked time leaves the run, ground stops pause about 10 s, station stops wait whole orbits | R5's T1.3 for T3.2c |

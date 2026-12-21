@@ -70,14 +70,14 @@ namespace Parsek.Tests
             public SaveStations Source;
         }
 
-        internal static Loaded Load()
+        internal static Loaded Load(string fixture = Fixture, string treeId = TreeId)
         {
-            string saveDir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), Fixture);
+            string saveDir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
             Assert.True(Directory.Exists(saveDir), "fixture missing: " + saveDir);
             ConfigNode scenario = FixtureCorpus.ScenarioNode(saveDir);
             Assert.NotNull(scenario);
             ConfigNode treeNode = scenario.GetNodes("RECORDING_TREE")
-                .Single(n => n.GetValue("id") == TreeId);
+                .Single(n => n.GetValue("id") == treeId);
             RecordingTree tree = RecordingTree.Load(treeNode);
             foreach (Recording rec in tree.Recordings.Values)
             {
