@@ -228,6 +228,12 @@ planTimeoutSeconds                = 300
 planRetrySeconds                  = 10
 planWarpFactor                    = 2
 transferBurnTimeoutSeconds        = 600000
+# TRANSFER NODE WAIT (owner ruling 2026-11-06, rails only): the transfer hand-off is held and
+# the machine rails-warps to node UT - half burn - 120 s before engaging MechJeb's executor,
+# which otherwise idles ~600 s at 1x per burn waiting for this craft to settle (leg 3 only:
+# 601 s in its escape and 605 s in its transfer, while legs 1 and 2 settle in 5 to 18 s).
+# ARMED 2026-12-21, kept only while the check flight's arrival stays inside this lane's gates.
+transferNodeWaitWarp              = true
 coastTimeoutSeconds               = 1000000
 flybyTimeoutSeconds               = 60000
 coastWarpFactor                   = 5
