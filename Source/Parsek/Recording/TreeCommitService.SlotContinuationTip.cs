@@ -98,6 +98,76 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The recording whose MergeState says whether the slot was open before this commit: the
+        /// COMMITTED instance of <paramref name="previousTip"/>. On the replace path the tree
+        /// under commit holds the live copy, whose MergeState can predate a Seal or a Stash the
+        /// player pressed during this flight (the player-field carry restores the committed
+        /// state only later, in FinalizeTreeCommit).
+        /// </summary>
+        private static Recording ReadCommittedSlotState(Recording previousTip, out string source)
+        {
+            source = "tree";
+            if (previousTip == null || string.IsNullOrEmpty(previousTip.RecordingId))
+                return previousTip;
+            Recording committedPrevious = EffectiveState.FindCommittedRecordingByIdRaw(previousTip.RecordingId);
+            if (committedPrevious == null)
+                return previousTip;
+            source = ReferenceEquals(committedPrevious, previousTip) ? "committed" : "committedInstance";
+            return committedPrevious;
+        }
+
+        /// <summary>The qualification subject: the slot's origin, or the re-fly fork the
+        /// vessel's stretch starts at when a re-fly replaced the origin's history.</summary>
+        private static Recording ResolveCarrySubject(
+            Recording previousTip, ChildSlot slot, RecordingTree tree, string originId,
+            HashSet<string> supersedeForkIds)
+        {
+            Recording subject = UnfinishedFlightClassifier.ResolveSlotStretchHead(previousTip, slot, tree);
+            if (subject != null
+                && !string.IsNullOrEmpty(subject.RecordingId)
+                && supersedeForkIds != null
+                && supersedeForkIds.Contains(subject.RecordingId))
+                return subject;
+            Recording origin;
+            if (!tree.Recordings.TryGetValue(originId, out origin) || origin == null)
+                origin = EffectiveState.FindCommittedRecordingByIdRaw(originId);
+            return origin;
+        }
+
+        /// <summary>
+        /// The first commit's qualification for the carried slot: the candidate-shape gate,
+        /// except for a stashed slot (a Stash keeps a stable landed or splashed leaf open and
+        /// TryQualify's own stashed branch decides it; rewind design, Stash is monotonic), then
+        /// <see cref="UnfinishedFlightClassifier.TryQualify"/> over the pending commit rows.
+        /// </summary>
+        private static bool QualifyCarrySubject(
+            Recording subject, ChildSlot slot, RewindPoint rp, RecordingTree tree,
+            ref List<GameAction> pendingRows, ref bool pendingRowsBuilt, out string reason)
+        {
+            if (!slot.Stashed && !UnfinishedFlightClassifier.IsUnfinishedFlightCandidateShape(subject, tree))
+            {
+                reason = "notCandidateShape";
+                return false;
+            }
+            if (!pendingRowsBuilt)
+            {
+                pendingRows = BuildPendingCommitRowsForPromotion(tree);
+                pendingRowsBuilt = true;
+            }
+            using (SupersedeCommit.UsePendingCommitRows(pendingRows))
+                return UnfinishedFlightClassifier.TryQualify(subject, slot, rp, out reason, tree);
+        }
+
+        /// <summary>A recording's MergeState as log text (no enum boxing).</summary>
+        private static string MergeStateName(Recording rec)
+        {
+            if (rec == null) return "<none>";
+            if (rec.MergeState == MergeState.Immutable) return "Immutable";
+            if (rec.MergeState == MergeState.CommittedProvisional) return "CommittedProvisional";
+            return "NotCommitted";
+        }
+
+        /// <summary>
         /// For every Rewind Point slot whose origin an earlier commit already committed, decides
         /// the new continuation tip this commit brings (see
         /// <see cref="DecideSlotContinuationTipCarry"/>). Returns the number of tips promoted to
@@ -168,35 +238,19 @@ namespace Parsek
                         ParsekLog.Verbose("UnfinishedFlights",
                             $"CommitTree: continuation-tip carry skipped origin={originId} tip={tipId} " +
                             $"rp={rp.RewindPointId ?? "<no-rp>"} slot={s.ToString(CultureInfo.InvariantCulture)} " +
-                            $"reason={(tipIsNew ? "tipNotImmutable" : "tipNotNew")} tipState={tipRec.MergeState}");
+                            $"reason={(tipIsNew ? "tipNotImmutable" : "tipNotNew")} tipState={MergeStateName(tipRec)}");
                         continue;
                     }
 
                     slotsChecked++;
                     Recording previousTip = FindPreviousCommittedSlotTip(tipRec, tree, stopIds);
-                    // The open / closed state is the COMMITTED instance's: on the replace path
-                    // `tree` holds the live copy, whose MergeState can predate a Seal or a Stash
-                    // the player pressed during this flight (the player-field carry restores
-                    // the committed state only later, in FinalizeTreeCommit).
-                    Recording previousTipState = previousTip;
-                    string previousStateSource = "tree";
-                    if (previousTip != null && !string.IsNullOrEmpty(previousTip.RecordingId))
-                    {
-                        Recording committedPrevious =
-                            EffectiveState.FindCommittedRecordingByIdRaw(previousTip.RecordingId);
-                        if (committedPrevious != null)
-                        {
-                            previousTipState = committedPrevious;
-                            previousStateSource = ReferenceEquals(committedPrevious, previousTip)
-                                ? "committed" : "committedInstance";
-                        }
-                    }
+                    Recording previousTipState = ReadCommittedSlotState(previousTip, out string previousStateSource);
                     SlotContinuationTipCarry decision =
                         DecideSlotContinuationTipCarry(tipRec, tipIsNew, previousTipState);
                     string slotText =
                         $"rec={tipId} vessel='{tipRec.VesselName ?? "<unnamed>"}' " +
                         $"previousTip={previousTip?.RecordingId ?? "<none>"} " +
-                        $"previousState={(previousTipState != null ? previousTipState.MergeState.ToString() : "<none>")} " +
+                        $"previousState={MergeStateName(previousTipState)} " +
                         $"previousStateFrom={previousStateSource} " +
                         $"stashed={(slot.Stashed ? "true" : "false")} " +
                         $"origin={originId} slot={s.ToString(CultureInfo.InvariantCulture)} " +
@@ -221,18 +275,7 @@ namespace Parsek
 
                     // The qualification subject is the slot's origin, or the re-fly fork the
                     // vessel's stretch starts at when a re-fly replaced the origin's history.
-                    Recording subject = UnfinishedFlightClassifier.ResolveSlotStretchHead(
-                        previousTip, slot, tree);
-                    if (subject == null
-                        || string.IsNullOrEmpty(subject.RecordingId)
-                        || supersedeForkIds == null
-                        || !supersedeForkIds.Contains(subject.RecordingId))
-                    {
-                        Recording origin;
-                        if (!tree.Recordings.TryGetValue(originId, out origin) || origin == null)
-                            origin = EffectiveState.FindCommittedRecordingByIdRaw(originId);
-                        subject = origin;
-                    }
+                    Recording subject = ResolveCarrySubject(previousTip, slot, tree, originId, supersedeForkIds);
                     if (subject == null)
                     {
                         noPredecessor++;
@@ -241,28 +284,8 @@ namespace Parsek
                         continue;
                     }
 
-                    // The first commit's candidate-shape gate, except for a stashed slot: a
-                    // Stash keeps a stable (landed, splashed) leaf open, and TryQualify's own
-                    // stashed branch decides it (rewind design, Stash is monotonic).
-                    string qualifyReason;
-                    bool qualifies;
-                    if (!slot.Stashed
-                        && !UnfinishedFlightClassifier.IsUnfinishedFlightCandidateShape(subject, tree))
-                    {
-                        qualifies = false;
-                        qualifyReason = "notCandidateShape";
-                    }
-                    else
-                    {
-                        if (!pendingRowsBuilt)
-                        {
-                            pendingRows = BuildPendingCommitRowsForPromotion(tree);
-                            pendingRowsBuilt = true;
-                        }
-                        using (SupersedeCommit.UsePendingCommitRows(pendingRows))
-                            qualifies = UnfinishedFlightClassifier.TryQualify(
-                                subject, slot, rp, out qualifyReason, tree);
-                    }
+                    bool qualifies = QualifyCarrySubject(subject, slot, rp, tree,
+                        ref pendingRows, ref pendingRowsBuilt, out string qualifyReason);
 
                     if (qualifies)
                     {
