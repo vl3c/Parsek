@@ -1203,6 +1203,37 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "recordingIds": ["05ceee33806d4079a1d9d125a1359115"],
             "schemaGeneration": 4,
         },
+        # --- THE DIRECT DUNA LANDING (W1 STEP E2) -----------------------
+        # PROVENANCE: duna-direct-landing-recorded <- B17L-duna-direct-landing,
+        # run 2026-12-21_1633, PASS attempt 1 (wall 5370 s, branch
+        # claude/b17l-duna-landing-1797864508 head a0b7589474, automation DLL
+        # sha256 prefix 2cc4d98956f68da4), --keep-parsek --expect-situation
+        # LANDED, from the run's own `_save` snapshot. B17's DD1 direct
+        # Kerbin->Duna flight, captured into a ~300 km Duna park held about one
+        # revolution under physics warp, then landed by MechJeb on Duna (lat
+        # 1.578, lon -100.506, 14 parts intact) and committed. Split rule v4 cut
+        # the vessel line into ascent / circularization / orbit (Kerbin to the
+        # Duna park, the park included) / deorbit / reentry / surface, plus the
+        # booster debris (Destroyed). The save also carries the tree a SECOND
+        # time as `isActive = True` (the live landed probe kept recording after
+        # the commit and FlushAndQuit wrote it, as in duna-ike-recorded);
+        # saveparse dedupes it, so `trees` stays 1.
+        "duna-direct-landing-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 7,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Landed": 1, "Destroyed": 1},
+            "branchPoints": {"JointBreak": 1},
+            "minAuthoritativeSidecars": 23,
+            "recordingIds": ["5a7f85a2b8ee4e3d8d0f62ab3e9bfa05",
+                             "7bebc80df4c947aea9a1bb5dca0bd2d6",
+                             "8b04ffab61e14e3e844df55c2b603a40",
+                             "b0756df352de4383bc2bdbac873439ac",
+                             "bc28a01db13c49c6b2909558f57e08a0",
+                             "db8117a3368a4912bed40a03d284d10b",
+                             "ed82b2815cc04d9c872702234c2b7f38"],
+            "schemaGeneration": 4,
+        },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: DUNA + IKE IN ONE TREE --
         # PROVENANCE: duna-ike-recorded <- B36-duna-ike-continuation, run
         # 2026-12-01_1917, PASS attempt 1 (wall 326 s, main 1dddb9ef2, automation

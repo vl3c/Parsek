@@ -1810,6 +1810,25 @@ is LIVE-PROVEN as of 2026-07-28: its consumer `CL-1-pod-impact` flew green on it
 second flight and is re-tiered `nightly`. Flight 1 red and found a real defect in this
 fixture - the missing `ParsekScenario` node, edit 3 above.
 
+## duna-direct-landing-recorded (GAME Mode = SANDBOX, 1 VESSEL, 7 recordings in 1 committed tree)
+
+PROVENANCE: `B17L-duna-direct-landing`, run `2026-12-21_1633`, PASS attempt 1 (branch
+`claude/b17l-duna-landing-1797864508` head a0b7589474, automation DLL sha256 prefix
+2cc4d98956f68da4), harvested `--keep-parsek --expect-situation LANDED` from the run's own
+`_save` snapshot. B17's DD1 probe flies the pad-aligned direct Kerbin -> Duna transfer,
+captures into a ~300 km Duna park held about one revolution under physics warp, and
+MechJeb lands it on Duna (lat 1.578, lon -100.506, all 14 parts intact); the tree is
+committed Landed. Tree `954f61a51a2542168a49ac372a77b8c3`, cut by split rule v4 into the
+vessel line `ed82b281` ascent, `bc28a01d` circularization, `8b04ffab` orbit (Kerbin orbit,
+the transfer, the Duna capture and the whole park, which was recorded as Absolute points
+because it ran under physics warp), `b0756df3` deorbit (Absolute points only), `5a7f85a2`
+reentry and `7bebc80d` surface (Landed), plus `db8117a3` booster debris (Destroyed). It is
+the direct-landing subject of W1 step E2 (the later-piece turn) and lane V3L2. The tree is
+also written a second time as the `isActive = True` in-flight copy (the landed probe kept
+recording after the commit). Craft come from the shared library (`../shared-ships.toml`).
+It also carries the retained `Parsek/Recordings/_versions` bodies the save names. Payload
+pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
+
 ## duna-ike-recorded (GAME Mode = SANDBOX, 1 VESSEL, 3 recordings in 1 committed tree)
 
 PROVENANCE: `B36-duna-ike-continuation`, run `2026-12-01_1917`, PASS attempt 1 (main
