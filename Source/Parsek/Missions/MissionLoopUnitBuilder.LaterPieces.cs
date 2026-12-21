@@ -134,7 +134,20 @@ namespace Parsek
             if (set == null || set.Use == LaterPieceUse.None || !set.Accepted || set.TurnedIds.Length == 0)
                 return set;
             if (OrbitArrivalTurn.IsPieceSwitchOn(set.Use))
-                return turnEligible ? set.WithSwitch(true, new ulong[set.TurnedIds.Length]) : set;
+            {
+                if (!turnEligible)
+                    return set;
+                if (!OrbitArrivalTurn.PieceTurnHasRotationPeriod(set.Use, set.TargetRotationPeriodSeconds))
+                {
+                    if (!SuppressLogging)
+                        ParsekLog.Info("Reaim",
+                            $"MissionLoopUnit: mission='{missionName}' later pieces not switched on: " +
+                            $"use={OrbitArrivalTurn.PieceUseToken(set.Use)} reason=rotation-period-unknown " +
+                            $"period={set.TargetRotationPeriodSeconds.ToString("R", CultureInfo.InvariantCulture)}");
+                    return set;
+                }
+                return set.WithSwitch(true, new ulong[set.TurnedIds.Length]);
+            }
             if (wouldTurnWithPieces && !SuppressLogging)
             {
                 string use = OrbitArrivalTurn.PieceUseToken(set.Use);

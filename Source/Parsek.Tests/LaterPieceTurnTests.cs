@@ -9,11 +9,13 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// W1 step D, the later-piece turn (todo REAIM-LATER-PIECE-TURN): identification of the
-    /// transfer member's later pieces from stored data (one cell per decline reason), the two
-    /// switches pinned off, the eligibility exemptions they gate, the per-window piece turn (conics,
-    /// checkpoints, terminal LAN, the body-fixed shift and its sign), the wrapper's delegation, the
-    /// resolver entry and its cache, and the committed fixtures through the real builder.
+    /// W1 steps D and E2, the later-piece turn (todo REAIM-LATER-PIECE-TURN): identification of the
+    /// transfer member's later pieces from stored data (one cell per decline reason), the landing
+    /// switch pinned on and the parked-ship re-fly switch pinned off, the eligibility exemptions they
+    /// gate, the per-window piece turn (conics, checkpoints, terminal LAN, the body-fixed shift and
+    /// its sign), the wrapper's delegation, the resolver entry and its cache, the readers that see
+    /// through a piece, the fail-closed rotation period, and the committed fixtures through the real
+    /// builder (moho2-landing-stock: the turned conics meet the recorded body-fixed samples).
     /// </summary>
     [Collection("Sequential")]
     public class LaterPieceTurnTests : IDisposable
@@ -27,6 +29,7 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             OrbitArrivalTurn.LandingPieceSwitchOnForTesting = false;
+            OrbitArrivalTurn.LandingPieceSwitchOffForTesting = false;
             OrbitArrivalTurn.ParkedReflyPieceSwitchOnForTesting = false;
             ResetResolver();
         }
@@ -34,6 +37,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             OrbitArrivalTurn.LandingPieceSwitchOnForTesting = false;
+            OrbitArrivalTurn.LandingPieceSwitchOffForTesting = false;
             OrbitArrivalTurn.ParkedReflyPieceSwitchOnForTesting = false;
             ResetResolver();
             MissionLoopUnitBuilder.SuppressLogging = false;
@@ -163,16 +167,19 @@ namespace Parsek.Tests
         // ================================================================== the switches
 
         [Fact]
-        public void BothSwitches_ShipOff()
+        public void LandingSwitch_ShipsOn_ParkedReflySwitch_ShipsOff()
         {
-            Assert.False(OrbitArrivalTurn.LandingPieceSwitch);
+            Assert.True(OrbitArrivalTurn.LandingPieceSwitch);
             Assert.False(OrbitArrivalTurn.ParkedReflyPieceSwitch);
-            Assert.False(OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.Landing));
-            Assert.False(OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.ParkedRefly));
-            Assert.False(OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.None));
-            OrbitArrivalTurn.LandingPieceSwitchOnForTesting = true;
             Assert.True(OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.Landing));
             Assert.False(OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.ParkedRefly));
+            Assert.False(OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.None));
+            // The test-only off wins over everything, the re-fly test-only on is independent.
+            OrbitArrivalTurn.LandingPieceSwitchOnForTesting = true;
+            OrbitArrivalTurn.LandingPieceSwitchOffForTesting = true;
+            Assert.False(OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.Landing));
+            OrbitArrivalTurn.ParkedReflyPieceSwitchOnForTesting = true;
+            Assert.True(OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.ParkedRefly));
         }
 
         // ================================================================== identification
@@ -408,6 +415,7 @@ namespace Parsek.Tests
         [Fact]
         public void Builder_SettlesAndLogsTheWouldTurnLine_OnlyWhileTheSwitchIsOff()
         {
+            OrbitArrivalTurn.LandingPieceSwitchOffForTesting = true;
             List<Recording> line = LandingLine(out Recording tm);
             LaterPieceSet set = Identify(line, tm);
             OrbitArrivalTurn.LandingEligibilityInputs i = LandingInputs(line);
@@ -419,7 +427,7 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[Reaim]") && l.Contains("later-piece switch off")
                 && l.Contains("landing turn would take 1 later piece(s) [deorbit]"));
 
-            OrbitArrivalTurn.LandingPieceSwitchOnForTesting = true;
+            OrbitArrivalTurn.LandingPieceSwitchOffForTesting = false;
             Assert.False(MissionLoopUnitBuilder.WouldLandingTurnTakePieces(i, decline, set, line));
             Assert.NotNull(MissionLoopUnitBuilder.LandingTurnLinePieces(set, line));
             LaterPieceSet on = MissionLoopUnitBuilder.SettleLaterPieces("M", set, true, false);
@@ -768,6 +776,7 @@ namespace Parsek.Tests
         {
             MissionLoopUnitBuilder.SuppressLogging = true;
             RecordingStore.SuppressLogging = true;
+            OrbitArrivalTurn.LandingPieceSwitchOffForTesting = true;
             OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit("eve3-landing-stock",
                 committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed));
             LaterPieceSet set = u.Plan.LaterPieces;
@@ -779,8 +788,8 @@ namespace Parsek.Tests
             Assert.False(set.SwitchOn);
             Assert.True(u.Plan.LandingTurnEligible, u.Plan.LandingTurnDecline);
 
-            // The landing switch on changes nothing here: no piece holds a target conic.
-            OrbitArrivalTurn.LandingPieceSwitchOnForTesting = true;
+            // The shipped landing switch (on) changes nothing here: no piece holds a target conic.
+            OrbitArrivalTurn.LandingPieceSwitchOffForTesting = false;
             OrbitArrivalTurnFixtureTests.LoadedUnit on = OrbitArrivalTurnFixtureTests.BuildUnit("eve3-landing-stock",
                 committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed));
             Assert.False(on.Plan.LaterPieces.SwitchOn);
@@ -808,6 +817,7 @@ namespace Parsek.Tests
             };
 
             MissionLoopUnitBuilder.SuppressLogging = false;
+            OrbitArrivalTurn.LandingPieceSwitchOffForTesting = true;
             OrbitArrivalTurnFixtureTests.LoadedUnit off = OrbitArrivalTurnFixtureTests.BuildUnit("eve3-landing-stock", addConic);
             Assert.False(off.Plan.LandingTurnEligible);
             Assert.Equal(OrbitArrivalTurn.ReasonPieceHasConic, off.Plan.LandingTurnDecline);
@@ -815,7 +825,7 @@ namespace Parsek.Tests
             Assert.False(off.Plan.LaterPieces.SwitchOn);
             Assert.Contains(logLines, l => l.Contains("later-piece switch off") && l.Contains(pieceId));
 
-            OrbitArrivalTurn.LandingPieceSwitchOnForTesting = true;
+            OrbitArrivalTurn.LandingPieceSwitchOffForTesting = false;
             OrbitArrivalTurnFixtureTests.LoadedUnit on = OrbitArrivalTurnFixtureTests.BuildUnit("eve3-landing-stock", addConic);
             Assert.True(on.Plan.LandingTurnEligible, on.Plan.LandingTurnDecline);
             Assert.True(on.Plan.LaterPieces.SwitchOn);
@@ -855,6 +865,377 @@ namespace Parsek.Tests
             OrbitArrivalTurnFixtureTests.LoadedUnit on = OrbitArrivalTurnFixtureTests.BuildUnit("interbody-route-recorded");
             Assert.False(on.Plan.LaterPieces.SwitchOn);
             Assert.Equal(OrbitArrivalTurn.ReasonPieceNotTurnable, on.Plan.OrbitArrivalTurnDecline);
+        }
+        // ================================================================== E2: readers that see a piece
+
+        [Fact]
+        public void Readers_SeeThroughATurnedPiece_ToItsRecording()
+        {
+            List<Recording> line = ReflyLine(out _);
+            Recording piece = line[1];
+            OrbitArrivalTurn.TurnedPieceSurface s = OrbitArrivalTurn.TurnPieceSurface(
+                piece.OrbitSegments, piece.TrackSections, piece.Points, "Duna", 30.0, 30.0);
+            var w = new ReaimedPieceTrajectory(piece, s, 30.0, "Duna");
+            var window = new ReaimedTrajectory(w, new List<OrbitSegment>());
+
+            Assert.True(ReaimedTrajectory.IsReaimWindow(w));
+            Assert.True(ReaimedTrajectory.IsReaimWindow(window));
+            Assert.False(ReaimedTrajectory.IsReaimWindow(piece));
+            Assert.False(ReaimedTrajectory.IsReaimWindow(null));
+            Assert.Same(piece, ReaimedTrajectory.UnwrapRecorded(w));
+            Assert.Same(piece, ReaimedTrajectory.UnwrapRecorded(window));
+            Assert.Same(piece, ReaimedTrajectory.UnwrapRecorded(piece));
+            Assert.Null(ReaimedTrajectory.UnwrapRecorded(null));
+            // The loop turn-back compares the recording's own section list; a re-fly piece turns
+            // its sections, so only the unwrap reaches the list the bodies were built from.
+            Assert.Same(piece, LoopTurnBackBodies.Unwrap(w));
+            Assert.Same(piece.TrackSections, LoopTurnBackBodies.Unwrap(w).TrackSections);
+            // The nozzle glow walks the recording's own chain history.
+            Assert.Same(piece, GhostPlaybackLogic.ResolveNozzleGlowHistoryRecording(w));
+            Assert.Same(piece, GhostPlaybackLogic.ResolveNozzleGlowHistoryRecording(window));
+        }
+
+        // ================================================================== E2: fail closed on T_rot
+
+        [Fact]
+        public void RotationPeriod_UnknownForALanding_TurnsNothing()
+        {
+            Assert.True(OrbitArrivalTurn.PieceTurnHasRotationPeriod(LaterPieceUse.Landing, DunaTrot));
+            Assert.False(OrbitArrivalTurn.PieceTurnHasRotationPeriod(LaterPieceUse.Landing, double.NaN));
+            Assert.False(OrbitArrivalTurn.PieceTurnHasRotationPeriod(LaterPieceUse.Landing, 0.0));
+            Assert.False(OrbitArrivalTurn.PieceTurnHasRotationPeriod(LaterPieceUse.Landing, -5.0));
+            Assert.False(OrbitArrivalTurn.PieceTurnHasRotationPeriod(LaterPieceUse.Landing, double.PositiveInfinity));
+            // A re-fly line waits nothing, so it needs no period.
+            Assert.True(OrbitArrivalTurn.PieceTurnHasRotationPeriod(LaterPieceUse.ParkedRefly, double.NaN));
+        }
+
+        private static LaterPieceSet IdentifyLandingWithPeriod(List<Recording> line, Recording tm, double period)
+            => OrbitArrivalTurn.IdentifyLaterPieces(new OrbitArrivalTurn.LaterPieceInputs
+            {
+                TargetBody = "Duna", RecordedArrivalUT = Arr, TransferMember = tm, Committed = line,
+                MemberIndices = Enumerable.Range(0, line.Count).ToList(), Forward = Chain(line),
+                ReferenceBodyOf = RefOf, TargetRotationPeriodSeconds = period,
+            });
+
+        [Fact]
+        public void Builder_LandingSetWithNoRotationPeriod_StaysOff_AndSaysWhy()
+        {
+            List<Recording> line = LandingLine(out Recording tm);
+            LaterPieceSet nan = IdentifyLandingWithPeriod(line, tm, double.NaN);
+            Assert.True(nan.Accepted);
+            Assert.Single(nan.TurnedIds);
+            LaterPieceSet settled = MissionLoopUnitBuilder.SettleLaterPieces("M", nan, true, false);
+            Assert.False(settled.SwitchOn);
+            Assert.Contains(logLines, l => l.Contains("[Reaim]") && l.Contains("later pieces not switched on")
+                && l.Contains("use=landing") && l.Contains("reason=rotation-period-unknown"));
+            // The same line with a known period switches on.
+            Assert.True(MissionLoopUnitBuilder.SettleLaterPieces("M",
+                IdentifyLandingWithPeriod(line, tm, DunaTrot), true, false).SwitchOn);
+        }
+
+        [Fact]
+        public void Resolver_LandingPieceWithNoRotationPeriod_StaysFaithful()
+        {
+            ArmFakeBuilder(45.0);
+            List<Recording> line = LandingLine(out Recording tm);
+            Recording deorbit = line[1];
+            ReaimMissionPlan plan = PlanWith(
+                IdentifyLandingWithPeriod(line, tm, double.NaN).WithSwitch(true, new ulong[] { 9UL }));
+            Assert.Same(deorbit, ResolvePiece(deorbit, plan, out _));
+            Assert.Contains(logLines, l => l.Contains("[Reaim]") && l.Contains("later piece not turned: piece=deorbit")
+                && l.Contains("reason=rotation-period-unknown"));
+            Assert.DoesNotContain(logLines, l => l.Contains("later piece turned: piece=deorbit"));
+            // Asked again in the same window: the failed build is remembered, nothing more is logged.
+            int n = logLines.Count(l => l.Contains("later piece not turned"));
+            Assert.Same(deorbit, ResolvePiece(deorbit, plan, out _));
+            Assert.Equal(n, logLines.Count(l => l.Contains("later piece not turned")));
+        }
+
+        // ================================================================== E2: one vessel line
+
+        [Fact]
+        public void LandingDecision_ReadsTheSameVesselLineAsIdentification()
+        {
+            Recording tm = Tm();
+            Recording sameUpper = Rec("upper", 1500.0, 1600.0, guid: "G1");
+            sameUpper.OrbitSegments.Add(Seg("Duna", 1500.0, 1600.0));
+            Recording eva = Rec("eva", 1500.0, 1600.0, guid: "g1");
+            eva.EvaCrewName = "Jeb";
+            eva.Points.Add(Pt("Duna", 1550.0));
+            Recording other = Rec("other", 1500.0, 1600.0, guid: "g2");
+            other.Points.Add(Pt("Duna", 1550.0));
+            var members = new List<Recording> { tm, sameUpper, eva, other };
+            List<Recording> pieces = OrbitArrivalTurn.LaterLinePieces(tm, members, Arr);
+            foreach (Recording r in members.Where(r => !ReferenceEquals(r, tm)))
+                Assert.Equal(OrbitArrivalTurn.IsSameVesselLine(tm, r), pieces.Contains(r));
+            Assert.Equal(new[] { "upper" }, pieces.Select(r => r.RecordingId).ToArray());
+        }
+
+        // ================================================================== E2: the map's terminal orbit
+
+        [Fact]
+        public void MapTerminalOrbitSynthesis_IsRefusedForATurnedPiece()
+        {
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            RecordingStore.SuppressLogging = true;
+            OrbitArrivalTurnFixtureTests.LoadedUnit u0 = OrbitArrivalTurnFixtureTests.BuildUnit("eve3-landing-stock",
+                committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed));
+            string pieceId = u0.Plan.LaterPieces.AcceptedIds[0];
+            OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit("eve3-landing-stock",
+                committed =>
+                {
+                    CommittedListOptimizer.PopulateLoopSyncParentIndices(committed);
+                    Recording p = committed.Single(r => r.RecordingId == pieceId);
+                    p.OrbitSegments.Add(new OrbitSegment
+                    {
+                        bodyName = "Eve", startUT = p.StartUT, endUT = p.StartUT + 5.0, epoch = p.StartUT,
+                        semiMajorAxis = 760000.0, eccentricity = 0.07, inclination = 12.0,
+                    });
+                });
+            Assert.True(u.Plan.LaterPieces.SwitchOn);
+            int pieceIdx = u.Committed.FindIndex(r => r.RecordingId == pieceId);
+            Assert.Contains(pieceIdx, u.Unit.MemberIndices);
+            var units = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { u.Unit.OwnerIndex, u.Unit } },
+                u.Unit.MemberIndices.ToDictionary(i => i, i => u.Unit.OwnerIndex));
+
+            // A recording the synthesis would otherwise accept (same-body terminal orbit).
+            var safe = new Recording { RecordingId = pieceId, TerminalOrbitBody = "Eve", TerminalOrbitSemiMajorAxis = 760000.0 };
+            safe.Points.Add(Pt("Eve", 10.0));
+            Assert.True(GhostMapPresence.IsTerminalOrbitSynthesisSafeForLoopMember(safe));
+            Assert.True(GhostMapPresence.IsSwitchedOnLaterPiece(pieceIdx, safe, units));
+            Assert.False(GhostMapPresence.IsTerminalOrbitSynthesisSafeForLoopMember(pieceIdx, safe, units));
+            // The transfer member is no piece; another index is no member; no set reads the wrapper only.
+            Assert.False(GhostMapPresence.IsSwitchedOnLaterPiece(u.TransferMemberIndex, u.Committed[u.TransferMemberIndex], units));
+            Assert.True(GhostMapPresence.IsTerminalOrbitSynthesisSafeForLoopMember(-7, safe, units));
+            Assert.True(GhostMapPresence.IsTerminalOrbitSynthesisSafeForLoopMember(pieceIdx, safe, null));
+            var w = new ReaimedPieceTrajectory(safe, default(OrbitArrivalTurn.TurnedPieceSurface), 20.0, "Eve");
+            Assert.False(GhostMapPresence.IsTerminalOrbitSynthesisSafeForLoopMember(-7, w, null));
+            // Switched off, the same piece is a plain recording again.
+            OrbitArrivalTurn.LandingPieceSwitchOffForTesting = true;
+            OrbitArrivalTurnFixtureTests.LoadedUnit off = OrbitArrivalTurnFixtureTests.BuildUnit("eve3-landing-stock",
+                committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed));
+            var offUnits = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { off.Unit.OwnerIndex, off.Unit } },
+                off.Unit.MemberIndices.ToDictionary(i => i, i => off.Unit.OwnerIndex));
+            Assert.False(GhostMapPresence.IsSwitchedOnLaterPiece(pieceIdx, safe, offUnits));
+        }
+
+        [Fact]
+        public void TrackingStationRefresh_TurnedPieceGetsNoTerminalOrbitRescue()
+        {
+            var rec = new Recording { RecordingId = "piece", TerminalOrbitBody = "Eve", TerminalOrbitSemiMajorAxis = 760000.0 };
+            rec.ExplicitStartUT = 0.0;
+            rec.ExplicitEndUT = 100.0;
+            rec.Points.Add(Pt("Eve", 0.0));
+            rec.Points.Add(Pt("Eve", 100.0));
+            GhostMapPresence.ResolveTrackingStationRefreshRemovalReason(
+                rec, false, true, false, false, false, 50.0, 50.0, 30.0, rec.OrbitSegments,
+                out bool accept);
+            Assert.True(accept);
+            GhostMapPresence.ResolveTrackingStationRefreshRemovalReason(
+                rec, false, true, false, false, false, 50.0, 50.0, 30.0, rec.OrbitSegments,
+                out bool acceptPiece, turnedLaterPiece: true);
+            Assert.False(acceptPiece);
+        }
+
+        // ================================================================== E2: moho2-landing-stock
+
+        private const string Moho2 = "moho2-landing-stock";
+        private const double MohoTrot = 1210000.0;
+
+        // Stock Moho. InitialRotationDeg 190 puts the recorded conics on the recorded body-fixed
+        // samples (2.2 m, the recording's own seam), every other value misses by tens of km.
+        private static TrajectoryMath.BoundaryFrame.BodyRotation MohoRotation()
+            => new TrajectoryMath.BoundaryFrame.BodyRotation
+            {
+                BodyName = "Moho", Radius = 250000.0, GravParameter = 1.6860938e11,
+                RotationPeriod = MohoTrot, InitialRotationDeg = 190.0, Rotates = true,
+            };
+
+        private static List<Recording> LoadMoho2(out Recording tm, out RecordingTree tree)
+        {
+            OptimizerRepeatPassSweepTests.Reset();
+            OptimizerRepeatPassSweepTests.LoadFixture(
+                System.IO.Path.Combine(FixtureCorpus.HarnessSavesRoot(), Moho2));
+            List<Recording> committed = RecordingStore.CommittedRecordings.ToList();
+            tree = RecordingStore.CommittedTrees.Single();
+            tm = committed.Single(r => !r.IsDebris && r.OrbitSegments.Any(s => s.bodyName == "Sun")
+                && r.OrbitSegments.Any(s => s.bodyName == "Moho"));
+            return committed;
+        }
+
+        private static double MohoArrival(Recording tm)
+            => tm.OrbitSegments.First(s => s.bodyName == "Moho").startUT;
+
+        private static LaterPieceSet IdentifyMoho2(List<Recording> committed, Recording tm, RecordingTree tree)
+        {
+            var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies();
+            MissionStructure structure = MissionStructureBuilder.Build(tree);
+            return OrbitArrivalTurn.IdentifyLaterPieces(new OrbitArrivalTurn.LaterPieceInputs
+            {
+                TargetBody = "Moho", RecordedArrivalUT = MohoArrival(tm), TransferMember = tm, Committed = committed,
+                MemberIndices = Enumerable.Range(0, committed.Count).Where(i => !committed[i].IsDebris).ToList(),
+                Forward = (string id, out string fence) => MissionLoopUnitBuilder.StepVesselLineForward(structure, id, out fence),
+                ReferenceBodyOf = b => bodies.ReferenceBodyName(b),
+                TargetRotationPeriodSeconds = bodies.RotationPeriod("Moho"),
+            });
+        }
+
+        [Fact]
+        public void Moho2LandingStock_StaysFaithful_ItsTransferLeavesAFiveRevSolarPark()
+        {
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            RecordingStore.SuppressLogging = true;
+            List<Recording> committed = LoadMoho2(out Recording tm, out _);
+            var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies();
+            List<ReaimLoiterCompressor.LoiterRun> sunRuns = ReaimLoiterCompressor
+                .DetectRuns(tm.OrbitSegments, bodies.GravParameter).Where(r => r.BodyName == "Sun").ToList();
+            Assert.Single(sunRuns);
+            Assert.Equal(5, sunRuns[0].WholeRevs);
+            Assert.True(sunRuns[0].WholeRevs > ReaimLoiterCompressor.DefaultKeepRevs);
+            int transferIdx = tm.OrbitSegments.FindIndex(s => s.bodyName == "Sun" && s.startUT > sunRuns[0].EndUT - 1.0);
+            Assert.True(transferIdx > 0);
+            Assert.False(ReaimClassifier.IsHeliocentricParkingDeparture(
+                tm.OrbitSegments, transferIdx, "Kerbin", "Sun", bodies));
+            // Through the real builder: no tree builds a re-aim unit (the loop stays faithful).
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            var ex = Assert.ThrowsAny<Exception>(() => OrbitArrivalTurnFixtureTests.BuildUnit(Moho2,
+                c => CommittedListOptimizer.PopulateLoopSyncParentIndices(c)));
+            Assert.Contains("no tree built an engaged re-aim unit", ex.Message);
+            Assert.Contains(logLines, l => l.Contains("heliocentric parking orbit or mid-course correction"));
+        }
+
+        [Fact]
+        public void Moho2LandingStock_LandingLine_TurnsItsTwoConicPieces_TheTransferStageEscapeStillDeclines()
+        {
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            RecordingStore.SuppressLogging = true;
+            List<Recording> committed = LoadMoho2(out Recording tm, out RecordingTree tree);
+            LaterPieceSet set = IdentifyMoho2(committed, tm, tree);
+            Assert.Equal(LaterPieceUse.Landing, set.Use);
+            Assert.Null(set.Decline);
+            Assert.Equal(new[] { "fc85fc82", "073f1920", "f8fbe03c", "bbdc6f08" },
+                set.AcceptedIds.Select(id => id.Substring(0, 8)).ToArray());
+            Assert.Equal(new[] { "073f1920", "f8fbe03c" }, set.TurnedIds.Select(id => id.Substring(0, 8)).ToArray());
+
+            // The landing decision with the hold and the room granted, so only the line decides.
+            CommittedListOptimizer.PopulateLoopSyncParentIndices(committed);
+            double arr = MohoArrival(tm);
+            List<int> idx = Enumerable.Range(0, committed.Count).Where(i => !committed[i].IsDebris).ToList();
+            var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies();
+            OrbitArrivalTurn.LandingEligibilityInputs Inputs() => new OrbitArrivalTurn.LandingEligibilityInputs
+            {
+                TargetBody = "Moho", CommonAncestor = "Sun", RecordedArrivalUT = arr, MemberIndices = idx,
+                Members = idx.Select(i => committed[i]).ToList(), LoopRiders = committed.Where(r => r.IsDebris).ToList(),
+                ReferenceBodyOf = b => bodies.ReferenceBodyName(b), TransferMember = tm,
+                HoldApplied = true, HoldIsPlainRotation = true, HoldSeconds = 1000.0, HoldAlignPeriodSeconds = MohoTrot,
+                HoldAtUT = arr, TargetRotationPeriodSeconds = MohoTrot, CompressedSpanSeconds = 1e6, CadenceSeconds = 1e8,
+                LaunchHoldPeriodSeconds = double.NaN,
+                TurnedLinePieces = MissionLoopUnitBuilder.LandingTurnLinePieces(set, committed),
+            };
+            var rider = new OrbitArrivalTurn.LandingRiderOutcome();
+            Assert.Equal(OrbitArrivalTurn.ReasonDebrisLeavesTarget, OrbitArrivalTurn.DecideLandingEligibility(Inputs(), rider));
+            Assert.StartsWith("b3f026e6", rider.DeclinedRiderId);
+            OrbitArrivalTurn.LandingPieceSwitchOffForTesting = true;
+            Assert.Equal(OrbitArrivalTurn.ReasonPieceHasConic, OrbitArrivalTurn.DecideLandingEligibility(Inputs()));
+        }
+
+        // Every target conic of the two turned pieces against its neighbouring recorded body-fixed
+        // samples (the last before its start, the first after its end), in windows 0..20: the conic
+        // turned by psi_N and read at the held clock (recorded UT + psi_N / 360 of a Moho day) sits
+        // where the recorded conic sat on the planet (under 1 m), so it meets the samples exactly as
+        // the recording did (2.2 m, under 3 m); the unturned conic at the held clock misses them by
+        // the turn's arc. The samples themselves are delegated, so the touchdown stands on its
+        // recorded spot.
+        [Fact]
+        public void Moho2LandingStock_TurnedConicsMeetTheRecordedSamples_InEveryWindow()
+        {
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            RecordingStore.SuppressLogging = true;
+            List<Recording> committed = LoadMoho2(out Recording tm, out RecordingTree tree);
+            LaterPieceSet set = IdentifyMoho2(committed, tm, tree);
+            TrajectoryMath.BoundaryFrame.BodyRotation moho = MohoRotation();
+
+            Vector3d BodyFixed(OrbitSegment conic, double ut, double clockUT)
+            {
+                Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                    conic, moho.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
+                Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
+                    orbit.GetPositionAtUT(ut), moho, clockUT, out double la, out double lo, out double al));
+                return GhostCoastAttitudePlan.BodyLocalPosition(la, lo, al, moho.Radius);
+            }
+
+            int seams = 0;
+            double worstMove = 0.0, worstSeam = 0.0;
+            for (int n = 0; n <= 20; n++)
+            {
+                double psi = -170.0 + 17.0 * n;
+                if (psi == 0.0)
+                    continue;
+                double hold = GhostPlaybackLogic.ComputeArrivalTurnHoldSeconds(psi, MohoTrot);
+                Assert.Equal(0.0, OrbitArrivalTurn.PieceBodyFixedTurnDeg(psi, hold, MohoTrot));
+                foreach (string id in set.TurnedIds)
+                {
+                    Recording piece = committed.Single(r => r.RecordingId == id);
+                    OrbitArrivalTurn.TurnedPieceSurface s = OrbitArrivalTurn.TurnPieceSurface(
+                        piece.OrbitSegments, piece.TrackSections, piece.Points, "Moho", psi,
+                        OrbitArrivalTurn.PieceBodyFixedTurnDeg(psi, hold, MohoTrot));
+                    var w = new ReaimedPieceTrajectory(piece, s, psi, "Moho");
+                    Assert.Same(piece.Points, w.Points);
+                    // The sections are a copy only because their on-rails checkpoints turn; every
+                    // body-fixed frame list is the recorded one.
+                    Assert.Equal(piece.TrackSections.Count, w.TrackSections.Count);
+                    var conics = new List<(OrbitSegment rec, OrbitSegment turned)>();
+                    for (int k = 0; k < piece.TrackSections.Count; k++)
+                    {
+                        TrackSection rs = piece.TrackSections[k], ts = w.TrackSections[k];
+                        Assert.Same(rs.frames, ts.frames);
+                        Assert.Same(rs.bodyFixedFrames, ts.bodyFixedFrames);
+                        if (rs.checkpoints != null)
+                            for (int c = 0; c < rs.checkpoints.Count; c++)
+                                if (rs.checkpoints[c].bodyName == "Moho")
+                                    conics.Add((rs.checkpoints[c], ts.checkpoints[c]));
+                    }
+                    for (int k = 0; k < piece.OrbitSegments.Count; k++)
+                        if (piece.OrbitSegments[k].bodyName == "Moho")
+                            conics.Add((piece.OrbitSegments[k], w.OrbitSegments[k]));
+                    foreach ((OrbitSegment rec, OrbitSegment turned) in conics)
+                    {
+                        Assert.Equal(OrbitArrivalTurn.Wrap180(rec.longitudeOfAscendingNode + psi),
+                            OrbitArrivalTurn.Wrap180(turned.longitudeOfAscendingNode), 6);
+                        TrajectoryPoint? prev = piece.Points.Where(p => p.ut <= rec.startUT + 1e-6)
+                            .Select(p => (TrajectoryPoint?)p).LastOrDefault();
+                        TrajectoryPoint? next = piece.Points.Where(p => p.ut >= rec.endUT - 1e-6)
+                            .Select(p => (TrajectoryPoint?)p).FirstOrDefault();
+                        foreach (TrajectoryPoint? sample in new[] { prev, next })
+                        {
+                            Assert.True(sample.HasValue, "conic without a neighbouring sample in " + id);
+                            TrajectoryPoint pt = sample.Value;
+                            Assert.Equal("Moho", pt.bodyName);
+                            double live = pt.ut + hold;
+                            Vector3d at = GhostCoastAttitudePlan.BodyLocalPosition(pt.latitude, pt.longitude, pt.altitude, moho.Radius);
+                            Vector3d recorded = BodyFixed(rec, pt.ut, pt.ut);
+                            Vector3d turnedHeld = BodyFixed(turned, pt.ut, live);
+                            double move = (turnedHeld - recorded).magnitude;
+                            double seam = (turnedHeld - at).magnitude;
+                            Assert.True(move < 1.0, $"{id} window {n} psi {psi}: turned conic moved {move} m");
+                            Assert.True(seam < 3.0, $"{id} window {n} psi {psi}: seam gap {seam} m");
+                            Assert.True((BodyFixed(rec, pt.ut, live) - at).magnitude > 1000.0,
+                                $"{id} window {n}: the unturned conic should miss the held sample");
+                            worstMove = Math.Max(worstMove, move);
+                            worstSeam = Math.Max(worstSeam, seam);
+                            seams++;
+                        }
+                    }
+                }
+            }
+            Assert.True(seams >= 20 * 8, "seams " + seams);
+            // The touchdown: the surface piece is not turned, its recorded spot is what plays.
+            Recording surface = committed.Single(r => r.RecordingId == set.AcceptedIds[3]);
+            Assert.Equal(TerminalState.Landed, surface.TerminalStateValue);
+            Assert.DoesNotContain(surface.RecordingId, set.TurnedIds);
+            Assert.True(worstMove < 1.0 && worstSeam < 3.0, $"move {worstMove} seam {worstSeam}");
         }
     }
 }

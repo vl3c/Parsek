@@ -105,6 +105,8 @@ Not released yet.
   that station's passes,** meeting the station where it is on every run.
 - **Some looped landings flown straight to another planet no longer jump where they arrive,**
   nor do stages they drop; a moon pass or Sun park keeps the old look. (REAIM-LANDING-ARRIVAL-TURN)
+- **A looped landing that coasts or parks at another planet before it comes down no longer jumps**
+  where the descent starts: it lands on its recorded spot. (REAIM-LATER-PIECE-TURN)
 
 ### Installing Parsek into a running career
 

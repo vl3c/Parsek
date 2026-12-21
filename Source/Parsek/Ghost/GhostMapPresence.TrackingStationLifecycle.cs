@@ -553,7 +553,8 @@ namespace Parsek
             string removeReason = ResolveTrackingStationRefreshRemovalReason(
                 rec, isSuppressed, alreadyMaterialized, hasOrbitBounds, isStateVector, fromCheckpoint,
                 segmentLookupUT, effUT, tsLoopEpochShift, effectiveSegments,
-                out bool acceptTerminalOrbitForLoopSynthesis);
+                out bool acceptTerminalOrbitForLoopSynthesis,
+                turnedLaterPiece: IsSwitchedOnLaterPiece(idx, rec, loopUnits));
             if (removeReason != null)
                 return removeReason;
 
@@ -807,7 +808,8 @@ namespace Parsek
             double effUT,
             double tsLoopEpochShift,
             List<OrbitSegment> effectiveSegments,
-            out bool acceptTerminalOrbitForLoopSynthesis)
+            out bool acceptTerminalOrbitForLoopSynthesis,
+            bool turnedLaterPiece = false)
         {
             // Past its end, once a successor has taken the vessel over or the player removed it, a
             // ghost created inside its window is retired here, before the endpoint-tail rescue below can keep driving it.
@@ -842,6 +844,7 @@ namespace Parsek
             // member) loses its proto-vessel on the first refresh tick after creation.
             acceptTerminalOrbitForLoopSynthesis =
                 tsLoopEpochShift != 0.0
+                && !turnedLaterPiece
                 && IsTerminalOrbitSynthesisSafeForLoopMember(rec);
             if (string.Equals(removeReason, "tracking-station-expired", StringComparison.Ordinal)
                 && TryResolveEndpointTailForMapPresence(

@@ -99,15 +99,11 @@ namespace Parsek
             return key;
         }
 
-        /// <summary>A re-aim window carries no sections; its recorded data is its inner
-        /// trajectory's. Pure.</summary>
+        /// <summary>A re-aim window carries no sections, and a turned later piece may carry
+        /// turned copies of them; the recorded data of both is the wrapped recording's (its id and
+        /// section list are what the set was built from). Pure.</summary>
         internal static IPlaybackTrajectory Unwrap(IPlaybackTrajectory traj)
-        {
-            int guard = 0;
-            while (traj is Parsek.Reaim.ReaimedTrajectory window && window.Inner != null && guard++ < 8)
-                traj = window.Inner;
-            return traj;
-        }
+            => Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(traj);
 
         /// <summary>
         /// True when this set was built from the same member trajectories (ids and section

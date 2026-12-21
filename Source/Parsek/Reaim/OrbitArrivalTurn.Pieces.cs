@@ -144,10 +144,11 @@ namespace Parsek.Reaim
     {
         // ---- the two switches (both off: every unit plays as before) ----
 
-        /// <summary>W1 step E2: landing pieces with a target conic (a deorbit row) turn with the
-        /// landing. Off until E2 proves the turned deorbit conic meets the first body-fixed
-        /// sample on a recorded fixture.</summary>
-        internal const bool LandingPieceSwitch = false;
+        /// <summary>W1 step E2: landing pieces with a target conic (a deorbit row, a coast or a
+        /// short park before the descent) turn with the landing. On: the turned conics meet the
+        /// recorded body-fixed samples at the held clock (<c>LaterPieceTurnTests</c>, recorded
+        /// fixture <c>moho2-landing-stock</c>).</summary>
+        internal const bool LandingPieceSwitch = true;
 
         /// <summary>A ship parked at the target and flown again (owner ruling Q5: built, off
         /// until a recorded flight needs it).</summary>
@@ -156,6 +157,10 @@ namespace Parsek.Reaim
         /// <summary>Test-only: turns the landing piece switch on.</summary>
         internal static bool LandingPieceSwitchOnForTesting;
 
+        /// <summary>Test-only: turns the landing piece switch off (the shipped switch is on); wins
+        /// over <see cref="LandingPieceSwitchOnForTesting"/>.</summary>
+        internal static bool LandingPieceSwitchOffForTesting;
+
         /// <summary>Test-only: turns the parked-ship re-fly piece switch on.</summary>
         internal static bool ParkedReflyPieceSwitchOnForTesting;
 
@@ -163,7 +168,8 @@ namespace Parsek.Reaim
         {
             switch (use)
             {
-                case LaterPieceUse.Landing: return LandingPieceSwitch || LandingPieceSwitchOnForTesting;
+                case LaterPieceUse.Landing:
+                    return !LandingPieceSwitchOffForTesting && (LandingPieceSwitch || LandingPieceSwitchOnForTesting);
                 case LaterPieceUse.ParkedRefly: return ParkedReflyPieceSwitch || ParkedReflyPieceSwitchOnForTesting;
                 default: return false;
             }
@@ -415,6 +421,23 @@ namespace Parsek.Reaim
         }
 
         // ------------------------------------------------------------------ the per-window turn
+
+        /// <summary>
+        /// True when a later-piece set of <paramref name="use"/> can be turned with the target's
+        /// rotation period <paramref name="rotationPeriodSeconds"/>: always for a parked-ship re-fly
+        /// line (its wait is zero), and for a landing line only when the period is finite and
+        /// positive. A landing piece's body-fixed data stands still only because the clock waited
+        /// <c>psi / 360 * T_rot</c>; with no period that wait is unknown, so the pieces are not
+        /// turned at all (fail closed) rather than turned with a zero wait, which would rotate the
+        /// touchdown by psi. Pure.
+        /// </summary>
+        internal static bool PieceTurnHasRotationPeriod(LaterPieceUse use, double rotationPeriodSeconds)
+        {
+            if (use != LaterPieceUse.Landing)
+                return true;
+            return !double.IsNaN(rotationPeriodSeconds) && !double.IsInfinity(rotationPeriodSeconds)
+                && rotationPeriodSeconds > 0.0;
+        }
 
         /// <summary>
         /// The body-fixed turn of a later piece in a window whose transfer turned by
