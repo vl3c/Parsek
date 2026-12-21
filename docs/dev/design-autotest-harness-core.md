@@ -1184,6 +1184,16 @@ port already accepts a TCP connection on 127.0.0.1: a mission would otherwise
 drive whatever listens there, another copy's KSP included. An instance dir that
 is not a slot name (a test's `--instance-dir`) keeps 50000/50001.
 
+**kRPC documentation, hidden for the boot.** kRPC v0.5.4 looks up a doc string
+for every procedure by walking its whole `KRPC*.xml` again, so its service scan
+at the main menu took a mean 4.6 s of every boot (539 stock-minimal boots,
+December 2026; the scan alone, on the pinned release under mono: 8.1 s with the
+XML, 0.3 s without, the same 9 services). run.py renames `GameData/kRPC/KRPC*.xml`
+to `*.xml.parked` right before the launch and back in the attempt's teardown
+(`harness/lib/krpcdocs.py`); neither ever raises. They go back because VERIFY
+inventories that folder: files a killed runner left parked are restored by the
+next attempt's teardown or by the next provision's INSTALL.
+
 **Process scoping.** The zombie preflight and the wait for a killed
 predecessor stay COARSE in a serial run (any `KSP_x64.exe` refuses
 `instance-busy`) and are PATH-SCOPED in a slot child: only a KSP whose exe

@@ -59,6 +59,7 @@ import leaseio  # noqa: E402  (copy-lease file I/O; pure decisions live in lib/l
 import leases  # noqa: E402  (the copy-lease contract: one thread owns one install copy)
 import parallel  # noqa: E402  (exclusive-lane detection and the window-mode resolution)
 import oracle  # noqa: E402
+import krpcdocs  # noqa: E402  (hides kRPC's doc XML from the boot: about 4 s a boot)
 import provlib  # noqa: E402
 import rendercompose  # noqa: E402  (the M-A7 pure sibling behind the renderCompose row)
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]])
@@ -1550,6 +1551,33 @@ def stamp_krpc_ports(instance_dir: str, rpc_port: int, stream_port: int, logger)
                 % (rpc_port, stream_port, slotrun.instance_slot_name(instance_dir) or "-",
                    "replaced" if have is not None else "absent before"))
     return True
+
+
+def park_krpc_docs(instance_dir: str, logger) -> int:
+    """Hide kRPC's documentation XML from the boot (``krpcdocs``: kRPC's service scan
+    walks it once per procedure). Never raises: a failure is one Warn and a boot a
+    few seconds slower."""
+    try:
+        count = krpcdocs.park(instance_dir)
+    except Exception as exc:  # noqa: BLE001 - see the docstring
+        logger.warn("Preflight", "kRPC docs not parked (%s: %s); the boot scans them"
+                    % (type(exc).__name__, exc))
+        return 0
+    logger.verbose("Preflight", "kRPC docs parked files=%d" % count)
+    return count
+
+
+def restore_krpc_docs(instance_dir: str, logger) -> int:
+    """Put them back: provisioning inventories the folder. Never raises; a file left
+    parked is restored by the next attempt's teardown or the next provision."""
+    try:
+        count = krpcdocs.restore(instance_dir)
+    except Exception as exc:  # noqa: BLE001 - see the docstring
+        logger.warn("Preflight", "kRPC docs not restored (%s: %s); the next lane or "
+                                 "provision restores them" % (type(exc).__name__, exc))
+        return 0
+    logger.verbose("Preflight", "kRPC docs restored files=%d" % count)
+    return count
 
 
 def read_ksp_screen_values(instance_dir: str) -> Dict[str, str]:
@@ -5601,6 +5629,7 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
         env.pop("PARSEK_ANALYZER_BASELINE_MODE", None)  # never set at KSP launch
         run_budget = float((spec.get("runtime", {}) or {}).get("budgetSeconds", 600))
         exe = runtime.resolve_exe(instance_dir)
+        park_krpc_docs(instance_dir, logger)
         # The boot-stall watchdog's stale-log baseline: KSP truncates KSP.log at
         # boot, so the file as it stands BEFORE the launch is the previous run's.
         ksp_log_path = os.path.join(instance_dir, "KSP.log")
@@ -5738,6 +5767,8 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
         restore_ksp_screen_settings(instance_dir, logger, "teardown")
         # And the stock gameplay settings a `kspSettings` lane moved.
         restore_ksp_gameplay_settings(instance_dir, logger, "teardown")
+        # And kRPC's documentation files, hidden for the boot.
+        restore_krpc_docs(instance_dir, logger)
 
 
 class HoldContext:
