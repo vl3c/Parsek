@@ -4243,13 +4243,16 @@ class RealTreeSmokeTests(unittest.TestCase):
         # and the rewind containers): 10. The looped station dock adds LiveStationIdentity.cs
         # (the one rule that finds the live vessel which IS a recorded launch identity, read
         # by Missions' live lock and the Ghost / Controllers live approach): 11.
-        self.assertEqual(self.by_name["Core"]["files"], 11)
+        # The modded calendars add GameCalendar.cs (the lengths the game counts time in, a pure
+        # value read by Missions, Controllers and UI): 12.
+        self.assertEqual(self.by_name["Core"]["files"], 12)
 
     def test_kernel_files_resolve_to_core(self):
         kernel = [
             "Core/BranchPoint.cs",
             "Core/CameraDroneIdentity.cs",
             "Core/Crc32.cs",
+            "Core/GameCalendar.cs",
             "Core/IPlaybackTrajectory.cs",
             "Core/VesselLaunchIdentity.cs",
             "Core/VesselSnapshotOps.cs",

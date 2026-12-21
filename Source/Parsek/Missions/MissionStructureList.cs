@@ -151,16 +151,17 @@ namespace Parsek
     internal static class StructureTimeFormatter
     {
         /// <summary>"T+h:mm:ss" (hours unbounded), "T-h:mm:ss" before the reference.
-        /// Whole seconds, truncated toward zero. InvariantCulture.</summary>
+        /// Whole seconds, truncated toward zero, on the game's calendar. InvariantCulture.</summary>
         internal static string FormatElapsed(double seconds)
         {
             if (double.IsNaN(seconds) || double.IsInfinity(seconds))
                 return StructureLocationFormatter.Missing;
             string sign = seconds < 0 ? "T-" : "T+";
             long total = (long)Math.Floor(Math.Abs(seconds));
-            long h = total / 3600;
-            long m = (total / 60) % 60;
-            long s = total % 60;
+            GameCalendar cal = ParsekTimeFormat.Calendar;
+            long h = total / cal.Hour;
+            long m = (total % cal.Hour) / cal.Minute;
+            long s = (total % cal.Hour) % cal.Minute;
             return sign + h.ToString(CultureInfo.InvariantCulture) + ":"
                 + m.ToString("00", CultureInfo.InvariantCulture) + ":"
                 + s.ToString("00", CultureInfo.InvariantCulture);

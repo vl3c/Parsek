@@ -223,6 +223,9 @@ namespace Parsek
         private List<TimelineEntry> cachedTimeline;
         private bool timelineDirty = true;
 
+        // The calendar the cached rows' durations were written in.
+        private GameCalendar cachedTimelineCalendar;
+
         // The ERS recordings the cached timeline was built from (the launch hover walks a
         // launch's chain and tree over them).
         private IReadOnlyList<Recording> cachedTimelineRecordings;
@@ -852,6 +855,12 @@ namespace Parsek
             // Rebuild cache if dirty. Archived recordings never contribute rows here
             // (TimelineBuilder skips Recording.Hidden), and an archive or un-archive in
             // the Recordings tab invalidates this cache (NotifyTimelineOfArchiveChange).
+            GameCalendar calendar = ParsekTimeFormat.Calendar;
+            if (!calendar.Equals(cachedTimelineCalendar))
+            {
+                cachedTimelineCalendar = calendar;
+                timelineDirty = true;
+            }
             if (timelineDirty || cachedTimeline == null)
             {
                 // [Phase 3] ERS+ELS-routed: timeline view feeds from visible

@@ -272,16 +272,21 @@ namespace Parsek
         internal static string DeltaV(double mps)
             => double.IsNaN(mps) ? Missing : Math.Round(mps).ToString("N0", Ic);
 
-        /// <summary>"18s", "3m 52s", "2h 26m", "4d 2h" (KSP 6-hour days), floored.</summary>
+        /// <summary>"18s", "3m 52s", "2h 26m", "4d 2h", floored, never in years. A mod's calendar
+        /// is followed; on both stock settings a day stays the 6-hour Kerbin day of design
+        /// section 2.3.</summary>
         internal static string Duration(double seconds)
         {
             if (double.IsNaN(seconds) || double.IsInfinity(seconds)) return Missing;
             long s = (long)Math.Floor(Math.Max(0, seconds));
-            if (s < 60) return s.ToString(Ic) + "s";
-            if (s < 3600) return (s / 60).ToString(Ic) + "m " + (s % 60).ToString(Ic) + "s";
-            const long day = 6 * 3600;
-            if (s < day) return (s / 3600).ToString(Ic) + "h " + ((s / 60) % 60).ToString(Ic) + "m";
-            return (s / day).ToString(Ic) + "d " + ((s % day) / 3600).ToString(Ic) + "h";
+            GameCalendar cal = ParsekTimeFormat.Calendar;
+            if (!cal.FromMod) cal = GameCalendar.StockKerbin;
+            long days = s / cal.Day;
+            cal.Split(s % cal.Day, out _, out _, out long h, out long m, out long sec);
+            if (s < cal.Minute) return sec.ToString(Ic) + "s";
+            if (s < cal.Hour) return m.ToString(Ic) + "m " + sec.ToString(Ic) + "s";
+            if (days == 0) return h.ToString(Ic) + "h " + m.ToString(Ic) + "m";
+            return days.ToString(Ic) + "d " + h.ToString(Ic) + "h";
         }
 
         internal static string Inclination(double deg)

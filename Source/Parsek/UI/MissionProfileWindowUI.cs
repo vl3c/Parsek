@@ -208,9 +208,14 @@ namespace Parsek
 
         private static int CurrentSignature(Mission mission)
         {
-            return ComputeChangeSignature(RecordingStore.StateVersion,
-                EffectiveState.CurrentSupersedeStateVersion(),
-                mission != null, mission?.Name, mission?.ExcludedIntervalKeys, DisplayNames.Version);
+            // The calendar on top: the rows hold their durations as text.
+            unchecked
+            {
+                return ComputeChangeSignature(RecordingStore.StateVersion,
+                    EffectiveState.CurrentSupersedeStateVersion(),
+                    mission != null, mission?.Name, mission?.ExcludedIntervalKeys, DisplayNames.Version) * 31
+                    + ParsekTimeFormat.Calendar.GetHashCode();
+            }
         }
 
         /// <summary>

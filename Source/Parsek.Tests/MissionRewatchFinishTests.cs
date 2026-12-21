@@ -94,7 +94,7 @@ namespace Parsek.Tests
         [InlineData(double.NaN, 21600, "T+?")]
         public void MissionClock_CountsFromTheLaunchInThePlayersCalendar(double elapsed, int day, string expected)
         {
-            Assert.Equal(expected, RewatchDecisions.FormatMissionClock(elapsed, day));
+            Assert.Equal(expected, RewatchDecisions.FormatMissionClock(elapsed, GameCalendar.Stock(day == 21600)));
         }
 
         [Fact]

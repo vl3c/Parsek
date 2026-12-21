@@ -3526,17 +3526,36 @@ a stock table or a comment:
   policy forbids new repair paths for pre-1.0 data).
 - Comments (7) and the `ParsekKSC.Decisions` log text "off Kerbin".
 
-## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request (analyse which body mods, other star systems and interstellar play Parsek could support); SAVED FOR LATER ANALYSIS by the owner 2026-12-16 ("Nothing now" on the scope card, then a PR to keep the list for later analysis); nothing built; mods, medium]
+## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request (analyse which body mods, other star systems and interstellar play Parsek could support); SAVED FOR LATER ANALYSIS by the owner 2026-12-16 ("Nothing now" on the scope card, then a PR to keep the list for later analysis); RESUMED 2026-12-21, calendar mods BUILT (rank 2, not flown); mods, medium]
 
 What: the ranked list is `docs/dev/plans/planet-mod-support-priority.md` (code reading only, nothing
-flown). Top of the list: add-on planet packs (Outer Planets Mod and the like, measure only), calendar
-mods (Kronometer, RSS DateTimeFormatter: `ParsekTimeFormat` assumes a 6 h / 426 d or 24 h / 365 d
-calendar), RSS alone with KSC Switcher, then GPP and rescales. Bottom: interstellar engines that change
+flown). Top of the list: add-on planet packs (Outer Planets Mod and the like, measure only), ~~calendar
+mods (Kronometer, RSS DateTimeFormatter)~~ (built, below), RSS alone with KSC Switcher, then GPP and rescales. Bottom: interstellar engines that change
 an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model.
 Ghost solar panels and smoke lighting read `Planetarium.fetch.Sun`, wrong in another star system.
 
-Next step when resumed: the owner reviews and reorders the list; then the small fixes (calendar,
-the Sun reads, the remaining "Kerbin" fallbacks) and an Outer Planets Mod test install.
+~~Calendar mods~~ BUILT 2026-12-21 (owner go the same day), unit tests only (`ModdedCalendarTests`):
+- `ParsekTimeFormat.Calendar` (`Core/GameCalendar.cs`) reads `KSPUtil.dateTimeFormatter`'s Minute, Hour,
+  Day and Year on every call. Stock's own formatter reads as the two fixed stock calendars; a mod's
+  that throws, or whose lengths are not positive and ordered, reads as the stock calendar the player's
+  setting picks, with one `[Calendar]` Warn. Consumers: every `ParsekTimeFormat` text, route interval
+  typing, loop periods, the time filter presets, the rewatch, Log and far-watch clocks, the Profile's
+  durations. Hour and minute lengths are followed too, so a duration agrees with the date beside it.
+- Warp to time checks its target against the game's own printed date and corrects it
+  (`WarpToTimeMath.MatchPrintedDate`), because the interface has whole seconds only while a pack can
+  count in fractions, or number its first year otherwise. A print that is not year, day, hour and
+  minute (a calendar with months or real dates) leaves the plain sum: Year 1 / Day 1 is UT 0.
+- The Timeline, Kerbals, Missions, Log, Route History and Profile windows rebuild their cached text
+  when the calendar changes. No saved field depends on it: routes and loops store seconds. The Warp to
+  time boxes are remembered as typed (Year, Day, Hour, Minute) and mean the date in today's calendar.
+- Left fixed on purpose: `ParsekStartMoment`, `SplitRuleV4`, `EscapeTrajectoryTerminal`.
+  `CareerStartSnapshot`'s "first day" follows the calendar, as it did for Kerbin and Earth.
+- OPEN, needs the owner: on stock's Earth setting the Profile still counts 6-hour days (its design
+  2.3, kept because this change moves no stock reading), unlike every other Parsek duration.
+- OPEN: fly it once with Kronometer or GPP, and read what RSS DateTimeFormatter prints.
+
+Next step: the owner reviews and reorders the list; then the small fixes (the Sun reads, the
+remaining "Kerbin" fallbacks) and an Outer Planets Mod test install.
 
 ## SUBMARINE-TEST-KIT: no lane puts a vessel under the water [FILED 2026-11-17 (owner request), branch `wip/sub`, harness only, no C# change; FORGED 2026-11-18: FORGE-psub-pad PASS (run 2026-11-18_0056), `psub-pad` and `psub-splashed` committed, hand-over steps 1-3 done, SUB-1..3 tier operator; READ 2026-11-18 (hand-over a000551b): SUB-1 (run 2026-11-18_0110) and SUB-2 (_0112) PASS and pinned, SUB-3 (_0115 / _0117) INVALID x2 on a psub_dive rise defect, fixed; RE-FLOWN 2026-11-20 (run 2026-11-20_2149) PASS, LIVE-PROVEN; OPEN: SUB-3's gate decision (step 4)]
 

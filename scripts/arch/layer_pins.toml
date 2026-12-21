@@ -10,7 +10,7 @@
 # someone re-pins, so re-pin in the PR that lowers a count, and raise one only for a
 # deliberate change the PR explains.
 # 52 backward module pairs, 441 type pairs.
-# Pinned from Parsek.dll 2026-12-05
+# Pinned from Parsek.dll 2026-12-21
 
 [[backward]]
 edge = "Rewind -> Controllers"
@@ -348,6 +348,29 @@ pairs = [
 ]
 
 [[backward]]
+edge = "Missions -> UI"
+layers = "features -> presentation"
+count = 16
+pairs = [
+    "MissionControlStockAnnotation -> ReservationExplanation",
+    "MissionControlStockAnnotation -> ReservationText",
+    "MissionControlStockAnnotation -> StockUiDecoration",
+    "MissionControlStockAnnotation -> StockUiDecorationKind",
+    "MissionControlStockAnnotation -> StockUiDecorationQuery",
+    "MissionControlStockAnnotation -> StockUiItem",
+    "MissionControlStockAnnotation -> StockUiReserveButtons",
+    "MissionControlStockAnnotation -> StockUiText",
+    "MissionControlStockUi -> ReservationExplanation",
+    "MissionControlStockUi -> StockUiDecoration",
+    "MissionControlStockUi -> StockUiDecorationKind",
+    "MissionControlStockUi -> StockUiDecorationQuery",
+    "MissionControlStockUi -> StockUiGreyedButton",
+    "MissionControlStockUi -> StockUiReasonTooltip",
+    "ProfileLabels -> ParsekTimeFormat",
+    "StructureTimeFormatter -> ParsekTimeFormat",
+]
+
+[[backward]]
 edge = "GameActions -> Controllers"
 layers = "model -> entry"
 count = 14
@@ -366,46 +389,6 @@ pairs = [
     "LiveOnlyIncome -> LoadKind",
     "RecoveryDispatchScope -> ParsekScenario",
     "StockShadowTakeBack -> LoadKind",
-]
-
-[[backward]]
-edge = "Missions -> UI"
-layers = "features -> presentation"
-count = 14
-pairs = [
-    "MissionControlStockAnnotation -> ReservationExplanation",
-    "MissionControlStockAnnotation -> ReservationText",
-    "MissionControlStockAnnotation -> StockUiDecoration",
-    "MissionControlStockAnnotation -> StockUiDecorationKind",
-    "MissionControlStockAnnotation -> StockUiDecorationQuery",
-    "MissionControlStockAnnotation -> StockUiItem",
-    "MissionControlStockAnnotation -> StockUiReserveButtons",
-    "MissionControlStockAnnotation -> StockUiText",
-    "MissionControlStockUi -> ReservationExplanation",
-    "MissionControlStockUi -> StockUiDecoration",
-    "MissionControlStockUi -> StockUiDecorationKind",
-    "MissionControlStockUi -> StockUiDecorationQuery",
-    "MissionControlStockUi -> StockUiGreyedButton",
-    "MissionControlStockUi -> StockUiReasonTooltip",
-]
-
-[[backward]]
-edge = "GameActions -> UI"
-layers = "model -> presentation"
-count = 12
-pairs = [
-    "ClickReservationGate -> CommittedActionDialog",
-    "ClickReservationGate -> ReservationExplanation",
-    "ClickReservationGate -> ReservationText",
-    "ClickReservationGate -> StockUiDecoration",
-    "ClickReservationGate -> StockUiReservationPredicates",
-    "ContractSlotReservation -> ReservationExplanation",
-    "ContractSlotReservation -> ReservationText",
-    "ContractSlotReservation -> StockUiReservationPredicates",
-    "GameActionDisplay -> FacilityDisplayNames",
-    "StrategyReservationPredicates -> ReservationExplanation",
-    "StrategyReservationPredicates -> ReservationText",
-    "StrategyReservationPredicates -> StockUiText",
 ]
 
 [[backward]]
@@ -428,6 +411,24 @@ pairs = [
 ]
 
 [[backward]]
+edge = "GameActions -> UI"
+layers = "model -> presentation"
+count = 11
+pairs = [
+    "ClickReservationGate -> CommittedActionDialog",
+    "ClickReservationGate -> ReservationExplanation",
+    "ClickReservationGate -> ReservationText",
+    "ClickReservationGate -> StockUiDecoration",
+    "ContractSlotReservation -> ReservationExplanation",
+    "ContractSlotReservation -> ReservationText",
+    "ContractSlotReservation -> StockUiReservationPredicates",
+    "GameActionDisplay -> FacilityDisplayNames",
+    "StrategyReservationPredicates -> ReservationExplanation",
+    "StrategyReservationPredicates -> ReservationText",
+    "StrategyReservationPredicates -> StockUiText",
+]
+
+[[backward]]
 edge = "Core -> Recording"
 layers = "floor -> model"
 count = 10
@@ -442,20 +443,6 @@ pairs = [
     "MilestoneStore -> SaveFormat",
     "MilestoneStore -> SaveFormatClass",
     "VesselLaunchIdentity -> Recording",
-]
-
-[[backward]]
-edge = "Logistics -> UI"
-layers = "features -> presentation"
-count = 7
-pairs = [
-    "LogisticsIntervalPresentation -> RouteWindowBasisPresentation",
-    "RouteCadence -> ParsekTimeFormat",
-    "RouteCreationFormatters -> ParsekTimeFormat",
-    "RouteCreationFormatters -> RouteCreationDialog",
-    "RouteSendOncePresentation -> LogisticsDormantPresentation",
-    "RouteSendOncePresentation -> LogisticsHoldPresentation",
-    "RouteStore -> StockFontText",
 ]
 
 [[backward]]
@@ -509,6 +496,19 @@ pairs = [
     "RouteLoadReconcile -> LoadKind",
     "RouteRunPrompt -> ParsekFlight",
     "RouteRunPrompt -> ParsekScenario",
+]
+
+[[backward]]
+edge = "Logistics -> UI"
+layers = "features -> presentation"
+count = 6
+pairs = [
+    "LogisticsIntervalPresentation -> RouteWindowBasisPresentation",
+    "RouteCadence -> ParsekTimeFormat",
+    "RouteCreationFormatters -> ParsekTimeFormat",
+    "RouteSendOncePresentation -> LogisticsDormantPresentation",
+    "RouteSendOncePresentation -> LogisticsHoldPresentation",
+    "RouteStore -> StockFontText",
 ]
 
 [[backward]]

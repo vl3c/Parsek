@@ -535,11 +535,16 @@ namespace Parsek
         private static Mission FindMission(string id)
             => string.IsNullOrEmpty(id) ? null : MissionStore.FindById(id);
 
-        // The committed recordings and the ledger: a science payout booked after the
-        // recordings were committed (a later recovery) moves only the second.
+        // The committed recordings, the ledger (a science payout booked after the recordings
+        // were committed, by a later recovery, moves only it) and the calendar the Time cells
+        // are printed in.
         private static int LogInputsVersion()
         {
-            unchecked { return RecordingStore.StateVersion * 397 + Ledger.StateVersion; }
+            unchecked
+            {
+                return (RecordingStore.StateVersion * 397 + Ledger.StateVersion) * 397
+                    + ParsekTimeFormat.Calendar.GetHashCode();
+            }
         }
 
         /// <summary>The live lookups the Log's part-action and science rows read: experiment

@@ -1288,3 +1288,9 @@ name = "Parsek.RelativeAnchorCoastArc"
 reason = "which line each Relative section was measured from, derived from the recording"
 [type.fields]
 verdicts = "process: weak table keyed by a section's frame list; a load builds new lists"
+
+[[type]]
+name = "Parsek.ParsekTimeFormat"
+reason = "the calendar is read live on every call; only the log latch is kept"
+[type.fields]
+loggedModLengths = "process: the mod formatter's lengths last written to the log, so each calendar is logged once"

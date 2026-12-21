@@ -1,7 +1,7 @@
 # Plan: planet pack, star system and interstellar mod support (todo PLANET-MOD-SUPPORT-PRIORITY)
 
-Status: SAVED FOR LATER ANALYSIS (owner, 2026-12-16). Nothing built: on the scope question the
-owner chose "Nothing now" (2026-12-16 13:38Z), then asked for this ranked list to be kept in the
+Status: RESUMED 2026-12-21: rank 2 (calendar mods) is built, unit tested and not flown. Before that,
+SAVED FOR LATER ANALYSIS (owner, 2026-12-16) with nothing built: on the scope question the owner chose "Nothing now" (2026-12-16 13:38Z), then asked for this ranked list to be kept in the
 repo for later analysis (14:18Z). The ranking is Claude's proposal; the owner has not reordered
 it yet. Gaps are read from Parsek's code and notes plus the mods' public pages and source; nothing
 has been flown on a planet pack. Working copies of the same material:
@@ -25,11 +25,10 @@ maths read sizes, atmospheres, SOIs and rotation from the game (`Missions/Missio
 `IBodyInfo`, `Missions/MissionLoopUnitBuilder.cs` body digest, `Recording/StockWarpAltitudeLimits.cs`).
 Gaps fall into four kinds:
 
-- Game state, time: Parsek's own dates, durations and route intervals use a fixed 6 h / 426 d or
-  24 h / 365 d calendar (`UI/ParsekTimeFormat.cs`, `Logistics/RouteCadence.cs`,
-  `Missions/ProfileLabels.cs`, `Controllers/RewatchDecisions.cs`), while packs with their own
-  calendar (Kronometer) change stock's clock. The flight finalizer already reads
-  `KSPUtil.dateTimeFormatter.Year` (`Recording/IncompleteBallisticSceneExitFinalizer.cs`).
+- Game state, time (closed 2026-12-21, rank 2): Parsek's own dates, durations and route intervals
+  used a fixed 6 h / 426 d or 24 h / 365 d calendar, while packs with their own calendar
+  (Kronometer) change stock's clock. They now read `ParsekTimeFormat.Calendar`, which follows
+  `KSPUtil.dateTimeFormatter`.
 - Game state, home and launch sites: a home world other than Kerbin works since todo
   PLANET-PACK-HOME-WORLD-LITERAL (`Recording/HomeWorld.cs`); about 35 production lines still
   default a missing body name to "Kerbin" (that entry's residue). Launch-site safety zones keep
@@ -58,7 +57,7 @@ Downloads are CKAN lifetime totals (section 5).
 | Rank | Mod or family | CKAN downloads | What a player sees wrong today | Work |
 | --- | --- | --- | --- | --- |
 | 1 | Packs that add planets to the stock system: Outer Planets Mod, Promised Worlds, Cosmic Serenity, Minor Planets Expansion | 0.57M / 0.33M / 0.23M / 0.10M | Nothing known; never flown. With Outer Planets Mod, Eeloo becomes a moon of Sarnus, so Eeloo replays made before the install follow the old Eeloo | Small, measure only |
-| 2 | Calendar mods: Kronometer (used by GPP and JNSQ), RSS DateTimeFormatter | 0.08M / 0.44M | Parsek's dates, durations and route "every N days" intervals can disagree with the game clock | Small |
+| 2 | Calendar mods: Kronometer (used by GPP and JNSQ), RSS DateTimeFormatter | 0.08M / 0.44M | BUILT 2026-12-21, not flown: Parsek's dates, durations, route intervals and Warp to time follow the game's formatter | Small, one flight left |
 | 3 | Real Solar System on its own, with KSC Switcher | 1.33M / 0.56M | Earth as home already works; to measure: 10x distances, the moved launch site | Medium, measure first |
 | 4 | Galileo's Planet Pack | 0.26M | Gael as home already works; own calendar (rank 2); to measure: launch to orbit and replays in a new system | Medium, measure first |
 | 5 | Rescaled stock systems: Sigma Dimensions, JNSQ, Rescale | 0.19M / 0.09M / 0.03M | Stock names on bigger planets; fewer row cuts at transfer burns (safe); to measure: ascent and landing replays | Medium, measure first |
@@ -74,9 +73,11 @@ Downloads are CKAN lifetime totals (section 5).
    are unchanged, and add one lane that injects synthetic recordings around Sarnus and Urlum and
    checks flight, map, Tracking Station and Rewatch drawing. One user guide line: adding or
    removing a planet pack mid-save is not supported, as in stock KSP.
-2. Calendar mods. `ParsekTimeFormat` reads the day and year from `KSPUtil.dateTimeFormatter`
-   instead of fixed numbers, with the stock values as the headless fallback; route intervals and
-   the Rewatch and Profile labels follow it. Unit tests with a 24 h and a pack-sized day.
+2. Calendar mods. BUILT 2026-12-21: `ParsekTimeFormat.Calendar` reads the minute, hour, day and
+   year from `KSPUtil.dateTimeFormatter`, stock values when it is stock or unusable; every Parsek
+   time text, typed interval and Warp to time follow it (todo PLANET-MOD-SUPPORT-PRIORITY has the
+   detail). Left: one look in game with Kronometer, and with RSS DateTimeFormatter, whose printed
+   date form was not read; if it prints months, Warp to time counts Year and Day from the game's start.
 3. Real Solar System on its own. A test install with RSS and KSC Switcher, without RP-1 or
    Principia. Check launch to orbit, a Moon flight replay, and that the launch-site safety zones
    find the moved launch site. The kRPC mission library assumes stock numbers (for example the
@@ -127,7 +128,7 @@ Downloads are CKAN lifetime totals (section 5).
 
 ## 5. Suggested first step, and how popularity was measured
 
-First step when resumed: the calendar fix (rank 2) plus one test install with Outer Planets Mod
+First step when resumed: the calendar fix (rank 2, built 2026-12-21) plus one test install with Outer Planets Mod
 (rank 1) running the existing daily lanes: one small code PR and one PC turn, which tells whether
 add-on packs need anything before a larger pack is tried. Each pack then lands as its fixes, the
 pack pinned on a test install, and a README Supported Mods row in place of today's "planet packs
