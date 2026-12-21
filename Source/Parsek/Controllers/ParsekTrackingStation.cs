@@ -1229,23 +1229,14 @@ namespace Parsek
             }
         }
 
+        /// <remarks><paramref name="ghostHide"/> is the recording's ghost-visibility answer (todo
+        /// MAP-FORWARD-LINE-OF-LIVE-VESSEL, <see cref="GhostMapPresence.ResolveMapLineGhostHideReasonNow"/>):
+        /// a ghost the player cannot see draws no marker, as it draws no line. Read after the proto
+        /// gate, so a ghost map vessel's own icon keeps its decision (ShouldDrawNonProtoMarkerForGhost
+        /// stays a superset of its line hide).</remarks>
         internal static AtmosphericMarkerSkipReason ClassifyAtmosphericMarkerSkip(
             Recording rec, int recordingIndex, double currentUT,
-            HashSet<string> suppressedIds)
-            => ClassifyAtmosphericMarkerSkip(
-                rec, recordingIndex, currentUT, suppressedIds, MapLineGhostHideReason.None);
-
-        /// <summary>
-        /// <see cref="ClassifyAtmosphericMarkerSkip(Recording, int, double, HashSet{string})"/> with
-        /// the recording's ghost-visibility answer (todo MAP-FORWARD-LINE-OF-LIVE-VESSEL,
-        /// <see cref="GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording"/>): a ghost the
-        /// player cannot see draws no marker, as it draws no line. Read after the proto gate, so a
-        /// ghost map vessel's own icon keeps its decision (ShouldDrawNonProtoMarkerForGhost stays a
-        /// superset of its line hide).
-        /// </summary>
-        internal static AtmosphericMarkerSkipReason ClassifyAtmosphericMarkerSkip(
-            Recording rec, int recordingIndex, double currentUT,
-            HashSet<string> suppressedIds, MapLineGhostHideReason ghostHide)
+            HashSet<string> suppressedIds, MapLineGhostHideReason ghostHide = MapLineGhostHideReason.None)
         {
             // A ProtoVessel exists but its icon may be suppressed (below atmosphere).
             // When suppressed, the atmospheric marker should still draw. The pid is hoisted so the

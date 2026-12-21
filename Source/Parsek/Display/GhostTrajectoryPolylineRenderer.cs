@@ -1286,25 +1286,14 @@ namespace Parsek.Display
         /// - !primaryRenders &amp;&amp; !hasSecondary -&gt; SKIP (the old renderHidden skip, unchanged)
         ///
         /// Inert for every non-launch-hold member / aligned loop: hasSecondary is always false there, so the
-        /// outcome collapses to (walk iff primaryRenders), exactly the old gate. Pure; unit-tested.
-        /// </summary>
-        internal static void DecidePolylineWalkInclusion(
-            bool primaryRenders, bool hasSecondary,
-            out bool skip, out bool drawPrimaryLegs, out bool drawSecondaryLegs)
-        {
-            DecidePolylineWalkInclusion(
-                ghostVisible: true, primaryRenders: primaryRenders, hasSecondary: hasSecondary,
-                out skip, out drawPrimaryLegs, out drawSecondaryLegs);
-        }
-
-        /// <summary>
-        /// The walk-inclusion decision with the recording's ghost visibility first (todo
-        /// MAP-FORWARD-LINE-OF-LIVE-VESSEL): a recording whose ghost the player could not see now
-        /// (<paramref name="ghostVisible"/> false: the shared
-        /// <see cref="GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording"/> answer is not
-        /// None) is skipped whole, primary and secondary heads alike, so none of its legs, forward
-        /// runs or leg-less run entry draw. With the ghost visible it is the renderHidden table
-        /// above. Pure; unit-tested.
+        /// outcome collapses to (walk iff primaryRenders), exactly the old gate.
+        ///
+        /// The recording's ghost visibility comes first (todo MAP-FORWARD-LINE-OF-LIVE-VESSEL): a
+        /// recording whose ghost the player could not see now (<paramref name="ghostVisible"/> false:
+        /// the shared <see cref="GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording"/> answer
+        /// is not None) is skipped whole, primary and secondary heads alike, so none of its legs,
+        /// forward runs or leg-less run entry draw. With the ghost visible it is the table above.
+        /// Pure; unit-tested.
         /// </summary>
         internal static void DecidePolylineWalkInclusion(
             bool ghostVisible, bool primaryRenders, bool hasSecondary,
