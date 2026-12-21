@@ -142,7 +142,7 @@ about 13 min on 3; serial it takes about 25 min.
    - `runner.log` and `events.jsonl` show every wait with its reason
      (dispatch gap, memory guard, slots full).
    - The exit codes and the verdict rules are run.py's (step 4).
-   - Afterwards, tell the coordinator which DLL all three copies now carry.
+   - Afterwards, say in the report which DLL the copies now carry.
 
 ## 4. Report
 
