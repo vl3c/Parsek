@@ -87,6 +87,25 @@ namespace Parsek
         public int abortedAtCanopy = -1;
     }
 
+    /// <summary>One canopy's <c>CHUTE</c> choice as the VAB first leaves it.</summary>
+    internal sealed class RealChuteEditorChute
+    {
+        public int chuteId = -1;
+        public int modelId = -1;
+        public int typeId;
+    }
+
+    /// <summary>
+    /// What RealChute's editor writes into a freshly placed part's <c>ProceduralChute</c> before
+    /// the player touches it (<see cref="RealChuteEditorDefaults"/>).
+    /// </summary>
+    internal sealed class RealChuteEditorState
+    {
+        public int caseId = -1;
+        public int sizeIndex;
+        public List<RealChuteEditorChute> chutes = new List<RealChuteEditorChute>();
+    }
+
     /// <summary>
     /// Pure reproduction of RealChute's flight-start looks (v1.4.10.1 <c>ProceduralChute.OnStart</c>
     /// / <c>UpdateCaseTexture</c>, <c>ChuteTemplate.Initialize</c> / <c>UpdateCanopy</c> /
@@ -356,5 +375,173 @@ namespace Parsek
         }
 
         private static string Str(ConfigNode node, string key) => node.GetValue(key) ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Pure reproduction of the state RealChute's editor gives a part the first time it loads in
+    /// the VAB (v1.4.10.1 <c>ProceduralChute.OnStart</c> editor branch, <c>LoadChutes</c>,
+    /// <c>ChuteTemplate.Initialize</c> / <c>Save</c>, <c>TemplateGUI.SwitchType</c>,
+    /// <c>TextureConfig</c>), so a test rig can author a craft node the way a VAB-built craft
+    /// is saved. The editor fills, once per part: <c>caseId</c> (only while -1) as the index of
+    /// <c>currentCase</c> among ALL the library's cases (RealChute's own <c>GetCaseIndex</c>,
+    /// which flight then reads among the cases of the part's type), and per canopy
+    /// <c>chuteID</c> (the canopy texture named by <c>currentCanopies</c>, else 0),
+    /// <c>modelID</c> (the model named by <c>currentCanopyModels</c>, else the model one of
+    /// whose PARAMETERS names the canopy's <c>parachuteName</c>, else 0) and <c>typeID</c> (the
+    /// <c>currentTypes</c> entry matched ordinally against <c>MAIN</c> / <c>DROGUE</c> /
+    /// <c>DRAG</c>, else 0); with no library none of these is filled. It also sets
+    /// <c>originalSize</c> to the model root's scale and <c>initiated</c>, which the caller
+    /// supplies and <see cref="AuthorModuleNode"/> writes.
+    /// </summary>
+    internal static class RealChuteEditorDefaults
+    {
+        internal const string ProceduralChuteModuleName = "ProceduralChute";
+        internal const string ChuteNodeName = "CHUTE";
+
+        /// <summary>
+        /// Whether a test rig authors the editor state for this part: its <c>ProceduralChute</c>
+        /// config declares SIZE nodes (RealChute's own case parts; a part with several sizes
+        /// collapses to nothing in flight while <c>originalSize</c> is unset). The stock chutes
+        /// RealChute's patch converts declare none and keep the bare authoring.
+        /// </summary>
+        internal static bool RigAuthorsEditorState(ConfigNode configProcedural)
+            => configProcedural != null && configProcedural.GetNodes("SIZE").Length > 0;
+
+        /// <summary>The editor's first state for a part whose prefab config carries
+        /// <paramref name="configProcedural"/> and <paramref name="configRealChute"/>, over the
+        /// part's texture library (null when RealChute found none).</summary>
+        internal static RealChuteEditorState Resolve(ConfigNode configProcedural, ConfigNode configRealChute,
+            RealChuteTextureLibrary lib)
+        {
+            var state = new RealChuteEditorState
+            {
+                caseId = ReadInt(configProcedural, "caseId") ?? -1,
+                sizeIndex = ReadInt(configProcedural, "size") ?? 0
+            };
+            string[] canopyNames = RealChuteLibraryLooks.ParseArray(configProcedural?.GetValue("currentCanopies") ?? string.Empty);
+            string[] modelNames = RealChuteLibraryLooks.ParseArray(configProcedural?.GetValue("currentCanopyModels") ?? string.Empty);
+            string[] typeNames = RealChuteLibraryLooks.ParseArray(configProcedural?.GetValue("currentTypes") ?? "Main");
+            if (lib != null && state.caseId == -1)
+                state.caseId = CaseIndex(lib, configProcedural?.GetValue("currentCase") ?? string.Empty);
+
+            ConfigNode[] canopies = configRealChute != null
+                ? configRealChute.GetNodes(ParachuteProtoModuleRead.RealChuteCanopyNodeName) : new ConfigNode[0];
+            for (int i = 0; i < canopies.Length; i++)
+            {
+                var chute = new RealChuteEditorChute();
+                if (lib != null)
+                {
+                    chute.chuteId = Math.Max(0, CanopyIndex(lib, At(canopyNames, i)));
+                    int model = ModelIndex(lib, At(modelNames, i));
+                    if (model < 0)
+                        model = ModelIndexByTransform(lib, canopies[i].GetValue("parachuteName") ?? "parachute");
+                    chute.modelId = Math.Max(0, model);
+                    chute.typeId = Math.Max(0, TypeIndex(At(typeNames, i)));
+                }
+                state.chutes.Add(chute);
+            }
+            return state;
+        }
+
+        /// <summary>
+        /// Writes the editor state into a <c>ProceduralChute</c> MODULE node: <c>initiated</c>,
+        /// <c>originalSize</c>, <c>size</c> / <c>lastSize</c>, <c>caseId</c> /
+        /// <c>lastCaseId</c>, and one <c>CHUTE</c> per canopy (<c>chuteID</c>, <c>modelID</c>,
+        /// <c>typeID</c>, <c>lastTypeID</c>; any CHUTE already there is replaced). Returns the
+        /// CHUTE count.
+        /// </summary>
+        internal static int AuthorModuleNode(ConfigNode moduleNode, RealChuteEditorState state, Vector3 originalSize)
+        {
+            if (moduleNode == null || state == null) return 0;
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            moduleNode.SetValue("initiated", "True", true);
+            moduleNode.SetValue("originalSize", originalSize.x.ToString("R", ic) + "," + originalSize.y.ToString("R", ic)
+                + "," + originalSize.z.ToString("R", ic), true);
+            moduleNode.SetValue("size", state.sizeIndex.ToString(ic), true);
+            moduleNode.SetValue("lastSize", state.sizeIndex.ToString(ic), true);
+            moduleNode.SetValue("caseId", state.caseId.ToString(ic), true);
+            moduleNode.SetValue("lastCaseId", state.caseId.ToString(ic), true);
+            moduleNode.RemoveNodes(ChuteNodeName);
+            for (int i = 0; i < state.chutes.Count; i++)
+            {
+                RealChuteEditorChute c = state.chutes[i];
+                ConfigNode n = moduleNode.AddNode(ChuteNodeName);
+                n.AddValue("chuteID", c.chuteId.ToString(ic));
+                n.AddValue("modelID", c.modelId.ToString(ic));
+                n.AddValue("typeID", c.typeId.ToString(ic));
+                n.AddValue("lastTypeID", c.typeId.ToString(ic));
+            }
+            return state.chutes.Count;
+        }
+
+        /// <summary>One line for the log: the authored ids.</summary>
+        internal static string Describe(RealChuteEditorState state)
+        {
+            if (state == null) return "none";
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            var b = new System.Text.StringBuilder();
+            b.Append("caseId=").Append(state.caseId.ToString(ic)).Append(" size=").Append(state.sizeIndex.ToString(ic));
+            for (int i = 0; i < state.chutes.Count; i++)
+            {
+                RealChuteEditorChute c = state.chutes[i];
+                b.Append(" chute").Append(i.ToString(ic)).Append("=(chuteID=").Append(c.chuteId.ToString(ic))
+                    .Append(" modelID=").Append(c.modelId.ToString(ic)).Append(" typeID=").Append(c.typeId.ToString(ic)).Append(')');
+            }
+            return b.ToString();
+        }
+
+        private static int CaseIndex(RealChuteTextureLibrary lib, string name)
+        {
+            for (int i = 0; i < lib.cases.Count; i++)
+                if (string.Equals(lib.cases[i].name, name, StringComparison.Ordinal)) return i;
+            return -1;
+        }
+
+        private static int CanopyIndex(RealChuteTextureLibrary lib, string name)
+        {
+            for (int i = 0; i < lib.canopies.Count; i++)
+                if (string.Equals(lib.canopies[i].name, name, StringComparison.Ordinal)) return i;
+            return -1;
+        }
+
+        private static int ModelIndex(RealChuteTextureLibrary lib, string name)
+        {
+            for (int i = 0; i < lib.models.Count; i++)
+                if (string.Equals(lib.models[i].name, name, StringComparison.Ordinal)) return i;
+            return -1;
+        }
+
+        private static int ModelIndexByTransform(RealChuteTextureLibrary lib, string transformName)
+        {
+            for (int i = 0; i < lib.models.Count; i++)
+            {
+                List<RealChuteModelParameters> ps = lib.models[i].parameters;
+                for (int p = 0; p < ps.Count; p++)
+                    if (string.Equals(ps[p].transformName, transformName, StringComparison.Ordinal)) return i;
+            }
+            return -1;
+        }
+
+        // EnumUtils.IndexOf<ParachuteType>: an ordinal match on the enum's names.
+        private static int TypeIndex(string name)
+        {
+            switch (name)
+            {
+                case "MAIN": return 0;
+                case "DROGUE": return 1;
+                case "DRAG": return 2;
+                default: return -1;
+            }
+        }
+
+        private static string At(string[] array, int i) => i >= 0 && i < array.Length ? array[i] : string.Empty;
+
+        private static int? ReadInt(ConfigNode node, string key)
+        {
+            string raw = node?.GetValue(key);
+            if (string.IsNullOrEmpty(raw)) return null;
+            return int.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v)
+                ? v : (int?)null;
+        }
     }
 }

@@ -325,6 +325,169 @@ namespace Parsek.Tests
             Assert.Null(RealChuteLibraryLooks.Plan(ConeDoubleSpec(1, 0, 0), null));
         }
 
+        // ---- the editor's first state (the parity rig authors a RealChute part with it) ----
+
+        /// <summary>A RealChute part config as shipped: RealChuteModule canopies named
+        /// <paramref name="parachuteNames"/>, ProceduralChute with the given values and
+        /// <paramref name="sizes"/> SIZE nodes.</summary>
+        private static ConfigNode PartConfig(string[] parachuteNames, int sizes, params string[] proceduralKeyValues)
+        {
+            var cfg = new ConfigNode("PART");
+            ConfigNode rc = cfg.AddNode("MODULE");
+            rc.AddValue("name", "RealChuteModule");
+            for (int i = 0; i < parachuteNames.Length; i++)
+            {
+                ConfigNode c = rc.AddNode("PARACHUTE");
+                if (parachuteNames[i] != null) c.AddValue("parachuteName", parachuteNames[i]);
+                c.AddValue("deployedDiameter", "20");
+            }
+            ConfigNode pc = cfg.AddNode("MODULE");
+            pc.AddValue("name", "ProceduralChute");
+            for (int i = 0; i + 1 < proceduralKeyValues.Length; i += 2)
+                pc.AddValue(proceduralKeyValues[i], proceduralKeyValues[i + 1]);
+            for (int i = 0; i < sizes; i++)
+                pc.AddNode("SIZE").AddValue("size", i == 0 ? "1, 1, 1" : "2, 2, 2");
+            return cfg;
+        }
+
+        private static ConfigNode Module(ConfigNode part, string name)
+        {
+            foreach (ConfigNode m in part.GetNodes("MODULE"))
+                if (m.GetValue("name") == name) return m;
+            return null;
+        }
+
+        [Fact]
+        public void EditorDefaults_ConeDouble_TakesTheConfigNamesAndTheTransformModels()
+        {
+            // RC_cone_double: currentCase Combo is the 4th case of the whole library (index 3, the
+            // index RealChute's GetCaseIndex gives); no currentCanopyModels, so each model is the
+            // one whose PARAMETERS name the canopy's transform; "Main" / "Drogue" never match the
+            // enum names MAIN / DROGUE (an ordinal match), so both types stay 0.
+            ConfigNode cfg = PartConfig(new[] { "RC_triple_canopy", "RC_canopy2" }, 5,
+                "textureLibrary", "RealChute", "type", "Cone", "currentCase", "Combo",
+                "currentCanopies", "Main chute, Drogue chute", "currentTypes", "Main, Drogue");
+            RealChuteTextureLibrary lib = RealChuteLibraryLooks.ParseLibrary(RealChuteLibraryNode());
+
+            RealChuteEditorState state = RealChuteEditorDefaults.Resolve(
+                Module(cfg, "ProceduralChute"), Module(cfg, "RealChuteModule"), lib);
+
+            Assert.Equal(3, state.caseId);
+            Assert.Equal(0, state.sizeIndex);
+            Assert.Equal(2, state.chutes.Count);
+            Assert.Equal(0, state.chutes[0].chuteId);   // Main chute
+            Assert.Equal(1, state.chutes[0].modelId);   // Triple chute (RC_triple_canopy)
+            Assert.Equal(1, state.chutes[1].chuteId);   // Drogue chute
+            Assert.Equal(0, state.chutes[1].modelId);   // Single chute (RC_canopy2)
+            Assert.Equal(0, state.chutes[0].typeId);
+            Assert.Equal(0, state.chutes[1].typeId);
+        }
+
+        [Fact]
+        public void EditorDefaults_NamedModelWinsAndUnknownNamesFallToZero()
+        {
+            ConfigNode cfg = PartConfig(new[] { "RC_triple_canopy", null }, 2,
+                "textureLibrary", "RealChute", "type", "Radial", "currentCase", "Nope", "caseId", "-1",
+                "currentCanopies", "Nope", "currentCanopyModels", "Single chute", "currentTypes", "DRAG, DROGUE",
+                "size", "1");
+            RealChuteTextureLibrary lib = RealChuteLibraryLooks.ParseLibrary(RealChuteLibraryNode());
+
+            RealChuteEditorState state = RealChuteEditorDefaults.Resolve(
+                Module(cfg, "ProceduralChute"), Module(cfg, "RealChuteModule"), lib);
+
+            Assert.Equal(-1, state.caseId);            // an unknown currentCase leaves -1
+            Assert.Equal(1, state.sizeIndex);          // the config's own size
+            Assert.Equal(0, state.chutes[0].chuteId);  // an unknown canopy name: 0
+            Assert.Equal(0, state.chutes[0].modelId);  // the named model, not the transform's
+            Assert.Equal(2, state.chutes[0].typeId);   // DRAG
+            Assert.Equal(0, state.chutes[1].chuteId);  // past currentCanopies: 0
+            Assert.Equal(0, state.chutes[1].modelId);  // default transform 'parachute' matches nothing: 0
+            Assert.Equal(1, state.chutes[1].typeId);   // DROGUE
+        }
+
+        [Fact]
+        public void EditorDefaults_ConfigCaseIdIsKept_AndNoLibraryLeavesEveryIdUnset()
+        {
+            ConfigNode cfg = PartConfig(new[] { "RC_canopy" }, 3,
+                "textureLibrary", "RealChute", "type", "Radial", "currentCase", "Main", "caseId", "2",
+                "currentCanopies", "Drogue chute");
+            RealChuteTextureLibrary lib = RealChuteLibraryLooks.ParseLibrary(RealChuteLibraryNode());
+            RealChuteEditorState kept = RealChuteEditorDefaults.Resolve(
+                Module(cfg, "ProceduralChute"), Module(cfg, "RealChuteModule"), lib);
+            Assert.Equal(2, kept.caseId);
+
+            RealChuteEditorState none = RealChuteEditorDefaults.Resolve(
+                Module(cfg, "ProceduralChute"), Module(cfg, "RealChuteModule"), null);
+            Assert.Equal(2, none.caseId);
+            Assert.Single(none.chutes);
+            Assert.Equal(-1, none.chutes[0].chuteId);
+            Assert.Equal(-1, none.chutes[0].modelId);
+            Assert.Equal(0, none.chutes[0].typeId);
+        }
+
+        [Fact]
+        public void RigAuthorsEditorState_OnlyForACaseWithSizes()
+        {
+            ConfigNode own = PartConfig(new[] { "RC_canopy" }, 3, "textureLibrary", "RealChute");
+            ConfigNode patchedStock = PartConfig(new[] { "canopy" }, 0, "textureLibrary", "StockReplacement",
+                "currentCanopies", "Drogue chute", "currentCanopyModels", "Single chute");
+            Assert.True(RealChuteEditorDefaults.RigAuthorsEditorState(Module(own, "ProceduralChute")));
+            Assert.False(RealChuteEditorDefaults.RigAuthorsEditorState(Module(patchedStock, "ProceduralChute")));
+            Assert.False(RealChuteEditorDefaults.RigAuthorsEditorState(null));
+        }
+
+        [Fact]
+        public void AuthorModuleNode_WritesTheVabState_AndTheGhostReadsTheSameLooks()
+        {
+            ConfigNode cfg = PartConfig(new[] { "RC_triple_canopy", "RC_canopy2" }, 5,
+                "textureLibrary", "RealChute", "type", "Cone", "currentCase", "Combo",
+                "currentCanopies", "Main chute, Drogue chute", "currentTypes", "Main, Drogue");
+            RealChuteTextureLibrary lib = RealChuteLibraryLooks.ParseLibrary(RealChuteLibraryNode());
+            RealChuteEditorState state = RealChuteEditorDefaults.Resolve(
+                Module(cfg, "ProceduralChute"), Module(cfg, "RealChuteModule"), lib);
+
+            var snap = new ConfigNode("PART");
+            ConfigNode rcm = snap.AddNode("MODULE");
+            rcm.AddValue("name", "RealChuteModule");
+            rcm.AddNode("PARACHUTE");
+            rcm.AddNode("PARACHUTE");
+            ConfigNode pcm = snap.AddNode("MODULE");
+            pcm.AddValue("name", "ProceduralChute");
+            pcm.AddValue("isEnabled", "True");
+            pcm.AddNode("CHUTE").AddValue("chuteID", "-1"); // a stale node is replaced
+
+            Assert.Equal(2, RealChuteEditorDefaults.AuthorModuleNode(pcm, state, new Vector3(1f, 0.5f, 1f)));
+
+            Assert.Equal("True", pcm.GetValue("initiated"));
+            Assert.Equal("1,0.5,1", pcm.GetValue("originalSize"));
+            Assert.Equal("0", pcm.GetValue("size"));
+            Assert.Equal("0", pcm.GetValue("lastSize"));
+            Assert.Equal("3", pcm.GetValue("caseId"));
+            Assert.Equal("3", pcm.GetValue("lastCaseId"));
+            ConfigNode[] chutes = pcm.GetNodes("CHUTE");
+            Assert.Equal(2, chutes.Length);
+            Assert.Equal("0", chutes[0].GetValue("chuteID"));
+            Assert.Equal("1", chutes[0].GetValue("modelID"));
+            Assert.Equal("0", chutes[0].GetValue("typeID"));
+            Assert.Equal("0", chutes[0].GetValue("lastTypeID"));
+            Assert.Equal("1", chutes[1].GetValue("chuteID"));
+            Assert.Equal("0", chutes[1].GetValue("modelID"));
+
+            // The ghost's reader takes the same snapshot to the case and canopy looks the VAB shows.
+            RealChuteGhostSpec spec = RealChuteGhostSpecReader.Read(cfg, snap);
+            Assert.True(spec.originalSizeRead);
+            Assert.Equal(new Vector3(1f, 0.5f, 1f), spec.originalSize);
+            RealChuteLookPlan plan = RealChuteLibraryLooks.Plan(spec, lib);
+            Assert.Equal("Combo", plan.caseTexture.name);
+            Assert.Equal("Main chute", RealChuteLibraryLooks.LookFor(plan, 0).texture.name);
+            Assert.Equal("RC_triple_canopy", RealChuteLibraryLooks.LookFor(plan, 0).parameters.transformName);
+            Assert.Equal("Drogue chute", RealChuteLibraryLooks.LookFor(plan, 1).texture.name);
+            Assert.Equal("RC_canopy2", RealChuteLibraryLooks.LookFor(plan, 1).parameters.transformName);
+            Assert.Equal(RealChuteCaseScaleSource.OriginalSize,
+                RealChuteGhostSpecReader.ResolveCaseScale(spec, Vector3.one, out Vector3 scale));
+            Assert.Equal(new Vector3(1f, 0.5f, 1f), scale);
+        }
+
         [Fact]
         public void ParseArray_SplitsAndTrims()
         {

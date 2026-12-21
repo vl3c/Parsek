@@ -421,6 +421,48 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ResolveCaseScale_UninitiatedOriginalSize_DrawsTheVabSizeNeverZero()
+        {
+            var spec = new RealChuteGhostSpec { sizeIndex = 1, originalSizeRead = true, originalSize = Vector3.zero };
+            spec.sizes.Add(Vector3.one);
+            spec.sizes.Add(new Vector3(2f, 3f, 2f));
+            var prefabRoot = new Vector3(0.75f, 0.75f, 0.75f);
+
+            // Zero originalSize: RealChute's flight Update would scale the case to zero; the
+            // ghost takes the prefab model root times the picked SIZE.
+            Assert.True(RealChuteGhostSpecReader.IsUninitiatedOriginalSize(spec));
+            Assert.Equal(RealChuteCaseScaleSource.PrefabRoot,
+                RealChuteGhostSpecReader.ResolveCaseScale(spec, prefabRoot, out Vector3 s));
+            Near(1.5f, s.x);
+            Near(2.25f, s.y);
+
+            // Missing originalSize and an unread size: RealChute's default size 0.
+            spec.originalSizeRead = false;
+            spec.sizeIndex = -1;
+            Assert.Equal(RealChuteCaseScaleSource.PrefabRoot,
+                RealChuteGhostSpecReader.ResolveCaseScale(spec, prefabRoot, out s));
+            Near(0.75f, s.y);
+
+            // A size past the config's SIZEs, or a single SIZE, leaves the model alone.
+            spec.sizeIndex = 7;
+            Assert.Equal(RealChuteCaseScaleSource.None, RealChuteGhostSpecReader.ResolveCaseScale(spec, prefabRoot, out s));
+            Assert.Equal(Vector3.one, s);
+            spec.sizeIndex = 0;
+            spec.sizes.RemoveAt(1);
+            Assert.Equal(RealChuteCaseScaleSource.None, RealChuteGhostSpecReader.ResolveCaseScale(spec, prefabRoot, out _));
+
+            // An initiated originalSize is RealChute's own scale.
+            spec.sizes.Add(new Vector3(2f, 2f, 2f));
+            spec.sizeIndex = 1;
+            spec.originalSizeRead = true;
+            spec.originalSize = new Vector3(0.5f, 0.5f, 0.5f);
+            Assert.False(RealChuteGhostSpecReader.IsUninitiatedOriginalSize(spec));
+            Assert.Equal(RealChuteCaseScaleSource.OriginalSize,
+                RealChuteGhostSpecReader.ResolveCaseScale(spec, prefabRoot, out s));
+            Near(1f, s.x);
+        }
+
+        [Fact]
         public void TryResolveCaseScale_OneSizeOrUnreadOriginal_LeavesTheModel()
         {
             var spec = new RealChuteGhostSpec { sizeIndex = 0, originalSizeRead = true, originalSize = Vector3.one };

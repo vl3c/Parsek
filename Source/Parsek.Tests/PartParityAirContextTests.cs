@@ -371,6 +371,10 @@ namespace Parsek.Tests
             Assert.Equal("1000000000", c[0].GetValue("minPressure"));
             Assert.Equal("700", c[0].GetValue("deploymentAlt"));
             Assert.Single(c[0].GetValues("minIsPressure"));
+            // A held canopy's cutAlt goes too: under any canopy's cutAlt RealChute lets every
+            // canopy of a secondary-chute part deploy, clause or not.
+            Assert.Equal("-1", c[0].GetValue("cutAlt"));
+            Assert.Single(c[0].GetValues("cutAlt"));
         }
 
         [Fact]
@@ -380,6 +384,7 @@ namespace Parsek.Tests
             Assert.Equal(2, PartParityAirPlan.AuthorRealChuteCanopies(m, -1, 500.0));
             Assert.All(m.GetNodes("PARACHUTE"), p => Assert.Equal("True", p.GetValue("minIsPressure")));
             Assert.All(m.GetNodes("PARACHUTE"), p => Assert.Equal("700", p.GetValue("deploymentAlt")));
+            Assert.All(m.GetNodes("PARACHUTE"), p => Assert.Equal("-1", p.GetValue("cutAlt")));
             Assert.Equal(0, PartParityAirPlan.AuthorRealChuteCanopies(null, 0, 500.0));
             Assert.Equal(0, PartParityAirPlan.AuthorRealChuteCanopies(RealChuteModuleNode(0), 0, 500.0));
         }

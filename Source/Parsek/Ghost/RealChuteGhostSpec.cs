@@ -53,6 +53,18 @@ namespace Parsek
     }
 
     /// <summary>What the ghost reads of a part's RealChute modules.</summary>
+    /// <summary>Where the ghost's RealChute case size comes from
+    /// (<see cref="RealChuteGhostSpecReader.ResolveCaseScale"/>).</summary>
+    internal enum RealChuteCaseScaleSource
+    {
+        /// <summary>The model root keeps the prefab's scale (one SIZE, or an index out of range).</summary>
+        None,
+        /// <summary>RealChute's own <c>Scale(originalSize, SIZE[size])</c>.</summary>
+        OriginalSize,
+        /// <summary><c>originalSize</c> missing or zero: the prefab model root scale times SIZE[size].</summary>
+        PrefabRoot
+    }
+
     internal sealed class RealChuteGhostSpec
     {
         public List<RealChuteCanopySpec> canopies = new List<RealChuteCanopySpec>();
@@ -291,6 +303,39 @@ namespace Parsek
         {
             return hasProceduralChute && !textureLibraryFound
                 && referenceDiameter > 0f && canopyCount > 0;
+        }
+
+        /// <summary>
+        /// The ghost's case size (<see cref="RealChuteCaseScaleSource"/>): with an initiated
+        /// <c>originalSize</c>, RealChute's own <see cref="TryResolveCaseScale"/>. With
+        /// <c>originalSize</c> missing or zero (a part RealChute's editor never initiated: a craft
+        /// written by something other than the VAB) on a part with several SIZEs, RealChute's
+        /// flight <c>Update</c> scales the case to zero and the real part draws nothing; the ghost
+        /// draws it instead the way the VAB would initiate it, <c>Scale(prefab model root scale,
+        /// SIZE[size])</c> (an unread <c>size</c> is RealChute's default 0), so it never builds a
+        /// zero-size case. <see cref="RealChuteCaseScaleSource.None"/> leaves the model alone.
+        /// </summary>
+        internal static RealChuteCaseScaleSource ResolveCaseScale(RealChuteGhostSpec spec, Vector3 prefabRootScale,
+            out Vector3 scale)
+        {
+            if (TryResolveCaseScale(spec, out scale)) return RealChuteCaseScaleSource.OriginalSize;
+            scale = Vector3.one;
+            if (spec == null || spec.sizes == null || spec.sizes.Count <= 1) return RealChuteCaseScaleSource.None;
+            if (!IsUninitiatedOriginalSize(spec)) return RealChuteCaseScaleSource.None;
+            int index = spec.sizeIndex < 0 ? 0 : spec.sizeIndex;
+            if (index >= spec.sizes.Count) return RealChuteCaseScaleSource.None;
+            Vector3 s = spec.sizes[index];
+            scale = new Vector3(prefabRootScale.x * s.x, prefabRootScale.y * s.y, prefabRootScale.z * s.z);
+            return RealChuteCaseScaleSource.PrefabRoot;
+        }
+
+        /// <summary><c>originalSize</c> unread or zero: the part never went through RealChute's
+        /// editor start.</summary>
+        internal static bool IsUninitiatedOriginalSize(RealChuteGhostSpec spec)
+        {
+            if (spec == null || !spec.originalSizeRead) return true;
+            Vector3 o = spec.originalSize;
+            return o.x == 0f && o.y == 0f && o.z == 0f;
         }
 
         /// <summary>

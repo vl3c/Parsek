@@ -153,8 +153,13 @@ namespace Parsek.TestCommands
         /// driver pre-deploys stays semi until the full case raises its deploy altitude; every
         /// other canopy gets <c>minIsPressure = True</c> and a <c>minPressure</c> no atmosphere
         /// reaches (<see cref="RealChuteHoldStowedMinPressureAtm"/>), so RealChute's own
-        /// <c>DeploymentClause</c> keeps it stowed whatever the module does. -1 keeps every canopy
-        /// stowed (a stowed control). Returns how many canopies were written.
+        /// <c>DeploymentClause</c> keeps it stowed whatever the module does, and <c>cutAlt = -1</c>
+        /// too: on a part with a secondary chute RealChute's <c>Parachute.CanDeploy</c> is also
+        /// true, clause or not, for EVERY canopy once the craft is at or under ANY canopy's
+        /// <c>cutAlt</c>, and its STOWED branch then low-deploys under <c>deploymentAlt</c>, so a
+        /// held drogue keeping its config <c>cutAlt = 1000</c> would open both canopies under
+        /// 1000 m. -1 keeps every canopy stowed (a stowed control). Returns how many canopies
+        /// were written.
         /// </summary>
         internal static int AuthorRealChuteCanopies(ConfigNode moduleNode, int targetCanopy, double deployAltitude)
         {
@@ -171,6 +176,7 @@ namespace Parsek.TestCommands
                 {
                     canopies[c].SetValue("minIsPressure", "True", true);
                     canopies[c].SetValue("minPressure", RealChuteHoldStowedMinPressureAtm.ToString("R", Ic), true);
+                    canopies[c].SetValue("cutAlt", "-1", true);
                 }
             }
             return canopies.Length;

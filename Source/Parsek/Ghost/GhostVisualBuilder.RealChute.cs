@@ -74,15 +74,19 @@ namespace Parsek
 
         /// <summary>
         /// RealChute's case size: the part's first child (its model root) scaled to
-        /// <c>Scale(originalSize, SIZE[size].size)</c> (<c>ProceduralChute.UpdateScale</c>). Runs
+        /// <c>Scale(originalSize, SIZE[size].size)</c> (<c>ProceduralChute.UpdateScale</c>), or,
+        /// for a part whose <c>originalSize</c> is missing or zero, the size the VAB would give it
+        /// (<see cref="RealChuteGhostSpecReader.ResolveCaseScale"/>, logged), never a zero case. Runs
         /// before the canopy samples move into the ghost's frame, so they read the sized model.
         /// </summary>
         private static void ApplyRealChuteCaseScale(Part prefab, RealChuteGhostSpec spec,
             Dictionary<Transform, Transform> cloneMap, string partName, uint persistentId)
         {
-            if (!RealChuteGhostSpecReader.TryResolveCaseScale(spec, out Vector3 scale))
-                return;
             Transform sizedRoot = prefab.transform.childCount > 0 ? prefab.transform.GetChild(0) : null;
+            Vector3 prefabRootScale = sizedRoot != null ? sizedRoot.localScale : Vector3.one;
+            RealChuteCaseScaleSource source = RealChuteGhostSpecReader.ResolveCaseScale(spec, prefabRootScale, out Vector3 scale);
+            if (source == RealChuteCaseScaleSource.None)
+                return;
             Transform ghostRoot = null;
             if (sizedRoot != null) cloneMap.TryGetValue(sizedRoot, out ghostRoot);
             if (ghostRoot == null)
@@ -94,6 +98,18 @@ namespace Parsek
                 return;
             }
             ghostRoot.localScale = scale;
+            if (source == RealChuteCaseScaleSource.PrefabRoot)
+            {
+                ParsekLog.InfoRateLimited("GhostVisual", "realchute-case-uninitiated-" + partName,
+                    $"RealChute part '{partName}' pid={persistentId.ToString(CultureInfo.InvariantCulture)}: " +
+                    $"originalSize {(spec.originalSizeRead ? "is zero" : "is missing")} (a part RealChute's editor never " +
+                    "initiated; RealChute's flight Update scales its case to zero); the ghost draws the case the " +
+                    $"way the VAB initiates it, prefab model root x size {(spec.sizeIndex < 0 ? 0 : spec.sizeIndex).ToString(CultureInfo.InvariantCulture)} = " +
+                    $"({scale.x.ToString("0.###", CultureInfo.InvariantCulture)}," +
+                    $"{scale.y.ToString("0.###", CultureInfo.InvariantCulture)}," +
+                    $"{scale.z.ToString("0.###", CultureInfo.InvariantCulture)})", 60.0);
+                return;
+            }
             ParsekLog.VerboseRateLimited("GhostVisual", "realchute-case-" + partName + "-" + spec.sizeIndex,
                 $"  RealChute part '{partName}' pid={persistentId.ToString(CultureInfo.InvariantCulture)}: " +
                 $"case size {spec.sizeIndex.ToString(CultureInfo.InvariantCulture)} scale=" +
