@@ -158,6 +158,44 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// Save 46: each wrong respawn gave the probe a new pid, and the player flew it on under
+        /// that pid, so its line went P1 (1191013270) -> 602284794 -> 1875483685 -> 1396786965
+        /// -> 4203079808 through vessel-switch continuations, each piece burning. The old walk
+        /// never reached P1, so the tree claimed the probe again under every respawn pid and the
+        /// map stand-in `Ghost: Laythe 1` grew from one to three. None of them may be claimed.
+        /// </summary>
+        [Fact]
+        public void RespawnPidChainOfTheProbe_IsNeverClaimed()
+        {
+            RecordingTree tree = LaytheShapeTree();
+            uint[] respawnPids = { 602284794u, 1875483685u, 1396786965u, 4203079808u };
+            string prev = "P1";
+            for (int i = 0; i < respawnPids.Length; i++)
+            {
+                string id = "P" + (i + 2);
+                string bpId = "bp-cont-" + (i + 1);
+                tree.Recordings[prev].ChildBranchPointId = bpId;
+                Recording next = Rec(id, respawnPids[i], 3000 + i * 1000, 4000 + i * 1000, parentBp: bpId);
+                AddEngineIgnition(next, 3500 + i * 1000);
+                next.TreeId = tree.Id;
+                tree.Recordings[id] = next;
+                tree.BranchPoints.Add(Bp(bpId, BranchPointType.VesselSwitchContinuation,
+                    3000 + i * 1000, new[] { prev }, new[] { id }));
+                prev = id;
+            }
+
+            HashSet<uint> lineage = GhostChainWalker.GetRootLineageVesselPids(tree);
+            Assert.Contains(ProbePid, lineage);
+            foreach (uint pid in respawnPids)
+                Assert.Contains(pid, lineage);
+
+            var chains = GhostChainWalker.ComputeAllGhostChains(new List<RecordingTree> { tree }, 50);
+            Assert.Empty(chains);
+            Assert.DoesNotContain(logLines, l => l.Contains("via BACKGROUND_EVENT"));
+            Assert.Contains(logLines, l => l.Contains("Background-event scan: tree=tree-laythe left 5 recording(s)"));
+        }
+
+        /// <summary>
         /// The committed harness fixture `kerbin-splashdown-recorded` holds a real launch tree
         /// whose staged boosters and stages fired their engines after the separation. Before the
         /// fix the walker claimed six of the tree's own vessels as BACKGROUND_EVENT (lane FW-10's
