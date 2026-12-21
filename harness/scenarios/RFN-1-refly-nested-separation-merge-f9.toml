@@ -44,7 +44,7 @@ id = "RFN-1-refly-nested-separation-merge-f9"
 # collision on the pad, driver-INVALID, not a Parsek defect.
 #
 # FAST-LANE CHECKLIST: RW-25's road reused verbatim up to the commit; explicit-UT warps at
-# maxRate 1 of at most 25 s; no ground-truth tail (the rows this lane moves are rewind
+# maxRate 1 of at most 15 s (each nested point is written 1 s after its decouple); no ground-truth tail (the rows this lane moves are rewind
 # points, not ledger rows).
 # =====================================================================================
 tier = "operator"
@@ -89,7 +89,7 @@ steps = [
 
   # ---- (case a, first half) stand B dropped inside the Re-Fly: a nested point ----
   { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler", partPid = "3615180012" }, expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "185825", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "185813", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "n1",                expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rfn1-nested-${n1.count}-${n1.rp1provisional}" }, expect = "OK" },
 
@@ -101,7 +101,7 @@ steps = [
 
   # ---- stand B dropped again: a fresh nested point ----
   { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler", partPid = "3615180012" }, expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "185840", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "185818", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "n3",                expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rfn1-renested-${n3.count}-${n3.rp1provisional}" }, expect = "OK" },
 

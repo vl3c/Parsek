@@ -81,7 +81,7 @@ steps = [
   { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r1",          expect = "OK" },
   { cmd = "MissionMark",    args = { label = "swl3-dropped-${r1.count}-${r1.rp0}-${r1.rp0slot1open}" }, expect = "OK" },
   # B. The gap, then the player's Fly on the tender, a short flight in orbit and its commit.
-  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "10" },                    expect = "OK", budget = 120 },
   { cmd = "SaveGame",       args = { name = "swl3-gap" },                            expect = "OK", budget = 120 },
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "swl3-gap", scene = "trackstation" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
