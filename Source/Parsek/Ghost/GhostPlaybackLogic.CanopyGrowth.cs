@@ -330,25 +330,47 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether a stage's end pose writes the canopy root's rotation. Not for a RealChute
+        /// canopy whose aim is already running: RealChute turns the canopy with
+        /// <c>LookRotation(drag, parachute.up)</c> every physics frame and its clips leave the
+        /// rotation alone, so the canopy's roll about the riser carries from one aim to the
+        /// next, through the end of a clip and from the pre-deployment stage into the full one.
+        /// Writing the rest rotation there would make the next aim take its roll from the rest
+        /// pose again (todo REALCHUTE-LIBRARY-ROOT-SCALE-AND-ROLL). A stock canopy's aim takes
+        /// its up from the part, never from the canopy, so stock keeps the write.
+        /// </summary>
+        internal static bool StageEndPoseWritesRotation(bool isRealChute, CanopyPoseStage aimStage)
+            => !isRealChute || aimStage == CanopyPoseStage.Stowed;
+
+        /// <summary>
         /// The end pose of a stage, as the event appliers have always written it (root and
-        /// bones). The aim, when armed, owns the root's rotation afterwards.
+        /// bones). The aim, when armed, owns the root's rotation afterwards; a RealChute canopy
+        /// already aimed keeps the rotation its aim left (<see cref="StageEndPoseWritesRotation"/>).
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static void WriteCanopyStageEndPose(ParachuteGhostInfo info, CanopyPoseStage stage)
         {
             Transform canopy = info.canopyTransform;
+            bool writeRotation = StageEndPoseWritesRotation(info.isRealChute, info.canopyAimStage);
             if (stage == CanopyPoseStage.SemiDeployed)
             {
                 canopy.localScale = info.semiDeployedCanopyScale;
                 canopy.localPosition = info.semiDeployedCanopyPos;
-                canopy.localRotation = info.semiDeployedCanopyRot;
+                if (writeRotation) canopy.localRotation = info.semiDeployedCanopyRot;
             }
             else
             {
                 canopy.localScale = info.deployedCanopyScale;
                 canopy.localPosition = info.deployedCanopyPos;
-                canopy.localRotation = info.deployedCanopyRot;
+                if (writeRotation) canopy.localRotation = info.deployedCanopyRot;
             }
+            if (!writeRotation && ParsekLog.IsVerboseEnabled)
+                ParsekLog.VerboseRateLimited("GhostVisual",
+                    "realchute-endpose-roll-" + info.partPersistentId.ToString(CultureInfo.InvariantCulture) + "-" +
+                    info.canopyIndex.ToString(CultureInfo.InvariantCulture),
+                    $"RealChute canopy end pose: pid={info.partPersistentId.ToString(CultureInfo.InvariantCulture)} " +
+                    $"canopy={info.canopyIndex.ToString(CultureInfo.InvariantCulture)} stage={stage} " +
+                    $"aimStage={info.canopyAimStage}: rotation kept from the aim (the roll carries on)", 5.0);
             ApplyCanopyBonePoses(info, stage);
         }
 

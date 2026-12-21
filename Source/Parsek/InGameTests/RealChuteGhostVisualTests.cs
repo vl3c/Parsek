@@ -470,16 +470,43 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(c0.deployedGrowth != null || c0.semiGrowth != null,
                     "the library canopy's own clips were sampled");
 
-                // (d) the library model root's world size relative to the part.
+                // (d) the library model root's size and turn, as RealChute's UpdateCanopy leaves them
+                // before the case size: the model takes the uniform world scale s, then
+                // Instantiate(model, canopy.parent, true) keeps it, and it takes the old canopy's
+                // turn. So each of the root's three axes is s long in the part's frame and the
+                // three stay square, whatever the parent's MODEL scale (3.03, 2.8, 3.03 here) and
+                // the canopy's -90 degree turn inside it. Measured off the ghost's transforms in its
+                // model root's frame, with the prefab model root's scale put back for the case size
+                // (ProceduralChute.UpdateScale sizes that root after the swap).
                 Transform libRoot = LibraryRootOf(c0.canopyTransform, ghostPart);
                 InGameAssert.IsNotNull(libRoot, "library model root missing above the canopy");
-                Vector3 rel = new Vector3(libRoot.lossyScale.x / ghostPart.lossyScale.x,
-                    libRoot.lossyScale.y / ghostPart.lossyScale.y, libRoot.lossyScale.z / ghostPart.lossyScale.z);
+                Transform prefabModel = prefab.transform.childCount > 0 ? prefab.transform.GetChild(0) : null;
+                Transform ghostModel = prefabModel != null ? ghostPart.Find(prefabModel.name) : null;
+                InGameAssert.IsNotNull(ghostModel, "ghost model root missing");
+                Vector3 preCase = prefabModel.localScale;
+                Vector3 ax = Vector3.Scale(preCase, ghostModel.InverseTransformVector(libRoot.TransformVector(Vector3.right)));
+                Vector3 ay = Vector3.Scale(preCase, ghostModel.InverseTransformVector(libRoot.TransformVector(Vector3.up)));
+                Vector3 az = Vector3.Scale(preCase, ghostModel.InverseTransformVector(libRoot.TransformVector(Vector3.forward)));
+                Vector3 axes = new Vector3(ax.magnitude, ay.magnitude, az.magnitude);
+                float squareXY = Vector3.Angle(ax, ay), squareYZ = Vector3.Angle(ay, az), squareZX = Vector3.Angle(az, ax);
+                Transform prefabCanopy = prefab.FindModelTransform(prefabCanopyName);
+                Quaternion expectedTurn = prefabCanopy != null
+                    ? Quaternion.Inverse(prefab.transform.rotation) * prefabCanopy.rotation : Quaternion.identity;
+                Quaternion ghostTurn = Quaternion.Inverse(ghostPart.rotation) * libRoot.rotation;
+                float turnDeg = Quaternion.Angle(expectedTurn, ghostTurn);
                 ParsekLog.Info("TestRunner",
-                    $"RealChute looks {partName}: canopy0='{c0.canopyTransform.name}' rootScale={rel} expected={expectedScale:F4} " +
+                    $"RealChute looks {partName}: canopy0='{c0.canopyTransform.name}' rootAxes={FormatVector(axes)} " +
+                    $"expected={expectedScale.ToString("F4", CultureInfo.InvariantCulture)} " +
+                    $"square={squareXY.ToString("F2", CultureInfo.InvariantCulture)},{squareYZ.ToString("F2", CultureInfo.InvariantCulture)}," +
+                    $"{squareZX.ToString("F2", CultureInfo.InvariantCulture)} turn={turnDeg.ToString("F2", CultureInfo.InvariantCulture)}deg " +
+                    $"rootLocalScale={FormatVector(libRoot.localScale)} " +
                     $"caseId={caseId} chuteId={chuteId} modelId={modelId}");
-                InGameAssert.ApproxEqual(new Vector3(expectedScale, expectedScale, expectedScale), rel,
-                    expectedScale * 0.03f, "the library model takes deployedDiameter / sqrt(count) / diameter");
+                InGameAssert.ApproxEqual(new Vector3(expectedScale, expectedScale, expectedScale), axes,
+                    expectedScale * 0.03f, "the library model root's three axes are deployedDiameter / sqrt(count) / diameter long");
+                InGameAssert.IsTrue(System.Math.Abs(squareXY - 90f) < 1f && System.Math.Abs(squareYZ - 90f) < 1f
+                    && System.Math.Abs(squareZX - 90f) < 1f, "the library model root's axes stay square");
+                InGameAssert.IsTrue(prefabCanopy == null || turnDeg < 1f,
+                    "the library model root takes the prefab canopy's turn in the part (" + turnDeg.ToString("F2", CultureInfo.InvariantCulture) + " deg)");
 
                 // (b) canopy textures.
                 Texture chuteTexture = GameDatabase.Instance.GetTexture(canopyTextures[chuteId].GetValue("textureURL"), false);
@@ -539,15 +566,33 @@ namespace Parsek.InGameTests
             Description = "A RealChute-patched stock chute ghost swaps in the picked library canopy model and texture")]
         public void PatchedStockChuteGhostDrawsThePickedLibraryLooks()
         {
-            foreach (string candidate in new[] { "parachuteSingle", "parachuteLarge", "parachuteRadial", "parachuteDrogue" })
+            // RealChute converts five stock chutes. Without ReStock its RC_StockPatches.cfg gives
+            // each ProceduralChute textureLibrary = StockReplacement; with ReStock it applies
+            // RC_ReStockPatches.cfg instead, whose ProceduralChute names no library, so RealChute
+            // keeps ReStock's own canopy (rescaled by the module's referenceDiameter / canopyCount)
+            // and the ghost does too: there is no library look to check.
+            var converted = new List<string>();
+            foreach (string candidate in new[] { "parachuteSingle", "parachuteLarge", "parachuteRadial",
+                         "parachuteDrogue", "radialDrogue" })
             {
-                if (RealChutePrefab(candidate) != null)
+                Part prefab = RealChutePrefab(candidate);
+                if (prefab == null) continue;
+                converted.Add(candidate);
+                ConfigNode procedural = FindModule(prefab.partInfo?.partConfig, "ProceduralChute");
+                if (FindTextureLibrary(procedural?.GetValue("textureLibrary")) != null)
                 {
                     AssertLibraryLooks(candidate, "parsektest-rc-stocklooks");
                     return;
                 }
             }
-            InGameAssert.Skip("no stock chute carries a RealChuteModule (RealChute's stock patch not installed)");
+            if (converted.Count == 0)
+            {
+                InGameAssert.Skip("no stock chute carries a RealChuteModule (RealChute's stock patch not installed)");
+                return;
+            }
+            InGameAssert.Skip("the RealChute-converted stock chutes (" + string.Join(", ", converted.ToArray()) +
+                ") name no loaded texture library: with ReStock installed RealChute applies RC_ReStockPatches.cfg, " +
+                "whose ProceduralChute has no textureLibrary, so the real part and its ghost keep ReStock's canopy");
         }
     }
 }

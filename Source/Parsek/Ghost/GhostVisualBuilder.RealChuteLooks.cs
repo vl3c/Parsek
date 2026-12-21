@@ -29,8 +29,11 @@ namespace Parsek
         /// <summary>
         /// Builds the library canopy model into the ghost the way <c>ChuteTemplate.UpdateCanopy</c>
         /// instantiates it: its root under the prefab canopy's parent, at the prefab canopy's
-        /// pose, keeping the world scale RealChute gives the model root (the library diameter
-        /// rescale) as it stood before the case size; then the ghost's copy of the prefab canopy
+        /// pose, with the local scale Unity's world-stays reparent gives a model of uniform world
+        /// scale (the library diameter rescale) under that parent as it stood before the case
+        /// size (<see cref="RealChuteLibraryLooks.TryLibraryRootLocalScale"/>: the root's three axes
+        /// come out that long however unevenly the parent is scaled and however the canopy is
+        /// turned in it); then the ghost's copy of the prefab canopy
         /// is destroyed, as RealChute destroys the real one. The canopy and its clips are the
         /// library PARAMETERS' own. Null (with a rate-limited Warn) when the model, its canopy
         /// transform or its scale cannot be had; the prefab canopy then stays.
@@ -53,16 +56,27 @@ namespace Parsek
             Transform srcCanopy = string.IsNullOrEmpty(p.transformName)
                 ? null : FindTransformRecursive(model.transform, p.transformName);
             Transform parent = ghostPrefabCanopy.parent;
-            Vector3 parentScale = PrefabScaleInPart(srcPrefabCanopy.parent, prefab.transform);
             string refusal = srcCanopy == null ? "has no transform '" + p.transformName + "'"
                 : srcCanopy == model.transform ? "names its root '" + p.transformName + "' as the canopy"
-                : parent == null ? "has no canopy parent on the ghost"
+                : parent == null || srcPrefabCanopy.parent == null ? "has no canopy parent on the ghost"
                 : null;
             Vector3 rootScale = Vector3.one;
-            if (refusal == null
-                && !RealChuteLibraryLooks.TryLibraryRootLocalScale(look.modelScale, parentScale, out rootScale))
-                refusal = "has no usable scale (scale=" + look.modelScale.ToString("R", CultureInfo.InvariantCulture)
-                    + " parent=" + parentScale.ToString("0.###") + ")";
+            Quaternion rootRotation = ghostPrefabCanopy.localRotation;
+            Vector3 parentX = Vector3.zero, parentY = Vector3.zero, parentZ = Vector3.zero;
+            if (refusal == null)
+            {
+                // The parent as it stands on the prefab, before the case size (RealChute swaps the
+                // model at flight start; ProceduralChute.UpdateScale sizes the case on a later
+                // Update, on an ancestor, which the ghost's case size above stands for).
+                ReadPrefabFrameInPart(srcPrefabCanopy.parent, prefab.transform,
+                    out parentX, out parentY, out parentZ, out Quaternion parentRotation);
+                if (!RealChuteLibraryLooks.TryLibraryRootLocalScale(look.modelScale, parentX, parentY, parentZ,
+                        parentRotation, rootRotation, out rootScale))
+                    refusal = "has no usable scale (scale=" + look.modelScale.ToString("R", CultureInfo.InvariantCulture)
+                        + " parent=" + parentX.magnitude.ToString("0.###", CultureInfo.InvariantCulture) + ","
+                        + parentY.magnitude.ToString("0.###", CultureInfo.InvariantCulture) + ","
+                        + parentZ.magnitude.ToString("0.###", CultureInfo.InvariantCulture) + ")";
+            }
             if (refusal != null)
             {
                 ParsekLog.WarnRateLimited("GhostVisual", "realchute-model-unusable-" + p.modelURL + "-" + p.transformName,
@@ -74,7 +88,7 @@ namespace Parsek
             var root = new GameObject(model.name + "(Clone)");
             root.transform.SetParent(parent, false);
             root.transform.localPosition = ghostPrefabCanopy.localPosition;
-            root.transform.localRotation = ghostPrefabCanopy.localRotation;
+            root.transform.localRotation = rootRotation;
             root.transform.localScale = rootScale;
             var map = new Dictionary<Transform, Transform> { [model.transform] = root.transform };
             int meshes = MirrorRealChuteLibraryRenderers(prefab, model.transform, root.transform,
@@ -95,7 +109,8 @@ namespace Parsek
             ParsekLog.Verbose("GhostVisual",
                 $"  RealChute part '{partName}' pid={pidText} canopy={canopyText}: library model '{p.modelURL}' " +
                 $"canopy='{p.transformName}' meshes={meshes.ToString(CultureInfo.InvariantCulture)} " +
-                $"rootScale={rootScale.ToString("0.###")} replaced '{srcPrefabCanopy.name}' " +
+                $"rootScale={FormatRootScale(rootScale)} rootAxes={FormatRootAxes(parentX, parentY, parentZ, rootRotation, rootScale)} " +
+                $"replaced '{srcPrefabCanopy.name}' " +
                 $"(ghost entries purged={purged.ToString(CultureInfo.InvariantCulture)})");
             return new RealChuteLibrarySwap
             {
@@ -125,17 +140,32 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The scale of <paramref name="t"/> relative to the part root on the prefab, which the
-        /// ghost mirrors transform for transform: the parent scale RealChute's
-        /// <c>Instantiate(model, parent, true)</c> divides the model's world scale by (the case
-        /// size is applied to the model root after it, on the part and on the ghost alike).
+        /// The prefab transform <paramref name="t"/> in the part root's frame: its three scaled
+        /// axes (its rotation-and-scale columns) and its rotation, which the ghost mirrors
+        /// transform for transform.
         /// </summary>
-        private static Vector3 PrefabScaleInPart(Transform t, Transform partRoot)
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ReadPrefabFrameInPart(Transform t, Transform partRoot,
+            out Vector3 axisX, out Vector3 axisY, out Vector3 axisZ, out Quaternion rotation)
         {
-            if (t == null) return Vector3.one;
-            Vector3 s = t.lossyScale;
-            Vector3 r = partRoot != null ? partRoot.lossyScale : Vector3.one;
-            return new Vector3(r.x != 0f ? s.x / r.x : 0f, r.y != 0f ? s.y / r.y : 0f, r.z != 0f ? s.z / r.z : 0f);
+            axisX = partRoot.InverseTransformVector(t.TransformVector(Vector3.right));
+            axisY = partRoot.InverseTransformVector(t.TransformVector(Vector3.up));
+            axisZ = partRoot.InverseTransformVector(t.TransformVector(Vector3.forward));
+            rotation = Quaternion.Inverse(partRoot.rotation) * t.rotation;
+        }
+
+        private static string FormatRootScale(Vector3 v)
+            => "(" + v.x.ToString("0.###", CultureInfo.InvariantCulture) + ","
+               + v.y.ToString("0.###", CultureInfo.InvariantCulture) + ","
+               + v.z.ToString("0.###", CultureInfo.InvariantCulture) + ")";
+
+        /// <summary>The lengths of the root's three axes in the part's frame (pre case size), for the log.</summary>
+        private static string FormatRootAxes(Vector3 parentX, Vector3 parentY, Vector3 parentZ,
+            Quaternion rootRotation, Vector3 rootScale)
+        {
+            RealChuteLibraryLooks.LibraryRootAxesInPart(parentX, parentY, parentZ, rootRotation, rootScale,
+                out Vector3 ax, out Vector3 ay, out Vector3 az);
+            return FormatRootScale(new Vector3(ax.magnitude, ay.magnitude, az.magnitude));
         }
 
         /// <summary>Copies every mesh of the library model onto the ghost's model root, as the part clone does.</summary>

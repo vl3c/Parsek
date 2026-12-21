@@ -526,6 +526,44 @@ namespace Parsek.Tests
             Assert.Equal(Vector3.zero, RealChuteGhostSpecReader.ForcedVector(Vector3.zero, Vector3.zero, 30f));
         }
 
+        [Fact]
+        public void StageEndPose_KeepsAnAimedRealChuteCanopysRoll()
+        {
+            // RealChute's clips leave the rotation to FollowDragDirection, whose up is the
+            // canopy's own: an aimed canopy keeps its roll through a clip's end.
+            Assert.False(GhostPlaybackLogic.StageEndPoseWritesRotation(true, CanopyPoseStage.SemiDeployed));
+            Assert.False(GhostPlaybackLogic.StageEndPoseWritesRotation(true, CanopyPoseStage.Deployed));
+            // The first opening from packed starts from the canopy's rest pose.
+            Assert.True(GhostPlaybackLogic.StageEndPoseWritesRotation(true, CanopyPoseStage.Stowed));
+            // Stock's aim takes its up from the part, so stock keeps the write.
+            Assert.True(GhostPlaybackLogic.StageEndPoseWritesRotation(false, CanopyPoseStage.Deployed));
+            Assert.True(GhostPlaybackLogic.StageEndPoseWritesRotation(false, CanopyPoseStage.SemiDeployed));
+            Assert.True(GhostPlaybackLogic.StageEndPoseWritesRotation(false, CanopyPoseStage.Stowed));
+        }
+
+        [Fact]
+        public void AimSeed_UpDownThePartOnAnUprightFall_HasNoRoll()
+        {
+            // A swapped-in library canopy rests turned -90 about X twice (its root takes the old
+            // canopy's turn, the canopy its own inside it): its up points down the part, while an
+            // upright fall aims it up the part.
+            Vector3 aim = new Vector3(0f, 1f, 0f);
+            double down = RealChuteGhostSpecReader.AimUpAngleDeg(aim, new Vector3(0f, -1f, 0f));
+            Assert.True(Math.Abs(down - 180.0) < 1e-6);
+            Assert.True(RealChuteGhostSpecReader.IsAimRollUndefined(down));
+            // A prefab canopy turned once: its up is the part's -Z, square to the aim.
+            double square = RealChuteGhostSpecReader.AimUpAngleDeg(aim, new Vector3(0f, 0f, -1f));
+            Assert.True(Math.Abs(square - 90.0) < 1e-6);
+            Assert.False(RealChuteGhostSpecReader.IsAimRollUndefined(square));
+            // Within the band either way, and the degenerate inputs.
+            Assert.True(RealChuteGhostSpecReader.IsAimRollUndefined(
+                RealChuteGhostSpecReader.AimUpAngleDeg(aim, new Vector3(0.01f, 1f, 0f))));
+            Assert.False(RealChuteGhostSpecReader.IsAimRollUndefined(
+                RealChuteGhostSpecReader.AimUpAngleDeg(aim, new Vector3(0.1f, 1f, 0f))));
+            Assert.True(double.IsNaN(RealChuteGhostSpecReader.AimUpAngleDeg(Vector3.zero, aim)));
+            Assert.True(RealChuteGhostSpecReader.IsAimRollUndefined(double.NaN));
+        }
+
         [Theory]
         [InlineData(1, 1, false)]
         [InlineData(2, 1, false)]

@@ -273,22 +273,119 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The local scale that gives a model root <paramref name="worldScale"/> under a parent
-        /// whose scale, relative to the part, is <paramref name="parentScaleInPart"/>
-        /// (<c>Object.Instantiate(model, parent, true)</c> keeps the model's world scale). False
-        /// when a parent axis is zero or the scale is not a positive number.
+        /// The local scale of a library model root as RealChute's <c>ChuteTemplate.UpdateCanopy</c>
+        /// leaves it: the unparented model takes the uniform scale <paramref name="worldScale"/>,
+        /// <c>Object.Instantiate(model, canopy.parent, true)</c> keeps its world rotation and
+        /// scale, and its rotation is then set to the old canopy's (the local rotation becomes
+        /// <paramref name="rootLocalRotation"/>, the local scale stays). Unity's world-stays
+        /// reparent sets <c>localScale</c> to the diagonal of
+        /// <c>inverse(parentRS * localRotation) * worldRS</c>; this is that operation with the
+        /// unparented model facing the way the root ends up (<c>parentRotation * rootLocalRotation</c>),
+        /// so the root's three axes come out <paramref name="worldScale"/> long under a parent
+        /// scaled unevenly (a part's MODEL <c>scale</c>) and turned against it. Dividing by the
+        /// parent's own scale per axis is wrong whenever the canopy is turned inside its parent
+        /// (RealChute's canopies sit at -90 degrees about X in theirs): it trades the parent's
+        /// Y and Z scales. Live RealChute reparents the model as it came from the game database
+        /// (unturned in the world), so the real part's root picks up a share of the parent's
+        /// unevenness that depends on how the part faces in the Unity world at flight start;
+        /// no recording carries that, and this is the orientation-free value the diameter math
+        /// asks for. Inputs are in the part's frame: the parent's three scaled axes
+        /// (its world rotation-and-scale columns), the parent's rotation (the product of the
+        /// local rotations) and the canopy's local rotation. False when the scale is not a
+        /// positive number or the parent squashes an axis to nothing.
         /// </summary>
-        internal static bool TryLibraryRootLocalScale(float worldScale, Vector3 parentScaleInPart, out Vector3 local)
+        internal static bool TryLibraryRootLocalScale(float worldScale,
+            Vector3 parentAxisX, Vector3 parentAxisY, Vector3 parentAxisZ,
+            Quaternion parentRotation, Quaternion rootLocalRotation, out Vector3 local)
         {
             local = Vector3.one;
             if (!(worldScale > 0f) || float.IsInfinity(worldScale)) return false;
-            const float eps = 1e-6f;
-            if (Math.Abs(parentScaleInPart.x) < eps || Math.Abs(parentScaleInPart.y) < eps
-                || Math.Abs(parentScaleInPart.z) < eps)
-                return false;
-            local = new Vector3(worldScale / parentScaleInPart.x, worldScale / parentScaleInPart.y,
-                worldScale / parentScaleInPart.z);
-            return true;
+            if (!FiniteVector(parentAxisX) || !FiniteVector(parentAxisY) || !FiniteVector(parentAxisZ)) return false;
+            Quaternion rl = NormalizedOrNull(rootLocalRotation, out bool rlOk);
+            Quaternion rp = NormalizedOrNull(parentRotation, out bool rpOk);
+            if (!rlOk || !rpOk) return false;
+
+            // M = parentRS * R(rootLocalRotation): column j is parentRS applied to R(rl) e_j.
+            Vector3 c0 = ApplyColumns(parentAxisX, parentAxisY, parentAxisZ, Rotate(rl, new Vector3(1f, 0f, 0f)));
+            Vector3 c1 = ApplyColumns(parentAxisX, parentAxisY, parentAxisZ, Rotate(rl, new Vector3(0f, 1f, 0f)));
+            Vector3 c2 = ApplyColumns(parentAxisX, parentAxisY, parentAxisZ, Rotate(rl, new Vector3(0f, 0f, 1f)));
+            double det = Det(c0, c1, c2);
+            double size = Math.Abs(Det(parentAxisX, parentAxisY, parentAxisZ));
+            if (!(size > 1e-12) || !(Math.Abs(det) > 1e-12) || double.IsInfinity(det)) return false;
+
+            // worldRS = worldScale * R(parentRotation * rootLocalRotation); local_i = (M^-1 worldRS e_i)_i.
+            Quaternion rc = Multiply(rp, rl);
+            double lx = SolveComponent(c0, c1, c2, det, Rotate(rc, new Vector3(1f, 0f, 0f)), 0);
+            double ly = SolveComponent(c0, c1, c2, det, Rotate(rc, new Vector3(0f, 1f, 0f)), 1);
+            double lz = SolveComponent(c0, c1, c2, det, Rotate(rc, new Vector3(0f, 0f, 1f)), 2);
+            local = new Vector3((float)(worldScale * lx), (float)(worldScale * ly), (float)(worldScale * lz));
+            return FiniteVector(local) && Math.Abs(local.x) > 0f && Math.Abs(local.y) > 0f && Math.Abs(local.z) > 0f;
+        }
+
+        /// <summary>
+        /// The library model root's three axes in the part's frame (the columns of
+        /// <c>parentRS * R(rootLocalRotation) * diag(localScale)</c>): what the root draws at.
+        /// </summary>
+        internal static void LibraryRootAxesInPart(
+            Vector3 parentAxisX, Vector3 parentAxisY, Vector3 parentAxisZ,
+            Quaternion rootLocalRotation, Vector3 localScale, out Vector3 axisX, out Vector3 axisY, out Vector3 axisZ)
+        {
+            Quaternion rl = NormalizedOrNull(rootLocalRotation, out _);
+            axisX = ApplyColumns(parentAxisX, parentAxisY, parentAxisZ, Rotate(rl, new Vector3(localScale.x, 0f, 0f)));
+            axisY = ApplyColumns(parentAxisX, parentAxisY, parentAxisZ, Rotate(rl, new Vector3(0f, localScale.y, 0f)));
+            axisZ = ApplyColumns(parentAxisX, parentAxisY, parentAxisZ, Rotate(rl, new Vector3(0f, 0f, localScale.z)));
+        }
+
+        private static bool FiniteVector(Vector3 v)
+            => !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z)
+               && !float.IsInfinity(v.x) && !float.IsInfinity(v.y) && !float.IsInfinity(v.z);
+
+        private static Quaternion NormalizedOrNull(Quaternion q, out bool ok)
+        {
+            double n = Math.Sqrt((double)q.x * q.x + (double)q.y * q.y + (double)q.z * q.z + (double)q.w * q.w);
+            ok = n > 1e-6 && !double.IsNaN(n) && !double.IsInfinity(n);
+            if (!ok) return new Quaternion(0f, 0f, 0f, 1f);
+            return new Quaternion((float)(q.x / n), (float)(q.y / n), (float)(q.z / n), (float)(q.w / n));
+        }
+
+        // Quaternion arithmetic written out: Unity's own operators are not all managed code,
+        // and the headless tests call these.
+        private static Vector3 Rotate(Quaternion q, Vector3 v)
+        {
+            double qx = q.x, qy = q.y, qz = q.z, qw = q.w;
+            double tx = 2.0 * (qy * v.z - qz * v.y);
+            double ty = 2.0 * (qz * v.x - qx * v.z);
+            double tz = 2.0 * (qx * v.y - qy * v.x);
+            return new Vector3(
+                (float)(v.x + qw * tx + (qy * tz - qz * ty)),
+                (float)(v.y + qw * ty + (qz * tx - qx * tz)),
+                (float)(v.z + qw * tz + (qx * ty - qy * tx)));
+        }
+
+        private static Quaternion Multiply(Quaternion a, Quaternion b)
+            => new Quaternion(
+                a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+                a.w * b.y + a.y * b.w + a.z * b.x - a.x * b.z,
+                a.w * b.z + a.z * b.w + a.x * b.y - a.y * b.x,
+                a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z);
+
+        private static Vector3 ApplyColumns(Vector3 cx, Vector3 cy, Vector3 cz, Vector3 v)
+            => new Vector3(
+                (float)((double)cx.x * v.x + (double)cy.x * v.y + (double)cz.x * v.z),
+                (float)((double)cx.y * v.x + (double)cy.y * v.y + (double)cz.y * v.z),
+                (float)((double)cx.z * v.x + (double)cy.z * v.y + (double)cz.z * v.z));
+
+        private static double Det(Vector3 a, Vector3 b, Vector3 c)
+            => (double)a.x * ((double)b.y * c.z - (double)b.z * c.y)
+               - (double)b.x * ((double)a.y * c.z - (double)a.z * c.y)
+               + (double)c.x * ((double)a.y * b.z - (double)a.z * b.y);
+
+        /// <summary>Component <paramref name="index"/> of x solving [c0 c1 c2] x = rhs (Cramer's rule).</summary>
+        private static double SolveComponent(Vector3 c0, Vector3 c1, Vector3 c2, double det, Vector3 rhs, int index)
+        {
+            if (index == 0) return Det(rhs, c1, c2) / det;
+            if (index == 1) return Det(c0, rhs, c2) / det;
+            return Det(c0, c1, rhs) / det;
         }
 
         /// <summary>

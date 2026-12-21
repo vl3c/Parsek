@@ -260,7 +260,12 @@ namespace Parsek
                     : Vector3.zero;
                 if (!RealChuteGhostSpecReader.TryResolveAimForward(drag, orient, !info.invertCanopy, out Vector3 forward))
                     forward = info.invertCanopy ? drag : -drag;
-                target = Quaternion.LookRotation(forward, canopy.up);
+                // The canopy's own current up: its rest pose on the first aim of an opening, then
+                // the last aim's (the stage end poses leave an aimed canopy's rotation alone).
+                Vector3 canopyUp = canopy.up;
+                if (!info.canopyAimSeeded && ParsekLog.IsVerboseEnabled)
+                    LogRealChuteAimSeed(state, info, forward, canopyUp, source);
+                target = Quaternion.LookRotation(forward, canopyUp);
             }
             else
             {
@@ -285,6 +290,21 @@ namespace Parsek
             info.canopyAimUT = ut;
             info.canopyAimLastSource = source;
             return source;
+        }
+
+        /// <summary>The first aim of a RealChute canopy's opening: how far its up is from the aim.</summary>
+        private static void LogRealChuteAimSeed(GhostPlaybackState state, ParachuteGhostInfo info,
+            Vector3 forward, Vector3 canopyUp, CanopyAimSource source)
+        {
+            double angle = RealChuteGhostSpecReader.AimUpAngleDeg(forward, canopyUp);
+            ParsekLog.VerboseRateLimited("GhostVisual",
+                "realchute-aim-seed-" + info.partPersistentId.ToString(CultureInfo.InvariantCulture) + "-" +
+                info.canopyIndex.ToString(CultureInfo.InvariantCulture),
+                $"RealChute canopy aim seed: pid={info.partPersistentId.ToString(CultureInfo.InvariantCulture)} " +
+                $"canopy={info.canopyIndex.ToString(CultureInfo.InvariantCulture)} source={source} " +
+                $"upToAim={(double.IsNaN(angle) ? "none" : angle.ToString("0.0", CultureInfo.InvariantCulture))}deg " +
+                $"roll={(RealChuteGhostSpecReader.IsAimRollUndefined(angle) ? "undefined (up along the aim)" : "from the canopy's up")} " +
+                $"vessel='{state?.vesselName ?? "unknown"}'", 5.0);
         }
 
         /// <summary>

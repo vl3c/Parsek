@@ -193,15 +193,113 @@ namespace Parsek.Tests
             Assert.True(float.IsNaN(RealChuteLibraryLooks.LibraryModelScale(30f, null)));
         }
 
-        [Fact]
-        public void TryLibraryRootLocalScale_KeepsTheWorldScaleUnderTheParent()
+        // -90 degrees about X, as RealChute's .mu files turn each canopy inside its model root
+        // (model_RC_triple_canopy.mu: RC_triple_canopy rot = (-0.7071, 0, 0, 0.7071)).
+        private static readonly Quaternion CanopyTurn = new Quaternion(-0.70710678f, 0f, 0f, 0.70710678f);
+        private static readonly Quaternion NoTurn = new Quaternion(0f, 0f, 0f, 1f);
+
+        private static void AssertRootAxes(float expected, Vector3 px, Vector3 py, Vector3 pz, Quaternion turn, Vector3 local)
         {
-            Assert.True(RealChuteLibraryLooks.TryLibraryRootLocalScale(3f, new Vector3(3.03f, 2.8f, 3.03f), out Vector3 local));
-            Near(3f / 3.03f, local.x);
-            Near(3f / 2.8f, local.y);
-            Assert.False(RealChuteLibraryLooks.TryLibraryRootLocalScale(3f, new Vector3(1f, 0f, 1f), out _));
-            Assert.False(RealChuteLibraryLooks.TryLibraryRootLocalScale(float.NaN, Vector3.one, out _));
-            Assert.False(RealChuteLibraryLooks.TryLibraryRootLocalScale(0f, Vector3.one, out _));
+            RealChuteLibraryLooks.LibraryRootAxesInPart(px, py, pz, turn, local, out Vector3 ax, out Vector3 ay, out Vector3 az);
+            Near(expected, ax.magnitude);
+            Near(expected, ay.magnitude);
+            Near(expected, az.magnitude);
+            Assert.True(Math.Abs(Vector3.Dot(ax, ay)) < 1e-3f * expected * expected, "x and y axes are square");
+            Assert.True(Math.Abs(Vector3.Dot(ay, az)) < 1e-3f * expected * expected, "y and z axes are square");
+            Assert.True(Math.Abs(Vector3.Dot(az, ax)) < 1e-3f * expected * expected, "z and x axes are square");
+        }
+
+        [Fact]
+        public void TryLibraryRootLocalScale_TurnedCanopyUnderAnUnevenParent_GetsEvenAxes()
+        {
+            // RC_cone_double's main canopy: MODEL scale 3.03, 2.8, 3.03, canopy turned -90 about X.
+            float s = 30f / 9.893f;
+            Vector3 px = new Vector3(3.03f, 0f, 0f), py = new Vector3(0f, 2.8f, 0f), pz = new Vector3(0f, 0f, 3.03f);
+            Assert.True(RealChuteLibraryLooks.TryLibraryRootLocalScale(s, px, py, pz, NoTurn, CanopyTurn, out Vector3 local));
+            // The root's Y lies along the parent's Z and its Z along the parent's Y.
+            Near(s / 3.03f, local.x);
+            Near(s / 3.03f, local.y);
+            Near(s / 2.8f, local.z);
+            AssertRootAxes(s, px, py, pz, CanopyTurn, local);
+        }
+
+        [Fact]
+        public void PerAxisDivision_UnderATurnedCanopy_StretchesTheRoot()
+        {
+            // The defect PP-16 measured (rootScale 3.0, 3.3, 2.8 for s = 3.03): dividing by the
+            // parent's own axis scales trades its Y and Z under the canopy's turn.
+            float s = 30f / 9.893f;
+            Vector3 px = new Vector3(3.03f, 0f, 0f), py = new Vector3(0f, 2.8f, 0f), pz = new Vector3(0f, 0f, 3.03f);
+            Vector3 perAxis = new Vector3(s / 3.03f, s / 2.8f, s / 3.03f);
+            RealChuteLibraryLooks.LibraryRootAxesInPart(px, py, pz, CanopyTurn, perAxis, out Vector3 ax, out Vector3 ay, out Vector3 az);
+            Near(s, ax.magnitude);
+            Near(s * 3.03f / 2.8f, ay.magnitude);
+            Near(s * 2.8f / 3.03f, az.magnitude);
+        }
+
+        [Fact]
+        public void TryLibraryRootLocalScale_UnturnedCanopy_DividesByTheParentAxes()
+        {
+            float s = 2f;
+            Vector3 px = new Vector3(0.61f, 0f, 0f), py = new Vector3(0f, 0.7f, 0f), pz = new Vector3(0f, 0f, 0.61f);
+            Assert.True(RealChuteLibraryLooks.TryLibraryRootLocalScale(s, px, py, pz, NoTurn, NoTurn, out Vector3 local));
+            Near(s / 0.61f, local.x);
+            Near(s / 0.7f, local.y);
+            Near(s / 0.61f, local.z);
+            AssertRootAxes(s, px, py, pz, NoTurn, local);
+        }
+
+        [Fact]
+        public void TryLibraryRootLocalScale_DrogueUnderItsUnevenParent_GetsEvenAxes()
+        {
+            // RC_cone_double's drogue: MODEL scale 0.61, 0.7, 0.61.
+            float s = 4f / 9.893f;
+            Vector3 px = new Vector3(0.61f, 0f, 0f), py = new Vector3(0f, 0.7f, 0f), pz = new Vector3(0f, 0f, 0.61f);
+            Assert.True(RealChuteLibraryLooks.TryLibraryRootLocalScale(s, px, py, pz, NoTurn, CanopyTurn, out Vector3 local));
+            Near(s / 0.61f, local.x);
+            Near(s / 0.61f, local.y);
+            Near(s / 0.7f, local.z);
+            AssertRootAxes(s, px, py, pz, CanopyTurn, local);
+        }
+
+        [Fact]
+        public void TryLibraryRootLocalScale_TurnedParent_StillGetsEvenAxes()
+        {
+            // A parent turned 90 degrees about the part's Y: its scaled axes, in the part's frame,
+            // are its rotation applied to (3.03, 0, 0), (0, 2.8, 0), (0, 0, 3.03).
+            float s = 1.5f;
+            Quaternion parentTurn = new Quaternion(0f, 0.70710678f, 0f, 0.70710678f);
+            Vector3 px = new Vector3(0f, 0f, -3.03f), py = new Vector3(0f, 2.8f, 0f), pz = new Vector3(3.03f, 0f, 0f);
+            Assert.True(RealChuteLibraryLooks.TryLibraryRootLocalScale(s, px, py, pz, parentTurn, CanopyTurn, out Vector3 local));
+            AssertRootAxes(s, px, py, pz, CanopyTurn, local);
+        }
+
+        [Fact]
+        public void TryLibraryRootLocalScale_EvenParent_AnyTurn_IsTheScaleOverTheParent()
+        {
+            float s = 3f;
+            float n = (float)Math.Sqrt(0.2 * 0.2 + 0.5 * 0.5 + 0.3 * 0.3 + 0.78 * 0.78);
+            Quaternion odd = new Quaternion(0.2f / n, 0.5f / n, -0.3f / n, 0.78f / n);
+            Vector3 px = new Vector3(2f, 0f, 0f), py = new Vector3(0f, 2f, 0f), pz = new Vector3(0f, 0f, 2f);
+            Assert.True(RealChuteLibraryLooks.TryLibraryRootLocalScale(s, px, py, pz, NoTurn, odd, out Vector3 local));
+            Near(1.5f, local.x);
+            Near(1.5f, local.y);
+            Near(1.5f, local.z);
+            AssertRootAxes(s, px, py, pz, odd, local);
+        }
+
+        [Fact]
+        public void TryLibraryRootLocalScale_RefusesWhatHasNoAnswer()
+        {
+            Vector3 px = new Vector3(1f, 0f, 0f), py = new Vector3(0f, 1f, 0f), pz = new Vector3(0f, 0f, 1f);
+            Assert.False(RealChuteLibraryLooks.TryLibraryRootLocalScale(3f, px, Vector3.zero, pz, NoTurn, CanopyTurn, out _));
+            Assert.False(RealChuteLibraryLooks.TryLibraryRootLocalScale(float.NaN, px, py, pz, NoTurn, NoTurn, out _));
+            Assert.False(RealChuteLibraryLooks.TryLibraryRootLocalScale(0f, px, py, pz, NoTurn, NoTurn, out _));
+            Assert.False(RealChuteLibraryLooks.TryLibraryRootLocalScale(float.PositiveInfinity, px, py, pz, NoTurn, NoTurn, out _));
+            Assert.False(RealChuteLibraryLooks.TryLibraryRootLocalScale(3f, px, py, pz, NoTurn,
+                new Quaternion(0f, 0f, 0f, 0f), out _));
+            Assert.False(RealChuteLibraryLooks.TryLibraryRootLocalScale(3f, new Vector3(float.NaN, 0f, 0f), py, pz,
+                NoTurn, NoTurn, out _));
         }
 
         [Fact]

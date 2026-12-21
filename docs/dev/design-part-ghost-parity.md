@@ -1701,14 +1701,21 @@ BUILT (S7, 2026-11-22): `Source/Parsek/TestCommands/PartParityAirContext.cs`, th
   `UpdateScale` scales its case to `originalSize * SIZE = 0` and the real side of every picture
   is empty (PP-16 / PP-17 at 9920ae7: `realBox=0x0x0`); the ghost is built from the same
   snapshot, so the pictures compare the library case and canopy looks and the case size. The
-  stock chutes RealChute's patch converts (library `StockReplacement`, no SIZE) get their
-  library ids the same way, as a VAB-built converted chute carries them. The press calls the canopy's own
+  stock chutes RealChute's patch converts get their library ids the same way, as a VAB-built
+  converted chute carries them, where they have a library: `RC_StockPatches.cfg` (library
+  `StockReplacement`, no SIZE) applies only without ReStock, and on `modded-realchute`
+  `RC_ReStockPatches.cfg` names none, so there they stay bare and keep ReStock's canopy. The press calls the canopy's own
   `Parachute.PreDeploy()` by reflection and sets the module `staged` (and clears `armed` /
   `wait`), so RealChute's FixedUpdate runs the canopy without its arming or charge wait
   (`PartParityRealChute.PressPreDeploy`); a full case raises the canopy's `deploymentAlt` to
   5000 once it reads PREDEPLOYED and RealChute deploys it itself. The canopy window measures
   the canopy transform (`parachuteName`) against RealChute's aim, minus the part's drag
-  direction (flipped by `reverseOrientation`). The air controls keep the Mk16: on this install
+  direction (flipped by `reverseOrientation`), with the canopy's own up as the `LookRotation`
+  up (RealChute's roll rule; the ghost carries that roll from aim to aim and through a clip's
+  end). A swapped-in library canopy rests with its up down the part, so on these upright falls
+  its first aim has no roll of its own: the cluster's clock position about the riser is the
+  fall's angle of attack or RealChute's noise on both sides, not a parity verdict (todo
+  REALCHUTE-LIBRARY-ROOT-SCALE-AND-ROLL). The air controls keep the Mk16: on this install
   it is a one-canopy RealChute part, so `ctl-state-events-dropped-air` is its canopy 0 at semi
   and `ctl-real-vs-real` photographs it stowed (the arm press drives `ModuleParachute` only).
 

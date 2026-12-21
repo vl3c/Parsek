@@ -417,6 +417,34 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// Below this angle (degrees) between a RealChute canopy's own up and the way it is about
+        /// to be aimed, or within it of the opposite way, <c>LookRotation(forward, parachute.up)</c>
+        /// has no roll of its own to keep: the roll then comes from the last fraction of a degree
+        /// (the fall's angle of attack, RealChute's noise) or from Unity's fallback, on the real
+        /// part and on the ghost alike. A library canopy RealChute swaps in starts that way on an
+        /// upright fall (its model root takes the old canopy's turn and the canopy is turned
+        /// again inside it, so its up points down the part).
+        /// </summary>
+        internal const double RollUndefinedWithinDeg = 1.0;
+
+        /// <summary>The angle (degrees, 0..180) between a canopy's up and its aim; NaN for a zero or non-finite vector.</summary>
+        internal static double AimUpAngleDeg(Vector3 forward, Vector3 up)
+        {
+            double fm = Math.Sqrt((double)forward.x * forward.x + (double)forward.y * forward.y + (double)forward.z * forward.z);
+            double um = Math.Sqrt((double)up.x * up.x + (double)up.y * up.y + (double)up.z * up.z);
+            if (!(fm > 1e-9) || !(um > 1e-9) || double.IsInfinity(fm) || double.IsInfinity(um)) return double.NaN;
+            double c = ((double)forward.x * up.x + (double)forward.y * up.y + (double)forward.z * up.z) / (fm * um);
+            if (c > 1.0) c = 1.0;
+            if (c < -1.0) c = -1.0;
+            return Math.Acos(c) * (180.0 / Math.PI);
+        }
+
+        /// <summary>Whether the aim's roll is undefined (see <see cref="RollUndefinedWithinDeg"/>).</summary>
+        internal static bool IsAimRollUndefined(double aimUpAngleDeg)
+            => double.IsNaN(aimUpAngleDeg) || aimUpAngleDeg < RollUndefinedWithinDeg
+               || aimUpAngleDeg > 180.0 - RollUndefinedWithinDeg;
+
         /// <summary>Whether the forced tilt applies: a part with several canopies, more than one of them open.</summary>
         internal static bool ForcedTiltApplies(int canopiesOnPart, int openCanopiesOnPart)
             => canopiesOnPart > 1 && openCanopiesOnPart > 1;
