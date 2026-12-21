@@ -304,6 +304,7 @@ namespace Parsek
                     };
                     host.AddOrReplaceGhostPosEntry(entry);
                     ghost.transform.position = drawnPos;
+                    StampPositionedThisFrame(state);
                     ghost.transform.rotation = ResolveFinalAttitude(entry, drawnPos, drawnRot);
                 }
             }

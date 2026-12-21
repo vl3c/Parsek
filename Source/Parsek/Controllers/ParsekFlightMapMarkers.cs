@@ -66,9 +66,10 @@ namespace Parsek
         /// #245/#247 artifact), which would pin the marker to the map centre.
         /// </summary>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private bool TryReadPositionedGhostMesh(int recordingIndex, out Vector3d worldPos)
+        private bool TryReadPositionedGhostMesh(int recordingIndex, out Vector3d worldPos, out int positionedFrame)
         {
             worldPos = Vector3d.zero;
+            positionedFrame = -1;
             if (!flight.Engine.ghostStates.TryGetValue(recordingIndex, out GhostPlaybackState state)
                 || state == null || state.ghost == null || !state.ghost.activeSelf)
                 return false;
@@ -76,6 +77,7 @@ namespace Parsek
             if (position.sqrMagnitude <= 1f)
                 return false;
             worldPos = position;
+            positionedFrame = state.positionedFrame;
             return true;
         }
 
@@ -160,6 +162,8 @@ namespace Parsek
 
             bool isMapView = MapView.MapIsEnabled;
             var summary = new MapMarkerSummary { IsMapView = isMapView };
+            // The model rule reads a ghost model only on the frame the engine placed it.
+            int markerFrame = Time.frameCount;
 
             // Resolve camera for current view; bail if unavailable
             if (isMapView)
@@ -503,7 +507,7 @@ namespace Parsek
                 // Today's flight rule, owned by the placement resolver: the positioned ghost model
                 // wins unless the polyline owns the phase.
                 bool meshPositioned = placementResolver.TryResolveMeshPose(
-                    kvp.Key, meshPoseAllowed: !polylinePhase, out Vector3d meshPose);
+                    kvp.Key, meshPoseAllowed: !polylinePhase, currentFrame: markerFrame, out Vector3d meshPose);
                 if (meshPositioned)
                 {
                     markerPos = (Vector3)meshPose;

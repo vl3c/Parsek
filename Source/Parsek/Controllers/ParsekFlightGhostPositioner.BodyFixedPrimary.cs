@@ -96,6 +96,7 @@ namespace Parsek
             // (the station approach positioner) keeps its own.
             InterpolationResult interpResult;
             double savedBodyFixedShiftSeconds = activeBodyFixedShiftSeconds;
+            GhostPlaybackState savedPositioningState = positioningState;
             activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
             BeginRelativeLoopTurnBack(state, playbackUT, target.RecordingId, target.Section);
             try
@@ -118,6 +119,7 @@ namespace Parsek
             {
                 EndLoopTurnBack();
                 activeBodyFixedShiftSeconds = savedBodyFixedShiftSeconds;
+                positioningState = savedPositioningState;
             }
             state.playbackIndex = absolutePlaybackIdx;
             // ---- Trace-Sep: log debris playback positioning + bracketing samples ----

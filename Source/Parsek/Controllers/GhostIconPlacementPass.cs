@@ -177,6 +177,7 @@ namespace Parsek
                 Altitude = hasPose ? pose.BodyRelative.magnitude - BodyRadius(pose.Body) : double.NaN,
                 UT = ut,
                 SampleUT = hasPose ? pose.SampleUT : double.NaN,
+                Source = hasPose ? GhostMapPlacementResolver.SourceToken(pose.Source) : null,
             };
         }
 
@@ -760,15 +761,34 @@ namespace Parsek
             if (pose.Kind != GhostIconPoseKind.Recorded && pose.Kind != GhostIconPoseKind.Tail)
                 return pose;
 
-            // The flight ghost model, positioned and visible, is where the ghost is drawn in 3D;
-            // the polyline phase keeps it out (its transform is stale between reseeds).
-            bool polylinePhase = GhostMapPresence.IsPolylineRecentlyOwningGhostPhase(
-                pid, GhostOrbitLinePatch.PolylineReleaseGraceSeconds);
-            if (flight && resolver.TryResolveMeshPose(idx, !polylinePhase, out Vector3d meshPos))
+            // The flight ghost model, positioned this frame and visible, is where the ghost is
+            // drawn in 3D; the polyline phase keeps it out (its transform is stale between reseeds).
+            if (flight)
             {
-                pose.Source = GhostMapPlacementResolver.PlacementSource.MeshPose;
-                pose.BodyRelative = meshPos - pose.Body.position;
+                bool polylinePhase = GhostMapPresence.IsPolylineRecentlyOwningGhostPhase(
+                    pid, GhostOrbitLinePatch.PolylineReleaseGraceSeconds);
+                pose = ApplyFlightMeshPose(pose, resolver, idx, !polylinePhase, frame);
             }
+            return pose;
+        }
+
+        /// <summary>
+        /// The flight model rule over a recorded pose: the ghost model's position replaces the
+        /// recorded one only when the engine placed the model on <paramref name="frame"/>
+        /// (<see cref="GhostMapPlacementResolver.TryResolveMeshPose"/>); a stale or hidden model,
+        /// or the polyline phase, keeps the recorded pose. Headless with a resolver built on a probe.
+        /// </summary>
+        internal static PoseResolution ApplyFlightMeshPose(
+            PoseResolution pose, GhostMapPlacementResolver resolver, int recordingIndex,
+            bool meshPoseAllowed, int frame)
+        {
+            if (pose.Kind != GhostIconPoseKind.Recorded && pose.Kind != GhostIconPoseKind.Tail)
+                return pose;
+            if (ReferenceEquals(pose.Body, null)
+                || !resolver.TryResolveMeshPose(recordingIndex, meshPoseAllowed, frame, out Vector3d meshPos))
+                return pose;
+            pose.Source = GhostMapPlacementResolver.PlacementSource.MeshPose;
+            pose.BodyRelative = meshPos - pose.Body.position;
             return pose;
         }
 
@@ -843,9 +863,10 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool TryReadFlightGhostMesh(int recordingIndex, out Vector3d worldPos)
+        private static bool TryReadFlightGhostMesh(int recordingIndex, out Vector3d worldPos, out int positionedFrame)
         {
             worldPos = Vector3d.zero;
+            positionedFrame = -1;
             ParsekFlight flight = ParsekFlight.Instance;
             if (flight == null || flight.Engine == null
                 || !flight.Engine.ghostStates.TryGetValue(recordingIndex, out GhostPlaybackState state)
@@ -855,6 +876,7 @@ namespace Parsek
             if (position.sqrMagnitude <= 1f)
                 return false;
             worldPos = position;
+            positionedFrame = state.positionedFrame;
             return true;
         }
 
@@ -902,11 +924,12 @@ namespace Parsek
             if (!ParsekLog.IsVerboseEnabled)
                 return;
             ParsekLog.Verbose(Tag, string.Format(ic,
-                "Icon placement: pid={0} mode={1} branch={2} pose={3} shown={4} body={5} alt={6:F0} ut={7:F1} previous={8} lineRule={9} visibility={10}",
+                "Icon placement: pid={0} mode={1} branch={2} pose={3} shown={4} body={5} alt={6:F0} ut={7:F1} previous={8} lineRule={9} visibility={10} source={11}",
                 record.Pid, record.Mode, record.Branch ?? "-", record.PoseKind, record.Shown,
                 record.HasPose && record.Body != null ? record.Body.name : "-",
                 record.Altitude, record.UT, hadPrevious ? previous.ToString() : "-",
-                GhostIconPlacement.LineRuleToken(record.LineRule), record.Visibility));
+                GhostIconPlacement.LineRuleToken(record.LineRule), record.Visibility,
+                record.Source ?? "-"));
         }
     }
 }

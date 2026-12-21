@@ -934,7 +934,12 @@ or `TracedPathTreatment`.
   `ResolveLegDrawWindow` leaves, each sample transformed as `TryDrawLeg` transforms it (the live
   body-fixed capture, or, when the conic anchor's inputs accept the leg, its inertial re-capture
   rotated by the same slerp with the shared fraction rule `PolylineHeadMath.AnchorSlerpFraction`),
-  then the chord. It is body-relative in doubles (`Body.position + BodyRelative` is world), so
+  then the chord. The anchor (draw and head alike) brackets and takes its seam conics from ONE
+  list, the enqueued leg's `anchorSegments`: a landing-turned re-aim window's turned list for a
+  leg on the target body (`GhostMapPresence.ResolveLandingTurnedMapOrbitSegments` +
+  `SelectLegAnchorSegments`, so the leg meets the turned conics the map draws, todo
+  MAP-REAIM-LANDING-LEG-UNTURNED), null otherwise, which reads `rec.OrbitSegments` as before.
+  It is body-relative in doubles (`Body.position + BodyRelative` is world), so
   no ScaledSpace offset or floating origin enters it. The dictionary is cleared at the top of
   every `LateUpdate` (before any early return), on a level load and on a game-state load, and
   `TryGetPublishedHead(id, frame)` hands out only an entry from that same frame
@@ -1719,7 +1724,15 @@ ghost CommNet node's sample branch) no longer resolve the icon separately: both 
 `GhostMapPlacementResolver` (`Controllers/`, pure `Plan` + `[NoInlining]` shell `TryResolve`)
 and call nothing else. The rules, in order: nothing outside the recording's span, the tail
 included; the orbit tail, then the slide below; an `OrbitalCheckpoint` stretch is refused (a
-conic phase, the stock icon's); a Relative stretch only through `bodyFixedFrames` that cover the
+conic phase, the stock icon's), except a short one between two other sections, at most
+`ShortCheckpointBridgeMaxSeconds` (2 s) from the end of the one before to the start of the one
+after, which the flat samples place across (`IsShortCheckpointBridge`, todo
+MAP-ICON-STALE-FLIGHT-MESH-POSE: a 0.66 s on-rails moment dropped the icon to its conic for two
+frames; the rule lives in `Trajectory/ShortCheckpointBridge.cs`, and the Director chain
+(`ChainAssembler`, no StockConic segment for such a checkpoint's conic) and the polyline cover
+(`ComputeOrbitalCoverIntervals` with the recording's sections, so the leg spans it) read the same
+rule, so the stock line never shows for it, todo MAP-LINE-SHORT-CHECKPOINT-STOCKCONIC-FLASH); a
+Relative stretch only through `bodyFixedFrames` that cover the
 UT (`ParsekFlight.BodyFixedPrimaryCoversPlaybackUT`), never clamped; otherwise the flat points
 interpolated between the two samples around the UT, never past the first or last sample, with a
 Relative endpoint read through `FlatPointFrameDispatch` or refused; a recording that ended
@@ -1729,7 +1742,13 @@ with no tail shows nothing there. A refusal inside the recording still rides the
 where it owns the phase (`ShouldRidePolylineOnRefusal`: the polyline draws a frameless orbit
 checkpoint stretch through its conic gap fill), in both scenes. The flight scene adds the 3D
 model's pose ahead of these through a probe (`TryResolveMeshPose`: a positioned visible model,
-unless the polyline owns the phase). The Tracking Station used to answer the lower bracket
+unless the polyline owns the phase, and only on the frame the engine wrote its position,
+`GhostPlaybackState.positionedFrame` stamped by the flight positioner after each write and
+compared with the current frame by `IsMeshPoseFresh`; the engine positions in
+`ParsekFlight.Update`, the placement pass reads in `LateUpdate` and the plain marker in `OnGUI`
+of the same frame. A stale model, which in the rotating world frame is millions of metres off
+far from the planet, is refused and the recorded pose kept; todo
+MAP-ICON-STALE-FLIGHT-MESH-POSE). The Tracking Station used to answer the lower bracket
 sample (a stepping icon) and to fall back to the nearest section; the flight marker used to clamp
 inside a docking stretch's body-fixed frames. The marker ride (`TryAnchorMarkerToPolyline`) is
 unchanged; the polyline decide pass's published head joins as a source ahead of the samples in

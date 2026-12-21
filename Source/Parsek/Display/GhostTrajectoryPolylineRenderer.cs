@@ -1437,6 +1437,11 @@ namespace Parsek.Display
                 // The same placement's turn-back inputs: a Relative-shadow sample of the leg turns
                 // iff its section's anchor is drawn turned (LoopTurnBack.AnchoredTurnBackFor).
                 public LoopTurnBack turnBack;
+                // The segment list the conic anchor and the head publish bracket the leg with: a
+                // landing-turned re-aim window's turned list for a leg on its target body (todo
+                // MAP-REAIM-LANDING-LEG-UNTURNED, SelectLegAnchorSegments), null (the recording's own
+                // segments) for every other leg.
+                public List<OrbitSegment> anchorSegments;
             }
             private readonly List<PendingLegDraw> pendingDraws = new List<PendingLegDraw>();
             private int pendingDrawsFrame = -1;
@@ -2115,6 +2120,11 @@ namespace Parsek.Display
                     bool hasReaimLegFilter = TryResolveReaimedLegFilter(
                         recordingIndex, rec, currentUT, loopUnits,
                         out List<OrbitSegment> reaimLegEffective, out string reaimLegBody);
+                    // A landing-turned window's target-body legs anchor on its turned conics (todo
+                    // MAP-REAIM-LANDING-LEG-UNTURNED); null for every other member and window.
+                    List<OrbitSegment> landingTurnAnchorSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
+                        recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
+                        out string landingTurnBody);
 
                     for (int li = 0; li < set.legs.Length; li++)
                     {
@@ -2204,6 +2214,8 @@ namespace Parsek.Display
                                 currentUT, headUT, committed, loopUnits),
                             turnBack = ResolveLegLoopTurnBack(
                                 recordingIndex, currentUT, headUT, committed, loopUnits),
+                            anchorSegments = SelectLegAnchorSegments(
+                                landingTurnAnchorSegs, landingTurnBody, leg.bodyName),
                             // Phase 5b tangent-seam wiring: evaluate the orbit<->landing G1 seam after
                             // the draw for the stitched descent member's seam-entry leg (owned draw,
                             // tracing on). Pure gate; false for every other population.
@@ -2612,12 +2624,13 @@ namespace Parsek.Display
                     bool legDrawn = p.ownedByTreatment
                         ? Parsek.MapRender.TracedPathTreatment.TryDrawOwnedLeg(
                             ref leg, p.rec, p.body, pendingTargetLayer, frame, p.recordingId, p.legIndex, p.ghostPid,
-                            clipFromUT: clipFrom, clipToUT: clipTo, turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack)
+                            clipFromUT: clipFrom, clipToUT: clipTo, turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack,
+                            anchorSegments: p.anchorSegments)
                         : TryDrawLeg(
                             ref leg, p.rec, p.body, pendingTargetLayer, frame, p.recordingId, p.legIndex,
                             requireConicAnchor: p.requireConicAnchor,
                             clipFromUT: clipFrom, clipToUT: clipTo, turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack,
-                            seamSpinSeconds: p.seamSpinSeconds);
+                            seamSpinSeconds: p.seamSpinSeconds, anchorSegments: p.anchorSegments);
                     if (legDrawn && p.hasClip) LogLegClipped(p, leg);
                     // Persist the lazily-inflated line + the lastDrawnFrame stamp back into the cached
                     // array (set.legs is the same array reference the dict holds).
@@ -3749,12 +3762,19 @@ namespace Parsek.Display
                         // re-aimed one exactly when it is not the recorded list by reference.
                         List<OrbitSegment> memberReaimEffective = null;
                         string memberReaimBody = null;
+                        List<OrbitSegment> memberLandingTurnSegs = null;
+                        string memberLandingTurnBody = null;
                         if (loopUnits != null
                             && loopUnits.TryGetUnitForMember(member.index, out GhostPlaybackLogic.LoopUnit memberUnit)
                             && memberUnit.IsReaim && memberUnit.ReaimPlan.HasValue)
                         {
                             memberReaimEffective = chainRunMemberEffectiveScratch[mi];
                             memberReaimBody = memberUnit.ReaimPlan.Value.CommonAncestor;
+                            // A landing-turned window's target-body legs anchor on its turned conics
+                            // (todo MAP-REAIM-LANDING-LEG-UNTURNED).
+                            memberLandingTurnSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
+                                member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,
+                                loopUnits, out memberLandingTurnBody);
                         }
                         for (int li = 0; li < memberSet.legs.Length; li++)
                         {
@@ -3815,6 +3835,8 @@ namespace Parsek.Display
                                     currentUT, headUT, committed, loopUnits),
                                 turnBack = ResolveLegLoopTurnBack(
                                     member.index, currentUT, headUT, committed, loopUnits),
+                                anchorSegments = SelectLegAnchorSegments(
+                                    memberLandingTurnSegs, memberLandingTurnBody, leg.bodyName),
                             });
                             frameForwardLegs++;
                             // PAINTED publish (V1-REPLAY-LINE-BLINK), keyed on the MEMBER whose leg this

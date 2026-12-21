@@ -71,7 +71,8 @@ namespace Parsek.Display
         internal static PolylineHeadPoint ComputeLegHead(
             Recording rec, LegPolyline leg, int legIndex, CelestialBody body, double headUT,
             double drawFromUT, double drawToUT, int frame, ref Orbit conicBefore, ref Orbit conicAfter,
-            double turnBackSeconds = 0.0, LoopTurnBack turnBack = default(LoopTurnBack))
+            double turnBackSeconds = 0.0, LoopTurnBack turnBack = default(LoopTurnBack),
+            List<OrbitSegment> anchorSegments = null)
         {
             var head = new PolylineHeadPoint
             {
@@ -95,7 +96,7 @@ namespace Parsek.Display
 
             Vector3d bodyPos = body.position;
             if (TryComputeAnchoredHead(rec, leg, body, bodyPos, idx, frac,
-                    ref conicBefore, ref conicAfter, out Vector3d anchored, turnBack))
+                    ref conicBefore, ref conicAfter, out Vector3d anchored, turnBack, anchorSegments))
             {
                 head.Anchored = true;
                 head.BodyRelative = anchored;
@@ -121,19 +122,22 @@ namespace Parsek.Display
         private static bool TryComputeAnchoredHead(
             Recording rec, LegPolyline leg, CelestialBody body, Vector3d bodyPos, int idx, double frac,
             ref Orbit conicBefore, ref Orbit conicAfter, out Vector3d head,
-            LoopTurnBack turnBack = default(LoopTurnBack))
+            LoopTurnBack turnBack = default(LoopTurnBack),
+            List<OrbitSegment> anchorSegments = null)
         {
             head = Vector3d.zero;
             int m = leg.PointCount;
             if (rec == null || m < 2)
                 return false;
+            // The same list the draw's anchor brackets with (TryAnchorLegToConicSeam).
+            List<OrbitSegment> segs = anchorSegments ?? rec.OrbitSegments;
             FindBracketingOrbitSegments(
-                rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT, out int beforeIdx, out int afterIdx);
+                segs, leg.bodyName, leg.startUT, leg.endUT, out int beforeIdx, out int afterIdx);
             if (beforeIdx < 0 || afterIdx < 0)
                 return false;
-            if (!TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, beforeIdx, body, turnBack, "head-publish"),
+            if (!TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, "head-publish"),
                     body, bodyPos, leg.startUT, ref conicBefore, out Vector3d seamStart)
-                || !TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, afterIdx, body, turnBack, "head-publish"),
+                || !TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, "head-publish"),
                     body, bodyPos, leg.endUT, ref conicAfter, out Vector3d seamEnd))
                 return false;
 
@@ -244,7 +248,8 @@ namespace Parsek.Display
                     PolylineHeadPoint head = ComputeLegHead(
                         p.rec, set.legs[p.legIndex], p.legIndex, p.body, p.clipHeadUT,
                         p.hasClip ? p.clipFromUT : double.NaN, p.hasClip ? p.clipToUT : double.NaN,
-                        drawFrame, ref headConicBefore, ref headConicAfter, p.turnBackSeconds, p.turnBack);
+                        drawFrame, ref headConicBefore, ref headConicAfter,
+                        p.turnBackSeconds, p.turnBack, p.anchorSegments);
                     publishedHeads[p.recordingId] = head;
                     if (head.State == PolylineHeadState.OnLeg)
                     {

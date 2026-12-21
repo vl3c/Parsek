@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using Parsek.Display;
 using Parsek.Logistics;
 using Parsek.Reaim;
 using Xunit;
@@ -970,6 +971,79 @@ namespace Parsek.Tests
             output.WriteLine(string.Join("\n", rows));
             Assert.True(turned > 0, fixture + ": no turned window");
             output.WriteLine(fixture + ": worst hand-off gap " + worst.ToString("R", IC) + " m over " + turned + " turned windows");
+        }
+
+        /// <summary>
+        /// The two readers of a landing-turned window beside the arrival conics: the flight
+        /// ghost's window (<see cref="ReaimPlaybackResolver.ResolveForFrame"/>) names the target
+        /// as the body whose recorded post-arrival sections it places on (todo
+        /// REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS), and the map's conic anchor list
+        /// (<see cref="GhostMapPresence.ResolveLandingTurnedMapOrbitSegments"/> through
+        /// <see cref="GhostTrajectoryPolylineRenderer.SelectLegAnchorSegments"/>) is the window's
+        /// turned list, so a target leg brackets on the turned arc the map draws (todo
+        /// MAP-REAIM-LANDING-LEG-UNTURNED). On an unturned window both stay on today's answer.
+        /// </summary>
+        [Theory]
+        [InlineData("eve-orbit-recorded", 3)]
+        [InlineData("duna-direct-recorded", 3)]
+        public void ALandingTurnedWindow_PlacesTheRecordedSectionsAndAnchorsOnTheTurnedArc(string fixture, int parkRevs)
+        {
+            Fixture f = Load(fixture, parkRevs, assemble: true);
+            DescentTriggerDirectPathHazardTests.Shape s = f.Shape;
+            ReaimMissionPlan plan = s.U.Plan;
+            Assert.True(plan.LandingTurnEligible, fixture + ": " + plan.LandingTurnDecline);
+            string target = s.Target;
+            double seam = s.SeamUT;
+            OrbitSegment recordedArc = ArcEndingAt(f.Tm.OrbitSegments, target, seam);
+            GhostPlaybackLogic.LoopUnitSet set = DescentTriggerDirectPathHazardTests.UnitSet(f.Unit);
+            int member = s.U.TransferMemberIndex;
+            ReaimMemberKey key = f.Unit.ResolveReaimMemberKey(f.Tm.RecordingId, f.Tm.OrbitSegments);
+            int turned = 0, flat = 0;
+            for (long n = 0; n <= LastWindow; n++)
+            {
+                string at = fixture + " w" + n;
+                double held = DescentTriggerDirectPathHazardTests.DescentStartLive(s, n);
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(f.Unit, held, out double loopAtHeld, out long c), at);
+                Assert.Equal(n, c);
+                double live = held + (seam - loopAtHeld) - 1.0;
+                bool isTurned = f.Psi(n) != 0.0;
+
+                var window = ReaimPlaybackResolver.Shared.ResolveForFrame(
+                    key, f.Tm, plan, s.U.Schedule, f.Unit.PhaseAnchorUT, f.Unit.SpanStartUT,
+                    f.Unit.SpanEndUT, f.Unit.CadenceSeconds, live, out long w) as ReaimedTrajectory;
+                Assert.NotNull(window);
+                Assert.Equal(n, w);
+                Assert.Equal(isTurned ? target : null, window.LandingTurnBody);
+
+                List<OrbitSegment> anchorList = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
+                    member, f.Tm.RecordingId, f.Tm.OrbitSegments, live, set, out string anchorBody);
+                List<OrbitSegment> forTarget = GhostTrajectoryPolylineRenderer.SelectLegAnchorSegments(
+                    anchorList, anchorBody, target);
+                if (!isTurned)
+                {
+                    flat++;
+                    Assert.Null(forTarget);
+                    continue;
+                }
+                turned++;
+                Assert.Equal(target, anchorBody);
+                Assert.NotNull(forTarget);
+                // A leg on another body keeps the recording's own segments.
+                Assert.Null(GhostTrajectoryPolylineRenderer.SelectLegAnchorSegments(
+                    anchorList, anchorBody, plan.CommonAncestor));
+                // The anchor's before-bracket of a target leg starting at the seam is the turned
+                // arc the window draws, not the recorded one.
+                GhostTrajectoryPolylineRenderer.FindBracketingOrbitSegments(
+                    forTarget, target, seam, seam + 10.0, out int beforeIdx, out _);
+                Assert.True(beforeIdx >= 0, at + ": no before-bracket");
+                OrbitSegment bracket = forTarget[beforeIdx];
+                Assert.Equal(seam, bracket.endUT, 6);
+                Assert.Equal(ArcEndingAt(window.OrbitSegments, target, seam).longitudeOfAscendingNode,
+                    bracket.longitudeOfAscendingNode);
+                Assert.NotEqual(recordedArc.longitudeOfAscendingNode, bracket.longitudeOfAscendingNode);
+            }
+            Assert.True(turned > 0, fixture + ": no turned window");
+            output.WriteLine(fixture + ": turned=" + turned + " flat=" + flat);
         }
 
         /// <summary>

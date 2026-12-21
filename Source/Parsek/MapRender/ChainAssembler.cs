@@ -77,15 +77,28 @@ namespace Parsek.MapRender
             // for byte-identical structure.
             List<OrbitSegment> orbitSegs =
                 TrajectoryMath.CoalesceSameOrbitFragments(orbitSegmentsSource) ?? new List<OrbitSegment>();
+            // A short on-rails checkpoint between two other sections is no conic phase: the recorded
+            // samples on both sides stay one traced run across it (ShortCheckpointBridge, the rule the
+            // icon resolver places it by), so the head never meets a sub-second StockConic there and
+            // the stock line never flashes on for a frame (todo
+            // MAP-LINE-SHORT-CHECKPOINT-STOCKCONIC-FLASH). The cover and the conic loop read the same
+            // sections, so the two never disagree.
+            List<TrackSection> sections = traj.TrackSections;
             List<(double startUT, double endUT)> cover =
-                GhostTrajectoryPolylineRenderer.ComputeOrbitalCoverIntervals(orbitSegs, surface);
+                GhostTrajectoryPolylineRenderer.ComputeOrbitalCoverIntervals(orbitSegs, surface, sections);
 
             // (1) Conic segments: above-surface orbit segments clamped to the window → StockConic.
+            int shortCheckpointBridges = 0;
             for (int i = 0; i < orbitSegs.Count; i++)
             {
                 OrbitSegment seg = orbitSegs[i];
                 if (seg.endUT <= seg.startUT) continue;
                 if (GhostTrajectoryPolylineRenderer.IsSegmentExcludedFromOrbitOwnership(seg, surface)) continue; // -> traced (FIX #27; a predicted orbit-owned tail conic stays StockConic)
+                if (ShortCheckpointBridge.IsBridgeSegment(seg, sections))
+                {
+                    shortCheckpointBridges++;
+                    continue; // -> traced across it (the cover above leaves it out too)
+                }
                 double s = Math.Max(seg.startUT, windowStartUT);
                 double e = Math.Min(seg.endUT, windowEndUT);
                 if (e <= s) continue; // not in window
@@ -121,7 +134,10 @@ namespace Parsek.MapRender
                 "assembled chain rec={0} idx={1} inst={2} segs={3} conic={4} traced={5} window=[{6:F1},{7:F1}] faithfulFallback={8}",
                 traj.RecordingId ?? "?", committedIndex, instanceKey, withSeams.Count,
                 CountTreatment(withSeams, Treatment.StockConic), CountTreatment(withSeams, Treatment.TracedPath),
-                windowStartUT, windowEndUT, faithfulFallback));
+                windowStartUT, windowEndUT, faithfulFallback)
+                + (shortCheckpointBridges > 0
+                    ? " shortCheckpointBridges=" + shortCheckpointBridges.ToString(CultureInfo.InvariantCulture)
+                    : string.Empty));
 
             return new GhostRenderChain(
                 traj.RecordingId, committedIndex, instanceKey, withSeams, windowStartUT, windowEndUT, faithfulFallback);

@@ -289,7 +289,7 @@ namespace Parsek.Tests
             Assert.Equal(1, Count(main, "seamSpinSeconds = "));
 
             // The draw passes it through and turns the filled points (both fills).
-            Assert.Contains("seamSpinSeconds: p.seamSpinSeconds);", main);
+            Assert.Contains("seamSpinSeconds: p.seamSpinSeconds, anchorSegments: p.anchorSegments);", main);
             string draw = Body(legDraw, "internal static bool TryDrawLeg(");
             Assert.Equal(2, Count(draw, "SeamTurnedLongitude("));
             Assert.Contains("seamSpinSeconds, rotationPeriod),", draw);

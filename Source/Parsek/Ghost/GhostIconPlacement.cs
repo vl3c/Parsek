@@ -126,6 +126,11 @@ namespace Parsek
         /// otherwise. The map render tracer reads a backward step of it as a loop wrap.</summary>
         public double SampleUT;
 
+        /// <summary>What answered the pose when <see cref="HasPose"/> (the placement log's
+        /// <c>source=</c> token: <c>Mesh</c>, <c>Samples</c>, <c>Head</c>, <c>OrbitTail</c>,
+        /// <c>TailSlide</c>), null otherwise.</summary>
+        public string Source;
+
         /// <summary>Why a Hidden frame is hidden on purpose (map icons step 10): outside the loop
         /// window, or another member carries the replayed vessel's icon. Shown on every other
         /// frame. A ghost hidden on purpose stays a map vessel but leaves stock's lists

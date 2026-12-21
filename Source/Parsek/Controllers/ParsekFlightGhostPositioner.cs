@@ -56,6 +56,14 @@ namespace Parsek
         private string activeLandingRiderBody;
         private double activeLandingRiderTurnSeconds;
 
+        // The engine ghost state of the positioning call on the stack (set at the same entries as
+        // activeLoopTurnBack, and by PositionAtSurface), null otherwise. A write of that ghost's
+        // world position stamps the state with the frame (NoteGhostPositioned), so the map icon
+        // reads the model's transform only on a frame the engine placed it (todo
+        // MAP-ICON-STALE-FLIGHT-MESH-POSE): a transform the engine left alone is stale, and in
+        // the rotating world frame a stale one is millions of metres off far from the planet.
+        private GhostPlaybackState positioningState;
+
         // Per-member last re-aim ghost frame, for seam-teleport detection (segment change -> log the jump).
         private readonly Dictionary<int, (int segIdx, Vector3 pos, double loopUT)> reaimLastGhostFrame
             = new Dictionary<int, (int, Vector3, double)>();
@@ -63,10 +71,13 @@ namespace Parsek
         // Per-member last orbit-positioned ghost frame for the mode-agnostic
         // loop-seam teleport instrument (Tier-C, ghostRenderTracing-gated;
         // faithful AND re-aimed members). Unity frame number rides along so a
-        // hide/show gap suppresses the stale-prev comparison.
-        private readonly Dictionary<int, (int segIdx, Vector3 pos, double loopUT, double currentUT, int frame)>
+        // hide/show gap suppresses the stale-prev comparison. The world-frame
+        // regime rides along so a step in KSP's rotating frame is measured
+        // with the frame's turn taken out (RotatingFrameCompensation).
+        private readonly Dictionary<int, (int segIdx, Vector3 pos, double loopUT, double currentUT, int frame,
+            RotatingFrameSample worldFrame)>
             loopSeamLastGhostFrame
-                = new Dictionary<int, (int, Vector3, double, double, int)>();
+                = new Dictionary<int, (int, Vector3, double, double, int, RotatingFrameSample)>();
 
         // Generous upper bound on a loop ghost's own speed (m/s), added to the
         // segment body's orbital speed for the warp-scaled expected-motion term
@@ -135,7 +146,30 @@ namespace Parsek
             activeLoopTurnBack = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, drawnUT);
             activeLoopTurnBackLogBodies = activeLoopTurnBack.Bodies;
             activeLoopTurnBackRecordingId = recordingId;
+            positioningState = state;
             BeginLandingRiderTurn(state, drawnUT);
+        }
+
+        /// <summary>
+        /// A positioning write of <paramref name="ghost"/>'s world position: stamps the engine state
+        /// of the call on the stack with this frame when the ghost is that state's model
+        /// (<see cref="GhostPlaybackState.positionedFrame"/>). A ghost of no engine state (a chain
+        /// ghost, the manual preview) stamps nothing.
+        /// </summary>
+        private void NoteGhostPositioned(GameObject ghost)
+        {
+            GhostPlaybackState state = positioningState;
+            if (state != null && ReferenceEquals(state.ghost, ghost))
+                StampPositionedThisFrame(state);
+        }
+
+        /// <summary>Stamps <paramref name="state"/> as positioned on this frame. Not inlined: it
+        /// holds the Unity frame read.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static void StampPositionedThisFrame(GhostPlaybackState state)
+        {
+            if (state != null)
+                state.positionedFrame = Time.frameCount;
         }
 
         // Opens the landing-rider ambient of one positioning call from the engine's stamp.
@@ -177,6 +211,7 @@ namespace Parsek
             activeRelativeAnchorRecordingId = null;
             activeLandingRiderBody = null;
             activeLandingRiderTurnSeconds = 0.0;
+            positioningState = null;
         }
 
         /// <summary>
@@ -564,8 +599,16 @@ namespace Parsek
                 positioned.altitude = syntheticPoint.altitude;
             }
 
-            PositionGhostAtSurface(state.ghost, positioned, ParsekFlight.ShouldAutoActivateGhost(state),
-                traj?.RecordingId, recordedGroundClearance: surfaceRecordedClearance);
+            positioningState = state;
+            try
+            {
+                PositionGhostAtSurface(state.ghost, positioned, ParsekFlight.ShouldAutoActivateGhost(state),
+                    traj?.RecordingId, recordedGroundClearance: surfaceRecordedClearance);
+            }
+            finally
+            {
+                positioningState = null;
+            }
             // Surface holds are stationary. Keep watch-mode diagnostics and
             // downstream state consumers from inheriting stale in-flight velocity.
             state.SetInterpolated(new InterpolationResult(
