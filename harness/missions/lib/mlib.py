@@ -2401,6 +2401,8 @@ DESCENT_WARP_FLOOR_MARGIN_M = 10000.0
 # so it already arrives early; the fraction adds a second margin.
 DESCENT_WARP_TIME_FRACTION = 0.8
 DESCENT_WARP_MIN_SECONDS = 60.0
+# The opt-in coast above an atmosphere ends this long before its floor.
+DESCENT_AIR_WARP_MARGIN_SECONDS = 30.0
 # Consecutive frames the orbit must read static (no thrust) before a coast warp.
 COAST_STATIC_FRAMES = 2
 # ap/pe drift (m) between frames that still counts as static at 1x.
@@ -2555,6 +2557,66 @@ def descent_coast_warp_plan(now_ut: float, altitude: float,
     window = fall * DESCENT_WARP_TIME_FRACTION
     why = ("descent-coast: floor=%.0f alt=%.0f vspd=%.1f g=%.3f fall=%.0f"
            % (floor, altitude, vertical_speed, g, fall))
+    if window < DESCENT_WARP_MIN_SECONDS:
+        return None, "warp window %.0f s < %.0f s (%s)" % (
+            window, DESCENT_WARP_MIN_SECONDS, why)
+    return float(now_ut + window), why
+
+
+def fall_time_to_altitude(altitude: float, apoapsis: float, periapsis: float,
+                          floor: float, mu: float, radius: float
+                          ) -> Optional[float]:
+    """Seconds a DESCENDING vessel on the bound conic (apoapsis / periapsis
+    altitudes) takes from ``altitude`` down to ``floor``: the difference of
+    the times since apoapsis at the two radii (Kepler). None when an input is
+    unread, the orbit is not bound, or the conic does not cross the floor."""
+    if not all(_is_finite(v) for v in (altitude, apoapsis, periapsis, floor)):
+        return None
+    ra, rp = radius + apoapsis, radius + periapsis
+    r0, r1 = radius + min(altitude, apoapsis), radius + floor
+    if not (0.0 < rp < r1 < r0 <= ra):
+        return None
+    sma = (ra + rp) / 2.0
+    ecc = (ra - rp) / (ra + rp)
+
+    def since_apoapsis(r: float) -> float:
+        # E measured from periapsis, on the inbound half (pi .. 2 pi).
+        cos_e = max(-1.0, min(1.0, (1.0 - r / sma) / ecc))
+        anomaly = 2.0 * math.pi - math.acos(cos_e)
+        return ((anomaly - ecc * math.sin(anomaly) - math.pi)
+                * math.sqrt(sma ** 3 / mu))
+
+    return since_apoapsis(r1) - since_apoapsis(r0)
+
+
+def descent_air_coast_warp_plan(now_ut: float, altitude: float,
+                                apoapsis: float, periapsis: float, body: str,
+                                atmosphere_depth: float, floor: float,
+                                static_frames: int
+                                ) -> Tuple[Optional[float], str]:
+    """Where to rails-warp the SPACE part of a landing coast above an
+    atmosphere, or why not. Opt-in per lane (``descentAirRailsFloorMeters``):
+    one warp to DESCENT_AIR_WARP_MARGIN_SECONDS before the conic crosses
+    ``floor``, which must sit above the air. A lane asks for it when the
+    recording must hold the coast as an on-rails orbit, the way a player who
+    time-warps down to the air records it."""
+    if not _is_finite(atmosphere_depth) or floor <= atmosphere_depth:
+        return None, "floor %.0f m is not above the air (depth=%s)" % (
+            floor, _obs_fmt(atmosphere_depth))
+    if static_frames < COAST_STATIC_FRAMES:
+        return None, "orbit not static (burning)"
+    try:
+        mu, radius, _ = _body_gravity(body)
+    except ValueError as exc:
+        return None, str(exc)
+    if not _is_finite(now_ut):
+        return None, "clock unread"
+    fall = fall_time_to_altitude(altitude, apoapsis, periapsis, floor, mu, radius)
+    if fall is None:
+        return None, "the coast does not cross the floor (alt=%s ap=%s pe=%s)" % (
+            _obs_fmt(altitude), _obs_fmt(apoapsis), _obs_fmt(periapsis))
+    window = fall - DESCENT_AIR_WARP_MARGIN_SECONDS
+    why = "descent-air-coast: floor=%.0f alt=%.0f fall=%.0f" % (floor, altitude, fall)
     if window < DESCENT_WARP_MIN_SECONDS:
         return None, "warp window %.0f s < %.0f s (%s)" % (
             window, DESCENT_WARP_MIN_SECONDS, why)
@@ -2867,6 +2929,12 @@ STOCK_BODY_GRAVITY: Dict[str, Tuple[float, float, float]] = {
     "Tylo": (2.82489e12, 600_000.0, 10_856_518.4),
     "Bop": (2.4868349e9, 65_000.0, 1_221_060.9),
     "Minmus": (1.7658e9, 60_000.0, 2_247_428.4),
+    # DUNA, for B17L's rails coast down to the air (``fall_time_to_altitude``):
+    #   mu 3.0136321e11 and SOI 47,921,949.37 -
+    #     `Source/Parsek.Tests/SoiSeamWorldGapTests.cs` (DunaMu, DunaSoiRadius).
+    #   R 320,000 - `Source/Parsek.Tests/OrbitalCheckpointSampleFrameTests.cs`
+    #     (DunaRadius).
+    "Duna": (3.0136321e11, 320_000.0, 47_921_949.37),
 }
 STOCK_HELIO_ELEMENTS: Dict[str, Tuple[float, float, float, float]] = {
     "Kerbin": (13_599_840_256.0, 0.0, 3.14, 0.0),
@@ -5777,6 +5845,12 @@ class B5Params:
                                            # trim with RCS commands a control
                                            # authority that does not exist. Spec
                                            # key landingRcsAdjustment.
+    descent_air_floor: float = 0.0         # > 0: the coast between the deorbit
+                                           # and the air of an ATMOSPHERIC body
+                                           # rails-warps down to this altitude
+                                           # (m, above the air); 0 leaves that
+                                           # coast to MechJeb's physics warp.
+                                           # Spec key descentAirRailsFloorMeters.
     landing_progress_window: float = 900.0
                                            # landing-no-progress window (GAME s):
                                            # the descent must drop
@@ -6443,6 +6517,7 @@ def b5_params_from_dict(params: Dict) -> B5Params:
         landing_deploy_gears=bool(params.get("landingDeployGears", True)),
         landing_deploy_chutes=bool(params.get("landingDeployChutes", False)),
         landing_rcs_adjustment=bool(params.get("landingRcsAdjustment", False)),
+        descent_air_floor=float(params.get("descentAirRailsFloorMeters", 0.0)),
         landing_progress_window=float(
             params.get("landingProgressWindowSeconds", 900.0)),
         landing_progress_min_drop=float(
@@ -16103,7 +16178,8 @@ def _b5_descent_coast_warp(state: B5State, snapshot: TelemetrySnapshot
                            ) -> Tuple[B5State, List[Action]]:
     """MISSION WARP POLICY: rails-warp the vacuum part of a landing coast.
 
-    Gated on every frame by: an airless body, the landing autopilot OBSERVED
+    Gated on every frame by: an airless body (or the lane's opt-in
+    ``descent_air_floor`` above an atmosphere), the landing autopilot OBSERVED
     engaged, an impact trajectory that is descending (periapsis < 0 and
     vertical speed < 0, so the deorbit burn is done), and the orbit static
     for COAST_STATIC_FRAMES (no thrust; the commanded throttle reads 0 under
@@ -16124,7 +16200,11 @@ def _b5_descent_coast_warp(state: B5State, snapshot: TelemetrySnapshot
                   and _is_finite(snapshot.periapsis) and snapshot.periapsis < 0.0
                   and _is_finite(snapshot.vertical_speed)
                   and snapshot.vertical_speed < 0.0)
-    floor = descent_warp_floor(snapshot.body)
+    over_air = (state.params.descent_air_floor > 0.0
+                and _is_finite(snapshot.atmosphere_depth)
+                and snapshot.atmosphere_depth > 0.0)
+    floor = (state.params.descent_air_floor if over_air
+             else descent_warp_floor(snapshot.body))
     ut = snapshot.ut
     if st.warp_to_cmd is not None:
         below = (floor is not None and _is_finite(snapshot.altitude)
@@ -16145,9 +16225,14 @@ def _b5_descent_coast_warp(state: B5State, snapshot: TelemetrySnapshot
         return st, []
     if not gates_hold or st.phase_warp_issues >= DESCENT_WARP_MAX_ISSUES:
         return st, []
-    target, why = descent_coast_warp_plan(
-        ut, snapshot.altitude, snapshot.vertical_speed, snapshot.body,
-        snapshot.atmosphere_depth, snapshot.surface_gravity, frames)
+    if over_air:
+        target, why = descent_air_coast_warp_plan(
+            ut, snapshot.altitude, snapshot.apoapsis, snapshot.periapsis,
+            snapshot.body, snapshot.atmosphere_depth, floor, frames)
+    else:
+        target, why = descent_coast_warp_plan(
+            ut, snapshot.altitude, snapshot.vertical_speed, snapshot.body,
+            snapshot.atmosphere_depth, snapshot.surface_gravity, frames)
     if target is None:
         return st, []
     issued = replace(st, warp_to_cmd=target, warp_cmd=0,
