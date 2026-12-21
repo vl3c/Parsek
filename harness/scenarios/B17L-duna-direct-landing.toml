@@ -118,13 +118,20 @@ frozenTelemetrySamples     = 10
 # the tree is committed ON THE SURFACE. The DD1 carries no legs and no chutes:
 # it touches down on the Terrier bell at MechJeb's 0.5 m/s, so both deploy
 # switches are false (a stated vehicle configuration, never a hope). The
-# descent is MechJeb-warped (an atmospheric body gets no machine descent warp).
+# coast above the air is rails-warped by the machine (descentAirRailsFloorMeters);
+# MechJeb's untargeted landing itself never warps.
 landingEnabled             = true
 descentTimeoutSeconds      = 4000
 landingTouchdownSpeedMps   = 0.5
 landingDeployGears         = false
 landingDeployChutes        = false
 landingRcsAdjustment       = false
+# The coast from the deorbit down to 60 km (Duna's air tops out at 50 km) runs on RAILS, as
+# a player who time-warps to the entry flies it. The recording then holds that coast as an
+# orbit segment of the DEORBIT row, a piece after the transfer member: the case W1 step E2
+# turns with the arrival. Without it the coast is sampled as points and the switch-on has
+# nothing to do (the first harvested fixture, run 2026-12-21_1633).
+descentAirRailsFloorMeters = 60000
 landingProgressWindowSeconds = 1800
 landingProgressMinDropMeters = 5000
 landedSituations           = ["LANDED", "SPLASHED"]

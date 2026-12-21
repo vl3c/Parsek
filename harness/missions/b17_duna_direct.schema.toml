@@ -539,6 +539,14 @@ max = 10.0
 required = false
 type = "bool"
 
+# Rails-warp the coast between the deorbit and the air down to this altitude (m,
+# above the target's atmosphere), so the recording holds that coast as an
+# on-rails orbit. Optional; mlib defaults 0 (off).
+[params.descentAirRailsFloorMeters]
+required = false
+type = "number"
+min = 0
+
 # MechJeb DeployChutes. MUST be false for Mun / Minmus: both are AIRLESS, a
 # parachute cannot deploy in vacuum, and arming one would be a lie about the
 # vehicle configuration in a spec whose whole job is to state that
