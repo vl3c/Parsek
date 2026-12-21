@@ -1022,6 +1022,64 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void MapLegAnchor_ATurnedPiece_AnchorsOnItsTurnedConics()
+        {
+            // The polyline brackets a target-body leg with ResolveLandingTurnedMapOrbitSegments'
+            // list (else the recorded one). For a switched-on piece on a landing-turned window it
+            // must be the same turned list the map draws, or the leg swings psi off the drawn arcs.
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            RecordingStore.SuppressLogging = true;
+            OrbitArrivalTurnFixtureTests.LoadedUnit u0 = OrbitArrivalTurnFixtureTests.BuildUnit("eve3-landing-stock",
+                committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed));
+            string pieceId = u0.Plan.LaterPieces.AcceptedIds[0];
+            OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit("eve3-landing-stock",
+                committed =>
+                {
+                    CommittedListOptimizer.PopulateLoopSyncParentIndices(committed);
+                    Recording p = committed.Single(r => r.RecordingId == pieceId);
+                    p.OrbitSegments.Add(new OrbitSegment
+                    {
+                        bodyName = "Eve", startUT = p.StartUT, endUT = p.StartUT + 5.0, epoch = p.StartUT,
+                        semiMajorAxis = 760000.0, eccentricity = 0.07, inclination = 12.0,
+                    });
+                });
+            Assert.True(u.Plan.LaterPieces.SwitchOn);
+            ArmFakeBuilder(45.0);
+            int pieceIdx = u.Committed.FindIndex(r => r.RecordingId == pieceId);
+            Recording piece = u.Committed[pieceIdx];
+            var units = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { u.Unit.OwnerIndex, u.Unit } },
+                u.Unit.MemberIndices.ToDictionary(i => i, i => u.Unit.OwnerIndex));
+            double ut = u.Unit.ReaimSchedule.Value.FirstDepartureUT + 10.0;
+            // The landing turn leaves the S4 transfer id unset; the pieces carry their own link.
+            Assert.Null(u.Unit.TransferMemberRecordingId);
+            Assert.Equal(u.Committed[u.TransferMemberIndex].RecordingId, u.Unit.LaterPieceTransferRecordingId);
+            Assert.Same(u.Committed[u.TransferMemberIndex].OrbitSegments, u.Unit.LaterPieceTransferSegments);
+
+            List<OrbitSegment> drawn = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
+                pieceIdx, pieceId, piece.OrbitSegments, ut, units);
+            Assert.NotSame(piece.OrbitSegments, drawn);
+            List<OrbitSegment> anchor = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
+                pieceIdx, pieceId, piece.OrbitSegments, ut, units, out string body);
+            Assert.Same(drawn, anchor);
+            Assert.Equal("Eve", body);
+            Assert.Equal(piece.OrbitSegments[piece.OrbitSegments.Count - 1].longitudeOfAscendingNode + 45.0,
+                anchor[anchor.Count - 1].longitudeOfAscendingNode, 6);
+
+            // Switched off, no piece list is offered: the leg keeps the recorded conics (as drawn).
+            OrbitArrivalTurn.LandingPieceSwitchOffForTesting = true;
+            OrbitArrivalTurnFixtureTests.LoadedUnit off = OrbitArrivalTurnFixtureTests.BuildUnit("eve3-landing-stock",
+                committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed));
+            var offUnits = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { off.Unit.OwnerIndex, off.Unit } },
+                off.Unit.MemberIndices.ToDictionary(i => i, i => off.Unit.OwnerIndex));
+            Recording offPiece = off.Committed[pieceIdx];
+            Assert.Null(GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
+                pieceIdx, pieceId, offPiece.OrbitSegments, ut, offUnits, out string offBody));
+            Assert.Null(offBody);
+        }
+
+        [Fact]
         public void TrackingStationRefresh_TurnedPieceGetsNoTerminalOrbitRescue()
         {
             var rec = new Recording { RecordingId = "piece", TerminalOrbitBody = "Eve", TerminalOrbitSemiMajorAxis = 760000.0 };

@@ -2625,10 +2625,10 @@ namespace Parsek
         {
             Parsek.Reaim.LaterPieceSet set = unit.ReaimPlan.HasValue ? unit.ReaimPlan.Value.LaterPieces : null;
             if (set == null || !set.SwitchOn || !unit.ReaimSchedule.HasValue
-                || unit.TransferMemberSegments == null || string.IsNullOrEmpty(unit.TransferMemberRecordingId))
+                || unit.LaterPieceTransferSegments == null || string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId))
                 return 0;
             Parsek.Reaim.ReaimMemberKey transferKey = unit.ResolveReaimMemberKey(
-                unit.TransferMemberRecordingId, unit.TransferMemberSegments);
+                unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments);
             int substituted = 0;
             for (int k = 0; k < set.TurnedIndices.Length; k++)
             {
@@ -2637,7 +2637,7 @@ namespace Parsek
                     continue;
                 IPlaybackTrajectory inner = cachedTrajectories[idx];
                 IPlaybackTrajectory sub = Parsek.Reaim.ReaimPlaybackResolver.Shared.ResolvePieceForFrame(
-                    transferKey, unit.TransferMemberSegments, inner, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
+                    transferKey, unit.LaterPieceTransferSegments, inner, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
                     unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
                     currentUT, out long windowIndex);
                 if (ReferenceEquals(sub, inner))
