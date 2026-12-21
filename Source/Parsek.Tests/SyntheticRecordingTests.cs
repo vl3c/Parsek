@@ -10847,6 +10847,35 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// Injects ONLY <see cref="OuterPlanetsFixture"/> (the <c>outer-planets</c> preset behind
+        /// <c>OPM-1-outer-planets-replays</c>, modded-planets install only): three committed
+        /// single-recording trees, no RewindPoint sidecar. The lane's warp targets are literals
+        /// against gloops-airshow's clock, so any other clock is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("outer-planets-fixture")]
+        public void InjectOuterPlanets()
+        {
+            InjectSingleSubjectPreset("outer-planets-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - OuterPlanetsFixture.HostSaveUT) < 1e-3,
+                        "outer-planets is clocked against gloops-airshow at UT "
+                        + OuterPlanetsFixture.HostSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                        + "; the target save reads UT=" + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    OuterPlanetsFixture.PopulateWriter(writer, baseUT);
+                },
+                content =>
+                {
+                    foreach (var e in Parsek.InGameTests.OuterPlanetsReplayPreset.Entries)
+                    {
+                        Assert.Contains(e.RecordingId, content);
+                        Assert.Contains("vesselName = " + e.VesselName, content);
+                    }
+                });
+        }
+
+        /// <summary>
         /// The shared body of the two single-subject presets above: the env contract, the
         /// guarded purge, an optional clean start, the save-clock read, and the inject into
         /// both <c>persistent.sfs</c> and the target save with a per-preset content probe.

@@ -77,6 +77,34 @@ class PinnedModPinTests(unittest.TestCase):
         self.assertEqual([], provlib.profile_pinned_mods({}))
 
 
+# The planet pack and its texture pack (todo PLANET-MOD-SUPPORT-PRIORITY).
+PLANET_PACK_PINS = ("outerplanetsmod", "communityterraintexturepack")
+
+
+class PlanetPackPinsAreFilledTests(unittest.TestCase):
+    """RED ON PURPOSE while the planet pack pins are OPEN placeholders: a profile whose
+    zips have no URL and no digest cannot be provisioned, and this suite says so before
+    DOWNLOAD aborts EC-13. Goes green when all four values of both pins are filled in from
+    the CKAN-meta record and the first download."""
+
+    def _open_values(self, key):
+        pin = _load("pins.toml")[key]
+        out = [k for k in ("version", "downloadUrl", "sha256") if provlib.is_open_pin(pin.get(k))]
+        if any(provlib.is_open_pin(f) for f in pin.get("gamedataFolders") or [None]):
+            out.append("gamedataFolders")
+        return out
+
+    def test_the_outer_planets_mod_pin_is_filled(self):
+        self.assertEqual([], self._open_values("outerplanetsmod"))
+        self.assertIsNotNone(provlib.artifact_cache_key(
+            _load("pins.toml")["outerplanetsmod"]["sha256"]))
+
+    def test_the_texture_pack_pin_is_filled(self):
+        self.assertEqual([], self._open_values("communityterraintexturepack"))
+        self.assertIsNotNone(provlib.artifact_cache_key(
+            _load("pins.toml")["communityterraintexturepack"]["sha256"]))
+
+
 class PinnedModArtifactTests(unittest.TestCase):
 
     def setUp(self):
@@ -129,9 +157,17 @@ class PinnedModArtifactTests(unittest.TestCase):
                           for o in _load("profiles/" + n).get("optionalMods", []))]
         self.assertEqual(["modded-realchute.toml"], holders)
 
+    def test_only_modded_planets_pins_the_planet_pack(self):
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        for key in PLANET_PACK_PINS:
+            holders = [n for n in names
+                       if any(o.get("pin") == key
+                              for o in _load("profiles/" + n).get("optionalMods", []))]
+            self.assertEqual(["modded-planets.toml"], holders, key)
+
     def test_both_modded_profiles_pin_the_mod_parts(self):
         for prof in ("profiles/modded-compat.toml", "profiles/modded-restock.toml",
-                     "profiles/modded-realchute.toml"):
+                     "profiles/modded-realchute.toml", "profiles/modded-planets.toml"):
             opts = {o["name"]: o for o in _load(prof)["optionalMods"]}
             self.assertEqual("utilityweight", opts["UtilityWeight"]["pin"], prof)
             self.assertEqual("picoport", opts["PicoPort"]["pin"], prof)

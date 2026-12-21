@@ -198,10 +198,12 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # c1-career is last: its only lanes (RFF-*) are operator tier on the operator-local
 # parsek-c1 fixture, so a full run flies them only on the machine that staged it.
 # steam-mirror (the owner's Steam install, copied) comes after it; modded-realchute
-# (modded-restock plus RealChute, operator lane PP-16 only) is last.
+# (modded-restock plus RealChute, operator lanes PP-16 / PP-17 only) and
+# modded-planets (modded-compat plus Outer Planets Mod, operator lane OPM-1 only)
+# are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
-                                           "modded-realchute")
+                                           "modded-realchute", "modded-planets")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

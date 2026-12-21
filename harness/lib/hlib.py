@@ -119,10 +119,12 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # copy of the owner's Steam install with all its mods (Scatterer, EVE and the
 # rest), the host of the render lanes for todo RENDER-PROBE-WHITE-MASK;
 # modded-realchute is modded-restock plus RealChute with its patches, the host of
-# the RealChute part ghost parity lane PP-16 (todo REALCHUTE-SUPPORT).
+# the RealChute part ghost parity lane PP-16 (todo REALCHUTE-SUPPORT);
+# modded-planets is modded-compat plus Outer Planets Mod, the host of the planet
+# pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
-                                      "modded-realchute")
+                                      "modded-realchute", "modded-planets")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -555,7 +557,20 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # `--filter InjectPlacedPartSpawn`.
                                         # No RP. Consumer:
                                         # PLH-2-placed-part-spawns-on-ground.
-                                        "placed-part-spawn")
+                                        "placed-part-spawn",
+                                        # outer-planets: THREE committed
+                                        # single-recording trees, one craft in
+                                        # orbit of Sarnus, Urlum and Eeloo
+                                        # each (bodies only the modded-planets
+                                        # install has; Eeloo is a moon of
+                                        # Sarnus there), opening 15 s after
+                                        # the save's clock. The Sarnus one
+                                        # carries a launch save, so a Mission
+                                        # Rewatch can open it.
+                                        # `--filter InjectOuterPlanets`.
+                                        # No RP. Consumer:
+                                        # OPM-1-outer-planets-replays.
+                                        "outer-planets")
 
 # Retry policies (design [retry].policy).
 RETRY_POLICIES: Tuple[str, ...] = ("once", "none")

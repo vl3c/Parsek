@@ -3538,6 +3538,24 @@ Ghost solar panels and smoke lighting read `Planetarium.fetch.Sun`, wrong in ano
 Next step when resumed: the owner reviews and reorders the list; then the small fixes (calendar,
 the Sun reads, the remaining "Kerbin" fallbacks) and an Outer Planets Mod test install.
 
+RANK 1 STARTED 2026-12-21 (owner approval 2026-12-21, branch `mods-planets`; harness and tests only, no
+product change, NOTHING FLOWN). Authored: install profile `modded-planets`, preset `outer-planets`,
+in-game category `OuterPlanetsReplay`, lane `OPM-1-outer-planets-replays`. Owed: the two OPEN planet pack
+pins in `harness/provision/pins.toml`, the preset's radii and orbit sizes from the mod's config, the
+provision, the first flight. Code audit for Outer Planets Mod, found and NOT fixed (rows and stored
+points only, no wrong placement of a replay found):
+- `SplitRuleV4.BodyOf` / `IsParentOf` (`Recording/SplitRuleV4.Facts.cs` 134, 256) read a frozen stock table, so a
+  burn around a body of the pack reads `unknown-side` and is never cut: a capture, an aerobraking and a
+  landing burn at Duna are each cut, the same flight at Urlum is not. An SOI change into or out of
+  such a body does not count either, contrary to design 3.1.
+- The same table keeps Eeloo as a planet of the Sun: an Eeloo departure to Sarnus is cut where the
+  departure to its stock parent is held (`G1a`), and an orbit around the Sun that crosses stock Eeloo's
+  place reads as meeting Eeloo (a Sun burn is cut, a Kerbin departure reads `G1:Eeloo`). A fix is a new
+  rule version.
+- `SessionMerger.GetBodyRadius` (`Recording/SessionMerger.cs` 54) gives an unknown body 600 km, so on a
+  small moon of the pack a body-fixed step reads too long and `HeadStepIsContinuous`
+  (`Recording/SessionMerger.FlatHead.cs` 236) refuses a real flat head: the merge then drops those points.
+
 ## SUBMARINE-TEST-KIT: no lane puts a vessel under the water [FILED 2026-11-17 (owner request), branch `wip/sub`, harness only, no C# change; FORGED 2026-11-18: FORGE-psub-pad PASS (run 2026-11-18_0056), `psub-pad` and `psub-splashed` committed, hand-over steps 1-3 done, SUB-1..3 tier operator; READ 2026-11-18 (hand-over a000551b): SUB-1 (run 2026-11-18_0110) and SUB-2 (_0112) PASS and pinned, SUB-3 (_0115 / _0117) INVALID x2 on a psub_dive rise defect, fixed; RE-FLOWN 2026-11-20 (run 2026-11-20_2149) PASS, LIVE-PROVEN; OPEN: SUB-3's gate decision (step 4)]
 
 The recorded-depth end spawn (`VesselSpawner.ResolveSplashedSpawnAltitude`, PR #2715) and the

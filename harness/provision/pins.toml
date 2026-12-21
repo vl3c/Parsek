@@ -226,3 +226,33 @@ version = "1.4.10.1"
 downloadUrl = "https://github.com/ChrisViral/RealChute/releases/download/v1.4.10.1/RealChute_v1.4.10.1.zip"
 sha256 = "8204d2f98e2e73a9f525b4b613f211be9e329cb4a89d0259557859f1f0292070"
 gamedataFolders = ["RealChute"]
+
+[outerplanetsmod]
+# Outer Planets Mod, the planet pack the owner asked Parsek to support first (2026-12-21,
+# todo PLANET-MOD-SUPPORT-PRIORITY): Sarnus, Urlum, Neidon and Plock with their moons, and
+# Eeloo moved into orbit around Sarnus. Installed by the modded-planets profile only.
+# PLACEHOLDERS, NOT VALUES: version, downloadUrl, sha256 and gamedataFolders below are to be
+# filled from the CKAN-meta record and the first download, the realchute way (record name,
+# byte count, digest and the zip's folder layout written into this comment). Until then
+# DOWNLOAD aborts EC-13 and test_pinned_mods.PlanetPackPinsAreFilledTests is red on purpose.
+# Also check at that download: the record's `depends` list against the profile (Kopernicus,
+# ModularFlightIntegrator and ModuleManager are dev-sourced) and that the zip's bundled
+# copies of those mods, if any, stay out of gamedataFolders.
+mode = "release"
+kind = "gamedata-mod"
+version = "OPEN-fill-at-first-download"
+downloadUrl = "OPEN-fill-at-first-download"
+sha256 = "OPEN-fill-at-first-download"
+gamedataFolders = ["OPEN-fill-at-first-download"]
+
+[communityterraintexturepack]
+# Community Terrain Texture Pack, expected to be Outer Planets Mod's one dependency that no
+# profile carries yet. UNCONFIRMED: check the [outerplanetsmod] record's `depends` list first.
+# If it is not there, delete this table and the profile's CommunityTerrainTexturePack entry
+# (test_provlib.ModdedPlanetsProfileTests names both). PLACEHOLDERS as above.
+mode = "release"
+kind = "gamedata-mod"
+version = "OPEN-fill-at-first-download"
+downloadUrl = "OPEN-fill-at-first-download"
+sha256 = "OPEN-fill-at-first-download"
+gamedataFolders = ["OPEN-fill-at-first-download"]

@@ -4,7 +4,9 @@ Status: SAVED FOR LATER ANALYSIS (owner, 2026-12-16). Nothing built: on the scop
 owner chose "Nothing now" (2026-12-16 13:38Z), then asked for this ranked list to be kept in the
 repo for later analysis (14:18Z). The ranking is Claude's proposal; the owner has not reordered
 it yet. Gaps are read from Parsek's code and notes plus the mods' public pages and source; nothing
-has been flown on a planet pack. Working copies of the same material:
+has been flown on a planet pack. RANK 1 (Outer Planets Mod) was approved on 2026-12-21: its install
+profile and lane OPM-1 are authored, not provisioned and not flown (progress in the todo entry).
+Working copies of the same material:
 
 - ranked list: https://claude.ai/artifact/XvZ9jsV7BswTHTXroYrRz3
 - the longer analysis (code audit, interstellar travel methods): https://claude.ai/artifact/XAmqWPwZqYhjZyb2zn9VQU
@@ -48,6 +50,9 @@ Safe by design, no fix needed: recording cuts version 4 judge "this coast meets 
 frozen stock body table, and a body whose name, radius or SOI does not match it is reached only
 by a real SOI change (`Recording/SplitRuleV4.Facts.cs`, `docs/dev/design-split-rule-v4.md` 3.1).
 In a modded or rescaled system that gives fewer cuts at transfer burns, never a wrong cut.
+CORRECTED 2026-12-21 by running the judge on made-up flights: a body missing from the table is not
+reached by its SOI change either and no burn around it is cut, and a body the pack moves (Eeloo) can
+give a wrong cut. Cuts only decide how a flight is divided into rows.
 Version 3 reads the live body table and falls back to stock values only when the live read fails
 (`Recording/RecordingOptimizer.BurnCuts.cs`).
 

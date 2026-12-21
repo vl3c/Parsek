@@ -224,6 +224,40 @@ class ModdedRealchuteProfileTests(unittest.TestCase):
                              "modded-realchute differs from modded-restock at %r" % key)
 
 
+class ModdedPlanetsProfileTests(unittest.TestCase):
+    """modded-planets (todo PLANET-MOD-SUPPORT-PRIORITY, lane OPM-1) is modded-compat plus
+    EXACTLY the pinned planet pack and its texture pack, appended after modded-compat's own
+    optional mods, so a red lane there can only be about the planet pack."""
+
+    ADDED = [("OuterPlanetsMod", "outerplanetsmod"),
+             ("CommunityTerrainTexturePack", "communityterraintexturepack")]
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_modded_planets_adds_exactly_the_planet_pack_pins(self):
+        mc = self._load("modded-compat.toml")
+        pl = self._load("modded-planets.toml")
+        n = len(mc["optionalMods"])
+        self.assertEqual(mc["optionalMods"], pl["optionalMods"][:n])
+        added = pl["optionalMods"][n:]
+        self.assertEqual(self.ADDED, [(o["name"], o["pin"]) for o in added])
+        self.assertTrue(all(o["required"] for o in added))
+        self.assertIn("Kopernicus", pl["devSourcedMods"])
+
+    def test_modded_planets_matches_modded_compat_everywhere_else(self):
+        mc = self._load("modded-compat.toml")
+        pl = self._load("modded-planets.toml")
+        self.assertEqual("modded-planets", pl["name"])
+        self.assertEqual("automation/modded-planets", pl["instanceDir"])
+        for key in set(mc) | set(pl):
+            if key in ("name", "instanceDir", "optionalMods"):
+                continue
+            self.assertEqual(mc.get(key), pl.get(key),
+                             "modded-planets differs from modded-compat at %r" % key)
+
+
 class C1CareerProfileTests(unittest.TestCase):
     """c1-career mirrors V's play install for the lanes that replay his career
     (RFF-1 / RFF-2 on the operator-local fixture parsek-c1): modded-compat minus
