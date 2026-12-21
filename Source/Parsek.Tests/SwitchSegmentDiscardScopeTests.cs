@@ -196,6 +196,7 @@ namespace Parsek.Tests
                         LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                     nullLiveGameplay ? (Action<IReadOnlyDictionary<string, double>, string>)
                         LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard : null,
+                    VesselNameStore.ForgetLegsOfScopedDiscard,
                     out reason));
 
             Assert.Same(session, scenario.ActiveSwitchSegmentSession);
@@ -226,6 +227,7 @@ namespace Parsek.Tests
             SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                 LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                 LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                VesselNameStore.ForgetLegsOfScopedDiscard,
                 out reason);
 
             // The tagged store event is purged, but the completion survives as a DIRECT
@@ -319,6 +321,7 @@ namespace Parsek.Tests
                     SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                         LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                         LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                        VesselNameStore.ForgetLegsOfScopedDiscard,
                         out reason);
 
                 Assert.Equal(
@@ -361,6 +364,7 @@ namespace Parsek.Tests
                 SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                     LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                     LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                    VesselNameStore.ForgetLegsOfScopedDiscard,
                     out reason);
 
             Assert.Equal(
@@ -412,6 +416,7 @@ namespace Parsek.Tests
                 SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                     LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                     LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                    VesselNameStore.ForgetLegsOfScopedDiscard,
                     out reason);
 
             Assert.Equal(
@@ -449,6 +454,7 @@ namespace Parsek.Tests
             SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                 LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                 LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                VesselNameStore.ForgetLegsOfScopedDiscard,
                 out _);
 
             Assert.False(tree.Recordings.ContainsKey(debris.RecordingId));
@@ -469,6 +475,7 @@ namespace Parsek.Tests
             SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                 LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                 LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                VesselNameStore.ForgetLegsOfScopedDiscard,
                 out _);
 
             Assert.Equal(parent.RecordingId, tree.RootRecordingId);
@@ -489,6 +496,7 @@ namespace Parsek.Tests
             SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                 LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                 LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                VesselNameStore.ForgetLegsOfScopedDiscard,
                 out _);
 
             Assert.DoesNotContain(tree.BranchPoints, b => b.Id == bp.Id);
@@ -528,6 +536,7 @@ namespace Parsek.Tests
             var disposition = SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                 LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                 LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                VesselNameStore.ForgetLegsOfScopedDiscard,
                 out _);
 
             Assert.Equal(RecordingStore.SwitchSegmentDiscardDisposition.PendingTreePrune,
@@ -570,6 +579,7 @@ namespace Parsek.Tests
                 SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                     LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                     LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                    VesselNameStore.ForgetLegsOfScopedDiscard,
                     out reason);
 
             Assert.Equal(
@@ -760,6 +770,7 @@ namespace Parsek.Tests
             SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                 LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                 LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                VesselNameStore.ForgetLegsOfScopedDiscard,
                 out reason);
 
             Assert.False(tree.Recordings.ContainsKey(segment.RecordingId));
@@ -784,6 +795,7 @@ namespace Parsek.Tests
             SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                 LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                 LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                VesselNameStore.ForgetLegsOfScopedDiscard,
                 out reason);
 
             Assert.False(tree.Recordings.ContainsKey("rec_seg"));
@@ -833,6 +845,7 @@ namespace Parsek.Tests
             SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                 LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                 LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                VesselNameStore.ForgetLegsOfScopedDiscard,
                 out reason);
 
             int afterCount = GameStateStore.EventCount;
@@ -898,6 +911,7 @@ namespace Parsek.Tests
             SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                 LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                 LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                VesselNameStore.ForgetLegsOfScopedDiscard,
                 out reason);
 
             Assert.Null(scenario.ActiveSwitchSegmentSession);
@@ -972,6 +986,7 @@ namespace Parsek.Tests
                 SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                     LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                     LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                    VesselNameStore.ForgetLegsOfScopedDiscard,
                     out reason);
 
             Assert.Equal(
@@ -1078,6 +1093,7 @@ namespace Parsek.Tests
                 SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                     LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                     LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                    VesselNameStore.ForgetLegsOfScopedDiscard,
                     out reason);
 
             Assert.Equal(
@@ -1185,6 +1201,7 @@ namespace Parsek.Tests
             SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                 LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                 LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                VesselNameStore.ForgetLegsOfScopedDiscard,
                 out reason);
 
             // All three committed ids still present.

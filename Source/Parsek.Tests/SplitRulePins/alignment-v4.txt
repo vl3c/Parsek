@@ -48,6 +48,18 @@ line 2361705ae77d4a9a9bdc45d6578b97b5/4a6e08ca5e2e4bdb94f52761f97d3ab7 rows=5 sp
 line 8770c3dd980446fb9a8774a1ecde58cd/0e4b065b576947f0925ddeb79f447bd7 rows=3 span=[423.8,1219.8]
   off-edge 469.9
   off-edge 1190.2
+# harness/fixtures/saves/moho2-landing-stock edges=6 on-row=2
+line c173a6905c994264a42b29064bc70996/34f9e78b6b6c4d2793ee3ac738adff24 rows=7 span=[149661303.4,199309719.5]
+  edge 149661305.9 Prelaunch > Ascent miss
+  edge 149661593.1 Ascent > Orbit row
+  edge 149663414.0 Orbit > Transfer miss
+  edge 199308067.3 Transfer > Orbit miss
+  edge 199309290.8 Orbit > Descent miss
+  edge 199309634.8 Descent > SurfaceStay row
+  off-edge 149662285.9
+  off-edge 199308011.7
+  off-edge 199308062.3
+  off-edge 199308679.3
 # harness/fixtures/saves/mun-landing-recorded-v4 edges=6 on-row=5
 line 397664441cc14229b3f324f41fe060fc/5d4a191c20714100af9f6885c424c288 rows=8 span=[36.0,23292.4]
   edge 36.8 Prelaunch > Ascent miss

@@ -96,6 +96,19 @@ namespace Parsek.Tests
             };
         }
 
+        private static GameStateEvent FundsEvent(double ut, string rec)
+        {
+            return new GameStateEvent
+            {
+                ut = ut,
+                eventType = GameStateEventType.FundsChanged,
+                key = "ContractReward",
+                valueBefore = 1000.0,
+                valueAfter = 1100.0,
+                recordingId = rec,
+            };
+        }
+
         /// <summary>One row of every arm, each with distinct power-of-two amounts.</summary>
         private static List<GameAction> EveryArm(bool effective)
         {
@@ -210,6 +223,19 @@ namespace Parsek.Tests
             var own = new List<GameAction> { carried };
             Case(sb, "E08 conversion rows, scoped", own, none, ledger, 100.0, 200.0, "rec-a");
             Case(sb, "E09 conversion rows, unscoped", new List<GameAction>(), none, ledger, 100.0, 200.0, null);
+
+            // A conversion row is folded only while the award it diverts from is seen
+            // (MILESTONE-WATERMARK-AT-PREDICTED-TAIL-END): E08 / E09 hold no award event, so
+            // they fold nothing; with the awards' store events present the fold is unchanged.
+            var scopedAwards = new List<GameStateEvent>
+            {
+                FundsEvent(150.0, "rec-a"),
+                FundsEvent(250.0, "rec-a"),
+            };
+            Case(sb, "E10 conversion rows, scoped, awards seen", own, scopedAwards, ledger, 100.0, 200.0, "rec-a");
+            var unscopedAwards = new List<GameStateEvent> { FundsEvent(150.0, "") };
+            Case(sb, "E11 conversion rows, unscoped, awards seen", new List<GameAction>(), unscopedAwards, ledger,
+                100.0, 200.0, null);
 
             AssertGolden("ComputeEarningsWindowEmittedDeltas_Golden", Golden, sb.ToString());
         }
@@ -331,6 +357,40 @@ namespace Parsek.Tests
             "== E08 conversion rows, scoped",
             "ContractAcceptCount=0",
             "EffectiveScienceActions=[]",
+            "EmittedFundsDelta=d:0000000000000000",
+            "EmittedRepDelta=d:0000000000000000",
+            "EmittedSciDelta=d:3FF0000000000000",
+            "FacilityRepairCount=0",
+            "FacilityUpgradeCount=0",
+            "InsideSeedRepRowsCounted=0",
+            "KerbalDeathPairedSkipped=0",
+            "StrategyConversionRowsFolded=0",
+            "TakeBackRowsFolded=0",
+            "UnobservableRepLegsSkipped=0",
+            "UnobservableRepSkipped=d:0000000000000000",
+            "UnobservedCauseConversionLegsSkipped=0",
+            "UnobservedRepCauses=<null>",
+            "log [Parsek][VERBOSE][LedgerOrchestrator] ReconcileEarningsWindow: left 4 strategy conversion row(s) off the emitted side: neither the store side nor this commit's rows hold the award they divert from (an earlier commit converted and pruned it) (scope='rec-a', window=[100.0,200.0])",
+            "== E09 conversion rows, unscoped",
+            "ContractAcceptCount=0",
+            "EffectiveScienceActions=[]",
+            "EmittedFundsDelta=d:0000000000000000",
+            "EmittedRepDelta=d:0000000000000000",
+            "EmittedSciDelta=d:0000000000000000",
+            "FacilityRepairCount=0",
+            "FacilityUpgradeCount=0",
+            "InsideSeedRepRowsCounted=0",
+            "KerbalDeathPairedSkipped=0",
+            "StrategyConversionRowsFolded=0",
+            "TakeBackRowsFolded=0",
+            "UnobservableRepLegsSkipped=0",
+            "UnobservableRepSkipped=d:0000000000000000",
+            "UnobservedCauseConversionLegsSkipped=0",
+            "UnobservedRepCauses=<null>",
+            "log [Parsek][VERBOSE][LedgerOrchestrator] ReconcileEarningsWindow: left 6 strategy conversion row(s) off the emitted side: neither the store side nor this commit's rows hold the award they divert from (an earlier commit converted and pruned it) (scope='(none)', window=[100.0,200.0])",
+            "== E10 conversion rows, scoped, awards seen",
+            "ContractAcceptCount=0",
+            "EffectiveScienceActions=[]",
             "EmittedFundsDelta=d:C020000000000000",
             "EmittedRepDelta=d:0000000000000000",
             "EmittedSciDelta=d:4033000000000000",
@@ -344,7 +404,7 @@ namespace Parsek.Tests
             "UnobservableRepSkipped=d:0000000000000000",
             "UnobservedCauseConversionLegsSkipped=0",
             "UnobservedRepCauses=<null>",
-            "== E09 conversion rows, unscoped",
+            "== E11 conversion rows, unscoped, awards seen",
             "ContractAcceptCount=0",
             "EffectiveScienceActions=[]",
             "EmittedFundsDelta=d:C020000000000000",

@@ -239,6 +239,71 @@ namespace Parsek.Tests
             Assert.False(index.IsLinkedOldTip(v4Unchained));
         }
 
+        /// <summary>A row with an ending (Destroyed, a predicted crash) and a child branch point.</summary>
+        private static Recording EndedRow(string childBp, uint pid, int splitRuleVersion = 4, bool terminal = true)
+        {
+            Recording r = Rec(null, 0, splitRuleVersion: splitRuleVersion);
+            r.ChildBranchPointId = childBp;
+            r.VesselPersistentId = pid;
+            if (terminal)
+            {
+                r.TerminalStateValue = TerminalState.Destroyed;
+                r.TerminalPredicted = true;
+            }
+            return r;
+        }
+
+        private static Recording ChildAt(string parentBp, uint pid, string switchSession = null)
+        {
+            Recording r = Rec(null, 0, splitRuleVersion: 4);
+            r.ParentBranchPointId = parentBp;
+            r.VesselPersistentId = pid;
+            r.SwitchSegmentSessionId = switchSession;
+            return r;
+        }
+
+        // PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE review: a version-4 row whose ship a child of its
+        // switch link flies on keeps its ending as commit evidence, like an old tip with a chain successor.
+        // catches: the index and the walk disagreeing on the switch-link half, a staging child with
+        // another pid, a row with no ending, or a version 1 to 3 row counted as a linked old tip.
+        [Fact]
+        public void LinkedOldTips_SwitchLinkHalf_ARowWhoseShipAChildFliesOn()
+        {
+            Recording samePid = EndedRow("bp-a", 7u);
+            Recording samePidChild = ChildAt("bp-a", 7u);
+            Recording repidded = EndedRow("bp-b", 8u);
+            Recording switchChild = ChildAt("bp-b", 99u, switchSession: "sess-1");
+            Recording staging = EndedRow("bp-c", 9u);
+            Recording otherShip = ChildAt("bp-c", 10u);
+            Recording noEnding = EndedRow("bp-d", 11u, terminal: false);
+            Recording noEndingChild = ChildAt("bp-d", 11u);
+            Recording v3 = EndedRow("bp-e", 12u, splitRuleVersion: 3);
+            Recording v3Child = ChildAt("bp-e", 12u);
+            Recording lonely = EndedRow("bp-f", 13u);
+            var rows = new List<Recording>
+            {
+                samePidChild, samePid, switchChild, repidded, staging, otherShip, noEnding, noEndingChild,
+                v3, v3Child, lonely,
+            };
+            AssertSameAnswers(rows, null, null, "switch-link-half");
+
+            var index = new CommittedChainIndex();
+            index.Build(rows);
+            Assert.True(index.IsLinkedOldTip(samePid));
+            Assert.True(LinkedOldTip.Is(samePid, rows));
+            Assert.True(index.IsLinkedOldTip(repidded));
+            Assert.False(index.IsLinkedOldTip(staging));
+            Assert.False(index.IsLinkedOldTip(noEnding));
+            Assert.False(index.IsLinkedOldTip(v3));
+            Assert.False(index.IsLinkedOldTip(lonely));
+            Assert.False(index.IsLinkedOldTip(samePidChild));
+
+            // A rebuild over a list without the children answers from the new list.
+            index.Build(new List<Recording> { samePid, repidded });
+            Assert.False(index.IsLinkedOldTip(samePid));
+            Assert.False(index.IsLinkedOldTip(repidded));
+        }
+
         [Fact]
         public void LinkedOldTip_NullEntriesSkipped_AsTheListWalkDoes()
         {

@@ -184,10 +184,7 @@ namespace Parsek
             // per-member span-clock effUT. Loop-unit members are already gated by the per-recording
             // render decision (ResolveTrackingStationSampleUT) in the create / refresh / atmospheric
             // passes below, so the chain-filter suppression set never needs the loop UT here.
-            var suppressed = hasCommittedRecordings
-                ? FindTrackingStationSuppressedRecordingIds(committed, currentUT)
-                : new HashSet<string>();
-            AddActiveSessionSuppressedRecordingIds(suppressed, committed);
+            var suppressed = ComputeMapSuppressedRecordingIds(committed, currentUT);
             CachedTrackingStationSuppressedIds = suppressed;
 
             if (hasCommittedRecordings)
@@ -1692,8 +1689,7 @@ namespace Parsek
 
             // Step 1: identify recordings currently hidden by a started child.
             double currentUT = CurrentUTNow();
-            var suppressed = FindTrackingStationSuppressedRecordingIds(committed, currentUT);
-            AddActiveSessionSuppressedRecordingIds(suppressed, committed);
+            var suppressed = ComputeMapSuppressedRecordingIds(committed, currentUT);
             CachedTrackingStationSuppressedIds = suppressed;
             GhostPlaybackLogic.InvalidateVesselCache();
 

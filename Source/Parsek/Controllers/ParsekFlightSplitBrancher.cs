@@ -1572,8 +1572,11 @@ namespace Parsek
                     commitSucceeded,
                     scienceAddedToLedger);
             }
-            // #390: prune consumed events after milestone creation + ledger conversion
-            GameStateStore.PruneProcessedEvents();
+            // #390: prune consumed events after milestone creation + ledger conversion. Only
+            // this recording was converted: the still-active tree's events stay for its own
+            // commit (WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE).
+            GameStateStore.PruneProcessedEvents(
+                new HashSet<string>(StringComparer.Ordinal) { recId }, "split fallback commit");
 
             ParsekLog.Info("Flight", "FallbackCommitSplitRecorder: recording committed");
         }

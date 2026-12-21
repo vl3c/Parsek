@@ -134,7 +134,10 @@ namespace Parsek
                         ctx.SkippedDataMoveTwins++;
                         continue;
                     }
-                    rows.Add(new DataMoveRow { Rec = rec, Move = m, Key = DataMoveGroupKey(m) });
+                    rows.Add(new DataMoveRow { Rec = rec, Move = m, Key = DataMoveGroupKey(ctx, m) });
+                    if (!string.IsNullOrEmpty(m.CounterpartVesselName)
+                        && !string.Equals(CounterpartVesselText(ctx, m), m.CounterpartVesselName, StringComparison.Ordinal))
+                        ctx.CounterpartNamesCurrent++;
                 }
             }
             ctx.DataMoves = rows.Count;
@@ -202,7 +205,7 @@ namespace Parsek
         // Rows group by what they name: a transmitter or lab row by that part, an arrival or a
         // run into a holder by its destination (sources are listed), everything else by both
         // holders.
-        private static string DataMoveGroupKey(ScienceDataMove m)
+        private static string DataMoveGroupKey(BuildContext ctx, ScienceDataMove m)
         {
             bool byOwn = !(m.Side == ScienceDataMoveSide.Left
                            && (m.Cause == ScienceDataMoveCause.Transmitted || m.Cause == ScienceDataMoveCause.ProcessedInLab));
@@ -210,7 +213,7 @@ namespace Parsek
                              && (m.Cause == ScienceDataMoveCause.Moved || m.Cause == ScienceDataMoveCause.RunIntoHolder));
             string own = byOwn ? (m.HolderKerbal ?? "") + "|" + (m.PartName ?? "") + "|" + m.PartPersistentId : "";
             string other = byOther
-                ? (m.CounterpartKerbal ?? "") + "|" + (m.CounterpartPartName ?? "") + "|" + (m.CounterpartVesselName ?? "")
+                ? (m.CounterpartKerbal ?? "") + "|" + (m.CounterpartPartName ?? "") + "|" + (CounterpartVesselText(ctx, m) ?? "")
                 : "";
             return (int)m.Side + ":" + (int)m.Cause + ":" + own + ":" + other;
         }
@@ -223,7 +226,27 @@ namespace Parsek
             if (!string.IsNullOrEmpty(m.CounterpartKerbal)) return m.CounterpartKerbal;
             if (string.IsNullOrEmpty(m.CounterpartPartName)) return null;
             string title = ctx.Title(m.CounterpartPartName);
-            return string.IsNullOrEmpty(m.CounterpartVesselName) ? title : title + " on " + m.CounterpartVesselName;
+            string vessel = CounterpartVesselText(ctx, m);
+            return string.IsNullOrEmpty(vessel) ? title : title + " on " + vessel;
+        }
+
+        // The counterpart's vessel as a row names it (owner rule D, design-vessel-and-mission-
+        // names.md 7.11): the vessel's current name when the move's counterpart recording is in
+        // this tree (a rename after the move shows), else the name stored with the move. The
+        // stored text is never rewritten. Null when the move names no other vessel.
+        private static string CounterpartVesselText(BuildContext ctx, ScienceDataMove m)
+        {
+            string stored = m.CounterpartVesselName;
+            if (string.IsNullOrEmpty(stored)) return stored;
+            string current = ResolveCounterpartVesselName(ctx, m.CounterpartRecordingId);
+            return string.IsNullOrEmpty(current) ? stored : current;
+        }
+
+        private static string ResolveCounterpartVesselName(BuildContext ctx, string recordingId)
+        {
+            if (string.IsNullOrEmpty(recordingId) || ctx.Rec(recordingId) == null) return null;
+            string name = ctx.VesselOf(recordingId);
+            return string.IsNullOrEmpty(name) || name == "(vessel)" ? null : name;
         }
 
         private static StructureStep BuildDataMoveStep(BuildContext ctx, StructureLogDetail detail,
@@ -353,7 +376,11 @@ namespace Parsek
                     // goes to the hover.
                     head = "Data went with " + own;
                     if (!string.IsNullOrEmpty(m.CounterpartKerbal)) note = ", now on " + m.CounterpartKerbal;
-                    else if (!string.IsNullOrEmpty(m.CounterpartVesselName)) note = ", now on " + m.CounterpartVesselName;
+                    else
+                    {
+                        string vessel = CounterpartVesselText(ctx, m);
+                        if (!string.IsNullOrEmpty(vessel)) note = ", now on " + vessel;
+                    }
                     return;
                 case ScienceDataMoveCause.RunIntoHolder:
                     head = "Experiment";

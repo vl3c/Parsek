@@ -180,6 +180,7 @@ namespace Parsek
             var disposition = SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                 LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                 LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                VesselNameStore.ForgetLegsOfScopedDiscard,
                 out discardReason);
 
             // In-flight (pre-stash) the committed clone is the live activeTree, not

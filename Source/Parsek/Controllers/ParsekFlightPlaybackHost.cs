@@ -2908,17 +2908,7 @@ namespace Parsek
 
         // IsActiveTreeRecording stays in ParsekFlight (reads RecordingStore.CommittedTrees)
         internal bool IsActiveTreeRecording(Recording rec)
-        {
-            if (!rec.IsTreeRecording) return false;
-            var trees = RecordingStore.CommittedTrees;
-            for (int i = 0; i < trees.Count; i++)
-            {
-                if (trees[i].Id == rec.TreeId)
-                    return trees[i].ActiveRecordingId != null
-                        && trees[i].ActiveRecordingId == rec.RecordingId;
-            }
-            return false;
-        }
+            => GhostPlaybackLogic.IsCommittedTreeActiveRecording(rec);
 
         internal bool TryGetLoopSchedule(
             Recording rec,
@@ -3126,7 +3116,8 @@ namespace Parsek
 
             if (held.Count > 0)
                 GhostPlaybackLogic.SetIsGhostedOverride(
-                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid));
+                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid),
+                    pid => host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(pid) : null);
             return held;
         }
 
@@ -3223,7 +3214,8 @@ namespace Parsek
 
             if (restored + heldLive > 0)
                 GhostPlaybackLogic.SetIsGhostedOverride(
-                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid));
+                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid),
+                    pid => host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(pid) : null);
 
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             ParsekLog.Info(ClaimedVesselHoldGhost.Tag,
@@ -3300,7 +3292,8 @@ namespace Parsek
 
             if (restored + heldLive > 0)
                 GhostPlaybackLogic.SetIsGhostedOverride(
-                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid));
+                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid),
+                    pid => host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(pid) : null);
 
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             ParsekLog.Info(ClaimedVesselHoldGhost.Tag,

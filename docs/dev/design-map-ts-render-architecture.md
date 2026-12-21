@@ -1375,6 +1375,39 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   in-game `TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow` (H23), and the GS-13 / V23M
   re-point, carrier (`previous=-` only) and kept-hidden requirements, SLM-2's kept pause.
 
+### No ghost line for a ghost the player cannot see (todo MAP-FORWARD-LINE-OF-LIVE-VESSEL, 2026-12-21)
+
+- The Driver walk draws nothing for a committed recording whose ghost the flight engine would not
+  show now: one shared decision, `GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording`
+  (pure core `ResolveMapLineGhostHideReason`), composing the engine's predicates in its order:
+  the historical gate (`PlaybackScopeTracker.IsHistoricalNeverReplayed`, read never noted; the
+  active Re-Fly tree is exempt), the external-vessel suppression (`ShouldSkipExternalVesselGhost`)
+  and the predicted tail beside its live vessel (`ShouldHidePredictedTailGhostForScene`). A loop or
+  loop-unit member is never hidden by it. It is resolved once per recording per frame
+  (`BeginMapLineHideFrame` / `ResolveMapLineHide`) and fed into
+  `DecidePolylineWalkInclusion(ghostVisible, ...)`, so a hidden recording draws no traced leg, no
+  owned TracedPath leg, no forward run and no leg-less run entry, in FLIGHT and the Tracking
+  Station; the forward pass also refuses a chain run whose member holding the head is hidden
+  (`FindRunMemberHoldingHead`; at a seam where two members hold the head, the shown one decides).
+  Frame line token `ghostHidden=` (appended last, so regexes over the older tokens still match).
+  The answers of the walk's first frame in a scene print as one line
+  (`Polyline ghost lines at scene entry: ... hidden=N historical=a external=b predictedTail=c
+  hiddenRecs=...`, at most 12 ids); a later change prints a per-recording
+  `Polyline ghost line hidden|shown:` line.
+- The walk's suppression set in FLIGHT is exactly what the flight engine skips by list
+  membership (`GhostMapPresence.ComputeFlightMapSuppressedRecordingIds`: superseded and
+  rewind-retired recordings, and the active Re-Fly session's suppressed recordings except the
+  origin's companion debris the engine still renders), refreshed on a committed-list change and
+  every 0.25 s. It never holds the Tracking Station's hide of a parent whose child started: in
+  flight the parent's ghost replays past its children (a kerbal left on the surface by an EVA).
+  The Tracking Station keeps reading its own cache (`SelectPolylineSuppressedIds`).
+- The walk and the Tracking Station's non-proto marker read the answer through one call,
+  `GhostMapPresence.ResolveMapLineGhostHideReasonNow` (the active Re-Fly marker and the live vessel
+  lookup), so line and marker agree (`ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(..., ghostHide)`, reason `GhostNotVisible`,
+  summary token `ghostNotVisible=`), after the proto gate, so a ghost the player cannot see draws
+  neither line nor marker, and a ghost map vessel keeps `ShouldDrawNonProtoMarkerForGhost` as its
+  decision (still a superset of its line hide).
+
 ### A docked looped ship disappears on the map too (looped station dock review E3, 2026-12-12)
 
 - Owner ruling Q4 of the looped station dock: the ghost docks with the live station and

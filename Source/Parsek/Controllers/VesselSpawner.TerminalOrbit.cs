@@ -797,6 +797,40 @@ namespace Parsek
                 || isBreakupContinuous;
         }
 
+        /// <summary>Seconds before a recording's end inside which a spawn UT counts as its end.</summary>
+        internal const double SpawnInsideRecordingToleranceSeconds = 1.0;
+
+        /// <summary>
+        /// Pure: the body of the recording's own orbit segment (recorded or predicted) that covers
+        /// <paramref name="ut"/>, when <paramref name="ut"/> lies inside the recording (more than
+        /// <see cref="SpawnInsideRecordingToleranceSeconds"/> before its end) and that body is not
+        /// <paramref name="spawnBodyName"/>; null otherwise. A terminal-orbit spawn at such a UT would
+        /// run the final conic back over a stretch the recording flew around another body, so the
+        /// spawn is refused. An end spawn (at or past the end) and a UT no segment covers are not
+        /// judged here.
+        /// </summary>
+        internal static string ResolveRecordedBodyContradictingTerminal(
+            Recording rec, string spawnBodyName, double ut)
+        {
+            if (rec?.OrbitSegments == null || rec.OrbitSegments.Count == 0
+                || string.IsNullOrEmpty(spawnBodyName)
+                || double.IsNaN(ut) || double.IsInfinity(ut))
+                return null;
+            if (!(ut < rec.EndUT - SpawnInsideRecordingToleranceSeconds))
+                return null;
+            for (int i = 0; i < rec.OrbitSegments.Count; i++)
+            {
+                OrbitSegment seg = rec.OrbitSegments[i];
+                if (!(seg.startUT <= ut && ut < seg.endUT))
+                    continue;
+                if (string.IsNullOrEmpty(seg.bodyName)
+                    || string.Equals(seg.bodyName, spawnBodyName, StringComparison.Ordinal))
+                    return null;
+                return seg.bodyName;
+            }
+            return null;
+        }
+
         internal static bool TryBuildRecordedTerminalOrbitForSpawn(
             Recording rec, CelestialBody body, double ut, out Orbit orbit)
         {
@@ -855,6 +889,21 @@ namespace Parsek
 
             if (body == null)
                 return false;
+
+            // A spawn inside the recording's own span, where the recording itself places the
+            // vessel on another body's conic, is not described by the terminal orbit (todo
+            // TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT: a Sun conic run back into Jool's sphere).
+            string recordedBodyAtUT = ResolveRecordedBodyContradictingTerminal(rec, body.name, ut);
+            if (recordedBodyAtUT != null)
+            {
+                ParsekLog.Warn("Spawner", string.Format(CultureInfo.InvariantCulture,
+                    "TryBuildRecordedTerminalOrbitForSpawn: refused rec={0} vessel=\"{1}\" spawnUT={2:F1} " +
+                    "endUT={3:F1} spawnBody={4} recordedBodyAtUT={5} - the recording places the vessel " +
+                    "around another body at the spawn UT, so its terminal orbit does not describe it",
+                    rec?.RecordingId ?? "(null)", rec?.VesselName ?? "(null)", ut,
+                    rec != null ? rec.EndUT : double.NaN, body.name, recordedBodyAtUT));
+                return false;
+            }
 
             if (Recording.IsEscapeTrajectoryTerminal(rec))
             {

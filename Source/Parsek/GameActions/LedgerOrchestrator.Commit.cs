@@ -507,6 +507,7 @@ namespace Parsek
             // runs in FileRecordingCommitRows, against the same ledger the per-recording
             // walk's ensure used to see.
             var filedCommits = new List<FiledRecordingCommit>(tree.Recordings.Count);
+            string retiredProvisionalId = null;
             try
             {
                 foreach (var rec in tree.Recordings.Values)
@@ -517,6 +518,7 @@ namespace Parsek
                 }
 
                 Recording retiredProvisional = ResolveRetiredReFlyProvisionalForCommit(tree);
+                retiredProvisionalId = retiredProvisional?.RecordingId;
                 if (retiredProvisional != null)
                     retiredProvisionalRows = FileRetiredReFlyProvisionalRows(
                         retiredProvisional.RecordingId, repSeedOrigin, "retired-provisional-tree-commit");
@@ -549,14 +551,39 @@ namespace Parsek
             // nothing and walks nothing.
             WalkAndCompleteTreeCommit(tree, chainEndUTs, filedCommits, retiredProvisionalRows);
 
-            // #390: prune events consumed by milestone creation + ledger conversion
-            GameStateStore.PruneProcessedEvents();
+            // #390: prune events consumed by milestone creation + ledger conversion. Only this
+            // tree's recordings were converted here: an event of the active or pending tree
+            // stays for its own commit (WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE).
+            GameStateStore.PruneProcessedEvents(
+                CollectConvertedRecordingIds(tree, retiredProvisionalId), "tree commit");
 
             ParsekLog.Verbose(Tag,
                 $"NotifyLedgerTreeCommitted: tree='{tree.TreeName}' " +
                 $"recordings={tree.Recordings.Count}, chainSegments={chainEndUTs.Count}, " +
                 $"gapsClosed={gapsClosed}, reFlyWindowsExtended={reFlyWindowsExtended}, " +
                 $"retiredProvisionalRows={retiredProvisionalRows}");
+        }
+
+        /// <summary>
+        /// The recording ids a tree commit converted into ledger rows: every recording of
+        /// <paramref name="tree"/> plus the retired Re-Fly provisional whose rows it filed.
+        /// The event prune after the commit treats their events as consumed. Pure.
+        /// </summary>
+        internal static HashSet<string> CollectConvertedRecordingIds(
+            RecordingTree tree, string retiredProvisionalId)
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            if (tree?.Recordings != null)
+            {
+                foreach (var rec in tree.Recordings.Values)
+                {
+                    if (rec != null && !string.IsNullOrEmpty(rec.RecordingId))
+                        ids.Add(rec.RecordingId);
+                }
+            }
+            if (!string.IsNullOrEmpty(retiredProvisionalId))
+                ids.Add(retiredProvisionalId);
+            return ids;
         }
 
         /// <summary>
