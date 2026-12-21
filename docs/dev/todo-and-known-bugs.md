@@ -363,6 +363,14 @@ Cause: the coarse terrain cache of REWATCH-EVA-GHOST-HOVER, whose snap leaves ou
 
 Fix: the bucket is 0.00001 degree (5.6 cm on Duna, 10 cm on Kerbin), so each recorded point reads its own ground and unchanged terrain gives back the recorded altitude at any clearance: lander, rover, boat, kerbal. The callers ask for the recorded points either side of the playback head, never the interpolated position, so frames still hit; one read per recorded point costs 0.01 to 0.03 ms (same log). The 3 m snap limit stays.
 
+## REWATCH-MARKER-OVER-KERBAL: a grey marker sat on the ghost of an EVA kerbal in the flight view [FILED 2026-12-22, found in the owner's Steam rewatch of that night (two screenshots, Bob on Duna), OPEN: what draws it is not known; diagnostic added, branch `rw-ground` (1.0.6), xUnit `ScreenMarkerProbeTests`; rewatch, UI, low]
+
+Seen: a flat grey (182,182,182) pentagon pointing down, 19 x 19 px, no text, its tip on the ghost's origin. Same size in both shots though the kerbal is twice as large in one, so it is a screen UI element, not a mesh. The watch camera looks at the ghost's origin, so it may be stuck to the screen centre instead.
+
+Ruled out: Parsek's map markers (drawn only with the map open) and ghost labels (text only); a stock label of Bob's map ghost (he had none: `Skipped ghost map ... terminal=Boarded`); a stock label of the camera drone while it is the active vessel (stock `VesselLabels.ProcessLabel` disables the active vessel's label, and the drone is held 20 m above the ground). Left: another stock `VesselLabel` or `MapNode` shown at the wrong place, or another mod's UI. The KSP.log holds nothing about it, so nothing was hidden on a guess.
+
+Next: `WatchModeController.SampleScreenMarkers` logs, every 5 s while a ghost is watched in the flight view (also paused, verbose logging on), `[CameraFollow] Screen marker probe: ...` with every small UI graphic near the ghost or the screen centre: object path, sprite, owning vessel label or map node, canvas. When the marker shows again, read that line: it names the object to hide, and `near=0` means it is not Unity UI (IMGUI or a mesh).
+
 ## ~~REWATCH-REAL-VESSEL-TARGETABLE~~: in a rewatch, real vessels lit up under the mouse and could be targeted with a double-click [FILED and FIXED 2026-12-19, found in the owner's Steam play test of 2026-12-19 (rewatch of Duna 4 - CL Test 1, save 40; analysis `logs/steam-playtest-2026-12-19/2026-12-19_2214_steam-duna-save40-rewatch/analysis/hover-parts.md` section 1), branch `rewatch-placed-part-ground` (1.0.6); xUnit `MissionRewatchInteractionLockTests`; in-game `MissionRewatch` (two new tests, no lane runs the category); not flown; rewatch, input, low]
 
 Seen: the placed science parts that turned real at their recordings' ends showed stock's green outline under the mouse and a double-click made one the navigation target, though the rewatch lock already refused their right-click menu (design-mission-rewatch.md 15).
