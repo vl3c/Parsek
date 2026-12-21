@@ -137,6 +137,7 @@ namespace Parsek.Tests
         {
             "bdock-redock-transfer-recorded",
             "bdock-relative-recorded",
+            "duna-direct-landing-recorded",
             "duna3-landing-stock",
             "eve3-landing-stock",
             "fw24",

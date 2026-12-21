@@ -53,6 +53,7 @@ namespace Parsek.Tests
         private static readonly string[] Expected =
         {
             "dres-orbit-recorded f0c17a69 direct trig=False T=none fence=- cad=22785808 reserved=False landingTurn=-",
+            "duna-direct-landing-recorded d7c1c298 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=ELIGIBLE",
             "duna-direct-recorded ccb5e4af direct trig=False T=none fence=- cad=19653076 reserved=False landingTurn=-",
             "duna-ike-recorded ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=not-landing",
             "duna-ike-recorded-career ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=not-landing",

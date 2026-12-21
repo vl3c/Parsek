@@ -1213,33 +1213,43 @@ namespace Parsek.Tests
             RecordingStore.SuppressLogging = true;
             List<Recording> committed = LoadMoho2(out Recording tm, out RecordingTree tree);
             LaterPieceSet set = IdentifyMoho2(committed, tm, tree);
-            TrajectoryMath.BoundaryFrame.BodyRotation moho = MohoRotation();
+            int seams = AssertTurnedConicsMeetTheRecordedSamples(committed, set, MohoRotation(), 3.0);
+            Assert.True(seams >= 20 * 8, "seams " + seams);
+            // The touchdown: the surface piece is not turned, its recorded spot is what plays.
+            Recording surface = committed.Single(r => r.RecordingId == set.AcceptedIds[3]);
+            Assert.Equal(TerminalState.Landed, surface.TerminalStateValue);
+            Assert.DoesNotContain(surface.RecordingId, set.TurnedIds);
+        }
 
+        // The seam check itself, over windows 0..20 (psi -170..170), for every turned piece of a
+        // landing set. Returns the number of conic / sample seams read.
+        private static int AssertTurnedConicsMeetTheRecordedSamples(List<Recording> committed, LaterPieceSet set,
+            TrajectoryMath.BoundaryFrame.BodyRotation target, double seamLimitMeters)
+        {
             Vector3d BodyFixed(OrbitSegment conic, double ut, double clockUT)
             {
                 Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
-                    conic, moho.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
+                    conic, target.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
                 Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
-                    orbit.GetPositionAtUT(ut), moho, clockUT, out double la, out double lo, out double al));
-                return GhostCoastAttitudePlan.BodyLocalPosition(la, lo, al, moho.Radius);
+                    orbit.GetPositionAtUT(ut), target, clockUT, out double la, out double lo, out double al));
+                return GhostCoastAttitudePlan.BodyLocalPosition(la, lo, al, target.Radius);
             }
 
             int seams = 0;
-            double worstMove = 0.0, worstSeam = 0.0;
             for (int n = 0; n <= 20; n++)
             {
                 double psi = -170.0 + 17.0 * n;
                 if (psi == 0.0)
                     continue;
-                double hold = GhostPlaybackLogic.ComputeArrivalTurnHoldSeconds(psi, MohoTrot);
-                Assert.Equal(0.0, OrbitArrivalTurn.PieceBodyFixedTurnDeg(psi, hold, MohoTrot));
+                double hold = GhostPlaybackLogic.ComputeArrivalTurnHoldSeconds(psi, target.RotationPeriod);
+                Assert.Equal(0.0, OrbitArrivalTurn.PieceBodyFixedTurnDeg(psi, hold, target.RotationPeriod));
                 foreach (string id in set.TurnedIds)
                 {
                     Recording piece = committed.Single(r => r.RecordingId == id);
                     OrbitArrivalTurn.TurnedPieceSurface s = OrbitArrivalTurn.TurnPieceSurface(
-                        piece.OrbitSegments, piece.TrackSections, piece.Points, "Moho", psi,
-                        OrbitArrivalTurn.PieceBodyFixedTurnDeg(psi, hold, MohoTrot));
-                    var w = new ReaimedPieceTrajectory(piece, s, psi, "Moho");
+                        piece.OrbitSegments, piece.TrackSections, piece.Points, target.BodyName, psi,
+                        OrbitArrivalTurn.PieceBodyFixedTurnDeg(psi, hold, target.RotationPeriod));
+                    var w = new ReaimedPieceTrajectory(piece, s, psi, target.BodyName);
                     Assert.Same(piece.Points, w.Points);
                     // The sections are a copy only because their on-rails checkpoints turn; every
                     // body-fixed frame list is the recorded one.
@@ -1252,11 +1262,11 @@ namespace Parsek.Tests
                         Assert.Same(rs.bodyFixedFrames, ts.bodyFixedFrames);
                         if (rs.checkpoints != null)
                             for (int c = 0; c < rs.checkpoints.Count; c++)
-                                if (rs.checkpoints[c].bodyName == "Moho")
+                                if (rs.checkpoints[c].bodyName == target.BodyName)
                                     conics.Add((rs.checkpoints[c], ts.checkpoints[c]));
                     }
                     for (int k = 0; k < piece.OrbitSegments.Count; k++)
-                        if (piece.OrbitSegments[k].bodyName == "Moho")
+                        if (piece.OrbitSegments[k].bodyName == target.BodyName)
                             conics.Add((piece.OrbitSegments[k], w.OrbitSegments[k]));
                     foreach ((OrbitSegment rec, OrbitSegment turned) in conics)
                     {
@@ -1270,30 +1280,60 @@ namespace Parsek.Tests
                         {
                             Assert.True(sample.HasValue, "conic without a neighbouring sample in " + id);
                             TrajectoryPoint pt = sample.Value;
-                            Assert.Equal("Moho", pt.bodyName);
+                            Assert.Equal(target.BodyName, pt.bodyName);
                             double live = pt.ut + hold;
-                            Vector3d at = GhostCoastAttitudePlan.BodyLocalPosition(pt.latitude, pt.longitude, pt.altitude, moho.Radius);
+                            Vector3d at = GhostCoastAttitudePlan.BodyLocalPosition(pt.latitude, pt.longitude, pt.altitude, target.Radius);
                             Vector3d recorded = BodyFixed(rec, pt.ut, pt.ut);
                             Vector3d turnedHeld = BodyFixed(turned, pt.ut, live);
                             double move = (turnedHeld - recorded).magnitude;
                             double seam = (turnedHeld - at).magnitude;
                             Assert.True(move < 1.0, $"{id} window {n} psi {psi}: turned conic moved {move} m");
-                            Assert.True(seam < 3.0, $"{id} window {n} psi {psi}: seam gap {seam} m");
+                            Assert.True(seam < seamLimitMeters, $"{id} window {n} psi {psi}: seam gap {seam} m");
                             Assert.True((BodyFixed(rec, pt.ut, live) - at).magnitude > 1000.0,
                                 $"{id} window {n}: the unturned conic should miss the held sample");
-                            worstMove = Math.Max(worstMove, move);
-                            worstSeam = Math.Max(worstSeam, seam);
                             seams++;
                         }
                     }
                 }
             }
-            Assert.True(seams >= 20 * 8, "seams " + seams);
-            // The touchdown: the surface piece is not turned, its recorded spot is what plays.
-            Recording surface = committed.Single(r => r.RecordingId == set.AcceptedIds[3]);
-            Assert.Equal(TerminalState.Landed, surface.TerminalStateValue);
-            Assert.DoesNotContain(surface.RecordingId, set.TurnedIds);
-            Assert.True(worstMove < 1.0 && worstSeam < 3.0, $"move {worstMove} seam {worstSeam}");
+            return seams;
+        }
+
+        // ================================================================== E2: duna-direct-landing-recorded
+
+        private const string DunaLanding = "duna-direct-landing-recorded";
+
+        // The recorded Duna landing (B17L 2026-12-21_2208) through the real builder: its deorbit row
+        // holds two on-rails Duna conics between recorded samples. The unit is ELIGIBLE with that
+        // row turned, and the turned conics meet the samples in every window (5 m: the recording's own
+        // seam is 3.3 m); with the switch off
+        // the same unit declines on the row's conics.
+        [Fact]
+        public void DunaDirectLanding_DeorbitRowIsTurned_AndItsConicsMeetTheRecordedSamples()
+        {
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            RecordingStore.SuppressLogging = true;
+            OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit(DunaLanding);
+            LaterPieceSet set = u.Plan.LaterPieces;
+            Assert.Equal(LaterPieceUse.Landing, set.Use);
+            Assert.True(set.SwitchOn);
+            Assert.True(u.Plan.LandingTurnEligible, u.Plan.LandingTurnDecline);
+            Assert.NotNull(u.Unit.ArrivalTurnSource);
+            Assert.Equal(new[] { "3d48ea63", "969581eb", "b0fe960c" },
+                set.AcceptedIds.Select(id => id.Substring(0, 8)).ToArray());
+            Assert.Equal(new[] { "3d48ea63" }, set.TurnedIds.Select(id => id.Substring(0, 8)).ToArray());
+
+            List<Recording> committed = RecordingStore.CommittedRecordings.ToList();
+            var duna = new TrajectoryMath.BoundaryFrame.BodyRotation
+            {
+                BodyName = "Duna", Radius = 320000.0, GravParameter = 3.0136321e11,
+                RotationPeriod = 65517.859, InitialRotationDeg = 90.0, Rotates = true,
+            };
+            Assert.True(AssertTurnedConicsMeetTheRecordedSamples(committed, set, duna, 5.0) >= 20 * 8);
+
+            OrbitArrivalTurn.LandingPieceSwitchOffForTesting = true;
+            OrbitArrivalTurnFixtureTests.LoadedUnit off = OrbitArrivalTurnFixtureTests.BuildUnit(DunaLanding);
+            Assert.Equal(OrbitArrivalTurn.ReasonPieceHasConic, off.Plan.LandingTurnDecline);
         }
 
         // A long coast's on-rails section also holds frames, and the flight scene draws that kind
