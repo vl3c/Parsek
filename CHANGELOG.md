@@ -127,6 +127,8 @@ Not released yet.
   and no stand-in comes back for him. (BOARD-POINT-AT-STALE-SAMPLE)
 - **Science a landed ship transmits while standing still is always booked to its experiment,** also
   when debris the ship dropped is still in orbit. (SCIENCE-AFTER-TAIL-TRIM-LOST)
+- **Career events stay in the save's history after a flight leaves a probe coasting away,**
+  instead of being dropped at every later merge. (MILESTONE-WATERMARK-AT-PREDICTED-TAIL-END)
 
 ### Rewind
 
