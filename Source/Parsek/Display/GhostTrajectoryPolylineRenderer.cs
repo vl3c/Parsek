@@ -1341,26 +1341,74 @@ namespace Parsek.Display
             return now >= nextRefreshTime;
         }
 
+        /// <summary>
+        /// The suppression set the walk reads in FLIGHT: the flight engine's own list-membership
+        /// skips (<see cref="GhostMapPresence.ComputeFlightMapSuppressedRecordingIds(IReadOnlyList{Recording})"/>),
+        /// never the Tracking Station's hide of a parent whose child started (an EVA kerbal left
+        /// on the surface would otherwise erase the ship's replaying line from the EVA on).
+        /// </summary>
+        internal static HashSet<string> ComputeFlightPolylineSuppressedIds(IReadOnlyList<Recording> committed)
+            => GhostMapPresence.ComputeFlightMapSuppressedRecordingIds(committed);
+
         /// <summary>The flight scene's suppression set refresh cadence, the Tracking Station's.</summary>
         internal const float FlightSuppressedRefreshIntervalSec = 0.25f;
 
         /// <summary>
         /// The committed run member whose recorded span holds <paramref name="headUT"/> (the ghost
         /// now), or -1 when none does (before the run, between members, past its end). Members are
-        /// StartUT-ordered, so the first match is the earliest. Pure.
+        /// StartUT-ordered, so the first match is the earliest. At a seam two members hold the
+        /// head (one ends where the next starts): a member <paramref name="isShown"/> accepts wins
+        /// over an earlier one it refuses, so a hidden member ending at the seam never hides the
+        /// shown one starting there. A null <paramref name="isShown"/> takes the first. Pure.
         /// </summary>
         internal static int FindRunMemberHoldingHead(
-            List<(int index, Recording rec)> members, double headUT)
+            List<(int index, Recording rec)> members, double headUT,
+            Func<int, Recording, bool> isShown = null)
         {
             if (members == null || double.IsNaN(headUT)) return -1;
+            int first = -1;
             for (int i = 0; i < members.Count; i++)
             {
                 Recording m = members[i].rec;
                 if (m == null) continue;
                 if (headUT >= m.StartUT && headUT <= m.EndUT)
-                    return i;
+                {
+                    if (isShown == null || isShown(members[i].index, m))
+                        return i;
+                    if (first < 0)
+                        first = i;
+                }
             }
-            return -1;
+            return first;
+        }
+
+        /// <summary>
+        /// The one line the polyline walk prints per scene for the ghost-visibility answers it read
+        /// on its first frame there (todo MAP-FORWARD-LINE-OF-LIVE-VESSEL): counts by reason and
+        /// the hidden recording ids, at most <paramref name="maxIds"/> of them. A later change of a
+        /// recording's answer prints its own line. Pure.
+        /// </summary>
+        internal static string FormatMapLineSceneEntrySummary(
+            string scene, double ut, int shown, int historical, int external, int predictedTail,
+            IReadOnlyList<string> hiddenIds, int maxIds = 12)
+        {
+            var sb = new System.Text.StringBuilder();
+            int hidden = historical + external + predictedTail;
+            sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
+                "Polyline ghost lines at scene entry: scene={0} ut={1:F1} shown={2} hidden={3} " +
+                "historical={4} external={5} predictedTail={6} hiddenRecs=",
+                scene, ut, shown, hidden, historical, external, predictedTail);
+            int n = hiddenIds != null ? hiddenIds.Count : 0;
+            if (n == 0)
+                sb.Append("none");
+            for (int i = 0; i < n && i < maxIds; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append(hiddenIds[i]);
+            }
+            if (n > maxIds)
+                sb.Append(",+").Append((n - maxIds).ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(" more");
+            return sb.ToString();
         }
 
         /// <summary>
@@ -1675,6 +1723,13 @@ namespace Parsek.Display
             private ReFlySessionMarker mapLineHideMarker;
             private readonly Dictionary<string, MapLineGhostHideReason> mapLineHideLogged =
                 new Dictionary<string, MapLineGhostHideReason>(StringComparer.Ordinal);
+            // The first walk frame of a scene collects its answers into one summary line instead of
+            // a line per recording (FormatMapLineSceneEntrySummary).
+            private bool mapLineHideSceneEntryPending = true;
+            private Func<int, Recording, bool> isMapLineShown;
+            private int mapLineHideEntryShown, mapLineHideEntryHistorical, mapLineHideEntryExternal,
+                mapLineHideEntryPredictedTail;
+            private readonly List<string> mapLineHideEntryHiddenIds = new List<string>();
             // The flight scene's own suppression set (finding 3 of MAP-FORWARD-LINE-OF-LIVE-VESSEL):
             // the Tracking Station's cached set is refreshed only by the Tracking Station, so in
             // FLIGHT it was whatever the last visit there left. Recomputed here on the Tracking
@@ -1832,6 +1887,7 @@ namespace Parsek.Display
                 // The ghost-visibility answers are logged once per recording per scene, and the
                 // flight suppression set is recomputed on the next FLIGHT frame.
                 mapLineHideLogged.Clear();
+                mapLineHideSceneEntryPending = true;
                 flightSuppressedStateVersion = int.MinValue;
 
                 // Flush the marker hold cache on every scene switch: a held on-line WORLD position from
@@ -2608,6 +2664,7 @@ namespace Parsek.Display
                 // The actual point recompute + Draw3D + the deactivation sweep run in OnMapCameraPreCull
                 // AFTER the map camera commits its pan. frameDeactivated below reports the PRIOR onPreCull
                 // pass's sweep count (the sweep no longer runs in LateUpdate); it is a diagnostic only.
+                FlushMapLineHideSceneEntrySummary();
                 ApplyHeadLegClips();
                 // The head of each primary leg, with the clip the draw will use, published before
                 // stock reads the icon (map icons plan step 5).
@@ -3465,10 +3522,11 @@ namespace Parsek.Display
             }
 
             /// <summary>
-            /// The flight scene's own suppression set (todo MAP-FORWARD-LINE-OF-LIVE-VESSEL finding 3),
-            /// computed by the same call the Tracking Station lifecycle caches
-            /// (<see cref="GhostMapPresence.ComputeMapSuppressedRecordingIds"/>), refreshed on the
-            /// Tracking Station's cadence and on every committed-list change.
+            /// The flight scene's own suppression set (todo MAP-FORWARD-LINE-OF-LIVE-VESSEL finding 3):
+            /// exactly what the flight engine skips by list membership
+            /// (<see cref="GhostMapPresence.ComputeFlightMapSuppressedRecordingIds(IReadOnlyList{Recording})"/>),
+            /// never the Tracking Station's started-child parent hide. Refreshed on the Tracking
+            /// Station's cadence and on every committed-list change.
             /// </summary>
             private HashSet<string> RefreshFlightSuppressedIds()
             {
@@ -3477,8 +3535,7 @@ namespace Parsek.Display
                 if (!ShouldRefreshFlightPolylineSuppressedIds(
                         flightSuppressedStateVersion, stateVersion, now, flightSuppressedNextRefreshTime))
                     return flightSuppressedIds;
-                flightSuppressedIds = GhostMapPresence.ComputeMapSuppressedRecordingIds(
-                    RecordingStore.CommittedRecordings, Planetarium.GetUniversalTime());
+                flightSuppressedIds = ComputeFlightPolylineSuppressedIds(RecordingStore.CommittedRecordings);
                 flightSuppressedStateVersion = stateVersion;
                 flightSuppressedNextRefreshTime = now + FlightSuppressedRefreshIntervalSec;
                 ParsekLog.VerboseOnChange(DriverTag, "polyline.flight-suppressed",
@@ -3513,6 +3570,23 @@ namespace Parsek.Display
             }
 
             /// <summary>
+            /// Prints the scene-entry summary of the answers the first walk frame of this scene read,
+            /// once per scene (after the walk and the forward pass, which resolve the answers).
+            /// </summary>
+            private void FlushMapLineHideSceneEntrySummary()
+            {
+                if (!mapLineHideSceneEntryPending) return;
+                mapLineHideSceneEntryPending = false;
+                ParsekLog.Verbose(DriverTag, FormatMapLineSceneEntrySummary(
+                    HighLogic.LoadedScene.ToString(), mapLineHideUT, mapLineHideEntryShown,
+                    mapLineHideEntryHistorical, mapLineHideEntryExternal, mapLineHideEntryPredictedTail,
+                    mapLineHideEntryHiddenIds));
+                mapLineHideEntryShown = mapLineHideEntryHistorical = mapLineHideEntryExternal =
+                    mapLineHideEntryPredictedTail = 0;
+                mapLineHideEntryHiddenIds.Clear();
+            }
+
+            /// <summary>
             /// This frame's answer of the shared ghost-visibility decision for committed index
             /// <paramref name="index"/>, resolved once per frame. A change of answer is logged once
             /// per recording.
@@ -3540,6 +3614,20 @@ namespace Parsek.Display
                 if (string.IsNullOrEmpty(id)) return;
                 MapLineGhostHideReason last;
                 bool known = mapLineHideLogged.TryGetValue(id, out last);
+                if (mapLineHideSceneEntryPending && !known)
+                {
+                    mapLineHideLogged[id] = reason;
+                    switch (reason)
+                    {
+                        case MapLineGhostHideReason.None: mapLineHideEntryShown++; break;
+                        case MapLineGhostHideReason.HistoricalNotReplayed: mapLineHideEntryHistorical++; break;
+                        case MapLineGhostHideReason.ExternalVesselSuppressed: mapLineHideEntryExternal++; break;
+                        default: mapLineHideEntryPredictedTail++; break;
+                    }
+                    if (reason != MapLineGhostHideReason.None)
+                        mapLineHideEntryHiddenIds.Add(id);
+                    return;
+                }
                 if (known ? last == reason : reason == MapLineGhostHideReason.None)
                     return;
                 mapLineHideLogged[id] = reason;
@@ -3730,7 +3818,9 @@ namespace Parsek.Display
                 // a loop's second head, never hidden.
                 if (!boundaryOverlapSecondary)
                 {
-                    int headMember = FindRunMemberHoldingHead(chainRunMemberScratch, headUT);
+                    if (isMapLineShown == null)
+                        isMapLineShown = (idx, r) => ResolveMapLineHide(idx, r) == MapLineGhostHideReason.None;
+                    int headMember = FindRunMemberHoldingHead(chainRunMemberScratch, headUT, isMapLineShown);
                     if (headMember >= 0)
                     {
                         var held = chainRunMemberScratch[headMember];

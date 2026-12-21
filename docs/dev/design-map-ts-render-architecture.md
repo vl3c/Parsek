@@ -1388,12 +1388,24 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   `DecidePolylineWalkInclusion(ghostVisible, ...)`, so a hidden recording draws no traced leg, no
   owned TracedPath leg, no forward run and no leg-less run entry, in FLIGHT and the Tracking
   Station; the forward pass also refuses a chain run whose member holding the head is hidden
-  (`FindRunMemberHoldingHead`). Frame line token `ghostHidden=` (appended last, so regexes over the
-  older tokens still match).
-- The walk's suppression set in FLIGHT is the flight scene's own
-  (`GhostMapPresence.ComputeMapSuppressedRecordingIds`, the call the Tracking Station lifecycle
-  caches as `CachedTrackingStationSuppressedIds`), refreshed on a committed-list change and every
-  0.25 s; the Tracking Station keeps reading its cache (`SelectPolylineSuppressedIds`).
+  (`FindRunMemberHoldingHead`; at a seam where two members hold the head, the shown one decides).
+  Frame line token `ghostHidden=` (appended last, so regexes over the older tokens still match).
+  The answers of the walk's first frame in a scene print as one line
+  (`Polyline ghost lines at scene entry: ... hidden=N historical=a external=b predictedTail=c
+  hiddenRecs=...`, at most 12 ids); a later change prints a per-recording
+  `Polyline ghost line hidden|shown:` line.
+- The walk's suppression set in FLIGHT is exactly what the flight engine skips by list
+  membership (`GhostMapPresence.ComputeFlightMapSuppressedRecordingIds`: superseded and
+  rewind-retired recordings, and the active Re-Fly session's suppressed recordings except the
+  origin's companion debris the engine still renders), refreshed on a committed-list change and
+  every 0.25 s. It never holds the Tracking Station's hide of a parent whose child started: in
+  flight the parent's ghost replays past its children (a kerbal left on the surface by an EVA).
+  The Tracking Station keeps reading its own cache (`SelectPolylineSuppressedIds`).
+- The Tracking Station's non-proto marker reads the same answer
+  (`ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(..., ghostHide)`, reason `GhostNotVisible`,
+  summary token `ghostNotVisible=`), after the proto gate, so a ghost the player cannot see draws
+  neither line nor marker, and a ghost map vessel keeps `ShouldDrawNonProtoMarkerForGhost` as its
+  decision (still a superset of its line hide).
 
 ### A docked looped ship disappears on the map too (looped station dock review E3, 2026-12-12)
 

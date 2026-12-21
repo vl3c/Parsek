@@ -14,8 +14,10 @@ tier = "operator"
 # no ghost (historical, never replayed; its vessel live). The fix feeds the engine's own
 # ghost-visibility answer into the walk (`GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording`),
 # so a recording with no visible ghost draws no leg, run or arc in FLIGHT or the Tracking
-# Station, and prints one `Polyline ghost line hidden: rec=... reason=...` Verbose line per
-# recording on change.
+# Station, and prints one `Polyline ghost lines at scene entry:` Verbose line per scene (the
+# answers of the walk's first frame there, counts by reason and the hidden ids; a later change
+# prints a per-recording `Polyline ghost line hidden|shown:` line). The Tracking Station's
+# non-proto marker reads the same answer (`ghostNotVisible=` on its summary line).
 #
 # THE HOST AND THE RECORDING: LF-5's (ASR-4's) up to the commit, without the loop
 # (`graze-low-probe-stack`: the crewed Kerbal X at apoapsis of a 106 x 15 km Kerbin orbit at
@@ -25,7 +27,7 @@ tier = "operator"
 # which is the owner's shape: the predicted tail holds now beside the real orbit line.
 #
 # READINGS IF IT REDS:
-#   - no `Polyline ghost line hidden` line: read the `Polyline frame:` lines' `ghostHidden=`
+#   - no scene-entry line with hidden=2: read the `Polyline frame:` lines' `ghostHidden=`
 #     token; 0 with the probe's recording walked means the shared decision answered None:
 #     read `Ghost playback skip state` for the same recording (the engine's answer).
 #   - a `Render run:` or `Forward arcs drawn: ... count=[1-9]` inside a window: the line the
@@ -36,7 +38,7 @@ tier = "operator"
 # game time at 10x; (4) n/a; (5) n/a; (6) deterministic seam steps; (7) recordings as LF-5;
 # (8) operator until flown; (9) flight_efficiency.py after the first green flight.
 # =====================================================================================
-description = "Todo MAP-FORWARD-LINE-OF-LIVE-VESSEL: on graze-low-probe-stack the probe core is decoupled at apoapsis and the tree committed while both vessels coast (LF-5's recording, no loop); in map view and then in the Tracking Station, with both vessels live and both recordings historical, the polyline walk hides them (`Polyline ghost line hidden`) and draws no forward run or arc for them."
+description = "Todo MAP-FORWARD-LINE-OF-LIVE-VESSEL: on graze-low-probe-stack the probe core is decoupled at apoapsis and the tree committed while both vessels coast (LF-5's recording, no loop); in map view and then in the Tracking Station, with both vessels live and both recordings historical, the polyline walk hides them (`Polyline ghost lines at scene entry: ... hidden=2`) and draws no forward run or arc for them, and the Tracking Station draws no marker for them."
 instanceProfile = "stock-minimal"
 tags = ["MFL", "MFL-1", "predicted-tail", "controlled-child", "scene-map", "scene-ts",
         "kerbin", "sandbox", "pending-flight"]
@@ -99,9 +101,12 @@ required = [
   "committree committed=true",
   "CommitTreeFlight terminal: rec=\\w+ terminalState=Destroyed ",
   # THE FLIGHT MAP: the walk hides the committed recordings of the live vessels.
-  "Polyline ghost line hidden: rec=\\w+ vessel='[^']*' reason=(?:HistoricalNotReplayed|ExternalVesselSuppressed|PredictedTailLiveVessel) scene=FLIGHT ",
-  # THE TRACKING STATION: the same.
-  "Polyline ghost line hidden: rec=\\w+ vessel='[^']*' reason=(?:HistoricalNotReplayed|ExternalVesselSuppressed|PredictedTailLiveVessel) scene=TRACKSTATION ",
+  # Read on `2026-12-21_1454` (per-recording lines then): both HistoricalNotReplayed.
+  "Polyline ghost lines at scene entry: scene=FLIGHT [^\\n]*hidden=2 historical=[0-9]+ external=[0-9]+ predictedTail=[0-9]+ hiddenRecs=\\w+,\\w+",
+  # THE TRACKING STATION: the same, and its non-proto marker reads the same answer (the summary
+  # read `outsideTimeRange=1 orbitSegment=1 drawn=0` on `2026-12-21_1454`, before the gate).
+  "Polyline ghost lines at scene entry: scene=TRACKSTATION [^\\n]*hidden=2 historical=[0-9]+ external=[0-9]+ predictedTail=[0-9]+ hiddenRecs=\\w+,\\w+",
+  "MISSIONMARK label=mfl1-ts [\\s\\S]*?Atmospheric marker summary: [^\\n]*drawn=0 [^\\n]*ghostNotVisible=2",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -110,6 +115,7 @@ forbidden = [
   "MISSIONMARK label=mfl1-map(?:(?!MISSIONMARK label=mfl1-map-end)[\\s\\S])*?Forward arcs drawn: scene=FLIGHT count=[1-9]",
   "MISSIONMARK label=mfl1-ts(?:(?!MISSIONMARK label=mfl1-ts-end)[\\s\\S])*?Render run: rec=",
   "MISSIONMARK label=mfl1-ts(?:(?!MISSIONMARK label=mfl1-ts-end)[\\s\\S])*?Forward arcs drawn: scene=TRACKSTATION count=[1-9]",
+  "MISSIONMARK label=mfl1-ts(?:(?!MISSIONMARK label=mfl1-ts-end)[\\s\\S])*?Atmospheric marker summary: [^\\n]*drawn=[1-9]",
 ]
 
 # REPORT-ONLY (gating absent): ASR-4's structure, nothing spawns, no Re-Fly machinery runs.

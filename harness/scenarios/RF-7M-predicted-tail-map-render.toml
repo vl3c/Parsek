@@ -300,11 +300,14 @@ count = { min = 10, max = 10 }
 # map now draws a ghost line only for a ghost the player could see, so on this host the walk
 # hides the pod chain and no run, leg or arc draws. The predicted tail drawn for a VISIBLE
 # ghost is FW-23's subject (the same recordings on `refly-a-recorded-replay-scope`, the tip
-# latched as replayed, its `Render run:` clauses). The pre-fix flights of this lane are the
-# reproduction: they drew what the forbidden list below now reds.
+# latched as replayed): the draw clauses dropped here (the tip's leg build, its descent leg,
+# the run's draw stop at the group end, its map group) moved there with the tip's id. The
+# pre-fix flights of this lane are the reproduction: they drew what the forbidden list below
+# now reds. The hide is read off the walk's one scene-entry line (`hiddenRecs=` lists the
+# hidden ids by committed index; `2026-12-21_1452` read three: 32ca55, 8da7c2c2, rec_d4b6...).
 required = [
-  "Polyline ghost line hidden: rec=32ca55469ac1400da66fcebb3c791d65 vessel='[^']*' reason=HistoricalNotReplayed scene=FLIGHT ",
-  "Polyline ghost line hidden: rec=8da7c2c2a6d84505b4bc121fdb9f528f vessel='[^']*' reason=HistoricalNotReplayed scene=FLIGHT ",
+  "Polyline ghost lines at scene entry: scene=FLIGHT [^\\n]*historical=[1-9][0-9]* [^\\n]*hiddenRecs=[^\\n]*32ca55469ac1400da66fcebb3c791d65",
+  "Polyline ghost lines at scene entry: scene=FLIGHT [^\\n]*historical=[1-9][0-9]* [^\\n]*hiddenRecs=[^\\n]*8da7c2c2a6d84505b4bc121fdb9f528f",
 ]
 # THE FORBIDDEN LIST IS THE DEFECT, TOKEN BY TOKEN. Each is quoted from the seed KSP.log
 # and each names one mechanism:

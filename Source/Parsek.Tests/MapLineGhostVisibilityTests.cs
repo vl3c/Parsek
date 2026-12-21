@@ -206,5 +206,119 @@ namespace Parsek.Tests
             Assert.DoesNotContain("parent", GhostMapPresence.ComputeMapSuppressedRecordingIds(committed, 150.0));
             Assert.Empty(GhostMapPresence.ComputeMapSuppressedRecordingIds(new List<Recording>(), 150.0));
         }
+
+        // Review of PR 3390, item 1: in FLIGHT the walk reads only what the flight engine skips.
+        // A lander lands, one kerbal goes EVA and stays, the ship flies home; after a rewind the
+        // ship's ghost replays past the EVA, so its line must too. The Tracking Station's set hides
+        // a parent once a child starts and must not be what FLIGHT reads.
+        [Fact]
+        public void FlightSuppressedSet_KeepsTheShipWhoseKerbalWentEvaAndStayed()
+        {
+            var ship = new Recording { RecordingId = "ship", VesselName = "Lander" };
+            ship.Points.Add(new TrajectoryPoint { ut = 0.0, bodyName = "Mun" });
+            ship.Points.Add(new TrajectoryPoint { ut = 1000.0, bodyName = "Kerbin" });
+            var eva = new Recording
+            {
+                RecordingId = "eva", VesselName = "Jeb", ParentRecordingId = "ship",
+                EvaCrewName = "Jebediah Kerman",
+            };
+            eva.Points.Add(new TrajectoryPoint { ut = 400.0, bodyName = "Mun" });
+            eva.Points.Add(new TrajectoryPoint { ut = 600.0, bodyName = "Mun" });
+            var committed = new List<Recording> { ship, eva };
+
+            // The Tracking Station keeps its own rule.
+            Assert.Contains("ship", GhostMapPresence.ComputeMapSuppressedRecordingIds(committed, 500.0));
+            // FLIGHT never applies it.
+            var flight = GhostTrajectoryPolylineRenderer.ComputeFlightPolylineSuppressedIds(committed);
+            Assert.DoesNotContain("ship", flight);
+            Assert.Empty(flight);
+        }
+
+        [Fact]
+        public void FlightSuppressedSet_HoldsWhatTheEngineSkips()
+        {
+            var r1 = new Recording { RecordingId = "r1" };
+            var fork = new Recording { RecordingId = "fork" };
+            var suppressedBySession = new Recording { RecordingId = "sess" };
+            var companion = new Recording
+            {
+                RecordingId = "debris", IsDebris = true, ParentAnchorRecordingId = "origin",
+                MergeState = MergeState.Immutable,
+            };
+            companion.Points.Add(new TrajectoryPoint { ut = 50.0, bodyName = "Kerbin" });
+            companion.Points.Add(new TrajectoryPoint { ut = 60.0, bodyName = "Kerbin" });
+            var committed = new List<Recording> { r1, fork, suppressedBySession, companion };
+            var supersedes = new List<RecordingSupersedeRelation>
+            {
+                new RecordingSupersedeRelation { OldRecordingId = "r1", NewRecordingId = "fork" },
+            };
+            var marker = new ReFlySessionMarker
+            {
+                OriginChildRecordingId = "origin", ActiveReFlyRecordingId = "active", RewindPointUT = 100.0,
+            };
+
+            var set = GhostMapPresence.ComputeFlightMapSuppressedRecordingIds(
+                committed, supersedes, null, marker, i => i >= 2);
+            Assert.Contains("r1", set);
+            Assert.Contains("sess", set);
+            Assert.DoesNotContain("debris", set);   // the engine still renders the origin's companion debris
+            Assert.DoesNotContain("fork", set);
+
+            // No Re-Fly session: the session bits are not read.
+            var noSession = GhostMapPresence.ComputeFlightMapSuppressedRecordingIds(
+                committed, supersedes, null, null, i => true);
+            Assert.Equal(new HashSet<string> { "r1" }, noSession);
+        }
+
+        // Review item minor: at a seam (the hidden member ends where the shown one starts) the run
+        // goes by the shown member, so it does not vanish for the seam frame.
+        [Fact]
+        public void FindRunMemberHoldingHead_AtASeam_PrefersTheShownMember()
+        {
+            var a = new Recording { RecordingId = "a" };
+            a.Points.Add(new TrajectoryPoint { ut = 100.0 });
+            a.Points.Add(new TrajectoryPoint { ut = 500.0 });
+            var b = new Recording { RecordingId = "b" };
+            b.Points.Add(new TrajectoryPoint { ut = 500.0 });
+            b.Points.Add(new TrajectoryPoint { ut = 900.0 });
+            var members = new List<(int index, Recording rec)> { (3, a), (4, b) };
+
+            Assert.Equal(0, GhostTrajectoryPolylineRenderer.FindRunMemberHoldingHead(members, 500.0));
+            Assert.Equal(1, GhostTrajectoryPolylineRenderer.FindRunMemberHoldingHead(
+                members, 500.0, (idx, r) => idx != 3));
+            // Every holder hidden: the first is returned, so the caller still sees it hidden.
+            Assert.Equal(0, GhostTrajectoryPolylineRenderer.FindRunMemberHoldingHead(
+                members, 500.0, (idx, r) => false));
+            Assert.Equal(0, GhostTrajectoryPolylineRenderer.FindRunMemberHoldingHead(
+                members, 300.0, (idx, r) => false));
+        }
+
+        // Review item 3: the Tracking Station's non-proto marker reads the same decision, so a ghost
+        // the player cannot see draws neither a line nor a marker.
+        [Fact]
+        public void TrackingStationMarker_FollowsTheGhostVisibilityDecision()
+        {
+            var probe = Probe();
+            var hide = Resolve(probe, 1000.0, r => true);
+            Assert.Equal(MapLineGhostHideReason.HistoricalNotReplayed, hide);
+            Assert.Equal(ParsekTrackingStation.AtmosphericMarkerSkipReason.GhostNotVisible,
+                ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(probe, 0, 1000.0, null, hide));
+            Assert.NotEqual(ParsekTrackingStation.AtmosphericMarkerSkipReason.GhostNotVisible,
+                ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(
+                    probe, 0, 1000.0, null, MapLineGhostHideReason.None));
+            Assert.Equal("ghost-not-visible", ParsekTrackingStation.AtmosphericMarkerSkipReasonToken(
+                ParsekTrackingStation.AtmosphericMarkerSkipReason.GhostNotVisible));
+        }
+
+        [Fact]
+        public void SceneEntrySummary_CountsEachReasonAndCapsTheIds()
+        {
+            string line = GhostTrajectoryPolylineRenderer.FormatMapLineSceneEntrySummary(
+                "FLIGHT", 701.94, 4, 2, 1, 0, new List<string> { "a", "b", "c" }, maxIds: 2);
+            Assert.Equal("Polyline ghost lines at scene entry: scene=FLIGHT ut=701.9 shown=4 hidden=3 "
+                + "historical=2 external=1 predictedTail=0 hiddenRecs=a,b,+1 more", line);
+            Assert.EndsWith("hiddenRecs=none", GhostTrajectoryPolylineRenderer.FormatMapLineSceneEntrySummary(
+                "TRACKSTATION", 1.0, 0, 0, 0, 0, null));
+        }
     }
 }

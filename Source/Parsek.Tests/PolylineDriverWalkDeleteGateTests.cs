@@ -76,7 +76,9 @@ namespace Parsek.Tests
             Assert.True(include > gate, "the walk-inclusion decision must take that answer");
             Assert.True(legless > include && owned > include,
                 "the gate must come before the leg-less entry and the owned TracedPath draw");
-            Assert.Contains("FindRunMemberHoldingHead(chainRunMemberScratch, headUT)", src);
+            Assert.Contains("FindRunMemberHoldingHead(chainRunMemberScratch, headUT, isMapLineShown)", src);
+            // FLIGHT reads the engine's own skips, never the Tracking Station's parent hide.
+            Assert.Contains("flightSuppressedIds = ComputeFlightPolylineSuppressedIds(RecordingStore.CommittedRecordings);", src);
             Assert.Contains("GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording(", src);
             Assert.Contains("scene == GameScenes.FLIGHT ? RefreshFlightSuppressedIds() : null", src);
         }

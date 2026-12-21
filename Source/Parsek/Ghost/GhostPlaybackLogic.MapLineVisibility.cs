@@ -104,6 +104,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when a Re-Fly session-suppressed recording may still render as the origin's
+        /// pre-rewind companion debris (<see cref="GhostPlaybackEngine.ShouldRenderSuppressedCompanionDebris"/>
+        /// decides the rest): a committed recording with an id.
+        /// </summary>
+        internal static bool IsSessionSuppressedRenderCarveOutEligible(Recording rec)
+        {
+            return rec != null
+                && rec.MergeState != MergeState.NotCommitted
+                && !string.IsNullOrWhiteSpace(rec.RecordingId);
+        }
+
+        /// <summary>
         /// True when <paramref name="rec"/> is the active recording of its committed tree (the
         /// vessel the player flew when the tree was committed). The flight engine passes it to
         /// <see cref="ShouldSkipExternalVesselGhost(Recording, bool)"/> as the player's own

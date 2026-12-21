@@ -175,7 +175,11 @@ namespace Parsek
             // GUI-P1: the player unticked this recording's playback box, so it has no
             // presence anywhere - including this non-proto marker, which is the only TS
             // surface that survives the proto being retired.
-            PlaybackDisabled
+            PlaybackDisabled,
+            // MAP-FORWARD-LINE-OF-LIVE-VESSEL: the recording plays no ghost the player could see
+            // (historical, its real vessel is its own visual, or its predicted tail while the
+            // vessel is live), the same decision the polyline walk hides its line by.
+            GhostNotVisible
         }
 
         internal struct AtmosphericMarkerSummary
@@ -197,6 +201,7 @@ namespace Parsek
             public int LoopMemberHidden; // Phase F: member outside its loop window this cycle
             // GUI-P1: recordings hidden by the per-recording playback tick box.
             public int PlaybackDisabled;
+            public int GhostNotVisible;
 
             internal bool HasSignal =>
                 Candidates > 0
@@ -213,14 +218,15 @@ namespace Parsek
                 || BracketMiss > 0
                 || MissingBody > 0
                 || LoopMemberHidden > 0
-                || PlaybackDisabled > 0;
+                || PlaybackDisabled > 0
+                || GhostNotVisible > 0;
         }
 
         internal static string FormatAtmosphericMarkerSummary(AtmosphericMarkerSummary summary)
         {
             return string.Format(
                 CultureInfo.InvariantCulture,
-                "Atmospheric marker summary: event={0} candidates={1} drawn={2} cameraUnavailable={3} noCommitted={4} nativeIcon={5} nullRecording={6} debris={7} noPoints={8} outsideTimeRange={9} chainSuppressed={10} orbitSegment={11} bracketMiss={12} missingBody={13} loopMemberHidden={14} playbackDisabled={15}",
+                "Atmospheric marker summary: event={0} candidates={1} drawn={2} cameraUnavailable={3} noCommitted={4} nativeIcon={5} nullRecording={6} debris={7} noPoints={8} outsideTimeRange={9} chainSuppressed={10} orbitSegment={11} bracketMiss={12} missingBody={13} loopMemberHidden={14} playbackDisabled={15} ghostNotVisible={16}",
                 string.IsNullOrEmpty(summary.EventTypeName) ? "(unknown)" : summary.EventTypeName,
                 summary.Candidates,
                 summary.Drawn,
@@ -236,7 +242,8 @@ namespace Parsek
                 summary.BracketMiss,
                 summary.MissingBody,
                 summary.LoopMemberHidden,
-                summary.PlaybackDisabled);
+                summary.PlaybackDisabled,
+                summary.GhostNotVisible);
         }
 
         private static void LogAtmosphericMarkerSummary(AtmosphericMarkerSummary summary)
@@ -279,6 +286,9 @@ namespace Parsek
                     break;
                 case AtmosphericMarkerSkipReason.PlaybackDisabled:
                     summary.PlaybackDisabled++;
+                    break;
+                case AtmosphericMarkerSkipReason.GhostNotVisible:
+                    summary.GhostNotVisible++;
                     break;
             }
         }
@@ -933,8 +943,13 @@ namespace Parsek
                             out decPolylineOwning, out decIconSuppressed);
                 }
 
+                MapLineGhostHideReason ghostHide = rec == null
+                    ? MapLineGhostHideReason.None
+                    : GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording(
+                        rec, i, committed, loopUnits, currentUT, SessionSuppressionState.ActiveMarker,
+                        GhostPlaybackLogic.RealVesselExistsForRecording);
                 AtmosphericMarkerSkipReason skipReason =
-                    ClassifyAtmosphericMarkerSkip(rec, i, effUT, suppressed);
+                    ClassifyAtmosphericMarkerSkip(rec, i, effUT, suppressed, ghostHide);
                 if (skipReason != AtmosphericMarkerSkipReason.None)
                 {
                     CountAtmosphericMarkerSkip(ref summary, skipReason);
@@ -1212,6 +1227,7 @@ namespace Parsek
                 case AtmosphericMarkerSkipReason.OrbitSegmentActive: return "orbit-segment-active";
                 case AtmosphericMarkerSkipReason.PlaybackDisabled:
                     return GhostMapPresence.TrackingStationGhostSkipPlaybackDisabled;
+                case AtmosphericMarkerSkipReason.GhostNotVisible: return "ghost-not-visible";
                 default: return "unknown";
             }
         }
@@ -1219,6 +1235,20 @@ namespace Parsek
         internal static AtmosphericMarkerSkipReason ClassifyAtmosphericMarkerSkip(
             Recording rec, int recordingIndex, double currentUT,
             HashSet<string> suppressedIds)
+            => ClassifyAtmosphericMarkerSkip(
+                rec, recordingIndex, currentUT, suppressedIds, MapLineGhostHideReason.None);
+
+        /// <summary>
+        /// <see cref="ClassifyAtmosphericMarkerSkip(Recording, int, double, HashSet{string})"/> with
+        /// the recording's ghost-visibility answer (todo MAP-FORWARD-LINE-OF-LIVE-VESSEL,
+        /// <see cref="GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording"/>): a ghost the
+        /// player cannot see draws no marker, as it draws no line. Read after the proto gate, so a
+        /// ghost map vessel's own icon keeps its decision (ShouldDrawNonProtoMarkerForGhost stays a
+        /// superset of its line hide).
+        /// </summary>
+        internal static AtmosphericMarkerSkipReason ClassifyAtmosphericMarkerSkip(
+            Recording rec, int recordingIndex, double currentUT,
+            HashSet<string> suppressedIds, MapLineGhostHideReason ghostHide)
         {
             // A ProtoVessel exists but its icon may be suppressed (below atmosphere).
             // When suppressed, the atmospheric marker should still draw. The pid is hoisted so the
@@ -1246,6 +1276,8 @@ namespace Parsek
             // still painted its labelled marker over the TS map.
             if (GhostMapPresence.IsMapPresenceHiddenByPlaybackToggle(rec))
                 return AtmosphericMarkerSkipReason.PlaybackDisabled;
+            if (ghostHide != MapLineGhostHideReason.None)
+                return AtmosphericMarkerSkipReason.GhostNotVisible;
             if (rec.IsDebris) return AtmosphericMarkerSkipReason.Debris;
             if (rec.Points == null || rec.Points.Count == 0)
                 return AtmosphericMarkerSkipReason.NoTrajectoryPoints;
