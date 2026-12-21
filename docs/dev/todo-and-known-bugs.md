@@ -21,6 +21,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~B5-ARRIVAL-RECORRECT-BLIND-ON-RAILS~~: on the lanes whose predicted encounter goes blank on rails, the arrival re-correction could never fire [FILED and FIXED 2026-12-21, found while cutting mission wall time; mission library only, no Parsek change; unit tested, first flights owed; low]
+
+- Seen: archived mission telemetry of B33, B45 and other moon-orbit lanes reads the next encounter (`tts`, `nextPe`) for one or two frames after the warp stops at the top of the arrival window (3,600 s before the target's sphere), then `nan` for the rest of the rails coast.
+- Cause: the re-correction of a bad arrival (`mlib.b5_decide`, COAST-TO-TARGET) needs `ARRIVAL_BAD_DEBOUNCE_FRAMES` (3) bad readings in a row, and the coast resumed rails warp at once. A blank reading resets the count, so a predicted crash into the target went uncorrected on those lanes. None was observed to need it.
+- Fix: a lane with `soiNativeLeadSeconds` armed holds 1x in the window until three good readings in a row, at most `ARRIVAL_LOOK_MAX_FRAMES` (12) frames, and only then warps on to its lead. Armed on the 22 lanes `test_the_specs_that_arm_a_soi_native_lead` lists and on B47's legs.
+- Left: B19, B23, B29, B36 and the lanes with a 30 s `soiLeadSeconds` keep the old behaviour. B23 and B36 would gain about 18 s each; B19 and B29 had the lead dropped by an earlier ruling (their arrival moved about 17 km).
+- Tests: `test_mlib.ArrivalWindowLeadTests`.
+
 ## ~~MAP-FORWARD-LINE-OF-LIVE-VESSEL~~: map view drew ghost lines around Jool for the player's own flying probes while at the tip of the timeline [FILED and FIXED 2026-12-21 from the owner's Steam play session of 2026-12-21 12:16-15:20 (mission "Jool 2 - Fly-By", save 46 of "Parsek C1", build bdb9950443; collected `logs/2026-12-21_1522_steam-mission-46`, analysis `analysis/map-lines.md` on the owner's PC); branch `fix/map-forward-live` (1.0.6); xUnit `MapLineGhostVisibilityTests`, `PolylineDriverWalkDeleteGateTests`; lane MFL-1 LIVE-PROVEN `2026-12-21_1454`, RF-7M re-pinned; map, Tracking Station, medium]
 
 - What the owner saw: lines in map view around Jool that should not have been there, with no rewind (at the tip of the timeline).

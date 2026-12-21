@@ -2178,6 +2178,15 @@ def corrected_available_thrust(raw_available_thrust: float,
 # + burn cannot complete closer in; past that, the impact-certain terminal
 # owns a bad arrival). NaN next_pe / wrong next_body never fire the gate.
 ARRIVAL_BAD_DEBOUNCE_FRAMES = 3
+# THE ARRIVAL LOOK (an armed soiNativeLeadSeconds only). KSP's conic goes blind on
+# rails on several lanes (B33 / B45: tts=nan from the first rails frame to the
+# boundary), so an approach that rails-warps on the first frame of the window gives
+# this gate one or two readings, short of its debounce. The coast therefore stays at 1x
+# until the arrival has read good, or bad, on ARRIVAL_BAD_DEBOUNCE_FRAMES consecutive
+# frames. Good settles the window (no extra round is owed) and the native warp resumes
+# to the armed lead, instead of holding the approach cap across the whole window. An
+# arrival that never settles stops holding after ARRIVAL_LOOK_MAX_FRAMES.
+ARRIVAL_LOOK_MAX_FRAMES = 12
 MAX_ARRIVAL_EXTRA_ROUNDS = 2
 ARRIVAL_RECORRECT_MIN_TTS_SECONDS = 600.0
 # High-precision window UPPER bound (twenty-fourth flight): an extra round
@@ -12893,6 +12902,10 @@ class B5State:
     # the predicted target-body arrival periapsis read below the flyby
     # floor, and extra (non-altitude-triggered) rounds granted so far.
     arrival_bad_streak: int = 0
+    # The arrival look: consecutive in-window frames the arrival read at or above
+    # the floor (latched once it reaches the debounce), and 1x frames spent looking.
+    arrival_good_streak: int = 0
+    arrival_look_frames: int = 0
     extra_rounds_done: int = 0
     # No-encounter early trigger (finding 18): consecutive time-mode via-
     # body coast frames with NO target encounter on the trajectory.
@@ -14967,6 +14980,7 @@ def _b5_enter_relay_transfer(state: B5State, snapshot: TelemetrySnapshot,
         entered_warp_cmd = state.warp_cmd
     staged = replace(state, relay_stage=RELAY_STAGE_TRANSFER,
                      no_encounter_streak=0, arrival_bad_streak=0,
+                     arrival_good_streak=0, arrival_look_frames=0,
                      body_blank_count=0, approach_latched=False,
                      warp_cmd=entered_warp_cmd, warp_to_cmd=None)
     entered, actions = _b5_enter_plan_transfer(staged, snapshot, peak)
@@ -17147,7 +17161,7 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
         # PREDICTED arrival periapsis at the target body grants a bounded
         # extra round, while enough coast remains to fly it. Every term
         # fails closed: NaN next_pe / blank next_body / NaN tts never fire.
-        arrival_bad = (not rounds_pending
+        arrival_read = (not rounds_pending
                        and state.params.course_correct_periapsis > 0.0
                        and stayed.extra_rounds_done < MAX_ARRIVAL_EXTRA_ROUNDS
                        # Body domain: home for B5/B6 ((home,) == the pre-B7
@@ -17158,17 +17172,25 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
                        and snapshot.node_count == 0
                        and snapshot.next_body == state.params.target_body
                        and _is_finite(snapshot.next_pe)
-                       and snapshot.next_pe < state.params.target_periapsis_floor
                        and _is_finite(snapshot.time_to_soi)
                        and snapshot.time_to_soi > ARRIVAL_RECORRECT_MIN_TTS_SECONDS
                        # High-precision window (twenty-fourth flight): far-out
                        # extras moved the arrival only ~2-4 km each; the
                        # extras HOLD until the coast is inside the bound.
                        and snapshot.time_to_soi < ARRIVAL_RECORRECT_MAX_TTS_SECONDS)
+        arrival_bad = (arrival_read
+                       and snapshot.next_pe < state.params.target_periapsis_floor)
+        if (state.params.soi_native_lead > 0.0
+                and stayed.arrival_good_streak < ARRIVAL_BAD_DEBOUNCE_FRAMES):
+            good = (stayed.arrival_good_streak + 1
+                    if arrival_read and not arrival_bad else 0)
+            if good != stayed.arrival_good_streak:
+                stayed = replace(stayed, arrival_good_streak=good)
         if arrival_bad:
             streak = stayed.arrival_bad_streak + 1
             if streak >= ARRIVAL_BAD_DEBOUNCE_FRAMES:
-                granted = replace(stayed, arrival_bad_streak=0,
+                granted = replace(stayed, arrival_bad_streak=0, arrival_good_streak=0,
+                                  arrival_look_frames=0,
                                   extra_rounds_done=stayed.extra_rounds_done + 1)
                 return _b5_enter_plan_correction(granted, snapshot, peak)
             stayed = replace(stayed, arrival_bad_streak=streak)
@@ -17238,8 +17260,9 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
         # disagreement between them.
         soi_native_lead, soi_native_reason = coast_soi_arrival_lead(
             state.params, soi_native_lead, soi_native_reason,
-            arrival_recorrect_open(state.params, rounds_pending,
-                                   stayed.extra_rounds_done, snapshot.next_body))
+            stayed.arrival_good_streak < ARRIVAL_BAD_DEBOUNCE_FRAMES
+            and arrival_recorrect_open(state.params, rounds_pending,
+                                       stayed.extra_rounds_done, snapshot.next_body))
         lead_tag = (":" + soi_native_reason
                     if soi_native_reason == "arrival-window" else "")
         if snapshot.node_count != 0:
@@ -17383,6 +17406,13 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
                     "lead=%s (%s) tts=%s inside the native lead; rails last-mile"
                     % (_obs_fmt(soi_native_lead), soi_native_reason,
                        _obs_fmt(snapshot.time_to_soi)))
+                if (lead_tag and target_clock
+                        and snapshot.time_to_soi > ARRIVAL_RECORRECT_MIN_TTS_SECONDS
+                        and stayed.arrival_look_frames < ARRIVAL_LOOK_MAX_FRAMES):
+                    # THE ARRIVAL LOOK: hold 1x until the arrival verdict settles.
+                    stayed = replace(stayed,
+                                     arrival_look_frames=stayed.arrival_look_frames + 1)
+                    desired = 0
         # TARGET-SOI APPROACH CLAMP (B19 flight 4). Applied HERE, at the single
         # point every branch above converges on, rather than inside each branch:
         # the overshoot frame was the hand-off itself, so the clamp has to see

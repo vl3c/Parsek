@@ -418,10 +418,14 @@ that.
    around them warps under the mission warp policy below.
 5. **b5 coasts.** Arm `soiNativeLeadSeconds` (at least
    `mlib.soi_native_lead_floor`, below `soiLeadSeconds`) when the coast has an SOI
-   crossing BEFORE the target approach (home-SOI exit, a planet entry before a moon);
-   a lane that starts in the target parent's orbit gains nothing from it. The target
-   approach itself stops at the arrival re-correction window
-   (`mlib.coast_soi_arrival_lead`, #2095), so never size a lead to skip that window.
+   crossing BEFORE the target approach (home-SOI exit, a planet entry before a moon)
+   or when it starts in the target parent's orbit. The target approach itself always
+   stops at the arrival re-correction window (`mlib.coast_soi_arrival_lead`, #2095):
+   there an armed lane holds 1x until three predicted arrivals in a row read good,
+   then warps on to the armed lead (the arrival look, `mlib.ARRIVAL_LOOK_MAX_FRAMES`;
+   it gives up after 12 frames and coasts the window as an unarmed lane does). About
+   40 s of wall per target approach, and the re-correction can fire on lanes whose
+   conic KSP loses on rails, where two readable frames used to be all it got.
    Park-orbit round-out skips (`circularizeNodeWaitWarp`) and the approach latch need
    a plain-main variance baseline and a confirm flight first; today only B21 arms the
    round-out skip.

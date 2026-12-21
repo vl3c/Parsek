@@ -124,7 +124,8 @@ def _at(phase, params=None, **over):
 # key absent. Dropping exactly that text keeps the pinned digests comparable; any other
 # value stays in the trace and reds them.
 INERT_ADDED_FIELDS = (", node_wait_phases=()", ", node_hold_ut=None", ", node_hold_issues=0",
-                      ", node_hold_stall_frames=0", ", retro_stopping_time=None")
+                      ", node_hold_stall_frames=0", ", retro_stopping_time=None",
+                      ", arrival_good_streak=0", ", arrival_look_frames=0")
 
 
 def state_text(state):

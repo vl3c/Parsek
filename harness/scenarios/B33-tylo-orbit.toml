@@ -91,6 +91,8 @@ coastWarpFactor            = 5
 soiLeadSeconds             = 3000
 approachWindowSeconds      = 10000
 approachMaxWarpFactor      = 3
+# Coast native lead: B25-laythe-orbit.toml has the reason and the numbers.
+soiNativeLeadSeconds       = 400
 flybyWarpFactor            = 2
 flybyMaxWarpFactor         = 3
 nodeArrivalMarginSeconds   = 15
