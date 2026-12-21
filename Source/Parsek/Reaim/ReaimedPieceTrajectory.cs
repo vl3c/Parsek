@@ -1,0 +1,84 @@
+using System.Collections.Generic;
+
+namespace Parsek.Reaim
+{
+    // Per-window IPlaybackTrajectory adapter for a LATER PIECE of a turned arrival's vessel line (W1
+    // step D, todo REAIM-LATER-PIECE-TURN; OrbitArrivalTurn.TurnPieceSurface). Unlike the transfer
+    // member's ReaimedTrajectory, a piece keeps its own shape: Points and TrackSections are DELEGATED
+    // (the piece's recorded body-fixed data is still the path it flies) unless the window's body-fixed
+    // turn is non-zero, in which case the turned copies are handed out; only the inertial data is
+    // replaced (orbit segments, section checkpoints) and the terminal orbit LAN is turned by the
+    // transfer's psi. Everything else (identity, visuals, events, loop config, endpoint) is the
+    // wrapped recording's. Eager: the caller builds the turned lists once per (piece, window) and
+    // the getters are field returns.
+    internal sealed class ReaimedPieceTrajectory : IPlaybackTrajectory
+    {
+        private readonly IPlaybackTrajectory inner;
+        private readonly List<OrbitSegment> segments;
+        private readonly List<TrackSection> sectionsOverride; // null => delegated
+        private readonly List<TrajectoryPoint> pointsOverride;  // null => delegated
+        private readonly double turnDeg;
+        private readonly string targetBody;
+
+        internal ReaimedPieceTrajectory(IPlaybackTrajectory inner, OrbitArrivalTurn.TurnedPieceSurface surface,
+            double turnDeg, string targetBody)
+        {
+            this.inner = inner;
+            segments = surface.Segments ?? (inner != null ? inner.OrbitSegments : new List<OrbitSegment>());
+            sectionsOverride = surface.Sections;
+            pointsOverride = surface.Points;
+            this.turnDeg = turnDeg;
+            this.targetBody = targetBody;
+        }
+
+        /// <summary>The recorded piece this window wraps.</summary>
+        internal IPlaybackTrajectory Inner => inner;
+
+        /// <summary>The transfer's psi this window turned the piece's inertial data by.</summary>
+        internal double TurnDeg => turnDeg;
+
+        // === Turned surface ===
+        public List<OrbitSegment> OrbitSegments => segments;
+        public bool HasOrbitSegments => segments != null && segments.Count > 0;
+        public List<TrajectoryPoint> Points => pointsOverride ?? inner.Points;
+        public List<TrackSection> TrackSections => sectionsOverride ?? inner.TrackSections;
+        public double TerminalOrbitLAN => turnDeg == 0.0
+            ? inner.TerminalOrbitLAN
+            : OrbitArrivalTurn.TurnTerminalLan(inner.TerminalOrbitLAN, inner.TerminalOrbitBody, targetBody, turnDeg);
+
+        // === Delegated (the piece replays at its recorded UTs on the unit's clock) ===
+        public List<PartEvent> PartEvents => inner.PartEvents;
+        public List<FlagEvent> FlagEvents => inner.FlagEvents;
+        public double StartUT => inner.StartUT;
+        public double EndUT => inner.EndUT;
+        public int RecordingFormatVersion => inner.RecordingFormatVersion;
+        public ConfigNode GhostVisualSnapshot => inner.GhostVisualSnapshot;
+        public ConfigNode VesselSnapshot => inner.VesselSnapshot;
+        public string VesselName => inner.VesselName;
+        public string RecordedVesselGuid => inner.RecordedVesselGuid;
+        public string RecordingId => inner.RecordingId;
+        public bool LoopPlayback => inner.LoopPlayback;
+        public double LoopIntervalSeconds => inner.LoopIntervalSeconds;
+        public LoopTimeUnit LoopTimeUnit => inner.LoopTimeUnit;
+        public uint LoopAnchorVesselId => inner.LoopAnchorVesselId;
+        public double LoopStartUT => inner.LoopStartUT;
+        public double LoopEndUT => inner.LoopEndUT;
+        public TerminalState? TerminalStateValue => inner.TerminalStateValue;
+        public bool QuietDestroyedEnd => inner.QuietDestroyedEnd;
+        public SurfacePosition? SurfacePos => inner.SurfacePos;
+        public double TerrainHeightAtEnd => inner.TerrainHeightAtEnd;
+        public bool PlaybackEnabled => inner.PlaybackEnabled;
+        public bool IsDebris => inner.IsDebris;
+        public string ParentAnchorRecordingId => inner.ParentAnchorRecordingId;
+        public int LoopSyncParentIdx { get => inner.LoopSyncParentIdx; set => inner.LoopSyncParentIdx = value; }
+        public string TerminalOrbitBody => inner.TerminalOrbitBody;
+        public double TerminalOrbitSemiMajorAxis => inner.TerminalOrbitSemiMajorAxis;
+        public double TerminalOrbitEccentricity => inner.TerminalOrbitEccentricity;
+        public double TerminalOrbitInclination => inner.TerminalOrbitInclination;
+        public double TerminalOrbitArgumentOfPeriapsis => inner.TerminalOrbitArgumentOfPeriapsis;
+        public double TerminalOrbitMeanAnomalyAtEpoch => inner.TerminalOrbitMeanAnomalyAtEpoch;
+        public double TerminalOrbitEpoch => inner.TerminalOrbitEpoch;
+        public RecordingEndpointPhase EndpointPhase => inner.EndpointPhase;
+        public string EndpointBodyName => inner.EndpointBodyName;
+    }
+}
