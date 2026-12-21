@@ -73,6 +73,68 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("split rules v4 append: later flight of 'ship'"));
         }
 
+        // The save 46 shape in full (8f75724c and switch segment c75c9af1): the committed row ends
+        // in a predicted tail, the take-over drops it on the live copy, the recorder flushes its
+        // boundary remnant there, and the switch segment flies on. The remnant takes the kept-whole
+        // branch, so the kept committed row must still lose its predicted part past the commit end
+        // when it takes the link (design 5.4 THE PREDICTED PART).
+        // NEEDS PR 3385 (PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE): KeepLiveChildLinks makes
+        // that drop only from there on; this cell fails before it.
+        // catches: the remnant path keeping the row's predicted tail past its continuation.
+        [Fact]
+        public void LaterFlightRemnant_RowWithAPredictedTail_LinkedAndEndsAtItsCommitEnd()
+        {
+            const double tailEnd = 50000, switchUT = 1500;
+            Recording row = SwRow("ship", SwTransportPid, SwTransportGuid, 0, 1000);
+            row.OrbitSegments.Add(new OrbitSegment
+            {
+                startUT = 1000, endUT = tailEnd, bodyName = "Kerbin", semiMajorAxis = 680000, eccentricity = 0.006,
+                meanAnomalyAtEpoch = 1.0, epoch = 1000, isPredicted = true,
+            });
+            row.ExplicitEndUT = tailEnd;
+            row.TerminalPredicted = true;
+            CommitThroughTheRealPath(SwTree("trp", "ship", row));
+            CommittedListOptimizer.RunOptimizationPass();
+            Recording ship = Stored("trp").Recordings["ship"];
+            double commitEnd = SplitRuleV4.CommitEndOf(ship);
+            Assert.Equal(tailEnd, ship.EndUT, 3);
+
+            RecordingTree live = LiveCopy(Stored("trp"));
+            foreach (Recording r in live.Recordings.Values)
+            {
+                Recording c = Stored("trp").Recordings[r.RecordingId];
+                r.VesselSnapshot = c.VesselSnapshot;
+                r.GhostVisualSnapshot = c.GhostVisualSnapshot;
+            }
+            PredictedEndingTakeover.DropPredictedEndingForTakeover(live.Recordings["ship"], switchUT, "remnant cell");
+            AddBoundaryRemnant(live.Recordings["ship"], switchUT);
+            var created = SwitchSegmentBuilder.CreateSwitchContinuationSegment(live, "ship", ship.VesselPersistentId,
+                ship.VesselName, switchUT, SwitchSegmentEntryReason.MapSwitchTo, Guid.NewGuid(), Guid.NewGuid(),
+                "ship-on", SwBp, ut => new TrajectoryPoint { ut = ut, altitude = 80000, bodyName = "Kerbin" },
+                ship.VesselPersistentId);
+            Assert.True(created.Created, created.FailureReason);
+            Recording seg = live.Recordings["ship-on"];
+            FlyOn(seg, Build("x", switchUT, Lko(500)));
+            seg.RecordedVesselGuid = ship.RecordedVesselGuid;
+            seg.VesselSnapshot = ship.VesselSnapshot;
+            seg.GhostVisualSnapshot = ship.GhostVisualSnapshot;
+            Orbiting(seg, 680000, 0.006);
+            seg.MergeState = MergeState.Immutable;
+
+            Assert.True(TreeCommitService.CommitTree(live));
+
+            RecordingTree t = Stored("trp");
+            Assert.Equal(new[] { "ship", "ship-on" }, t.Recordings.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
+            Assert.Same(ship, t.Recordings["ship"]);
+            Assert.Equal(SwBp, ship.ChildBranchPointId);
+            Assert.Contains(logLines, l => l.Contains("split rules v4 append for 'ship'") && l.Contains("is a remnant"));
+            Assert.DoesNotContain(ship.OrbitSegments, s => s.isPredicted && s.endUT > commitEnd + 1e-6);
+            Assert.DoesNotContain(ship.TrackSections, sec => sec.checkpoints != null
+                && sec.checkpoints.Any(s => s.isPredicted && s.endUT > commitEnd + 1e-6));
+            Assert.Equal(commitEnd, ship.EndUT, 3);
+            Assert.True(ship.EndUT <= t.Recordings["ship-on"].StartUT);
+        }
+
         [Fact]
         public void DescribeLaterFlightRemnant_OnePointAndAZeroLengthOrbit_IsARemnant()
         {
