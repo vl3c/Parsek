@@ -50,16 +50,12 @@ The [user guide](docs/user-guide.md) explains every feature and window in detail
 
 Mods tested with Parsek. Many other mods work too; those that change careers, contracts, saves or time warp are the most likely to conflict.
 
-| Mod | Notes |
-|-----|-------|
-| [PersistentRotation](https://github.com/MarkusA380/PersistentRotation) | Replayed ships keep spinning through time warp, as your vessel did. |
-| [KSP Community Fixes](https://github.com/KSPModdingLibs/KSPCommunityFixes) | Fully compatible. |
-| [ReStock](https://github.com/PorktoberRevolution/ReStocked) / ReStock+ | Fully compatible, also with Waterfall packs; replayed ships keep ReStock's plumes. |
-| [Better Time Warp](https://github.com/linuxgurugamer/BetterTimeWarp) | Fully compatible, including its higher warp rates. |
-| [B9PartSwitch](https://github.com/KSPModStewards/B9PartSwitch) | Fully compatible. Replayed ships show the part variant you picked (tested with Utility Weight). |
-| [RealChute](https://github.com/ChrisViral/RealChute) | Compatible from 1.0.6. Replayed ships open each canopy as you did, with the size, colours and canopy shapes picked in the VAB. |
-| [Kopernicus](https://github.com/Kopernicus/Kopernicus) | Compatible with the stock solar system; planet packs are not tested. |
-| [Community Tech Tree](https://github.com/post-kerbin-mining-corporation/CommunityTechTree) | Fully compatible. |
+| Mods | Notes |
+|------|-------|
+| Parts mods: [ReStock](https://github.com/PorktoberRevolution/ReStocked) / ReStock+, [B9PartSwitch](https://github.com/KSPModStewards/B9PartSwitch), [RealChute](https://github.com/ChrisViral/RealChute) | Replayed ships look like yours: ReStock's models and plumes (also with Waterfall packs), the B9PartSwitch variant you picked (tested with Utility Weight), and, from 1.0.6, RealChute canopies opening as yours did, with the size, colours and canopy shapes picked in the VAB. |
+| Flight and time warp: [PersistentRotation](https://github.com/MarkusA380/PersistentRotation), [Better Time Warp](https://github.com/linuxgurugamer/BetterTimeWarp) | Replayed ships keep spinning through time warp, as your vessel did; Better Time Warp's higher warp rates work too. |
+| Fixes and tech tree: [KSP Community Fixes](https://github.com/KSPModdingLibs/KSPCommunityFixes), [Community Tech Tree](https://github.com/post-kerbin-mining-corporation/CommunityTechTree) | Fully compatible. |
+| Planets: [Kopernicus](https://github.com/Kopernicus/Kopernicus) | Compatible with the stock solar system; planet packs are not tested. |
 | Visual mods: [Waterfall](https://github.com/post-kerbin-mining-corporation/Waterfall) (also with config packs like [Stock Waterfall Effects](https://github.com/KnightofStJohn/StockWaterfallEffects)), [Firefly](https://github.com/M1rageDev/Firefly), [Scatterer](https://github.com/LGhassen/Scatterer), [EVE](https://github.com/LGhassen/EnvironmentalVisualEnhancements), [Parallax](https://github.com/Gameslinx/Parallax-Continued), [TUFX](https://github.com/KSPModStewards/TUFX), [Deferred](https://github.com/LGhassen/Deferred), [Distant Object Enhancement](https://github.com/net-lisias-ksp/DistantObject) | Used in daily play, no known problems. |
 
 ## Installation
