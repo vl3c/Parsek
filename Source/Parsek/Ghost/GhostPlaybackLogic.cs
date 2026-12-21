@@ -146,6 +146,13 @@ namespace Parsek
         private static Func<uint, bool> isGhostedOverride;
 
         /// <summary>
+        /// The launch guid ("N" form, null = unknown) of a vessel a ghost chain holds, by pid.
+        /// Set with <see cref="isGhostedOverride"/>; in production read from the snapshot the
+        /// ghoster took before the despawn (<see cref="VesselGhoster.GhostedLaunchGuidOrNull"/>).
+        /// </summary>
+        private static Func<uint, string> heldVesselLaunchGuidResolver;
+
+        /// <summary>
         /// Sets an injectable override for RealVesselExists, enabling unit testing
         /// without FlightGlobals. Pass null to restore default behavior.
         /// </summary>
@@ -175,7 +182,17 @@ namespace Parsek
         /// </summary>
         internal static void SetIsGhostedOverride(Func<uint, bool> checker)
         {
+            SetIsGhostedOverride(checker, null);
+        }
+
+        /// <summary>
+        /// Sets the chain-ghosted check together with the held vessels' launch guid resolver
+        /// (null = every held vessel's guid unknown).
+        /// </summary>
+        internal static void SetIsGhostedOverride(Func<uint, bool> checker, Func<uint, string> launchGuidResolver)
+        {
             isGhostedOverride = checker;
+            heldVesselLaunchGuidResolver = launchGuidResolver;
         }
 
         /// <summary>
@@ -184,6 +201,7 @@ namespace Parsek
         internal static void ResetIsGhostedOverride()
         {
             isGhostedOverride = null;
+            heldVesselLaunchGuidResolver = null;
         }
 
         /// <summary>
@@ -408,6 +426,40 @@ namespace Parsek
             if (isGhostedOverride != null)
                 return isGhostedOverride(vesselPersistentId);
             return false;
+        }
+
+        /// <summary>
+        /// True when the vessel <paramref name="rec"/> flew (its own pid, or the pid it spawned)
+        /// is held out of the world by a ghost chain (<see cref="IsGhostedByChain"/>): Parsek
+        /// despawned it, so its launch guid being absent from the game is not stock's doing.
+        /// The stock-fate questions (a predicted touchdown or final orbit "stock deleted") must
+        /// not read Parsek's own despawn as stock's verdict (todo
+        /// TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT).
+        /// <para>The recording's own pid is craft-baked, so a held vessel on it counts only when it
+        /// is not conclusively another launch: its launch guid and the recording's
+        /// <see cref="Recording.RecordedVesselGuid"/> do not differ (link rows read, as the chain
+        /// feed's own selection does; an unknown guid on either side keeps the pid match). A
+        /// relaunch of the craft held by a chain must not make an earlier launch that stock deleted
+        /// read as held. The spawned pid is a KSP-unique Parsek spawn pid and stays pid-only.</para>
+        /// </summary>
+        internal static bool IsVesselOfRecordingHeldByGhostChain(Recording rec)
+        {
+            if (rec == null)
+                return false;
+            if (rec.VesselPersistentId != 0u && IsGhostedByChain(rec.VesselPersistentId))
+            {
+                string heldGuid = heldVesselLaunchGuidResolver != null
+                    ? heldVesselLaunchGuidResolver(rec.VesselPersistentId) : null;
+                if (!VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(heldGuid, rec.RecordedVesselGuid))
+                    return true;
+                ParsekLog.VerboseRateLimited("Spawner",
+                    "held-by-chain-other-launch|" + (rec.RecordingId ?? "?"),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Held-by-chain check: rec={0} pid={1} is held by a ghost chain as another launch " +
+                        "(heldGuid={2} recordedGuid={3}); the recording's own vessel is not held",
+                        rec.RecordingId ?? "?", rec.VesselPersistentId, heldGuid, rec.RecordedVesselGuid));
+            }
+            return rec.SpawnedVesselPersistentId != 0u && IsGhostedByChain(rec.SpawnedVesselPersistentId);
         }
 
         /// <summary>

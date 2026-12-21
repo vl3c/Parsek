@@ -50,6 +50,10 @@ Not released yet.
   landing's 3D ghost keeps moving after it arrives. (MAP-ICON-STALE-FLIGHT-MESH-POSE)
 - **RealChute chutes open on replays,** each canopy when you deployed, cut or repacked it, with
   the case size, textures and canopy models you picked in the VAB. (REALCHUTE-SUPPORT)
+- **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
+  resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
+- **A probe dropped from a fast ship no longer starts its ghost a few hundred metres away,** and far
+  coasts around the Sun or a planet replay along smooth curves. (STEAM-JOOL2-LOW-SUSPECTS)
 
 - **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
@@ -75,6 +79,8 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **Switching away from a probe of your mission no longer swaps it for a copy on another path,**
+  so its correction burns stay done. (TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT)
 - **A looped mission to another planet no longer jumps millions of km at each planet after its
   first loop:** every loop draws its own transfer. (REAIM-STALE-ORBIT-CACHE-SEAM-JUMP)
 - **Fewer hitches with the Missions window open:** a mission is worked out again only when
@@ -129,6 +135,10 @@ Not released yet.
   and no stand-in comes back for him. (BOARD-POINT-AT-STALE-SAMPLE)
 - **Science a landed ship transmits while standing still is always booked to its experiment,** also
   when debris the ship dropped is still in orbit. (SCIENCE-AFTER-TAIL-TRIM-LOST)
+- **Career events stay in the save's history after a flight leaves a probe coasting away,**
+  instead of being dropped at every later merge. (MILESTONE-WATERMARK-AT-PREDICTED-TAIL-END)
+- **An award earned in the flight you are flying is no longer lost** when another flight is merged
+  first, for example after a rewind. (WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE)
 
 ### Rewind
 

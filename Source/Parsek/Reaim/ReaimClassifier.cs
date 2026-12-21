@@ -89,6 +89,12 @@ namespace Parsek.Reaim
         // unit's ArrivalTurnSource. Not in the window digest: a rider moves no clock and no solve.
         public string[] LandingTurnRiderIds;
 
+        // The later pieces of the transfer member's vessel line at the target (W1 step D, todo
+        // REAIM-LATER-PIECE-TURN; OrbitArrivalTurn.IdentifyLaterPieces) and whether their use's switch
+        // is on for this unit; null when the plan never reached the turn decisions. Not in the window
+        // digest: with the switch off it moves no clock and no solve.
+        public LaterPieceSet LaterPieces;
+
         internal static ReaimMissionPlan Unsupported(string launchBody, string reason)
         {
             return new ReaimMissionPlan { Supported = false, LaunchBody = launchBody, Reason = reason };

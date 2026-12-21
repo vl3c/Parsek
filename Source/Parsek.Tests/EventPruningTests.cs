@@ -406,5 +406,59 @@ namespace Parsek.Tests
             Assert.Contains(GameStateStore.Events, e => e.key == "old-branch-tech");
             Assert.Contains(GameStateStore.Events, e => e.key == "above_threshold");
         }
+
+        // ---------- Milestone end heal (MILESTONE-WATERMARK-AT-PREDICTED-TAIL-END) ----------
+
+        [Theory]
+        // ended at a predicted tail: back to the owner's recorded end
+        [InlineData(683991193.2, 500.0, 200.0, 500.0)]
+        // the milestone's own latest event lies past the owner's end: never below it
+        [InlineData(683991193.2, 500.0, 700.0, 700.0)]
+        // within tolerance, or at / below the floor: unchanged
+        [InlineData(500.5, 500.0, 200.0, 500.5)]
+        [InlineData(400.0, 500.0, 200.0, 400.0)]
+        // unknown owner end: unchanged
+        [InlineData(683991193.2, double.NaN, 200.0, 683991193.2)]
+        // no events: the owner's end alone
+        [InlineData(9000.0, 500.0, double.NaN, 500.0)]
+        public void ResolveHealedMilestoneEndUT_Table(double endUT, double ownerEnd, double latestEvent, double expected)
+        {
+            Assert.Equal(expected, MilestoneStore.ResolveHealedMilestoneEndUT(endUT, ownerEnd, latestEvent));
+        }
+
+        [Fact]
+        public void HealMilestoneEndsPastRecordedEnd_LowersOnlyMilestonesPastTheirOwnersEnd()
+        {
+            MilestoneStore.AddMilestoneForTesting(MakeCommittedMilestone("bad", endUT: 683991193.2, recordingId: "tree-a"));
+            var badEvents = MilestoneStore.Milestones[0].Events;
+            badEvents[0] = new GameStateEvent { ut = 200, eventType = GameStateEventType.TechResearched, key = "e" };
+            MilestoneStore.AddMilestoneForTesting(MakeCommittedMilestone("good", endUT: 450, recordingId: "tree-b"));
+            MilestoneStore.AddMilestoneForTesting(MakeCommittedMilestone("flush", endUT: 470, recordingId: ""));
+            MilestoneStore.AddMilestoneForTesting(MakeCommittedMilestone("gone", endUT: 99999, recordingId: "tree-gone"));
+            MilestoneStore.Milestones[3].Events[0] = new GameStateEvent { ut = 10, eventType = GameStateEventType.TechResearched, key = "g" };
+            // The helper tags only the seed event; the owner is the milestone's own RecordingId.
+            foreach (var m in MilestoneStore.Milestones)
+                m.RecordingId = m.MilestoneId == "flush" ? "" : "tree-" + (m.MilestoneId == "bad" ? "a" : m.MilestoneId == "good" ? "b" : "gone");
+            var asked = new List<string>();
+            ParsekLog.VerboseOverrideForTesting = true;
+
+            int healed = MilestoneStore.HealMilestoneEndsPastRecordedEnd(id =>
+            {
+                asked.Add(id);
+                if (id == "tree-a") return 500;
+                if (id == "tree-b") return 300;
+                return double.NaN;
+            }, "test");
+
+            Assert.Equal(1, healed);
+            Assert.Equal(500.0, MilestoneStore.Milestones[0].EndUT);
+            // Ends at its own latest event: not asked, never moved.
+            Assert.Equal(450.0, MilestoneStore.Milestones[1].EndUT);
+            Assert.Equal(470.0, MilestoneStore.Milestones[2].EndUT);
+            Assert.Equal(99999.0, MilestoneStore.Milestones[3].EndUT);
+            Assert.Equal(new[] { "tree-a", "tree-gone" }, asked.ToArray());
+            Assert.Contains(logLines, l => l.Contains("[MilestoneStore]")
+                && l.Contains("HealMilestoneEndsPastRecordedEnd (test): milestones=4 inspected=2 healed=1 unknownOwner=1"));
+        }
     }
 }
