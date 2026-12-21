@@ -1203,6 +1203,41 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "recordingIds": ["05ceee33806d4079a1d9d125a1359115"],
             "schemaGeneration": 4,
         },
+        # --- THE DIRECT DUNA LANDING (W1 STEP E2) -----------------------
+        # PROVENANCE: duna-direct-landing-recorded <- B17L-duna-direct-landing,
+        # run 2026-12-21_2208, PASS attempt 1 (wall 2601 s, branch
+        # claude/b17l-duna-landing-1797864508 head fd9d5bdec0, automation DLL
+        # sha256 prefix b185502860d98d4d), --keep-parsek --expect-situation
+        # LANDED, from the run's own `_save` snapshot. B17's DD1 direct
+        # Kerbin->Duna flight, captured into a ~864 km Duna park held 5700 s
+        # under physics warp, deorbited, coasted down to the air on RAILS
+        # (descentAirRailsFloorMeters), then landed by MechJeb on Duna (lat
+        # 0.814, lon -127.158, 14 parts intact) and committed. Split rule v4 cut
+        # the vessel line into ascent / circularization / orbit (Kerbin to the
+        # Duna park, the park included) / deorbit / reentry / surface, plus the
+        # booster debris (Destroyed). The rails coast leaves the deorbit row two
+        # frameless OrbitalCheckpoint sections on a Duna conic (9166065.9-
+        # 9169062.2 and 9169064.8-9169311.9), the later piece the landing's
+        # re-aim turn needs. The save also carries the tree a SECOND
+        # time as `isActive = True` (the live landed probe kept recording after
+        # the commit and FlushAndQuit wrote it, as in duna-ike-recorded);
+        # saveparse dedupes it, so `trees` stays 1.
+        "duna-direct-landing-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 7,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Landed": 1, "Destroyed": 1},
+            "branchPoints": {"JointBreak": 1},
+            "minAuthoritativeSidecars": 23,
+            "recordingIds": ["0c8368939292431e8dbf43db1e011f29",
+                             "2c56b1bc481e49f497172b234ca69bc6",
+                             "3d48ea63d91b4ef484fdb9936a438474",
+                             "492edadb9e1349518390427d6a8aff3b",
+                             "969581eb797845a59f7daca9f32900c4",
+                             "b0fe960c660a485e81984b3f6b243b43",
+                             "e2dc8fe2a5954d3c80293443e14f137e"],
+            "schemaGeneration": 4,
+        },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: DUNA + IKE IN ONE TREE --
         # PROVENANCE: duna-ike-recorded <- B36-duna-ike-continuation, run
         # 2026-12-01_1917, PASS attempt 1 (wall 326 s, main 1dddb9ef2, automation
@@ -3263,6 +3298,38 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "b6c01573d8874b4eb8e123a6693a9542",
                              "c8c907a66120419a9afaa55ab5f507ca",
                              "df77e350f78143209bd507497cd4dce2"],
+            "schemaGeneration": 4,
+        },
+        # PROVENANCE: moho2-landing-stock <- the operator's own "Moho 2 - PL"
+        # (12 recordings, tree c173a6905c994264a42b29064bc70996), a direct Moho
+        # landing (SOI entry to touchdown about 27 min, no parking at Moho),
+        # built by tools/build_stock_landing_copy.py over fresh-sandbox from the
+        # local fixture c1-moho2 (staged read-only, --no-quicksaves). Four
+        # ReStock+ parts mapped to stock: restock-fuel-tank-0625-5 ->
+        # miniFuelTank, restock-reactionwheel-radial-1 -> sasModule,
+        # restock-reactionwheel-1875-1 -> advSasModule, restock-antenna-stack-3
+        # -> HighGainAntenna; one --keep-string `same-recording` (the
+        # spawnSuppressedByRewindReason token). Six continuations reuse the
+        # head's _vessel.craft, so the sidecar floor is the committed count.
+        "moho2-landing-stock": {
+            "trees": 1, "committedTrees": 1, "recordings": 12,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 3, "Landed": 1, "Orbiting": 2},
+            "branchPoints": {"JointBreak": 5},
+            "minAuthoritativeSidecars": 30,
+            "recordingIds": ["073f1920edbb4ebfa0a9da931f7e73ee",
+                             "0b9533ac4b8940269e616f39209a1c92",
+                             "176a39f697354235b5cfb18869655793",
+                             "34f9e78b6b6c4d2793ee3ac738adff24",
+                             "4a79b540f84a48ac80daeb48cc125056",
+                             "75bf30bd245c4f7fbd348db08e33a646",
+                             "b3c89e30dfab4b1793e4cde20398b3c2",
+                             "b3f026e652114baf911bf62bd290cbf4",
+                             "b42390283a814e478caf5e34765d11f4",
+                             "bbdc6f08533a40fe864720396083cfcb",
+                             "f8fbe03c0d094328938e13908dbd3e2d",
+                             "fc85fc82ad6e47d49698e65bdbd7ee9d"],
             "schemaGeneration": 4,
         },
         # --- THE HELIOCENTRIC-PARKING DEPARTURE ---------------------------
