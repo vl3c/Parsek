@@ -78,6 +78,7 @@ namespace Parsek
                 SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                     LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                     LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                    VesselNameStore.ForgetLegsOfScopedDiscard,
                     out switchSegmentReason);
             if (switchSegmentDisposition
                 != RecordingStore.SwitchSegmentDiscardDisposition.NoActiveSession)

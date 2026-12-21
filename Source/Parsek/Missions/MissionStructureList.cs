@@ -390,6 +390,7 @@ namespace Parsek
                     $"engineRunRows={ctx.EngineRunRows} engineRunGrouped={ctx.EngineRunGroupedRows} " +
                     $"credits={ctx.ScienceCredits} " +
                     $"dataMoves={ctx.DataMoves} dataTwins={ctx.SkippedDataMoveTwins} dataAboard={ctx.DataAboardRows} " +
+                    $"dataOtherVesselRenamed={ctx.CounterpartNamesCurrent} " +
                     $"flagTwins={ctx.SkippedFlagDuplicates} " +
                     $"partEvents: seeds={ctx.SkippedSeeds} debris={ctx.SkippedDebris} " +
                     $"dockCoupling={ctx.SkippedDockCoupling} duplicates={ctx.SkippedDuplicates} " +
@@ -534,6 +535,8 @@ namespace Parsek
             internal int EngineRunRows;
             internal int EngineRunGroupedRows;
             internal int DataMoves;
+            // Moves whose stored counterpart vessel name a row shows as the vessel's current one.
+            internal int CounterpartNamesCurrent;
             internal int SkippedDataMoveTwins;
             internal int DataAboardRows;
             internal int SkippedFlagDuplicates;

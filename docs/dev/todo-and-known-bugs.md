@@ -101,11 +101,36 @@ When referencing prior item numbers from source comments or plans, consult the r
 - ~~(d)~~ Two degenerate chain pieces: dbf4fddb (1 point, 0 s) and 62bae8e0 (0 points).
   - Finding: 62bae8e0 is by design: the split rule v4 later-flight append piece of 50699338, a 12.2 s on-rails stretch carried as an orbit segment (0 points, one checkpoint section). dbf4fddb is a real remnant, split to its own entry CHAIN-PIECE-ONE-POINT-REMNANT below.
 
-## CHAIN-PIECE-ONE-POINT-REMNANT: a resumed committed row gets a one-point, zero-second chain piece [FILED 2026-12-21 from STEAM-JOOL2-LOW-SUSPECTS item (d); OPEN; recording, low]
+## ~~CHAIN-PIECE-ONE-POINT-REMNANT~~: a resumed committed row gets a one-point, zero-second chain piece [FILED 2026-12-21 from STEAM-JOOL2-LOW-SUSPECTS item (d); FIXED 2026-12-21 on branch `fix/names-timeline-remnant`; xUnit `SplitRuleV4JudgmentTests` (`LaterFlightRemnant_*`, `DescribeLaterFlightRemnant_*`); lane FLY-1-ts-fly-committed-clone PASS 2026-12-21 on stock-minimal-2 (regression check: the switch path, no commit); recording, low]
 
 - Seen: dbf4fddb is 1 point at UT 150422133.54, 0 s, a chain-middle piece of 8f75724c. The promotion on the resumed committed row 8f75724c wrote one boundary point, then the committed-spawned-clone switch segment c75c9af1 was created and the recorder flushed that one point into 8f75724c; at the 13:16:35 commit the later-flight append (split rule v4, design 5.4) made it a new chain piece.
 - Harm: none seen (no ghost draws a 0 s piece), but it is a row in the Recordings tab and a link in the chain.
-- Fix direction: the later-flight append in `TreeCommitService` (or the promotion flush) drops a past-end stretch with fewer than two points and no orbit segment instead of making it a chain piece.
+- Cause: KSP.log 255931 `Flushed recorder to tree recording '8f75724c...': 1 points, 1 orbit segments` at the committed-spawned-clone switch (the orbit segment zero-length, start = end = 150422133.54); `TreeCommitService.AppendLaterFlightsOfVersion4Rows` read any recorded data past the commit end as a later flight (`TryGetLatestRecordedDataUT` > commit end) and cut it off (KSP.log 261660, `[150422133.54403186,150422133.54403186]`).
+- Fix: when the live copy names a child branch point (the ship flies on in another recording), a past-end stretch with fewer than two distinct samples (flat points, section frames, body-fixed frames) and no non-predicted orbit time past the commit end is a remnant (`DescribeLaterFlightRemnant`): the committed row is kept whole and takes the child link through `KeepLiveChildLinks`, as an unflown row does. A copy with no child keeps its stretch whatever its length (it may carry the ship's new ending). Log: Info `... is a remnant (samplesPastEnd=N orbitTimePastEnd=0) ...`, summary `remnantsDropped=N`. A remnant piece already in a save stays (no load-time handling).
+
+---
+
+## ~~MISSION-LOG-SCIENCE-HOVER-OLD-NAME~~: the Mission Log's science hover named a renamed probe by its old name [FILED and FIXED 2026-12-21 from the owner's Steam play session of 2026-12-21 (mission "Jool 2 - Fly-By", save 46 of "Parsek C1"; analysis `analysis/renames.md` in `logs/2026-12-21_1522_steam-mission-46` on the owner's PC), finding 1; branch `fix/names-timeline-remnant`; xUnit `StructureListScienceDataTests`; no lane pins the text; names, Mission Log, low]
+
+- Seen: 46.sfs lines 75920 / 75932 / 75944, three SCIENCE_DATA moves `cause=WentWithPart side=Left` with `otherVessel = Jool 2 - Fly-By Probe` and `otherRec = 7d22d4ba...`, the probe renamed "Vall 1 - Fly-By Probe" (decision seq5). The hover read "Data went with <part>, now on Jool 2 - Fly-By Probe".
+- Cause: `MissionStructureList.ScienceData.cs` built the "now on" note, the "<part> on <vessel>" holder text and the row group key from the stored `CounterpartVesselName` and never read `CounterpartRecordingId` (owner rule D, design-vessel-and-mission-names.md 7.11).
+- Fix: `CounterpartVesselText` shows the counterpart recording's current name through the build's naming map (`ctx.VesselOf`) when the recording is in the mission's context, else the stored text; the stored value is never rewritten. The Mission Log cache already keys on `DisplayNames.Version`. Log: the summary line gains `dataOtherVesselRenamed=N`.
+
+---
+
+## ~~TIMELINE-SEPARATION-ROW-AT-SWITCH~~: the Timeline drew a "Separation" row each time the player switched to a ship [FILED and FIXED 2026-12-21 from the owner's Steam play session of 2026-12-21 (mission "Jool 2 - Fly-By", save 46 of "Parsek C1"; analysis `analysis/renames.md` in `logs/2026-12-21_1522_steam-mission-46` on the owner's PC), finding 3; branch `fix/names-timeline-remnant`; xUnit `TimelineSeparationRowKindTests`; lanes TL-1 / VN-15 / EVA-1 do not pin the row; Timeline, low]
+
+- Seen: 26 `+Separation` rows in the 15:19:31 Timeline build (KSP.log 1056140-1056215), e.g. `#570 'Jool 2 - Fly-By' UT=150421998.6`, whose parent branch point 7db14126 is a `VesselSwitchContinuation` (type 8): no part came off.
+- Cause: `TimelineBuilder.TryAddSeparationEntry` emitted for every non-EVA tree child, whatever its parent branch point's type.
+- Fix: `IsSeparationBranchPointType` (JointBreak, Undock, Breakup) gates the plain `Separation` row; an Unfinished Flight row is still drawn for every recording the Unfinished Flight classifier reports, whatever its parent branch point; the live build passes `BuildBranchPointTypeResolver(RecordingStore.CommittedTrees)`, and an unresolved type keeps the row. The other row kinds were checked for the same leak: the start row is already suppressed for every tree child, the spawn row already reads a same-pid continuation, crew-death and flag rows are per recording. Log: the collector summary gains `notSplitSeparation=N`.
+
+---
+
+## ~~VESSEL-NAME-STALE-COVERED-IDS~~: three name decisions named switch-segment legs that a discard had removed [FILED and FIXED 2026-12-21 from the owner's Steam play session of 2026-12-21 (mission "Jool 2 - Fly-By", save 46 of "Parsek C1"; analysis `analysis/renames.md` in `logs/2026-12-21_1522_steam-mission-46` on the owner's PC), finding 2; branch `fix/names-timeline-remnant`; xUnit `VesselNameDiscardedLegsTests`; no lane; names, log noise only, low]
+
+- Seen: decisions seq5 / seq6 / seq7 list covered and captured ids a425be8b, 7719936e, 457a7401, switch-segment legs discarded right after each rename (`TryDiscardActiveSwitchSegmentAttempt`, KSP.log 452483, 468756, 485452); every later load logged `Recorded name backfill ... missingLeg=3` (720428). No visible effect.
+- Cause: the scoped switch-segment discard removed the segment's recordings and left every decision's `CoveredLegIds` / `UncoveredLegIds` / `CapturedNames` (and the type row's) naming them.
+- Fix: the discard runs the name cleanup its callers pass in (`VesselNameStore.ForgetLegsOfScopedDiscard`, a delegate parameter like the two ledger preservations, so `SwitchSegmentAttempts` does not reference the name store and the architecture knot does not grow) after the prune: each discarded id that no tree or loose recording still holds leaves every coverage set, the version bumps once, and one Info line `Discarded legs forgotten (...)` names the count. The decisions themselves stay (a rename made during a discarded switch is not a reverted flight); no save shape change. A save already holding such ids keeps them (log noise only).
 
 ---
 

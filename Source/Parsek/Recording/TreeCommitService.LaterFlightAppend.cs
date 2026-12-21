@@ -118,7 +118,7 @@ namespace Parsek
 
             var ids = new List<string>(incoming.Recordings.Keys);
             ids.Sort(StringComparer.Ordinal);
-            int appended = 0, keptWhole = 0, refused = 0, mismatched = 0;
+            int appended = 0, keptWhole = 0, refused = 0, mismatched = 0, remnants = 0;
             foreach (string id in ids)
             {
                 if (string.IsNullOrEmpty(id) || !committed.Recordings.TryGetValue(id, out Recording oldTip)) continue;
@@ -130,6 +130,23 @@ namespace Parsek
                 bool laterData = !double.IsNaN(commitEnd)
                     && TryGetLatestRecordedDataUT(live, out double liveLatest)
                     && liveLatest > commitEnd + SplitRuleV4.LaterFlightToleranceSeconds;
+                // Only when the flight goes on in another recording (the live copy names a child
+                // branch point): a copy that ends in its own stretch keeps it, whatever its length,
+                // because that stretch may carry the ship's new ending.
+                string remnant = laterData && !string.IsNullOrEmpty(live.ChildBranchPointId)
+                    ? DescribeLaterFlightRemnant(live, commitEnd) : null;
+                if (remnant != null)
+                {
+                    // Not a flight: the boundary sample a recorder flushes when a switch segment
+                    // takes over at once (todo CHAIN-PIECE-ONE-POINT-REMNANT). A piece of it would
+                    // be a zero-length chain piece; the row is kept whole and takes the child link.
+                    laterData = false;
+                    remnants++;
+                    ParsekLog.Info("RecordingStore",
+                        $"CommitTree: split rules v4 append for '{id}' (tree={committed.Id}): the live copy's data past " +
+                        $"the commit end {commitEnd.ToString("R", CultureInfo.InvariantCulture)} is a remnant ({remnant}), " +
+                        "not a later flight - dropped it and kept the committed row whole");
+                }
                 if (!laterData)
                 {
                     if (!string.IsNullOrEmpty(live.ChildBranchPointId))
@@ -205,8 +222,58 @@ namespace Parsek
             if (appended > 0 || keptWhole > 0 || refused > 0)
                 ParsekLog.Info("RecordingStore",
                     $"CommitTree: split rules v4 append summary tree={committed.Id} appended={appended} " +
-                    $"keptWhole={keptWhole} refused={refused} headMismatch={mismatched}");
+                    $"keptWhole={keptWhole} refused={refused} headMismatch={mismatched} remnantsDropped={remnants}");
             return kept;
+        }
+
+        /// <summary>
+        /// Whether the live copy's data past <paramref name="commitEnd"/> is a remnant rather than
+        /// a later flight: fewer than two distinct sample instants (flat points, section frames and
+        /// body-fixed frames) and no non-predicted orbit stretch (an orbit segment or a section
+        /// checkpoint) that covers time past the commit end. Such a stretch has no length to play;
+        /// cut off as a chain piece it would be a one-point, zero-duration row. Returns a short
+        /// description of the remnant, or null when the stretch is a flight (or there is none).
+        /// Pure.
+        /// </summary>
+        internal static string DescribeLaterFlightRemnant(Recording live, double commitEnd)
+        {
+            if (live == null || double.IsNaN(commitEnd)) return null;
+            double after = commitEnd + SplitRuleV4.LaterFlightToleranceSeconds;
+            var instants = new HashSet<double>();
+            if (live.Points != null)
+                for (int i = 0; i < live.Points.Count; i++)
+                    if (live.Points[i].ut > after) instants.Add(live.Points[i].ut);
+            if (live.TrackSections != null)
+                for (int s = 0; s < live.TrackSections.Count; s++)
+                {
+                    TrackSection section = live.TrackSections[s];
+                    if (section.frames != null)
+                        for (int i = 0; i < section.frames.Count; i++)
+                            if (section.frames[i].ut > after) instants.Add(section.frames[i].ut);
+                    if (section.bodyFixedFrames != null)
+                        for (int i = 0; i < section.bodyFixedFrames.Count; i++)
+                            if (section.bodyFixedFrames[i].ut > after) instants.Add(section.bodyFixedFrames[i].ut);
+                    if (CoversTimePast(section.checkpoints, commitEnd))
+                        return null;
+                }
+            if (instants.Count >= 2 || CoversTimePast(live.OrbitSegments, commitEnd))
+                return null;
+            return "samplesPastEnd=" + instants.Count.ToString(CultureInfo.InvariantCulture) + " orbitTimePastEnd=0";
+        }
+
+        private static bool CoversTimePast(List<OrbitSegment> segments, double commitEnd)
+        {
+            if (segments == null) return false;
+            double tol = SplitRuleV4.LaterFlightToleranceSeconds;
+            for (int i = 0; i < segments.Count; i++)
+            {
+                OrbitSegment seg = segments[i];
+                if (seg.isPredicted || double.IsNaN(seg.startUT) || double.IsNaN(seg.endUT)) continue;
+                double from = Math.Max(seg.startUT, commitEnd);
+                if (seg.endUT > commitEnd + tol && seg.endUT - from > tol)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>
