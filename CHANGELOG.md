@@ -113,6 +113,8 @@ Not released yet.
   nor do stages they drop; a moon pass or Sun park keeps the old look. (REAIM-LANDING-ARRIVAL-TURN)
 - **A looped landing that coasts or parks at another planet before it comes down no longer jumps**
   where the descent starts: it lands on its recorded spot. (REAIM-LATER-PIECE-TURN)
+- **Watching a looped landing on another planet from far away now follows the ship down,** instead
+  of staying behind where it parked. (FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS)
 - **The Mission Log's science hover names a renamed ship by its new name** where data went with
   a part or moved to another ship. (MISSION-LOG-SCIENCE-HOVER-OLD-NAME)
 - **The Timeline no longer shows a Separation row each time you switch to a ship;** a staging

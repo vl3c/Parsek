@@ -22,6 +22,13 @@
 # one-frame map blinks MAP-LINE-BLINK-POLYLINE-HANDOFF-ONE-FRAME), the Tracking Station,
 # and window 1 beyond its log lines.
 #
+# THE SLOW STRETCH over the capture (28825600 to 28825800): between two recorded stretches the
+# capture coasts on rails for 115 s (loop 9160176 to 9160291). At 1000x that is 6 frames, and
+# the map line's correct change from the recorded line to the orbit and back read as a
+# `line-blink` (run 2026-12-21_2304, todo MAP-LINE-BLINK-POLYLINE-HANDOFF-ONE-FRAME; nothing
+# went dark). At 50x the same phase is over a hundred frames, so the check judges the hand-offs
+# themselves.
+#
 # FLIGHT ENTRY as V3L: the editor's Jumping Flea on the pad, unrecorded.
 #
 # THE UT ARITHMETIC (headless: the real MissionLoopUnitBuilder over stock bodies, the clock
@@ -68,7 +75,12 @@ steps = [
   { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "true" }, expect = "OK" },
   # The heliocentric coast and the seam census.
   { cmd = "WarpToUT", args = { ut = "28770000", maxRate = "100000" }, expect = "OK", budget = 300 },
-  # SOI entry, the held turn, the capture and the parked lap.
+  # SOI entry, the held turn and the capture burn's start.
+  { cmd = "WarpToUT", args = { ut = "28825600", maxRate = "10000" },  expect = "OK", budget = 240 },
+  # The capture's 115 s conic between two recorded stretches, slow enough to be a phase of
+  # its own on the map (header, MAP-LINE-BLINK-POLYLINE-HANDOFF-ONE-FRAME).
+  { cmd = "WarpToUT", args = { ut = "28825800", maxRate = "50" },     expect = "OK", budget = 60 },
+  # The parked lap.
   { cmd = "WarpToUT", args = { ut = "28831460", maxRate = "10000" },  expect = "OK", budget = 240 },
   { cmd = "RecordingState",                                            expect = "OK" },
   { cmd = "ExitMapView",                                               expect = "OK", budget = 60 },
@@ -94,14 +106,15 @@ D14 = ["duna", "kerbin", "scene-flight", "scene-map", "scene-ksc", "scene-editor
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 7, max = 7 }
+# 7 in the fixture; the load commits the in-flight copy's one-point surface row as an eighth.
+count = { min = 8, max = 8 }
 
 [expectations.logContracts]
 required = [
   "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
   "missionconfig applied:",
   "startloopplayback initiated:",
-  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' later pieces use=landing line=3 accepted=3 turned=1 .*switch=on",
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' later pieces use=landing line=4 accepted=4 turned=1 .*switch=on",
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' landing turn ELIGIBLE \\(Kerbin->Duna\\)",
   "\\[ReaimPlayback\\] member=0c8368939292431e8dbf43db1e011f29 window=0 landing turn engaged: psi=55\\.522deg .* gap=0\\.0m twoBodyGap=0\\.000m ",
   "\\[ReaimPlayback\\] member=0c8368939292431e8dbf43db1e011f29 window=1 landing turn engaged: psi=113\\.098deg .* gap=0\\.0m twoBodyGap=0\\.000m ",
@@ -111,6 +124,11 @@ required = [
   "re-aim later piece=[0-9]+ id=3d48ea63d91b4ef484fdb9936a438474 window=0 turned with the arrival",
   "\\[MapRenderTrace\\] seam-endpoint summary evaluated=1 outsideSoi=0",
   # The watch beside the ghost at Duna.
+  # Entered while the orbit row plays between its conics (FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS),
+  # then handed on to the deorbit row and the reentry row.
+  "\\[FarWatch\\] direct far start entered watch mode rec=#[0-9]+ ok=True",
+  "\\[CameraFollow\\] unit watch retarget owner=[0-9]+ member #[0-9]+->#[0-9]+ at loopUT=91660[0-9]{2}\\.",
+  "\\[CameraFollow\\] unit watch retarget owner=[0-9]+ member #[0-9]+->#[0-9]+ at loopUT=91693[0-9]{2}\\.",
   "\\[FarWatch\\] follow body=Duna recordingBody=Duna match=True rec=#[0-9]+",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
 ]
