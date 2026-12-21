@@ -304,7 +304,7 @@ namespace Parsek
             switch (ClassifyWatchCycleBridgeDisposition(
                         hasBridgeAnchor: true,
                         cameraBoundToBridge: cameraOnBridge,
-                        replacementTargetUsable: state != null && state.cameraPivot != null))
+                        replacementTargetUsable: CanCameraRideGhost(state)))
             {
                 case WatchCycleBridgeDisposition.Release:
                     ParsekLog.Verbose("CameraFollow",
@@ -322,6 +322,7 @@ namespace Parsek
                     // a future caller could break that, and holding a LIVE anchor is the right
                     // degradation either way; read "retried next frame" as the consequence of
                     // not clearing the anchor, not as an expected cycle.
+                    float bridgeDistance = flightCamera.Distance;
                     if (!TryRetargetWatchCameraPreservingState(state))
                     {
                         ParsekLog.WarnRateLimited("CameraFollow",
@@ -333,10 +334,13 @@ namespace Parsek
                             minIntervalSeconds: 5.0);
                         return;
                     }
+                    // Stock clamps the zoom to 75..400 m on a Transform target; the rebind keeps it.
+                    flightCamera.SetDistance(bridgeDistance);
                     ParsekLog.Info("CameraFollow",
                         $"Watch cycle bridge rebound to the rebuilt ghost: rec=#{watchedRecordingIndex} " +
                         $"id={watchedRecordingId ?? "null"} cycle={watchedOverlapCycleIndex} " +
-                        $"target='{flightCamera.Target?.name ?? "null"}'");
+                        $"target='{flightCamera.Target?.name ?? "null"}' " +
+                        $"cameraOn={flightCamera.gameObject.activeInHierarchy}");
                     DestroyWatchCycleBridgeAnchor();
                     return;
 
@@ -345,7 +349,7 @@ namespace Parsek
                         "watch-cycle-bridge-hold:" + watchedRecordingIndex.ToString(CultureInfo.InvariantCulture),
                         $"Watch cycle bridge held: rec=#{watchedRecordingIndex} " +
                         $"id={watchedRecordingId ?? "null"} cycle={watchedOverlapCycleIndex} " +
-                        "- no usable replacement camera pivot yet",
+                        "- no shown replacement ghost yet",
                         2.0);
                     return;
             }
@@ -1742,7 +1746,7 @@ namespace Parsek
                 ? CompensateTransferredWatchAngles(cameraState, watchTarget.rotation)
                 : (cameraState.Pitch, cameraState.Heading);
             if (watchTarget != null)
-                flightCamera.SetTargetTransform(watchTarget);
+                AimCameraAtGhostTarget(flightCamera, watchTarget, logContext ?? "switch");
 
             flightCamera.SetDistance(cameraState.Distance);
             // pitch / heading are in degrees (Parsek's internal convention); convert
@@ -1792,7 +1796,7 @@ namespace Parsek
                 return false;
 
             bool hasCapturedState = TryCaptureActiveWatchCameraState(out var cameraState);
-            flightCamera.SetTargetTransform(newTarget);
+            AimCameraAtGhostTarget(flightCamera, newTarget, "retarget");
             if (TryResolveRetargetedWatchAngles(
                     hasCapturedState,
                     cameraState,
@@ -2084,7 +2088,7 @@ namespace Parsek
                 // source camera basis (for example if FlightCamera was unavailable).
                 var watchTarget = GetWatchTarget(gs.cameraPivot) ?? gs.ghost?.transform;
                 if (watchTarget != null)
-                    FlightCamera.fetch.SetTargetTransform(watchTarget);
+                    AimCameraAtGhostTarget(FlightCamera.fetch, watchTarget, "entry-fallback");
                 FlightCamera.fetch.SetDistance(WatchMode.EntryDistance);  // override [75,400] entry clamp
                 ParsekLog.Warn("CameraFollow",
                     $"Watch camera transfer fallback: rec=#{index} id={rec.RecordingId ?? "null"} " +
@@ -3090,7 +3094,7 @@ namespace Parsek
                 FlightCamera.fetch.camPitch * Mathf.Rad2Deg,
                 FlightCamera.fetch.camHdg * Mathf.Rad2Deg);
 
-            FlightCamera.fetch.SetTargetTransform(newTarget);
+            AimCameraAtGhostTarget(FlightCamera.fetch, newTarget, "mode");
             FlightCamera.fetch.camPitch = newPitchDeg * Mathf.Deg2Rad;
             FlightCamera.fetch.camHdg = newHdgDeg * Mathf.Deg2Rad;
         }
@@ -3975,6 +3979,7 @@ namespace Parsek
             // the rebind HERE is what makes the bridge self-clearing on the paths that never
             // enter the cycle fallback (see ResolveWatchCycleBridgeAnchor).
             ResolveWatchCycleBridgeAnchor(flightCamera, state);
+            KeepCameraOnWhileGhostHidden(flightCamera, state);
 
             // Keep sharpness zeroed -- KSP resets it on various events
             flightCamera.pivotTranslateSharpness = 0f;
@@ -4889,7 +4894,10 @@ namespace Parsek
 
             Transform expectedTarget = GetWatchTarget(state.cameraPivot) ?? state.ghost?.transform;
             Transform actualTarget = FlightCamera.fetch.Target;
-            if (expectedTarget == null || actualTarget == expectedTarget)
+            // On the bridge of a hidden ghost the camera is where it should be.
+            bool onBridge = IsUnityObjectAvailable(watchCycleBridgeAnchor)
+                && actualTarget == watchCycleBridgeAnchor.transform;
+            if (expectedTarget == null || actualTarget == expectedTarget || onBridge)
             {
                 lastLoggedWatchTargetMismatch = null;
                 return;
