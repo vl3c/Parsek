@@ -40,7 +40,7 @@ id = "FW-25-far-watch-snap-back-unsafe-ship"
 #   1 reuse: W1's host and tree, derived by a builder; no flight of its own.
 #   2 no idle waits: explicit-UT WarpToUT legs, 1x only from 10 s before the takeover to just past the
 #     cutoff.
-#   3 minimal dwells: the last leg ends 8 s past the measured exit cutoff (UT 21706.9).
+#   3 minimal dwells: the last leg ends 16 s past the measured exit cutoff (UT 21706.9; the host cell wants 15 s).
 #   4/5 not applicable.
 #   6 fail fast: retry "none".
 #   7 tight windows: the recordings count is FW-4's window.
@@ -74,7 +74,7 @@ steps = [
   # 1x across the 190 km takeover and the 205 km exit cutoff (measured 21670.4 and 21706.9).
   # Warped to 10 s before the takeover.
   { cmd = "WarpToUT", args = { ut = "21660", maxRate = "10" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "21715", maxRate = "1" },                 expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "21723", maxRate = "1" },                 expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
