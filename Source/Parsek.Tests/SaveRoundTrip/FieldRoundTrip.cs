@@ -137,13 +137,17 @@ namespace Parsek.Tests.SaveRoundTrip
 
         // ---------------------------------------------------------------- reflection helpers
 
+        // Fields in metadata-token order (the compiler's member order), per type: the seeded values depend on
+        // the order, and Type.GetFields promises none. Mono returns declaration order; the .NET
+        // Framework host returns another order once other tests have reflected over the type,
+        // which moved GameActionCodecGoldenTests' pinned values in a full Windows run.
         internal static IEnumerable<FieldInfo> GetFields(Type t)
         {
             var all = new List<FieldInfo>();
             for (Type cur = t; cur != null && cur != typeof(object) && cur != typeof(ValueType); cur = cur.BaseType)
             {
                 foreach (FieldInfo f in cur.GetFields(BindingFlags.Instance | BindingFlags.Public
-                    | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                    | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(x => x.MetadataToken))
                 {
                     if (typeof(Delegate).IsAssignableFrom(f.FieldType))
                         continue; // event / callback slots are wiring, never data
@@ -542,7 +546,7 @@ namespace Parsek.Tests.SaveRoundTrip
         internal static IEnumerable<FieldInfo> GetStaticFields(Type t)
         {
             foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public
-                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(x => x.MetadataToken))
             {
                 if (f.IsLiteral) continue;
                 if (typeof(Delegate).IsAssignableFrom(f.FieldType)) continue;

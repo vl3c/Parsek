@@ -331,7 +331,7 @@ namespace Parsek.Tests
         [Fact]
         public void OnBackgroundPhysicsFrame_ChecksTheBodyBeforeTheRelativeRewriteAndTheAppend()
         {
-            string body = MethodBody("Recording/BackgroundRecorder.cs", "public void OnBackgroundPhysicsFrame(Vessel bgVessel)");
+            string body = MethodBody("Recording/BackgroundRecorder.cs", "public void OnBackgroundPhysicsFrame(Vessel bgVessel, bool isActiveVessel = false)");
             int packed = body.IndexOf("if (bgVessel.packed)", StringComparison.Ordinal);
             int gate = body.IndexOf("!state.physicsSoiSamplePending", StringComparison.Ordinal);
             int split = body.IndexOf("SplitBackgroundSectionIfPhysicsBodyChanged(state, treeRec, bgVessel, point)", StringComparison.Ordinal);
@@ -350,7 +350,9 @@ namespace Parsek.Tests
         {
             string body = MethodBody("Recording/BackgroundRecorder.cs",
                 "public void OnBackgroundVesselSOIChanged(Vessel v, CelestialBody fromBody)");
-            int onRails = body.IndexOf("onRailsStates.TryGetValue(pid, out state)", StringComparison.Ordinal);
+            // The on-rails-wins order itself is the pure route
+            // (BackgroundRailsEventRouteTests); this pins that the handler reads it first.
+            int onRails = body.IndexOf("route == BackgroundRailsEventRoute.OnRails", StringComparison.Ordinal);
             int loaded = body.IndexOf("loadedStates.TryGetValue(pid, out loadedState)", StringComparison.Ordinal);
             int arm = body.IndexOf("ArmBackgroundPhysicsSoiSample(loadedState", StringComparison.Ordinal);
             Assert.True(onRails >= 0 && loaded > onRails && arm > loaded,

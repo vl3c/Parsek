@@ -197,6 +197,19 @@ namespace Parsek
             {
                 CopyQuicksaveToSaveRoot(rp, selected, sessionId, out tempPath, out tempLoadName);
             }
+            catch (RewindFileDamagedException damaged)
+            {
+                // Only a compressed point raises this, before the temp is written: a file damaged
+                // after this session's cached gate check passed. One message per click (ruling R9);
+                // the record and the file are kept.
+                ParsekLog.Error(InvokeTag,
+                    $"Rewind point damaged: rp={rp.RewindPointId} reason={damaged.Reason}. Re-Fly not started; " +
+                    "the file is kept");
+                TryDeleteTemp(tempPath);
+                ParsekLog.ScreenMessage(ReFlyPointDamagedMessage, 5f);
+                HandleQuicksaveMissing(rp);
+                return;
+            }
             catch (Exception ex)
             {
                 ParsekLog.Error(InvokeTag,
@@ -237,10 +250,15 @@ namespace Parsek
                     $"saveFolder='{HighLogic.SaveFolder}'");
                 // Parsek's time travel keeps the current difficulty settings (owner ruling Q1).
                 ConfigNode liveParameters = DifficultySettingsCarry.CaptureLive("Re-Fly");
+                // The pre-rewind world's ground-science clusters and crew, for the restored
+                // world this load lands in (todo REWIND-RESTORED-WORLD-PHASE-3).
+                PreRewindWorldCapture.CaptureLive("Re-Fly", RewindLauncher.ReadPreRewindSpawnLineage,
+                    GhostMapPresence.IsGhostOrDroneVessel, RewindLauncher.ReadPreRewindParsekSpawnPids());
                 Game game = GamePersistence.LoadGame(
                     tempLoadName, HighLogic.SaveFolder, true, false);
                 if (game == null)
                 {
+                    PreRewindWorldCapture.Drop("Re-Fly load failed");
                     ParsekLog.Error(InvokeTag,
                         $"Invocation failed: load error (GamePersistence.LoadGame returned null) " +
                         $"rp={rp.RewindPointId}");
@@ -285,6 +303,8 @@ namespace Parsek
             }
             catch (Exception ex)
             {
+                // No restored-world load follows: never leave its capture for a later one.
+                PreRewindWorldCapture.Drop("Re-Fly load threw");
                 ParsekLog.Error(InvokeTag,
                     $"Invocation failed: load error: {ex.Message} rp={rp.RewindPointId}");
                 TryDeleteTemp(tempPath);
@@ -367,11 +387,22 @@ namespace Parsek
             }
         }
 
-        private static void HandleQuicksaveMissing(RewindPoint rp)
+        /// <summary>
+        /// The on-screen message of a Re-Fly click whose compressed point quicksave is damaged
+        /// (design-recorder-format-step.md 8.6.7, ruling R9).
+        /// </summary>
+        internal const string ReFlyPointDamagedMessage = "Cannot Re-Fly: the saved game for this separation is damaged";
+
+        /// <summary>
+        /// Clears the record of a point whose quicksave is gone (and marks it corrupted). A
+        /// point whose stored file exists under either name (<c>&lt;rpId&gt;.sfs.gz</c> or
+        /// <c>&lt;rpId&gt;.sfs</c>) keeps its record.
+        /// </summary>
+        internal static void HandleQuicksaveMissing(RewindPoint rp)
         {
             if (rp == null) return;
             string abs = ResolveAbsoluteQuicksavePath(rp);
-            if (!string.IsNullOrEmpty(abs) && !File.Exists(abs))
+            if (!string.IsNullOrEmpty(abs) && ResolveStoredQuicksavePath(rp) == null)
             {
                 string previousFilename = rp.QuicksaveFilename;
                 rp.QuicksaveFilename = null;

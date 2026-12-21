@@ -61,9 +61,14 @@ namespace Parsek.Tests
         /// <summary>A copy of a golden save folder, so nothing a load does can touch the committed files.</summary>
         private string Stage(string relative)
         {
-            string source = Path.Combine(FormatGolden.VersionDir(1), relative);
+            return StageFrom(1, relative, NewTempDir("stage"));
+        }
+
+        /// <summary>Copies golden folder v<paramref name="version"/> (or its <paramref name="relative"/> subfolder) into <paramref name="dest"/>.</summary>
+        internal static string StageFrom(int version, string relative, string dest)
+        {
+            string source = Path.Combine(FormatGolden.VersionDir(version), relative);
             Assert.True(File.Exists(Path.Combine(source, "persistent.sfs")), "golden save missing at " + source);
-            string dest = NewTempDir("stage");
             foreach (string path in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
             {
                 string rel = path.Substring(source.Length).TrimStart(Path.DirectorySeparatorChar);
@@ -77,7 +82,7 @@ namespace Parsek.Tests
             return dest;
         }
 
-        private static ConfigNode ScenarioOf(string saveDir)
+        internal static ConfigNode ScenarioOf(string saveDir)
         {
             ConfigNode scenario = FormatGolden.LoadParsekScenario(Path.Combine(saveDir, "persistent.sfs"));
             Assert.NotNull(scenario);
@@ -91,10 +96,12 @@ namespace Parsek.Tests
         /// sidecars from <paramref name="saveDir"/>), missions, milestone replay state, routes.
         /// Returns the scenario instance holding the Re-Fly state.
         /// </summary>
-        private static ParsekScenario LoadSave(string saveDir, ConfigNode node, double saveUT)
+        internal static ParsekScenario LoadSave(string saveDir, ConfigNode node, double saveUT)
         {
             RecordingPaths.SaveRootOverrideForTesting = saveDir;
-            SaveFormat.ClassifyLoadedScenarioNode(node, hasParsekData: true);
+            // OnLoad's prologue: an older save-wide stamp loads through the upgraded copy.
+            SaveFormatClass saveFormatClass = SaveFormat.ClassifyLoadedScenarioNode(node, hasParsekData: true);
+            node = SaveFormat.UpgradeScenarioNodeForLoad(node, saveFormatClass);
 
             FieldInfo initialLoadDone = typeof(ParsekScenario).GetField(
                 "initialLoadDone", BindingFlags.Static | BindingFlags.NonPublic);
@@ -135,6 +142,7 @@ namespace Parsek.Tests
 
             VesselNameStore.Load(node);
             ParsekScenario.LoadRecordingTrees(node, RecordingStore.CommittedRecordings);
+            ParsekScenario.HandFolderMembershipToLoadedRecordings();
             MissionStore.Load(node);
             MissionStore.EnsureDefaultsForTrees(RecordingStore.CommittedTrees);
             MilestoneStore.RestoreMutableState(node);
@@ -265,10 +273,12 @@ namespace Parsek.Tests
             Assert.NotNull(scenario.ActiveMergeJournal);
             Assert.Equal(G.LanderTreeId, scenario.ActiveMergeJournal.TreeId);
 
+            // The frozen 1.0 save carries a clone of the lander's mission; the clone feature is
+            // gone and the load drops it (owner ruling 2026-11-22), keeping each tree's first.
             var names = MissionStore.Missions.Select(m => m.Name).ToList();
-            Assert.Equal(3, names.Count);
+            Assert.Equal(2, names.Count);
             Assert.Contains(G.LanderMissionName, names);
-            Assert.Contains(G.LanderMissionName + " (no debris)", names);
+            Assert.DoesNotContain(G.LanderMissionName + " (no debris)", names);
             Assert.Contains(G.RoverTreeName, names);
             Mission roverMission = MissionStore.Missions.Single(m => m.TreeId == G.RoverTreeId);
             Assert.True(roverMission.LoopPlayback);
@@ -282,13 +292,16 @@ namespace Parsek.Tests
 
             Assert.Equal(new[] { G.RouteName0, G.RouteName1 }, RouteStore.CommittedRoutes.Select(r => r.Name));
             Assert.Equal(G.DormantRouteName, Assert.Single(RouteStore.DormantRoutes).Name);
-            Assert.Equal(Enum.GetValues(typeof(RouteEventType)).Length, RouteEventLog.Events.Count);
+            // The frozen golden holds one event per route event type that existed when it was
+            // written (eight); a type added since is not in it.
+            Assert.Equal(8, RouteEventLog.Events.Count);
             Assert.Equal(450.25, RouteStore.StateFloorUT);
 
             Assert.Equal(G.StandIn, LedgerOrchestrator.Kerbals.Slots[G.Pilot].Chain.Single());
             Assert.Equal(G.StandIn, CrewReservationManager.CrewReplacements[G.Pilot]);
-            Assert.True(GroupHierarchyStore.TryGetGroupParent(G.RoverTreeName, out string parent));
-            Assert.Equal(G.LanderTreeName, parent);
+            // The golden nests the rover mission under the lander mission by hand; a cold load
+            // folds manual nestings back (owner ruling 2026-12-09), so it comes back to the top.
+            Assert.False(GroupHierarchyStore.TryGetGroupParent(G.RoverTreeName, out _));
             Assert.True(GroupHierarchyStore.IsGroupHidden(G.LanderTreeName + " / Debris"));
 
             Assert.NotEmpty(RewindVesselHold.Holds);
@@ -416,7 +429,7 @@ namespace Parsek.Tests
         // ---------------------------------------------------------------- generated golden: save + reload
 
         /// <summary>The loaded content, independent of epochs, stamps and ids a save regenerates.</summary>
-        private static string ContentSignature(ParsekScenario scenario)
+        internal static string ContentSignature(ParsekScenario scenario)
         {
             var sb = new StringBuilder();
             foreach (Recording r in RecordingStore.CommittedRecordings.OrderBy(x => x.RecordingId, StringComparer.Ordinal))

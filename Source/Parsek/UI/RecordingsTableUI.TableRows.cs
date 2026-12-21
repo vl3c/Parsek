@@ -30,14 +30,20 @@ namespace Parsek
 
         // Wraps a single body button in BeginHorizontal(Width=cellWidth) with a fixed
         // leading Space so the button is shifted right (not centered). The button uses
-        // bodyCellButtonFlush (margin=0) and Width=cellWidth-BodyCellButtonLeftInset so
+        // RowButtonFlush (margin=0) and Width=cellWidth-BodyCellButtonLeftInset so
         // the inner layout exactly fills the cell. Net effect: button visible rect runs
         // from [cell + BodyCellButtonLeftInset, cell + cellWidth]; text stays centered
         // inside the button.
         private bool DrawBodyCenteredButton(GUIContent content, float cellWidth)
         {
-            return DrawBodyCenteredButton(content, cellWidth, bodyCellButtonFlush);
+            return DrawBodyCenteredButton(content, cellWidth, RowButtonFlush);
         }
+
+        // The body rows' buttons: the skin's size with the body cell's vertical margins, except
+        // while the Missions tab draws the shared Re-Fly cell (rowButtonsKeepSkinHeight), whose
+        // buttons keep the skin's own style like every other Missions tab button.
+        private GUIStyle RowButtonFlush => rowButtonsKeepSkinHeight ? bodyCellButtonFlush : rowButtonFlush;
+        private GUIStyle RowButtonCompact => rowButtonsKeepSkinHeight ? bodyCellButtonCompact : rowButtonCompact;
 
         private bool DrawBodyCenteredButton(GUIContent content, float cellWidth, GUIStyle buttonStyle)
         {
@@ -47,7 +53,7 @@ namespace Parsek
             // restore it to true immediately after this returns, so reading it afterwards
             // would report every button as enabled.
             bool enabledWhenDrawn = GUI.enabled;
-            bool clicked = GUILayout.Button(content, buttonStyle ?? bodyCellButtonFlush,
+            bool clicked = GUILayout.Button(content, buttonStyle ?? RowButtonFlush,
                 GUILayout.Width(cellWidth - BodyCellButtonLeftInset));
             // Every greyed-out button routed through this helper already carries its own
             // reason in content.tooltip (ffReason / rewindReason / GetWatchButtonTooltip).
@@ -60,7 +66,7 @@ namespace Parsek
 
         private bool DrawRewindColumnButton(GUIContent content)
         {
-            return DrawBodyCenteredButton(content, ColW_Rewind, bodyCellButtonCompact);
+            return DrawBodyCenteredButton(content, ColW_Rewind, RowButtonCompact);
         }
 
         // Twin-button variant used by ghost-only recording rows (G + X) and
@@ -84,7 +90,7 @@ namespace Parsek
                 GUILayout.Space(leftInset);
             bool firstDrawnEnabled = priorEnabled && firstEnabled;
             GUI.enabled = firstDrawnEnabled;
-            firstClicked = GUILayout.Button(firstContent, bodyCellButtonCompact, GUILayout.Width(halfInner));
+            firstClicked = GUILayout.Button(firstContent, RowButtonCompact, GUILayout.Width(halfInner));
             // Per-half carriers: the Re-Fly cell greys Fly and Seal independently and gives
             // each its own reason, so one carrier for the whole cell would attribute the
             // wrong half's reason to whichever the pointer is actually over.
@@ -93,7 +99,7 @@ namespace Parsek
             GUILayout.Space(4f);
             bool secondDrawnEnabled = priorEnabled && secondEnabled;
             GUI.enabled = secondDrawnEnabled;
-            secondClicked = GUILayout.Button(secondContent, bodyCellButtonCompact, GUILayout.Width(halfInner));
+            secondClicked = GUILayout.Button(secondContent, RowButtonCompact, GUILayout.Width(halfInner));
             DisabledHoverEcho.CarryLastControl(
                 secondDrawnEnabled, secondContent != null ? secondContent.tooltip : null);
             GUI.enabled = priorEnabled;
@@ -125,12 +131,12 @@ namespace Parsek
             GUILayout.BeginHorizontal(colHdrCellContainerStyle,
                 GUILayout.Width(HeaderMergedEnableIndexWidth),
                 GUILayout.Height(ColHeaderHeight));
-            bool newAllEnabled = GUILayout.Toggle(allEnabled,
+            bool newAllEnabled = RewatchEditLock.Toggle("recordings-enable-all", allEnabled,
                 new GUIContent("",
                     "Turn ghost playback on or off for every recording at once - including ones "
                     + "hidden by the current filters."),
                 GUILayout.Width(ColW_Enable));
-            if (newAllEnabled != allEnabled)
+            if (newAllEnabled != allEnabled && !RewatchEditLock.RefuseEdit("recordings-enable-all"))
             {
                 for (int i = 0; i < committed.Count; i++)
                     RecordingStore.SetRecordingPlaybackEnabled(committed[i], newAllEnabled);
@@ -174,12 +180,6 @@ namespace Parsek
                 "Sort by status - counting down to launch, flying now, or finished.");
             if (alignmentDebugArmed && !alignmentDebugHeaderCaptured) AlignDebugLogLastRect(alignmentDebugHeaderLog, "hdrStatus");
 
-            // Group column header
-            GUILayout.Label(new GUIContent("Group",
-                "Folders each recording belongs to. Use the G button on a row to change them."),
-                colHdr, GUILayout.Width(ColW_Group), GUILayout.Height(ColHeaderHeight));
-            if (alignmentDebugArmed && !alignmentDebugHeaderCaptured) AlignDebugLogLastRect(alignmentDebugHeaderLog, "hdrGroup");
-
             // Select-all loop header + checkbox. Non-loopable recordings (debris
             // and pure orbital coasts that are not player-viewable) are excluded
             // from both the aggregate and the bulk write; see ComputeLoopAggregate,
@@ -201,19 +201,22 @@ namespace Parsek
             GUILayout.FlexibleSpace();
             GUILayout.Label(new GUIContent("Loop", loopHeaderTooltip), boldHeaderInnerLabel);
             bool prevAllLoopEnabled = GUI.enabled;
-            if (headerRouteBound) GUI.enabled = false;
+            bool headerRewatchLocked = RewatchEditLock.IsLocked;
+            if (headerRouteBound || headerRewatchLocked) GUI.enabled = false;
             bool headerLoopDrawnEnabled = GUI.enabled;
             bool newAllLoop = GUILayout.Toggle(headerLoopAgg.AllLoop,
                 new GUIContent("", loopHeaderTooltip));
             // The header's own tooltip is the generic what-it-does sentence, so the
             // carrier gets the short aggregate reason instead of echoing 180 characters.
             DisabledHoverEcho.CarryLastControl(
-                headerLoopDrawnEnabled, LoopToggleDisabledReason(null));
+                headerLoopDrawnEnabled,
+                RewatchEditLock.ReasonFirst(headerRewatchLocked, LoopToggleDisabledReason(null)));
             GUI.enabled = prevAllLoopEnabled;
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             if (alignmentDebugArmed && !alignmentDebugHeaderCaptured) AlignDebugLogLastRect(alignmentDebugHeaderLog, "hdrLoop");
-            if (newAllLoop != headerLoopAgg.AllLoop)
+            if (newAllLoop != headerLoopAgg.AllLoop
+                && !RewatchEditLock.RefuseEdit("recordings-loop-all"))
             {
                 if (headerRouteBound)
                 {
@@ -235,7 +238,7 @@ namespace Parsek
             if (parentUI.InFlightMode)
             {
                 GUILayout.Label(new GUIContent("Watch",
-                    "Follow a ghost with the camera. Only available in flight, for ghosts on the same body and within 300 km."),
+                    "Follow a ghost with the camera. Only available in flight, for ghosts on the same body and within 200 km."),
                     colHdr, GUILayout.Width(ColW_Watch), GUILayout.Height(ColHeaderHeight));
                 if (alignmentDebugArmed && !alignmentDebugHeaderCaptured) AlignDebugLogLastRect(alignmentDebugHeaderLog, "hdrWatch");
             }
@@ -256,12 +259,14 @@ namespace Parsek
             GUILayout.BeginHorizontal(colHdrCellContainerStyle, GUILayout.Width(ColW_Hide), GUILayout.Height(ColHeaderHeight));
             GUILayout.FlexibleSpace();
             GUILayout.Label(new GUIContent("Archive", archiveHeaderTooltip), boldHeaderInnerLabel);
-            bool newHideActive = GUILayout.Toggle(GroupHierarchyStore.HideActive,
-                new GUIContent("", archiveHeaderTooltip));
+            // The filter is saved with the save's folders, so a rewatch greys it too.
+            bool newHideActive = RewatchEditLock.Toggle("recordings-archive-filter",
+                GroupHierarchyStore.HideActive, new GUIContent("", archiveHeaderTooltip));
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             if (alignmentDebugArmed && !alignmentDebugHeaderCaptured) AlignDebugLogLastRect(alignmentDebugHeaderLog, "hdrArchive");
-            if (newHideActive != GroupHierarchyStore.HideActive)
+            if (newHideActive != GroupHierarchyStore.HideActive
+                && !RewatchEditLock.RefuseEdit("recordings-archive-filter"))
             {
                 GroupHierarchyStore.HideActive = newHideActive;
                 ParsekLog.Info("UI", $"Hide active toggled: {GroupHierarchyStore.HideActive}");
@@ -283,7 +288,7 @@ namespace Parsek
         /// Draws a single recording row. Returns true if the list was modified (break iteration).
         /// </summary>
         private bool DrawRecordingRow(int ri, IReadOnlyList<Recording> committed, double now, float indentPx,
-            IReadOnlyList<RecordingSupersedeRelation> supersedes = null, string treeConnector = null)
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = null)
         {
             var rec = committed[ri];
             if (ShouldSkipRecordingRow(rec, supersedes)) return false;
@@ -297,10 +302,10 @@ namespace Parsek
             bool captureThisRow = alignmentDebugArmed && !alignmentDebugRowCaptured;
 
             // Enable checkbox (always at column 0)
-            bool enabled = GUILayout.Toggle(rec.PlaybackEnabled,
+            bool enabled = RewatchEditLock.Toggle("recording-enable", rec.PlaybackEnabled,
                 new GUIContent("",
                     "Play this recording back as a ghost. Unticked, the flight stays recorded but no ghost appears anywhere - world, map or Tracking Station."),
-                GUILayout.Width(ColW_Enable));
+                rowToggle, GUILayout.Width(ColW_Enable));
             if (captureThisRow) AlignDebugLogLastRect(alignmentDebugRowLog, "rowToggle");
             if (enabled != rec.PlaybackEnabled)
             {
@@ -317,7 +322,7 @@ namespace Parsek
             GUILayout.Space(NameColumnLeadGap);
 
             // Name (double-click to rename, deferred to next frame)
-            DrawRecordingNameCell(ri, rec, committed, indentPx, treeConnector);
+            DrawRecordingNameCell(ri, rec, committed, indentPx);
             if (captureThisRow) AlignDebugLogLastRect(alignmentDebugRowLog, "rowName");
 
             // Phase label
@@ -396,18 +401,10 @@ namespace Parsek
             GUILayout.Label(statusContent, statusStyle, GUILayout.Width(ColW_Status));
             if (captureThisRow) AlignDebugLogLastRect(alignmentDebugRowLog, "rowStatus");
 
-            // Group assignment button. No row carries a delete: recordings are never
-            // player-deletable (a deletion breaks the timeline and the ledger); the per-row
-            // Archive checkbox is the only way to stop seeing one.
-            if (DrawBodyCenteredButton(
-                    new GUIContent("G", "Choose which folders this recording belongs to."),
-                    ColW_Group))
-            {
-                var mousePos = ParsekUiScale.GuiPointToScaledRoot(Event.current.mousePosition);
-                groupPicker.OpenForRecording(ri, mousePos);
-                ParsekLog.Verbose("UI", $"Group popup opened for recording index={ri} name='{rec.VesselName}'");
-            }
-            if (captureThisRow) AlignDebugLogLastRect(alignmentDebugRowLog, "rowGroup");
+            // No row carries a delete: recordings are never player-deletable (a deletion
+            // breaks the timeline and the ledger); the per-row Archive checkbox is the only
+            // way to stop seeing one. No row moves a recording between folders either: the
+            // folders are the missions' own (owner ruling 2026-12-09).
 
             // Loop checkbox + Period cell are both gated by ShouldSuppressRowLoopUi
             // (Unfinished Flights virtual group, or a non-loopable recording: debris
@@ -428,17 +425,20 @@ namespace Parsek
                 GUILayout.BeginHorizontal(GUILayout.Width(ColW_Loop));
                 GUILayout.FlexibleSpace();
                 bool prevRowLoopEnabled = GUI.enabled;
-                if (rowRouteBound) GUI.enabled = false;
+                bool rowRewatchLocked = RewatchEditLock.IsLocked;
+                if (rowRouteBound || rowRewatchLocked) GUI.enabled = false;
                 bool rowLoopDrawnEnabled = GUI.enabled;
                 bool loop = GUILayout.Toggle(
                     rec.LoopPlayback,
                     rowRouteBound
                         ? new GUIContent("", $"Looped by route: {RouteBindingTooltipName(rec)}")
                         : new GUIContent("",
-                            "Replay this flight on a repeating schedule. Set how often in the Period column."));
+                            "Replay this flight on a repeating schedule. Set how often in the Period column."),
+                    rowToggle);
                 // Named reason: this row knows exactly which route took its loop over.
                 DisabledHoverEcho.CarryLastControl(
-                    rowLoopDrawnEnabled, LoopToggleDisabledReason(RouteBindingTooltipName(rec)));
+                    rowLoopDrawnEnabled,
+                    RewatchEditLock.ReasonFirst(rowRewatchLocked, LoopToggleDisabledReason(RouteBindingTooltipName(rec))));
                 GUI.enabled = prevRowLoopEnabled;
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
@@ -480,8 +480,9 @@ namespace Parsek
             if (parentUI.InFlightMode)
             {
                 bool hasGhost = flight.HasActiveGhost(ri);
-                bool sameBody = flight.IsGhostOnSameBody(ri);
-                bool inRange = flight.IsGhostWithinVisualRange(ri);
+                bool sameBody = flight.IsGhostOnWatchableBody(ri);
+                string farRefusal;
+                bool inRange = flight.IsGhostWatchableAtRange(ri, out farRefusal);
                 bool bodyReadingCurrent = flight.IsGhostBodyReadingCurrent(ri);
                 bool isWatching = flight.WatchedRecordingIndex == ri;
                 bool canWatch = IsWatchButtonEnabled(hasGhost, sameBody, inRange, rec.IsDebris);
@@ -507,14 +508,14 @@ namespace Parsek
 
                 GUI.enabled = ShouldEnableWatchButton(canWatch, isWatching);
                 string watchLabel = RecordingWatchLabel(isWatching);
-                string watchTooltip = GetWatchButtonTooltip(isWatching, hasGhost, sameBody, inRange, rec.IsDebris, bodyReadingCurrent);
+                string watchTooltip = GetWatchButtonTooltip(isWatching, hasGhost, sameBody, inRange, rec.IsDebris, bodyReadingCurrent, farRefusal);
                 var watchContent = new GUIContent(watchLabel, watchTooltip);
                 if (DrawBodyCenteredButton(watchContent, ColW_Watch))
                 {
                     string beforeFocus = flight.DescribeWatchFocusForLogs();
                     string beforeEligibility = flight.DescribeWatchEligibilityForLogs(ri);
                     if (isWatching)
-                        flight.ExitWatchMode();
+                        flight.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop);
                     else
                         flight.EnterWatchMode(ri);
                     ParsekLog.Info("UI",
@@ -534,9 +535,10 @@ namespace Parsek
             // Hide checkbox
             GUILayout.BeginHorizontal(GUILayout.Width(ColW_Hide));
             GUILayout.FlexibleSpace();
-            bool hidden = GUILayout.Toggle(rec.Hidden,
+            bool hidden = RewatchEditLock.Toggle("recording-archive", rec.Hidden,
                 new GUIContent("",
-                    "Archive this recording so it drops out of the list while the Archive filter is on. Nothing is deleted."));
+                    "Archive this recording so it drops out of the list while the Archive filter is on. Nothing is deleted."),
+                rowToggle);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             if (captureThisRow) AlignDebugLogLastRect(alignmentDebugRowLog, "rowArchive");
@@ -595,6 +597,8 @@ namespace Parsek
         /// </summary>
         internal static void ApplyRecordingPlaybackEnabledToggle(Recording rec, bool enabled)
         {
+            if (RewatchEditLock.RefuseEdit("recording-enable"))
+                return;
             // GUI-P1: the sole writer, shared with the select-all / group / chain-block
             // toggles below so all four hide and restore identically.
             RecordingStore.SetRecordingPlaybackEnabled(rec, enabled);
@@ -656,6 +660,8 @@ namespace Parsek
         /// </summary>
         internal void ApplyRecordingLoopToggle(Recording rec, int ri, bool loop, bool rowRouteBound)
         {
+            if (RewatchEditLock.RefuseEdit("recording-loop"))
+                return;
             if (rowRouteBound)
             {
                 ParsekLog.Info("RouteGuard",
@@ -720,6 +726,8 @@ namespace Parsek
         /// </summary>
         internal void ApplyRecordingArchiveToggle(Recording rec, bool hidden)
         {
+            if (RewatchEditLock.RefuseEdit("recording-archive"))
+                return;
             // Phase 14 of Rewind-to-Staging (design §7.33 / §7.30): an
             // Unfinished Flight is a diagnostic of an unresolved split
             // sibling. Hiding would sweep the re-fly opportunity out of
@@ -760,13 +768,8 @@ namespace Parsek
         /// inline rename text field, double-click-to-rename, and auto-focus.
         /// </summary>
         private void DrawRecordingNameCell(int ri, Recording rec,
-            IReadOnlyList<Recording> committed, float indentPx, string treeConnector = null)
+            IReadOnlyList<Recording> committed, float indentPx)
         {
-            // Uniform 2px nudge so rows (which have a "#" number in col 1) line up
-            // their Name text with the group/chain header Name text above. Group/
-            // chain headers render the arrow at the cell's raw origin; rows'
-            // Name button gets shifted right by this 2px to match visually.
-            GUILayout.Space(2f);
             // Indent inside Name column for grouped/chained subitems.
             if (indentPx > 0f) GUILayout.Space(indentPx);
             string name = string.IsNullOrEmpty(rec.VesselName) ? "Untitled" : rec.VesselName;
@@ -778,7 +781,8 @@ namespace Parsek
                     Event.current.keyCode == KeyCode.Escape;
 
                 GUI.SetNextControlName("RecRename");
-                renamingRecordingText = GUILayout.TextField(renamingRecordingText, GUILayout.ExpandWidth(true));
+                renamingRecordingText = GUILayout.TextField(renamingRecordingText, rowTextField,
+                    GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
                 activeRenameRect = GUILayoutUtility.GetLastRect();
 
                 // Auto-focus once on first frame
@@ -802,18 +806,29 @@ namespace Parsek
             }
             else
             {
-                // Tree connector prefix (├─ / └─) for rows rendered as a subentry
-                // under an expanded group/chain caret. Mirrors the Kerbals window
-                // roster-tree style. Top-level rows pass a null connector.
-                string nameLabel = (treeConnector ?? "") + name;
-                if (GUILayout.Button(
+                // The invisible caret slot, so the name starts where a sibling folder's or
+                // block's name starts after its caret (TreeCaret). MinWidth(0): a name that
+                // does not wrap would otherwise demand its full width and push the columns.
+                string nameLabel = TreeCaret.InlineEmptySlot
+                    + MissionPresentation.EscapeRichText(name);
+                bool renameLocked = RewatchEditLock.IsLocked;
+                bool nameClicked = GUILayout.Button(
                         new GUIContent(nameLabel,
                             "Click to select; double-click to rename this recording."),
-                        GUI.skin.label, GUILayout.ExpandWidth(true)))
+                        rowNameLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
+                // The name stays live (it selects); while a rewatch runs its hover says the
+                // rename is refused, published over the button's own.
+                DisabledHoverEcho.CarryLastControl(!renameLocked, RewatchEditLock.RenameLockedHover);
+                if (nameClicked)
                 {
                     float now2 = Time.realtimeSinceStartup;
-                    if (lastClickedRecordingId != null && lastClickedRecordingId == rec.RecordingId
-                        && now2 - lastClickTime < DoubleClickThreshold)
+                    bool doubleClick = lastClickedRecordingId != null && lastClickedRecordingId == rec.RecordingId
+                        && now2 - lastClickTime < DoubleClickThreshold;
+                    if (doubleClick && RewatchEditLock.RefuseEdit("recording-rename"))
+                    {
+                        lastClickedRecordingId = null;
+                    }
+                    else if (doubleClick)
                     {
                         // Commit any active rename first
                         if (renamingRecordingId != null)
@@ -835,10 +850,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Tree-branch glyph prefix for a subentry rendered under an expanded
-        /// group/chain caret. <paramref name="isLast"/> picks the corner glyph;
-        /// every other sibling gets the tee glyph. Mirrors the Kerbals roster
-        /// window style (see KerbalsWindowUI.FormatRosterChainMemberText).
+        /// Tree-branch glyph prefix for a Missions tab subentry (vessel rows, foreign
+        /// docks). <paramref name="isLast"/> picks the corner glyph; every other sibling
+        /// gets the tee glyph. Mirrors the Kerbals roster window style (see
+        /// KerbalsWindowUI.FormatRosterChainMemberText). The Recordings tab draws no
+        /// connectors (owner, 2026-12-04); its rows indent by <see cref="RowIndent"/>.
         /// </summary>
         internal static string TreeConnector(bool isLast)
         {
@@ -866,29 +882,15 @@ namespace Parsek
             return Math.Max(0, depth - 1) * ConnectorWidth();
         }
 
-        // Blank indent to pass to a child drawn at parentDepth + 1 so the child's
-        // connector lands under the parent's caret.
-        private static float ChildConnectorIndent(int parentDepth)
-        {
-            return parentDepth * ConnectorWidth();
-        }
+        /// <summary>One tree level of indent in the Recordings tab's Name column: the Mission
+        /// Profile window's step (owner, 2026-12-04: indent like the Profile window).</summary>
+        internal const float RowIndentPerDepth = MissionProfileWindowUI.IndentPerDepth;
 
-        /// <summary>
-        /// Which of a group's three child sections owns the corner connector.
-        /// Render order is blocks then child sub-groups then the nested
-        /// Unfinished Flights group, so the last section that renders anything
-        /// owns the corner and everything before it draws tees. Pure, so the
-        /// precedence table is unit-testable independent of IMGUI.
-        /// </summary>
-        internal enum TreeChildSection { None, Block, ChildGroup, Virtual }
-
-        internal static TreeChildSection ResolveLastChildSection(
-            bool hasVisibleBlock, bool hasRenderableChildGroup, bool hasRenderableVirtual)
+        /// <summary>The blank indent before a Recordings tab row's caret (or its invisible
+        /// slot) at tree depth <paramref name="depth"/>; depth 0 is the top level. Pure.</summary>
+        internal static float RowIndent(int depth)
         {
-            if (hasRenderableVirtual) return TreeChildSection.Virtual;
-            if (hasRenderableChildGroup) return TreeChildSection.ChildGroup;
-            if (hasVisibleBlock) return TreeChildSection.Block;
-            return TreeChildSection.None;
+            return Math.Max(0, depth) * RowIndentPerDepth;
         }
 
         /// <summary>
@@ -896,27 +898,24 @@ namespace Parsek
         /// </summary>
         private bool DrawChainBlock(string chainId, List<int> members, int depth,
             IReadOnlyList<Recording> committed, double now,
-            IReadOnlyList<RecordingSupersedeRelation> supersedes = null,
-            string treeConnector = null)
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = null)
         {
             string chainName = members.Count > 0 ? committed[members[0]].VesselName : null;
             return DrawRecordingBlock(chainId, chainName, members, depth,
-                committed, now, chainId, "Chain", supersedes, treeConnector);
+                committed, now, chainId, "Chain", supersedes);
         }
 
         private bool DrawGroupedRecordingBlock(string blockKey, string blockName, List<int> members, int depth,
             IReadOnlyList<Recording> committed, double now,
-            IReadOnlyList<RecordingSupersedeRelation> supersedes = null,
-            string treeConnector = null)
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = null)
         {
             return DrawRecordingBlock(blockKey, blockName, members, depth,
-                committed, now, null, "Block", supersedes, treeConnector);
+                committed, now, null, "Block", supersedes);
         }
 
         private bool DrawRecordingBlock(string blockId, string blockName, List<int> members, int depth,
             IReadOnlyList<Recording> committed, double now, string chainIdForPopup, string logKind,
-            IReadOnlyList<RecordingSupersedeRelation> supersedes = null,
-            string treeConnector = null)
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = null)
         {
             if (members == null || members.Count == 0)
                 return false;
@@ -929,7 +928,7 @@ namespace Parsek
                 if (!anyVisible) return false;
             }
 
-            float indent = SelfConnectorIndent(depth);
+            float indent = RowIndent(depth);
 
             GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
 
@@ -937,23 +936,23 @@ namespace Parsek
             for (int m = 0; m < members.Count; m++)
                 if (committed[members[m]].PlaybackEnabled) blockEnabledCount++;
             bool blockAllEnabled = members.Count > 0 && blockEnabledCount == members.Count;
-            bool blockNewEnabled = GUILayout.Toggle(blockAllEnabled,
+            bool blockNewEnabled = RewatchEditLock.Toggle("recordings-block-enable", blockAllEnabled,
                 new GUIContent("",
                     "Turn ghost playback on or off for every segment of this flight."),
-                GUILayout.Width(ColW_Enable));
+                rowToggle, GUILayout.Width(ColW_Enable));
             if (string.IsNullOrEmpty(blockName)) blockName = logKind;
             string logId = !string.IsNullOrEmpty(chainIdForPopup) ? chainIdForPopup : blockName;
-            if (blockNewEnabled != blockAllEnabled)
+            if (blockNewEnabled != blockAllEnabled && !RewatchEditLock.RefuseEdit("recordings-block-enable"))
             {
                 for (int m = 0; m < members.Count; m++)
                     RecordingStore.SetRecordingPlaybackEnabled(committed[members[m]], blockNewEnabled);
                 ParsekLog.Info("UI", $"{logKind} '{logId}' playback set to {blockNewEnabled} ({members.Count} recordings)");
             }
 
-            // Use the same empty-label spacer as DrawGroupTree (which is also what
-            // subitem rows use) so the triangle's X position in this chain/block
+            // Use the same empty-label spacer as DrawGroupTree (the # cell's style, which is
+            // also what subitem rows use) so the triangle's X position in this chain/block
             // header matches sibling group headers and subitems in the column below.
-            GUILayout.Label("", GUILayout.Width(ColW_Index));
+            GUILayout.Label("", indexRowStyle, GUILayout.Width(ColW_Index));
 
             // Lead-gap before Name column (see DrawRecordingRow for rationale).
             GUILayout.Space(NameColumnLeadGap);
@@ -972,9 +971,9 @@ namespace Parsek
             }
 
             if (GUILayout.Button(
-                new GUIContent($"{treeConnector ?? ""}{arrow} {blockName} ({members.Count})",
+                new GUIContent($"{arrow} {blockName} ({members.Count})",
                     "Click to expand or collapse the individual segments of this flight."),
-                GUI.skin.label, GUILayout.ExpandWidth(true)))
+                rowBlockHeaderLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true)))
             {
                 if (expanded) expandedChains.Remove(blockId);
                 else expandedChains.Add(blockId);
@@ -1001,19 +1000,6 @@ namespace Parsek
                 : statusStylePast;
             GUILayout.Label(blockStatusText, blockStatusStyle, GUILayout.Width(ColW_Status));
 
-            // Aggregated blocks expose group assignment but no disband button.
-            if (DrawBodyCenteredButton(
-                    new GUIContent("G", "Choose which folders every segment of this flight belongs to."),
-                    ColW_Group))
-            {
-                var mousePos = ParsekUiScale.GuiPointToScaledRoot(Event.current.mousePosition);
-                if (!string.IsNullOrEmpty(chainIdForPopup))
-                    groupPicker.OpenForChain(chainIdForPopup, mousePos);
-                else
-                    groupPicker.OpenForRecordings(members, mousePos);
-                ParsekLog.Verbose("UI", $"Group popup opened for {logKind.ToLowerInvariant()} '{blockName}'");
-            }
-
             // Aggregate Loop toggle. Chain/block writes call ApplyAutoLoopRange
             // (auto-narrow on enable, clear on disable), matching the per-row
             // toggle; see BulkSetLoopPlayback.
@@ -1031,20 +1017,24 @@ namespace Parsek
                 GUILayout.BeginHorizontal(GUILayout.Width(ColW_Loop));
                 GUILayout.FlexibleSpace();
                 bool prevBlockLoopEnabled = GUI.enabled;
-                if (blockRouteBound) GUI.enabled = false;
+                bool blockRewatchLocked = RewatchEditLock.IsLocked;
+                if (blockRouteBound || blockRewatchLocked) GUI.enabled = false;
                 bool blockLoopDrawnEnabled = GUI.enabled;
                 bool blockNewLoop = GUILayout.Toggle(
                     blockLoopAgg.AllLoop,
                     blockRouteBound
                         ? new GUIContent("", "Looped by route")
                         : new GUIContent("",
-                            "Replay every segment of this flight together on a repeating schedule."));
+                            "Replay every segment of this flight together on a repeating schedule."),
+                    rowToggle);
                 DisabledHoverEcho.CarryLastControl(
-                    blockLoopDrawnEnabled, LoopToggleDisabledReason(null));
+                    blockLoopDrawnEnabled,
+                    RewatchEditLock.ReasonFirst(blockRewatchLocked, LoopToggleDisabledReason(null)));
                 GUI.enabled = prevBlockLoopEnabled;
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
-                if (blockNewLoop != blockLoopAgg.AllLoop)
+                if (blockNewLoop != blockLoopAgg.AllLoop
+                    && !RewatchEditLock.RefuseEdit("recordings-block-loop"))
                 {
                     if (blockRouteBound)
                     {
@@ -1131,14 +1121,18 @@ namespace Parsek
                     out enclosingForwardTargetIdx, out enclosingRewindTargetIdx);
                 try
                 {
-                    int lastVisibleMember = -1;
-                    for (int m = 0; m < members.Count; m++)
-                        if (IsRowVisible(committed[members[m]], supersedes))
-                            lastVisibleMember = m;
+                    // Section headers (design-mission-profile.md 4.9) go between the block
+                    // header and its rows, at the rows' former level; a row under a drawn
+                    // header moves one level in, any other row keeps its place.
+                    SectionRowGrouping sections = GetBlockSectionGrouping(blockId, members, committed);
+                    SectionLayoutStep[] sectionLayout = PlanBlockSectionLayout(sections, members, committed, supersedes);
                     for (int m = 0; m < members.Count; m++)
                     {
-                        string connector = TreeConnector(m == lastVisibleMember);
-                        if (DrawRecordingRow(members[m], committed, now, ChildConnectorIndent(depth), supersedes, connector))
+                        SectionLayoutStep step = sectionLayout != null ? sectionLayout[m] : default(SectionLayoutStep);
+                        if (step.Header != null)
+                            DrawSectionHeaderRow(step.Header, RowIndent(depth + 1));
+                        if (DrawRecordingRow(members[m], committed, now,
+                            RowIndent(step.Nested ? depth + 2 : depth + 1), supersedes))
                             return true;
                     }
                 }

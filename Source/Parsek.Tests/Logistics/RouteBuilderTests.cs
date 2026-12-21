@@ -33,6 +33,7 @@ namespace Parsek.Tests.Logistics
 
         public void Dispose()
         {
+            HomeWorld.HomeBodyNameOverrideForTesting = null;
             Thread.CurrentThread.CurrentCulture = originalCulture;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
@@ -285,6 +286,43 @@ namespace Parsek.Tests.Logistics
             Assert.True(outcome.Route.IsKscOrigin);
             Assert.Equal("Kerbin", outcome.Route.Origin.BodyName);
             Assert.Equal(0u, outcome.Route.Origin.VesselPersistentId);
+        }
+
+        [Fact]
+        public void Build_KscOriginRecording_OnAPlanetPackHomeWorld_IsKscOrigin_OnThatBody()
+        {
+            // catches: the KSC-origin gate comparing against the literal "Kerbin", so a
+            // planet pack whose home world is another body (GPP's Gael) builds no Space
+            // Center route at all, or builds one whose origin endpoint names Kerbin.
+            HomeWorld.HomeBodyNameOverrideForTesting = "Gael";
+            Recording source = MakeKscSource();
+            source.StartBodyName = "Gael";
+            RouteAnalysisResult analysis = EligibleAnalysisFromSource(source);
+
+            RouteBuilder.RouteBuildOutcome outcome =
+                RouteBuilder.BuildRoute(analysis, null, Inputs(), Game.Modes.CAREER);
+
+            Assert.NotNull(outcome.Route);
+            Assert.True(outcome.Route.IsKscOrigin);
+            Assert.Equal("Gael", outcome.Route.Origin.BodyName);
+            Assert.Equal(0u, outcome.Route.Origin.VesselPersistentId);
+        }
+
+        [Fact]
+        public void Build_KerbinLaunch_WhenTheHomeWorldIsAnotherBody_IsNotKscOrigin()
+        {
+            // The mirror direction: with a planet-pack home world, a launch-site start on
+            // a body named "Kerbin" (a pack that keeps a non-home Kerbin) is no KSC origin.
+            HomeWorld.HomeBodyNameOverrideForTesting = "Gael";
+            Recording source = MakeKscSource();
+            RouteAnalysisResult analysis = EligibleAnalysisFromSource(source);
+
+            RouteBuilder.RouteBuildOutcome outcome =
+                RouteBuilder.BuildRoute(analysis, null, Inputs(), Game.Modes.CAREER);
+
+            // No KSC origin and no docked-origin proof: the build refuses, naming the endpoint.
+            Assert.Null(outcome.Route);
+            Assert.Equal("endpoint-missing", outcome.RejectReason);
         }
 
         [Fact]
@@ -1686,85 +1724,6 @@ namespace Parsek.Tests.Logistics
             Assert.NotEqual(windowChild.EndUT - windowChild.StartUT, shownSpan);
         }
 
-        [Fact]
-        public void Cre2_BuildSummaryBlock_TransitLine_UsesFullRootToUndockSpan_NotLeafSpan()
-        {
-            // (CRE-2) The dialog summary "Transit:" line must render the rendered
-            // [root..DOCK] span (rendering stops at the dock), not the leaf dock-child
-            // span. Span here = dock(2500) - root(2000) = 500s (under one hour, so
-            // FormatDuration never reads GameSettings -> no Unity dependency); leaf span
-            // would be 900s, which formats differently. Pin the override anyway so the
-            // format is deterministic.
-            ParsekTimeFormat.KerbinTimeOverrideForTesting = true;
-            try
-            {
-                var windowChild = new Recording
-                {
-                    RecordingId = "child",
-                    TreeId = "tree-s",
-                    TreeOrder = 1,
-                    StartBodyName = "Kerbin",
-                    LaunchSiteName = null,
-                    RouteConnectionWindows = new List<RouteConnectionWindow>
-                        { MakeCompleteWindow(dockUT: 2500.0, undockUT: 2700.0) },
-                    RouteOriginProof = null
-                }.WithUtSpan(2000.0, 2900.0); // leaf span = 900
-                var root = new Recording
-                {
-                    RecordingId = "root-s",
-                    TreeId = "tree-s",
-                    TreeOrder = 0,
-                    StartBodyName = "Kerbin",
-                    LaunchSiteName = "Runway",
-                    RouteOriginProof = null
-                }.WithUtSpan(2000.0, 2500.0);
-                var tree = new RecordingTree { Id = "tree-s", RootRecordingId = "root-s" };
-                tree.AddOrReplaceRecording(root);
-                tree.AddOrReplaceRecording(windowChild);
-
-                RouteAnalysisResult analysis = EligibleAnalysisFromSource(windowChild);
-
-                // root.StartUT(2000) .. dock(2500) -> 500s.
-                string block = RouteCreationFormatters.BuildSummaryBlock(
-                    analysis, tree);
-
-                Assert.Contains("Transit: " + ParsekTimeFormat.FormatDuration(500.0), block);
-                // The leaf span (900s) must NOT appear on the Transit line.
-                Assert.DoesNotContain("Transit: " + ParsekTimeFormat.FormatDuration(900.0), block);
-            }
-            finally
-            {
-                ParsekTimeFormat.KerbinTimeOverrideForTesting = null;
-            }
-        }
-
-        [Fact]
-        public void Cre2_BuildSummaryBlock_NullTree_FallsBackToLeafSpan_StillCompiles()
-        {
-            // (CRE-2) With no tree the span helper falls back to the leaf span (no
-            // worse than the old behaviour), and the 2-arg call site keeps compiling
-            // via the optional tree parameter. Source span 0..600 -> 600s -> "10m 0s".
-            ParsekTimeFormat.KerbinTimeOverrideForTesting = true;
-            try
-            {
-                Recording source = MakeKscSource(
-                    startUT: 0.0, endUT: 600.0, dockUT: 200.0, undockUT: 500.0);
-                RouteAnalysisResult analysis = EligibleAnalysisFromSource(source);
-
-                // 1-arg call (no tree).
-                string block = RouteCreationFormatters.BuildSummaryBlock(
-                    analysis);
-
-                // No tree -> root falls back to source.StartUT(0); span = dock(200) - 0
-                // = 200 (segment ends at the dock, not the undock).
-                Assert.Contains("Transit: " + ParsekTimeFormat.FormatDuration(200.0), block);
-            }
-            finally
-            {
-                ParsekTimeFormat.KerbinTimeOverrideForTesting = null;
-            }
-        }
-
         // -----------------------------------------------------------------
         // CRE-4: root-recording-unresolvable reject
         // -----------------------------------------------------------------
@@ -2514,6 +2473,50 @@ namespace Parsek.Tests.Logistics
             Assert.Contains(logLines, l =>
                 l.Contains("BuildRoute rejected: origin-span-mismatch") &&
                 l.Contains("derivedStart=700"));
+        }
+
+        // catches (owner ruling 2026-11-24): a stage dropped before the origin undock, or in transit,
+        // whose predicted fall lasts minutes or the 50-year horizon refusing a shuttle route, or
+        // moving its span or dispatch interval.
+        [Theory]
+        [InlineData(700.0, 900.0, 2200.0, "root")]
+        [InlineData(700.0, 900.0, 460080000.0, "root")]
+        [InlineData(1700.0, 1800.0, 3400.0, "transit")]
+        [InlineData(1700.0, 1800.0, 460080000.0, "transit")]
+        public void Build_MidTreeOrigin_DroppedStageWithALongFall_IsNotRefused(
+            double dropUT, double recordedEndUT, double tailEndUT, string parent)
+        {
+            RecordingTree tree = BuildMidTreeShuttleTree(
+                out Recording originCarrier, out Recording deliveryLeaf,
+                out RouteConnectionWindow originWindow);
+            Recording stage = MidTreeLeg("stage", 7, "C3", 0, dropUT, recordedEndUT);
+            stage.Points.Add(new TrajectoryPoint { ut = dropUT, bodyName = "Mun" });
+            stage.Points.Add(new TrajectoryPoint { ut = recordedEndUT, bodyName = "Mun" });
+            stage.OrbitSegments.Add(new OrbitSegment
+                { startUT = recordedEndUT, endUT = tailEndUT, isPredicted = true, bodyName = "Mun" });
+            stage.TerminalStateValue = TerminalState.Destroyed;
+            stage.TerminalPredicted = true;
+            stage.ExplicitEndUT = tailEndUT;
+            tree.AddOrReplaceRecording(stage);
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "stage-bp",
+                Type = BranchPointType.JointBreak,
+                UT = dropUT,
+                SplitCause = "DECOUPLE",
+                ParentRecordingIds = new List<string> { parent },
+                ChildRecordingIds = new List<string> { "stage" }
+            });
+            RouteAnalysisResult analysis =
+                MidTreeEligibleAnalysis(originCarrier, deliveryLeaf, originWindow);
+
+            RouteBuilder.RouteBuildOutcome outcome = RouteBuilder.BuildRoute(
+                analysis, tree, Inputs(interval: 1000.0), Game.Modes.SANDBOX);
+
+            Assert.Null(outcome.RejectReason);
+            Assert.Equal(1000.0, outcome.Route.TransitDuration);
+            Assert.Equal(1000.0, outcome.Route.DispatchInterval);
+            Assert.Equal(MidTreeOriginUndockUT, outcome.Route.RecordedOriginUndockUT);
         }
 
         // catches (MINE-4 flight 2026-11-07_0942): the origin-undock offshoot

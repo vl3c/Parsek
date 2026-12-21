@@ -1,0 +1,141 @@
+# Plan: planet pack, star system and interstellar mod support (todo PLANET-MOD-SUPPORT-PRIORITY)
+
+Status: SAVED FOR LATER ANALYSIS (owner, 2026-12-16). Nothing built: on the scope question the
+owner chose "Nothing now" (2026-12-16 13:38Z), then asked for this ranked list to be kept in the
+repo for later analysis (14:18Z). The ranking is Claude's proposal; the owner has not reordered
+it yet. Gaps are read from Parsek's code and notes plus the mods' public pages and source; nothing
+has been flown on a planet pack. Working copies of the same material:
+
+- ranked list: https://claude.ai/artifact/XvZ9jsV7BswTHTXroYrRz3
+- the longer analysis (code audit, interstellar travel methods): https://claude.ai/artifact/XAmqWPwZqYhjZyb2zn9VQU
+
+The list was made the same way as the part mod list (`docs/dev/plans/part-mod-support-priority.md`):
+start from what is already supported, gather candidates by CKAN downloads, read how each meets
+Parsek, size the gaps, move replacements and overhauls to a left-out list, rank popular mods with
+small or medium work first.
+
+## 1. What support means for a planet or star mod
+
+A planet mod changes the bodies Parsek records around, not the parts it draws, so most of it
+already works. Recordings keep each body's name (the column layout maps names through a string
+table, `Recording/TrajectorySidecarV2.cs`); every playback path looks the body up in the running
+game and skips a missing one with a Warn line (`ParsekFlightGhostPositioner.Points.cs`,
+`ParsekKSC.Playback.cs`, `GhostPlaybackEngine.ReentryFx.cs`); loop timing, warp limits and orbit
+maths read sizes, atmospheres, SOIs and rotation from the game (`Missions/MissionPeriodicity.cs`
+`IBodyInfo`, `Missions/MissionLoopUnitBuilder.cs` body digest, `Recording/StockWarpAltitudeLimits.cs`).
+Gaps fall into four kinds:
+
+- Game state, time: Parsek's own dates, durations and route intervals use a fixed 6 h / 426 d or
+  24 h / 365 d calendar (`UI/ParsekTimeFormat.cs`, `Logistics/RouteCadence.cs`,
+  `Missions/ProfileLabels.cs`, `Controllers/RewatchDecisions.cs`), while packs with their own
+  calendar (Kronometer) change stock's clock. The flight finalizer already reads
+  `KSPUtil.dateTimeFormatter.Year` (`Recording/IncompleteBallisticSceneExitFinalizer.cs`).
+- Game state, home and launch sites: a home world other than Kerbin works since todo
+  PLANET-PACK-HOME-WORLD-LITERAL (`Recording/HomeWorld.cs`); about 35 production lines still
+  default a missing body name to "Kerbin" (that entry's residue). Launch-site safety zones keep
+  only stock sites on the home world (`Controllers/LaunchSiteExclusionZones.cs`).
+- Look: replayed solar panels turn towards `Planetarium.fetch.Sun`
+  (`Ghost/GhostPlaybackLogic.SynthesizedMotion.cs`), and smoke lighting reads the same star
+  (`Ghost/GhostPlaybackLogic.SmokeTrailFade.cs`): wrong around another star.
+- Motion: a ship whose orbit changes while it is on rails replays on the old orbit, because the
+  recorder stores one orbit per stretch on rails and never checks it for a change.
+
+Already supported and used: Kopernicus with the stock system (README Supported Mods), and the
+body visual mods Scatterer, EVE, Parallax and Distant Object (README; flown on the `steam-mirror`
+install). The `modded-compat` profile carries Kopernicus with no planet pack.
+
+Safe by design, no fix needed: recording cuts version 4 judge "this coast meets a moon" from a
+frozen stock body table, and a body whose name, radius or SOI does not match it is reached only
+by a real SOI change (`Recording/SplitRuleV4.Facts.cs`, `docs/dev/design-split-rule-v4.md` 3.1).
+In a modded or rescaled system that gives fewer cuts at transfer burns, never a wrong cut.
+Version 3 reads the live body table and falls back to stock values only when the live read fails
+(`Recording/RecordingOptimizer.BurnCuts.cs`).
+
+## 2. The ranked list
+
+Downloads are CKAN lifetime totals (section 5).
+
+| Rank | Mod or family | CKAN downloads | What a player sees wrong today | Work |
+| --- | --- | --- | --- | --- |
+| 1 | Packs that add planets to the stock system: Outer Planets Mod, Promised Worlds, Cosmic Serenity, Minor Planets Expansion | 0.57M / 0.33M / 0.23M / 0.10M | Nothing known; never flown. With Outer Planets Mod, Eeloo becomes a moon of Sarnus, so Eeloo replays made before the install follow the old Eeloo | Small, measure only |
+| 2 | Calendar mods: Kronometer (used by GPP and JNSQ), RSS DateTimeFormatter | 0.08M / 0.44M | Parsek's dates, durations and route "every N days" intervals can disagree with the game clock | Small |
+| 3 | Real Solar System on its own, with KSC Switcher | 1.33M / 0.56M | Earth as home already works; to measure: 10x distances, the moved launch site | Medium, measure first |
+| 4 | Galileo's Planet Pack | 0.26M | Gael as home already works; own calendar (rank 2); to measure: launch to orbit and replays in a new system | Medium, measure first |
+| 5 | Rescaled stock systems: Sigma Dimensions, JNSQ, Rescale | 0.19M / 0.09M / 0.03M | Stock names on bigger planets; fewer row cuts at transfer burns (safe); to measure: ascent and landing replays | Medium, measure first |
+| 6 | Packs with other stars: Kcalbeloh System (with Singularity), Extrasolar Planets Beyond Kerbol, Real Exoplanets, Grannus Expansion | 0.31M / 0.11M / 0.05M / 0.04M | Replayed solar panels face Kerbol; Kcalbeloh's wormhole crossing not checked; map drawing 29 light-years out not checked | Small for panels, medium for the rest |
+| 7 | Custom Asteroids | 0.10M | Changes where asteroids and comets appear; not tried with Parsek's asteroid and comet handling | Small, measure only |
+| 8 | Sigma Binary | 0.09M | Two planets orbit an unseen centre body; map lines and loop timing not tried with it | Small, measure only |
+| 9 | Interstellar engines: Alcubierre Standalone (warp drive), PersistentThrust (thrust in time warp) | 0.34M / 0.16M | Replays follow the orbit from before the burn and then jump; warp drive flights not tried | Large; not worth it unless players ask |
+
+## 3. What each one needs
+
+1. Packs that add planets. Pin Outer Planets Mod on a copy of the `modded-compat` profile
+   (`harness/provision/pins.toml`). Fly a few existing daily lanes there to show Kerbin flights
+   are unchanged, and add one lane that injects synthetic recordings around Sarnus and Urlum and
+   checks flight, map, Tracking Station and Rewatch drawing. One user guide line: adding or
+   removing a planet pack mid-save is not supported, as in stock KSP.
+2. Calendar mods. `ParsekTimeFormat` reads the day and year from `KSPUtil.dateTimeFormatter`
+   instead of fixed numbers, with the stock values as the headless fallback; route intervals and
+   the Rewatch and Profile labels follow it. Unit tests with a 24 h and a pack-sized day.
+3. Real Solar System on its own. A test install with RSS and KSC Switcher, without RP-1 or
+   Principia. Check launch to orbit, a Moon flight replay, and that the launch-site safety zones
+   find the moved launch site. The kRPC mission library assumes stock numbers (for example the
+   70 km atmosphere in `harness/missions/*.schema.toml`, `"Kerbin"` targets in the mission
+   shells), so its missions first need body numbers read from the game.
+4. Galileo's Planet Pack. Its own test install: launch from Gael, Space Center replays and Space
+   Center supply routes on Gael, calendar from rank 2.
+5. Rescaled systems. One install with JNSQ or Sigma Dimensions at 2.5x: launch to orbit and a Mun
+   landing replay. Optional later: give split rule version 4 a live body table (a new rule
+   version, never an edit of version 4).
+6. Packs with other stars. Replayed solar panels and smoke lighting read the nearest star, or
+   the star Kopernicus marks as current (to check in Kopernicus' source), instead of
+   `Planetarium.fetch.Sun`. Read how Kcalbeloh's wormholes move a ship: if they go through
+   `FlightGlobals.PrepForOrbitSet` / `PostOrbitSet`, Parsek already records the jump as a seam
+   (`Recording/FlightRecorder.CheatTeleport.cs`, `Patches.CheatTeleportPatch`). Then one heavy
+   test install (KSPCommunityFixes, Singularity, Kopernicus Expansion, large textures; measure
+   memory before flying it beside other copies) and a wormhole crossing lane from a prepared
+   save. Kcalbeloh sits 271.8 Tm from Kerbol by default ([readme](https://github.com/jcyuan06/Kcalbeloh-System)).
+7. Custom Asteroids. Pin it on the planet pack install and re-run the asteroid and comet lanes
+   from the 2026-11-15 asteroid work.
+8. Sigma Binary. Pin it with the Duna and Ike pair, record a flight to Duna, check the map lines
+   and a looped replay.
+9. Interstellar engines. PersistentThrust calls `vessel.orbit.Perturb` every physics frame while
+   the ship is in time warp (`src/PersistentThrust/PersistentEngine.cs` line 507,
+   [repository](https://github.com/sswelm/PersistentThrust)); the recorder would need to notice
+   an orbit that changes while on rails and store a new orbit piece each time it moves more than
+   a set amount, for the active ship and for background ships. KSP Interstellar Extended's
+   Alcubierre drive puts the ship on rails, adds many times light speed to its velocity with
+   `Orbit.UpdateFromStateVectors` and takes it off rails in one frame, then flies in physics
+   (`FNPlugin/Propulsion/AlcubierreDrive.cs` lines 460-465,
+   [repository](https://github.com/sswelm/KSP-Interstellar-Extended)); it needs a test flight
+   before any plan. Both need a design doc.
+
+## 4. Left out or only noted
+
+| Mod | CKAN downloads | Decision |
+| --- | --- | --- |
+| Principia | not on CKAN | Recommended unsupported: n-body gravity moves every ship off a fixed orbit, and Parsek records and replays fixed orbits. |
+| Realism Overhaul, RP-1 | 0.99M / 0.58M | Recommended unsupported: whole-game overhaul with its own career (as in the part mod list). |
+| KSP Interstellar Extended | 1.01M | Recommended unsupported (part mod list): its own power, heat and resource physics, plus the engines of rank 9. |
+| Kerbal Konstructs | 0.68M | Launch sites and bases anywhere: a separate thread (owner, 2026-12-16) together with the roadmap's launch-site mods. |
+| Kopernicus | 1.41M | Works already with the stock system (README). |
+| Scatterer, EVE, Parallax, Distant Object | 2.71M / 4.47M / 2.09M / 0.89M | Works already: README and the `steam-mirror` install. |
+| PlanetShine | 0.72M | Expected to work: lighting only, nothing Parsek records. |
+| Kopernicus Expansion | 0.39M | Expected to work for its looks; its wormholes are frozen on CKAN, and Kcalbeloh's wormhole is covered by rank 6. |
+| Rational Resources | 0.09M | Nothing to build expected: supply routes move resources by name. |
+| Small total conversions (Beyond Home, Kerbol Origins, Strange New Worlds, New Horizons, Other Worlds) | under 0.06M each | Covered by the kind they belong to (ranks 1, 4 and 6). |
+
+## 5. Suggested first step, and how popularity was measured
+
+First step when resumed: the calendar fix (rank 2) plus one test install with Outer Planets Mod
+(rank 1) running the existing daily lanes: one small code PR and one PC turn, which tells whether
+add-on packs need anything before a larger pack is tried. Each pack then lands as its fixes, the
+pack pinned on a test install, and a README Supported Mods row in place of today's "planet packs
+are not tested".
+
+Popularity: CKAN's own download totals, read 2026-12-16 from
+https://github.com/KSP-CKAN/CKAN-meta/blob/master/download_counts.json . They are lifetime
+totals, so older mods rank higher than their current use. A mod installed as a dependency counts
+every mod that needs it (RSS DateTimeFormatter, KSC Switcher and Singularity come in with their
+packs), Real Solar System's count includes Realism Overhaul players, and installs from SpaceDock,
+CurseForge or GitHub (Principia) are not counted.

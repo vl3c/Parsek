@@ -786,6 +786,10 @@ namespace Parsek
 
             // Progress milestones
             GameEvents.OnProgressComplete.Add(OnProgressComplete);
+            // Unpaid world-record reaches (REPLAY-RECORD-UNPAID-REACH-LOST): stock's record nodes
+            // fire OnProgressReached / OnProgressAchieved on every improvement.
+            GameEvents.OnProgressReached.Add(OnProgressReachedForRecord);
+            GameEvents.OnProgressAchieved.Add(OnProgressAchievedForRecord);
 
             // Kerbal experience: fires immediately AFTER VesselRecovery archives each crew
             // member's flight log into their career log (decompile-verified ordering).
@@ -859,6 +863,8 @@ namespace Parsek
 
             // Progress milestones
             GameEvents.OnProgressComplete.Remove(OnProgressComplete);
+            GameEvents.OnProgressReached.Remove(OnProgressReachedForRecord);
+            GameEvents.OnProgressAchieved.Remove(OnProgressAchievedForRecord);
 
             // Kerbal experience
             GameEvents.onVesselRecoveryProcessing.Remove(OnVesselRecoveryProcessingForExperience);
@@ -1023,7 +1029,7 @@ namespace Parsek
             };
             Emit(ref fundsEvt, "FundsChanged");
             ParsekLog.Info("GameStateRecorder", $"Game state: FundsChanged {delta:+0;-0} ({reason}) → {newFunds:F0}");
-            LogUnledgeredCheatCurrency(reason, "funds", delta, newFunds);
+            FileCheatCurrencyChange(reason, StockPool.Funds, delta, newFunds, ut);
 
             // #445: VesselRollout deducts the vessel cost when the player launches from
             // VAB/SPH onto the launchpad/runway. KSP captures this BEFORE
@@ -1093,6 +1099,10 @@ namespace Parsek
                 return false;
             if (reason == TransactionReasons.StrategyOutput && delta > 0.0)
                 return false;
+            // A cheat change of any size is filed live-only (owner ruling 2026-12-07); left
+            // out, it would reach the ledger later as a permanent pool adjustment.
+            if (LiveOnlyIncome.IsCheatReason(reason) && delta != 0.0)
+                return false;
             return Math.Abs(delta) < FundsThreshold;
         }
 
@@ -1105,6 +1115,8 @@ namespace Parsek
                     return "a rollout charge is filed as its VesselBuild row";
                 case TransactionReasons.StrategyOutput:
                     return "a currency exchange's funds out is filed as its strategy row";
+                case TransactionReasons.Cheating:
+                    return "a cheat change is filed as its live-only row";
                 default:
                     return "stock's recovery payout is paired exactly";
             }
@@ -1198,7 +1210,7 @@ namespace Parsek
             };
             Emit(ref sciEvt, "ScienceChanged");
             ParsekLog.Info("GameStateRecorder", $"Game state: ScienceChanged {delta:+0.0;-0.0} ({reason}) → {newScience:F1}");
-            LogUnledgeredCheatCurrency(reason, "science", delta, newScience);
+            FileCheatCurrencyChange(reason, StockPool.Science, delta, newScience, ut);
 
             // Patents Licensing (stock CurrencyExchanger / CurrencyConverter,
             // researchIPsellout) subtracts science directly under
@@ -1273,7 +1285,7 @@ namespace Parsek
             };
             Emit(ref repEvt, "ReputationChanged");
             ParsekLog.Info("GameStateRecorder", $"Game state: ReputationChanged {delta:+0.0;-0.0} ({reason}) → {newReputation:F1}");
-            LogUnledgeredCheatCurrency(reason, "reputation", delta, newReputation);
+            FileCheatCurrencyChange(reason, StockPool.Reputation, delta, newReputation, repEvt.ut);
 
             // Bail-Out Grant (stock CurrencyExchanger) subtracts reputation directly under
             // TransactionReasons.StrategyInput with no recording owner and no other capture
@@ -1314,52 +1326,67 @@ namespace Parsek
             // funds spends well under a point, and dropping that leg while its funds out is
             // filed would leave the spent reputation to be refunded by the next recalc
             // (SUB-100-ROLLOUT-AND-BAILOUT-NOT-LEDGERED).
+            // Cheating: a cheat change of any size is filed live-only (owner ruling
+            // 2026-12-07); a sub-point console set would otherwise become a permanent
+            // pool adjustment.
             if (reason == TransactionReasons.ContractDecline
-                || reason == TransactionReasons.StrategyInput)
+                || reason == TransactionReasons.StrategyInput
+                || reason == TransactionReasons.Cheating)
                 return delta == 0f;
             return IsReputationDeltaBelowThreshold(delta);
         }
 
         /// <summary>
-        /// Pure: true for the Alt+F12 cheat menu's currency reason. A cheat GAIN made through
-        /// stock's Add path (the cheat menu's buttons: <c>Funding.AddFunds</c> fires the currency
-        /// query) is live-only income (design 3.15 step 9, owner ruling 2026-10-26,
-        /// <see cref="LiveOnlyIncome"/>): an untagged row at its UT that a rewind to before it
-        /// drops. A value SET directly (<c>Funding.SetFunds</c> and its science / reputation
-        /// twins, as the debug console does) fires no query, so no row is filed for it. A
-        /// cheat LOSS stays unledgered (KSP-SETTINGS-AUDIT S11): it is held by the drawdown
-        /// clamp until the next authoritative recalc (a rewind) removes it.
+        /// Pure: true for the cheat currency reason (the Alt+F12 menu's buttons and the debug
+        /// console's <c>/funds</c>, <c>/science</c>, <c>/reputation</c> and <c>/b4d455</c>).
+        /// Owner ruling 2026-12-07: every such change, up or down, Add or Set, is filed at the
+        /// moment it happens as a live-only row of the matching gain or loss kind
+        /// (<see cref="LiveOnlyIncome.BuildCheatChangeRow"/>, at the amount stock applied: a Set
+        /// files the difference between the old and the new value). Owner ruling 2026-12-11: a
+        /// Rewind, Warp back, Re-Fly start or Discard Re-fly to before it keeps the row and the
+        /// walk re-applies it when the clock reaches it; loading a save made before it (a
+        /// quickload, the Load Game menu) or a stock revert of the flight it was made in undoes it.
         /// </summary>
         internal static bool IsCheatCurrencyReason(TransactionReasons reason)
         {
-            return reason == TransactionReasons.Cheating;
+            return LiveOnlyIncome.IsCheatReason(reason);
         }
 
         /// <summary>
-        /// One Info line per captured cheat currency event saying what the ledger does with
-        /// it: a gain is live-only income (filed by the currency-modified door), a loss is not
-        /// ledgered. Returns true when it logged. No UI, no screen message (standing ruling).
+        /// The cheat door of the three changed handlers: for a change under <c>Cheating</c>,
+        /// one Info line saying what the ledger does with it and its live-only row
+        /// (<see cref="LiveOnlyIncome.CaptureCheatChange"/>). Stands down during ledger replay.
+        /// Returns true when it filed. No UI, no screen message (standing ruling).
         /// </summary>
-        internal static bool LogUnledgeredCheatCurrency(
-            TransactionReasons reason, string currency, double delta, double newValue)
+        internal static bool FileCheatCurrencyChange(
+            TransactionReasons reason, StockPool pool, double delta, double newValue, double ut)
         {
             if (!IsCheatCurrencyReason(reason))
                 return false;
 
-            string change = $"Cheat {currency} change {delta.ToString("+0.###;-0.###", CultureInfo.InvariantCulture)} " +
+            string change = $"Cheat {DescribeCheatCurrency(pool)} change {delta.ToString("+0.###;-0.###", CultureInfo.InvariantCulture)} " +
                 $"(-> {newValue.ToString("0.###", CultureInfo.InvariantCulture)})";
-            // The changed event cannot tell an Add (which ran the currency query, so the
-            // currency-modified door filed live-only income) from a Set (no query, nothing filed).
-            if (delta > 0)
-                ParsekLog.Info("GameStateRecorder",
-                    change + " is live-only income when stock's currency query ran for it (the cheat " +
-                    "menu's buttons; a 'Live-only income' line shows it): it counts on this timeline, and " +
-                    "a rewind to before it drops it. A value set directly (SetFunds / SetScience / " +
-                    "SetReputation, the debug console) runs no query and is not ledgered");
-            else
-                ParsekLog.Info("GameStateRecorder",
-                    change + " is not ledgered: it is held only until the next rewind, which undoes it");
-            return true;
+            string standDownReason;
+            if (StrategyConversionCapture.ShouldStandDown(SuppressResourceEvents, IsReplayingActions, out standDownReason))
+            {
+                ParsekLog.Verbose("GameStateRecorder", change + " not filed (" + standDownReason + ")");
+                return false;
+            }
+            ParsekLog.Info("GameStateRecorder",
+                change + " is filed as a live-only " + (delta > 0 ? "gain" : "loss") + ": re-applied after a " +
+                "rewind or Re-Fly to before it, undone by loading a save made before it or reverting its flight");
+            return LiveOnlyIncome.CaptureCheatChange(pool, delta, ut);
+        }
+
+        /// <summary>Pure: the currency word of a cheat log line.</summary>
+        internal static string DescribeCheatCurrency(StockPool pool)
+        {
+            switch (pool)
+            {
+                case StockPool.Funds: return "funds";
+                case StockPool.Science: return "science";
+                default: return "reputation";
+            }
         }
 
         /// <summary>

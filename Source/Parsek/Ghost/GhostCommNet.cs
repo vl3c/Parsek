@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -114,6 +115,9 @@ namespace Parsek
         public readonly List<GhostRelayEnablerSpec> RelayEnablers = new List<GhostRelayEnablerSpec>();
         /// <summary>Snapshot PART order with parent indices, for decouple subtrees.</summary>
         public readonly List<GhostPartNodeSpec> Parts = new List<GhostPartNodeSpec>();
+        /// <summary>The snapshot's root part pid (0 = unknown). A Decoupled event on it is a false
+        /// joint break and removes nothing (<see cref="RootPartDecouple"/>).</summary>
+        public uint RootPartPid;
         public int PartsMissingPrefab;
         public int ModuleSnapshotsMissing;
         public int UnknownCrew;
@@ -560,6 +564,7 @@ namespace Parsek
             // part can matter; collect the events that can change state.
             var events = new List<PartEvent>();
             int eventCount = partEvents != null ? partEvents.Count : 0;
+            int rootDecoupledSkipped = 0;
             var snapshotPids = new HashSet<uint>();
             for (int i = 0; i < spec.Parts.Count; i++)
                 snapshotPids.Add(spec.Parts[i].Pid);
@@ -575,6 +580,11 @@ namespace Parsek
                             events.Add(e);
                         break;
                     case PartEventType.Decoupled:
+                        if (RootPartDecouple.IsRootPartDecoupled(e, spec.RootPartPid))
+                        {
+                            rootDecoupledSkipped++;
+                            break;
+                        }
                         if (snapshotPids.Contains(e.partPersistentId)
                             || relevantPids.Contains(e.partPersistentId))
                             events.Add(e);
@@ -585,6 +595,11 @@ namespace Parsek
                         break;
                 }
             }
+            if (rootDecoupledSkipped > 0)
+                ParsekLog.Verbose(Tag,
+                    $"Timeline for '{spec.VesselName}': skipped {rootDecoupledSkipped.ToString(CultureInfo.InvariantCulture)} " +
+                    $"Decoupled event(s) on the root part pid={spec.RootPartPid.ToString(CultureInfo.InvariantCulture)} " +
+                    "(reason=root-part: the root cannot separate from its own vessel)");
             // Stable sort by UT (List.Sort is unstable; order by UT then original index).
             var order = new List<int>(events.Count);
             for (int i = 0; i < events.Count; i++) order.Add(i);
@@ -872,6 +887,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: may a continuation gap hold keep a relay node at a recording's end? Not along an
+        /// escape (patched-conic) end: the watch's gap coast refuses every end that is not
+        /// Orbiting and the map keeps no orbit for a SubOrbital end, so a node held there would
+        /// relay from a vessel nothing else shows (todo ESCAPE-END-COMMNET-ONLY). Orbiting,
+        /// Docked and surface ends keep the hold.
+        /// </summary>
+        internal static bool IsContinuationHoldableEnd(bool isEscapeTrajectoryTerminal)
+        {
+            return !isEscapeTrajectoryTerminal;
+        }
+
+        /// <summary>
         /// Does a later continuation own this recording's real terminal spawn, so that the
         /// vessel it ended as keeps existing, on rails at its end state, until that
         /// continuation takes it over (design 15.6 scenario 15)? Either the ghost-chain walker
@@ -913,10 +940,30 @@ namespace Parsek
             IList<double> claimUTs,
             IList<KeyValuePair<double, double>> carrierWindows)
         {
+            ContinuationTakeover takeover = ResolveContinuationTakeover(endUT, claimUTs, carrierWindows);
+            return takeover.Kind == ContinuationTakeoverKind.HoldUntil ? takeover.TakeoverUT : double.NaN;
+        }
+
+        /// <summary>
+        /// The pure core of <see cref="ResolveContinuationHoldUntilUT"/>, which keeps the two
+        /// cases that method folds into NaN apart: a carrier already running at
+        /// <paramref name="endUT"/> (<see cref="ContinuationTakeoverKind.CarriedAtEnd"/>, the
+        /// vessel is carried at once) and no known takeover
+        /// (<see cref="ContinuationTakeoverKind.None"/>). Same rules: claims before
+        /// <paramref name="endUT"/> and carriers that ended by it are history, and a carrier
+        /// running at the end wins over every claim. <see cref="ContinuationTakeover.CarrierIndex"/>
+        /// names the deciding carrier in <paramref name="carrierWindows"/> (-1 for a claim or None).
+        /// </summary>
+        internal static ContinuationTakeover ResolveContinuationTakeover(
+            double endUT,
+            IList<double> claimUTs,
+            IList<KeyValuePair<double, double>> carrierWindows)
+        {
             const double tol = ContinuationTakeoverToleranceSeconds;
             if (double.IsNaN(endUT))
-                return double.NaN;
+                return ContinuationTakeover.NoTakeover;
             double until = double.PositiveInfinity;
+            int untilCarrier = -1;
             int claims = claimUTs != null ? claimUTs.Count : 0;
             for (int i = 0; i < claims; i++)
             {
@@ -930,37 +977,147 @@ namespace Parsek
                 double start = carrierWindows[i].Key;
                 double end = carrierWindows[i].Value;
                 if (double.IsNaN(start) || double.IsNaN(end) || end <= endUT + tol) continue;
-                if (start <= endUT + tol) return double.NaN;
-                if (start < until) until = start;
+                if (start <= endUT + tol)
+                    return new ContinuationTakeover
+                    {
+                        Kind = ContinuationTakeoverKind.CarriedAtEnd,
+                        TakeoverUT = start,
+                        CarrierIndex = i,
+                    };
+                if (start < until)
+                {
+                    until = start;
+                    untilCarrier = i;
+                }
             }
-            return double.IsPositiveInfinity(until) ? double.NaN : until;
+            if (double.IsPositiveInfinity(until))
+                return ContinuationTakeover.NoTakeover;
+            return new ContinuationTakeover
+            {
+                Kind = ContinuationTakeoverKind.HoldUntil,
+                TakeoverUT = until,
+                CarrierIndex = untilCarrier,
+            };
         }
 
         /// <summary>
-        /// Collects the takeover UTs of <paramref name="rec"/> and resolves its continuation
-        /// hold (<see cref="ResolveContinuationHoldUntilUT"/>). Claims: every link of
-        /// <paramref name="chain"/> (the ghost chain that suppressed its spawn; null when none).
-        /// Carriers: every other committed recording of the same launch (baked pid AND a launch
-        /// guid that does not conclusively differ), and the recording its terminal spawn is
-        /// superseded by. <paramref name="source"/> names what ends the hold.
+        /// Live form of <see cref="ResolveContinuationTakeover(Recording, IReadOnlyList{Recording}, GhostChain, IReadOnlyDictionary{string, TimelineInactiveReason}, out Recording)"/>:
+        /// the timeline-inactive set is read from the loaded scenario's supersede and rewind
+        /// retirement rows (<see cref="EffectiveState.ComputeLiveTimelineInactiveRecordingIds"/>).
+        /// Map presence (<c>GhostMapPresence.TryDecideSuccessorTookOverPastEnd</c>) reads it.
         /// </summary>
-        internal static bool TryResolveContinuationHold(
+        internal static ContinuationTakeover ResolveContinuationTakeover(
             Recording rec,
             IReadOnlyList<Recording> committed,
             GhostChain chain,
-            List<double> claimScratch,
-            List<KeyValuePair<double, double>> carrierScratch,
-            out double holdUntilUT,
-            out string source)
+            out Recording carrier)
         {
-            holdUntilUT = double.NaN;
-            source = "none";
             if (rec == null)
+            {
+                carrier = null;
+                return ContinuationTakeover.NoTakeover;
+            }
+            return ResolveContinuationTakeover(rec, committed, chain,
+                EffectiveState.ComputeLiveTimelineInactiveRecordingIds(committed), out carrier);
+        }
+
+        /// <summary>
+        /// The shared "successor of this recording" lookup: who takes <paramref name="rec"/>'s
+        /// vessel over after its end, and when. Collects the takeovers exactly as
+        /// <see cref="TryResolveContinuationHold"/> does (the links of <paramref name="chain"/>,
+        /// null when the caller has none; every other committed recording of the same launch,
+        /// and the recording its terminal spawn is superseded by, that is a carrier candidate,
+        /// <see cref="IsContinuationCarrierCandidate"/>) and resolves them with
+        /// <see cref="ResolveContinuationTakeover(double, IList{double}, IList{KeyValuePair{double, double}})"/>.
+        /// <paramref name="carrier"/> is the deciding recording, null for a chain claim or None.
+        /// Pure over <paramref name="committed"/> and <paramref name="timelineInactiveIds"/>;
+        /// CommNet's continuation hold, map presence and the watch's continuation coast all
+        /// read it.
+        /// </summary>
+        internal static ContinuationTakeover ResolveContinuationTakeover(
+            Recording rec,
+            IReadOnlyList<Recording> committed,
+            GhostChain chain,
+            IReadOnlyDictionary<string, TimelineInactiveReason> timelineInactiveIds,
+            out Recording carrier)
+        {
+            carrier = null;
+            if (rec == null)
+                return ContinuationTakeover.NoTakeover;
+            var claims = new List<double>();
+            var carriers = new List<KeyValuePair<double, double>>();
+            var carrierRecordings = new List<Recording>();
+            CollectContinuationTakeovers(rec, committed, chain, claims, carriers, carrierRecordings,
+                timelineInactiveIds);
+            ContinuationTakeover takeover = ResolveContinuationTakeover(rec.EndUT, claims, carriers);
+            if (takeover.CarrierIndex >= 0 && takeover.CarrierIndex < carrierRecordings.Count)
+                carrier = carrierRecordings[takeover.CarrierIndex];
+            return takeover;
+        }
+
+        /// <summary>
+        /// A recording that may carry another recording's vessel past that one's end: not
+        /// timeline-inactive (not superseded by a relation, not rewind-retired: absent from
+        /// <paramref name="timelineInactiveIds"/>, null when the caller has no such rows). A
+        /// superseded or retired recording is not on the timeline, so CommNet's hold, map
+        /// presence and the watch's coast all skip it. Playback visibility is NOT read here:
+        /// the playback toggle and the ghost-hide rule are display-only, and CommNet relays a
+        /// hidden ghost's vessel as it does a drawn one (lane CN-1); only the watch, which must
+        /// draw the takeover, adds <see cref="Recording.GhostVisible"/> on its own side.
+        /// </summary>
+        internal static bool IsContinuationCarrierCandidate(
+            Recording carrier,
+            IReadOnlyDictionary<string, TimelineInactiveReason> timelineInactiveIds)
+        {
+            if (carrier == null)
                 return false;
-            var claims = claimScratch ?? new List<double>();
-            var carriers = carrierScratch ?? new List<KeyValuePair<double, double>>();
+            return timelineInactiveIds == null
+                || string.IsNullOrEmpty(carrier.RecordingId)
+                || !timelineInactiveIds.ContainsKey(carrier.RecordingId);
+        }
+
+        /// <summary>
+        /// The takeover UTs of <paramref name="rec"/>, into cleared lists: <paramref name="claims"/>
+        /// gets every link UT of <paramref name="chain"/> (none when null), <paramref name="carriers"/>
+        /// every other committed recording of the same launch and the superseding recording as
+        /// (activation start, EndUT), with the recording itself in <paramref name="carrierRecordings"/>
+        /// at the same index when that list is given. Only carrier candidates
+        /// (<see cref="IsContinuationCarrierCandidate"/>) are collected.
+        /// </summary>
+        internal static void CollectContinuationTakeovers(
+            Recording rec,
+            IReadOnlyList<Recording> committed,
+            GhostChain chain,
+            List<double> claims,
+            List<KeyValuePair<double, double>> carriers,
+            List<Recording> carrierRecordings = null,
+            IReadOnlyDictionary<string, TimelineInactiveReason> timelineInactiveIds = null)
+        {
+            CollectContinuationTakeovers(rec, committed, chain, claims, carriers, carrierRecordings,
+                timelineInactiveIds, out _);
+        }
+
+        /// <summary>
+        /// <see cref="CollectContinuationTakeovers(Recording, IReadOnlyList{Recording}, GhostChain, List{double}, List{KeyValuePair{double, double}}, List{Recording}, IReadOnlyDictionary{string, TimelineInactiveReason})"/>
+        /// with the count of same-launch or superseding recordings left out as non-candidates.
+        /// </summary>
+        internal static void CollectContinuationTakeovers(
+            Recording rec,
+            IReadOnlyList<Recording> committed,
+            GhostChain chain,
+            List<double> claims,
+            List<KeyValuePair<double, double>> carriers,
+            List<Recording> carrierRecordings,
+            IReadOnlyDictionary<string, TimelineInactiveReason> timelineInactiveIds,
+            out int skippedCarriers)
+        {
+            skippedCarriers = 0;
             claims.Clear();
             carriers.Clear();
+            if (carrierRecordings != null)
+                carrierRecordings.Clear();
+            if (rec == null)
+                return;
             if (chain != null && chain.Links != null)
             {
                 for (int i = 0; i < chain.Links.Count; i++)
@@ -980,9 +1137,44 @@ namespace Parsek
                     && string.Equals(other.RecordingId, supersededBy, StringComparison.Ordinal);
                 if (!isSuperseder && !VesselLaunchIdentity.RecordingsShareLaunch(rec, other))
                     continue;
+                if (!IsContinuationCarrierCandidate(other, timelineInactiveIds))
+                {
+                    skippedCarriers++;
+                    continue;
+                }
                 carriers.Add(new KeyValuePair<double, double>(
                     PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(other), other.EndUT));
+                if (carrierRecordings != null)
+                    carrierRecordings.Add(other);
             }
+        }
+
+        /// <summary>
+        /// Collects the takeover UTs of <paramref name="rec"/> and resolves its continuation
+        /// hold (<see cref="ResolveContinuationHoldUntilUT"/>). Claims: every link of
+        /// <paramref name="chain"/> (the ghost chain that suppressed its spawn; null when none).
+        /// Carriers: every other committed recording of the same launch (baked pid AND a launch
+        /// guid that does not conclusively differ), and the recording its terminal spawn is
+        /// superseded by, each only when a carrier candidate
+        /// (<see cref="IsContinuationCarrierCandidate"/> over <paramref name="timelineInactiveIds"/>). <paramref name="source"/> names what ends the hold.
+        /// </summary>
+        internal static bool TryResolveContinuationHold(
+            Recording rec,
+            IReadOnlyList<Recording> committed,
+            GhostChain chain,
+            List<double> claimScratch,
+            List<KeyValuePair<double, double>> carrierScratch,
+            out double holdUntilUT,
+            out string source,
+            IReadOnlyDictionary<string, TimelineInactiveReason> timelineInactiveIds = null)
+        {
+            holdUntilUT = double.NaN;
+            source = "none";
+            if (rec == null)
+                return false;
+            var claims = claimScratch ?? new List<double>();
+            var carriers = carrierScratch ?? new List<KeyValuePair<double, double>>();
+            CollectContinuationTakeovers(rec, committed, chain, claims, carriers, null, timelineInactiveIds);
             holdUntilUT = ResolveContinuationHoldUntilUT(rec.EndUT, claims, carriers);
             if (double.IsNaN(holdUntilUT))
                 return false;
@@ -1005,7 +1197,8 @@ namespace Parsek
             Func<Recording, bool> realVesselExists,
             string scene,
             List<double> claimScratch,
-            List<KeyValuePair<double, double>> carrierScratch)
+            List<KeyValuePair<double, double>> carrierScratch,
+            IReadOnlyDictionary<string, TimelineInactiveReason> timelineInactiveIds = null)
         {
             input.HasContinuationHold = false;
             input.ContinuationHoldUntilUT = 0.0;
@@ -1016,16 +1209,14 @@ namespace Parsek
                 return;
 
             string key = rec.RecordingId;
-            bool spawnable = rec.TerminalStateValue.HasValue
-                && GhostPlaybackLogic.IsSpawnableTerminal(rec.TerminalStateValue.Value);
+            bool spawnable = GhostPlaybackLogic.HasSpawnableTerminal(rec);
             bool owns = ContinuationOwnsTerminalSpawn(
                 chainIntermediateWouldSpawn,
                 superseded,
                 spawnable,
-                // The spawn gate's own leaf test: a breakup-continuous recording (its child
-                // branch point has no same-PID child) is its vessel's leaf and spawns.
-                string.IsNullOrEmpty(rec.ChildBranchPointId)
-                    || GhostPlaybackLogic.IsEffectiveLeafForVessel(rec),
+                // A breakup-continuous recording (no same-PID child) or one a switch
+                // continuation of the same launch continues is its vessel's leaf here.
+                GhostPlaybackLogic.IsContinuationOwnershipLeaf(rec),
                 rec.IsDebris,
                 rec.ChainBranch > 0,
                 rec.VesselSpawned || rec.SpawnedVesselPersistentId != 0 || rec.VesselDestroyed);
@@ -1043,9 +1234,16 @@ namespace Parsek
                         "real vessel exists and carries its own node");
                 return;
             }
+            if (!IsContinuationHoldableEnd(Recording.IsEscapeTrajectoryTerminal(rec)))
+            {
+                if (ParsekLog.IsVerboseEnabled)
+                    LogContinuationHold(key, rec.VesselName, scene, false, rec.EndUT, 0.0, null,
+                        "escape-trajectory end: the gap coast and the map hold nothing either");
+                return;
+            }
             GhostChain chain = chains != null ? GhostChainWalker.FindIntermediateLinkChain(chains, rec) : null;
             if (TryResolveContinuationHold(rec, committed, chain, claimScratch, carrierScratch,
-                    out double until, out string source))
+                    out double until, out string source, timelineInactiveIds))
             {
                 input.HasContinuationHold = true;
                 input.ContinuationHoldUntilUT = until;
@@ -1365,27 +1563,92 @@ namespace Parsek
                 key, vesselName ?? "", scene, source, ut, ut - endUT, radius, sweptDeg);
         }
 
+        private struct ContinuationHoldLine
+        {
+            internal string Key;
+            internal string VesselName;
+            internal string Scene;
+            internal bool Hold;
+            internal double EndUT;
+            internal double UntilUT;
+            internal string Source;
+            internal string Why;
+        }
+
+        private static string FormatContinuationHold(ContinuationHoldLine line)
+        {
+            return line.Hold
+                ? string.Format(IC,
+                    "Continuation hold: key={0} vessel=\"{1}\" scene={2} endUT={3:F1} until={4:F1} takeover={5} " +
+                    "(a later continuation owns the terminal spawn; the node stays at the end state until it takes over)",
+                    line.Key, line.VesselName ?? "", line.Scene, line.EndUT, line.UntilUT, line.Source ?? "")
+                : string.Format(IC,
+                    "Continuation hold: key={0} vessel=\"{1}\" scene={2} endUT={3:F1} none ({4})",
+                    line.Key, line.VesselName ?? "", line.Scene, line.EndUT, line.Why ?? "");
+        }
+
+        /// <summary>What the last hold line of one recording was keyed on, so the per-frame call
+        /// that changes nothing builds no string.</summary>
+        private sealed class ContinuationHoldLogSlot
+        {
+            internal string Scene;
+            internal string CompositeIdentity;
+            internal bool Hold;
+            internal double UntilUT;
+            internal string Source;
+            internal string Why;
+            internal string State;
+        }
+
+        private static readonly ConcurrentDictionary<string, ContinuationHoldLogSlot> ContinuationHoldLogSlots =
+            new ConcurrentDictionary<string, ContinuationHoldLogSlot>(StringComparer.Ordinal);
+        private const int MaxContinuationHoldLogSlots = 4096;
+
         /// <summary>
         /// Once per change of a recording's continuation hold (design 15.6 scenario 15): the
         /// recording's terminal spawn is owned by a later continuation, and until when its node
-        /// stands for the vessel on rails at its end state.
+        /// stands for the vessel on rails at its end state. Asked every frame for every such
+        /// recording past its end; a call that does not print allocates nothing.
         /// </summary>
         internal static void LogContinuationHold(
             string key, string vesselName, string scene, bool hold, double endUT, double untilUT,
             string source, string why)
         {
-            string state = hold
-                ? string.Format(IC, "until={0:R}|{1}", untilUT, source ?? "")
-                : "none|" + (why ?? "");
-            string message = hold
-                ? string.Format(IC,
-                    "Continuation hold: key={0} vessel=\"{1}\" scene={2} endUT={3:F1} until={4:F1} takeover={5} " +
-                    "(a later continuation owns the terminal spawn; the node stays at the end state until it takes over)",
-                    key, vesselName ?? "", scene, endUT, untilUT, source ?? "")
-                : string.Format(IC,
-                    "Continuation hold: key={0} vessel=\"{1}\" scene={2} endUT={3:F1} none ({4})",
-                    key, vesselName ?? "", scene, endUT, why ?? "");
-            ParsekLog.VerboseOnChange(Tag, "cont-hold|" + (scene ?? "") + "|" + (key ?? ""), state, message);
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            if (!ContinuationHoldLogSlots.TryGetValue(key ?? "", out ContinuationHoldLogSlot slot)
+                || !string.Equals(slot.Scene, scene, StringComparison.Ordinal))
+            {
+                if (ContinuationHoldLogSlots.Count >= MaxContinuationHoldLogSlots)
+                    ContinuationHoldLogSlots.Clear();
+                slot = new ContinuationHoldLogSlot
+                {
+                    Scene = scene,
+                    CompositeIdentity = ParsekLog.ComposeKey(
+                        Tag, "cont-hold|" + (scene ?? "") + "|" + (key ?? "")),
+                };
+                ContinuationHoldLogSlots[key ?? ""] = slot;
+            }
+            if (slot.State == null || slot.Hold != hold || !slot.UntilUT.Equals(untilUT)
+                || !string.Equals(slot.Source, source, StringComparison.Ordinal)
+                || !string.Equals(slot.Why, why, StringComparison.Ordinal))
+            {
+                slot.Hold = hold;
+                slot.UntilUT = untilUT;
+                slot.Source = source;
+                slot.Why = why;
+                slot.State = hold
+                    ? string.Format(IC, "until={0:R}|{1}", untilUT, source ?? "")
+                    : "none|" + (why ?? "");
+            }
+            ParsekLog.VerboseOnChangeComposed(
+                Tag, slot.CompositeIdentity, slot.State,
+                new ContinuationHoldLine
+                {
+                    Key = key, VesselName = vesselName, Scene = scene, Hold = hold,
+                    EndUT = endUT, UntilUT = untilUT, Source = source, Why = why,
+                },
+                line => FormatContinuationHold(line));
         }
 
         internal static void LogRebind(int readded, string scene, string reason, double rangeModifier)
@@ -1460,5 +1723,37 @@ namespace Parsek
                 timeline != null ? timeline.Count : 0,
                 timeline != null && timeline.HasCapability);
         }
+    }
+
+    /// <summary>What ends a finished recording's hold on its vessel
+    /// (<see cref="GhostCommNetMath.ResolveContinuationTakeover(double, System.Collections.Generic.IList{double}, System.Collections.Generic.IList{System.Collections.Generic.KeyValuePair{double, double}})"/>).</summary>
+    internal enum ContinuationTakeoverKind
+    {
+        /// <summary>No later carrier or chain claim is known.</summary>
+        None,
+        /// <summary>A later carrier already runs at the recording's end and carries the
+        /// vessel at once.</summary>
+        CarriedAtEnd,
+        /// <summary>The vessel waits where the recording left it until
+        /// <see cref="ContinuationTakeover.TakeoverUT"/>.</summary>
+        HoldUntil,
+    }
+
+    /// <summary>The result of <c>GhostCommNetMath.ResolveContinuationTakeover</c>.</summary>
+    internal struct ContinuationTakeover
+    {
+        internal static ContinuationTakeover NoTakeover => new ContinuationTakeover
+        {
+            Kind = ContinuationTakeoverKind.None,
+            TakeoverUT = double.NaN,
+            CarrierIndex = -1,
+        };
+
+        internal ContinuationTakeoverKind Kind;
+        /// <summary>HoldUntil: when the takeover lands. CarriedAtEnd: the carrier's activation
+        /// start (at or before the end). None: NaN.</summary>
+        internal double TakeoverUT;
+        /// <summary>The deciding carrier's index in the carrier list; -1 for a chain claim or None.</summary>
+        internal int CarrierIndex;
     }
 }

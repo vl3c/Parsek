@@ -44,6 +44,9 @@ namespace Parsek
         public string CompositionLabel;   // "pod x1, probe x1, crew x3", or the atom name
         public double StartUT;
         public double EndUT;
+        // EndUT clipped to the vessel's last recorded UT: an interval reaching into a predicted tail
+        // ends here for route timing. NaN (never set) reads as EndUT, see TimingEndUT.
+        public double RecordedEndUT = double.NaN;
         public string StartEvent;         // what created this composition (Launch / Decouple / EVA / Dock / Board)
         public string EndEvent;           // what ended it (a split/merge event, or a terminal)
         public bool IsLeaf;               // single atom: nothing to expand
@@ -64,6 +67,12 @@ namespace Parsek
         // atoms (they are not independently selectable). Used by MissionIntervalSelection.
         public string OwnerHeadId;
 
+        // The legs this vessel's run walked, in order (shared by every interval of one run): the
+        // continuation walk from OwnerHeadId, stopped at a leg an earlier run already took (a
+        // Dock / Board merge reached second). Null on roster atoms and on nodes built outside
+        // BuildNode (gallery mocks). The Profile reads a row's recordings from it.
+        public IReadOnlyList<string> RunLegIds;
+
         // True when this node is an independently selectable interval / branch (every node except
         // a roster atom). The interval-level Missions selection (start-trim, branch keep/drop)
         // toggles these by HeadLegId; atoms carry no checkbox.
@@ -83,6 +92,9 @@ namespace Parsek
         public bool IsJoinedVessel;
 
         public readonly List<MissionCompositionNode> Children = new List<MissionCompositionNode>();
+
+        // Where the interval ends for timing: its recorded end, EndUT when it has no predicted tail.
+        internal double TimingEndUT => double.IsNaN(RecordedEndUT) ? EndUT : RecordedEndUT;
     }
 
     internal static class MissionCompositionBuilder
@@ -144,6 +156,17 @@ namespace Parsek
                && leg.OriginBranchPointType == BranchPointType.Launch
                && string.IsNullOrEmpty(leg.EvaCrewName);
 
+        // The run's last recorded UT: a predicted tail is a suffix of the run, so it is the latest
+        // recorded end over its legs; the run's drawn end when no leg holds recorded time.
+        private static double RunRecordedEndUT(List<MissionLeg> run)
+        {
+            double recordedEnd = double.NaN;
+            for (int r = 0; r < run.Count; r++)
+                if (double.IsNaN(recordedEnd) || run[r].RecordedEndUT > recordedEnd)
+                    recordedEnd = run[r].RecordedEndUT;
+            return double.IsNaN(recordedEnd) ? run[run.Count - 1].EndUT : recordedEnd;
+        }
+
         // One flat (post-subdivision) interval of a run: a structural interval, or a dock/board
         // sub-interval of one. MergeLegAtStart is the merge leg whose edge begins this interval
         // (null for the first sub-interval of a structural interval).
@@ -182,8 +205,11 @@ namespace Parsek
                 cur = MissionThroughLineBuilder.ContinuationSuccessor(s, leg);
             }
             MissionLeg lastLeg = run[run.Count - 1];
+            var runLegIds = new List<string>(run.Count);
+            for (int r = 0; r < run.Count; r++) runLegIds.Add(run[r].RecordingId);
             double runStart = headLeg.StartUT;
             double runEnd = lastLeg.EndUT;
+            double runRecordedEnd = RunRecordedEndUT(run);
 
             // 2. Peels across the run, classified: an EVA kerbal child is a CREW peel (it does not
             //    change the vessel's controllers, so it never starts a new interval - it hangs off
@@ -358,6 +384,7 @@ namespace Parsek
                     // All structural intervals of this physical vessel share the through-line head
                     // so the selection can derive ONE render window per vessel from them.
                     OwnerHeadId = headLegId,
+                    RunLegIds = runLegIds,
                     // Person-ness is a property of the RUN (the head leg), not of the interval:
                     // BuildIntervalLeg nulls EvaCrewName past the first interval, so the head is
                     // the only reliable source.
@@ -368,6 +395,7 @@ namespace Parsek
                     CompositionLabel = FormatComposition(segLeg),
                     StartUT = segStart,
                     EndUT = segEnd,
+                    RecordedEndUT = runRecordedEnd < segEnd ? System.Math.Max(segStart, runRecordedEnd) : segEnd,
                     // A joined run did not launch here: the player switched to it.
                     StartEvent = (i == 0)
                         ? (runJoined ? "" : startEvent)

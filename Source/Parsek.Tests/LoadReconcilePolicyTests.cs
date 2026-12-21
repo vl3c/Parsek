@@ -382,6 +382,33 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: owner ruling 2026-12-11 (todo CHEAT-REAPPLY-ON-TIMELINE-TRAVEL) drifting from
+        // the table: Parsek's own time travel keeps every live-only row (cheats, and mission and
+        // mod income counted once), a stock revert or quickload drops the ones the loaded state
+        // did not hold, a cold load reads the save's ledger.
+        [Fact]
+        public void LiveOnlyLedgerRowsCells_MatchTheLiveOnlyIncomeRule()
+        {
+            foreach (LoadKind kind in AllKinds())
+            {
+                var d = LoadReconcilePolicy.Decide(kind, LoadStateCategory.LiveOnlyLedgerRows);
+                Assert.Null(d.KnownGapTodoId);
+                Assert.Equal(StockShadowTakeBack.IsTimeTravelLoad(kind) && !LiveOnlyIncome.IsTimelineTravelLoad(kind)
+                        ? LoadReconcileAction.Prune
+                        : (kind == LoadKind.Cold ? LoadReconcileAction.Save : LoadReconcileAction.Keep),
+                    d.Action);
+                Assert.Equal(LiveOnlyIncome.IsTimelineTravelLoad(kind), d.Reason.Contains("keeps every cheat row"));
+                Assert.Equal(LiveOnlyIncome.IsTimelineTravelLoad(kind), d.Reason.Contains("keeps mission and mod income")
+                    && d.Reason.Contains("LiveOnlyIncome.DecideAbsorb"));
+                Assert.Equal(kind == LoadKind.StockRevert || kind == LoadKind.QuickloadFlight,
+                    d.Reason.Contains("ResolveRowsHeldByLoadedState"));
+            }
+            Assert.False(LoadReconcilePolicy.IsConsumedEarly(LoadStateCategory.LiveOnlyLedgerRows));
+            Assert.Contains("LiveOnlyLedgerRows",
+                LoadReconcilePolicy.Decide(LoadKind.Cold, LoadStateCategory.UntaggedLedgerRowsAfterCutoff).Reason
+                + LoadReconcilePolicy.Decide(LoadKind.QuickloadFlight, LoadStateCategory.UntaggedLedgerRowsAfterCutoff).Reason);
+        }
+
         [Fact]
         public void InSessionHandoffCells_HoldTheDecisionsStepAAndStepBRead()
         {
@@ -472,8 +499,8 @@ namespace Parsek.Tests
                 other++;
                 Assert.DoesNotContain("an F9 at the Space Center", o);
             }
-            Assert.Equal(6, quickload);
-            Assert.Equal(6, other);
+            Assert.Equal(10, quickload);
+            Assert.Equal(10, other);
             // No other kind carries the notes.
             foreach (LoadKind kind in AllKinds())
             {

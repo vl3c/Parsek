@@ -1,5 +1,12 @@
 schema = 1
 id = "QL-2b-quickload-booster-career-reward-not-paid"
+# RE-PINNED 2026-12-13 (nightly 2026-12-13_0239 PARSEK-FAIL on the replay's booster finalize
+# alone, main 565afbf567): since #3127 (BG-ONRAILS-ORBIT-LOST-AFTER-LOAD) the restore opens
+# an on-rails orbit segment for the booster, which the F9 leaves packed under canopy for
+# about 3 s, from its last recorded UT (the F5); the unpack closes it into an Atmospheric
+# checkpoint section. Before #3127 that packed span was an uncovered gap, so orbitSegs=0 was
+# the gap's reading and the pin was stale. The finalize now pins orbitSegs=1, tied to the
+# restore's open and close lines by pid; the SubOrbital guard forbids any segment count.
 # RESHAPED 2026-10-20 FOR "LOAD RESTORES THE SAVE" PHASE 2 (design
 # docs/dev/design-load-restores-the-save.md 4.1 / 4.3 / 5 S1 / 8; plan Phase 2 step 7). NOT
 # FLOWN in this shape. The F9 carries `playerLoad=true`, a Cold save-file load. Nothing is
@@ -69,7 +76,8 @@ id = "QL-2b-quickload-booster-career-reward-not-paid"
 #      recordings' kerbal-assignment summaries.
 #   5. From the retire on, no recalc credits Kerbin/SurfaceEVA, so the final commit's
 #      patch leaves KSP's funds (the quicksave's, which never saw the EVA) unchanged.
-#   The booster half is QL-4's unchanged: its abandoned SubOrbital ending is cleared, it is
+#   The booster half is QL-4's unchanged: its abandoned ending (a predicted chute touchdown
+#   since owner ruling Q4, 2026-11-21; SubOrbital before) is not in the save, it is
 #   re-registered with the background recorder, recorded down to the ground and commits
 #   Landed at the scene exit.
 #
@@ -103,7 +111,7 @@ id = "QL-2b-quickload-booster-career-reward-not-paid"
 # BEFORE-FIX CONVENTION: the fixes are merged (PR #2025 + the committed-copy restore), so
 # this is a plain regression lane with no [expectedFail]. On a build without the reconcile
 # the prediction is PARSEK-FAIL(expectation): the reconcile and retire lines missing, the
-# booster committing SubOrbital, and `Credited milestone 'Kerbin/SurfaceEVA'` after the F9.
+# booster keeping its abandoned ending (bg=0), and `Credited milestone 'Kerbin/SurfaceEVA'` after the F9.
 #
 # PRE-REGISTERED READINGS (what to check first if the first flight reds):
 #   - `evaexit refused reason=no-airlock` / `eva-refused` or `evaexit timeout`: the pod's
@@ -291,8 +299,12 @@ required = [
   # (MilestonesModule.ProcessAction) and FundsModule counts its funds, both before the F9.
   "Credited milestone 'Kerbin/SurfaceEVA' at UT=(?:149|1[5-9][0-9])\\.[0-9] \\(recording=[0-9a-f]{32}, funds=[1-9][0-9]*, [\\s\\S]*loadgame start save=\\S+ name=quicksave ",
   "Milestone funds: \\+[1-9][0-9.]*, actionId=\\S+, milestoneId=Kerbin/SurfaceEVA, recordingId=[0-9a-f]{32}, [\\s\\S]*loadgame start save=\\S+ name=quicksave ",
-  # The abandoned future's booster ending: committed while still under canopy.
-  "FinalizeTreeRecordings: rec='[0-9a-f]{32}' vessel='GS1 Auto-Chute Booster Probe' points=[1-9][0-9]* orbitSegs=0 terminal=SubOrbital",
+  # The abandoned future's booster ending: committed while still under canopy, so since
+  # owner ruling Q4 (2026-11-21) its predicted chute touchdown (Landed / Splashed,
+  # TerminalPredicted; SubOrbital before). Ordered before the F9 (QL-4's reason: the
+  # replay's finalize is Landed too). Owner ruling Q14 (2026-11-21) does not move it: a
+  # plain in-flight CommitTree keeps the predicted touchdown (Q14 is for leaving the flight).
+  "FinalizeTreeRecordings: rec='[0-9a-f]{32}' vessel='GS1 Auto-Chute Booster Probe' points=[1-9][0-9]* orbitSegs=0 terminal=(?:Landed|Splashed)[\\s\\S]*loadgame start save=\\S+ name=quicksave ",
 
   # GROUP 3 - THE F9 IS A SAVE-FILE LOAD (design 4.1).
   "loadgame start save=\\S+ name=quicksave scene=FLIGHT requestedScene=Unspecified allowLiveRecorder=\\(none\\) recorderLive=false playerLoad=true",
@@ -323,7 +335,16 @@ required = [
   "RestoreActiveTreeFromPending: attached BackgroundRecorder for tree 'GS1 Auto-Chute Booster' \\([1-9][0-9]* background entry\\(ies\\)\\)",
   # Exactly the booster: the abandoned EVA kerbal is not in the resumed tree's map.
   "listhandles kind=active count=1 truncated=false",
-  "loadgame start save=\\S+ name=quicksave [\\s\\S]*FinalizeTreeRecordings: rec='[0-9a-f]{32}' vessel='GS1 Auto-Chute Booster Probe' points=[1-9][0-9]* orbitSegs=0 terminal=Landed maxDist=[0-9]+m snapshot=True leaf=True",
+  # Since #3127 (BG-ONRAILS-ORBIT-LOST-AFTER-LOAD, 2026-12-10) the restore opens an on-rails
+  # orbit segment for the booster, which the load leaves packed under canopy for about 3 s:
+  # it starts at the booster's last recorded UT (the F5) and the unpack closes it into an
+  # Atmospheric checkpoint section, so the packed span is covered (before #3127 it was a
+  # gap). That segment is the replay's one orbit segment (nightly 2026-12-13_0239: QL-4
+  # UT=119.3-122.9, QL-2b UT=119.2-121.9; both orbitSegs=1, sidecar written
+  # section-authoritative with orbitSegments=0). Tied by pid, after the F9.
+  "loadgame start save=\\S+ name=quicksave [\\s\\S]*Restored on-rails member: orbit segment opened pid=([0-9]+) rec=[0-9a-f]+ startUT=[0-9.]+ currentUT=[0-9.]+ start=last-recorded body=Kerbin sectionEnv=Atmospheric reason=RestoreActiveTreeFromPending[\\s\\S]*?Orbit segment closed: pid=\\1 UT=[0-9.]+-[0-9.]+ body=Kerbin checkpointSection=added sectionEnv=Atmospheric",
+  "loadgame start save=\\S+ name=quicksave [\\s\\S]*Restored on-rails members: reason=RestoreActiveTreeFromPending onRails=1 opened=1 keptMinimal=0 skipped=0",
+  "loadgame start save=\\S+ name=quicksave [\\s\\S]*FinalizeTreeRecordings: rec='[0-9a-f]{32}' vessel='GS1 Auto-Chute Booster Probe' points=[1-9][0-9]* orbitSegs=1 terminal=Landed maxDist=[0-9]+m snapshot=True leaf=True",
   "exittospacecenter start scene=FLIGHT autoMerge=true hasActiveTree=true hasPendingTree=false",
   "Silent full-fidelity auto-commit \\(scene-exit\\): tree='GS1 Auto-Chute Booster' recordings=[1-9][0-9]*",
   "exittospacecenter complete scene=SPACECENTER game-loaded=true",
@@ -350,7 +371,7 @@ forbidden = [
   # THE BOOSTER LEAK, three ways (QL-4's pre-fix readings).
   "RestoreActiveTreeFromPending: attached BackgroundRecorder for tree 'GS1 Auto-Chute Booster' \\(0 background entry\\(ies\\)\\)",
   "listhandles kind=active count=0 truncated=false",
-  "loadgame start save=\\S+ name=quicksave [\\s\\S]*FinalizeTreeRecordings: rec='[0-9a-f]{32}' vessel='GS1 Auto-Chute Booster Probe' points=[0-9]+ orbitSegs=0 terminal=SubOrbital",
+  "loadgame start save=\\S+ name=quicksave [\\s\\S]*FinalizeTreeRecordings: rec='[0-9a-f]{32}' vessel='GS1 Auto-Chute Booster Probe' points=[0-9]+ orbitSegs=[0-9]+ terminal=SubOrbital",
   # THE ABANDONED EVA MUST NOT REACH THE REPLAY: no kerbal recording at the final commit.
   "loadgame start save=\\S+ name=quicksave [\\s\\S]*FinalizeTreeRecordings: rec='[0-9a-f]{32}' vessel='Valentina Kerman'",
   # THE REWARD MUST NOT BE PAID AGAIN. From the save's ledger read on, no walk credits the

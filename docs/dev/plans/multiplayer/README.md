@@ -128,7 +128,7 @@ wrong.
    into an enum another build reads (a golden folder `v<N>`, a `GameActionType` id, an enum
    member saved by name and number, a registry dimension id such as `D19`, the
    `GhostPlaybackSkipReason.HostFiltered` value) is "the next free number when the task
-   lands"; where a plan file names one (`v2`, `v3`, `VesselEnded = 42`, `HostFiltered = 17`,
+   lands"; where a plan file names one (`v2`, `v3`, `VesselEnded = 45`, `HostFiltered = 17`,
    `D19`), read it as "expected today". Rule 10 says who renumbers.
 6. **No thread.** Every file access is on the main thread until the owner allows the one copy
    worker (question Q-18, after spike S8, which runs last). The plan builds the main-thread

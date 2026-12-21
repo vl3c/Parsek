@@ -26,6 +26,7 @@ namespace Parsek.Tests
         [InlineData("recordingname")]
         [InlineData("groupname")]
         [InlineData("missiontitle")]
+        [InlineData("vesselname")]
         public void EveryDriveableEditorIsOnTheMissionsWindow(string field)
         {
             Assert.True(TestCommandUiEdit.TryResolveField(
@@ -34,16 +35,18 @@ namespace Parsek.Tests
             Assert.Null(reject);
             Assert.Equal(TestCommandUiAction.MissionsWindow, spec.Window);
             Assert.Equal(field, spec.Field);
-            // The reject message has to say what the key means, and the three are not
-            // interchangeable (a RecordingId, a group NAME, a Mission id).
+            // The reject message has to say what the key means, and the four are not
+            // interchangeable (a RecordingId, a group NAME, a Mission id, a Mission id:head
+            // RecordingId pair).
             Assert.False(string.IsNullOrEmpty(spec.KeyMeaning));
         }
 
         [Fact]
-        public void TheThreeKeyMeaningsAreDistinct()
+        public void TheFourKeyMeaningsAreDistinct()
         {
             var meanings = new List<string>();
-            foreach (string field in new[] { "recordingname", "groupname", "missiontitle" })
+            foreach (string field in new[]
+                { "recordingname", "groupname", "missiontitle", "vesselname" })
             {
                 TestCommandUiEdit.TryResolveField(
                     TestCommandUiAction.MissionsWindow, field, out UiEditFieldSpec spec,
@@ -73,7 +76,7 @@ namespace Parsek.Tests
             string[] names = TestCommandUiEdit.FieldNamesFor(
                 TestCommandUiAction.MissionsWindow).Split(',');
             Assert.Equal(
-                new[] { "recordingname", "groupname", "missiontitle" }, names);
+                new[] { "recordingname", "groupname", "missiontitle", "vesselname" }, names);
             Assert.Equal(string.Empty,
                 TestCommandUiEdit.FieldNamesFor(TestCommandUiAction.TimelineWindow));
         }

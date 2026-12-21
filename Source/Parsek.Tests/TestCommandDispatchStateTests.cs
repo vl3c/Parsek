@@ -38,6 +38,7 @@ namespace Parsek.Tests
             public void PlantFlag(ParsedCommand cmd) => Calls.Add("PlantFlag");
             public void EvaChuteDeploy(ParsedCommand cmd) => Calls.Add("EvaChuteDeploy");
             public void ExitToSpaceCenter(ParsedCommand cmd) => Calls.Add("ExitToSpaceCenter");
+            public void ExitToMainMenu(ParsedCommand cmd) => Calls.Add("ExitToMainMenu");
             public void SimulateStockSwitchClick(ParsedCommand cmd) => Calls.Add("SimulateStockSwitchClick");
             public void MissionConfig(ParsedCommand cmd) => Calls.Add("MissionConfig");
             public void StartLoopPlayback(ParsedCommand cmd) => Calls.Add("StartLoopPlayback");
@@ -78,8 +79,21 @@ namespace Parsek.Tests
             public void AlarmJump(ParsedCommand cmd) => Calls.Add("AlarmJump");
             public void LaunchSiteProbe(ParsedCommand cmd) => Calls.Add("LaunchSiteProbe");
             public void PickUpFlag(ParsedCommand cmd) => Calls.Add("PickUpFlag");
+            public void EvaMove(ParsedCommand cmd) => Calls.Add("EvaMove");
+            public void FarWatch(ParsedCommand cmd) => Calls.Add("FarWatch");
+            public void Rewatch(ParsedCommand cmd) => Calls.Add("Rewatch");
+            public void GoToTrackingStation(ParsedCommand cmd) => Calls.Add("GoToTrackingStation");
+            public void LeaveTrackingStation(ParsedCommand cmd) => Calls.Add("LeaveTrackingStation");
+            public void MemoryProbe(ParsedCommand cmd) => Calls.Add("MemoryProbe");
+            public void FrameProbe(ParsedCommand cmd) => Calls.Add("FrameProbe");
+            public void PlaceBeside(ParsedCommand cmd) => Calls.Add("PlaceBeside");
+            public void CleanVessel(ParsedCommand cmd) => Calls.Add("CleanVessel");
+            public void CheatTeleport(ParsedCommand cmd) => Calls.Add("CheatTeleport");
+            public void MenusKey(ParsedCommand cmd) => Calls.Add("MenusKey");
+            public void SetVesselOrbit(ParsedCommand cmd) => Calls.Add("SetVesselOrbit");
             public void DumpMapGeometry(ParsedCommand cmd) => Calls.Add("DumpMapGeometry");
             public void MapCamera(ParsedCommand cmd) => Calls.Add("MapCamera");
+            public void PartParitySweep(ParsedCommand cmd) => Calls.Add("PartParitySweep");
         }
 
         [Fact]
@@ -118,7 +132,10 @@ namespace Parsek.Tests
         [InlineData("EvaChuteDeploy", "RequiresFlight")]
         [InlineData("EvaGroundScience", "RequiresFlight")]
         [InlineData("ExitToSpaceCenter", "RequiresFlight")]
-        [InlineData("SimulateStockSwitchClick", "RequiresFlight")]
+        [InlineData("ExitToMainMenu", "RequiresFlight")]
+        // SimulateStockSwitchClick: AnyScene plus the per-site scene sub-gate (map FLIGHT,
+        // ts TRACKSTATION, ksc SPACECENTER), pinned in TestCommandDispatchTests.
+        [InlineData("SimulateStockSwitchClick", "AnyScene")]
         // The arrival-validation lane's promotion arms mission loop state on a
         // committed tree from FLIGHT (this row was missing when MissionConfig landed).
         [InlineData("MissionConfig", "RequiresFlight")]
@@ -218,16 +235,42 @@ namespace Parsek.Tests
         [InlineData("EvaSeatLeave", "RequiresFlight")]
         // NewGame: Space Center only, the wrong scene its own typed REJECTED.
         [InlineData("NewGame", "RequiresGameLoaded")]
-        // AlarmJump: v1 drives the FLIGHT branch of stock's OnJump.
-        [InlineData("AlarmJump", "RequiresFlight")]
+        // AlarmJump: the stock alarm dialog's Jump exists in FLIGHT, at the Space Center and
+        // in the Tracking Station (the non-FLIGHT branch saves and requests a FLIGHT load).
+        [InlineData("AlarmJump", "RequiresVesselListScene")]
         // LaunchSiteProbe: the editor-route row (EDITOR or SPACECENTER, checked by the executor).
         [InlineData("LaunchSiteProbe", "RequiresGameLoaded")]
         // PickUpFlag: a live kerbal and a live flag vessel (the EVA family row).
         [InlineData("PickUpFlag", "RequiresFlight")]
+        [InlineData("EvaMove", "RequiresFlight")]
+        // FarWatch: FLIGHT only (the drone lives in the flight scene).
+        [InlineData("FarWatch", "RequiresFlight")]
+        // Rewatch: start at the Space Center, stop in the visit's flight (the executor's typed REJECTED).
+        [InlineData("Rewatch", "RequiresGameLoaded")]
+        // The Tracking Station route: each verb valid in one scene, the executor's typed REJECTED.
+        [InlineData("GoToTrackingStation", "RequiresGameLoaded")]
+        [InlineData("LeaveTrackingStation", "RequiresGameLoaded")]
+        // MemoryProbe: any scene with a loaded game.
+        [InlineData("MemoryProbe", "RequiresGameLoaded")]
+        // FrameProbe: any scene with a loaded game (it times whatever scene it lands in).
+        [InlineData("FrameProbe", "RequiresGameLoaded")]
+        // PlaceBeside moves the active vessel.
+        [InlineData("PlaceBeside", "RequiresFlight")]
+        // CleanVessel cleans a FLIGHT vessel through stock's auto-clean.
+        [InlineData("CleanVessel", "RequiresFlight")]
+        // CheatTeleport teleports the active vessel in FLIGHT.
+        [InlineData("CheatTeleport", "RequiresFlight")]
+        // MenusKey: any loaded game; press / status refuse outside FLIGHT and the Space
+        // Center in the executor (menuskey-wrong-scene).
+        [InlineData("MenusKey", "RequiresGameLoaded")]
+        // SetVesselOrbit moves a non-active vessel's orbit in FLIGHT.
+        [InlineData("SetVesselOrbit", "RequiresFlight")]
         // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); FLIGHT with
         // the map closed is the executor's typed REJECTED (map-view-closed).
         [InlineData("DumpMapGeometry", "RequiresMapScene")]
         [InlineData("MapCamera", "RequiresMapScene")]
+        // PartParitySweep: FLIGHT; the orbiting host is the executor's typed REJECTED.
+        [InlineData("PartParitySweep", "RequiresFlight")]
         public void RequirementFor_MatchesTable(string verb, string expected)
         {
             Assert.Equal(expected, TestCommandDispatcher.RequirementFor(verb).ToString());
@@ -258,6 +301,7 @@ namespace Parsek.Tests
             fake.PlantFlag(cmd);
             fake.EvaChuteDeploy(cmd);
             fake.ExitToSpaceCenter(cmd);
+            fake.ExitToMainMenu(cmd);
             fake.SimulateStockSwitchClick(cmd);
             fake.MissionConfig(cmd);
             fake.StartLoopPlayback(cmd);
@@ -300,6 +344,19 @@ namespace Parsek.Tests
             fake.PickUpFlag(cmd);
             fake.DumpMapGeometry(cmd);
             fake.MapCamera(cmd);
+            fake.PartParitySweep(cmd);
+            fake.EvaMove(cmd);
+            fake.FarWatch(cmd);
+            fake.Rewatch(cmd);
+            fake.GoToTrackingStation(cmd);
+            fake.LeaveTrackingStation(cmd);
+            fake.MemoryProbe(cmd);
+            fake.FrameProbe(cmd);
+            fake.PlaceBeside(cmd);
+            fake.CleanVessel(cmd);
+            fake.CheatTeleport(cmd);
+            fake.MenusKey(cmd);
+            fake.SetVesselOrbit(cmd);
 
             // One interface method per implemented v1 verb, no more, no less.
             var interfaceMethods = typeof(ITestCommandExecutor).GetMethods();

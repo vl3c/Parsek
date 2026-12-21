@@ -65,7 +65,7 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(3, groups.Count);
             Assert.Equal("MissingRouteProof", groups[0].Key);
             Assert.Equal(3, groups[0].Members.Count);
-            Assert.Equal("No dock was recorded (3): Kerbal X, Kerbal X [2], Duna Supply 1",
+            Assert.Equal("Did not end with an undocking (3): Kerbal X, Kerbal X [2], Duna Supply 1",
                 groups[0].HeaderText);
             // Equal sizes keep input order: NoDeliveryManifest came before NotSealed.
             Assert.Equal("NoDeliveryManifest", groups[1].Key);
@@ -98,8 +98,8 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void Group_SharedReasonOnlyWhenItSaysMoreThanTheShortReason()
         {
-            // "No dock was recorded on this flight, so there is nothing to repeat." only
-            // restates "No dock was recorded": the opened group lists the missions alone.
+            // "The route is not valid because the flight did not end with an undocking." only
+            // restates "Did not end with an undocking": the opened group lists the missions alone.
             NearMissGroup restates = Assert.Single(LogisticsNearMissPresentation.Group(
                 new List<NearMissInput> { Miss("a", "A"), Miss("b", "B") }, StripBudget));
             Assert.Null(restates.SharedReason);
@@ -409,40 +409,15 @@ namespace Parsek.Tests.Logistics
                     new List<InventoryPayloadItem> { new InventoryPayloadItem { PartName = "evaChute" } }, "Depot"));
         }
 
-        // catches: the create dialog of a pickup run listing no cargo at all, or a
-        // delivery-only dialog growing a pickup block.
+        // catches: a route's destination named by raw coordinates instead of the place,
+        // or an origin named by a bare body instead of its site or depot.
         [Fact]
-        public void CreateDialog_ListsPickupsByTitle_OnlyWhenTheRunLoadsCargo()
+        public void RouteNames_PlacesNotCoordinates()
         {
-            RouteAnalysisResult analysis = EligibleAnalysis();
-            string plain = RouteCreationFormatters.BuildSummaryBlock(analysis);
-            Assert.DoesNotContain("Picks up:", plain);
-
-            analysis.ResourceLoadManifest = Res("LiquidFuel", 154.4);
-            analysis.InventoryLoadManifest = new List<InventoryPayloadItem>
-            {
-                new InventoryPayloadItem { PartName = "evaChute", Quantity = 1 },
-            };
-            analysis.InventoryDeliveryManifest.Add(new InventoryPayloadItem { PartName = "evaChute", Quantity = 3 });
-            string block = RouteCreationFormatters.BuildSummaryBlock(
-                analysis, null, Titles);
-            Assert.Contains("Inventory:\n  - EVA Parachute x3\n", block);
-            Assert.Contains("Picks up:\n  - 154.4 LiquidFuel\n  - EVA Parachute\n", block);
-        }
-
-        // catches: the create dialog naming the destination by raw coordinates or the
-        // origin by a bare body; the candidate row's names are what it shows.
-        [Fact]
-        public void CreateDialog_NamesPlacesNotCoordinates()
-        {
-            string unnamed = RouteCreationFormatters.BuildSummaryBlock(EligibleAnalysis());
-            Assert.Contains("Destination: Mun (orbit)\n", unnamed);
-            Assert.DoesNotContain("°", unnamed);
-            Assert.Contains("Resources:\n  - 50.0 LiquidFuel\n", unnamed);
-
-            string named = RouteCreationFormatters.BuildSummaryBlock(
-                EligibleAnalysis(), null, null, "Depot Station Mun");
-            Assert.Contains("Destination: Depot Station Mun\n", named);
+            string place = RouteCreationFormatters.FormatEndpointPlace(
+                EligibleAnalysis().ConnectionWindow.EndpointAtDock);
+            Assert.Equal("Mun (orbit)", place);
+            Assert.DoesNotContain("\u00b0", place);
 
             var ksc = new RouteCreationFormatters.RouteOriginIdentity
             {

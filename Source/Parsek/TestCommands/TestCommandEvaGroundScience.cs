@@ -35,6 +35,13 @@ namespace Parsek.TestCommands
         /// <summary>EVA construction: take a named part off a nearby vessel and store it in an
         /// empty slot of the kerbal's own inventory, through stock's construction mode.</summary>
         Detach,
+
+        /// <summary>EVA construction, the held-part click: holding a part taken from the kerbal's
+        /// own inventory, click a named part of a nearby loose (Debris / DroppedPart) vessel;
+        /// stock drops the held part and picks the clicked one up, removing its whole vessel
+        /// (see <c>TestCommandEvaConstructionSwap</c>). The picked part is then stored in an
+        /// empty slot.</summary>
+        Swap,
     }
 
     /// <summary>One stored part a take could come from: a container slot on a loaded
@@ -123,6 +130,7 @@ namespace Parsek.TestCommands
         internal const string StepToken = "step";
         internal const string AttachToken = "attach";
         internal const string DetachToken = "detach";
+        internal const string SwapToken = "swap";
 
         /// <summary>Step only: the anchor vessel's persistentId.</summary>
         internal const string AnchorArg = "anchor";
@@ -379,6 +387,11 @@ namespace Parsek.TestCommands
                 action = EvaGroundScienceAction.Detach;
                 return true;
             }
+            if (raw == SwapToken)
+            {
+                action = EvaGroundScienceAction.Swap;
+                return true;
+            }
             return false;
         }
 
@@ -408,6 +421,38 @@ namespace Parsek.TestCommands
                 return false;
             }
             return true;
+        }
+
+        /// <summary>Optional <c>holdSeconds=</c> on place: keep the preview up this long (real
+        /// time, from when it first shows) before the first confirm press, so the kerbal visibly
+        /// holds the part (design: docs/parsek-flight-recorder-design.md section 4.14).</summary>
+        internal const string HoldSecondsArg = "holdSeconds";
+
+        /// <summary>The longest hold a place step may ask for; the verb's whole budget is 60 s.</summary>
+        internal const double MaxHoldSeconds = 20.0;
+
+        /// <summary>Parses <c>holdSeconds=</c>: absent is 0; otherwise InvariantCulture, finite, in
+        /// [0, <see cref="MaxHoldSeconds"/>]. Returns false with <c>hold-seconds-invalid</c>.</summary>
+        internal static bool TryParseHoldSeconds(string raw, out double holdSeconds, out string error)
+        {
+            holdSeconds = 0;
+            error = null;
+            if (string.IsNullOrEmpty(raw)) return true;
+            if (!double.TryParse(raw, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double h)
+                || double.IsNaN(h) || double.IsInfinity(h) || h < 0 || h > MaxHoldSeconds)
+            {
+                error = "hold-seconds-invalid";
+                return false;
+            }
+            holdSeconds = h;
+            return true;
+        }
+
+        /// <summary>Is the place step still holding the preview before its first press?</summary>
+        internal static bool ShouldHoldPreview(double holdSeconds, int pressesSoFar, double secondsSincePreviewUp)
+        {
+            return holdSeconds > 0 && pressesSoFar == 0
+                && secondsSincePreviewUp < holdSeconds;
         }
 
         /// <summary>Parses the step's optional <c>bearing=</c>: absent or empty means no
@@ -507,6 +552,7 @@ namespace Parsek.TestCommands
                 case EvaGroundScienceAction.Step: return StepToken;
                 case EvaGroundScienceAction.Attach: return AttachToken;
                 case EvaGroundScienceAction.Detach: return DetachToken;
+                case EvaGroundScienceAction.Swap: return SwapToken;
                 default: return PlaceToken;
             }
         }

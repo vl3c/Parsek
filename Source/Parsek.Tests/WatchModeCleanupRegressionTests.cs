@@ -76,7 +76,7 @@ namespace Parsek.Tests
             string prepared = SourceScanText.StripCommentsAndMaskLiterals(
                 System.IO.File.ReadAllText(System.IO.Path.Combine(
                     System.IO.Path.GetDirectoryName(path), "ParsekFlightPlaybackHost.cs")));
-            const string signature = "void DestroyAllTimelineGhosts()";
+            const string signature = "void DestroyAllTimelineGhosts(string reason)";
             int sigIdx = prepared.IndexOf(signature, StringComparison.Ordinal);
             Assert.True(sigIdx >= 0, "DestroyAllTimelineGhosts() no longer exists");
             Assert.Equal(sigIdx, prepared.LastIndexOf(signature, StringComparison.Ordinal));

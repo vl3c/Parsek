@@ -222,5 +222,24 @@ namespace Parsek.Tests
 
             Assert.Equal("Balance: -5,000\nShort by: 9,000\nDebt: 2,000", text);
         }
+
+        // The tooltip draws on Parsek's opaque window background (owner request 2026-12-09):
+        // a cached box is reused only in its own scene with every texture alive, rebuilt from
+        // a ready skin otherwise, and the stock box stands in while the skin is not ready.
+        [Theory]
+        [InlineData(true, true, true, true, "UseOpaque")]
+        [InlineData(true, true, true, false, "UseOpaque")]
+        [InlineData(false, false, false, true, "BuildOpaque")]
+        [InlineData(true, false, true, true, "BuildOpaque")]
+        [InlineData(true, true, false, true, "BuildOpaque")]
+        [InlineData(false, false, false, false, "Fallback")]
+        [InlineData(true, true, false, false, "Fallback")]
+        [InlineData(true, false, true, false, "Fallback")]
+        public void TooltipStyle_OpaqueBoxIsReusedPerSceneAndRebuiltWhenATextureIsGone(
+            bool hasOpaque, bool builtThisScene, bool backgroundsPresent, bool skinReady, string expected)
+        {
+            Assert.Equal(expected, CurrencyReservationOverlay.DecideTooltipStyle(
+                hasOpaque, builtThisScene, backgroundsPresent, skinReady).ToString());
+        }
     }
 }

@@ -1,0 +1,88 @@
+version = 2
+recordingSchemaGeneration = 4
+recordingId = 7f40e4ac52c54d93b332e0fd0db9bc5a
+sidecarEpoch = 2
+sectionAuthoritative = True
+PART_EVENT
+{
+	ut = 8854.7052746734189
+	pid = 3412719198
+	type = 6
+	part = liquidEngine2-2.v2
+	value = 0
+	midx = 0
+}
+TRACK_SECTION
+{
+	env = 2
+	ref = 0
+	startUT = 8854.7052746734189
+	endUT = 8854.72527467342
+	sampleRate = 0
+	minAlt = 117337.133
+	maxAlt = 117337.133
+	POINT
+	{
+		ut = 8854.72527467342
+		lat = -0.0021884585111911644
+		lon = -93.157702109790009
+		alt = 117337.13126962865
+		rotX = 0.266107857
+		rotY = 0.217781365
+		rotZ = -0.653081834
+		rotW = -0.6747163
+		body = Kerbin
+		velX = -1435.282
+		velY = 3.098268
+		velZ = -1676.33813
+		funds = 0
+		science = 0
+		rep = 0
+	}
+}
+TRACK_SECTION
+{
+	env = 2
+	ref = 0
+	startUT = 8854.72527467342
+	endUT = 8855.64527467344
+	sampleRate = 2.173913
+	minAlt = 117337.133
+	maxAlt = 117337.969
+	POINT
+	{
+		ut = 8854.72527467342
+		lat = -0.0021884585111911644
+		lon = -93.157702109790009
+		alt = 117337.13126962865
+		rotX = 0.266107857
+		rotY = 0.217781365
+		rotZ = -0.653081834
+		rotW = -0.6747163
+		body = Kerbin
+		velX = -1435.282
+		velY = 3.098268
+		velZ = -1676.33813
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 8855.64527467344
+		lat = -0.0019607887773892348
+		lon = -93.01090603824386
+		alt = 117337.97054751252
+		rotX = 0.2673689
+		rotY = 0.218748212
+		rotZ = -0.6526083
+		rotW = -0.674363136
+		body = Kerbin
+		velX = -1430.47815
+		velY = 3.09849668
+		velZ = -1680.43579
+		funds = 0
+		science = 0
+		rep = 0
+	}
+}

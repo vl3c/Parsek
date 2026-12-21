@@ -162,6 +162,104 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when the spawn point is over the sea: the body has an ocean and the terrain
+        /// under (lat, lon) is below sea level. Stock
+        /// <c>CelestialBody.TerrainAltitude(lat, lon, allowNegative = false)</c> clamps a
+        /// negative height to 0, so the read must pass <c>allowNegative = true</c> or a sea
+        /// spawn is never seen as over water and is written LANDED instead of SPLASHED.
+        /// <paramref name="terrainAltitude"/> is the body's TerrainAltitude(lat, lon,
+        /// allowNegative); tests pass a stub with the stock clamp.
+        /// </summary>
+        internal static bool IsSpawnOverWater(
+            bool bodyHasOcean,
+            double lat,
+            double lon,
+            Func<double, double, bool, double> terrainAltitude)
+        {
+            if (!bodyHasOcean || terrainAltitude == null)
+                return false;
+            return terrainAltitude(lat, lon, true) < 0.0;
+        }
+
+        /// <summary>What a no-override <see cref="SpawnAtPosition"/> does with its state-vector seed.</summary>
+        internal enum NoOverrideSpawnSeedDecision
+        {
+            /// <summary>The seed builds a conic: reseed the orbit from it.</summary>
+            Seed,
+            /// <summary>
+            /// Degenerate seed on a surface spawn: reseed as before. A landed endpoint passes a
+            /// zero velocity on purpose (the walkback fallback), and the canonical surface orbit
+            /// substitution replaces non-finite elements.
+            /// </summary>
+            SurfaceSeed,
+            /// <summary>
+            /// Degenerate seed off the surface: build no orbit and return 0, so the caller falls
+            /// back to the validated snapshot respawn (the vessel's own recorded orbit).
+            /// </summary>
+            Refuse,
+        }
+
+        /// <summary>
+        /// Pure: the reason the no-override seed (an absolute Y-up world position and a
+        /// recorder-frame Y-up velocity, the inputs
+        /// <see cref="OrbitReseed.FromWorldPosAndRecordedVelocity"/> hands to
+        /// <c>Orbit.UpdateFromStateVectors</c>) would build a NaN conic, or null when it is
+        /// usable (<see cref="OrbitReseed.ClassifyDegenerateStateVectorSeed"/> over the same
+        /// body-relative inputs the reseed uses).
+        /// </summary>
+        internal static string ClassifyNoOverrideSpawnSeed(
+            Vector3d worldPosYup, Vector3d bodyPositionYup, Vector3d recordedVelWorldYup)
+        {
+            OrbitReseed.StateVectorInputs inputs = OrbitReseed.ComputeRecordedVelocityInputs(
+                worldPosYup, bodyPositionYup, recordedVelWorldYup);
+            return OrbitReseed.ClassifyDegenerateStateVectorSeed(
+                inputs.PositionForUpdate, inputs.VelocityForUpdate);
+        }
+
+        /// <summary>
+        /// Pure: the no-override seed decision for a spawn whose situation is
+        /// <paramref name="situation"/> and whose seed classified as
+        /// <paramref name="degenerateReason"/> (null = usable). A surface spawn (LANDED,
+        /// SPLASHED, PRELAUNCH) keeps its seed; any other degenerate seed is refused.
+        /// </summary>
+        internal static NoOverrideSpawnSeedDecision DecideNoOverrideSpawnSeed(
+            string situation, string degenerateReason)
+        {
+            if (degenerateReason == null)
+                return NoOverrideSpawnSeedDecision.Seed;
+            if (VesselSnapshotOps.IsLandedLikeSituation(situation)
+                || string.Equals(situation, "PRELAUNCH", StringComparison.OrdinalIgnoreCase))
+            {
+                return NoOverrideSpawnSeedDecision.SurfaceSeed;
+            }
+            return NoOverrideSpawnSeedDecision.Refuse;
+        }
+
+        /// <summary>
+        /// The refused no-override seed line, rate-limited per vessel and reason (a spawn is
+        /// retried, and the endpoint it reseeds from does not change between attempts).
+        /// </summary>
+        internal static void LogNoOverrideSpawnSeedRefused(
+            string vesselName, string recordingId, string reason, string situation,
+            string bodyName, double ut, double alt, double speed)
+        {
+            ParsekLog.WarnRateLimited("Spawner",
+                "spawn-seed-refused|" + (recordingId ?? vesselName ?? "(null)") + "|" + (reason ?? "(null)"),
+                string.Format(CultureInfo.InvariantCulture,
+                    "SpawnAtPosition: degenerate orbit seed refused: vessel=\"{0}\" rec={1} reason={2} " +
+                    "sit={3} body={4} ut={5:F2} alt={6:F0} |vel|={7:F3} - no orbit built, " +
+                    "falling back to the validated snapshot respawn",
+                    vesselName ?? "(null)",
+                    recordingId ?? "(none)",
+                    reason ?? "(null)",
+                    situation ?? "(null)",
+                    bodyName ?? "(null)",
+                    ut,
+                    alt,
+                    speed));
+        }
+
+        /// <summary>
         /// Spawn a vessel from a snapshot at a specific position and velocity,
         /// overriding the snapshot's stored orbit and location.
         /// Spawns at a specific position overriding the snapshot's stored orbit.
@@ -184,7 +282,7 @@ namespace Parsek
 
                 // Determine situation from altitude and velocity
                 double orbitalSpeed = Math.Sqrt(body.gravParameter / (body.Radius + alt));
-                bool overWater = body.ocean && body.TerrainAltitude(lat, lon) < 0;
+                bool overWater = IsSpawnOverWater(body.ocean, lat, lon, body.TerrainAltitude);
                 string sit = PrepareSpawnNodeAtPosition(
                     spawnNode,
                     body?.name,
@@ -210,14 +308,56 @@ namespace Parsek
                 // garbage orbit OrbitReseed exists to correct; see OrbitReseed remarks. This
                 // no-override branch is regression-guarded in-game by
                 // RuntimeTests.SpawnAtPosition_NoOverrideStationAltitude_ReseedsInBand).
+                // A seed that builds a NaN conic (zero, radial or non-finite velocity) is
+                // refused off the surface: stock would remove the spawned vessel's orbit as
+                // NaN and the spawn would die (todo SPAWN-RESEED-FROM-ZERO-VELOCITY).
                 Orbit orbit = orbitOverride;
                 bool orbitWasReseeded = false;
                 if (orbit == null)
                 {
-                    orbit = new Orbit();
                     Vector3d worldPos = body.GetWorldSurfacePosition(lat, lon, alt);
+                    string degenerateSeed = ClassifyNoOverrideSpawnSeed(worldPos, body.position, velocity);
+                    NoOverrideSpawnSeedDecision seedDecision = DecideNoOverrideSpawnSeed(sit, degenerateSeed);
+                    if (seedDecision == NoOverrideSpawnSeedDecision.Refuse)
+                    {
+                        LogNoOverrideSpawnSeedRefused(
+                            vesselNode.GetValue("name") ?? nameSource?.VesselName,
+                            nameSource?.RecordingId,
+                            degenerateSeed,
+                            sit,
+                            body.name,
+                            ut,
+                            alt,
+                            velocity.magnitude);
+                        return 0;
+                    }
+                    if (seedDecision == NoOverrideSpawnSeedDecision.SurfaceSeed)
+                    {
+                        ParsekLog.Verbose("Spawner", string.Format(CultureInfo.InvariantCulture,
+                            "SpawnAtPosition: degenerate orbit seed kept for a surface spawn " +
+                            "(reason={0} sit={1} body={2} |vel|={3:F3})",
+                            degenerateSeed, sit, body.name, velocity.magnitude));
+                    }
+                    orbit = new Orbit();
                     OrbitReseed.FromWorldPosAndRecordedVelocity(orbit, body, worldPos, velocity, ut);
                     orbitWasReseeded = true;
+                }
+                bool orbitalSpawn = sit == "ORBITING";
+                if (orbitalSpawn && body != null)
+                {
+                    string stockSit = VesselSnapshotOps.ClassifyStockOrbitalSituation(
+                        sit, orbit.eccentricity, orbit.PeA, orbit.ApR,
+                        body.sphereOfInfluence, body.atmosphere, body.atmosphereDepth);
+                    if (stockSit != sit)
+                    {
+                        VesselSnapshotOps.ApplySituationToNode(spawnNode, stockSit);
+                        ParsekLog.Info("Spawner", string.Format(CultureInfo.InvariantCulture,
+                            "SpawnAtPosition: sit {0} -> {1} as stock classifies the orbit " +
+                            "(PeA={2:F0} atmosphereDepth={3:F0} ecc={4:F5})",
+                            sit, stockSit, orbit.PeA, body.atmosphere ? body.atmosphereDepth : 0.0,
+                            orbit.eccentricity));
+                        sit = stockSit;
+                    }
                 }
                 spawnNode.RemoveNode("ORBIT");
                 ConfigNode orbitNode = new ConfigNode("ORBIT");
@@ -257,7 +397,7 @@ namespace Parsek
                 if (!substitutedSurfaceOrbit)
                     LiveVesselSnapshot.SaveOrbitToNode(orbit, orbitNode, body);
                 spawnNode.AddNode(orbitNode);
-                if (sit == "ORBITING")
+                if (orbitalSpawn)
                     VesselSnapshotOps.NormalizeOrbitalSpawnMetadata(spawnNode, ut);
 
                 // Crew handling

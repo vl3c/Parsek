@@ -69,11 +69,6 @@ namespace Parsek.TestCommands
         /// names, and a host may carry one and not the other.</summary>
         internal bool NeedsDormantRoute;
 
-        /// <summary>True when the raise needs a <c>RouteCandidate</c> the Logistics window
-        /// is currently DRAWING, with both <c>Tree</c> and <c>Analysis</c> non-null - the
-        /// pair its spawn site's own guard requires.</summary>
-        internal bool NeedsRouteCandidate;
-
         internal UiDialogPressPolicy Press;
 
         /// <summary>The one button <c>press=</c> may name under
@@ -190,7 +185,6 @@ namespace Parsek.TestCommands
         internal const string SealDialog = "seal";
         internal const string DeleteRouteDialog = "deleteroute";
         internal const string DeleteDormantRouteDialog = "deletedormantroute";
-        internal const string CreateRouteDialog = "createroute";
 
         // ----- reject / error reasons -----
 
@@ -238,7 +232,7 @@ namespace Parsek.TestCommands
         // ----- the table -----
         //
         // ORDER is cheapest-first: the two that need nothing at all, then the three that
-        // need a committed recording, then the three that need a stored route. A census lane
+        // need a committed recording, then the two that need a stored route. A census lane
         // reads down it, and a host that carries no recordings still photographs the first
         // two. (The two Settings wipe confirmations left the table with the Data Management
         // section, 2026-09-26: recordings are never player-deletable.)
@@ -258,7 +252,6 @@ namespace Parsek.TestCommands
         //     hosts no ParsekUI and therefore no UiAction at all.
         //   - Re-Fly invoke / Re-Fly revert: a RewindPoint with a child slot, and a live
         //     ReFlySessionMarker, respectively.
-        //   - Disband Group: a live group closure.
 
         private static readonly UiRaisableDialog[] DialogTable = new[]
         {
@@ -351,21 +344,6 @@ namespace Parsek.TestCommands
                 Title = "Confirm: Delete Dormant Route",
                 Buttons = new[] { "Delete", "Cancel" },
                 NeedsDormantRoute = true,
-                Press = UiDialogPressPolicy.SafeButtonOnly,
-                SafeButton = "Cancel",
-            },
-
-            // LogisticsWindowUI.SpawnCreateRouteConfirmation(candidate). THREE buttons, two
-            // of which build a route - so the policy admits only `Cancel`, exactly as it
-            // does for the one-confirm rows. Its guard needs a candidate with BOTH Tree and
-            // Analysis, which the applier's resolver checks before calling.
-            new UiRaisableDialog
-            {
-                Name = CreateRouteDialog,
-                PopupName = "ParsekLogisticsCreateRouteConfirm",
-                Title = "Create Supply Route?",
-                Buttons = new[] { "Create Paused", "Create and Activate", "Cancel" },
-                NeedsRouteCandidate = true,
                 Press = UiDialogPressPolicy.SafeButtonOnly,
                 SafeButton = "Cancel",
             },

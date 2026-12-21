@@ -167,11 +167,113 @@ namespace Parsek
             return sb.ToString();
         }
 
+        /// <summary>
+        /// The chain-tip spawn's dead-crew guard (#170): reads the tip's spawn snapshot
+        /// against the live roster with <see cref="ShouldBlockSpawnForDeadCrewInSnapshot"/>
+        /// and settles the tip through <see cref="ApplyChainTipDeadCrewAbandon"/>. An EVA tip
+        /// is exempt from the roster check, as on the end-of-recording path, but not from the
+        /// gap-death refusal (<see cref="TryAbandonEvaSpawnForGapDeadKerbal"/>). Returns true
+        /// when the tip was abandoned and the caller must spawn nothing.
+        /// </summary>
+        internal static bool TryAbandonChainTipForDeadCrew(
+            Recording tipRecording,
+            ConfigNode spawnSnapshot,
+            string logContext)
+        {
+            if (tipRecording == null)
+                return false;
+            if (!string.IsNullOrEmpty(tipRecording.EvaCrewName))
+                return TryAbandonEvaSpawnForGapDeadKerbal(tipRecording, logContext ?? "chain tip eva");
+            if (spawnSnapshot == null)
+                return false;
+            if (!ShouldBlockSpawnForDeadCrewInSnapshot(spawnSnapshot, out List<string> snapshotCrew))
+                return false;
+            return ApplyChainTipDeadCrewAbandon(
+                tipRecording,
+                allCrewDead: true,
+                FormatSpawnableClassificationSummary(ClassifySnapshotCrew(snapshotCrew)),
+                logContext);
+        }
+
+        /// <summary>
+        /// Settles a chain tip whose whole crew is dead exactly as the end-of-recording spawn
+        /// settles its recording (VesselSpawned + SpawnAbandoned, abandon reason
+        /// no-living-crew), so no empty crewed pod is spawned. No-op (false) when
+        /// <paramref name="allCrewDead"/> is false or the tip is an EVA kerbal.
+        /// </summary>
+        internal static bool ApplyChainTipDeadCrewAbandon(
+            Recording tipRecording,
+            bool allCrewDead,
+            string crewSummary,
+            string logContext)
+        {
+            if (tipRecording == null || !allCrewDead)
+                return false;
+            if (!string.IsNullOrEmpty(tipRecording.EvaCrewName))
+            {
+                ParsekLog.Verbose("Spawner",
+                    $"Chain tip dead-crew guard skipped ({logContext ?? "(none)"}) for EVA tip " +
+                    $"rec={tipRecording.RecordingId ?? "(unknown)"}");
+                return false;
+            }
+
+            tipRecording.VesselSpawned = true;
+            tipRecording.SpawnAbandoned = true;
+            SpawnWarpOutcomeWatch.NoteAbandonReason(
+                tipRecording, SpawnWarpOutcomeWatch.ReasonNoLivingCrew);
+            ParsekLog.Warn("Spawner",
+                $"Spawn ABANDONED for chain tip ({logContext ?? "(none)"}) rec={tipRecording.RecordingId ?? "(unknown)"} " +
+                $"vessel={tipRecording.VesselName ?? "(unknown)"}: no spawnable crew - " +
+                (crewSummary ?? "(no crew summary)"));
+            return true;
+        }
+
+        /// <summary>
+        /// Owner ruling 8 (2026-12-18): a kerbal who died while Parsek was uninstalled and whom
+        /// a later committed flight uses stays dead from the gap on, so that flight only
+        /// replays: its spawn is refused when any of <paramref name="crewNames"/> is listed
+        /// dead in a gap (<see cref="UninstallGapTakeover.IsKerbalDeadInGap"/>), whatever the
+        /// roster says now (stock may have respawned a Missing kerbal). One Info line names them.
+        /// </summary>
+        internal static bool IsSpawnRefusedForGapDeadCrew(IList<string> crewNames, string context)
+        {
+            List<string> dead = UninstallGapTakeover.FindDeadInGap(Ledger.GapTakeovers, crewNames);
+            if (dead.Count == 0)
+                return false;
+            ParsekLog.Info("Spawner",
+                "Spawn refused (" + (context ?? "(none)") + "): " + string.Join(", ", dead.ToArray())
+                + " died while Parsek was uninstalled and stays dead; the committed flight only replays");
+            return true;
+        }
+
+        /// <summary>
+        /// Owner ruling 8 for an EVA recording (todo GAP-DUP-EVA-SPAWN-PATHS): the kerbal of an
+        /// EVA recording who died in an uninstall gap stays dead, so its spawn is settled as
+        /// abandoned (VesselSpawned + SpawnAbandoned, abandon reason no-living-crew) instead of
+        /// spawning him alive. The one rule for every EVA spawn path: the end of the recording,
+        /// a chain tip and the Space Center spawn. False (spawn on) for a non-EVA recording or a
+        /// kerbal not dead in a gap; the refusal's Info line comes from
+        /// <see cref="IsSpawnRefusedForGapDeadCrew"/>.
+        /// </summary>
+        internal static bool TryAbandonEvaSpawnForGapDeadKerbal(Recording rec, string context)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.EvaCrewName))
+                return false;
+            if (!IsSpawnRefusedForGapDeadCrew(new[] { rec.EvaCrewName }, context))
+                return false;
+            rec.VesselSpawned = true;
+            rec.SpawnAbandoned = true;
+            SpawnWarpOutcomeWatch.NoteAbandonReason(rec, SpawnWarpOutcomeWatch.ReasonNoLivingCrew);
+            return true;
+        }
+
         internal static bool ShouldBlockSpawnForDeadCrewInSnapshot(
             ConfigNode snapshot,
             out List<string> snapshotCrew)
         {
             snapshotCrew = VesselSnapshotOps.ExtractCrewNamesFromSnapshot(snapshot);
+            if (IsSpawnRefusedForGapDeadCrew(snapshotCrew, "snapshot"))
+                return true;
             var deadSet = BuildDeadCrewSet(snapshotCrew);
             bool block = VesselSnapshotOps.ShouldBlockSpawnForDeadCrew(snapshotCrew, deadSet);
 
@@ -504,6 +606,13 @@ namespace Parsek
                         ProtoCrewMember pcm = roster[name];
                         if (pcm == null) continue;
                         if (pcm.rosterStatus != ProtoCrewMember.RosterStatus.Missing) continue;
+                        if (UninstallGapTakeover.IsKerbalDeadInGap(Ledger.GapTakeovers, name))
+                        {
+                            // Owner ruling 8: he died in an uninstall gap and stays dead.
+                            ParsekLog.Info("Spawner",
+                                $"Missing crew '{name}' not rescued: he died while Parsek was uninstalled and stays dead");
+                            continue;
+                        }
                         pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
 
                         bool isReserved = reserved != null && reserved.ContainsKey(name);
@@ -670,6 +779,7 @@ namespace Parsek
 
             int createdCount = 0;
             int touristCount = 0;
+            IReadOnlyList<GameAction> creations = null;
             for (int i = 0; i < missing.Count; i++)
             {
                 string name = missing[i].Name;
@@ -694,8 +804,16 @@ namespace Parsek
                 if (newCrew != null)
                 {
                     newCrew.ChangeName(name);
+                    // A kerbal the debug menu made comes back with the stats he was made with
+                    // (CheatKerbalCreation), not as a random kerbal carrying his name.
+                    if (creations == null)
+                        creations = EffectiveState.ComputeELS();
+                    GameAction creation = CheatKerbalCreation.FindCreationRow(creations, name);
+                    if (creation != null)
+                        CheatKerbalCreation.ApplyStats(newCrew, creation);
                     newCrew.rosterStatus = ProtoCrewMember.RosterStatus.Assigned;
-                    ParsekLog.Info("Spawner", $"Created missing crew '{name}' in roster for vessel spawn");
+                    ParsekLog.Info("Spawner", $"Created missing crew '{name}' in roster for vessel spawn" +
+                        (creation != null ? " (as the debug menu made him)" : ""));
                     createdCount++;
                 }
             }

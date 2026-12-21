@@ -30,18 +30,23 @@ tier = "nightly"
 #   KSC 1      at ~1000, R&D open on `start`: buy the upgrade through stock's tooltip purchase
 #              (-20000). Its row is written and the reconcile deferred one frame.
 #   rewind     Rewind-to-Launch A from the Space Center: clock 45. The upgrade row is committed
-#              future, so buying it again is refused (blocked-committed) with the blocked dialog.
+#              future. Buying it again is ALLOWED EARLIER (owner ruling 2026-12-06): the row is
+#              a live (numbered) row and the free money pays 20000 now, so stock charges it and
+#              the committed row is not counted (PurchaseAlreadyOwned).
 #   KSC 2      at 45: research basicRocketry (-5 science) and buy the RT-10 Hammer
 #              (`solidBooster.v2`) on it: a part purchase with a committed future row ahead,
 #              the case whose inline recalculation used to run before stock's charge. It must be
 #              charged once (deferral line, no guard clamp, no reconcile warning).
-#   warp       to 1100 at the Space Center: the clock passes the committed purchase and the state
-#              patch unlocks the upgrade again (`added=1`), with no second charge; buying it now is
-#              refused by the seam as already unlocked (stock's own read).
+#   warp       to 1100 at the Space Center: the clock passes the committed purchase, which is not
+#              charged (`FundsSpending not charged: part upgrade 'ParsekLaneUpgrade' is already
+#              owned`); the upgrade stays unlocked from the early buy, so the state patch never
+#              has to add it; buying it now is refused by the seam as already unlocked.
 #   save       persistent at ~1100, then quit.
 #
 # THE EXPECTATION (oracle, HARD). End clock ~1100, every row past: funds 500000 + 4182 - 20000
-# - 1200 = 482982, science 100 - 5 = 95, reputation 0. The recovery and the Hammer's entry cost
+# - 1200 = 482982, science 100 - 5 = 95, reputation 0. Since the 2026-12-06 re-pin the 20000
+# is the early buy's; the committed upgrade row is not counted (the two upgrade entries share
+# an `onceKey`, the early one declared after it, so captured after it: the purchase state rule). The recovery and the Hammer's entry cost
 # are the x1 host's values; the reading run measures them under Hard.
 #
 # STATUS: AUTHORED 2026-10-23 (branch `claude/project-thread-rd3eiv`). LIVE-PROVEN on its first
@@ -51,7 +56,17 @@ tier = "nightly"
 # kept the x1 values), the upgrade unlocked again at 1000.39; one deferral line per purchase, zero
 # guard clamps, zero reconcile warnings.
 #
+# RE-PINNED 2026-12-06, NOT FLOWN IN THIS SHAPE (owner ruling 2026-12-06, todo
+# FACILITY-UPGRADE-EARLIER-THAN-COMMITTED; design 14.4 "Bought earlier than the timeline"): the
+# post-rewind purchase was REJECTED blocked-committed; it is now allowed earlier (the Info line
+# `Allowing part upgrade purchase: ... 1 committed future purchase row(s) left to the purchase
+# state rule`), and the end pools are unchanged. `action-blocking` leaves D8.
+#
 # PRE-REGISTERED READINGS (what to check first if the first flight reds):
+#   - `kscaction refused action=purchase-upgrade reason=blocked-committed` after the rewind:
+#     the build predates the 2026-12-06 ruling, or the upgrade row lost its capture number.
+#   - A funds divergence of exactly -20000 with every token green: the committed upgrade row
+#     was charged after the early buy; read its `cseq=` against the early row's.
 #   - `kscaction refused action=purchase-upgrade reason=rnd-not-open`: the R&D screen had no
 #     node for the upgrade's tech; a seam premise miss (StockScreen select before the press).
 #   - `kscaction purchase-upgrade onPurchaseUpgrade threw`: stock's proceed needs a part list
@@ -63,9 +78,9 @@ tier = "nightly"
 #     load; a seam premise miss, not the product.
 #   - A funds divergence of exactly -1200 or -20000 with every token green: a double charge the
 #     deferral did not catch; a product finding.
-description = "Career x rewind on the Hard host (entry purchases on): define a synthetic part upgrade, buy it after a committed flight, rewind to the launch and check the upgrade is refused while its committed purchase is ahead, buy a part after the rewind (charged once), warp past the committed purchase and check the upgrade comes back unlocked with no second charge; the rewind-aware ledger oracle gates the final pools."
+description = "Career x rewind on the Hard host (entry purchases on): define a synthetic part upgrade, buy it after a committed flight, rewind to the launch and buy the upgrade again earlier than its committed purchase (allowed, owner ruling 2026-12-06), buy a part after the rewind (charged once), warp past the committed purchase and check it is not charged and the upgrade stays unlocked; the rewind-aware ledger oracle gates the final pools."
 instanceProfile = "stock-minimal"
-tags = ["L11", "career", "ledger", "rewind", "part-upgrade", "part-purchase", "action-blocking",
+tags = ["L11", "career", "ledger", "rewind", "part-upgrade", "part-purchase", "purchase-state-rule",
         "stock-ui", "hard-preset", "recovery", "timeline-ops", "flown"]
 
 [fixture]
@@ -103,9 +118,10 @@ steps = [
   { cmd = "StockScreen",    args = { screen = "rnd", act = "open" },                       expect = "OK" },
   { cmd = "StockScreen",    args = { screen = "rnd", act = "select", item = "start" },     expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "l11-rnd-start-rewound" },                 expect = "OK" },
-  { cmd = "KscAction",      args = { action = "purchase-upgrade", upgrade = "ParsekLaneUpgrade" }, expect = "REJECTED", budget = 60 },
-  { cmd = "CaptureScreenshot", args = { label = "l11-upgrade-refused" },                   expect = "OK" },
-  { cmd = "UiAction",       args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "l11-before-early" },                         expect = "OK" },
+  { cmd = "KscAction",      args = { action = "purchase-upgrade", upgrade = "ParsekLaneUpgrade" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "l11-upgrade-early" },                     expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "l11-upgrade-early" },                        expect = "OK" },
   { cmd = "StockScreen",    args = { screen = "rnd", act = "close" },                      expect = "OK" },
 
   # ---- KSC 2: research and a part purchase with a committed row ahead ----
@@ -127,7 +143,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-D8  = ["funds", "science", "recalc-engine", "ksp-state-patcher", "action-blocking"]
+D8  = ["funds", "science", "recalc-engine", "ksp-state-patcher"]
 D14 = ["career", "scene-ksc", "scene-flight", "hard-preset"]
 
 [expectations]
@@ -143,13 +159,15 @@ required = [
   "kscaction action=purchase-upgrade target=ParsekLaneUpgrade applied=true",
   "Game state: PartUpgradePurchased 'ParsekLaneUpgrade' \\(chargedCost=20000",
   "\\[Rewind\\] Rewind-to-Launch initiated to UT ",
-  "Blocking part upgrade purchase: 'ParsekLaneUpgrade' .* committed future purchase ut=",
-  "kscaction refused action=purchase-upgrade reason=blocked-committed target=ParsekLaneUpgrade",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction dismiss ok popup=actionblocked press=OK open=false",
+  # The post-rewind purchase, allowed earlier and charged now.
+  "MISSIONMARK label=l11-before-early ut=(?:(?!MISSIONMARK label=l11-upgrade-early )[\\s\\S])*?\\[Parsek\\]\\[INFO\\]\\[PartPurchasePatch\\] Allowing part upgrade purchase: 'ParsekLaneUpgrade' \\([^)]*\\) source=[^\\r\\n]+? - 1 committed future purchase row\\(s\\) left to the purchase state rule \\(first ut=10[0-9]{2} cseq=[1-9][0-9]* cost=20000\\): charged now",
+  "MISSIONMARK label=l11-before-early ut=(?:(?!MISSIONMARK label=l11-upgrade-early )[\\s\\S])*?kscaction action=purchase-upgrade target=ParsekLaneUpgrade applied=true",
+  "MISSIONMARK label=l11-before-early ut=(?:(?!MISSIONMARK label=l11-upgrade-early )[\\s\\S])*?Game state: PartUpgradePurchased 'ParsekLaneUpgrade' \\(chargedCost=20000",
+  # The committed row, reached by the warp, is not charged.
+  "MISSIONMARK label=l11-before-early ut=[\\s\\S]*?FundsSpending not charged: part upgrade 'ParsekLaneUpgrade' is already owned at ut=10[0-9]{2}\\.",
   "kscaction action=research-node target=basicRocketry applied=true",
   "kscaction action=purchase-part target=solidBooster.v2 applied=true",
-  "\\A(?:[\\s\\S]*?OnKscSpending: deferring the reconcile and recalc one frame for FundsSpending){2}",
-  "PatchUnlockedUpgrades: targets=1, added=1, ",
+  "\\A(?:[\\s\\S]*?OnKscSpending: deferring the reconcile and recalc one frame for FundsSpending){3}",
   "kscaction refused action=purchase-upgrade reason=upgrade-already-unlocked target=ParsekLaneUpgrade",
 ]
 forbidden = [
@@ -158,7 +176,11 @@ forbidden = [
   "KSC reconciliation \\(funds\\): action FundsSpending",
   "kscaction purchase-upgrade onPurchaseUpgrade threw",
   "PatchUnlockedUpgrades: .*unknownUpgrade=[1-9]",
-  "kscaction action=purchase-upgrade target=ParsekLaneUpgrade applied=true[\\s\\S]*kscaction action=purchase-upgrade target=ParsekLaneUpgrade applied=true",
+  "\\A(?:[\\s\\S]*?kscaction action=purchase-upgrade target=ParsekLaneUpgrade applied=true){3}",
+  "Blocking part upgrade purchase: 'ParsekLaneUpgrade'",
+  "kscaction refused action=purchase-upgrade reason=blocked-committed",
+  # The early buy unlocked it; the state patch never has to add it back.
+  "MISSIONMARK label=l11-upgrade-early ut=[\\s\\S]*PatchUnlockedUpgrades: targets=[0-9]+, added=[1-9]",
 ]
 
 # The rewind-aware ledger oracle. The save is written at ~1100, after every row of the walk, so
@@ -178,8 +200,10 @@ timeline     = "rewind-aware"
 [[expectations.ledger.manifest]]
   utWindow   = [1000.0, 1010.0]
   kind       = "part-upgrade-purchase"
-  # The synthetic upgrade's entry cost (define-upgrade cost=20000).
+  # The synthetic upgrade's entry cost (define-upgrade cost=20000). Not counted since the
+  # 2026-12-06 re-pin: the early buy below holds the upgrade.
   funds      = -20000.0
+  onceKey    = "upgrade:ParsekLaneUpgrade"
   provenance = "seam-declared"
 
 [[expectations.ledger.manifest]]
@@ -194,6 +218,15 @@ timeline     = "rewind-aware"
   kind       = "part-purchase"
   # The RT-10 Hammer's entry cost (stock part cfg; the reading run measures it).
   funds      = -1200.0
+  provenance = "seam-declared"
+
+[[expectations.ledger.manifest]]
+  utWindow   = [44.0, 60.0]
+  kind       = "part-upgrade-purchase"
+  # The upgrade bought again after the rewind, earlier than the committed row (2026-12-06
+  # ruling): charged now, captured after the committed row, so it holds the upgrade.
+  funds      = -20000.0
+  onceKey    = "upgrade:ParsekLaneUpgrade"
   provenance = "seam-declared"
 
 [runtime]

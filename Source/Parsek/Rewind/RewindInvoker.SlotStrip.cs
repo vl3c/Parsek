@@ -50,6 +50,8 @@ namespace Parsek
                 if (v == null) continue;
                 string name = v.vesselName ?? "<unnamed>";
                 uint pid = v.persistentId;
+                // Stock contracts must not read the strip as the vessel being lost.
+                ParsekRemovalContractGuard.NoteRemoval(v, v.id, pid, "Re-Fly disabled-slot strip");
                 try
                 {
                     using (SuppressionGuard.Crew())
@@ -61,6 +63,8 @@ namespace Parsek
                 }
                 catch (Exception ex)
                 {
+                    ParsekRemovalContractGuard.OnRemovalFailed(
+                        v, v.state == Vessel.State.DEAD, pid, "Re-Fly disabled-slot strip");
                     ParsekLog.Warn(InvokeTag,
                         $"Disabled-slot strip: Die() threw for v={pid} " +
                         $"name='{name}': {ex.Message}");

@@ -1,0 +1,923 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+namespace Parsek
+{
+    // Step 5 of the looped station dock (todo LOOPED-DOCK-LIVE-STATION, plan section 2.4): a
+    // station-locked mission loop draws the docking ship's recorded approach against the LIVE
+    // station, per section, never through the whole-recording LoopAnchorVesselId contract.
+    //
+    // Three stretches, in loop time, for the one member that docks (the carrier):
+    //   LEAD      the carrier is drawn from its own recorded track at loopUT + skew, the skew
+    //             ramping with a smoothstep from 0 to the launch's stored leftover over the lead
+    //             stretch (rate at most MaxApproachSkewRate);
+    //   HAND-OVER the first part of the approach run (the foreign-anchored sections on the
+    //             station that reach the dock, read as one: the recorder splits an approach at
+    //             every environment change): lerp position / slerp attitude from the run's
+    //             body-fixed sample to the live-anchored one (live station pose times the
+    //             recorded offset), smoothstep weight, ending before the recorded range first
+    //             falls under the docking-approach distance and never under 20 s;
+    //   FINAL     pure live-anchored to the dock; the skew returns to 0 so the ship reaches the
+    //             port at the recorded dock instant of the loop clock.
+    // A recording with no foreign-anchored section (recorded before step 4) gets the LEAD skew
+    // only, ending at the dock (timing only), and keeps its recorded approach path.
+    // Every weight has zero slope at both ends, so position and velocity are continuous at every
+    // seam. Everything here is pure; the live reads go through ILoopStationLiveLookup and
+    // IStationApproachPositioner.
+
+    /// <summary>Whether a foreign-anchored section is drawn against the live vessel in a loop.</summary>
+    internal enum LoopStationAnchorDecision
+    {
+        /// <summary>Not a foreign-anchored Relative section: every existing path keeps it.</summary>
+        NotForeignAnchored,
+        /// <summary>No live vessel is the section's station: drawn from its body-fixed frames.</summary>
+        NoLiveVessel,
+        /// <summary>The live vessel with the pid is another launch (the guids conclusively
+        /// differ, no link row joins them) and no live vessel carries the station's guid or a
+        /// guid linked to it: drawn from its body-fixed frames.</summary>
+        DifferentLaunch,
+        /// <summary>The section's identity resolves to a live vessel: drawn against it.</summary>
+        LiveAnchored,
+    }
+
+    /// <summary>How a station-locked loop draws its docking ship.</summary>
+    internal enum StationApproachMode
+    {
+        /// <summary>A foreign-anchored section runs to the dock: lead, hand-over, final.</summary>
+        LiveApproach,
+        /// <summary>No foreign-anchored section reaches the dock (an older recording): the lead
+        /// skew only, ending at the dock; the recorded approach path is kept.</summary>
+        TimingOnly,
+    }
+
+    /// <summary>The stretch a station approach frame is in.</summary>
+    internal enum StationApproachStretch
+    {
+        /// <summary>No approach this frame (no plan, not the carrier, no leftover, before the
+        /// lead stretch): the member is drawn exactly as without the feature.</summary>
+        None,
+        Lead,
+        HandOver,
+        Final,
+        /// <summary>Timing only, positive leftover: the skewed clock reached the dock before the
+        /// loop clock did. The ship docked and is hidden for the rest of its window.</summary>
+        Docked,
+    }
+
+    /// <summary>The live lookup the decision reads: the live vessel that IS a recorded identity.</summary>
+    internal interface ILoopStationLiveLookup
+    {
+        /// <summary>Resolves <paramref name="station"/> against the live (real, not ghost)
+        /// vessels through <see cref="LiveStationIdentity.Resolve{TSet}"/>: the recorded guid,
+        /// else a guid linked to it, else the recorded pid with a guid unknown on one side.
+        /// <paramref name="pidHeldByOtherLaunch"/> is true when nothing matched and the recorded
+        /// pid is on another launch of the craft. Runs every carrier frame: no allocation.</summary>
+        LiveStationMatch ResolveLiveStation(LiveStationIdentity station, out bool pidHeldByOtherLaunch);
+    }
+
+    /// <summary>
+    /// What a station-locked loop unit carries for its docking ship (built once per unit build by
+    /// <c>StationApproachPlanBuilder</c>; runtime only, never persisted).
+    /// </summary>
+    internal sealed class LoopStationApproachPlan
+    {
+        internal StationApproachMode Mode;
+        internal uint StationPid;
+        /// <summary>The station's launch guid from the recording, or null (pid only).</summary>
+        internal string StationGuid;
+        internal string StationName;
+        /// <summary>The committed index of the member that docks (the carrier).</summary>
+        internal int CarrierIndex = -1;
+        internal string CarrierRecordingId;
+        /// <summary>Where the lead skew starts ramping (recorded UT): the meeting instant less the
+        /// lead stretch, never before the carrier's own window.</summary>
+        internal double RampStartUT = double.NaN;
+        /// <summary>The meeting instant E: the start of the first foreign section of the approach
+        /// run (live approach) or the dock (timing only). The skew is complete here.</summary>
+        internal double MeetingUT = double.NaN;
+        /// <summary>The hand-over end H (live approach only).</summary>
+        internal double HandOverEndUT = double.NaN;
+        /// <summary>The dock instant D: the carrier's window end at the Dock branch point.</summary>
+        internal double DockUT = double.NaN;
+        /// <summary>The first section of the approach run: the contiguous foreign-anchored
+        /// Relative sections on the station that reach the dock (the recorder splits one approach
+        /// at every environment change, a braking burn included). The meeting is its start.</summary>
+        internal int SectionIndex = -1;
+        /// <summary>The run's last section (the one that reaches the dock); -1 or below
+        /// <see cref="SectionIndex"/> means the run is the one section <see cref="SectionIndex"/>.</summary>
+        internal int LastSectionIndex = -1;
+        /// <summary>The run's first section start.</summary>
+        internal double SectionStartUT = double.NaN;
+        /// <summary>The run's last section end.</summary>
+        internal double SectionEndUT = double.NaN;
+        internal string DockBranchPointId;
+
+        /// <summary>
+        /// A re-anchored approach (todo ROUTE-APPROACH-ANCHORED-TO-START-STATION): the carrier's
+        /// approach run is recorded relative to ANOTHER vessel (the start station a route ship
+        /// undocked from), so the plan carries the run's frames turned into the station's own
+        /// anchor-local frame (<see cref="LoopStationAnchor.ReanchorFrames"/>), sorted by UT. The
+        /// hand-over then blends the ordinary draw (relative to the other vessel) onto the live
+        /// station through these frames. Null on every other plan (the run's own frames are
+        /// anchored to the station).
+        /// </summary>
+        internal List<TrajectoryPoint> ReanchoredFrames;
+        /// <summary>What the run was recorded against, for the log (re-anchored plans only).</summary>
+        internal string ReanchoredFrom;
+
+        /// <summary>True when the plan carries <see cref="ReanchoredFrames"/>.</summary>
+        internal bool IsReanchored => ReanchoredFrames != null && ReanchoredFrames.Count > 0;
+
+        /// <summary>The run's last section index (<see cref="SectionIndex"/> for a one-section run).</summary>
+        internal int RunLastSectionIndex => LastSectionIndex >= SectionIndex ? LastSectionIndex : SectionIndex;
+        /// <summary>Members that descend from the dock (the merged ship + station and everything
+        /// after it): left undrawn while the live station exists (owner decision Q4).</summary>
+        internal int[] HiddenAfterDockMembers = Array.Empty<int>();
+
+        internal bool IsHiddenAfterDock(int committedIndex)
+        {
+            int[] hidden = HiddenAfterDockMembers;
+            if (hidden == null)
+                return false;
+            for (int i = 0; i < hidden.Length; i++)
+                if (hidden[i] == committedIndex)
+                    return true;
+            return false;
+        }
+
+        /// <summary>
+        /// True when <paramref name="other"/> draws the same approach: the same carrier, station,
+        /// mode, dock branch point, section and recorded instants. A unit rebuild that keeps the
+        /// approach keeps the carrier's stretch runtime (its stretch, the dock line, a station
+        /// lost this cycle, the seam witness); committed indices are not compared (an insert below
+        /// the carrier shifts them and moves nothing). Pure.
+        /// </summary>
+        internal bool IsSameApproach(LoopStationApproachPlan other)
+        {
+            if (other == null)
+                return false;
+            if (ReferenceEquals(this, other))
+                return true;
+            return Mode == other.Mode
+                && StationPid == other.StationPid
+                && string.Equals(StationGuid, other.StationGuid, StringComparison.Ordinal)
+                && string.Equals(CarrierRecordingId, other.CarrierRecordingId, StringComparison.Ordinal)
+                && string.Equals(DockBranchPointId, other.DockBranchPointId, StringComparison.Ordinal)
+                && SectionIndex == other.SectionIndex
+                && RunLastSectionIndex == other.RunLastSectionIndex
+                && SameInstant(RampStartUT, other.RampStartUT)
+                && SameInstant(MeetingUT, other.MeetingUT)
+                && SameInstant(HandOverEndUT, other.HandOverEndUT)
+                && SameInstant(DockUT, other.DockUT)
+                && SameInstant(SectionStartUT, other.SectionStartUT)
+                && SameInstant(SectionEndUT, other.SectionEndUT)
+                && IsReanchored == other.IsReanchored
+                && (!IsReanchored
+                    || (ReanchoredFrames.Count == other.ReanchoredFrames.Count
+                        && string.Equals(ReanchoredFrom, other.ReanchoredFrom, StringComparison.Ordinal)));
+        }
+
+        private const double SameInstantSeconds = 1e-6;
+
+        private static bool SameInstant(double a, double b)
+        {
+            if (double.IsNaN(a) || double.IsNaN(b))
+                return double.IsNaN(a) && double.IsNaN(b);
+            return Math.Abs(a - b) <= SameInstantSeconds;
+        }
+
+        internal string Describe()
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return "mode=" + Mode.ToString()
+                + " station=" + StationPid.ToString(ic)
+                + " guid=" + (StationGuid ?? "-")
+                + " carrier=#" + CarrierIndex.ToString(ic)
+                + " carrierId=" + (CarrierRecordingId ?? "-")
+                + " rampStart=" + Fmt(RampStartUT)
+                + " meeting=" + Fmt(MeetingUT)
+                + " handOverEnd=" + Fmt(HandOverEndUT)
+                + " dock=" + Fmt(DockUT)
+                + " section=" + SectionIndex.ToString(ic)
+                + (RunLastSectionIndex > SectionIndex ? ".." + RunLastSectionIndex.ToString(ic) : "")
+                + " dockBp=" + (DockBranchPointId ?? "-")
+                + " hiddenAfterDock=[" + JoinIndices(HiddenAfterDockMembers) + "]"
+                + (IsReanchored
+                    ? " reanchoredFrom=" + (ReanchoredFrom ?? "?")
+                        + " reanchoredFrames=" + ReanchoredFrames.Count.ToString(CultureInfo.InvariantCulture)
+                    : "");
+        }
+
+        private static string Fmt(double v)
+            => double.IsNaN(v) ? "n/a" : v.ToString("F2", CultureInfo.InvariantCulture);
+
+        private static string JoinIndices(int[] values)
+        {
+            if (values == null || values.Length == 0)
+                return "";
+            var parts = new string[values.Length];
+            for (int i = 0; i < values.Length; i++)
+                parts[i] = values[i].ToString(CultureInfo.InvariantCulture);
+            return string.Join(",", parts);
+        }
+    }
+
+    /// <summary>One frame of a station approach: what the engine draws the carrier with.</summary>
+    internal struct LoopStationApproachFrame
+    {
+        internal StationApproachStretch Stretch;
+        /// <summary>The time the carrier's track is drawn at, minus the loop clock.</summary>
+        internal double SkewSeconds;
+        /// <summary>The live-anchored weight (0 = body-fixed, 1 = live): HandOver ramps it, Final is 1.</summary>
+        internal double Weight;
+        /// <summary>The recorded UT the carrier is drawn (and its events replayed) at.</summary>
+        internal double PositionUT;
+        /// <summary>The launch's stored leftover (seconds).</summary>
+        internal double LeftoverSeconds;
+        /// <summary>The leftover the lead skew applies (the stored one, clamped to the rate limit).</summary>
+        internal double AppliedLeftoverSeconds;
+        internal bool LeftoverClamped;
+        /// <summary>The knob's body-fixed shift for this member and frame (the engine fills it).</summary>
+        internal double KnobShiftSeconds;
+        /// <summary>PositionUT - loopUT - SkewSeconds: nonzero only when a loiter extension's
+        /// wrapped rev puts the skewed instant on the other side of a wrap (a whole number of
+        /// parking revs, GhostPlaybackLogic.LoopApproachTimeline).</summary>
+        internal double WrapSeconds;
+        internal uint StationPid;
+        internal string StationGuid;
+        /// <summary>The approach run's first section (the plan's <see cref="LoopStationApproachPlan.SectionIndex"/>).</summary>
+        internal int SectionIndex;
+        /// <summary>The approach run's last section (the plan's run end); see
+        /// <see cref="RunLastSectionIndex"/>.</summary>
+        internal int LastSectionIndex;
+        /// <summary>The plan's dock instant (recorded UT): a live frame past the section's end
+        /// is still drawn against the station up to here.</summary>
+        internal double DockUT;
+        /// <summary>The plan's <see cref="LoopStationApproachPlan.ReanchoredFrames"/> (null on a
+        /// plan whose run is anchored to the station itself).</summary>
+        internal List<TrajectoryPoint> ReanchoredFrames;
+
+        internal bool IsActive => Stretch != StationApproachStretch.None;
+
+        /// <summary>True when the frame carries re-anchored frames.</summary>
+        internal bool IsReanchored => ReanchoredFrames != null && ReanchoredFrames.Count > 0;
+
+        /// <summary>The run's last section index (<see cref="SectionIndex"/> for a one-section run).</summary>
+        internal int RunLastSectionIndex => LastSectionIndex >= SectionIndex ? LastSectionIndex : SectionIndex;
+
+        /// <summary>True when the frame is drawn against the live station (hand-over or final).</summary>
+        internal bool IsLiveStretch => Stretch == StationApproachStretch.HandOver
+            || Stretch == StationApproachStretch.Final;
+
+        /// <summary>
+        /// The body-fixed time shift the positioner derotates with: the knob's shift less the
+        /// skew (and less a wrap, <see cref="WrapSeconds"/>), so a body-fixed sample drawn at
+        /// <see cref="PositionUT"/> lands at its recorded INERTIAL position at that recorded UT
+        /// (GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds at PositionUT).
+        /// </summary>
+        internal double BodyFixedShiftSeconds => KnobShiftSeconds - SkewSeconds - WrapSeconds;
+    }
+
+    /// <summary>What the positioner measured after drawing a station approach frame.</summary>
+    internal struct StationApproachMeasure
+    {
+        /// <summary>True when the live station resolved this frame.</summary>
+        internal bool StationLive;
+        /// <summary>Ghost root to live station root (m); NaN when the station did not resolve.</summary>
+        internal double DistanceMeters;
+        /// <summary>The recorded offset length at the drawn UT (m); NaN outside the section.</summary>
+        internal double RecordedOffsetMeters;
+        /// <summary>True when <see cref="RecordedOffset"/> holds the section's recorded offset.</summary>
+        internal bool HasRecordedOffset;
+        /// <summary>The section's recorded anchor-local offset at the drawn UT (m).</summary>
+        internal Vector3d RecordedOffset;
+        /// <summary>The ghost relative to the station in the station's own axes (m), for the
+        /// seam-continuity witness and the final stretch's step check.</summary>
+        internal Vector3d RelativeToStation;
+        /// <summary>The body-fixed to live-anchored gap the hand-over closes (m); NaN when not drawn.</summary>
+        internal double HandOverGapMeters;
+    }
+
+    /// <summary>
+    /// The flight positioner's station approach seam. The engine reaches it with an
+    /// <c>as</c> cast, so a positioner without it (every test fake) keeps every existing path.
+    /// </summary>
+    internal interface IStationApproachPositioner
+    {
+        /// <summary>
+        /// Draws the carrier for a hand-over or final frame: the section's body-fixed sample at
+        /// <paramref name="frame"/>'s PositionUT (derotated by its BodyFixedShiftSeconds), blended
+        /// toward the live-anchored pose by its Weight. False when the body-fixed sample cannot be
+        /// drawn (the engine then takes its ordinary chain). When the station does not resolve the
+        /// body-fixed sample stays drawn and <paramref name="measure"/>.StationLive is false.
+        /// </summary>
+        bool TryPositionStationApproach(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state,
+            in LoopStationApproachFrame frame, int sectionIndex, TrackSection section,
+            out StationApproachMeasure measure);
+
+        /// <summary>
+        /// A re-anchored plan's hand-over or final frame (todo
+        /// ROUTE-APPROACH-ANCHORED-TO-START-STATION): the ghost is already drawn by the ordinary
+        /// chain (against the vessel the run was recorded on); blends it toward the live station
+        /// pose applied to <paramref name="frame"/>'s re-anchored frames at its PositionUT by its
+        /// Weight. False when the frame carries no re-anchored frames. When the station does not
+        /// resolve the ordinary draw stays and <paramref name="measure"/>.StationLive is false.
+        /// </summary>
+        bool TryBlendReanchoredStationApproach(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state,
+            in LoopStationApproachFrame frame, out StationApproachMeasure measure);
+
+        /// <summary>Measures the ghost against the live station (a lead or timing-only frame).
+        /// False when the station does not resolve.</summary>
+        bool TryMeasureStation(uint stationPid, string stationGuid, GhostPlaybackState state,
+            out StationApproachMeasure measure);
+
+        /// <summary>True when the station's identity resolves to a live vessel.</summary>
+        bool IsStationLive(uint stationPid, string stationGuid);
+    }
+
+    internal static class LoopStationAnchor
+    {
+        internal const string Tag = "StationApproach";
+
+        /// <summary>The lead skew's largest rate (plan 2.2, owner decision Q1): the ship is drawn
+        /// at most 5 percent ahead of or behind its recorded clock. The same value as
+        /// MissionPeriodicity.MaxApproachSkewRate (the schedule's admissible leftover), held here
+        /// as a literal so this type stays out of the Missions type knot; LoopStationAnchorTests
+        /// pins the two equal.</summary>
+        internal const double MaxApproachSkewRate = 0.05;
+
+        /// <summary>The hand-over never takes less than this (seconds).</summary>
+        internal const double MinHandOverSeconds = 20.0;
+
+        /// <summary>The hand-over ends no later than the recorded range first falls under this.</summary>
+        internal const double DockingApproachMeters = DistanceThresholds.RelativeFrame.DockingApproachMeters;
+
+        /// <summary>The final stretch returns the skew to 0 only when the recorded relative
+        /// timeline keeps moving forward at no less than 1 - this rate.</summary>
+        internal const double MaxFinalReturnRate = 0.9;
+
+        /// <summary>The largest slope of the smoothstep 3x^2 - 2x^3 (at x = 0.5).</summary>
+        internal const double SmoothstepPeakSlope = 1.5;
+
+        /// <summary>A dock inside this many seconds of the section end counts as "the section
+        /// runs to the dock".</summary>
+        internal const double SectionReachesDockToleranceSeconds = 1.0;
+
+        /// <summary>Two foreign-anchored sections on the station whose gap is at most this many
+        /// seconds belong to one approach run (the recorder closes and reopens the Relative
+        /// section at an environment change; the next one starts where the last ended).</summary>
+        internal const double RunGapToleranceSeconds = 1.0;
+
+        /// <summary>3x^2 - 2x^3 on [0,1], clamped outside; zero slope at both ends. Pure.</summary>
+        internal static double Smoothstep(double x)
+        {
+            if (double.IsNaN(x) || x <= 0.0)
+                return 0.0;
+            if (x >= 1.0)
+                return 1.0;
+            return x * x * (3.0 - 2.0 * x);
+        }
+
+
+        /// <summary>
+        /// The largest |leftover| the lead skew can apply over a <paramref name="leadSeconds"/>
+        /// stretch at no more than <see cref="MaxApproachSkewRate"/>: the ramp ends at E - L, so it
+        /// lasts lead - L, and its peak rate is 1.5 |L| / (lead - L); rate * lead / (1.5 + rate)
+        /// keeps that peak under the limit for either sign. The one limit both the lead clamp
+        /// (<see cref="ClampLeftoverToRate"/>) and the schedule's station tolerance
+        /// (MissionPeriodicity.ComputeStationToleranceSeconds) read, so the schedule never accepts
+        /// a launch whose leftover the skew cannot absorb. NaN on a NaN, infinite or non-positive
+        /// lead. Pure.
+        /// </summary>
+        internal static double MaxAbsorbableLeftoverSeconds(double leadSeconds)
+        {
+            if (double.IsNaN(leadSeconds) || double.IsInfinity(leadSeconds) || leadSeconds <= 0.0)
+                return double.NaN;
+            return MaxApproachSkewRate * leadSeconds / (SmoothstepPeakSlope + MaxApproachSkewRate);
+        }
+
+        /// <summary>
+        /// The leftover the lead skew can apply over a <paramref name="leadSeconds"/> stretch:
+        /// clamped to <see cref="MaxAbsorbableLeftoverSeconds"/>. The rest is left to the
+        /// hand-over. Pure.
+        /// </summary>
+        internal static double ClampLeftoverToRate(double leftoverSeconds, double leadSeconds, out bool clamped)
+        {
+            clamped = false;
+            if (double.IsNaN(leftoverSeconds) || double.IsInfinity(leftoverSeconds)
+                || double.IsNaN(leadSeconds) || leadSeconds <= 0.0)
+                return double.NaN;
+            double limit = MaxAbsorbableLeftoverSeconds(leadSeconds);
+            if (Math.Abs(leftoverSeconds) <= limit)
+                return leftoverSeconds;
+            clamped = true;
+            return leftoverSeconds > 0.0 ? limit : -limit;
+        }
+
+        /// <summary>
+        /// The hand-over end: the first recorded instant the section's offset falls under
+        /// <see cref="DockingApproachMeters"/> (the section end when it never does), never less
+        /// than <see cref="MinHandOverSeconds"/> after <paramref name="meetingUT"/>, and never past
+        /// <paramref name="dockUT"/>. Pure.
+        /// </summary>
+        internal static double ComputeHandOverEndUT(
+            List<TrajectoryPoint> relativeFrames, double meetingUT, double sectionEndUT, double dockUT)
+        {
+            if (double.IsNaN(meetingUT))
+                return double.NaN;
+            double under = double.IsNaN(sectionEndUT) ? dockUT : sectionEndUT;
+            if (relativeFrames != null)
+            {
+                for (int i = 0; i < relativeFrames.Count; i++)
+                {
+                    TrajectoryPoint p = relativeFrames[i];
+                    if (p.ut < meetingUT)
+                        continue;
+                    double range = Math.Sqrt(p.latitude * p.latitude
+                        + p.longitude * p.longitude + p.altitude * p.altitude);
+                    if (range < DockingApproachMeters)
+                    {
+                        under = p.ut;
+                        break;
+                    }
+                }
+            }
+            double end = Math.Max(under, meetingUT + MinHandOverSeconds);
+            if (!double.IsNaN(dockUT) && end > dockUT)
+                end = dockUT;
+            return end;
+        }
+
+        /// <summary>
+        /// A re-anchored approach run (todo ROUTE-APPROACH-ANCHORED-TO-START-STATION) is split in
+        /// three equal parts between its start (never before the carrier's window) and the dock:
+        /// the first is drawn as recorded against the other vessel (the lead stretch), the second
+        /// blends onto the live station (the hand-over, never under
+        /// <see cref="MinHandOverSeconds"/>), the third is drawn on the live station (final). A
+        /// route ship that undocks from one station and docks at another nearby flies its whole
+        /// trip inside the docking-approach distance, so the range rule
+        /// (<see cref="ComputeHandOverEndUT"/>) would leave it 20 s to cross the whole gap between
+        /// where the two live stations are and where the recording had them.
+        /// </summary>
+        internal const double ReanchoredStretchFraction = 1.0 / 3.0;
+
+        /// <summary>
+        /// The meeting instant and hand-over end of a re-anchored run that starts at
+        /// <paramref name="runStartUT"/> (clamped to <paramref name="windowStartUT"/>) and docks at
+        /// <paramref name="dockUT"/> (<see cref="ReanchoredStretchFraction"/>). False when the run
+        /// does not end after it starts or a time is not finite. Pure.
+        /// </summary>
+        internal static bool ComputeReanchoredStretches(
+            double runStartUT, double windowStartUT, double dockUT,
+            out double meetingUT, out double handOverEndUT)
+        {
+            meetingUT = double.NaN;
+            handOverEndUT = double.NaN;
+            if (double.IsNaN(runStartUT) || double.IsInfinity(runStartUT)
+                || double.IsNaN(dockUT) || double.IsInfinity(dockUT))
+                return false;
+            double start = !double.IsNaN(windowStartUT) && windowStartUT > runStartUT ? windowStartUT : runStartUT;
+            double span = dockUT - start;
+            if (!(span > 0.0))
+                return false;
+            meetingUT = start + span * ReanchoredStretchFraction;
+            handOverEndUT = Math.Min(dockUT, meetingUT + Math.Max(MinHandOverSeconds, span * ReanchoredStretchFraction));
+            return true;
+        }
+
+        /// <summary>
+        /// The approach run's anchor-local frames (recorded against another vessel X) turned into
+        /// the station's anchor-local frame, given the station's pose in X's frame at the dock
+        /// (<paramref name="stationOffset"/> = Inverse(X.rotation) * (station - X),
+        /// <paramref name="stationRotation"/> = Inverse(X.rotation) * station.rotation): each
+        /// offset becomes Inverse(stationRotation) * (offset - stationOffset) and each rotation
+        /// Inverse(stationRotation) * rotation, the recorder's own frame contract with X standing
+        /// in for the world. Exact at the dock; before it the station is taken to keep that pose
+        /// in X's frame (two stations coasting side by side barely move against each other over
+        /// one approach, and the error shrinks to nothing at the dock). Every other field of a
+        /// frame is kept. Pure.
+        /// </summary>
+        internal static List<TrajectoryPoint> ReanchorFrames(
+            List<TrajectoryPoint> runFrames, Vector3d stationOffset, Quaternion stationRotation)
+        {
+            var result = new List<TrajectoryPoint>(runFrames != null ? runFrames.Count : 0);
+            if (runFrames == null)
+                return result;
+            Quaternion station = TrajectoryMath.PureNormalize(TrajectoryMath.SanitizeQuaternion(stationRotation));
+            for (int i = 0; i < runFrames.Count; i++)
+            {
+                TrajectoryPoint p = runFrames[i];
+                Vector3d local = TrajectoryMath.ComputeRelativeLocalOffset(
+                    new Vector3d(p.latitude, p.longitude, p.altitude), stationOffset, station);
+                Quaternion rot = TrajectoryMath.ComputeRelativeLocalRotation(
+                    TrajectoryMath.SanitizeQuaternion(p.rotation), station);
+                p.latitude = local.x;
+                p.longitude = local.y;
+                p.altitude = local.z;
+                p.rotation = rot;
+                result.Add(p);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// The frame at loop time <paramref name="loopUT"/> for a launch whose stored leftover is
+        /// <paramref name="leftoverSeconds"/> (positive = the ghost is late: it is drawn ahead).
+        /// <see cref="StationApproachStretch.None"/> (skew 0, PositionUT = loopUT) when there is no
+        /// plan, no leftover, or the loop clock is before the lead ramp. Pure.
+        /// </summary>
+        internal static LoopStationApproachFrame ComputeFrame(
+            LoopStationApproachPlan plan, double loopUT, double leftoverSeconds)
+            => ComputeFrameOnAxis(plan, loopUT, leftoverSeconds,
+                plan?.RampStartUT ?? double.NaN, plan?.MeetingUT ?? double.NaN,
+                plan?.HandOverEndUT ?? double.NaN, plan?.DockUT ?? double.NaN);
+
+        /// <summary>
+        /// The frame on one time axis: <paramref name="loopUT"/> and the plan's instants
+        /// <paramref name="rampStartUT"/>, <paramref name="meetingUT"/>,
+        /// <paramref name="handOverEndUT"/> and <paramref name="dockUT"/> all read on it, and the
+        /// returned PositionUT is on it too. The recorded axis (the plan's own instants and the
+        /// loopUT) is <see cref="ComputeFrame"/>; a launch whose phasing knob replays a parking
+        /// rev reads its own timeline (GhostPlaybackLogic.ComputeStationApproachFrame), so the
+        /// approach runs once per cycle. Pure.
+        /// </summary>
+        internal static LoopStationApproachFrame ComputeFrameOnAxis(
+            LoopStationApproachPlan plan, double loopUT, double leftoverSeconds,
+            double rampStartUT, double meetingUT, double handOverEndUT, double dockUT)
+        {
+            double a = rampStartUT;
+            double e = meetingUT;
+            double h = handOverEndUT;
+            double d = dockUT;
+            var frame = new LoopStationApproachFrame
+            {
+                Stretch = StationApproachStretch.None,
+                SkewSeconds = 0.0,
+                Weight = 0.0,
+                PositionUT = loopUT,
+                LeftoverSeconds = leftoverSeconds,
+                AppliedLeftoverSeconds = double.NaN,
+                SectionIndex = -1,
+                LastSectionIndex = -1,
+                DockUT = double.NaN,
+            };
+            if (plan == null || double.IsNaN(loopUT))
+                return frame;
+            frame.StationPid = plan.StationPid;
+            frame.StationGuid = plan.StationGuid;
+            frame.SectionIndex = plan.SectionIndex;
+            frame.LastSectionIndex = plan.RunLastSectionIndex;
+            frame.DockUT = plan.DockUT;
+            frame.ReanchoredFrames = plan.ReanchoredFrames;
+
+            double lead = e - a;
+            double l = ClampLeftoverToRate(leftoverSeconds, lead, out bool clamped);
+            if (double.IsNaN(l))
+                return frame;
+            frame.AppliedLeftoverSeconds = l;
+            frame.LeftoverClamped = clamped;
+            if (loopUT < a)
+                return frame;
+
+            double b = e - l;
+            if (loopUT < b)
+            {
+                double s = Smoothstep((loopUT - a) / (b - a));
+                frame.Stretch = StationApproachStretch.Lead;
+                frame.SkewSeconds = l * s;
+                frame.PositionUT = loopUT + frame.SkewSeconds;
+                return frame;
+            }
+
+            if (plan.Mode == StationApproachMode.TimingOnly)
+            {
+                frame.Stretch = StationApproachStretch.Lead;
+                frame.SkewSeconds = l;
+                frame.PositionUT = loopUT + l;
+                if (!double.IsNaN(d) && l > 0.0 && frame.PositionUT >= d)
+                {
+                    frame.Stretch = StationApproachStretch.Docked;
+                    frame.PositionUT = d;
+                }
+                return frame;
+            }
+
+            double u = loopUT + l;
+            if (u < h)
+            {
+                frame.Stretch = StationApproachStretch.HandOver;
+                frame.SkewSeconds = l;
+                frame.PositionUT = u;
+                frame.Weight = h > e ? Smoothstep((u - e) / (h - e)) : 1.0;
+                return frame;
+            }
+
+            frame.Stretch = StationApproachStretch.Final;
+            frame.Weight = 1.0;
+            double c = h - l;
+            double span = d - c;
+            if (span > 0.0 && SmoothstepPeakSlope * Math.Abs(l) / span <= MaxFinalReturnRate)
+            {
+                double s = Smoothstep((loopUT - c) / span);
+                frame.SkewSeconds = l * (1.0 - s);
+                frame.PositionUT = loopUT + frame.SkewSeconds;
+            }
+            else
+            {
+                // A final stretch too short to return the skew without running the recorded
+                // relative timeline backwards: keep it, holding the docked pose (positive) or
+                // ending short of the port (negative).
+                frame.SkewSeconds = l;
+                frame.PositionUT = double.IsNaN(d) ? u : Math.Min(u, d);
+            }
+            return frame;
+        }
+
+        /// <summary>
+        /// The per-section decision (plan 2.4): a foreign-anchored Relative section whose
+        /// identity (<paramref name="station"/>: the section pid plus the recorded station guid,
+        /// the plan's, which the plan builder already matched against the recording's
+        /// FOREIGN_ANCHOR guid for the section) resolves to a live vessel through
+        /// <see cref="LiveStationIdentity"/> (guid, link row, or pid with an unknown guid) is
+        /// drawn against it. <paramref name="loopAnchorVesselId"/> (the recording's
+        /// whole-recording loop anchor) is read only for the shape test: a recording carrying it
+        /// keeps that contract. Pure over the lookup.
+        /// </summary>
+        internal static LoopStationAnchorDecision Decide(
+            TrackSection section, uint loopAnchorVesselId, LiveStationIdentity station,
+            ILoopStationLiveLookup liveLookup)
+        {
+            if (!ForeignAnchorSection.IsForeignAnchored(section, loopAnchorVesselId))
+                return LoopStationAnchorDecision.NotForeignAnchored;
+            return DecideIdentity(station, liveLookup);
+        }
+
+        /// <summary>The identity half of <see cref="Decide"/>. Pure over the lookup.</summary>
+        internal static LoopStationAnchorDecision DecideIdentity(
+            LiveStationIdentity station, ILoopStationLiveLookup liveLookup)
+        {
+            if (station == null || liveLookup == null)
+                return LoopStationAnchorDecision.NoLiveVessel;
+            LiveStationMatch match = liveLookup.ResolveLiveStation(station, out bool otherLaunch);
+            if (match != LiveStationMatch.None)
+                return LoopStationAnchorDecision.LiveAnchored;
+            return otherLaunch ? LoopStationAnchorDecision.DifferentLaunch : LoopStationAnchorDecision.NoLiveVessel;
+        }
+
+        /// <summary>
+        /// The UT the section's body-fixed shadow is sampled at for a frame drawn at
+        /// <paramref name="positionUT"/>: clamped into the shadow's recorded range, so a final
+        /// frame past the section's end (up to the dock) still draws, its weight-1 live pose then
+        /// replacing the sample. Unchanged when the shadow has under two samples. Pure.
+        /// </summary>
+        internal static double ResolveBodyFixedSampleUT(TrackSection section, double positionUT)
+        {
+            List<TrajectoryPoint> shadow = section.bodyFixedFrames;
+            if (shadow == null || shadow.Count < 2 || double.IsNaN(positionUT))
+                return positionUT;
+            double first = shadow[0].ut;
+            double last = shadow[shadow.Count - 1].ut;
+            if (positionUT > last)
+                return last;
+            if (positionUT < first)
+                return first;
+            return positionUT;
+        }
+
+        /// <summary>
+        /// The run piece a drawn UT belongs to: the latest section of
+        /// [<paramref name="first"/>, <paramref name="last"/>] that starts at or before
+        /// <paramref name="ut"/> (so a UT in a small gap between two pieces stays with the earlier
+        /// one), <paramref name="first"/> before the run. -1 on a bad range. Pure.
+        /// </summary>
+        internal static int ResolveRunSectionAt(IReadOnlyList<TrackSection> sections, int first, int last, double ut)
+        {
+            if (sections == null || first < 0 || last < first || last >= sections.Count)
+                return -1;
+            int found = first;
+            for (int k = first + 1; k <= last; k++)
+            {
+                if (sections[k].startUT <= ut)
+                    found = k;
+                else
+                    break;
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// The body-fixed shadow sample a drawn UT reads across the approach run
+        /// [<paramref name="first"/>, <paramref name="last"/>]: the latest piece with at least two
+        /// shadow samples whose first sample is at or before <paramref name="positionUT"/>, the UT
+        /// clamped into that piece's shadow (a UT past it, in a gap or past the run, holds its last
+        /// sample); before every shadow, the first piece's first sample. The recorder starts a
+        /// piece's samples at the previous piece's last one, so a piece whose own shadow is short
+        /// is carried by its neighbour. False when no piece has two samples. Pure.
+        /// </summary>
+        internal static bool TryResolveRunBodyFixedSample(
+            IReadOnlyList<TrackSection> sections, int first, int last, double positionUT,
+            out int sectionIndex, out double sampleUT)
+        {
+            sectionIndex = -1;
+            sampleUT = positionUT;
+            if (sections == null || first < 0 || last < first || last >= sections.Count || double.IsNaN(positionUT))
+                return false;
+            int firstUsable = -1;
+            for (int k = first; k <= last; k++)
+            {
+                List<TrajectoryPoint> shadow = sections[k].bodyFixedFrames;
+                if (shadow == null || shadow.Count < 2)
+                    continue;
+                if (firstUsable < 0)
+                    firstUsable = k;
+                if (shadow[0].ut <= positionUT)
+                    sectionIndex = k;
+            }
+            if (firstUsable < 0)
+                return false;
+            if (sectionIndex < 0)
+            {
+                sectionIndex = firstUsable;
+                sampleUT = sections[firstUsable].bodyFixedFrames[0].ut;
+                return true;
+            }
+            sampleUT = ResolveBodyFixedSampleUT(sections[sectionIndex], positionUT);
+            return true;
+        }
+
+        /// <summary>
+        /// The recorded anchor-local offset and rotation at <paramref name="ut"/> across the
+        /// approach run [<paramref name="first"/>, <paramref name="last"/>]: inside a piece's
+        /// frames, that piece's interpolation; between one piece's last frame and the next piece's
+        /// first, linear between the two; clamped to the run's first / last frame. False when no
+        /// piece has a frame. Pure.
+        /// </summary>
+        internal static bool TryInterpolateRunOffset(
+            IReadOnlyList<TrackSection> sections, int first, int last, double ut,
+            out Vector3d offset, out Quaternion rotation)
+        {
+            offset = Vector3d.zero;
+            rotation = Quaternion.identity;
+            if (sections == null || first < 0 || last < first || last >= sections.Count || double.IsNaN(ut))
+                return false;
+            int firstWithFrames = -1;
+            int at = -1;
+            for (int k = first; k <= last; k++)
+            {
+                List<TrajectoryPoint> frames = sections[k].frames;
+                if (frames == null || frames.Count == 0)
+                    continue;
+                if (firstWithFrames < 0)
+                    firstWithFrames = k;
+                if (frames[0].ut <= ut)
+                    at = k;
+            }
+            if (firstWithFrames < 0)
+                return false;
+            if (at < 0)
+                return TryInterpolateRelativeOffset(sections[firstWithFrames].frames, ut, out offset, out rotation);
+            List<TrajectoryPoint> own = sections[at].frames;
+            TrajectoryPoint lastOwn = own[own.Count - 1];
+            if (ut <= lastOwn.ut)
+                return TryInterpolateRelativeOffset(own, ut, out offset, out rotation);
+            for (int n = at + 1; n <= last; n++)
+            {
+                List<TrajectoryPoint> next = sections[n].frames;
+                if (next == null || next.Count == 0)
+                    continue;
+                TrajectoryPoint firstNext = next[0];
+                double dt = firstNext.ut - lastOwn.ut;
+                double t = dt > 1e-9 ? (ut - lastOwn.ut) / dt : 1.0;
+                if (t < 0.0) t = 0.0;
+                else if (t > 1.0) t = 1.0;
+                offset = new Vector3d(
+                    lastOwn.latitude + (firstNext.latitude - lastOwn.latitude) * t,
+                    lastOwn.longitude + (firstNext.longitude - lastOwn.longitude) * t,
+                    lastOwn.altitude + (firstNext.altitude - lastOwn.altitude) * t);
+                rotation = TrajectoryMath.PureSlerp(lastOwn.rotation, firstNext.rotation, (float)t);
+                return true;
+            }
+            return TryInterpolateRelativeOffset(own, ut, out offset, out rotation);
+        }
+
+        /// <summary>The approach run's anchor-local frames in time order (each piece's frames, a
+        /// sample a piece repeats from its predecessor dropped). Built once per plan build. Pure.</summary>
+        internal static List<TrajectoryPoint> CollectRunFrames(IReadOnlyList<TrackSection> sections, int first, int last)
+        {
+            var result = new List<TrajectoryPoint>();
+            if (sections == null || first < 0 || last < first || last >= sections.Count)
+                return result;
+            for (int k = first; k <= last; k++)
+            {
+                List<TrajectoryPoint> frames = sections[k].frames;
+                if (frames == null)
+                    continue;
+                for (int i = 0; i < frames.Count; i++)
+                {
+                    if (result.Count > 0 && frames[i].ut <= result[result.Count - 1].ut)
+                        continue;
+                    result.Add(frames[i]);
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// The section's recorded anchor-local offset (metres) and rotation at
+        /// <paramref name="ut"/>: linear in the offset, slerp in the rotation, clamped to the
+        /// first / last frame. False on no frames. Pure.
+        /// </summary>
+        internal static bool TryInterpolateRelativeOffset(
+            List<TrajectoryPoint> frames, double ut, out Vector3d offset, out Quaternion rotation)
+        {
+            offset = Vector3d.zero;
+            rotation = Quaternion.identity;
+            if (frames == null || frames.Count == 0 || double.IsNaN(ut))
+                return false;
+            if (frames.Count == 1 || ut <= frames[0].ut)
+            {
+                TrajectoryPoint p = frames[0];
+                offset = new Vector3d(p.latitude, p.longitude, p.altitude);
+                rotation = TrajectoryMath.SanitizeQuaternion(p.rotation);
+                return true;
+            }
+            int last = frames.Count - 1;
+            if (ut >= frames[last].ut)
+            {
+                TrajectoryPoint p = frames[last];
+                offset = new Vector3d(p.latitude, p.longitude, p.altitude);
+                rotation = TrajectoryMath.SanitizeQuaternion(p.rotation);
+                return true;
+            }
+            int lo = 0, hi = last;
+            while (hi - lo > 1)
+            {
+                int mid = lo + ((hi - lo) >> 1);
+                if (frames[mid].ut <= ut) lo = mid;
+                else hi = mid;
+            }
+            TrajectoryPoint before = frames[lo];
+            TrajectoryPoint after = frames[hi];
+            double dt = after.ut - before.ut;
+            double t = dt > 1e-9 ? (ut - before.ut) / dt : 0.0;
+            if (t < 0.0) t = 0.0;
+            else if (t > 1.0) t = 1.0;
+            offset = new Vector3d(
+                before.latitude + (after.latitude - before.latitude) * t,
+                before.longitude + (after.longitude - before.longitude) * t,
+                before.altitude + (after.altitude - before.altitude) * t);
+            rotation = TrajectoryMath.PureSlerp(before.rotation, after.rotation, (float)t);
+            return true;
+        }
+
+        /// <summary>The live-anchored pose: the station's world pose applied to the recorded
+        /// anchor-local offset and rotation (the recorder's frame). Pure.</summary>
+        internal static void ResolveLiveAnchoredPose(
+            Vector3d stationPosition, Quaternion stationRotation,
+            Vector3d offset, Quaternion relativeRotation,
+            out Vector3d position, out Quaternion rotation)
+        {
+            position = TrajectoryMath.ResolveRelativePlaybackPosition(
+                stationPosition, stationRotation, offset.x, offset.y, offset.z);
+            rotation = TrajectoryMath.ResolveRelativePlaybackRotation(stationRotation, relativeRotation);
+        }
+
+        /// <summary>Position blend: lerp from body-fixed to live by <paramref name="weight"/>. Pure.</summary>
+        internal static Vector3d BlendPosition(Vector3d bodyFixed, Vector3d live, double weight)
+        {
+            if (weight <= 0.0) return bodyFixed;
+            if (weight >= 1.0) return live;
+            return bodyFixed + (live - bodyFixed) * weight;
+        }
+
+        /// <summary>Attitude blend: slerp from body-fixed to live by <paramref name="weight"/>. Pure.</summary>
+        internal static Quaternion BlendRotation(Quaternion bodyFixed, Quaternion live, double weight)
+        {
+            if (weight <= 0.0) return bodyFixed;
+            if (weight >= 1.0) return live;
+            return TrajectoryMath.PureSlerp(bodyFixed, live, (float)weight);
+        }
+
+        /// <summary>
+        /// The seam-continuity witness: how far <paramref name="current"/> lands from the
+        /// constant-velocity extrapolation of the two previous samples (station-relative
+        /// vectors at real times <paramref name="t0"/> &lt; <paramref name="t1"/> &lt;
+        /// <paramref name="t2"/>). A continuous position and velocity give a jump of the order of
+        /// the acceleration times dt squared. NaN on degenerate times. Pure.
+        /// </summary>
+        internal static double ExtrapolationJumpMeters(
+            Vector3d r0, double t0, Vector3d r1, double t1, Vector3d current, double t2)
+        {
+            double dt01 = t1 - t0;
+            double dt12 = t2 - t1;
+            if (!(dt01 > 0.0) || !(dt12 >= 0.0))
+                return double.NaN;
+            Vector3d predicted = r1 + (r1 - r0) * (dt12 / dt01);
+            return (current - predicted).magnitude;
+        }
+    }
+}

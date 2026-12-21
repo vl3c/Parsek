@@ -1,0 +1,214 @@
+schema = 1
+id = "CI-12-fresh-launch-claimed-pid-kept-live"
+tier = "operator"
+# =====================================================================================
+# A FRESH LAUNCH OF A CRAFT WHOSE CRAFT-BAKED PID A FUTURE GHOST CHAIN CLAIMS STAYS LIVE
+# (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY, fresh-launch half; PR #2994, branch
+# `claude/project-thread-bl2hhq-chainghost`).
+#
+# THE DEFECT THIS LANE GUARDS. KSP bakes `persistentId` into the .craft and reuses it on
+# every launch of that craft unless a LIVE vessel already holds it. After a rewind takes
+# the claimed vessel (pid P) out of the world, a new launch of the same craft keeps P,
+# and the flight load's chain feed (`ParsekFlightSpawnHost.FilterAndGhostChains`) held
+# the chain key by bare pid: it ghosted (despawned) the brand-new ship the player had
+# just rolled out. The fix holds the key and every folded claim by launch identity:
+# `ParsekFlight.ResolveChainClaimNotHeldReason` answers `fresh-rollout` (the vessel that
+# rolled out of the editor in this scene, `SceneEntryFreshRolloutVesselPid`) or
+# `other-launch` (both launch guids known and different, no link row), and the feed logs
+#   `Chain vessel pid=<p> kept live: fresh-rollout|other-launch (chain=... spawnUT=...
+#    chainLaunch=... liveLaunch=...) - another launch of the claimed vessel's craft, ...`
+# and counts it in the summary's `kept live`.
+#
+# THE COLLISION, verified on the fixture at authoring. The shared craft
+# `harness/fixtures/ships/Kerbal X.craft` (overlaid into `bdock-recorded/Ships/VAB/` by
+# `harness/fixtures/shared-ships.toml`) carries `persistentId = 3620499050`, and that is
+# the station `Kerbal X` of `bdock-recorded` (VESSEL pid 97813bb6..., ORBITING) which the
+# later committed docking tree 8c677bba... docks to at UT 8949.27. The walker names the
+# claim `[ChainWalker] Vessel PID=3620499050 claimed by tree=8c677bba... via MERGE at
+# UT=8949.3` (CI-2 reading run 1).
+#
+# THE FLIGHT. No committed fixture carries a launch quicksave (RF-4's finding), so the
+# rewind before the dock is RH-1's Re-Fly of rp0 (rp_72ebafb5..., UT 382.73) slot 1, the
+# open half; the station is slot 0's vessel, the slot's sibling, and the Re-Fly leaves it
+# out of the world (CI-2: `Chain vessel pid=3620499050 not loaded in scene - nothing to
+# ghost`). The merge concludes the session at the Space Center (AnswerMergeDialog's
+# default exit), with the station still held by the chain until its tip spawn at
+# UT 8951.5. Then RR-1's editor road: GoToEditor SPH + `Kerbal X` (the save's
+# `Ships/VAB` copy is found before the stock one: the craft browser's order), and
+# LaunchFromEditor onto the Runway (the pad carries the three launch-clamp debris
+# vessels the rewind point holds, whose LaunchSiteClear dialog would recover them).
+# The launch rolls out pid 3620499050 while the chain still claims it.
+#
+# THE GATE (each pinned below):
+#   (a) the collision happened: `launchfromeditor complete ... pid=3620499050` and
+#       `FreshRollout: captured scene-entry vessel pid=3620499050` (KSP kept the baked
+#       pid because nothing live held it);
+#   (b) the chain still claims it in this scene: the `listhandles chain ...
+#       pid=3620499050 ... tip=37d0dc07...` row after the launch;
+#   (c) the fix: `Chain vessel pid=3620499050 kept live: fresh-rollout|other-launch
+#       (chain=3620499050 spawnUT=8951.5 ...` after the launch press, the summary
+#       counting it (`[1-9][0-9]* kept live`), and the leave decision staying
+#       (`Flight ready: staying pid=3620499050 reason=player-vessel-not-ghosted-by-chain-feed`);
+#   (d) the ship is there: `ReadVesselResources pid=3620499050` finds it, live and
+#       loaded.
+#   Forbidden after the launch press (ordered on `launchfromeditor start`, because the
+#   Re-Fly scene before it may legitimately ghost the station): `Ghosting vessel:
+#   pid=3620499050` and `ShouldSkipExternalVesselGhost: vessel pid=3620499050` (the
+#   "is ghosted by chain" line). Anywhere: the claimed-vessel leave for this pid
+#   (the F9 half of the same todo must not fire on a fresh launch).
+#
+# NEGATIVE CONTROL (offline, at authoring, not flown). The pre-fix feed held the key by
+# bare pid: on the pre-fix DLL the same flight logs `Ghosting vessel: pid=3620499050`
+# after the launch press and no `kept live` line, so (c) misses and both forbidden
+# tokens fire. No pre-fix flight of this lane exists.
+#
+# FIRST-FLIGHT UNKNOWNS, named:
+#   (1) THE PREMISE. That KSP keeps the craft-baked pid on this launch. If a vessel or
+#       ProtoVessel still holds 3620499050 after the merge, KSP regenerates the pid: (a)
+#       misses (`pid=<other>` on the launch line) and nothing here can show the
+#       collision. That is a lane-side outcome to report, not a Parsek defect.
+#   (2) Which reason prints. The fresh-rollout path is checked first, so
+#       `fresh-rollout` is expected; `other-launch` is accepted.
+#   (3) That the chain's spawnUT after the merge is still CI-2's 8951.5 (the merged
+#       re-fly provisional is slot 1's vessel, not the station).
+#   (4) The count: RH-1 run 2 / CI-2 / RF-22 measured 22 after this merge; the launch
+#       records nothing (autoRecordOnLaunch off, and the ship never leaves PRELAUNCH).
+#   (5) The settings: the Re-Fly loads the rewind point's save, so the two SetSetting
+#       steps are repeated at the Space Center after the merge (`verboseLogging` carries
+#       the Verbose `Flight ready: staying` line and the VerboseRateLimited forbidden
+#       one; without it that forbidden token would be vacuous).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   (1) Reuse: the flight up to the merge is RH-1's (and RF-22's slot-1 half). The tail
+#       after it is new. Kept separate until it is green, so a first-flight surprise on
+#       unknown (1) cannot red two live-proven lanes; then fold the tail into RH-1 (or
+#       RF-22) and retire this spec.
+#   (2) No idle waits: the only waits are the verbs' own condition waits
+#       (LaunchFromEditor waits for onFlightReady; ListHandles kind=chains defers until
+#       the chain feed ran).
+#   (3) No dwells. (4) No burns: the ship stays PRELAUNCH. (5) No coast.
+#   (6) Fail fast: the gate is decided at the flight-ready of the launch. Retry `once`,
+#       for the boot only, as RH-1 / RF-22.
+#   (7) Count window: exact, 22 (unknown 4).
+#   (8) Tier: operator until measured; RF-22's flight of the same prefix took 85 s.
+#   (9) Run flight_efficiency.py after the first green flight.
+# NEVER-FLOWN PINS: no RunTests batch, so no `total=` tally and no INTERIM_PIN_IDS entry.
+# The rp id, the station pid and the tree / tip ids are fixture literals
+# (bdock-recorded is frozen), pinned as CI-2 and RF-22 pin them.
+#
+# STATUS: LIVE-PROVEN 2026-12-02 on its first flight (`2026-12-02_2107` PASS attempt 1).
+# =====================================================================================
+description = "Fresh launch of a craft whose baked pid a future chain claims (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY): on bdock-recorded, Re-Fly rp0 slot 1 and merge (the station Kerbal X, pid 3620499050, stays out of the world, claimed by the later docking), then launch the same Kerbal X craft from the SPH onto the Runway. It rolls out with pid 3620499050, the chain feed keeps it live (fresh-rollout / other-launch), nothing ghosts it, and the ship is there to read."
+instanceProfile = "stock-minimal"
+tags = ["CI-12", "chain-interaction", "ghost-chain", "claiming", "same-craft-relaunch",
+        "craft-baked-pid", "editor-route", "refly", "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+# bdock-recorded (RH-1 / CI-2 / RF-22's host). rp0 = rp_72ebafb509b943b6a353fa86eb3a4225
+# at UT 382.73, slot 1 its open slot. The station Kerbal X (pid 3620499050) is claimed by
+# the committed docking tree 8c677bba0ec04e558c6ebec4ad8c3c9f (Dock at UT 8949.27); its
+# chain tip is recording 37d0dc074351408ba0374230793abb1c, spawnUT 8951.5. The craft
+# `Kerbal X` comes from the shared-ships overlay (persistentId = 3620499050).
+saveTemplate = "fixtures/saves/bdock-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },     expect = "OK" },
+  # RH-1's finding: the boot promotes the committed tip into a live recorder, and the
+  # dispatch guard would refuse `recording-active`.
+  { cmd = "StopRecording",                                                     expect = "OK" },
+  # The rewind to before the dock: RH-1's Re-Fly of the open slot, merged.
+  { cmd = "InvokeRewind", args = { rp = "rp_72ebafb509b943b6a353fa86eb3a4225", slot = "1" }, expect = "OK", budget = 300 },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                    expect = "OK", budget = 120 },
+  # At the Space Center, on the rewind point's save: pin the two settings again
+  # (unknown 5).
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },     expect = "OK" },
+  # THE SUBJECT: the same craft, launched while the chain claims its baked pid.
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Kerbal X" },     expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                  label = "fresh", expect = "OK", budget = 180 },
+  # The chain row in the launch's scene (deferred until the chain feed ran).
+  { cmd = "ListHandles", args = { kind = "chains" },                         expect = "OK" },
+  # The ship is there: a live, non-ghost vessel with the claimed pid.
+  { cmd = "ReadVesselResources", args = { pid = "3620499050", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "RecordingState",                                                    expect = "OK" },
+  { cmd = "FlushAndQuit",                                                      expect = "OK" },
+]
+
+[dimensionsCovered]
+# CLAIM-IS-NOT-GATE: no D18 value is claimed. CI-2 owns `committed-interaction-claiming`
+# (the walker's claim); this lane's subject is the identity check that keeps a vessel
+# OUT of a claim, which no registry value names yet. D9 values belong to RH-1 on this
+# fixture. The D14 scenes are backed by the required goeditor / launchfromeditor /
+# answermergedialog tokens.
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-editor"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RH-1 run 2, CI-2 and RF-22 measured 22 after this merge; the launch records nothing.
+count = { min = 22, max = 22 }
+
+[expectations.logContracts]
+required = [
+  # The rewind to before the dock and its merge.
+  "invokerewind start rp=rp_72ebafb509b943b6a353fa86eb3a4225 slot=1",
+  "Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=\\S+ rp=rp_72ebafb509b943b6a353fa86eb3a4225 slot=1",
+  "Invocation complete",
+  "\\[ChainWalker\\] Vessel PID=3620499050 claimed by tree=8c677bba0ec04e558c6ebec4ad8c3c9f via MERGE at UT=8949\\.3",
+  "answermergedialog choice=merge result=committed",
+  # The editor road (RR-1's literals).
+  "goeditor complete facility=SPH craft=Kerbal X scene=EDITOR parts=[1-9][0-9]* ship=Kerbal X ",
+  "launchfromeditor start ship=Kerbal X parts=[1-9][0-9]* site=Runway crew=[0-9]+ ",
+  # (a) the collision: KSP kept the craft-baked pid.
+  "FreshRollout: captured scene-entry vessel pid=3620499050 \\('Kerbal X', StartupBehaviour=[A-Z_]+\\)",
+  "launchfromeditor complete scene=FLIGHT vessel=Kerbal X pid=3620499050 site=Runway situation=PRELAUNCH ",
+  # (b) the chain still claims it in the launch's scene.
+  "launchfromeditor start ship=Kerbal X [\\s\\S]*listhandles chain index=[0-9]+ pid=3620499050 links=1 .* tip=37d0dc074351408ba0374230793abb1c",
+  # (c) the fix: kept live by launch identity, counted, and no leave.
+  "launchfromeditor start ship=Kerbal X [\\s\\S]*\\[Ghoster\\] Chain vessel pid=3620499050 kept live: (?:fresh-rollout|other-launch) \\(chain=3620499050 spawnUT=8951\\.5 chainLaunch=\\S+ liveLaunch=\\S+\\) - another launch of the claimed vessel's craft, not the claimed vessel",
+  "launchfromeditor start ship=Kerbal X [\\s\\S]*Ghost chains evaluated: [0-9]+ chain\\(s\\), [0-9]+ vessel\\(s\\) ghosted, [1-9][0-9]* kept live",
+  "launchfromeditor start ship=Kerbal X [\\s\\S]*\\[ClaimedLeave\\] Flight ready: staying pid=3620499050 reason=player-vessel-not-ghosted-by-chain-feed",
+  # (d) the ship is there.
+  "readvesselresources vessel index=0 rec=- found=true pid=3620499050 name='Kerbal X' loaded=true ",
+  "readvesselresources complete vessels=1 missing=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # THE DEFECT: the fresh launch ghosted, or treated as ghosted, after the launch press.
+  "launchfromeditor start ship=Kerbal X [\\s\\S]*Ghosting vessel: pid=3620499050 ",
+  "launchfromeditor start ship=Kerbal X [\\s\\S]*ShouldSkipExternalVesselGhost: vessel pid=3620499050 ",
+  "launchfromeditor start ship=Kerbal X [\\s\\S]*Failed to ghost vessel pid=3620499050 ",
+  # The F9 leave must not fire on a fresh launch.
+  "Flight ready: the player's vessel pid=3620499050 was ghosted by the chain feed",
+  "Leaving FLIGHT for the Space Center: the player's vessel pid=3620499050 ",
+  # The ghoster backstop (RF-22's): a Re-Fly reached a claimed vessel after all.
+  "kept live: refly-vessel",
+  # Driver refusals, each its own reading rather than a missing token.
+  "invokerewind refused",
+  "answermergedialog applied-scene-stall",
+  "goeditor rejected",
+  "goeditor error",
+  "launchfromeditor refused",
+  "launchfromeditor timeout",
+  "listhandles rejected",
+  "readvesselresources rejected",
+]
+
+[runtime]
+# Budget arithmetic (M-A5 S8): max(step_budget, 600) + 60 per DEFERRED verb (LoadGame,
+# InvokeRewind) and max(step_budget, dispatch + 60) for the rest:
+#   LoadGame 660   SetSetting x4 480   StopRecording 120   InvokeRewind 660
+#   AnswerMergeDialog 180   GoToEditor 180   LaunchFromEditor 240   ListHandles 120
+#   ReadVesselResources 120   RecordingState 120   FlushAndQuit 120   -> sum 3000.
+# 3300 clears it by 300.
+budgetSeconds = 3300
+
+[retry]
+policy = "once"

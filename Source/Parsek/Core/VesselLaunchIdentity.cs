@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -37,6 +38,67 @@ namespace Parsek
         internal static Func<string, string, bool> GuidLinkRule;
 
         /// <summary>
+        /// Every guid joined to a guid through the link rows, either direction (the guids that
+        /// continue it and the guids it continues, the link half of
+        /// <see cref="GuidsPositivelySameIdentity"/>), normalized; null or empty when none.
+        /// Installed beside <see cref="GuidLinkRule"/> by the same store, for a caller that tests
+        /// many live guids against one recorded identity and keeps the set per
+        /// <see cref="LinkRowsVersion"/> (<see cref="LiveStationIdentity"/>).
+        /// </summary>
+        internal static Func<string, List<string>> JoinedGuidsRule;
+
+        private static int linkRowsVersion;
+        private static int linkRowCount;
+
+        /// <summary>
+        /// Moves whenever the link rows <see cref="GuidLinkRule"/> reads change (a row added, the
+        /// rows loaded or cleared), so a cache of a verdict that went through the rule keys on it
+        /// without referencing the store that holds the rows. Starts at 0 each session.
+        /// </summary>
+        internal static int LinkRowsVersion => linkRowsVersion;
+
+        /// <summary>The number of link rows as of the last <see cref="NoteLinkRowsChanged"/>; 0
+        /// lets a caller skip the link check entirely.</summary>
+        internal static int LinkRowCount => linkRowCount;
+
+        /// <summary>Called by the store that holds the link rows after it changed them, with
+        /// the number of rows it now holds.</summary>
+        internal static void NoteLinkRowsChanged(int rowCount)
+        {
+            unchecked { linkRowsVersion++; }
+            linkRowCount = rowCount < 0 ? 0 : rowCount;
+        }
+
+        /// <summary>
+        /// The guids joined to <paramref name="guid"/> through the link rows
+        /// (<see cref="JoinedGuidsRule"/>); null when there are no rows, no rule, or the guid is
+        /// unknown.
+        /// </summary>
+        internal static List<string> GuidsJoinedThroughLinks(string guid)
+        {
+            if (linkRowCount == 0 || KnownGuidOrNull(guid) == null)
+                return null;
+            Func<string, List<string>> rule = JoinedGuidsRule;
+            return rule == null ? null : rule(guid);
+        }
+
+        /// <summary>
+        /// The normalized guid (<see cref="NormalizeGuid"/>), or null when it is unknown: null,
+        /// blank or the all-zero guid. The all-zero guid is what an absent <c>Vessel.id</c> reads
+        /// as (<see cref="ReadLaunchGuid"/> returns null for it, and
+        /// <see cref="GuidsPositivelySameIdentity"/> never matches it). Pure.
+        /// </summary>
+        internal static string KnownGuidOrNull(string guid)
+        {
+            string g = NormalizeGuid(guid);
+            if (g == null)
+                return null;
+            return string.Equals(g, EmptyGuidN, StringComparison.OrdinalIgnoreCase) ? null : g;
+        }
+
+        private static readonly string EmptyGuidN = Guid.Empty.ToString("N", CultureInfo.InvariantCulture);
+
+        /// <summary>
         /// Re-hydrates a recording's dropped end snapshot from its <c>_vessel.craft</c> sidecar.
         /// Installed by the sidecar store (<c>RecordingSidecarStore.EnsureLaunchIdentityHydrateRuleInstalled</c>,
         /// run by that store's type initialiser and by the committed store's). A null rule
@@ -52,6 +114,16 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The link-row test alone (<see cref="GuidLinkRule"/>): true when the live guid
+        /// continues the recorded guid through the identity link rows. For a caller that needs
+        /// the store's answer without referencing the store that holds the rows.
+        /// </summary>
+        internal static bool GuidContinuesThroughLinkRows(string liveGuid, string recordedGuid)
+        {
+            return GuidContinuesThroughLink(liveGuid, recordedGuid);
+        }
+
+        /// <summary>
         /// Normalizes a vessel Guid string to canonical "N" form (32 lowercase hex, no dashes) for
         /// comparison. Returns null for null/empty; returns the trimmed input unchanged when it is
         /// not a parseable Guid (so a malformed value still compares equal to itself).
@@ -61,9 +133,41 @@ namespace Parsek
             if (string.IsNullOrEmpty(guid)) return null;
             string trimmed = guid.Trim();
             if (trimmed.Length == 0) return null;
+            if (IsCanonicalN(trimmed)) return trimmed;
             return Guid.TryParse(trimmed, out Guid parsed)
                 ? parsed.ToString("N", CultureInfo.InvariantCulture)
                 : trimmed;
+        }
+
+        // Already what ToString("N") gives: 32 lowercase hex digits. Parsek writes guids in this
+        // form, so the per-frame comparisons skip the parse and the new string.
+        private static bool IsCanonicalN(string guid)
+        {
+            if (guid.Length != 32) return false;
+            for (int i = 0; i < guid.Length; i++)
+            {
+                char c = guid[i];
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+            }
+            return true;
+        }
+
+        // A live vessel's launch guid as text, built once per guid (the text depends on the guid alone).
+        private static readonly ConcurrentDictionary<Guid, string> LaunchGuidText =
+            new ConcurrentDictionary<Guid, string>();
+        private const int MaxLaunchGuidTexts = 4096;
+
+        /// <summary><paramref name="launchGuid"/> in the "N" form recordings store, for a caller that asks
+        /// for the same live vessel every frame.</summary>
+        internal static string LaunchGuidToText(Guid launchGuid)
+        {
+            if (LaunchGuidText.TryGetValue(launchGuid, out string text))
+                return text;
+            if (LaunchGuidText.Count >= MaxLaunchGuidTexts)
+                LaunchGuidText.Clear();
+            text = launchGuid.ToString("N", CultureInfo.InvariantCulture);
+            LaunchGuidText[launchGuid] = text;
+            return text;
         }
 
         /// <summary>
@@ -77,6 +181,42 @@ namespace Parsek
             string nb = NormalizeGuid(b);
             if (na == null || nb == null) return false;
             return !string.Equals(na, nb, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// <see cref="GuidsConclusivelyDiffer"/> with the identity link rows read: two known,
+        /// different guids still do not differ when either continues the other through a link
+        /// (a Parsek spawn, a resumed spawned vessel or an undock re-keys a ship that stays the
+        /// same vessel). Checked in both directions because a link points from the fresh guid to
+        /// the identity it continues, and a caller may hold either side. Two guids that only
+        /// share an ancestor (two respawns of one recording) are not joined. For the dock-claim
+        /// readers, where the stamped partner guid is the live vessel's and the claimed
+        /// recording may carry the guid its vessel had before a spawn or a resume.
+        /// </summary>
+        internal static bool GuidsConclusivelyDifferAllowingLinks(string a, string b)
+        {
+            if (!GuidsConclusivelyDiffer(a, b)) return false;
+            return !GuidContinuesThroughLink(a, b) && !GuidContinuesThroughLink(b, a);
+        }
+
+        /// <summary>
+        /// True only when two launch guids POSITIVELY name the same vessel identity: both known
+        /// (neither null nor the empty guid) and equal, or either continues the other through a
+        /// link row (a Parsek spawn, a resumed spawned vessel or an undock re-keys a ship that
+        /// stays the same vessel). An unknown guid on either side is never a match. For watch
+        /// mode's undock step, which follows the vessel the session started on.
+        /// </summary>
+        internal static bool GuidsPositivelySameIdentity(string a, string b)
+        {
+            string na = NormalizeGuid(a);
+            string nb = NormalizeGuid(b);
+            if (na == null || nb == null) return false;
+            string empty = Guid.Empty.ToString("N", CultureInfo.InvariantCulture);
+            if (string.Equals(na, empty, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(nb, empty, StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (string.Equals(na, nb, StringComparison.OrdinalIgnoreCase)) return true;
+            return GuidContinuesThroughLink(na, nb) || GuidContinuesThroughLink(nb, na);
         }
 
         /// <summary>

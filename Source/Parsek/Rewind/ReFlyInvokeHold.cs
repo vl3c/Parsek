@@ -45,6 +45,21 @@ namespace Parsek
         internal const string EvidenceRecovery = "recovery";
         internal const string EvidenceFlies = "flies";
         internal const string EvidenceChanges = "changes";
+        /// <summary>
+        /// The player terminated the vessel in the Tracking Station after the rewind UT (a
+        /// <see cref="GameActionType.VesselTerminated"/> row): held until that UT and never
+        /// back, exactly like a vessel recovered later (owner ruling Q2, 2026-12-11).
+        /// </summary>
+        internal const string EvidenceTerminated = "terminated";
+        /// <summary>
+        /// A committed flight takes a kerbal out of the vessel after the rewind UT (a rescue:
+        /// <see cref="CollectRescuePickupClaims"/>). Held until that pickup, then released as
+        /// the empty derelict the committed timeline left behind (<see cref="RewindVesselHold.ReleaseDueRescuePods"/>).
+        /// </summary>
+        internal const string EvidenceRescue = "rescue";
+
+        /// <summary><see cref="ChangeClaim.Kind"/> of a rescue pickup claim.</summary>
+        internal const string ClaimKindRescue = "rescue";
 
         /// <summary>Child node of the session marker holding one <see cref="ReFlyHoldEntry"/>.</summary>
         internal const string EntryNodeName = "INVOKE_HOLD";
@@ -60,6 +75,29 @@ namespace Parsek
             public double UT;
             public string RecordingId;
             public string Kind;
+            /// <summary>
+            /// Only on a dock or board claim whose launch resolved to nothing: the snapshots the
+            /// claiming tree recorded of the vessel the dock or board made (the branch point's
+            /// child recordings' ghost and vessel snapshots), the evidence
+            /// <see cref="AdoptPartWitnessedClaimLaunches"/> reads. Null otherwise.
+            /// </summary>
+            public List<ConfigNode> MergedSnapshots;
+        }
+
+        /// <summary>
+        /// One vessel of a world for <see cref="AdoptPartWitnessedClaimLaunches"/>: its launch
+        /// guid and the flightID (<c>uid</c>) of its root part.
+        /// </summary>
+        internal struct RootPartWitness
+        {
+            public string LaunchGuid;
+            public uint RootPartUid;
+
+            public RootPartWitness(string launchGuid, uint rootPartUid)
+            {
+                LaunchGuid = launchGuid;
+                RootPartUid = rootPartUid;
+            }
         }
 
         /// <summary>
@@ -89,6 +127,8 @@ namespace Parsek
         /// plus the docks and boards of <paramref name="changeClaims"/>: a survivor a claim
         /// after the rewind UT names (pid equal, launch guids known and equal) is held with
         /// <see cref="EvidenceChanges"/> until the claim's UT, unless an earlier use decides it.
+        /// A rescue claim never takes over a survivor a committed recording flies after the
+        /// rewind: that recording's ghost and tip spawn carry the vessel.
         /// </summary>
         internal static List<ReFlyHoldEntry> Classify(
             IReadOnlyList<(uint pid, string guid)> survivors,
@@ -121,8 +161,36 @@ namespace Parsek
             out int matchedWithoutFuture,
             out int fliesNotReplayed)
         {
+            int claimsExempted;
+            return Classify(survivors, excludedPids, committedRecordings, ledgerActions, changeClaims,
+                rewindUT, fliesReplays, null, out matchedWithoutFuture, out fliesNotReplayed,
+                out claimsExempted);
+        }
+
+        /// <summary>
+        /// The classifier with a per-claim exemption: a use of survivor (pid, guid) whose claiming
+        /// recording <paramref name="claimExempt"/> names (pid, guid, claiming recording id) is
+        /// dropped BEFORE the survivor's uses are merged into its one entry, so an exempt earlier
+        /// use never hides a later one, and counted in <paramref name="claimsExempted"/> (a stock
+        /// revert's launch vessel, exempt only from the reverted flight's own claims). A null
+        /// exemption keeps every use.
+        /// </summary>
+        internal static List<ReFlyHoldEntry> Classify(
+            IReadOnlyList<(uint pid, string guid)> survivors,
+            ICollection<uint> excludedPids,
+            IReadOnlyList<Recording> committedRecordings,
+            IReadOnlyList<GameAction> ledgerActions,
+            IReadOnlyList<ChangeClaim> changeClaims,
+            double rewindUT,
+            Func<Recording, bool> fliesReplays,
+            Func<uint, string, string, bool> claimExempt,
+            out int matchedWithoutFuture,
+            out int fliesNotReplayed,
+            out int claimsExempted)
+        {
             matchedWithoutFuture = 0;
             fliesNotReplayed = 0;
+            claimsExempted = 0;
             var result = new List<ReFlyHoldEntry>();
             if (survivors == null || survivors.Count == 0) return result;
             bool hasRecordings = committedRecordings != null && committedRecordings.Count > 0;
@@ -156,6 +224,11 @@ namespace Parsek
                         fliesNotReplayed++;
                         continue;
                     }
+                    if (claimExempt != null && claimExempt(pid, guid, rec.RecordingId))
+                    {
+                        claimsExempted++;
+                        continue;
+                    }
 
                     if (entry == null)
                         entry = new ReFlyHoldEntry { Pid = pid, LaunchGuid = guid, FirstClaimUT = double.PositiveInfinity };
@@ -176,13 +249,23 @@ namespace Parsek
                     if (!GuidsPositivelyEqual(claim.LaunchGuid, guid)) continue;
                     matched = true;
                     if (double.IsNaN(claim.UT) || claim.UT <= rewindUT) continue;
+                    if (claimExempt != null && claimExempt(pid, guid, claim.RecordingId))
+                    {
+                        claimsExempted++;
+                        continue;
+                    }
+                    // A rescue out of a vessel a committed recording flies after the rewind (the
+                    // player switched to the stranded pod and flew it): that recording's ghost and
+                    // tip spawn carry the pod, so the rescue release would spawn a second one.
+                    if (claim.Kind == ClaimKindRescue && entry != null && entry.FlyingRecordingIds.Count > 0)
+                        continue;
                     if (entry == null)
                         entry = new ReFlyHoldEntry { Pid = pid, LaunchGuid = guid, FirstClaimUT = double.PositiveInfinity };
                     if (claim.UT < entry.FirstClaimUT)
                     {
                         entry.FirstClaimUT = claim.UT;
                         entry.RecordingId = claim.RecordingId;
-                        entry.Evidence = EvidenceChanges;
+                        entry.Evidence = claim.Kind == ClaimKindRescue ? EvidenceRescue : EvidenceChanges;
                     }
                 }
 
@@ -190,6 +273,51 @@ namespace Parsek
                     result.Add(entry);
                 else if (matched)
                     matchedWithoutFuture++;
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: the recording ids of every use the classifier counts for survivor
+        /// (<paramref name="pid"/>, <paramref name="guid"/>) after <paramref name="rewindUT"/>,
+        /// by the same tests as <see cref="Classify(IReadOnlyList{ValueTuple{uint, string}}, ICollection{uint}, IReadOnlyList{Recording}, IReadOnlyList{GameAction}, IReadOnlyList{ChangeClaim}, double, Func{Recording, bool}, out int, out int)"/>
+        /// before its merge: each recording of the launch with a future use that replays, and
+        /// the claiming recording of each change or rescue claim on it.
+        /// </summary>
+        internal static List<string> CollectFutureClaimantRecordingIds(
+            uint pid, string guid,
+            IReadOnlyList<Recording> committedRecordings,
+            IReadOnlyList<GameAction> ledgerActions,
+            IReadOnlyList<ChangeClaim> changeClaims,
+            double rewindUT,
+            Func<Recording, bool> fliesReplays)
+        {
+            var result = new List<string>();
+            if (pid == 0u || double.IsNaN(rewindUT) || double.IsInfinity(rewindUT)) return result;
+            if (committedRecordings != null)
+            {
+                for (int r = 0; r < committedRecordings.Count; r++)
+                {
+                    Recording rec = committedRecordings[r];
+                    if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) continue;
+                    if (!VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch(rec, pid, guid)) continue;
+                    double claimUT;
+                    string evidence;
+                    if (!TryFirstFutureUse(rec, ledgerActions, rewindUT, out claimUT, out evidence)) continue;
+                    if (evidence == EvidenceFlies && fliesReplays != null && !fliesReplays(rec)) continue;
+                    if (!result.Contains(rec.RecordingId)) result.Add(rec.RecordingId);
+                }
+            }
+            if (changeClaims != null)
+            {
+                for (int c = 0; c < changeClaims.Count; c++)
+                {
+                    ChangeClaim claim = changeClaims[c];
+                    if (claim == null || claim.Pid != pid || !GuidsPositivelyEqual(claim.LaunchGuid, guid)) continue;
+                    if (double.IsNaN(claim.UT) || claim.UT <= rewindUT) continue;
+                    if (string.IsNullOrEmpty(claim.RecordingId) || result.Contains(claim.RecordingId)) continue;
+                    result.Add(claim.RecordingId);
+                }
             }
             return result;
         }
@@ -203,7 +331,9 @@ namespace Parsek
         /// claiming recording <paramref name="claimantSkipped"/> names (it no longer plays: a
         /// Re-Fly superseded it, or it is the session's own replaced flight) is dropped and
         /// counted in <paramref name="skipped"/>. Unlike the chain walker it keeps the claims of
-        /// trees whose leaves have all ended.
+        /// trees whose leaves have all ended. A claim whose launch resolves to nothing carries the
+        /// claiming tree's snapshots of the merged vessel (<see cref="ChangeClaim.MergedSnapshots"/>)
+        /// for <see cref="AdoptPartWitnessedClaimLaunches"/>.
         /// </summary>
         internal static List<ChangeClaim> CollectChangeClaims(
             IReadOnlyList<RecordingTree> committedTrees,
@@ -211,9 +341,32 @@ namespace Parsek
             Func<string, bool> claimantSkipped,
             out int skipped)
         {
+            if (committedTrees == null || double.IsNaN(rewindUT) || double.IsInfinity(rewindUT))
+            {
+                skipped = 0;
+                return new List<ChangeClaim>();
+            }
+            return CollectChangeClaimsInWindow(
+                committedTrees, rewindUT, double.PositiveInfinity, claimantSkipped, out skipped);
+        }
+
+        /// <summary>
+        /// Pure: <see cref="CollectChangeClaims"/> over the window (<paramref name="afterUT"/>,
+        /// <paramref name="throughUT"/>]: the claims after the rewind UT for the holds, and the
+        /// claims at or before the landing UT for the restored-world stale-vessel pass (a
+        /// committed dock into a vessel the restored save still holds, todo
+        /// REWIND-MIRROR-VESSELS-NOT-REMOVED gap a). A NaN bound collects nothing.
+        /// </summary>
+        internal static List<ChangeClaim> CollectChangeClaimsInWindow(
+            IReadOnlyList<RecordingTree> committedTrees,
+            double afterUT,
+            double throughUT,
+            Func<string, bool> claimantSkipped,
+            out int skipped)
+        {
             skipped = 0;
             var result = new List<ChangeClaim>();
-            if (committedTrees == null || double.IsNaN(rewindUT) || double.IsInfinity(rewindUT))
+            if (committedTrees == null || double.IsNaN(afterUT) || double.IsNaN(throughUT))
                 return result;
             for (int t = 0; t < committedTrees.Count; t++)
             {
@@ -224,7 +377,7 @@ namespace Parsek
                     BranchPoint bp = tree.BranchPoints[b];
                     if (bp == null || bp.TargetVesselPersistentId == 0u) continue;
                     if (bp.Type != BranchPointType.Dock && bp.Type != BranchPointType.Board) continue;
-                    if (!(bp.UT > rewindUT)) continue;
+                    if (!(bp.UT > afterUT) || !(bp.UT <= throughUT)) continue;
                     string claimant = bp.ParentRecordingIds != null && bp.ParentRecordingIds.Count > 0
                         ? bp.ParentRecordingIds[0] : null;
                     if (string.IsNullOrEmpty(claimant)) continue;
@@ -233,14 +386,231 @@ namespace Parsek
                         skipped++;
                         continue;
                     }
+                    string launchGuid = MissionCrossTreeDock.ResolveClaimLaunchGuid(
+                        tree, bp.TargetVesselPersistentId, bp.TargetVesselGuid);
                     result.Add(new ChangeClaim
                     {
                         Pid = bp.TargetVesselPersistentId,
-                        LaunchGuid = MissionCrossTreeDock.ResolveClaimLaunchGuid(
-                            tree, bp.TargetVesselPersistentId, bp.TargetVesselGuid),
+                        LaunchGuid = launchGuid,
                         UT = bp.UT,
                         RecordingId = claimant,
                         Kind = bp.Type == BranchPointType.Dock ? "dock" : "board",
+                        MergedSnapshots = VesselLaunchIdentity.NormalizeGuid(launchGuid) == null
+                            ? CollectMergedSnapshots(tree, bp) : null,
+                    });
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: gives every claim that has no launch guid and names a space object of the
+        /// rewind's world (an asteroid or comet) that object's own launch guid, so the classifier
+        /// matches it by pid. A klaw grab is a Dock onto the rock; its branch point carries the
+        /// rock's guid only when the build that recorded it stamped one (from PR #2902, after
+        /// 1.0.3), and no recording of the claiming tree flies the rock, so the claim's launch
+        /// resolved to nothing and the grabbed rock stayed real after a rewind whenever the chain
+        /// feed dropped it (a grabbing flight that ends recovered or destroyed). A space object's
+        /// pid is not craft-baked (stock generates it when it spawns the object, unique among live
+        /// vessels), so a pid match on one is the same object; every other vessel still needs a
+        /// positive launch match. <paramref name="spaceObjectGuidByPid"/> maps each space object's
+        /// pid to its launch guid. Returns how many claims took a guid (the callers' summary
+        /// lines carry it as <c>spaceObjectClaims=</c>).
+        /// </summary>
+        internal static int AdoptSpaceObjectClaimLaunches(
+            IList<ChangeClaim> claims, IReadOnlyDictionary<uint, string> spaceObjectGuidByPid)
+        {
+            if (claims == null || spaceObjectGuidByPid == null || spaceObjectGuidByPid.Count == 0)
+                return 0;
+            int adopted = 0;
+            for (int i = 0; i < claims.Count; i++)
+            {
+                ChangeClaim claim = claims[i];
+                if (claim == null || claim.Pid == 0u) continue;
+                if (VesselLaunchIdentity.NormalizeGuid(claim.LaunchGuid) != null) continue;
+                string guid;
+                if (!spaceObjectGuidByPid.TryGetValue(claim.Pid, out guid)
+                    || VesselLaunchIdentity.NormalizeGuid(guid) == null)
+                    continue;
+                claim.LaunchGuid = guid;
+                adopted++;
+            }
+            return adopted;
+        }
+
+        /// <summary>
+        /// Pure: the snapshots <paramref name="tree"/> recorded of the vessel the merge branch
+        /// point <paramref name="bp"/> made: each child recording's ghost snapshot (its start
+        /// shape, taken right after the dock or board) and vessel snapshot. Empty when the tree
+        /// holds none.
+        /// </summary>
+        internal static List<ConfigNode> CollectMergedSnapshots(RecordingTree tree, BranchPoint bp)
+        {
+            var result = new List<ConfigNode>();
+            if (tree?.Recordings == null || bp?.ChildRecordingIds == null) return result;
+            for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
+            {
+                string id = bp.ChildRecordingIds[c];
+                Recording child;
+                if (string.IsNullOrEmpty(id) || !tree.Recordings.TryGetValue(id, out child) || child == null)
+                    continue;
+                if (child.GhostVisualSnapshot != null) result.Add(child.GhostVisualSnapshot);
+                if (child.VesselSnapshot != null) result.Add(child.VesselSnapshot);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: owner rule "a vessel a committed mission interacts with is sealed" (rewind design
+        /// 1.8) for a dock or board claim whose launch resolved to nothing (no stamped partner
+        /// guid and no recording of the claiming tree on the partner's pid). Such a claim matched
+        /// no vessel, because a pid alone is craft-baked: a later launch of the same craft carries
+        /// it. A part's flightID (<c>uid</c>) is not: stock assigns every part a fresh random one
+        /// at launch (<c>ShipConstruction.AssembleForLaunch</c> calls
+        /// <c>GetUniqueFlightID(flightState)</c> per part, KSP 1.12.5) and a part keeps it through a
+        /// dock. So the vessel of <paramref name="worldRootParts"/> with the claim's pid is the
+        /// partner when its ROOT part is a part of the vessel the claiming tree recorded right
+        /// after the dock or board (<see cref="ChangeClaim.MergedSnapshots"/>); the claim then
+        /// takes that vessel's launch guid and the classifier matches it as usual. The root part,
+        /// not any part: the merged vessel also holds the claimer's own parts, and a vessel the
+        /// claimer undocked from earlier could carry the partner's pid while holding some of them,
+        /// but never its own root. A claim with a guid is never touched, and one with no snapshot,
+        /// no root uid or no root match stays unmatched (counted in <paramref name="refused"/>),
+        /// never held on its pid alone. Returns how many claims took a guid (the callers' summary
+        /// lines carry it as <c>partWitnessClaims=</c>).
+        /// </summary>
+        internal static int AdoptPartWitnessedClaimLaunches(
+            IList<ChangeClaim> claims,
+            IReadOnlyDictionary<uint, RootPartWitness> worldRootParts,
+            out int refused)
+        {
+            refused = 0;
+            if (claims == null || worldRootParts == null || worldRootParts.Count == 0)
+                return 0;
+            var ic = CultureInfo.InvariantCulture;
+            int adopted = 0;
+            for (int i = 0; i < claims.Count; i++)
+            {
+                ChangeClaim claim = claims[i];
+                if (claim == null || claim.Pid == 0u) continue;
+                if (VesselLaunchIdentity.NormalizeGuid(claim.LaunchGuid) != null) continue;
+                RootPartWitness world;
+                if (!worldRootParts.TryGetValue(claim.Pid, out world)) continue;
+                string reason = null;
+                if (VesselLaunchIdentity.NormalizeGuid(world.LaunchGuid) == null)
+                    reason = "world-vessel-no-guid";
+                else if (world.RootPartUid == 0u)
+                    reason = "world-vessel-no-root-uid";
+                else if (claim.MergedSnapshots == null || claim.MergedSnapshots.Count == 0)
+                    reason = "no-merged-snapshot";
+                else if (!AnySnapshotHoldsPart(claim.MergedSnapshots, world.RootPartUid))
+                    reason = "root-part-not-in-merged-vessel";
+                string pidText = claim.Pid.ToString(ic);
+                string recText = claim.RecordingId ?? "<none>";
+                if (reason != null)
+                {
+                    refused++;
+                    ParsekLog.VerboseRateLimited(RewindVesselHold.Tag,
+                        "part-witness-refused-" + pidText + "-" + recText + "-" + reason,
+                        "Unstamped " + (claim.Kind ?? "?") + " claim not matched: pid=" + pidText
+                        + " rec=" + recText + " ut=" + claim.UT.ToString("F1", ic)
+                        + " reason=" + reason + " - a pid alone is no launch identity, the vessel stays");
+                    continue;
+                }
+                claim.LaunchGuid = world.LaunchGuid;
+                adopted++;
+                ParsekLog.VerboseRateLimited(RewindVesselHold.Tag,
+                    "part-witness-adopted-" + pidText + "-" + recText,
+                    "Unstamped " + (claim.Kind ?? "?") + " claim matched by part identity: pid=" + pidText
+                    + " rec=" + recText + " ut=" + claim.UT.ToString("F1", ic)
+                    + " rootPartUid=" + world.RootPartUid.ToString(ic)
+                    + " launchGuid=" + world.LaunchGuid
+                    + " - the vessel's root part is in the claiming flight's merged vessel");
+            }
+            return adopted;
+        }
+
+        private static bool AnySnapshotHoldsPart(List<ConfigNode> snapshots, uint flightId)
+        {
+            for (int i = 0; i < snapshots.Count; i++)
+                if (VesselSnapshotOps.ContainsPartFlightId(snapshots[i], flightId))
+                    return true;
+            return false;
+        }
+
+        /// <summary>One vessel of the rewind's world and the kerbals aboard it.</summary>
+        internal struct CrewedSurvivor
+        {
+            public uint Pid;
+            public string Guid;
+            public IList<string> Crew;
+
+            public CrewedSurvivor(uint pid, string guid, IList<string> crew)
+            {
+                Pid = pid;
+                Guid = guid;
+                Crew = crew;
+            }
+        }
+
+        /// <summary>
+        /// Pure: owner ruling 2026-11-30 ("if I interact with a mission vessel or kerbal, then
+        /// mission gets committed, then I rewind - the mission vessel and kerbal are ghosts").
+        /// A committed rescue takes its kerbal out of the vessel he was stranded in, which no
+        /// branch point records (only a dock or a board names a target vessel), so the claim is
+        /// read off the committed <see cref="GameActionType.KerbalRescue"/> rows instead: every
+        /// survivor that carries a kerbal a committed rescue after <paramref name="rewindUT"/>
+        /// picks up is claimed at that rescue's UT (stock's flip, when the kerbal is taken
+        /// aboard), with the survivor's own launch as the claim's launch. An ownerless rescue row
+        /// (no recording: a recovery from the Tracking Station, which recovers the whole vessel)
+        /// claims nothing, nor does one whose recording <paramref name="rowReplays"/> rejects (it
+        /// will not play after the rewind); both are counted in <paramref name="skipped"/>.
+        /// </summary>
+        internal static List<ChangeClaim> CollectRescuePickupClaims(
+            IReadOnlyList<CrewedSurvivor> survivors,
+            IReadOnlyList<GameAction> ledgerActions,
+            double rewindUT,
+            Func<string, bool> rowReplays,
+            out int skipped)
+        {
+            skipped = 0;
+            var result = new List<ChangeClaim>();
+            if (survivors == null || survivors.Count == 0 || ledgerActions == null
+                || double.IsNaN(rewindUT) || double.IsInfinity(rewindUT))
+                return result;
+            for (int i = 0; i < ledgerActions.Count; i++)
+            {
+                GameAction a = ledgerActions[i];
+                if (a == null || a.Type != GameActionType.KerbalRescue
+                    || string.IsNullOrEmpty(a.KerbalName) || !(a.UT > rewindUT))
+                    continue;
+                if (string.IsNullOrEmpty(a.RecordingId)
+                    || (rowReplays != null && !rowReplays(a.RecordingId)))
+                {
+                    skipped++;
+                    continue;
+                }
+                for (int s = 0; s < survivors.Count; s++)
+                {
+                    CrewedSurvivor survivor = survivors[s];
+                    if (survivor.Pid == 0u || survivor.Crew == null) continue;
+                    bool carries = false;
+                    for (int c = 0; c < survivor.Crew.Count; c++)
+                    {
+                        if (string.Equals(survivor.Crew[c], a.KerbalName, StringComparison.Ordinal))
+                        {
+                            carries = true;
+                            break;
+                        }
+                    }
+                    if (!carries) continue;
+                    result.Add(new ChangeClaim
+                    {
+                        Pid = survivor.Pid,
+                        LaunchGuid = survivor.Guid,
+                        UT = a.UT,
+                        RecordingId = a.RecordingId,
+                        Kind = ClaimKindRescue,
                     });
                 }
             }
@@ -341,20 +711,24 @@ namespace Parsek
         /// Pure: what a reload does with one saved hold entry. <c>claim-passed</c> when the
         /// clock is at or past its first claim (the committed recording plays the vessel now),
         /// <c>already-held</c> when the chain feed holds it, <c>other-launch</c> when a live
-        /// vessel with that pid is conclusively another launch, <c>hold-live</c> when the
+        /// vessel with that pid is conclusively another launch or is the vessel that rolled out
+        /// fresh from the editor in this scene (<paramref name="liveIsFreshRollout"/>: a new
+        /// launch of the craft keeps its craft-baked pid when the held vessel is not live, todo
+        /// CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY), <c>hold-live</c> when the
         /// vessel is live (despawn it as the invoke did), <c>no-snapshot</c> when it is gone and
         /// the rewind point's save has no copy, else <c>restore</c>.
         /// </summary>
         internal static string DecideReloadAction(
             ReFlyHoldEntry entry, double currentUT, bool alreadyGhosted, bool live, string liveGuid,
-            bool hasRewindSaveCopy)
+            bool hasRewindSaveCopy, bool liveIsFreshRollout = false)
         {
             if (entry == null || entry.Pid == 0u) return "invalid";
             if (!double.IsNaN(currentUT) && currentUT >= entry.FirstClaimUT) return "claim-passed";
             if (alreadyGhosted) return "already-held";
             if (live)
             {
-                if (VesselLaunchIdentity.GuidsConclusivelyDiffer(liveGuid, entry.LaunchGuid))
+                if (liveIsFreshRollout
+                    || VesselLaunchIdentity.GuidsConclusivelyDiffer(liveGuid, entry.LaunchGuid))
                     return "other-launch";
                 return "hold-live";
             }
@@ -363,7 +737,10 @@ namespace Parsek
 
         /// <summary>
         /// Pure: the first UT after <paramref name="rewindUT"/> at which <paramref name="rec"/>
-        /// uses its vessel, and why. False when it uses it no more after the rewind UT.
+        /// uses its vessel, and why. False when it uses it no more after the rewind UT. A
+        /// recovery (terminal or row) and a Tracking Station termination row after the rewind
+        /// UT count alike (owner ruling Q2, 2026-12-11): the vessel exists until that UT and
+        /// then leaves, and its end spawn stays refused by the row.
         /// </summary>
         internal static bool TryFirstFutureUse(
             Recording rec, IReadOnlyList<GameAction> ledgerActions, double rewindUT,
@@ -382,6 +759,7 @@ namespace Parsek
             }
 
             double earliestRecovery = double.PositiveInfinity;
+            bool earliestIsTermination = false;
             if (terminalRecovered && rec.EndUT > rewindUT)
                 earliestRecovery = Math.Max(rec.StartUT, rewindUT);
             if (ledgerActions != null
@@ -391,16 +769,22 @@ namespace Parsek
                 for (int a = 0; a < ledgerActions.Count; a++)
                 {
                     GameAction action = ledgerActions[a];
-                    if (!RecoveredRecordingEvidence.IsRecoveryRow(action, rec.RecordingId, rewindUT))
+                    bool recoveryRow = RecoveredRecordingEvidence.IsRecoveryRow(action, rec.RecordingId, rewindUT);
+                    bool terminationRow = !recoveryRow
+                        && RecoveredRecordingEvidence.IsVesselTerminatedRow(action, rec.RecordingId, rewindUT);
+                    if (!recoveryRow && !terminationRow)
                         continue;
                     if (action.UT < earliestRecovery)
+                    {
                         earliestRecovery = action.UT;
+                        earliestIsTermination = terminationRow;
+                    }
                 }
             }
             if (double.IsPositiveInfinity(earliestRecovery))
                 return false;
             claimUT = earliestRecovery;
-            evidence = EvidenceRecovery;
+            evidence = earliestIsTermination ? EvidenceTerminated : EvidenceRecovery;
             return true;
         }
     }
@@ -421,7 +805,7 @@ namespace Parsek
         /// <summary>UT of the first committed use after the rewind UT: the hold ghost shows until then.</summary>
         public double FirstClaimUT;
 
-        /// <summary><see cref="ReFlyInvokeHold.EvidenceRecovery"/>, <see cref="ReFlyInvokeHold.EvidenceFlies"/> or <see cref="ReFlyInvokeHold.EvidenceChanges"/>.</summary>
+        /// <summary><see cref="ReFlyInvokeHold.EvidenceRecovery"/>, <see cref="ReFlyInvokeHold.EvidenceFlies"/>, <see cref="ReFlyInvokeHold.EvidenceChanges"/> or <see cref="ReFlyInvokeHold.EvidenceRescue"/>.</summary>
         public string Evidence;
 
         /// <summary>

@@ -141,7 +141,9 @@ namespace Parsek
             return isPlayerAction ? TimelineSourceToggle.Actions : TimelineSourceToggle.Events;
         }
 
-        internal const float DefaultWindowWidth = 820f;
+        // 820 before the Funds / Science columns (owner request 2026-12-12) added two
+        // ResourceColumnFallbackWidth-wide columns and their gaps after the time column.
+        internal const float DefaultWindowWidth = 940f;
         // The filter area is three rows (DrawFilterBar, DrawTimeRangeFilterBar). Every
         // button in them has one width, the cell of a six-cell grid over the window
         // (FilterRowCellWidth), and every row is left-aligned: a row of fewer than six
@@ -149,11 +151,56 @@ namespace Parsek
         // The widest labels are ten characters ("Recordings", "Strategies", "Milestones"),
         // about 75 px in the button style, well inside the 93 px cell floor. Six floor
         // cells plus the 28 px margin budget and 22 px window chrome is 608, so the window
-        // floor is 610 and no row has to widen the window past its own drag minimum.
-        internal const float MinWindowWidth = 610f;
+        // floor would be 610; the Funds / Science columns take about 120 px more of every
+        // row, so the floor is 730, which keeps the event text as much room at the minimum
+        // as it had before the columns.
+        internal const float MinWindowWidth = 730f;
         internal const float MinWindowHeight = 150f;
         private const float ApproxRowHeight = 20f;
-        private const float TimeColumnWidth = 160f;
+        // The time column fits the widest label the list actually draws (owner request
+        // 2026-12-12: KSP's compact date without its commas, sized by the longest date in
+        // the list, so the event text gains the room; the window keeps its width): the widest
+        // entry date, measured when the cell texts are refreshed, and the countdown row's
+        // "T- ..." label, measured when its text changes. A fixed 160 px, then a width for
+        // the longest possible date, used to leave a wide gap before the event text.
+        private const float TimeColumnFallbackWidth = 120f;
+        private float timeColumnWidth = TimeColumnFallbackWidth;
+        private float listDateLabelWidth;
+        private string countdownLabelText;
+        private float countdownLabelWidth;
+
+        // Funds / Science columns (TimelineResourceColumns): what the player could spend at
+        // each row's time, from the ledger's SpendableCurve. Each column is as wide as the
+        // widest cell the list holds or its header, measured when the cell texts are computed
+        // (the cached timeline or a curve changed), never per frame, so it never moves on a
+        // scroll. Tight gaps (owner request 2026-12-12: "too much empty space").
+        internal const float ResourceColumnFallbackWidth = 52f;
+        internal const float ResourceColumnGap = 6f;
+        // The gap between the last left column and the event text: 14 px with no resource
+        // column (the room the row buttons leave on the right), 8 px after one.
+        internal const float DescriptionGap = 14f;
+        internal const float DescriptionGapAfterResourceColumns = 8f;
+        private float fundsColumnWidth = ResourceColumnFallbackWidth;
+        private float scienceColumnWidth = ResourceColumnFallbackWidth;
+        private List<TimelineEntry> resourceCellsTimeline;
+        private SpendableCurve resourceCellsFundsCurve;
+        private SpendableCurve resourceCellsScienceCurve;
+        private double resourceCellsHeldThroughUT = double.NaN;
+        private string[] fundsCellText;
+        private string[] scienceCellText;
+        private bool drawFundsColumn;
+        private bool drawScienceColumn;
+        private string previousFundsCell;
+        private string previousScienceCell;
+        private int firstRowInView;
+        // Row tops / heights of the entry rows drawn on the last Repaint (draw order); the
+        // first row in view prints its numbers even inside a blank run.
+        private readonly List<float> repaintRowTops = new List<float>();
+        private readonly List<float> repaintRowHeights = new List<float>();
+        private readonly List<float> measuredRowTops = new List<float>();
+        private readonly List<float> measuredRowHeights = new List<float>();
+        private readonly Dictionary<GUIStyle, GUIStyle> rightAlignedStyles =
+            new Dictionary<GUIStyle, GUIStyle>();
         // Every row action (W, FF, R, Fly, Seal, Go to) is one Missions Interact pair
         // button wide, so the Timeline's actions line up with the Missions tab's.
         private const float RowActionButtonWidth = MissionsWindowUI.InteractPairButtonWidth;
@@ -396,6 +443,22 @@ namespace Parsek
         // Cross-link: the target last set externally, consumed by the next draw.
         private TimelineScrollTarget pendingScrollTarget;
 
+        // Open scroll: armed when the window goes from closed to open, consumed by the first
+        // Repaint of a non-empty entry list, which measures where the "now" divider landed
+        // and scrolls so it shows with OpenScrollContextRows rows above it. Once only per
+        // open, so the player's own scrolling afterwards is never overridden.
+        internal const int OpenScrollContextRows = 2;
+        private bool openScrollPending;
+        private readonly List<float> openScrollRowTops = new List<float>();
+
+        // The rows DrawEntryList draws this pass (entry index + "(xN)" count), reused per
+        // frame; the last folded-repeat total is logged only when it changes.
+        private readonly List<int> drawRowIndices = new List<int>();
+        private readonly List<int> drawRowCounts = new List<int>();
+        private int lastLoggedRepeatsHidden = -1;
+
+        internal bool OpenScrollPendingForTesting => openScrollPending;
+
         // Styles
         private GUIStyle timelineGrayStyle;
         private GUIStyle timelineWhiteStyle;
@@ -404,6 +467,7 @@ namespace Parsek
         private GUIStyle timelineDimStyle;
         private GUIStyle timelineStrikethroughStyle;
         private GUIStyle timelineBlueStyle;
+        private GUIStyle timelinePinkStyle;
         // The next row's countdown time label, in the house countdown amber.
         private GUIStyle timelineCountdownStyle;
         private GUIStyle toggleButtonStyle;
@@ -451,6 +515,10 @@ namespace Parsek
         private Dictionary<string, int> committedIndexById;
         private Dictionary<string, bool> rewindSaveExistsByRecordingId;
         private readonly Dictionary<string, bool> lastCanWatchByRecId = new Dictionary<string, bool>();
+        private readonly Dictionary<string, int> lastWatchTargetByRecId = new Dictionary<string, int>();
+        // Row recording id -> committed indices of the vessel's flight line, own piece first.
+        // Raw committed indices like committedIndexById, so it is dropped with it.
+        private Dictionary<string, List<int>> watchLineById;
 
         internal readonly struct TimelineWatchButtonDescriptor
         {
@@ -504,9 +572,12 @@ namespace Parsek
                 {
                     if (showTimelineWindow) CloseWindow();
                 }
-                else
+                else if (!showTimelineWindow)
                 {
                     showTimelineWindow = true;
+                    openScrollPending = true;
+                    ParsekLog.Verbose("Timeline",
+                        "Open scroll: armed (window opened, scroll to the now divider on first draw)");
                 }
             }
         }
@@ -607,9 +678,13 @@ namespace Parsek
             if (leftCareerView)
                 SelectView(TimelineTierFilterMode.Overview);
             pendingScrollTarget = TimelineScrollTarget.ForRecording(recordingId);
+            // The cross-link names its own row, so it wins over the open scroll.
+            bool droppedOpenScroll = openScrollPending;
+            openScrollPending = false;
             ParsekLog.Verbose("Timeline",
                 $"Cross-link: scroll requested for recordingId={recordingId} "
-                + $"(windowWasOpen={windowWasOpen}, leftCareerView={leftCareerView})");
+                + $"(windowWasOpen={windowWasOpen}, leftCareerView={leftCareerView}, "
+                + $"droppedOpenScroll={droppedOpenScroll})");
         }
 
         /// <summary>
@@ -634,6 +709,7 @@ namespace Parsek
             timelineDirty = true;
             recordingById = null;
             committedIndexById = null;
+            watchLineById = null;
             rewindSaveExistsByRecordingId = null;
             warpResolveDirty = true;
             careerSlotSnapshotDirty = true;
@@ -681,8 +757,15 @@ namespace Parsek
             timelineBlueStyle = new GUIStyle(GUI.skin.label);
             timelineBlueStyle.normal.textColor = ParsekUI.StatusColor(ParsekUI.StatusColorKind.Cyan);
 
+            timelinePinkStyle = new GUIStyle(GUI.skin.label);
+            timelinePinkStyle.normal.textColor = TimelineEntryDisplay.CheatColor;
+
             timelineCountdownStyle = new GUIStyle(GUI.skin.label);
             timelineCountdownStyle.normal.textColor = ParsekUI.CountdownTextColor;
+
+            // A restyle re-measures the date and resource columns at the next refresh.
+            resourceCellsTimeline = null;
+            countdownLabelText = null;
 
             // Toggle button: "on" state reuses the button's own rounded-corner texture
             // but tints it darker via the on-state background color trick. Explicit
@@ -798,6 +881,8 @@ namespace Parsek
                 // vessel (when it does). Same physical-visibility consumer
                 // rationale as RecordingsTableUI.cs.
                 committedIndexById = BuildRecordingIndexLookup(RecordingStore.CommittedRecordings);
+                watchLineById = null;
+                PruneStaleWatchTargets(lastWatchTargetByRecId, committedIndexById);
                 rewindSaveExistsByRecordingId = new Dictionary<string, bool>(recordings.Count);
                 RecordingsTableUI.PruneStaleWatchEntries(lastCanWatchByRecId, null, recordings);
                 for (int i = 0; i < recordings.Count; i++)
@@ -811,6 +896,13 @@ namespace Parsek
                     $"Cache rebuilt: {cachedTimeline.Count} entries, " +
                     $"{recordingById.Count} recordings indexed");
             }
+
+            // The Funds / Science columns follow the game mode (Career both, Science mode
+            // science only, Sandbox none); one read per pass, so Layout and Repaint agree.
+            Game.Modes? columnsMode = GetCurrentGameMode();
+            drawFundsColumn = TimelineResourceColumns.ShowsFunds(columnsMode);
+            drawScienceColumn = TimelineResourceColumns.ShowsScience(columnsMode);
+            RefreshResourceCellsIfStale();
 
             // Zone 3: Entry List
             DrawEntryList();
@@ -850,49 +942,17 @@ namespace Parsek
             var flight = parentUI.Flight;
             bool inFlight = parentUI.InFlightMode && flight != null;
 
-            double targetUT = WarpToTimeMath.ComputeTargetUT(warpYear, warpDay, warpHour, warpMinute);
-            // Recompute the (expensive, ERS-enumerating) rewind-target resolution only when the
-            // entered date changes or the timeline cache is invalidated. It does not depend on
-            // current UT, so the cheap DecideWarpPlan below can run every frame.
-            if (warpResolveDirty || targetUT != warpCachedTargetUT)
-            {
-                var target = WarpToTimeController.ResolveRewindTarget(targetUT, out bool landsAtStart);
-                warpCachedTargetUT = targetUT;
-                warpCachedHasRewindTarget = target.Kind != WarpToTimeController.RewindTargetKind.None;
-                warpCachedLandsAtStart = landsAtStart;
-                warpResolveDirty = false;
-            }
-            double currentUT = 0;
-            try { currentUT = Planetarium.GetUniversalTime(); } catch { }
-            var plan = WarpToTimeMath.DecideWarpPlan(
-                targetUT, currentUT, inFlight, warpCachedHasRewindTarget, warpCachedLandsAtStart);
-
-            bool actionable = plan.Kind == WarpToTimeMath.WarpPlanKind.ForwardOnly
-                || plan.Kind == WarpToTimeMath.WarpPlanKind.RewindThenForward;
-            string tooltip = actionable
-                ? "Rewind or fast-forward the game clock to the entered date"
-                : plan.Reason;
-
-            // Disable while a warp is already in flight (pending forward jump) or a flight
-            // warp has been deferred to the Space Center, so a second click can't double-arm
-            // it during the one frame before the scene exit takes over.
-            bool warpPending = WarpToTimeRequest.HasPending;
-            bool warpDeferredKsc = WarpToTimeRequest.HasDeferredKscWarp;
-            bool warpButtonEnabled = actionable && !warpPending && !warpDeferredKsc;
+            bool warpButtonEnabled = ResolveWarpToTimeButtonState(inFlight,
+                out string tooltip, out string disabledReason, out _, out _);
             GUI.enabled = warpButtonEnabled;
             bool warpToTimeClicked = GUILayout.Button(new GUIContent("Warp to time", tooltip),
                 GUILayout.Width(FilterButtonWidth * 2f));
             // The GUIContent tooltip only covers the not-actionable case; the two
             // already-warping gates grey the button with the ENABLED wording still
             // attached, so the carrier has to resolve the reason itself.
-            DisabledHoverEcho.CarryLastControl(
-                warpButtonEnabled,
-                WarpToTimeDisabledReason(actionable, tooltip, warpPending, warpDeferredKsc));
+            DisabledHoverEcho.CarryLastControl(warpButtonEnabled, disabledReason);
             if (warpToTimeClicked)
-            {
-                CommitWarpField();
-                WarpToTimeController.RequestWarp(warpYear, warpDay, warpHour, warpMinute, flight, inFlight);
-            }
+                ExecuteWarpToTimeClick(flight, inFlight);
             GUI.enabled = true;
 
             GUILayout.Space(8f);
@@ -903,6 +963,117 @@ namespace Parsek
 
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
+        }
+
+        /// <summary>
+        /// Resolves the "Warp to time" button's drawn state from the committed Year / Day /
+        /// Hour / Minute: returns whether it is clickable, with its hover text, the greyed
+        /// reason, the target UT and the plan a click would run. ONE resolver for the draw
+        /// and for the <c>UiAction op=warp window=timeline</c> seam op, so the seam presses
+        /// only a button the frame would have drawn enabled. The ERS-enumerating
+        /// rewind-target resolution is recomputed only when the entered date changes or the
+        /// timeline cache is invalidated (it does not depend on current UT); the cheap plan
+        /// decision runs every call. Out parameters rather than a result struct: a nested
+        /// type here would join the dependency knot with its host.
+        /// </summary>
+        private bool ResolveWarpToTimeButtonState(bool inFlight, out string tooltip,
+            out string disabledReason, out double targetUT, out WarpToTimeMath.WarpPlan plan)
+        {
+            targetUT = WarpToTimeMath.ComputeTargetUT(warpYear, warpDay, warpHour, warpMinute);
+            if (warpResolveDirty || targetUT != warpCachedTargetUT)
+            {
+                var target = WarpToTimeController.ResolveRewindTarget(targetUT, out bool landsAtStart);
+                warpCachedTargetUT = targetUT;
+                warpCachedHasRewindTarget = target.Kind != WarpToTimeController.RewindTargetKind.None;
+                warpCachedLandsAtStart = landsAtStart;
+                warpResolveDirty = false;
+            }
+            double currentUT = ReadCurrentUTForWarpRow();
+            plan = WarpToTimeMath.DecideWarpPlan(
+                targetUT, currentUT, inFlight, warpCachedHasRewindTarget, warpCachedLandsAtStart,
+                Ledger.LatestReinstallUT);
+
+            bool actionable = plan.Kind == WarpToTimeMath.WarpPlanKind.ForwardOnly
+                || plan.Kind == WarpToTimeMath.WarpPlanKind.RewindThenForward;
+            tooltip = actionable
+                ? "Rewind or fast-forward the game clock to the entered date"
+                : plan.Reason;
+
+            // Disabled while a warp is already in flight (pending forward jump) or a flight
+            // warp has been deferred to the Space Center, so a second click can't double-arm
+            // it during the one frame before the scene exit takes over.
+            bool warpPending = WarpToTimeRequest.HasPending;
+            bool warpDeferredKsc = WarpToTimeRequest.HasDeferredKscWarp;
+            // Mission Rewatch (design-mission-rewatch.md 2): a warp rewinds or loads the Space
+            // Center, which would leave the rewatch's world behind with the session running.
+            bool rewatching = RewatchHooks.CallIsRunning();
+            disabledReason = WarpToTimeDisabledReason(actionable, tooltip, warpPending, warpDeferredKsc, rewatching);
+            return actionable && !warpPending && !warpDeferredKsc && !rewatching;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static double ReadCurrentUTForWarpRow()
+        {
+            try { return Planetarium.GetUniversalTime(); }
+            catch { return 0; }
+        }
+
+        /// <summary>
+        /// The "Warp to time" button's click body: flush any in-progress field edit, then
+        /// hand the committed date to the controller (which shows the confirm dialog). The
+        /// drawn button and the seam op both call this one method.
+        /// </summary>
+        private void ExecuteWarpToTimeClick(ParsekFlight flight, bool inFlight)
+        {
+            CommitWarpField();
+            WarpToTimeController.RequestWarp(warpYear, warpDay, warpHour, warpMinute, flight, inFlight);
+        }
+
+        /// <summary>The seam press refusal: the button would be drawn greyed, so a player
+        /// could not click it. Same spelling as the Real Spawn Control row refusal.</summary>
+        internal const string WarpToTimeRefusalButtonDisabled = "warp-button-disabled";
+
+        /// <summary>
+        /// Automation-only (<c>UiAction op=warp window=timeline</c>): enter the four fields
+        /// the way a player commits them (Enter on each box: the same parse floors already
+        /// applied by the caller through <see cref="WarpToTimeMath.TryParseField"/>), then
+        /// press the button through <see cref="ExecuteWarpToTimeClick"/> when the resolved
+        /// state draws it enabled. A greyed button is not pressed: answers false with
+        /// <see cref="WarpToTimeRefusalButtonDisabled"/> and the button's own greyed reason.
+        /// </summary>
+        internal bool TryPressWarpToTimeForTesting(int year, int day, int hour, int minute,
+            out double targetUT, out WarpToTimeMath.WarpPlan plan,
+            out string disabledReason, out bool inFlight, out string refusal)
+        {
+            refusal = null;
+            if (!warpValuesLoaded)
+                LoadWarpInputs();
+            // A field the player left mid-edit would be committed by the click itself and
+            // overwrite the date entered here; drop it the way Escape does first.
+            if (warpFocusedField != WarpField.None)
+                CancelWarpField();
+            warpYear = year;
+            warpDay = day;
+            warpHour = hour;
+            warpMinute = minute;
+            ParsekLog.Verbose("WarpTime", string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Warp fields committed by automation: Y{0} D{1} {2}:{3:00}", year, day, hour, minute));
+
+            var flight = parentUI.Flight;
+            inFlight = parentUI.InFlightMode && flight != null;
+            bool enabled = ResolveWarpToTimeButtonState(inFlight,
+                out _, out disabledReason, out targetUT, out plan);
+            if (!enabled)
+            {
+                refusal = WarpToTimeRefusalButtonDisabled;
+                ParsekLog.Info("WarpTime", string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Warp to time not pressed: button disabled (targetUT={0:F1} reason={1})",
+                    targetUT, disabledReason));
+                return false;
+            }
+            ExecuteWarpToTimeClick(flight, inFlight);
+            return true;
         }
 
         private void DrawWarpField(WarpField kind, string label, int committedValue)
@@ -1038,7 +1209,39 @@ namespace Parsek
                 MilestoneStore.Milestones,
                 GameStateStore.IsEventVisibleToCurrentTimeline,
                 GetCurrentGameMode(),
-                EffectiveState.ComputeRetiredLedgerActions());
+                EffectiveState.ComputeRetiredLedgerActions(),
+                BuildLaunchRowMissionNameResolver(RecordingStore.CommittedTrees),
+                TimelineBuilder.BuildBranchPointTypeResolver(RecordingStore.CommittedTrees));
+        }
+
+        /// <summary>
+        /// The Launch row's mission name source: a recording's tree's mission display name
+        /// (<see cref="MissionStore.DisplayNameForTree(RecordingTree)"/>, design
+        /// design-vessel-and-mission-names.md 7.10), read through the committed trees; a
+        /// recording whose tree is not committed falls back to its tree id's original
+        /// mission. Null for a recording with no tree. A mission rename bumps
+        /// <see cref="DisplayNames"/>, which drops this window's cache, so the row follows it.
+        /// </summary>
+        internal static Func<Recording, string> BuildLaunchRowMissionNameResolver(
+            IReadOnlyList<RecordingTree> trees)
+        {
+            Dictionary<string, RecordingTree> byId = null;
+            return rec =>
+            {
+                if (rec == null || string.IsNullOrEmpty(rec.TreeId))
+                    return null;
+                if (byId == null)
+                {
+                    byId = new Dictionary<string, RecordingTree>(StringComparer.Ordinal);
+                    if (trees != null)
+                        for (int i = 0; i < trees.Count; i++)
+                            if (trees[i] != null && !string.IsNullOrEmpty(trees[i].Id))
+                                byId[trees[i].Id] = trees[i];
+                }
+                return byId.TryGetValue(rec.TreeId, out RecordingTree tree)
+                    ? MissionStore.DisplayNameForTree(tree)
+                    : MissionStore.DisplayNameForTree(rec.TreeId, null, null);
+            };
         }
 
         private static Game.Modes? GetCurrentGameMode()
@@ -1292,7 +1495,8 @@ namespace Parsek
                 EffectiveState.ComputeELS(),
                 liveUT,
                 CommittedFutureIndexCache.IsAutoAcceptContractSnapshot,
-                ContractSlotReservation.ForecastNow());
+                ContractSlotReservation.ForecastNow(),
+                LedgerOrchestrator.FacilityInstallLevels);
             careerSlotSnapshotUT = liveUT;
             careerSlotSnapshotDirty = false;
             ComposeCareerSlotTooltips(gameMode, careerSlotSnapshot,
@@ -1693,6 +1897,12 @@ namespace Parsek
         {
             if (cachedTimeline == null || cachedTimeline.Count == 0)
             {
+                if (openScrollPending)
+                {
+                    // Nothing to scroll; never fire later on a list the player is already using.
+                    openScrollPending = false;
+                    ParsekLog.Verbose("Timeline", "Open scroll: skipped, no timeline entries");
+                }
                 GUILayout.Space(5);
                 GUILayout.Label("No timeline entries.", parentUI.GetEmptyStateStyle());
                 return;
@@ -1709,7 +1919,7 @@ namespace Parsek
             {
                 TimelineScrollTarget target = pendingScrollTarget;
                 int scrollTargetRow = FindScrollTargetRow(
-                    cachedTimeline, e => IsEntryVisible(e, currentUT), target);
+                    cachedTimeline, e => IsEntryVisible(e, currentUT), target, currentUT);
                 if (scrollTargetRow >= 0)
                 {
                     timelineScrollPos.y = scrollTargetRow * ApproxRowHeight;
@@ -1725,6 +1935,41 @@ namespace Parsek
                         $"Timeline scroll target not found: {target.Describe()}");
                 }
                 pendingScrollTarget = default;
+                openScrollPending = false;
+            }
+
+            // Row rects are real only on Repaint (Layout hands out dummy rects), so the open
+            // scroll measures on the first Repaint and applies the offset for the next frame.
+            bool measureOpenScroll = openScrollPending && Event.current.type == EventType.Repaint;
+            if (measureOpenScroll)
+                openScrollRowTops.Clear();
+
+            // Identical visible rows at the same time draw as one row with an "(xN)" count.
+            // Folded before the header so the time column can fit the countdown row's label.
+            int repeatsHidden = CollapseRepeatedRows(cachedTimeline, e => IsEntryVisible(e, currentUT),
+                currentUT, drawRowIndices, drawRowCounts);
+            if (repeatsHidden != lastLoggedRepeatsHidden)
+            {
+                lastLoggedRepeatsHidden = repeatsHidden;
+                ParsekLog.Verbose("Timeline",
+                    "Repeated rows: " + repeatsHidden.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " identical same-time row(s) folded into an (xN) count");
+            }
+            UpdateTimeColumnWidth(currentUT);
+
+            DrawResourceColumnHeader();
+
+            // The first row in view prints its numbers even inside a run of equal ones,
+            // measured on the last Repaint (one frame behind a scroll, which is invisible).
+            firstRowInView = TimelineResourceColumns.FirstRowInView(
+                measuredRowTops, measuredRowHeights, timelineScrollPos.y);
+            previousFundsCell = null;
+            previousScienceCell = null;
+            bool measureRows = Event.current.type == EventType.Repaint;
+            if (measureRows)
+            {
+                repaintRowTops.Clear();
+                repaintRowHeights.Clear();
             }
 
             timelineScrollPos = GUILayout.BeginScrollView(timelineScrollPos, GUILayout.ExpandHeight(true));
@@ -1736,25 +1981,33 @@ namespace Parsek
             bool countdownRowDrawn = false;
             rowHover.BeginList(Event.current.type == EventType.Repaint);
 
-            for (int i = 0; i < cachedTimeline.Count; i++)
+            for (int r = 0; r < drawRowIndices.Count; r++)
             {
+                int i = drawRowIndices[r];
                 var entry = cachedTimeline[i];
-                bool entryVisible = IsEntryVisible(entry, currentUT);
                 bool showCountdownTime = TryConsumeCountdownTimeLabel(
-                    entry.UT, currentUT, entryVisible, ref countdownRowDrawn);
-
-                // Visibility check
-                if (!entryVisible) continue;
+                    entry.UT, currentUT, true, ref countdownRowDrawn);
 
                 // Draw divider before the first future entry
                 if (!dividerDrawn && entry.UT > currentUT)
                 {
                     DrawNowDivider(currentUT);
                     dividerDrawn = true;
+                    // The first row after the divider prints its numbers.
+                    previousFundsCell = null;
+                    previousScienceCell = null;
                 }
 
                 bool isFuture = entry.UT > currentUT;
-                DrawEntryRow(entry, i, isFuture, currentUT, showCountdownTime);
+                DrawEntryRow(entry, i, isFuture, currentUT, showCountdownTime, drawRowCounts[r], r);
+                if (measureOpenScroll && !dividerDrawn)
+                    openScrollRowTops.Add(GUILayoutUtility.GetLastRect().y);
+                if (measureRows)
+                {
+                    Rect rowRect = GUILayoutUtility.GetLastRect();
+                    repaintRowTops.Add(rowRect.y);
+                    repaintRowHeights.Add(rowRect.height);
+                }
             }
 
             // Draw divider at the end if all entries are in the past
@@ -1767,6 +2020,46 @@ namespace Parsek
 
             GUILayout.EndVertical();
             GUILayout.EndScrollView();
+
+            if (measureRows)
+            {
+                measuredRowTops.Clear();
+                measuredRowTops.AddRange(repaintRowTops);
+                measuredRowHeights.Clear();
+                measuredRowHeights.AddRange(repaintRowHeights);
+            }
+
+            if (measureOpenScroll)
+            {
+                float openScrollY = ResolveOpenScrollY(openScrollRowTops, OpenScrollContextRows);
+                timelineScrollPos.y = openScrollY;
+                openScrollPending = false;
+                ParsekLog.Verbose("Timeline",
+                    "Open scroll: now divider after rowsAbove=" + openScrollRowTops.Count
+                    + " scrollY=" + openScrollY.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)
+                    + " contextRows=" + OpenScrollContextRows);
+                openScrollRowTops.Clear();
+            }
+        }
+
+        /// <summary>
+        /// Pure: the scroll offset that shows the "now" divider with
+        /// <paramref name="contextRows"/> rows above it. <paramref name="rowTopsAboveDivider"/>
+        /// holds the content-space top of every visible row drawn before the divider, in draw
+        /// order. With no more rows than the context above the divider the list stays at the
+        /// top; otherwise the row <paramref name="contextRows"/> above the divider becomes the
+        /// first one in view. The scroll view clamps the offset to its own content, so a
+        /// divider near the end of a short list still lands in view.
+        /// </summary>
+        internal static float ResolveOpenScrollY(IReadOnlyList<float> rowTopsAboveDivider, int contextRows)
+        {
+            if (rowTopsAboveDivider == null) return 0f;
+            if (contextRows < 1) contextRows = 1;
+            int count = rowTopsAboveDivider.Count;
+            if (count <= contextRows) return 0f;
+            float y = rowTopsAboveDivider[count - contextRows];
+            if (float.IsNaN(y) || float.IsInfinity(y) || y < 0f) return 0f;
+            return y;
         }
 
         private bool IsEntryVisible(TimelineEntry entry, double currentUT)
@@ -1868,16 +2161,110 @@ namespace Parsek
         internal static int FindScrollTargetRow(IReadOnlyList<TimelineEntry> entries,
             Func<TimelineEntry, bool> isVisible, TimelineScrollTarget target)
         {
+            return FindScrollTargetRow(entries, isVisible, target, double.NaN);
+        }
+
+        /// <summary>
+        /// Pure: as above, counting drawn rows, so a repeat folded into its row's "(xN)"
+        /// count (<see cref="CollapseRepeatedRows"/>) is not a row of its own; a target that
+        /// matches only a folded repeat scrolls to the row that carries it.
+        /// </summary>
+        internal static int FindScrollTargetRow(IReadOnlyList<TimelineEntry> entries,
+            Func<TimelineEntry, bool> isVisible, TimelineScrollTarget target, double currentUT)
+        {
             if (entries == null || isVisible == null || target.IsEmpty) return -1;
-            int visibleRow = 0;
+            int visibleRow = -1;
+            TimelineEntry anchor = null;
             for (int i = 0; i < entries.Count; i++)
             {
                 TimelineEntry e = entries[i];
                 if (!isVisible(e)) continue;
+                if (anchor == null || !IsRepeatedRow(anchor, e, currentUT))
+                {
+                    anchor = e;
+                    visibleRow++;
+                }
                 if (target.Matches(e)) return visibleRow;
-                visibleRow++;
             }
             return -1;
+        }
+
+        /// <summary>
+        /// Two rows read as one event shown twice when they are less than this far apart in
+        /// UT: one capture writes its sibling rows at the same frame, so the bound only keeps
+        /// float noise from splitting them, never folds rows a player would see as separate.
+        /// </summary>
+        internal const double RepeatedRowUtToleranceSeconds = 1.0;
+
+        /// <summary>
+        /// Pure: true when <paramref name="candidate"/> draws exactly like
+        /// <paramref name="anchor"/> at the same time, so the Timeline shows it as the
+        /// anchor's "(xN)" count instead of a second identical line (owner request
+        /// 2026-12-04: a tourism contract's per-tourist objectives read four times). Same
+        /// source, type, text, color and strike / player-action style, UTs within
+        /// <see cref="RepeatedRowUtToleranceSeconds"/> and on the same side of now
+        /// (<paramref name="currentUT"/>; NaN skips that check). Recording rows also need
+        /// the same recording, because their buttons act on it.
+        /// </summary>
+        internal static bool IsRepeatedRow(TimelineEntry anchor, TimelineEntry candidate, double currentUT)
+        {
+            if (anchor == null || candidate == null || ReferenceEquals(anchor, candidate)) return false;
+            if (anchor.Source != candidate.Source || anchor.Type != candidate.Type) return false;
+            if (string.IsNullOrEmpty(anchor.DisplayText)
+                || !string.Equals(anchor.DisplayText, candidate.DisplayText, StringComparison.Ordinal))
+                return false;
+            if (anchor.IsEffective != candidate.IsEffective
+                || anchor.IsPlayerAction != candidate.IsPlayerAction
+                || anchor.DisplayColor != candidate.DisplayColor)
+                return false;
+            if (!(Math.Abs(candidate.UT - anchor.UT) < RepeatedRowUtToleranceSeconds)) return false;
+            if (!double.IsNaN(currentUT) && (anchor.UT > currentUT) != (candidate.UT > currentUT))
+                return false;
+            if (anchor.Source == TimelineSource.Recording
+                && !string.Equals(anchor.RecordingId, candidate.RecordingId, StringComparison.Ordinal))
+                return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: the rows the Timeline draws, in order. Each visible entry either starts a
+        /// row or, when it repeats the row's first entry (<see cref="IsRepeatedRow"/>) and
+        /// only hidden entries lie between them, adds one to that row's count.
+        /// <paramref name="rowIndices"/> receives each row's entry index and
+        /// <paramref name="rowCounts"/> its count (1 = no repeats); both are cleared first.
+        /// Returns how many entries were folded into a count.
+        /// </summary>
+        internal static int CollapseRepeatedRows(IReadOnlyList<TimelineEntry> entries,
+            Func<TimelineEntry, bool> isVisible, double currentUT,
+            List<int> rowIndices, List<int> rowCounts)
+        {
+            rowIndices.Clear();
+            rowCounts.Clear();
+            if (entries == null || isVisible == null) return 0;
+            int folded = 0;
+            TimelineEntry anchor = null;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                TimelineEntry e = entries[i];
+                if (!isVisible(e)) continue;
+                if (anchor != null && IsRepeatedRow(anchor, e, currentUT))
+                {
+                    rowCounts[rowCounts.Count - 1]++;
+                    folded++;
+                    continue;
+                }
+                anchor = e;
+                rowIndices.Add(i);
+                rowCounts.Add(1);
+            }
+            return folded;
+        }
+
+        /// <summary>Pure: a row's text with its repeat count, "text (x2)"; count 1 leaves it as is.</summary>
+        internal static string FormatRepeatedRowText(string text, int count)
+        {
+            if (count <= 1) return text;
+            return (text ?? "") + " (x" + count.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")";
         }
 
         private void DrawNowDivider(double currentUT)
@@ -1889,9 +2276,11 @@ namespace Parsek
             GUILayout.BeginHorizontal();
             // First column: the current-time label, sized to the UT column so the rule starts
             // where the entry rows' description column does.
+            // The label is wider than the column ("(now)" and the rule glyphs), so it keeps its
+            // own width rather than widening the column for every row.
             string nowLabel = $"\u2500\u2500 {utText} (now)";
             GUILayout.Label(new GUIContent(nowLabel, NowDividerTooltip), timelineGrayStyle,
-                GUILayout.Width(TimeColumnWidth));
+                GUILayout.ExpandWidth(false));
             GUILayout.Space(14f);
             // Second column: a thin rule that fills the remaining width and grows on resize,
             // so the "now" line is unmistakable across the whole window.
@@ -1899,6 +2288,17 @@ namespace Parsek
                 GUILayout.ExpandWidth(true), GUILayout.Height(2f));
             GUILayout.EndHorizontal();
             GUILayout.Space(3);
+        }
+
+        /// <summary>Pure: the time column width from the measured width of its widest
+        /// label, rounded up with a few pixels of slack; the fallback when the measure is
+        /// not usable.</summary>
+        internal static float ResolveTimeColumnWidth(float measuredWidestLabel)
+        {
+            if (float.IsNaN(measuredWidestLabel) || float.IsInfinity(measuredWidestLabel)
+                || measuredWidestLabel <= 0f)
+                return TimeColumnFallbackWidth;
+            return (float)System.Math.Ceiling(measuredWidestLabel) + 3f;
         }
 
         internal static bool TryConsumeCountdownTimeLabel(
@@ -1919,12 +2319,324 @@ namespace Parsek
             if (showCountdownTime)
                 return ParsekTimeFormat.FormatCountdown(entryUT - currentUT);
 
-            try { return KSPUtil.PrintDateCompact(entryUT, true); }
+            try { return DropDateCommas(KSPUtil.PrintDateCompact(entryUT, true)); }
             catch { return entryUT.ToString("F0", System.Globalization.CultureInfo.InvariantCulture); }
         }
 
+        /// <summary>Pure: KSP's compact date "Y4, D20, 01:01" as "Y4 D20 01:01" (owner request
+        /// 2026-12-12: narrower, no commas). Stock writes ", " between the parts
+        /// (decompiled <c>KSPUtil.DefaultDateTimeFormatter.PrintDateCompact</c>, KSP 1.12.5).</summary>
+        internal static string DropDateCommas(string stockCompactDate)
+        {
+            if (string.IsNullOrEmpty(stockCompactDate)) return stockCompactDate ?? "";
+            return stockCompactDate.Replace(", ", " ");
+        }
+
+        /// <summary>Pure: a resource column's width from its widest cell and header, with
+        /// a few pixels of slack; the fallback when the measure is unusable.</summary>
+        internal static float ResolveResourceColumnWidth(float measuredWidestCell, float measuredWidestHeader)
+        {
+            float w = Math.Max(measuredWidestCell, measuredWidestHeader);
+            if (float.IsNaN(w) || float.IsInfinity(w) || w <= 0f)
+                return ResourceColumnFallbackWidth;
+            return (float)System.Math.Ceiling(w) + 2f;
+        }
+
+        /// <summary>
+        /// Pure: the Science column's width (owner request 2026-12-12, "1 more character
+        /// width"): the widest cell or header plus one digit, and never narrower than a
+        /// four-character value, so 4-character values always fit with room to spare.
+        /// </summary>
+        internal static float ResolveScienceColumnWidth(
+            float measuredWidestCell, float measuredWidestHeader, float oneCharWidth, float fourCharWidth)
+        {
+            float w = Math.Max(measuredWidestCell, measuredWidestHeader);
+            if (float.IsNaN(w) || float.IsInfinity(w) || w <= 0f)
+                return ResourceColumnFallbackWidth;
+            float extra = float.IsNaN(oneCharWidth) || float.IsInfinity(oneCharWidth) || oneCharWidth < 0f
+                ? 0f : oneCharWidth;
+            float floor = float.IsNaN(fourCharWidth) || float.IsInfinity(fourCharWidth) || fourCharWidth < 0f
+                ? 0f : fourCharWidth;
+            return ResolveResourceColumnWidth(Math.Max(w + extra, floor), 0f);
+        }
+
+        /// <summary>
+        /// Pure: the UT a row's Funds / Science cell reads the curve at (todo
+        /// TIMELINE-SPENDABLE-LEAD-WINDOW). A row ahead of the clock but inside the ledger's
+        /// held window (<see cref="LedgerHeldWindow"/>: the seconds a Rewind to Launch winds the
+        /// clock back, whose rows the loaded world already holds) reads at the held-through UT,
+        /// the point the ledger and the stock hover count as now, so every such row shows what
+        /// the player has; any other row reads at its own UT.
+        /// </summary>
+        internal static double ResolveCellReadUT(double entryUT, double clockUT, double heldThroughUT)
+        {
+            if (double.IsNaN(entryUT) || double.IsNaN(clockUT) || double.IsInfinity(clockUT)
+                || entryUT <= clockUT)
+                return entryUT;
+            return LedgerHeldWindow.ApplyHeldFloor(entryUT, heldThroughUT);
+        }
+
+        /// <summary>Pure: a row's cell text, empty when the array does not cover it.</summary>
+        internal static string CellText(string[] cells, int entryIndex)
+        {
+            if (cells == null || entryIndex < 0 || entryIndex >= cells.Length) return "";
+            return cells[entryIndex] ?? "";
+        }
+
+        /// <summary>
+        /// Pure: the Funds / Science cell text of every entry, from the curves (null when a
+        /// curve is missing, so the column stays blank). With the clock and the ledger's
+        /// held-through UT, a row inside the held window reads the curve where the ledger's
+        /// now is (<see cref="ResolveCellReadUT"/>); NaN for either reads every row at its own UT.
+        /// </summary>
+        internal static string[] ComputeResourceCells(
+            IReadOnlyList<TimelineEntry> entries, SpendableCurve curve, double clockUT, double heldThroughUT)
+        {
+            if (entries == null || curve == null) return null;
+            var cells = new string[entries.Count];
+            for (int i = 0; i < entries.Count; i++)
+            {
+                TimelineEntry e = entries[i];
+                cells[i] = e == null
+                    ? ""
+                    : TimelineResourceColumns.FormatCompact(
+                        curve.SpendableAt(ResolveCellReadUT(e.UT, clockUT, heldThroughUT)));
+            }
+            return cells;
+        }
+
+        /// <summary>Recomputes the cell texts when the cached timeline or a ledger curve
+        /// changed (each recalculation installs a new curve object).</summary>
+        private void RefreshResourceCellsIfStale()
+        {
+            SpendableCurve funds = LedgerOrchestrator.Funds?.SpendableCurve;
+            SpendableCurve science = LedgerOrchestrator.Science?.SpendableCurve;
+            double heldThroughUT = LedgerHeldWindow.HeldThroughUT;
+            if (ReferenceEquals(resourceCellsTimeline, cachedTimeline)
+                && ReferenceEquals(resourceCellsFundsCurve, funds)
+                && ReferenceEquals(resourceCellsScienceCurve, science)
+                && SameHeldThroughUT(resourceCellsHeldThroughUT, heldThroughUT))
+                return;
+            resourceCellsTimeline = cachedTimeline;
+            resourceCellsFundsCurve = funds;
+            resourceCellsScienceCurve = science;
+            resourceCellsHeldThroughUT = heldThroughUT;
+
+            double nowUT = double.NaN;
+            try { nowUT = Planetarium.GetUniversalTime(); } catch { }
+            // The ledger's now: the clock, or the held-through UT while a Rewind to Launch's
+            // lead window holds rows the loaded world already has (what the hover counts).
+            double ledgerNowUT = LedgerHeldWindow.ApplyHeldFloor(nowUT, heldThroughUT);
+
+            fundsCellText = ComputeResourceCells(cachedTimeline, funds, nowUT, heldThroughUT);
+            scienceCellText = ComputeResourceCells(cachedTimeline, science, nowUT, heldThroughUT);
+            listDateLabelWidth = MeasureWidestDateLabel(cachedTimeline);
+            fundsColumnWidth = MeasureResourceColumn(fundsCellText, TimelineResourceColumns.FundsHeader);
+            scienceColumnWidth = MeasureScienceColumn(scienceCellText);
+
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            ParsekLog.Verbose("Timeline",
+                "Resource columns refreshed: entries=" + (cachedTimeline?.Count ?? 0).ToString(ic)
+                + " fundsCurve=" + (funds != null) + " scienceCurve=" + (science != null)
+                + " fundsColumn=" + drawFundsColumn + " scienceColumn=" + drawScienceColumn
+                + " " + DescribeNowAgreement("funds", funds, LedgerOrchestrator.Funds?.GetAvailableFunds(), ledgerNowUT)
+                + " " + DescribeNowAgreement("science", science, LedgerOrchestrator.Science?.GetAvailableScience(), ledgerNowUT)
+                + " heldThroughUT=" + (LedgerHeldWindow.IsUsableHeldUT(heldThroughUT)
+                    ? heldThroughUT.ToString("F1", ic) : "none")
+                + " dateColumn=" + listDateLabelWidth.ToString("F0", ic)
+                + " " + DescribeScienceColumnFit(scienceColumnWidth, MeasureGray(ScienceColumnFourCharSample)));
+        }
+
+        /// <summary>The four-character value the Science column always fits.</summary>
+        internal const string ScienceColumnFourCharSample = "9999";
+
+        /// <summary>Pure: "scienceColumnWidth=W fourCharWidth=F fourCharFits=True" for the
+        /// refresh line (lane TL-3 pins the fit).</summary>
+        internal static string DescribeScienceColumnFit(float columnWidth, float fourCharWidth)
+        {
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            return "scienceColumnWidth=" + columnWidth.ToString("F0", ic)
+                + " fourCharWidth=" + fourCharWidth.ToString("F0", ic)
+                + " fourCharFits=" + (fourCharWidth > 0f && columnWidth >= fourCharWidth);
+        }
+
+        private static bool SameHeldThroughUT(double a, double b)
+            => (double.IsNaN(a) && double.IsNaN(b)) || a == b;
+
+        private float MeasureGray(string text)
+        {
+            if (timelineGrayStyle == null || string.IsNullOrEmpty(text)) return 0f;
+            return timelineGrayStyle.CalcSize(new GUIContent(text)).x;
+        }
+
+        /// <summary>The Science column: <see cref="ResolveScienceColumnWidth"/> over the
+        /// widest cell, the header, one digit and a four-character value.</summary>
+        private float MeasureScienceColumn(string[] cells)
+        {
+            if (timelineGrayStyle == null) return ResourceColumnFallbackWidth;
+            float widest = 0f;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            if (cells != null)
+            {
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    string c = cells[i];
+                    if (string.IsNullOrEmpty(c) || !seen.Add(c)) continue;
+                    widest = Math.Max(widest, MeasureGray(c));
+                }
+            }
+            return ResolveScienceColumnWidth(widest,
+                MeasureGray(TimelineResourceColumns.ScienceHeader),
+                MeasureGray("0"), MeasureGray(ScienceColumnFourCharSample));
+        }
+
+        /// <summary>The widest date label the list draws (each distinct text measured once),
+        /// 0 for an empty list.</summary>
+        private float MeasureWidestDateLabel(IReadOnlyList<TimelineEntry> entries)
+        {
+            if (timelineGrayStyle == null || entries == null) return 0f;
+            float widest = 0f;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < entries.Count; i++)
+            {
+                TimelineEntry e = entries[i];
+                if (e == null) continue;
+                string label = FormatTimelineEntryTimeLabel(e.UT, e.UT, showCountdownTime: false);
+                if (string.IsNullOrEmpty(label) || !seen.Add(label)) continue;
+                widest = Math.Max(widest, timelineGrayStyle.CalcSize(new GUIContent(label)).x);
+            }
+            return widest;
+        }
+
+        /// <summary>Sets the time column for this frame: the widest list date or the
+        /// countdown row's label, whichever is wider. The countdown text is re-measured
+        /// only when it changes; it is the same for the Layout and Repaint passes of one
+        /// frame (one clock).</summary>
+        private void UpdateTimeColumnWidth(double currentUT)
+        {
+            float countdown = 0f;
+            int row = FirstFutureDrawRow(cachedTimeline, drawRowIndices, currentUT);
+            if (row >= 0 && timelineCountdownStyle != null)
+            {
+                string text = FormatTimelineEntryTimeLabel(
+                    cachedTimeline[drawRowIndices[row]].UT, currentUT, showCountdownTime: true);
+                if (!string.Equals(text, countdownLabelText, StringComparison.Ordinal))
+                {
+                    countdownLabelText = text;
+                    countdownLabelWidth = timelineCountdownStyle.CalcSize(new GUIContent(text)).x;
+                }
+                countdown = countdownLabelWidth;
+            }
+            timeColumnWidth = ResolveTimeColumnWidth(Math.Max(listDateLabelWidth, countdown));
+        }
+
+        /// <summary>Pure: the first drawn row strictly after now (the countdown row,
+        /// <see cref="TryConsumeCountdownTimeLabel"/>), -1 when every drawn row is past.</summary>
+        internal static int FirstFutureDrawRow(
+            IReadOnlyList<TimelineEntry> entries, List<int> drawRowIndices, double currentUT)
+        {
+            if (entries == null || drawRowIndices == null) return -1;
+            for (int r = 0; r < drawRowIndices.Count; r++)
+            {
+                int i = drawRowIndices[r];
+                if (i >= 0 && i < entries.Count && entries[i] != null && entries[i].UT > currentUT)
+                    return r;
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// Pure: "fundsNow=X fundsAvailable=Y fundsMatch=True" - the column's value at the clock next to
+        /// the module's own available (the stock widget hover's Total less Reserved), so a log
+        /// shows the two agree. match is within half a unit (the cell floors to whole units).
+        /// </summary>
+        internal static string DescribeNowAgreement(string pool, SpendableCurve curve, double? available, double nowUT)
+        {
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            if (curve == null || !available.HasValue || double.IsNaN(nowUT))
+                return pool + "Now=n/a";
+            double atNow = curve.SpendableAt(nowUT);
+            bool match = Math.Abs(atNow - available.Value) < 0.5;
+            return pool + "Now=" + atNow.ToString("F1", ic)
+                + " " + pool + "Available=" + available.Value.ToString("F1", ic)
+                + " " + pool + "Match=" + match;
+        }
+
+        /// <summary>A resource column's width: its header or the widest cell the list holds,
+        /// whichever is wider. Measured once per refresh, each distinct text once.</summary>
+        private float MeasureResourceColumn(string[] cells, string header)
+        {
+            if (timelineGrayStyle == null) return ResourceColumnFallbackWidth;
+            float widest = 0f;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            if (cells != null)
+            {
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    string c = cells[i];
+                    if (string.IsNullOrEmpty(c) || !seen.Add(c)) continue;
+                    widest = Math.Max(widest, timelineGrayStyle.CalcSize(new GUIContent(c)).x);
+                }
+            }
+            return ResolveResourceColumnWidth(widest,
+                timelineGrayStyle.CalcSize(new GUIContent(header)).x);
+        }
+
+        private GUIStyle RightAligned(GUIStyle style)
+        {
+            GUIStyle right;
+            if (style == null) return null;
+            if (!rightAlignedStyles.TryGetValue(style, out right))
+            {
+                right = new GUIStyle(style) { alignment = TextAnchor.UpperRight };
+                rightAlignedStyles[style] = right;
+            }
+            return right;
+        }
+
+        /// <summary>One Funds / Science cell: always one Label (Layout and Repaint draw the
+        /// same controls), its text blank while it repeats the row above.</summary>
+        private void DrawResourceCell(string text, ref string previous, bool force, GUIStyle style, float width)
+        {
+            bool print = TimelineResourceColumns.ShouldPrint(text, previous, force);
+            GUILayout.Space(ResourceColumnGap);
+            GUILayout.Label(print ? text : "", RightAligned(style), GUILayout.Width(width));
+            if (!string.IsNullOrEmpty(text))
+                previous = text;
+        }
+
+        /// <summary>The Funds / Science header above the list, aligned with the columns.
+        /// Drawn outside the scroll view so it stays in sight.</summary>
+        private void DrawResourceColumnHeader()
+        {
+            if (!drawFundsColumn && !drawScienceColumn) return;
+            GUILayout.BeginHorizontal();
+            // The rows sit inside the scroll view's box: start the header where they do.
+            RectOffset boxPad = GUI.skin.box.padding;
+            RectOffset boxMargin = GUI.skin.box.margin;
+            GUILayout.Space(boxPad.left + boxMargin.left);
+            GUILayout.Label("", timelineGrayStyle, GUILayout.Width(timeColumnWidth));
+            if (drawFundsColumn)
+            {
+                GUILayout.Space(ResourceColumnGap);
+                GUILayout.Label(new GUIContent(TimelineResourceColumns.FundsHeader,
+                    TimelineResourceColumns.FundsHeaderTooltip),
+                    RightAligned(timelineGrayStyle), GUILayout.Width(fundsColumnWidth));
+            }
+            if (drawScienceColumn)
+            {
+                GUILayout.Space(ResourceColumnGap);
+                GUILayout.Label(new GUIContent(TimelineResourceColumns.ScienceHeader,
+                    TimelineResourceColumns.ScienceHeaderTooltip),
+                    RightAligned(timelineGrayStyle), GUILayout.Width(scienceColumnWidth));
+            }
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+        }
+
         private void DrawEntryRow(
-            TimelineEntry entry, int rowIndex, bool isFuture, double currentUT, bool showCountdownTime)
+            TimelineEntry entry, int rowIndex, bool isFuture, double currentUT, bool showCountdownTime,
+            int repeatCount, int drawRow)
         {
             GUILayout.BeginHorizontal();
 
@@ -1946,6 +2658,8 @@ namespace Parsek
                 style = timelineStrikethroughStyle;
             else if (isFuture)
                 style = timelineDimStyle;
+            else if (entry.IsCheat)
+                style = timelinePinkStyle;
             else if (entry.IsPlayerAction)
                 style = timelineBlueStyle;
             else
@@ -1954,14 +2668,23 @@ namespace Parsek
             // UT column
             string time = FormatTimelineEntryTimeLabel(entry.UT, currentUT, showCountdownTime);
             GUILayout.Label(time, showCountdownTime ? timelineCountdownStyle : style,
-                GUILayout.Width(TimeColumnWidth));
+                GUILayout.Width(timeColumnWidth));
 
-            // Visual spacer between UT and description — matches the breathing room
-            // that appears before the R / FF / L / Go to buttons on the far right.
-            GUILayout.Space(14f);
+            // Funds / Science columns, right-aligned, blank while they repeat the row above.
+            bool forcePrint = drawRow == firstRowInView;
+            if (drawFundsColumn)
+                DrawResourceCell(CellText(fundsCellText, rowIndex), ref previousFundsCell, forcePrint, style, fundsColumnWidth);
+            if (drawScienceColumn)
+                DrawResourceCell(CellText(scienceCellText, rowIndex), ref previousScienceCell, forcePrint, style, scienceColumnWidth);
+
+            // Visual spacer between the left columns and the description: the breathing room
+            // before the R / FF / L / Go to buttons on the far right, tighter after a
+            // resource column.
+            GUILayout.Space(drawFundsColumn || drawScienceColumn
+                ? DescriptionGapAfterResourceColumns : DescriptionGap);
 
             // Description text.
-            string description = entry.DisplayText;
+            string description = FormatRepeatedRowText(entry.DisplayText, repeatCount);
             // Row hover: only the row hovered on the last Repaint gets a tooltip (its text is
             // memoized per entry), so no hover string is built per row per frame. Either way
             // this is ONE Label, so the Layout and Repaint control counts stay identical.
@@ -1993,51 +2716,7 @@ namespace Parsek
                     // Watch button - flight only. Shown disabled for entries that
                     // are not currently watchable so the action layout stays stable.
                     if (ShouldShowWatchButton(parentUI.InFlightMode && flight != null, rec))
-                    {
-                        bool hasGhost = recIndex >= 0 && flight.HasActiveGhost(recIndex);
-                        bool sameBody = recIndex >= 0 && flight.IsGhostOnSameBody(recIndex);
-                        bool inRange = recIndex >= 0 && flight.IsGhostWithinVisualRange(recIndex);
-                        bool bodyReadingCurrent = recIndex < 0 || flight.IsGhostBodyReadingCurrent(recIndex);
-                        bool isWatching = recIndex >= 0 && flight.WatchedRecordingIndex == recIndex;
-                        TimelineWatchButtonDescriptor watchButton = BuildWatchButtonDescriptor(
-                            isWatching, hasGhost, sameBody, inRange, rec.IsDebris, bodyReadingCurrent);
-
-                        if (RecordingsTableUI.UpdateWatchButtonTransitionCache(
-                            lastCanWatchByRecId, rec.RecordingId, watchButton.CanWatch))
-                        {
-                            string reason = RecordingsTableUI.GetWatchButtonReason(
-                                watchButton.CanWatch, hasGhost, sameBody, inRange, rec.IsDebris, bodyReadingCurrent);
-                            string eligibility = recIndex >= 0
-                                ? flight.DescribeWatchEligibilityForLogs(recIndex)
-                                : "watchEval(rec=<missing-index>)";
-                            ParsekLog.Info("UI",
-                                $"Timeline watch button \"{rec.VesselName}\" id={rec.RecordingId} {reason} " +
-                                $"(hasGhost={hasGhost} sameBody={sameBody} bodyReadingCurrent={bodyReadingCurrent} " +
-                                $"inRange={inRange} debris={rec.IsDebris}) " +
-                                $"{eligibility} {flight.DescribeWatchFocusForLogs()}");
-                        }
-
-                        GUI.enabled = watchButton.Enabled;
-                        bool watchClicked = GUILayout.Button(
-                            new GUIContent(watchButton.Label, watchButton.Tooltip),
-                            GUILayout.Width(GetRowActionButtonWidth(TimelineRowActionButtonKind.Watch)));
-                        DisabledHoverEcho.CarryLastControl(watchButton.Enabled, watchButton.Tooltip);
-                        if (watchClicked)
-                        {
-                            string beforeFocus = flight.DescribeWatchFocusForLogs();
-                            string beforeEligibility = flight.DescribeWatchEligibilityForLogs(recIndex);
-                            ApplyWatchButtonAction(
-                                watchButton.Action,
-                                recIndex,
-                                () => flight.ExitWatchMode(),
-                                index => flight.EnterWatchMode(index));
-                            ParsekLog.Info("UI",
-                                $"Timeline W button clicked: {(isWatching ? "exit" : "enter")} watch on " +
-                                $"\"{rec.VesselName}\" id={rec.RecordingId} before={beforeEligibility} " +
-                                $"beforeFocus={beforeFocus} afterFocus={flight.DescribeWatchFocusForLogs()}");
-                        }
-                        GUI.enabled = true;
-                    }
+                        DrawWatchButton(rec, recIndex, flight);
 
                     bool showFastForward = ShouldShowFastForwardButton(rec, isFuture);
                     bool showRewind = ShouldShowRewindButton(rec, isFuture);
@@ -2171,7 +2850,8 @@ namespace Parsek
             if (!resolvable)
             {
                 var descriptor = BuildFlySealButtonDescriptor(
-                    resolvable: false, canInvoke: false, unavailableReason: routeReason);
+                    resolvable: false, canInvoke: false, unavailableReason: routeReason,
+                    rewatching: RewatchEditLock.IsLocked);
                 DrawTimelineFlySealButtons(width, descriptor, out _, out _);
                 return;
             }
@@ -2180,7 +2860,8 @@ namespace Parsek
             bool canInvoke = RecordingsTableUI.CanInvokeRewindPointSlot(
                 rp, slotListIndex, out reason);
             var buttonState = BuildFlySealButtonDescriptor(
-                resolvable: true, canInvoke: canInvoke, unavailableReason: reason);
+                resolvable: true, canInvoke: canInvoke, unavailableReason: reason,
+                rewatching: RewatchEditLock.IsLocked);
             bool flyClicked;
             bool sealClicked;
             DrawTimelineFlySealButtons(width, buttonState, out flyClicked, out sealClicked);
@@ -2192,7 +2873,7 @@ namespace Parsek
                 RewindInvoker.ShowDialog(rp, slotListIndex);
             }
 
-            if (sealClicked)
+            if (sealClicked && !RewatchEditLock.RefuseEdit("timeline-seal"))
             {
                 ParsekLog.Info("UI",
                     $"Timeline Seal button clicked: \"{rec.VesselName}\" id={rec.RecordingId} " +
@@ -2230,9 +2911,12 @@ namespace Parsek
         /// <param name="planReason">
         /// The warp planner's own refusal wording, already player-facing.
         /// </param>
+        // A running rewatch comes first: it greys the button whatever the date.
         internal static string WarpToTimeDisabledReason(
-            bool actionable, string planReason, bool hasPendingWarp, bool hasDeferredKscWarp)
+            bool actionable, string planReason, bool hasPendingWarp, bool hasDeferredKscWarp, bool rewatching = false)
         {
+            if (rewatching)
+                return RewatchHooks.NotWhileRewatchingText;
             if (!actionable)
                 return string.IsNullOrEmpty(planReason) ? "Enter a time to warp to" : planReason;
             if (hasPendingWarp)
@@ -2487,34 +3171,38 @@ namespace Parsek
         /// <inheritdoc cref="RecordingsTableUI.GetWatchButtonReason"/>
         internal static TimelineWatchButtonDescriptor BuildWatchButtonDescriptor(
             bool isWatching, bool hasGhost, bool sameBody, bool inRange, bool isDebris,
-            bool bodyReadingCurrent = true)
+            bool bodyReadingCurrent = true, string rangeRefusal = null)
         {
             bool canWatch = RecordingsTableUI.IsWatchButtonEnabled(
                 hasGhost, sameBody, inRange, isDebris);
             return new TimelineWatchButtonDescriptor(
                 isWatching ? "W*" : "W",
                 RecordingsTableUI.GetWatchButtonTooltip(
-                    isWatching, hasGhost, sameBody, inRange, isDebris, bodyReadingCurrent),
+                    isWatching, hasGhost, sameBody, inRange, isDebris, bodyReadingCurrent, rangeRefusal),
                 RecordingsTableUI.ShouldEnableWatchButton(canWatch, isWatching),
                 canWatch,
                 GetWatchButtonAction(isWatching));
         }
 
         internal static TimelineFlySealButtonDescriptor BuildFlySealButtonDescriptor(
-            bool resolvable, bool canInvoke, string unavailableReason)
+            bool resolvable, bool canInvoke, string unavailableReason, bool rewatching = false)
         {
             string unavailable = string.IsNullOrEmpty(unavailableReason)
                 ? "Action unavailable."
                 : unavailableReason;
+            // A running rewatch greys Seal first: its save is put back when the rewatch ends,
+            // so a seal made now would be lost.
             return new TimelineFlySealButtonDescriptor(
                 flyEnabled: resolvable && canInvoke,
                 flyTooltip: resolvable && canInvoke
                     ? "Re-fly from the separation moment."
                     : unavailable,
-                sealEnabled: resolvable,
-                sealTooltip: resolvable
-                    ? "Close this slot without changing the recording."
-                    : unavailable);
+                sealEnabled: resolvable && !rewatching,
+                sealTooltip: rewatching
+                    ? RewatchHooks.NotWhileRewatchingText
+                    : resolvable
+                        ? "Close this slot without changing the recording."
+                        : unavailable);
         }
 
         internal static void ApplyWatchButtonAction(
@@ -2527,6 +3215,354 @@ namespace Parsek
                 exitWatchMode?.Invoke();
             else
                 enterWatchMode?.Invoke(recIndex);
+        }
+
+        /// <summary>
+        /// The Timeline W button's pick over the row vessel's flight line
+        /// (<see cref="BuildWatchLineIndices"/>): the optimizer cuts one flight into
+        /// pieces (ascent, injection, transfer, ...), the launch row names only the
+        /// first, and its ghost moves on to the later pieces. The button watches the
+        /// flight, not the piece.
+        /// </summary>
+        internal readonly struct TimelineWatchLinePick
+        {
+            internal TimelineWatchLinePick(
+                int targetIndex, int displayIndex, bool displayHasGhost, bool displaySameBody,
+                bool displayInRange, bool isWatchingLine, string farRefusal, int targetPiece, int lineCount)
+            {
+                TargetIndex = targetIndex;
+                DisplayIndex = displayIndex;
+                DisplayHasGhost = displayHasGhost;
+                DisplaySameBody = displaySameBody;
+                DisplayInRange = displayInRange;
+                IsWatchingLine = isWatchingLine;
+                FarRefusal = farRefusal;
+                TargetPiece = targetPiece;
+                LineCount = lineCount;
+            }
+
+            /// <summary>The committed index a press enters, or -1 when no piece is watchable.</summary>
+            internal int TargetIndex { get; }
+            /// <summary>The piece whose state the button shows: the target, else the first
+            /// piece with a live ghost, else the row's own piece; -1 for an empty line.</summary>
+            internal int DisplayIndex { get; }
+            internal bool DisplayHasGhost { get; }
+            internal bool DisplaySameBody { get; }
+            internal bool DisplayInRange { get; }
+            /// <summary>The watched recording is a piece of this line (the button reads W*).</summary>
+            internal bool IsWatchingLine { get; }
+            /// <summary>The first range-refused piece's reason, the greyed button's hover.</summary>
+            internal string FarRefusal { get; }
+            /// <summary>The target's 1-based position in the line, 0 when there is none.</summary>
+            internal int TargetPiece { get; }
+            internal int LineCount { get; }
+        }
+
+        /// <summary>
+        /// Picks the Timeline row's Watch target over the vessel's flight line, own piece
+        /// first: the first piece with a live ghost at a watchable body that is watchable at
+        /// its range (the near watch or a far start), the same conjunction and order of
+        /// probes as <see cref="MissionsWindowUI.PickMissionWatchTarget"/>. Pure for unit
+        /// testing.
+        /// </summary>
+        internal static TimelineWatchLinePick PickTimelineWatchTarget(
+            IReadOnlyList<int> lineIndices, int watchedIdx,
+            Func<int, bool> hasGhost, Func<int, bool> onWatchableBody,
+            MissionsWindowUI.MissionMemberWatchableAtRange atRange)
+        {
+            int count = lineIndices != null ? lineIndices.Count : 0;
+            bool isWatchingLine = false;
+            string farRefusal = null;
+            int target = -1;
+            int targetPiece = 0;
+            int firstGhost = -1;
+            bool firstGhostSameBody = false;
+            for (int p = 0; p < count; p++)
+            {
+                int i = lineIndices[p];
+                if (i < 0)
+                    continue;
+                if (i == watchedIdx)
+                    isWatchingLine = true;
+                if (target >= 0 || !hasGhost(i))
+                    continue;
+                bool sameBody = onWatchableBody(i);
+                if (firstGhost < 0)
+                {
+                    firstGhost = i;
+                    firstGhostSameBody = sameBody;
+                }
+                if (!sameBody)
+                    continue;
+                string pieceRefusal;
+                if (atRange(i, out pieceRefusal))
+                {
+                    target = i;
+                    targetPiece = p + 1;
+                }
+                else if (farRefusal == null && !string.IsNullOrEmpty(pieceRefusal))
+                {
+                    farRefusal = pieceRefusal;
+                }
+            }
+
+            if (target >= 0)
+                return new TimelineWatchLinePick(target, target, true, true, true,
+                    isWatchingLine, farRefusal, targetPiece, count);
+            if (firstGhost >= 0)
+                return new TimelineWatchLinePick(-1, firstGhost, true, firstGhostSameBody, false,
+                    isWatchingLine, farRefusal, 0, count);
+            int own = count > 0 ? lineIndices[0] : -1;
+            return new TimelineWatchLinePick(-1, own, false, false, false,
+                isWatchingLine, farRefusal, 0, count);
+        }
+
+        /// <summary>
+        /// Orders a flight line's committed indices: the row's own piece first, then the
+        /// other pieces by start UT (index as the tie break). Drops negative and repeated
+        /// indices. Pure for unit testing.
+        /// </summary>
+        internal static List<int> OrderWatchLine(int ownIndex, IEnumerable<int> pieceIndices,
+            Func<int, double> startUt)
+        {
+            var rest = new List<int>();
+            if (pieceIndices != null)
+            {
+                foreach (int i in pieceIndices)
+                {
+                    if (i < 0 || i == ownIndex || rest.Contains(i))
+                        continue;
+                    rest.Add(i);
+                }
+            }
+            rest.Sort((a, b) =>
+            {
+                int byUt = startUt(a).CompareTo(startUt(b));
+                return byUt != 0 ? byUt : a.CompareTo(b);
+            });
+            var line = new List<int>(rest.Count + 1);
+            if (ownIndex >= 0)
+                line.Add(ownIndex);
+            line.AddRange(rest);
+            return line;
+        }
+
+        /// <summary>
+        /// The recording ids of <paramref name="rec"/>'s own vessel flight, the row's own id
+        /// first: the slot-vessel walk (<see cref="EffectiveState.WalkSlotVessel"/>), which
+        /// covers the vessel's optimizer chain pieces, its switch continuations and its
+        /// continuation past its own EVA / same-vessel Board, and never another vessel of
+        /// the tree (debris, a decoupled probe, a kerbal).
+        /// </summary>
+        internal static List<string> CollectWatchLineRecordingIds(Recording rec, RecordingTree treeContext)
+        {
+            var ids = new List<string>();
+            if (rec == null)
+                return ids;
+            if (!string.IsNullOrEmpty(rec.RecordingId))
+                ids.Add(rec.RecordingId);
+            SlotVesselWalk walk = EffectiveState.WalkSlotVessel(
+                rec, treeContext, followOwnEvaBoard: true, collectDetail: true);
+            if (walk == null)
+                return ids;
+            IReadOnlyList<string> walked = walk.VesselRecordingIds;
+            for (int i = 0; i < walked.Count; i++)
+            {
+                if (!string.IsNullOrEmpty(walked[i]) && !ids.Contains(walked[i]))
+                    ids.Add(walked[i]);
+            }
+            return ids;
+        }
+
+        /// <summary>
+        /// The committed indices of <paramref name="rec"/>'s flight line, own piece first
+        /// (<see cref="CollectWatchLineRecordingIds"/> through the committed-index lookup,
+        /// ordered by <see cref="OrderWatchLine"/>). Pieces missing from the committed list
+        /// are dropped.
+        /// </summary>
+        internal static List<int> BuildWatchLineIndices(Recording rec, int ownIndex,
+            IReadOnlyDictionary<string, int> committedIndexLookup, IReadOnlyList<Recording> committed,
+            RecordingTree treeContext = null)
+        {
+            List<string> ids = CollectWatchLineRecordingIds(rec, treeContext);
+            var pieces = new List<int>(ids.Count);
+            for (int i = 0; i < ids.Count; i++)
+            {
+                int index = FindCommittedRecordingIndexById(committedIndexLookup, ids[i]);
+                if (index >= 0)
+                    pieces.Add(index);
+            }
+            return OrderWatchLine(ownIndex, pieces, idx =>
+                committed != null && idx < committed.Count && committed[idx] != null
+                    ? committed[idx].StartUT
+                    : double.MaxValue);
+        }
+
+        /// <summary>The Timeline W button as the row draws it: the line pick, the
+        /// descriptor built from the displayed piece, and that piece's body reading.</summary>
+        internal readonly struct TimelineWatchButtonState
+        {
+            internal TimelineWatchButtonState(TimelineWatchLinePick pick,
+                TimelineWatchButtonDescriptor descriptor, bool bodyReadingCurrent)
+            {
+                Pick = pick;
+                Descriptor = descriptor;
+                BodyReadingCurrent = bodyReadingCurrent;
+            }
+
+            internal TimelineWatchLinePick Pick { get; }
+            internal TimelineWatchButtonDescriptor Descriptor { get; }
+            internal bool BodyReadingCurrent { get; }
+        }
+
+        /// <summary>
+        /// Reads the Timeline row's W button over its flight line from the live ghost
+        /// probes. Shared by the row draw and the seam's <c>FarWatch op=start via=timeline</c>.
+        /// </summary>
+        internal static TimelineWatchButtonState ResolveWatchButtonState(
+            ParsekFlight flight, Recording rec, IReadOnlyList<int> lineIndices)
+        {
+            TimelineWatchLinePick pick = PickTimelineWatchTarget(
+                lineIndices, flight.WatchedRecordingIndex,
+                flight.HasActiveGhost, flight.IsGhostOnWatchableBody, flight.IsGhostWatchableAtRange);
+            bool bodyReadingCurrent = pick.DisplayIndex < 0
+                || flight.IsGhostBodyReadingCurrent(pick.DisplayIndex);
+            TimelineWatchButtonDescriptor descriptor = BuildWatchButtonDescriptor(
+                pick.IsWatchingLine, pick.DisplayHasGhost, pick.DisplaySameBody, pick.DisplayInRange,
+                rec != null && rec.IsDebris, bodyReadingCurrent, pick.FarRefusal);
+            return new TimelineWatchButtonState(pick, descriptor, bodyReadingCurrent);
+        }
+
+        /// <summary>The line pick's part of the transition log line, naming the piece it
+        /// resolved to.</summary>
+        internal static string DescribeWatchLinePick(TimelineWatchLinePick pick, IReadOnlyList<int> lineIndices,
+            IReadOnlyList<Recording> committed)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("watchLine=[");
+            int count = lineIndices != null ? lineIndices.Count : 0;
+            for (int p = 0; p < count; p++)
+            {
+                if (p > 0) sb.Append(',');
+                sb.Append('#').Append(lineIndices[p].ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            sb.Append("] resolved=");
+            if (pick.TargetIndex < 0)
+            {
+                sb.Append("<none>");
+            }
+            else
+            {
+                Recording target = committed != null && pick.TargetIndex < committed.Count
+                    ? committed[pick.TargetIndex] : null;
+                sb.Append('#').Append(pick.TargetIndex.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                    .Append(" id=").Append(target?.RecordingId ?? "<missing>")
+                    .Append(" piece=").Append(pick.TargetPiece.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                    .Append('/').Append(pick.LineCount.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                    .Append(" role=").Append(string.IsNullOrEmpty(target?.SegmentRole) ? "<none>" : target.SegmentRole);
+            }
+            sb.Append(" watchingLine=").Append(pick.IsWatchingLine ? "True" : "False");
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// Records the row's resolved watch target; true when it changed (or is new), so the
+        /// transition line also names a target that moved to the next piece while the button
+        /// stayed enabled.
+        /// </summary>
+        internal static bool UpdateWatchTargetTransitionCache(
+            Dictionary<string, int> lastWatchTargetByRecId, string watchKey, int targetIndex)
+        {
+            if (lastWatchTargetByRecId == null || string.IsNullOrEmpty(watchKey))
+                return false;
+            int previous;
+            if (lastWatchTargetByRecId.TryGetValue(watchKey, out previous) && previous == targetIndex)
+                return false;
+            lastWatchTargetByRecId[watchKey] = targetIndex;
+            return true;
+        }
+
+        /// <summary>Drops resolved-target entries whose row recording left the committed list.</summary>
+        internal static void PruneStaleWatchTargets(
+            Dictionary<string, int> lastWatchTargetByRecId, IReadOnlyDictionary<string, int> committedIndexLookup)
+        {
+            if (lastWatchTargetByRecId == null || lastWatchTargetByRecId.Count == 0)
+                return;
+            var stale = new List<string>();
+            foreach (var kv in lastWatchTargetByRecId)
+            {
+                if (committedIndexLookup == null || !committedIndexLookup.ContainsKey(kv.Key))
+                    stale.Add(kv.Key);
+            }
+            for (int i = 0; i < stale.Count; i++)
+                lastWatchTargetByRecId.Remove(stale[i]);
+        }
+
+        private List<int> GetWatchLine(Recording rec, int recIndex)
+        {
+            if (watchLineById == null)
+                watchLineById = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+            List<int> line;
+            if (rec.RecordingId != null && watchLineById.TryGetValue(rec.RecordingId, out line))
+                return line;
+            // [ERS-exempt] the line's pieces are raw committed indices, the ghost engine's key
+            // (same rationale as committedIndexById).
+            line = BuildWatchLineIndices(rec, recIndex, committedIndexById, RecordingStore.CommittedRecordings);
+            if (rec.RecordingId != null)
+                watchLineById[rec.RecordingId] = line;
+            return line;
+        }
+
+        private void DrawWatchButton(Recording rec, int recIndex, ParsekFlight flight)
+        {
+            List<int> line = GetWatchLine(rec, recIndex);
+            TimelineWatchButtonState state = ResolveWatchButtonState(flight, rec, line);
+            TimelineWatchLinePick pick = state.Pick;
+            TimelineWatchButtonDescriptor watchButton = state.Descriptor;
+
+            bool canWatchChanged = RecordingsTableUI.UpdateWatchButtonTransitionCache(
+                lastCanWatchByRecId, rec.RecordingId, watchButton.CanWatch);
+            bool targetChanged = UpdateWatchTargetTransitionCache(
+                lastWatchTargetByRecId, rec.RecordingId, pick.TargetIndex);
+            if (canWatchChanged || targetChanged)
+            {
+                string reason = RecordingsTableUI.GetWatchButtonReason(
+                    watchButton.CanWatch, pick.DisplayHasGhost, pick.DisplaySameBody, pick.DisplayInRange,
+                    rec.IsDebris, state.BodyReadingCurrent);
+                string eligibility = pick.DisplayIndex >= 0
+                    ? flight.DescribeWatchEligibilityForLogs(pick.DisplayIndex)
+                    : "watchEval(rec=<missing-index>)";
+                ParsekLog.Info("UI",
+                    $"Timeline watch button \"{rec.VesselName}\" id={rec.RecordingId} {reason} " +
+                    $"(hasGhost={pick.DisplayHasGhost} sameBody={pick.DisplaySameBody} " +
+                    $"bodyReadingCurrent={state.BodyReadingCurrent} " +
+                    $"inRange={pick.DisplayInRange} debris={rec.IsDebris}) " +
+                    $"row=#{recIndex} {DescribeWatchLinePick(pick, line, RecordingStore.CommittedRecordings)} " +
+                    $"{eligibility} {flight.DescribeWatchFocusForLogs()}");
+            }
+
+            GUI.enabled = watchButton.Enabled;
+            bool watchClicked = GUILayout.Button(
+                new GUIContent(watchButton.Label, watchButton.Tooltip),
+                GUILayout.Width(GetRowActionButtonWidth(TimelineRowActionButtonKind.Watch)));
+            DisabledHoverEcho.CarryLastControl(watchButton.Enabled, watchButton.Tooltip);
+            if (watchClicked)
+            {
+                string beforeFocus = flight.DescribeWatchFocusForLogs();
+                string beforeEligibility = flight.DescribeWatchEligibilityForLogs(
+                    pick.TargetIndex >= 0 ? pick.TargetIndex : recIndex);
+                ApplyWatchButtonAction(
+                    watchButton.Action,
+                    pick.TargetIndex,
+                    () => flight.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop),
+                    index => flight.EnterWatchMode(index));
+                ParsekLog.Info("UI",
+                    $"Timeline W button clicked: {(pick.IsWatchingLine ? "exit" : "enter")} watch on " +
+                    $"\"{rec.VesselName}\" id={rec.RecordingId} target=#{pick.TargetIndex} " +
+                    $"piece={pick.TargetPiece}/{pick.LineCount} before={beforeEligibility} " +
+                    $"beforeFocus={beforeFocus} afterFocus={flight.DescribeWatchFocusForLogs()}");
+            }
+            GUI.enabled = true;
         }
 
         internal static Dictionary<string, int> BuildRecordingIndexLookup(IReadOnlyList<Recording> recordings)
@@ -2575,8 +3611,12 @@ namespace Parsek
             bool isRecording = parentUI.InFlightMode && parentUI.Flight != null && parentUI.Flight.IsRecording;
             string resolvedSave = RecordingStore.GetRewindSaveFileName(rec);
             bool saveExists = DoesRewindSaveExist(rec, resolvedSave);
+            // A launch save dated before the latest reinstall is refused (owner ruling 7).
+            bool beforeReinstall = !string.IsNullOrEmpty(resolvedSave)
+                && RewindLauncher.IsLaunchRewindBeforeReinstall(rec);
             return RewindLauncher.CanRewindWithResolvedSaveState(
-                resolvedSave, saveExists, out reason, isRecording: isRecording);
+                resolvedSave, saveExists, out reason, isRecording: isRecording,
+                beforeReinstall: beforeReinstall);
         }
 
         private bool DoesRewindSaveExist(Recording rec, string resolvedSave)
@@ -2600,11 +3640,10 @@ namespace Parsek
             return saveExists;
         }
 
-        private static bool DoesRewindSaveExistUncached(string resolvedSave)
+        /// <summary>The launch save exists, compressed or plain (the resolver's order).</summary>
+        internal static bool DoesRewindSaveExistUncached(string resolvedSave)
         {
-            string savePath = RecordingPaths.ResolveSaveScopedPath(
-                RecordingPaths.BuildRewindSaveRelativePath(resolvedSave));
-            return !string.IsNullOrEmpty(savePath) && System.IO.File.Exists(savePath);
+            return RecordingPaths.ResolveRewindSavePath(resolvedSave) != null;
         }
 
         private GUIStyle GetStyleForColor(Color color)

@@ -746,7 +746,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 - **Registers:** `docs/dev/design-save-format-policy.md` needs no bump (additive enum member,
   the accepted one-way downgrade of `GameAction.cs:160-183`); post-change checklist
   (ledger generator can build the row); `harness/lib/ledgeraudit.py` `GAME_ACTION_TYPES`
-  gains the same id (expected today `42: "VesselEnded"`;
+  gains the same id (expected today `45: "VesselEnded"`;
   `test_ledgeraudit.test_game_action_types_and_seeds` compares it with the C# enum).
 - **Size:** M. **Depends on:** none. **PC:** no.
 - **Risk:** medium; a missed switch falls into a default that may block or misclassify.

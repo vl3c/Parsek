@@ -51,6 +51,16 @@
       <HintPath>$(KSPDir)\GameData\000_Harmony\0Harmony.dll</HintPath>
       <Private>true</Private>
     </Reference>
+    <!-- ClickThroughBlocker, for ParsekUiScale's release of a closed window's record (reflection over its internals) -->
+    <Reference Include="ClickThroughBlocker">
+      <HintPath>$(KSPDir)\GameData\000_ClickThroughBlocker\Plugins\ClickThroughBlocker.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <!-- ParticleSystem, for headless fakes of ghost FX lists (GhostFxFingerprint.BuildEntries) -->
+    <Reference Include="UnityEngine.ParticleSystemModule">
+      <HintPath>$(KSPDir)\KSP_x64_Data\Managed\UnityEngine.ParticleSystemModule.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
   </ItemGroup>
 
 </Project>

@@ -109,8 +109,12 @@ namespace Parsek.Tests
             tree.Save(node);
             node.SetValue("recordingSchemaGeneration", treeGeneration.ToString(CultureInfo.InvariantCulture));
             foreach (ConfigNode recNode in node.GetNodes("RECORDING"))
+            {
                 recNode.SetValue("recordingSchemaGeneration",
                     recordingGeneration.ToString(CultureInfo.InvariantCulture));
+                // The folder key the builds that wrote these generations put on a recording.
+                recNode.SetValue(RecordingGroupStore.LegacyRecordingGroupKey, GroupA, true);
+            }
             return node;
         }
 

@@ -6,8 +6,8 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The shared table-window chrome (<see cref="TableWindowChrome"/>): its pure placement
-    /// and input-lock decisions, and the identity the log-table window hands it, which must
+    /// The shared table-window chrome (<see cref="TableWindowChrome"/>) on its frame
+    /// (<see cref="LogTableWindowFrame"/>): the pure placement and input-lock decisions, and the identity the log-table window hands it, which must
     /// stay what the window used inline before the lift (window id key, lock id, log names,
     /// minimum size, first-open rect).
     /// </summary>
@@ -16,15 +16,15 @@ namespace Parsek.Tests
         [Fact]
         public void AnUnplacedRectNeedsTheFirstOpenPlacement()
         {
-            Assert.True(TableWindowChrome.NeedsFirstOpenPlacement(default(Rect)));
-            Assert.True(TableWindowChrome.NeedsFirstOpenPlacement(new Rect(10f, 20f, 0.5f, 300f)));
+            Assert.True(LogTableWindowFrame.NeedsFirstOpenPlacement(default(Rect)));
+            Assert.True(LogTableWindowFrame.NeedsFirstOpenPlacement(new Rect(10f, 20f, 0.5f, 300f)));
         }
 
         [Fact]
         public void APlacedOrCommandedRectKeepsItsPlace()
         {
-            Assert.False(TableWindowChrome.NeedsFirstOpenPlacement(new Rect(10f, 20f, 1f, 0f)));
-            Assert.False(TableWindowChrome.NeedsFirstOpenPlacement(new Rect(0f, 0f, 900f, 320f)));
+            Assert.False(LogTableWindowFrame.NeedsFirstOpenPlacement(new Rect(10f, 20f, 1f, 0f)));
+            Assert.False(LogTableWindowFrame.NeedsFirstOpenPlacement(new Rect(0f, 0f, 900f, 320f)));
         }
 
         [Theory]
@@ -35,7 +35,7 @@ namespace Parsek.Tests
         public void TheInputLockIsHeldExactlyWhileThePointerIsOverTheWindow(
             bool hasLock, bool pointerInside, string expected)
         {
-            Assert.Equal(expected, TableWindowChrome.DecideInputLock(hasLock, pointerInside).ToString());
+            Assert.Equal(expected, LogTableWindowFrame.DecideInputLock(hasLock, pointerInside).ToString());
         }
 
         [Fact]
@@ -63,14 +63,14 @@ namespace Parsek.Tests
             bool routeHistory, string windowIdKey, string lockId, string positionLogName, string resizeLogName)
         {
             var ui = new StructureListWindowUI(null, routeHistory);
-            TableWindowChrome chrome = ChromeOf(ui);
-            Assert.Equal(windowIdKey, Field<string>(chrome, "windowIdKey"));
-            Assert.Equal(ui.InstanceWindowIdKey, Field<string>(chrome, "windowIdKey"));
-            Assert.Equal(lockId, Field<string>(chrome, "inputLockId"));
-            Assert.Equal(positionLogName, Field<string>(chrome, "positionLogName"));
-            Assert.Equal(resizeLogName, Field<string>(chrome, "resizeLogName"));
-            Assert.Equal(StructureListWindowUI.MinWindowWidth, Field<float>(chrome, "minWidth"));
-            Assert.Equal(StructureListWindowUI.MinWindowHeight, Field<float>(chrome, "minHeight"));
+            var frame = Field<LogTableWindowFrame>(ChromeOf(ui), "frame");
+            Assert.Equal(windowIdKey, Field<string>(frame, "windowIdKey"));
+            Assert.Equal(ui.InstanceWindowIdKey, Field<string>(frame, "windowIdKey"));
+            Assert.Equal(lockId, Field<string>(frame, "inputLockId"));
+            Assert.Equal(positionLogName, Field<string>(frame, "positionName"));
+            Assert.Equal(resizeLogName, Field<string>(frame, "logName"));
+            Assert.Equal(StructureListWindowUI.MinWindowWidth, Field<float>(frame, "minWidth"));
+            Assert.Equal(StructureListWindowUI.MinWindowHeight, Field<float>(frame, "minHeight"));
         }
 
         [Theory]

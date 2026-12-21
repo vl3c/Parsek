@@ -196,15 +196,17 @@ def parsek_sidecar_dirs_to_copy(parsek_dir, skip_recordings):
     """Names of the save's Parsek/<dir> subdirectories to copy, sorted.
 
     Every subdirectory rides along except Race (other players' files; listed by
-    write_race_listing instead) and Recordings when the caller asked to skip it.
-    Pure over the directory listing so the selection is testable.
+    write_race_listing instead), Backups (the lost switch link repair's whole-save
+    copies, large and never needed to debug) and Recordings when the caller asked to
+    skip it. Pure over the directory listing so the selection is testable.
     """
     parsek_dir = Path(parsek_dir)
     if not parsek_dir.is_dir():
         return []
     race_dir = resolve_race_dir(parsek_dir)
     names = sorted(p.name for p in parsek_dir.iterdir()
-                   if p.is_dir() and not (race_dir is not None and p.name == race_dir.name))
+                   if p.is_dir() and p.name != "Backups"
+                   and not (race_dir is not None and p.name == race_dir.name))
     if skip_recordings:
         names = [n for n in names if n != "Recordings"]
     return names

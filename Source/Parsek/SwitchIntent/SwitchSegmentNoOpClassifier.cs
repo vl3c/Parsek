@@ -174,7 +174,9 @@ namespace Parsek
                 for (int i = 0; i < segment.SegmentEvents.Count; i++)
                 {
                     SegmentEventType t = segment.SegmentEvents[i].type;
-                    if (t != SegmentEventType.TimeJump)
+                    // A held part is a preview; what the kerbal did with it (placed, attached,
+                    // dropped) is recorded on its own, so holding one changes nothing by itself.
+                    if (t != SegmentEventType.TimeJump && !HeldPartTrack.IsHeldPartEvent(t))
                     {
                         keepReason = "segment-event:" + t;
                         return false;
@@ -266,9 +268,17 @@ namespace Parsek
         /// committed original (which survives in <c>committedTrees</c>, copy-on-write)
         /// loses no replayable content. Dock targets / descendants are caught via
         /// the post-anchor Docked / Decoupled / branch part events.</para>
+        ///
+        /// <para><paramref name="sinceIsCommittedEnd"/>: the anchor is the committed
+        /// recording's end instead of the resume. A promotion state event
+        /// (<see cref="PartStateSeeder.EmitPromotionStateEvents"/>) can be stamped exactly there,
+        /// the recording's last interesting moment, so one AT the anchor is the resume's account
+        /// of how the vessel already stood and does not count; the resume's own first poll comes
+        /// later.</para>
         /// </summary>
         internal static bool IsNoOpResumeTail(
-            Recording segment, double sinceUT, out string keepReason)
+            Recording segment, double sinceUT, out string keepReason,
+            bool sinceIsCommittedEnd = false)
         {
             keepReason = null;
 
@@ -316,6 +326,12 @@ namespace Parsek
                 for (int i = 0; i < segment.PartEvents.Count; i++)
                 {
                     PartEvent evt = segment.PartEvents[i];
+                    if (sinceIsCommittedEnd && evt.ut == sinceUT
+                        && PartStateSeeder.IsPromotionStateEvent(evt.eventType))
+                    {
+                        passive.StateSeeds++;
+                        continue;
+                    }
                     if (evt.ut >= sinceUT && IsMeaningfulPartEvent(evt, segment, ref passive))
                     {
                         keepReason = "part-event:" + evt.eventType;
@@ -329,7 +345,8 @@ namespace Parsek
                 for (int i = 0; i < segment.SegmentEvents.Count; i++)
                 {
                     SegmentEvent se = segment.SegmentEvents[i];
-                    if (se.ut >= sinceUT && se.type != SegmentEventType.TimeJump)
+                    if (se.ut >= sinceUT && se.type != SegmentEventType.TimeJump
+                        && !HeldPartTrack.IsHeldPartEvent(se.type))
                     {
                         keepReason = "segment-event:" + se.type;
                         return false;
@@ -515,6 +532,12 @@ namespace Parsek
         /// or power runs out).</item>
         /// <item>An EVA ragdoll start / end is a physics outcome; a kerbal that
         /// actually moved is caught by the surface-motion or environment gates.</item>
+        /// <item>An EvaJetpackDeployed at the owner's start UT is the promotion seed of a pack
+        /// that was already out, so it does not count; a later one is the player's.</item>
+        /// <item>A part state (parachute, deployable, gear, bay, wheel, shroud, fairing) at the
+        /// owner's start UT is the promotion's account of how the vessel already stood
+        /// (<see cref="PartStateSeeder.EmitPromotionStateEvents"/>), so it does not count either;
+        /// the recorder's own first poll comes a physics frame later.</item>
         /// <item>Cosmetic light / thermal-animation events never count.</item>
         /// </list>
         /// </summary>
@@ -550,6 +573,9 @@ namespace Parsek
                 case PartEventType.EngineShutdown:
                 case PartEventType.RCSStopped:
                     return false;
+                // Which nozzles of an RCS module fire: the power events carry the activity.
+                case PartEventType.RCSNozzles:
+                    return false;
                 case PartEventType.RoboticMotionStopped:
                 case PartEventType.ConverterDeactivated:
                     passive.StopTransitions++;
@@ -560,6 +586,16 @@ namespace Parsek
                 case PartEventType.EvaRagdollEnded:
                     passive.Ragdoll++;
                     return false;
+
+                // The promotion seed (PartStateSeeder.EmitEvaStateSeedEvents) of a pack the
+                // kerbal already had out when the segment began.
+                case PartEventType.EvaJetpackDeployed:
+                    if (owner != null && evt.ut <= owner.StartUT)
+                    {
+                        passive.JetpackSeeds++;
+                        return false;
+                    }
+                    return true;
 
                 // Engine / RCS firing - meaningful only at positive throttle.
                 case PartEventType.EngineIgnited:
@@ -578,8 +614,15 @@ namespace Parsek
                     }
                     return true;
 
-                // Everything structural / geometry - meaningful.
+                // Everything structural / geometry - meaningful, unless it is a promotion state
+                // event stamped at the segment's start.
                 default:
+                    if (owner != null && evt.ut <= owner.StartUT
+                        && PartStateSeeder.IsPromotionStateEvent(evt.eventType))
+                    {
+                        passive.StateSeeds++;
+                        return false;
+                    }
                     return true;
             }
         }
@@ -859,13 +902,15 @@ namespace Parsek
             public int WheelRobotic;
             public int StopTransitions;
             public int Ragdoll;
+            public int JetpackSeeds;
+            public int StateSeeds;
             public int SurfaceSettleSections;
             public bool DisplacementMeasured;
             public bool DisplacementKnown;
             public double DisplacementMeters;
 
             public bool Any => WheelRobotic > 0 || StopTransitions > 0 || Ragdoll > 0
-                || SurfaceSettleSections > 0;
+                || JetpackSeeds > 0 || StateSeeds > 0 || SurfaceSettleSections > 0;
         }
 
         private static void LogPassiveSignalsIgnored(
@@ -877,7 +922,7 @@ namespace Parsek
                 $"{check}: no-op despite passive signals rec={rec?.RecordingId ?? "<null>"} " +
                 $"sinceUT={(double.IsNaN(sinceUT) ? "none" : sinceUT.ToString("R", CultureInfo.InvariantCulture))} " +
                 $"wheelRobotic={passive.WheelRobotic} stopTransitions={passive.StopTransitions} " +
-                $"ragdoll={passive.Ragdoll} settleSections={passive.SurfaceSettleSections} " +
+                $"ragdoll={passive.Ragdoll} jetpackSeeds={passive.JetpackSeeds} stateSeeds={passive.StateSeeds} settleSections={passive.SurfaceSettleSections} " +
                 $"surfaceMoveM={(passive.DisplacementKnown ? passive.DisplacementMeters.ToString("F2", CultureInfo.InvariantCulture) : "n/a")}");
         }
 

@@ -18,6 +18,10 @@ namespace Parsek
     {
         private static bool initialized;
 
+        /// <summary>Parsek's Harmony id: the startup sweep's, and the FrameProbe window's stock
+        /// timing patches (<c>StockCostTimers</c>), which remove only their own patch methods.</summary>
+        internal const string HarmonyId = "com.parsek.mod";
+
         /// <summary>
         /// The stable SessionStart message body (without the <c>[Parsek][LEVEL][Sub]</c>
         /// prefix). Load-bearing contract, exactly like
@@ -35,7 +39,9 @@ namespace Parsek
         {
             if (initialized)
             {
-                ParsekLog.Warn("Harmony", "Awake called after initialization; skipping duplicate PatchAll");
+                // Stock's Database reload re-creates every startup addon (StartupAddonDuplicate).
+                StartupAddonDuplicate.Log("Harmony", "Awake called after initialization; skipping duplicate PatchAll");
+                Destroy(gameObject);
                 return;
             }
 
@@ -49,7 +55,7 @@ namespace Parsek
             KerbalsModule.EnsureTerminalStampObserverInstalled();
 
             var assembly = typeof(ParsekHarmony).Assembly;
-            var harmony = new Harmony("com.parsek.mod");
+            var harmony = new Harmony(HarmonyId);
 
             var patchTypes = assembly.GetTypes()
                 .Where(t => t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0);
@@ -200,6 +206,17 @@ namespace Parsek
         void OnApplicationQuit()
         {
             ParsekProcess.MarkApplicationQuitting("OnApplicationQuit");
+            // A running Mission Rewatch puts the save back before the game closes
+            // (design-mission-rewatch.md 6.1 Quit); stock saves nothing on quit.
+            try
+            {
+                RewatchHooks.CallApplicationQuit();
+            }
+            catch (System.Exception ex)
+            {
+                ParsekLog.Warn("Rewatch", "quit restore threw " + ex.GetType().Name + ": " + ex.Message
+                    + "; the next start puts the save back");
+            }
             // While the scene is intact: the OnDestroy-time ghost removal that follows stands
             // down, and stock must not retarget off a dying ghost into a torn-down KnowledgeBase.
             GhostMapPresence.RetargetPlanetariumCameraOffGhostMapVessels("application-quit");

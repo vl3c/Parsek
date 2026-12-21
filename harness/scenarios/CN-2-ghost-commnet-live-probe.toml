@@ -77,15 +77,32 @@
 #
 # COVERAGE: claims no new cell (D6 `commnet-relay` is CN-1's); this lane is its live-vessel
 # depth.
+#
+# 2026-11-29: THE WATCH CONSTITUENT (moved from LT-1, todo WATCH-MAP-FOCUS-GHOST-LOOKUP).
+# The batch is now `GhostCommNetLive,Watch`: the Watch category's two self-contained cells
+# (supersede-fork auto-follow, coverage-retired eligibility; they build their own synthetic
+# recordings and fake ghost state, so any FLIGHT host serves them) plus its third cell,
+# MapViewWhileWatching_FocusesWatchedGhostMapVessel, which needs what only this host has: a
+# live orbiting ghost on the active vessel's body inside the watch range that holds a ghost
+# map vessel (the shadow relay 54 km and the control point 90 km from DD1). It enters watch
+# mode on the closest one, opens the map, and requires PlanetariumCamera.target to be that
+# ghost's map object, with the `Restored map focus to watched ghost` line, and still there 15
+# frames later. With the pre-fix lookup (FlightRecorder.FindVesselByPid, which refuses every
+# ghost vessel) the restore logs `reason=ghost-vessel-missing`, the target stays on DD1 and
+# the cell fails. Reuses this lane's flight whole: no new step, the Watch cells run after the
+# GhostCommNetLive cells inside the same 540 s RunTests budget. The GhostCommNetLive line
+# stays pinned whole; the Watch line and the aggregate are pinned whole off the first flight
+# here, 2026-11-29_1344 (PASS attempt 1, Watch 3 of 3, multi:2 6 of 6). A skip of the new
+# cell cannot read green: its two cell tokens below print only after its assertions pass.
 
 schema = 1
 id = "CN-2-ghost-commnet-live-probe"
 # PROMOTED to nightly 2026-09-27 by operator decision after the armed re-flights.
 tier = "nightly"
-description = "The ghost CommNet relay (design 15.6) from a REAL live probe's own CommNet node: duna-park-probe's uncrewed DD1, warped to where Duna hides every home from it, with the ghost-commnet-live preset's three recordings on its own orbit (a relay at the limb, a relay behind Duna, a crewed RC-L01 control point with no relay). Run the in-game GhostCommNetLive category and require that the probe reaches home only through the limb relay ghost (its ControlPath and IsConnectedHome, cut without it), takes control from the ghost control point when no path home exists (none without it), and is not carried home by the occluded relay."
+description = "The ghost CommNet relay (design 15.6) from a REAL live probe's own CommNet node, plus the Watch category (its map-focus cell watches a preset ghost and opens the map): duna-park-probe's uncrewed DD1, warped to where Duna hides every home from it, with the ghost-commnet-live preset's three recordings on its own orbit (a relay at the limb, a relay behind Duna, a crewed RC-L01 control point with no relay). Run the in-game GhostCommNetLive category and require that the probe reaches home only through the limb relay ghost (its ControlPath and IsConnectedHome, cut without it), takes control from the ghost control point when no path home exists (none without it), and is not carried home by the occluded relay."
 instanceProfile = "stock-minimal"
-tags = ["ingame-batch", "ghost-commnet", "commnet-relay", "injected-recordings", "warp", "CN-2", "flown",
-        "armed"]
+tags = ["ingame-batch", "multi-category", "ghost-commnet", "commnet-relay", "injected-recordings", "warp", "CN-2",
+        "flown", "armed"]
 
 [fixture]
 saveTemplate = "fixtures/saves/duna-park-probe"
@@ -119,7 +136,7 @@ steps = [
   { cmd = "RecordingState", expect = "OK" },
   { cmd = "RecordingState", expect = "OK" },
   { cmd = "RecordingState", expect = "OK" },
-  { cmd = "RunTests",   args = { category = "GhostCommNetLive" }, expect = "OK", budget = 540 },
+  { cmd = "RunTests",   args = { category = "GhostCommNetLive,Watch" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -131,7 +148,11 @@ count = { min = 3, max = 3 }
 
 [expectations.logContracts]
 required  = [
+  "runtests start category=GhostCommNetLive,Watch isolated=false strict=false multi=2",
   "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=GhostCommNetLive scene=FLIGHT",
+  # Watch and the aggregate pinned whole off the first flight here, 2026-11-29_1344 (PASS, 3 of 3).
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=Watch scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=6 passed=6 failed=0 skipped=0 category=multi:2 scene=FLIGHT",
   "\\[GhostCommNet\\] Stock CommNet available in scene FLIGHT: ghost CommNet nodes enabled",
   # The control point: a crewed RC-L01 with a Pilot the roster knows, and no relay antenna.
   "\\[GhostCommNet\\] Derived antennas: key=cn2-control-point vessel=\"CN Control Point\" source=vessel-snapshot type=Probe parts=2 relayAntennas=0 otherAntennas=2 deployGated=0 controlPoints=1 relayEnablers=0 crew=1 knownCrew=1 pilots=1 unknownCrew=0 partsMissingPrefab=0 moduleSnapshotsMissing=0 timelineStates=1 capable=True",
@@ -143,6 +164,14 @@ required  = [
   "\\[TestRunner\\] GhostCommNet live probe relay \\(FLIGHT\\): probe=\"DD1 Duna Direct Probe\" homeLinked=False homeInRange=True occludedBy=Duna connectedHome=True hops=2 viaGhost=cn2-limb-relay negativeControl=cut restored=True",
   "\\[TestRunner\\] GhostCommNet live probe control point \\(FLIGHT\\): probe=\"DD1 Duna Direct Probe\" connectedHome=False connected=True controlSource=cn2-control-point hops=1 multiHop=True negativeControl=no-control",
   "\\[TestRunner\\] GhostCommNet occluded relay \\(FLIGHT\\): shadow=cn2-shadow-relay linkedToProbe=True homeInRange=True homeLinked=False occludedBy=Duna limb=cn2-limb-relay limbHomeLinked=True probeHomeWithoutLimb=False",
+  # The Watch constituent's cell-level lines, each written only after its cell's
+  # assertions (carried over from LT-1, measured there 2026-09-08). They claim nothing.
+  "\\[WatchTest\\] WatchAutoFollowFollowsSupersedeFork: live wiring resolved supersede correctly",
+  "\\[WatchTest\\] WatchCoverageRetiredEligibility: live IsGhostCoverageRetired read confirmed \\(retired=true, live=false, absent=false\\)",
+  # The map focus restore (todo WATCH-MAP-FOCUS-GHOST-LOOKUP): the restore found the
+  # watched preset ghost's map vessel, and the cell saw the planetarium camera stay on it.
+  "\\[GhostMap\\] Restored map focus to watched ghost 'Ghost: CN [A-Za-z ]+' \\(recIndex=[0-9]+\\)",
+  "\\[WatchTest\\] WatchMapFocusRestore: map focus held on watched ghost #[0-9]+ 'Ghost: CN [A-Za-z ]+' ghostPid=[0-9]+ after 15 frames",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -151,6 +180,8 @@ forbidden = [
   "Ghost node dark this rebuild: key=cn2-[a-z-]+ vessel=\"[^\"]*\" reason=(position-unresolved|exception)",
   "No ghost node for key=cn2-[a-z-]+ vessel=\"[^\"]*\": (?!before-window)",
   "Removed ghost node: key=cn2-[a-z-]+ .* reason=(?!ParsekFlight destroyed)",
+  # The pre-fix restore: the watched ghost's map vessel not found by its pid.
+  "Map focus restore decision: [^\\r\\n]*reason=ghost-vessel-missing",
 ]
 
 [runtime]

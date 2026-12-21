@@ -224,9 +224,11 @@ namespace Parsek.Logistics
             // quantities and span markers only.
             // INTENTIONAL EXCLUSION (the M1 / D5 precedent above): the
             // open-time location fields (BodyName/Latitude/Longitude/Altitude/
-            // SituationAtOpen), the ActiveConverters strings and the
+            // SituationAtOpen), the ActiveConverters strings, the
             // PlausibleRates bound (fixed at capture, read only for the
-            // per-run credit) are diagnostic / endpoint-resolution / credit
+            // per-run credit), the FreeInputsCheat mark (fixed at capture,
+            // read only by the gain check) and the ConverterInputs names (fixed at
+            // capture, read only by the converted-input charge) are diagnostic / endpoint-resolution / credit
             // metadata, deliberately NOT
             // hashed - the hash pins the witnessed transfer. Including them
             // would make harmless resolution-metadata edits flip routes to
@@ -285,7 +287,12 @@ namespace Parsek.Logistics
 
         private static void AppendUintList(StringBuilder sb, string prefix, List<uint> list)
         {
-            if (list == null)
+            // Empty hashes as null: RouteProofCodec writes nothing for an empty list and
+            // reads an absent one back as null, so an in-memory empty list (the undock bind
+            // copies a measured-empty half) must hash as its saved copy will, or a route built
+            // in the session that committed the flight flips to SourceChanged on the next load
+            // (todo ROUTE-PROOF-HASH-EMPTY-VS-NULL).
+            if (list == null || list.Count == 0)
             {
                 sb.Append(prefix).Append("=null\n");
                 return;
@@ -304,7 +311,12 @@ namespace Parsek.Logistics
         private static void AppendResourceManifest(
             StringBuilder sb, string prefix, Dictionary<string, ResourceAmount> manifest)
         {
-            if (manifest == null)
+            // Empty hashes as null: RouteProofCodec writes nothing for an empty list and
+            // reads an absent one back as null, so an in-memory empty list (the undock bind
+            // copies a measured-empty half) must hash as its saved copy will, or a route built
+            // in the session that committed the flight flips to SourceChanged on the next load
+            // (todo ROUTE-PROOF-HASH-EMPTY-VS-NULL).
+            if (manifest == null || manifest.Count == 0)
             {
                 sb.Append(prefix).Append("=null\n");
                 return;
@@ -327,7 +339,12 @@ namespace Parsek.Logistics
         private static void AppendInventoryItems(
             StringBuilder sb, string prefix, List<InventoryPayloadItem> items)
         {
-            if (items == null)
+            // Empty hashes as null: RouteProofCodec writes nothing for an empty list and
+            // reads an absent one back as null, so an in-memory empty list (the undock bind
+            // copies a measured-empty half) must hash as its saved copy will, or a route built
+            // in the session that committed the flight flips to SourceChanged on the next load
+            // (todo ROUTE-PROOF-HASH-EMPTY-VS-NULL).
+            if (items == null || items.Count == 0)
             {
                 sb.Append(prefix).Append("=null\n");
                 return;

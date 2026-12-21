@@ -19,6 +19,16 @@ shared boundaries — today they are merely drawn separately, one at a time),
 covering the whole **run** the icon is in, with two hard boundary conditions so
 we never clutter the map:
 
+> **RETIRED 2026-12-01 (owner ruling, todo MAP-PASSED-SEGMENTS-DRAWN):** the line shows the
+> element the ghost is on and the elements after it, never the ones it has already passed.
+> A ghost on a transfer kept drawing the partial parking orbits it had left, which read as
+> clutter. The same day the future half was cut too (todo MAP-FUTURE-ORBITS-DRAWN): the
+> line stops at the next orbit after the head, so a later orbit or transfer appears only once
+> the ghost is on it. The run below is still computed and logged, but it is drawn only from the
+> head (`ForwardRenderWindow.ResolveDrawFromUT`) to the next orbit
+> (`GhostTrajectoryPolylineRenderer.ResolveDrawStopUT`); design-map-ts-render-architecture.md
+> holds the current rule.
+
 1. **Past PERSISTS within the run (revised 2026-06-09 after playtest).** Draw the
    whole run the icon sits in — past + current + future elements — and keep it on
    screen as the icon advances element-to-element. The trailing part dropping off

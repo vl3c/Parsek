@@ -44,6 +44,177 @@ namespace Parsek.Display
     {
         private const string Tag = "GhostMap";
 
+        /// <summary>The values of one <c>Render run:</c> line, passed by value so a frame the
+        /// rate limit suppresses builds no string.</summary>
+        internal struct RenderRunLogState
+        {
+            public string RecordingId;
+            public uint GhostPid;
+            public int CurrentIndex;
+            public double RunStartUT;
+            public double StopUT;
+            public ForwardRenderWindow.ForwardStopReason Reason;
+            public int RunLegs;
+            public int RunArcs;
+            public double DrawFrom;
+            public int Members;
+            public int Segs;
+            public double HeadUT;
+            public int Bridges;
+            public int BridgeLegs;
+            public double DrawStop;
+            /// <summary>The map group answer, read by the line only (map lines by section, step 3).</summary>
+            public MapGroupAnswer Group;
+            public string Piece;
+        }
+
+        /// <summary>How often one recording's <c>Render run:</c> line prints, in seconds.</summary>
+        internal const double RenderRunLogIntervalSeconds = 2.0;
+
+        private static readonly Func<RenderRunLogState, string> RenderRunFormatter = FormatRenderRunLine;
+
+        /// <summary>The <c>Render run:</c> line (the map group tokens at its end, 7.1). Pure.</summary>
+        internal static string FormatRenderRunLine(RenderRunLogState s)
+            => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Render run: rec={0} pid={1} curIdx={2} runStart={3:F1} stopUT={4:F1} reason={5} " +
+                "runLegs+={6} runArcs+={7} drawFrom={8:F1} members={9} segs={10} headUT={11:F1} " +
+                "bridges+={12} bridgeLegs={13} drawStop={14:F1}{15}",
+                s.RecordingId, s.GhostPid, s.CurrentIndex, s.RunStartUT, s.StopUT,
+                s.Reason, s.RunLegs, s.RunArcs, s.DrawFrom,
+                s.Members, s.Segs, s.HeadUT,
+                s.Bridges, s.BridgeLegs, s.DrawStop,
+                MapGroupLookup.FormatRenderRunTokens(s.Group, s.Piece));
+
+        /// <summary>The values of one <c>Leg clipped:</c> line (design-map-lines-by-section.md 3.2,
+        /// 7.1), passed by value so a frame the rate limit suppresses builds no string.</summary>
+        internal struct LegClipLogState
+        {
+            public string RecordingId;
+            public int LegIndex;
+            public bool Forward;
+            public double From;
+            public double To;
+            public int DrawStart;
+            public int DrawEnd;
+            public int PointCount;
+        }
+
+        private static readonly Func<LegClipLogState, string> LegClipFormatter = FormatLegClipLine;
+
+        /// <summary>The <c>Leg clipped:</c> line: a drawn leg whose drawn sample range is
+        /// narrower than the leg (<c>kind=head</c> the head's leg, <c>kind=run</c> a leg ahead).
+        /// Pure.</summary>
+        internal static string FormatLegClipLine(LegClipLogState s)
+            => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Leg clipped: rec={0} leg={1} kind={2} from={3:F1} to={4:F1} drawStart={5} drawEnd={6} m={7}",
+                s.RecordingId, s.LegIndex, s.Forward ? "run" : "head", s.From, s.To,
+                s.DrawStart, s.DrawEnd, s.PointCount);
+
+        /// <summary>The values of one <c>Forward arc clipped:</c> line (3.4, 7.1).</summary>
+        internal struct ForwardArcClipLogState
+        {
+            public string RecordingId;
+            public string Key;
+            public int ArcIndex;
+            public double From;
+            public int DrawStart;
+            public int PointCount;
+        }
+
+        private static readonly Func<ForwardArcClipLogState, string> ForwardArcClipFormatter = FormatForwardArcClipLine;
+
+        /// <summary>The <c>Forward arc clipped:</c> line: a forward arc drawn from the head, from
+        /// the sample at <c>from=</c> (its UT) on. Pure.</summary>
+        internal static string FormatForwardArcClipLine(ForwardArcClipLogState s)
+            => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Forward arc clipped: rec={0} key={1} arc={2} from={3:F1} drawStart={4} m={5}",
+                s.RecordingId, s.Key, s.ArcIndex, s.From, s.DrawStart, s.PointCount);
+
+        /// <summary>The values of one <c>Stay ellipse drawn:</c> / <c>Stay ellipse refused:</c>
+        /// line (3.5, 7.1).</summary>
+        internal struct StayEllipseLogState
+        {
+            public string RecordingId;
+            public int GroupIndex;
+            public int PieceIndex;
+            public string Reason;
+            /// <summary>The drawn elements are a measured orbit's (<c>tier=measured</c>).</summary>
+            public bool Measured;
+            /// <summary>A refused measured orbit's reason (<c>measured=</c>), or null.</summary>
+            public string MeasuredRefusal;
+        }
+
+        private static readonly Func<StayEllipseLogState, string> StayEllipseDrawnFormatter = FormatStayEllipseDrawnLine;
+        private static readonly Func<StayEllipseLogState, string> StayEllipseRefusedFormatter = FormatStayEllipseRefusedLine;
+
+        /// <summary>The <c>Stay ellipse drawn:</c> line: <c>tier=stored</c> for stored elements,
+        /// <c>tier=measured</c> for the group's measured start orbit lowered to the stored frame.
+        /// Pure.</summary>
+        internal static string FormatStayEllipseDrawnLine(StayEllipseLogState s)
+            => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Stay ellipse drawn: rec={0} group={1} piece={2} tier={3} reason={4}",
+                s.RecordingId, s.GroupIndex, s.PieceIndex, s.Measured ? "measured" : "stored", s.Reason);
+
+        /// <summary>The <c>Stay ellipse refused:</c> line: the head is on a stay piece with no
+        /// elements to draw (<c>measured-only</c> with the lowering's <c>measured=</c> reason,
+        /// <c>no-elements</c>), so its traced line stands for it. Pure.</summary>
+        internal static string FormatStayEllipseRefusedLine(StayEllipseLogState s)
+            => s.MeasuredRefusal == null
+                ? string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Stay ellipse refused: rec={0} group={1} reason={2}",
+                    s.RecordingId, s.GroupIndex, s.Reason)
+                : string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Stay ellipse refused: rec={0} group={1} reason={2} measured={3}",
+                    s.RecordingId, s.GroupIndex, s.Reason, s.MeasuredRefusal);
+
+        /// <summary>
+        /// The live body's initial rotation in degrees (stock <c>CelestialBody.initialRotation</c>,
+        /// the constant part of <c>rotationAngle</c>), which the measured stay ellipse adds back to
+        /// its node (3.5); NaN for an unknown body, a body that does not rotate (the measured tier
+        /// refuses those already) or no live body registry (headless).
+        /// </summary>
+        internal static double ReadBodyInitialRotationDeg(string bodyName)
+        {
+            if (string.IsNullOrEmpty(bodyName)) return double.NaN;
+            try
+            {
+                return ReadBodyInitialRotationDegCore(bodyName);
+            }
+            catch (Exception)
+            {
+                return double.NaN;
+            }
+        }
+
+        // Keeps the FlightGlobals read (and its static initializer, which fails headless) out of
+        // every method a test calls.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static double ReadBodyInitialRotationDegCore(string bodyName)
+        {
+            if (FlightGlobals.Bodies == null) return double.NaN;
+            CelestialBody body = FlightGlobals.GetBodyByName(bodyName);
+            if (object.ReferenceEquals(body, null) || !body.rotates) return double.NaN;
+            return body.initialRotation;
+        }
+
+        private static readonly Func<StayEllipseLogState, string> LeglessFallbackFormatter = FormatLeglessFallbackLine;
+
+        /// <summary>The <c>Forward pass skipped (no legs, no group):</c> line: a recording with
+        /// no traced legs whose head has no group keeps today's line (7.4 row 7). Pure.</summary>
+        internal static string FormatLeglessFallbackLine(StayEllipseLogState s)
+            => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Forward pass skipped (no legs, no group): rec={0} src={1}",
+                s.RecordingId, s.Reason);
+
+        /// <summary>Logs a <c>Render run:</c> line under <paramref name="compositeKey"/>
+        /// (<see cref="ParsekLog.ComposeKey"/> of the tag and <c>fwd-window.&lt;id&gt;</c>), rate
+        /// limited per recording; <paramref name="format"/> (null: the line's own) runs only on
+        /// a frame that prints.</summary>
+        internal static void LogRenderRun(string compositeKey, RenderRunLogState state,
+            Func<RenderRunLogState, string> format = null)
+            => ParsekLog.VerboseRateLimitedComposed(Tag, compositeKey, state, format ?? RenderRunFormatter,
+                RenderRunLogIntervalSeconds);
+
         /// <summary>
         /// Soft per-leg point cap. Legs longer than this are downsampled at
         /// cache-build time keeping the first + last sample and uniform-
@@ -173,6 +344,11 @@ namespace Parsek.Display
         // frame. The suffix uses a control char no real recording id contains. The primary path is unchanged
         // (key == recordingId), so every non-launch-hold member / aligned loop is byte-identical.
         private const string ForwardSecondaryCacheSuffix = "bsec";
+
+        // The stay ellipse's namespace in forwardArcCache (design-map-lines-by-section.md 3.5):
+        // one set per recording, beside its run arcs, so a change of either never resamples the
+        // other. A control char no real recording id contains, as for the secondary.
+        private const string StayEllipseCacheSuffix = "\u0001stay";
 
         // Reusable scratch buffer for OrbitArcSampler.SampleSegmentArc output (body-LOCAL points). The
         // sampler fills it transiently and RefreshForwardArcs copies the body-relative offsets out into each
@@ -427,6 +603,12 @@ namespace Parsek.Display
             /// </summary>
             public Vector3[] scratchScaledSpace;
 
+            /// <summary>Per-sample: for a sample from a Relative section's body-fixed shadow, that
+            /// section's anchor recording id ("" for a live loop anchor), which the loop turn-back
+            /// follows; null for the leg's own samples. Null when the leg has none
+            /// (<see cref="StampRelativeShadowMasks"/>).</summary>
+            public string[] relativeShadowAnchor;
+
             /// <summary>Name of the CelestialBody the leg's lat/lon/alt
             /// were sampled against (for live body.position lookup).</summary>
             public string bodyName;
@@ -474,6 +656,13 @@ namespace Parsek.Display
             /// stale hold. See <see cref="ResolveUndrawnLegFallback"/>.
             /// </summary>
             public bool wasAnchored;
+
+            /// <summary>
+            /// The degrees of the body's spin the LAST draw of this leg turned it by to meet its
+            /// seam (<see cref="ForwardLegSeamSpinSeconds"/>; 0 for every leg but a forward leg
+            /// after an orbit). Stamped every draw in <c>TryDrawLeg</c>; the seam bridge logs it.
+            /// </summary>
+            public float drawnSeamTurnDeg;
 
             /// <summary>
             /// Map-line mode (0=unbuilt, 1=3D Draw3D, 2=2D Draw) <see cref="vectorLine"/> was last built
@@ -596,6 +785,19 @@ namespace Parsek.Display
             /// VectorLines.
             /// </summary>
             public OrbitSegment sourceSegment;
+
+            /// <summary>
+            /// The UT of every sample, taken once when the arc is sampled
+            /// (<see cref="FillArcSampleUTs"/>; design-map-lines-by-section.md 3.4), so a draw from
+            /// the head is a binary search (<see cref="DecideForwardArcDrawStart"/>). Null when
+            /// they could not be computed, or for a full revolution (drawn whole).
+            /// </summary>
+            public double[] sampleUTs;
+
+            /// <summary>A full revolution of the elements (the stay ellipse with no stock line,
+            /// 3.5), resampled as one; not the open arc over <see cref="startUT"/> to
+            /// <see cref="endUT"/>.</summary>
+            public bool fullRevolution;
         }
 
         /// <summary>
@@ -624,6 +826,11 @@ namespace Parsek.Display
             /// move, so the cache holds exactly as before.
             /// </summary>
             public double captureInverseRotAngle;
+
+            /// <summary>A stay ellipse's set (3.5): its key, compared as a value instead of
+            /// <see cref="cacheKey"/>, so a steady frame builds no key string.</summary>
+            public bool hasStayKey;
+            public StayEllipseKey stayKey;
         }
 
         /// <summary>
@@ -633,6 +840,35 @@ namespace Parsek.Display
         /// </summary>
         internal static bool HasFrameRotationDrift(double captureAngleDeg, double currentAngleDeg)
             => System.Math.Abs(captureAngleDeg - currentAngleDeg) > 1e-7;
+
+        /// <summary>
+        /// PURE (3.4): the drawn range of a forward arc of <paramref name="len"/> samples a seam
+        /// bridge replaces the end of. The bridge joins the arc <paramref name="joinIndex"/> samples
+        /// in from the seam (clamped to [1, <see cref="BridgeMergeSampleCount"/>]). A bridge at the
+        /// leg's start replaces the arc's last <paramref name="joinIndex"/> samples, never ending at
+        /// or before the drawn start (a head clip keeps its later start); one at the leg's end
+        /// replaces its first ones, keeping a head clip's later start.
+        /// </summary>
+        internal static void TrimArcUnderBridge(bool atLegStart, int len, int joinIndex,
+            ref int drawStart, ref int drawEnd)
+        {
+            int join = Math.Min(Math.Max(joinIndex, 1), BridgeMergeSampleCount);
+            if (atLegStart)
+                drawEnd = Math.Max(len - 1 - join, drawStart + 1);
+            else
+                drawStart = Math.Max(drawStart, join);
+        }
+
+        /// <summary>PURE (3.5): a stay set already holds the ellipse of <paramref name="key"/>.</summary>
+        internal static bool StayEllipseUpToDate(bool have, ForwardArcSet existing, StayEllipseKey key)
+            => have && existing.hasStayKey && existing.stayKey.SameAs(key) && existing.arcs != null;
+
+        /// <summary>Test-only: puts a forward arc set in the cache under <paramref name="dictKey"/>.</summary>
+        internal static void InjectForwardArcSetForTesting(string dictKey, ForwardArcSet set)
+            => forwardArcCache[dictKey] = set;
+
+        /// <summary>Test-only: is a forward arc set cached under <paramref name="dictKey"/>?</summary>
+        internal static bool HasForwardArcSetForTesting(string dictKey) => forwardArcCache.ContainsKey(dictKey);
 
         /// <summary>
         /// Refreshes the cache for one recording. Recomputes the cheap
@@ -654,7 +890,11 @@ namespace Parsek.Display
             string id = rec.RecordingId;
             if (string.IsNullOrEmpty(id)) return;
 
-            long hash = ComputeContentHash(rec);
+            // A coast bridge that appears after the first build (its body resolved later)
+            // changes the legs, so its count joins the hash.
+            List<OrbitSegment> coastBridges = CoastBridgePlayback.Bridges(rec);
+            long hash = ComputeContentHash(rec)
+                ^ ((long)(coastBridges != null ? coastBridges.Count : 0) << 48);
             if (polylineCache.TryGetValue(id, out var existing)
                 && existing.contentHash == hash)
             {
@@ -723,6 +963,11 @@ namespace Parsek.Display
             if (forwardArcCache.TryGetValue(fwdSecKey, out var fwdSec))
                 DestroyForwardArcLines(fwdSec.arcs);
             forwardArcCache.Remove(fwdSecKey);
+            // The stay ellipse (3.5) lives under its own namespaced key, on the same lifecycle.
+            string stayKey = StayEllipseDictKey(recordingId);
+            if (forwardArcCache.TryGetValue(stayKey, out var staySet))
+                DestroyForwardArcLines(staySet.arcs);
+            forwardArcCache.Remove(stayKey);
             // Seam-bridge lines (playtest 6/7): same lifecycle as the forward arcs they connect to.
             // Keys are (recordingId|legIndex|side); collect the recording's keys first (cannot mutate
             // while enumerating). The conic-sample cache entries for this recording drop too (cheap to
@@ -771,6 +1016,7 @@ namespace Parsek.Display
         {
             // Test-only rebuild counter shares the cross-save / test-reset lifecycle of the caches below.
             BuildInvocationCountForTesting = 0;
+            OneSidedLogKeys.Clear();
             // Drop the per-frame ownership publish set first (before the empty-cache early-return), so a
             // cross-save flush / test reset never leaves a stale ownership behind. It is re-cleared
             // every LateUpdate, so this is belt-and-suspenders in normal play and the reset hook in tests.
@@ -858,34 +1104,35 @@ namespace Parsek.Display
         /// (no Unity).
         /// </summary>
         /// <summary>Absolute floor for the conic-anchor seam-residual reject (km); covers small-radius bodies.</summary>
-        internal const float AnchorMaxResidualKm = 50f;
+        internal const float AnchorMaxResidualKm = PolylineHeadMath.AnchorMaxResidualKm;
 
         /// <summary>Relative (fraction of leg radius) ceiling for the conic-anchor seam-residual reject.</summary>
-        internal const float AnchorMaxRelResidual = 0.05f;
+        internal const float AnchorMaxRelResidual = PolylineHeadMath.AnchorMaxRelResidual;
 
         // ------------------------------------------------------------------
-        // SEAM BRIDGE (playtest 6): the body-fixed head leg (A, drawn at the LIVE planet rotation)
-        // and the first inertial run element (B, the recorded conic) are separated by the body
-        // rotation accrued over the loop shift - a visible angular gap that only closes as the icon
-        // reaches the handoff. The bridge fills it WITH B'S OWN CURVATURE: it draws B's first
-        // BridgeMergeSampleCount samples with the seam rotation UNWOUND along them (sample i rotated
-        // by seamAngle*(1 - i/M) about the seam axis), so bridge[0] lands exactly on A's drawn end
-        // and bridge[M] lands exactly on B's sample M. While the bridge draws, B's own VectorLine
-        // draw range starts at sample M, so the lead-in is REPLACED, never double-drawn - and as the
-        // gap closes (seamAngle -> 0) the bridge degenerates continuously into B's own lead-in, so
-        // the handoff has no pop.
+        // SEAM BRIDGE (playtest 6, smooth curves 2026-12-06): a drawn leg and the adjacent
+        // same-body conic can meet with a gap (the body-fixed leg drawn at the LIVE planet
+        // rotation against the inertial conic, a residual-rejected anchor, a sampling seam). The
+        // bridge closes it with a cubic Hermite curve from the leg's drawn end to a JOIN point ON
+        // the conic, tangent-continuous at both ends: it leaves the leg along the leg's own last
+        // drawn direction and enters the conic along the conic's drawn direction at the join. The
+        // join sits a gap-scaled arc length along the conic (ComputeBridgeJoinLength), so a small
+        // gap blends over a short stretch and a large one over a longer one. While the bridge
+        // draws, a cached forward arc's draw range starts at the join sample (TrimArcUnderBridge),
+        // so the conic's lead-in is REPLACED, never double-drawn.
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// Number of B samples the seam bridge consumes (bridge point count = this + 1). One third of
-        /// the 180-sample forward arc: long enough to unwind a few degrees of seam rotation gently,
-        /// short enough that most of B still draws as itself.
+        /// The most conic samples a bridge may blend over (the join index is in [1, this]), and the
+        /// bridge line's point count minus one (every bridge draws this + 1 points, a fixed buffer
+        /// per line, so no per-frame allocation). One third of the 180-sample forward arc.
         /// </summary>
         internal const int BridgeMergeSampleCount = 60;
 
         /// <summary>
-        /// Max seam angle (radians, 45 deg) the bridge will span. A larger gap (a loop whose cadence
-        /// is far from rotation-aligned) would draw a wild spiral; an honest gap reads better.
+        /// Max seam angle (radians, 45 deg) the bridge will span, measured between the leg's DRAWN
+        /// end and the conic's near endpoint. A larger angle after a correct measurement means
+        /// genuinely discontinuous data; an honest gap reads better than a long fabricated curve.
         /// </summary>
         internal const double BridgeMaxAngleRadians = 0.7853981633974483;
 
@@ -905,32 +1152,27 @@ namespace Parsek.Display
         internal const double BridgeSeamSharedBoundaryToleranceSeconds = 1.0;
 
         /// <summary>
-        /// Min seam angle (radians, 5 deg) below which no bridge draws: the leg already MEETS the conic
-        /// (an anchored leg calibrated onto the seam, a closed rotation gap, or the now-common re-aim
-        /// launch-aligned ascent whose end lands within a few km of the escape conic). The bridge always
-        /// draws a fixed ~74 deg conic merge slice (<see cref="BridgeMergeSampleCount"/> samples) whose
-        /// off-chord bulge is ~200-370 km REGARDLESS of the gap, so for a near-meet (5 deg at Kerbin
-        /// radius is a ~50 km chord; the launch alignment collapses the seam to ~0-3 deg) it draws a
-        /// disproportionate arc that reads as a spurious extra segment beside the correct trajectory.
-        /// Above 5 deg the gap is comparable to the bridge's own bulge - the moderate-misalignment range
-        /// (5-45 deg) the bridge is designed to smooth - so it still draws. Was 1e-4 rad (~0.006 deg),
-        /// which only skipped a perfectly degenerate seam and let the launch-aligned near-meet bridge.
+        /// Meet floor (radians-equivalent, 0.1 deg): when the gap between the leg's drawn end and the
+        /// conic's near endpoint, divided by the local radius, is at or below this, the leg already
+        /// meets the conic (an anchored leg, a closed rotation gap) and no bridge draws. 0.1 deg is
+        /// about 1.2 km at 700 km from Kerbin's centre, under a pixel at any map zoom that shows the
+        /// planet. The ratio also catches a purely radial gap, which an angle alone reads as zero.
         /// </summary>
-        internal const double BridgeMinAngleRadians = 0.08726646259971647; // 5 deg
+        internal const double BridgeMeetFloorRadians = 0.0017453292519943296; // 0.1 deg
 
         /// <summary>
-        /// Below the 5 deg merge-slice floor (<see cref="BridgeMinAngleRadians"/>) the seam still has a
-        /// small but VISIBLE gap - most often the re-aim launch-aligned ascent, whose forward-drawn end
-        /// LEADS the icon by the rotation over the remaining ascent and so lands a few degrees (tens to
-        /// ~120 km) short of the inertial escape conic, a gap that shrinks to 0 as the icon climbs to the
-        /// handoff. The merge slice cannot fill it (its ~200-370 km bulge is worse than the gap, which is
-        /// why the 5 deg floor mutes it), but a STRAIGHT CHORD can - it links the leg's drawn end straight
-        /// to the conic's near endpoint with zero bulge. So in (this, 5 deg] a chord bridge draws instead
-        /// of the merge slice. BELOW this floor the leg already meets the conic within a few km (an
-        /// anchored leg, a closed rotation gap), so neither bridge draws - a sub-this chord would be a
-        /// degenerate near-zero-length line. 0.5 deg at Kerbin escape radius (~1370 km) is a ~12 km chord.
+        /// Join length factor: the bridge blends over this many times the seam gap (plus the conic's
+        /// travel over the seam time gap) along the conic, so the curve turns gently instead of
+        /// hooking. Bounded by <see cref="BridgeJoinMinRadiusFraction"/> and
+        /// <see cref="BridgeJoinMaxRadiusFraction"/>.
         /// </summary>
-        internal const double BridgeChordMinAngleRadians = 0.008726646259971648; // 0.5 deg
+        internal const double BridgeJoinGapFactor = 3.0;
+
+        /// <summary>Shortest join length, as a fraction of the local radius (0.01 R, about 0.6 deg of arc).</summary>
+        internal const double BridgeJoinMinRadiusFraction = 0.01;
+
+        /// <summary>Longest join length, as a fraction of the local radius (1 R, about 57 deg of arc).</summary>
+        internal const double BridgeJoinMaxRadiusFraction = 1.0;
 
         /// <summary>
         /// Pure leg-construction (§1.3). Collects every non-orbital sample from
@@ -1044,16 +1286,140 @@ namespace Parsek.Display
         /// - !primaryRenders &amp;&amp; !hasSecondary -&gt; SKIP (the old renderHidden skip, unchanged)
         ///
         /// Inert for every non-launch-hold member / aligned loop: hasSecondary is always false there, so the
-        /// outcome collapses to (walk iff primaryRenders), exactly the old gate. Pure; unit-tested.
+        /// outcome collapses to (walk iff primaryRenders), exactly the old gate.
+        ///
+        /// The recording's ghost visibility comes first (todo MAP-FORWARD-LINE-OF-LIVE-VESSEL): a
+        /// recording whose ghost the player could not see now (<paramref name="ghostVisible"/> false:
+        /// the shared <see cref="GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording"/> answer
+        /// is not None) is skipped whole, primary and secondary heads alike, so none of its legs,
+        /// forward runs or leg-less run entry draw. With the ghost visible it is the table above.
+        /// Pure; unit-tested.
         /// </summary>
         internal static void DecidePolylineWalkInclusion(
-            bool primaryRenders, bool hasSecondary,
+            bool ghostVisible, bool primaryRenders, bool hasSecondary,
             out bool skip, out bool drawPrimaryLegs, out bool drawSecondaryLegs)
         {
-            skip = !primaryRenders && !hasSecondary;
+            skip = !ghostVisible || (!primaryRenders && !hasSecondary);
             drawPrimaryLegs = !skip && primaryRenders;
             drawSecondaryLegs = !skip && hasSecondary;
         }
+
+        /// <summary>
+        /// The suppression set the polyline walk reads (finding 3 of todo
+        /// MAP-FORWARD-LINE-OF-LIVE-VESSEL): the Tracking Station's own lifecycle set there, and in
+        /// FLIGHT the set the flight scene computes for itself, never the Tracking Station's cache,
+        /// which only the Tracking Station refreshes. Pure.
+        /// </summary>
+        internal static HashSet<string> SelectPolylineSuppressedIds(
+            GameScenes scene, HashSet<string> trackingStationCached, HashSet<string> flightFresh)
+        {
+            if (scene == GameScenes.FLIGHT)
+                return flightFresh;
+            return trackingStationCached;
+        }
+
+        /// <summary>
+        /// Whether the flight scene's own suppression set is recomputed this frame: when it was
+        /// never computed, when the committed list changed, or when the Tracking Station's
+        /// lifecycle cadence elapsed (a child that started, a supersede row appended). Pure.
+        /// </summary>
+        internal static bool ShouldRefreshFlightPolylineSuppressedIds(
+            int lastStateVersion, int stateVersion, float now, float nextRefreshTime)
+        {
+            if (lastStateVersion != stateVersion) return true;
+            return now >= nextRefreshTime;
+        }
+
+        /// <summary>
+        /// The suppression set the walk reads in FLIGHT: the flight engine's own list-membership
+        /// skips (<see cref="GhostMapPresence.ComputeFlightMapSuppressedRecordingIds(IReadOnlyList{Recording})"/>),
+        /// never the Tracking Station's hide of a parent whose child started (an EVA kerbal left
+        /// on the surface would otherwise erase the ship's replaying line from the EVA on).
+        /// </summary>
+        internal static HashSet<string> ComputeFlightPolylineSuppressedIds(IReadOnlyList<Recording> committed)
+            => GhostMapPresence.ComputeFlightMapSuppressedRecordingIds(committed);
+
+        /// <summary>The flight scene's suppression set refresh cadence, the Tracking Station's.</summary>
+        internal const float FlightSuppressedRefreshIntervalSec = 0.25f;
+
+        /// <summary>
+        /// The committed run member whose recorded span holds <paramref name="headUT"/> (the ghost
+        /// now), or -1 when none does (before the run, between members, past its end). Members are
+        /// StartUT-ordered, so the first match is the earliest. At a seam two members hold the
+        /// head (one ends where the next starts): a member <paramref name="isShown"/> accepts wins
+        /// over an earlier one it refuses, so a hidden member ending at the seam never hides the
+        /// shown one starting there. A null <paramref name="isShown"/> takes the first. Pure.
+        /// </summary>
+        internal static int FindRunMemberHoldingHead(
+            List<(int index, Recording rec)> members, double headUT,
+            Func<int, Recording, bool> isShown = null)
+        {
+            if (members == null || double.IsNaN(headUT)) return -1;
+            int first = -1;
+            for (int i = 0; i < members.Count; i++)
+            {
+                Recording m = members[i].rec;
+                if (m == null) continue;
+                if (headUT >= m.StartUT && headUT <= m.EndUT)
+                {
+                    if (isShown == null || isShown(members[i].index, m))
+                        return i;
+                    if (first < 0)
+                        first = i;
+                }
+            }
+            return first;
+        }
+
+        /// <summary>
+        /// The one line the polyline walk prints per scene for the ghost-visibility answers it read
+        /// on its first frame there (todo MAP-FORWARD-LINE-OF-LIVE-VESSEL): counts by reason and
+        /// the hidden recording ids, at most <paramref name="maxIds"/> of them. A later change of a
+        /// recording's answer prints its own line. Pure.
+        /// </summary>
+        internal static string FormatMapLineSceneEntrySummary(
+            string scene, double ut, int shown, int historical, int external, int predictedTail,
+            IReadOnlyList<string> hiddenIds, int maxIds = 12)
+        {
+            var sb = new System.Text.StringBuilder();
+            int hidden = historical + external + predictedTail;
+            sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
+                "Polyline ghost lines at scene entry: scene={0} ut={1:F1} shown={2} hidden={3} " +
+                "historical={4} external={5} predictedTail={6} hiddenRecs=",
+                scene, ut, shown, hidden, historical, external, predictedTail);
+            int n = hiddenIds != null ? hiddenIds.Count : 0;
+            if (n == 0)
+                sb.Append("none");
+            for (int i = 0; i < n && i < maxIds; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append(hiddenIds[i]);
+            }
+            if (n > maxIds)
+                sb.Append(",+").Append((n - maxIds).ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(" more");
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// The fallback facts of map vessel <paramref name="pid"/> this frame (design 2.8): an
+        /// overlap instance vessel, a loop-shifted pid and its epoch shift. The one live read the
+        /// arc Prefix and the forward pass's stay test both decide from. Read only.
+        /// </summary>
+        internal static MapLineGroups.ArcPidFacts ReadArcPidFacts(uint pid)
+            => new MapLineGroups.ArcPidFacts
+            {
+                OverlapInstance = GhostMapPresence.IsOverlapInstanceVesselPid(pid),
+                LoopShifted = GhostMapPresence.ghostOrbitLoopShiftedPids.Contains(pid),
+                EpochShift = GhostMapPresence.GetGhostOrbitEpochShift(pid),
+            };
+
+        /// <summary>
+        /// Whether the per-recording <c>Polyline head:</c> sample (rate-limited) prints this frame:
+        /// only while a leg draws. An undrawn head is a standing state the <c>Polyline active-leg
+        /// CHANGED:</c> line reports on change, so sampling it every 2 s for every multi-leg ghost in
+        /// map view only repeated the same state.
+        /// </summary>
+        internal static bool ShouldLogPolylineHeadSample(bool anyDrawn) => anyDrawn;
 
         /// <summary>
         /// Scene-wide MonoBehaviour that performs the per-frame walk over
@@ -1079,7 +1445,7 @@ namespace Parsek.Display
         // regardless of execution order, so the Driver still reads current units.
         [DefaultExecutionOrder(-50)]
         [KSPAddon(KSPAddon.Startup.Instantly, true /* once */)]
-        internal sealed class Driver : MonoBehaviour
+        internal sealed partial class Driver : MonoBehaviour
         {
             private const string DriverTag = "GhostMap";
             private static Driver instance;
@@ -1148,15 +1514,79 @@ namespace Parsek.Display
                 // legs draw regardless (anchored when possible, body-fixed otherwise - the Duna landing
                 // descent), connected to the inertial run by the seam bridges.
                 public bool requireConicAnchor;
+                // A forward leg after an orbit (todo MAP-FORWARD-ONESIDED-LEG-ROTATED): the seconds
+                // of the body's spin it is turned forward by, so it meets the conic's end
+                // (ForwardLegSeamSpinSeconds). 0 for every other leg.
+                public double seamSpinSeconds;
                 // Phase 5b: evaluate the orbit<->landing G1 tangent seam after this leg draws (the
                 // stitched descent member's seam-entry leg, owned draw, tracing on - the pure gate
                 // CrossMemberSeamStitcher.ShouldEvaluateTangentSeamAtDraw). The tangents exist only at
                 // the DRAW site (a RenderSegment carries no points), so the Tier-C
                 // rigid-seam-tangent-discontinuity raise is wired here.
                 public bool evalTangentSeam;
+                // Partial leg draw (design-map-lines-by-section.md 3.2): the UT range of the leg to
+                // draw (NaN = the leg's own end). A forward leg carries its clip from the enqueue; a
+                // head-gated leg asks for one (clipHead, at clipHeadUT) and ApplyHeadLegClips fills it
+                // after the walk from the run answer the forward pass stored. No clip = the whole leg.
+                public bool hasClip;
+                public double clipFromUT;
+                public double clipToUT;
+                public bool clipHead;
+                public double clipHeadUT;
+                // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH): seconds of the leg body's
+                // spin the body-fixed points are turned back by, so an off-rails stretch near an
+                // orbit-only body draws with its orbit in a looped replay. 0 for every other leg.
+                public double turnBackSeconds;
+                // The same placement's turn-back inputs: a Relative-shadow sample of the leg turns
+                // iff its section's anchor is drawn turned (LoopTurnBack.AnchoredTurnBackFor).
+                public LoopTurnBack turnBack;
+                // The segment list the conic anchor and the head publish bracket the leg with: a
+                // landing-turned re-aim window's turned list for a leg on its target body (todo
+                // MAP-REAIM-LANDING-LEG-UNTURNED, SelectLegAnchorSegments), null (the recording's own
+                // segments) for every other leg.
+                public List<OrbitSegment> anchorSegments;
             }
             private readonly List<PendingLegDraw> pendingDraws = new List<PendingLegDraw>();
             private int pendingDrawsFrame = -1;
+
+            // The loop turn-back's orbit-only bodies per replayed set (todo
+            // LOOP-BODY-FIXED-PHASE-MISMATCH), rebuilt when the committed list or the loop units
+            // change; BeginFrame at the top of every walk.
+            private readonly LoopTurnBackBodiesCache loopTurnBackCache =
+                new LoopTurnBackBodiesCache();
+
+            /// <summary>
+            /// The seconds of <paramref name="bodyName"/>'s spin a leg drawn for the replay head at
+            /// <paramref name="headUT"/> is turned back by: the replay offset (live minus head) for an
+            /// orbit-only body of a looped recording's replayed set, 0 otherwise (a non-loop head is
+            /// the live UT, so the offset is 0 and the leg draws byte-identically). Logs the turn-back
+            /// once per recording and body, rate-limited.
+            /// </summary>
+            private double ResolveLegTurnBackSeconds(
+                int recordingIndex, string recordingId, string bodyName, CelestialBody body,
+                double currentUT, double headUT, IReadOnlyList<Recording> committed,
+                GhostPlaybackLogic.LoopUnitSet loopUnits)
+            {
+                LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                    recordingIndex, currentUT, headUT, committed, loopUnits, loopTurnBackCache);
+                double seconds = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, bodyName);
+                if (seconds != 0.0)
+                    GhostPlaybackLogic.LogLoopTurnBackApplied(turnBack.Bodies, "polyline", recordingId,
+                        bodyName, seconds,
+                        GhostPlaybackLogic.LoopTurnBackDegrees(
+                            seconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
+                return seconds;
+            }
+
+            /// <summary>The loop turn-back of the replay head at <paramref name="headUT"/>
+            /// (default for a non-loop head), for the leg's Relative-shadow samples.</summary>
+            private LoopTurnBack ResolveLegLoopTurnBack(
+                int recordingIndex, double currentUT, double headUT, IReadOnlyList<Recording> committed,
+                GhostPlaybackLogic.LoopUnitSet loopUnits)
+            {
+                return GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                    recordingIndex, currentUT, headUT, committed, loopUnits, loopTurnBackCache);
+            }
 
             /// <summary>READ-ONLY view of the walk-completed stamp for
             /// <see cref="DidOwnershipPublishRunOnFrame"/> (the enclosing type cannot reach a nested
@@ -1174,13 +1604,23 @@ namespace Parsek.Display
                 public string recordingId;
                 public int arcIndex;
                 // SEAM BRIDGE (playtest 6): when this arc is a bridge's NEXT-side target, its draw
-                // range starts at BridgeMergeSampleCount so the bridge REPLACES the arc's lead-in
-                // (never a double line). 0 = draw from the first sample.
+                // range starts at the bridge's join sample (TrimArcUnderBridge) so the bridge
+                // REPLACES the arc's lead-in (never a double line). 0 = draw from the first sample.
                 public int drawStartIndex;
                 // SEAM BRIDGE (playtest 7): when this arc is a bridge's PREV-side source, its draw
-                // range ends at (len-1 - BridgeMergeSampleCount) so the bridge REPLACES the arc's
-                // tail. -1 = draw to the last sample.
+                // range ends at (len-1 - join sample) so the bridge REPLACES the arc's tail.
+                // -1 = draw to the last sample.
                 public int drawEndIndex;
+                // The head's own arc of a member with a map vessel (map icons plan step 7): drawn
+                // only on a frame whose placement record says the vessel's stock line is not shown
+                // (ShouldForwardDrawCurrentArc, read in the draw pass, after the placement pass has
+                // decided this frame). 0 = an arc drawn unconditionally.
+                public uint currentArcPid;
+                // For a currentArcPid arc only: the member's recording id and the arc set's cache
+                // key, so the draw pass logs the arc's clip when it draws it (the decide pass does
+                // not for it: IsRunArcDecidedAtSelection).
+                public string memberRecordingId;
+                public string arcCacheKey;
             }
             private readonly List<PendingForwardArcDraw> pendingForwardArcs =
                 new List<PendingForwardArcDraw>();
@@ -1199,14 +1639,13 @@ namespace Parsek.Display
                 public int arcIndex;          // cached forward-arc index (-1 when on-demand sampled)
                 public string sampleKeyRecordingId; // on-demand source: owning recording id
                 public OrbitSegment sampleSegment;  // on-demand source: the conic to sample
-                // Index into pendingForwardArcs whose draw range gets clipped at the merge sample,
+                // Index into pendingForwardArcs whose draw range gets clipped at the join sample,
                 // applied ONLY when this bridge actually DRAWS (review MINOR-2: a decide-time clip
                 // with a failed bridge draw left a one-frame hole in the arc). -1 = no clip.
                 public int clipArcPendingIndex;
-                // SMALL-GAP CHORD (launch->escape seam render): when true, the bridge is a STRAIGHT chord
-                // from the leg's drawn end to the conic's near endpoint (no merge-slice, no bulge, no conic
-                // clip), drawn for a sub-5 deg gap the merge slice mutes (BridgeChordMinAngleRadians,5deg].
-                public bool chord;
+                // Recorded seconds between the leg's seam UT and the conic's seam UT (>= 0): the
+                // conic's travel over it lengthens the bridge (ComputeBridgeJoinLength).
+                public double seamTimeGapSeconds;
             }
             private readonly List<PendingBridgeDraw> pendingBridges = new List<PendingBridgeDraw>();
             private int pendingBridgeFrame = -1;
@@ -1221,8 +1660,14 @@ namespace Parsek.Display
                 public double startUT;
                 public double endUT;
                 public string bodyName;
+                // The leg's group clip this frame (design 3.6): a bridge only leaves a drawn end.
+                public bool hasClip;
+                public double clipFromUT;
+                public double clipToUT;
             }
             private readonly List<BridgeLegCandidate> bridgeLegScratch = new List<BridgeLegCandidate>();
+            // Per chain-run member: does one of its legs hold the head (AddHeadLegBridgeCandidate)?
+            private readonly List<bool> headLegHoldsScratch = new List<bool>();
 
             // Flat UT-span projection of bridgeLegScratch (body + start/end UT) for the pure
             // intervening-continuation-leg predicate, rebuilt once per DecideSeamBridges call. Reusable
@@ -1230,7 +1675,8 @@ namespace Parsek.Display
             private readonly List<BridgeLegSpan> bridgeLegSpanScratch = new List<BridgeLegSpan>();
 
             // Reusable scratches for the bridge geometry (fixed size: merge count + 1): the arc-side
-            // sample slice (lead-in forward / tail reversed) and the unwound output points.
+            // sample slice (lead-in forward / tail reversed, index growing away from the seam) and
+            // the curve's output points.
             private readonly Vector3d[] bridgeArcSliceScratch = new Vector3d[BridgeMergeSampleCount + 1];
             private readonly Vector3d[] bridgePointScratch = new Vector3d[BridgeMergeSampleCount + 1];
 
@@ -1253,14 +1699,81 @@ namespace Parsek.Display
             // pass, one chain at a time), so shared scratch is safe.
             private readonly List<(int index, Recording rec)> chainRunMemberScratch =
                 new List<(int index, Recording rec)>();
+            // MAP-FORWARD-LINE-OF-LIVE-VESSEL: this frame's per-index answer of the shared
+            // "does this recording play a ghost the player could see" decision
+            // (GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording), resolved lazily once per
+            // index per frame (the walk and the run's member-at-head test both read it), plus the
+            // last reason logged per recording so the hide is logged on change only.
+            private MapLineGhostHideReason[] mapLineHideByIndex = new MapLineGhostHideReason[0];
+            private bool[] mapLineHideResolved = new bool[0];
+            private IReadOnlyList<Recording> mapLineHideCommitted;
+            private GhostPlaybackLogic.LoopUnitSet mapLineHideLoopUnits;
+            private double mapLineHideUT;
+            private readonly Dictionary<string, MapLineGhostHideReason> mapLineHideLogged =
+                new Dictionary<string, MapLineGhostHideReason>(StringComparer.Ordinal);
+            // The first walk frame of a scene collects its answers into one summary line instead of
+            // a line per recording (FormatMapLineSceneEntrySummary).
+            private bool mapLineHideSceneEntryPending = true;
+            private Func<int, Recording, bool> isMapLineShown;
+            private int mapLineHideEntryShown, mapLineHideEntryHistorical, mapLineHideEntryExternal,
+                mapLineHideEntryPredictedTail;
+            private readonly List<string> mapLineHideEntryHiddenIds = new List<string>();
+            // The flight scene's own suppression set (finding 3 of MAP-FORWARD-LINE-OF-LIVE-VESSEL):
+            // the Tracking Station's cached set is refreshed only by the Tracking Station, so in
+            // FLIGHT it was whatever the last visit there left. Recomputed here on the Tracking
+            // Station's own cadence and on every committed-list change.
+            private HashSet<string> flightSuppressedIds = new HashSet<string>(StringComparer.Ordinal);
+            private int flightSuppressedStateVersion = int.MinValue;
+            private float flightSuppressedNextRefreshTime = float.NegativeInfinity;
+            // The map group lookup of this frame's scene controller (design-map-lines-by-section.md
+            // 2.2): the head's group decides the forward window (3.1), so it is read every frame,
+            // whatever the log level. Null only before a controller is awake.
+            private MapGroupLookup frameMapGroupLookup;
+            // The chain run's members in the order the lookup asks them (the member holding the
+            // head first, 2.6); refilled per run, consumed synchronously.
+            private readonly List<MapGroupCandidate> mapGroupCandidateScratch = new List<MapGroupCandidate>();
+            // This frame's run answer per chain run member (design 3.2): the forward pass stores the
+            // ForwardRunWindow that decided the run's window, and the head-gated legs of every member
+            // read their clip from it after the walk, so the window and both leg callers share the
+            // one group resolve of the run. The arc Prefix reads the same answer, for the same
+            // frame only (GetRunArcAnswer, design 3.3 step 6), with the map vessel whose stock line
+            // the stay test counted as drawn whole (StockLinePid, 0: none) and the shape of the conic
+            // it read (StaySma / StayEcc), so the Prefix follows the same decision on that conic only.
+            // Cleared at the top of every LateUpdate.
+            internal struct RunLegClipEntry
+            {
+                public ForwardRunWindow Window;
+                public double HeadUT;
+                public int Frame;
+                public uint StockLinePid;
+                public double StaySma;
+                public double StayEcc;
+            }
+            private readonly Dictionary<string, RunLegClipEntry> runLegClips =
+                new Dictionary<string, RunLegClipEntry>(StringComparer.Ordinal);
+            // The Leg clipped: line's composed rate-limit key per recording id (the Render run:
+            // pattern above), so a steady clip allocates nothing.
+            private readonly Dictionary<string, string> legClipLogKeys =
+                new Dictionary<string, string>(StringComparer.Ordinal);
+            // The Render run: line's composed rate-limit key per recording id, built once; cleared
+            // whole when it reaches the cap, so a long session's ids cannot grow it without bound.
+            private readonly Dictionary<string, string> renderRunLogKeys =
+                new Dictionary<string, string>(StringComparer.Ordinal);
+            private const int RenderRunLogKeyCap = 4096;
             private readonly List<List<OrbitSegment>> chainRunMemberSegsScratch =
                 new List<List<OrbitSegment>>();
             private readonly List<long> chainRunMemberReaimScratch = new List<long>();
+            // Per-member loop turn-back at the run's head, parallel to chainRunMemberSegsScratch:
+            // the R4b map conic turn of a looped ground-ending predicted tail reads its offset.
+            private readonly List<LoopTurnBack> chainRunMemberTurnBackScratch = new List<LoopTurnBack>();
             // Per-member EFFECTIVE (pre-coalesce) segments, parallel to chainRunMemberSegsScratch: the
             // re-aimed list by reference for a re-aimed window, the recorded list otherwise.
             private readonly List<List<OrbitSegment>> chainRunMemberEffectiveScratch =
                 new List<List<OrbitSegment>>();
             private readonly List<OrbitSegment> chainRunConcatScratch = new List<OrbitSegment>();
+            // Every recorded segment of the run's members (plus their coast bridges), for the
+            // forward seam turn (ResolveForwardLegSeamUT): recorded time, uncoalesced.
+            private readonly List<OrbitSegment> chainRunSeamSegsScratch = new List<OrbitSegment>();
 
             // Chains whose run was already decided this frame: the run is computed ONCE per chain per
             // frame, by the first non-hidden member the walk reaches (for a looped chain that is
@@ -1269,6 +1782,28 @@ namespace Parsek.Display
             // every member passes the renderHidden gate. Cleared at the top of every LateUpdate.
             private readonly HashSet<string> chainRunProcessedThisFrame =
                 new HashSet<string>(StringComparer.Ordinal);
+
+            // Recordings the walk skipped for having no traced legs this frame (7.4 row 7): each
+            // enters the forward pass once, after the walk, so a chain member with legs (walked
+            // in any order) decides its chain's run first. Cleared at the top of every LateUpdate.
+            private struct LeglessRunCandidate
+            {
+                public int Index;
+                public Recording Rec;
+                public double HeadUT;
+            }
+            private readonly List<LeglessRunCandidate> leglessRunScratch = new List<LeglessRunCandidate>();
+
+            // Composed keys per recording id, built once (a steady frame builds no string): the
+            // stay ellipse's forwardArcCache key and the three step 7 log lines' rate keys.
+            private readonly Dictionary<string, string> stayEllipseDictKeys =
+                new Dictionary<string, string>(StringComparer.Ordinal);
+            private readonly Dictionary<string, string> forwardArcClipLogKeys =
+                new Dictionary<string, string>(StringComparer.Ordinal);
+            private readonly Dictionary<string, string> stayEllipseLogKeys =
+                new Dictionary<string, string>(StringComparer.Ordinal);
+            private readonly Dictionary<string, string> leglessFallbackLogKeys =
+                new Dictionary<string, string>(StringComparer.Ordinal);
 
             // De-dupe: onPreCull can fire more than once per frame (multiple
             // cameras), but the map camera filter + this frame guard keep the
@@ -1337,6 +1872,11 @@ namespace Parsek.Display
                 cachedFlightController = null;
                 bodyMapScene = (GameScenes)(-1);
                 bodyByName.Clear();
+                // The ghost-visibility answers are logged once per recording per scene, and the
+                // flight suppression set is recomputed on the next FLIGHT frame.
+                mapLineHideLogged.Clear();
+                mapLineHideSceneEntryPending = true;
+                flightSuppressedStateVersion = int.MinValue;
 
                 // Flush the marker hold cache on every scene switch: a held on-line WORLD position from
                 // the previous scene must never glue a marker in the new scene. The per-frame deactivation
@@ -1350,6 +1890,7 @@ namespace Parsek.Display
                 precullDrawnFrame = -1;
                 pendingBridges.Clear();
                 pendingBridgeFrame = -1;
+                ClearPublishedHeads();
             }
 
             /// <summary>
@@ -1375,6 +1916,7 @@ namespace Parsek.Display
                 precullDrawnFrame = -1;
                 pendingBridges.Clear();
                 pendingBridgeFrame = -1;
+                ClearPublishedHeads();
             }
 
             void LateUpdate()
@@ -1406,6 +1948,11 @@ namespace Parsek.Display
                 pendingBridgeFrame = -1;
                 // Chain-run dedupe set is per-frame: each chain's run is decided once per LateUpdate.
                 chainRunProcessedThisFrame.Clear();
+                runLegClips.Clear();
+                leglessRunScratch.Clear();
+                // The published heads (map icons plan step 5) live one frame: dropped here, before
+                // any early return, so a frame that bails publishes nothing.
+                ClearPublishedHeads();
 
                 // Scene gate: v1 ships TRACKSTATION + FLIGHT only (§1.1).
                 var scene = HighLogic.LoadedScene;
@@ -1417,8 +1964,13 @@ namespace Parsek.Display
 
                 if (!MapView.MapIsEnabled) return;
 
-                // Pull the per-frame filter inputs ONCE, outside the loop.
-                var suppressed = GhostMapPresence.CachedTrackingStationSuppressedIds;
+                // Pull the per-frame filter inputs ONCE, outside the loop. The Tracking Station's
+                // set is its own lifecycle tick's; FLIGHT computes its own (MAP-FORWARD-LINE-OF-LIVE-VESSEL
+                // finding 3: the cached set is written only by the Tracking Station).
+                var suppressed = SelectPolylineSuppressedIds(
+                    scene,
+                    GhostMapPresence.CachedTrackingStationSuppressedIds,
+                    scene == GameScenes.FLIGHT ? RefreshFlightSuppressedIds() : null);
                 // Layer 31 ALWAYS, matching stock map orbit lines. KSP's
                 // OrbitRendererBase keeps layerMask=31 (never reassigned) and
                 // puts every orbit VectorLine on it (decompiled
@@ -1460,6 +2012,7 @@ namespace Parsek.Display
                         return;
                     }
                     loopUnits = tsCtl.CurrentCachedLoopUnits;
+                    frameMapGroupLookup = tsCtl.CurrentMapGroupLookup;
                 }
                 else // FLIGHT
                 {
@@ -1473,6 +2026,7 @@ namespace Parsek.Display
                         return;
                     }
                     loopUnits = flCtl.CurrentCachedLoopUnits;
+                    frameMapGroupLookup = flCtl.CurrentMapGroupLookup;
                 }
 
                 // FIX #27: per-body surface provider for the cover exclusion.
@@ -1493,8 +2047,10 @@ namespace Parsek.Display
                 // The plan's original "delete the autonomous Driver ownership walk" was re-scoped at 5b
                 // after mapping the populations end-to-end: this walk is the SINGLE draw host, and it is
                 // the only renderer for populations the spine does NOT enumerate:
-                //  (1) proto-less pid-0 recordings (atmospheric-only ascents; scene.GhostPids never
-                //      reports them, so no intent is ever stamped),
+                //  (1) proto-less pid-0 recordings (debris, and the crash / landed / splashed endings
+                //      the terminal gate still keeps without a map vessel; a ghost inside its life
+                //      otherwise has a Placed map vessel and a pid; scene.GhostPids never reports
+                //      the pid-0 ones, so no intent is ever stamped),
                 //  (2) Driver-direct "bridge" legs the Director classifies StockConic (the re-aim bridge
                 //      legs on the conic - the 8b.2 actual-draw decoupling),
                 //  (3) the boundary-overlap SECONDARY head legs (deliberately non-owned),
@@ -1519,6 +2075,11 @@ namespace Parsek.Display
                 int frameForwardLegs = 0;
                 int frameForwardArcs = 0;
                 int frameForwardSkippedGapHold = 0;
+                // MAP-FORWARD-LINE-OF-LIVE-VESSEL: recordings whose ghost the player cannot see now
+                // (historical, its vessel live on the predicted tail, external-vessel suppressed).
+                int frameSkippedGhostHidden = 0;
+                BeginMapLineHideFrame(committed, loopUnits, currentUT);
+                loopTurnBackCache.BeginFrame();
                 for (int recordingIndex = 0; recordingIndex < committed.Count; recordingIndex++)
                 {
                     var rec = committed[recordingIndex];
@@ -1606,24 +2167,40 @@ namespace Parsek.Display
                     // leg loop + primary forward pass are gated off (the primary genuinely has nothing in-window) and
                     // only the secondary second-head + secondary forward pass run. Inert for every non-launch-hold
                     // member / aligned loop (hasSecondaryHead is always false there, so this is the old skip exactly).
+                    //
+                    // MAP-FORWARD-LINE-OF-LIVE-VESSEL: a recording that plays no ghost the player could
+                    // see now draws no line at all - none of its traced legs, its Director-owned
+                    // TracedPath leg, its forward run or its leg-less run entry - in FLIGHT and the
+                    // Tracking Station alike. The answer is the shared decision the flight engine's
+                    // predicates compose (historical never replayed, external-vessel suppressed, the
+                    // predicted tail beside its live vessel); a loop is never hidden by it.
+                    MapLineGhostHideReason ghostHide = ResolveMapLineHide(recordingIndex, rec);
+                    bool ghostVisible = ghostHide == MapLineGhostHideReason.None;
                     DecidePolylineWalkInclusion(
+                        ghostVisible: ghostVisible,
                         primaryRenders: !renderHidden, hasSecondary: hasSecondaryHead,
                         out bool skipRecording, out bool primaryRenders, out _);
                     if (skipRecording)
                     {
-                        frameSkippedHidden++;
+                        if (!ghostVisible)
+                            frameSkippedGhostHidden++;
+                        else
+                            frameSkippedHidden++;
                         continue;
                     }
 
                     RefreshForRecording(rec, surface, liveGapSampler);
-                    if (!polylineCache.TryGetValue(rec.RecordingId, out var set))
+                    if (!polylineCache.TryGetValue(rec.RecordingId, out var set)
+                        || set.legs == null || set.legs.Length == 0)
                     {
                         frameSkippedNoLegs++;
-                        continue;
-                    }
-                    if (set.legs == null || set.legs.Length == 0)
-                    {
-                        frameSkippedNoLegs++;
+                        // Its line still gets the run's answer, from the forward pass after the
+                        // walk (7.4 row 7); the boundary-overlap secondary keeps today's line.
+                        if (primaryRenders)
+                            leglessRunScratch.Add(new LeglessRunCandidate
+                            {
+                                Index = recordingIndex, Rec = rec, HeadUT = headUT,
+                            });
                         continue;
                     }
 
@@ -1699,6 +2276,11 @@ namespace Parsek.Display
                     bool hasReaimLegFilter = TryResolveReaimedLegFilter(
                         recordingIndex, rec, currentUT, loopUnits,
                         out List<OrbitSegment> reaimLegEffective, out string reaimLegBody);
+                    // A landing-turned window's target-body legs anchor on its turned conics (todo
+                    // MAP-REAIM-LANDING-LEG-UNTURNED); null for every other member and window.
+                    List<OrbitSegment> landingTurnAnchorSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
+                        recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
+                        out string landingTurnBody);
 
                     for (int li = 0; li < set.legs.Length; li++)
                     {
@@ -1779,6 +2361,17 @@ namespace Parsek.Display
                             rec = rec,
                             ownedByTreatment = ownedByTreatment,
                             ghostPid = ghostPid,
+                            // The head's leg is clipped from the run's answer after the walk (3.2);
+                            // a deorbit-tail leg gates on its own re-anchored head, so it draws whole.
+                            clipHead = !deorbitTailLeg,
+                            clipHeadUT = headUT,
+                            turnBackSeconds = ResolveLegTurnBackSeconds(
+                                recordingIndex, rec.RecordingId, leg.bodyName, body,
+                                currentUT, headUT, committed, loopUnits),
+                            turnBack = ResolveLegLoopTurnBack(
+                                recordingIndex, currentUT, headUT, committed, loopUnits),
+                            anchorSegments = SelectLegAnchorSegments(
+                                landingTurnAnchorSegs, landingTurnBody, leg.bodyName),
                             // Phase 5b tangent-seam wiring: evaluate the orbit<->landing G1 seam after
                             // the draw for the stitched descent member's seam-entry leg (owned draw,
                             // tracing on). Pure gate; false for every other population.
@@ -1844,14 +2437,19 @@ namespace Parsek.Display
                                 ownedByTreatment = false,
                                 ghostPid = secondaryGhostPid,
                                 forward = false,
-                                requireConicAnchor = false
+                                requireConicAnchor = false,
+                                turnBackSeconds = ResolveLegTurnBackSeconds(
+                                    recordingIndex, rec.RecordingId, secLeg.bodyName, secBody,
+                                    currentUT, secondaryHeadUT, committed, loopUnits),
+                                turnBack = ResolveLegLoopTurnBack(
+                                    recordingIndex, currentUT, secondaryHeadUT, committed, loopUnits),
                             });
                             ParsekLog.VerboseRateLimited(DriverTag,
-                                "polyline-boundary-secondary." + rec.RecordingId,
-                                string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                    "Polyline boundary-overlap second head: rec={0} secondaryHeadUT={1:F1} secondaryCycle={2} " +
-                                    "drewLeg={3} primaryLeg={4} secondaryPid={5}",
-                                    rec.RecordingId, secondaryHeadUT, secondaryHeadCycle, li, primaryDrawnLegIndex, secondaryGhostPid),
+                                $"polyline-boundary-secondary.{rec.RecordingId}",
+                                System.Globalization.CultureInfo.InvariantCulture,
+                                $"Polyline boundary-overlap second head: rec={rec.RecordingId} secondaryHeadUT={secondaryHeadUT:F1} " +
+                                $"secondaryCycle={secondaryHeadCycle} drewLeg={li} primaryLeg={primaryDrawnLegIndex} " +
+                                $"secondaryPid={secondaryGhostPid}",
                                 2.0);
 
                             // SEAM-RENDER OBSERVABILITY 3 (docs/dev/design-reaim-launch-hold-seam.md): the
@@ -1896,58 +2494,38 @@ namespace Parsek.Display
                         // (e.g. the escape-burn leg, ~100s span) the icon dwells on, drawn far from the
                         // inertial loiter/hyperbolic orbits, is the body-fixed-vs-inertial loop-shift
                         // rotation: compare lon0/lonN here to the probe's lonOrbit* for the same ghost.
-                        // Built lazily: the two LegPointBodyRelLonDeg (=GetWorldSurfacePosition) calls run
-                        // only when one of the two logs below actually emits (rate-limit elapsed / change),
-                        // not every frame for a multi-leg recording.
-                        int activeLegCaptured = activeLeg;
-                        var setCaptured = set;
-                        GameScenes sceneCaptured = scene;
-                        Func<string> activeLegInfoFactory = () =>
+                        // DescribeActiveLeg sits in a message hole: its two LegPointBodyRelLonDeg
+                        // (=GetWorldSurfacePosition) calls run only when one of the two logs below
+                        // actually emits (rate-limit elapsed / change), not every frame for a
+                        // multi-leg recording.
+                        // The periodic head sample runs only while a leg draws: an undrawn head is a
+                        // standing state (most multi-leg ghosts in map view, every frame), and the
+                        // active-leg CHANGED line below already reports when it starts and ends.
+                        if (ShouldLogPolylineHeadSample(anyDrawn))
                         {
-                            if (activeLegCaptured < 0) return "activeLeg=none";
-                            var al = setCaptured.legs[activeLegCaptured];
-                            int mAl = al.PointCount;
-                            CelestialBody alBody = ResolveBodyByName(sceneCaptured, al.bodyName);
-                            if (alBody != null && mAl >= 1)
-                                return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                    "DRAWN-leg{0}=[{1:F1},{2:F1}] span={3:F0}s body={4} pts={5} lon0={6:F1} lonN={7:F1} alt0={8:F0} altN={9:F0}",
-                                    activeLegCaptured, al.startUT, al.endUT, al.endUT - al.startUT, al.bodyName ?? "(null)", mAl,
-                                    LegPointBodyRelLonDeg(alBody, al.lats[0], al.lons[0], al.alts[0]),
-                                    LegPointBodyRelLonDeg(alBody, al.lats[mAl - 1], al.lons[mAl - 1], al.alts[mAl - 1]),
-                                    al.alts[0], al.alts[mAl - 1]);
-                            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                "DRAWN-leg{0}=[{1:F1},{2:F1}] span={3:F0}s body={4} pts={5} (no body/pts)",
-                                activeLegCaptured, al.startUT, al.endUT, al.endUT - al.startUT, al.bodyName ?? "(null)", mAl);
-                        };
-
-                        bool anyDrawnCaptured = anyDrawn;
-                        double headUtCaptured = headUT;
-                        ParsekLog.VerboseRateLimited(DriverTag, "polyline.head." + rec.RecordingId,
-                            () => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                "Polyline head: rec={0} legs={1} headUT={2:F1} activeLeg={3} drawn={4} {5} " +
-                                "firstLeg=[{6:F1},{7:F1}] lastLeg=[{8:F1},{9:F1}] body0={10} bodyN={11}",
-                                rec.RecordingId, setCaptured.legs.Length, headUtCaptured, activeLegCaptured, anyDrawnCaptured, activeLegInfoFactory(),
-                                setCaptured.legs[0].startUT, setCaptured.legs[0].endUT,
-                                setCaptured.legs[setCaptured.legs.Length - 1].startUT, setCaptured.legs[setCaptured.legs.Length - 1].endUT,
-                                setCaptured.legs[0].bodyName ?? "(null)", setCaptured.legs[setCaptured.legs.Length - 1].bodyName ?? "(null)"),
-                            2.0);
+                            ParsekLog.VerboseRateLimited(DriverTag, $"polyline.head.{rec.RecordingId}",
+                                System.Globalization.CultureInfo.InvariantCulture,
+                                $"Polyline head: rec={rec.RecordingId} legs={set.legs.Length} headUT={headUT:F1} " +
+                                $"activeLeg={activeLeg} drawn={anyDrawn} {DescribeActiveLeg(scene, set.legs, activeLeg)} " +
+                                $"firstLeg=[{set.legs[0].startUT:F1},{set.legs[0].endUT:F1}] " +
+                                $"lastLeg=[{set.legs[set.legs.Length - 1].startUT:F1},{set.legs[set.legs.Length - 1].endUT:F1}] " +
+                                $"body0={set.legs[0].bodyName ?? "(null)"} bodyN={set.legs[set.legs.Length - 1].bodyName ?? "(null)"}",
+                                2.0);
+                        }
 
                         // CHANGE-based companion to the rate-limited head log: a discrete event whenever the
                         // active leg, its body, or the drawn state flips. The polyline's part of the SOI-exit
                         // blink (active leg jumps a Kerbin escape leg -> the Sun transfer leg, or drawn toggles
                         // on/off in a head-in-gap frame) shows as alternating MapTraj-style lines instead of
-                        // being hidden in the 2s rate-limited samples. The cheap state key is built eagerly;
-                        // the GetWorldSurfacePosition-heavy detail is deferred to the change emit.
+                        // being hidden in the 2s rate-limited samples.
                         string activeLegBody = activeLeg >= 0
                             ? (set.legs[activeLeg].bodyName ?? "(null)") : "none";
-                        ParsekLog.VerboseOnChange(DriverTag, "polyline-active." + rec.RecordingId,
-                            string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                "{0}|{1}|{2}", activeLeg, activeLegBody, anyDrawn),
-                            () => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                "Polyline active-leg CHANGED: rec={0} headUT={1:F1} activeLeg={2} body={3} " +
-                                "drawn={4} legs={5} {6}",
-                                rec.RecordingId, headUtCaptured, activeLegCaptured, activeLegBody, anyDrawnCaptured, setCaptured.legs.Length,
-                                activeLegInfoFactory()));
+                        ParsekLog.VerboseOnChange(DriverTag, $"polyline-active.{rec.RecordingId}",
+                            $"{activeLeg}|{activeLegBody}|{anyDrawn}",
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            $"Polyline active-leg CHANGED: rec={rec.RecordingId} headUT={headUT:F1} " +
+                            $"activeLeg={activeLeg} body={activeLegBody} drawn={anyDrawn} " +
+                            $"legs={set.legs.Length} {DescribeActiveLeg(scene, set.legs, activeLeg)}");
                     }
 
                     // SINGLE-LEG draw-state companion (logging gap fill): the multi-leg head/active-leg
@@ -1963,16 +2541,12 @@ namespace Parsek.Display
                     if (set.legs.Length == 1)
                     {
                         var oneLeg = set.legs[0];
-                        bool anyDrawnOne = anyDrawn;
-                        double headUtOne = headUT;
-                        string recIdOne = rec.RecordingId;
-                        ParsekLog.VerboseOnChange(DriverTag, "polyline-singleleg." + rec.RecordingId,
-                            anyDrawnOne ? "drawn" : "gated",
-                            () => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                "Polyline single-leg draw CHANGED: rec={0} drawn={1} headUT={2:F1} " +
-                                "leg=[{3:F1},{4:F1}] span={5:F0}s body={6} pts={7}",
-                                recIdOne, anyDrawnOne, headUtOne, oneLeg.startUT, oneLeg.endUT,
-                                oneLeg.endUT - oneLeg.startUT, oneLeg.bodyName ?? "(null)", oneLeg.PointCount));
+                        ParsekLog.VerboseOnChange(DriverTag, $"polyline-singleleg.{rec.RecordingId}",
+                            anyDrawn ? "drawn" : "gated",
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            $"Polyline single-leg draw CHANGED: rec={rec.RecordingId} drawn={anyDrawn} headUT={headUT:F1} " +
+                            $"leg=[{oneLeg.startUT:F1},{oneLeg.endUT:F1}] span={oneLeg.endUT - oneLeg.startUT:F0}s " +
+                            $"body={oneLeg.bodyName ?? "(null)"} pts={oneLeg.PointCount}");
                     }
 
                     if (anyDrawn)
@@ -2057,25 +2631,45 @@ namespace Parsek.Display
                     }
                 }
 
+                // LEG-LESS RECORDINGS (7.4 row 7): an orbit-only recording the walk skipped enters the
+                // same forward pass once, after every recording with legs, so its chain's run is
+                // decided once per frame by whichever member reached it first (the chain dedupe) and
+                // its stock line reads the run's answer (the head clip, the full stay).
+                for (int li = 0; li < leglessRunScratch.Count; li++)
+                {
+                    LeglessRunCandidate c = leglessRunScratch[li];
+                    DecideForwardWindowForRecording(
+                        scene, c.Index, c.Rec, default(LegPolylineSet), c.HeadUT, currentUT, loopUnits,
+                        GhostMapPresence.GetGhostVesselPidForRecording(c.Index), drawFrame, surface,
+                        committed, suppressed,
+                        ref frameForwardLegs, ref frameForwardArcs, ref frameForwardSkippedGapHold,
+                        leglessEntry: true);
+                }
+
                 // Pan-stability (FIX 1): hand the decided legs to the onPreCull draw pass. Stamp the
                 // frame + target layer LAST, after the full decide walk, so the onPreCull pass only fires
                 // when this LateUpdate ran to completion (early returns above leave pendingDrawsFrame=-1).
                 // The actual point recompute + Draw3D + the deactivation sweep run in OnMapCameraPreCull
                 // AFTER the map camera commits its pan. frameDeactivated below reports the PRIOR onPreCull
                 // pass's sweep count (the sweep no longer runs in LateUpdate); it is a diagnostic only.
+                FlushMapLineHideSceneEntrySummary();
+                ApplyHeadLegClips();
+                // The head of each primary leg, with the clip the draw will use, published before
+                // stock reads the icon (map icons plan step 5).
+                PublishPolylineHeads(drawFrame);
                 pendingTargetLayer = targetLayer;
                 pendingDrawsFrame = drawFrame;
                 int frameDeactivated = lastSweepDeactivatedCount;
 
                 ParsekLog.VerboseRateLimited(DriverTag, "polyline.frame.summary",
                     string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Polyline frame: scene={0} drawn={1} warp={10:F0}x suppressed={2} hidden={3} staticSkip={4} noLegs={5} noBody={6} headUtGated={7} deactivated={8} cached={9} fwdLegs={11} fwdArcs={12} fwdGapHold={13} fwdCached={14}",
+                        "Polyline frame: scene={0} drawn={1} warp={10:F0}x suppressed={2} hidden={3} staticSkip={4} noLegs={5} noBody={6} headUtGated={7} deactivated={8} cached={9} fwdLegs={11} fwdArcs={12} fwdGapHold={13} fwdCached={14} ghostHidden={15}",
                         scene, frameDrawn, frameSkippedSuppressed, frameSkippedHidden,
                         frameSkippedStatic, frameSkippedNoLegs, frameSkippedNoBody,
                         frameLegsHeadUtGated, frameDeactivated, polylineCache.Count,
                         TimeWarp.CurrentRate,
                         frameForwardLegs, frameForwardArcs, frameForwardSkippedGapHold,
-                        forwardArcCache.Count),
+                        forwardArcCache.Count, frameSkippedGhostHidden),
                     5.0);
 
                 // DOUBLE-DRAW PIN (Bug 3): the 5 s rate-limited summary hides transient drawn>=2 frames
@@ -2085,21 +2679,12 @@ namespace Parsek.Display
                 // active-leg CHANGED" lines carry each leg's span, so this + those pin which two legs overlap.
                 if (frameDrawn >= 1)
                 {
-                    // Key on the cheap drawn-COUNT (the Bug-3 signal is 1<->2); build the rec list lazily so
-                    // the steady state (drawn unchanged) pays no per-frame List/Join/Format allocation.
-                    int drawnCount = frameDrawn;
-                    var legRecs = drewNonOrbitalLegRecordings;
-                    var sceneForLog = scene;
-                    ParsekLog.VerboseOnChange(DriverTag, "polyline.drawset",
-                        drawnCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        () =>
-                        {
-                            var drawnIds = new List<string>(legRecs);
-                            drawnIds.Sort(StringComparer.Ordinal);
-                            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                "Polyline draw-set CHANGED: scene={0} drawn={1} warp={2:F0}x recs=[{3}]",
-                                sceneForLog, drawnCount, TimeWarp.CurrentRate, string.Join(",", drawnIds.ToArray()));
-                        });
+                    // Key on the cheap drawn-COUNT (the Bug-3 signal is 1<->2); the rec list sits in a
+                    // message hole, so the steady state (drawn unchanged) pays no per-frame List/Join.
+                    ParsekLog.VerboseOnChange(DriverTag, "polyline.drawset", $"{frameDrawn}",
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        $"Polyline draw-set CHANGED: scene={scene} drawn={frameDrawn} warp={TimeWarp.CurrentRate:F0}x " +
+                        $"recs=[{JoinDrawnRecordings()}]");
                 }
 
                 // Render-EVENT diff (map-render-event-logging): emit one PolylineLegChange appear/disappear
@@ -2191,12 +2776,19 @@ namespace Parsek.Display
                     // rather than drawn body-fixed, where it would sweep with the planet. FUTURE run
                     // legs and the head-gated current leg draw regardless (anchored when possible,
                     // body-fixed otherwise), connected by the seam bridges.
+                    double clipFrom = p.hasClip ? p.clipFromUT : double.NaN;
+                    double clipTo = p.hasClip ? p.clipToUT : double.NaN;
                     bool legDrawn = p.ownedByTreatment
                         ? Parsek.MapRender.TracedPathTreatment.TryDrawOwnedLeg(
-                            ref leg, p.rec, p.body, pendingTargetLayer, frame, p.recordingId, p.legIndex, p.ghostPid)
+                            ref leg, p.rec, p.body, pendingTargetLayer, frame, p.recordingId, p.legIndex, p.ghostPid,
+                            clipFromUT: clipFrom, clipToUT: clipTo, turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack,
+                            anchorSegments: p.anchorSegments)
                         : TryDrawLeg(
                             ref leg, p.rec, p.body, pendingTargetLayer, frame, p.recordingId, p.legIndex,
-                            requireConicAnchor: p.requireConicAnchor);
+                            requireConicAnchor: p.requireConicAnchor,
+                            clipFromUT: clipFrom, clipToUT: clipTo, turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack,
+                            seamSpinSeconds: p.seamSpinSeconds, anchorSegments: p.anchorSegments);
+                    if (legDrawn && p.hasClip) LogLegClipped(p, leg);
                     // Persist the lazily-inflated line + the lastDrawnFrame stamp back into the cached
                     // array (set.legs is the same array reference the dict holds).
                     set.legs[p.legIndex] = leg;
@@ -2252,7 +2844,7 @@ namespace Parsek.Display
 
                 // SEAM BRIDGE draws (playtest 6/7, review MINOR-2 reorder): run AFTER the legs (each
                 // leg's fresh scratchScaledSpace supplies its bridge endpoints) but BEFORE the arcs,
-                // so a bridge that actually DRAWS can clip its target arc's lead-in/tail at the merge
+                // so a bridge that actually DRAWS can clip its target arc's lead-in/tail at the join
                 // sample - and a failed bridge leaves the arc unclipped (no one-frame hole). Bridges
                 // read only cached offsets, never the arcs' draw output, so the reorder is safe.
                 int bridgeDrawn = 0;
@@ -2262,7 +2854,7 @@ namespace Parsek.Display
                     for (int b = 0; b < pendingBridges.Count; b++)
                     {
                         var bridge = pendingBridges[b];
-                        if (!TryDrawSeamBridge(fwdScene, bridge, frame)) continue;
+                        if (!TryDrawSeamBridge(fwdScene, bridge, frame, out int joinIndex)) continue;
                         bridgeDrawn++;
                         if (bridge.clipArcPendingIndex >= 0
                             && bridge.clipArcPendingIndex < pendingForwardArcs.Count
@@ -2272,8 +2864,7 @@ namespace Parsek.Display
                         {
                             var pd = pendingForwardArcs[bridge.clipArcPendingIndex];
                             int len = clipSet.arcs[bridge.arcIndex].bodyRelOffsets.Length;
-                            if (bridge.atLegStart) pd.drawEndIndex = len - 1 - BridgeMergeSampleCount;
-                            else pd.drawStartIndex = BridgeMergeSampleCount;
+                            TrimArcUnderBridge(bridge.atLegStart, len, joinIndex, ref pd.drawStartIndex, ref pd.drawEndIndex);
                             pendingForwardArcs[bridge.clipArcPendingIndex] = pd;
                         }
                     }
@@ -2285,18 +2876,46 @@ namespace Parsek.Display
                 // separate additive surface - they never touch drewNonOrbitalLegRecordings, so the current
                 // arc + icon (stock OrbitRenderer) render exactly as today.
                 int fwdArcsDrawn = 0;
+                int stayEllipsesDrawn = 0;
+                int currentArcsShown = 0;
+                int currentArcsLeftToStock = 0;
                 for (int i = 0; i < pendingForwardArcs.Count; i++)
                 {
                     var fp = pendingForwardArcs[i];
                     if (string.IsNullOrEmpty(fp.recordingId)) continue;
+                    if (fp.currentArcPid != 0u)
+                    {
+                        // The head's own arc of a map vessel: the placement pass has decided this
+                        // frame by now, so its record says whether the stock line shows.
+                        bool hasPlacement = GhostIconPlacement.TryGetThisFrame(
+                            fp.currentArcPid, frame, out GhostIconPlacement placement);
+                        if (!ShouldForwardDrawCurrentArc(fp.currentArcPid, null,
+                                GhostIconPlacement.IsStockLineShownByPlacement(hasPlacement, placement.Mode)))
+                        {
+                            currentArcsLeftToStock++;
+                            continue;
+                        }
+                        currentArcsShown++;
+                    }
                     if (!forwardArcCache.TryGetValue(fp.recordingId, out var fset) || fset.arcs == null)
                         continue;
                     if (fp.arcIndex < 0 || fp.arcIndex >= fset.arcs.Length) continue;
                     var arc = fset.arcs[fp.arcIndex];
+                    if (fp.currentArcPid != 0u && fp.memberRecordingId != null && fp.drawStartIndex > 0)
+                    {
+                        // Drawn on a held line: the clip line the decide pass leaves to this pass
+                        // for the head's own arc (its painted publish stays at decide time).
+                        LogForwardArcClipped(fp.memberRecordingId, fp.arcCacheKey, fp.arcIndex, arc,
+                            fp.drawStartIndex);
+                    }
+                    // A stay ellipse (3.5) is counted apart: count= stays the run arcs' reading.
                     if (DrawForwardArc(
                             fwdScene, ref arc, pendingTargetLayer, frame,
                             fp.drawStartIndex, fp.drawEndIndex))
-                        fwdArcsDrawn++;
+                    {
+                        if (fset.hasStayKey) stayEllipsesDrawn++;
+                        else fwdArcsDrawn++;
+                    }
                     fset.arcs[fp.arcIndex] = arc; // persist the lastDrawnFrame stamp (same array ref)
 
                     if (arc.vectorLine != null && arc.lastDrawnFrame == frame && MapRenderTrace.IsEnabled)
@@ -2318,11 +2937,13 @@ namespace Parsek.Display
                     }
                 }
                 pendingForwardArcs.Clear();
-                if (fwdArcsDrawn > 0)
+                if (currentArcsShown > 0)
+                    LogCurrentArcsOnHiddenLine(fwdScene, currentArcsShown, currentArcsLeftToStock);
+                if (fwdArcsDrawn > 0 || stayEllipsesDrawn > 0)
                     ParsekLog.VerboseRateLimited(DriverTag, "fwd-arc-draw",
                         string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                            "Forward arcs drawn: scene={0} count={1} legsDrawn={2} warp={3:F0}x",
-                            fwdScene, fwdArcsDrawn, drawn, TimeWarp.CurrentRate),
+                            "Forward arcs drawn: scene={0} count={1} legsDrawn={2} warp={3:F0}x stays={4}",
+                            fwdScene, fwdArcsDrawn, drawn, TimeWarp.CurrentRate, stayEllipsesDrawn),
                         5.0);
 
                 // Deactivation sweep MOVES here so it runs in the same slot as the draws: a leg drawn
@@ -2549,8 +3170,9 @@ namespace Parsek.Display
                 {
                     return false;
                 }
-                OrbitArcSampler.ArcSampleResult res =
-                    OrbitArcSampler.SampleSegmentArc(orbit, seg.startUT, seg.endUT, forwardArcSampleScratch);
+                OrbitArcSampler.ArcSampleResult res = arc.fullRevolution
+                    ? OrbitArcSampler.SampleFullRevolution(orbit, forwardArcSampleScratch)
+                    : OrbitArcSampler.SampleSegmentArc(orbit, seg.startUT, seg.endUT, forwardArcSampleScratch);
                 if (!res.Sampled || res.Count != arc.bodyRelOffsets.Length) return false;
                 Vector3d bodyPos = body.position;
                 for (int i = 0; i < res.Count; i++)
@@ -2559,36 +3181,22 @@ namespace Parsek.Display
             }
 
             /// <summary>
-            /// SEAM BRIDGE draw, one (leg, side) pair (playtest 6, generalized playtest 7): connects
-            /// the leg's drawn endpoint to the adjacent inertial conic with the CONIC'S OWN curvature,
-            /// the seam rotation unwound along it (<see cref="TryBuildSeamBridgeLocalPoints"/>). The
-            /// leg endpoint comes from its scratchScaledSpace (fresh - the leg drew earlier in this
-            /// same onPreCull pass, so the bridge tracks it EVERY frame at any warp); the conic
-            /// samples are the cached forward-arc offsets (lead-in for an end-side bridge, tail
-            /// REVERSED for a start-side bridge) or the on-demand samples for a stock-drawn current
-            /// element, re-projected with the same strobe-free scaled-centre geometry the arc draw
-            /// uses. Returns false (the sweep hides any prior line) when the leg did not draw this
-            /// frame, the caches are gone, the body is unresolvable, or the seam is degenerate.
+            /// Fills <see cref="bridgeArcSliceScratch"/> with the bridge's conic samples (body-local
+            /// metres), index growing away from the seam: an end-side bridge takes the conic's
+            /// LEAD-IN forward, a start-side one its TAIL reversed (slice[0] = the conic end). Hands
+            /// back the conic's body and the seconds between the two samples at the seam (NaN when
+            /// unknown), which give the conic's speed there for the time-gap part of the join length.
+            /// False when the cached arc or the on-demand samples are gone.
             /// </summary>
-            private bool TryDrawSeamBridge(GameScenes scene, PendingBridgeDraw bridge, int frame)
+            private bool TryFillBridgeConicSlice(GameScenes scene, PendingBridgeDraw bridge,
+                out string bodyName, out double nearSampleDtSeconds)
             {
-                if (!polylineCache.TryGetValue(bridge.legRecordingId, out var legSet)
-                    || legSet.legs == null
-                    || bridge.legIndex < 0 || bridge.legIndex >= legSet.legs.Length)
-                    return false;
-                var leg = legSet.legs[bridge.legIndex];
-                int m = leg.PointCount;
-                // The leg must have ACTUALLY drawn this frame: its scratchScaledSpace is then fresh
-                // for this frame's camera, and a bridge without its leg line would float alone.
-                if (m < 1 || leg.scratchScaledSpace == null || leg.lastDrawnFrame != frame)
-                    return false;
-
-                // Conic-side sample slice into the fixed 61-point scratch. End-side bridges unwind the
-                // conic's LEAD-IN forward (slice[0]=conic start gets the full seam rotation, lands on
-                // the leg end). Start-side bridges unwind the conic's TAIL reversed (slice[0]=conic end
-                // gets the full rotation, lands on the leg start; slice[60]=the tail merge sample) -
-                // the output polyline's point order does not matter for rendering.
-                string bodyName;
+                // Conic-side sample slice into the fixed 61-point scratch, index growing away from
+                // the seam: an end-side bridge takes the conic's LEAD-IN forward, a start-side one its
+                // TAIL reversed (slice[0] = the conic end). The seconds between the two samples at the
+                // seam give the conic's speed there for the time-gap part of the join length.
+                bodyName = null;
+                nearSampleDtSeconds = double.NaN;
                 if (bridge.arcIndex >= 0)
                 {
                     if (!forwardArcCache.TryGetValue(bridge.arcRecordingId, out var fset)
@@ -2602,6 +3210,10 @@ namespace Parsek.Display
                     for (int i = 0; i <= BridgeMergeSampleCount; i++)
                         bridgeArcSliceScratch[i] = bridge.atLegStart ? offs[last - i] : offs[i];
                     bodyName = arc.bodyName;
+                    double[] uts = arc.sampleUTs;
+                    if (uts != null && uts.Length == offs.Length)
+                        nearSampleDtSeconds = bridge.atLegStart
+                            ? uts[last] - uts[last - 1] : uts[1] - uts[0];
                 }
                 else
                 {
@@ -2614,7 +3226,50 @@ namespace Parsek.Display
                         bridgeArcSliceScratch[i] = bridge.atLegStart
                             ? samples[BridgeMergeSampleCount - i] : samples[i];
                     bodyName = bridge.sampleSegment.bodyName;
+                    if (sampleBody != null)
+                        nearSampleDtSeconds = ComputeBridgeSampleSpanSeconds(
+                            bridge.sampleSegment.startUT, bridge.sampleSegment.endUT,
+                            ForwardRenderWindow.ComputePeriod(
+                                bridge.sampleSegment.semiMajorAxis, sampleBody.gravParameter))
+                            / BridgeMergeSampleCount;
                 }
+                return true;
+            }
+
+            /// <summary>
+            /// SEAM BRIDGE draw, one (leg, side) pair (playtest 6, generalized playtest 7, smooth curve
+            /// 2026-12-06): joins the leg's DRAWN endpoint to a point on the adjacent conic with a
+            /// tangent-continuous cubic Hermite curve (<see cref="TryBuildSeamBridgeCurve"/>). The leg
+            /// endpoint and its direction come from the leg's scratchScaledSpace (fresh - the leg drew
+            /// earlier in this same onPreCull pass, conic-anchored or body-fixed exactly as it shows),
+            /// so the seam is measured where it is drawn (<see cref="MeasureDrawnSeam"/>): this is
+            /// where the angle, meet and overshoot gates run. The conic samples are the cached
+            /// forward-arc offsets (lead-in for an end-side bridge, tail REVERSED for a start-side
+            /// bridge) or the on-demand samples for a stock-drawn current element, re-projected with
+            /// the same strobe-free scaled-centre geometry the arc draw uses. The join sits a
+            /// gap-scaled length along the conic (<see cref="ComputeBridgeJoinLength"/>,
+            /// <see cref="ResolveBridgeJoinIndex"/>), returned in <paramref name="joinIndex"/> for the
+            /// arc trim. Returns false (the sweep hides any prior line) when the leg did not draw this
+            /// frame, the caches are gone, the body is unresolvable, a gate refuses the drawn seam, or
+            /// the curve is degenerate.
+            /// </summary>
+            private bool TryDrawSeamBridge(GameScenes scene, PendingBridgeDraw bridge, int frame, out int joinIndex)
+            {
+                joinIndex = 0;
+                if (!polylineCache.TryGetValue(bridge.legRecordingId, out var legSet)
+                    || legSet.legs == null
+                    || bridge.legIndex < 0 || bridge.legIndex >= legSet.legs.Length)
+                    return false;
+                var leg = legSet.legs[bridge.legIndex];
+                int m = leg.PointCount;
+                // The leg must have ACTUALLY drawn this frame: its scratchScaledSpace is then fresh
+                // for this frame's camera, and a bridge without its leg line would float alone. Two
+                // drawn points give the leg's end direction.
+                if (m < 2 || leg.scratchScaledSpace == null || leg.lastDrawnFrame != frame)
+                    return false;
+
+                if (!TryFillBridgeConicSlice(scene, bridge, out string bodyName, out double nearSampleDtSeconds))
+                    return false;
 
                 CelestialBody body = ResolveBodyByName(scene, bodyName);
                 if (body == null) return false;
@@ -2624,31 +3279,93 @@ namespace Parsek.Display
                     ? scaledXform.position
                     : (Vector3)ScaledSpace.LocalToScaledSpace(body.position);
 
-                // Leg endpoint in scaled space, body-relative (the leg's points are absolute scaled).
+                // Everything below in scaled space, body-relative: the slice converted in place, the
+                // leg's drawn end and its outward direction read from the points it just drew.
+                double invScale = ScaledSpace.InverseScaleFactor;
+                for (int i = 0; i <= BridgeMergeSampleCount; i++)
+                    bridgeArcSliceScratch[i] *= invScale;
                 int pi = bridge.atLegStart ? 0 : m - 1;
+                int pn = bridge.atLegStart ? 1 : m - 2;
                 Vector3d legEndRel = (Vector3d)(leg.scratchScaledSpace[pi] - center);
-                double seamAngleRad;
-                if (bridge.chord)
-                {
-                    // SMALL-GAP CHORD (launch->escape seam render): a straight line from the leg's drawn
-                    // end to the conic's NEAR endpoint (bridgeArcSliceScratch[0] is the conic sample
-                    // nearest the leg for either side, after the slice fill above). No rotation, no clip.
-                    if (!TryBuildSeamBridgeChordLocalPoints(
-                            legEndRel, bridgeArcSliceScratch[0], ScaledSpace.InverseScaleFactor,
-                            BridgeMergeSampleCount, bridgePointScratch))
-                        return false;
-                    seamAngleRad = SeamBridgeAngleRad(
-                        legEndRel, bridgeArcSliceScratch[0] * ScaledSpace.InverseScaleFactor);
-                }
-                else if (!TryBuildSeamBridgeLocalPoints(
-                        legEndRel, bridgeArcSliceScratch, ScaledSpace.InverseScaleFactor,
-                        BridgeMergeSampleCount, BridgeMaxAngleRadians, bridgePointScratch,
-                        out seamAngleRad))
-                    return false;
+                Vector3d legOutward = (Vector3d)(leg.scratchScaledSpace[pi] - leg.scratchScaledSpace[pn]);
 
                 string lineKey = string.Format(System.Globalization.CultureInfo.InvariantCulture,
                     "{0}|{1}|{2}", bridge.legRecordingId, bridge.legIndex,
                     bridge.atLegStart ? "s" : "e");
+                string sideName = bridge.atLegStart ? "start" : "end";
+
+                // Gates on the seam AS DRAWN (an anchored leg already sits on its conic, so it meets
+                // it; a body-fixed leg is measured at the rotation it is drawn at).
+                Vector3d seamRel = bridgeArcSliceScratch[0];
+                SeamBridgeMeasure measure = MeasureDrawnSeam(
+                    legEndRel, seamRel,
+                    ResolveSliceOnwardTangent(bridgeArcSliceScratch, BridgeMergeSampleCount, 0));
+                double angleDeg = measure.AngleRad * (180.0 / System.Math.PI);
+                if (measure.Kind == SeamBridgeKind.SkipAngleTooLarge)
+                {
+                    ParsekLog.VerboseRateLimited(DriverTag, "bridge-angle." + lineKey,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "Seam bridge skipped (angle too large): rec={0} leg={1} side={2} " +
+                            "angleDeg={3:F1} max={4:F1} measured=drawn anchored={5} seamTurnDeg={6:F2}",
+                            bridge.legRecordingId, bridge.legIndex, sideName, angleDeg,
+                            BridgeMaxAngleRadians * (180.0 / System.Math.PI), leg.wasAnchored,
+                            leg.drawnSeamTurnDeg),
+                        5.0);
+                    return false;
+                }
+                if (measure.Kind == SeamBridgeKind.SkipMeetsConic)
+                {
+                    ParsekLog.VerboseRateLimited(DriverTag, "bridge-nearmeet." + lineKey,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "Seam bridge skipped (leg already meets conic): rec={0} leg={1} side={2} " +
+                            "angleDeg={3:F3} gapRatio={4:F5} floor={5:F5} measured=drawn anchored={6} " +
+                            "seamTurnDeg={7:F2}",
+                            bridge.legRecordingId, bridge.legIndex, sideName, angleDeg,
+                            measure.GapRatio, BridgeMeetFloorRadians, leg.wasAnchored, leg.drawnSeamTurnDeg),
+                        5.0);
+                    return false;
+                }
+                if (!measure.GapAhead)
+                {
+                    ParsekLog.VerboseRateLimited(DriverTag, "bridge-overshoot." + lineKey,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "Seam bridge skipped (overshoot): rec={0} leg={1} side={2} angleDeg={3:F2} " +
+                            "measured=drawn anchored={4} seamTurnDeg={5:F2} - previous end passed the next " +
+                            "start, no real gap",
+                            bridge.legRecordingId, bridge.legIndex, sideName, angleDeg, leg.wasAnchored,
+                            leg.drawnSeamTurnDeg),
+                        5.0);
+                    return false;
+                }
+
+                // Dynamic length: blend over a gap-scaled stretch of the conic, then the curve.
+                double gapLength = (seamRel - legEndRel).magnitude;
+                double localRadius = seamRel.magnitude;
+                double conicSpeed = nearSampleDtSeconds > 0.0 && !double.IsInfinity(nearSampleDtSeconds)
+                    ? (bridgeArcSliceScratch[1] - bridgeArcSliceScratch[0]).magnitude / nearSampleDtSeconds
+                    : double.NaN;
+                double joinLength = ComputeBridgeJoinLength(
+                    gapLength, localRadius, bridge.seamTimeGapSeconds, conicSpeed);
+                int join = ResolveBridgeJoinIndex(bridgeArcSliceScratch, BridgeMergeSampleCount, joinLength);
+                Vector3d conicOnward = ResolveSliceOnwardTangent(
+                    bridgeArcSliceScratch, BridgeMergeSampleCount, join);
+                double tangentScale = 0.0;
+                if (join < 1
+                    || !TryBuildSeamBridgeCurve(
+                        legEndRel, legOutward, bridgeArcSliceScratch[join], conicOnward,
+                        body.Radius * invScale, BridgeMergeSampleCount, bridgePointScratch,
+                        out tangentScale))
+                {
+                    ParsekLog.VerboseRateLimited(DriverTag, "bridge-curve." + lineKey,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "Seam bridge skipped (no smooth curve - degenerate or a tangent points back " +
+                            "across the gap): rec={0} leg={1} side={2} angleDeg={3:F2} join={4}",
+                            bridge.legRecordingId, bridge.legIndex, sideName, angleDeg, join),
+                        5.0);
+                    return false;
+                }
+                joinIndex = join;
+
                 if (!bridgeLineByRecording.TryGetValue(lineKey, out var entry))
                 {
                     entry = new BridgeLineEntry
@@ -2688,22 +3405,21 @@ namespace Parsek.Display
                 entry.atLegStart = bridge.atLegStart;
                 entry.bodyName = bodyName;
 
-                // Lazy: the chord-deviation + slice-span diagnostics (playtest-11 straightness report)
-                // compute only when the rate limit actually emits. Both scratches are consumed
-                // synchronously within this call, so the capture is safe.
+                // Lazy: the curve diagnostics compute only when the rate limit actually emits. The
+                // scratches are consumed synchronously within this call, so the capture is safe.
+                double kmPerUnit = ScaledSpace.ScaleFactor / 1000.0;
                 ParsekLog.VerboseRateLimited(DriverTag, "bridge-draw." + lineKey,
                     () => string.Format(System.Globalization.CultureInfo.InvariantCulture,
                         "Seam bridge drawn: rec={0} leg={1} side={2} src={3} angleDeg={4:F2} body={5} " +
-                        "merge={6} chordDevKm={7:F1} sliceSpanDeg={8:F2}",
-                        bridge.legRecordingId, bridge.legIndex, bridge.atLegStart ? "start" : "end",
-                        bridge.chord ? "chord" : (bridge.arcIndex >= 0 ? "cached-arc" : "sampled-conic"),
-                        seamAngleRad * (180.0 / System.Math.PI), bodyName ?? "?",
-                        BridgeMergeSampleCount,
-                        MaxChordDeviation(bridgePointScratch, BridgeMergeSampleCount + 1)
-                            * ScaledSpace.ScaleFactor / 1000.0,
-                        SeamBridgeAngleRad(
-                            bridgeArcSliceScratch[0], bridgeArcSliceScratch[BridgeMergeSampleCount])
-                            * (180.0 / System.Math.PI)),
+                        "shape=hermite join={6} gapKm={7:F1} joinLenKm={8:F1} seamDt={9:F1}s " +
+                        "tangentKm={10:F1} curveDevKm={11:F1} anchored={12} seamTurnDeg={13:F2}",
+                        bridge.legRecordingId, bridge.legIndex, sideName,
+                        bridge.arcIndex >= 0 ? "cached-arc" : "sampled-conic",
+                        angleDeg, bodyName ?? "?", join,
+                        gapLength * kmPerUnit, joinLength * kmPerUnit, bridge.seamTimeGapSeconds,
+                        tangentScale * kmPerUnit,
+                        MaxChordDeviation(bridgePointScratch, BridgeMergeSampleCount + 1) * kmPerUnit,
+                        leg.wasAnchored, leg.drawnSeamTurnDeg),
                     2.0);
                 return true;
             }
@@ -2794,6 +3510,120 @@ namespace Parsek.Display
             }
 
             /// <summary>
+            /// The flight scene's own suppression set (todo MAP-FORWARD-LINE-OF-LIVE-VESSEL finding 3):
+            /// exactly what the flight engine skips by list membership
+            /// (<see cref="GhostMapPresence.ComputeFlightMapSuppressedRecordingIds(IReadOnlyList{Recording})"/>),
+            /// never the Tracking Station's started-child parent hide. Refreshed on the Tracking
+            /// Station's cadence and on every committed-list change.
+            /// </summary>
+            private HashSet<string> RefreshFlightSuppressedIds()
+            {
+                int stateVersion = RecordingStore.StateVersion;
+                float now = Time.realtimeSinceStartup;
+                if (!ShouldRefreshFlightPolylineSuppressedIds(
+                        flightSuppressedStateVersion, stateVersion, now, flightSuppressedNextRefreshTime))
+                    return flightSuppressedIds;
+                flightSuppressedIds = ComputeFlightPolylineSuppressedIds(RecordingStore.CommittedRecordings);
+                flightSuppressedStateVersion = stateVersion;
+                flightSuppressedNextRefreshTime = now + FlightSuppressedRefreshIntervalSec;
+                ParsekLog.VerboseOnChange(DriverTag, "polyline.flight-suppressed",
+                    flightSuppressedIds.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    "Polyline flight suppression set refreshed: count=" + flightSuppressedIds.Count
+                    + " stateVersion=" + stateVersion);
+                return flightSuppressedIds;
+            }
+
+            /// <summary>
+            /// Starts this frame's lazy ghost-visibility answers (todo MAP-FORWARD-LINE-OF-LIVE-VESSEL):
+            /// one slot per committed index, resolved on first read by
+            /// <see cref="ResolveMapLineHide"/>.
+            /// </summary>
+            private void BeginMapLineHideFrame(
+                IReadOnlyList<Recording> committed, GhostPlaybackLogic.LoopUnitSet loopUnits, double currentUT)
+            {
+                int count = committed != null ? committed.Count : 0;
+                if (mapLineHideByIndex.Length < count)
+                {
+                    mapLineHideByIndex = new MapLineGhostHideReason[count];
+                    mapLineHideResolved = new bool[count];
+                }
+                else
+                {
+                    Array.Clear(mapLineHideResolved, 0, mapLineHideResolved.Length);
+                }
+                mapLineHideCommitted = committed;
+                mapLineHideLoopUnits = loopUnits;
+                mapLineHideUT = currentUT;
+            }
+
+            /// <summary>
+            /// Prints the scene-entry summary of the answers the first walk frame of this scene read,
+            /// once per scene (after the walk and the forward pass, which resolve the answers).
+            /// </summary>
+            private void FlushMapLineHideSceneEntrySummary()
+            {
+                if (!mapLineHideSceneEntryPending) return;
+                mapLineHideSceneEntryPending = false;
+                ParsekLog.Verbose(DriverTag, FormatMapLineSceneEntrySummary(
+                    HighLogic.LoadedScene.ToString(), mapLineHideUT, mapLineHideEntryShown,
+                    mapLineHideEntryHistorical, mapLineHideEntryExternal, mapLineHideEntryPredictedTail,
+                    mapLineHideEntryHiddenIds));
+                mapLineHideEntryShown = mapLineHideEntryHistorical = mapLineHideEntryExternal =
+                    mapLineHideEntryPredictedTail = 0;
+                mapLineHideEntryHiddenIds.Clear();
+            }
+
+            /// <summary>
+            /// This frame's answer of the shared ghost-visibility decision for committed index
+            /// <paramref name="index"/>, resolved once per frame. A change of answer is logged once
+            /// per recording.
+            /// </summary>
+            private MapLineGhostHideReason ResolveMapLineHide(int index, Recording rec)
+            {
+                if (rec == null || index < 0 || index >= mapLineHideResolved.Length
+                    || mapLineHideCommitted == null || index >= mapLineHideCommitted.Count)
+                    return MapLineGhostHideReason.None;
+                if (mapLineHideResolved[index])
+                    return mapLineHideByIndex[index];
+                MapLineGhostHideReason reason =
+                    GhostMapPresence.ResolveMapLineGhostHideReasonNow(
+                        rec, index, mapLineHideCommitted, mapLineHideLoopUnits, mapLineHideUT);
+                mapLineHideByIndex[index] = reason;
+                mapLineHideResolved[index] = true;
+                LogMapLineHideChange(rec, reason);
+                return reason;
+            }
+
+            private void LogMapLineHideChange(Recording rec, MapLineGhostHideReason reason)
+            {
+                string id = rec.RecordingId;
+                if (string.IsNullOrEmpty(id)) return;
+                MapLineGhostHideReason last;
+                bool known = mapLineHideLogged.TryGetValue(id, out last);
+                if (mapLineHideSceneEntryPending && !known)
+                {
+                    mapLineHideLogged[id] = reason;
+                    switch (reason)
+                    {
+                        case MapLineGhostHideReason.None: mapLineHideEntryShown++; break;
+                        case MapLineGhostHideReason.HistoricalNotReplayed: mapLineHideEntryHistorical++; break;
+                        case MapLineGhostHideReason.ExternalVesselSuppressed: mapLineHideEntryExternal++; break;
+                        default: mapLineHideEntryPredictedTail++; break;
+                    }
+                    if (reason != MapLineGhostHideReason.None)
+                        mapLineHideEntryHiddenIds.Add(id);
+                    return;
+                }
+                if (known ? last == reason : reason == MapLineGhostHideReason.None)
+                    return;
+                mapLineHideLogged[id] = reason;
+                ParsekLog.Verbose(DriverTag, string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Polyline ghost line {0}: rec={1} vessel='{2}' reason={3} scene={4} ut={5:F1}",
+                    reason == MapLineGhostHideReason.None ? "shown" : "hidden",
+                    id, rec.VesselName, reason, HighLogic.LoadedScene, mapLineHideUT));
+            }
+
+            /// <summary>
             /// Resolves a CelestialBody by name via a per-scene cached
             /// name->body map (MINOR-2), avoiding the linear
             /// <c>FlightGlobals.Bodies</c> scan per leg per frame. The map is
@@ -2805,6 +3635,26 @@ namespace Parsek.Display
                 if (string.IsNullOrEmpty(name)) return null;
                 EnsureBodyMap(scene);
                 return bodyByName.TryGetValue(name, out var body) ? body : null;
+            }
+
+            /// <summary>The active leg's span, body and drawn end longitudes for the head log lines.
+            /// Places two surface points, so call it only for a line that prints.</summary>
+            private string DescribeActiveLeg(GameScenes scene, LegPolyline[] legs, int activeLeg)
+            {
+                if (activeLeg < 0) return "activeLeg=none";
+                var al = legs[activeLeg];
+                int mAl = al.PointCount;
+                CelestialBody alBody = ResolveBodyByName(scene, al.bodyName);
+                if (alBody != null && mAl >= 1)
+                    return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "DRAWN-leg{0}=[{1:F1},{2:F1}] span={3:F0}s body={4} pts={5} lon0={6:F1} lonN={7:F1} alt0={8:F0} altN={9:F0}",
+                        activeLeg, al.startUT, al.endUT, al.endUT - al.startUT, al.bodyName ?? "(null)", mAl,
+                        LegPointBodyRelLonDeg(alBody, al.lats[0], al.lons[0], al.alts[0]),
+                        LegPointBodyRelLonDeg(alBody, al.lats[mAl - 1], al.lons[mAl - 1], al.alts[mAl - 1]),
+                        al.alts[0], al.alts[mAl - 1]);
+                return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "DRAWN-leg{0}=[{1:F1},{2:F1}] span={3:F0}s body={4} pts={5} (no body/pts)",
+                    activeLeg, al.startUT, al.endUT, al.endUT - al.startUT, al.bodyName ?? "(null)", mAl);
             }
 
             /// <summary>
@@ -2893,7 +3743,7 @@ namespace Parsek.Display
                 uint ghostPid, int drawFrame, BodySurfaceProvider surface,
                 IReadOnlyList<Recording> committed, HashSet<string> suppressedIds,
                 ref int frameForwardLegs, ref int frameForwardArcs, ref int frameForwardSkippedGapHold,
-                bool boundaryOverlapSecondary = false)
+                bool boundaryOverlapSecondary = false, bool leglessEntry = false)
             {
                 if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) return;
 
@@ -2915,7 +3765,7 @@ namespace Parsek.Display
 
                 // GAP-HOLD gate: a ghost-bearing recording the Director is NOT tracking this frame is held
                 // / hidden in an interior gap (re-aim trim / FlexibleSoi). Draw no forward range. A pid-0
-                // recording (no proto ghost - atmospheric-only ascent) has no Director hide concept; its
+                // recording (no proto ghost - debris, or an ending the terminal gate refuses) has no Director hide concept; its
                 // visibility is already governed by the renderHidden / static-skip gates above, so it falls
                 // through. Reusing the same freshness predicate the icon-drive / line patches read keeps the
                 // forward pass consistent with the current-element decision.
@@ -2947,12 +3797,41 @@ namespace Parsek.Display
                 // recordings collect as a single member, byte-identical to the pre-chain behaviour.
                 CollectChainRunMembers(committed, rec, recordingIndex, chainRunMemberScratch, loopUnits);
 
+                // MAP-FORWARD-LINE-OF-LIVE-VESSEL: the run is the line ahead of the ghost the member
+                // holding the head plays now. When that member's ghost is one the player cannot see
+                // (historical, or its vessel live), no run draws, even when the walk reached a later
+                // member of the chain first that is itself visible. The boundary-overlap secondary is
+                // a loop's second head, never hidden.
+                if (!boundaryOverlapSecondary)
+                {
+                    if (isMapLineShown == null)
+                        isMapLineShown = (idx, r) => ResolveMapLineHide(idx, r) == MapLineGhostHideReason.None;
+                    int headMember = FindRunMemberHoldingHead(chainRunMemberScratch, headUT, isMapLineShown);
+                    if (headMember >= 0)
+                    {
+                        var held = chainRunMemberScratch[headMember];
+                        MapLineGhostHideReason headHide = ResolveMapLineHide(held.index, held.rec);
+                        if (headHide != MapLineGhostHideReason.None)
+                        {
+                            ParsekLog.VerboseRateLimited(DriverTag, "fwd-ghosthidden." + rec.RecordingId,
+                                string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                                    "Forward pass skipped (ghost at head not visible): rec={0} headMember={1} " +
+                                    "reason={2} headUT={3:F1} members={4}",
+                                    rec.RecordingId, held.rec.RecordingId, headHide, headUT,
+                                    chainRunMemberScratch.Count),
+                                5.0);
+                            return;
+                        }
+                    }
+                }
+
                 // Resolve per-member EFFECTIVE segments (CRITICAL sourcing: re-aim-resolved, == recorded
                 // by reference for faithful members) + the per-member synodic window index for the arc
                 // cache keys, and CONCATENATE into the chain-wide window source. Per-member coalesce
                 // first (plan: gaps-between-same-body-segments must not split the forward chain).
                 chainRunMemberSegsScratch.Clear();
                 chainRunMemberReaimScratch.Clear();
+                chainRunMemberTurnBackScratch.Clear();
                 chainRunMemberEffectiveScratch.Clear();
                 chainRunConcatScratch.Clear();
                 // The chain's recorded data end (max member EndUT): lets the window keep the run
@@ -2960,9 +3839,14 @@ namespace Parsek.Display
                 // without letting STATIC recordings (headUT = live now, far past the data) paint
                 // their full paths.
                 double chainDataEndUT = double.NegativeInfinity;
+                // The chain's recorded data START (min member StartUT): a head before it means the
+                // recording / chain has not begun (no ghost yet), so the window refuses the run.
+                double chainDataStartUT = double.PositiveInfinity;
                 for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                 {
                     var member = chainRunMemberScratch[mi];
+                    if (member.rec.StartUT < chainDataStartUT)
+                        chainDataStartUT = member.rec.StartUT;
                     List<OrbitSegment> memberEffective = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
                         member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,
                         loopUnits, out long memberReaimWindow);
@@ -2970,6 +3854,8 @@ namespace Parsek.Display
                         TrajectoryMath.CoalesceSameOrbitFragments(memberEffective);
                     chainRunMemberSegsScratch.Add(memberCoalesced);
                     chainRunMemberReaimScratch.Add(memberReaimWindow);
+                    chainRunMemberTurnBackScratch.Add(
+                        ResolveLegLoopTurnBack(member.index, currentUT, headUT, committed, loopUnits));
                     chainRunMemberEffectiveScratch.Add(memberEffective);
                     if (memberCoalesced != null)
                         chainRunConcatScratch.AddRange(memberCoalesced);
@@ -2985,7 +3871,7 @@ namespace Parsek.Display
                     // 2026-06-21 C4 stray heliocentric line beside the descent. Byte-identical for non-descent
                     // members / non-re-aim chains (ClampChainDataEndForDescentTransfer returns the value unchanged).
                     double memberEndUTClamped = ClampChainDataEndForDescentTransfer(
-                        member.rec.EndUT, member.index, loopUnits);
+                        member.rec.EndUT, member.index, loopUnits, currentUT);
                     if (memberEndUTClamped > chainDataEndUT)
                         chainDataEndUT = memberEndUTClamped;
                 }
@@ -3002,17 +3888,60 @@ namespace Parsek.Display
 
                 ForwardRenderWindow.ForwardWindow window =
                     ForwardRenderWindow.ComputeForwardWindow(
-                        windowSegs, headUT, ResolveBodyMu, chainDataEndUT);
-                if (!window.HasForwardRange)
-                    return; // icon ON a full-loop closed orbit / no element -> line clears (no run)
+                        windowSegs, headUT, ResolveBodyMu, chainDataEndUT,
+                        double.IsInfinity(chainDataStartUT) ? double.NaN : chainDataStartUT);
+                // Head before the recording (chain) starts: no ghost exists yet, so none of its
+                // path draws (todo MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY). An early return in both
+                // paths, before the group lookup (design-map-lines-by-section.md 3.1).
+                if (window.Reason == ForwardRenderWindow.ForwardStopReason.BeforeDataStart)
+                {
+                    ParsekLog.VerboseRateLimited(DriverTag, "fwd-notstarted." + rec.RecordingId,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "Forward pass skipped (recording not started): rec={0} pid={1} headUT={2:F1} " +
+                            "dataStart={3:F1} members={4}",
+                            rec.RecordingId, ghostPid, headUT, chainDataStartUT,
+                            chainRunMemberScratch.Count),
+                        5.0);
+                    return;
+                }
 
-                // The render RUN spans [RunStartUT, StopUT]: RunStartUT reaches BACKWARD to the previous
-                // boundary (or -inf = trajectory start), so PAST legs/arcs persist on screen as the icon
-                // advances, and the whole line resets only at a boundary (ellipse entry / SOI change). The
-                // single element the icon currently sits on is still excluded below (drawn by stock / the
-                // head-gated pass), keeping the additive pass from double-drawing it.
-                double winStart = window.RunStartUT;
-                double winStop = window.StopUT;
+                // MAP LINES BY SECTION, step 4 (design-map-lines-by-section.md 3.1, 3.6): the head's
+                // group decides the window. With one the run goes on past an icon on a full-loop
+                // closed orbit or a run with no element at the head, and is drawn from the head to
+                // the group's drawing stop; with none (a fallback, 2.8) it is today's window
+                // exactly: ResolveDrawFromUT (the run is DRAWN from the icon forward, owner ruling
+                // 2026-12-01) to ResolveDrawStopUT (it stops at the next orbit, option B). The group
+                // reaches the draw only through DecideForwardRunWindow and the window it returns
+                // (source-gated by MapGroupDrawGateTests).
+                MapGroupAnswer mapGroup = ResolveMapGroupForDraw(
+                    rec, headUT, drawFrame, loopUnits, committed, boundaryOverlapSecondary);
+                // A recording with no traced legs (7.4 row 7) enters after the walk only to give its
+                // line the run's answer: with no group it keeps today's line, so the pass stores and
+                // draws nothing for it.
+                if (leglessEntry && mapGroup.Group == null)
+                {
+                    LogLeglessFallback(rec.RecordingId, mapGroup);
+                    return;
+                }
+                // The stay test and the stay ellipse read the head member's map vessel once (3.3,
+                // 3.5). The boundary-overlap secondary is a second head of the same recording and
+                // draws no stay ellipse.
+                bool stockLineFull = StockLineFullAtHead(mapGroup.Group, headUT, drawFrame,
+                    leglessEntry ? int.MaxValue : recordingIndex, out StayStockRead stayRead);
+                StayEllipsePlan stayPlan = boundaryOverlapSecondary
+                    ? default(StayEllipsePlan)
+                    : DecideStayEllipse(mapGroup.Group, windowSegs, headUT, stayRead, stayBodyFacts,
+                        stayInitialRotation);
+                if (stayPlan.Reason == StayEllipseMeasuredOnly || stayPlan.Reason == StayEllipseNoElements)
+                    LogStayEllipseRefused(stayRead.MemberId ?? rec.RecordingId, mapGroup.Group, stayPlan);
+                ForwardRunWindow runWindow = DecideForwardRunWindow(
+                    window, mapGroup.Group, windowSegs, headUT, chainDataEndUT, surface,
+                    stockLineFull || stayPlan.Draw);
+                if (!runWindow.Draw)
+                    return; // no group and the icon is ON a full-loop closed orbit / on no element: no run
+
+                double winStart = runWindow.From;
+                double winStop = runWindow.Stop;
 
                 // C4 (re-aim descent "two lines next to each other during the loiter"): when the loiter head
                 // sits in a gap, ComputeForwardWindow takes the OPEN-element branch and returns StopUT=Infinity
@@ -3027,12 +3956,21 @@ namespace Parsek.Display
                 // returns winStop unchanged), so an open-element non-descent run keeps StopUT=Infinity.
                 for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                     winStop = ClampChainDataEndForDescentTransfer(
-                        winStop, chainRunMemberScratch[mi].index, loopUnits);
+                        winStop, chainRunMemberScratch[mi].index, loopUnits, currentUT);
 
-                // Body-fixed run legs hidden this decide pass (playtest-7 rule): only PAST body-fixed
-                // legs hide (they would rotate-sweep into the inertial line behind the icon); FUTURE
-                // body-fixed legs (the Duna landing descent) draw, connected by the seam bridges.
-                int runLegsBodyFixedHidden = 0;
+                // The run's answer for its head-gated legs (design 3.2): every member's head leg is
+                // clipped after the walk from this one value, never from a second resolve. The
+                // boundary-overlap secondary is a second head of the same recording and keeps
+                // today's whole head leg, so it stores nothing.
+                if (!boundaryOverlapSecondary)
+                    for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
+                        runLegClips[chainRunMemberScratch[mi].rec.RecordingId] =
+                            new RunLegClipEntry
+                            {
+                                Window = runWindow, HeadUT = headUT, Frame = drawFrame,
+                                StockLinePid = stayRead.StockLinePid, StaySma = stayRead.StaySma,
+                                StayEcc = stayRead.StayEcc,
+                            };
 
                 // SEAM BRIDGE candidates (playtest 7, generalized): every drawn body-fixed-or-future
                 // leg of this chain is bridge-eligible on BOTH sides; DecideSeamBridges below finds the
@@ -3040,43 +3978,36 @@ namespace Parsek.Display
                 // head-gated pass) is a candidate when it is body-fixed (an anchorable head leg is
                 // rotated onto the conic seam by the draw-time anchor, so it already connects).
                 //
-                // DESCENT TRIGGER: this head-leg block reads rec/set DIRECTLY (not chainRunMemberScratch),
-                // so a descent member reaching the forward pass as `rec` (it does during its Descent window:
-                // primaryRenders is true there) would add its body-fixed descent leg as a bridge candidate
-                // here and DecideSeamBridges would bridge INTO/OUT OF it. A descent member must be fully out
-                // of the run, so skip the head-leg block entirely for it - its descent line comes only from
-                // its own trigger-gated primary pass.
+                // DESCENT TRIGGER: a descent member reaching the forward pass as `rec` (it does during
+                // its Descent window: primaryRenders is true there) is not in chainRunMemberScratch and
+                // would otherwise add its body-fixed descent leg as a bridge candidate, and
+                // DecideSeamBridges would bridge INTO/OUT OF it. A descent member must be fully out of
+                // the run, so AddHeadLegBridgeCandidate adds nothing for it - its descent line comes
+                // only from its own trigger-gated primary pass.
                 bridgeLegScratch.Clear();
-                bool recIsDescentMember = IsDescentTriggerMember(recordingIndex, loopUnits);
-                bool recReaimLegFilter = TryResolveReaimedLegFilter(
-                    recordingIndex, rec, currentUT, loopUnits,
-                    out List<OrbitSegment> recReaimLegEffective, out string recReaimLegBody);
-                if (set.legs != null && !recIsDescentMember)
+                // The head leg's member: the run's own recording when one of its legs holds the
+                // head, else the chain member that does (todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE: a
+                // non-loop chain's run is driven by the first member the walk reaches, while the
+                // ghost may already ride a later piece's burn).
+                AddHeadLegBridgeCandidate(
+                    recordingIndex, rec, set, currentUT, headUT, loopUnits, runWindow,
+                    boundaryOverlapSecondary, surface, suppressedIds);
+
+                // FORWARD SEAM TURN (todo MAP-FORWARD-ONESIDED-LEG-ROTATED): a body-fixed stretch
+                // ahead of the head that starts where an orbit ends is drawn in the planet's
+                // rotation at that seam, so it meets the end of the inertial conic before it
+                // instead of sitting omega * (seam - head) around the body from it. The carry walks
+                // the run's legs in time order (the head leg included, so a stretch the head is
+                // already on turns by 0); a skipped member breaks the stretch.
+                chainRunSeamSegsScratch.Clear();
+                for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                 {
-                    for (int li = 0; li < set.legs.Length; li++)
-                    {
-                        var hl = set.legs[li];
-                        if (!ShouldDrawLegAtHeadUT(hl.startUT, hl.endUT, headUT)) continue;
-                        if (recReaimLegFilter
-                            && IsLegSupersededByReaimedConic(
-                                recReaimLegEffective, rec.OrbitSegments, recReaimLegBody,
-                                hl.bodyName, hl.startUT, hl.endUT))
-                            break;
-                        if (IsRunLegAnchorCandidate(rec.OrbitSegments, hl.bodyName, hl.startUT, hl.endUT))
-                            break;
-                        if (!WillLegDraw(hl.PointCount, true)) break;
-                        bridgeLegScratch.Add(new BridgeLegCandidate
-                        {
-                            recordingId = rec.RecordingId,
-                            rec = rec,
-                            legIndex = li,
-                            startUT = hl.startUT,
-                            endUT = hl.endUT,
-                            bodyName = hl.bodyName,
-                        });
-                        break;
-                    }
+                    List<OrbitSegment> memberPlayback =
+                        CoastBridgePlayback.PlaybackOrbitSegments(chainRunMemberScratch[mi].rec);
+                    if (memberPlayback != null)
+                        chainRunSeamSegsScratch.AddRange(memberPlayback);
                 }
+                ForwardSeamCarry seamCarry = default(ForwardSeamCarry);
 
                 for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                 {
@@ -3091,7 +4022,10 @@ namespace Parsek.Display
                     // descent line is drawn solely by its own trigger-gated primary pass at the re-anchored
                     // rotation-aligned head. A non-descent member is byte-identical (guard false).
                     if (IsDescentTriggerMember(member.index, loopUnits))
+                    {
+                        seamCarry = default(ForwardSeamCarry);
                         continue;
+                    }
 
                     // ---- (B') RUN LEGS: any non-orbital leg of this member overlapping the run window,
                     // EXCLUDING the current head leg (drawn by the head-gated pass of the visible member).
@@ -3111,7 +4045,10 @@ namespace Parsek.Display
                         // its leg cache on demand (content-hash gated, so steady-state cost is a dict hit).
                         if (ClassifyPolylineStaticSkip(member.rec, suppressedIds)
                             != PolylineStaticSkipReason.None)
+                        {
+                            seamCarry = default(ForwardSeamCarry);
                             continue; // legs AND arcs of an excluded member stay out of the run
+                        }
                         RefreshForRecording(member.rec, surface, liveGapSampler);
                         haveLegs = polylineCache.TryGetValue(member.rec.RecordingId, out memberSet)
                             && memberSet.legs != null;
@@ -3124,17 +4061,33 @@ namespace Parsek.Display
                         // re-aimed one exactly when it is not the recorded list by reference.
                         List<OrbitSegment> memberReaimEffective = null;
                         string memberReaimBody = null;
+                        List<OrbitSegment> memberLandingTurnSegs = null;
+                        string memberLandingTurnBody = null;
                         if (loopUnits != null
                             && loopUnits.TryGetUnitForMember(member.index, out GhostPlaybackLogic.LoopUnit memberUnit)
                             && memberUnit.IsReaim && memberUnit.ReaimPlan.HasValue)
                         {
                             memberReaimEffective = chainRunMemberEffectiveScratch[mi];
                             memberReaimBody = memberUnit.ReaimPlan.Value.CommonAncestor;
+                            // A landing-turned window's target-body legs anchor on its turned conics
+                            // (todo MAP-REAIM-LANDING-LEG-UNTURNED).
+                            memberLandingTurnSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
+                                member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,
+                                loopUnits, out memberLandingTurnBody);
                         }
                         for (int li = 0; li < memberSet.legs.Length; li++)
                         {
                             var leg = memberSet.legs[li];
+                            double legSeamUT = ResolveForwardLegSeamUT(
+                                member.rec.OrbitSegments, chainRunSeamSegsScratch, leg.bodyName,
+                                leg.startUT, leg.endUT, ref seamCarry);
                             if (!ShouldDrawForwardLeg(leg.startUT, leg.endUT, winStart, winStop, headUT))
+                                continue;
+                            // The part of the leg the head's group draws (design 3.2): none for a
+                            // same-orbit coast inside a stay drawn as an ellipse, up to the stop for
+                            // a leg that straddles it, the whole leg with no group.
+                            MapLegClip fwdClip = DecideRunLegClip(runWindow, false, leg.startUT, leg.endUT, headUT);
+                            if (!fwdClip.Draw)
                                 continue;
                             if (IsLegSupersededByReaimedConic(
                                     memberReaimEffective, member.rec.OrbitSegments, memberReaimBody,
@@ -3144,39 +4097,24 @@ namespace Parsek.Display
                                     "forward", member.rec.RecordingId, li, leg.startUT, leg.endUT, leg.bodyName);
                                 continue;
                             }
-                            // Past/future split (playtest-7 revision of the playtest-5 hide): a PAST
-                            // body-fixed leg hides when inertial run geometry FOLLOWS it (it would
-                            // rotate-sweep into that line behind the icon - the launch ascent case);
-                            // a TERMINAL past body-fixed leg (the Duna landing trail, nothing after it
-                            // in the run - playtest 11) stays visible, glued to its landing site and
-                            // bridged to the orbit behind it. FUTURE legs always draw - anchored when
-                            // possible, body-fixed otherwise - connected by the seam bridges.
-                            bool anchorCandidate = IsRunLegAnchorCandidate(
-                                member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);
-                            bool isPast = leg.endUT <= headUT;
-                            bool keptTerminalPast = false;
-                            if (ShouldHideBodyFixedRunLeg(anchorCandidate, leg.endUT, headUT))
-                            {
-                                bool inertialFollows = false;
-                                for (int fmi = 0; fmi < chainRunMemberSegsScratch.Count; fmi++)
-                                {
-                                    if (AnyAboveSurfaceConicStartsAtOrAfter(
-                                            chainRunMemberSegsScratch[fmi], leg.endUT, winStop, surface))
-                                    {
-                                        inertialFollows = true;
-                                        break;
-                                    }
-                                }
-                                if (inertialFollows)
-                                {
-                                    runLegsBodyFixedHidden++;
-                                    continue;
-                                }
-                                keptTerminalPast = true;
-                            }
+                            // Every leg past the gate lies ahead of the icon (the draw window starts
+                            // at the head): it draws anchored when possible, body-fixed otherwise,
+                            // connected by the seam bridges; a body-fixed stretch after an orbit is
+                            // turned to its seam (legSeamUT above), so its start meets the conic.
                             CelestialBody legBody = ResolveBodyByName(scene, leg.bodyName);
                             if (legBody == null) continue;
                             if (!WillLegDraw(leg.PointCount, true)) continue;
+                            double legSeamSpin = ForwardLegSeamSpinSeconds(legSeamUT, headUT);
+                            if (legSeamSpin != 0.0)
+                                // Per frame per turned leg: the interpolated key and message are
+                                // built only when the line emits.
+                                ParsekLog.VerboseRateLimited(DriverTag, $"fwd-seam-turn.{member.rec.RecordingId}",
+                                    System.Globalization.CultureInfo.InvariantCulture,
+                                    $"Forward leg turned to its seam: rec={member.rec.RecordingId} leg={li} " +
+                                    $"[{leg.startUT:F1},{leg.endUT:F1}] body={leg.bodyName} " +
+                                    $"seamUT={legSeamUT:F1} headUT={headUT:F1} spinS={legSeamSpin:F1} " +
+                                    $"turnDeg={SeamTurnDegrees(legSeamSpin, legBody.rotationPeriod):F2}",
+                                    5.0);
                             pendingDraws.Add(new PendingLegDraw
                             {
                                 recordingId = member.rec.RecordingId,
@@ -3186,9 +4124,18 @@ namespace Parsek.Display
                                 ownedByTreatment = false, // forward legs always Driver-direct (no proto to own)
                                 ghostPid = ghostPid,
                                 forward = true,
-                                // A kept terminal past leg CANNOT anchor (one-sided by construction) -
-                                // it draws body-fixed; other past legs keep the anchor requirement.
-                                requireConicAnchor = isPast && anchorCandidate,
+                                requireConicAnchor = false,
+                                seamSpinSeconds = legSeamSpin,
+                                hasClip = true,
+                                clipFromUT = fwdClip.From,
+                                clipToUT = fwdClip.To,
+                                turnBackSeconds = ResolveLegTurnBackSeconds(
+                                    member.index, member.rec.RecordingId, leg.bodyName, legBody,
+                                    currentUT, headUT, committed, loopUnits),
+                                turnBack = ResolveLegLoopTurnBack(
+                                    member.index, currentUT, headUT, committed, loopUnits),
+                                anchorSegments = SelectLegAnchorSegments(
+                                    memberLandingTurnSegs, memberLandingTurnBody, leg.bodyName),
                             });
                             frameForwardLegs++;
                             // PAINTED publish (V1-REPLAY-LINE-BLINK), keyed on the MEMBER whose leg this
@@ -3199,11 +4146,9 @@ namespace Parsek.Display
                             if (MapRenderTrace.IsEnabled)
                                 GhostMapPresence.NotePaintedRecordingLine(member.rec.RecordingId);
 
-                            // FUTURE legs and kept TERMINAL past legs are bridge-eligible. Anchored
-                            // future legs are harmless to include: the draw-time anchor puts them ON
-                            // the conic seam, so their bridge degenerates into the arc's own (clipped)
-                            // lead-in/tail.
-                            if (!isPast || keptTerminalPast)
+                            // Every drawn run leg is a FUTURE leg and bridge-eligible. Anchored future
+                            // legs are harmless to include: the draw-time anchor puts them ON the conic
+                            // seam, so their bridge degenerates into the arc's own (clipped) lead-in/tail.
                             {
                                 bridgeLegScratch.Add(new BridgeLegCandidate
                                 {
@@ -3213,6 +4158,9 @@ namespace Parsek.Display
                                     startUT = leg.startUT,
                                     endUT = leg.endUT,
                                     bodyName = leg.bodyName,
+                                    hasClip = true,
+                                    clipFromUT = fwdClip.From,
+                                    clipToUT = fwdClip.To,
                                 });
                             }
                         }
@@ -3227,8 +4175,32 @@ namespace Parsek.Display
                     List<OrbitSegment> memberCoalesced = chainRunMemberSegsScratch[mi];
                     if (memberCoalesced == null || memberCoalesced.Count == 0) continue;
                     List<int> arcIndices = forwardArcIndexScratch;
+                    // The arc the head sits on is drawn here exactly when its stock line is not
+                    // shown this frame. A member with no map ProtoVessel that can never get one (a
+                    // recovery or boarding ending) has none: drawn whole. A member with a map vessel
+                    // has one unless this frame's placement record is off the conic (step 7: a
+                    // conic under the ground with no clip, or any other hidden line), which the
+                    // placement pass decides after this pass: selected now, drawn or skipped in the
+                    // draw pass (PendingForwardArcDraw.currentArcPid).
+                    uint memberPid = GhostMapPresence.GetGhostVesselPidForRecording(member.index);
+                    bool includeCurrentArc = ShouldForwardDrawCurrentArc(
+                        memberPid,
+                        GhostMapPresence.ResolveGhostProtoPresenceTerminal(member.rec));
+                    uint currentArcPid = includeCurrentArc ? 0u : memberPid;
+                    // Inside a stay drawn as an ellipse (stock's, or this pass's own below, 3.5) a
+                    // conic of that stay is not selected (3.4).
                     SelectForwardArcSegmentIndices(
-                        memberCoalesced, winStart, winStop, headUT, surface, arcIndices);
+                        memberCoalesced, winStart, winStop, headUT, surface, arcIndices,
+                        includeCurrentArc || currentArcPid != 0u,
+                        runWindow.StayEllipse && stayPlan.HasStayOrbit, stayPlan.StayOrbit);
+                    if (includeCurrentArc && arcIndices.Count > 0)
+                        ParsekLog.VerboseRateLimited(DriverTag, "fwd-current-arc." + member.rec.RecordingId,
+                            string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                                "Forward pass draws the current arc (no stock line: no map vessel, terminal={0}): " +
+                                "rec={1} headUT={2:F1} arcs={3}",
+                                member.rec.TerminalStateValue?.ToString() ?? "none",
+                                member.rec.RecordingId, headUT, arcIndices.Count),
+                            5.0);
                     if (arcIndices.Count > 0)
                     {
                         // Key on the ACTUAL selected segment set (+ re-aim window), NOT on
@@ -3243,7 +4215,8 @@ namespace Parsek.Display
                         // PendingForwardArcDraw stores the dictKey so the draw pass reads the right arc set.
                         string dictKey = ForwardArcDictKey(member.rec.RecordingId, boundaryOverlapSecondary);
                         RefreshForwardArcs(
-                            scene, member.rec.RecordingId, memberCoalesced, arcIndices, cacheKey, dictKey);
+                            scene, member.rec.RecordingId, memberCoalesced, arcIndices, cacheKey, dictKey,
+                            member.rec, chainRunMemberTurnBackScratch[mi]);
 
                         if (forwardArcCache.TryGetValue(dictKey, out var fset)
                             && fset.arcs != null)
@@ -3251,39 +4224,677 @@ namespace Parsek.Display
                             for (int a = 0; a < fset.arcs.Length; a++)
                             {
                                 if (fset.arcs[a].vectorLine == null) continue;
+                                // With a group the run is drawn from the head (3.4): the head's own
+                                // arc starts at the sample at or before it, found by binary search on
+                                // the UTs taken at sampling; an arc ahead draws whole.
+                                int drawStart = DecideForwardArcDrawStart(
+                                    mapGroup.Group != null, fset.arcs[a].sampleUTs, headUT);
+                                uint pendingPid = DecidePendingCurrentArcPid(
+                                    currentArcPid, fset.arcs[a].startUT, fset.arcs[a].endUT, headUT);
+                                bool decidedNow = IsRunArcDecidedAtSelection(pendingPid);
                                 pendingForwardArcs.Add(new PendingForwardArcDraw
                                 {
                                     recordingId = dictKey,
                                     arcIndex = a,
+                                    drawStartIndex = drawStart,
                                     drawEndIndex = -1,
+                                    currentArcPid = pendingPid,
+                                    memberRecordingId = decidedNow ? null : member.rec.RecordingId,
+                                    arcCacheKey = decidedNow ? null : cacheKey,
                                 });
-                                frameForwardArcs++;
                                 // PAINTED publish, keyed on the MEMBER (dictKey is namespaced for the
-                                // boundary-overlap secondary, so it is NOT a bare recording id).
+                                // boundary-overlap secondary, so it is NOT a bare recording id). It
+                                // stays here for the head's own arc too: the probe reads the painted
+                                // set in LateUpdate, before the draw pass (onPreCull), and the set is
+                                // cleared before the next decide pass, so a draw-pass publish is never
+                                // read. The probe's coverage counts only frames whose stock line is
+                                // off, which are exactly the frames the draw pass draws this arc.
                                 if (MapRenderTrace.IsEnabled)
                                     GhostMapPresence.NotePaintedRecordingLine(member.rec.RecordingId);
+                                // The head's own arc of a map vessel is the stock line's unless the
+                                // draw pass finds that line held this frame: it is clip-logged there,
+                                // only when drawn, and never counted in this frame's runArcs+=.
+                                if (!decidedNow) continue;
+                                if (drawStart > 0)
+                                    LogForwardArcClipped(member.rec.RecordingId, cacheKey, a, fset.arcs[a], drawStart);
+                                frameForwardArcs++;
                             }
                         }
                     }
                 }
 
+                // THE STAY ELLIPSE (3.5): the head's stay drawn whole when no stock line can show it,
+                // sampled once per stay piece and drawn as a forward arc (never an ownership publish).
+                if (stayPlan.Draw)
+                    EnqueueStayEllipse(scene, stayRead.MemberId ?? rec.RecordingId, mapGroup.Group, stayPlan);
+
                 // SEAM BRIDGES (playtest 7, generalized): for every bridge-eligible leg collected
                 // above, find the adjacent conics on both sides and arm a bridge wherever a REAL gap
                 // exists (angle in (min, max], previous end BEHIND the next start along the travel
                 // direction - the maintainer's overshoot rule).
-                int bridgesArmed = DecideSeamBridges(scene, surface, drawFrame);
+                int bridgesArmed = DecideSeamBridges(scene, surface, drawFrame, headUT, winStop);
 
-                ParsekLog.VerboseRateLimited(DriverTag, "fwd-window." + rec.RecordingId,
+                // The Render run: line and its group tokens (7.1). Nothing past this return draws or
+                // decides a draw: the piece token is a log-only reading of the head's conic.
+                if (!ParsekLog.IsVerboseEnabled) return;
+                string mapGroupPiece = MapGroupPieceForLog(mapGroup, windowSegs, headUT);
+
+                // The line is built only on a frame it prints (a struct state and a lambda that
+                // captures nothing), so a rate-limited frame allocates nothing.
+                LogRenderRun(RenderRunLogKey(rec.RecordingId), new RenderRunLogState
+                {
+                    RecordingId = rec.RecordingId, GhostPid = ghostPid, CurrentIndex = window.CurrentIndex,
+                    RunStartUT = window.RunStartUT, StopUT = window.StopUT, Reason = window.Reason,
+                    RunLegs = frameForwardLegs, RunArcs = frameForwardArcs, DrawFrom = winStart,
+                    Members = chainRunMemberScratch.Count, Segs = windowSegs != null ? windowSegs.Count : 0,
+                    HeadUT = headUT, Bridges = bridgesArmed, BridgeLegs = bridgeLegScratch.Count,
+                    DrawStop = winStop, Group = mapGroup, Piece = mapGroupPiece,
+                });
+            }
+
+            /// <summary>
+            /// The head-gated legs' clips (design-map-lines-by-section.md 3.2), after the walk: the
+            /// head's leg of a run draws from the head to the group's stop (or as its bracket pair
+            /// when an ellipse stands for the stay), read from the run answer the forward pass stored
+            /// for the leg's recording this frame (<see cref="runLegClips"/>), at the same head. A
+            /// leg with no stored answer (the run's gap-hold or before-data return, the boundary-
+            /// overlap secondary, a deorbit-tail leg) draws whole, as today. Only the drawn range
+            /// changes: the leg stays enqueued and published (C4).
+            /// </summary>
+            private void ApplyHeadLegClips()
+            {
+                for (int i = 0; i < pendingDraws.Count; i++)
+                {
+                    PendingLegDraw p = pendingDraws[i];
+                    if (p.forward || !p.clipHead || p.recordingId == null) continue;
+                    if (!runLegClips.TryGetValue(p.recordingId, out RunLegClipEntry entry)) continue;
+                    if (entry.HeadUT != p.clipHeadUT) continue;
+                    if (!polylineCache.TryGetValue(p.recordingId, out var set) || set.legs == null
+                        || p.legIndex < 0 || p.legIndex >= set.legs.Length)
+                        continue;
+                    LegPolyline leg = set.legs[p.legIndex];
+                    MapLegClip clip = DecideRunLegClip(entry.Window, true, leg.startUT, leg.endUT, p.clipHeadUT);
+                    p.hasClip = true;
+                    p.clipFromUT = clip.From;
+                    p.clipToUT = clip.To;
+                    pendingDraws[i] = p;
+                }
+            }
+
+            /// <summary>The <c>Leg clipped:</c> line (design 7.1), on a drawn leg whose range is
+            /// narrower than the whole leg. Built only on a frame it prints.</summary>
+            private void LogLegClipped(PendingLegDraw p, LegPolyline leg)
+            {
+                int m = leg.PointCount;
+                ResolveLegDrawWindow(leg.recordedUTs, m, p.clipFromUT, p.clipToUT, out int s, out int e);
+                if (s == 0 && e == m - 1) return;
+                if (!legClipLogKeys.TryGetValue(p.recordingId, out string key))
+                {
+                    if (legClipLogKeys.Count >= RenderRunLogKeyCap) legClipLogKeys.Clear();
+                    key = ParsekLog.ComposeKey(DriverTag, "leg-clip." + p.recordingId);
+                    legClipLogKeys[p.recordingId] = key;
+                }
+                ParsekLog.VerboseRateLimitedComposed(DriverTag, key, new LegClipLogState
+                {
+                    RecordingId = p.recordingId, LegIndex = p.legIndex, Forward = p.forward,
+                    From = p.clipFromUT, To = p.clipToUT, DrawStart = s, DrawEnd = e, PointCount = m,
+                }, LegClipFormatter, RenderRunLogIntervalSeconds);
+            }
+
+            // A composed key per recording id, built on first use only.
+            private static string CachedKey(Dictionary<string, string> cache, string prefix, string recordingId)
+            {
+                if (!cache.TryGetValue(recordingId, out string key))
+                {
+                    if (cache.Count >= RenderRunLogKeyCap) cache.Clear();
+                    key = prefix == null
+                        ? StayEllipseDictKey(recordingId)
+                        : ParsekLog.ComposeKey(DriverTag, prefix + recordingId);
+                    cache[recordingId] = key;
+                }
+                return key;
+            }
+
+            /// <summary>The <c>Forward arc clipped:</c> line (3.4, 7.1), on a forward arc drawn
+            /// from the head. Built only on a frame it prints.</summary>
+            private void LogForwardArcClipped(string recordingId, string cacheKey, int arcIndex,
+                ForwardArc arc, int drawStart)
+            {
+                double from = arc.sampleUTs != null && drawStart < arc.sampleUTs.Length
+                    ? arc.sampleUTs[drawStart] : double.NaN;
+                ParsekLog.VerboseRateLimitedComposed(DriverTag,
+                    CachedKey(forwardArcClipLogKeys, "fwd-arc-clip.", recordingId),
+                    new ForwardArcClipLogState
+                    {
+                        RecordingId = recordingId, Key = cacheKey, ArcIndex = arcIndex, From = from,
+                        DrawStart = drawStart,
+                        PointCount = arc.bodyRelOffsets != null ? arc.bodyRelOffsets.Length : 0,
+                    }, ForwardArcClipFormatter, RenderRunLogIntervalSeconds);
+            }
+
+            private struct CurrentArcLogState
+            {
+                public GameScenes Scene;
+                public int Shown;
+                public int LeftToStock;
+            }
+
+            private static readonly string CurrentArcOnHiddenLineKey =
+                ParsekLog.ComposeKey(DriverTag, "fwd-current-arc-hidden-line");
+
+            private static readonly Func<CurrentArcLogState, string> CurrentArcOnHiddenLineFormatter =
+                st => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Forward pass drew the current arc (stock line not shown): scene={0} arcs={1} leftToStock={2}",
+                    st.Scene, st.Shown, st.LeftToStock);
+
+            /// <summary>The <c>Forward pass drew the current arc (stock line not shown)</c> line
+            /// (map icons plan step 7): the draw pass drew the head's own arc of a map vessel whose
+            /// placement record is off the conic this frame. Built only on a frame it prints.</summary>
+            private static void LogCurrentArcsOnHiddenLine(GameScenes scene, int shown, int leftToStock)
+                => ParsekLog.VerboseRateLimitedComposed(DriverTag, CurrentArcOnHiddenLineKey,
+                    new CurrentArcLogState { Scene = scene, Shown = shown, LeftToStock = leftToStock },
+                    CurrentArcOnHiddenLineFormatter, 5.0);
+
+            private void LogLeglessFallback(string recordingId, MapGroupAnswer answer)
+                => ParsekLog.VerboseRateLimitedComposed(DriverTag,
+                    CachedKey(leglessFallbackLogKeys, "fwd-legless.", recordingId),
+                    new StayEllipseLogState { RecordingId = recordingId, GroupIndex = -1, Reason = answer.Src },
+                    LeglessFallbackFormatter, 5.0);
+
+            /// <summary>
+            /// Enqueues the head's stay ellipse (3.5) under the recording's stay key, sampling it
+            /// only when its key (group, piece, elements hash) changed, and logs <c>Stay ellipse
+            /// drawn:</c> (every 5 s per recording, built only on a frame it prints). Never an
+            /// ownership publish: it is a forward arc.
+            /// </summary>
+            private void EnqueueStayEllipse(GameScenes scene, string recordingId, MapLineGroup group,
+                StayEllipsePlan plan)
+            {
+                if (string.IsNullOrEmpty(recordingId) || group == null || !plan.HasStayOrbit) return;
+                string dictKey = CachedKey(stayEllipseDictKeys, null, recordingId);
+                var key = new StayEllipseKey
+                {
+                    GroupIndex = group.Index, PieceIndex = plan.PieceIndex,
+                    ElementsHash = StayElementsHash(plan.StayOrbit),
+                };
+                RefreshStayEllipse(scene, recordingId, dictKey, key, plan.StayOrbit);
+                if (!forwardArcCache.TryGetValue(dictKey, out var set) || set.arcs == null
+                    || set.arcs.Length == 0 || set.arcs[0].vectorLine == null)
+                    return;
+                pendingForwardArcs.Add(new PendingForwardArcDraw
+                {
+                    recordingId = dictKey, arcIndex = 0, drawEndIndex = -1,
+                });
+                if (MapRenderTrace.IsEnabled)
+                    GhostMapPresence.NotePaintedRecordingLine(recordingId);
+                ParsekLog.VerboseRateLimitedComposed(DriverTag,
+                    CachedKey(stayEllipseLogKeys, "stay-ellipse.", recordingId),
+                    new StayEllipseLogState
+                    {
+                        RecordingId = recordingId, GroupIndex = group.Index, PieceIndex = plan.PieceIndex,
+                        Reason = plan.Reason, Measured = plan.Measured,
+                    }, StayEllipseDrawnFormatter, 5.0);
+            }
+
+            /// <summary>The <c>Stay ellipse refused:</c> line (3.5): the head is on a stay piece
+            /// whose elements cannot be drawn, so its traced line stands for it.</summary>
+            private void LogStayEllipseRefused(string recordingId, MapLineGroup group, StayEllipsePlan plan)
+                => ParsekLog.VerboseRateLimitedComposed(DriverTag,
+                    CachedKey(stayEllipseLogKeys, "stay-ellipse.", recordingId),
+                    new StayEllipseLogState
+                    {
+                        RecordingId = recordingId, GroupIndex = group != null ? group.Index : -1,
+                        PieceIndex = -1, Reason = plan.Reason, MeasuredRefusal = plan.MeasuredRefusal,
+                    }, StayEllipseRefusedFormatter, 5.0);
+
+            /// <summary>
+            /// Samples one full revolution of the stay's elements into the recording's stay set
+            /// when its key changed (3.5), destroying the prior line first; a steady key only
+            /// resamples in place on a rotating-frame drift, as the run arcs do.
+            /// </summary>
+            private void RefreshStayEllipse(GameScenes scene, string recordingId, string dictKey,
+                StayEllipseKey key, OrbitSegment e)
+            {
+                bool have = forwardArcCache.TryGetValue(dictKey, out var existing);
+                if (StayEllipseUpToDate(have, existing, key))
+                {
+                    double liveRot = Planetarium.InverseRotAngle;
+                    if (HasFrameRotationDrift(existing.captureInverseRotAngle, liveRot))
+                    {
+                        for (int k = 0; k < existing.arcs.Length; k++)
+                            ResampleForwardArcOffsetsInPlace(scene, ref existing.arcs[k]);
+                        existing.captureInverseRotAngle = liveRot;
+                        forwardArcCache[dictKey] = existing;
+                    }
+                    return;
+                }
+                if (have) DestroyForwardArcLines(existing.arcs);
+
+                var arcs = new List<ForwardArc>(1);
+                string outcome = "sampled";
+                CelestialBody body = ResolveBodyByName(scene, e.bodyName);
+                if (body == null) outcome = "body-missing";
+                else
+                {
+                    Orbit orbit = null;
+                    try
+                    {
+                        orbit = new Orbit(
+                            e.inclination, e.eccentricity, e.semiMajorAxis,
+                            e.longitudeOfAscendingNode, e.argumentOfPeriapsis,
+                            e.meanAnomalyAtEpoch, e.epoch, body);
+                    }
+                    catch (Exception)
+                    {
+                        outcome = "orbit-fault";
+                    }
+                    OrbitArcSampler.ArcSampleResult res = orbit != null
+                        ? OrbitArcSampler.SampleFullRevolution(orbit, forwardArcSampleScratch)
+                        : default(OrbitArcSampler.ArcSampleResult);
+                    if (orbit != null && !res.Sampled) outcome = "not-sampled";
+                    if (res.Sampled)
+                    {
+                        Vector3d bodyPos = body.position;
+                        var rel = new Vector3d[res.Count];
+                        for (int i = 0; i < res.Count; i++)
+                            rel[i] = forwardArcSampleScratch[i] - bodyPos;
+                        var arc = new ForwardArc
+                        {
+                            bodyName = e.bodyName,
+                            startUT = e.startUT,
+                            endUT = e.endUT,
+                            bodyRelOffsets = rel,
+                            scratchScaledSpace = new Vector3[res.Count],
+                            vectorLine = BuildForwardArcVectorLine(dictKey, 0, res.Count),
+                            lastDrawnFrame = -1,
+                            lineMode = MapLineUses3D() ? 1 : 2,
+                            sourceSegment = e,
+                            fullRevolution = true,
+                        };
+                        if (arc.vectorLine != null) arcs.Add(arc);
+                        else outcome = "no-line";
+                    }
+                }
+
+                forwardArcCache[dictKey] = new ForwardArcSet
+                {
+                    arcs = arcs.ToArray(),
+                    captureInverseRotAngle = Planetarium.InverseRotAngle,
+                    hasStayKey = true,
+                    stayKey = key,
+                };
+                ParsekLog.Verbose(DriverTag,
                     string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Render run: rec={0} pid={1} curIdx={2} runStart={3:F1} stopUT={4:F1} reason={5} " +
-                        "runLegs+={6} runArcs+={7} bodyFixedHidden={8} members={9} segs={10} headUT={11:F1} " +
-                        "bridges+={12} bridgeLegs={13}",
-                        rec.RecordingId, ghostPid, window.CurrentIndex, winStart, winStop, window.Reason,
-                        frameForwardLegs, frameForwardArcs, runLegsBodyFixedHidden,
-                        chainRunMemberScratch.Count,
-                        windowSegs != null ? windowSegs.Count : 0, headUT,
-                        bridgesArmed, bridgeLegScratch.Count),
-                    2.0);
+                        "Stay ellipse sampled: rec={0} key={1} body={2} sma={3:F0} ecc={4:F4} outcome={5}",
+                        recordingId, key, e.bodyName ?? "<none>", e.semiMajorAxis, e.eccentricity, outcome));
+            }
+
+            private string RenderRunLogKey(string recordingId)
+            {
+                if (!renderRunLogKeys.TryGetValue(recordingId, out string key))
+                {
+                    if (renderRunLogKeys.Count >= RenderRunLogKeyCap) renderRunLogKeys.Clear();
+                    key = ParsekLog.ComposeKey(DriverTag, "fwd-window." + recordingId);
+                    renderRunLogKeys[recordingId] = key;
+                }
+                return key;
+            }
+
+            // The fallback answers of a run the lookup is not asked about.
+            private const string MapGroupSrcNotReady = "fallback:" + MapGroupFallback.NotReady;
+            private const string MapGroupSrcLoopUnit = "fallback:" + MapGroupFallback.LoopUnit;
+
+            /// <summary>
+            /// The head's map group for this run (design-map-lines-by-section.md 2.6, 2.8, 3.1):
+            /// it decides the forward window (step 4) and fills the <c>Map group:</c> /
+            /// <c>Map group fallback:</c> lines and the <c>Render run:</c> tokens (7.1). The chain
+            /// run's members are asked in order, the member holding the head first (2.6); the
+            /// per-frame fallback (2.8) reads <see cref="GhostTrajectoryPolylineRenderer.ResolveRunLoopFacts"/>
+            /// every frame, so a loop toggled after the groups were built falls back the same
+            /// frame (C7). The boundary-overlap secondary run is a re-aim loop unit's second head,
+            /// so it answers <c>fallback:loop-unit</c> without asking (asking would flip the
+            /// primary's change-logged state every frame). It runs for every forward run of every
+            /// frame and allocates nothing on a ready tree.
+            /// </summary>
+            private MapGroupAnswer ResolveMapGroupForDraw(
+                Recording rec, double headUT, int drawFrame, GhostPlaybackLogic.LoopUnitSet loopUnits,
+                IReadOnlyList<Recording> committed, bool boundaryOverlapSecondary)
+            {
+                MapGroupLookup lookup = frameMapGroupLookup;
+                if (lookup == null || boundaryOverlapSecondary)
+                {
+                    return new MapGroupAnswer
+                    {
+                        GroupIndex = -1,
+                        Kind = MapGroupLookup.NoneKind,
+                        Src = boundaryOverlapSecondary ? MapGroupSrcLoopUnit : MapGroupSrcNotReady,
+                        Reason = boundaryOverlapSecondary ? MapGroupFallback.LoopUnit : MapGroupFallback.NotReady,
+                    };
+                }
+
+                MapGroupFrameFacts facts = GhostTrajectoryPolylineRenderer.ResolveRunLoopFacts(
+                    chainRunMemberScratch, loopUnits, committed);
+                GhostTrajectoryPolylineRenderer.CollectMapGroupCandidates(
+                    chainRunMemberScratch, headUT, mapGroupCandidateScratch);
+                return lookup.Resolve(rec.RecordingId, mapGroupCandidateScratch, facts, headUT, drawFrame);
+            }
+
+            /// <summary>
+            /// The run answer the forward pass stored for <paramref name="recordingId"/> in
+            /// <paramref name="frame"/> (design-map-lines-by-section.md 3.3, step 6), through
+            /// <see cref="ReadRunArcAnswer"/>. Read only by the arc Prefix, which so shares the
+            /// run's one group resolve and its one stay decision. Not answered when no Driver
+            /// exists or the forward pass stored nothing for the recording.
+            /// </summary>
+            internal static MapLineGroups.RunArcAnswer GetRunArcAnswer(string recordingId, int frame)
+            {
+                Driver d = instance;
+                RunLegClipEntry entry = default(RunLegClipEntry);
+                bool found = d != null && !string.IsNullOrEmpty(recordingId)
+                    && d.runLegClips.TryGetValue(recordingId, out entry);
+                return ReadRunArcAnswer(found, entry, frame);
+            }
+
+            /// <summary>
+            /// PURE: the arc Prefix's view of a stored run answer: the head's group, the head it
+            /// was decided at, the run's data end and the map vessel whose stock line the stay
+            /// test counted as drawn whole. Not answered when nothing was stored or the answer is
+            /// another frame's (the Prefix ran before the forward pass, as from
+            /// <c>OrbitRendererBase.Start</c>).
+            /// </summary>
+            internal static MapLineGroups.RunArcAnswer ReadRunArcAnswer(bool found, RunLegClipEntry entry, int frame)
+            {
+                if (!found || entry.Frame != frame)
+                    return new MapLineGroups.RunArcAnswer
+                    {
+                        HeadUT = double.NaN, RunDataEndUT = double.PositiveInfinity,
+                        StaySma = double.NaN, StayEcc = double.NaN,
+                    };
+                return new MapLineGroups.RunArcAnswer
+                {
+                    Answered = true, Group = entry.Window.Group, HeadUT = entry.HeadUT,
+                    RunDataEndUT = entry.Window.RunDataEndUT, StockLinePid = entry.StockLinePid,
+                    StaySma = entry.StaySma, StayEcc = entry.StayEcc,
+                };
+            }
+
+            /// <summary>
+            /// Is the head's stock line drawn as its full ellipse this frame (3.3, step 6)? The
+            /// one stay decision: the forward pass stores the answer (<see cref="StayStockRead.StockLinePid"/>,
+            /// the map vessel whose line it is; 0 when false; with <see cref="StayStockRead.StaySma"/> /
+            /// <see cref="StayStockRead.StayEcc"/>, the shape of the conic it read, NaN when false) and the
+            /// arc Prefix follows it while the live orbit is that conic. <paramref name="read"/> also
+            /// carries what the stay ellipse needs of the same read (3.5): the member's pid, whether a
+            /// pid of 0 can ever get a map vessel, the fallback fact, whether the bounds hold the head
+            /// and the live orbit's shape. Read
+            /// for the chain run member whose span holds the head (half-open, the last member's
+            /// end inclusive, the map display's rule), with that vessel's fallback facts
+            /// (<see cref="ReadArcPidFacts"/>, the Prefix's own read) and its visible bounds, read
+            /// only (check C2); the decision is <see cref="DecideStockLineFullAtHead"/>. Only an
+            /// orbit group can make a stay drawn as an ellipse
+            /// (<see cref="MapLineGroups.ResolveLegClip"/>), so any other answer is false without
+            /// a read.
+            /// </summary>
+            private bool StockLineFullAtHead(MapLineGroup group, double headUT, int drawFrame,
+                int walkedThroughIndex, out StayStockRead read)
+            {
+                read = new StayStockRead
+                {
+                    StaySma = double.NaN, StayEcc = double.NaN, LiveSma = double.NaN, LiveEcc = double.NaN,
+                };
+                if (group == null || group.Rule != MapGroupRule.Orbit) return false;
+                int memberIndex = -1;
+                Recording member = null;
+                int lastMember = chainRunMemberScratch.Count - 1;
+                for (int mi = 0; mi <= lastMember; mi++)
+                {
+                    Recording m = chainRunMemberScratch[mi].rec;
+                    if (m != null && headUT >= m.StartUT && (headUT < m.EndUT || (mi == lastMember && headUT <= m.EndUT)))
+                    {
+                        member = m;
+                        memberIndex = chainRunMemberScratch[mi].index;
+                        break;
+                    }
+                }
+                if (member == null) return false;
+                read.MemberId = member.RecordingId;
+                uint pid = GhostMapPresence.GetGhostVesselPidForRecording(memberIndex);
+                read.Pid = pid;
+                if (pid == 0u)
+                {
+                    // No map vessel: the stay ellipse reads whether one can ever come (3.5), with
+                    // the forward pass's own current-arc test.
+                    read.NoMapVesselEver = ShouldForwardDrawCurrentArc(
+                        pid, GhostMapPresence.ResolveGhostProtoPresenceTerminal(member));
+                    return false;
+                }
+                MapLineGroups.ArcPidFacts facts = ReadArcPidFacts(pid);
+                double boundsStart = double.NaN;
+                double boundsEnd = double.NaN;
+                read.FallbackFact = MapLineGroups.ArcFallbackReason(facts, true, headUT, headUT) != null;
+                bool boundsFound = !read.FallbackFact
+                    && GhostMapPresence.TryGetVisibleOrbitBoundsForGhostVessel(
+                        pid, headUT, out boundsStart, out boundsEnd);
+                GhostMapPresence.TryGetGhostMapOrbitShape(memberIndex, pid, out double liveSma, out double liveEcc);
+                read.StockLineShows = !read.FallbackFact && DecideStockLineShowsAtHead(
+                    ReadStockLineShowFacts(pid, member, memberIndex <= walkedThroughIndex, headUT, drawFrame,
+                        boundsFound, boundsStart, boundsEnd, liveSma, liveEcc),
+                    headUT);
+                // A hidden line draws no stay: the stay test counts only a line that shows.
+                if (!read.StockLineShows) return false;
+                bool full = DecideStockLineFullAtHead(group, member.OrbitSegments, headUT, facts, boundsFound,
+                    boundsStart, boundsEnd, stayBodyFacts, out double staySma, out double stayEcc,
+                    out OrbitSegment stayConic);
+                if (full)
+                {
+                    read.StockLinePid = pid;
+                    read.StaySma = staySma;
+                    read.StayEcc = stayEcc;
+                    read.StayConic = stayConic;
+                    // The live orbit the arc Prefix compares in this same frame (the map lifecycle
+                    // sets ghost orbits only in Update, before this LateUpdate and the Prefix).
+                    read.LiveSma = liveSma;
+                    read.LiveEcc = liveEcc;
+                }
+                return full;
+            }
+
+            /// <summary>
+            /// What the line Postfix reads of <paramref name="pid"/>'s stock line this frame
+            /// (<see cref="StockLineShowFacts"/>), read for the head. Whether the member's
+            /// recording draws its current leg is the walk's own publish when the walk has passed
+            /// the member (<paramref name="memberWalked"/>: the Postfix's
+            /// <c>IsPolylineOwningGhostPhase</c>), else read from its cached legs the way the walk
+            /// gates its head leg. The body-frame facts are read only when the applied bounds and
+            /// the Director's drive do not already show the line.
+            /// </summary>
+            private static StockLineShowFacts ReadStockLineShowFacts(uint pid, Recording member, bool memberWalked,
+                double headUT, int drawFrame, bool boundsFound, double boundsStart, double boundsEnd,
+                double liveSma, double liveEcc)
+            {
+                var f = new StockLineShowFacts
+                {
+                    TracedPathOwned = Parsek.MapRender.ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, drawFrame),
+                    HeadLegDraws = memberWalked
+                        ? GhostMapPresence.IsPolylineOwningGhostPhase(pid)
+                        : CachedHeadLegDraws(member.RecordingId, headUT),
+                    AppliedBoundsFound = boundsFound,
+                    AppliedStartUT = boundsStart,
+                    AppliedEndUT = boundsEnd,
+                    DirectorDriveActive = Parsek.MapRender.ShadowRenderDriver.IsDirectorDriveActive(pid, drawFrame),
+                    BelowAtmosphere = GhostMapPresence.IsGhostMapOrbitBelowAtmosphere(pid),
+                };
+                if (f.TracedPathOwned || f.HeadLegDraws || f.BelowAtmosphere
+                    || (boundsFound && headUT >= boundsStart && headUT <= boundsEnd && f.DirectorDriveActive))
+                    return f;
+                f.BodyFrameBoundsFound = GhostMapPresence.TryGetBodyFrameOrbitBoundsForGhostVessel(
+                    pid, headUT, out f.BodyFrameStartUT, out f.BodyFrameEndUT);
+                f.ParkingHoldActive = GhostMapPresence.TryGetParkingConicLineHold(pid, headUT, out _);
+                f.LiveOrbitFiniteElliptical = liveSma > 0 && liveEcc >= 0 && liveEcc < 1
+                    && !double.IsInfinity(liveSma);
+                f.DirectorTracking = Parsek.MapRender.ShadowRenderDriver.IsDirectorTracking(pid, drawFrame);
+                return f;
+            }
+
+            // Does a recording the walk has not reached yet draw a leg at the head: one of its
+            // cached legs holds the head and has the points to draw (the walk's own head gate).
+            private static bool CachedHeadLegDraws(string recordingId, double headUT)
+            {
+                if (string.IsNullOrEmpty(recordingId)
+                    || !polylineCache.TryGetValue(recordingId, out LegPolylineSet set) || set.legs == null)
+                    return false;
+                for (int i = 0; i < set.legs.Length; i++)
+                    if (ShouldDrawLegAtHeadUT(set.legs[i].startUT, set.legs[i].endUT, headUT)
+                        && WillLegDraw(set.legs[i].PointCount, true))
+                        return true;
+                return false;
+            }
+
+            // The body facts the stay test reads, one delegate for the Driver's life (no
+            // per-frame allocation).
+            private readonly Func<string, RecordingOptimizer.BodyFacts> stayBodyFacts =
+                RecordingOptimizer.ResolveBodyFacts;
+
+            // The body's initial rotation the measured stay ellipse adds back to its node (3.5),
+            // one delegate for the Driver's life.
+            private readonly Func<string, double> stayInitialRotation = ReadBodyInitialRotationDeg;
+
+            /// <summary>
+            /// The <c>piece=</c> token of the <c>Render run:</c> line (7.1), LOG ONLY: called after
+            /// the run's verbose return, so it decides nothing and costs nothing with verbose off.
+            /// </summary>
+            private string MapGroupPieceForLog(MapGroupAnswer answer, List<OrbitSegment> windowSegs, double headUT)
+            {
+                MapGroupLookup lookup = frameMapGroupLookup;
+                if (lookup == null || answer.Group == null) return MapGroupLookup.PieceNone;
+                bool headOnConic = false;
+                OrbitSegment headConic = default(OrbitSegment);
+                if (windowSegs != null)
+                {
+                    for (int i = 0; i < windowSegs.Count; i++)
+                    {
+                        if (headUT >= windowSegs[i].startUT && headUT < windowSegs[i].endUT)
+                        {
+                            headOnConic = true;
+                            headConic = windowSegs[i];
+                            break;
+                        }
+                    }
+                }
+                return lookup.PieceOf(answer.Group, headOnConic, headConic);
+            }
+
+            /// <summary>
+            /// SEAM BRIDGE head-leg candidate (playtest 7, todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE):
+            /// the body-fixed leg the icon rides is bridge-eligible on both sides (an anchorable head
+            /// leg is rotated onto its conic seam by the draw-time anchor and is left out). The leg is
+            /// read from the run's own recording when one of its legs holds the head; otherwise from
+            /// the chain member whose leg does (<see cref="ResolveHeadLegMember"/>). A non-loop chain's
+            /// run is driven by the first member the walk reaches, so once the ghost rides a later
+            /// piece (a burn cut into its own row) the leg it is on belongs to another member: read
+            /// only from the driver, that leg was never a candidate and the rotation gap between its
+            /// drawn end and the next conic showed with no bridge. A looped chain's driver is its
+            /// active member, which holds the head, so it reads as before. The boundary-overlap
+            /// secondary keeps its own recording only (it stores no run answer for the members).
+            /// A descent-trigger member is never a candidate: its line comes only from its own
+            /// trigger-gated primary pass.
+            /// </summary>
+            private void AddHeadLegBridgeCandidate(
+                int recordingIndex, Recording rec, LegPolylineSet set, double currentUT, double headUT,
+                GhostPlaybackLogic.LoopUnitSet loopUnits, ForwardRunWindow runWindow,
+                bool boundaryOverlapSecondary, BodySurfaceProvider surface, HashSet<string> suppressedIds)
+            {
+                headLegHoldsScratch.Clear();
+                if (IsDescentTriggerMember(recordingIndex, loopUnits)) return;
+                // A looped chain's driver is its active member; its siblings are renderHidden (their
+                // legs do not draw), so only a non-loop chain hands the head leg to another member.
+                bool otherMembersEligible = !boundaryOverlapSecondary
+                    && (loopUnits == null || !loopUnits.IsMember(recordingIndex));
+                int driverMember = -1;
+                for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
+                {
+                    var member = chainRunMemberScratch[mi];
+                    bool isDriver = ReferenceEquals(member.rec, rec);
+                    if (isDriver) driverMember = mi;
+                    bool holds = false;
+                    if (isDriver)
+                        holds = LegSetHoldsHead(set, headUT);
+                    else if (otherMembersEligible
+                        && ClassifyPolylineStaticSkip(member.rec, suppressedIds) == PolylineStaticSkipReason.None
+                        && member.rec.StartUT <= headUT && member.rec.EndUT >= headUT)
+                    {
+                        RefreshForRecording(member.rec, surface, liveGapSampler);
+                        holds = polylineCache.TryGetValue(member.rec.RecordingId, out var memberSet)
+                            && LegSetHoldsHead(memberSet, headUT);
+                    }
+                    headLegHoldsScratch.Add(holds);
+                }
+
+                int owner = ResolveHeadLegMember(driverMember, headLegHoldsScratch);
+                int ownerIndex;
+                Recording ownerRec;
+                LegPolylineSet ownerSet;
+                if (owner < 0 || owner == driverMember)
+                {
+                    // The driver's own legs (also the path when the driver is not a listed member).
+                    ownerIndex = recordingIndex;
+                    ownerRec = rec;
+                    ownerSet = set;
+                }
+                else
+                {
+                    ownerIndex = chainRunMemberScratch[owner].index;
+                    ownerRec = chainRunMemberScratch[owner].rec;
+                    if (!polylineCache.TryGetValue(ownerRec.RecordingId, out ownerSet)) return;
+                    ParsekLog.VerboseRateLimited(DriverTag, "bridge-headmember." + rec.RecordingId,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "Seam bridge head leg on chain member: run={0} member={1} headUT={2:F1}",
+                            rec.RecordingId, ownerRec.RecordingId, headUT),
+                        5.0);
+                }
+
+                if (ownerSet.legs == null || IsDescentTriggerMember(ownerIndex, loopUnits)) return;
+                bool reaimLegFilter = TryResolveReaimedLegFilter(
+                    ownerIndex, ownerRec, currentUT, loopUnits,
+                    out List<OrbitSegment> reaimLegEffective, out string reaimLegBody);
+                for (int li = 0; li < ownerSet.legs.Length; li++)
+                {
+                    var hl = ownerSet.legs[li];
+                    if (!ShouldDrawLegAtHeadUT(hl.startUT, hl.endUT, headUT)) continue;
+                    if (reaimLegFilter
+                        && IsLegSupersededByReaimedConic(
+                            reaimLegEffective, ownerRec.OrbitSegments, reaimLegBody,
+                            hl.bodyName, hl.startUT, hl.endUT))
+                        break;
+                    if (IsRunLegAnchorCandidate(ownerRec.OrbitSegments, hl.bodyName, hl.startUT, hl.endUT))
+                        break;
+                    if (!WillLegDraw(hl.PointCount, true)) break;
+                    // The clip ApplyHeadLegClips gives this leg after the walk (none for the
+                    // boundary-overlap secondary, which stores no run answer).
+                    MapLegClip headBridgeClip = DecideRunLegClip(runWindow, true, hl.startUT, hl.endUT, headUT);
+                    bridgeLegScratch.Add(new BridgeLegCandidate
+                    {
+                        recordingId = ownerRec.RecordingId,
+                        rec = ownerRec,
+                        legIndex = li,
+                        startUT = hl.startUT,
+                        endUT = hl.endUT,
+                        bodyName = hl.bodyName,
+                        hasClip = !boundaryOverlapSecondary,
+                        clipFromUT = headBridgeClip.From,
+                        clipToUT = headBridgeClip.To,
+                    });
+                    break;
+                }
+            }
+
+            private static bool LegSetHoldsHead(LegPolylineSet legSet, double headUT)
+            {
+                if (legSet.legs == null) return false;
+                for (int li = 0; li < legSet.legs.Length; li++)
+                    if (ShouldDrawLegAtHeadUT(legSet.legs[li].startUT, legSet.legs[li].endUT, headUT))
+                        return true;
+                return false;
             }
 
             /// <summary>
@@ -3293,17 +4904,19 @@ namespace Parsek.Display
             /// conic STARTING at the leg's endUT (next side), found across all chain members via the
             /// tested <see cref="IsBridgeAdjacentConic"/> rule (below-surface conics excluded - they are
             /// not drawn). Geometry source per side: the matching cached forward arc's inertial samples
-            /// when one exists (its pending draw is then CLIPPED at the merge sample so bridge + arc
+            /// when one exists (its pending draw is then CLIPPED at the join sample so bridge + arc
             /// never double-draw), else on-demand inertial samples from the conic itself
             /// (<see cref="GetBridgeConicSamples"/> - the CURRENT element the icon rides, drawn by
-            /// stock, which cannot be clipped; the bridge converges into it). Gates per side: seam
-            /// angle in (<see cref="BridgeMinAngleRadians"/>, <see cref="BridgeMaxAngleRadians"/>] and
-            /// the signed-gap rule <see cref="IsSeamGapAhead"/> (no bridge when the previous element's
-            /// end OVERSHOOTS the next element's start - the maintainer's overshoot rule). Returns the
+            /// stock, which cannot be clipped; the bridge converges into it). The geometric gates
+            /// (angle, meet floor, overshoot) do NOT run here: this pass runs before the legs draw and
+            /// cannot know where a leg will be drawn (the conic anchor may or may not accept it, and an
+            /// anchored future leg is drawn at its own UT, not at the planet's current rotation), so
+            /// <see cref="TryDrawSeamBridge"/> measures the seam on the leg's drawn points. Returns the
             /// number of bridges armed.
             /// </summary>
             private int DecideSeamBridges(
-                GameScenes scene, BodySurfaceProvider surface, int drawFrame)
+                GameScenes scene, BodySurfaceProvider surface, int drawFrame, double headUT,
+                double drawStopUT)
             {
                 int armed = 0;
                 // Flat UT-span projection of the bridge candidates, index-aligned with bridgeLegScratch,
@@ -3337,9 +4950,27 @@ namespace Parsek.Display
                         bool atLegStart = side == 0;
                         double seamUT = atLegStart ? cand.startUT : cand.endUT;
 
+                        // 0. The leg's end on this side must be drawn: a group clip (3.6, step 6)
+                        // can leave it undrawn, and a bridge from it would float.
+                        if (!IsBridgeLegSideDrawn(leg.recordedUTs, leg.PointCount, cand.hasClip,
+                                cand.clipFromUT, cand.clipToUT, atLegStart))
+                        {
+                            ParsekLog.VerboseRateLimited(DriverTag,
+                                "bridge-clipped." + cand.recordingId + "." + cand.legIndex
+                                    + (atLegStart ? ".s" : ".e"),
+                                string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                                    "Seam bridge skipped (leg end not drawn): rec={0} leg={1} side={2} " +
+                                    "clipFrom={3:F1} clipTo={4:F1}",
+                                    cand.recordingId, cand.legIndex, atLegStart ? "start" : "end",
+                                    cand.clipFromUT, cand.clipToUT),
+                                5.0);
+                            continue;
+                        }
+
                         // 1. Adjacent ABOVE-SURFACE conic across the chain members (closest seam wins).
                         OrbitSegment seg = default(OrbitSegment);
                         string segRecordingId = null;
+                        int segMember = -1;
                         double bestSeamDist = double.PositiveInfinity;
                         for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                         {
@@ -3358,6 +4989,10 @@ namespace Parsek.Display
                                 // anchored leg ends exactly ON the ellipse seam.
                                 if (ForwardRenderWindow.IsFullLoopClosedOrbit(s, ResolveBodyMu(s.bodyName)))
                                     continue;
+                                // A conic the ghost has already passed, or a future orbit past the
+                                // draw stop, is not drawn, so a bridge into it would hang loose.
+                                if (IsBridgeConicOutsideDrawWindow(s.startUT, s.endUT, headUT, drawStopUT))
+                                    continue;
                                 if (!IsBridgeAdjacentConic(
                                         s.bodyName, s.startUT, s.endUT, cand.bodyName, seamUT,
                                         atLegStart, BridgeMaxSeamGapSeconds))
@@ -3370,6 +5005,7 @@ namespace Parsek.Display
                                     bestSeamDist = dist;
                                     seg = s;
                                     segRecordingId = chainRunMemberScratch[mi].rec.RecordingId;
+                                    segMember = mi;
                                 }
                             }
                         }
@@ -3382,7 +5018,8 @@ namespace Parsek.Display
                         // would shortcut OVER the continuation leg (the confirmed ~26.7 deg bug). Only the
                         // body-fixed leg IMMEDIATELY adjacent to the conic (no intervening same-body leg
                         // between this leg's seam and the conic's seam) may bridge to it. The continuation
-                        // leg draws its own leg->conic handoff, resolved by the near-meet (5 deg) gate.
+                        // leg draws its own leg->conic handoff, resolved by the seam gate
+                        // (ClassifySeamBridge: a gap at or under BridgeMeetFloorRadians, 0.1 deg, needs none).
                         double conicSeamUT = atLegStart ? seg.endUT : seg.startUT;
                         if (HasInterveningContinuationLeg(
                                 bridgeLegSpans, ci, cand.bodyName, seamUT, conicSeamUT, atLegStart,
@@ -3393,7 +5030,8 @@ namespace Parsek.Display
                                 && interveningLegIdx < bridgeLegScratch.Count
                                 ? bridgeLegScratch[interveningLegIdx].recordingId : "?";
                             ParsekLog.VerboseRateLimited(DriverTag,
-                                "bridge-interveningleg." + cand.recordingId + "." + cand.legIndex,
+                                "bridge-interveningleg." + cand.recordingId + "." + cand.legIndex
+                                    + (atLegStart ? ".s" : ".e"),
                                 string.Format(System.Globalization.CultureInfo.InvariantCulture,
                                     "Seam bridge skipped (intermediate ascent leg - continuation leg {0} " +
                                     "precedes the conic): rec={1} leg={2} side={3} angleDeg=n/a " +
@@ -3405,9 +5043,8 @@ namespace Parsek.Display
                             continue;
                         }
 
-                        // 2. Conic-side geometry: prefer the matching cached forward arc (clippable);
+                        // 2. Conic-side source: prefer the matching cached forward arc (clippable);
                         //    fall back to on-demand sampling (the stock-drawn current element).
-                        Vector3d seamRel, travelDir;
                         string cachedArcRec = null;
                         int cachedArcIdx = -1;
                         if (forwardArcCache.TryGetValue(segRecordingId, out var fset) && fset.arcs != null)
@@ -3426,97 +5063,16 @@ namespace Parsek.Display
                                 break;
                             }
                         }
-                        if (cachedArcIdx >= 0)
-                        {
-                            var offs = forwardArcCache[cachedArcRec].arcs[cachedArcIdx].bodyRelOffsets;
-                            int last = offs.Length - 1;
-                            seamRel = atLegStart ? offs[last] : offs[0];
-                            travelDir = atLegStart ? offs[last] - offs[last - 1] : offs[1] - offs[0];
-                        }
-                        else
-                        {
-                            var samples = GetBridgeConicSamples(segRecordingId, seg, body, tail: atLegStart);
-                            if (samples == null) continue;
-                            seamRel = atLegStart
-                                ? samples[BridgeMergeSampleCount] : samples[0];
-                            travelDir = atLegStart
-                                ? samples[BridgeMergeSampleCount] - samples[BridgeMergeSampleCount - 1]
-                                : samples[1] - samples[0];
-                        }
 
-                        // 3. Leg-side endpoint, body-fixed at the LIVE rotation (metre space - the same
-                        //    frame as the conic samples; angles/signs are scale-invariant).
-                        int pi = atLegStart ? 0 : leg.PointCount - 1;
-                        Vector3d legRel = body.GetWorldSurfacePosition(
-                            leg.lats[pi], leg.lons[pi], leg.alts[pi]) - body.position;
-
-                        // 4. Gates: angle window + the signed-gap (overshoot) rule.
-                        // Three bands: (a) > max -> no bridge (honest gap); (b) (5deg, max] -> the conic
-                        // merge slice (the existing moderate-misalignment smoother); (c) (chord-floor,
-                        // 5deg] -> a STRAIGHT CHORD (launch->escape seam render): the merge slice's fixed
-                        // ~200-370 km bulge mutes itself below 5deg, but the launch-aligned ascent's
-                        // forward-drawn end still lands a few degrees short of the inertial escape conic - a
-                        // small but visible gap a zero-bulge chord can close; (d) <= chord-floor -> no
-                        // bridge (the leg already meets the conic within a few km - anchored / closed gap -
-                        // so a chord would be a degenerate near-zero-length line).
-                        double angleRad = SeamBridgeAngleRad(legRel, seamRel);
-                        SeamBridgeKind kind = ClassifySeamBridgeByAngle(angleRad);
-                        if (kind == SeamBridgeKind.SkipAngleTooLarge)
-                        {
-                            if (!double.IsInfinity(angleRad))
-                                ParsekLog.VerboseRateLimited(DriverTag,
-                                    "bridge-angle." + cand.recordingId + "." + cand.legIndex,
-                                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                        "Seam bridge skipped (angle too large): rec={0} leg={1} side={2} " +
-                                        "angleDeg={3:F1} max={4:F1}",
-                                        cand.recordingId, cand.legIndex, atLegStart ? "start" : "end",
-                                        angleRad * (180.0 / System.Math.PI),
-                                        BridgeMaxAngleRadians * (180.0 / System.Math.PI)),
-                                    5.0);
-                            continue;
-                        }
-                        if (kind == SeamBridgeKind.SkipMeetsConic)
-                        {
-                            // Anchored / exact meet: the leg endpoint already sits on the conic. Drawing
-                            // anything here would be a degenerate near-zero-length line.
-                            ParsekLog.VerboseRateLimited(DriverTag,
-                                "bridge-nearmeet." + cand.recordingId + "." + cand.legIndex,
-                                string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                    "Seam bridge skipped (leg already meets conic): rec={0} leg={1} " +
-                                    "side={2} angleDeg={3:F2} floor={4:F2}",
-                                    cand.recordingId, cand.legIndex, atLegStart ? "start" : "end",
-                                    angleRad * (180.0 / System.Math.PI),
-                                    BridgeChordMinAngleRadians * (180.0 / System.Math.PI)),
-                                5.0);
-                            continue;
-                        }
-                        // Chord (small visible gap, zero-bulge straight connector) or the conic merge slice.
-                        bool chord = kind == SeamBridgeKind.Chord;
-                        bool gapAhead = atLegStart
-                            ? IsSeamGapAhead(seamRel, legRel, travelDir)  // prev=conic end, next=leg start
-                            : IsSeamGapAhead(legRel, seamRel, travelDir); // prev=leg end, next=conic start
-                        if (!gapAhead)
-                        {
-                            ParsekLog.VerboseRateLimited(DriverTag,
-                                "bridge-overshoot." + cand.recordingId + "." + cand.legIndex,
-                                string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                    "Seam bridge skipped (overshoot): rec={0} leg={1} side={2} " +
-                                    "angleDeg={3:F2} - previous end passed the next start, no real gap",
-                                    cand.recordingId, cand.legIndex, atLegStart ? "start" : "end",
-                                    angleRad * (180.0 / System.Math.PI)),
-                                5.0);
-                            continue;
-                        }
-
-                        // 5. Arm. The cached arc's clip is RESOLVED here (the pending-list index) but
-                        // APPLIED only when the bridge actually draws (review MINOR-2): bridges draw
-                        // BEFORE arcs in the onPreCull pass, and a failed bridge leaves its arc
-                        // unclipped so no one-frame hole opens at the merge sample.
-                        // A chord ends exactly where the conic begins (its near endpoint), so the conic
-                        // draws in full - no merge-sample clip. Only the merge slice REPLACES the conic's
-                        // lead-in and therefore needs the clip.
+                        // 3. Arm. The angle, meet-floor and overshoot gates run at the draw, on the
+                        // leg's DRAWN end (TryDrawSeamBridge): an anchored future leg is drawn at its
+                        // own UT on its conic, so measuring it here at the planet's current rotation
+                        // read the planet's spin as a seam gap. The cached arc's clip is RESOLVED here
+                        // (the pending-list index) but APPLIED only when the bridge actually draws
+                        // (review MINOR-2): bridges draw BEFORE arcs in the onPreCull pass, and a
+                        // failed bridge leaves its arc unclipped so no one-frame hole opens at the join.
                         int clipIdx = -1;
-                        if (!chord && cachedArcIdx >= 0)
+                        if (cachedArcIdx >= 0)
                         {
                             for (int p = 0; p < pendingForwardArcs.Count; p++)
                             {
@@ -3529,6 +5085,27 @@ namespace Parsek.Display
                                 }
                             }
                         }
+                        // The head's own arc of a map vessel is drawn only on a frame its stock line
+                        // is hidden (decided in the draw pass): the bridge keeps sampling the
+                        // stock-drawn current element on demand, as before that arc was selected.
+                        if (clipIdx >= 0 && pendingForwardArcs[clipIdx].currentArcPid != 0u)
+                        {
+                            cachedArcRec = null;
+                            cachedArcIdx = -1;
+                            clipIdx = -1;
+                        }
+                        // The on-demand conic samples are taken as the map draws the conic: turned
+                        // with the planet for a looped ground-ending predicted tail (R4b).
+                        OrbitSegment sampleSeg = seg;
+                        CelestialBody sampleSegBody = ResolveBodyByName(scene, seg.bodyName);
+                        if (sampleSegBody != null && segMember >= 0
+                            && segMember < chainRunMemberTurnBackScratch.Count)
+                        {
+                            LoopTurnBack segTurnBack = chainRunMemberTurnBackScratch[segMember];
+                            sampleSeg = GhostPlaybackLogic.TurnMapTailSegment(
+                                chainRunMemberScratch[segMember].rec, seg,
+                                segTurnBack.ReplayOffsetSeconds, sampleSegBody, "bridge-conic", segTurnBack);
+                        }
                         pendingBridges.Add(new PendingBridgeDraw
                         {
                             legRecordingId = cand.recordingId,
@@ -3537,9 +5114,10 @@ namespace Parsek.Display
                             arcRecordingId = cachedArcRec,
                             arcIndex = cachedArcIdx,
                             sampleKeyRecordingId = segRecordingId,
-                            sampleSegment = seg,
+                            sampleSegment = sampleSeg,
                             clipArcPendingIndex = clipIdx,
-                            chord = chord,
+                            seamTimeGapSeconds = System.Math.Max(0.0, atLegStart
+                                ? seamUT - conicSeamUT : conicSeamUT - seamUT),
                         });
                         pendingBridgeFrame = drawFrame;
                         armed++;
@@ -3561,10 +5139,29 @@ namespace Parsek.Display
             /// </summary>
             private void RefreshForwardArcs(
                 GameScenes scene, string recordingId, List<OrbitSegment> segments,
-                List<int> arcIndices, string cacheKey, string dictKey)
+                List<int> arcIndices, string cacheKey, string dictKey,
+                IPlaybackTrajectory traj = null, LoopTurnBack turnBack = default(LoopTurnBack))
             {
                 if (string.IsNullOrEmpty(recordingId) || segments == null || arcIndices == null)
                     return;
+
+                // R4b: a looped ground-ending predicted tail is sampled turned with the planet, so
+                // the key carries the turn (every selected segment of one recording shares it).
+                double replayOffset = turnBack.ReplayOffsetSeconds;
+                for (int k = 0; k < arcIndices.Count; k++)
+                {
+                    int segIdx = arcIndices[k];
+                    if (segIdx < 0 || segIdx >= segments.Count) continue;
+                    double turnSeconds = GhostPlaybackLogic.ResolveMapTailPlanetTurnSeconds(
+                        traj, segments[segIdx], replayOffset, turnBack);
+                    if (turnSeconds == 0.0) continue;
+                    CelestialBody turnBody = ResolveBodyByName(scene, segments[segIdx].bodyName);
+                    if (turnBody == null) continue;
+                    cacheKey = AppendForwardArcTurnToken(cacheKey,
+                        GhostPlaybackLogic.LoopTurnBackDegrees(
+                            turnSeconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(turnBody)));
+                    break;
+                }
 
                 // dictKey is the forwardArcCache dictionary key (== recordingId for the primary pass; a
                 // namespaced key for the boundary-overlap secondary, review H1). recordingId stays the
@@ -3617,6 +5214,10 @@ namespace Parsek.Display
                     OrbitSegment seg = segments[segIdx];
                     CelestialBody body = ResolveBodyByName(scene, seg.bodyName);
                     if (body == null) { bodyMissing++; continue; }
+                    // Sampled (and kept as the arc's source for the in-place resample) as the map
+                    // draws it: turned with the planet for a looped ground-ending predicted tail.
+                    seg = GhostPlaybackLogic.TurnMapTailSegment(
+                        traj, seg, replayOffset, body, "forward-arc", turnBack);
 
                     Orbit orbit;
                     try
@@ -3654,11 +5255,23 @@ namespace Parsek.Display
                     for (int i = 0; i < cnt; i++)
                         rel[i] = buffer[i] - bodyPos;
 
+                    // The UT of every sample, once, here (3.4): a draw from the head is then a
+                    // binary search, never a re-sample.
+                    var sampleUTs = new double[cnt];
+                    if (!FillArcSampleUTs(res.FromE, res.ToE, seg.eccentricity, orbit.meanMotion,
+                            seg.startUT, sampleUTs, cnt))
+                        sampleUTs = null;
+                    // A conic stored over a revolution or more is flown around again: no head clip
+                    // on its one lap of samples, it draws whole.
+                    if (ArcSpansARevolution(seg.eccentricity, orbit.meanMotion, seg.startUT, seg.endUT))
+                        sampleUTs = null;
+
                     var arc = new ForwardArc
                     {
                         bodyName = seg.bodyName,
                         startUT = seg.startUT,
                         endUT = seg.endUT,
+                        sampleUTs = sampleUTs,
                         bodyRelOffsets = rel,
                         scratchScaledSpace = new Vector3[cnt],
                         // Name on dictKey so the secondary's VectorLines do not collide with the primary's
@@ -3743,10 +5356,10 @@ namespace Parsek.Display
 
                 CopyLegIntoVectorLine(line, arc.scratchScaledSpace, 0);
                 // SEAM BRIDGE clips (playtest 6/7): when this arc is a bridge's NEXT-side target, its
-                // draw range starts at the merge sample (the bridge draws the rotation-unwound lead-in
-                // instead); when it is a PREV-side source, the range ends at the tail merge sample (the
-                // bridge draws the unwound tail). Either way bridge + arc never double-draw. Defaults
-                // (0 / -1) draw the full arc.
+                // draw range starts at the bridge's join sample (the bridge curve covers the lead-in
+                // instead); when it is a PREV-side source, the range ends at the join sample counted
+                // from the tail (the bridge curve covers the tail). Either way bridge + arc never
+                // double-draw. Defaults (0 / -1) draw the full arc.
                 line.drawStart = drawStartIndex > 0 && drawStartIndex < m - 1 ? drawStartIndex : 0;
                 line.drawEnd = drawEndIndex > line.drawStart && drawEndIndex < m ? drawEndIndex : m - 1;
 

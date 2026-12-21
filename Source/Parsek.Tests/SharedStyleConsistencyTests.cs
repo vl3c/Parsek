@@ -25,52 +25,60 @@ namespace Parsek.Tests
             ParsekTimeFormat.ResetForTesting();
         }
 
-        // ---------------- route label (Basic reads no loop word) ----------------
+        // ---------------- Route button (Basic reads no loop word) ----------------
 
         [Fact]
-        public void RouteBoundLabel_Basic_SaysRunByRoute()
+        public void RouteButton_Basic_NamesTheRouteAndThePress()
         {
-            Assert.Equal("Run by route", MissionsWindowUI.RouteBoundLabel(UiComplexityMode.Basic));
-            Assert.Equal("Run on the schedule of route 'Minmus Ore Run'.",
+            Assert.Equal("Route", MissionsWindowUI.RouteButtonLabel);
+            Assert.Equal("Run on the schedule of route 'Minmus Ore Run'. Shows it in the Logistics window.",
                 MissionsWindowUI.RouteBoundTooltip(UiComplexityMode.Basic, "Minmus Ore Run"));
         }
 
         [Fact]
-        public void RouteBoundLabel_Advanced_KeepsTheLoopWording()
+        public void RouteButton_Advanced_KeepsTheLoopWording()
         {
-            Assert.Equal("Looped by route", MissionsWindowUI.RouteBoundLabel(UiComplexityMode.Advanced));
-            Assert.Equal("Looped by route: Minmus Ore Run",
+            Assert.Equal("Looped by route: Minmus Ore Run. Shows it in the Logistics window.",
                 MissionsWindowUI.RouteBoundTooltip(UiComplexityMode.Advanced, "Minmus Ore Run"));
         }
 
         [Fact]
-        public void RouteBoundLabel_Basic_NeverNamesALoop()
+        public void RouteButton_Basic_NeverNamesALoop()
         {
-            // Fails if Basic's label or hover picks up the loop vocabulary, for a named route
+            // Fails if Basic's button or hover picks up the loop vocabulary, for a named route
             // and for one with no name.
             foreach (string name in new[] { "Duna Supply", null, "" })
             {
-                string text = MissionsWindowUI.RouteBoundLabel(UiComplexityMode.Basic) + " "
+                string text = MissionsWindowUI.RouteButtonLabel + " "
                     + MissionsWindowUI.RouteBoundTooltip(UiComplexityMode.Basic, name);
                 Assert.DoesNotContain("loop", text, StringComparison.OrdinalIgnoreCase);
             }
-            Assert.Equal("Run on the schedule of route 'route'.",
+            Assert.Equal("Run on the schedule of route 'route'. Shows it in the Logistics window.",
                 MissionsWindowUI.RouteBoundTooltip(UiComplexityMode.Basic, null));
         }
 
         [Fact]
-        public void RouteBoundLabel_BothDrawSitesReadTheFrameLatchedMode()
+        public void RouteButton_BothDrawSitesReadTheFrameLatchedMode()
         {
-            // The label is a control: its text must come from the frame-latched mode so the
-            // Layout and Repaint passes of one frame agree, at the Basic site and the
-            // Advanced loop row alike. And the label method itself must not hard-code a word.
+            // The hover is part of a control: it must come from the frame-latched mode so the
+            // Layout and Repaint passes of one frame agree, at the Basic site and the Advanced
+            // loop row alike. And the button itself must not hard-code a word.
             string code = Dense(ReadMissionsWindowClass());
-            Assert.Contains("DrawLoopedByRouteLabel(bindingRoute,ParsekUI.AppliedUiComplexityMode);", code);
-            Assert.Contains("DrawLoopedByRouteLabel(bindingRoute,ParsekUI.AppliedUiComplexityMode,LoopCellWidth);", code);
-            string body = MethodBody(code, "privatevoidDrawLoopedByRouteLabel(");
-            Assert.Contains("RouteBoundLabel(mode)", body);
+            Assert.Equal(2, CountOf(code,
+                "DrawMissionRouteButton(mission,bindingRoute,ParsekUI.AppliedUiComplexityMode);"));
+            string body = MethodBody(code, "privatevoidDrawMissionRouteButton(");
+            Assert.Contains("RouteButtonLabel", body);
             Assert.Contains("RouteBoundTooltip(mode,", body);
-            Assert.DoesNotContain("\"Loopedbyroute", body);
+            Assert.DoesNotContain("\"Route\"", body);
+        }
+
+        private static int CountOf(string haystack, string needle)
+        {
+            int n = 0;
+            for (int i = haystack.IndexOf(needle, StringComparison.Ordinal); i >= 0;
+                 i = haystack.IndexOf(needle, i + needle.Length, StringComparison.Ordinal))
+                n++;
+            return n;
         }
 
         // ---------------- one countdown ----------------

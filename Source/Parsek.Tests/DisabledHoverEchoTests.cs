@@ -141,6 +141,8 @@ namespace Parsek.Tests
                 TimelineBudget, "Timeline warp - already running");
             yield return Row(TimelineWindowUI.WarpToTimeDisabledReason(true, null, false, true),
                 TimelineBudget, "Timeline warp - deferred to KSC");
+            yield return Row(TimelineWindowUI.WarpToTimeDisabledReason(true, null, false, false, true),
+                TimelineBudget, "Timeline warp - rewatching");
 
             yield return Row(RecordingsTableUI.LoopToggleDisabledReason(null),
                 RecordingsBudget, "Loop toggle - aggregate");
@@ -149,25 +151,33 @@ namespace Parsek.Tests
             yield return Row(RecordingsTableUI.LoopPeriodDisabledReason(true, true),
                 RecordingsBudget, "Loop period - auto unit");
 
-            // All three delete refusals are budgeted: any of them can reach the strip, and
-            // the reason is now per-mission rather than one constant. Fed the refusal
-            // directly so the row does not depend on the mission store's contents.
-            yield return Row(
-                MissionsWindowUI.MissionDeleteDisabledReason(
-                    MissionStore.MissionDeleteRefusal.TreeOriginal),
-                RecordingsBudget, "Mission delete - tree original");
-            yield return Row(
-                MissionsWindowUI.MissionDeleteDisabledReason(
-                    MissionStore.MissionDeleteRefusal.NotInStore),
-                RecordingsBudget, "Mission delete - not in the list");
-            yield return Row(
-                MissionsWindowUI.MissionDeleteDisabledReason(
-                    MissionStore.MissionDeleteRefusal.NoMission),
-                RecordingsBudget, "Mission delete - no mission");
             yield return Row(MissionsWindowUI.MissionWatchDisabledReason(false, false),
                 RecordingsBudget, "Mission watch - not in flight");
             yield return Row(MissionsWindowUI.MissionWatchDisabledReason(true, false),
                 RecordingsBudget, "Mission watch - nothing flying");
+            // The mission's Rewatch at the Space Center (design-mission-rewatch.md 5.1).
+            yield return Row(RewatchDecisions.HoverWrongScene, RecordingsBudget, "Mission rewatch - wrong scene");
+            yield return Row(RewatchDecisions.HoverSessionActive, RecordingsBudget, "Mission rewatch - running");
+            yield return Row(RewatchDecisions.HoverNoRoot, RecordingsBudget, "Mission rewatch - no root");
+            yield return Row(RewatchDecisions.HoverReFly, RecordingsBudget, "Mission rewatch - Re-Fly");
+            yield return Row(RewatchDecisions.HoverMergeUnfinished, RecordingsBudget, "Mission rewatch - merge");
+            yield return Row(RewatchDecisions.HoverPendingTree, RecordingsBudget, "Mission rewatch - pending tree");
+            yield return Row(RewatchDecisions.HoverPreviousPending, RecordingsBudget, "Mission rewatch - previous");
+            yield return Row(RewatchDecisions.HoverDiskSpace, RecordingsBudget, "Mission rewatch - disk");
+            yield return Row(RewatchDecisions.HoverNoLaunchSaveFallback, RecordingsBudget, "Mission rewatch - no launch save");
+            // A line that began in flight (a vessel flying before Parsek recorded it): the
+            // Rewind-to-Launch reason, shown on the mission's Rewatch hover.
+            yield return Row(RewindLauncher.FlewBeforeRecordingReason, RecordingsBudget,
+                "Mission rewatch / rewind - ship flying before Parsek recorded it");
+            yield return Row(RewindLauncher.FlewBeforeRecordingReason, TimelineBudget,
+                "Timeline rewind - ship flying before Parsek recorded it");
+            // Owner ruling 7 (2026-12-18): every way back to before a reinstall is refused
+            // with one reason, on the Timeline (Rewind, Fly, Warp to time) and the
+            // Recordings / Missions rows (Rewind, Re-Fly).
+            yield return Row(UninstallGapTakeover.BeforeReinstallReason, TimelineBudget,
+                "Timeline rewind / Fly / warp - before the latest reinstall");
+            yield return Row(UninstallGapTakeover.BeforeReinstallReason, RecordingsBudget,
+                "Recordings rewind / Re-Fly - before the latest reinstall");
             yield return Row(MissionsWindowUI.MissionWarpToDisabledReason(false, true, false, true, true),
                 RecordingsBudget, "Mission warp - wrong scene");
             yield return Row(MissionsWindowUI.MissionWarpToDisabledReason(true, false, false, true, true),
@@ -299,10 +309,6 @@ namespace Parsek.Tests
                 TimelineWindowUI.WarpToTimeDisabledReason(true, null, false, false));
             Assert.Equal(string.Empty, RecordingsTableUI.LoopPeriodDisabledReason(true, false));
             Assert.Equal(string.Empty, MissionsWindowUI.MissionWatchDisabledReason(true, true));
-            // Newly able to go silent: this reason used to return a constant sentence for
-            // every mission, deletable or not, which is why it was missing from this list.
-            Assert.Equal(string.Empty, MissionsWindowUI.MissionDeleteDisabledReason(
-                MissionStore.MissionDeleteRefusal.None));
             Assert.Equal(string.Empty,
                 MissionsWindowUI.MissionWarpToDisabledReason(true, true, false, true, true));
             Assert.Equal(string.Empty, LogisticsWindowUI.LinkButtonDisabledReason("route-7"));

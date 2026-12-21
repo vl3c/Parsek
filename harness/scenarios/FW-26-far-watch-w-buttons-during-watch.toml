@@ -1,0 +1,147 @@
+schema = 1
+id = "FW-26-far-watch-w-buttons-during-watch"
+# =====================================================================================
+# FAR WATCH: THE WINDOW W BUTTONS PRESSED DURING A RUNNING FAR WATCH.
+#
+# AUTHORED 2026-12-01 (branch `far-watch-fence-lanes`, design `docs/dev/design-far-watch.md`
+# 12.2 / 17.6 / 19.4, the handoff's "W buttons during a far watch"). Every token below is
+# read from the code, none from a flight.
+#
+# HOST AND GEOMETRY: FW-13's, verbatim (`refly-a-recorded`, FW-9's prefix to the 190 km
+# takeover of the Kerbal X pod tip 8da7c2c2a6d84505b4bc121fdb9f528f; the probe
+# rec_d4b696b61b544c1e8013073c611c8477 separated from the pod at mission UT 190.4 and
+# flies beside it, window [190.4, 1060.7]). FW-13 moved the watch between the two with the
+# W KEY; this lane moves it with the window BUTTONS.
+#
+# THE SEAM. `FarWatch op=start via=recordings|timeline|missions` while a far watch runs is
+# the W press during the watch (`TestCommandFarWatch.IsButtonPressDuringFarWatch`, xUnit
+# `FarWatchLaneSeamTests`): the row's button is read as it draws (label, enabled, watching,
+# reason) and pressed through its click body (`ParsekFlight.EnterWatchMode`), and the far
+# watch acts on the one W decision as on the player's click. A press the button greys
+# answers REJECTED `button-entry-refused:<reason>`.
+#
+# WHAT IT PROVES (12.2: "a far ghost during a settled follow moves the drone to it"):
+#   1. The Recordings W of the probe during the follow of the pod: `farwatch button entry
+#      via=recordings ... label=W enabled=True watching=False`, the decision
+#      `FollowInFarWatch`, and the far watch re-keys to the probe (FW-13's re-key line).
+#   2. The Recordings W of the probe again, now the watched row: it draws `W*` (enabled;
+#      the player's press would leave the watch), the seam refuses to press it
+#      `already-watching`, and nothing moves.
+#   3. The Timeline W of the pod's row: the row reads the pod's flight line, presses on the
+#      pod, and the far watch re-keys back to it.
+#   4. The drone stood at each ghost (ghostDevM under 10 km, FW-10's computed bound), and
+#      the stop hands back.
+#
+# NOT COVERED: the Missions Watch button during a watch (its target is the mission's own
+# pick, not a row; FW-10 flies it as a start); a press on a ghost within 150 km of the ship
+# (the hand-back to the near watch, FW-2's GhostNearShip path by distance).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-13's prefix verbatim.
+#   2 no idle waits: explicit-UT 1x legs of 10 s after each press (the re-key is one tick).
+#   3 minimal dwells: 10 s legs.
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: none pinned.
+#   8 tier: operator until measured. Estimated wall about 7 min (FW-13's).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Far watch W buttons during a running far watch on FW-13's host refly-a-recorded: after the 190 km takeover of the Kerbal X pod tip, the Recordings W of the separated probe moves the drone to it (FollowInFarWatch), the same row now drawn W* is not pressed (already-watching), and the Timeline W of the pod's row moves it back; the drone stays within 10 km of the ghost it follows and the stop hands back."
+instanceProfile = "stock-minimal"
+tags = ["FW-26", "far-watch", "loop-playback", "watch-mode", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+140}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # 1x across the 190 km crossing: the takeover happens inside this leg (FW-13's).
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  # 1. The Recordings W of the probe: the drone moves to it.
+  { cmd = "FarWatch", args = { op = "start", rec = "rec_d4b696b61b544c1e8013073c611c8477", via = "recordings" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+270}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 2. The same button, now the watched row (W*): refused, nothing moves.
+  { cmd = "FarWatch", args = { op = "start", rec = "rec_d4b696b61b544c1e8013073c611c8477", via = "recordings" }, expect = "REJECTED" },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  # 3. The Timeline W of the pod's row: back to the pod.
+  { cmd = "FarWatch", args = { op = "start", rec = "8da7c2c2a6d84505b4bc121fdb9f528f", via = "timeline" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+280}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  "enterwatchmode initiated:",
+  "\\[FarWatch\\] takeover requested rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f distToShipKm=[0-9.]+",
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
+  "farwatch status state=Following ",
+  # 1. The probe's Recordings W, pressed during the follow of the pod.
+  "farwatch button press during a running far watch via=recordings state=Following watched=[0-9]+",
+  "farwatch button entry via=recordings index=[0-9]+ label=W enabled=True watching=False reason=\\(none\\)",
+  "\\[FarWatch\\] watch request rec=#[0-9]+ decision=FollowInFarWatch state=Following",
+  "\\[FarWatch\\] follow re-keyed to the watched recording from=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f to=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477",
+  # 2. The same row, now watched: W* and refused.
+  "farwatch button entry via=recordings index=[0-9]+ label=W\\* enabled=True watching=True ",
+  "farwatch rejected reason=button-entry-refused:already-watching",
+  # 3. The pod's Timeline W, back to the pod.
+  "farwatch button press during a running far watch via=timeline state=Following watched=[0-9]+",
+  "farwatch timeline row index=[0-9]+ ",
+  "farwatch button entry via=timeline index=[0-9]+ label=\\S+ enabled=True watching=False reason=\\(none\\)",
+  "\\[FarWatch\\] follow re-keyed to the watched recording from=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477 to=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f",
+  "farwatch start complete ",
+  "\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=SeamStop ",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
+]
+forbidden = [
+  "rails=restore-refused",
+  "rails warp mode restore threw",
+  "follow watch lost its watch-mode target",
+  "watch request refused rec=",
+  "farwatch rejected reason=far-watch-already-running",
+  "farwatch rejected reason=button-entry-not-far",
+  # The transition only: an ignored RequestEnd echo after the seam stop also names WatchExit.
+  "FarWatch transition from=[A-Za-z]+ to=[A-Za-z]+ reason=(WatchExit|GhostNearShip)",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "player ship lost during far watch",
+  "takeover refused reason=",
+  "invalid drone state",
+  "reason=InvalidState",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

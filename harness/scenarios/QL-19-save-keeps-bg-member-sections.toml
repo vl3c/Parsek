@@ -1,0 +1,134 @@
+schema = 1
+id = "QL-19-save-keeps-bg-member-sections"
+tier = "nightly"
+# =====================================================================================
+# QL-19 (todo BG-SECTIONS-NOT-SAVED-AT-ONSAVE, branch claude/project-thread-l142qa).
+#
+# THE BUG. The background recorder keeps a LOADED member's sections in its own state (the
+# closed ones and the open one) and moves them into the recording only at an on-rails
+# transition, a split or the commit, while every sample goes to the recording's flat list at
+# once. A save in that window wrote the member's recording with flat points only; a load of
+# it restored the recording with no section over the stretch, the resumed recorder opened a
+# new section at its next sample, and the commit's merge dropped the flat samples before
+# that first section (MERGE-DROPS-FLAT-HEAD-BEFORE-FIRST-SECTION). #3190 recovers such a head
+# only for an Absolute, non-anchored recording; a controlled-decoupled child near its parent
+# is parent-anchored and records Relative, so its head was still dropped (`MergeTree: flat
+# head kept out ... reason=...`): the child's committed path started at the load, not at the
+# decouple.
+#
+# THE FLIGHT (gs2-orbital-stack, QL-18's host: the Kerbal X stack in a ~100 km circular
+# Kerbin orbit, no trees in the save). StartRecording on Kerbal X, decouple the controllable
+# "Kerbal X Probe", which the background recorder records loaded and unpacked a few metres
+# away. About 20 s at 1x (no warp, so the probe never goes on rails and nothing moves its
+# sections), then SaveGame `quicksave`. A few more seconds, free the recorder exactly as
+# QL-18 does, then the player's F9 of that save (Cold save-file load). The restored tree
+# records on at 1x for 20 s, commits, and the in-game RecordingInvariants batch walks it.
+#
+# WHY IT REDS WITHOUT THE FIX. The save's background checkpoint line is a required token
+# (it moves the probe's sections into its recording before the quicksave is written), and
+# the F9's hydration reads the probe's sidecar back: without the fix it reads
+# `points=N ... trackSections=0` (flat points only), which the load-to-commit token below
+# refuses.
+#
+# FLIGHTS. `2026-12-12_2336` PARSEK-FAIL on the spec alone: a whole-log forbid of that read
+# also caught the rewind-point save at the decouple (the probe's one seed point, its section
+# opened at that save's UT). The quicksave wrote the probe with 91 points and 1 section and
+# the F9 read it back that way; RecordingInvariants 2/2, no ERROR. The forbid became the
+# load-to-commit required token. `2026-12-12_2346` PASS attempt 1 (144 s, copy lease, DLL sha256
+# 766e6860f1ea): checkpoint `loaded=1 flushed=1 sectionsMoved=1 reopened=1`, the F9 read the
+# probe `points=90 ... trackSections=1`, RecordingInvariants 2/2.
+#
+# FAST-LANE CHECKLIST (harness/README.md). 1 reuse: QL-18's host and its recorder-freeing
+# pattern; QL-18 itself saves with the probe on rails (sections already moved by the pack),
+# so it cannot see this. 2 no idle waits: every wait is a 1x WarpToUT with an explicit UT.
+# 3 dwell minimum: 20 s of loaded sampling before the save, 20 s after the load. 4 no burns.
+# 5 no SOI coast. 6 deterministic: retry none. 7 count window pinned to 2 recordings.
+# 8 tier nightly.
+# =====================================================================================
+description = "QL-19 (BG-SECTIONS-NOT-SAVED-AT-ONSAVE): record Kerbal X in LKO, decouple Kerbal X Probe, SaveGame at 1x with the probe loaded and its sections still held by the background recorder, commit, then the player's F9 of that save (Cold save-file load). The save moves the probe's sections into its recording, so the commit after the load merges no flat head, and the in-game RecordingInvariants walk passes."
+instanceProfile = "stock-minimal"
+tags = ["QL-19", "quickload", "background-recorder", "loaded", "controlled-child",
+        "in-flight-commit", "kerbin", "sandbox", "ingame-batch"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gs2-orbital-stack"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # Past the LoadGame race (fixture UT 416.91) at 1x, so recording starts unpacked.
+  { cmd = "WarpToUT",       args = { ut = "420", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                          expect = "OK" },
+  { cmd = "PartAction",     args = { button = "decouple", part = "Decoupler.2", partPid = "2923926328" }, expect = "OK" },
+  # Loaded background sampling at 1x: the probe's sections stay in the recorder.
+  { cmd = "WarpToUT",       args = { ut = "440", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "quicksave" },                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "444", maxRate = "1" },                    expect = "OK", budget = 120 },
+  # Free the recorder for the load (QL-18's pattern).
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "quicksave", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "active" },                              expect = "OK" },
+  # Record on at 1x after the load, then commit the restored tree.
+  { cmd = "WarpToUT",       args = { ut = "465", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "RecordingInvariants" },             expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D14 = ["kerbin", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "Recording started",
+  "partaction applied button=decouple pid=[0-9]+ part='Decoupler\\.2' partId=[0-9]+ event=Decouple newPid=[1-9][0-9]* ",
+  "Controllable split children: \\[[0-9]+,[0-9]+\\]",
+  # The fix: before the quicksave is written the probe's held sections move into its recording.
+  "Serialization checkpoint: loaded=1 flushed=1 sectionsMoved=[1-9][0-9]* reopened=1 [^\\r\\n]*[\\s\\S]*?savegame name=quicksave folder=\\S+ saved=true",
+  "loadgame player-load: firing onGameStatePostLoad save=\\S+ name=quicksave (?:(?!Load classified: )[\\s\\S])*Load classified: early=Cold refined=Cold scene=FLIGHT [^\\r\\n]*\\bcoldReason=save-file\\b",
+  # The bug itself: between the F9 and the commit after it, no recording is read back from
+  # the quicksave with samples and no section (without the fix the probe reads
+  # `points=91 ... trackSections=0`; Kerbal X always carries sections, #327). Scoped to after
+  # the load: the rewind-point save at the decouple legitimately holds the probe's one seed
+  # point with no section (its section opened at that save's UT, `keptOpenNoSpan=1`). The
+  # merge's `flat head kept out` line cannot gate this: it prints for a parent-anchored
+  # recording's one pre-section seed point whether or not the fix is in (first flight).
+  "loadgame player-load: firing onGameStatePostLoad save=\\S+ name=quicksave (?:(?!ReadBinaryTrajectoryFile: recording=\\S+ [^\\r\\n]*\\bpoints=[1-9][0-9]* orbitSegments=[0-9]+ trackSections=0 )[\\s\\S])*?committree committed=true",
+  "committree committed=true",
+  "RecordingInvariants summary: fails=0 warns=[0-9]+ over recordings=[1-9][0-9]*",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RecordingInvariants scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "MergeTree: recovered flat head as section ",
+  "RecordingInvariants WARN INV2-UNCOVERED-SPAN ",
+  "RecordingInvariants FAIL ",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -16,9 +16,16 @@ namespace Parsek.TestCommands
         {
             internal Part Part;
             internal BaseEvent Event;
+            // The servo buttons press a KSPAction, not a part-menu event.
+            internal BaseAction Action;
             internal string EventName;
             internal uint OtherPortId;
             internal ModuleScienceExperiment Experiment;
+            // The collectall button's receiving container.
+            internal ModuleScienceContainer Container;
+            // The break buttons call the stock method the physics path calls.
+            internal ModuleDeployablePart Deployable;
+            internal ModuleWheels.ModuleWheelDamage WheelDamage;
         }
 
         private void PartActionImpl(ParsedCommand cmd)
@@ -72,6 +79,13 @@ namespace Parsek.TestCommands
                 RejectPartAction(reason, $"button={actArg} resource={resourceArg ?? string.Empty}");
                 return;
             }
+            string amountArg = ArgOrNull(cmd, TestCommandPartAction.AmountKey);
+            reason = TestCommandPartAction.ParseAmount(amountArg, kind, out double transferCap, out bool hasTransferCap);
+            if (reason != null)
+            {
+                RejectPartAction(reason, $"button={actArg} amount={amountArg ?? string.Empty}");
+                return;
+            }
 
             string expectSnapshotArg = ArgOrNull(cmd, TestCommandPartAction.ExpectSnapshotKey);
             string recArg = ArgOrNull(cmd, TestCommandPartAction.RecKey);
@@ -87,7 +101,7 @@ namespace Parsek.TestCommands
             }
 
             Vessel v = hasPid ? FindLiveVesselByPid(pid) : FlightGlobals.ActiveVessel;
-            bool ghost = v != null && GhostMapPresence.IsGhostMapVessel(v.persistentId);
+            bool ghost = v != null && GhostMapPresence.IsGhostOrDroneVessel(v.persistentId);
             reason = TestCommandPartAction.DecideVessel(hasPid, v != null, ghost, v != null && v.loaded);
             if (reason != null)
             {
@@ -118,7 +132,16 @@ namespace Parsek.TestCommands
             int engineModules = 0;
             int parachuteModules = 0;
             int resourceParts = 0;
+            int servoModules = 0;
+            int rotorModules = 0;
+            int breakModules = 0;
+            int containerModules = 0;
+            bool breakKind = TestCommandPartAction.IsBreakKind(kind);
+            bool collectKind = kind == PartActionKind.CollectAll;
             bool transferKind = TestCommandPartAction.IsTransferKind(kind);
+            bool servoKind = TestCommandPartAction.IsServoKind(kind);
+            bool rotorKind = TestCommandPartAction.IsRotorKind(kind);
+            string servoActionName = TestCommandPartAction.ServoActionNameFor(kind);
             bool radiatorKind = TestCommandPartAction.IsRadiatorKind(kind);
             bool engineKind = TestCommandPartAction.IsEngineKind(kind);
             bool parachuteKind = TestCommandPartAction.IsParachuteKind(kind);
@@ -168,6 +191,105 @@ namespace Parsek.TestCommands
                                 Part = p, Experiment = exp,
                                 EventName = TestCommandPartAction.LabProcessDialogEventName,
                             });
+                        continue;
+                    }
+                    if (kind == PartActionKind.TakeData)
+                    {
+                        // Only an experiment holding data whose EVA "Take Data" is live; the
+                        // event is unfocused-only (guiActive false), so guiActive is not read.
+                        if (!(module is ModuleScienceExperiment exp)) continue;
+                        experimentModules++;
+                        BaseEvent take = module.Events != null
+                            ? module.Events[TestCommandPartAction.TakeDataEventName] : null;
+                        if (exp.GetScienceCount() > 0 && take != null && take.active)
+                            found.Add(new PartActionCandidate
+                            {
+                                Part = p, Experiment = exp, Event = take,
+                                EventName = TestCommandPartAction.TakeDataEventName,
+                            });
+                        continue;
+                    }
+                    if (collectKind)
+                    {
+                        // Only a science container's own "Collect All" action.
+                        if (!(module is ModuleScienceContainer container)) continue;
+                        containerModules++;
+                        BaseAction collect = module.Actions != null
+                            ? module.Actions[TestCommandPartAction.CollectAllActionName] : null;
+                        if (collect != null)
+                            found.Add(new PartActionCandidate
+                            {
+                                Part = p, Container = container, Action = collect,
+                                EventName = TestCommandPartAction.CollectAllActionName,
+                            });
+                        continue;
+                    }
+                    if (servoKind)
+                    {
+                        // Only a hinge's / rotation servo's own Maximum / Minimum Angle action:
+                        // the action an action group bound to it fires.
+                        if (!TestCommandPartAction.IsServoModuleName(module.moduleName)) continue;
+                        servoModules++;
+                        BaseAction act = module.Actions != null ? module.Actions[servoActionName] : null;
+                        if (act != null && act.active)
+                            found.Add(new PartActionCandidate
+                            {
+                                Part = p, Action = act, EventName = servoActionName,
+                            });
+                        continue;
+                    }
+                    if (rotorKind)
+                    {
+                        // Only a rotor's own Engage / Disengage Motor action (BaseServo's
+                        // MotorOnAction / MotorOffAction): the action an action group fires.
+                        if (!TestCommandPartAction.IsRotorModuleName(module.moduleName)) continue;
+                        rotorModules++;
+                        BaseAction act = module.Actions != null ? module.Actions[servoActionName] : null;
+                        if (act != null && act.active)
+                            found.Add(new PartActionCandidate
+                            {
+                                Part = p, Action = act, EventName = servoActionName,
+                            });
+                        continue;
+                    }
+                    if (breakKind)
+                    {
+                        // Only the module the physics path breaks, not yet broken.
+                        if (kind == PartActionKind.BreakPanel)
+                        {
+                            if (!(module is ModuleDeployablePart dp)) continue;
+                            breakModules++;
+                            if (TestCommandPartAction.IsBreakCandidate(kind, dp.deployState.ToString(), false))
+                                found.Add(new PartActionCandidate
+                                {
+                                    Part = p, Deployable = dp,
+                                    EventName = TestCommandPartAction.BreakPanelEventName,
+                                });
+                        }
+                        else
+                        {
+                            if (!(module is ModuleWheels.ModuleWheelDamage wd)) continue;
+                            breakModules++;
+                            if (TestCommandPartAction.IsBreakCandidate(kind, null, wd.isDamaged))
+                                found.Add(new PartActionCandidate
+                                {
+                                    Part = p, WheelDamage = wd,
+                                    EventName = TestCommandPartAction.BreakWheelEventName,
+                                });
+                        }
+                        continue;
+                    }
+                    if (TestCommandPartAction.IsDeployKind(kind))
+                    {
+                        // Only the deploy families, each through its own stock event, and a
+                        // one-event toggle only from the opposite end.
+                        TestCommandPartAction.DeployButtonFamily family =
+                            ResolveDeployButtonFamily(p, m, module, out bool? retractedNow);
+                        string deployEvent = TestCommandPartAction.DeployButtonEventName(kind, family, retractedNow);
+                        if (deployEvent == null || module.Events == null) continue;
+                        BaseEvent dev = module.Events[deployEvent];
+                        if (dev == null || !dev.active || !dev.guiActive) continue;
+                        found.Add(new PartActionCandidate { Part = p, Event = dev, EventName = deployEvent });
                         continue;
                     }
                     if (radiatorKind)
@@ -225,7 +347,7 @@ namespace Parsek.TestCommands
                 foreach (int k in TestCommandPartAction.FoldUndockPairs(ports)) candidates.Add(found[k]);
             }
 
-            int typedModules = radiatorKind ? radiatorModules : engineKind ? engineModules : parachuteKind ? parachuteModules : transferKind ? resourceParts : -1;
+            int typedModules = radiatorKind ? radiatorModules : engineKind ? engineModules : parachuteKind ? parachuteModules : transferKind ? resourceParts : servoKind ? servoModules : rotorKind ? rotorModules : breakKind ? breakModules : collectKind ? containerModules : -1;
             reason = TestCommandPartAction.DecideCandidates(kind, partName, namedParts, converterName,
                 matchingConverters, experimentModules, typedModules,
                 candidates.Count, all);
@@ -235,7 +357,8 @@ namespace Parsek.TestCommands
                     $"converter={converterName ?? string.Empty} all={all} namedParts={namedParts} " +
                     $"matchingConverters={matchingConverters} experimentModules={experimentModules} " +
                     $"radiatorModules={radiatorModules} engineModules={engineModules} " +
-                    $"parachuteModules={parachuteModules} resourceParts={resourceParts} " +
+                    $"parachuteModules={parachuteModules} resourceParts={resourceParts} servoModules={servoModules} rotorModules={rotorModules} " +
+                    $"breakModules={breakModules} containerModules={containerModules} " +
                     $"partPid={(hasPartPid ? partPid.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty)} " +
                     $"candidates={candidates.Count}");
                 return;
@@ -256,6 +379,42 @@ namespace Parsek.TestCommands
                         $"activePid={(activeNow != null ? activeNow.persistentId : 0u)}");
                     return;
                 }
+            }
+
+            // The science buttons: the receiving container (the EVA kerbal's own for takedata,
+            // the pressed one for collectall) is counted around the press.
+            ModuleScienceContainer receiver = null;
+            int receiverBefore = 0;
+            if (kind == PartActionKind.TakeData)
+            {
+                Vessel activeNow = FlightGlobals.ActiveVessel;
+                bool activeIsEva = activeNow != null && activeNow.isEVA;
+                reason = TestCommandPartAction.DecideTakeData(activeIsEva, first.Experiment.rerunnable,
+                    GameSettings.SCIENCE_EXPERIMENT_SHOW_TRANSFER_WARNING);
+                receiver = activeIsEva ? activeNow.FindPartModuleImplementing<ModuleScienceContainer>() : null;
+                if (reason == null && receiver == null) reason = TestCommandPartAction.TakeDataNotEvaReason;
+                if (reason != null)
+                {
+                    RejectPartAction(reason, $"button={actArg} pid={vesselPid} part='{cPartName}' " +
+                        $"activePid={(activeNow != null ? activeNow.persistentId : 0u)} " +
+                        $"activeIsEva={activeIsEva} rerunnable={first.Experiment.rerunnable} " +
+                        $"receiver={(receiver != null)}");
+                    return;
+                }
+                receiverBefore = receiver.GetScienceCount();
+            }
+            else if (collectKind)
+            {
+                Vessel activeNow = FlightGlobals.ActiveVessel;
+                reason = TestCommandPartAction.DecideCollectTarget(activeNow != null && activeNow == v);
+                if (reason != null)
+                {
+                    RejectPartAction(reason, $"button={actArg} pid={vesselPid} part='{cPartName}' " +
+                        $"activePid={(activeNow != null ? activeNow.persistentId : 0u)}");
+                    return;
+                }
+                receiver = first.Container;
+                receiverBefore = receiver.GetScienceCount();
             }
 
             // The transfer is planned before anything changes, so a plan that moves nothing is a
@@ -279,15 +438,17 @@ namespace Parsek.TestCommands
                     transferSources.Add(r);
                     amounts.Add(r.amount);
                 }
-                transferTakes = TestCommandPartAction.PlanTransfer(destMax - destBefore, amounts,
-                    out transferMoved);
+                transferTakes = TestCommandPartAction.PlanTransfer(
+                    TestCommandPartAction.CapTransferRoom(destMax - destBefore, hasTransferCap, transferCap),
+                    amounts, out transferMoved);
                 reason = TestCommandPartAction.DecideTransfer(transferMoved);
                 if (reason != null)
                 {
                     RejectPartAction(reason, $"button={actArg} pid={vesselPid} part='{cPartName}' " +
                         $"resource={resourceName} destAmount={destBefore.ToString("F4", System.Globalization.CultureInfo.InvariantCulture)} " +
                         $"destMax={destMax.ToString("F4", System.Globalization.CultureInfo.InvariantCulture)} " +
-                        $"sources={transferSources.Count}");
+                        $"sources={transferSources.Count}" +
+                        TestCommandPartAction.FormatTransferCapTail(hasTransferCap, transferCap));
                     return;
                 }
             }
@@ -329,6 +490,12 @@ namespace Parsek.TestCommands
                     else if (kind == PartActionKind.Explode)
                         // Stock's crash path on the part itself: FX, then Die().
                         c.Part.explode();
+                    else if (c.Deployable != null)
+                        // The over-speed / impact break: stock flings the subtree off itself.
+                        c.Deployable.breakPanels();
+                    else if (c.WheelDamage != null)
+                        // The over-stress / hard-landing break: SetDamaged(true).
+                        c.WheelDamage.DamageWheel();
                     else if (transferKind)
                     {
                         // What each source gives, the destination gains: the amounts move as
@@ -341,6 +508,13 @@ namespace Parsek.TestCommands
                             transferSources[i].amount -= take;
                             dest.amount += take;
                         }
+                    }
+                    else if (c.Action != null)
+                    {
+                        // The servo's own KSPAction, as an action group bound to it fires it.
+                        c.Action.Invoke(new KSPActionParam(KSPActionGroup.None, KSPActionType.Activate));
+                        if (kind == PartActionKind.RotorOn)
+                            RaiseRotorTorqueIfZero(c.Part, kind, actArg, vesselPid);
                     }
                     else if (c.Event != null)
                         // The part-menu button's own handler, as the PAW invokes it.
@@ -361,6 +535,19 @@ namespace Parsek.TestCommands
                 }
                 if (k == 0) eventName = pressEvent;
                 pressed++;
+            }
+            int receiverAfter = receiver != null ? receiver.GetScienceCount() : 0;
+            if (receiver != null)
+            {
+                string movedReason = TestCommandPartAction.DecideScienceMoved(receiverBefore, receiverAfter);
+                if (movedReason != null)
+                {
+                    ParsekLog.Error(Tag, "partaction error reason=" + movedReason
+                        + $" button={actArg} pid={vesselPid} part='{cPartName}' partId={cPartId} event={eventName}"
+                        + TestCommandPartAction.FormatScienceTail(receiverBefore, receiverAfter));
+                    SetExecResult("ERROR", null, movedReason);
+                    return;
+                }
             }
             List<uint> after = ReadLivePids();
             List<uint> created = TestCommandPartAction.NewVesselPids(before, after);
@@ -386,13 +573,13 @@ namespace Parsek.TestCommands
                     Part part = candidates[k].Part;
                     if (part == null || !seenParts.Add(part.flightID)) continue;
                     perPart.Add(new KeyValuePair<uint, IList<PartActionModuleReading>>(
-                        part.flightID, ReadPartActionState(part)));
+                        part.flightID, ReadPartActionState(part, breakKind)));
                 }
                 state = TestCommandPartAction.FormatAllState(perPart);
             }
             else
             {
-                state = TestCommandPartAction.FormatState(ReadPartActionState(first.Part));
+                state = TestCommandPartAction.FormatState(ReadPartActionState(first.Part, breakKind));
             }
 
             // A packed (on-rails) vessel is pressed like an unpacked one: still loaded, so its
@@ -417,9 +604,15 @@ namespace Parsek.TestCommands
                 for (int i = 0; i < transferTakes.Length; i++)
                     if (transferTakes[i] > 0.0) sourceCount++;
                 appliedLine += TestCommandPartAction.FormatTransferTail(resourceName, transferMoved,
-                    sourceCount, destBefore, destAfter, destMax);
+                    sourceCount, destBefore, destAfter, destMax)
+                    + TestCommandPartAction.FormatTransferCapTail(hasTransferCap, transferCap);
                 payload.AddRange(TestCommandPartAction.TransferPayloadFields(resourceName, transferMoved,
                     sourceCount, destBefore, destAfter, destMax));
+            }
+            else if (receiver != null)
+            {
+                appliedLine += TestCommandPartAction.FormatScienceTail(receiverBefore, receiverAfter);
+                payload.AddRange(TestCommandPartAction.SciencePayloadFields(receiverBefore, receiverAfter));
             }
             else if (kind == PartActionKind.Inspect)
             {
@@ -578,8 +771,11 @@ namespace Parsek.TestCommands
                 page.OnKeepData(page.pageData);
         }
 
-        /// <summary>The target part's relevant module state for <c>state=</c>, in module order.</summary>
-        private static List<PartActionModuleReading> ReadPartActionState(Part part)
+        /// <summary>The target part's relevant module state for <c>state=</c>, in module order.
+        /// <paramref name="includeBreakState"/> (the break buttons only) adds each deployable's
+        /// <c>deployState</c> and each wheel's damage flag, so no other button's state string
+        /// changes.</summary>
+        private static List<PartActionModuleReading> ReadPartActionState(Part part, bool includeBreakState = false)
         {
             var readings = new List<PartActionModuleReading>();
             if (part == null || part.Modules == null) return readings;
@@ -598,8 +794,74 @@ namespace Parsek.TestCommands
                     readings.Add(PartActionModuleReading.Radiator(rad.IsCooling));
                 else if (module is ModuleEngines eng)
                     readings.Add(PartActionModuleReading.Engine(eng.EngineIgnited));
+                else if (module is ModuleParachute chute)
+                    readings.Add(PartActionModuleReading.Chute(chute.deploymentState.ToString()));
+                else if (TestCommandPartAction.IsServoModuleName(module?.moduleName)
+                    && module.Fields != null && module.Fields["targetAngle"] != null
+                    && module.Fields["targetAngle"].GetValue(module) is float target)
+                    readings.Add(PartActionModuleReading.Servo(target));
+                else if (TestCommandPartAction.IsRotorModuleName(module?.moduleName)
+                    && module.Fields != null
+                    && module.Fields["servoMotorIsEngaged"] != null
+                    && module.Fields["servoMotorIsEngaged"].GetValue(module) is bool engaged
+                    && module.Fields["rpmLimit"] != null
+                    && module.Fields["rpmLimit"].GetValue(module) is float rpmLimit)
+                    readings.Add(PartActionModuleReading.Rotor(engaged, rpmLimit,
+                        ReadRotorTorqueLimit(module)));
+                if (!includeBreakState) continue;
+                if (module is ModuleDeployablePart dep)
+                    readings.Add(PartActionModuleReading.Deployable(dep.deployState.ToString()));
+                else if (module is ModuleWheels.ModuleWheelDamage wdm)
+                    readings.Add(PartActionModuleReading.WheelDamage(wdm.isDamaged));
             }
             return readings;
+        }
+
+        /// <summary>The rotor's <c>servoMotorLimit</c> (percent), or NaN when the field is
+        /// missing or not a float.</summary>
+        private static float ReadRotorTorqueLimit(PartModule module)
+        {
+            BaseField f = module != null && module.Fields != null
+                ? module.Fields[TestCommandPartAction.RotorTorqueFieldName] : null;
+            return f != null && f.GetValue(module) is float limit ? limit : float.NaN;
+        }
+
+        /// <summary>After a <b>rotoron</b> press: stock zeroes a rotor's torque limit at every
+        /// FLIGHT start, so an engaged motor would drive no torque; press the rotor's own
+        /// <c>MotorPowerAction</c> (it sets the limit to 100) when the limit reads 0. One line
+        /// per rotor module either way.</summary>
+        private static void RaiseRotorTorqueIfZero(Part part, PartActionKind kind, string actArg, uint vesselPid)
+        {
+            if (part == null || part.Modules == null) return;
+            string pName = part.partInfo != null ? part.partInfo.name : part.name;
+            System.Globalization.CultureInfo ic = System.Globalization.CultureInfo.InvariantCulture;
+            for (int m = 0; m < part.Modules.Count; m++)
+            {
+                PartModule module = part.Modules[m];
+                if (!TestCommandPartAction.IsRotorModuleName(module?.moduleName)) continue;
+                float before = ReadRotorTorqueLimit(module);
+                if (!TestCommandPartAction.ShouldRaiseRotorTorque(kind, before))
+                {
+                    ParsekLog.Verbose(Tag, $"partaction rotor torque kept: button={actArg} pid={vesselPid} " +
+                        $"part='{pName}' partId={part.flightID} servoMotorLimit={before.ToString("F2", ic)}");
+                    continue;
+                }
+                BaseAction power = module.Actions != null
+                    ? module.Actions[TestCommandPartAction.RotorTorqueActionName] : null;
+                if (power == null)
+                {
+                    ParsekLog.Warn(Tag, $"partaction rotor torque not raised: button={actArg} pid={vesselPid} " +
+                        $"part='{pName}' partId={part.flightID} servoMotorLimit={before.ToString("F2", ic)} " +
+                        $"reason=no-{TestCommandPartAction.RotorTorqueActionName}");
+                    continue;
+                }
+                power.Invoke(new KSPActionParam(KSPActionGroup.None, KSPActionType.Activate));
+                float after = ReadRotorTorqueLimit(module);
+                ParsekLog.Info(Tag, $"partaction rotor torque raised: button={actArg} pid={vesselPid} " +
+                    $"part='{pName}' partId={part.flightID} action={TestCommandPartAction.RotorTorqueActionName} " +
+                    $"servoMotorLimit={before.ToString("F2", ic)}->{after.ToString("F2", ic)} " +
+                    "(stock zeroes a rotor's torque limit at every flight start)");
+            }
         }
 
         private static List<uint> ReadLivePids()
@@ -608,7 +870,7 @@ namespace Parsek.TestCommands
             List<Vessel> vessels = FlightGlobals.Vessels;
             if (vessels == null) return pids;
             for (int i = 0; i < vessels.Count; i++)
-                if (vessels[i] != null && !GhostMapPresence.IsGhostMapVessel(vessels[i].persistentId))
+                if (vessels[i] != null && !GhostMapPresence.IsGhostOrDroneVessel(vessels[i].persistentId))
                     pids.Add(vessels[i].persistentId);
             return pids;
         }
@@ -617,6 +879,48 @@ namespace Parsek.TestCommands
         {
             ParsekLog.Warn(Tag, $"partaction rejected reason={reason} {detail}");
             SetExecResult("REJECTED", null, reason);
+        }
+
+        /// <summary>
+        /// The deploy family of one module and, for the one-event toggles, whether the recorder's
+        /// own classifier reads it retracted (a cargo bay through its bay classifier, a standalone
+        /// ModuleAnimateGeneric through its animTime, a wheel through its stateString).
+        /// </summary>
+        private static TestCommandPartAction.DeployButtonFamily ResolveDeployButtonFamily(
+            Part p, int moduleIndex, PartModule module, out bool? retractedNow)
+        {
+            retractedNow = null;
+            if (module == null) return TestCommandPartAction.DeployButtonFamily.None;
+            if (string.Equals(module.moduleName, "ModuleAnimationGroup", StringComparison.Ordinal))
+                return TestCommandPartAction.DeployButtonFamily.AnimationGroup;
+            if (string.Equals(module.moduleName, "RetractableLadder", StringComparison.Ordinal))
+                return TestCommandPartAction.DeployButtonFamily.RetractableLadder;
+            if (module is ModuleDeployablePart)
+                return TestCommandPartAction.DeployButtonFamily.DeployablePart;
+            if (module is ModuleWheels.ModuleWheelDeployment wheel)
+            {
+                FlightRecorder.ClassifyGearState(wheel.stateString, out bool isDeployed, out bool isRetracted);
+                if (isDeployed || isRetracted) retractedNow = isRetracted;
+                return TestCommandPartAction.DeployButtonFamily.WheelDeployment;
+            }
+            if (module is ModuleAnimateGeneric anim)
+            {
+                ModuleCargoBay bay = p.FindModuleImplementing<ModuleCargoBay>();
+                if (bay != null && bay.DeployModuleIndex == moduleIndex)
+                {
+                    FlightRecorder.ClassifyCargoBayState(anim.animTime, bay.closedPosition,
+                        FlightRecorder.ResolveCargoBayDeployLimitStop(anim, bay.closedPosition),
+                        out bool isOpen, out bool isClosed);
+                    if (isOpen || isClosed) retractedNow = isClosed;
+                }
+                else if (FlightRecorder.TryClassifyAnimateGenericState(anim, out bool isDeployed, out bool isRetracted)
+                    && (isDeployed || isRetracted))
+                {
+                    retractedNow = isRetracted;
+                }
+                return TestCommandPartAction.DeployButtonFamily.AnimateGeneric;
+            }
+            return TestCommandPartAction.DeployButtonFamily.None;
         }
     }
 }

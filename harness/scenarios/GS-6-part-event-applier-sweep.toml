@@ -47,6 +47,9 @@ id = "GS-6-part-event-applier-sweep"
 # docking variant, which is why this list is derived here):
 #
 #     RCSBlock.v2 x8 + rcsTankRadialLong x4  -> RCS                          SWEPT
+#                                               (230 units MonoPropellant: 4 x 50 in
+#                                               the tanks + 30 in the pod; the sweep
+#                                               fires it by rcs-translate)
 #     mediumDishAntenna x1                   -> DeployableExtended/Retracted SWEPT
 #     liquidEngine2 x7 + liquidEngineMainsail.v2 x1 -> Engine*        SWEPT + ascent
 #     Decoupler.2 x2 + radialDecoupler1 x6   -> Decoupled / Destroyed  ascent staging
@@ -70,7 +73,8 @@ id = "GS-6-part-event-applier-sweep"
 # FAMILIES WITH NO kRPC PATH AT ALL, which a craft cannot fix: DeployableBroken and the
 # ThermalAnimation trio are PHYSICS OUTCOMES (overspeed break, reentry heating) with no
 # verb; InventoryPartPlaced / InventoryPartRemoved need EVA construction mode; the
-# Robotic trio is Breaking Ground DLC and `stock-minimal` carries no robotic part.
+# Robotic trio needs a Breaking Ground servo, and this craft carries none (stock-minimal
+# links SquadExpansion, see H32, so the gap is the craft's, not the install's).
 # Filed as `GS6-FAMILIES-WITHOUT-A-KRPC-DRIVER`.
 #
 # =====================================================================================
@@ -254,6 +258,8 @@ partSweepSteps = [
   "engines-on",
   "deployables-out",
   "rcs-on",
+  "rcs-translate",
+  "rcs-translate-stop",
   "throttle-up",
   "throttle-zero",
   "rcs-off",
@@ -266,8 +272,15 @@ partSweepSteps = [
 ]
 # 12 frames at the machine's 0.5 s poll is ~6 s between steps: comfortably more than one
 # physics frame (the coalescing risk the gap exists for) and cheap against the coast.
+# It also sizes the RCS run (the recorder books RCS FIRING, not the toggle, since todo
+# GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION): `rcs-translate` holds forward
+# translation for one window, ~6 s at 1x = ~300 physics frames against the 8 firing
+# frames RCSActivated needs, and `rcs-translate-stop` then leaves a whole window
+# (~300 frames) before `throttle-up` against the 25 quiet frames (0.5 s) after which
+# RCSStopped records with the toggle still on. If SAS keeps a thruster firing through
+# that window instead, `rcs-off` stops the run at once; either way RCSStopped is booked.
 partSweepSettleFrames = 12
-# The whole sweep's SILENCE bound: 6 steps x 12 frames = 72 nominal; 600 is the stall
+# The whole sweep's SILENCE bound: 17 steps x 12 frames = 204 nominal; 600 is the stall
 # backstop, not a target.
 partSweepFrames = 600
 # The sweep runs AFTER the coast budget is spent, so this only has to leave the recorder
@@ -292,7 +305,10 @@ D6 = ["basic-playback", "mesh-lifecycle-derender"]
 #                                  aboard is a legacy `fx_*` part)
 #   `panels-antennas-radiators` <- family=DeployableExtended surface=deployable, driven
 #                                  by the sweep's mediumDishAntenna step
-#   `rcs`                       <- family=RCSActivated surface=rcs-fx
+#   `rcs`                       <- family=RCSActivated surface=rcs-fx, from the sweep's
+#                                  rcs-translate (real thruster firing; the toggle alone
+#                                  records no RCS event since todo
+#                                  GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION)
 # NOT claimed, because the craft carries no such part: `chute-two-phase`, `chute-cut`,
 # `shroud`, `fairing`, `gear`, `bays`, `lights`, `engine-fx-effects`.
 # REVISION 2 CLAIMS NOTHING NEW YET. `gear`, `lights`, `fairing`, `converters` and
@@ -314,11 +330,19 @@ D6 = ["basic-playback", "mesh-lifecycle-derender"]
 # say "the EFFECTS engine specifically rendered". CLAIM-IS-NOT-GATE, so it is not
 # claimed. Closing it needs either a per-pid applier line or a craft whose ONLY
 # engine is an EFFECTS one.
-# NOT claimed, no registry value exists: the landing legs' ModuleWheelSuspension
-# drives the ROBOTIC family (RoboticMotionStarted/Stopped/PositionSample, applied=3),
-# a family this sweep never planned to fire. It is REQUIRED below as evidence and
-# noted here, but D7 has no robotics value and inventing one under a re-pin is the
-# growth rule's job, not a token pass.
+# NOT claimed, and no longer fired: until 2026-11-16 the landing legs'
+# ModuleWheelSuspension fed the ROBOTIC family (RoboticMotionStarted/Stopped/
+# PositionSample, applied=3), which two required tokens pinned as evidence. Suspension
+# is no longer recorded (todo RECORDER-GEAR-SUSPENSION-AS-ROBOTICS: the signal was an
+# absolute position magnitude, jittered into start / stop pairs and lifted the ghost
+# wheel), so this craft, which carries no Breaking Ground servo, fires no robotic event
+# at all. Those two tokens are gone; the recorder's once-per-module skip line for the
+# legs is required instead, as the fix's regression guard. D7 has no robotics value.
+# RE-FLOWN 2026-11-16 on the fixed DLL: run `2026-11-16_2130_GS-6-part-event-applier-sweep`
+# PASS attempt 1 (543 s, automation DLL sha256 81a33bc9..., main after #2653): 38 required
+# tokens met (0 mismatches), armed rewind save-structure, ghostLifecycle 8/8 balanced,
+# logValidate, analyzer and anomaly sweep green, the skip-line guard matched. One
+# report-only stock NullReferenceException in FlightCamera.Startup (no Parsek frame).
 # CLAIMED 2026-09-26 (coverage wave 7): `engine-fx-effects`, off the per-engine ignition
 # witness `[GhostPartEvents] engine-fx start` that closes the representative-pid gap above.
 # It is written once per ignition EDGE per engine and names the part and the build-time FX
@@ -369,8 +393,22 @@ count = { min = 8 }
 #   Decoupled          - four splits on the ascent; the handler is unconditional, so a
 #                        missing token here means the applier itself did not run.
 #   EngineIgnited      - the sweep's throttle-up on the unlit top stage.
-#   RCSActivated       - the sweep's rcs-on.
+#   RCSActivated       - the sweep's rcs-translate (forward 0.5 with RCS on). Until
+#                        2026-11-28 it was rcs-on: the recorder booked the toggle, at
+#                        value 0, and never a quiet stop. It now books FIRING, so
+#                        RCSStopped comes from the 25-frame quiet window after
+#                        rcs-translate-stop (KSP.log `RCS stopped firing:`), or from
+#                        rcs-off if SAS kept a thruster firing.
 #   DeployableExtended - the sweep's deployables-out (the mediumDishAntenna).
+#
+# GHOST ENDINGS (2026-11-24, todo GHOST-ENDING-TOKENS-MET-BY-THE-QUIT). Quitting destroys
+# every live ghost mesh (`reason=engine teardown`, GhostPlaybackEngine.SpawnDestroy.cs), so a
+# destroy token with an open reason is met by the quit alone. The Probe token wants, for the
+# recording its own spawn line names and before the quit line, either the ghost's own end
+# (`playback completed`) or the ghost on screen past its last track section
+# (`parent-anchored predicted tail ... active=T`: `2026-11-23_1129` and `_2004`;
+# `_0842`, green on the old token, hid that fall and misses this one).
+# The Debris token excludes the teardown.
 #
 # EVERYTHING ELSE IS OBSERVED, NOT REQUIRED, on this first flight: the matching
 # retract/stop/shutdown members, the `engine-audio` surface, and every `reason=` token.
@@ -389,8 +427,8 @@ required  = ["Auto-record started \\((?:PRELAUNCH|LANDED|first staging on pad)",
              "phase=MeshSpawned [^\\r\\n]*vessel=Kerbal X Sweep Probe reason=ghost-created",
              "phase=MeshSpawned [^\\r\\n]*vessel=Kerbal X Sweep Debris",
              "phase=MeshDestroyed [^\\r\\n]*vessel=Kerbal X Sweep reason=(?:watch hold expired|playback completed|auto-followed)",
-             "phase=MeshDestroyed [^\\r\\n]*vessel=Kerbal X Sweep Probe reason=",
-             "phase=MeshDestroyed [^\\r\\n]*vessel=Kerbal X Sweep Debris",
+             "phase=MeshSpawned rec=([0-9a-f]+) [^\\r\\n]*vessel=Kerbal X Sweep Probe reason=ghost-created[\\s\\S]*?(?:phase=MeshDestroyed rec=\\1 [^\\r\\n]*reason=playback completed|\\[Anchor\\] parent-anchored predicted tail: recording=#[0-9]+ vessel=\"Kerbal X Sweep Probe\" recordingId=\\1[0-9a-f]* active=T )[\\s\\S]*flushandquit: Application\\.Quit",
+             "phase=MeshDestroyed [^\\r\\n]*vessel=Kerbal X Sweep Debris reason=(?!engine teardown)",
              "\\[GhostPartEvents\\] apply family=Decoupled surface=visibility rec=[0-9]+ pid=[0-9]+ applied=[1-9]",
              "\\[GhostPartEvents\\] apply family=EngineIgnited surface=engine-fx rec=[0-9]+ pid=[0-9]+ applied=[1-9]",
              "\\[GhostPartEvents\\] apply family=EngineIgnited surface=engine-audio rec=[0-9]+ pid=[0-9]+ applied=[1-9]",
@@ -405,8 +443,6 @@ required  = ["Auto-record started \\((?:PRELAUNCH|LANDED|first staging on pad)",
              "\\[GhostPartEvents\\] apply family=FairingJettisoned surface=fairing rec=[0-9]+ pid=[0-9]+ applied=[1-9]",
              "\\[GhostPartEvents\\] apply family=LightOn surface=light rec=[0-9]+ pid=[0-9]+ applied=[1-9]",
              "\\[GhostPartEvents\\] apply family=LightOff surface=light rec=[0-9]+ pid=[0-9]+ applied=[1-9]",
-             "\\[GhostPartEvents\\] apply family=RoboticMotionStarted surface=robotic rec=[0-9]+ pid=[0-9]+ applied=[1-9]",
-             "\\[GhostPartEvents\\] apply family=RoboticMotionStopped surface=robotic rec=[0-9]+ pid=[0-9]+ applied=[1-9]",
              "Part event: EngineIgnited 'microEngine.v2' pid=[0-9]+",
              # PINNED 2026-09-26 off reading run `2026-09-25_2205` (coverage wave 7): the per-engine
              # ignition witness. D7 `engine-fx-effects` rides the first; the second backs
@@ -433,7 +469,15 @@ required  = ["Auto-record started \\((?:PRELAUNCH|LANDED|first staging on pad)",
              # OX-STAT line would simply reappear beside the ones that already pass. Measured 4
              # and 4 on `_1604`; the count is left open because it is the craft's panel census.
              "\\[Recorder\\] Deployable seeding skipped [1-9][0-9]* pose-animation-less module\\(s\\) \\(deployable-no-pose-animation gate\\)",
-             "\\[Recorder\\] Deployable poll skipped [1-9][0-9]* pose-animation-less module\\(s\\) \\(deployable-no-pose-animation gate\\)"]
+             "\\[Recorder\\] Deployable poll skipped [1-9][0-9]* pose-animation-less module\\(s\\) \\(deployable-no-pose-animation gate\\)",
+             # Added 2026-11-16 with the RECORDER-GEAR-SUSPENSION-AS-ROBOTICS fix and MATCHED on
+             # the re-flight `2026-11-16_2130` (PASS attempt 1): the recorder's once-per-module
+             # skip line for the legs' ModuleWheelSuspension, built from the literal runs of
+             # `FlightRecorder.ShouldEmitRoboticEvents` (the `{what}` hole is the literal
+             # "wheel suspension"; `{partName}` is the runtime part name). It replaces the two
+             # `RoboticMotionStarted` / `RoboticMotionStopped surface=robotic` applier tokens the
+             # suspension used to feed, so a regression back to recording suspension reds here.
+             "\\[Recorder\\] Robotics: wheel suspension not recorded for 'landingLeg1'"]
 # The suite-wide ERROR pattern; it also covers the seam verbs' own failure terminals.
 # The second token is the GS6-GHOST-HAS-NO-COLORCHANGER-STATE regression guard, pinned
 # 2026-09-15 off run `2026-09-15_1604`: `no-family-state` is the STRONGEST reason class on

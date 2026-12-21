@@ -23,8 +23,10 @@ namespace Parsek
             GameEvents.onPartJointBreak.Add(OnBackgroundPartJointBreak);
             GameEvents.onPartUndock.Add(OnBackgroundPartUndock);
             GameEvents.onPartDeCouple.Add(OnBackgroundPartDeCouple);
+            GameEvents.onStageSeparation.Add(OnBackgroundStageSeparation);
+            GameEvents.OnExperimentDeployed.Add(OnBackgroundExperimentDeployed);
             partEventsSubscribed = true;
-            ParsekLog.Verbose("BgRecorder", "Subscribed to onPartDie, onPartJointBreak, onPartUndock and onPartDeCouple for background vessels");
+            ParsekLog.Verbose("BgRecorder", "Subscribed to onPartDie, onPartJointBreak, onPartUndock, onPartDeCouple, onStageSeparation and OnExperimentDeployed for background vessels");
         }
 
         internal void UnsubscribePartEvents()
@@ -34,10 +36,13 @@ namespace Parsek
             GameEvents.onPartJointBreak.Remove(OnBackgroundPartJointBreak);
             GameEvents.onPartUndock.Remove(OnBackgroundPartUndock);
             GameEvents.onPartDeCouple.Remove(OnBackgroundPartDeCouple);
+            GameEvents.onStageSeparation.Remove(OnBackgroundStageSeparation);
+            GameEvents.OnExperimentDeployed.Remove(OnBackgroundExperimentDeployed);
+            decoupleFireWatch.Clear();
             partEventsSubscribed = false;
             pendingBackgroundUndockPartPid = 0;
             pendingBackgroundUndockUT = double.NaN;
-            ParsekLog.Verbose("BgRecorder", "Unsubscribed from onPartDie, onPartJointBreak, onPartUndock and onPartDeCouple");
+            ParsekLog.Verbose("BgRecorder", "Unsubscribed from onPartDie, onPartJointBreak, onPartUndock, onPartDeCouple, onStageSeparation and OnExperimentDeployed");
         }
 
         /// <summary>
@@ -54,6 +59,7 @@ namespace Parsek
                     "OnBackgroundPartDie: part or vessel is null");
                 return;
             }
+            if (GhostMapPresence.IsGhostOrDroneVessel(p.vessel.persistentId)) return;
 
             uint vesselPid = p.vessel.persistentId;
 
@@ -82,16 +88,13 @@ namespace Parsek
             if (!tree.Recordings.TryGetValue(recordingId, out treeRec)) return;
 
             bool hasChute = p.FindModuleImplementing<ModuleParachute>() != null;
-            var evtType = FlightRecorder.ClassifyPartDeath(
-                p.persistentId, hasChute, state.parachuteStates);
+            bool hasRealChute = PartStatePoller.FindRealChuteModule(p) != null;
+            var evtType = FlightRecorder.ClassifyPartDeathWithRealChute(
+                p.persistentId, hasChute, state.parachuteStates,
+                hasRealChute, state.realChuteCanopyStates);
 
-            treeRec.PartEvents.Add(new PartEvent
-            {
-                ut = Planetarium.GetUniversalTime(),
-                partPersistentId = p.persistentId,
-                eventType = evtType,
-                partName = p.partInfo?.name ?? "unknown"
-            });
+            treeRec.PartEvents.Add(FlightRecorder.BuildDestroyedPartEvent(
+                p.persistentId, p.partInfo?.name, Planetarium.GetUniversalTime(), evtType));
             treeRec.MarkFilesDirty();
 
             ParsekLog.Verbose("BgRecorder",
@@ -99,6 +102,50 @@ namespace Parsek
                 $"pid={p.persistentId} vesselPid={vesselPid}");
             RefreshFinalizationCacheForVessel(p.vessel, recordingId, FinalizationCacheOwner.BackgroundLoaded,
                 "background_part_die", force: true);
+        }
+
+        /// <summary>
+        /// An experiment run on a part of a background vessel of the tree: a kerbal on EVA
+        /// (the active vessel) running the lander's goo pod from outside. The run is the
+        /// lander's, so it goes onto the lander's recording, the way its other part events do.
+        /// </summary>
+        internal void OnBackgroundExperimentDeployed(ScienceData data)
+        {
+            if (tree == null || data == null) return;
+            Part p = FlightGlobals.FindPartByID(data.container);
+            if (p?.vessel == null) return;
+            if (GhostMapPresence.IsGhostOrDroneVessel(p.vessel.persistentId)) return;
+            uint vesselPid = p.vessel.persistentId;
+            if (!tree.BackgroundMap.TryGetValue(vesselPid, out string recordingId)) return;
+            if (IsBackgroundRecordingDestroyed(recordingId)) return;
+            if (!tree.Recordings.TryGetValue(recordingId, out Recording treeRec)) return;
+
+            PartEvent pe = FlightRecorder.BuildScienceExperimentRunEventForPart(p, data.subjectID);
+            treeRec.PartEvents.Add(pe);
+            treeRec.MarkFilesDirty();
+            ParsekLog.Info("BgRecorder",
+                $"Part event on background vessel: ScienceExperimentRun '{pe.partName}' " +
+                $"pid={p.persistentId} midx={pe.moduleIndex} situation={(int)pe.value} " +
+                $"vesselPid={vesselPid} rec={recordingId} subject='{data.subjectID}' " +
+                $"ut={pe.ut.ToString("F2", CultureInfo.InvariantCulture)}");
+        }
+
+        /// <summary>
+        /// Stock's decoupler fire signal (<c>onStageSeparation</c>, inside the decoupler's own
+        /// <c>OnDecouple</c>, after the joint break): the background events waiting on that joint
+        /// read fired. The joint-break handler already marked the recording's files dirty in
+        /// the same call.
+        /// </summary>
+        internal void OnBackgroundStageSeparation(EventReport data)
+        {
+            Part origin = data?.origin;
+            if (origin == null || decoupleFireWatch.WaitingCount == 0) return;
+            int marked = decoupleFireWatch.MarkFired(origin.persistentId, Planetarium.GetUniversalTime(),
+                DecoupleFireWatch.ReadCallScope());
+            if (marked > 0)
+                ParsekLog.Verbose("BgRecorder",
+                    $"Decouple fire recorded on background vessel: decoupler '{origin.partInfo?.name}' " +
+                    $"pid={origin.persistentId} events={marked}");
         }
 
         /// <summary>
@@ -112,6 +159,10 @@ namespace Parsek
         {
             if (tree == null || undockedPart?.vessel == null) return;
             uint vesselPid = undockedPart.vessel.persistentId;
+            // A piece still held by a separation window joins the background first, so its
+            // undock is noted and classed UNDOCK.
+            if (!tree.BackgroundMap.ContainsKey(vesselPid))
+                EmitSeparationWindowHoldingChild(vesselPid, "held-piece-undock");
             if (!tree.BackgroundMap.ContainsKey(vesselPid)) return;
             NoteBackgroundUndock(undockedPart.persistentId, Planetarium.GetUniversalTime());
             ParsekLog.Verbose("BgRecorder",
@@ -130,6 +181,8 @@ namespace Parsek
         {
             if (tree == null || decoupledPart?.vessel == null) return;
             uint vesselPid = decoupledPart.vessel.persistentId;
+            if (!tree.BackgroundMap.ContainsKey(vesselPid))
+                EmitSeparationWindowHoldingChild(vesselPid, "held-piece-decouple");
             if (!tree.BackgroundMap.ContainsKey(vesselPid)) return;
             double ut = Planetarium.GetUniversalTime();
             if (!DockingPortSeparation.TryConsumePreAttachedUndock(
@@ -193,6 +246,22 @@ namespace Parsek
 
             uint vesselPid = joint.Child.vessel.persistentId;
 
+            // A break whose child is the vessel's root part is not a separation (see
+            // FlightRecorder.IsStructuralJointBreak): it must not emit a held piece's window,
+            // write a Decoupled event, name a split cause or schedule a split check. Before the
+            // window emit below because KSP re-cycles a fresh piece's autostruts right after
+            // it splits off.
+            if (joint.Child.parent == null)
+            {
+                LogBackgroundRootPartJointBreakSkip(joint, breakForce, vesselPid);
+                return;
+            }
+
+            // A piece still held by an open separation window is not a background member
+            // yet: emit that window now so the piece's own separation is recorded.
+            if (!tree.BackgroundMap.ContainsKey(vesselPid))
+                EmitSeparationWindowHoldingChild(vesselPid, "child-separated-again");
+
             // Only handle background vessels
             string recordingId;
             if (!tree.BackgroundMap.TryGetValue(vesselPid, out recordingId)) return;
@@ -216,7 +285,8 @@ namespace Parsek
 
             // Skip non-structural joint breaks (same logic as FlightRecorder)
             var childAttachJoint = joint.Child.attachJoint;
-            if (!FlightRecorder.IsStructuralJointBreak(joint == childAttachJoint, childAttachJoint != null))
+            if (!FlightRecorder.IsStructuralJointBreak(
+                    joint == childAttachJoint, childAttachJoint != null, childIsRootPart: false))
             {
                 ParsekLog.VerboseRateLimited("BgRecorder",
                     $"bg-joint-break-nonstructural-{joint.Child.persistentId}",
@@ -247,13 +317,10 @@ namespace Parsek
                 pendingBackgroundUndockUT = double.NaN;
             }
 
-            treeRec.PartEvents.Add(new PartEvent
-            {
-                ut = jointBreakUT,
-                partPersistentId = joint.Child.persistentId,
-                eventType = PartEventType.Decoupled,
-                partName = joint.Child.partInfo?.name ?? "unknown"
-            });
+            treeRec.PartEvents.Add(FlightRecorder.BuildDecoupledPartEvent(
+                joint.Child.persistentId, joint.Child.partInfo?.name, jointBreakUT));
+            decoupleFireWatch.Note(treeRec.PartEvents, treeRec.PartEvents.Count - 1,
+                joint.Parent != null ? joint.Parent.persistentId : 0u, DecoupleFireWatch.ReadCallScope());
             treeRec.MarkFilesDirty();
 
             ParsekLog.Verbose("BgRecorder",
@@ -285,7 +352,7 @@ namespace Parsek
                     {
                         Vessel v = FlightGlobals.Vessels[i];
                         if (v == null) continue;
-                        if (GhostMapPresence.IsGhostMapVessel(v.persistentId)) continue;
+                        if (GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) continue;
                         snapshot.Add(v.persistentId);
                     }
                 }
@@ -303,6 +370,25 @@ namespace Parsek
                     $"parentPid={vesselPid} branchUT={branchUT:F1} " +
                     $"preBreakVesselCount={snapshot.Count} cause={splitCause ?? "BROKE_OFF"}");
             }
+        }
+
+        /// <summary>
+        /// One Verbose line per skipped root-part joint break on a vessel this recorder tracks
+        /// (a background member or a piece an open separation window holds). A break on any
+        /// other vessel (the active one logs its own) is skipped silently.
+        /// </summary>
+        private void LogBackgroundRootPartJointBreakSkip(PartJoint joint, float breakForce, uint vesselPid)
+        {
+            uint holderPid;
+            bool controlled;
+            bool tracked = tree.BackgroundMap.ContainsKey(vesselPid)
+                || TryFindSeparationWindowHolding(vesselPid, out holderPid, out controlled);
+            if (!tracked) return;
+            ParsekLog.Verbose("BgRecorder",
+                $"OnBackgroundPartJointBreak: joint break on the vessel's root part " +
+                $"'{joint.Child.partInfo?.name}' pid={joint.Child.persistentId} vesselPid={vesselPid} " +
+                $"breakForce={breakForce.ToString("F1", CultureInfo.InvariantCulture)}, skipping " +
+                $"(reason=root-part: the root has no parent to separate from)");
         }
 
         #endregion

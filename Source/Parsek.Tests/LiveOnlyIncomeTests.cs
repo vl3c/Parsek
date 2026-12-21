@@ -9,7 +9,8 @@ namespace Parsek.Tests
     /// <summary>
     /// Design 3.15 step 9 (owner ruling 2026-10-26): an earning stock applied under a reason no
     /// ledger channel converts is filed as an untagged row at its own UT naming the reason; it
-    /// counts on its timeline and a time-travel load to before it drops it. The reason
+    /// counts on its timeline and a time-travel load to before it drops it (a cheat row is kept
+    /// on Parsek's own time travel, owner ruling 2026-12-11, CheatReapplyOnTimelineTravelTests). The reason
     /// <c>None</c> (Parsek's own pool writes) and every reason with a channel stay on the
     /// adjustment path, and an older save's pool difference stays an adjustment row.
     /// </summary>
@@ -158,7 +159,7 @@ namespace Parsek.Tests
         [Fact]
         public void Capture_FilesStockAppliedUntaggedRows_AtTheEventUT()
         {
-            LiveOnlyIncome.Capture(TransactionReasons.Cheating,
+            LiveOnlyIncome.Capture(TransactionReasons.Mission,
                 new StrategyConversionQuery { InputFunds = 25000 }, 400.25);
             GameAction row = Ledger.Actions.Single(a => a.IsLiveOnlyIncome);
             Assert.Equal(GameActionType.FundsEarning, row.Type);
@@ -167,7 +168,7 @@ namespace Parsek.Tests
             Assert.False(row.ParsekAuthored);
             Assert.True(row.CaptureSequence > 0);
             Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]") && l.Contains("Live-only income filed")
-                && l.Contains("funds=25000") && l.Contains("reason=Cheating"));
+                && l.Contains("funds=25000") && l.Contains("reason=Mission"));
 
             logLines.Clear();
             LiveOnlyIncome.Capture(TransactionReasons.ContractReward,
@@ -175,13 +176,26 @@ namespace Parsek.Tests
             Assert.Single(Ledger.Actions.Where(a => a.IsLiveOnlyIncome));
         }
 
-        // catches: a rewind keeping income earned after the loaded moment, or the next update
-        // carrying it back as a removed row's adjustment.
+        // catches: a cheat filed twice, once from its currency query and once from its changed
+        // event (owner ruling 2026-12-07: the changed event files it, at the amount stock applied).
+        [Fact]
+        public void Capture_CheatingQuery_FilesNothing_TheChangedEventFilesIt()
+        {
+            LiveOnlyIncome.Capture(TransactionReasons.Cheating,
+                new StrategyConversionQuery { InputFunds = 25000, InputScience = 3, InputReputation = 2 }, 400);
+            Assert.DoesNotContain(Ledger.Actions, a => a.IsLiveOnlyIncome);
+            Assert.Contains(logLines, l => l.Contains("[LiveOnlyIncome]")
+                && l.Contains("Cheating currency query: nothing filed here"));
+        }
+
+        // catches: a stock revert (with no remembered held set) keeping income earned after the
+        // loaded moment, or the next update carrying it back as a removed row's adjustment; and
+        // a plain rewind dropping it (owner ruling 2026-12-11: kept, counted once).
         [Fact]
         public void TimeTravelLoad_DropsIncomeAfterTheLoadedUT_AndTheReferenceForgetsIt()
         {
-            LiveOnlyIncome.Capture(TransactionReasons.Cheating, new StrategyConversionQuery { InputFunds = 100 }, 50);
-            LiveOnlyIncome.Capture(TransactionReasons.Cheating, new StrategyConversionQuery { InputFunds = 200 }, 150);
+            LiveOnlyIncome.Capture(TransactionReasons.Mission, new StrategyConversionQuery { InputFunds = 100 }, 50);
+            LiveOnlyIncome.Capture(TransactionReasons.Mission, new StrategyConversionQuery { InputFunds = 200 }, 150);
             string lateId = Ledger.Actions.Single(a => a.IsLiveOnlyIncome && a.UT == 150).ActionId;
             StockPoolReference.Funds.Counted[lateId] = new CountedRow { Effect = 200, Stepped = 200 };
 
@@ -189,11 +203,17 @@ namespace Parsek.Tests
             Assert.Equal(0, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.Cold, 100));
             Assert.Equal(2, Ledger.Actions.Count(a => a.IsLiveOnlyIncome));
 
-            Assert.Equal(1, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, 100));
+            Assert.Equal(0, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, 100));
+            Assert.Equal(2, Ledger.Actions.Count(a => a.IsLiveOnlyIncome));
+            Assert.True(StockPoolReference.Funds.Counted.ContainsKey(lateId));
+            Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]") && l.Contains("kind=PlainRewind")
+                && l.Contains("kept 1 mission or mod income row(s)"));
+
+            Assert.Equal(1, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.StockRevert, 100));
             Assert.Single(Ledger.Actions.Where(a => a.IsLiveOnlyIncome));
             Assert.Equal(50, Ledger.Actions.Single(a => a.IsLiveOnlyIncome).UT);
             Assert.False(StockPoolReference.Funds.Counted.ContainsKey(lateId));
-            Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]") && l.Contains("kind=PlainRewind")
+            Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]") && l.Contains("kind=StockRevert")
                 && l.Contains("dropped 1 live-only income row(s)") && l.Contains("forgotten=1"));
 
             // A row exactly at the loaded UT was in the loaded state: kept.
@@ -203,14 +223,96 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ShouldDrop_OnlyIncomeRowsAfterTheLoadedUT()
+        public void ShouldDropOnLoad_OnlyIncomeRowsAfterTheLoadedUT()
         {
-            var income = new GameAction { Type = GameActionType.FundsEarning, UT = 10, IncomeReason = "Cheating" };
+            var income = new GameAction { Type = GameActionType.FundsEarning, UT = 10, IncomeReason = "Mission" };
             var plain = new GameAction { Type = GameActionType.FundsEarning, UT = 10 };
-            Assert.True(LiveOnlyIncome.ShouldDrop(income, 9.9));
-            Assert.False(LiveOnlyIncome.ShouldDrop(income, 10));
-            Assert.False(LiveOnlyIncome.ShouldDrop(plain, 0));
-            Assert.False(LiveOnlyIncome.ShouldDrop(null, 0));
+            Assert.True(LiveOnlyIncome.ShouldDropOnLoad(income, LoadKind.StockRevert, 9.9, null));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(income, LoadKind.StockRevert, 10, null));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(income, LoadKind.PlainRewind, 9.9, null));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(plain, LoadKind.PlainRewind, 0, null));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(null, LoadKind.PlainRewind, 0, null));
+        }
+
+        // ------------------------------------------------------------------
+        // The door's deferred walk cuts at the clock (todo CHEAT-REAPPLY-STALE-CUTOFF)
+        // ------------------------------------------------------------------
+
+        // catches: the play-test flicker of 2026-12-12 (KSP.log 12:22:23.698-.909). Two cheat
+        // gains filed 0.04 s apart; the second one's own ksc-clock walk patched it into stock,
+        // then the FIRST one's deferred walk ran with a cutoff at the first row's UT, read the
+        // second row as future and patched funds down by its amount for one walk. The deferred
+        // walk must cut at the clock once the clock has passed its row.
+        [Fact]
+        public void DeferredWalk_CutsAtTheClock_SoALaterCheatRowIsNotFuture()
+        {
+            var deferred = new List<Action>();
+            LedgerOrchestrator.DeferOneFrameForTesting = a => deferred.Add(a);
+            double now = 28231912.099984083;
+            LedgerOrchestrator.NowUtProviderForTesting = () => now;
+            try
+            {
+                LedgerOrchestrator.Initialize();
+                // A committed row later on the timeline, so the walks take the cutoff path.
+                Ledger.AddAction(new GameAction
+                {
+                    UT = 28300000.0, Type = GameActionType.FundsSpending, FundsSpent = 10f,
+                    FundsSpendingSource = FundsSpendingSource.VesselBuild,
+                });
+
+                LedgerOrchestrator.OnLiveOnlyIncome(28231912.099984083,
+                    new List<GameAction> { LiveOnlyIncome.BuildCheatChangeRow(StockPool.Funds, 100000.0, 28231912.099984083) },
+                    "Cheating");
+                now = 28231912.139984082;
+                LedgerOrchestrator.OnLiveOnlyIncome(28231912.139984082,
+                    new List<GameAction> { LiveOnlyIncome.BuildCheatChangeRow(StockPool.Funds, 100000.0, 28231912.139984082) },
+                    "Cheating");
+                Assert.Equal(2, deferred.Count);
+                logLines.Clear();
+
+                // The first row's walk runs a frame later, after the second row is filed.
+                deferred[0]();
+
+                Assert.Contains(logLines, l => l.Contains("[LedgerOrchestrator]")
+                    && l.Contains("Deferred live-event recalc: reason=live-only-income eventUT=28231912.099984083 "
+                        + "nowUT=28231912.139984082 -> cutoff at now"));
+                Assert.Contains(logLines, l => l.Contains("Live-event recalc decision: reason=live-only-income "
+                    + "eventUT=28231912.139984082"));
+                Assert.DoesNotContain(logLines, l => l.Contains("cutoffUT=28231912.099984083"));
+            }
+            finally
+            {
+                LedgerOrchestrator.DeferOneFrameForTesting = null;
+                LedgerOrchestrator.NowUtProviderForTesting = null;
+            }
+        }
+
+        // A clock behind the row (a rewind ran in between) keeps the row's UT, the KSC door's rule.
+        [Fact]
+        public void DeferredWalk_ClockBehindTheRow_KeepsTheRowUT()
+        {
+            var deferred = new List<Action>();
+            LedgerOrchestrator.DeferOneFrameForTesting = a => deferred.Add(a);
+            LedgerOrchestrator.NowUtProviderForTesting = () => 50.0;
+            try
+            {
+                LedgerOrchestrator.Initialize();
+                LedgerOrchestrator.OnLiveOnlyIncome(100.0,
+                    new List<GameAction> { LiveOnlyIncome.BuildCheatChangeRow(StockPool.Funds, 500.0, 100.0) },
+                    "Cheating");
+                Assert.Single(deferred);
+                logLines.Clear();
+
+                deferred[0]();
+
+                Assert.DoesNotContain(logLines, l => l.Contains("Deferred live-event recalc"));
+                Assert.Contains(logLines, l => l.Contains("Live-event recalc decision: reason=live-only-income eventUT=100 "));
+            }
+            finally
+            {
+                LedgerOrchestrator.DeferOneFrameForTesting = null;
+                LedgerOrchestrator.NowUtProviderForTesting = null;
+            }
         }
 
         // ------------------------------------------------------------------
@@ -301,37 +403,34 @@ namespace Parsek.Tests
             return live;
         }
 
-        // catches: a Re-Fly start bringing dropped income back. OnLoad's in-session drop runs
+        // catches: a Re-Fly start dropping income on either pass. OnLoad's in-session pass runs
         // first, then RewindInvoker.ConsumePostLoad replaces the whole ledger with the bundle it
-        // captured before the invoke, which still holds the income earned after the rewind point.
+        // captured before the invoke; both keep the income earned after the rewind point (owner
+        // ruling 2026-12-11, "keep it, count it once").
         [Fact]
-        public void ReFlyStart_BundleRestore_DoesNotBringDroppedIncomeBack()
+        public void ReFlyStart_BundleRestore_KeepsTheIncome()
         {
             MilestoneStore.ResetForTesting();
             GroupHierarchyStore.ResetForTesting();
             GroupHierarchyStore.ResetGroupsForTesting();
             try
             {
-                LiveOnlyIncome.Capture(TransactionReasons.Cheating, new StrategyConversionQuery { InputFunds = 100 }, 300);
-                LiveOnlyIncome.Capture(TransactionReasons.Cheating, new StrategyConversionQuery { InputFunds = 900 }, 800);
+                LiveOnlyIncome.Capture(TransactionReasons.Mission, new StrategyConversionQuery { InputFunds = 100 }, 300);
+                LiveOnlyIncome.Capture(TransactionReasons.Mission, new StrategyConversionQuery { InputFunds = 900 }, 800);
                 string lateId = Ledger.Actions.Single(a => a.IsLiveOnlyIncome && a.UT == 800).ActionId;
                 ReconciliationBundle bundle = ReconciliationBundle.Capture();
 
-                Assert.Equal(1, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.ReFlyStart, 500));
-                Assert.DoesNotContain(Ledger.Actions, a => a.ActionId == lateId);
+                Assert.Equal(0, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.ReFlyStart, 500));
+                Assert.Contains(Ledger.Actions, a => a.ActionId == lateId);
                 ReconciliationBundle.Restore(bundle);
-                Assert.Contains(Ledger.Actions, a => a.ActionId == lateId);   // the defect's shape
 
-                StockPoolReference.Funds.Counted[lateId] = new CountedRow { Effect = 900, Stepped = 900 };
-                Assert.Equal(1, LiveOnlyIncome.DropAfterReFlyBundleRestore(500, 510));
-                Assert.DoesNotContain(Ledger.Actions, a => a.ActionId == lateId);
-                Assert.Single(Ledger.Actions.Where(a => a.IsLiveOnlyIncome));
-                Assert.Equal(300, Ledger.Actions.Single(a => a.IsLiveOnlyIncome).UT);
-                Assert.False(StockPoolReference.Funds.Counted.ContainsKey(lateId));
+                Assert.Equal(0, LiveOnlyIncome.DropAfterReFlyBundleRestore(500, 510));
+                Assert.Contains(Ledger.Actions, a => a.ActionId == lateId);
+                Assert.Equal(2, Ledger.Actions.Count(a => a.IsLiveOnlyIncome));
                 Assert.Contains(logLines, l => l.Contains("[LiveOnlyIncome]") && l.Contains("Re-Fly bundle restore")
                     && l.Contains("ut=500"));
                 Assert.Contains(logLines, l => l.Contains("[INFO][LiveOnlyIncome]") && l.Contains("kind=ReFlyStart")
-                    && l.Contains("dropped 1 live-only income row(s)"));
+                    && l.Contains("kept 1 mission or mod income row(s)") && l.Contains("id=" + lateId));
             }
             finally
             {
@@ -379,7 +478,7 @@ namespace Parsek.Tests
 
             int noteLoad = scenario.IndexOf("refinedLoadKind, loadedWorldUT, CaptureSequence.CurrentHighWater());",
                 StringComparison.Ordinal);
-            int drop = scenario.IndexOf("LiveOnlyIncome.DropAfterTimeTravelLoad(refinedLoadKind, loadedWorldUT);",
+            int drop = scenario.IndexOf("LiveOnlyIncome.DropAfterTimeTravelLoad(refinedLoadKind, loadedWorldUT, ",
                 StringComparison.Ordinal);
             Assert.True(noteLoad >= 0, "the in-session NoteLoad site not found");
             Assert.True(drop > noteLoad, "the in-session time-travel load no longer drops later live-only income");

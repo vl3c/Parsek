@@ -119,6 +119,25 @@ namespace Parsek.Display
         internal static bool WillLegDraw(int pointCount, bool bodyResolved)
             => bodyResolved && pointCount >= 2;
 
+        /// <summary>
+        /// PURE drawn sample range of one leg of <paramref name="pointCount"/> samples for the
+        /// clip <c>[clipFromUT, clipToUT]</c> (design-map-lines-by-section.md 3.2; NaN is the leg's
+        /// own end). The whole leg <c>[0, m-1]</c> when both bounds are NaN or the leg carries no
+        /// per-sample UTs of its own length; else <see cref="MapLineGroups.ResolveLegDrawIndexRange"/>:
+        /// from the last sample at or before From to the first at or after To, never fewer than
+        /// two samples, so a clip never turns a drawing leg into a non-drawing one
+        /// (<see cref="WillLegDraw"/> and the ownership publish stay exact).
+        /// </summary>
+        internal static void ResolveLegDrawWindow(double[] recordedUTs, int pointCount,
+            double clipFromUT, double clipToUT, out int drawStart, out int drawEnd)
+        {
+            drawStart = 0;
+            drawEnd = pointCount > 0 ? pointCount - 1 : 0;
+            if (pointCount < 2 || recordedUTs == null || recordedUTs.Length != pointCount) return;
+            if (double.IsNaN(clipFromUT) && double.IsNaN(clipToUT)) return;
+            MapLineGroups.ResolveLegDrawIndexRange(recordedUTs, clipFromUT, clipToUT, out drawStart, out drawEnd);
+        }
+
         // ------------------------------------------------------------------
         // Per-leg draw mechanics (Phase 8b.0 extraction)
         //
@@ -133,6 +152,46 @@ namespace Parsek.Display
         // parameterization, not a logic change: no draw decision, no anchor
         // math, no VectorLine state, and no activation/deactivation differs.
         // ------------------------------------------------------------------
+
+        /// <summary>
+        /// The longitude a leg point is drawn at: the recorded body-fixed longitude, turned back by
+        /// <paramref name="turnBackSeconds"/> of the body's spin when the leg is an off-rails stretch
+        /// near an orbit-only body in a looped replay (todo LOOP-BODY-FIXED-PHASE-MISMATCH; the
+        /// seconds come from <see cref="LoopTurnBack.TurnBackOnlyFor"/>, 0 for
+        /// every other leg, so a non-loop or landing-body leg draws byte-identically). The conic
+        /// anchor re-captures from the raw longitudes, so an anchored leg ignores this.
+        /// </summary>
+        internal static double LegDrawLongitude(
+            double lonDeg, string[] relativeShadowAnchor, int i, double turnBackSeconds,
+            LoopTurnBack turnBack, string bodyName, CelestialBody body)
+        {
+            double seconds = LegPointTurnBackSeconds(relativeShadowAnchor, i, turnBackSeconds, turnBack, bodyName);
+            return seconds == 0.0
+                ? lonDeg
+                : TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(lonDeg, seconds, body);
+        }
+
+        /// <summary><see cref="LegDrawLongitude(double, string[], int, double, LoopTurnBack, string, CelestialBody)"/>
+        /// for sample <paramref name="i"/> of <paramref name="leg"/>.</summary>
+        internal static double LegDrawLongitude(
+            LegPolyline leg, int i, double turnBackSeconds, LoopTurnBack turnBack, CelestialBody body)
+            => LegDrawLongitude(leg.lons[i], leg.relativeShadowAnchor, i, turnBackSeconds, turnBack,
+                leg.bodyName, body);
+
+        /// <summary>
+        /// The turn-back one leg sample takes: the leg's own <paramref name="turnBackSeconds"/>,
+        /// or, for a Relative-section shadow sample, the turn of that section's anchor as drawn
+        /// (<see cref="LoopTurnBack.AnchoredTurnBackFor"/>: the replay offset when the anchor is
+        /// drawn turned on the leg's body, else 0). Pure.
+        /// </summary>
+        internal static double LegPointTurnBackSeconds(
+            string[] relativeShadowAnchor, int i, double turnBackSeconds, LoopTurnBack turnBack, string bodyName)
+        {
+            string anchor = relativeShadowAnchor != null && i >= 0 && i < relativeShadowAnchor.Length
+                ? relativeShadowAnchor[i]
+                : null;
+            return anchor == null ? turnBackSeconds : turnBack.AnchoredTurnBackFor(anchor, bodyName);
+        }
 
         /// <summary>
         /// Builds (lazily, once), positions, fills, conic-anchors, and draws a
@@ -156,10 +215,18 @@ namespace Parsek.Display
         internal static bool TryDrawLeg(
             ref LegPolyline leg, Recording rec, CelestialBody body,
             int targetLayer, int drawFrame, string recordingId, int legIndex,
-            bool requireConicAnchor = false)
+            bool requireConicAnchor = false,
+            double clipFromUT = double.NaN, double clipToUT = double.NaN,
+            double turnBackSeconds = 0.0,
+            LoopTurnBack turnBack = default(LoopTurnBack),
+            double seamSpinSeconds = 0.0,
+            List<OrbitSegment> anchorSegments = null)
         {
             int m = leg.PointCount;
             if (m < 2) return false;
+            // A forward leg after an orbit is drawn in the planet's rotation at its seam
+            // (ForwardLegSeamSpinSeconds; 0 for every other leg, so they draw byte-identically).
+            double rotationPeriod = body.rotationPeriod;
 
             // Inflate this leg's own VectorLine lazily. One line PER
             // leg: a single shared line drawn once per leg via
@@ -229,7 +296,11 @@ namespace Parsek.Display
                 for (int i = 0; i < m; i++)
                 {
                     Vector3d world = body.GetWorldSurfacePosition(
-                        leg.lats[i], leg.lons[i], leg.alts[i]);
+                        leg.lats[i],
+                        SeamTurnedLongitude(
+                            LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body),
+                            seamSpinSeconds, rotationPeriod),
+                        leg.alts[i]);
                     Vector3d rel = world - bodyPos;
                     leg.scratchScaledSpace[i] = bodyCentreScaled + (Vector3)(rel * invScale);
                     if (parityRel != null)
@@ -255,7 +326,11 @@ namespace Parsek.Display
                 for (int i = 0; i < m; i++)
                 {
                     Vector3d world = body.GetWorldSurfacePosition(
-                        leg.lats[i], leg.lons[i], leg.alts[i]);
+                        leg.lats[i],
+                        SeamTurnedLongitude(
+                            LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body),
+                            seamSpinSeconds, rotationPeriod),
+                        leg.alts[i]);
                     leg.scratchScaledSpace[i] =
                         (Vector3)ScaledSpace.LocalToScaledSpace(world);
                 }
@@ -266,12 +341,16 @@ namespace Parsek.Display
             // conic seam so the leg CONNECTS the loiter/hyperbola lines instead of drawing
             // ~96 deg off under the loop shift. No-op for legs not bracketed both sides (launch
             // ascent / descent-to-surface) and where body-fixed already matches the conic.
-            bool anchored = TryAnchorLegToConicSeam(rec, leg, body, scaledXform);
+            // A target-body leg of a landing-turned re-aim window anchors on the window's turned conics
+            // (anchorSegments, SelectLegAnchorSegments); null = the recording's own segments.
+            bool anchored = TryAnchorLegToConicSeam(rec, leg, body, scaledXform, turnBack, anchorSegments);
             // Persist this draw's anchor outcome so the marker-ride fallback knows whether the drawn line
             // is conic-rotated off the body-fixed head (hold the last on-line point) or is the raw
             // body-fixed points (the caller's fresh body-fixed head is already on the line). Written back
             // into the cached leg via the same struct write-back as lastDrawnFrame below.
             leg.wasAnchored = anchored;
+            // The anchor recaptures from the raw points, so an anchored leg carries no seam turn.
+            leg.drawnSeamTurnDeg = anchored ? 0f : (float)SeamTurnDegrees(seamSpinSeconds, rotationPeriod);
 
             // RUN-LEG body-fixed hide (playtest-5 rule, 2026-06-09): a persistent run leg (icon NOT on
             // it, requireConicAnchor=true) that could not be anchored to the inertial conic seam would
@@ -303,8 +382,12 @@ namespace Parsek.Display
             }
 
             CopyLegIntoVectorLine(leg.vectorLine, leg.scratchScaledSpace, 0);
-            leg.vectorLine.drawStart = 0;
-            leg.vectorLine.drawEnd = m - 1;
+            // Partial leg draw (design-map-lines-by-section.md 3.2): every sample above is filled
+            // (the marker ride lerps scratchScaledSpace and the parity capture reads points3 whole);
+            // only the drawn range narrows to the group's clip.
+            ResolveLegDrawWindow(leg.recordedUTs, m, clipFromUT, clipToUT, out int drawStart, out int drawEnd);
+            leg.vectorLine.drawStart = drawStart;
+            leg.vectorLine.drawEnd = drawEnd;
             // Reactivate if a prior frame's sweep hid this leg, then
             // draw and stamp the frame. The single write-back below
             // persists BOTH the lazily-inflated line AND the frame

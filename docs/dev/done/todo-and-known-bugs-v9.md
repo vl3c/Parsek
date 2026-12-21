@@ -8653,7 +8653,7 @@ columns whose blanks are visible, where the old outline simply said nothing.
   candidates and a do-not-extract list tied to the render contracts, is
   `docs/dev/research/ghostmappresence-extraction-research-2026-09-22.md`.
 - The 2026-09-14 ranked list behind the opportunity rows is `docs/dev/research/architecture-opportunities-2026-09-14.md`;
-  the VesselSpawner member-level plan is `docs/dev/research/vesselspawner-split-plan-2026-09-14.md`.
+  the VesselSpawner member-level plan is `docs/dev/done/plans/vesselspawner-split-plan-2026-09-14.md`.
 - Landed so far (2026-09-14): #1682 tooling, #1683 ParsekLog leaf, #1684 Recording data-only,
   #1685 Missions -> Logistics boundary, #1686 VesselSpawner step 1. Cycle 391 -> 282.
 
@@ -8762,7 +8762,7 @@ make the types it touches easier to reason about.
 (optimizer, purge, sidecar commit, session merge) as services on top that the scenario module
 calls directly. One service per PR; the co-change with `ParsekScenario.cs` is the measure.
 
-## ARCH-KERNEL-AND-TRAJECTORY-PLACEMENT: three files are filed where the map says they do not belong [FILED 2026-09-14 off the architecture program (items 6, 7 and 9). PARTLY DONE 2026-09-14: the Missions -> Logistics crossing closed in #1685 (merged); the Trajectory half closed as a placement error (five recorder files matched the Trajectory prefixes; `modules.toml` now places them, Trajectory reads at instability 0.06); VesselSpawner step 1 of 5 merged as #1686 (`VesselSnapshotOps`), plan in `docs/dev/research/vesselspawner-split-plan-2026-09-14.md`. OPEN for steps 2-5]
+## ARCH-KERNEL-AND-TRAJECTORY-PLACEMENT: three files are filed where the map says they do not belong [FILED 2026-09-14 off the architecture program (items 6, 7 and 9). PARTLY DONE 2026-09-14: the Missions -> Logistics crossing closed in #1685 (merged); the Trajectory half closed as a placement error (five recorder files matched the Trajectory prefixes; `modules.toml` now places them, Trajectory reads at instability 0.06); VesselSpawner step 1 of 5 merged as #1686 (`VesselSnapshotOps`), plan in `docs/dev/done/plans/vesselspawner-split-plan-2026-09-14.md`. OPEN for steps 2-5]
 
 **What is true.**
 - `VesselSpawner.cs` (6,897 lines, 163 commits, co-changes with `ParsekFlight.cs` 63 times)
@@ -14480,6 +14480,8 @@ log or it reds on the absence.
 ---
 
 ## ~~DISASSEMBLED-VESSEL-TERMINAL-STATE: a vessel whose last part is pocketed in EVA construction ends its recording as `TerminalState.Destroyed`, indistinguishable from a crash~~ [RAISED 2026-09-02 alongside the inventory KIND ruling. APPROVED IN PRINCIPLE by the operator. BLOCKED 2026-09-06 on a fixture-corpus ruling; RULED and FIXED 2026-09-06 on branch `disassembled-terminal-state` - shipped at generation 4, no bump]
+
+**REOPENED AND RE-FIXED 2026-12-08** (branch `claude/project-thread-8o36ux-eva-multipart-pickup`, PR #3082; live todo SEALED-FATE-RULINGS-2026-11-30, the multi-part pick-up bullet). The in-tree pocket stamp below was never reached in a game: The pocket classifier's witness, a dying part whose `protoPartSnapshot.partRef` is the held `CurrentCargoPart`, is FALSE at `onVesselWillDestroy` for every pick-up (KSP 1.12.5 IL): `PickupPart` builds the cargo part from a fresh snapshot S of the hovered part, but its `BackupPart(hoveredPart, null, true)` then runs `new ProtoPartSnapshot(part, ...)`, whose constructor points `hoveredPart.protoPartSnapshot` at a snapshot whose `partRef` is the hovered part itself, all before `Die()`. So this fix was inert in a live game (its xUnit cells drove the pure decision with the witness set by hand), and every pick-up still read Destroyed. The witness is now a Harmony scope around `PickupPart` (`EvaConstructionPickupScope`, `EvaConstructionPickupScopePatch`).
 
 **FIXED 2026-09-06. The ruling, first.** The operator ruled: **no schema
 generation bump.** A purely additive enum member renames no key, adds no field

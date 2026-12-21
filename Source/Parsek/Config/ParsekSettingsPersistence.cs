@@ -48,6 +48,7 @@ namespace Parsek
         private const string GhostRenderTracingKey = "ghostRenderTracing";
         private const string MapRenderTracingKey = "mapRenderTracing";
         private const string LedgerTracingKey = "ledgerTracing";
+        private const string RenderProbeKey = "renderProbe";
         // Install-wide since 2026-09-26: before, these three lived only in the per-save
         // GameParameters node, so an F9 or a rewind reverted them and a new save started
         // from the field initializers.
@@ -59,6 +60,13 @@ namespace Parsek
         private const string WarpDayKey = "warpDay";
         private const string WarpHourKey = "warpHour";
         private const string WarpMinuteKey = "warpMinute";
+        // The Watching box's top-left corner in scaled-root UI units (WatchOverlayBox).
+        private const string WatchOverlayXKey = "watchOverlayX";
+        private const string WatchOverlayYKey = "watchOverlayY";
+        // The key that opens and closes the Parsek menus (ParsekKeyBindings), bound in the
+        // stock Settings > Input screen. Stored as the stock KeyCodeExtended text of each side.
+        private const string ToggleMenusKeyPrimaryKey = "toggleMenusKeyPrimary";
+        private const string ToggleMenusKeySecondaryKey = "toggleMenusKeySecondary";
 
         // Null = no stored value (use defaults / whatever GameParameters loaded).
         // Non-null = user-set override, applied over GameParameters on load.
@@ -66,6 +74,7 @@ namespace Parsek
         private static bool? storedGhostRenderTracing;
         private static bool? storedMapRenderTracing;
         private static bool? storedLedgerTracing;
+        private static bool? storedRenderProbe;
         private static bool? storedVerboseLogging;
         // Raw preset int (0=Low, 1=Medium, 2=High); an out-of-range value never reaches
         // this field (the loader and RecordSamplingDensity both drop it).
@@ -85,6 +94,14 @@ namespace Parsek
         private static int? storedWarpDay;
         private static int? storedWarpHour;
         private static int? storedWarpMinute;
+        // The Watching box position the player dragged it to, in scaled-root UI units;
+        // both null = the default spot. Set and cleared together, never one alone.
+        private static float? storedWatchOverlayX;
+        private static float? storedWatchOverlayY;
+        // The Parsek menus key, each side as stock KeyCodeExtended text ("Y", "None");
+        // both null = never bound by the player (the default key). Set together.
+        private static string storedToggleMenusKeyPrimary;
+        private static string storedToggleMenusKeySecondary;
         private static bool loaded;
 
         /// <summary>
@@ -144,6 +161,7 @@ namespace Parsek
                 TryLoadBool(root, path, GhostRenderTracingKey, ref storedGhostRenderTracing);
                 TryLoadBool(root, path, MapRenderTracingKey, ref storedMapRenderTracing);
                 TryLoadBool(root, path, LedgerTracingKey, ref storedLedgerTracing);
+                TryLoadBool(root, path, RenderProbeKey, ref storedRenderProbe);
                 TryLoadBool(root, path, VerboseLoggingKey, ref storedVerboseLogging);
                 storedSamplingDensity = ParseStoredSamplingDensity(root, path);
                 storedGhostAudioVolume = ParseStoredGhostAudioVolume(root, path);
@@ -154,6 +172,8 @@ namespace Parsek
                 storedWarpDay = ParseStoredInt(root, WarpDayKey);
                 storedWarpHour = ParseStoredInt(root, WarpHourKey);
                 storedWarpMinute = ParseStoredInt(root, WarpMinuteKey);
+                LoadWatchOverlayPosition(root, path);
+                LoadToggleMenusKey(root);
 
                 ParsekLog.Info(Tag,
                     $"Loaded settings from '{path}': writeReadableSidecarMirrors=" +
@@ -161,10 +181,13 @@ namespace Parsek
                     $" ghostRenderTracing={(storedGhostRenderTracing.HasValue ? storedGhostRenderTracing.Value.ToString() : "<default>")}" +
                     $" mapRenderTracing={(storedMapRenderTracing.HasValue ? storedMapRenderTracing.Value.ToString() : "<default>")}" +
                     $" ledgerTracing={(storedLedgerTracing.HasValue ? storedLedgerTracing.Value.ToString() : "<default>")}" +
+                    $" renderProbe={(storedRenderProbe.HasValue ? storedRenderProbe.Value.ToString() : "<default>")}" +
                     $" verboseLogging={(storedVerboseLogging.HasValue ? storedVerboseLogging.Value.ToString() : "<default>")}" +
                     $" samplingDensity={(storedSamplingDensity.HasValue ? storedSamplingDensity.Value.ToString(CultureInfo.InvariantCulture) : "<default>")}" +
                     $" ghostAudioVolume={(storedGhostAudioVolume.HasValue ? storedGhostAudioVolume.Value.ToString("R", CultureInfo.InvariantCulture) : "<default>")}" +
-                    $" uiComplexityMode={(storedUiComplexityMode.HasValue ? storedUiComplexityMode.Value.ToString(CultureInfo.InvariantCulture) : "<default>")}");
+                    $" uiComplexityMode={(storedUiComplexityMode.HasValue ? storedUiComplexityMode.Value.ToString(CultureInfo.InvariantCulture) : "<default>")}" +
+                    $" watchOverlay={FormatWatchOverlayPosition("<default>")}" +
+                    $" toggleMenusKey={FormatToggleMenusKey("<default>")}");
             }
             catch (Exception ex)
             {
@@ -274,6 +297,177 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Parses a stored Watching box position: both coordinates must be present, parse
+        /// invariantly and be finite, and neither may be absurdly far off any screen;
+        /// otherwise there is no stored position and the box sits at its default spot.
+        /// Negative or past-the-edge values inside the bound are kept: the draw clamps the
+        /// whole box onto whatever screen it meets (WatchOverlayBox), and keeping the raw
+        /// value lets the box return to it when a larger screen comes back.
+        /// </summary>
+        internal static bool TryParseWatchOverlayPosition(string rawX, string rawY,
+            out float x, out float y)
+        {
+            x = 0f;
+            y = 0f;
+            if (string.IsNullOrEmpty(rawX) || string.IsNullOrEmpty(rawY)) return false;
+            if (!float.TryParse(rawX, NumberStyles.Float, CultureInfo.InvariantCulture, out float px)
+                || !float.TryParse(rawY, NumberStyles.Float, CultureInfo.InvariantCulture, out float py))
+                return false;
+            if (!IsUsableWatchOverlayCoordinate(px) || !IsUsableWatchOverlayCoordinate(py))
+                return false;
+            x = px;
+            y = py;
+            return true;
+        }
+
+        /// <summary>Bound on a stored coordinate, in scaled-root units: far beyond any real
+        /// screen, so only a corrupt or hand-mangled value is refused.</summary>
+        internal const float WatchOverlayCoordinateLimit = 100000f;
+
+        internal static bool IsUsableWatchOverlayCoordinate(float v)
+        {
+            return !float.IsNaN(v) && !float.IsInfinity(v)
+                && v > -WatchOverlayCoordinateLimit && v < WatchOverlayCoordinateLimit;
+        }
+
+        private static void LoadWatchOverlayPosition(ConfigNode root, string path)
+        {
+            string rawX = root.GetValue(WatchOverlayXKey);
+            string rawY = root.GetValue(WatchOverlayYKey);
+            if (TryParseWatchOverlayPosition(rawX, rawY, out float x, out float y))
+            {
+                storedWatchOverlayX = x;
+                storedWatchOverlayY = y;
+                return;
+            }
+            storedWatchOverlayX = null;
+            storedWatchOverlayY = null;
+            if (!string.IsNullOrEmpty(rawX) || !string.IsNullOrEmpty(rawY))
+                ParsekLog.Verbose(Tag,
+                    $"Settings file '{path}' has an unusable Watching box position " +
+                    $"{WatchOverlayXKey}='{rawX ?? ""}' {WatchOverlayYKey}='{rawY ?? ""}' - default spot used");
+        }
+
+        private static string FormatWatchOverlayPosition(string absent)
+        {
+            if (!storedWatchOverlayX.HasValue || !storedWatchOverlayY.HasValue) return absent;
+            return "(" + storedWatchOverlayX.Value.ToString("R", CultureInfo.InvariantCulture)
+                + "," + storedWatchOverlayY.Value.ToString("R", CultureInfo.InvariantCulture) + ")";
+        }
+
+        /// <summary>
+        /// The Watching box position the player saved, in scaled-root UI units; false when
+        /// none is stored (the default spot applies).
+        /// </summary>
+        internal static bool TryGetStoredWatchOverlayPosition(out float x, out float y)
+        {
+            LoadGuarded("TryGetStoredWatchOverlayPosition");
+            x = storedWatchOverlayX ?? 0f;
+            y = storedWatchOverlayY ?? 0f;
+            return storedWatchOverlayX.HasValue && storedWatchOverlayY.HasValue;
+        }
+
+        /// <summary>
+        /// Stores the Watching box position at the end of a drag and writes the file. Called
+        /// once per drag end, never per frame. A non-finite or out-of-bound value is refused.
+        /// </summary>
+        internal static void RecordWatchOverlayPosition(float x, float y)
+        {
+            LoadGuarded("RecordWatchOverlayPosition");
+            if (!IsUsableWatchOverlayCoordinate(x) || !IsUsableWatchOverlayCoordinate(y))
+            {
+                ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "RecordWatchOverlayPosition: refusing unusable position ({0},{1})", x, y));
+                return;
+            }
+            if (storedWatchOverlayX == x && storedWatchOverlayY == y) return;
+            storedWatchOverlayX = x;
+            storedWatchOverlayY = y;
+            SaveGuarded("RecordWatchOverlayPosition");
+        }
+
+        /// <summary>Forgets the saved Watching box position (the double-click reset) and
+        /// writes the file when one was stored.</summary>
+        internal static void ClearWatchOverlayPosition()
+        {
+            LoadGuarded("ClearWatchOverlayPosition");
+            if (!storedWatchOverlayX.HasValue && !storedWatchOverlayY.HasValue) return;
+            storedWatchOverlayX = null;
+            storedWatchOverlayY = null;
+            SaveGuarded("ClearWatchOverlayPosition");
+        }
+
+        private static void LoadToggleMenusKey(ConfigNode root)
+        {
+            string primary = root.GetValue(ToggleMenusKeyPrimaryKey);
+            string secondary = root.GetValue(ToggleMenusKeySecondaryKey);
+            if (primary == null && secondary == null)
+                return;
+            // A half-written pair keeps the side it has and reads the other as unbound.
+            storedToggleMenusKeyPrimary = NormalizeKeyText(primary);
+            storedToggleMenusKeySecondary = NormalizeKeyText(secondary);
+        }
+
+        /// <summary>Pure: an empty or missing side of a key reads as stock's "None".</summary>
+        internal static string NormalizeKeyText(string raw)
+            => string.IsNullOrEmpty(raw) ? "None" : raw.Trim();
+
+        private static string FormatToggleMenusKey(string unset)
+            => storedToggleMenusKeyPrimary == null
+                ? unset
+                : storedToggleMenusKeyPrimary + "/" + storedToggleMenusKeySecondary;
+
+        /// <summary>
+        /// The stored Parsek menus key, each side as stock KeyCodeExtended text; false when
+        /// the player never bound it (use the default key).
+        /// </summary>
+        internal static bool TryGetStoredToggleMenusKey(out string primary, out string secondary)
+        {
+            LoadGuarded("TryGetStoredToggleMenusKey");
+            primary = storedToggleMenusKeyPrimary;
+            secondary = storedToggleMenusKeySecondary;
+            return primary != null && secondary != null;
+        }
+
+        /// <summary>
+        /// Stores the Parsek menus key and writes the file when it changed. Called when stock
+        /// saves its own settings (the Settings screen's Apply / Accept, Reset), never per frame.
+        /// </summary>
+        internal static void RecordToggleMenusKey(string primary, string secondary)
+        {
+            LoadGuarded("RecordToggleMenusKey");
+            primary = NormalizeKeyText(primary);
+            secondary = NormalizeKeyText(secondary);
+            if (primary == storedToggleMenusKeyPrimary && secondary == storedToggleMenusKeySecondary)
+                return;
+            storedToggleMenusKeyPrimary = primary;
+            storedToggleMenusKeySecondary = secondary;
+            SaveGuarded("RecordToggleMenusKey");
+        }
+
+        private static void LoadGuarded(string name)
+        {
+            try { LoadIfNeeded(); }
+            catch (Exception ex) when (ex is SecurityException || ex is MissingMethodException)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"{name}: LoadIfNeeded threw {ex.GetType().Name} " +
+                    $"(likely xUnit / non-Unity context: {ex.Message}) - using in-memory fallback");
+            }
+        }
+
+        private static void SaveGuarded(string name)
+        {
+            try { Save(); }
+            catch (Exception ex) when (ex is SecurityException || ex is MissingMethodException)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"{name}: Save threw {ex.GetType().Name} " +
+                    $"(likely xUnit / non-Unity context: {ex.Message}) - store is in-memory only");
+            }
+        }
+
+        /// <summary>
         /// Applies any stored user-override values on top of the current
         /// <see cref="ParsekSettings"/> instance. Called from
         /// <c>ParsekScenario.OnLoad</c> after KSP's GameParameters restore runs.
@@ -327,6 +521,15 @@ namespace Parsek
                 settings.ledgerTracing = storedLedgerTracing.Value;
                 ParsekLog.Info(Tag,
                     $"Restored ledgerTracing {prev} -> {storedLedgerTracing.Value} from persistent store");
+            }
+
+            if (storedRenderProbe.HasValue
+                && storedRenderProbe.Value != settings.renderProbe)
+            {
+                bool prev = settings.renderProbe;
+                settings.renderProbe = storedRenderProbe.Value;
+                ParsekLog.Info(Tag,
+                    $"Restored renderProbe {prev} -> {storedRenderProbe.Value} from persistent store");
             }
 
             if (storedVerboseLogging.HasValue
@@ -471,7 +674,9 @@ namespace Parsek
         /// <summary>
         /// Footprint signal 3 of design 7.3: true when the store holds at least one
         /// stored key, i.e. Parsek ran on this install before (the strongest cheap
-        /// signal, and the only one that needs no filesystem or save access).
+        /// signal, and the only one that needs no filesystem or save access). The Parsek
+        /// menus key is left out on purpose: it is bound in the stock main-menu Settings
+        /// screen, which a player can use before Parsek ever ran a game.
         /// </summary>
         internal static bool HasAnyStoredValue()
         {
@@ -479,6 +684,7 @@ namespace Parsek
                 || storedGhostRenderTracing.HasValue
                 || storedMapRenderTracing.HasValue
                 || storedLedgerTracing.HasValue
+                || storedRenderProbe.HasValue
                 || storedVerboseLogging.HasValue
                 || storedSamplingDensity.HasValue
                 || storedGhostAudioVolume.HasValue
@@ -486,7 +692,8 @@ namespace Parsek
                 || storedWarpYear.HasValue
                 || storedWarpDay.HasValue
                 || storedWarpHour.HasValue
-                || storedWarpMinute.HasValue;
+                || storedWarpMinute.HasValue
+                || storedWatchOverlayX.HasValue;
         }
 
         /// <summary>
@@ -539,6 +746,9 @@ namespace Parsek
 
         internal static void RecordLedgerTracing(bool value)
             => RecordTracingFlag(ref storedLedgerTracing, value, "RecordLedgerTracing");
+
+        internal static void RecordRenderProbe(bool value)
+            => RecordTracingFlag(ref storedRenderProbe, value, "RecordRenderProbe");
 
         /// <summary>Records the verbose-logging toggle install-wide (Settings window, SetSetting seam).</summary>
         internal static void RecordVerboseLogging(bool value)
@@ -629,6 +839,8 @@ namespace Parsek
                     root.AddValue(MapRenderTracingKey, storedMapRenderTracing.Value.ToString());
                 if (storedLedgerTracing.HasValue)
                     root.AddValue(LedgerTracingKey, storedLedgerTracing.Value.ToString());
+                if (storedRenderProbe.HasValue)
+                    root.AddValue(RenderProbeKey, storedRenderProbe.Value.ToString());
                 if (storedVerboseLogging.HasValue)
                     root.AddValue(VerboseLoggingKey, storedVerboseLogging.Value.ToString());
                 if (storedSamplingDensity.HasValue)
@@ -645,6 +857,16 @@ namespace Parsek
                     root.AddValue(WarpHourKey, storedWarpHour.Value.ToString(CultureInfo.InvariantCulture));
                 if (storedWarpMinute.HasValue)
                     root.AddValue(WarpMinuteKey, storedWarpMinute.Value.ToString(CultureInfo.InvariantCulture));
+                if (storedWatchOverlayX.HasValue && storedWatchOverlayY.HasValue)
+                {
+                    root.AddValue(WatchOverlayXKey, storedWatchOverlayX.Value.ToString("R", CultureInfo.InvariantCulture));
+                    root.AddValue(WatchOverlayYKey, storedWatchOverlayY.Value.ToString("R", CultureInfo.InvariantCulture));
+                }
+                if (storedToggleMenusKeyPrimary != null && storedToggleMenusKeySecondary != null)
+                {
+                    root.AddValue(ToggleMenusKeyPrimaryKey, storedToggleMenusKeyPrimary);
+                    root.AddValue(ToggleMenusKeySecondaryKey, storedToggleMenusKeySecondary);
+                }
                 FileIOUtils.SafeWriteConfigNode(root, path, Tag);
                 ParsekLog.Verbose(Tag,
                     $"Saved settings to '{path}': writeReadableSidecarMirrors=" +
@@ -652,10 +874,13 @@ namespace Parsek
                     $" ghostRenderTracing={(storedGhostRenderTracing.HasValue ? storedGhostRenderTracing.Value.ToString() : "<null>")}" +
                     $" mapRenderTracing={(storedMapRenderTracing.HasValue ? storedMapRenderTracing.Value.ToString() : "<null>")}" +
                     $" ledgerTracing={(storedLedgerTracing.HasValue ? storedLedgerTracing.Value.ToString() : "<null>")}" +
+                    $" renderProbe={(storedRenderProbe.HasValue ? storedRenderProbe.Value.ToString() : "<null>")}" +
                     $" verboseLogging={(storedVerboseLogging.HasValue ? storedVerboseLogging.Value.ToString() : "<null>")}" +
                     $" samplingDensity={(storedSamplingDensity.HasValue ? storedSamplingDensity.Value.ToString(CultureInfo.InvariantCulture) : "<null>")}" +
                     $" ghostAudioVolume={(storedGhostAudioVolume.HasValue ? storedGhostAudioVolume.Value.ToString("R", CultureInfo.InvariantCulture) : "<null>")}" +
-                    $" uiComplexityMode={(storedUiComplexityMode.HasValue ? storedUiComplexityMode.Value.ToString(CultureInfo.InvariantCulture) : "<null>")}");
+                    $" uiComplexityMode={(storedUiComplexityMode.HasValue ? storedUiComplexityMode.Value.ToString(CultureInfo.InvariantCulture) : "<null>")}" +
+                    $" watchOverlay={FormatWatchOverlayPosition("<null>")}" +
+                    $" toggleMenusKey={FormatToggleMenusKey("<null>")}");
             }
             catch (Exception ex)
             {
@@ -672,6 +897,7 @@ namespace Parsek
             storedGhostRenderTracing = null;
             storedMapRenderTracing = null;
             storedLedgerTracing = null;
+            storedRenderProbe = null;
             storedVerboseLogging = null;
             storedSamplingDensity = null;
             storedGhostAudioVolume = null;
@@ -681,6 +907,10 @@ namespace Parsek
             storedWarpDay = null;
             storedWarpHour = null;
             storedWarpMinute = null;
+            storedWatchOverlayX = null;
+            storedWatchOverlayY = null;
+            storedToggleMenusKeyPrimary = null;
+            storedToggleMenusKeySecondary = null;
             loaded = false;
         }
 
@@ -747,6 +977,14 @@ namespace Parsek
         internal static int? GetStoredWarpHour() => storedWarpHour;
         internal static int? GetStoredWarpMinute() => storedWarpMinute;
 
+        /// <summary>Test-only: sets (or, with nulls, clears) the stored Watching box position.</summary>
+        internal static void SetStoredWatchOverlayPositionForTesting(float? x, float? y)
+        {
+            storedWatchOverlayX = x;
+            storedWatchOverlayY = y;
+            loaded = true;
+        }
+
         /// <summary>Test-only: directly sets the stored warp inputs without disk I/O.</summary>
         internal static void SetStoredWarpDateForTesting(int? year, int? day, int? hour, int? minute)
         {
@@ -782,6 +1020,14 @@ namespace Parsek
         internal static void SetStoredLedgerTracingForTesting(bool? value)
         {
             storedLedgerTracing = value;
+            loaded = true;
+        }
+
+        internal static bool? GetStoredRenderProbeForTesting() => storedRenderProbe;
+
+        internal static void SetStoredRenderProbeForTesting(bool? value)
+        {
+            storedRenderProbe = value;
             loaded = true;
         }
 

@@ -1,5 +1,12 @@
 schema = 1
 id = "QL-4b-quickload-from-space-center"
+# RE-PINNED 2026-12-13 (with QL-4 / QL-2b, which the nightly 2026-12-13_0239 red on this
+# token alone): since #3127 (BG-ONRAILS-ORBIT-LOST-AFTER-LOAD) the restore opens
+# an on-rails orbit segment for the booster, which the F9 leaves packed under canopy for
+# about 3 s, from its last recorded UT (the F5); the unpack closes it into an Atmospheric
+# checkpoint section. Before #3127 that packed span was an uncovered gap, so orbitSegs=0 was
+# the gap's reading and the pin was stale. The finalize now pins orbitSegs=1, tied to the
+# restore's open and close lines by pid; the SubOrbital guard forbids any segment count.
 # RESHAPED 2026-10-20 FOR "LOAD RESTORES THE SAVE" PHASE 2 (design
 # docs/dev/design-load-restores-the-save.md 4.1 / 5 S2-S3 / 8; plan Phase 2 step 7). NOT
 # FLOWN in this shape. The F9 carries `playerLoad=true` (stock's onGameStatePostLoad fires as
@@ -118,7 +125,10 @@ id = "QL-4b-quickload-from-space-center"
 #   - `action=Unchanged` on the decision line names its reason (`tree-committed-in-quicksave`,
 #     `revert-pending`, `load-kind-*`): a premise miss unless the reason is wrong.
 #   - The abandoned-future booster terminal at the first exit is NOT pinned: the scene-exit
-#     finalizer may extrapolate the descending booster (SubOrbital, Landed or Destroyed);
+#     finalizer may extrapolate the descending booster (since owner ruling Q14, 2026-11-21,
+#     leaving the flight with the booster in the air under canopy ends it Destroyed at the
+#     exit with a quiet ghost end; a predicted Landed / Splashed under Q4 before that;
+#     SubOrbital or Destroyed before Q4);
 #     the reconcile clears it whatever it is (endStatesCleared >= 1).
 #   - TA-3 (ledger rows) is not exercised: sandbox, no recovery.
 #   - READ THE FIRST LOG FOR AN OPTIMIZER SPLIT OF THE POD'S RECORDING. The exit auto-merge
@@ -301,7 +311,15 @@ required = [
   # committed tree (ParsekFlight.EvaluateAndApplyGhostChains, measured on `_1936`).
   "loadgame start save=\\S+ name=quicksave [\\s\\S]*listhandles kind=committed count=0 truncated=false",
   "loadgame start save=\\S+ name=quicksave [\\s\\S]*EvaluateAndApplyGhostChains: no committed trees",
-  "loadgame start save=\\S+ name=quicksave [\\s\\S]*FinalizeTreeRecordings: rec='[0-9a-f]{32}' vessel='GS1 Auto-Chute Booster Probe' points=[1-9][0-9]* orbitSegs=0 terminal=Landed maxDist=[0-9]+m snapshot=True leaf=True",
+  # Since #3127 (BG-ONRAILS-ORBIT-LOST-AFTER-LOAD, 2026-12-10) the restore opens an on-rails
+  # orbit segment for the booster, which the load leaves packed under canopy for about 3 s:
+  # it starts at the booster's last recorded UT (the F5) and the unpack closes it into an
+  # Atmospheric checkpoint section, so the packed span is covered (before #3127 it was a
+  # gap). That segment is the replay's one orbit segment (QL-4 / QL-2b, nightly
+  # 2026-12-13_0239; this lane re-pinned with them, same F9 shape). Tied by pid, after the F9.
+  "loadgame start save=\\S+ name=quicksave [\\s\\S]*Restored on-rails member: orbit segment opened pid=([0-9]+) rec=[0-9a-f]+ startUT=[0-9.]+ currentUT=[0-9.]+ start=last-recorded body=Kerbin sectionEnv=Atmospheric reason=RestoreActiveTreeFromPending[\\s\\S]*?Orbit segment closed: pid=\\1 UT=[0-9.]+-[0-9.]+ body=Kerbin checkpointSection=added sectionEnv=Atmospheric",
+  "loadgame start save=\\S+ name=quicksave [\\s\\S]*Restored on-rails members: reason=RestoreActiveTreeFromPending onRails=1 opened=1 keptMinimal=0 skipped=0",
+  "loadgame start save=\\S+ name=quicksave [\\s\\S]*FinalizeTreeRecordings: rec='[0-9a-f]{32}' vessel='GS1 Auto-Chute Booster Probe' points=[1-9][0-9]* orbitSegs=1 terminal=Landed maxDist=[0-9]+m snapshot=True leaf=True",
   "loadgame start save=\\S+ name=quicksave [\\s\\S]*Silent full-fidelity auto-commit \\(scene-exit\\): tree='GS1 Auto-Chute Booster' recordings=[1-9][0-9]*",
 ]
 forbidden = [
@@ -331,7 +349,7 @@ forbidden = [
   # re-committed tree are legitimate (and tagged [KSCGhost], not [Engine]).
   "loadgame start save=\\S+ name=quicksave (?:(?!exittospacecenter start)[\\s\\S])*\\[Engine\\] Ghost #[0-9]+ \"GS1 Auto-Chute Booster[^\"]*\" spawn(?:ed \\(|-pending notify)",
   "listhandles kind=committed count=[1-9]",
-  "loadgame start save=\\S+ name=quicksave [\\s\\S]*FinalizeTreeRecordings: rec='[0-9a-f]{32}' vessel='GS1 Auto-Chute Booster Probe' points=[0-9]+ orbitSegs=0 terminal=SubOrbital",
+  "loadgame start save=\\S+ name=quicksave [\\s\\S]*FinalizeTreeRecordings: rec='[0-9a-f]{32}' vessel='GS1 Auto-Chute Booster Probe' points=[0-9]+ orbitSegs=[0-9]+ terminal=SubOrbital",
 ]
 
 [runtime]

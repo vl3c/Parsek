@@ -462,6 +462,10 @@ namespace Parsek
         /// </summary>
         internal static void OnStockStrategiesLoaded(Strategies.StrategySystem system)
         {
+            // Stock's list exists now: an uninstall gap takeover waiting for it takes the
+            // strategies over before any strategy patch may run.
+            if (UninstallGapTakeover.IsCategoryPending(Ledger.OpenGapTakeover, GapTakeoverRecord.Strategies))
+                LedgerOrchestrator.EnsureUninstallGapTakeover(stockContractsLoaded: false);
             if (pendingSnapshot == null) return;
             string save = CurrentSaveFolder();
             int count = system != null && system.Strategies != null ? system.Strategies.Count : 0;

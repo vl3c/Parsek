@@ -273,6 +273,19 @@ namespace Parsek.Tests
                 Setup = () => { var r = LandedSegmentRecording("c6"); Add(r); Pending(0, r); },
                 Frames = Frames(Pass.Create, 700, 950),
             };
+            // Map icons step 9: a landing now resolves Placed past its segments (the case above);
+            // the presence gate's refusal stays covered by an ending it still refuses.
+            yield return new Case
+            {
+                Name = "create-recovered-past-segments",
+                Setup = () =>
+                {
+                    var r = LandedSegmentRecording("c6r");
+                    r.TerminalStateValue = TerminalState.Recovered;
+                    Add(r); Pending(0, r);
+                },
+                Frames = Frames(Pass.Create, 700, 950),
+            };
             yield return new Case
             {
                 Name = "create-several-pending",
@@ -435,7 +448,7 @@ namespace Parsek.Tests
             };
             yield return new Case
             {
-                Name = "reseed-loop-out-of-window-requeue",
+                Name = "reseed-loop-out-of-window-kept-hidden",
                 Setup = () => { Add(SegmentRecording("r14")); Last(0, "Kerbin", 700000, 0.01); },
                 Units = () => SingleMemberUnit(0),
                 Frames = Frames(Pass.Reseed, 3500),
@@ -570,6 +583,14 @@ namespace Parsek.Tests
             return Path.Combine(root, "Source", "Parsek.Tests", "Fixtures", "Characterization", GoldenName);
         }
 
+        // The whole actual transcript, so a host that cannot run this test (the Windows .NET
+        // test host refuses its Unity entry) can still re-capture the golden from a CI log.
+        private static string ActualTranscriptForMessage(string actual)
+        {
+            return "\n----- actual transcript begin -----\n" + actual
+                + "\n----- actual transcript end -----";
+        }
+
         private string Capture()
         {
             var sb = new StringBuilder();
@@ -603,10 +624,12 @@ namespace Parsek.Tests
             {
                 if (!string.Equals(e[i], a[i], StringComparison.Ordinal))
                     Assert.True(false, string.Format(Ic,
-                        "line {0} differs\nexpected: {1}\nactual:   {2}", i + 1, e[i], a[i]));
+                        "line {0} differs\nexpected: {1}\nactual:   {2}", i + 1, e[i], a[i])
+                        + ActualTranscriptForMessage(actual));
             }
             Assert.True(false, string.Format(Ic,
-                "line counts differ: expected {0}, actual {1}", e.Length, a.Length));
+                "line counts differ: expected {0}, actual {1}", e.Length, a.Length)
+                + ActualTranscriptForMessage(actual));
         }
 
         [UnityEntryFact]
@@ -630,7 +653,7 @@ namespace Parsek.Tests
                 "Map presence retained because terminal real spawn is pending/deferred",
                 "reason=char-deferred",
                 "Re-queued recording #0 to pendingMapVessels (gap between orbit segments expectedBody=Kerbin)",
-                "Re-queued recording #0 to pendingMapVessels (gap between orbit segments expectedBody=(none))",
+                "Loop member map vessel kept hidden: #0 pass=flight-orbit-reseed reason=mission-loop-out-of-window",
                 "last=[0:Kerbin/0/0 ]",
                 "to terminal-orbit fallback during sparse gap",
             };

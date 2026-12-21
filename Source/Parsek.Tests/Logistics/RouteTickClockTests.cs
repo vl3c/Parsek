@@ -87,7 +87,7 @@ namespace Parsek.Tests.Logistics
             string body = source.Substring(start, end - start);
 
             int advanceIdx = body.IndexOf(
-                "RouteTickClock.Advance(ref lastRouteTickUT, currentUT, RouteOrchestrator.TickIntervalSec)",
+                "RouteTickClock.Advance(ref lastRouteTickUT, currentUT, RouteOrchestrator.CurrentTickIntervalSec)",
                 StringComparison.Ordinal);
             int tickIdx = body.IndexOf("RouteOrchestrator.Tick(currentUT);", StringComparison.Ordinal);
             Assert.True(advanceIdx >= 0, "Update must pace route ticks through RouteTickClock.Advance");

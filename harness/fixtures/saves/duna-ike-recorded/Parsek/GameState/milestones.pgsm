@@ -148,37 +148,64 @@ MILESTONE
 }
 MILESTONE
 {
-	id = 1145160388e04e3ca75346027bf0c7ac
+	id = 042151ac077f400ba4c5ba2a75f7f107
 	startUT = 9160395.4436916467
-	endUT = 9181509.7377239726
+	endUT = 9181508.8975093644
 	recordingId = ccb5e4afd7974dbe9118090468ac00ae
 	committed = True
-	lastReplayedIdx = 2
+	lastReplayedIdx = 5
 	GAME_STATE_EVENT
 	{
-		ut = 9177489.5565805025
+		ut = 9177488.5667714775
 		type = 18
 		key = Ike/Flyby
 		detail = funds=0;rep=0;sci=0
-		recordingId = 311d98e32547491e8dd37aec2526d25d
+		recordingId = 0efa81dfa23641869f760671ee9bf152
 		cseq = 2
 	}
 	GAME_STATE_EVENT
 	{
-		ut = 9177489.5565805025
-		type = 18
-		key = Duna/Escape
-		detail = funds=0;rep=0;sci=0
-		recordingId = 311d98e32547491e8dd37aec2526d25d
+		ut = 9177488.5667714775
+		type = 28
+		key = Ike/Flyby
+		detail = kind=unmanned
+		recordingId = 0efa81dfa23641869f760671ee9bf152
 		cseq = 3
 	}
 	GAME_STATE_EVENT
 	{
-		ut = 9181438.349337358
+		ut = 9177488.5667714775
+		type = 18
+		key = Duna/Escape
+		detail = funds=0;rep=0;sci=0
+		recordingId = 0efa81dfa23641869f760671ee9bf152
+		cseq = 4
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 9177488.5667714775
+		type = 28
+		key = Duna/Escape
+		detail = kind=unmanned
+		recordingId = 0efa81dfa23641869f760671ee9bf152
+		cseq = 5
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 9181437.64911634
 		type = 18
 		key = Ike/Orbit
 		detail = funds=0;rep=0;sci=0
-		recordingId = 311d98e32547491e8dd37aec2526d25d
-		cseq = 4
+		recordingId = 0efa81dfa23641869f760671ee9bf152
+		cseq = 6
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 9181437.64911634
+		type = 28
+		key = Ike/Orbit
+		detail = kind=unmanned
+		recordingId = 0efa81dfa23641869f760671ee9bf152
+		cseq = 7
 	}
 }

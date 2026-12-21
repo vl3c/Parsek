@@ -186,6 +186,20 @@ namespace Parsek
             return nodes;
         }
 
+        /// <summary>
+        /// Pure: whether the stock ModuleStructuralNode rule must be applied outside
+        /// <see cref="BuildFairingVisual"/>, which runs it only for a snapshot carrying a
+        /// ModuleProceduralFairing. Stock ModuleStructuralNode runs CheckDisplay on any part
+        /// (KSP 1.12.5), so a part whose config declares one and whose snapshot has no
+        /// procedural fairing gets the same rule.
+        /// </summary>
+        internal static bool ShouldBuildNonFairingStructureNodes(ConfigNode partNode, ConfigNode partConfig)
+        {
+            if (FindModuleNode(partNode, "ModuleProceduralFairing") != null)
+                return false;
+            return FindModuleNode(partConfig, "ModuleStructuralNode") != null;
+        }
+
         private static Transform FindTransformByName(Transform root, string name)
         {
             if (root == null || string.IsNullOrEmpty(name)) return null;
@@ -393,10 +407,9 @@ namespace Parsek
                 return info.structureNodes != null ? info : null;
 
             string declineReason;
-            info.shellMeshes = new List<Mesh>();
             GameObject stockShell = TryBuildStockFairingPanels(
                 fairingModule, fairingPrefab, prefab, partNode, modelNode, sections,
-                persistentId, partName, info.shellMeshes, out declineReason);
+                persistentId, partName, out declineReason);
             if (stockShell != null)
             {
                 info.fairingMeshObject = stockShell;
@@ -413,10 +426,10 @@ namespace Parsek
             Vector3 axis = fairingPrefab != null ? fairingPrefab.axis : Vector3.up;
 
             Mesh mesh = GenerateFairingConeMesh(sections, nSides, pivot, axis);
-            info.shellMeshes.Add(mesh);
 
             GameObject go = new GameObject("fairing_panels");
             go.transform.SetParent(modelNode, false);
+            GhostAssetOwner.Own(mesh, go.transform);
             go.AddComponent<MeshFilter>().mesh = mesh;
 
             // Use the base adapter's material (includes variant textures) instead of hardcoded gray.
@@ -428,10 +441,9 @@ namespace Parsek
             }
             else
             {
-                mr.material = new Material(Shader.Find("KSP/Diffuse"))
-                {
-                    color = new Color(0.85f, 0.85f, 0.85f)
-                };
+                Material grey = GhostAssetOwner.NewMaterial(Shader.Find("KSP/Diffuse"), go.transform);
+                grey.color = new Color(0.85f, 0.85f, 0.85f);
+                mr.sharedMaterial = grey;
             }
 
             info.fairingMeshObject = go;
@@ -466,7 +478,7 @@ namespace Parsek
         private static GameObject TryBuildStockFairingPanels(
             ConfigNode fairingModule, ModuleProceduralFairing host, Part prefab, ConfigNode partNode,
             Transform modelNode, List<(float h, float r)> sections,
-            uint persistentId, string partName, List<Mesh> createdMeshes, out string declineReason)
+            uint persistentId, string partName, out string declineReason)
         {
             declineReason = null;
             if (host == null) { declineReason = "no-prefab-module"; return null; }
@@ -490,6 +502,7 @@ namespace Parsek
             GameObject container = null;
             try
             {
+                MaterialPropertyBlock partBlock = BuildStockPartRimBlock();
                 List<ProceduralFairings.FairingPanel> panels =
                     ProceduralFairings.FairingPanel.SetupPanelArray(
                         nSegments, panelMat, coneMat, xSections, host, host.capRadius);
@@ -516,9 +529,12 @@ namespace Parsek
                         mr.sharedMaterial = panel.isCap ? coneMat : panelMat;
                         if (instance != null && instance != panelMat && instance != coneMat)
                             UnityEngine.Object.Destroy(instance);
+                        // The live panels draw with the part's property block (rim lighting
+                        // off); without it the ghost falls back to the material's rim values.
+                        mr.SetPropertyBlock(partBlock);
                     }
                     if (panel.isCap) capPanels++;
-                    if (panel.mesh != null) createdMeshes.Add(panel.mesh);
+                    GhostAssetOwner.Own(panel.mesh, container.transform);
                     panel.CleanUp();
                 }
 
@@ -527,13 +543,12 @@ namespace Parsek
                     $"panels={panels.Count} capPanels={capPanels} nArcs={nArcs.ToString("R", CultureInfo.InvariantCulture)} " +
                     $"sections={sections.Count} topR={sections[sections.Count - 1].r.ToString("R", CultureInfo.InvariantCulture)} " +
                     $"capRadius={host.capRadius.ToString("R", CultureInfo.InvariantCulture)} " +
-                    $"variant='{variantName ?? "(base)"}'", 60.0);
+                    $"variant='{variantName ?? "(base)"}' partBlock=stock-rim", 60.0);
                 return container;
             }
             catch (System.Exception ex)
             {
                 if (container != null) UnityEngine.Object.Destroy(container);
-                DestroyMeshes(createdMeshes);
                 declineReason = "threw:" + ex.GetType().Name;
                 ParsekLog.Warn("GhostVisual",
                     $"Fairing shell: stock panel builder threw for part='{partName}' pid={persistentId}: " +
@@ -542,23 +557,34 @@ namespace Parsek
             }
         }
 
-        private static void DestroyMeshes(List<Mesh> meshes)
-        {
-            if (meshes == null) return;
-            for (int i = 0; i < meshes.Count; i++)
-                if (meshes[i] != null) UnityEngine.Object.Destroy(meshes[i]);
-            meshes.Clear();
-        }
+        /// <summary>
+        /// The rim values stock puts in a part's property block (decompiled KSP 1.12.5
+        /// <c>Part.CreateRendererLists</c>, every non-EVA part): <c>_RimFalloff</c> 2 and
+        /// <c>_RimColor</c> transparent black, which <c>Part.Highlight</c> applies to the
+        /// part's model renderers, the fairing panels included. A renderer with no block reads
+        /// the material's own rim values, which on the fairing flight material brighten the
+        /// panel edges seen at a grazing angle (todo GHOST-FAIRING-OPEN-TOP-SEAM).
+        /// </summary>
+        internal const float StockPartRimFalloff = 2f;
+
+        /// <summary>The <c>_RimColor</c> of stock's part property block (<c>Part.defaultHighlightNone</c>).</summary>
+        internal static Color StockPartRimColor => new Color(0f, 0f, 0f, 0f);
+
+        internal const string StockPartRimFalloffProperty = "_RimFalloff";
+        internal const string StockPartRimColorProperty = "_RimColor";
 
         /// <summary>
-        /// Destroys the meshes every fairing shell of a ghost created (a GameObject destroy
-        /// leaves its MeshFilter's mesh alive). Called from ghost teardown.
+        /// One block with stock's part rim values, built once per fairing shell and applied to
+        /// each panel at build (SetPropertyBlock copies it); nothing reapplies it per frame.
+        /// The block leaves every other property to the material, as stock's does until a
+        /// highlight or the thermal glow writes it.
         /// </summary>
-        internal static void DestroyFairingShellMeshes(Dictionary<uint, FairingGhostInfo> fairingInfos)
+        private static MaterialPropertyBlock BuildStockPartRimBlock()
         {
-            if (fairingInfos == null) return;
-            foreach (var kvp in fairingInfos)
-                if (kvp.Value != null) DestroyMeshes(kvp.Value.shellMeshes);
+            var block = new MaterialPropertyBlock();
+            block.SetFloat(StockPartRimFalloffProperty, StockPartRimFalloff);
+            block.SetColor(StockPartRimColorProperty, StockPartRimColor);
+            return block;
         }
 
         /// <summary>

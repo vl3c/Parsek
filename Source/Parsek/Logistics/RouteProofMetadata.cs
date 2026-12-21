@@ -427,6 +427,21 @@ namespace Parsek
         // does not model, or a window recorded before the bound existed): the
         // window's harvest is then credited uncapped. Hash-excluded.
         public Dictionary<string, double> PlausibleRates;
+        // Stock's Infinite propellant or Infinite electricity cheat was on at some
+        // poll of this window (CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE): stock's
+        // ResourceConverter then skips its input check and produces from nothing,
+        // so the route analysis credits none of this window's harvest. Sparse codec
+        // key, hash-excluded (set at capture, read only by the analysis).
+        public bool FreeInputsCheat;
+        // The input resource names of the transport's converters that make a
+        // routable output (owner ruling 2026-12-19, "Charge the converted input";
+        // RouteHarvestCapture.AddConverterInputNames), the union of the samples
+        // taken where PlausibleRates is sampled. Only losses of these resources are
+        // read as input converted into route cargo, so a fuel cell's propellant
+        // (its output is ElectricCharge) is never charged. Null = unknown (a window
+        // recorded before this field): the window charges no converted input.
+        // Sparse codec node, hash-excluded (set at capture, read only by the analysis).
+        public List<string> ConverterInputs;
 
         internal bool IsOpen => double.IsNaN(EndUT);
 
@@ -449,7 +464,9 @@ namespace Parsek
                 SituationAtOpen = SituationAtOpen,
                 PlausibleRates = PlausibleRates != null
                     ? new Dictionary<string, double>(PlausibleRates)
-                    : null
+                    : null,
+                FreeInputsCheat = FreeInputsCheat,
+                ConverterInputs = ConverterInputs != null ? new List<string>(ConverterInputs) : null
             };
         }
     }
@@ -507,6 +524,82 @@ namespace Parsek
             for (int i = 0; i < source.Count; i++)
                 clone.Add(source[i]?.DeepClone());
             return clone;
+        }
+
+        /// <summary>
+        /// Merges a stop capture's harvest windows into a recording's list by window
+        /// identity (<see cref="RouteHarvestWindow.WindowId"/>, else the open UT when a
+        /// window carries no id): a captured window the row already holds replaces that
+        /// entry in place (a stop the recorder resumed from forwards its windows again,
+        /// with a reopened window closed later), any other is appended as a deep clone in
+        /// capture order, and every row window the capture does not name is kept. A
+        /// recorder that resumes a recording starts with an empty window list, so its
+        /// capture names only the windows it recorded itself. Returns the merged list
+        /// (<paramref name="existing"/> unchanged when <paramref name="captured"/> is
+        /// empty); the counts say how many row windows were kept untouched, replaced and
+        /// added.
+        /// </summary>
+        internal static List<RouteHarvestWindow> MergeHarvestWindows(
+            List<RouteHarvestWindow> existing,
+            List<RouteHarvestWindow> captured,
+            out int kept,
+            out int replaced,
+            out int added)
+        {
+            kept = 0;
+            replaced = 0;
+            added = 0;
+            if (captured == null || captured.Count == 0)
+            {
+                kept = existing?.Count ?? 0;
+                return existing;
+            }
+
+            var merged = existing != null
+                ? new List<RouteHarvestWindow>(existing)
+                : new List<RouteHarvestWindow>(captured.Count);
+            int existingCount = merged.Count;
+            var touched = new bool[existingCount];
+            for (int i = 0; i < captured.Count; i++)
+            {
+                RouteHarvestWindow window = captured[i];
+                if (window == null)
+                    continue;
+                int match = -1;
+                for (int j = 0; j < merged.Count; j++)
+                {
+                    if (SameHarvestWindow(merged[j], window))
+                    {
+                        match = j;
+                        break;
+                    }
+                }
+                if (match < 0)
+                {
+                    merged.Add(window.DeepClone());
+                    added++;
+                }
+                else
+                {
+                    merged[match] = window.DeepClone();
+                    if (match < existingCount && !touched[match])
+                    {
+                        touched[match] = true;
+                        replaced++;
+                    }
+                }
+            }
+            kept = existingCount - replaced;
+            return merged;
+        }
+
+        private static bool SameHarvestWindow(RouteHarvestWindow a, RouteHarvestWindow b)
+        {
+            if (a == null || b == null)
+                return false;
+            if (!string.IsNullOrEmpty(a.WindowId) || !string.IsNullOrEmpty(b.WindowId))
+                return string.Equals(a.WindowId, b.WindowId, System.StringComparison.Ordinal);
+            return a.StartUT.Equals(b.StartUT);
         }
     }
 }

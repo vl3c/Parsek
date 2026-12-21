@@ -259,10 +259,7 @@ namespace Parsek
                 if (ShouldResetSpawnState(recordings[i], survivors))
                 {
                     uint oldPid = recordings[i].SpawnedVesselPersistentId;
-                    recordings[i].SpawnedVesselPersistentId = 0;
-                    recordings[i].VesselSpawned = false;
-                    recordings[i].SpawnAttempts = 0;
-                    recordings[i].SpawnDeathCount = 0;
+                    recordings[i].ClearTransientSpawnState();
                     TerminalOrbitSpawnSafety.Clear(recordings[i]);
                     ParsekLog.Info("Scenario",
                         $"Reconciled spawn state for recording #{i} \"{recordings[i].VesselName}\": " +
@@ -321,6 +318,73 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The space objects (asteroids, comets: <see cref="VesselType.SpaceObject"/>) of the loaded
+        /// world by pid, with their launch guid, for
+        /// <see cref="ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches"/>.
+        /// </summary>
+        internal static Dictionary<uint, string> CollectSpaceObjectGuids(List<ProtoVessel> vessels)
+        {
+            var map = new Dictionary<uint, string>();
+            if (vessels == null)
+                return map;
+            for (int i = 0; i < vessels.Count; i++)
+            {
+                var pv = vessels[i];
+                if (pv == null || pv.persistentId == 0u || pv.vesselType != VesselType.SpaceObject
+                    || pv.vesselID == Guid.Empty)
+                    continue;
+                if (!map.ContainsKey(pv.persistentId))
+                    map[pv.persistentId] = pv.vesselID.ToString("N");
+            }
+            return map;
+        }
+
+        /// <summary>
+        /// Every vessel of the loaded world by pid, with its launch guid and its root part's
+        /// flightID, for <see cref="ReFlyInvokeHold.AdoptPartWitnessedClaimLaunches"/>. A vessel
+        /// with no parts or an out-of-range root index carries a zero root uid (never matched).
+        /// </summary>
+        internal static Dictionary<uint, ReFlyInvokeHold.RootPartWitness> CollectRootPartWitnesses(
+            List<ProtoVessel> vessels)
+        {
+            var map = new Dictionary<uint, ReFlyInvokeHold.RootPartWitness>();
+            if (vessels == null)
+                return map;
+            for (int i = 0; i < vessels.Count; i++)
+            {
+                var pv = vessels[i];
+                if (pv == null || pv.persistentId == 0u || map.ContainsKey(pv.persistentId))
+                    continue;
+                uint rootUid = 0u;
+                List<ProtoPartSnapshot> parts = pv.protoPartSnapshots;
+                if (parts != null && pv.rootIndex >= 0 && pv.rootIndex < parts.Count
+                    && parts[pv.rootIndex] != null)
+                    rootUid = parts[pv.rootIndex].flightID;
+                string guid = pv.vesselID != Guid.Empty ? pv.vesselID.ToString("N") : null;
+                map[pv.persistentId] = new ReFlyInvokeHold.RootPartWitness(guid, rootUid);
+            }
+            return map;
+        }
+
+        /// <summary>
+        /// Puts back the persisted spawn-death count (<c>spawnDeathCount</c>) the in-session
+        /// tree-mutable-state reset zeroed, the same way the cold-load codec reads it, so
+        /// <see cref="VesselSpawner.MaxSpawnDeathCycles"/> binds across scene changes: a vessel
+        /// that keeps dying on arrival is abandoned after its cap instead of being respawned on
+        /// every scene load. An absent key (older saves, no death) reads 0.
+        /// </summary>
+        internal static void RestorePersistedSpawnDeathCount(Recording rec, ConfigNode savedTreeRecNode)
+        {
+            if (rec == null || savedTreeRecNode == null)
+                return;
+            int savedDeaths = 0;
+            string deathStr = savedTreeRecNode.GetValue("spawnDeathCount");
+            if (deathStr != null)
+                int.TryParse(deathStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out savedDeaths);
+            rec.SpawnDeathCount = savedDeaths > 0 ? savedDeaths : 0;
+        }
+
+        /// <summary>
         /// BUG-C (2026-06-07 career playtest): re-applies the durable terminal-orbit
         /// "cannot spawn safely" abandon from a saved RECORDING node onto an in-memory
         /// committed recording. The in-session OnLoad reconcile clears all terminal
@@ -333,6 +397,25 @@ namespace Parsek
         /// <see cref="RecordingTreeRecordCodec"/>'s save/load of the same keys, which
         /// covers the cold-start rebuild path.
         /// </summary>
+        /// <summary>
+        /// Re-applies the durable "spawned debris gone" settle from a saved RECORDING node
+        /// after the in-session reset cleared it (todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED):
+        /// a spawned debris piece that left the world is not spawned back after a scene
+        /// change or a load. A save from before the piece went has no key, so it spawns.
+        /// Mirrors <see cref="RecordingTreeRecordCodec"/>'s save/load of the same key.
+        /// </summary>
+        internal static void RestorePersistedSpawnedDebrisGone(Recording rec, ConfigNode savedTreeRecNode)
+        {
+            if (rec == null || savedTreeRecNode == null)
+                return;
+            bool gone = false;
+            bool.TryParse(savedTreeRecNode.GetValue("spawnedDebrisGone"), out gone);
+            // The spawn gate refuses on the flag itself; the saved spawn pid (none, once
+            // settled) already left the death check off.
+            if (gone)
+                rec.SpawnedDebrisGone = true;
+        }
+
         internal static void RestorePersistedTerminalAbandon(Recording rec, ConfigNode savedTreeRecNode)
         {
             if (rec == null || savedTreeRecNode == null)

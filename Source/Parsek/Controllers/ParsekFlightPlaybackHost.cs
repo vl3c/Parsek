@@ -11,7 +11,7 @@ namespace Parsek
     // (claimed-vessel and blocked chain-tip) ghosts and the manual preview playback. ParsekFlight keeps
     // the Unity callbacks and their order, the committed-list notification handlers, the engine,
     // policy and watch-mode fields, and the policy callbacks; it reaches this host through PlaybackHost.
-    internal sealed class ParsekFlightPlaybackHost
+    internal sealed partial class ParsekFlightPlaybackHost
     {
         private readonly ParsekFlight host;
 
@@ -23,7 +23,6 @@ namespace Parsek
         /// <summary>Above this altitude, skip the per-frame terrain clamp (no terrain risk in flight).</summary>
         const double TerrainClampAltitudeLimit = 10000;
 
-        private List<Material> previewGhostMaterials = new List<Material>();
 
         private GhostPlaybackState previewGhostState;
 
@@ -47,12 +46,35 @@ namespace Parsek
         private readonly List<RecordingAnchorCandidate> cachedGhostRecordingAnchorCandidates =
             new List<RecordingAnchorCandidate>();
 
+        // Reused by ComputePlaybackFlags while the committed count holds, so its length always equals
+        // the count the pass ran over. Every pass writes every element whole, so a list that changed
+        // order or content between frames shows nothing of the previous frame. The engine drops its
+        // reference at the end of its loop and event payloads copy the struct.
         private TrajectoryPlaybackFlags[] cachedFlags;
+
+        // Per-committed-index log identity of the skip line (ResolveSkipReasonLogKey).
+        private GhostSkipReasonLogKey[] skipReasonLogKeys = new GhostSkipReasonLogKey[0];
+
+        // Times ComputePlaybackFlags as a whole and its slowest iteration (todo
+        // PLAYBACK-FLAGS-STALL-UNTIMED); ParsekFlight's frame-gap watchdog reads LastPass.
+        private readonly PlaybackFlagsPassTimer playbackFlagsPassTimer = new PlaybackFlagsPassTimer();
+
+        internal PlaybackFlagsPassSample LastPlaybackFlagsPass => playbackFlagsPassTimer.LastPass;
+
+        private readonly GhostNearVesselTrace nearVesselTrace = new GhostNearVesselTrace();
+
+        /// <summary>The per-frame ghost-beside-a-real-vessel measurement (diagnostics only).</summary>
+        internal void SampleGhostsNearVessels()
+        {
+            nearVesselTrace.Sample(host.ghostStates, Planetarium.GetUniversalTime(), Time.frameCount);
+        }
 
         // Per-committed-index relay window inputs, filled by ComputePlaybackFlags.
         private GhostCommNetEligibilityInput[] ghostCommNetInputs = new GhostCommNetEligibilityInput[0];
 
         private readonly List<GhostCommNetCandidate> ghostCommNetCandidates = new List<GhostCommNetCandidate>();
+
+        private readonly ReplayedFlagCatchUp flagCatchUp = new ReplayedFlagCatchUp("flight");
 
         private readonly List<double> ghostCommNetClaimScratch = new List<double>();
 
@@ -66,8 +88,13 @@ namespace Parsek
         private readonly Dictionary<string, int> spawnSuppressedReasonScratch =
             new Dictionary<string, int>(StringComparer.Ordinal);
 
+        // The attitude seam ease the final writer applies (design-ghost-attitude-seams.md).
+        internal readonly GhostAttitudeSeams AttitudeSeams = new GhostAttitudeSeams();
+
         internal void ApplyGhostPosEntries(ParsekFlight.GhostPositionReapplyPhase phase)
         {
+            if (ParsekFlight.ShouldProcessGhostPositionReapply(phase))
+                host.Positioner.BeginAttitudeFrame();
             int skippedNonReFlyPreCull = 0;
             for (int i = 0; i < host.ghostPosEntries.Count; i++)
             {
@@ -105,7 +132,7 @@ namespace Parsek
                 TraceGhostPositionReapply(e, phase, positionBeforeReapply, e.ghost.transform.position);
             }
 
-            LogSkippedNonReFlyCameraPreCull("reapply", skippedNonReFlyPreCull);
+            LogSkippedNonReFlyCameraPreCull("reapply", PreCullReapplySkipKey, skippedNonReFlyPreCull);
         }
 
         private void ReapplyPointInterpEntry(ref ParsekFlight.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
@@ -128,20 +155,20 @@ namespace Parsek
             Vector3d pos;
             if (!host.Positioner.TryComputeLateUpdateSplineWorldPosition(e, out pos))
             {
-                Vector3d posBefore = e.bodyBefore.GetWorldSurfacePosition(
-                    e.latBefore, e.lonBefore, e.altBefore);
-                Vector3d posAfter = e.bodyAfter.GetWorldSurfacePosition(
-                    e.latAfter, e.lonAfter, e.altAfter);
                 if (!ParsekFlight.allowPointHermiteInterpolation(
                         false,
                         splineApplied: false,
                         allowNormalPlaybackHermite: ParsekFlight.NormalPlaybackPointHermiteEnabled,
                         out _))
                 {
-                    pos = Vector3d.Lerp(posBefore, posAfter, e.t);
+                    pos = ParsekFlightGhostPositioner.ResolvePointPairPosition(e);
                 }
                 else
                 {
+                    Vector3d posBefore = e.bodyBefore.GetWorldSurfacePosition(
+                        e.latBefore, e.lonBefore, e.altBefore);
+                    Vector3d posAfter = e.bodyAfter.GetWorldSurfacePosition(
+                        e.latAfter, e.lonAfter, e.altAfter);
                     double hermiteMaxDeviationMeters =
                         ParsekFlightGhostPositioner.ComputePointHermiteMaxDeviationMeters(posBefore, posAfter);
                     if (!TrajectoryMath.TryInterpolateWorldHermite(
@@ -408,7 +435,8 @@ namespace Parsek
                     e.relativeAnchorRecordingId,
                     e.anchorSectionIndex,
                     e.pointUT,
-                    out ParsekFlight.RelativeAnchorPose lateRecordedPose);
+                    out ParsekFlight.RelativeAnchorPose lateRecordedPose,
+                    e.relativeLoopTurnBack);
                 if (haveAnchor)
                 {
                     anchorPos = lateRecordedPose.worldPos;
@@ -419,6 +447,13 @@ namespace Parsek
             {
                 haveAnchor = TryResolveStoredRecordedAnchorPose(
                     e.relativeRecordedAnchorPose, out anchorPos, out anchorRotation);
+            }
+            else if (e.relativeStationApproach)
+            {
+                // The live station of a station-locked loop's approach (no recorded pose: the
+                // entry's offset is the blended pose in the station's frame).
+                haveAnchor = host.Positioner.TryResolveStationApproachPose(
+                    e.anchorVesselId, e.relativeStationApproachGuid, out anchorPos, out anchorRotation);
             }
             else if (e.relativeLoopLiveAnchor)
             {
@@ -488,8 +523,50 @@ namespace Parsek
             if (entry.ghost == null)
                 return;
 
+            // The flight camera's pivot sits under the watched ghost (stock SetTarget parents
+            // it), and stock wrote its world rotation this frame from the camera frame, not
+            // from the ghost. A re-apply after that would carry the camera round with the
+            // ghost's attitude (a tumbling or spinning ghost spun the stars round a fixed
+            // view), so the pivot keeps the world rotation stock gave it; it still moves with
+            // the ghost.
+            Transform cameraPivot = ReadCameraPivotUnder(entry.ghost.transform);
+            Quaternion cameraPivotRotation = cameraPivot != null ? cameraPivot.rotation : Quaternion.identity;
+
             entry.ghost.transform.position = targetPosition;
-            entry.ghost.transform.rotation = targetRotation;
+            entry.ghost.transform.rotation =
+                host.Positioner.ResolveFinalAttitude(entry, targetPosition, targetRotation);
+
+            if (cameraPivot != null)
+            {
+                float turnedDeg = Quaternion.Angle(cameraPivotRotation, cameraPivot.rotation);
+                cameraPivot.rotation = cameraPivotRotation;
+                if (ShouldLogCameraPivotKept(turnedDeg) && ParsekLog.IsVerboseEnabled)
+                {
+                    ParsekLog.VerboseRateLimited("CameraFollow", "reapply-camera-pivot-kept",
+                        string.Format(CultureInfo.InvariantCulture,
+                            "ghost re-apply would have turned the watch camera by {0:F2} deg; kept stock's view rec=#{1} phase={2}",
+                            turnedDeg, entry.hasRecordingIndex ? entry.recordingIndex : -1, phase),
+                        5.0);
+                }
+            }
+        }
+
+        /// <summary>The smallest camera turn (degrees) a re-apply keeps that the log reports.</summary>
+        internal const float CameraPivotKeptLogMinDeg = 0.05f;
+
+        internal static bool ShouldLogCameraPivotKept(float turnedDeg)
+        {
+            return turnedDeg >= CameraPivotKeptLogMinDeg && !float.IsNaN(turnedDeg);
+        }
+
+        /// <summary>The flight camera's pivot when it sits under <paramref name="ghostRoot"/>, else null.</summary>
+        private static Transform ReadCameraPivotUnder(Transform ghostRoot)
+        {
+            FlightCamera cam = FlightCamera.fetch;
+            if (cam == null || ghostRoot == null)
+                return null;
+            Transform pivot = cam.GetPivot();
+            return pivot != null && pivot.IsChildOf(ghostRoot) ? pivot : null;
         }
 
         internal static string ResolveGhostPosEntryRecordingId(ParsekFlight.GhostPosEntry entry)
@@ -559,15 +636,22 @@ namespace Parsek
                 after.x, after.y, after.z);
         }
 
-        internal static void LogSkippedNonReFlyCameraPreCull(string operation, int count)
+        internal static readonly string PreCullReapplySkipKey =
+            ParsekLog.ComposeKey("Playback", "ghost-camera-pre-cull-non-refly-skip-reapply");
+        internal static readonly string PreCullTerrainClampSkipKey =
+            ParsekLog.ComposeKey("Playback", "ghost-camera-pre-cull-non-refly-skip-terrain-clamp");
+
+        /// <summary>Runs per camera per frame, so a call that does not print allocates nothing.</summary>
+        internal static void LogSkippedNonReFlyCameraPreCull(string operation, string compositeKey, int count)
         {
             if (count <= 0)
                 return;
 
-            ParsekLog.VerboseRateLimited(
+            ParsekLog.VerboseRateLimitedComposed(
                 "Playback",
-                "ghost-camera-pre-cull-non-refly-skip-" + operation,
-                $"Ghost camera pre-cull skipped non-Re-Fly {operation} entries: count={count}",
+                compositeKey,
+                (operation, count),
+                s => $"Ghost camera pre-cull skipped non-Re-Fly {s.operation} entries: count={s.count}",
                 1.0);
         }
 
@@ -615,6 +699,8 @@ namespace Parsek
                 : Vector3d.zero;
 
             int skippedNonReFlyPreCull = 0;
+            int groundedHeld = 0;
+            double groundedMaxDelta = 0.0;
             for (int i = 0; i < host.ghostPosEntries.Count; i++)
             {
                 var e = host.ghostPosEntries[i];
@@ -641,10 +727,36 @@ namespace Parsek
                 // LOD and can overshoot the PQS height at ridges/transitions. Use a
                 // larger clearance to prevent the ghost from clipping underground.
                 double distToVessel = Vector3d.Distance(pos, activeVesselPos);
-                double clearance = ParsekFlight.ComputeTerrainClearance(distToVessel);
-
-                double clamped = TerrainCorrector.ClampAltitude(alt, terrainHeight, clearance);
-                if (clamped > alt)
+                double floorClearance = ParsekFlight.ComputeTerrainClearance(distToVessel);
+                // A ghost placed from a sample recorded on the ground is drawn where it
+                // stood: inside the bubble it sits at the live terrain under it plus its
+                // recorded clearance (a standing EVA kerbal, a part on the ground, a
+                // rover; up to GroundedGhostMaxSnapClearanceMeters), set both ways, so
+                // neither the floor nor the bucketed terrain cache leaves it off the ground.
+                double snapAlt = e.hasRecordedGroundClearance
+                    ? ParsekFlight.ResolveGroundedGhostSnapAltitude(
+                        terrainHeight, floorClearance, e.recordedGroundClearance)
+                    : double.NaN;
+                bool grounded = !double.IsNaN(snapAlt);
+                double clearance = grounded
+                    ? e.recordedGroundClearance
+                    : floorClearance;
+                double clamped;
+                bool move;
+                if (grounded)
+                {
+                    groundedHeld++;
+                    double delta = System.Math.Abs(snapAlt - alt);
+                    if (delta > groundedMaxDelta) groundedMaxDelta = delta;
+                    clamped = snapAlt;
+                    move = delta > DistanceThresholds.GhostFlight.GroundedGhostSnapToleranceMeters;
+                }
+                else
+                {
+                    clamped = TerrainCorrector.ClampAltitude(alt, terrainHeight, clearance);
+                    move = clamped > alt;
+                }
+                if (move)
                 {
                     Vector3d beforeClamp = e.ghost.transform.position;
                     Vector3d afterClamp = body.GetWorldSurfacePosition(lat, lon, clamped);
@@ -667,14 +779,20 @@ namespace Parsek
                         terrainHeight,
                         clamped,
                         clearance);
-                    ParsekLog.VerboseRateLimited("TerrainCorrect", "clamp-ghost",
-                        string.Format(CultureInfo.InvariantCulture,
-                            "Ghost terrain clamp: alt={0:F1} terrain={1:F1} -> {2:F1} (clearance={3:F1}m)",
-                            alt, terrainHeight, clamped, clearance));
+                    ParsekLog.VerboseRateLimited("TerrainCorrect", "clamp-ghost", CultureInfo.InvariantCulture,
+                        $"Ghost terrain clamp: alt={alt:F2} terrain={terrainHeight:F2} -> {clamped:F2} " +
+                        $"(clearance={clearance:F2}m floor={floorClearance:F1}m recordedClearance=" +
+                        $"{(e.hasRecordedGroundClearance ? e.recordedGroundClearance.ToString("F3", CultureInfo.InvariantCulture) : "none")})");
                 }
             }
 
-            LogSkippedNonReFlyCameraPreCull("terrain-clamp", skippedNonReFlyPreCull);
+            if (groundedHeld > 0)
+            {
+                ParsekLog.VerboseRateLimited("TerrainCorrect", "clamp-ghost-grounded", CultureInfo.InvariantCulture,
+                    $"Ghost terrain clamp set {groundedHeld} grounded ghost(s) at the live terrain plus their recorded ground clearance (maxDelta={groundedMaxDelta:F3}m phase={phase})");
+            }
+
+            LogSkippedNonReFlyCameraPreCull("terrain-clamp", PreCullTerrainClampSkipKey, skippedNonReFlyPreCull);
         }
 
         public void StopPlayback()
@@ -685,15 +803,6 @@ namespace Parsek
 
             if (previewGhostState != null)
             {
-                if (previewGhostState.materials != null)
-                {
-                    for (int i = 0; i < previewGhostState.materials.Count; i++)
-                    {
-                        if (previewGhostState.materials[i] != null)
-                            UnityEngine.Object.Destroy(previewGhostState.materials[i]);
-                    }
-                }
-
                 if (previewGhostState.engineInfos != null)
                 {
                     foreach (var info in previewGhostState.engineInfos.Values)
@@ -710,21 +819,9 @@ namespace Parsek
                                 UnityEngine.Object.Destroy(info.particleSystems[i].gameObject);
                 }
 
-                host.engine.DestroyReentryFxResources(previewGhostState.reentryFxInfo);
-
                 GhostPlaybackLogic.DestroyAllFakeCanopies(previewGhostState);
                 previewGhostState = null;
             }
-            else if (previewGhostMaterials != null)
-            {
-                // Sphere fallback path — no GhostPlaybackState
-                for (int i = 0; i < previewGhostMaterials.Count; i++)
-                {
-                    if (previewGhostMaterials[i] != null)
-                        UnityEngine.Object.Destroy(previewGhostMaterials[i]);
-                }
-            }
-            previewGhostMaterials.Clear();
             previewRecording = null;
             ParsekFlight.ClearPreviewRecordingForTailLift();
 
@@ -757,30 +854,43 @@ namespace Parsek
                 // explosionAlreadyFired=false is safe: preview is one-shot (StopPlayback called immediately after)
                 if (previewRecording != null && host.ghostObject != null
                     && !GhostPlaybackLogic.ShouldSuppressVisualFx(TimeWarp.CurrentRate)
+                    && !GhostPlaybackLogic.IsQuietDestroyedEnd(previewRecording)
                     && GhostPlaybackLogic.ShouldTriggerExplosion(false, previewRecording.TerminalStateValue,
                            true, previewRecording.VesselName, -1))
                 {
                     Vector3 pos = host.ghostObject.transform.position;
                     float len = GhostVisualBuilder.ComputeGhostLength(host.ghostObject);
-                    double power = Mathf.Clamp01(len / GhostAudioPresets.VesselLengthPowerDivisor);
-                    ParsekLog.Info("ExplosionFx",
-                        $"Stock FXMonger.Explode for manual preview \"{previewRecording.VesselName}\" " +
-                        $"at ({pos.x:F1},{pos.y:F1},{pos.z:F1}) vesselLength={len:F1}m " +
-                        $"power={power.ToString("F2", CultureInfo.InvariantCulture)}");
-                    // Hide ghost parts before explosion renders
-                    if (previewGhostState != null)
+                    string previewContext = $"manual preview \"{previewRecording.VesselName}\"";
+                    // Stock's crash, as in flight: one blast per part still on the ghost, merged
+                    // as FXMonger merges; the length-sized single blast only when none resolves.
+                    if (previewGhostState != null
+                        && GhostPlaybackLogic.TryPlayVesselEndBlasts(previewGhostState,
+                            GhostVisualBuilder.GetGhostSnapshot(previewRecording), len, false, previewContext))
+                    {
                         GhostPlaybackLogic.HideAllGhostParts(previewGhostState);
+                    }
                     else
                     {
-                        var t = host.ghostObject.transform;
-                        for (int c = 0; c < t.childCount; c++)
-                            t.GetChild(c).gameObject.SetActive(false);
+                        double power = Mathf.Clamp01(len / GhostAudioPresets.VesselLengthPowerDivisor);
+                        ParsekLog.Info("ExplosionFx",
+                            $"Stock FXMonger.Explode for manual preview \"{previewRecording.VesselName}\" " +
+                            $"at ({pos.x:F1},{pos.y:F1},{pos.z:F1}) vesselLength={len:F1}m " +
+                            $"power={power.ToString("F2", CultureInfo.InvariantCulture)}");
+                        // Hide ghost parts before explosion renders
+                        if (previewGhostState != null)
+                            GhostPlaybackLogic.HideAllGhostParts(previewGhostState);
+                        else
+                        {
+                            var t = host.ghostObject.transform;
+                            for (int c = 0; c < t.childCount; c++)
+                                t.GetChild(c).gameObject.SetActive(false);
+                        }
+                        GhostPlaybackLogic.TryTriggerStockExplosionFxOrCustom(
+                            pos,
+                            power,
+                            len,
+                            previewContext);
                     }
-                    GhostPlaybackLogic.TryTriggerStockExplosionFxOrCustom(
-                        pos,
-                        power,
-                        len,
-                        $"manual preview \"{previewRecording.VesselName}\"");
                 }
                 StopPlayback();
                 host.ScreenMessage("Preview playback complete", 2f);
@@ -795,7 +905,8 @@ namespace Parsek
                 skipOrbitSegments: surfaceSkip,
                 recordingId: previewRecording?.RecordingId,
                 pointFrameSource: "preview-flat-points",
-                flatPointSections: previewRecording?.TrackSections);
+                flatPointSections: previewRecording?.TrackSections,
+                coastTrajectory: previewRecording);
 
             if (previewGhostState != null && previewRecording != null)
             {
@@ -925,7 +1036,7 @@ namespace Parsek
             if (tree == null || rec == null || string.IsNullOrEmpty(rec.ChainId))
                 return null;
 
-            int nextIdx = rec.ChainIndex + 1;
+            int nextIdx = RecordingChainQueries.NextChainIndexAfter(rec, tree.Recordings);
             foreach (var kvp in tree.Recordings)
             {
                 if (kvp.Value.ChainId == rec.ChainId
@@ -1119,7 +1230,9 @@ namespace Parsek
                         out _, skipOrbitSegments: surfaceSkip,
                         recordingId: bgRec.RecordingId,
                         pointFrameSource: "chain-flat-points",
-                        flatPointSections: bgRec.TrackSections);
+                        flatPointSections: bgRec.TrackSections,
+                        coastTrajectory: bgRec,
+                        coastScope: CoastArcScope.ForFlatPoints(bgRec.TrackSections, currentUT));
 
                     // Update ghost map ProtoVessel orbit if segment changed
                     UpdateChainGhostOrbitIfNeeded(chain, bgRec.OrbitSegments, currentUT);
@@ -1182,6 +1295,13 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The launch-gated real-vessel check the predicted-tail hide reads, cached so the
+        /// per-frame pass allocates no delegate.
+        /// </summary>
+        private static readonly Func<Recording, bool> RealVesselExistsForRecordingDelegate =
+            GhostPlaybackLogic.RealVesselExistsForRecording;
+
+        /// <summary>
         /// The recording the live recorder writes right now (a split in progress keeps it live
         /// while pendingSplitRecorder holds the recorder), or null.
         /// </summary>
@@ -1226,6 +1346,45 @@ namespace Parsek
                 rewindRetired);
         }
 
+        /// <summary>The log identity of one committed index's skip line, with the recording id it
+        /// was built for.</summary>
+        internal struct GhostSkipReasonLogKey
+        {
+            internal string RecordingId;
+            internal string Identity;
+            internal string CompositeIdentity;
+        }
+
+        /// <summary>
+        /// The skip line's identity for <paramref name="recordingId"/> at <paramref name="index"/>,
+        /// rebuilt into <paramref name="slot"/> only when the recording at that index changed.
+        /// </summary>
+        internal static GhostSkipReasonLogKey ResolveSkipReasonLogKey(
+            ref GhostSkipReasonLogKey slot, int index, string recordingId)
+        {
+            if (slot.Identity == null
+                || !string.Equals(slot.RecordingId, recordingId, StringComparison.Ordinal))
+            {
+                slot.RecordingId = recordingId;
+                slot.Identity = BuildGhostSkipReasonIdentity(index, recordingId);
+                slot.CompositeIdentity = ParsekLog.ComposeKey("Flight", "ghost-skip|" + slot.Identity);
+            }
+            return slot;
+        }
+
+        private struct GhostSkipReasonLogState
+        {
+            internal int Index;
+            internal string RecordingId;
+            internal string VesselName;
+            internal GhostPlaybackSkipReason Reason;
+            internal bool HasRenderableData;
+            internal bool PlaybackEnabled;
+            internal bool ExternalVesselSuppressed;
+            internal bool SupersededByRelation;
+            internal bool RewindRetired;
+        }
+
         internal static void LogGhostSkipReasonChangeCore(
             int index,
             string recordingId,
@@ -1235,23 +1394,37 @@ namespace Parsek
             bool playbackEnabled,
             bool externalVesselSuppressed,
             bool supersededByRelation = false,
-            bool rewindRetired = false)
+            bool rewindRetired = false,
+            string compositeIdentity = null)
         {
-            string identity = "ghost-skip|" + BuildGhostSkipReasonIdentity(index, recordingId);
-            ParsekLog.VerboseOnChange(
+            ParsekLog.VerboseOnChangeComposed(
                 "Flight",
-                identity,
+                compositeIdentity
+                    ?? ParsekLog.ComposeKey(
+                        "Flight", "ghost-skip|" + BuildGhostSkipReasonIdentity(index, recordingId)),
                 reason.ToLogToken(),
-                BuildGhostSkipReasonMessage(
-                    index,
-                    recordingId,
-                    vesselName,
-                    reason,
-                    hasRenderableData,
-                    playbackEnabled,
-                    externalVesselSuppressed,
-                    supersededByRelation,
-                    rewindRetired));
+                new GhostSkipReasonLogState
+                {
+                    Index = index,
+                    RecordingId = recordingId,
+                    VesselName = vesselName,
+                    Reason = reason,
+                    HasRenderableData = hasRenderableData,
+                    PlaybackEnabled = playbackEnabled,
+                    ExternalVesselSuppressed = externalVesselSuppressed,
+                    SupersededByRelation = supersededByRelation,
+                    RewindRetired = rewindRetired,
+                },
+                s => BuildGhostSkipReasonMessage(
+                    s.Index,
+                    s.RecordingId,
+                    s.VesselName,
+                    s.Reason,
+                    s.HasRenderableData,
+                    s.PlaybackEnabled,
+                    s.ExternalVesselSuppressed,
+                    s.SupersededByRelation,
+                    s.RewindRetired));
         }
 
         internal void ClearGhostSkipReasonLogState()
@@ -1282,7 +1455,8 @@ namespace Parsek
                 hasRenderableData,
                 externalVesselSuppressed,
                 supersededByRelation,
-                rewindRetired);
+                rewindRetired,
+                ResolveSkipReasonLogKey(ref skipReasonLogKeys[index], index, rec.RecordingId));
         }
 
         /// <summary>
@@ -1298,9 +1472,10 @@ namespace Parsek
             bool hasRenderableData,
             bool externalVesselSuppressed,
             bool supersededByRelation,
-            bool rewindRetired)
+            bool rewindRetired,
+            GhostSkipReasonLogKey logKey = default(GhostSkipReasonLogKey))
         {
-            string identity = BuildGhostSkipReasonIdentity(index, rec?.RecordingId);
+            string identity = logKey.Identity ?? BuildGhostSkipReasonIdentity(index, rec?.RecordingId);
             bool hasLoggedActiveSkip = activeIdentities.Contains(identity);
             if (reason == GhostPlaybackSkipReason.None && !hasLoggedActiveSkip)
                 return;
@@ -1314,7 +1489,8 @@ namespace Parsek
                 rec?.GhostVisible ?? false,
                 externalVesselSuppressed,
                 supersededByRelation,
-                rewindRetired);
+                rewindRetired,
+                logKey.CompositeIdentity);
 
             if (reason == GhostPlaybackSkipReason.None)
                 activeIdentities.Remove(identity);
@@ -1503,9 +1679,9 @@ namespace Parsek
         internal bool IsChainSeamSuccessorAtFrame(Recording rec, double currentUT)
         {
             // Cheap call-site early-outs for the standalone-recording majority. GetChainPredecessorIndex
-            // performs the same checks before its O(N) scan, but the function call itself is the cost
-            // we save here — this runs once per committed recording per frame inside ComputePlaybackFlags
-            // (200+ recording saves spent most of that budget on entry/exit of the helper).
+            // performs the same checks (inside the flags pass it answers from the pass's chain index,
+            // elsewhere by a walk of the committed list); this runs once per committed recording per
+            // frame inside ComputePlaybackFlags.
             if (rec == null) return false;
             if (string.IsNullOrEmpty(rec.ChainId)) return false;
             if (rec.ChainBranch != 0) return false;
@@ -1525,16 +1701,86 @@ namespace Parsek
         }
 
         /// <summary>
+        /// <c>TrajectoryPlaybackFlags.isSeatDismountSuccessor</c>: <paramref name="rec"/> is an EVA
+        /// kerbal whose parent recording ended on his seat dismount
+        /// (<see cref="GhostPlaybackLogic.GetSeatDismountParent"/>), his own ghost does not exist
+        /// yet, and this frame is inside the handoff window of his first sample, which follows the
+        /// parent's end (<see cref="GhostPlaybackLogic.IsSeatDismountHandoff"/>). The parent's ghost
+        /// is not required to be live: it can complete one frame before his first sample, and the
+        /// settle would then add its frames to that one. The cheap gates run first: this is read
+        /// for every committed recording each frame.
+        /// </summary>
+        internal bool IsSeatDismountSuccessorAtFrame(int index, Recording rec, double currentUT)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.EvaCrewName) || string.IsNullOrEmpty(rec.ParentBranchPointId))
+                return false;
+            if (host.engine == null
+                || (host.engine.TryGetGhostState(index, out GhostPlaybackState ownState) && ownState != null))
+                return false;
+            double seamUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(rec);
+            if (!GhostPlaybackLogic.IsWithinSeatDismountSpawnWindow(currentUT, seamUT))
+                return false;
+            Recording parent = GhostPlaybackLogic.GetSeatDismountParent(rec);
+            if (parent == null)
+                return false;
+            bool handoff = GhostPlaybackLogic.IsSeatDismountHandoff(parent.EndUT, seamUT);
+            ParsekLog.VerboseRateLimited("Engine", "seat-dismount-seam-" + rec.RecordingId,
+                $"Seat-dismount seam: EVA rec={rec.RecordingId} kerbal='{rec.EvaCrewName}' parent rec={parent.RecordingId} " +
+                $"parentEndUT={parent.EndUT.ToString("F3", CultureInfo.InvariantCulture)} seamUT={seamUT.ToString("F3", CultureInfo.InvariantCulture)} " +
+                $"currentUT={currentUT.ToString("F3", CultureInfo.InvariantCulture)} handoff={handoff}", 2.0);
+            return handoff;
+        }
+
+        // The pass's per-frame lines: key composed once, message built from values by a lambda that
+        // captures nothing, so a frame that prints none of them allocates nothing.
+        private static readonly string SpawnSuppressedSummaryKey =
+            ParsekLog.ComposeKey("Spawner", "spawn-suppressed-summary");
+        private static readonly string LiveAnchorDoubleSummaryKey =
+            ParsekLog.ComposeKey("Anchor", "step2-live-anchor-double-summary");
+        private static readonly string LoopSyncedChildrenKey =
+            ParsekLog.ComposeKey("Loop", "loop-synced-children-dormancy-exempt");
+
+        /// <summary>
         /// Pre-computes policy flags for all committed recordings. Called once per frame
         /// before the engine's update loop. Eliminates per-recording RecordingStore queries
-        /// from the hot path (was O(n^2), now O(n)).
+        /// from the hot path (was O(n^2), now O(n)). Returns <see cref="cachedFlags"/>, valid until
+        /// the next pass; a steady pass allocates nothing (PlaybackFlagsPassAllocationTests).
+        /// Every committed-list chain query the pass makes, its own and the spawn gate's inside
+        /// <see cref="GhostPlaybackLogic.ShouldSpawnAtRecordingEnd"/>, answers from one
+        /// <see cref="CommittedChainIndex"/> built at the start of the pass (todo
+        /// PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC); the scope closes here whatever the pass does.
         /// </summary>
         private TrajectoryPlaybackFlags[] ComputePlaybackFlags(
             IReadOnlyList<Recording> committed,
             double currentUT,
             ReFlySessionMarker activeReFlyMarker)
         {
-            var flags = new TrajectoryPlaybackFlags[committed.Count];
+            try
+            {
+                return ComputePlaybackFlagsInChainScope(committed, currentUT, activeReFlyMarker);
+            }
+            finally
+            {
+                CommittedChainIndexScope.End();
+            }
+        }
+
+        private TrajectoryPlaybackFlags[] ComputePlaybackFlagsInChainScope(
+            IReadOnlyList<Recording> committed,
+            double currentUT,
+            ReFlySessionMarker activeReFlyMarker)
+        {
+            var passTimer = playbackFlagsPassTimer;
+            passTimer.BeginPass(committed.Count);
+            // The chain queries read RecordingStore.CommittedRecordings (the list passed here in
+            // play), so the index is built from that list. Nothing in this synchronous pass changes
+            // the list or a recording's chain fields, loop flag, split rule version or trajectory.
+            CommittedChainIndexScope.Begin(RecordingStore.CommittedRecordings, RecordingStore.StateVersion);
+            if (cachedFlags == null || cachedFlags.Length != committed.Count)
+                cachedFlags = new TrajectoryPlaybackFlags[committed.Count];
+            TrajectoryPlaybackFlags[] flags = cachedFlags;
+            if (skipReasonLogKeys.Length != committed.Count)
+                skipReasonLogKeys = new GhostSkipReasonLogKey[committed.Count];
             if (ghostCommNetInputs == null || ghostCommNetInputs.Length != committed.Count)
                 ghostCommNetInputs = new GhostCommNetEligibilityInput[committed.Count];
             int frame = FlightRecorder.GetFrameCount();
@@ -1556,6 +1802,7 @@ namespace Parsek
             spawnSuppressedByReason.Clear();
             int spawnSuppressedCount = 0;
             int liveAnchorSuppressedCount = 0;
+            int loopSyncedChildCount = 0;
             // The recording the player is flying right now never spawns its terminal
             // vessel (todo REFLY-FORK-SELF-SPAWN-AFTER-QUICKSAVE): the Re-Fly session's
             // recording and the live recorder's recording (a split in progress keeps the
@@ -1564,8 +1811,10 @@ namespace Parsek
             string liveRecorderRecordingId = ResolveLiveRecorderRecordingId();
             double continuationHoldLookahead = GhostCommNetMath.HoldPredictionLookaheadSeconds(
                 GhostCommNetMath.FlightHoldPredictionTickSeconds, TimeWarp.CurrentRate);
+            passTimer.MarkLoopStart();
             for (int i = 0; i < committed.Count; i++)
             {
+                passTimer.BeginIteration();
                 var rec = committed[i];
                 bool hasData = GhostPlaybackEngine.HasRenderableGhostData(rec);
 
@@ -1577,9 +1826,11 @@ namespace Parsek
                 // Loop-membership term, mirroring the map side's loopMemberInWindow gate.
                 // Computed here (the later BUG-B dormancy block reuses it) so the Step-2
                 // suppression below can scope itself to loop members only.
-                bool loopingLike = rec.LoopPlayback
-                    || chainLooping
-                    || (host.cachedLoopUnits != null && host.cachedLoopUnits.IsMember(i));
+                bool loopingLike = GhostPlaybackLogic.ResolveLoopingLike(
+                    rec, i, chainLooping, committed, host.cachedLoopUnits,
+                    out bool loopSyncedChild);
+                if (loopSyncedChild)
+                    loopSyncedChildCount++;
                 // Step 2 (Logistics route live-anchor bind): suppress a LOOP MEMBER's OWN
                 // loop ghost as a live-anchor duplicate ONLY while its launch-matched live
                 // vessel is loaded AND it was resolved as the LIVE docking anchor of an
@@ -1615,6 +1866,21 @@ namespace Parsek
                         BuildStep2LiveBindSuppressMessage(rec.RecordingId, rec.VesselName),
                         5.0);
                 }
+                // Owner ruling Q1b: past its last real sample a recording's predicted tail is
+                // not drawn while the vessel it predicts is still in the world (the player
+                // took it over, or the clone that dropped the tail is not committed yet).
+                if (!externalVesselSuppressed
+                    && GhostPlaybackLogic.ShouldHidePredictedTailGhostForScene(
+                        rec, currentUT, loopingLike, RealVesselExistsForRecordingDelegate))
+                {
+                    externalVesselSuppressed = true;
+                    ParsekLog.VerboseRateLimited(
+                        "PredictedTakeover",
+                        "predicted-tail-live-vessel-" + (rec.RecordingId ?? "idx-" + i),
+                        $"Predicted tail ghost hidden: rec={rec.RecordingId ?? "(null)"} " +
+                        $"vessel='{rec.VesselName}' pid={rec.VesselPersistentId} - the vessel it predicts is live",
+                        5.0);
+                }
                 TimelineInactiveReason inactiveReason = TimelineInactiveReason.None;
                 if (!string.IsNullOrEmpty(rec.RecordingId))
                     timelineInactiveIds.TryGetValue(rec.RecordingId, out inactiveReason);
@@ -1628,16 +1894,18 @@ namespace Parsek
                 // Looping / chain-loop / mission-unit members (explicit live-replay
                 // opt-in) keep RENDERING regardless, but their first-run terminal spawn
                 // is a real spawn and takes the same gate (spawnHistoricalNeverReplayed).
-                // The active re-fly session is exempt from both. Every committed
-                // recording is noted each frame so a later rewind re-arms its scope.
+                // The active re-fly session's own tree is exempt from both (no other tree:
+                // IsInReFlySessionTree). Every committed recording is noted each frame so a
+                // later rewind re-arms its scope.
                 double activationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
                 PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, activationStartUT);
                 bool scopeHistorical = PlaybackScopeTracker.IsHistoricalNeverReplayed(
                     rec.RecordingId, currentUT, activationStartUT);
+                bool inReFlySessionTree = GhostPlaybackLogic.IsInReFlySessionTree(activeReFlyMarker, rec);
                 bool historicalNeverReplayed = GhostPlaybackLogic.ResolveHistoricalNeverReplayed(
-                    loopingLike, activeReFlyMarker != null, scopeHistorical, forSpawn: false);
+                    loopingLike, inReFlySessionTree, scopeHistorical, forSpawn: false);
                 bool spawnHistoricalNeverReplayed = GhostPlaybackLogic.ResolveHistoricalNeverReplayed(
-                    loopingLike, activeReFlyMarker != null, scopeHistorical, forSpawn: true);
+                    loopingLike, inReFlySessionTree, scopeHistorical, forSpawn: true);
 
                 GhostPlaybackSkipReason skipReason = ParsekFlight.ResolveGhostPlaybackSkipReason(
                     hasData,
@@ -1654,27 +1922,34 @@ namespace Parsek
                     externalVesselSuppressed,
                     supersededByRelation,
                     rewindRetired);
+                passTimer.MarkPre();
 
                 bool liveSameLaunchVesselPresent =
                     GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence(rec);
                 var spawnResult = GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(
                     rec, isActiveChainMember: false, treeContext: null,
                     liveSameLaunchVesselPresent);
+                passTimer.MarkEndSpawn();
 
                 var chainSuppressed = host.activeGhostChains != null
                     ? GhostPlaybackLogic.ShouldSuppressSpawnForChain(host.activeGhostChains, rec)
                     : (suppressed: false, reason: "");
+                passTimer.MarkSpawn();
 
                 bool liveFlownRecording = GhostPlaybackLogic.IsLiveFlownRecording(
                     rec.RecordingId, activeReFlyRecordingId, liveRecorderRecordingId);
 
+                bool reFlySuppressedDebris = rec.IsDebris
+                    && activeReFlyMarker != null
+                    && SessionSuppressionState.IsSuppressedRecordingIndex(i);
                 bool finalNeedsSpawn = GhostPlaybackLogic.ComposeFlightFinalNeedsSpawn(
                     spawnResult.needsSpawn,
                     chainSuppressed.suppressed,
                     supersededByRelation,
                     rewindRetired,
                     spawnHistoricalNeverReplayed,
-                    liveFlownRecording);
+                    liveFlownRecording,
+                    reFlySuppressedDebris);
                 string anchorReFlyUnstableAnchorId;
                 string anchorReFlyUnstableReason;
                 bool anchorReFlyUnstable = ResolveReFlySettleStability(
@@ -1739,34 +2014,24 @@ namespace Parsek
                     GhostCommNetMath.ApplyContinuationHold(
                         ref commNetInput, rec, committed, host.activeGhostChains,
                         spawnResult.needsSpawn && chainSuppressed.suppressed,
-                        GhostPlaybackLogic.RealVesselExistsForRecording,
-                        "FLIGHT", ghostCommNetClaimScratch, ghostCommNetCarrierScratch);
+                        RealVesselExistsForRecordingDelegate,
+                        "FLIGHT", ghostCommNetClaimScratch, ghostCommNetCarrierScratch, timelineInactiveIds);
                 }
                 ghostCommNetInputs[i] = commNetInput;
+                passTimer.MarkCommNet();
 
                 flags[i] = new TrajectoryPlaybackFlags
                 {
                     skipGhost = skipReason != GhostPlaybackSkipReason.None,
                     skipReason = skipReason,
-                    skipReasonDetail = skipReason == GhostPlaybackSkipReason.None
-                        ? null
-                        : BuildGhostSkipReasonMessage(
-                            i,
-                            rec.RecordingId,
-                            rec.VesselName,
-                            skipReason,
-                            hasData,
-                            rec.GhostVisible,
-                            externalVesselSuppressed,
-                            supersededByRelation,
-                            rewindRetired),
                     isMidChain = isMidChain,
                     chainEndUT = chainEndUT,
+                    endIsLinkedOldTip = RecordingChainQueries.IsLinkedOldTip(rec),
                     needsSpawn = finalNeedsSpawn,
                     isActiveChainMember = false,
                     isChainLooping = chainLooping,
                     isChainSeamSuccessor = IsChainSeamSuccessorAtFrame(rec, currentUT),
-                    segmentLabel = RecordingSegmentLabels.GetSegmentPhaseLabel(rec),
+                    isSeatDismountSuccessor = IsSeatDismountSuccessorAtFrame(i, rec, currentUT),
                     recordingId = rec.RecordingId,
                     vesselPersistentId = rec.VesselPersistentId,
                     sessionSuppressedRenderCarveOutEligible =
@@ -1775,6 +2040,7 @@ namespace Parsek
                         && SessionSuppressionState.IsSuppressedRecordingIndex(i),
                     anchorReFlyUnstable = anchorReFlyUnstable,
                 };
+                passTimer.EndIteration(i, rec.RecordingId);
             }
             // One batched, rate-limited summary instead of one line per suppressed
             // recording. Shared key + VerboseRateLimited hard-caps the rate so the
@@ -1785,10 +2051,11 @@ namespace Parsek
             // dedicated "Anchor" Verbose line at the decision site above.
             if (spawnSuppressedCount > 0)
             {
-                ParsekLog.VerboseRateLimited(
+                ParsekLog.VerboseRateLimitedComposed(
                     "Spawner",
-                    "spawn-suppressed-summary",
-                    () => ParsekFlight.BuildSpawnSuppressedSummary(spawnSuppressedCount, spawnSuppressedByReason),
+                    SpawnSuppressedSummaryKey,
+                    (count: spawnSuppressedCount, byReason: spawnSuppressedByReason),
+                    state => ParsekFlight.BuildSpawnSuppressedSummary(state.count, state.byReason),
                     2.0);
             }
             // One batched, rate-limited summary (shared key) for the Step-2 live-anchor
@@ -1797,15 +2064,38 @@ namespace Parsek
             // the per-recording lines are throttled.
             if (liveAnchorSuppressedCount > 0)
             {
-                int suppressedThisFrame = liveAnchorSuppressedCount;
-                ParsekLog.VerboseRateLimited(
+                ParsekLog.VerboseRateLimitedComposed(
                     "Anchor",
-                    "step2-live-anchor-double-summary",
-                    () => BuildStep2LiveAnchorDoubleSummary(suppressedThisFrame),
+                    LiveAnchorDoubleSummaryKey,
+                    liveAnchorSuppressedCount,
+                    count => BuildStep2LiveAnchorDoubleSummary(count),
                     2.0);
             }
+            // Loop-synced children (booster debris riding a looping parent's clock) that the
+            // loop term exempted from the BUG-B dormancy gate this frame (todo
+            // MISSION-LOOP-DEBRIS-DORMANT-AS-HISTORICAL): one aggregate, shared key.
+            if (loopSyncedChildCount > 0)
+            {
+                ParsekLog.VerboseRateLimitedComposed(
+                    "Loop",
+                    LoopSyncedChildrenKey,
+                    loopSyncedChildCount,
+                    count => BuildLoopSyncedChildrenSummary(count),
+                    5.0);
+            }
             LogReFlyAnchorHoldTransitions(frame);
+            passTimer.EndPass(frame);
             return flags;
+        }
+
+        /// <summary>
+        /// The aggregate line for loop-synced children that replay on their looping parent's
+        /// clock instead of staying dormant as unreplayed history. Pure.
+        /// </summary>
+        internal static string BuildLoopSyncedChildrenSummary(int count)
+        {
+            return "Loop-synced children on a looping parent: " + count.ToString(CultureInfo.InvariantCulture)
+                + " recording(s) replay on the parent's loop clock (dormancy exempt)";
         }
 
         /// <summary>
@@ -1882,6 +2172,9 @@ namespace Parsek
 
             // Chain ghost positioning (independent of engine)
             PositionChainGhosts(currentUT);
+            // A chain map stand-in waits until its vessel exists (GhostStartUT) and hides while a
+            // recording of the vessel shows it.
+            host.SpawnHost.CreateDueChainMapStandIns(currentUT, Time.realtimeSinceStartup);
             // Held-back vessels before their first claim, drawn from the despawn snapshot.
             UpdateClaimedVesselHoldGhosts(currentUT);
 
@@ -1906,8 +2199,7 @@ namespace Parsek
             ReFlySessionMarker activeReFlyMarker = SessionSuppressionState.ActiveMarker;
 
             // Pre-compute flags
-            cachedFlags = ComputePlaybackFlags(committed, currentUT, activeReFlyMarker);
-            var flags = cachedFlags;
+            TrajectoryPlaybackFlags[] flags = ComputePlaybackFlags(committed, currentUT, activeReFlyMarker);
 
             // Build frame context
             var ctx = new FrameContext
@@ -1954,6 +2246,8 @@ namespace Parsek
                 LogReFlySettleActiveVesselPoseIfArmed("pre-engine", Time.frameCount);
             }
 
+            CompareSeamSnapshotsAhead(committed, RecordingStore.StateVersion);
+
             // Run engine rendering
             host.engine.UpdatePlayback(cachedTrajectories, flags, ctx);
 
@@ -1991,6 +2285,10 @@ namespace Parsek
                 }
             }
 
+            // Flags of recordings whose replay ended with no ghost to walk them. After the
+            // engine, so a ghost that ended this frame has walked its own flags first.
+            DriveFlagCatchUp(committed, flags, currentUT, activeReFlyMarker);
+
             // Retry held ghost spawns (#96): ghosts held at final position while
             // waiting for a blocked/deferred spawn to resolve
             host.policy.RetryHeldGhostSpawns();
@@ -1999,11 +2297,23 @@ namespace Parsek
             // at the tip's propagated position, or release it once the tip spawned.
             UpdateSpawnBlockedChainTipGhosts(currentUT);
 
+            // Every other held ghost with an orbiting end rides its end orbit.
+            UpdateHeldOrbitGhosts(committed, currentUT);
+
+            // Ghosts coasting past their end for a later recording of the same vessel: draw
+            // each on its end orbit, or hand it (and the watch) to that recording.
+            host.policy.UpdateContinuationCoasts();
+            // The watched ghost a hold keeps past its end, when nothing above placed it: on its
+            // end orbit or fixed to its body, so it never rides a floating-origin shift.
+            UpdateWatchedHoldGhost(committed, currentUT);
+
             // Create deferred ghost map ProtoVessels when ghosts enter orbital segments.
             // Phase 8d.0: routed through the scene adapter; MapViewScene.DriveMapPresence delegates
             // VERBATIM to policy.CheckPendingMapVessels(currentUT) with the identical argument. Pure
             // indirection — same method, same arg, same slot, same surrounding guard/try-catch.
+            long frameCostPresenceT0 = FrameCostProbe.Begin();
             host.mapViewScene.DriveMapPresence(Planetarium.GetUniversalTime());
+            FrameCostProbe.End(FrameCostSection.Presence, frameCostPresenceT0);
 
             // Ghost CommNet relay / control-point nodes (design 15.6). After the spawn
             // passes above; DriveGhostCommNet re-reads each recording's spawn state, so a
@@ -2022,7 +2332,9 @@ namespace Parsek
                 try
                 {
                     host.mapViewScene.SetFrameInputs(host.cachedLoopUnits, Planetarium.GetUniversalTime());
+                    long frameCostDirectorT0 = FrameCostProbe.Begin();
                     MapRender.ShadowRenderDriver.RunFrame(host.mapViewScene);
+                    FrameCostProbe.End(FrameCostSection.Director, frameCostDirectorT0);
                 }
                 catch (System.Exception ex)
                 {
@@ -2043,6 +2355,43 @@ namespace Parsek
 
             // Watch-mode ghost validity check
             host.watchMode.ValidateWatchedGhostStillActive();
+        }
+
+        /// <summary>
+        /// Asks <see cref="ReplayedFlagCatchUp"/> for each recording's flags under the gates
+        /// <see cref="ComputePlaybackFlags"/> took for its end spawn this frame. A list the
+        /// engine's completions restructured since then is left to the next frame.
+        /// </summary>
+        private void DriveFlagCatchUp(
+            IReadOnlyList<Recording> committed, TrajectoryPlaybackFlags[] flags, double currentUT,
+            ReFlySessionMarker activeReFlyMarker)
+        {
+            if (flags == null || flags.Length != committed.Count
+                || ghostCommNetInputs == null || ghostCommNetInputs.Length != committed.Count)
+                return;
+            string activeReFlyRecordingId = activeReFlyMarker?.ActiveReFlyRecordingId;
+            string liveRecorderRecordingId = ResolveLiveRecorderRecordingId();
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording rec = committed[i];
+                if (rec == null
+                    || !string.Equals(rec.RecordingId, flags[i].recordingId, StringComparison.Ordinal))
+                    continue;
+                flagCatchUp.Tick(rec, currentUT, ReplaysItsFlags(
+                    ghostCommNetInputs[i],
+                    GhostPlaybackLogic.IsLiveFlownRecording(
+                        rec.RecordingId, activeReFlyRecordingId, liveRecorderRecordingId)));
+            }
+        }
+
+        /// <summary>Pure: the end spawn's gates without its vessel half.</summary>
+        internal static bool ReplaysItsFlags(GhostCommNetEligibilityInput input, bool liveFlownRecording)
+        {
+            return !input.SupersededByRelation
+                && !input.RewindRetired
+                && !input.SessionSuppressed
+                && !input.HistoricalNeverReplayed
+                && !liveFlownRecording;
         }
 
         /// <summary>
@@ -2177,7 +2526,36 @@ namespace Parsek
                 if (index < 0)
                     return false;
             }
-            return host.Positioner.TryResolvePlaybackWorldPosition(index, committed[index], null, ut, out worldPos);
+            return host.Positioner.TryResolvePlaybackWorldPosition(index, PlaybackTrajectoryFor(index, committed[index]), null, ut, out worldPos);
+        }
+
+        /// <summary>
+        /// The trajectory the engine plays for committed index <paramref name="index"/> this
+        /// frame: the re-aimed window transfer a re-aim loop member was handed by
+        /// <see cref="SubstituteReaimTrajectories"/>, else <paramref name="rec"/> itself. A
+        /// resolve-only reader (far watch, ghost CommNet) must read the same one, or it resolves
+        /// the recorded transfer under the engine's orbit cache key and lands millions of km from
+        /// the drawn ghost (todo REAIM-STALE-ORBIT-CACHE-SEAM-JUMP).
+        /// </summary>
+        internal IPlaybackTrajectory PlaybackTrajectoryFor(int index, Recording rec)
+        {
+            if (rec == null || index < 0 || index >= cachedTrajectories.Count)
+                return rec;
+            return SelectPlaybackTrajectory(cachedTrajectories[index], rec);
+        }
+
+        /// <summary>
+        /// Pure pick for <see cref="PlaybackTrajectoryFor"/>: the engine's entry only when it is
+        /// the same recording (the list is rebuilt from the committed list every frame, so a stale
+        /// index between a mutation and the next rebuild falls back to the recording).
+        /// </summary>
+        internal static IPlaybackTrajectory SelectPlaybackTrajectory(IPlaybackTrajectory engineEntry, Recording rec)
+        {
+            if (rec == null)
+                return engineEntry;
+            if (engineEntry == null || engineEntry.RecordingId != rec.RecordingId)
+                return rec;
+            return engineEntry;
         }
 
         // Replaces each re-aim loop unit member's heliocentric leg in cachedTrajectories with the
@@ -2218,8 +2596,10 @@ namespace Parsek
                     if (inner == null)
                         continue;
 
+                    // The unit's own token for this member (computed once at the unit build).
                     IPlaybackTrajectory sub = Parsek.Reaim.ReaimPlaybackResolver.Shared.ResolveForFrame(
-                        inner.RecordingId, inner, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
+                        unit.ResolveReaimMemberKey(inner.RecordingId, inner.OrbitSegments),
+                        inner, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
                         unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
                         currentUT, out long windowIndex);
 
@@ -2231,11 +2611,61 @@ namespace Parsek
                             $"re-aim member={memberIdx} id={inner.RecordingId} window={windowIndex} heliocentric leg substituted");
                     }
                 }
+                substituted += SubstituteLaterPieces(unit, currentUT);
             }
             if (substituted > 0)
                 ParsekLog.VerboseRateLimited("Reaim", "sub-summary",
                     $"re-aim substituted {substituted} member trajectory(ies) this frame");
         }
+
+        // The later pieces of a turned arrival's vessel line (W1 step D, todo REAIM-LATER-PIECE-TURN):
+        // only on a unit whose piece set is switched on (both switches ship off, so this returns 0
+        // without touching a trajectory); each turned piece takes the transfer member's window psi.
+        private int SubstituteLaterPieces(in GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        {
+            Parsek.Reaim.LaterPieceSet set = unit.ReaimPlan.HasValue ? unit.ReaimPlan.Value.LaterPieces : null;
+            if (set == null || !set.SwitchOn || !unit.ReaimSchedule.HasValue
+                || unit.TransferMemberSegments == null || string.IsNullOrEmpty(unit.TransferMemberRecordingId))
+                return 0;
+            Parsek.Reaim.ReaimMemberKey transferKey = unit.ResolveReaimMemberKey(
+                unit.TransferMemberRecordingId, unit.TransferMemberSegments);
+            int substituted = 0;
+            for (int k = 0; k < set.TurnedIndices.Length; k++)
+            {
+                int idx = set.TurnedIndices[k];
+                if (idx < 0 || idx >= cachedTrajectories.Count || cachedTrajectories[idx] == null)
+                    continue;
+                IPlaybackTrajectory inner = cachedTrajectories[idx];
+                IPlaybackTrajectory sub = Parsek.Reaim.ReaimPlaybackResolver.Shared.ResolvePieceForFrame(
+                    transferKey, unit.TransferMemberSegments, inner, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
+                    unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
+                    currentUT, out long windowIndex);
+                if (ReferenceEquals(sub, inner))
+                    continue;
+                cachedTrajectories[idx] = sub;
+                substituted++;
+                ParsekLog.VerboseRateLimited("Reaim", $"sub-piece-{idx}",
+                    $"re-aim later piece={idx} id={inner.RecordingId} window={windowIndex} turned with the arrival");
+            }
+            return substituted;
+        }
+
+        /// <summary>
+        /// Whether a loop-cycle watch must end because its recording is no longer a member of a
+        /// mission loop unit. A recording that loops on its own (its own Loop toggle, no mission
+        /// loop) was never a unit member, and the engine keeps drawing its cycles, so its watch
+        /// stays. A watch that was on a unit member last frame ends when the member is dropped,
+        /// whatever the recording's own toggle says: the unit's ghost is torn down.
+        /// </summary>
+        internal static bool ShouldExitWatchForLeftLoopUnit(
+            bool isUnitMember, bool loopsOnItsOwn, bool wasUnitMember)
+        {
+            if (isUnitMember) return false;
+            return wasUnitMember || !loopsOnItsOwn;
+        }
+
+        // The watched recording index while it was a mission loop unit member (-1 otherwise).
+        private int watchedUnitMemberIndex = -1;
 
         // Recompute the Mission LoopUnitSet only when its inputs change, then push the cached set
         // into the engine every frame. The signature captures everything MissionLoopUnitBuilder.Build
@@ -2288,11 +2718,12 @@ namespace Parsek
                 // frame. A null graph (nothing committed yet) simply yields marker-free units.
                 builtLoopUnits = MissionLoopUnitBuilder.Build(
                     unioned, RecordingStore.CommittedTrees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode,
-                    forceFaithful, DockEventGraphCache.GetOrBuild());
+                    forceFaithful, DockEventGraphCache.GetOrBuild()).WithFallCopies();
                 lastLoopUnitSignature = signature;
-                // The committed set / missions changed: drop every cached per-window re-aim adapter so a
-                // stale window transfer can never survive a recording edit / re-classification.
-                Parsek.Reaim.ReaimPlaybackResolver.Shared.Clear();
+                // The committed set / missions changed. Re-aim window entries are keyed by a digest of
+                // the member's segments, plan and schedule, so an edited recording / re-classification
+                // gets new entries while an unchanged window keeps the answer it already gave.
+                Parsek.Reaim.ReaimPlaybackResolver.Shared.OnLoopUnitsRebuilt();
                 ParsekLog.Verbose("Mission",
                     $"Mission loop units rebuilt (signature changed): committed={committed?.Count ?? 0} " +
                     $"routeMissions={routeMissions.Count}");
@@ -2317,16 +2748,34 @@ namespace Parsek
             // camera latches onto a destroyed transform, leaving FlightCamera.Target null and
             // flooding stock KSP (FlightGlobals / Sun / CrewHatchController / AmbienceControl) with
             // NREs. Gated on WatchedLoopCycleIndex >= 0 so only loop-cycle watches are affected (a
-            // plain non-loop watch is never a unit member and must not be disturbed).
-            if (host.watchMode != null
-                && host.watchMode.WatchedRecordingIndex >= 0
-                && host.watchMode.WatchedLoopCycleIndex >= 0
-                && !host.cachedLoopUnits.IsMember(host.watchMode.WatchedRecordingIndex))
+            // plain non-loop watch is never a unit member and must not be disturbed), and a watch on a
+            // recording that loops on its own Loop toggle and was never a unit member stays.
+            if (host.watchMode == null
+                || host.watchMode.WatchedRecordingIndex < 0
+                || host.watchMode.WatchedLoopCycleIndex < 0)
+                watchedUnitMemberIndex = -1;
+            else
             {
-                ParsekLog.Info("CameraFollow",
-                    $"Watched mission member #{host.watchMode.WatchedRecordingIndex} left the loop unit " +
-                    "(interval trimmed out or loop off) - exiting watch before its ghost is torn down");
-                host.watchMode.ExitWatchModePreservingLineage();
+                int watchedIdx = host.watchMode.WatchedRecordingIndex;
+                bool isUnitMember = host.cachedLoopUnits.IsMember(watchedIdx);
+                Recording watchedRec = committed != null && watchedIdx < committed.Count
+                    ? committed[watchedIdx] : null;
+                bool loopsOnItsOwn = WatchModeController.RecordingLoopsOnItsOwn(watchedRec);
+                bool wasUnitMember = watchedUnitMemberIndex == watchedIdx;
+                watchedUnitMemberIndex = isUnitMember ? watchedIdx : -1;
+                if (ShouldExitWatchForLeftLoopUnit(isUnitMember, loopsOnItsOwn, wasUnitMember))
+                {
+                    ParsekLog.Info("CameraFollow",
+                        $"Watched mission member #{watchedIdx} left the loop unit " +
+                        "(interval trimmed out or loop off) - exiting watch before its ghost is torn down");
+                    host.watchMode.ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonLoopUnitLeft);
+                }
+                else if (!isUnitMember)
+                {
+                    ParsekLog.VerboseRateLimited("CameraFollow", $"plain-loop-watch-{watchedIdx}",
+                        $"Watched loop cycle on #{watchedIdx} is the recording's own loop (no mission loop unit): " +
+                        $"watch kept cycle={host.watchMode.WatchedLoopCycleIndex}");
+                }
             }
         }
 
@@ -2368,7 +2817,9 @@ namespace Parsek
                 focusTree,
                 focusedRecordingId,
                 marker,
-                RecordingPlaybackCatalog.Own);
+                RecordingPlaybackCatalog.Own,
+                // The recorder's own anchor poses stay on the straight line.
+                drawCoastArc: false);
 
             foreach (GhostAnchorCandidate candidate in host.engine.GetActiveAnchorCandidates(cachedTrajectories))
             {
@@ -2458,17 +2909,7 @@ namespace Parsek
 
         // IsActiveTreeRecording stays in ParsekFlight (reads RecordingStore.CommittedTrees)
         internal bool IsActiveTreeRecording(Recording rec)
-        {
-            if (!rec.IsTreeRecording) return false;
-            var trees = RecordingStore.CommittedTrees;
-            for (int i = 0; i < trees.Count; i++)
-            {
-                if (trees[i].Id == rec.TreeId)
-                    return trees[i].ActiveRecordingId != null
-                        && trees[i].ActiveRecordingId == rec.RecordingId;
-            }
-            return false;
-        }
+            => GhostPlaybackLogic.IsCommittedTreeActiveRecording(rec);
 
         internal bool TryGetLoopSchedule(
             Recording rec,
@@ -2582,12 +3023,15 @@ namespace Parsek
             return null;
         }
 
-        public void DestroyAllTimelineGhosts()
+        /// <param name="reason">Why every timeline ghost goes (a scene change and its
+        /// destination, a test batch's between-run cleanup); printed on the ghost map
+        /// removal line.</param>
+        public void DestroyAllTimelineGhosts(string reason)
         {
             host.ExitWatchModeBeforeTimelineGhostCleanup("DestroyAllTimelineGhosts");
 
             // Remove ghost map ProtoVessels before engine cleanup
-            GhostMapPresence.RemoveAllGhostVessels("rewind");
+            GhostMapPresence.RemoveAllGhostVessels(reason);
 
             // Engine destroys all ghost GOs and clears engine-owned state.
             // Fires OnAllGhostsDestroying so policy clears its own state.
@@ -2661,7 +3105,8 @@ namespace Parsek
                     alreadyHeld++;
                     continue;
                 }
-                if (FlightRecorder.FindVesselByPid(entry.Pid) == null || !host.vesselGhoster.GhostVessel(entry.Pid))
+                if (FlightRecorder.FindVesselByPid(entry.Pid) == null
+                    || !host.vesselGhoster.GhostVessel(entry.Pid, host.SpawnHost.ResolveReFlyVesselPid()))
                 {
                     notLive++;
                     continue;
@@ -2672,7 +3117,8 @@ namespace Parsek
 
             if (held.Count > 0)
                 GhostPlaybackLogic.SetIsGhostedOverride(
-                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid));
+                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid),
+                    pid => host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(pid) : null);
             return held;
         }
 
@@ -2720,6 +3166,8 @@ namespace Parsek
             ConfigNode rpFlightState = null;
             bool rpFlightStateRead = false;
             int restored = 0, heldLive = 0, alreadyHeld = 0, claimPassed = 0, noSnapshot = 0, otherLaunch = 0;
+            int keptLive = 0;
+            uint reFlyVesselPid = host.SpawnHost.ResolveReFlyVesselPid();
             for (int i = 0; i < marker.InvokeHolds.Count; i++)
             {
                 ReFlyHoldEntry entry = marker.InvokeHolds[i];
@@ -2737,7 +3185,8 @@ namespace Parsek
                     copy = ReFlyInvokeHold.FindHeldVesselNode(rpFlightState, entry.Pid, entry.LaunchGuid);
                 }
                 string action = ReFlyInvokeHold.DecideReloadAction(
-                    entry, currentUT, host.vesselGhoster.IsGhosted(entry.Pid), live != null, liveGuid, copy != null);
+                    entry, currentUT, host.vesselGhoster.IsGhosted(entry.Pid), live != null, liveGuid, copy != null,
+                    IsFreshRolloutVessel(live, entry.Pid));
                 switch (action)
                 {
                     case "claim-passed": claimPassed++; continue;
@@ -2745,7 +3194,8 @@ namespace Parsek
                     case "other-launch": otherLaunch++; continue;
                     case "no-snapshot": noSnapshot++; continue;
                     case "hold-live":
-                        if (!host.vesselGhoster.GhostVessel(entry.Pid)) { noSnapshot++; continue; }
+                        if (VesselGhoster.ResolveChainGhostExemption(entry.Pid, reFlyVesselPid) != null) { keptLive++; continue; }
+                        if (!host.vesselGhoster.GhostVessel(entry.Pid, reFlyVesselPid)) { noSnapshot++; continue; }
                         heldLive++;
                         break;
                     case "restore":
@@ -2765,7 +3215,8 @@ namespace Parsek
 
             if (restored + heldLive > 0)
                 GhostPlaybackLogic.SetIsGhostedOverride(
-                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid));
+                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid),
+                    pid => host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(pid) : null);
 
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             ParsekLog.Info(ClaimedVesselHoldGhost.Tag,
@@ -2774,7 +3225,13 @@ namespace Parsek
                 $"heldLive={heldLive.ToString(ic)} alreadyHeld={alreadyHeld.ToString(ic)} " +
                 $"claimPassed={claimPassed.ToString(ic)} otherLaunch={otherLaunch.ToString(ic)} " +
                 $"noSnapshot={noSnapshot.ToString(ic)} UT={currentUT.ToString("F1", ic)} " +
-                $"marker={(marker.LoadedFromSave ? "save" : "memory")}");
+                $"marker={(marker.LoadedFromSave ? "save" : "memory")} keptLive={keptLive.ToString(ic)}");
+        }
+
+        /// <summary>The live vessel on a held pid is the one that rolled out fresh from the editor in this scene.</summary>
+        private static bool IsFreshRolloutVessel(Vessel live, uint pid)
+        {
+            return live != null && pid != 0u && pid == SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid;
         }
 
         /// <summary>
@@ -2795,6 +3252,8 @@ namespace Parsek
                 host.vesselGhoster = new VesselGhoster();
 
             int restored = 0, heldLive = 0, alreadyHeld = 0, claimPassed = 0, noSnapshot = 0, otherLaunch = 0;
+            int keptLive = 0;
+            uint reFlyVesselPid = host.SpawnHost.ResolveReFlyVesselPid();
             for (int i = 0; i < holds.Count; i++)
             {
                 RewindVesselHold.Hold hold = holds[i];
@@ -2804,7 +3263,7 @@ namespace Parsek
                 string liveGuid = live != null && live.id != Guid.Empty ? live.id.ToString("N") : null;
                 string action = ReFlyInvokeHold.DecideReloadAction(
                     entry, currentUT, host.vesselGhoster.IsGhosted(entry.Pid), live != null, liveGuid,
-                    hold.Snapshot != null);
+                    hold.Snapshot != null, IsFreshRolloutVessel(live, entry.Pid));
                 switch (action)
                 {
                     case "claim-passed": claimPassed++; continue;
@@ -2812,7 +3271,8 @@ namespace Parsek
                     case "other-launch": otherLaunch++; continue;
                     case "no-snapshot": noSnapshot++; continue;
                     case "hold-live":
-                        if (!host.vesselGhoster.GhostVessel(entry.Pid)) { noSnapshot++; continue; }
+                        if (VesselGhoster.ResolveChainGhostExemption(entry.Pid, reFlyVesselPid) != null) { keptLive++; continue; }
+                        if (!host.vesselGhoster.GhostVessel(entry.Pid, reFlyVesselPid)) { noSnapshot++; continue; }
                         heldLive++;
                         break;
                     case "restore":
@@ -2833,7 +3293,8 @@ namespace Parsek
 
             if (restored + heldLive > 0)
                 GhostPlaybackLogic.SetIsGhostedOverride(
-                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid));
+                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid),
+                    pid => host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(pid) : null);
 
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             ParsekLog.Info(ClaimedVesselHoldGhost.Tag,
@@ -2841,7 +3302,7 @@ namespace Parsek
                 $"restored={restored.ToString(ic)} heldLive={heldLive.ToString(ic)} " +
                 $"alreadyHeld={alreadyHeld.ToString(ic)} claimPassed={claimPassed.ToString(ic)} " +
                 $"otherLaunch={otherLaunch.ToString(ic)} noSnapshot={noSnapshot.ToString(ic)} " +
-                $"UT={currentUT.ToString("F1", ic)}");
+                $"UT={currentUT.ToString("F1", ic)} keptLive={keptLive.ToString(ic)}");
         }
 
         /// <summary>The FLIGHTSTATE of the rewind point's quicksave, or null when it cannot be read.</summary>
@@ -2857,17 +3318,18 @@ namespace Parsek
                     break;
                 }
             }
-            string path = RewindInvoker.ResolveAbsoluteQuicksavePath(rp);
-            if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path))
+            // The stored file is <rpId>.sfs.gz (compressed) or <rpId>.sfs.
+            string path = RewindInvoker.ResolveStoredQuicksavePath(rp);
+            if (string.IsNullOrEmpty(path))
             {
                 ParsekLog.Warn(ClaimedVesselHoldGhost.Tag,
                     $"Re-Fly invoke hold reload: rewind point save unreadable rp={rewindPointId} " +
-                    $"path='{path ?? "<none>"}'");
+                    $"path='{RewindInvoker.ResolveAbsoluteQuicksavePath(rp) ?? "<none>"}'");
                 return null;
             }
             try
             {
-                ConfigNode root = ConfigNode.Load(path);
+                ConfigNode root = RewindPointQuicksaveReader.LoadStoredQuicksaveNode(path);
                 if (root == null) return null;
                 ConfigNode game = root.HasNode("GAME") ? root.GetNode("GAME") : root;
                 return game?.GetNode("FLIGHTSTATE");
@@ -3031,6 +3493,28 @@ namespace Parsek
             s.ghost = null;
         }
 
+        /// <summary>
+        /// Lets go of a rescue pod's hold just before its derelict comes back
+        /// (<see cref="RewindVesselHold.ReleaseDueRescuePods"/>): the hold entry, its hold ghost and the ghoster's
+        /// tracking of the pid, so the real vessel is never read as ghosted.
+        /// </summary>
+        internal void ReleaseRescuePodHold(uint pid, double currentUT)
+        {
+            bool invokeHold = host.reFlyInvokeHolds.Remove(pid);
+            ParsekFlight.ClaimedVesselHoldGhostState s;
+            bool ghost = claimedVesselHoldGhosts.TryGetValue(pid, out s);
+            if (ghost)
+            {
+                DestroyClaimedVesselHoldGhost(s, "rescue-pod-released", currentUT);
+                claimedVesselHoldGhosts.Remove(pid);
+            }
+            bool tracked = host.vesselGhoster != null && host.vesselGhoster.ReleaseHeldVessel(pid);
+            ParsekLog.Verbose(ClaimedVesselHoldGhost.Tag, string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                "Rescue pod hold let go before its derelict spawns: pid={0} invokeHold={1} holdGhost={2} ghosterTracked={3}",
+                pid, invokeHold, ghost, tracked));
+        }
+
         /// <summary>Destroys every hold ghost (scene teardown, chain reset).</summary>
         internal void ClearClaimedVesselHoldGhosts(string reason)
         {
@@ -3098,6 +3582,7 @@ namespace Parsek
             var carrier = new Recording
             {
                 VesselName = s.vesselName,
+                RecordedVesselName = s.vesselName,
                 VesselPersistentId = s.pid,
                 GhostVisualSnapshot = s.visual,
             };
@@ -3181,6 +3666,453 @@ namespace Parsek
         }
 
         private const float BlockedChainTipGhostPositionLogIntervalSeconds = 5f;
+
+        /// <summary>A policy-held ghost drawn on its recording's end orbit (keyed by recording id).</summary>
+        private sealed class HeldOrbitGhost
+        {
+            public int Index;
+            public OrbitSegment Segment;
+            public bool EncodeEndAttitude;
+            public string Source;
+            public long OrbitCacheKey;
+            public GameObject Ghost;
+            public bool FailureLogged;
+        }
+
+        private const long HeldOrbitGhostCacheKeyBase = -(1L << 34);
+        private long heldOrbitGhostSerial;
+        private readonly Dictionary<string, HeldOrbitGhost> heldOrbitGhosts =
+            new Dictionary<string, HeldOrbitGhost>(StringComparer.Ordinal);
+        private readonly HashSet<string> heldOrbitGhostSeen = new HashSet<string>(StringComparer.Ordinal);
+        private readonly List<string> heldOrbitGhostReleaseScratch = new List<string>();
+
+        /// <summary>
+        /// Draws each ghost the policy holds past its end with an orbiting ending on that end
+        /// orbit (the end spawn's seed,
+        /// <see cref="ParsekPlaybackPolicy.TryResolveContinuationEndOrbit"/>, the orbit the
+        /// far-watch drone is put on), and lets go of it once the policy no longer holds it. A
+        /// chain tip whose spawn is blocked is placed by its own hold.
+        /// </summary>
+        private void UpdateHeldOrbitGhosts(IReadOnlyList<Recording> committed, double currentUT)
+        {
+            var held = host.policy != null ? host.policy.heldGhosts : null;
+            if ((held == null || held.Count == 0) && heldOrbitGhosts.Count == 0)
+                return;
+            heldOrbitGhostSeen.Clear();
+            if (held != null && committed != null && host.engine != null)
+            {
+                foreach (var kvp in held)
+                {
+                    int index = kvp.Key;
+                    string id = kvp.Value.recordingId;
+                    if (index < 0 || index >= committed.Count || committed[index] == null
+                        || string.IsNullOrEmpty(id) || committed[index].RecordingId != id)
+                        continue;
+                    Recording rec = committed[index];
+                    GhostPlaybackState state;
+                    bool visuals = host.engine.TryGetGhostState(index, out state) && state != null
+                        && GhostPlaybackEngine.HasLoadedGhostVisuals(state);
+                    string skip = ParsekPlaybackPolicy.DecideHeldGhostEndOrbit(rec.TerminalStateValue,
+                        IsChainTipHeldGhost(id), visuals);
+                    if (skip != null)
+                        continue;
+                    HeldOrbitGhost h;
+                    if (!heldOrbitGhosts.TryGetValue(id, out h) || !ReferenceEquals(h.Ghost, state.ghost))
+                    {
+                        OrbitSegment segment;
+                        bool encode;
+                        string source;
+                        if (!ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(rec, currentUT,
+                                out segment, out encode, out source))
+                        {
+                            ParsekLog.VerboseRateLimited("Policy", "held-orbit-ghost-none-" + id,
+                                string.Format(CultureInfo.InvariantCulture,
+                                    "Held ghost keeps its end pose: #{0} id={1} no end orbit ({2})",
+                                    index, id, source), 10.0);
+                            continue;
+                        }
+                        heldOrbitGhostSerial++;
+                        h = new HeldOrbitGhost
+                        {
+                            Index = index,
+                            Segment = segment,
+                            EncodeEndAttitude = encode,
+                            Source = source,
+                            OrbitCacheKey = HeldOrbitGhostCacheKeyBase - heldOrbitGhostSerial,
+                            Ghost = state.ghost,
+                        };
+                        heldOrbitGhosts[id] = h;
+                        ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                            "Held ghost placed on its end orbit: #{0} \"{1}\" id={2} orbit={3} body={4} ut={5:F1}",
+                            index, rec.VesselName, id, source, segment.bodyName ?? "(none)", currentUT));
+                    }
+                    heldOrbitGhostSeen.Add(id);
+                    h.Index = index;
+                    bool placed = host.Positioner.TryPositionContinuationCoast(state.ghost, ref h.Segment,
+                        h.EncodeEndAttitude, currentUT, h.OrbitCacheKey, id, state, rec);
+                    h.EncodeEndAttitude = false;
+                    if (!placed && !h.FailureLogged)
+                    {
+                        h.FailureLogged = true;
+                        ParsekLog.Warn("Policy", string.Format(CultureInfo.InvariantCulture,
+                            "Held ghost could not be placed on its end orbit: #{0} id={1} orbit={2} ut={3:F1}; it stays where it is",
+                            index, id, h.Source, currentUT));
+                    }
+                    else if (placed)
+                    {
+                        Vector3 p = state.ghost.transform.position;
+                        ParsekLog.VerboseRateLimited("Policy", "held-orbit-ghost-" + id,
+                            string.Format(CultureInfo.InvariantCulture,
+                                "Held ghost on its end orbit: #{0} id={1} orbit={2} ut={3:F1} pos=({4:F0},{5:F0},{6:F0})",
+                                index, id, h.Source, currentUT, p.x, p.y, p.z), 5.0);
+                    }
+                }
+            }
+            if (heldOrbitGhosts.Count == 0)
+                return;
+            heldOrbitGhostReleaseScratch.Clear();
+            foreach (var kvp in heldOrbitGhosts)
+                if (!heldOrbitGhostSeen.Contains(kvp.Key))
+                    heldOrbitGhostReleaseScratch.Add(kvp.Key);
+            for (int i = 0; i < heldOrbitGhostReleaseScratch.Count; i++)
+            {
+                string id = heldOrbitGhostReleaseScratch[i];
+                if (host.orbitCache != null)
+                    host.orbitCache.Remove(heldOrbitGhosts[id].OrbitCacheKey);
+                host.orbitCacheSources?.Remove(heldOrbitGhosts[id].OrbitCacheKey);
+                heldOrbitGhosts.Remove(id);
+                ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Held ghost released from its end orbit: id={0} ut={1:F1}", id, currentUT));
+            }
+            heldOrbitGhostReleaseScratch.Clear();
+        }
+
+        /// <summary>The watched ghost a hold keeps past its end, placed by <see cref="UpdateWatchedHoldGhost"/>.</summary>
+        private sealed class WatchedHoldGhost
+        {
+            public string RecordingId;
+            public GameObject Ghost;
+            public WatchedHoldPlacement Placement;
+            public OrbitSegment Segment;
+            public bool EncodeEndAttitude;
+            public string Source;
+            public long OrbitCacheKey;
+            public CelestialBody Body;
+            public double Lat, Lon, Alt;
+            public Quaternion SurfaceRelativeRotation;
+            public bool HasPose;
+            public bool FailureLogged;
+        }
+
+        private const long WatchedHoldGhostCacheKeyBase = -(1L << 35);
+        private long watchedHoldGhostSerial;
+        private WatchedHoldGhost watchedHoldGhost;
+
+        /// <summary>
+        /// Where a ghost kept past its recording's end stands at <paramref name="currentUT"/>: on
+        /// the orbit its continuation coast, its policy hold or its watch hold draws it on, or at
+        /// the watch hold's end pose fixed to the body. False when nothing holds it (the frame its
+        /// recording ended on, or a ghost that blew up). Read by the engine before this frame's
+        /// holds run, from what the last frame's holds chose; it places nothing.
+        /// </summary>
+        internal bool TryResolveHeldGhostPlace(
+            int index, IPlaybackTrajectory traj, double currentUT, out Vector3d place)
+        {
+            place = Vector3d.zero;
+            string id = traj?.RecordingId;
+            if (string.IsNullOrEmpty(id))
+                return false;
+            if (host.policy != null
+                && host.policy.continuationCoasts.TryGetValue(id, out ContinuationCoast coast))
+                return host.Positioner.TryResolveOrbitPlace(coast.Segment, coast.OrbitCacheKey, currentUT, out place);
+            if (heldOrbitGhosts.TryGetValue(id, out HeldOrbitGhost held))
+                return host.Positioner.TryResolveOrbitPlace(held.Segment, held.OrbitCacheKey, currentUT, out place);
+            WatchedHoldGhost h = watchedHoldGhost;
+            if (h == null || !string.Equals(h.RecordingId, id, StringComparison.Ordinal))
+                return false;
+            if (h.Placement == WatchedHoldPlacement.EndOrbit)
+                return host.Positioner.TryResolveOrbitPlace(h.Segment, h.OrbitCacheKey, currentUT, out place);
+            if (h.Placement != WatchedHoldPlacement.BodyFixed || !h.HasPose || h.Body == null)
+                return false;
+            place = h.Body.GetWorldSurfacePosition(h.Lat, h.Lon, h.Alt);
+            return ParsekFlight.IsFiniteVector3d(place);
+        }
+
+        private bool HasGhostPosEntryThisFrame(GameObject ghost)
+        {
+            var entries = host.ghostPosEntries;
+            for (int i = 0; i < entries.Count; i++)
+                if (ReferenceEquals(entries[i].ghost, ghost))
+                    return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Keeps the watched ghost a hold keeps past its end (the watch's end hold, or a policy
+        /// hold of the watched slot) placed every frame relative to its body, with its
+        /// FloatingOrigin reapply entry, when nothing else placed it this frame
+        /// (<see cref="ParsekPlaybackPolicy.DecideWatchedHoldPlacement"/>): an orbiting end on
+        /// its end orbit, any other end at its end pose fixed to the body (captured on a frame
+        /// something else placed it, when its Unity position is current). Runs after the
+        /// continuation coasts, so a coast's placement counts.
+        /// </summary>
+        // One answer per recording id for the watched hold (the end orbit does not change while held).
+        private string unfinishedClearOrbitRecordingId;
+        private bool unfinishedClearOrbitAnswer;
+
+        private bool UnfinishedClearOrbitFor(Recording rec)
+        {
+            if (string.Equals(unfinishedClearOrbitRecordingId, rec.RecordingId, StringComparison.Ordinal))
+                return unfinishedClearOrbitAnswer;
+            string evidence;
+            unfinishedClearOrbitAnswer = ParsekPlaybackPolicy.EndsUnfinishedOnClearOrbit(rec, out evidence);
+            unfinishedClearOrbitRecordingId = rec.RecordingId;
+            ParsekLog.Verbose("Policy", "Watched hold of an unfinished recording: id=" + rec.RecordingId
+                + " onClearOrbit=" + unfinishedClearOrbitAnswer + " evidence=" + (evidence ?? "(none)"));
+            return unfinishedClearOrbitAnswer;
+        }
+
+        private void UpdateWatchedHoldGhost(IReadOnlyList<Recording> committed, double currentUT)
+        {
+            WatchModeController watch = host.watchMode;
+            int index = watch != null ? watch.WatchedRecordingIndex : -1;
+            Recording rec = index >= 0 && committed != null && index < committed.Count ? committed[index] : null;
+            GhostPlaybackState state = null;
+            bool hasState = rec != null && host.engine != null
+                && host.engine.TryGetGhostState(index, out state) && state != null && state.ghost != null;
+            bool slotHeld = rec != null && (watch.IsInWatchEndHold
+                || (host.policy != null && host.policy.heldGhosts.ContainsKey(index)));
+            UpdateWatchedEndOrbitMapHold(index, rec, slotHeld, currentUT);
+            bool held = hasState && slotHeld;
+            if (!held)
+            {
+                ReleaseWatchedHoldGhost(currentUT, "no-hold");
+                return;
+            }
+            if (watchedHoldGhost != null
+                && (!ReferenceEquals(watchedHoldGhost.Ghost, state.ghost)
+                    || !string.Equals(watchedHoldGhost.RecordingId, rec.RecordingId, StringComparison.Ordinal)))
+                ReleaseWatchedHoldGhost(currentUT, "ghost-changed");
+
+            bool coasting = host.policy != null && !string.IsNullOrEmpty(rec.RecordingId)
+                && host.policy.continuationCoasts.ContainsKey(rec.RecordingId);
+            bool placedThisFrame = HasGhostPosEntryThisFrame(state.ghost);
+            string reason;
+            bool pastEnd = currentUT > rec.EndUT;
+            bool unfinishedOnClearOrbit = pastEnd
+                && FarWatchGapDecisions.EndsWithVesselFlyingOn(rec.TerminalStateValue)
+                && UnfinishedClearOrbitFor(rec);
+            WatchedHoldPlacement placement = ParsekPlaybackPolicy.DecideWatchedHoldPlacement(
+                true, pastEnd, coasting, GhostPlaybackEngine.HasLoadedGhostVisuals(state),
+                placedThisFrame, rec.TerminalStateValue, out reason, unfinishedOnClearOrbit);
+            if (placement == WatchedHoldPlacement.None)
+            {
+                // A frame something else placed the ghost: its Unity position is current, so
+                // that is the pose a body-fixed hold keeps.
+                if (placedThisFrame && reason == "placed-this-frame")
+                    CaptureWatchedHoldPose(rec, state.ghost, index);
+                return;
+            }
+
+            if (watchedHoldGhost == null)
+            {
+                watchedHoldGhost = new WatchedHoldGhost { RecordingId = rec.RecordingId, Ghost = state.ghost };
+            }
+            WatchedHoldGhost h = watchedHoldGhost;
+            if (placement == WatchedHoldPlacement.EndOrbit && h.Placement != WatchedHoldPlacement.EndOrbit)
+            {
+                OrbitSegment segment;
+                bool encode;
+                string source;
+                if (ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(rec, currentUT,
+                        out segment, out encode, out source, allowUnfinishedClearOrbit: true))
+                {
+                    watchedHoldGhostSerial++;
+                    h.Segment = segment;
+                    h.EncodeEndAttitude = encode;
+                    h.Source = source;
+                    h.OrbitCacheKey = WatchedHoldGhostCacheKeyBase - watchedHoldGhostSerial;
+                    h.Placement = WatchedHoldPlacement.EndOrbit;
+                    ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                        "Watched hold ghost placed on its end orbit: #{0} \"{1}\" id={2} orbit={3} body={4} ut={5:F1}",
+                        index, rec.VesselName, rec.RecordingId, source, segment.bodyName ?? "(none)", currentUT));
+                }
+                else
+                {
+                    placement = WatchedHoldPlacement.BodyFixed;
+                    reason = "body-fixed (no end orbit: " + source + ")";
+                }
+            }
+            if (placement == WatchedHoldPlacement.EndOrbit)
+            {
+                bool placed = host.Positioner.TryPositionContinuationCoast(state.ghost, ref h.Segment,
+                    h.EncodeEndAttitude, currentUT, h.OrbitCacheKey, rec.RecordingId, state, rec);
+                h.EncodeEndAttitude = false;
+                if (placed)
+                {
+                    LogWatchedHoldGhostAltitude(index, rec.RecordingId, "end-orbit",
+                        state.lastInterpolatedBodyName, state.lastInterpolatedAltitude, currentUT);
+                    return;
+                }
+                if (!h.FailureLogged)
+                {
+                    h.FailureLogged = true;
+                    ParsekLog.Warn("Policy", string.Format(CultureInfo.InvariantCulture,
+                        "Watched hold ghost could not be placed on its end orbit: #{0} id={1} orbit={2} ut={3:F1}; " +
+                        "holding its end pose fixed to the body", index, rec.RecordingId, h.Source, currentUT));
+                }
+            }
+
+            if (!h.HasPose)
+            {
+                CaptureWatchedHoldPose(rec, state.ghost, index);
+                if (!h.HasPose)
+                    return;
+            }
+            if (h.Placement != WatchedHoldPlacement.BodyFixed)
+            {
+                h.Placement = WatchedHoldPlacement.BodyFixed;
+                ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Watched hold ghost held at its end pose fixed to the body: #{0} \"{1}\" id={2} body={3} alt={4:F0}m ut={5:F1} ({6})",
+                    index, rec.VesselName, rec.RecordingId, h.Body.name, h.Alt, currentUT, reason));
+            }
+            Vector3d pos = h.Body.GetWorldSurfacePosition(h.Lat, h.Lon, h.Alt);
+            if (!ParsekFlight.IsFiniteVector3d(pos))
+                return;
+            state.ghost.transform.position = pos;
+            ParsekFlightGhostPositioner.StampPositionedThisFrame(state);
+            state.ghost.transform.rotation = h.Body.bodyTransform.rotation * h.SurfaceRelativeRotation;
+            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            {
+                ghost = state.ghost,
+                mode = ParsekFlight.GhostPosMode.SinglePoint,
+                recordingId = rec.RecordingId,
+                recordingIndex = index,
+                hasRecordingIndex = true,
+                bodyBefore = h.Body,
+                latBefore = h.Lat,
+                lonBefore = h.Lon,
+                altBefore = h.Alt,
+                pointUT = currentUT,
+                interpolatedRot = h.SurfaceRelativeRotation,
+            });
+            LogWatchedHoldGhostAltitude(index, rec.RecordingId, "body-fixed", h.Body.name, h.Alt, currentUT);
+        }
+
+        /// <summary>
+        /// Starts, keeps and releases the map side of the watched hold
+        /// (<see cref="WatchedEndOrbitMapHold"/>). It does not wait for the ghost's mesh: an
+        /// unloaded ghost still has its icon. The orbit is the one
+        /// <see cref="UpdateWatchedHoldGhost"/> draws the ghost on, read through the same resolver.
+        /// </summary>
+        private void UpdateWatchedEndOrbitMapHold(int index, Recording rec, bool slotHeld, double currentUT)
+        {
+            if (host.policy == null)
+                return;
+            WatchedEndOrbitMapHold hold = host.policy.WatchedEndOrbitMapHold;
+            bool pastEnd = slotHeld && currentUT > rec.EndUT;
+            bool wanted = WatchedEndOrbitMapHold.IsWanted(slotHeld, pastEnd,
+                pastEnd && FarWatchGapDecisions.EndsWithVesselFlyingOn(rec.TerminalStateValue)
+                    && UnfinishedClearOrbitFor(rec),
+                slotHeld && GhostMapPresence.IsLoopReplayIndex(index, rec, host.policy.CurrentLoopUnitsForPresence));
+            switch (WatchedEndOrbitMapHold.DecideStep(hold, wanted, rec != null ? rec.RecordingId : null))
+            {
+                case WatchedEndOrbitMapHold.Step.Start:
+                    OrbitSegment segment;
+                    string source;
+                    if (!ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(rec, currentUT,
+                            out segment, out _, out source, allowUnfinishedClearOrbit: true))
+                    {
+                        ParsekLog.VerboseRateLimited("Policy", "watched-end-orbit-map-none-" + rec.RecordingId,
+                            string.Format(CultureInfo.InvariantCulture,
+                                "Watched end orbit not held on the map: #{0} id={1} no end orbit ({2})",
+                                index, rec.RecordingId, source ?? "(none)"), 5.0);
+                        return;
+                    }
+                    host.policy.WatchedEndOrbitMapHold = new WatchedEndOrbitMapHold
+                    {
+                        RecordingId = rec.RecordingId,
+                        Index = index,
+                        EndUT = rec.EndUT,
+                        Segment = segment,
+                        Source = source,
+                    };
+                    ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                        "Watched end orbit held on the map: #{0} \"{1}\" id={2} terminal={3} orbit={4} body={5} ut={6:F1} endUT={7:F1}",
+                        index, rec.VesselName, rec.RecordingId, rec.TerminalStateValue?.ToString() ?? "(none)",
+                        source, segment.bodyName ?? "(none)", currentUT, rec.EndUT));
+                    return;
+                case WatchedEndOrbitMapHold.Step.Keep:
+                    hold.Index = index;
+                    return;
+                case WatchedEndOrbitMapHold.Step.Release:
+                    if (!hold.Released)
+                        ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                            "Watched end orbit released on the map: id={0} ut={1:F1} held={2} pastEnd={3}",
+                            hold.RecordingId, currentUT, slotHeld, pastEnd));
+                    hold.Released = true;
+                    return;
+                case WatchedEndOrbitMapHold.Step.Forget:
+                    host.policy.WatchedEndOrbitMapHold = null;
+                    return;
+            }
+        }
+
+        private void CaptureWatchedHoldPose(Recording rec, GameObject ghost, int index)
+        {
+            if (rec == null || ghost == null)
+                return;
+            if (watchedHoldGhost == null || !ReferenceEquals(watchedHoldGhost.Ghost, ghost))
+                watchedHoldGhost = new WatchedHoldGhost { RecordingId = rec.RecordingId, Ghost = ghost };
+            Vector3d pos = ghost.transform.position;
+            CelestialBody body = FlightGlobals.getMainBody(pos);
+            if (body == null || body.bodyTransform == null)
+                return;
+            WatchedHoldGhost h = watchedHoldGhost;
+            bool first = !h.HasPose;
+            h.Body = body;
+            h.Lat = body.GetLatitude(pos);
+            h.Lon = body.GetLongitude(pos);
+            h.Alt = body.GetAltitude(pos);
+            h.SurfaceRelativeRotation = Quaternion.Inverse(body.bodyTransform.rotation) * ghost.transform.rotation;
+            h.HasPose = true;
+            if (first)
+                ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Watched hold ghost end pose captured: #{0} id={1} body={2} lat={3:F4} lon={4:F4} alt={5:F0}m",
+                    index, rec.RecordingId, body.name, h.Lat, h.Lon, h.Alt));
+        }
+
+        private static void LogWatchedHoldGhostAltitude(int index, string recordingId, string mode,
+            string bodyName, double altitude, double currentUT)
+        {
+            ParsekLog.VerboseRateLimited("Policy", "watched-hold-ghost-alt-" + recordingId,
+                string.Format(CultureInfo.InvariantCulture,
+                    "Watched hold ghost placed: #{0} id={1} mode={2} body={3} alt={4:F0}m ut={5:F1}",
+                    index, recordingId, mode, bodyName ?? "(none)", altitude, currentUT), 5.0);
+        }
+
+        private void ReleaseWatchedHoldGhost(double currentUT, string why)
+        {
+            if (watchedHoldGhost == null)
+                return;
+            if (watchedHoldGhost.Placement == WatchedHoldPlacement.EndOrbit && host.orbitCache != null)
+                host.orbitCache.Remove(watchedHoldGhost.OrbitCacheKey);
+            if (watchedHoldGhost.Placement == WatchedHoldPlacement.EndOrbit)
+                host.orbitCacheSources?.Remove(watchedHoldGhost.OrbitCacheKey);
+            if (watchedHoldGhost.Placement != WatchedHoldPlacement.None)
+                ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Watched hold ghost released: id={0} ut={1:F1} reason={2}",
+                    watchedHoldGhost.RecordingId, currentUT, why));
+            watchedHoldGhost = null;
+        }
+
+        private bool IsChainTipHeldGhost(string recordingId)
+        {
+            foreach (var kvp in blockedChainTipGhosts)
+                if (kvp.Value != null && kvp.Value.recordingId == recordingId)
+                    return true;
+            return false;
+        }
 
         internal readonly Dictionary<uint, ParsekFlight.BlockedChainTipGhostState> blockedChainTipGhosts =
             new Dictionary<uint, ParsekFlight.BlockedChainTipGhostState>();
@@ -3328,7 +4260,7 @@ namespace Parsek
             // The same body and orbit the blocked-tip spawn resolves
             // (VesselGhoster.TrySpawnBlockedChain), so the ghost is drawn where the vessel
             // would appear if the blocker moved away now.
-            CelestialBody body = VesselSpawner.ResolveSpawnRotationBody(rec, lastPoint);
+            CelestialBody body = VesselSpawner.ResolveSpawnBody(rec, lastPoint, currentUT);
             bool spawnUsesOrbit = VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(rec);
             Orbit orbit = null;
             bool orbitBuilt = spawnUsesOrbit && body != null

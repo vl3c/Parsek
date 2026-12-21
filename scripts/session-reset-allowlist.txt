@@ -3,10 +3,16 @@
 # of RecordingStore, GameStateStore, MilestoneStore, GameStateRecorder, LedgerOrchestrator,
 # KspStatePatcher, ParsekScenario, InertRecordingTrees, RewindContext, RewindInvokeContext,
 # RouteRunPrompt, FacilityStatePatcher, RecordingGroupStore, RecordingSidecarStore, RecordingFileJanitor,
-# SceneEntryVesselScope, CommittedTreeRestoreAttempt, PendingTreeSlot, TreeDiscardService, RewindCarry and RewindLauncher must be reset by that helper; SaveScopedSessionResetTests
+# SceneEntryVesselScope, CommittedTreeRestoreAttempt, PendingTreeSlot, TreeDiscardService, RewindCarry, RewindLauncher, SidecarVerifiedStamps and ClaimedPlayerVesselLeave must be reset by that helper; SaveScopedSessionResetTests
 # proves each one (set, reset, read) and fails on a field that is on neither side.
 # Format: one `Type.field reason` per line; auto-property backing fields use the property name.
 RecordingStore.ApplicationIsPlayingForTesting test seam
+ParsekScenario.rewatchColdReturnArmed Mission Rewatch's cold-return arm, consumed by the OnLoad classification that runs before the Cold reset
+ParsekScenario.offTimelineColdReturnArmed the teleport test mode's cold-return arm, set and consumed by the same OnLoad before the Cold reset
+ParsekScenario.offTimelineEntryRecordings the teleport entry's committed recording count, read by the Cold return load's finally after the Cold reset
+ParsekScenario.offTimelineEntryTrees the teleport entry's committed tree count, read by the Cold return load's finally after the Cold reset
+ParsekScenario.offTimelineEntryLedgerActions the teleport entry's ledger row count, read by the Cold return load's finally after the Cold reset
+ParsekScenario.offTimelineReturnCheckPending the teleport return check's arm, set by the OnLoad that returns to the timeline and consumed by that load's finally after the Cold reset
 RecordingStore.CommittedRecordingInserted committed-list notification event; the new scene's controllers subscribe to it, never nulled
 RecordingStore.CommittedRecordingRemoved committed-list notification event; the new scene's controllers subscribe to it, never nulled
 RecordingStore.CommittedRecordingRemoving committed-list notification event; the new scene's controllers subscribe to it, never nulled
@@ -42,8 +48,18 @@ LedgerOrchestrator.NowUtProviderForTesting test seam
 LedgerOrchestrator.OnRecordingCommittedFaultInjector test seam
 LedgerOrchestrator.OnRecordingCommittedPostSciencePersistFaultInjector test seam
 LedgerOrchestrator.ProgressSeedProbeForTesting test seam
+LedgerOrchestrator.ContractAdoptionProbeForTesting test seam
+LedgerOrchestrator.SubjectSeedProbeForTesting test seam
 LedgerOrchestrator.LoadedFlightStateUTForTesting test seam
 LedgerOrchestrator.UncommittedRecordingIdsForTesting test seam
+LedgerOrchestrator.GapFinishedContractsForTesting test seam
+LedgerOrchestrator.GapAcceptedContractsForTesting test seam
+LedgerOrchestrator.GapContractTypeRegisteredForTesting test seam
+LedgerOrchestrator.GapResearchedTechForTesting test seam
+LedgerOrchestrator.GapFacilityLevelsForTesting test seam
+LedgerOrchestrator.GapStrategiesForTesting test seam
+LedgerOrchestrator.GapRosterForTesting test seam
+LedgerOrchestrator.GapLiveReputationForTesting test seam
 KspStatePatcher.ActiveClockCrossing scoped: set around one clock-advance patch (try/finally), null otherwise
 KspStatePatcher.AllowNegativeCurrencyProviderForTesting test seam
 KspStatePatcher.contractParameterStateField process-lifetime reflection cache of a stock field
@@ -53,9 +69,12 @@ KspStatePatcher.contractStateField process-lifetime reflection cache of a stock 
 KspStatePatcher.contractStateReflectionWarnEmitted once-per-process latch of a reflection-failure Warn
 KspStatePatcher.ContractReEvaluationDeferForTesting test seam
 KspStatePatcher.IC constant culture
+KspStatePatcher.LivePoolsMovedProviderForTesting test seam
 KspStatePatcher.stockContractsLoadedHandler process-lifetime GameEvents subscription; the deferred patch state it reads is reset
+KspStatePatcher.rescueDeferralDrainHandler process-lifetime GameEvents subscription; the RescueAcceptDeferrals list it drains is reset by the Cold load step
 KspStatePatcher.DeferredContractPatchState readonly holder; ResetForSaveLoad cancels its pending patch (ContractPatchDeferralTests)
 KspStatePatcher.PartPurchaseLiveUtProviderForTesting test seam
+KspStatePatcher.PatchStepFaultForTesting test seam
 KspStatePatcher.protoTechNodesReflectionWarnEmitted once-per-process latch of a reflection-failure Warn
 KspStatePatcher.ResourceScanLiveUtProviderForTesting test seam
 KspStatePatcher.scienceSubjectsReflectionWarnEmitted once-per-process latch of a reflection-failure Warn
@@ -67,6 +86,11 @@ KspStatePatcher.UpgradeUnlockLiveUtProviderForTesting test seam
 ParsekScenario.CrashReconcileInProgress batch crash-reconcile marker that spans the cold load it triggers
 ParsekScenario.cachedAutoMerge settings cache
 ParsekScenario.coldLoadsThisProcess process lifetime count of cold loads (names the boot load)
+ParsekScenario.SidecarGateCalls process lifetime counter of save-gate sidecar checks; each save logs its own delta
+ParsekScenario.SidecarGatePasses process lifetime counter of save-gate sidecar passes; each save logs its own delta
+ParsekScenario.SidecarGateLayoutRow process lifetime counter of save-gate checks of format-1 recordings; each save logs its own delta
+ParsekScenario.SidecarGateLayoutColumn process lifetime counter of save-gate checks of format-2 recordings; each save logs its own delta
+ParsekScenario.SidecarGateRewrites process lifetime counter of recordings whose sidecars the save gate wrote; each save logs its own delta
 ParsekScenario.prelaunchEntryLedgerActionIds the Revert-to-editor target rows; mirrors stock FlightDriver.PreLaunchState, which survives an F9 and is offered again after a resume of the same vessel
 ParsekScenario.lastWrittenSaveStamp the saveStamp canary's reference: the stamp the last OnSave of the process wrote; a load never changes what was last written
 ParsekScenario.CurrentTimelineUTProviderForTesting test seam
@@ -77,9 +101,16 @@ ParsekScenario.onLoadInProgress OnLoad's own in-progress flag, true while the re
 ParsekScenario.PersistentSavePathOverrideForTesting test seam
 ParsekScenario.s_instance the live scenario instance (a process object, not save state)
 FacilityStatePatcher.IC constant culture
+ClaimedPlayerVesselLeave.ic constant culture
+ClaimedPlayerVesselLeave.SeamStepPendingProvider the armed command seam's step probe, installed once at its Awake, not save state
 RecordingSidecarStore.launchIdentityHydrateRuleInstalled write-once marker of the type initialiser that installs VesselLaunchIdentity.SnapshotHydrateRule, not save state
 RecordingSidecarStore.SkipSidecarCurrencyCheckForTesting test seam
 RecordingSidecarStore.WriteReadableSidecarMirrorsOverrideForTesting test seam
+SidecarVerifiedStamps.DeepChecks process lifetime counter; each save logs its own delta
+SidecarVerifiedStamps.StampHits process lifetime counter; each save logs its own delta
+SidecarVerifiedStamps.PayloadReads process lifetime counter; each save logs its own delta
+SidecarVerifiedStamps.RacyWindowOverrideForTesting test seam
+SidecarVerifiedStamps.UtcNowProviderForTesting test seam
 RecordingFileJanitor.CleanOrphanFilesDirectoryOverrideForTesting test seam
 RecordingFileJanitor.RecordingFileSuffixes constant table
 RewindLauncher.PostRewindPersistentWriteForTesting test seam

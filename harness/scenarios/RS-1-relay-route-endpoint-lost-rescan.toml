@@ -10,7 +10,7 @@ tier = "nightly"
 # WHAT THIS LANE PROVES. (1) A LOOP route reaches RouteStatus.EndpointLost through the one
 # path that sets it, `ApplyDelivery`'s endpoint re-resolution at a delivery
 # (`endpoint-destroyed-at-delivery:*`). (2) A Re-scan that MISSES leaves it EndpointLost.
-# (3) THE FIX: once a non-transport surface vessel stands within 500 m of the lost stop,
+# (3) THE FIX: once a non-transport surface vessel stands within 100 m of the lost stop,
 # the Re-scan finds every stop, rebinds the lost one to it (the resolver's proximity step
 # writes the transfer), and RESTARTS the route through
 # `RouteOrchestrator.TryRecoverEndpointLostAfterRescan`: the `EndpointRescan: ...
@@ -33,7 +33,7 @@ tier = "nightly"
 # found missing only at the later window's delivery: the EndpointLost transition.
 #
 # HOW AN ENDPOINT COMES BACK WITHOUT A CLAIM ON IT. The resolver is root-part flightID,
-# then pid (guid-gated), then surface proximity within 500 m (any non-ghost, non-transport
+# then pid (guid-gated), then surface proximity within 100 m (any non-ghost, non-transport
 # vessel LANDED, SPLASHED or PRELAUNCH; no crew or storage test). The first shape brought A
 # back by Rewind-to-Launch, and the flight showed why that cannot work: the lane's own KSC
 # recovery of A is a committed claim on A (`[RewindHold] Rewind held vessel for its
@@ -63,8 +63,9 @@ tier = "nightly"
 # ~1275 and the delivery at ~1394: `WarpToUT ut=1300` crosses the pickup only.
 #
 # MEASURED BY THE REWIND-SHAPE FLIGHT (2026-10-25_1116), the part this shape keeps: the
-# loss at UT 1163.66 with `reason=no-candidate-after-transport-exclusion` (both C and B are
-# route transports: B's pid is a source recording's too), the first Re-scan's miss, and the
+# loss at UT 1163.66 with `reason=no-candidate-after-transport-exclusion` (C is the route's
+# transport; B was counted one too before 2026-12-13, and is now skipped as stop 0's own
+# vessel by the one-vessel guard, so the token stays the transport one), the first Re-scan's miss, and the
 # listing at the loss `status=EndpointLost completed=1 ... dispatched=1 debited=0
 # pickedUp=1 delivered=0 paused=0 resumed=1`. `completed=1` with `delivered=0` was the
 # multi-stop crossing counting a cycle whose delivery lost its endpoint (todo

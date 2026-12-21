@@ -290,6 +290,18 @@ namespace Parsek
                 return;
             }
 
+            // The reinstall gate (owner ruling 7) is also read by StartInvoke after the teardown;
+            // check it first for the same reason. A gap load closes every session, so only an
+            // injected fixture reaches this.
+            if (RewindLauncher.IsBeforeLatestReinstall(rp.UT, "re-fly retry rp=" + rpId))
+            {
+                ParsekLog.Warn(SessionTag,
+                    $"RetryHandler: rp={rpId} is dated before the latest reinstall - refusing retry, " +
+                    $"session sess={oldSessionId} kept");
+                ReFlyRevertDialog.ClearLock();
+                return;
+            }
+
             ParsekLog.Info(SessionTag,
                 $"End reason=retry sess={oldSessionId} rp={rpId} slot={slot.SlotIndex} target={target}");
 
@@ -559,6 +571,14 @@ namespace Parsek
                 return;
             }
 
+            // Step 9a: what the rewind point's quicksave knew (its own PARSEK node, before step 9b
+            // splices the live one into it), for the landed load's restored-world reconcile
+            // (todo REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE). A test load hook loads no game.
+            ParsekScenario.ParkRestoredWorldSaveInventory(
+                loadGameHook != null ? null : ReadCurrentGameParsekScenarioNode(),
+                RewindSpawnScope.RestoredWorldContextDiscardReFly,
+                marker?.TreeId);
+
             // Step 9b: the scene this discard opens (SpaceCenterMain.Start / EditorDriver.Start)
             // reloads persistent.sfs, not HighLogic.CurrentGame, and every flight start
             // (FlightDriver.PostInit, an F9 included) rewrote that file during the session. Write
@@ -659,7 +679,13 @@ namespace Parsek
         // committed-tree-attach + structural-mutation cleanup runs on the
         // Esc/Revert Discard path too.
 
-        private static bool QuicksaveExists(RewindPoint rp)
+        /// <summary>
+        /// Discard Re-fly step 8: the origin point's stored quicksave exists under either name
+        /// (<c>&lt;rpId&gt;.sfs.gz</c> or <c>&lt;rpId&gt;.sfs</c>). Steps 3-7 have already ended
+        /// the session, so a reader blind to the compressed name would end every Discard
+        /// Re-fly of a compressed point and then refuse the load.
+        /// </summary>
+        internal static bool QuicksaveExists(RewindPoint rp)
         {
             var override_ = DiscardReFlyQuicksaveExistsForTesting;
             if (override_ != null)
@@ -677,8 +703,7 @@ namespace Parsek
                 return false;
             try
             {
-                string abs = RewindInvoker.ResolveAbsoluteQuicksavePath(rp);
-                return !string.IsNullOrEmpty(abs) && File.Exists(abs);
+                return !string.IsNullOrEmpty(RewindInvoker.ResolveStoredQuicksavePath(rp));
             }
             catch (Exception ex)
             {
@@ -748,10 +773,15 @@ namespace Parsek
                 // Parsek's time travel keeps the current difficulty settings (owner ruling Q1);
                 // the rewind-point game is written to persistent.sfs from CurrentGame next.
                 ConfigNode liveParameters = DifficultySettingsCarry.CaptureLive("DiscardReFly");
+                // The session world's vessels, for the unrecorded ones the rewind point's world
+                // lacks (todo REWIND-RESTORED-WORLD-PHASE-3 part B); vessels only.
+                PreRewindWorldCapture.CaptureLiveVessels("DiscardReFly", GhostMapPresence.IsGhostOrDroneVessel,
+                    RewindLauncher.ReadPreRewindParsekSpawnPids());
                 Game game = GamePersistence.LoadGame(
                     tempLoadName, HighLogic.SaveFolder, true, false);
                 if (game == null)
                 {
+                    PreRewindWorldCapture.Drop("Discard Re-fly load failed");
                     ParsekLog.Error(RewindSaveTag,
                         $"DiscardReFly: LoadGame returned null rp={rpId} sess={sessionId}");
                     TryDeleteTemp(tempPath);
@@ -765,6 +795,7 @@ namespace Parsek
             }
             catch (Exception ex)
             {
+                PreRewindWorldCapture.Drop("Discard Re-fly load threw");
                 ParsekLog.Error(RewindSaveTag,
                     $"DiscardReFly: LoadGame threw rp={rpId} sess={sessionId}: {ex.GetType().Name}: {ex.Message}");
                 TryDeleteTemp(tempPath);
@@ -850,6 +881,14 @@ namespace Parsek
             }
         }
 
+        /// <summary>The stored ParsekScenario node of the current game, or null. Kept out of line so a test that never loads a game never touches HighLogic.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static ConfigNode ReadCurrentGameParsekScenarioNode()
+        {
+            return ScenarioNodeLookup.FindInProtoList(
+                HighLogic.CurrentGame?.scenarios, ScenarioNodeLookup.ParsekScenarioName);
+        }
+
         /// <summary>
         /// Pure: replaces the contents of the rewind-point game's PARSEK node
         /// (<paramref name="target"/>) with the last live-saved one (<paramref name="live"/>),
@@ -862,6 +901,17 @@ namespace Parsek
         /// future as a loss (REFLY-DISCARD-AFTER-REWIND-LOSES-COMMITTED-FUTURE). The ledger
         /// held-through UT (<see cref="LedgerHeldWindow.ValueName"/>) stays the rewind point's own
         /// for the same reason: it says which ledger rows the written file's world already holds.
+        /// So does the rescue accept deferral list (<see cref="RescueAcceptDeferrals.NodeName"/>):
+        /// it names the rescues Active in the written file's world whose stranded vessel that
+        /// world lacks, so the landed save's own copy stays (none when it had none) and the landed
+        /// load installs it (todo RESCUE-DEFERRAL-LOST-ON-REWIND-LOAD). The landed file's rescue
+        /// pickup holds are added to the session's <see cref="RewindVesselHold.NodeName"/> (by
+        /// pid, the session's own hold winning): a pod released in the session after that file
+        /// was written is still owed in its world, and nothing else would tell the load
+        /// (<see cref="RewindVesselHold.AddLandedRescueHolds"/>). A plain rewind's
+        /// <c>RewindLauncher.WriteRewindGameAsPersistent</c> splices through here too. The
+        /// <see cref="SavedAtUTStamp.Key"/> stamp stays the landed file's own when it has one: it
+        /// names the clock of that file's world, and the session's later stamp would hide a gap.
         /// Returns null on success, else why it refused (and leaves the target untouched).
         /// </summary>
         internal static string SpliceLiveParsekScenarioNode(ConfigNode target, ConfigNode live)
@@ -875,18 +925,52 @@ namespace Parsek
             ConfigNode rewindPointPoolReference = target.GetNode(StockPoolReference.NodeName)?.CreateCopy();
             bool liveHadPoolReference = live.HasNode(StockPoolReference.NodeName);
             double rewindPointHeldThroughUT = LedgerHeldWindow.ReadSaved(target);
+            ConfigNode landedRescueDeferrals = target.GetNode(RescueAcceptDeferrals.NodeName)?.CreateCopy();
+            int landedRescueDeferralCount = CountRescueDeferralValues(landedRescueDeferrals);
+            int sessionRescueDeferralCount = CountRescueDeferralValues(live.GetNode(RescueAcceptDeferrals.NodeName));
+            List<RewindVesselHold.Hold> landedRescueHolds = RewindVesselHold.ReadRescueHolds(target);
+            string landedSavedAtUT = target.GetValue(SavedAtUTStamp.Key);
             target.ClearData();
             live.CopyTo(target);
+            if (!string.IsNullOrEmpty(landedSavedAtUT))
+                target.SetValue(SavedAtUTStamp.Key, landedSavedAtUT, true);
             target.RemoveNodes(StockPoolReference.NodeName);
             if (rewindPointPoolReference != null)
                 target.AddNode(rewindPointPoolReference);
             LedgerHeldWindow.WriteValue(target, rewindPointHeldThroughUT);
+            target.RemoveNodes(RescueAcceptDeferrals.NodeName);
+            if (landedRescueDeferrals != null)
+                target.AddNode(landedRescueDeferrals);
+            string rescueLine =
+                "persistent.sfs splice kept the landed save's own " + RescueAcceptDeferrals.NodeName + ": landed=" +
+                landedRescueDeferralCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + " session=" +
+                sessionRescueDeferralCount.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                " (the list describes the world of the file that carries it; the landed load installs it)";
+            if (landedRescueDeferralCount > 0 || sessionRescueDeferralCount > 0)
+                ParsekLog.Info(RewindSaveTag, rescueLine);
+            else
+                ParsekLog.Verbose(RewindSaveTag, rescueLine);
+            if (landedRescueHolds.Count > 0)
+            {
+                int addedRescueHolds = RewindVesselHold.AddLandedRescueHolds(target, landedRescueHolds);
+                ParsekLog.Info(RewindSaveTag,
+                    "persistent.sfs splice kept the landed save's own rescue pickup holds: landed=" +
+                    landedRescueHolds.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " added=" +
+                    addedRescueHolds.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                    " (a pod released after that save was written is still owed in its world; the load's carry " +
+                    "keeps a hold whose pickup is ahead and whose pod the landed world lacks)");
+            }
             ParsekLog.Info(RewindSaveTag,
                 "DiscardReFly: carried the session's Parsek node, keeping the rewind point's own " +
                 StockPoolReference.NodeName + " (rewindPoint=" + (rewindPointPoolReference != null ? "present" : "absent") +
                 " session=" + (liveHadPoolReference ? "present" : "absent") +
                 (rewindPointPoolReference != null ? "" : "; each pool starts afresh at its first patch") + ")");
             return null;
+        }
+
+        private static int CountRescueDeferralValues(ConfigNode listNode)
+        {
+            return listNode != null ? listNode.GetValues(RescueAcceptDeferrals.ValueName).Length : 0;
         }
 
         /// <summary>The clock of the game the discard loaded into <see cref="HighLogic.CurrentGame"/>,

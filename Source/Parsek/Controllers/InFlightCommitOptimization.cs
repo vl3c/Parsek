@@ -134,10 +134,12 @@ namespace Parsek
 
         /// <summary>
         /// Counts the distinct post-pass tips of <paramref name="leaves"/> (captured before the
-        /// commit) that are spawned, excluding the active vessel's tip.
+        /// commit) that are spawned, excluding the active vessel's tip, and debris too when
+        /// <paramref name="excludeDebris"/> is set (the screen message counts vessels only).
         /// </summary>
         internal static int CountSpawnedLeafTips(
-            IReadOnlyList<Recording> leaves, IReadOnlyList<Recording> committed, string activeTipId)
+            IReadOnlyList<Recording> leaves, IReadOnlyList<Recording> committed, string activeTipId,
+            bool excludeDebris = false)
         {
             if (leaves == null) return 0;
             var seen = new HashSet<Recording>();
@@ -146,6 +148,7 @@ namespace Parsek
             {
                 var tip = ResolveChainTip(leaves[i], committed);
                 if (tip == null || !seen.Add(tip)) continue;
+                if (excludeDebris && tip.IsDebris) continue;
                 if (tip.RecordingId != activeTipId && tip.VesselSpawned)
                     count++;
             }

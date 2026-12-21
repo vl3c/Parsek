@@ -695,6 +695,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: does <paramref name="vesselNode"/> hold a PART whose <c>uid</c> (the part's
+        /// flightID, assigned per launch) is <paramref name="flightId"/>? False for a null node
+        /// or a zero id.
+        /// </summary>
+        internal static bool ContainsPartFlightId(ConfigNode vesselNode, uint flightId)
+        {
+            if (vesselNode == null || flightId == 0u) return false;
+            ConfigNode[] partNodes = vesselNode.GetNodes("PART");
+            if (partNodes == null) return false;
+            for (int i = 0; i < partNodes.Length; i++)
+            {
+                if (partNodes[i] != null
+                    && uint.TryParse(partNodes[i].GetValue("uid"), NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out uint uid)
+                    && uid == flightId)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Regenerate per-part identity fields (persistentId, flightID, missionID, launchID)
         /// on all PART sub-nodes. Returns old→new persistentId mapping for robotics patching. (#234)
         /// When <paramref name="uidMap"/> is non-null it receives the old -> new part flightID
@@ -812,6 +833,26 @@ namespace Parsek
                     RemapPidValue(moduleNode, "occupantID", uidMap, ref count);
                 }
             }
+            return count;
+        }
+
+        /// <summary>
+        /// Carries regenerated part flightIDs (<paramref name="uidMap"/>: old -> new) into the
+        /// <c>container</c> value of every <c>ScienceData</c> node a part module saves (stock
+        /// <c>ScienceData.Save</c> writes the holding part's <c>flightID</c> there, and
+        /// <c>ModuleDataTransmitter.ReturnDataToContainer</c> looks the part up by it: with a
+        /// stale value an aborted transmission of a spawned vessel's data finds no part and the
+        /// data is lost). A value the map does not hold is left alone. Returns the values
+        /// rewritten. Pure.
+        /// </summary>
+        internal static int RemapScienceDataContainerUids(ConfigNode spawnNode, Dictionary<uint, uint> uidMap)
+        {
+            if (spawnNode == null || uidMap == null || uidMap.Count == 0) return 0;
+            int count = 0;
+            foreach (ConfigNode partNode in spawnNode.GetNodes("PART"))
+                foreach (ConfigNode moduleNode in partNode.GetNodes("MODULE"))
+                    foreach (ConfigNode dataNode in moduleNode.GetNodes("ScienceData"))
+                        RemapPidValue(dataNode, "container", uidMap, ref count);
             return count;
         }
 
@@ -1063,6 +1104,71 @@ namespace Parsek
             return names;
         }
 
+        /// <summary>
+        /// True when the vessel a snapshot describes cannot be controlled directly by the
+        /// player: it is not an EVA kerbal, no part carries a command module
+        /// (<c>ModuleCommand</c>, crewed pod or probe core; <c>KerbalEVA</c>), and no
+        /// kerbal sits anywhere aboard (a kerbal in an external seat, or in a modded pod
+        /// whose command module is a subclass). Deployed ground science (the Experiment
+        /// Control Station, the experiments and their solar panels), other placed ground
+        /// parts, dropped parts and flags all answer true. A missing snapshot or one with
+        /// no PART node answers false: nothing proves the vessel uncontrollable.
+        /// <paramref name="why"/> names the matched rule or the miss (<c>no-snapshot</c>,
+        /// <c>eva</c>, <c>no-parts</c>, <c>command-part</c>, <c>crewed</c>,
+        /// <c>no-command-part type=X</c>).
+        /// </summary>
+        internal static bool IsUncontrollableSnapshot(ConfigNode vesselSnapshot, out string why)
+        {
+            if (vesselSnapshot == null)
+            {
+                why = "no-snapshot";
+                return false;
+            }
+            string type = vesselSnapshot.GetValue("type");
+            string trimmedType = string.IsNullOrEmpty(type) ? "" : type.Trim();
+            if (string.Equals(trimmedType, "EVA", StringComparison.OrdinalIgnoreCase))
+            {
+                why = "eva";
+                return false;
+            }
+            ConfigNode[] parts = vesselSnapshot.GetNodes("PART");
+            if (parts == null || parts.Length == 0)
+            {
+                why = "no-parts";
+                return false;
+            }
+            bool crewed = false;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                ConfigNode[] modules = parts[i].GetNodes("MODULE");
+                for (int m = 0; m < modules.Length; m++)
+                {
+                    string name = modules[m].GetValue("name");
+                    if (string.Equals(name, "ModuleCommand", StringComparison.Ordinal)
+                        || string.Equals(name, "KerbalEVA", StringComparison.Ordinal))
+                    {
+                        why = "command-part";
+                        return false;
+                    }
+                }
+                if (!crewed)
+                {
+                    string[] crew = parts[i].GetValues("crew");
+                    for (int c = 0; c < crew.Length; c++)
+                    {
+                        if (!string.IsNullOrEmpty(crew[c])) { crewed = true; break; }
+                    }
+                }
+            }
+            if (crewed)
+            {
+                why = "crewed";
+                return false;
+            }
+            why = "no-command-part type=" + (trimmedType.Length > 0 ? trimmedType : "(none)");
+            return true;
+        }
+
         /// <summary>One crew name a spawn snapshot needs that the roster lacks.</summary>
         internal struct MissingCrewEntry
         {
@@ -1194,6 +1300,36 @@ namespace Parsek
                 default:
                     return sit;
             }
+        }
+
+        /// <summary>
+        /// Pure: stock's in-space situation for a vessel spawned on an orbit, the rule
+        /// <c>Vessel.updateSituation</c> applies once the vessel is out of the atmosphere
+        /// (decompiled KSP 1.12.5): a closed orbit inside the sphere of influence whose
+        /// periapsis is below the atmosphere top (the surface on an airless body) is
+        /// SUB_ORBITAL, not ORBITING. A packed vessel is not re-classified before the next
+        /// save, so a spawn that writes ORBITING for such an orbit would save a situation the
+        /// live game never shows (todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED, lane RFF-1: save 5's
+        /// stage on a 55 x 363 km Kerbin orbit is SUB_ORBITAL in stock). Only ORBITING is
+        /// demoted; every other situation is returned unchanged.
+        /// </summary>
+        internal static string ClassifyStockOrbitalSituation(
+            string sit,
+            double eccentricity,
+            double periapsisAltitude,
+            double apoapsisRadius,
+            double sphereOfInfluence,
+            bool bodyHasAtmosphere,
+            double atmosphereDepth)
+        {
+            if (sit != "ORBITING")
+                return sit;
+            if (double.IsNaN(eccentricity) || double.IsNaN(periapsisAltitude) || double.IsNaN(apoapsisRadius))
+                return sit;
+            if (eccentricity >= 1.0 || !(apoapsisRadius < sphereOfInfluence))
+                return sit;
+            double floor = bodyHasAtmosphere ? atmosphereDepth : 0.0;
+            return periapsisAltitude < floor ? "SUB_ORBITAL" : sit;
         }
 
         /// <summary>

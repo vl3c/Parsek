@@ -31,9 +31,10 @@ namespace Parsek
         internal const string NotFullySealed =
             "not finished yet ({0} {1} can still be re-flown)";
 
-        /// <summary>MissingRouteProof: no dock event was logged on the source recording.</summary>
+        /// <summary>MissingRouteProof: no completed dock-then-undock was logged on the source
+        /// recording (it never docked, or it was still docked when it ended).</summary>
         internal const string MissingRouteProof =
-            "No dock was recorded on this flight, so there is nothing to repeat.";
+            "The route is not valid because the flight did not end with an undocking.";
 
         /// <summary>MultipleConnectionWindows: two transfers share a recorded moment and cannot be ordered.</summary>
         internal const string MultipleConnectionWindows =

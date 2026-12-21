@@ -7,7 +7,7 @@
 # `bound`; a swap inside the bound passes, and slack after a fall is not enforced until
 # a re-pin, so re-pin in the PR that lowers a count and raise one only for a change
 # the PR explains.
-# Pinned from Parsek.dll 2026-11-17
+# Pinned from Parsek.dll 2026-12-21
 
 [untagged]
 keys = [
@@ -110,6 +110,7 @@ keys = [
     "Parsek.GhostPlaybackLogic::FxMagnitudeWriteFailureCount",
     "Parsek.GhostPlaybackLogic::activeExplosionOneShotAudioSources",
     "Parsek.GhostPlaybackLogic::cachedVesselPids",
+    "Parsek.GhostPlaybackLogic::heldVesselLaunchGuidResolver",
     "Parsek.GhostPlaybackLogic::isGhostedOverride",
     "Parsek.GhostPlaybackLogic::liveSameCraftOverride",
     "Parsek.GhostPlaybackLogic::loopIntervalClampWarned",
@@ -351,6 +352,7 @@ keys = [
     "Parsek.Reaim.DescentRenderTrace::stateByUnit",
     "Parsek.Reaim.ReaimTransferSynthesizer::DeclinedCorrectionCount",
     "Parsek.Reaim.ReaimTransferSynthesizer::FiredCorrectionCount",
+    "Parsek.Reaim.ReaimTransferSynthesizer::RepinMissRetainedCount",
     "Parsek.Reaim.ReaimTransferSynthesizer::RetainedTiltCount",
     "Parsek.Reaim.ReaimTransferSynthesizer::TransferSolver",
     "Parsek.Reaim.ReaimTransferSynthesizer::UnreachablePlaneDeclineCount",
@@ -473,7 +475,6 @@ keys = [
     "Parsek.SupersedeCommit::worldActionSafetyCacheStoreVersion",
     "Parsek.SupersedeCommit::worldActionSafetyCacheSupersedeVersion",
     "Parsek.SupersedeCommit::worldActionSafetyCacheTombstoneVersion",
-    "Parsek.TimeJumpManager::<LastClockSetFrame>k__BackingField",
     "Parsek.TimeJumpManager::isTimeJumpLaunchAutoRecordInProgress",
     "Parsek.TimeJumpManager::pendingPlacement",
     "Parsek.TimeJumpManager::readyEndCache",

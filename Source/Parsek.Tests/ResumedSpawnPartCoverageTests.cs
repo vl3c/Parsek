@@ -204,6 +204,66 @@ namespace Parsek.Tests
                 stockOwned, "tree-miner", "seg-1", 4242u));
         }
 
+        // catches: the consume's duplicate-same-target guard reading the restore's own
+        // resumed-spawn segment as an earlier click (nightly FLY-1 / FLY-2 / FLY-6 reds after
+        // #3142: the TS / KSC Fly onto a v1 committed row was refused
+        // duplicate-intent-same-target and never adopted the segment), or skipping a real
+        // earlier click's session.
+        [Fact]
+        public void DuplicateGuardFocusedPid_SkipsOnlyTheRestoresOwnSession()
+        {
+            Assert.Equal(0u, ParsekFlight.ResolveDuplicateGuardFocusedPid(
+                null, "tree-miner", "seg-1", 4242u));
+            Assert.Equal(0u, ParsekFlight.ResolveDuplicateGuardFocusedPid(
+                ResumedSession(), "tree-miner", "seg-1", 4242u));
+
+            // Not the live tree's active segment: an older session, still a duplicate.
+            Assert.Equal(4242u, ParsekFlight.ResolveDuplicateGuardFocusedPid(
+                ResumedSession(), "tree-miner", "seg-2", 4242u));
+            Assert.Equal(4242u, ParsekFlight.ResolveDuplicateGuardFocusedPid(
+                ResumedSession(), null, null, 4242u));
+
+            // A session a stock click armed (rapid double click): still a duplicate.
+            SwitchSegmentSession stockOwned = ResumedSession();
+            stockOwned.EntryReason = SwitchSegmentEntryReason.TrackingStationFly;
+            Assert.Equal(4242u, ParsekFlight.ResolveDuplicateGuardFocusedPid(
+                stockOwned, "tree-miner", "seg-1", 4242u));
+        }
+
+        // catches: the same regression end to end through the pure consume decision: an
+        // orbiting target must be Authorized (so the click adopts the segment) and a landed
+        // one must take the on-surface defer, never the duplicate refusal.
+        [Fact]
+        public void ConsumeAfterRestoreSegment_AuthorizesOrDefers_NotDuplicate()
+        {
+            Guid process = Guid.NewGuid();
+            var marker = new StockActionIntentMarker
+            {
+                IntentId = Guid.NewGuid(),
+                Action = StockActionType.TrackingStationFly,
+                TargetVesselPersistentId = 4242u,
+                SourceScene = StockActionSourceScene.TrackingStation,
+                CapturedRealtime = 100f,
+                CapturedUT = 1000.0,
+                ProcessSessionId = process,
+            };
+            uint guardPid = ParsekFlight.ResolveDuplicateGuardFocusedPid(
+                ResumedSession(), "tree-miner", "seg-1", 4242u);
+
+            Assert.Equal(StockActionIntentConsumeDecision.Outcome.Authorized,
+                StockActionIntentConsumeDecision.Evaluate(
+                    marker, 4242u, process, 101f, 1000.5,
+                    missedSwitchRecoveryInProgress: false,
+                    activeSessionFocusedPid: guardPid,
+                    targetIsOnSurface: false));
+            Assert.Equal(StockActionIntentConsumeDecision.Outcome.OnSurfaceDeferToTrigger,
+                StockActionIntentConsumeDecision.Evaluate(
+                    marker, 4242u, process, 101f, 1000.5,
+                    missedSwitchRecoveryInProgress: false,
+                    activeSessionFocusedPid: guardPid,
+                    targetIsOnSurface: true));
+        }
+
         // catches: the new entry reason (and its empty intent id) not surviving a save / load
         // (TryLoadFrom rejects an unknown reason, which would drop the session on reload).
         [Fact]

@@ -53,6 +53,51 @@ namespace Parsek
         // playback from the recording's start instead of resuming mid-mission.
         public double LoopAnchorUT = double.NaN;
 
+        // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved,
+        // never in MissionStore): recording id -> part persistentIds the loop ghost of that
+        // recording hides. A multi-stop route's docked stretch at a middle stop draws only
+        // the transporter, not the station it docked to. Null = hide nothing.
+        public Dictionary<string, HashSet<uint>> RouteHiddenPartPidsByRecordingId;
+
+        // Route-owned backing missions only (never saved): the orbital station a supply route
+        // starts docked at (a Stop start or a mid-tree docked origin), and the recorded undock
+        // that starts its loop. The loop-unit build reads that station against the orbit it was
+        // on at the undock (StationOriginLock), so the route pauses while it is moved off it.
+        // 0 / null / NaN = the route does not start at an orbital station.
+        public uint RouteOriginStationPid;
+        public string RouteOriginStationGuid;
+        public double RouteOriginUndockUT = double.NaN;
+
+        // Route-owned backing missions only (never saved): the orbital station a supply route is
+        // locked to, its destination (RouteBackingMission.ResolveDestinationStation), and the
+        // recorded dock with it that is the route's meeting. The loop-unit build then counts only
+        // that station as the mission's rendezvous (MissionPeriodicity.ExtractConstraints with a
+        // StationLockFocus) and locks its timing to it (StationPhaseLock.Apply), so the route is
+        // timed to the destination and holds while it is moved. 0 / null / NaN = no destination
+        // station (today's rule).
+        public uint RouteDestinationStationPid;
+        public string RouteDestinationStationGuid;
+        public double RouteDestinationDockUT = double.NaN;
+
+        // Route-owned backing missions only (never saved): the base of the route's station ladder
+        // chain (docs/dev/plans/plan-route-destination-lock.md 4.6 item 4), copied from the route
+        // or, on the first ladder build of a route that has none, derived from its cursors
+        // (RouteLadderChain.ResolveForBuild), and the launch the route announced after it, which
+        // seeds the schedule's commitment when no build of this session published one (after a
+        // load). RouteLadderBaseDeferred: the route's cursors need a base that cannot be derived
+        // yet (no usable UT), so the build keeps the unit off the ladder until it can.
+        public StationLadderBase RouteLadderBase;
+        public StationCommittedLaunch RouteLadderNext;
+        public bool RouteLadderNextSet;
+        public bool RouteLadderBaseDeferred;
+
+        // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved):
+        // the route's span floor (Route.SpanStartFloorUT), the UT a mining-site start's loop
+        // begins at inside a recording. MissionLoopUnitBuilder clips every member window to
+        // start at or after it and drops a member that ends before it. -1 = no floor; a
+        // player mission never sets it.
+        public double SpanStartFloorUT = -1.0;
+
         // Collapsed = the Missions tab draws only this mission's two-line bar (title, values,
         // summary, buttons) and hides the rows below it (vessel, interval detail, chapter and
         // Docked partner rows). Missions-tab view state only: it does not change looping or ghost
@@ -93,9 +138,10 @@ namespace Parsek
             Name = name;
         }
 
-        // Duplicates the definition (same tree + selection), not any recording data. A faithful
-        // copy including LoopPlayback; MissionStore.Clone (the only path that inserts a copy
-        // into the store) disarms the copy's loop to keep one loop per tree.
+        // Duplicates the definition (same tree + selection), not any recording data: a faithful
+        // copy including LoopPlayback. Never inserted into MissionStore (a tree keeps one
+        // mission); used for transient probes that must not touch the store's mission
+        // (RealSaveMissionFinder's loop-unit probes).
         public Mission Clone(string newId)
         {
             var copy = new Mission(newId, TreeId, (Name ?? "Mission") + " copy");

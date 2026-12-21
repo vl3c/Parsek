@@ -52,6 +52,23 @@ namespace Parsek.TestCommands
     /// requested=</c>; <c>new</c> is the VESSEL's name after the accept, so <c>changed=false</c>
     /// is the pre-set case. Line: <c>renamevessel applied part='..' partId= priority=
     /// requested='..' pid= old='..' new='..' ...</c> (the vessel line's tail).</para>
+    ///
+    /// <para><b>Ghost rename</b> (<c>rec=&lt;recording id&gt; [type=&lt;type&gt;]</c>, design
+    /// vessel names 7.12, ruling 11): the STOCK path a player takes to rename a ghost, on the
+    /// ghost map ProtoVessel of the committed recording <c>rec=</c>, in FLIGHT with the map view
+    /// open or in the Tracking Station. The applier focuses the ghost as the player does
+    /// (FLIGHT: <c>PlanetariumCamera.SetTarget</c> on its map object; Tracking Station:
+    /// <c>SpaceTracking.SetVessel</c>, which Parsek's selection block turns into a focus with
+    /// the stock actions locked), checks that stock's Vessel Info app now holds the ghost,
+    /// double-clicks its header (<c>KbAppVessel.OnPanelHeaderTap</c>, which runs
+    /// <c>Vessel.RenameVessel</c>) and reads what the dialog was seeded with. TWO-PHASE: once
+    /// the dialog's <c>Start</c> built its controls, the completion checks the seed (the bare
+    /// name and the ship's type), clicks the <c>type=</c> button when given, types the name
+    /// into the name field and presses the dialog's own Accept button, then reads back the
+    /// ghost accept's outcome, the rename dialog lock, the refreshed ghost proto, the
+    /// decision and (Tracking Station) the Fly / Recover / Delete buttons. <c>rec=</c> excludes
+    /// <c>pid=</c>, <c>part=</c> and <c>priority=</c>; <c>type=</c> needs <c>rec=</c> and names
+    /// one of <see cref="GhostTypeValues"/> (the type buttons a ghost's dialog may show).</para>
     /// </summary>
     internal static class TestCommandRenameVessel
     {
@@ -60,6 +77,8 @@ namespace Parsek.TestCommands
         internal const string PidKey = "pid";
         internal const string PartKey = "part";
         internal const string PriorityKey = "priority";
+        internal const string RecKey = "rec";
+        internal const string TypeKey = "type";
 
         internal const string NameArgMissingReason = "renamevessel-name-arg-missing";
         internal const string NameArgInvalidReason = "renamevessel-name-arg-invalid";
@@ -75,10 +94,28 @@ namespace Parsek.TestCommands
         internal const string PartAmbiguousReason = "renamevessel-part-ambiguous";
         internal const string PartNamingUnavailableReason = "renamevessel-part-naming-unavailable";
         internal const string AcceptUnavailableReason = "renamevessel-accept-unavailable";
+        internal const string RecWithPidReason = "renamevessel-rec-with-pid";
+        internal const string RecWithPartReason = "renamevessel-rec-with-part";
+        internal const string TypeWithoutRecReason = "renamevessel-type-without-rec";
+        internal const string TypeArgInvalidReason = "renamevessel-type-arg-invalid";
+        internal const string GhostMapClosedReason = "renamevessel-ghost-map-closed";
+        internal const string GhostNotFoundReason = "renamevessel-ghost-not-found";
+        internal const string GhostPanelUnavailableReason = "renamevessel-ghost-panel-unavailable";
 
         // Post-call ERROR terminals: the accept ran (or was attempted) and did not rename.
         internal const string AcceptThrewReason = "renamevessel-accept-threw";
         internal const string NotAppliedReason = "renamevessel-not-applied";
+
+        // Ghost rename ERROR terminals: the focus (and maybe the dialog) already happened.
+        internal const string GhostPanelNotShowingReason = "renamevessel-ghost-panel-not-showing";
+        internal const string GhostDialogNotOpenedReason = "renamevessel-ghost-dialog-not-opened";
+        internal const string GhostDialogLostReason = "renamevessel-ghost-dialog-lost";
+        internal const string GhostTimeoutReason = "renamevessel-ghost-timeout";
+        internal const string GhostSeedMismatchReason = "renamevessel-ghost-seed-mismatch";
+        internal const string GhostTypeUnavailableReason = "renamevessel-ghost-type-unavailable";
+        internal const string GhostNotRecordedReason = "renamevessel-ghost-not-recorded";
+        internal const string GhostLockHeldReason = "renamevessel-ghost-lock-held";
+        internal const string GhostStockActionsUnlockedReason = "renamevessel-ghost-stock-actions-unlocked";
 
         /// <summary>The REJECTED vocabulary, in gate order. hlib.RENAMEVESSEL_REASONS mirrors
         /// it (RenameVesselSourceSyncTests).</summary>
@@ -98,6 +135,13 @@ namespace Parsek.TestCommands
             "renamevessel-part-ambiguous",
             "renamevessel-part-naming-unavailable",
             "renamevessel-accept-unavailable",
+            "renamevessel-rec-with-pid",
+            "renamevessel-rec-with-part",
+            "renamevessel-type-without-rec",
+            "renamevessel-type-arg-invalid",
+            "renamevessel-ghost-map-closed",
+            "renamevessel-ghost-not-found",
+            "renamevessel-ghost-panel-unavailable",
         };
 
         /// <summary>The part event whose dialog the part naming accept belongs to: the PAW
@@ -111,6 +155,15 @@ namespace Parsek.TestCommands
         {
             "renamevessel-accept-threw",
             "renamevessel-not-applied",
+            "renamevessel-ghost-panel-not-showing",
+            "renamevessel-ghost-dialog-not-opened",
+            "renamevessel-ghost-dialog-lost",
+            "renamevessel-ghost-timeout",
+            "renamevessel-ghost-seed-mismatch",
+            "renamevessel-ghost-type-unavailable",
+            "renamevessel-ghost-not-recorded",
+            "renamevessel-ghost-lock-held",
+            "renamevessel-ghost-stock-actions-unlocked",
         };
 
         /// <summary>The <c>decision=</c> value when the store holds no decision for the
@@ -315,5 +368,231 @@ namespace Parsek.TestCommands
                 + " decision=" + (decision != null ? decision.Source.ToString() : NoDecisionToken)
                 + " decisionName='" + (decision != null ? decision.Name ?? string.Empty : string.Empty) + "'";
         }
+
+        // ------------------------------------------------------------------ ghost rename
+
+        /// <summary>The <c>type=</c> values of a ghost rename: the types whose button a ghost's
+        /// rename dialog may show (stock's toggles minus the refused kinds the dialog hides on a
+        /// ghost: debris, space object, deployed science). Mirrored by
+        /// hlib.RENAMEVESSEL_GHOST_TYPES.</summary>
+        internal static readonly string[] GhostTypeValues =
+        {
+            "Ship", "Plane", "Lander", "Probe", "Relay", "Rover", "Station", "Base",
+        };
+
+        /// <summary>The token for a value a scene does not have (the Tracking Station buttons
+        /// in FLIGHT, a type the dialog did not ask for).</summary>
+        internal const string NotApplicableToken = "n/a";
+
+        /// <summary>
+        /// Parses the ghost pair after the vessel args: <c>rec=</c> (any non-empty id) selects the
+        /// ghost path and excludes <c>pid=</c> and the part-naming pair; <c>type=</c> needs
+        /// <c>rec=</c> and must be one of <see cref="GhostTypeValues"/> (ordinal). Returns null on
+        /// success (<paramref name="hasRec"/> false when <c>rec=</c> is absent or empty, the
+        /// vessel path) or the refusal reason.
+        /// </summary>
+        internal static string ParseGhostArgs(string rawRec, string rawType, bool hasPid, bool hasPartArgs,
+            out string recId, out VesselType? type, out bool hasRec)
+        {
+            recId = null;
+            type = null;
+            hasRec = !string.IsNullOrEmpty(rawRec);
+            bool hasType = !string.IsNullOrEmpty(rawType);
+            if (!hasRec)
+                return hasType ? TypeWithoutRecReason : null;
+            if (hasPid) return RecWithPidReason;
+            if (hasPartArgs) return RecWithPartReason;
+            if (hasType)
+            {
+                if (Array.IndexOf(GhostTypeValues, rawType) < 0) return TypeArgInvalidReason;
+                type = (VesselType)Enum.Parse(typeof(VesselType), rawType);
+            }
+            recId = rawRec;
+            return null;
+        }
+
+        /// <summary>
+        /// The ghost path's target gate, before any side effect: FLIGHT needs the map view open
+        /// (the Vessel Info panel lives there); the recording must have a ghost map ProtoVessel in
+        /// this scene; stock's Vessel Info app must exist; the stock accept the ghost route
+        /// patches must resolve (without its Prefix stock's body would rename the ghost
+        /// ProtoVessel itself). Returns null to proceed.
+        /// </summary>
+        internal static string DecideGhostTarget(bool inFlight, bool mapOpen, bool ghostFound,
+            bool panelAppFound, bool acceptAvailable)
+        {
+            if (inFlight && !mapOpen) return GhostMapClosedReason;
+            if (!ghostFound) return GhostNotFoundReason;
+            if (!panelAppFound) return GhostPanelUnavailableReason;
+            if (!acceptAvailable) return AcceptUnavailableReason;
+            return null;
+        }
+
+        /// <summary>
+        /// After the focus and the header double-click: the Vessel Info app must hold the ghost,
+        /// and the double-click must have opened stock's rename dialog on it. Returns null to
+        /// proceed or the ERROR reason.
+        /// </summary>
+        internal static string DecideGhostOpen(bool panelShowsGhost, bool dialogOpened)
+        {
+            if (!panelShowsGhost) return GhostPanelNotShowingReason;
+            if (!dialogOpened) return GhostDialogNotOpenedReason;
+            return null;
+        }
+
+        /// <summary>
+        /// Whether the dialog opened on the SHIP (ruling 11): its name is the recording's display
+        /// name and carries no ghost prefix, and when the ship's type is known the dialog's type is
+        /// that type. Ordinal. Pure.
+        /// </summary>
+        internal static bool IsGhostSeedOk(string dialogName, VesselType dialogType,
+            string expectedName, bool typeKnown, VesselType expectedType, string ghostPrefix)
+        {
+            if (dialogName == null) return false;
+            if (!string.IsNullOrEmpty(ghostPrefix)
+                && dialogName.StartsWith(ghostPrefix.Trim(), StringComparison.Ordinal))
+                return false;
+            if (!string.Equals(dialogName, expectedName, StringComparison.Ordinal)) return false;
+            return !typeKnown || dialogType == expectedType;
+        }
+
+        /// <summary>What the ghost rename's completion does on one poll.</summary>
+        internal enum GhostPressStep
+        {
+            KeepWaiting,
+            Press,
+            DialogLost,
+            Timeout,
+        }
+
+        /// <summary>
+        /// The completion poll: a destroyed dialog is lost; the press waits until the dialog's
+        /// <c>Start</c> built its controls (<paramref name="started"/>: its name field shows the
+        /// seeded name) on a frame after the one that opened it; past the budget it times out.
+        /// Pure.
+        /// </summary>
+        internal static GhostPressStep DecideGhostPress(bool dialogAlive, bool started, int framesSinceOpen,
+            double elapsedSeconds, double budgetSeconds)
+        {
+            if (!dialogAlive) return GhostPressStep.DialogLost;
+            if (started && framesSinceOpen >= 1) return GhostPressStep.Press;
+            return elapsedSeconds >= budgetSeconds ? GhostPressStep.Timeout : GhostPressStep.KeepWaiting;
+        }
+
+        /// <summary>
+        /// The ghost rename's verdict after the press: the ghost accept must report
+        /// <c>recorded</c>, stock's <c>vesselRenameDialog</c> lock must be gone, and in the Tracking
+        /// Station Fly, Recover and Delete must still be locked (a ghost stays unflyable). Null is
+        /// OK, else the ERROR reason.
+        /// </summary>
+        internal static string DecideGhostResult(string acceptOutcome, bool lockHeld, bool stockActionUnlocked)
+        {
+            if (!string.Equals(acceptOutcome, VesselNameGhostRename.OutcomeRecorded, StringComparison.Ordinal))
+                return GhostNotRecordedReason;
+            if (lockHeld) return GhostLockHeldReason;
+            if (stockActionUnlocked) return GhostStockActionsUnlockedReason;
+            return null;
+        }
+
+        /// <summary>A Tracking Station button's state token: <c>locked</c> / <c>unlocked</c>, or
+        /// <see cref="NotApplicableToken"/> outside the Tracking Station (null).</summary>
+        internal static string FormatButtonState(bool? interactable)
+            => interactable.HasValue ? (interactable.Value ? "unlocked" : "locked") : NotApplicableToken;
+
+        /// <summary>The log line of the ghost path's first phase: the dialog stock opened and what
+        /// it was seeded with.</summary>
+        internal static string FormatGhostOpenedLine(string recId, uint pid, string scene, string ghostName,
+            bool panelLive, string seedName, VesselType seedType, bool allowTypeChange)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            return "renamevessel ghost dialog opened rec=" + (recId ?? string.Empty)
+                + " pid=" + pid.ToString(ic)
+                + " scene=" + (scene ?? string.Empty)
+                + " ghost='" + (ghostName ?? string.Empty) + "'"
+                + " panelLive=" + (panelLive ? "true" : "false")
+                + " seedName='" + (seedName ?? string.Empty) + "'"
+                + " seedType=" + seedType
+                + " allowType=" + (allowTypeChange ? "true" : "false");
+        }
+
+        /// <summary>The ghost path's result, as the OK payload and the success line carry it.</summary>
+        internal sealed class GhostRenameResult
+        {
+            internal string RecId;
+            internal uint Pid;
+            internal string Scene;
+            internal string SeedName;
+            internal VesselType SeedType;
+            internal bool TypeButtonsShown;
+            internal string NewName;
+            internal VesselType? RequestedType;
+            internal string Outcome;
+            internal string ProtoName;
+            internal VesselType ProtoType;
+            internal bool LockHeld;
+            internal VesselNameDecision Decision;
+            internal bool? FlyInteractable;
+            internal bool? RecoverInteractable;
+            internal bool? DeleteInteractable;
+        }
+
+        /// <summary>The ghost path's OK payload, in wire order.</summary>
+        internal static List<KeyValuePair<string, string>> BuildGhostOkPayload(GhostRenameResult r)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            VesselNameDecision d = r.Decision;
+            return new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("rec", r.RecId ?? string.Empty),
+                new KeyValuePair<string, string>("pid", r.Pid.ToString(ic)),
+                new KeyValuePair<string, string>("scene", r.Scene ?? string.Empty),
+                new KeyValuePair<string, string>("seedName", r.SeedName ?? string.Empty),
+                new KeyValuePair<string, string>("seedType", r.SeedType.ToString()),
+                new KeyValuePair<string, string>("typeButtons", r.TypeButtonsShown ? "shown" : "hidden"),
+                new KeyValuePair<string, string>("new", r.NewName ?? string.Empty),
+                new KeyValuePair<string, string>("type",
+                    r.RequestedType.HasValue ? r.RequestedType.Value.ToString() : NotApplicableToken),
+                new KeyValuePair<string, string>("outcome", r.Outcome ?? string.Empty),
+                new KeyValuePair<string, string>("proto", r.ProtoName ?? string.Empty),
+                new KeyValuePair<string, string>("protoType", r.ProtoType.ToString()),
+                new KeyValuePair<string, string>("lockHeld", r.LockHeld ? "true" : "false"),
+                new KeyValuePair<string, string>("decision", d != null ? d.Source.ToString() : NoDecisionToken),
+                new KeyValuePair<string, string>("decisionName", d != null ? d.Name ?? string.Empty : string.Empty),
+                new KeyValuePair<string, string>("decisionType",
+                    d != null && d.TypeRow != null ? d.TypeRow.Type.ToString() : NoDecisionToken),
+                new KeyValuePair<string, string>("fly", FormatButtonState(r.FlyInteractable)),
+                new KeyValuePair<string, string>("recover", FormatButtonState(r.RecoverInteractable)),
+                new KeyValuePair<string, string>("delete", FormatButtonState(r.DeleteInteractable)),
+            };
+        }
+
+        /// <summary>The grep-stable line of the ghost path's result (OK and ERROR alike); names are
+        /// single-quoted.</summary>
+        internal static string FormatGhostResultLine(string head, GhostRenameResult r)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            VesselNameDecision d = r.Decision;
+            return head + " rec=" + (r.RecId ?? string.Empty)
+                + " pid=" + r.Pid.ToString(ic)
+                + " scene=" + (r.Scene ?? string.Empty)
+                + " seedName='" + (r.SeedName ?? string.Empty) + "'"
+                + " seedType=" + r.SeedType
+                + " typeButtons=" + (r.TypeButtonsShown ? "shown" : "hidden")
+                + " new='" + (r.NewName ?? string.Empty) + "'"
+                + " type=" + (r.RequestedType.HasValue ? r.RequestedType.Value.ToString() : NotApplicableToken)
+                + " outcome=" + (r.Outcome ?? string.Empty)
+                + " proto='" + (r.ProtoName ?? string.Empty) + "'"
+                + " protoType=" + r.ProtoType
+                + " lockHeld=" + (r.LockHeld ? "true" : "false")
+                + " decision=" + (d != null ? d.Source.ToString() : NoDecisionToken)
+                + " decisionName='" + (d != null ? d.Name ?? string.Empty : string.Empty) + "'"
+                + " decisionType=" + (d != null && d.TypeRow != null ? d.TypeRow.Type.ToString() : NoDecisionToken)
+                + " fly=" + FormatButtonState(r.FlyInteractable)
+                + " recover=" + FormatButtonState(r.RecoverInteractable)
+                + " delete=" + FormatButtonState(r.DeleteInteractable);
+        }
+
+        /// <summary>The success head of <see cref="FormatGhostResultLine"/>.</summary>
+        internal const string GhostAppliedHead = "renamevessel ghost applied";
     }
 }

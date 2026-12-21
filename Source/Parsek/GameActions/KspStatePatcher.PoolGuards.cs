@@ -94,6 +94,83 @@ namespace Parsek
             return Math.Abs(delta) > 0.10 * currentPool;
         }
 
+        /// <summary>How a pool patch logs a large drawdown.</summary>
+        internal enum DrawdownLogKind
+        {
+            /// <summary>Not a suspicious drawdown: nothing to log.</summary>
+            None,
+            /// <summary>The drawdown is this patch taking back a payment stock made again
+            /// (design 3.15 step 5): one Info line naming the take-back.</summary>
+            TakeBack,
+            /// <summary>The #402 Warn: an earning channel may be missing.</summary>
+            Warn,
+        }
+
+        /// <summary>
+        /// Pure (todo CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK): how a patch whose write is a
+        /// suspicious drawdown (<paramref name="suspicious"/>, <see cref="IsSuspiciousDrawdown"/>)
+        /// logs it. When the patch takes back <paramref name="takenBackTotal"/> stock paid again
+        /// for a repeat of a credited identity and the drawdown without that take-back
+        /// (<paramref name="delta"/> + take-back) is no longer suspicious, the drop is the
+        /// take-back itself: <see cref="DrawdownLogKind.TakeBack"/>. Any drawdown the take-back
+        /// does not explain keeps the Warn.
+        /// </summary>
+        internal static DrawdownLogKind ClassifySuspiciousDrawdownLog(
+            bool suspicious, double delta, double currentPool, double takenBackTotal)
+        {
+            if (!suspicious)
+                return DrawdownLogKind.None;
+            if (takenBackTotal > 0.0 && !double.IsNaN(takenBackTotal) && !double.IsInfinity(takenBackTotal)
+                && !IsSuspiciousDrawdown(delta + takenBackTotal, currentPool))
+                return DrawdownLogKind.TakeBack;
+            return DrawdownLogKind.Warn;
+        }
+
+        /// <summary>
+        /// The drawdown log of one pool patch (#402): the Warn, or, for a drawdown that is the
+        /// patch's own take-back (<see cref="ClassifySuspiciousDrawdownLog"/>), one Info line
+        /// naming it. Returns the kind logged.
+        /// </summary>
+        internal static DrawdownLogKind EmitSuspiciousDrawdownLog(
+            string patchName, bool suspicious, double delta, double current, double target,
+            StockPoolMeasurement measurement, bool hasSeed)
+        {
+            double takenBackTotal = measurement != null ? measurement.TakenBackTotal : 0.0;
+            DrawdownLogKind kind = ClassifySuspiciousDrawdownLog(suspicious, delta, current, takenBackTotal);
+            if (kind == DrawdownLogKind.Warn)
+            {
+                ParsekLog.Warn(Tag,
+                    $"{patchName}: suspicious drawdown delta={delta.ToString("F1", IC)} " +
+                    $"from current={current.ToString("F1", IC)} " +
+                    $"(>10% of pool, target={target.ToString("F1", IC)}) \u2014 " +
+                    $"earning channel may be missing. HasSeed={hasSeed}");
+            }
+            else if (kind == DrawdownLogKind.TakeBack)
+            {
+                ParsekLog.Info(Tag,
+                    $"{patchName}: drawdown delta={delta.ToString("F1", IC)} from current={current.ToString("F1", IC)} " +
+                    $"(target={target.ToString("F1", IC)}) is the take-back of " +
+                    $"{takenBackTotal.ToString("F1", IC)} stock paid again for " +
+                    $"{measurement.TakenBack.Count.ToString(IC)} row(s) the ledger already credited " +
+                    $"({FormatTakenBackIds(measurement)}) - not a missing earning channel");
+            }
+            return kind;
+        }
+
+        private static string FormatTakenBackIds(StockPoolMeasurement measurement)
+        {
+            if (measurement == null || measurement.TakenBack.Count == 0)
+                return "none";
+            const int maxIds = 5;
+            var ids = new List<string>();
+            for (int i = 0; i < measurement.TakenBack.Count && i < maxIds; i++)
+                ids.Add(measurement.TakenBack[i].Key ?? "");
+            string joined = string.Join(", ", ids.ToArray());
+            return measurement.TakenBack.Count > maxIds
+                ? joined + ", +" + (measurement.TakenBack.Count - maxIds).ToString(IC) + " more"
+                : joined;
+        }
+
         /// <summary>
         /// Clears the per-resource clamp-toast session latches. Called at a genuine
         /// new-session boundary (a fresh save load) so the first guarded clamp in a new
@@ -186,8 +263,11 @@ namespace Parsek
         internal sealed class ClockCrossing
         {
             internal int CrossedRows;
-            /// <summary>Kerbals named by the reached committed-future KerbalHire rows.</summary>
-            internal readonly List<string> CrossedHireKerbals = new List<string>();
+            /// <summary>The reached committed-future KerbalHire rows the walk charges (a row
+            /// it already owns makes nobody), in walk order. The row, not only its name, travels
+            /// to the hire pass: a debug-menu creation row is told from a plain hire of the
+            /// same name by the row itself.</summary>
+            internal readonly List<GameAction> CrossedHireRows = new List<GameAction>();
             /// <summary>Set by the funds patch when it reached its write decision, so the
             /// reached rows' funds effect is in the live pool. A skipped funds patch leaves it
             /// false.</summary>
@@ -219,6 +299,21 @@ namespace Parsek
             bool clockCrossingApplies = ResolveClockCrossingAuthorization(
                 resource, live, state.Initialized ? state.LastWritten : double.NaN, false, epsilon);
             bool authoritative = authoritativeReduction || clockCrossingApplies;
+            // Uninstall gap (design-uninstall-gap-takeover.md, risk R2): the first measured patch
+            // of a pool after the gap files the gap's change and never writes the pool down, even
+            // when the load is otherwise authoritative (a Re-Fly marker, merge journal or zombie
+            // attempt the save carried).
+            GapTakeoverRecord gap = Ledger.OpenGapTakeover;
+            string gapCategory = UninstallGapTakeover.PoolCategory(pool);
+            bool gapPoolPending = gap != null && gapCategory != null && !gap.IsCategoryCaptured(gapCategory);
+            if (gapPoolPending && authoritative)
+            {
+                ParsekLog.Info(UninstallGapTakeover.Tag,
+                    $"Patch{resource}: measured, not authoritative, for takeover {gap.Id} " +
+                    $"(authoritativeReduction={authoritativeReduction} clockCrossing={clockCrossingApplies}): " +
+                    "a gap load never writes a pool down");
+                authoritative = false;
+            }
 
             // A counted row missing from the effective rows is stepped back only when it is gone
             // from the ledger itself; one that is only outside the effective ledger
@@ -231,12 +326,28 @@ namespace Parsek
             StockPoolMeasurement m = StockPoolReference.Measure(
                 state, rows, nowUT, live, pendingAdjustNow,
                 authoritative, epsilon, freshBaselineTarget, idsInLedger, clampAtZero);
+            if (gap != null)
+                m.GapTakeoverId = gap.Id;
             if (m.Adjustment != 0.0)
                 m.AdjustmentRow = FileStockPoolAdjustment(pool, resource, m, nowUT);
+            if (gapPoolPending)
+            {
+                gap.MarkCaptured(gapCategory, m.AdjustmentRow != null ? 1 : 0);
+                ParsekLog.Info(UninstallGapTakeover.Tag,
+                    $"Patch{resource}: takeover {gap.Id} captured the {gapCategory} pool: " +
+                    $"adjustment={m.Adjustment.ToString("R", IC)} row={m.AdjustmentRow?.ActionId ?? "(none)"} " +
+                    $"live={live.ToString("R", IC)} open=[{gap.DescribeOpenCategories()}]");
+                UninstallGapTakeover.LogCompleteIfDone(gap);
+            }
             ApplyCarryDedupe(resource, m);
             EmitTakeBacks(pool, m, actions);
 
             string summary = StockPoolReference.FormatMeasurement(m);
+            for (int i = 0; i < m.TakenBackRecredited.Count; i++)
+                ParsekLog.Info(StockShadowTakeBack.Tag,
+                    $"Patch{resource}: row {m.TakenBackRecredited[i].Key} had its duplicate payment taken back " +
+                    $"and its walk effect rose by {m.TakenBackRecredited[i].Value.ToString("R", IC)} " +
+                    "(its witness left the effective ledger): credited by the write, not stepped as a stock payment");
             if (StockPoolReference.IsTakeBackFoundUnpaid(m, epsilon))
                 ParsekLog.Warn(StockShadowTakeBack.Tag,
                     $"Patch{resource}: take-back found no stock payment: took back " +
@@ -276,7 +387,8 @@ namespace Parsek
         /// </summary>
         internal static void EmitTakeBacks(StockPool pool, StockPoolMeasurement m, IReadOnlyList<GameAction> actions)
         {
-            if (m == null || (m.TakenBack.Count == 0 && m.TakeBackRepeatsRefused.Count == 0))
+            if (m == null || (m.TakenBack.Count == 0 && m.TakeBackRepeatsRefused.Count == 0
+                && m.SettledFromOlderSave.Count == 0))
                 return;
             var byId = new Dictionary<string, GameAction>(StringComparer.Ordinal);
             if (actions != null)
@@ -300,6 +412,14 @@ namespace Parsek
                 state.TakenBack.TryGetValue(m.TakeBackRepeatsRefused[i].Key, out already);
                 ParsekLog.Warn(StockShadowTakeBack.Tag,
                     StockShadowTakeBack.FormatTakeBackRefused(pool, m.TakeBackRepeatsRefused[i].Value, already, row));
+            }
+            for (int i = 0; i < m.SettledFromOlderSave.Count; i++)
+            {
+                GameAction row;
+                byId.TryGetValue(m.SettledFromOlderSave[i].Key, out row);
+                ParsekLog.Info(StockShadowTakeBack.Tag,
+                    StockShadowTakeBack.FormatSettledFromOlderSave(pool, m.SettledFromOlderSave[i].Value,
+                        state.LastPatchUT, m.SettledFromOlderSave[i].Key, row));
             }
         }
 
@@ -350,6 +470,9 @@ namespace Parsek
             string reason = m.GapAdopted ? "adopted-gap" : m.LeakKept ? "leak" : "carried-removed";
             GameAction row = StockPoolReference.BuildAdjustmentRow(pool, m.Adjustment, nowUT,
                 m.CarriedRemoved != 0.0 ? m.CarriedSources : null);
+            // Every adjustment filed while a takeover is open carries its id, so the gap's whole
+            // pool change (and a later self-correction) folds into its Timeline row.
+            row.TakeoverId = m.GapTakeoverId;
             var sink = StockPoolAdjustmentSinkForTesting;
             if (sink != null)
                 sink(row);
@@ -358,6 +481,7 @@ namespace Parsek
             ParsekLog.Info(StockPoolReference.Tag,
                 $"Patch{resource}: filed StockPoolAdjustment amount={m.Adjustment.ToString("R", IC)} " +
                 $"reason={reason} ut={nowUT.ToString("R", IC)} id={row.ActionId}" +
+                (row.TakeoverId != null ? " takeover=" + row.TakeoverId : "") +
                 (row.AdjustmentCarriedFrom != null
                     ? " carriedFrom=[" + string.Join(",", row.AdjustmentCarriedFrom.ToArray()) + "]"
                     : "") +
@@ -423,15 +547,41 @@ namespace Parsek
         /// what stock applied for the ledger's rows): the existing guarded-clamp WARN and its
         /// one-per-session toast, Up for live above the expectation (an earning the ledger
         /// does not model, kept) and Down for live below it (a spend it does not model, held).
-        /// Nothing on a patch that measured no leak.
+        /// Nothing on a patch that measured no leak. A leak within
+        /// <paramref name="curveRoundingTolerance"/> (reputation's curve rounding,
+        /// <see cref="ResolveReputationCurveRoundingTolerance"/>) is kept the same way but
+        /// logs one Info line instead: no clamp WARN, no toast.
         /// </summary>
-        private static void EmitStockPoolLeak(
+        internal static void EmitStockPoolLeak(
             string resource, StockPoolMeasurement m, double runningBalance,
             double targetWithoutLeak, double writtenTarget, string toastUp, string toastDown,
-            bool perSubjectScienceNote)
+            bool perSubjectScienceNote, double curveRoundingTolerance = 0.0)
         {
             if (m == null || !m.LeakKept)
                 return;
+            if (m.GapTakeoverId != null)
+            {
+                // The leak is what the player did while Parsek was uninstalled: taken over,
+                // not a stock change to warn about (no toast).
+                ParsekLog.Info(UninstallGapTakeover.Tag,
+                    $"Patch{resource}: kept the pool change {m.Leak.ToString("R", IC)} as takeover {m.GapTakeoverId} " +
+                    $"(running={runningBalance.ToString("R", IC)} live={m.Live.ToString("R", IC)})");
+                return;
+            }
+            if (curveRoundingTolerance > 0.0 && Math.Abs(m.Leak) <= curveRoundingTolerance)
+            {
+                // Stock applied the same rows on a curve at another pool level: the leak is
+                // that rounding, kept as an adjustment like any leak, but nothing the player
+                // lost or gained, so no clamp warning and no toast.
+                ParsekLog.Info(Tag,
+                    $"Patch{resource}: kept the pool change {m.Leak.ToString("R", IC)} as curve rounding " +
+                    $"(within {curveRoundingTolerance.ToString("R", IC)}: {m.SteppedRows.ToString(IC)} stepped row(s) " +
+                    $"moving {m.SteppedAbsTotal.ToString("R", IC)} applied by stock at a pool " +
+                    $"{Math.Abs(runningBalance - m.Live).ToString("R", IC)} away from the walk's) " +
+                    $"running={runningBalance.ToString("R", IC)} live={m.Live.ToString("R", IC)} " +
+                    $"writtenTarget={writtenTarget.ToString("R", IC)}");
+                return;
+            }
             ClampDirection direction = m.Leak > 0.0 ? ClampDirection.Up : ClampDirection.Down;
             ref bool latch = ref DrawdownGuardSessionToastLatch(resource, direction);
             EmitDrawdownGuardClamp(
@@ -441,6 +591,51 @@ namespace Parsek
                 sessionToastLatch: ref latch,
                 perSubjectScienceNote: perSubjectScienceNote,
                 direction: direction);
+        }
+
+        /// <summary>
+        /// The steepest slope of stock's two reputation curves (multiplier per unit of
+        /// normalized reputation, rep / <see cref="ReputationModule.RepRange"/>), rounded up:
+        /// the addition curve reaches 2.773 at its -0.5056 key and the subtraction curve
+        /// stays under 1.0 inside (-1, 1) (sampled over the Spike A keyframes
+        /// <see cref="ReputationModule.EvaluateAdditionCurve"/> /
+        /// <see cref="ReputationModule.EvaluateSubtractionCurve"/>).
+        /// </summary>
+        internal const double ReputationCurveMaxSlope = 3.0;
+
+        /// <summary>
+        /// The most a reputation leak may be and still read as curve rounding, whatever the
+        /// slope bound allows. It bounds the message, not the result: the leak is kept as an
+        /// adjustment row whatever its size, so the reputation written never depends on it.
+        /// What it decides is only how a leak is reported, and it is not a floor under every
+        /// real channel: a converter debit scales with its award and a curve-shrunk award at
+        /// high reputation can be under 0.2, so a real unmodelled change that small, inside
+        /// the slope bound, now logs an Info line instead of the Warn and the message. The
+        /// measured curve-rounding leak (Duna 4 commit, 2026-12-19) was 0.0346 against a
+        /// slope bound of 0.187.
+        /// </summary>
+        internal const double ReputationCurveRoundingCap = 0.2;
+
+        /// <summary>
+        /// Pure: how far stock's reputation can land from the walk's for the same rows just
+        /// because each side ran them through the curve at a different pool level. A row
+        /// of effect s applied at a level dR away moves by at most
+        /// |s| * <see cref="ReputationCurveMaxSlope"/> * |dR| / RepRange. The level gap is
+        /// taken as |running - live| (the walk's value against stock's, the gap the rows the
+        /// walk applies and stock does not, such as committed rows whose patch was deferred,
+        /// open between them) and the row effect as every step stock applied since the last
+        /// patch, capped at <see cref="ReputationCurveRoundingCap"/>. Zero when no row was
+        /// stepped: a leak with no row to explain it is not rounding.
+        /// </summary>
+        internal static double ResolveReputationCurveRoundingTolerance(
+            double steppedAbsTotal, double runningRep, double liveRep)
+        {
+            if (!(steppedAbsTotal > 0.0)) return 0.0;
+            if (double.IsNaN(runningRep) || double.IsInfinity(runningRep)) return 0.0;
+            if (double.IsNaN(liveRep) || double.IsInfinity(liveRep)) return 0.0;
+            double bound = steppedAbsTotal * ReputationCurveMaxSlope * Math.Abs(runningRep - liveRep)
+                / ReputationModule.RepRange;
+            return bound < ReputationCurveRoundingCap ? bound : ReputationCurveRoundingCap;
         }
 
         /// <summary>
@@ -458,6 +653,43 @@ namespace Parsek
             if (double.IsNaN(lastPatchedLive) || double.IsInfinity(lastPatchedLive)) return false;
             if (double.IsNaN(currentLive) || double.IsInfinity(currentLive)) return false;
             return Math.Abs(currentLive - lastPatchedLive) <= epsilon;
+        }
+
+        /// <summary>
+        /// Whether any live pool holds something other than what the last patch left there, so a
+        /// patch now would file a stock pool adjustment at this clock (or no patch has measured
+        /// the pool yet). A pool the game mode does not have, or one still loading, has not moved.
+        /// </summary>
+        internal static bool LivePoolsMovedSinceLastPatch()
+        {
+            var provider = LivePoolsMovedProviderForTesting;
+            if (provider != null)
+                return provider();
+            return !SuppressUnityCallsForTesting && ReadLivePoolsMoved();
+        }
+
+        internal static Func<bool> LivePoolsMovedProviderForTesting;
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool ReadLivePoolsMoved()
+        {
+            return (Funding.Instance != null
+                    && CurrencyScenarioReadiness.IsScenarioModuleLoaded(Funding.Instance)
+                    && PoolMoved(StockPoolReference.Funds, Funding.Instance.Funds, 0.01))
+                || (ResearchAndDevelopment.Instance != null
+                    && CurrencyScenarioReadiness.IsScenarioModuleLoaded(ResearchAndDevelopment.Instance)
+                    && PoolMoved(StockPoolReference.Science, ResearchAndDevelopment.Instance.Science, 0.001))
+                || (Reputation.Instance != null
+                    && CurrencyScenarioReadiness.IsScenarioModuleLoaded(Reputation.Instance)
+                    && PoolMoved(StockPoolReference.Reputation, Reputation.Instance.reputation, 0.01));
+        }
+
+        /// <summary>Pure: <see cref="IsLiveUnchangedSinceLastPatch"/>, negated, over one pool's reference.</summary>
+        internal static bool PoolMoved(StockPoolReferenceState reference, double live, double epsilon)
+        {
+            return !IsLiveUnchangedSinceLastPatch(
+                live, reference.Initialized ? reference.LastWritten : double.NaN, false, epsilon);
         }
 
         private static bool ResolveClockCrossingAuthorization(

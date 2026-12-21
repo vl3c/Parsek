@@ -1297,6 +1297,123 @@ class CommittedFillTests(unittest.TestCase):
             self.assertEqual("evaChute,evaChute,evaChute", csv)
 
 
+class SituationKeyTests(unittest.TestCase):
+    """`situation = "LANDED"`: ends a rollout's PRELAUNCH so `DriveVessel` (which
+    drives only a LANDED or SPLASHED vessel) can drive it. Run on the committed
+    `pad-runway-pair` bytes TSS-1 stages, where `rover fuel 0` is PRELAUNCH on
+    the runway with `landed = True`."""
+
+    SAVE = "pad-runway-pair"
+    ROVER = 95298807
+
+    def _text(self):
+        path = os.path.join(HARNESS_ROOT, "fixtures", "saves", self.SAVE,
+                            "persistent.sfs")
+        with open(path, "rb") as fh:
+            return fh.read().decode("utf-8")
+
+    def test_it_rewrites_exactly_the_vessels_own_sit_line(self):
+        before = self._text()
+        after, notes = savepatch.apply_live_state(
+            before, [{"pid": self.ROVER, "situation": "LANDED"}],
+            save_name=self.SAVE)
+        diff = _diff_lines(before, after)
+        self.assertEqual(1, len(diff), diff)
+        _i, old, new = diff[0]
+        self.assertEqual("\t\t\tsit = PRELAUNCH", old)
+        self.assertEqual("\t\t\tsit = LANDED", new)
+        self.assertEqual(["pid=95298807 name=rover fuel 0 resources=[-] "
+                          "inventory=keep situation=PRELAUNCH->LANDED"], notes)
+
+    def test_a_vessel_that_is_not_prelaunch_is_refused(self):
+        once, _ = savepatch.apply_live_state(
+            self._text(), [{"pid": self.ROVER, "situation": "LANDED"}],
+            save_name=self.SAVE)
+        with self.assertRaises(savepatch.LiveStatePatchError) as ctx:
+            savepatch.apply_live_state(
+                once, [{"pid": self.ROVER, "situation": "LANDED"}],
+                save_name=self.SAVE)
+        self.assertIn("needs sit = PRELAUNCH", str(ctx.exception))
+
+    def test_a_prelaunch_vessel_not_on_the_ground_is_refused(self):
+        text = self._text().replace(
+            "\t\t\tlanded = True", "\t\t\tlanded = False", 1)
+        with self.assertRaises(savepatch.LiveStatePatchError):
+            savepatch.apply_live_state(
+                text, [{"pid": self.ROVER, "situation": "LANDED"}],
+                save_name=self.SAVE)
+
+    def test_only_landed_is_accepted(self):
+        for bad in ("FLYING", "ORBITING", "landed", True, 1):
+            errs = savepatch.validate_live_state(
+                {"liveState": [{"pid": 1, "situation": bad}]})
+            self.assertTrue(errs, "situation=%r was accepted" % (bad,))
+        self.assertEqual([], savepatch.validate_live_state(
+            {"liveState": [{"pid": 1, "situation": "LANDED"}]}))
+
+    def test_it_cannot_be_combined_with_remove(self):
+        errs = savepatch.validate_live_state(
+            {"liveState": [{"pid": 1, "remove": True, "situation": "LANDED"}]})
+        self.assertTrue(any("cannot be combined" in e for e in errs), errs)
+
+
+class VesselTypeKeyTests(unittest.TestCase):
+    """`vesselType = "Debris"`: makes a multi-part vessel loose for stock's EVA
+    construction `PickupPart`, which picks up only off a Debris / DroppedPart
+    vessel (lane EVA-20). Run on the committed `eva-construct-pad` bytes, where
+    the crewless 16-part `rover fuel 0` is `type = Probe`."""
+
+    SAVE = "eva-construct-pad"
+    ROVER = 1871615455
+
+    def _text(self):
+        path = os.path.join(HARNESS_ROOT, "fixtures", "saves", self.SAVE,
+                            "persistent.sfs")
+        with open(path, "rb") as fh:
+            return fh.read().decode("utf-8")
+
+    def test_it_rewrites_exactly_the_vessels_own_type_line(self):
+        before = self._text()
+        after, notes = savepatch.apply_live_state(
+            before, [{"pid": self.ROVER, "vesselType": "Debris"}],
+            save_name=self.SAVE)
+        diff = _diff_lines(before, after)
+        self.assertEqual(1, len(diff), diff)
+        _i, old, new = diff[0]
+        self.assertEqual("\t\t\ttype = Probe", old)
+        self.assertEqual("\t\t\ttype = Debris", new)
+        self.assertEqual(["pid=1871615455 name=rover fuel 0 resources=[-] "
+                          "inventory=keep vesselType=Probe->Debris"], notes)
+
+    def test_a_vessel_that_already_is_debris_is_refused(self):
+        once, _ = savepatch.apply_live_state(
+            self._text(), [{"pid": self.ROVER, "vesselType": "Debris"}],
+            save_name=self.SAVE)
+        with self.assertRaises(savepatch.LiveStatePatchError) as ctx:
+            savepatch.apply_live_state(
+                once, [{"pid": self.ROVER, "vesselType": "Debris"}],
+                save_name=self.SAVE)
+        self.assertIn("patches nothing", str(ctx.exception))
+
+    def test_only_debris_is_accepted(self):
+        for bad in ("DroppedPart", "Probe", "debris", True, 1):
+            errs = savepatch.validate_live_state(
+                {"liveState": [{"pid": 1, "vesselType": bad}]})
+            self.assertTrue(errs, "vesselType=%r was accepted" % (bad,))
+        self.assertEqual([], savepatch.validate_live_state(
+            {"liveState": [{"pid": 1, "vesselType": "Debris"}]}))
+
+    def test_it_alone_is_a_patch(self):
+        errs = savepatch.validate_live_state(
+            {"liveState": [{"pid": 1, "vesselType": "Debris"}]})
+        self.assertFalse(any("patches nothing" in e for e in errs), errs)
+
+    def test_it_cannot_be_combined_with_remove(self):
+        errs = savepatch.validate_live_state(
+            {"liveState": [{"pid": 1, "remove": True, "vesselType": "Debris"}]})
+        self.assertTrue(any("cannot be combined" in e for e in errs), errs)
+
+
 class CommittedSpecUsageTests(unittest.TestCase):
     """Every committed spec that declares liveState must declare it against a
     fixture whose vessel vocabulary someone has actually derived, and every pid
@@ -1334,8 +1451,45 @@ class CommittedSpecUsageTests(unittest.TestCase):
         ),
         # EVA-15 removes the index-0 asteroid so a Space Center save written after the
         # rewind strips Kerbal X focuses the first pad `Kerbal X Debris` (1365670035).
+        # SPW-4/6/7/9 remove only the asteroid (EVA-15's recipe); SPW-5 also removes the
+        # four pad debris so the save after the strip focuses `Kerbal X Probe`.
         "eva2-lko-crewed": (
             1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
+            1365670035,   # `Kerbal X Debris`, pad
+            3734310169,   # `Kerbal X Debris`, pad
+            1277750907,   # `Kerbal X Debris`, pad
+            2325190904,   # `Kerbal X Debris`, pad
+        ),
+        # L15 removes the same index-0 asteroid on the retitled copy with its ledger sidecar.
+        "eva2-lko-contract-done": (
+            1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
+        ),
+        # SPW-1 / SPW-3 remove the index-0 asteroid so the Space Center save after the
+        # strip focuses the first `Duna Rocket Debris` (1165394793, Kerbin orbit).
+        "laythe-park-nerv": (
+            1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
+        ),
+        "tylo-park-nerv": (
+            1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
+        ),
+        # SPW-10 removes the index-0 asteroid so that save focuses the first pad debris.
+        "mun-park-kerbalx": (
+            2815888106,   # `Ast. MII-526`, FLIGHTSTATE index 0
+        ),
+        # TSS-1 ends the runway rover's rollout PRELAUNCH (`situation = "LANDED"`) so
+        # DriveVessel can drive it.
+        "pad-runway-pair": (
+            95298807,     # `rover fuel 0`, PRELAUNCH on the runway
+        ),
+        # FXC-1 removes the index-0 asteroid (the X0 reentry rig's recipe, PPS-20c) so the
+        # pad craft (2905720181, activeVessel = 1) is the only vessel the rig's legs see.
+        "b1-pad-craft": (
+            2774188063,   # `Ast. OTI-107`, FLIGHTSTATE index 0
+        ),
+        # EVA-20 retypes the crewless rover Debris (`vesselType = "Debris"`) so stock's
+        # EVA construction PickupPart will take a leaf off it.
+        "eva-construct-pad": (
+            1871615455,   # `rover fuel 0`, 16 parts, LANDED ~153 m from the pad
         ),
     }
 

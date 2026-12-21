@@ -161,6 +161,17 @@ namespace Parsek
         /// tuning action Basic does not show. Owns no input lock; the Logistics window
         /// itself stays open.
         /// </summary>
+        /// <summary>The link picker's IMGUI window id key.</summary>
+        internal const string LinkPickerWindowIdKey = "ParsekLogiLinkPicker";
+
+        /// <summary>Closes the link picker as its Cancel button does (the Esc key).</summary>
+        internal void CloseLinkPicker(string via)
+        {
+            if (!linkPickerOpen) return;
+            linkPickerOpen = false;
+            ParsekLog.Verbose("UI", $"Logistics: link picker closed via {via} source={ShortId(linkPickerSourceRouteId)}");
+        }
+
         public void CloseLinkPickerForModeChange()
         {
             if (!linkPickerOpen) return;
@@ -169,8 +180,8 @@ namespace Parsek
             ParsekLog.Verbose("UI", "Logistics: link picker closed for the switch to Basic");
         }
 
-        // The three route confirms the GUI census raises (UiAction op=raise popup=
-        // deleteroute | deletedormantroute | createroute). Wrappers over the SAME private
+        // The two route confirms the GUI census raises (UiAction op=raise popup=
+        // deleteroute | deletedormantroute). Wrappers over the SAME private
         // spawn methods the row buttons reach through ApplyPendingActions, so each dialog
         // is spawned by its own production path (body text, button labels and callbacks
         // included) and the seam adds no second spawn site. Each returns false when its own
@@ -188,13 +199,6 @@ namespace Parsek
         {
             if (route == null) return false;
             SpawnDeleteDormantRouteConfirmation(route);
-            return true;
-        }
-
-        internal bool SpawnCreateRouteConfirmationForTesting(RouteCandidate candidate)
-        {
-            if (candidate?.Tree == null || candidate.Analysis == null) return false;
-            SpawnCreateRouteConfirmation(candidate);
             return true;
         }
 
@@ -245,6 +249,9 @@ namespace Parsek
         // while the window is open rather than every IMGUI frame.
         private List<RouteCandidate> cachedCandidates = new List<RouteCandidate>();
         private float lastCandidateComputeRealtime = -1f;
+        // DisplayNames.Version the candidate display cache was built under: a rename (a depot
+        // origin's current name) rebuilds it at once instead of at the next throttle tick.
+        private int candidateDisplayNamesVersion = int.MinValue;
         /// <summary>
         /// The key this window's IMGUI window id is hashed from. Named once and used at
         /// BOTH the <c>ClickThruBlocker.GUILayoutWindow</c> call below and
@@ -411,7 +418,7 @@ namespace Parsek
             // null for a flat route). Read by the Advanced stepper and the Every hover.
             public RouteWindowBasis Basis;
             public string BasisLabel;
-            // The read-only Every cell ("every 4.0d" / "every 2nd window") and its hover.
+            // The read-only Every cell ("4m 42s" / "2nd window") and its hover.
             public string EveryText;
             public string EveryTooltip;
 
@@ -465,6 +472,10 @@ namespace Parsek
             // part adoption when it has one.
             public string UpdatePartsTooltip;
 
+            // Why the detail block's Trim... is greyed (a RouteTrimService.LiveApplyGate
+            // sentence without its full stop), or null when the route can be trimmed now.
+            public string TrimDisabledReason;
+
             // Go to: a recording of the route's source mission still in the effective set
             // (what the Missions cross-link resolves from), or null when the mission is
             // gone and the button greys.
@@ -497,6 +508,9 @@ namespace Parsek
         // RouteStore.RemoveDormantRoute (dormant routes live in the sparse
         // dormant list, never the committed list).
         private Route pendingConfirmDeleteDormantRoute;
+        // Add docked modules: same two-step shape; ApplyPendingActions spawns the confirm
+        // that lists what the press would change, and its Update applies the adoption.
+        private Route pendingConfirmUpdatePartsRoute;
         private RouteCandidate pendingCreate;
         // Deferred cadence edit: the stepper records (route, new N) during the draw
         // loop; ApplyPendingActions recomputes DispatchInterval = N x span after the
@@ -543,7 +557,7 @@ namespace Parsek
         private bool renamingRouteFocused;
         private Rect renamingRouteRect;
 
-        // M4c round-trip link picker (synchronous IMGUI popup, GroupPickerUI idiom).
+        // M4c round-trip link picker (synchronous IMGUI popup over its host window).
         // Persistent state (deliberately NOT in the frame-top pending reset): armed by
         // the detail-panel "Link round-trip..." button, drawn as its OWN window from
         // DrawIfOpen after the main window (a nested GUILayoutWindow is illegal), and
@@ -616,6 +630,10 @@ namespace Parsek
         // and Repaint passes of one frame always add and drop the same columns.
         private bool drawTuning = true;
 
+        // The route row's Watch (owner request 2026-12-12) is live only in a flight scene;
+        // latched once per pass with drawTuning.
+        private bool drawWatch;
+
         // Column widths. Header and rows use the same constants and live in the
         // same per-section box, so columns line up like the Recordings window.
         private const float ColW_Num = 30f;        // "#" row-index column (per section)
@@ -624,7 +642,7 @@ namespace Parsek
         // into the Route cell's second line.
         private const float ColW_Delivers = 200f;
         // The Every column holds the Advanced inline "[-] field [+] Nx" stepper or Basic's
-        // read-only "every 4.0d"; one width so a mode switch never moves a column.
+        // read-only "4m 42s"; one width so a mode switch never moves a column.
         private const float ColW_Interval = 150f;
         private const float ColW_Runs = 80f;       // Advanced only: "3" / "3, 1 held"
         private const float ColW_NextDelivery = 135f; // the amber "T- 1y 291d" countdown (+ " (!)")
@@ -668,7 +686,7 @@ namespace Parsek
             // (it draws as its own window from DrawIfOpen, which is skipped while the
             // host is closed). Without this, re-opening the window the same scene
             // re-pops a picker armed with stale source state — the leak the mirrored
-            // GroupPickerUI idiom avoids via its host's Close() calls.
+            // host's own Close() call avoids.
             set { showWindow = value; if (!value) linkPickerOpen = false; }
         }
 
@@ -731,7 +749,7 @@ namespace Parsek
             sessionWindowRect = windowRect;
 
             // M4c: the round-trip link picker draws as its own window on top of the
-            // logistics window (the GroupPickerUI idiom — drawn after the host window).
+            // logistics window (drawn after the host window).
             // Armed from the detail panel; commits synchronously on Link.
             DrawLinkPicker();
 
@@ -767,6 +785,7 @@ namespace Parsek
             drawTuning = LogisticsRoutePresentation.ShowsRouteTuning(ParsekUI.AppliedUiComplexityMode);
             if (!drawTuning)
                 DropTuningStateForBasic();
+            drawWatch = parentUI.InFlightMode;
 
             double currentUT = TryGetCurrentUT();
             IReadOnlyList<Route> routes = RouteStore.CommittedRoutes;
@@ -774,6 +793,15 @@ namespace Parsek
             // M3: committed-but-not-yet-eligible trees, throttled on the same ~1 Hz
             // timer as the candidates above (never derived on the draw path).
             List<RouteNearMiss> nearMisses = GetNearMisses();
+
+            // A Route press from the Missions tab: expand its section and row on this
+            // window's Layout pass (both passes of the frame then draw the same controls).
+            if (Event.current.type == EventType.Layout)
+            {
+                ApplyPendingRevealExpansion();
+                logisticsLayoutFrame = Time.frameCount;
+                ExpirePendingReveal();
+            }
 
             // Click outside an active inline edit field (M1 interval / M2 rename) ->
             // commit it. Runs BEFORE the rows draw (matching the RecordingsTableUI
@@ -811,6 +839,7 @@ namespace Parsek
             pendingSendOnce = null;
             pendingConfirmDeleteRoute = null;
             pendingConfirmDeleteDormantRoute = null;
+            pendingConfirmUpdatePartsRoute = null;
             pendingCreate = null;
             pendingCadenceRoute = null;
             pendingCadenceMultiplier = 0;
@@ -822,6 +851,7 @@ namespace Parsek
             pendingRestoreLabel = null;
             pendingSectionToggle = null;
 
+            ApplyPendingRevealScroll();
             scrollPos = GUILayout.BeginScrollView(scrollPos, GUILayout.ExpandHeight(true));
             wideScroll.BeginContentFloor(ContentFloorReservedWidth());
 
@@ -893,6 +923,11 @@ namespace Parsek
         /// </summary>
         private void HandleLogisticsDefocus(IReadOnlyList<Route> routes)
         {
+            // A rewatch puts the save back when it ends: an edit open when it starts is
+            // dropped on the Layout pass (so the frame's passes agree), never committed.
+            if (Event.current.type == EventType.Layout && RewatchEditLock.IsLocked)
+                CancelEditsForRewatch();
+
             if (Event.current.type != EventType.MouseDown)
                 return;
 
@@ -911,6 +946,29 @@ namespace Parsek
                     CommitIntervalEdit(route);
                 else
                     ClearIntervalEdit();
+            }
+        }
+
+        /// <summary>
+        /// Drops the route rename, the interval edit and the link picker left open when a
+        /// rewatch started, each with one Info line; never commits them.
+        /// </summary>
+        internal void CancelEditsForRewatch()
+        {
+            if (renamingRouteId != null)
+            {
+                ClearRouteRename();
+                RewatchEditLock.LogCancelled("logistics-rename");
+            }
+            if (intervalEditRouteId != null)
+            {
+                ClearIntervalEdit();
+                RewatchEditLock.LogCancelled("logistics-interval");
+            }
+            if (linkPickerOpen)
+            {
+                linkPickerOpen = false;
+                RewatchEditLock.LogCancelled("logistics-link");
             }
         }
 
@@ -998,9 +1056,10 @@ namespace Parsek
 
         // ----- The detail block's Interact column -----
         //
-        // Rename, Delete, Update parts and (Advanced) Link round-trip... / Unlink sit at the
-        // right of the detail block's first lines, one 100 px single per line, under the row's
-        // Activate / Pause: there is no button row of their own. Every route-detail line
+        // Rename | Delete (a pair, the row's Pause / Send widths), Log, Update parts and
+        // (Advanced) Link round-trip... / Unlink sit at the right of the detail
+        // block's first lines, one 100 px slot per line, under the row's Activate / Pause:
+        // there is no button row of their own. Every route-detail line
         // ends in one slot cell of the same width (a button, or a same-width space), so
         // the label beside it wraps at the same width on every line, and the slot a line
         // gets depends only on its position in the block - which is decided by cached
@@ -1011,10 +1070,18 @@ namespace Parsek
         private Route detailSlotRoute;
         private int detailSlotNext;
 
-        internal const int RenameSlot = 0;
-        internal const int DeleteSlot = 1;
-        internal const int UpdatePartsSlot = 2;
-        internal const int LinkSlot = 3;
+        /// <summary>What a detail slot holds (owner layouts 2026-12-12): Rename and Delete side
+        /// by side, Log under them, Trim... under Log, then Update parts, then Link
+        /// round-trip... in Advanced.</summary>
+        internal enum RouteDetailSlot
+        {
+            RenameDelete,
+            Log,
+            Trim,
+            UpdateParts,
+            Link,
+            None,
+        }
 
         // The Missions tab's vessel names for the Flights used line, cached ACROSS frames
         // (MissionVesselNaming.Cache, keyed on StateVersion, DisplayNames.Version and the
@@ -1039,6 +1106,48 @@ namespace Parsek
         // the same controls. Collapsed sections draw only the bar. Session state only.
         private readonly HashSet<string> collapsedSections = new HashSet<string>();
         private string pendingSectionToggle;
+
+        // ----- Route reveal (the Missions tab's Route button, RevealRoute) -----
+        //
+        // The Missions-tab reveal's handshake (MissionsWindowUI.RevealMissionForRecording),
+        // here for one route row. The press only RECORDS the target: the expansions it needs
+        // (the route's section, the row itself) change how many controls this window draws,
+        // so they land on this window's own Layout pass (ApplyPendingRevealExpansion), where
+        // that pass and its Repaint agree. The row is then MEASURED on a Repaint whose Layout
+        // this frame solved (CaptureRevealRow), as a distance from the first section header
+        // (CaptureRevealAnchor), and the scroll APPLIED before the scroll view opens on a
+        // later pass, because a scrollPos written after BeginScrollView is read back only
+        // next frame.
+        private string pendingRevealRouteId;
+        private bool pendingRevealExpand;
+        // First frame the pending target was seen by the draw (stamped there: RevealRoute runs
+        // in another window's click handler and must not read Unity's clock). A target the
+        // draw never finds (the route was deleted in between) is dropped after
+        // RevealRequestMaxAgeFrames instead of dangling.
+        private int pendingRevealSeenFrame = -1;
+        private const int RevealRequestMaxAgeFrames = 30;
+        private float revealAnchorY;
+        private bool revealAnchorSeen;
+        private float pendingRevealScrollY = float.NaN;
+        private int pendingRevealScrollFrame = -1;
+        private const int RevealScrollMaxAgeFrames = 4;
+        private int logisticsLayoutFrame = -1;
+
+        /// <summary>The route a reveal is waiting to measure, for tests.</summary>
+        internal string PendingRevealRouteIdForTesting => pendingRevealRouteId;
+
+        /// <summary>Whether the reveal's section and row expansion is still queued, for tests.</summary>
+        internal bool PendingRevealExpandForTesting => pendingRevealExpand;
+
+        /// <summary>Whether a route row is expanded, for tests.</summary>
+        internal bool IsRouteRowExpandedForTesting(string routeId)
+            => routeId != null && expandedRows.Contains(routeId);
+
+        /// <summary>Applies the queued reveal expansion the way the draw's Layout pass does.</summary>
+        internal void ApplyPendingRevealExpansionForTesting() => ApplyPendingRevealExpansion();
+
+        /// <summary>The offset the last capture measured, latched (never cleared). NaN = none yet.</summary>
+        internal float LastRevealScrollOffsetForTesting = float.NaN;
         private GUIStyle sectionTitleButtonStyle;
         private readonly Dictionary<ParsekUI.StatusColorKind, GUIStyle> sectionAccentStyles =
             new Dictionary<ParsekUI.StatusColorKind, GUIStyle>();

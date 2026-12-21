@@ -79,6 +79,63 @@ namespace Parsek.Tests
             Assert.Equal("1d", ParsekTimeFormat.FormatDurationFull(86400));
         }
 
+        // -- FormatSpanWords / FormatSpanShort: jump lengths in dialogs and messages --
+
+        [Theory]
+        [InlineData(26258242, "2 years, 363 days, 3 hours and 57 minutes")] // the reported dialog
+        [InlineData(0, "0 seconds")]
+        [InlineData(-5, "0 seconds")]
+        [InlineData(double.NaN, "0 seconds")]
+        [InlineData(double.PositiveInfinity, "0 seconds")]
+        [InlineData(1, "1 second")]
+        [InlineData(45, "45 seconds")]
+        [InlineData(59.4, "59 seconds")]
+        [InlineData(59.6, "1 minute")]      // rounds up into minutes, never "60 seconds"
+        [InlineData(60, "1 minute")]
+        [InlineData(89, "1 minute")]        // seconds dropped once a minute or more
+        [InlineData(90, "2 minutes")]       // rounded to the nearest minute
+        [InlineData(3599.9, "1 hour")]      // never "60 minutes"
+        [InlineData(3660, "1 hour and 1 minute")]
+        [InlineData(21600, "1 day")]        // 1 Kerbin day
+        [InlineData(21600 * 2 + 7200, "2 days and 2 hours")]
+        [InlineData(9201600, "1 year")]     // 1 Kerbin year
+        [InlineData(9201600 * 3 + 21600 + 3660, "3 years, 1 day, 1 hour and 1 minute")]
+        public void FormatSpanWords_KerbinTime(double seconds, string expected)
+        {
+            Assert.Equal(expected, ParsekTimeFormat.FormatSpanWords(seconds));
+        }
+
+        [Fact]
+        public void FormatSpanWords_EarthTime_FollowsCalendar()
+        {
+            ParsekTimeFormat.KerbinTimeOverrideForTesting = false;
+            Assert.Equal("1 day", ParsekTimeFormat.FormatSpanWords(86400));
+            Assert.Equal("303 days, 21 hours and 57 minutes",
+                ParsekTimeFormat.FormatSpanWords(26258242));
+            Assert.Equal("1 year and 1 day", ParsekTimeFormat.FormatSpanWords(31536000 + 86400));
+        }
+
+        [Theory]
+        [InlineData(26258242, "2y 363d 3h 57m")]
+        [InlineData(0, "0s")]
+        [InlineData(double.NaN, "0s")]
+        [InlineData(45, "45s")]
+        [InlineData(89, "1m")]
+        [InlineData(3660, "1h 1m")]
+        [InlineData(21600 * 2 + 7200, "2d 2h")]
+        [InlineData(9201600, "1y")]
+        public void FormatSpanShort_KerbinTime(double seconds, string expected)
+        {
+            Assert.Equal(expected, ParsekTimeFormat.FormatSpanShort(seconds));
+        }
+
+        [Fact]
+        public void FormatSpanShort_EarthTime_FollowsCalendar()
+        {
+            ParsekTimeFormat.KerbinTimeOverrideForTesting = false;
+            Assert.Equal("303d 21h 57m", ParsekTimeFormat.FormatSpanShort(26258242));
+        }
+
         // ── FormatCountdown: the one house countdown ──
 
         [Theory]

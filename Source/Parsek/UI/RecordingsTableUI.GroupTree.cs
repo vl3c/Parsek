@@ -49,22 +49,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when a child sub-group would render anything. A visible group
-        /// always renders its header row; a hidden group (under an active hide
-        /// filter) renders only its nested Unfinished Flights escape hatch, if
-        /// any. Mirrors the hide-escape early-return in <see cref="DrawGroupTree"/>.
-        /// </summary>
-        private static bool ChildGroupRendersAnything(string childGroupName)
-        {
-            if (GroupHierarchyStore.HideActive && GroupHierarchyStore.IsGroupHidden(childGroupName))
-            {
-                var nested = CollectUnfinishedFlightsForTreeGroup(childGroupName);
-                return nested != null && nested.Count > 0;
-            }
-            return true;
-        }
-
-        /// <summary>
         /// Recursively draws a group and its children. Returns true if the recording list was modified.
         /// </summary>
         private bool DrawGroupTree(string groupName, int depth,
@@ -73,7 +57,6 @@ namespace Parsek
             Dictionary<string, List<int>> chainToRecs,
             Dictionary<string, List<string>> grpChildren,
             IReadOnlyList<RecordingSupersedeRelation> supersedes = null,
-            string treeConnector = null,
             string parentGroupName = null)
         {
             // Compute this tree's unfinished-flight members up front so the
@@ -108,24 +91,24 @@ namespace Parsek
             List<GroupDisplayBlock> displayBlocks = ResolveFolderDisplayBlocks(
                 groupName, committed, grpToRecs, chainToRecs, out absorbedRootMembers);
 
-            float indent = SelfConnectorIndent(depth);
+            float indent = RowIndent(depth);
 
             // -- Group header --
             GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
 
             // Enable checkbox (always at column 0)
             bool allEnabled = AreAllGroupMembersPlaybackEnabled(descendants, committed, memberCount);
-            bool newEnabled = GUILayout.Toggle(allEnabled,
+            bool newEnabled = RewatchEditLock.Toggle("recordings-group-enable", allEnabled,
                 new GUIContent("",
                     "Turn ghost playback on or off for every recording in this folder and its subfolders."),
-                GUILayout.Width(ColW_Enable));
+                rowToggle, GUILayout.Width(ColW_Enable));
             if (newEnabled != allEnabled)
             {
                 ApplyGroupPlaybackEnabledToggle(groupName, descendants, committed, newEnabled);
             }
 
-            // Spacer for # column (fixed-width label for alignment with recording rows)
-            GUILayout.Label("", GUILayout.Width(ColW_Index));
+            // Spacer for # column (the # cell's style, for alignment with recording rows)
+            GUILayout.Label("", indexRowStyle, GUILayout.Width(ColW_Index));
 
             // Lead-gap before Name column (see DrawRecordingRow for rationale).
             GUILayout.Space(NameColumnLeadGap);
@@ -142,9 +125,10 @@ namespace Parsek
                 bool cancelGrp = Event.current.type == EventType.KeyDown &&
                     Event.current.keyCode == KeyCode.Escape;
 
-                GUILayout.Label(arrow, GUILayout.Width(15));
+                GUILayout.Label(arrow, rowRenameArrowLabel, GUILayout.Width(15));
                 GUI.SetNextControlName("GrpRename");
-                renamingGroupText = GUILayout.TextField(renamingGroupText, GUILayout.ExpandWidth(true));
+                renamingGroupText = GUILayout.TextField(renamingGroupText, rowTextField,
+                    GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
                 activeRenameRect = GUILayoutUtility.GetLastRect();
 
                 if (!renamingGroupFocused)
@@ -160,12 +144,13 @@ namespace Parsek
             {
                 // Display label only: "Mission / Debris" drawn under "Mission" reads "Debris".
                 // The rename seed below, the stores and the census seam keep the full name.
-                string groupLabel = GroupPickerPresentation.DisplayLabelUnderParent(
+                // Every folder name is bold (owner, 2026-12-04: mission and Debris folders bold).
+                string groupLabel = FolderLabels.DisplayLabelUnderParent(
                     groupName, parentGroupName);
                 if (GUILayout.Button(
-                    new GUIContent(BuildGroupHeaderLabel(treeConnector, arrow, groupLabel, memberCount),
-                        "Click to expand or collapse; double-click to rename (a name in use, or one with = { }, is refused)."),
-                    GUI.skin.label, GUILayout.ExpandWidth(true)))
+                    new GUIContent(BuildGroupHeaderLabel(arrow, groupLabel, memberCount),
+                        GroupHeaderTooltip(CanRenameFolder(groupName), RewatchEditLock.IsLocked)),
+                    rowFolderHeaderLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true)))
                 {
                     float t = Time.realtimeSinceStartup;
                     HandleGroupHeaderClick(groupName, committed, ref expanded, memberCount, t);
@@ -201,58 +186,6 @@ namespace Parsek
                 : statusStylePast;
             GUILayout.Label(grpStatusText, grpStatusStyle, GUILayout.Width(ColW_Status));
 
-            bool canDisbandGroup = !RecordingGroupStore.IsPermanentGroup(groupName, RecordingStore.CommittedTrees);
-
-            // Group management buttons: custom groups get G + X (wrapped to match the
-            // single-G footprint of permanent groups); system-owned groups keep only
-            // G via DrawBodyCenteredButton.
-            bool grpGClicked;
-            bool grpXClicked = false;
-            bool grpSegmentsClicked = false;
-            GroupManageCell manageCell = ResolveGroupManageCell(absorbedRootMembers != null, canDisbandGroup);
-            if (manageCell == GroupManageCell.GroupAndSegments)
-            {
-                // A mission folder that absorbed its launched vessel's block keeps that
-                // block's "every segment to folders" picker as the second half of the cell.
-                // No X here: a mission folder is a permanent (auto-generated tree) group.
-                DrawBodyCenteredTwoButtons(
-                    new GUIContent("G", "Choose which folder this folder sits inside."), true,
-                    new GUIContent("S", "Choose which folders every segment of the launched vessel belongs to."), true,
-                    ColW_Group, out grpGClicked, out grpSegmentsClicked);
-            }
-            else if (manageCell == GroupManageCell.GroupAndDisband)
-            {
-                DrawBodyCenteredTwoButtons(
-                    new GUIContent("G", "Choose which folder this folder sits inside."), true,
-                    new GUIContent("X", "Disband this folder. Its recordings and subfolders move up to the parent - nothing is deleted."), true,
-                    ColW_Group, out grpGClicked, out grpXClicked);
-            }
-            else
-            {
-                grpGClicked = DrawBodyCenteredButton(
-                    new GUIContent("G", "Choose which folder this folder sits inside."),
-                    ColW_Group);
-            }
-            if (grpGClicked)
-            {
-                var mousePos = ParsekUiScale.GuiPointToScaledRoot(Event.current.mousePosition);
-                groupPicker.OpenForGroup(groupName, mousePos);
-                ParsekLog.Verbose("UI", $"Group popup opened for group '{groupName}'");
-            }
-            if (grpXClicked)
-            {
-                ShowDisbandGroupConfirmation(groupName, descendants, grpChildren);
-                ParsekLog.Verbose("UI", $"Disband clicked for group '{groupName}'");
-            }
-            if (grpSegmentsClicked)
-            {
-                var mousePos = ParsekUiScale.GuiPointToScaledRoot(Event.current.mousePosition);
-                groupPicker.OpenForRecordings(absorbedRootMembers, mousePos);
-                ParsekLog.Verbose("UI",
-                    $"Group popup opened for the launched vessel's segments of '{groupName}' "
-                    + $"({absorbedRootMembers.Count.ToString(CultureInfo.InvariantCulture)} recordings)");
-            }
-
             // Aggregate Loop toggle. Group writes do not call ApplyAutoLoopRange
             // (so a user-customized LoopStartUT/LoopEndUT survives off/on toggle);
             // see BulkSetLoopPlayback.
@@ -277,16 +210,19 @@ namespace Parsek
                 GUILayout.BeginHorizontal(GUILayout.Width(ColW_Loop));
                 GUILayout.FlexibleSpace();
                 bool prevGrpLoopEnabled = GUI.enabled;
-                if (grpRouteBound) GUI.enabled = false;
+                bool grpRewatchLocked = RewatchEditLock.IsLocked;
+                if (grpRouteBound || grpRewatchLocked) GUI.enabled = false;
                 bool grpLoopDrawnEnabled = GUI.enabled;
                 bool newLoop = GUILayout.Toggle(
                     grpLoopAgg.AllLoop,
                     grpRouteBound
                         ? new GUIContent("", "Looped by route")
                         : new GUIContent("",
-                            "Replay every recording in this folder on a repeating schedule."));
+                            "Replay every recording in this folder on a repeating schedule."),
+                    rowToggle);
                 DisabledHoverEcho.CarryLastControl(
-                    grpLoopDrawnEnabled, LoopToggleDisabledReason(null));
+                    grpLoopDrawnEnabled,
+                    RewatchEditLock.ReasonFirst(grpRewatchLocked, LoopToggleDisabledReason(null)));
                 GUI.enabled = prevGrpLoopEnabled;
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
@@ -319,8 +255,9 @@ namespace Parsek
                     var r = committed[idx];
                     if (r == null || r.IsDebris) return false;
                     if (!flight.HasActiveGhost(idx)) return false;
-                    if (!flight.IsGhostOnSameBody(idx)) return false;
-                    if (!flight.IsGhostWithinVisualRange(idx)) return false;
+                    if (!flight.IsGhostOnWatchableBody(idx)) return false;
+                    string farRefusal;
+                    if (!flight.IsGhostWatchableAtRange(idx, out farRefusal)) return false;
                     return true;
                 };
 
@@ -384,7 +321,7 @@ namespace Parsek
                     string pressKind;
                     if (isToggleOffPress)
                     {
-                        flight.ExitWatchMode();
+                        flight.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop);
                         groupWatchCursorByGroupName.Remove(groupName);
                         pressKind = "toggle-off";
                     }
@@ -482,9 +419,10 @@ namespace Parsek
             bool allHidden = AreAllGroupMembersHidden(descendants, committed, memberCount);
             GUILayout.BeginHorizontal(GUILayout.Width(ColW_Hide));
             GUILayout.FlexibleSpace();
-            bool newAllHidden = GUILayout.Toggle(allHidden,
+            bool newAllHidden = RewatchEditLock.Toggle("recordings-group-archive", allHidden,
                 new GUIContent("",
-                    "Archive every recording in this folder, so the whole folder drops out while the Archive filter is on."));
+                    "Archive every recording in this folder, so the whole folder drops out while the Archive filter is on."),
+                rowToggle);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             if (newAllHidden != allHidden)
@@ -537,6 +475,8 @@ namespace Parsek
         internal static void ApplyGroupPlaybackEnabledToggle(string groupName, HashSet<int> descendants,
             IReadOnlyList<Recording> committed, bool newEnabled)
         {
+            if (RewatchEditLock.RefuseEdit("recordings-group-enable"))
+                return;
             foreach (int idx in descendants)
                 RecordingStore.SetRecordingPlaybackEnabled(committed[idx], newEnabled);
             ParsekLog.Info("UI", $"Set playback enabled for group '{groupName}': enabled={newEnabled}");
@@ -569,25 +509,52 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The folder header button's text: tree connector, arrow, the display label and the
-        /// descendant count.
+        /// The folder header button's text: arrow, the display label and the descendant count.
         /// </summary>
-        internal static string BuildGroupHeaderLabel(string treeConnector, string arrow,
-            string groupLabel, int memberCount)
+        internal static string BuildGroupHeaderLabel(string arrow, string groupLabel, int memberCount)
         {
-            return $"{treeConnector ?? ""}{arrow} {groupLabel} ({memberCount})";
+            return $"{arrow} {groupLabel} ({memberCount})";
+        }
+
+        /// <summary>The folder header's hover on a mission's root folder, the one folder a
+        /// double-click renames (the mission rename).</summary>
+        internal const string GroupHeaderTooltipRenamable =
+            "Click to expand or collapse; double-click to rename the mission (a name with = { } is refused).";
+
+        /// <summary>The folder header's hover on every other folder.</summary>
+        internal const string GroupHeaderTooltipFixed = "Click to expand or collapse.";
+
+        /// <summary>A mission's root folder while a rewatch runs: the rename is refused.</summary>
+        internal const string GroupHeaderTooltipRenameLocked =
+            "Click to expand or collapse; renaming is not available while rewatching.";
+
+        /// <summary>The folder header's hover. Pure.</summary>
+        internal static string GroupHeaderTooltip(bool renamable, bool rewatching)
+        {
+            if (!renamable)
+                return GroupHeaderTooltipFixed;
+            return rewatching ? GroupHeaderTooltipRenameLocked : GroupHeaderTooltipRenamable;
         }
 
         /// <summary>
         /// A click on the folder header at time <paramref name="t"/>. A second click on the
         /// same folder inside the double-click threshold arms the rename editor (committing
-        /// any live recording or folder rename first) and keeps the expansion; any other click
-        /// toggles <paramref name="expanded"/>.
+        /// any live recording or folder rename first) and keeps the expansion, but only on a
+        /// mission's root folder (<see cref="CanRenameFolder"/>); any other click toggles
+        /// <paramref name="expanded"/>.
         /// </summary>
         internal void HandleGroupHeaderClick(string groupName, IReadOnlyList<Recording> committed,
             ref bool expanded, int memberCount, float t)
         {
-            if (lastClickedGroup == groupName && t - lastGroupClickTime < DoubleClickThreshold)
+            bool renameDoubleClick = lastClickedGroup == groupName
+                && t - lastGroupClickTime < DoubleClickThreshold
+                && CanRenameFolder(groupName);
+            if (renameDoubleClick && RewatchEditLock.RefuseEdit("recordings-group-rename"))
+            {
+                // The second click of the pair keeps the expansion the first one set.
+                lastClickedGroup = null;
+            }
+            else if (renameDoubleClick)
             {
                 // Commit any active rename first
                 if (renamingRecordingId != null)
@@ -608,32 +575,6 @@ namespace Parsek
                 lastGroupClickTime = t;
                 ParsekLog.Verbose("UI", $"Group '{groupName}' {(expanded ? "expanded" : "collapsed")} ({memberCount} recordings)");
             }
-        }
-
-        /// <summary>Which buttons a folder row's G cell draws.</summary>
-        internal enum GroupManageCell
-        {
-            /// <summary>G plus S: the folder absorbed its launched vessel's block.</summary>
-            GroupAndSegments,
-            /// <summary>G plus X: a custom folder the player may disband.</summary>
-            GroupAndDisband,
-            /// <summary>G alone: a permanent (system-owned) folder.</summary>
-            GroupOnly,
-        }
-
-        /// <summary>
-        /// The G cell of a folder row: a mission folder that absorbed its launched vessel's
-        /// block keeps that block's S picker (no X: a mission folder is permanent), a custom
-        /// folder gets X, a permanent one G alone.
-        /// </summary>
-        internal static GroupManageCell ResolveGroupManageCell(bool hasAbsorbedRootMembers, bool canDisbandGroup)
-        {
-            if (hasAbsorbedRootMembers)
-                return GroupManageCell.GroupAndSegments;
-            else if (canDisbandGroup)
-                return GroupManageCell.GroupAndDisband;
-            else
-                return GroupManageCell.GroupOnly;
         }
 
         /// <summary>
@@ -816,6 +757,8 @@ namespace Parsek
             IReadOnlyList<Recording> committed, HashSet<int> descendants,
             IEnumerable<int> grpLoopScope, List<int> absorbedRootMembers)
         {
+            if (RewatchEditLock.RefuseEdit("recordings-group-loop"))
+                return;
             if (grpRouteBound)
             {
                 ParsekLog.Info("RouteGuard",
@@ -849,6 +792,8 @@ namespace Parsek
         internal void ApplyGroupArchiveToggle(string groupName, HashSet<int> descendants,
             IReadOnlyList<Recording> committed, int memberCount, bool newAllHidden)
         {
+            if (RewatchEditLock.RefuseEdit("recordings-group-archive"))
+                return;
             // The per-row Archive checkbox refuses to hide an Unfinished Flight
             // (see DrawRecordingRow: rewind access must remain visible). This
             // path wrote Hidden over every descendant with no such check, so
@@ -909,37 +854,12 @@ namespace Parsek
             // -- Draw children --
             // Children render in three sections, in order: display blocks
             // (chain/grouped blocks + single recording rows), child sub-groups,
-            // then the nested Unfinished Flights virtual group. Exactly one
-            // section owns the corner (└─) connector; the last child in that
-            // section that actually renders gets the corner, every earlier
-            // sibling gets the tee (├─). Sections / rows that render nothing
-            // (filtered out under the hide filter, inactive-for-display, or a
-            // hidden child group with no escape hatch) are excluded from the
-            // "last visible" computation so the corner never lands on a row
-            // that draws nothing. `displayBlocks` arrives already built (and, on a mission
-            // folder, with the launched vessel's block flattened into single rows).
-            int lastVisibleBlockIdx = -1;
-            if (displayBlocks != null)
-            {
-                for (int i = 0; i < displayBlocks.Count; i++)
-                    if (DisplayBlockRendersAnything(displayBlocks[i], committed, supersedes))
-                        lastVisibleBlockIdx = i;
-            }
-
+            // then the nested Unfinished Flights virtual group, each one tree
+            // level (RowIndent) right of this folder. `displayBlocks` arrives
+            // already built (and, on a mission folder, with the launched vessel's
+            // block flattened into single rows).
             List<string> children;
             grpChildren.TryGetValue(groupName, out children);
-            int lastRenderableChildGroupIdx = -1;
-            if (children != null)
-            {
-                for (int c = 0; c < children.Count; c++)
-                    if (ChildGroupRendersAnything(children[c]))
-                        lastRenderableChildGroupIdx = c;
-            }
-
-            TreeChildSection cornerSection = ResolveLastChildSection(
-                hasVisibleBlock: lastVisibleBlockIdx >= 0,
-                hasRenderableChildGroup: lastRenderableChildGroupIdx >= 0,
-                hasRenderableVirtual: hasNestedUnfinished);
 
             // STASH is a mirror, not a destination: when this tree owns
             // Unfinished Flight members (rendered below as the nested
@@ -950,21 +870,29 @@ namespace Parsek
             // hunting through the tree.
             if (displayBlocks != null)
             {
+                // The launched vessel's flattened rows draw their section headers here (design
+                // 4.9), since the folder row stands in for that vessel's block header. A row
+                // under a drawn header moves one level in; every other child keeps its place, so
+                // the folder's later children read as the headers' siblings.
+                SectionLayoutStep[] sectionLayout = PlanFolderSectionLayout(displayBlocks, committed,
+                    supersedes);
                 for (int i = 0; i < displayBlocks.Count; i++)
                 {
                     var block = displayBlocks[i];
                     if (block.Members == null || block.Members.Count == 0)
                         continue;
 
-                    string connector = TreeConnector(
-                        cornerSection == TreeChildSection.Block && i == lastVisibleBlockIdx);
+                    SectionLayoutStep step = sectionLayout != null ? sectionLayout[i] : default(SectionLayoutStep);
+                    if (step.Header != null)
+                        DrawSectionHeaderRow(step.Header, RowIndent(depth + 1));
                     if (block.Members.Count > 1)
                     {
                         if (DrawGroupedRecordingBlock(block.Key, block.DisplayName,
-                            block.Members, depth + 1, committed, now, supersedes, connector))
+                            block.Members, depth + 1, committed, now, supersedes))
                             return true;
                     }
-                    else if (DrawRecordingRow(block.Members[0], committed, now, ChildConnectorIndent(depth), supersedes, connector))
+                    else if (DrawRecordingRow(block.Members[0], committed, now,
+                        RowIndent(step.Nested ? depth + 2 : depth + 1), supersedes))
                         return true;
                 }
             }
@@ -974,10 +902,8 @@ namespace Parsek
             {
                 for (int c = 0; c < children.Count; c++)
                 {
-                    string connector = TreeConnector(
-                        cornerSection == TreeChildSection.ChildGroup && c == lastRenderableChildGroupIdx);
                     if (DrawGroupTree(children[c], depth + 1, committed, now,
-                        grpToRecs, chainToRecs, grpChildren, supersedes, connector,
+                        grpToRecs, chainToRecs, grpChildren, supersedes,
                         parentGroupName: groupName))
                         return true;
                 }
@@ -991,8 +917,7 @@ namespace Parsek
             // `nestedUnfinished` was already computed at the top of
             // DrawGroupTree so the hide-escape path can use it too.
             if (hasNestedUnfinished
-                && DrawVirtualUnfinishedFlightsGroup(committed, now, supersedes, depth + 1, nestedUnfinished,
-                    TreeConnector(cornerSection == TreeChildSection.Virtual)))
+                && DrawVirtualUnfinishedFlightsGroup(committed, now, supersedes, depth + 1, nestedUnfinished))
                 return true;
 
             return false;
@@ -1024,7 +949,6 @@ namespace Parsek
         /// </summary>
         internal static void BuildGroupTreeData(
             IReadOnlyList<Recording> committed, int[] sortedIndices,
-            List<string> KnownEmptyGroups,
             out Dictionary<string, List<int>> grpToRecs,
             out Dictionary<string, List<int>> chainToRecs,
             out Dictionary<string, List<string>> grpChildren,
@@ -1084,8 +1008,6 @@ namespace Parsek
                 allGrpNames.Add(kvp.Key);
                 allGrpNames.Add(kvp.Value);
             }
-            for (int i = 0; i < KnownEmptyGroups.Count; i++)
-                allGrpNames.Add(KnownEmptyGroups[i]);
 
             foreach (var kvp in GroupHierarchyStore.GroupParents)
             {

@@ -1,17 +1,40 @@
 A:keepBackupHold
 C:ShouldKeepBackupHold
+A:offTimelineNode
+A:offTimeline
+C:ApplyOffTimelineStateOnLoad
 C:ParsekGameModeGate.CheckInert
 S:"ParsekScenario.OnLoad"
+A:timelineAtLoad
 C:StashInertGameModeNode
+C:StashInertGameModeNode
+C:HeldSaveInertReason
 S:"inert game mode"
 C:PreParsekBackup.DropUnusedAutomationFault
 S:"an inert load makes no backup attempt"
 C:InSessionStagedStateHandoff.Drop
 C:SaveFileLoadIntent.Clear
 S:"inert-game-mode"
+C:RescueAcceptDeferrals.Clear
+S:"inert-game-mode"
 A:inertGameModePassthroughNode
+A:timelineAtLoad
+A:restoredWorldLoad
+A:newSaveSession
+C:IsSaveFolderChange
+C:PreRewindWorldCapture.OnScenarioLoad
+S:"OnLoad"
+C:GroundScienceClusterRestore.OnScenarioLoad
+C:ParsekRemovalContractGuard.ResetForLoad
+C:KerbalOccupancyAudit.OnScenarioLoad
+C:ResolveRestoredWorldAuditContext
 C:InFlightRecoveryRequest.Clear
 S:"OnLoad"
+C:RecoveryDispatchScope.ResetLeakedLiveRecalcBatch
+S:"OnLoad"
+C:CameraDroneIdentity.ClearOnLoad
+S:"OnLoad"
+C:RewatchSession.ReapplyDroneIdentityOnLoad
 C:ConverterJumpPolicy.ClearJumpedSpans
 S:"OnLoad"
 C:CommittedMilestoneReach.ClearSubjectScienceMirror
@@ -20,6 +43,8 @@ C:DropHeldSaveAttemptEvents
 S:"next-load"
 C:DiagnosticsState.ResetSessionCounters
 C:IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
+C:StationLoopCancel.ResetForLoad
+C:StationLaunchCommitment.ResetForLoad
 A:sw
 C:Stopwatch.StartNew
 A:ctx
@@ -48,6 +73,7 @@ C:Parsek.UI.Gallery.GuiMockSession.ResetForTesting
 A:ctx.Phase
 S:"settings"
 A:scenarioNodePopulated
+C:PreParsekBackup.IsPopulatedParsekScenarioNode
 C:ParsekSettingsPersistence.ApplyTo
 C:ParsekSettings.ClampHiddenSettingsToShippingValues
 C:ParsekLog.Info
@@ -58,7 +84,13 @@ S:"OnLoad:settings-applied"
 C:CaptureScenarioRecorderState
 A:ctx.Phase
 S:"save-format"
+A:saveFormatClass
 C:SaveFormat.ClassifyLoadedScenarioNode
+A:upgradedNode
+C:SaveFormat.UpgradeScenarioNodeForLoad
+C:object.ReferenceEquals
+C:ctx.UseUpgradedNode
+A:node
 A:recordings
 A:ctx.Recordings
 A:ctx.LoadedRecordingCount
@@ -89,11 +121,16 @@ A:classifyHandoff
 C:InSessionStagedStateHandoff.DescribeForClassification
 A:earlyLoadKind
 C:LoadReconcilePolicy.ClassifyEarly
+A:classifyRewatchReturn
+C:ConsumeRewatchColdReturn
+A:classifyOffTimelineReturn
+C:ConsumeOffTimelineColdReturn
 A:coldReason
 C:LoadReconcilePolicy.ResolveColdReason
 A:classification
 C:LoadClassificationFacts
 C:ctx.Classify
+C:RewatchSession.OnScenarioLoad
 C:LogLoadClassification
 C:LoadReconcilePolicy.ToLoadKind
 A:initialLoadDone
@@ -104,6 +141,8 @@ S:" (a revert is pending)"
 S:""
 A:ctx.Phase
 S:"save-scoped-reset"
+A:ctx.ColdLoadNodeCopy
+C:ctx.OriginalNode?.CreateCopy
 C:ResetSaveScopedSessionState
 C:KerbalLoadRepairDiagnostics.Begin
 A:ctx.Phase
@@ -127,6 +166,9 @@ C:LoadPlaybackReplayScope
 A:ctx.Phase
 S:"removed-replay-flags-load"
 C:LoadRemovedReplayFlags
+A:ctx.Phase
+S:"rescue-accept-deferrals-load"
+C:LoadRescueAcceptDeferrals
 A:ctx.Phase
 S:"rewind-point-carry-over"
 C:RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
@@ -159,7 +201,9 @@ C:SeedRecorderResourceBaselinesWhenReady
 A:ctx.Phase
 S:"initial-baseline"
 C:SubscribeVesselLifecycleEvents
+A:installBaselineFacilityRetry
 C:CaptureInitialBaseline
+C:StartCoroutine
 A:node
 A:recordings
 A:ctx.Phase
@@ -171,9 +215,12 @@ C:StockShadowTakeBack.NoteLoad
 C:CaptureSequence.CurrentHighWater
 C:LiveOnlyIncome.DropAfterTimeTravelLoad
 C:ReconcileRemovedReplayFlagsAtLoad
+C:ForgetStockHeldVesselsAfterTimeTravel
 A:ctx.Phase
 S:"rewind"
 C:HandleRewindOnLoad
+C:DropStaleLoadedSwitchSegmentSession
+S:"onload:plain-rewind"
 C:ReconcileReadableSidecarMirrorsOnLoadIfDisabled
 A:ctx.Phase
 S:"vessel-names-apply"
@@ -199,6 +246,10 @@ C:TryRestorePendingTreeNode
 C:RecorderStateLog.RecState
 S:"OnLoad:active-tree-restored"
 C:CaptureScenarioRecorderState
+A:ctx.Phase
+S:"vessel-names-restored-tree-apply"
+C:VesselNameStore.ApplyNamesForLoad
+S:"onload:restored-trees:in-session"
 A:ctx.Phase
 S:"in-session-handoff-step-b"
 C:ApplyInSessionStagedStateHandoffStepB
@@ -267,7 +318,10 @@ C:KerbalsModule.ReadLoadedSaveUT
 C:StockShadowTakeBack.NoteLoad
 C:CaptureSequence.CurrentHighWater
 C:LiveOnlyIncome.DropAfterTimeTravelLoad
+C:ResolveRowsHeldByLoadedState
 C:ReconcileRemovedReplayFlagsAtLoad
+C:ReconcileUnrecordedDeparturesAtLoad
+C:ForgetStockHeldVesselsAfterTimeTravel
 C:LoadReconcilePolicy.Decide
 A:ctx.Phase
 S:"vessel-names-revert-undo"
@@ -317,6 +371,7 @@ S:"Scenario"
 S:"Clearing orphaned pending tree on revert (stale from previous flight)"
 C:DiscardPendingTreeAndAbandonDeferredFlightResults
 S:"orphaned pending tree discarded on revert"
+C:DeleteRevertedFlightRewindPointFiles
 A:ctx.Phase
 S:"tree-mutable-state"
 C:ResetTreeRecordingMutableStateForLoad
@@ -352,6 +407,7 @@ A:savedPid
 C:uint.TryParse
 A:SpawnedVesselPersistentId
 A:VesselSpawned
+C:RestorePersistedSpawnDeathCount
 A:resIdxStr
 C:savedTreeRecNode.GetValue
 S:"lastResIdx"
@@ -359,12 +415,17 @@ A:resIdx
 C:int.TryParse
 A:LastAppliedResourceIndex
 C:RestorePersistedTerminalAbandon
+C:RestorePersistedSpawnedDebrisGone
 A:flightStateForReconcile
 C:ReconcileSpawnStateAfterStrip
 C:CollectSurvivingVesselIdentities
 A:ctx.Phase
 S:"discard-refly-vessel-holds"
 C:ApplyDiscardReFlyVesselHolds
+C:KerbalsModule.ReadLoadedSaveUT
+A:ctx.Phase
+S:"revert-vessel-holds"
+C:ApplyStockRevertVesselHolds
 C:KerbalsModule.ReadLoadedSaveUT
 A:revertPruneCutoffUTForRoutes
 A:ctx.Phase
@@ -495,6 +556,8 @@ A:ctx.Phase
 S:"load-time-sweep"
 C:LoadTimeSweep.Run
 C:RefreshPendingQuickloadTrimScope
+C:DropStaleLoadedSwitchSegmentSession
+S:"onload:tail-sweep"
 C:LoadTimeSweep.SweepDiscardedAnAttempt
 A:ctx.Phase
 S:"load-time-sweep-recalculate"
@@ -511,6 +574,9 @@ C:RunTestBatchCrashReconcile
 A:ctx.Phase
 S:"rewind-point-reap"
 C:RewindPointReaper.ReapOrphanedRPs
+A:ctx.Phase
+S:"chain-head-duplicate-repair"
+C:RunChainHeadDuplicateRepairOnLoad
 A:earlyLoadKind
 A:ctx.Phase
 S:"file-collection"
@@ -560,6 +626,10 @@ A:ctx.Phase
 S:"recording-trees"
 C:LoadRecordingTrees
 A:ctx.LoadedRecordingCount
+A:ctx.Phase
+S:"vessel-names-load-apply"
+C:VesselNameStore.ApplyNamesForLoad
+S:"onload:committed-trees"
 A:inertTreeNotice
 C:InertRecordingTrees.TakeLoadNotice
 C:ParsekHarmony.QueueNoticeForSettledScene
@@ -577,9 +647,48 @@ C:MissionStore.EnsureDefaultsForTrees
 C:MissionStore.ReconcileSelections
 C:MissionStore.NormalizeOneLoopPerTree
 A:ctx.Phase
+S:"uninstall-gap-detect"
+A:node
+A:freshStart
+C:DecideColdGameStateSource
+A:decision
+C:UninstallGapDetector.Decide
+C:node.GetValue
+C:ReadLoadedFlightStateUTRaw
+A:armed
+C:UninstallGapDetector.Arm
+C:CurrencyScenarioReadiness.CurrentMode
+C:Ledger.AddGapTakeover
+A:ctx.UninstallGapArmed
+A:line
+C:UninstallGapDetector.FormatDecision
+C:ParsekLog.Info
+C:ParsekLog.Verbose
+C:ParsekLog.Info
+S:"Closing the Re-Fly session the gap save carried (session="
+S:"<no-id>"
+S:" rp="
+S:"<no-rp>"
+S:") for takeover "
+S:": the load-time sweep discards its attempt, no pool is written down"
+C:scenario.ClearActiveReFlySessionMarker
+S:"uninstall-gap"
+C:ParsekLog.Info
+S:"The gap save carries a merge journal (phase="
+S:"): its finisher drives it forward; takeover "
+S:" keeps the pools measured"
+A:open
+C:ParsekLog.Info
+S:"Resuming the open takeover the save carries: "
+C:open.FormatSummary
+A:ctx.Phase
 S:"cold-active-tree-restore"
 C:ClearPendingQuickloadResumeContext
+A:coldActiveTreeRestoredForGap
 C:TryRestoreActiveTreeNode
+C:ShouldCommitRestoredActiveTreeForUninstallGap
+A:coldActiveTreeRestoredForGap
+C:HoldRestoredActiveTreeForUninstallGapCommit
 A:ScheduleActiveTreeRestoreOnFlightReady
 C:ConfigurePendingQuickloadResumeContext
 C:ClearPendingQuickloadResumeContext
@@ -599,9 +708,20 @@ S:"restored as finalized pending"
 C:ParsekLog.Info
 S:"Scenario"
 S:$"OnLoad: cold-start pending tree detected (state={PendingTreeSlot.PendingTreeStateValue}) — "
+C:HandFolderMembershipToLoadedRecordings
+A:ctx.Phase
+S:"vessel-names-restored-tree-apply"
+C:VesselNameStore.ApplyNamesForLoad
+S:"onload:restored-trees:cold"
 A:ctx.Phase
 S:"milestones"
 C:MilestoneStore.RestoreMutableState
+A:ctx.Phase
+S:"unrecorded-departures-load"
+C:LoadUnrecordedDepartures
+A:ctx.Phase
+S:"restored-world-carry-load"
+C:LoadRestoredWorldCarry
 A:ctx.Phase
 S:"ledger-load"
 A:validIds
@@ -635,6 +755,10 @@ S:"routes"
 C:RouteStore.LoadRoutesFrom
 C:RouteStore.RevalidateSources
 S:"OnLoad"
+A:ctx.SaveScopedStoresLoaded
+C:ParsekLog.Verbose
+S:"Scenario"
+S:"OnLoad: every save-scoped store loaded (cold)"
 A:ctx.Phase
 S:"route-loop-reconcile"
 A:reconcileUtForLoops
@@ -692,21 +816,37 @@ S:"Scenario"
 S:$"  {kvp.Key} -> replacement: {kvp.Value}"
 A:ctx.Phase
 S:"optimization"
+C:SwitchSegmentBuilder.RelinkOrphanSegments
+S:"cold-load"
 C:CommittedListOptimizer.RunOptimizationPass
 A:ctx.Phase
 S:"crew-auto-unreserve"
 A:currentUT
+A:keptOwed
+A:released
 A:i
 A:i
 A:rec
+C:PlaybackScopeTracker.IsInReplayScope
+A:keptOwed
+C:ParsekLog.Verbose
+S:"Scenario"
+S:$"Crew auto-unreserve skipped for recording #{i} ({rec.VesselName}): "
+S:"in replay scope, its end vessel is still owed"
 C:CrewReservationManager.UnreserveCrewInSnapshot
 A:rec.VesselSnapshot
 A:rec.VesselSpawned
-C:ScenarioLog
-S:$"[Parsek Scenario] Auto-unreserved crew for recording #{i} "
-S:$"({rec.VesselName}) — EndUT passed without spawn"
+A:released
+C:ParsekLog.Verbose
+S:"Scenario"
+S:$"Auto-unreserved crew for recording #{i} "
+S:$"({rec.VesselName}) - EndUT passed without spawn"
+C:ParsekLog.Info
+S:"Scenario"
+C:FormatAutoUnreserveSummary
 A:ctx.Phase
 S:"pending-outside-flight"
+A:commitForUninstallGap
 C:ParsekFlight.IsTreeIdleOnPad
 C:ScenarioLog
 S:"[Parsek Scenario] Idle on pad — auto-discarding pending tree"
@@ -718,6 +858,7 @@ S:$"Idle-on-pad auto-discard skipped: pending tree state is "
 S:$"{PendingTreeSlot.PendingTreeStateValue} (not Finalized), "
 S:"resume/restore flow will run instead"
 C:AutoCommitPendingTreeOutsideFlight
+S:"cold-load uninstall gap"
 S:"cold-load outside-flight"
 A:node
 A:recordings
@@ -736,12 +877,17 @@ A:ctx.Phase
 S:"load-time-sweep"
 C:LoadTimeSweep.Run
 C:RefreshPendingQuickloadTrimScope
+C:DropStaleLoadedSwitchSegmentSession
+S:"onload:tail-sweep"
 A:ctx.Phase
 S:"test-batch-reconcile"
 C:RunTestBatchCrashReconcile
 A:ctx.Phase
 S:"rewind-point-reap"
 C:RewindPointReaper.ReapOrphanedRPs
+A:ctx.Phase
+S:"chain-head-duplicate-repair"
+C:RunChainHeadDuplicateRepairOnLoad
 A:ctx.Phase
 S:"quit-without-saving-reap"
 C:NoSaveSceneExit.ReapDroppedFlightSidecars
@@ -763,6 +909,7 @@ A:ctx.Status
 S:"exception"
 C:LogScenarioLifecycleException
 S:"OnLoad"
+C:HoldSaveAfterColdLoadFault
 A:onLoadInProgress
 C:SidecarVersionResolution.End
 S:"cold-onload"
@@ -772,3 +919,4 @@ C:SafeCommittedRecordingCount
 C:WriteLoadTiming
 C:ParsekLog.Verbose
 C:ctx.FormatPhaseTrace
+C:LogOffTimelineReturnCheckIfPending

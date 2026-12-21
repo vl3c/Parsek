@@ -393,6 +393,12 @@ namespace Parsek.Logistics
             {
                 if (string.Equals(committedRoutes[i].Id, id, System.StringComparison.Ordinal))
                 {
+                    // A route deleted between a window that took cargo and the window that
+                    // delivers it abandons that cycle: nothing returns the taken cargo and
+                    // the undelivered windows never fire. Say so before the route is gone.
+                    string abandoned = DescribeAbandonedCycle(committedRoutes[i], RouteEventLog.Events);
+                    if (abandoned != null)
+                        ParsekLog.Info(Tag, $"RemoveRoute: route {ShortId(id)} removed mid-cycle: {abandoned}");
                     committedRoutes.RemoveAt(i);
                     // M4b Phase B2: a removed / tombstoned route drops its whole
                     // escrow reservation so a competing route's available amount
@@ -430,6 +436,67 @@ namespace Parsek.Logistics
 
             ParsekLog.Warn(Tag, $"RemoveRoute: route {ShortId(id)} not found (full={id})");
             return false;
+        }
+
+        /// <summary>
+        /// True when the route's open cycle (<see cref="DescribeAbandonedCycle"/>'s rule) has
+        /// taken cargo from a source (an origin debit or a pickup row): a removal now loses
+        /// whatever of it is not yet delivered. The Logistics delete confirm reads it to name
+        /// that loss (owner ruling 2026-11-20). Pure over its inputs.
+        /// </summary>
+        internal static bool HasUndeliveredCargoInOpenCycle(Route route, IReadOnlyList<RouteEvent> events)
+        {
+            return TryReadOpenCycle(route, events, out _, out int debits, out int pickups, out _)
+                && debits + pickups > 0;
+        }
+
+        /// <summary>
+        /// The open cycle a route removal abandons, or null when none is open. A cycle is
+        /// open when its id (<c>cycle-{Completed+Skipped}</c>, the id every emitter stamps)
+        /// carries a <see cref="RouteEventType.RouteDispatched"/> row: completion or a skip
+        /// advances the counters, so a finished cycle's id is never the current one. The
+        /// summary counts the cycle's origin debits, pickups and deliveries so the log
+        /// shows how much cargo had left its sources undelivered. Pure over its inputs.
+        /// </summary>
+        internal static string DescribeAbandonedCycle(Route route, IReadOnlyList<RouteEvent> events)
+        {
+            if (!TryReadOpenCycle(route, events, out string cycleId, out int debits, out int pickups, out int deliveries))
+                return null;
+            var ic = CultureInfo.InvariantCulture;
+            return $"cycle={cycleId} originDebits={debits.ToString(ic)} pickups={pickups.ToString(ic)} " +
+                   $"deliveries={deliveries.ToString(ic)}; cargo already taken is not returned and the " +
+                   "undelivered windows never fire";
+        }
+
+        // The route's current cycle and its row counts; false when it has no dispatch row.
+        private static bool TryReadOpenCycle(Route route, IReadOnlyList<RouteEvent> events,
+            out string cycleId, out int debits, out int pickups, out int deliveries)
+        {
+            cycleId = null;
+            debits = 0;
+            pickups = 0;
+            deliveries = 0;
+            if (route == null || string.IsNullOrEmpty(route.Id) || events == null)
+                return false;
+            var ic = CultureInfo.InvariantCulture;
+            cycleId = "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(ic);
+            bool dispatched = false;
+            for (int i = 0; i < events.Count; i++)
+            {
+                RouteEvent e = events[i];
+                if (e == null
+                    || !string.Equals(e.RouteId, route.Id, StringComparison.Ordinal)
+                    || !string.Equals(e.RouteCycleId, cycleId, StringComparison.Ordinal))
+                    continue;
+                switch (e.Type)
+                {
+                    case RouteEventType.RouteDispatched: dispatched = true; break;
+                    case RouteEventType.RouteCargoDebited: debits++; break;
+                    case RouteEventType.RouteCargoPickedUp: pickups++; break;
+                    case RouteEventType.RouteCargoDelivered: deliveries++; break;
+                }
+            }
+            return dispatched;
         }
 
         /// <summary>
@@ -818,6 +885,9 @@ namespace Parsek.Logistics
             int prevPrompted = promptedCandidateTreeIds.Count;
             promptedCandidateTreeIds.Clear();
             StateFloorUT = double.NaN;
+            // The route tick's catch-up session state (backlog, no-unit stretches) belongs
+            // to the routes it ran over.
+            RouteOrchestrator.ResetCatchUpStateForTesting();
             ParsekLog.Verbose(Tag,
                 $"ResetForTesting prevCount={prevCount} prevEscrowRoutes={prevEscrowRoutes} " +
                 $"prevDismissedCandidates={prevDismissed} prevPromptedCandidates={prevPrompted}");
@@ -1267,6 +1337,9 @@ namespace Parsek.Logistics
             dismissedCandidateTreeIds.Clear();
             promptedCandidateTreeIds.Clear();
             StateFloorUT = ReadSavedRouteStateFloorUT(parent);
+            // The catch-up's session state belonged to the routes before the load; a loaded
+            // route's cursors say themselves which runs are owed.
+            RouteOrchestrator.ResetCatchUpSessionState("load");
             // The save's own route event log and retired route cargo replace memory's (none
             // in the node: empty), before any early return below.
             RetiredRouteCargoStore.LoadFrom(parent);
@@ -1474,6 +1547,107 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// True when a committed or dormant route holds a source ref for
+        /// <paramref name="rec"/> that equals, field for field, the ref
+        /// <see cref="RevalidateSources"/> would build from it now (so that route reads no
+        /// drift on it). False for a null recording or one no route names.
+        /// </summary>
+        internal static bool RecordingMatchesCapturedSourceRef(Recording rec)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.RecordingId))
+                return false;
+            RouteSourceRef live = null;
+            return AnySourceRefMatches(committedRoutes, rec, ref live)
+                || AnySourceRefMatches(dormantRoutes, rec, ref live);
+        }
+
+        private static bool AnySourceRefMatches(List<Route> routes, Recording rec, ref RouteSourceRef live)
+        {
+            for (int i = 0; i < routes.Count; i++)
+            {
+                List<RouteSourceRef> refs = routes[i]?.SourceRefs;
+                if (refs == null) continue;
+                for (int s = 0; s < refs.Count; s++)
+                {
+                    RouteSourceRef sref = refs[s];
+                    if (sref == null
+                        || !string.Equals(sref.RecordingId, rec.RecordingId, StringComparison.Ordinal))
+                        continue;
+                    if (live == null)
+                        live = BuildLiveSourceRefForComparison(rec);
+                    if (FirstDifferingField(sref, live, out _))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Drift token for a route whose source refs all match their live recordings.</summary>
+        internal const string SourceStateNone = "none";
+
+        /// <summary>Drift token for a route that carries no source ref.</summary>
+        internal const string SourceStateNoSources = "no-sources";
+
+        /// <summary>Per-source epoch token for a source ref whose recording is not in ERS.</summary>
+        internal const string SourceEpochMissing = "missing";
+
+        /// <summary>
+        /// The read-only half of <see cref="RevalidateSources"/> for one route, for the
+        /// automation route read-back: changes no status and logs nothing per route. Fills
+        /// <paramref name="sourceIds"/> with each source ref's short recording id and
+        /// <paramref name="sourceEpochs"/> with <c>captured/live</c>, the ref's captured
+        /// sidecar epoch beside the live recording's effective epoch (the pending advance
+        /// counted, as the revalidation compares it), or <c>captured/missing</c>, both in ref
+        /// order. Returns the first problem the revalidation would see: <c>none</c>,
+        /// <c>missing:&lt;id&gt;</c>, <c>&lt;field&gt;:&lt;id&gt;</c> (the drift field
+        /// <see cref="RevalidateSources"/> names, e.g. <c>sidecar-epoch</c>), or
+        /// <c>no-sources</c>.
+        /// </summary>
+        internal static string DescribeSourceState(
+            Route route, List<string> sourceIds, List<string> sourceEpochs)
+        {
+            return DescribeSourceState(route, BuildErsIndex(out _, out _), sourceIds, sourceEpochs);
+        }
+
+        /// <summary>
+        /// <see cref="DescribeSourceState(Route, List{string}, List{string})"/> over a given
+        /// RecordingId -&gt; Recording index of the ERS. Pure.
+        /// </summary>
+        internal static string DescribeSourceState(
+            Route route,
+            Dictionary<string, Recording> ersById,
+            List<string> sourceIds,
+            List<string> sourceEpochs)
+        {
+            if (route?.SourceRefs == null || route.SourceRefs.Count == 0)
+                return SourceStateNoSources;
+            if (ersById == null)
+                ersById = new Dictionary<string, Recording>(StringComparer.Ordinal);
+
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            for (int si = 0; si < route.SourceRefs.Count; si++)
+            {
+                RouteSourceRef sref = route.SourceRefs[si];
+                string id = sref?.RecordingId;
+                sourceIds?.Add(RouteIds.Short(id));
+                if (sourceEpochs == null)
+                    continue;
+                string captured = sref != null ? sref.SidecarEpoch.ToString(ic) : SourceEpochMissing;
+                string live = !string.IsNullOrEmpty(id) && ersById.TryGetValue(id, out Recording rec) && rec != null
+                    ? RouteSourceRef.EffectiveSidecarEpoch(rec.SidecarEpoch, rec.SidecarEpochAdvancePending).ToString(ic)
+                    : SourceEpochMissing;
+                sourceEpochs.Add(captured + "/" + live);
+            }
+
+            RouteSourceInspection inspection = InspectRouteSources(route, ersById);
+            if (inspection.AnyMissing)
+                return "missing:" + RouteIds.Short(inspection.FirstMissingId);
+            if (inspection.AnyDrift)
+                return (inspection.FirstDriftField ?? "unknown") + ":" + RouteIds.Short(inspection.FirstDriftId);
+            return SourceStateNone;
+        }
+
+        /// <summary>
         /// For each committed route, validate every <see cref="RouteSourceRef"/>
         /// against the current ERS (Effective Recording Set, computed by
         /// <see cref="EffectiveState.ComputeERS"/>). Transition status to:
@@ -1576,6 +1750,14 @@ namespace Parsek.Logistics
 
                     route.TransitionTo(next, $"{reasonOrNone}/{cause}");
                     transitioned++;
+
+                    // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): a recovery to a
+                    // running status keeps the anchor, and the cursors stood still while the
+                    // source was missing; that time owes nothing, so they ask for a seed.
+                    if (route.IsLoopRoute
+                        && !RouteStatusPolicy.GhostDriving(prev)
+                        && RouteStatusPolicy.GhostDriving(next))
+                        RouteOrchestrator.MarkCursorSeedPending(route, "source-recovered");
 
                     // Route-timeline events: auto-pause / auto-resume route
                     // event markers, caller-gated on liveEmitUT (see the param doc) and

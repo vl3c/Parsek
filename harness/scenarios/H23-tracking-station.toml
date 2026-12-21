@@ -8,7 +8,7 @@ tier = "daily"
 # scenes, so 9 batch-eligible TRACKSTATION tests were STRANDED: reachable only by a
 # human pressing the tracking-station button. This spec boots straight into
 # TRACKSTATION and runs them.
-description = "Boot straight into the tracking station through LoadGame scene=trackstation and run the in-game TrackingStation category unattended: the TS scene host, the span-clock TS seam, the synthetic-ghost ProtoVessel lifecycle, and the map/TS render tracer's live line truth."
+description = "Boot straight into the tracking station through LoadGame scene=trackstation and run the in-game TrackingStation category unattended: the TS scene host, the span-clock TS seam, the synthetic-ghost ProtoVessel lifecycle, the ghost row and icon click popup, and the map/TS render tracer's live line truth."
 instanceProfile = "stock-minimal"
 tags = ["tracking-station", "scene-routing", "map-render", "H23", "R12"]
 
@@ -86,11 +86,40 @@ count = { min = 0, max = 0 }
 # CommittedBatchTallySourceSyncTests cross-checks total= against Source/Parsek on
 # every local suite run; if a test is added to the category, BOTH numbers move here
 # in the same commit.
+#
+# Since 2026-12-05 (map icons step 4): an eleventh cell,
+# TrackingStationGhostRowAndIconClick_OpenPopup (an orbiting synthetic ghost's
+# "Ghost: <name>" list row click, a second click on the same row, and its icon click
+# each open the ghost popup). Its first flight, 2026-12-07 `_1834` (leased copy,
+# PASS), logged
+#   BATCH_COMPLETE v1 total=11 passed=10 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION
+# so the split is pinned whole again (the skip is still the attribute one).
+#
+# Since 2026-12-08 (map icons step 9, todo MAP-ICON-GROUND-ENDINGS): a twelfth cell,
+# TrackingStationLandedGhostRowClick_OpensPopup (a landed synthetic ghost has a Placed
+# "Ghost: <name>" row, never a surface situation, whose click opens the ghost popup).
+# Its first flight, 2026-12-08 `_1053` (leased copy, PASS attempt 1), logged
+#   BATCH_COMPLETE v1 total=12 passed=11 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION
+# so the split is pinned whole again. Its log line
+#   TrackingStationLandedGhostRowClick_OpensPopup: ghostPid=N name='Ghost: ...' situation=... rowFrames=N
+# is required.
+#
+# Since 2026-12-08 (map icons step 10, todo MAP-ICON-LOOP-GROUPS): a thirteenth cell,
+# TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow (a Recordings-tab loop of an
+# 8 s orbit run has its row while it replays, then, on the Tracking Station's own 1x
+# clock, keeps its map vessel but loses its row in the pause between runs). Its first
+# flight, 2026-12-08 `_1453` (leased copy, PASS attempt 1), logged
+#   BATCH_COMPLETE v1 total=13 passed=12 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION
+# so the split is pinned whole again. Its log line
+#   TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow: ghostPid=N rowsInWindow=1 rowsOutside=0 kept=True waitFrames=N
+# is required.
 required  = [
   "loadgame trackstation route: booting to TRACKSTATION save=",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
   "TrackingStationSceneEntry_HostIsActive: vessels=\\d+ ghostPids=\\d+",
-  "BATCH_COMPLETE v1 total=10 passed=9 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION",
+  "BATCH_COMPLETE v1 total=13 passed=12 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION",
+  "TrackingStationLandedGhostRowClick_OpensPopup: ghostPid=[1-9][0-9]* name='Ghost: ",
+  "TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow: ghostPid=[1-9][0-9]* rowsInWindow=1 rowsOutside=0 kept=True ",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 

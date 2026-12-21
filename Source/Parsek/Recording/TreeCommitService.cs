@@ -38,7 +38,15 @@ namespace Parsek
             }
 
             rec.FilesDirty = true;
+            // The split recorder's fallback commit: a new recording judged by the current
+            // split rules, like the tree commit's append (owner ruling Q5).
+            RecordingOptimizer.StampSplitRulesAtCommit(rec, "direct commit");
             RecordingStore.AddCommittedInternal(rec);
+            // Version 4 (design 1.5): the commit's marker, after the stamp, before any pass.
+            RecordingTree directTree = RecordingStore.FindCommittedTreeById(rec.TreeId);
+            LogCommitEnds(directTree != null
+                ? SplitRuleV4.MarkCommitEnds(directTree, ParsekScenario.Instance?.RecordingSupersedes)
+                : SplitRuleV4.MarkCommitEndAlone(rec), rec.TreeId ?? rec.RecordingId, "direct commit");
             RecordingStore.Log($"[Parsek] Committed recording from {rec.VesselName} " +
                 $"({rec.Points.Count} points). Total committed: {RecordingStore.CommittedRecordings.Count}");
             ParsekLog.Verbose("RecordingStore", $"CommitRecordingDirect: {rec.DebugName}");
@@ -49,8 +57,9 @@ namespace Parsek
             // Capture a game state baseline at each commit (single funnel point)
             GameStateStore.CaptureBaselineIfNeeded();
 
-            // Create a milestone bundling game state events since the previous milestone
-            MilestoneStore.CreateMilestone(rec.RecordingId, rec.EndUT);
+            // Create a milestone bundling game state events since the previous milestone,
+            // up to the recording's last recorded instant (never its predicted tail).
+            CreateCommitMilestone(rec.RecordingId, ResolveMilestoneRecordedEndUT(rec), "direct commit");
         }
 
         /// <summary>
@@ -71,17 +80,42 @@ namespace Parsek
         /// skip semantics MUST either (a) clear the live marker first, or
         /// (b) confirm their use case wants the union semantics.</para>
         /// </summary>
-        public static void CommitTree(RecordingTree tree)
+        /// <returns>
+        /// False only when a different tree object with the same id is already committed, the
+        /// incoming tree is not a richer topology to replace it with, and it carries no flight
+        /// the committed tree lacks (the duplicate skip; a copy that does is a committed vessel
+        /// flown again and is unioned in, owner RULE 3, <see cref="IsCommittedTreeFlownAgain"/>):
+        /// nothing of <paramref name="tree"/> reached the timeline. True when the tree is on
+        /// the timeline after the call, an already-committed reference-equal tree included.
+        /// </returns>
+        public static bool CommitTree(RecordingTree tree, TreeCommitKind kind = TreeCommitKind.Flight)
         {
-            if (tree == null) return;
-            CommitTreeCore(tree);
+            if (tree == null) return false;
+            // A predicted chute touchdown committed while stock still holds its craft records
+            // that fact, so a later disappearance reads as stock's deletion, not as a timeline
+            // that has not reached the craft yet (PredictedTouchdownStockFate).
+            // A ground-science controller's recording keeps a copy of stock's cluster, so a later
+            // end spawn can register it again with its progress (GroundScienceClusterCopy).
+            if (tree.Recordings != null)
+                foreach (Recording rec in tree.Recordings.Values)
+                {
+                    PredictedTouchdownStockFate.StampIfStockHoldsVesselNow(rec, "CommitTree");
+                    GroundScienceClusterCopy.StampAtCommit(rec, "CommitTree");
+                }
+            bool committed = CommitTreeCore(tree, kind);
+            // Rewind design section 1.8 rule 3: a tree that uses the vessel of another flight's
+            // Re-Fly slot seals that slot for good; write it into the slot tip's MergeState.
+            // Skipped while a Re-Fly marker is live (the merge's marker clear writes it).
+            if (committed)
+                SupersedeCommit.PersistInteractionSeals(ParsekScenario.Instance, "commit-tree");
             // A commit (a merge, a Re-Fly union swapping older recordings in by reference, a
             // replace commit of a copy-on-write clone) can put back older names on legs a
             // vessel name decision covers; re-apply them (design-vessel-and-mission-names.md 7.4).
             VesselNameStore.ApplyAll("commit-tree");
+            return committed;
         }
 
-        private static void CommitTreeCore(RecordingTree tree)
+        private static bool CommitTreeCore(RecordingTree tree, TreeCommitKind kind)
         {
 
             // First-commit guard data (collapse-seal-into-mergestate plan §4.1):
@@ -96,10 +130,39 @@ namespace Parsek
             var alreadyCommittedRecordingIds = CollectCommittedTreeRecordingIds(RecordingStore.CommittedTrees);
 
             int replaceCommittedTreeIndex = -1;
+            // Version 4 (design 5.4): the committed version-4 rows a live copy holds, kept as they
+            // are (no session re-merge, no forced rewrite); a later flight is appended after them.
+            HashSet<string> keptVersion4Ids = null;
+            Dictionary<string, string> keptLiveLinks = null;
             for (int i = 0; i < RecordingStore.CommittedTrees.Count; i++)
             {
                 if (RecordingStore.CommittedTrees[i].Id == tree.Id)
                 {
+                    if (ShouldRunLaterFlightAppend(RecordingStore.CommittedTrees[i], tree, kind,
+                            ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId, out string appendSkip))
+                    {
+                        keptVersion4Ids = AppendLaterFlightsOfVersion4Rows(
+                            RecordingStore.CommittedTrees[i], tree, out List<LaterFlightLink> version4Links,
+                            out keptLiveLinks);
+                        // The link writes the committed old tips: only once the commit is certain
+                        // to go through (the replace gate or the flown-again union below; both
+                        // read the same pure predicates, which the link's writes do not move).
+                        if (version4Links.Count > 0)
+                        {
+                            if (ShouldReplaceCommittedTree(RecordingStore.CommittedTrees[i], tree, out _)
+                                || IsCommittedTreeFlownAgain(RecordingStore.CommittedTrees[i], tree, out _))
+                                ApplyLaterFlightLinks(version4Links, tree.Id);
+                            else
+                                ParsekLog.Warn("RecordingStore",
+                                    $"CommitTree: split rules v4 links not written for tree={tree.Id}: the commit will " +
+                                    $"be refused, so the committed old tips stay as they are " +
+                                    $"(links={version4Links.Count.ToString(CultureInfo.InvariantCulture)})");
+                        }
+                    }
+                    else if (appendSkip == "ending-rewrite")
+                        ParsekLog.Verbose("RecordingStore",
+                            $"CommitTree: split rules v4 append skipped for tree={tree.Id}: an ending rewrite of the " +
+                            "committed tree, not a later flight - the clone replaces the committed rows");
                     if (ReferenceEquals(RecordingStore.CommittedTrees[i], tree))
                     {
                         RecordingStore.Log($"[Parsek] WARNING: Tree '{tree.Id}' already committed — skipping duplicate");
@@ -115,7 +178,7 @@ namespace Parsek
                             tree.Recordings?.Keys,
                             $"CommitTree duplicate-skip (reference-equal) tree '{tree.Id}'");
                         SceneEntryVesselScope.ClearRewindReplayTargetScope();
-                        return;
+                        return true;
                     }
 
                     if (!ShouldReplaceCommittedTree(RecordingStore.CommittedTrees[i], tree, out var replaceReason))
@@ -165,9 +228,23 @@ namespace Parsek
                             break;
                         }
 
+                        // Owner RULE 3 ("my live flight wins"): a copy of this committed tree
+                        // that carries flight the committed tree does not have is a committed
+                        // vessel flown again, not a duplicate. The committed side may hold ids
+                        // the copy lacks (an optimizer pass re-cut it while the copy lived), so
+                        // the strict gate refuses; union instead (TryUnionFlownAgainCopy).
+                        if (TryUnionFlownAgainCopy(
+                                RecordingStore.CommittedTrees[i], tree, replaceReason, out string flownEvidence))
+                        {
+                            tree = RecordingStore.CommittedTrees[i];
+                            replaceCommittedTreeIndex = i;
+                            break;
+                        }
+
                         RecordingStore.Log($"[Parsek] WARNING: Tree '{tree.Id}' already committed — skipping duplicate");
                         ParsekLog.Verbose("RecordingStore",
-                            $"CommitTree: duplicate tree id='{tree.Id}' skipped reason={replaceReason}");
+                            $"CommitTree: duplicate tree id='{tree.Id}' skipped reason={replaceReason} " +
+                            $"flownAgain=false evidence={flownEvidence}");
                         // Scoped-drop only the incoming duplicate tree's own pending science
                         // subjects (the helper skips committed ids), PRESERVING a DIFFERENT
                         // live recording's still-uncommitted tagged science. See the
@@ -178,7 +255,7 @@ namespace Parsek
                             tree.Recordings?.Keys,
                             $"CommitTree duplicate-skip (reason={replaceReason}) tree '{tree.Id}'");
                         SceneEntryVesselScope.ClearRewindReplayTargetScope();
-                        return;
+                        return false;
                     }
 
                     replaceCommittedTreeIndex = i;
@@ -192,7 +269,10 @@ namespace Parsek
                     // create a fresh "Kerbal X #N" tree-row group instead of
                     // staying in the original mission's group.
                     CopyAutoGeneratedGroupNames(RecordingStore.CommittedTrees[i], tree);
-                    ParsekLog.Warn("RecordingStore",
+                    // Info, not Warn: ShouldReplaceCommittedTree only accepts an incoming tree
+                    // that keeps every committed recording and branch point id (a committed
+                    // vessel flown again, a Re-Fly merge), so this is a designed update.
+                    ParsekLog.Info("RecordingStore",
                         $"Tree '{tree.Id}' already committed with a different topology; " +
                         $"updating committed tree (oldRecordings={RecordingStore.CommittedTrees[i].Recordings.Count}, " +
                         $"newRecordings={tree.Recordings.Count}, reason={replaceReason}) " +
@@ -201,15 +281,32 @@ namespace Parsek
                 }
             }
 
-            ApplySessionMergeToRecordings(tree);
+            // Here the commit is certain and `tree` is the object that stays committed: a row kept
+            // whole takes the link its live copy got when the vessel was flown on from it.
+            KeepLiveChildLinks(tree, keptLiveLinks, ParsekScenario.Instance?.RecordingSupersedes);
+
+            // Read before the session merge touches the tree: a route source this commit
+            // carries unchanged keeps its sidecars and epoch (design 4.7 / 10.16).
+            HashSet<string> unchangedRouteSourceIds =
+                CommittedListOptimizer.CollectUnchangedRouteSourceIds(tree);
+            if (keptVersion4Ids != null && keptVersion4Ids.Count > 0)
+            {
+                unchangedRouteSourceIds = unchangedRouteSourceIds != null
+                    ? new HashSet<string>(unchangedRouteSourceIds, StringComparer.Ordinal)
+                    : new HashSet<string>(StringComparer.Ordinal);
+                unchangedRouteSourceIds.UnionWith(keptVersion4Ids);
+            }
+            ApplySessionMergeToRecordings(tree, unchangedRouteSourceIds);
             ApplyRewindProvisionalMergeStates(tree, alreadyCommittedRecordingIds);
             PromoteNormalStagingRewindPoints(tree);
             RecordingStore.AutoGroupTreeRecordings(tree);
             RecordingStore.AdoptOrphanedRecordingsIntoTreeGroup(tree);
             MarkSupersededTerminalSpawnsForContinuedSources(tree);
-            FinalizeTreeCommit(tree, replaceCommittedTreeIndex);
+            TakeOverPredictedEndingsOfMergePartners(tree);
+            FinalizeTreeCommit(tree, replaceCommittedTreeIndex, unchangedRouteSourceIds);
             CommittedTreeRestoreAttempt.ClearCommittedTreeRestoreAttemptForTree(tree.Id, "CommitTree accepted restored active tree");
             SceneEntryVesselScope.ClearRewindReplayTargetScope();
+            return true;
         }
 
         /// <summary>
@@ -245,15 +342,119 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The ids of the recordings of <paramref name="tree"/> that a route names
+        /// (<paramref name="routeSourceIds"/>) and that this commit carries unchanged from the
+        /// committed timeline (<see cref="IsUnchangedCommittedRecording"/>). A re-commit of a
+        /// route's tree (a resumed committed vessel merged back, a Re-Fly union) re-merges and
+        /// marks dirty every member it holds; for these the rewrite changes no byte the route
+        /// read, yet it would advance their sidecar epoch and pause the route as
+        /// SourceChanged for good. A source with no committed copy (the tree came back from a
+        /// save that held it only as the active tree) is kept when it is clean and
+        /// <paramref name="matchesCapturedRouteSource"/> says it still equals a route's captured
+        /// ref: its sidecars are the ones the route read, and only the rewrite would move them.
+        /// Never null. One Verbose summary when a source is examined.
+        /// </summary>
+        internal static HashSet<string> CollectUnchangedRouteSourceIds(
+            RecordingTree tree, ICollection<string> routeSourceIds,
+            Func<Recording, bool> matchesCapturedRouteSource = null)
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            if (tree?.Recordings == null || routeSourceIds == null || routeSourceIds.Count == 0)
+                return ids;
+
+            int examined = 0, changed = 0, notCommitted = 0, keptAtRouteCapture = 0;
+            foreach (var rec in tree.Recordings.Values)
+            {
+                if (rec == null || string.IsNullOrEmpty(rec.RecordingId)
+                    || !routeSourceIds.Contains(rec.RecordingId))
+                    continue;
+                examined++;
+                int existingIndex = FindCommittedRecordingIndex(rec);
+                if (existingIndex < 0)
+                {
+                    if (IsUncommittedSourceAtRouteCapture(rec, matchesCapturedRouteSource))
+                    {
+                        ids.Add(rec.RecordingId);
+                        keptAtRouteCapture++;
+                    }
+                    else
+                    {
+                        notCommitted++;
+                    }
+                    continue;
+                }
+                if (IsUnchangedCommittedRecording(rec, RecordingStore.CommittedRecordings[existingIndex]))
+                    ids.Add(rec.RecordingId);
+                else
+                    changed++;
+            }
+
+            if (examined > 0)
+                ParsekLog.Verbose("RecordingStore",
+                    $"CommitTree: route sources in tree '{tree.Id ?? "<none>"}' examined={examined} " +
+                    $"keptUnchanged={ids.Count} changed={changed} notCommitted={notCommitted} " +
+                    $"keptAtRouteCapture={keptAtRouteCapture} " +
+                    "(an unchanged source is not re-merged or rewritten, so its sidecar epoch holds)");
+            return ids;
+        }
+
+        /// <summary>
+        /// True when <paramref name="rec"/>, a route source with no committed copy, is clean
+        /// (not dirty, no deferred epoch advance) and
+        /// <paramref name="matchesCapturedRouteSource"/> reports it equal to a route's captured
+        /// source ref (epoch, span, tree slot and proof hash). False with no predicate. Pure
+        /// apart from the predicate.
+        /// </summary>
+        internal static bool IsUncommittedSourceAtRouteCapture(
+            Recording rec, Func<Recording, bool> matchesCapturedRouteSource)
+        {
+            if (rec == null || matchesCapturedRouteSource == null)
+                return false;
+            if (rec.FilesDirty || rec.SidecarEpochAdvancePending)
+                return false;
+            return matchesCapturedRouteSource(rec);
+        }
+
+        /// <summary>
+        /// True when <paramref name="incoming"/> holds exactly the content
+        /// <paramref name="existing"/>, its committed copy, already has on disk: neither is
+        /// dirty or owes a deferred epoch advance, and either they are the same instance or
+        /// they name the same sidecar bytes (epoch and the three content hashes) over the same
+        /// time span. A clone that was extended, trimmed or re-saved since it was taken fails
+        /// one of those. Pure.
+        /// </summary>
+        internal static bool IsUnchangedCommittedRecording(Recording incoming, Recording existing)
+        {
+            if (incoming == null || existing == null)
+                return false;
+            if (incoming.FilesDirty || incoming.SidecarEpochAdvancePending)
+                return false;
+            if (ReferenceEquals(incoming, existing))
+                return true;
+            if (existing.FilesDirty || existing.SidecarEpochAdvancePending)
+                return false;
+            return incoming.SidecarEpoch == existing.SidecarEpoch
+                && string.Equals(incoming.PrecHash, existing.PrecHash, StringComparison.Ordinal)
+                && string.Equals(incoming.VesselSnapshotHash, existing.VesselSnapshotHash, StringComparison.Ordinal)
+                && string.Equals(incoming.GhostSnapshotHash, existing.GhostSnapshotHash, StringComparison.Ordinal)
+                && incoming.StartUT.Equals(existing.StartUT)
+                && incoming.EndUT.Equals(existing.EndUT);
+        }
+
+        /// <summary>
         /// Merges overlapping data sources into the tree's recordings in-place.
         /// Strategy: start from the original recording (preserves ALL fields by default),
-        /// then overwrite only the merge-produced fields.
+        /// then overwrite only the merge-produced fields. A recording in
+        /// <paramref name="keepUnchangedIds"/> keeps its committed content as it is.
         /// </summary>
-        private static void ApplySessionMergeToRecordings(RecordingTree tree)
+        private static void ApplySessionMergeToRecordings(
+            RecordingTree tree, ICollection<string> keepUnchangedIds = null)
         {
             var mergedRecordings = SessionMerger.MergeTree(tree);
             foreach (var kvp in mergedRecordings)
             {
+                if (keepUnchangedIds != null && keepUnchangedIds.Contains(kvp.Key))
+                    continue;
                 Recording original;
                 if (tree.Recordings.TryGetValue(kvp.Key, out original))
                 {
@@ -330,6 +531,7 @@ namespace Parsek
 
             int promoted = 0;
             int tipsPromoted = 0;
+            int deferredToCarry = 0;
             List<GameAction> pendingRows = null;
             bool pendingRowsBuilt = false;
             foreach (var rec in tree.Recordings.Values)
@@ -355,6 +557,14 @@ namespace Parsek
                     continue;
 
                 var slot = rp.ChildSlots[slotListIndex];
+                // A slot committed before this commit keeps the open / closed state that
+                // commit gave it; only a new continuation tip is at stake now, and the
+                // carry pass below decides it from the slot's previous tip.
+                if (!IsFirstCommitForPromotion(slot.OriginChildRecordingId, committedSnapshot, supersedeForkIds))
+                {
+                    deferredToCarry++;
+                    continue;
+                }
                 if (!pendingRowsBuilt)
                 {
                     pendingRows = BuildPendingCommitRowsForPromotion(tree);
@@ -426,7 +636,16 @@ namespace Parsek
                 }
             }
 
-            if (promoted > 0 || tipsPromoted > 0)
+            if (deferredToCarry > 0)
+                ParsekLog.Verbose("UnfinishedFlights",
+                    $"CommitTree: {deferredToCarry.ToString(CultureInfo.InvariantCulture)} recording(s) " +
+                    $"of slots committed before left to the continuation-tip carry tree={tree.Id ?? "<no-id>"}");
+
+            int carried = CarryCommittedSlotsToNewContinuationTips(
+                tree, committedSnapshot, supersedeForkIds, supersedes,
+                ref pendingRows, ref pendingRowsBuilt);
+
+            if (promoted > 0 || tipsPromoted > 0 || carried > 0)
                 RecordingStore.BumpStateVersion();
         }
 
@@ -558,11 +777,22 @@ namespace Parsek
             return true;
         }
 
+        private static void LogCommitEnds(int marked, string id, string path)
+        {
+            if (marked > 0)
+                ParsekLog.Verbose("Optimizer",
+                    $"Split rules v4: commit ends marked={marked.ToString(CultureInfo.InvariantCulture)} " +
+                    $"at {path} id={id ?? "<none>"}");
+        }
+
         /// <summary>
         /// Adds tree recordings to committed list, flushes to disk, rebuilds background map,
         /// captures baseline, and creates a milestone.
         /// </summary>
-        internal static void FinalizeTreeCommit(RecordingTree tree, int replaceCommittedTreeIndex = -1)
+        internal static void FinalizeTreeCommit(
+            RecordingTree tree,
+            int replaceCommittedTreeIndex = -1,
+            ICollection<string> unchangedRouteSourceIds = null)
         {
             // Add all tree recordings to committedRecordings (enables ghost playback).
             // Skip recordings already present (chain segments committed mid-flight
@@ -580,9 +810,15 @@ namespace Parsek
             ICollection<uint> liveVesselPids = CollectLiveVesselPidsForReplaceGate(out liveVesselGuidsByPid);
             MergeTreeRecordingsIntoCommitted(
                 tree, liveVesselPids, liveVesselGuidsByPid,
-                out addedFromTree, out replacedFromTree, out preservedRewindSaves, out preservedRuntimeFields);
+                out addedFromTree, out replacedFromTree, out preservedRewindSaves, out preservedRuntimeFields,
+                unchangedRouteSourceIds,
+                ReFlownSlotRecordingIds(ParsekScenario.Instance?.ActiveReFlySessionMarker, tree.Id));
             if (addedFromTree > 0 || replacedFromTree > 0)
                 RecordingStore.BumpStateVersion();
+            // Version 4 (design 1.5): the commit's marker on the committed tree (a tree commit
+            // and a Re-Fly merge alike), after the stamps of the append and before the pass.
+            LogCommitEnds(SplitRuleV4.MarkCommitEnds(tree, ParsekScenario.Instance?.RecordingSupersedes),
+                tree.Id, "tree commit");
 
             // Flush to disk immediately to close the crash window.
             // If RunOptimizationPass runs after this, it will re-dirty modified
@@ -605,6 +841,12 @@ namespace Parsek
                 RecordingStore.AppendCommittedTreeUnbumped(tree);
             }
 
+            // Every committed tree has its default mission from the commit on, so the first save
+            // after it writes the MISSION node with one stable id; the cold-load reconcile stays
+            // the backstop. Seeded after AutoGroupTreeRecordings named the root group, through
+            // the same seeder that load uses, so the name matches the folder.
+            MissionStore.EnsureDefaultForCommittedTree(tree, updatedCommittedTree ? "update" : "commit");
+
             string commitVerb = updatedCommittedTree ? "Updated committed tree" : "Committed tree";
             RecordingStore.Log($"[Parsek] {commitVerb} '{tree.TreeName}' ({tree.Recordings.Count} recordings). " +
                 $"Total committed: {RecordingStore.CommittedRecordings.Count} recordings, {RecordingStore.CommittedTrees.Count} trees");
@@ -620,9 +862,9 @@ namespace Parsek
             // Capture a game state baseline at each commit
             GameStateStore.CaptureBaselineIfNeeded();
 
-            // Create a milestone bundling game state events since the previous milestone
-            double endUT = ComputeTreeEndUT(tree);
-            MilestoneStore.CreateMilestone(tree.Id, endUT);
+            // Create a milestone bundling game state events since the previous milestone,
+            // up to the tree's last recorded instant (never a predicted tail).
+            CreateCommitMilestone(tree.Id, ComputeTreeRecordedEndUT(tree), "tree commit");
         }
 
         /// <summary>
@@ -630,7 +872,13 @@ namespace Parsek
         /// dirty: one already committed under its id (or as the same instance) is replaced in
         /// place when it is another instance, carrying the live runtime fields over from the
         /// committed copy; any other is appended unbumped. Counts what it added, replaced and
-        /// carried.
+        /// carried. A recording in <paramref name="unchangedRouteSourceIds"/> (an unchanged
+        /// route source, <see cref="CollectUnchangedRouteSourceIds"/>) is not forced dirty: its
+        /// sidecars already hold its content, and a rewrite would advance the epoch its route
+        /// compares. A replaced recording keeps the player's settings of the committed copy
+        /// (owner RULE 1, <see cref="PreservePlayerOwnedFieldsOnReplace"/>); ids in
+        /// <paramref name="mergeStateFromIncomingIds"/> (the re-flown slot) keep the incoming
+        /// merge state.
         /// </summary>
         internal static void MergeTreeRecordingsIntoCommitted(
             RecordingTree tree,
@@ -639,15 +887,21 @@ namespace Parsek
             out int addedFromTree,
             out int replacedFromTree,
             out int preservedRewindSaves,
-            out int preservedRuntimeFields)
+            out int preservedRuntimeFields,
+            ICollection<string> unchangedRouteSourceIds = null,
+            ICollection<string> mergeStateFromIncomingIds = null)
         {
             addedFromTree = 0;
             replacedFromTree = 0;
             preservedRewindSaves = 0;
             preservedRuntimeFields = 0;
+            int keptPlayerSettings = 0;
             foreach (var rec in tree.Recordings.Values)
             {
-                rec.FilesDirty = true;
+                if (unchangedRouteSourceIds == null
+                    || rec.RecordingId == null
+                    || !unchangedRouteSourceIds.Contains(rec.RecordingId))
+                    rec.FilesDirty = true;
                 int existingIndex = FindCommittedRecordingIndex(rec);
                 if (existingIndex >= 0)
                 {
@@ -661,6 +915,13 @@ namespace Parsek
                             liveVesselPids, liveVesselGuidsByPid);
                         if (savePreserved) preservedRewindSaves++;
                         preservedRuntimeFields += otherPreserved;
+                        if (KeepPlayerOwnedFieldsOnReplace(
+                                existing, rec, mergeStateFromIncomingIds, "CommitTree replace") > 0)
+                            keptPlayerSettings++;
+                        // A predicted crash the player flew again (owner ruling Q1b): its crew
+                        // rows go, so the ledger commit after this files the real flight's.
+                        LedgerOrchestrator.RetireTakenOverPredictedCrashCrewRows(
+                            existing, rec, "CommitTree replace");
                         RecordingStore.ReplaceCommittedAt(existingIndex, rec);
                         replacedFromTree++;
                     }
@@ -670,24 +931,16 @@ namespace Parsek
                 RecordingStore.AppendCommittedUnbumped(rec);
                 addedFromTree++;
             }
+            if (keptPlayerSettings > 0)
+                ParsekLog.Info("RecordingStore",
+                    $"CommitTree: tree '{tree.Id ?? "<no-id>"}' kept the player's settings " +
+                    $"(seal, hide, ghost, loop, groups) on {keptPlayerSettings} replaced committed recording(s)");
         }
 
         /// <summary>True when <paramref name="index"/> names an existing committed tree slot.</summary>
         internal static bool IsCommittedTreeIndex(int index, int count)
         {
             return index >= 0 && index < count;
-        }
-
-        /// <summary>The latest recording end UT of the tree; 0 when none ends after 0.</summary>
-        internal static double ComputeTreeEndUT(RecordingTree tree)
-        {
-            double endUT = 0;
-            foreach (var rec in tree.Recordings.Values)
-            {
-                double recEnd = rec.EndUT;
-                if (recEnd > endUT) endUT = recEnd;
-            }
-            return endUT;
         }
 
         internal static int FindCommittedRecordingIndex(Recording rec)
@@ -1168,11 +1421,23 @@ namespace Parsek
         /// <summary>
         /// The diagnostic peaks and final-state metadata (situation, distances, destroyed flag)
         /// of <see cref="PreserveLiveRuntimeFieldsOnReplace"/>. A Destroyed replacement never
-        /// takes back a cleared situation.
+        /// takes back a cleared situation. The destroyed flag copies only onto a replacement
+        /// that has no terminal yet or ends Destroyed itself: a replacement whose own terminal
+        /// says the vessel survived (or was recovered, docked, ...) keeps its own verdict. The
+        /// destroyed state the replacement ends with is decided once, before any copy, so both
+        /// situation guards read the same answer.
         /// </summary>
         internal static void PreserveFinalStateDiagnosticsOnReplace(
             Recording existing, Recording incoming, ref int otherPreserved)
         {
+            bool copyDestroyed = ShouldCopyDestroyedFlagOnReplace(existing, incoming);
+            if (!incoming.VesselDestroyed && existing.VesselDestroyed && !copyDestroyed)
+                ParsekLog.Info("RecordingStore",
+                    $"PreserveLiveRuntimeFieldsOnReplace: destroyed flag not copied onto recording " +
+                    $"\"{incoming.VesselName}\" id={incoming.RecordingId ?? "<none>"}: its own terminal " +
+                    $"{incoming.TerminalStateValue} is not Destroyed");
+            bool endsDestroyed = incoming.VesselDestroyed || copyDestroyed;
+
             // Diagnostic peaks / final-state metadata.
             // SceneExitSituation: do not resurrect a stale pre-destruction value when
             // the incoming recording carries a Destroyed terminal. MarkDestroyedAtTerminal
@@ -1181,7 +1446,7 @@ namespace Parsek
             // sealed Destroyed verdict on every commit/replace cycle.
             if (incoming.SceneExitSituation == -1
                 && existing.SceneExitSituation != -1
-                && !incoming.VesselDestroyed)
+                && !endsDestroyed)
             {
                 incoming.SceneExitSituation = existing.SceneExitSituation;
                 otherPreserved++;
@@ -1197,7 +1462,7 @@ namespace Parsek
                 incoming.DistanceFromLaunch = existing.DistanceFromLaunch;
                 otherPreserved++;
             }
-            if (!incoming.VesselDestroyed && existing.VesselDestroyed)
+            if (copyDestroyed)
             {
                 incoming.VesselDestroyed = true;
                 otherPreserved++;
@@ -1208,11 +1473,25 @@ namespace Parsek
             // pre-destruction recording.
             if (string.IsNullOrEmpty(incoming.VesselSituation)
                 && !string.IsNullOrEmpty(existing.VesselSituation)
-                && !incoming.VesselDestroyed)
+                && !endsDestroyed)
             {
                 incoming.VesselSituation = existing.VesselSituation;
                 otherPreserved++;
             }
+        }
+
+        /// <summary>
+        /// Whether a replace commit copies <c>VesselDestroyed</c> from the committed recording
+        /// onto its replacement: only when the replacement does not carry it, the committed
+        /// copy does, and the replacement's own terminal is unset or Destroyed. A set terminal
+        /// that is not Destroyed is the replacement's own verdict that the vessel did not die.
+        /// </summary>
+        internal static bool ShouldCopyDestroyedFlagOnReplace(Recording existing, Recording incoming)
+        {
+            if (existing == null || incoming == null) return false;
+            if (incoming.VesselDestroyed || !existing.VesselDestroyed) return false;
+            return !incoming.TerminalStateValue.HasValue
+                || incoming.TerminalStateValue.Value == TerminalState.Destroyed;
         }
 
         /// <summary>
@@ -1236,16 +1515,16 @@ namespace Parsek
         ///     authored the more recent state); existing-only ids are
         ///     kept untouched (the pre-Re-Fly debris / pre-rewind chain
         ///     content that the session never touched).
-        ///     <para><b>Overwrite-loss caveat</b>: the shared-id swap is
-        ///     by-reference. Any mutations the existing committed
-        ///     Recording received between the active session's fork
-        ///     (snapshot capture) and this commit — e.g. rename, group
-        ///     reassignment, ledger-driven field updates — are silently
-        ///     replaced with the active session's older view. For the
-        ///     Re-Fly contract this is fine (the active session is the
-        ///     authority on its own recordings), but DO NOT add fields
-        ///     to <c>Recording</c> that are user-mutable outside the
-        ///     active session without revisiting this overwrite policy.</para>
+        ///     <para><b>Player-owned fields</b>: the shared-id swap is
+        ///     by-reference, so every field the existing committed copy
+        ///     gained after the live copy was taken would be replaced with
+        ///     the live copy's older value. The settings the player owns
+        ///     (seal / stash, hide, ghost on / off, loop, groups) are copied
+        ///     back from the existing copy first (owner RULE 1,
+        ///     <see cref="PreservePlayerOwnedFieldsOnReplace"/>); the
+        ///     re-flown slot's own recordings keep the incoming merge state.
+        ///     A new field the player can change on a committed recording
+        ///     belongs in that list.</para>
         ///   </description></item>
         ///   <item><description>
         ///     <c>BranchPoints</c> keyed by <c>Id</c>: same union shape.
@@ -1279,10 +1558,35 @@ namespace Parsek
             addedRecs = 0;
             addedBps = 0;
             activeIdSwapped = false;
-            if (existing == null || incoming == null || marker == null) return false;
+            if (marker == null) return false;
+            return TryUnionLiveCopyIntoCommitted(
+                existing, incoming, ReFlownSlotRecordingIds(marker, existing?.Id ?? incoming?.Id),
+                out addedRecs, out addedBps, out activeIdSwapped);
+        }
+
+        /// <summary>
+        /// The union both live-copy commits share (an active Re-Fly tree,
+        /// <see cref="TryUnionActiveReFlyTreeIntoCommitted"/>, and a committed vessel flown
+        /// again, owner RULE 3): incoming-only recordings and branch points are added, shared
+        /// recordings take the incoming instance with the player's settings kept
+        /// (<see cref="UnionRecordingsInto"/>), existing-only ids stay, the root id is adopted
+        /// only when missing and the incoming active id wins. False (outs zeroed) on null input.
+        /// </summary>
+        internal static bool TryUnionLiveCopyIntoCommitted(
+            RecordingTree existing,
+            RecordingTree incoming,
+            ICollection<string> mergeStateFromIncomingIds,
+            out int addedRecs,
+            out int addedBps,
+            out bool activeIdSwapped)
+        {
+            addedRecs = 0;
+            addedBps = 0;
+            activeIdSwapped = false;
+            if (existing == null || incoming == null) return false;
             if (existing.Recordings == null || incoming.Recordings == null) return false;
 
-            addedRecs = UnionRecordingsInto(existing, incoming);
+            addedRecs = UnionRecordingsInto(existing, incoming, mergeStateFromIncomingIds);
             addedBps = UnionBranchPointsInto(existing, incoming);
             AdoptMissingRootRecordingId(existing, incoming);
             activeIdSwapped = AdoptIncomingActiveRecordingId(existing, incoming);
@@ -1295,9 +1599,13 @@ namespace Parsek
         /// <summary>
         /// Union of the recordings: adds incoming-only ids, overwrites a shared id with the
         /// incoming instance, keeps existing-only ids. Skips empty keys and null values.
+        /// A shared id keeps the player's settings of the replaced instance (owner RULE 1,
+        /// <see cref="PreservePlayerOwnedFieldsOnReplace"/>); ids in
+        /// <paramref name="mergeStateFromIncomingIds"/> keep the incoming merge state.
         /// Returns how many ids were added.
         /// </summary>
-        internal static int UnionRecordingsInto(RecordingTree existing, RecordingTree incoming)
+        internal static int UnionRecordingsInto(RecordingTree existing, RecordingTree incoming,
+            ICollection<string> mergeStateFromIncomingIds = null)
         {
             int addedRecs = 0;
             // Union recordings: add incoming-only, overwrite shared, keep
@@ -1308,7 +1616,12 @@ namespace Parsek
                 if (existing.Recordings.ContainsKey(kvp.Key))
                 {
                     if (!ReferenceEquals(existing.Recordings[kvp.Key], kvp.Value))
+                    {
+                        KeepPlayerOwnedFieldsOnReplace(
+                            existing.Recordings[kvp.Key], kvp.Value, mergeStateFromIncomingIds,
+                            "UnionRecordingsInto");
                         existing.Recordings[kvp.Key] = kvp.Value;
+                    }
                 }
                 else
                 {
@@ -1317,6 +1630,156 @@ namespace Parsek
                 }
             }
             return addedRecs;
+        }
+
+        /// <summary>
+        /// Owner RULE 1 ("Always keep them"): the settings the player owns on a committed
+        /// recording win over the copy that replaces it. A live copy of a committed tree (a
+        /// Re-Fly tree, a resumed committed vessel, a quicksave of either) holds the values
+        /// from before the player changed them, so without this a union or replace commit
+        /// reverts a Seal or Stash (<see cref="Recording.MergeState"/>), hide, ghost on / off,
+        /// loop and group changes made meanwhile. The fields, copied from
+        /// <paramref name="existing"/> onto <paramref name="incoming"/>:
+        /// <see cref="Recording.MergeState"/> (unless <paramref name="keepIncomingMergeState"/>,
+        /// set for the re-flown slot's own recordings, whose merge state the Re-Fly commit
+        /// owns), <see cref="Recording.Hidden"/>, <see cref="Recording.PlaybackEnabled"/>,
+        /// <see cref="Recording.LoopPlayback"/>, <see cref="Recording.LoopIntervalSeconds"/>,
+        /// <see cref="Recording.LoopTimeUnit"/>, <see cref="Recording.LoopStartUT"/>,
+        /// <see cref="Recording.LoopEndUT"/>, <see cref="Recording.LoopAnchorVesselId"/>,
+        /// <see cref="Recording.LoopAnchorBodyName"/> and <see cref="Recording.RecordingGroups"/>
+        /// (a copy of the list); the folder and settings holds are kept (a bit set on either side
+        /// stays set). Returns how many fields differed and were restored, and names
+        /// them in <paramref name="fields"/> (comma-separated, empty when none). Pure.
+        /// </summary>
+        internal static int PreservePlayerOwnedFieldsOnReplace(
+            Recording existing, Recording incoming, bool keepIncomingMergeState, out string fields)
+        {
+            fields = "";
+            if (existing == null || incoming == null || ReferenceEquals(existing, incoming))
+                return 0;
+
+            var restored = new List<string>();
+            if (!keepIncomingMergeState && incoming.MergeState != existing.MergeState)
+            {
+                incoming.MergeState = existing.MergeState;
+                restored.Add("MergeState");
+            }
+            if (incoming.Hidden != existing.Hidden)
+            {
+                incoming.Hidden = existing.Hidden;
+                restored.Add("Hidden");
+            }
+            if (incoming.PlaybackEnabled != existing.PlaybackEnabled)
+            {
+                incoming.PlaybackEnabled = existing.PlaybackEnabled;
+                restored.Add("PlaybackEnabled");
+            }
+            if (incoming.LoopPlayback != existing.LoopPlayback)
+            {
+                incoming.LoopPlayback = existing.LoopPlayback;
+                restored.Add("LoopPlayback");
+            }
+            if (!SameDouble(incoming.LoopIntervalSeconds, existing.LoopIntervalSeconds))
+            {
+                incoming.LoopIntervalSeconds = existing.LoopIntervalSeconds;
+                restored.Add("LoopIntervalSeconds");
+            }
+            if (incoming.LoopTimeUnit != existing.LoopTimeUnit)
+            {
+                incoming.LoopTimeUnit = existing.LoopTimeUnit;
+                restored.Add("LoopTimeUnit");
+            }
+            if (!SameDouble(incoming.LoopStartUT, existing.LoopStartUT))
+            {
+                incoming.LoopStartUT = existing.LoopStartUT;
+                restored.Add("LoopStartUT");
+            }
+            if (!SameDouble(incoming.LoopEndUT, existing.LoopEndUT))
+            {
+                incoming.LoopEndUT = existing.LoopEndUT;
+                restored.Add("LoopEndUT");
+            }
+            if (incoming.LoopAnchorVesselId != existing.LoopAnchorVesselId)
+            {
+                incoming.LoopAnchorVesselId = existing.LoopAnchorVesselId;
+                restored.Add("LoopAnchorVesselId");
+            }
+            if (!string.Equals(incoming.LoopAnchorBodyName, existing.LoopAnchorBodyName, StringComparison.Ordinal))
+            {
+                incoming.LoopAnchorBodyName = existing.LoopAnchorBodyName;
+                restored.Add("LoopAnchorBodyName");
+            }
+            if (!SameOrderedStrings(incoming.RecordingGroups, existing.RecordingGroups))
+            {
+                incoming.RecordingGroups = existing.RecordingGroups != null
+                    ? new List<string>(existing.RecordingGroups)
+                    : null;
+                restored.Add("RecordingGroups");
+            }
+            if (existing.FolderMergeHold && !incoming.FolderMergeHold)
+            {
+                incoming.FolderMergeHold = true;
+                restored.Add("FolderMergeHold");
+            }
+            if ((existing.SettingsHold & ~incoming.SettingsHold) != 0)
+            {
+                incoming.SettingsHold |= existing.SettingsHold;
+                restored.Add("SettingsHold");
+            }
+
+            fields = string.Join(",", restored.ToArray());
+            return restored.Count;
+        }
+
+        private static bool SameOrderedStrings(List<string> left, List<string> right)
+        {
+            int leftCount = left?.Count ?? 0;
+            int rightCount = right?.Count ?? 0;
+            if (leftCount != rightCount) return false;
+            for (int i = 0; i < leftCount; i++)
+                if (!string.Equals(left[i], right[i], StringComparison.Ordinal))
+                    return false;
+            return true;
+        }
+
+        /// <summary>
+        /// The recordings of the slot a live Re-Fly re-flies (the marker's provisional, origin
+        /// and supersede target) when <paramref name="marker"/> names <paramref name="treeId"/>:
+        /// the Re-Fly commit owns their merge state, so the player-field carry leaves it alone.
+        /// Null when there is no marker or it names another tree. Pure.
+        /// </summary>
+        internal static HashSet<string> ReFlownSlotRecordingIds(ReFlySessionMarker marker, string treeId)
+        {
+            if (marker == null || string.IsNullOrEmpty(treeId)
+                || !string.Equals(marker.TreeId, treeId, StringComparison.Ordinal))
+                return null;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            if (!string.IsNullOrEmpty(marker.ActiveReFlyRecordingId)) ids.Add(marker.ActiveReFlyRecordingId);
+            if (!string.IsNullOrEmpty(marker.OriginChildRecordingId)) ids.Add(marker.OriginChildRecordingId);
+            if (!string.IsNullOrEmpty(marker.SupersedeTargetId)) ids.Add(marker.SupersedeTargetId);
+            return ids;
+        }
+
+        /// <summary>
+        /// Runs <see cref="PreservePlayerOwnedFieldsOnReplace"/> for one replaced recording and
+        /// logs what it kept (one Verbose line per recording that had something to keep; a
+        /// tree commit replaces at most the tree's recordings). Returns the restored count.
+        /// </summary>
+        private static int KeepPlayerOwnedFieldsOnReplace(
+            Recording existing, Recording incoming, ICollection<string> mergeStateFromIncomingIds,
+            string context)
+        {
+            bool keepIncomingMergeState = mergeStateFromIncomingIds != null
+                && incoming?.RecordingId != null
+                && mergeStateFromIncomingIds.Contains(incoming.RecordingId);
+            int restored = PreservePlayerOwnedFieldsOnReplace(
+                existing, incoming, keepIncomingMergeState, out string fields);
+            if (restored > 0)
+                ParsekLog.Verbose("RecordingStore",
+                    $"{context}: kept the player's settings of the committed copy " +
+                    $"rec={incoming.RecordingId ?? "<no-id>"} fields=[{fields}] " +
+                    $"mergeStateFromIncoming={keepIncomingMergeState}");
+            return restored;
         }
 
         /// <summary>
@@ -1561,18 +2024,55 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Commits the pending tree to the timeline.
+        /// Commits the pending tree to the timeline. Returns false when nothing was committed:
+        /// no pending tree, or <see cref="CommitTree"/> skipped it as a duplicate of a committed
+        /// tree. A skipped tree is dropped from the slot all the same: kept pending it would be
+        /// skipped again by every route (the dialog, both outside-flight auto-commits) and would
+        /// hold the rewind / fast-forward gates for good with nothing to discard it. The caller
+        /// must not report a merge on false.
         /// </summary>
-        public static void CommitPendingTree()
+        public static bool CommitPendingTree()
         {
-            if (PendingTreeSlot.PendingTree == null)
+            var pending = PendingTreeSlot.PendingTree;
+            if (pending == null)
             {
                 ParsekLog.Verbose("RecordingStore", "CommitPendingTree called with no pending tree");
-                return;
+                return false;
             }
 
-            CommitTree(PendingTreeSlot.PendingTree);
+            if (!CommitTree(pending))
+            {
+                ParsekLog.Warn("RecordingStore",
+                    $"CommitPendingTree: tree id='{pending.Id}' name='{pending.TreeName}' " +
+                    $"recordings={pending.Recordings?.Count ?? 0} was skipped as a duplicate of the " +
+                    "committed tree - nothing committed, pending slot cleared");
+                PendingTreeSlot.ClearSlot();
+                return false;
+            }
             PendingTreeSlot.ClearSlot();
+            return true;
+        }
+
+        /// <summary>
+        /// The committed tree a caller must use after <see cref="CommitTree"/> /
+        /// <see cref="CommitPendingTree"/>: the committed tree with <paramref name="tree"/>'s id,
+        /// else <paramref name="tree"/> itself. A RULE 3 union folds the incoming copy INTO the
+        /// existing committed object and drops the copy, so the optimizer pass that follows adds
+        /// its split tails only to the committed tree; the ledger notify and the leaf spawn must
+        /// read that one. One Info line when the two differ.
+        /// </summary>
+        internal static RecordingTree ResolveCommittedTreeAfterCommit(RecordingTree tree, string context)
+        {
+            if (tree == null) return null;
+            RecordingTree committed = RecordingStore.FindCommittedTreeById(tree.Id);
+            if (committed == null || ReferenceEquals(committed, tree))
+                return tree;
+            ParsekLog.Info("RecordingStore",
+                $"ResolveCommittedTreeAfterCommit ({context ?? "<none>"}): tree id='{tree.Id}' was " +
+                $"unioned into the committed tree; using it (incomingRecordings=" +
+                $"{(tree.Recordings?.Count ?? 0).ToString(CultureInfo.InvariantCulture)} " +
+                $"committedRecordings={(committed.Recordings?.Count ?? 0).ToString(CultureInfo.InvariantCulture)})");
+            return committed;
         }
     }
 }

@@ -55,6 +55,36 @@ namespace Parsek.Display
             }
         }
 
+        /// <summary>
+        /// The bracketing conic <paramref name="segmentIndex"/> of <paramref name="rec"/> as the map
+        /// draws it: turned with the planet for a loop replay of a predicted path ending on the
+        /// ground (R4b, <see cref="GhostPlaybackLogic.TurnMapTailSegment(IPlaybackTrajectory, OrbitSegment, double, CelestialBody, string, LoopTurnBack)"/>),
+        /// the recorded segment otherwise. The anchor and the head publish both read it, so they
+        /// keep agreeing on every leg.
+        /// </summary>
+        private static OrbitSegment AnchorSeamSegment(
+            Recording rec, List<OrbitSegment> segs, int segmentIndex, CelestialBody body, LoopTurnBack turnBack,
+            string site)
+            => GhostPlaybackLogic.TurnMapTailSegment(
+                rec, segs[segmentIndex], turnBack.ReplayOffsetSeconds, body, site, turnBack);
+
+        /// <summary>
+        /// PURE: the segment list a leg's conic anchor brackets with (todo
+        /// MAP-REAIM-LANDING-LEG-UNTURNED). On a landing-turned re-aim window
+        /// (<paramref name="landingTurned"/> non-null, from
+        /// <see cref="GhostMapPresence.ResolveLandingTurnedMapOrbitSegments"/>) a leg on the target
+        /// body <paramref name="landingTurnBody"/> brackets with the window's turned list, the conics
+        /// the map draws there; the turn moves only the node, never a segment's span, so the bracket
+        /// finds the same neighbours. Null (the recording's own segments) for every other leg and
+        /// window, so their anchor is byte-identical.
+        /// </summary>
+        internal static List<OrbitSegment> SelectLegAnchorSegments(
+            List<OrbitSegment> landingTurned, string landingTurnBody, string legBodyName)
+            => landingTurned != null && !string.IsNullOrEmpty(landingTurnBody)
+               && string.Equals(legBodyName, landingTurnBody, StringComparison.Ordinal)
+                ? landingTurned
+                : null;
+
         /// <summary>Finite-component guard for a Vector3d (KSP's Vector3d has no instance IsFinite).</summary>
         private static bool IsFiniteVec(Vector3d v)
             => !double.IsNaN(v.x) && !double.IsInfinity(v.x)
@@ -73,13 +103,7 @@ namespace Parsek.Display
         /// </summary>
         internal static bool IsSeamResidualTooLarge(
             float predResidStartKm, float predResidEndKm, float legRadiusKm)
-        {
-            if (predResidStartKm > AnchorMaxResidualKm || predResidEndKm > AnchorMaxResidualKm)
-                return true;
-            float relResid = legRadiusKm > 1f
-                ? Mathf.Max(predResidStartKm, predResidEndKm) / legRadiusKm : 0f;
-            return relResid > AnchorMaxRelResidual;
-        }
+            => PolylineHeadMath.SeamResidualTooLarge(predResidStartKm, predResidEndKm, legRadiusKm);
 
         /// <summary>
         /// PURE run-leg frame classifier (playtest-5 rule, 2026-06-09): may this leg participate in the
@@ -229,6 +253,135 @@ namespace Parsek.Display
         }
 
         /// <summary>
+        /// The run state <see cref="ResolveForwardLegSeamUT"/> carries from one leg of the forward
+        /// run to the next (todo MAP-FORWARD-ONESIDED-LEG-ROTATED): the previous leg's body, end and
+        /// seam, so a body-fixed stretch made of several legs (a descent leg, then the reentry leg of
+        /// the next chain piece) is turned as one piece.
+        /// </summary>
+        internal struct ForwardSeamCarry
+        {
+            public bool Has;
+            public string BodyName;
+            public double EndUT;
+            public double SeamUT;
+        }
+
+        /// <summary>The tolerance (s) of the forward seam's touch tests, the same as
+        /// <see cref="FindBracketingOrbitSegments"/>' bracket tolerance.</summary>
+        internal const double ForwardSeamTouchSeconds = 1.0;
+
+        /// <summary>
+        /// PURE (todo MAP-FORWARD-ONESIDED-LEG-ROTATED): the seam UT a FORWARD leg (drawn ahead of
+        /// the ghost) is turned to, or NaN for none. A body-fixed stretch that starts where an orbit
+        /// ends (a descent after a hyperbola, a reentry after a suborbital coast) is drawn in the
+        /// planet's rotation at that seam, so its start meets the end of the inertial conic before
+        /// it; the stretch is every following leg on the same body with no conic between them, so
+        /// it turns as one piece. Rules, in order:
+        /// <list type="number">
+        /// <item>A leg with a conic of its own recording on both sides is the conic anchor's
+        /// (<see cref="TryAnchorLegToConicSeam"/> recaptures it from the raw points): NaN.</item>
+        /// <item>A leg on the previous leg's body with no conic of the run between them continues
+        /// the previous leg's stretch: its seam.</item>
+        /// <item>A leg that starts where a same-body conic of the run ends (within
+        /// <see cref="BridgeMaxSeamGapSeconds"/>, the seam bridge's adjacency): its own start.</item>
+        /// <item>Otherwise (a launch ascent off the pad, a stretch with no orbit before it): NaN, the
+        /// leg stays at the live rotation, glued to the ground the ghost stands on.</item>
+        /// </list>
+        /// <paramref name="ownSegs"/> is the leg's own recording's segments (the anchor's list);
+        /// <paramref name="runSegs"/> every segment of the run's members, recorded time.
+        /// </summary>
+        internal static double ResolveForwardLegSeamUT(
+            List<OrbitSegment> ownSegs, List<OrbitSegment> runSegs, string bodyName,
+            double legStartUT, double legEndUT, ref ForwardSeamCarry carry)
+        {
+            double seam = double.NaN;
+            FindBracketingOrbitSegments(
+                ownSegs, bodyName, legStartUT, legEndUT, out int beforeIdx, out int afterIdx);
+            if (beforeIdx >= 0 && afterIdx >= 0)
+            {
+                // the conic anchor's leg
+            }
+            else if (carry.Has
+                && string.Equals(carry.BodyName, bodyName, StringComparison.Ordinal)
+                && legStartUT >= carry.EndUT - ForwardSeamTouchSeconds
+                && !AnyConicBetween(runSegs, carry.EndUT, legStartUT))
+            {
+                seam = carry.SeamUT;
+            }
+            else if (ConicEndsAtLegStart(runSegs, bodyName, legStartUT))
+            {
+                seam = legStartUT;
+            }
+            carry = new ForwardSeamCarry
+            {
+                Has = true, BodyName = bodyName, EndUT = legEndUT, SeamUT = seam,
+            };
+            return seam;
+        }
+
+        private static bool AnyConicBetween(List<OrbitSegment> segs, double fromUT, double toUT)
+        {
+            if (segs == null) return false;
+            for (int i = 0; i < segs.Count; i++)
+            {
+                OrbitSegment s = segs[i];
+                if (s.endUT <= s.startUT) continue;
+                if (s.startUT >= fromUT - ForwardSeamTouchSeconds
+                    && s.endUT <= toUT + ForwardSeamTouchSeconds)
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool ConicEndsAtLegStart(List<OrbitSegment> segs, string bodyName, double legStartUT)
+        {
+            if (segs == null) return false;
+            for (int i = 0; i < segs.Count; i++)
+            {
+                OrbitSegment s = segs[i];
+                if (s.endUT <= s.startUT) continue;
+                if (!string.Equals(s.bodyName, bodyName, StringComparison.Ordinal)) continue;
+                if (s.endUT <= legStartUT + ForwardSeamTouchSeconds
+                    && s.endUT >= legStartUT - BridgeMaxSeamGapSeconds)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// PURE: the seconds of the body's spin a forward leg is turned forward by, so it is drawn
+        /// in the rotation of its seam: <c>seamUT - headUT</c> while the seam is ahead of the head,
+        /// exactly 0 once the head reaches it (the leg is then the head's own, drawn at the live
+        /// rotation, so there is no jump at the crossing) and for no seam (NaN). The head, not the
+        /// live clock: in a looped replay the leg and its conic are drawn for the head (the loop
+        /// turn-back and the turned map tail), and the two coincide outside a loop.
+        /// </summary>
+        internal static double ForwardLegSeamSpinSeconds(double seamUT, double headUT)
+        {
+            if (double.IsNaN(seamUT) || double.IsInfinity(seamUT)
+                || double.IsNaN(headUT) || double.IsInfinity(headUT)
+                || seamUT <= headUT)
+                return 0.0;
+            return seamUT - headUT;
+        }
+
+        /// <summary>
+        /// PURE: the longitude a forward leg point is drawn at so it lands where it will be when the
+        /// planet has turned by <paramref name="seamSpinSeconds"/> (<see cref="BodyFixedLongitudeAtUT"/>
+        /// with the seam as the basis and the head as the live clock: eastward, the planet's prograde
+        /// spin). 0 s or a non-rotating body returns <paramref name="lonDeg"/> unchanged.
+        /// </summary>
+        internal static double SeamTurnedLongitude(double lonDeg, double seamSpinSeconds, double rotationPeriod)
+            => seamSpinSeconds == 0.0
+                ? lonDeg
+                : BodyFixedLongitudeAtUT(lonDeg, seamSpinSeconds, 0.0, rotationPeriod);
+
+        /// <summary>PURE: the degrees of spin <paramref name="seamSpinSeconds"/> is on a body of
+        /// <paramref name="rotationPeriod"/> (0 for a non-rotating body), for the logs.</summary>
+        internal static double SeamTurnDegrees(double seamSpinSeconds, double rotationPeriod)
+            => SeamTurnedLongitude(0.0, seamSpinSeconds, rotationPeriod);
+
+        /// <summary>
         /// PURE inverse of <see cref="BodyFixedLongitudeAtUT"/> (playtest-12 gap-fill): the RECORDED
         /// body-fixed longitude of a world point evaluated at <paramref name="sampleUT"/> but converted
         /// through the body's LIVE rotation (<c>CelestialBody.GetLongitude</c> uses the current spin).
@@ -274,47 +427,76 @@ namespace Parsek.Display
         /// continuous, as at the s15 "Duna One" re-aim landing). Rate-limited per rec; render-neutral.
         /// </summary>
         private static void EmitOneSidedBracketDiagnostic(
-            Recording rec, LegPolyline leg, CelestialBody body, int beforeIdx, int afterIdx)
+            Recording rec, List<OrbitSegment> segs, LegPolyline leg, CelestialBody body, int beforeIdx, int afterIdx)
         {
-            if (rec == null || body == null || leg.PointCount < 1) return;
-            // Lazy Func: the conic build (new Orbit + getPositionAtUT via TryConicWorldAtUT) +
+            if (rec == null || segs == null || body == null || leg.PointCount < 1) return;
+            // The conic build (new Orbit + getPositionAtUT via TryConicWorldAtUT) +
             // GetWorldSurfacePosition + atan2 + format run ONLY when the 2s rate-limit actually emits, not
-            // every frame this one-sided leg draws.
-            ParsekLog.VerboseRateLimited(Tag, "polyline.onesided." + rec.RecordingId,
-                () =>
+            // every frame this one-sided leg draws. The key is cached per recording and the inputs travel
+            // as state into a formatter that captures nothing, so a suppressed frame allocates nothing.
+            ParsekLog.VerboseRateLimitedComposed(Tag, OneSidedLogKeys.Get(rec.RecordingId),
+                new OneSidedBracketLog
                 {
-                    var ic = System.Globalization.CultureInfo.InvariantCulture;
-                    string seamInfo = "before=none(ascent)";
-                    if (beforeIdx >= 0
-                        && TryConicWorldAtUT(rec.OrbitSegments[beforeIdx], body, leg.startUT, out Vector3d cBefore))
-                    {
-                        // Evaluate the body-fixed deorbit point on the SAME UT/rotation basis as the conic
-                        // (leg.startUT), NOT the live body rotation. A raw GetWorldSurfacePosition uses the
-                        // body's CURRENT spin, so it drifts away from the fixed-UT conic seam as the planet
-                        // turns while this leg stays the active drawn leg - inflating the logged gap (s15
-                        // "Duna One": 0 km at the aligned instant -> ~8 km a few seconds later, purely from
-                        // Duna's spin) and overstating the true ~0 km geometric seam. BodyFixedLongitudeAtUT
-                        // counter-rotates the longitude so the gap reads the real orbit-to-descent seam.
-                        double lonAtStartUT = BodyFixedLongitudeAtUT(
-                            leg.lons[0], leg.startUT, Planetarium.GetUniversalTime(), body.rotationPeriod);
-                        Vector3d bf = body.GetWorldSurfacePosition(leg.lats[0], lonAtStartUT, leg.alts[0]);
-                        double seamGapKm = Vector3d.Distance(bf, cBefore) / 1000.0;
-                        Vector3d relBf = bf - body.position;
-                        Vector3d relC = cBefore - body.position;
-                        double lonBf = System.Math.Atan2(relBf.z, relBf.x) * (180.0 / System.Math.PI);
-                        double lonSeam = System.Math.Atan2(relC.z, relC.x) * (180.0 / System.Math.PI);
-                        var s = rec.OrbitSegments[beforeIdx];
-                        seamInfo = string.Format(ic,
-                            "before=seg{0}(ecc={1:F3} sma={2:F0}) seamGap={3:F0}km@startUT lonBodyFixed={4:F1} lonOrbitSeam={5:F1}",
-                            beforeIdx, s.eccentricity, s.semiMajorAxis, seamGapKm, lonBf, lonSeam);
-                    }
-                    return string.Format(ic,
-                        "Anchor leg SKIPPED (one-sided): rec={0} leg=[{1:F1},{2:F1}] body={3} anchored=false " +
-                        "reason=one-sided-bracket {4} after={5}",
-                        rec.RecordingId, leg.startUT, leg.endUT, leg.bodyName ?? "(null)",
-                        seamInfo, afterIdx >= 0 ? ("seg" + afterIdx) : "none");
+                    Rec = rec, Segs = segs, Leg = leg, Body = body, BeforeIdx = beforeIdx, AfterIdx = afterIdx,
                 },
+                OneSidedBracketFormatter,
                 2.0);
+        }
+
+        private struct OneSidedBracketLog
+        {
+            public Recording Rec;
+            public List<OrbitSegment> Segs;
+            public LegPolyline Leg;
+            public CelestialBody Body;
+            public int BeforeIdx, AfterIdx;
+        }
+
+        // Cleared with the leg cache (Clear); each entry is a pure function of its recording id.
+        private static readonly LogKeyCache<string> OneSidedLogKeys =
+            new LogKeyCache<string>(Tag, id => "polyline.onesided." + id);
+
+        private static readonly System.Func<OneSidedBracketLog, string> OneSidedBracketFormatter =
+            FormatOneSidedBracketLine;
+
+        private static string FormatOneSidedBracketLine(OneSidedBracketLog state)
+        {
+            Recording rec = state.Rec;
+            List<OrbitSegment> segs = state.Segs;
+            LegPolyline leg = state.Leg;
+            CelestialBody body = state.Body;
+            int beforeIdx = state.BeforeIdx;
+            int afterIdx = state.AfterIdx;
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            string seamInfo = "before=none(ascent)";
+            if (beforeIdx >= 0
+                && TryConicWorldAtUT(segs[beforeIdx], body, leg.startUT, out Vector3d cBefore))
+            {
+                // Evaluate the body-fixed deorbit point on the SAME UT/rotation basis as the conic
+                // (leg.startUT), NOT the live body rotation. A raw GetWorldSurfacePosition uses the
+                // body's CURRENT spin, so it drifts away from the fixed-UT conic seam as the planet
+                // turns while this leg stays the active drawn leg - inflating the logged gap (s15
+                // "Duna One": 0 km at the aligned instant -> ~8 km a few seconds later, purely from
+                // Duna's spin) and overstating the true ~0 km geometric seam. BodyFixedLongitudeAtUT
+                // counter-rotates the longitude so the gap reads the real orbit-to-descent seam.
+                double lonAtStartUT = BodyFixedLongitudeAtUT(
+                    leg.lons[0], leg.startUT, Planetarium.GetUniversalTime(), body.rotationPeriod);
+                Vector3d bf = body.GetWorldSurfacePosition(leg.lats[0], lonAtStartUT, leg.alts[0]);
+                double seamGapKm = Vector3d.Distance(bf, cBefore) / 1000.0;
+                Vector3d relBf = bf - body.position;
+                Vector3d relC = cBefore - body.position;
+                double lonBf = System.Math.Atan2(relBf.z, relBf.x) * (180.0 / System.Math.PI);
+                double lonSeam = System.Math.Atan2(relC.z, relC.x) * (180.0 / System.Math.PI);
+                var s = segs[beforeIdx];
+                seamInfo = string.Format(ic,
+                    "before=seg{0}(ecc={1:F3} sma={2:F0}) seamGap={3:F0}km@startUT lonBodyFixed={4:F1} lonOrbitSeam={5:F1}",
+                    beforeIdx, s.eccentricity, s.semiMajorAxis, seamGapKm, lonBf, lonSeam);
+            }
+            return string.Format(ic,
+                "Anchor leg SKIPPED (one-sided): rec={0} leg=[{1:F1},{2:F1}] body={3} anchored=false " +
+                "reason=one-sided-bracket {4} after={5}",
+                rec.RecordingId, leg.startUT, leg.endUT, leg.bodyName ?? "(null)",
+                seamInfo, afterIdx >= 0 ? ("seg" + afterIdx) : "none");
         }
 
         /// <summary>
@@ -346,13 +528,19 @@ namespace Parsek.Display
         /// the caller's live body-fixed capture untouched.</para>
         /// </summary>
         private static bool TryAnchorLegToConicSeam(
-            Recording rec, LegPolyline leg, CelestialBody body, Transform scaledXform)
+            Recording rec, LegPolyline leg, CelestialBody body, Transform scaledXform,
+            LoopTurnBack turnBack = default(LoopTurnBack),
+            List<OrbitSegment> anchorSegments = null)
         {
             int m = leg.PointCount;
             if (rec == null || body == null || m < 2 || leg.scratchScaledSpace == null) return false;
 
+            // The bracket, the seam conics and the diagnostics all index ONE list: the window's
+            // turned list for a target-body leg of a landing-turned window
+            // (SelectLegAnchorSegments), the recording's own segments otherwise.
+            List<OrbitSegment> segs = anchorSegments ?? rec.OrbitSegments;
             FindBracketingOrbitSegments(
-                rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT,
+                segs, leg.bodyName, leg.startUT, leg.endUT,
                 out int beforeIdx, out int afterIdx);
             if (beforeIdx < 0 || afterIdx < 0)
             {
@@ -362,12 +550,14 @@ namespace Parsek.Display
                 // body-relative longitudes between the leg's body-fixed start and the preceding orbit's
                 // seam, BOTH on the leg.startUT rotation basis (so the value reads the real orbit-to-descent
                 // continuity, ~0 km when geometrically continuous, NOT live-rotation drift). Render-neutral.
-                EmitOneSidedBracketDiagnostic(rec, leg, body, beforeIdx, afterIdx);
+                EmitOneSidedBracketDiagnostic(rec, segs, leg, body, beforeIdx, afterIdx);
                 return false;
             }
 
-            if (!TryConicWorldAtUT(rec.OrbitSegments[beforeIdx], body, leg.startUT, out Vector3d cBeforeWorld)
-                || !TryConicWorldAtUT(rec.OrbitSegments[afterIdx], body, leg.endUT, out Vector3d cAfterWorld))
+            if (!TryConicWorldAtUT(AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, "anchor-seam"),
+                    body, leg.startUT, out Vector3d cBeforeWorld)
+                || !TryConicWorldAtUT(AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, "anchor-seam"),
+                    body, leg.endUT, out Vector3d cAfterWorld))
                 return false;
 
             Vector3 center = scaledXform != null
@@ -400,8 +590,8 @@ namespace Parsek.Display
             float legRadiusKm = relStart.magnitude * sf / 1000f;
             float relResid = legRadiusKm > 1f
                 ? Mathf.Max(predResidStartKm, predResidEndKm) / legRadiusKm : 0f;
-            var segB = rec.OrbitSegments[beforeIdx];
-            var segA = rec.OrbitSegments[afterIdx];
+            var segB = segs[beforeIdx];
+            var segA = segs[afterIdx];
             if (IsSeamResidualTooLarge(predResidStartKm, predResidEndKm, legRadiusKm))
             {
                 ParsekLog.VerboseRateLimited(Tag, "polyline.anchor." + rec.RecordingId,
@@ -457,14 +647,11 @@ namespace Parsek.Display
             Quaternion rotStart = Quaternion.FromToRotation(relStartInertial, cRelStart);
             Quaternion rotEnd = Quaternion.FromToRotation(relEndInertial, cRelEnd);
 
-            double t0 = leg.startUT, span = leg.endUT - leg.startUT;
-            bool haveUTs = leg.recordedUTs != null && leg.recordedUTs.Length == m && span > 0.0;
             for (int i = 0; i < m; i++)
             {
-                float frac = haveUTs
-                    ? (float)((leg.recordedUTs[i] - t0) / span)
-                    : (m > 1 ? (float)i / (m - 1) : 0f);
-                if (frac < 0f) frac = 0f; else if (frac > 1f) frac = 1f;
+                // The one slerp-fraction rule the published head (PolylineHeadMath) reads too.
+                float frac = (float)PolylineHeadMath.AnchorSlerpFraction(
+                    leg.recordedUTs, m, i, leg.startUT, leg.endUT);
                 Quaternion rot = Quaternion.Slerp(rotStart, rotEnd, frac);
                 leg.scratchScaledSpace[i] = center + rot * (leg.scratchScaledSpace[i] - center);
             }
@@ -534,6 +721,18 @@ namespace Parsek.Display
         /// (caller keeps the body-fixed head) when the head is not inside a leg drawn THIS frame, so a stale
         /// scratch is never read. Call only after the Driver's LateUpdate (e.g. from OnGUI marker draw).
         /// </summary>
+        /// <summary>
+        /// PURE marker-ride bracket: the sample pair <c>[idx, idx+1]</c> the marker lerps between
+        /// for <paramref name="headUT"/> (the first <c>i</c> with <c>head &lt;= recordedUTs[i+1]</c>,
+        /// else the last pair) and the clamped fraction along it. The ride reads every filled
+        /// sample, and the partial leg draw (design-map-lines-by-section.md 3.2) keeps the point
+        /// <c>idx + frac</c> inside the drawn range, so the marker sits on the drawn line.
+        /// Requires <c>m &gt;= 2</c> and <c>recordedUTs.Length == m</c> (the caller's guard).
+        /// </summary>
+        internal static void ResolveMarkerBracket(double[] recordedUTs, int m, double headUT,
+            out int idx, out float frac)
+            => PolylineHeadMath.MarkerRideBracket(recordedUTs, m, headUT, out idx, out frac);
+
         internal static bool TryAnchorMarkerToPolyline(
             string recordingId, double headUT, out Vector3 worldPos)
         {
@@ -603,14 +802,7 @@ namespace Parsek.Display
                 }
 
                 // Bracket headUT between two recorded sample UTs and lerp the drawn (anchored) points.
-                int idx = m - 2;
-                for (int i = 0; i < m - 1; i++)
-                {
-                    if (headUT <= leg.recordedUTs[i + 1]) { idx = i; break; }
-                }
-                double u0 = leg.recordedUTs[idx], u1 = leg.recordedUTs[idx + 1];
-                float frac = u1 > u0 ? (float)((headUT - u0) / (u1 - u0)) : 0f;
-                if (frac < 0f) frac = 0f; else if (frac > 1f) frac = 1f;
+                ResolveMarkerBracket(leg.recordedUTs, m, headUT, out int idx, out float frac);
                 Vector3 scaled = Vector3.Lerp(
                     leg.scratchScaledSpace[idx], leg.scratchScaledSpace[idx + 1], frac);
                 worldPos = (Vector3)ScaledSpace.ScaledToLocalSpace(scaled);

@@ -1,0 +1,90 @@
+schema = 1
+id = "GWF-1-ghost-plume-under-warp"
+# =====================================================================================
+# GHOST ENGINE PLUMES UNDER RAILS WARP (owner ruling 2026-12-02: a ghost's steady effects,
+# engine flames and smoke, RCS jets, reentry fire and glow, engine sound, show at every
+# warp the ghost is drawn at; the one-off effects keep the 10x gate).
+#
+# WHAT THE OWNER SAW: watching a ghost through a long burn while warping, the flame went out
+# above 10x (WarpThresholds.FxSuppress stopped every ghost effect there) although the ghost
+# itself stayed drawn.
+#
+# SHAPE. WL-1's setup on `refly-a-recorded` (tree 47cea2fe..., the Kerbal X ascent ghost,
+# recording 32ca5469; relaunchUt is the recorded launch at 32.94, and the Mainsail burns
+# from about relaunchUt+0.1 to +133.8), the Jumping Flea PRELAUNCH on the pad, so stock grants
+# every rails rate. The batch starts at about relaunchUt+10; its one cell waits for the
+# rebuilt ghost, watches it (near watch, so it stays drawn above 50x), frames it at 60 m and
+# holds 1x, 50x and 100x for 12 frames each. At about 30 fps the 100x leg ends near +90,
+# inside the burn. At every rate it counts the watched ghost's frames with a burning engine
+# and with a playing plume, and takes one picture (Screenshots/gwf-<rate>x.png).
+#
+# GATES. The cell's own verdict (every frame watched and shown, no FX suppression, the
+# engine burning and its plume playing at each rate), the per-rate lines, and the engine's
+# warp policy line at 100x. On a build before the ruling the 50x and 100x lines read
+# fxSuppressed>0 lit=0 and the cell fails.
+#
+# LIVE-PROVEN 2026-12-02 on its first flight: `2026-12-02_2147` PASS attempt 1 (106 s, copy lease,
+# automation DLL 3db41336 built from 9b4841f67): lit=12 of 12 frames at 1x, 50x and 100x, fxSuppressed=0.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: WL-1 / PVS-1's host and prefix.
+#   2 no idle waits: explicit-UT WarpToUT only.
+#   3 minimal dwells: one 1x leg to +10; the cell itself is the dwell.
+#   4/5 not applicable.
+#   6 fail fast: retry "once"; every step expects OK.
+#   7 tight windows: one cell, pinned whole (1 / 0 / 0) as SDM-1 does.
+#   8 tier: operator (a picture lane for the owner).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Ghost engine plumes under rails warp: loop refly-a-recorded's Kerbal X ascent, watch the burning ghost and hold 1x, 50x and 100x, requiring the plume to stay lit at every rate (owner ruling 2026-12-02), with one picture per rate. LIVE-PROVEN 2026-12-02 (2026-12-02_2147)."
+instanceProfile = "stock-minimal"
+tags = ["loop-playback", "ghost-fx", "time-warp", "watch-mode", "screenshots", "ingame-batch", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+10}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "GhostWarpFx" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=GhostWarpFx scene=FLIGHT",
+  "Ghost FX warp policy: warp=100x steadyFx=on oneOffFx=off meshes=watched-or-parked",
+  "\\[GhostWarpFx\\] rate=50x granted=50 frames=12 watched=12 shown=12 burning=[1-9][0-9]* lit=[1-9][0-9]* fxSuppressed=0 ",
+  "\\[GhostWarpFx\\] rate=100x granted=100 frames=12 watched=12 shown=12 burning=[1-9][0-9]* lit=[1-9][0-9]* fxSuppressed=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Parsek\\]\\[WARN\\]\\[GhostWarpFx\\]",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

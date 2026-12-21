@@ -109,7 +109,8 @@ namespace Parsek.Tests
             // column headers, the plain-bucket fold, the chain expand, the Flights fold,
             // the row cross-link), so a removal still reds this row.
             yield return new object[] { "UI/KerbalsWindowUI.cs", 760f, 5, TooltipEchoBox.DoubleLine };
-            // Timeline: DefaultWindowWidth = 820.
+            // Timeline: DefaultWindowWidth = 940 since the Funds / Science columns
+            // (2026-12-12; it was 820).
             // Single-line strip: longest literal is 93 chars; watch-button tooltips cap
             // at 77 ("No active ghost - recording is in the past/future ...").
             // Margin 0 as of 2026-08-29: the file carries exactly 14 literal tooltips
@@ -127,13 +128,17 @@ namespace Parsek.Tests
             // Floor 19 (2026-09-28): the "now" divider label carries NowDividerTooltip. The
             // row hovers are runtime-built; TimelineRowHovers_FitTheTimelineStrip pins them.
             // Floor 18 (2026-10-04): the Archived filter button and its tooltip are gone.
-            yield return new object[] { "UI/TimelineWindowUI.cs", 820f, 18, TooltipEchoBox.SingleLine };
+            yield return new object[] { "UI/TimelineWindowUI.cs", 940f, 18, TooltipEchoBox.SingleLine };
             // Recordings: DefaultWindowWidth = 1355, held by this budget: wider columns come out
             // of the expanding Name column, never out of a wider window (2026-09-26).
             // Single-line strip: the window's whole help corpus was trimmed to fit one
             // wrapped line at 1355px = 189 chars (the loop-period header tooltip, formerly
             // 204, is the text that used to need the second line).
-            yield return new object[] { "UI/RecordingsTableUI.cs", 1355f, 40, TooltipEchoBox.SingleLine };
+            // Floor 30 (2026-12-09): the manual folders went (owner ruling), and with them
+            // the Group column's G / S / X buttons, the chain block's G and the New Group
+            // button; the folder header's two hovers are consts picked at draw time,
+            // budgeted by GuiWordingPItemsTests.P9_RenameHovers_StateTheFolderNameRules.
+            yield return new object[] { "UI/RecordingsTableUI.cs", 1355f, 30, TooltipEchoBox.SingleLine };
             // Missions is not its own window: MissionsWindowUI.DrawMissionsTabContent draws
             // INSIDE the Recordings window, so its tooltips echo in that window's strip and
             // are budgeted at that window's width and height - including its SINGLE-line
@@ -155,6 +160,15 @@ namespace Parsek.Tests
             // list of an Event cell the builder shortened), so the scan finds no literal;
             // MissionStructureListBuilder's ShortenList cells pin the cell side.
             yield return new object[] { "UI/StructureListWindowUI.cs", 900f, 0, TooltipEchoBox.SingleLine };
+            // Mission Profile (MissionProfileWindowUI): first-open DefaultWindowWidth = 1160.
+            // Single-line strip; floor 0 - every row hover is the builder's runtime sentence
+            // (the strip's marquee carries the long ones) and the caret hovers are consts
+            // picked at runtime; ProfileButtonAndCaretHovers_FitTheirStrips pins those.
+            yield return new object[] { "UI/MissionProfileWindowUI.cs", 1160f, 0, TooltipEchoBox.SingleLine };
+            // Route Trim (RouteTrimWindowUI): first-open DefaultWindowWidth = 980. Single-line
+            // strip; floor 0 - its hovers are RouteTrimPresentation consts and runtime row
+            // hovers; RouteTrimHovers_FitTheirStrips pins the consts.
+            yield return new object[] { "UI/RouteTrimWindowUI.cs", RouteTrimWindowUI.DefaultWindowWidth, 0, TooltipEchoBox.SingleLine };
             // Test runner (Settings-launched) and the global Ctrl+Shift+T twin: 440.
             yield return new object[] { "UI/TestRunnerUI.cs", 440f, 3, TooltipEchoBox.DoubleLine };
             yield return new object[] { "InGameTests/TestRunnerShortcut.cs", 440f, 2, TooltipEchoBox.DoubleLine };
@@ -207,6 +221,121 @@ namespace Parsek.Tests
                     + "Either the tooltips moved out of the file or the scanner stopped matching - "
                     + "a vacuous budget gate is worse than none.",
                     relPath, found, minTooltips));
+        }
+
+        // catches: the Missions tab's Profile button hover (a MissionPresentation const, so
+        // the literal scan cannot see it) outgrowing the single-line Recordings strip it
+        // echoes in, and the Profile window's caret hovers outgrowing its own strip.
+        [Fact]
+        public void ProfileButtonAndCaretHovers_FitTheirStrips()
+        {
+            string button = MissionPresentation.ProfileButtonTooltip;
+            Assert.DoesNotContain("\n", button);
+            Assert.True(button.Length <= BudgetChars(1355f, TooltipEchoBox.SingleLine), button);
+            int profileBudget = BudgetChars(960f, TooltipEchoBox.SingleLine);
+            foreach (string caret in new[] { MissionProfileWindowUI.CaretExpandedTooltip,
+                                             MissionProfileWindowUI.CaretCollapsedTooltip })
+                Assert.True(caret.Length <= profileBudget, caret);
+        }
+
+        // catches: the Route Trim window's button and row hovers (RouteTrimPresentation
+        // consts and refusal sentences, which the literal scan cannot see) outgrowing its
+        // single-line strip, and the Logistics detail block's Trim... hovers outgrowing the
+        // Logistics strip.
+        [Fact]
+        public void RouteTrimHovers_FitTheirStrips()
+        {
+            int trimBudget = BudgetChars(RouteTrimWindowUI.DefaultWindowWidth, TooltipEchoBox.SingleLine);
+            var windowTexts = new List<string>
+            {
+                RouteTrimPresentation.ApplyTooltip, RouteTrimPresentation.CreatePausedTooltip,
+                RouteTrimPresentation.CreateActivateTooltip, RouteTrimPresentation.CancelTooltip,
+                RouteTrimPresentation.TailReason, RouteTrimPresentation.DockedReason,
+                // A docked row's hover with a 20-character stop name and a two-part duration.
+                "Docked at Kerbin Fuel Depot Two for 12m 30s. " + RouteTrimPresentation.DockedHoverRule
+                    + " " + RouteTrimPresentation.DockedHoverStillWaits,
+                RouteTrimPresentation.SameAsNowReason,
+                RouteTrimPresentation.NoTargetReason, RouteTrimRefusals.UnknownSentence,
+            };
+            foreach (string token in new[]
+            {
+                RouteTrimRefusals.NothingTicked, RouteTrimRefusals.Gap,
+                RouteTrimRefusals.TailTicked, RouteTrimRefusals.EndsWithoutStop, RouteTrimRefusals.EndsAtMining,
+                RouteTrimRefusals.BreaksLink,
+            })
+                windowTexts.Add(RouteTrimRefusals.Sentence(token));
+            foreach (string text in windowTexts)
+            {
+                Assert.DoesNotContain("\n", text);
+                Assert.True(text.Length <= trimBudget, text);
+            }
+
+            int logisticsBudget = BudgetChars(1556f, TooltipEchoBox.SingleLine);
+            var buttonTexts = new List<string> { RouteTrimPresentation.TrimButtonTooltip };
+            foreach (string token in new[]
+            {
+                RouteTrimRefusals.RouteNotPaused, RouteTrimRefusals.RunInFlight,
+                RouteTrimRefusals.RouteDormant, RouteTrimRefusals.SourceMissing, RouteTrimRefusals.RouteMissing,
+            })
+                buttonTexts.Add(RouteTrimPresentation.TrimButtonDisabledReason(token));
+            foreach (string text in buttonTexts)
+            {
+                Assert.DoesNotContain("\n", text);
+                Assert.True(text.Length <= logisticsBudget, text);
+            }
+        }
+
+        // catches: the looped station dock's cancel reason (step 6, StationLoopCancel; composed
+        // at runtime from the station's name and reading, so the literal scan cannot see it)
+        // outgrowing the single-line Recordings strip the Missions tab's summary hover echoes
+        // in. Worst case: a 40-character station name, the widest miss in every class, the
+        // speed cause, docked or met (the reason names no mission: it sits on the mission's row).
+        [Fact]
+        public void StationLoopCancelReason_FitsTheRecordingsStrip()
+        {
+            int budget = BudgetChars(1355f, TooltipEchoBox.SingleLine);
+            string name = new string('W', 40);
+            foreach (StationOrbitClass cls in new[] { StationOrbitClass.Gone, StationOrbitClass.NotAnOrbit,
+                                                      StationOrbitClass.OtherBody, StationOrbitClass.Moved })
+            foreach (bool bySpeed in new[] { false, true })
+            foreach (bool docked in new[] { false, true })
+            {
+                foreach (long miss in new[] { -1L, 99999L })
+                {
+                    string tip = StationLoopCancel.FormatStandingReason(name, cls, miss, bySpeed, docked);
+                    Assert.DoesNotContain("\n", tip);
+                    Assert.True(tip.Length <= budget,
+                        string.Format("the station loop cancel reason is {0} chars, over the {1}-char "
+                            + "single-line Recordings help-strip budget: \"{2}\"", tip.Length, budget, tip));
+                }
+            }
+        }
+
+        // catches: the looped station dock's cause-specific route hold clauses (owner request
+        // 2026-12-12) outgrowing the Logistics window's single-line strip the Status-cell hover
+        // echoes in, with the longest compact date in front.
+        [Fact]
+        public void StationHoldClauses_FitTheLogisticsStrip()
+        {
+            int budget = BudgetChars(1556f, TooltipEchoBox.SingleLine);
+            foreach (string detail in new[]
+            {
+                "stop-9-endpoint-station-off-orbit:Moved", "stop-9-endpoint-station-off-orbit:Moved:speed",
+                "stop-9-endpoint-station-off-orbit:OtherBody", "stop-9-endpoint-station-off-orbit:NotAnOrbit",
+                "stop-9-endpoint-station-off-orbit:Gone", "stop-9-endpoint-station-off-orbit:Unknown",
+                "origin-endpoint-station-off-orbit:Moved", "origin-endpoint-station-off-orbit:Moved:speed",
+                "origin-endpoint-station-off-orbit:OtherBody", "origin-endpoint-station-off-orbit:NotAnOrbit",
+                "origin-endpoint-station-off-orbit:Gone", "origin-endpoint-station-off-orbit:Unknown",
+            })
+            {
+                string clause = LogisticsHoldPresentation.DescribeHold(
+                    RouteDispatchEvaluator.EligibilityFailureKind.EndpointLost, detail, 0.0);
+                string tip = LogisticsHoldPresentation.FormatHoldDetailLine(clause, 1.0, ut => "Y999, D426, 23:59");
+                Assert.DoesNotContain("\n", tip);
+                Assert.True(tip.Length <= budget,
+                    string.Format("The station hold hover is {0} chars, over the {1}-char single-line "
+                        + "Logistics help-strip budget: \"{2}\"", tip.Length, budget, tip));
+            }
         }
 
         // catches: the sampling-density helper (fed into the Settings window's density
@@ -288,6 +417,21 @@ namespace Parsek.Tests
             Assert.DoesNotContain("\n", tip);
             Assert.True(tip.Length <= budget,
                 string.Format("RewindInvoker.FutureRewindPointReason is {0} chars, over the {1}-char "
+                    + "single-line Timeline help-strip budget: \"{2}\"",
+                    tip.Length, budget, tip));
+        }
+
+        // catches: the before-the-reinstall refusal (owner ruling 7) growing past the
+        // single-line Timeline strip, where the greyed Rewind, Fly and Warp to time buttons
+        // show it. A runtime reason, so the source scan above cannot see it.
+        [Fact]
+        public void BeforeReinstallReason_FitsTheTimelineStrip()
+        {
+            int budget = BudgetChars(820f, TooltipEchoBox.SingleLine);
+            string tip = UninstallGapTakeover.BeforeReinstallReason;
+            Assert.DoesNotContain("\n", tip);
+            Assert.True(tip.Length <= budget,
+                string.Format("UninstallGapTakeover.BeforeReinstallReason is {0} chars, over the {1}-char "
                     + "single-line Timeline help-strip budget: \"{2}\"",
                     tip.Length, budget, tip));
         }
@@ -404,7 +548,7 @@ namespace Parsek.Tests
             int budget = BudgetChars(1556f, TooltipEchoBox.SingleLine);
 
             string flatNx = LogisticsIntervalPresentation.BuildNxCellTooltip(
-                windowedBasis: false, multiplier: 4, basisLabel: null, formattedTransit: "123.4h");
+                windowedBasis: false, multiplier: 4, basisLabel: null, formattedTransit: "99y 425d 5h 59m 59s");
             string windowedNx = LogisticsIntervalPresentation.BuildNxCellTooltip(
                 windowedBasis: true, multiplier: 3, basisLabel: "Kerbin-Mun synodic", formattedTransit: "12.5d");
             Assert.DoesNotContain("\n", flatNx);

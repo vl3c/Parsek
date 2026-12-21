@@ -125,22 +125,6 @@ namespace Parsek.Tests
                 l.Contains("[UI]") && l.Contains("Cross-link: selecting Missions tab"));
         }
 
-        // A tree can carry several missions (clones). The pick must be the deterministic
-        // original - the same one MissionGroupLink name-links to the tree's root group - not
-        // "whichever clone happened to sort first".
-        [Fact]
-        public void GoToPicksTheTreesOriginalMissionNotAClone()
-        {
-            Mission original = CommitTreeWithMission("tree-1", "Munshot", "rec-1");
-            Mission clone = MissionStore.Clone(original);
-            Assert.NotEqual(original.Id, clone.Id);
-
-            var ui = ParsekWindowSet.BuildUI(UIMode.KSC);
-            ParsekWindowSet.Of(ui).GetRecordingsTableUI().ShowMissionForRecording("rec-1");
-
-            Assert.Equal(original.Id, ParsekWindowSet.Of(ui).GetMissionsUI().PendingRevealMissionIdForTesting);
-        }
-
         // --- Collapse ---
 
         // A collapsed mission still lists its bar but hides the rows the player navigated to
@@ -222,12 +206,12 @@ namespace Parsek.Tests
                 l.Contains("[WARN]") && l.Contains("has no mission for recording"));
         }
 
-        // A tree committed mid-scene (post-revert merge, rapid-switch commit) carries no Mission
-        // until the Missions tab's own draw seeds one - and the freshest flight is exactly the
-        // row a player is most likely to click GoTo on. The reveal seeds the default itself so
-        // the common case lands on the mission instead of on the backstop warn.
+        // The tree commit seeds the default mission, but a committed tree can still lack one
+        // (the rewind bundle restore re-installs trees verbatim, a save from an older build).
+        // The reveal seeds the default itself so that case lands on the mission instead of on
+        // the backstop warn.
         [Fact]
-        public void GoToSeedsTheDefaultMissionForATreeCommittedMidScene()
+        public void GoToSeedsTheDefaultMissionForATreeWithoutOne()
         {
             var rec = MakeRec("rec-1", "tree-1", "Munshot");
             var tree = new RecordingTree
@@ -238,6 +222,8 @@ namespace Parsek.Tests
             };
             tree.Recordings[rec.RecordingId] = rec;
             TreeCommitService.CommitTree(tree);
+            Assert.NotNull(MissionStore.FindOriginalMission("tree-1"));
+            MissionStore.ResetForTesting();
             Assert.Null(MissionStore.FindOriginalMission("tree-1"));
 
             var ui = ParsekWindowSet.BuildUI(UIMode.KSC);

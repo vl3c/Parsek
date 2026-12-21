@@ -121,6 +121,17 @@ namespace Parsek
             /// </summary>
             int AppendCareerLogEntries(
                 string kerbalName, IReadOnlyList<KerbalCareerLogEntry> entries);
+
+            /// <summary>
+            /// Raises the kerbal's CAREER_LOG and FLIGHT_LOG <c>flight</c> counters to
+            /// <paramref name="nextFlight"/> through stock's <c>FlightLog.AddFlight</c>, as
+            /// <see cref="DecideFlightCounterAdvance"/> rules. Never lowers a counter and never
+            /// touches an entry, so the XP stock derives from the career log is unchanged.
+            /// The out values are the counters before the call (0 when absent).
+            /// </summary>
+            FlightCounterAdvance AdvanceFlightCounters(
+                string kerbalName, int nextFlight,
+                out int careerFlightBefore, out int flightLogFlightBefore);
         }
 
         private sealed class KerbalRosterFacade : IKerbalRosterFacade
@@ -203,6 +214,34 @@ namespace Parsek
                     member.UpdateExperience();
                 }
                 return appended;
+            }
+
+            public FlightCounterAdvance AdvanceFlightCounters(
+                string kerbalName, int nextFlight,
+                out int careerFlightBefore, out int flightLogFlightBefore)
+            {
+                careerFlightBefore = 0;
+                flightLogFlightBefore = 0;
+                var member = FindMember(kerbalName);
+                if (member == null || member.careerLog == null || member.flightLog == null)
+                    return FlightCounterAdvance.Absent;
+
+                careerFlightBefore = member.careerLog.Flight;
+                flightLogFlightBefore = member.flightLog.Flight;
+                int careerSteps, flightLogSteps;
+                var decision = DecideFlightCounterAdvance(
+                    careerFlightBefore, flightLogFlightBefore, member.flightLog.Count, nextFlight,
+                    out careerSteps, out flightLogSteps);
+                if (decision != FlightCounterAdvance.Advanced)
+                    return decision;
+
+                // FlightLog.flight is private; AddFlight (flight + 1) is stock's only writer
+                // outside Load, and the one ArchiveFlightLog uses on both logs.
+                for (int i = 0; i < careerSteps; i++)
+                    member.careerLog.AddFlight();
+                for (int i = 0; i < flightLogSteps; i++)
+                    member.flightLog.AddFlight();
+                return decision;
             }
 
             public bool TryCreateGeneratedStandIn(string trait, out string generatedName)
@@ -357,16 +396,32 @@ namespace Parsek
         /// stock <c>KerbalRoster.HireApplicant</c> does minus its <c>OnCrewmemberHired</c>
         /// (decompiled: fire, then <c>type = Crew</c>), whose Funding listener would charge
         /// the cost a second time; the row's cost reaches the funds patch. Anyone not an
-        /// Applicant is left alone. Returns the number promoted.
+        /// Applicant is left alone. A kerbal missing from the roster whose row says the debug
+        /// menu made him (<see cref="CheatKerbalCreation"/>; the load predates him) is made
+        /// again as made through <paramref name="createMade"/>, when given and it knows him.
+        /// An Applicant promoted where the reached row is a debug-menu creation row is a stock
+        /// applicant that drew the made kerbal's name after a load dropped him (both come from
+        /// <c>CrewGenerator.GetRandomName</c>, and stock avoids only names on the roster now):
+        /// <paramref name="restoreMadeStats"/> gives him the stats the debug menu made him with
+        /// (null: the reached row is not a creation row; true: given; false: failed), so the
+        /// committed flight's kerbal arrives exactly as made (todo
+        /// CHEAT-CREATED-KERBAL-NAME-CLASH). Both delegates judge the row the clock reached
+        /// (<see cref="ReachedCreationRow"/>), never any creation row of that name: a plain
+        /// hire of a same-named applicant stays the hire the player made.
+        /// Returns the number promoted or made.
         /// </summary>
         internal static int PromoteReachedCommittedHires(
             IList<string> kerbalNames,
             Func<string, ProtoCrewMember.KerbalType?> readType,
-            Func<string, bool> promote)
+            Func<string, bool> promote,
+            Func<string, bool?> createMade = null,
+            Func<string, bool?> restoreMadeStats = null,
+            Func<string, bool?> restoreFromPreRewind = null)
         {
             if (kerbalNames == null || kerbalNames.Count == 0 || readType == null || promote == null)
                 return 0;
-            int promoted = 0, notApplicant = 0, missing = 0, failed = 0;
+            int promoted = 0, notApplicant = 0, missing = 0, failed = 0, made = 0, restored = 0;
+            int fromPreRewind = 0;
             for (int i = 0; i < kerbalNames.Count; i++)
             {
                 string name = kerbalNames[i];
@@ -374,6 +429,39 @@ namespace Parsek
                 ProtoCrewMember.KerbalType? type = readType(name);
                 if (!type.HasValue)
                 {
+                    // null: no creation row names him; true / false: made / the make failed.
+                    bool? createdMade = createMade != null ? createMade(name) : null;
+                    if (createdMade == true)
+                    {
+                        made++;
+                        ParsekLog.Info(Tag,
+                            $"Committed hire applied: '{name}' was made by the debug menu and is not on the " +
+                            "loaded roster; made again as made (his creation row is on the timeline)");
+                        continue;
+                    }
+                    if (createdMade == false)
+                    {
+                        failed++;
+                        ParsekLog.Warn(Tag, $"Committed hire reached but making debug-menu kerbal '{name}' again failed");
+                        continue;
+                    }
+                    // null: the pre-rewind roster did not hold him; true / false: hired / failed.
+                    bool? recreated = restoreFromPreRewind != null ? restoreFromPreRewind(name) : null;
+                    if (recreated == true)
+                    {
+                        fromPreRewind++;
+                        ParsekLog.Info(Tag,
+                            $"Committed hire applied: '{name}' is not on the restored save's roster; " +
+                            "recreated from the pre-rewind roster and hired");
+                        continue;
+                    }
+                    if (recreated == false)
+                    {
+                        failed++;
+                        ParsekLog.Warn(Tag,
+                            $"Committed hire reached but recreating '{name}' from the pre-rewind roster failed");
+                        continue;
+                    }
                     missing++;
                     ParsekLog.Warn(Tag,
                         $"Committed hire reached but '{name}' is not on the roster; nothing to hire");
@@ -392,6 +480,19 @@ namespace Parsek
                     ParsekLog.Info(Tag,
                         $"Committed hire applied: '{name}' Applicant -> Crew as the clock reached its row " +
                         "(no stock hire event: the ledger row carries the cost)");
+                    bool? statsGiven = restoreMadeStats != null ? restoreMadeStats(name) : null;
+                    if (statsGiven == true)
+                    {
+                        restored++;
+                        ParsekLog.Info(Tag,
+                            $"Committed hire applied: '{name}' was a stock applicant under the name of a kerbal " +
+                            "the debug menu made; given the stats he was made with");
+                    }
+                    else if (statsGiven == false)
+                    {
+                        ParsekLog.Warn(Tag,
+                            $"Committed hire reached: giving '{name}' the stats the debug menu made him with failed");
+                    }
                 }
                 else
                 {
@@ -404,18 +505,64 @@ namespace Parsek
                 $"promoted={promoted.ToString(CultureInfo.InvariantCulture)} " +
                 $"notApplicant={notApplicant.ToString(CultureInfo.InvariantCulture)} " +
                 $"missing={missing.ToString(CultureInfo.InvariantCulture)} " +
-                $"failed={failed.ToString(CultureInfo.InvariantCulture)}");
-            return promoted;
+                $"failed={failed.ToString(CultureInfo.InvariantCulture)} " +
+                $"made={made.ToString(CultureInfo.InvariantCulture)} " +
+                $"madeStatsRestored={restored.ToString(CultureInfo.InvariantCulture)} " +
+                $"fromPreRewind={fromPreRewind.ToString(CultureInfo.InvariantCulture)}");
+            return promoted + made + fromPreRewind;
         }
 
-        /// <summary>Live wrapper over the pure core, on the game's roster.</summary>
-        internal static int PromoteReachedCommittedHires(KerbalRoster roster, IList<string> kerbalNames)
+        /// <summary>
+        /// Pure: the kerbal names of the reached hire rows, in order, without repeats.
+        /// </summary>
+        internal static List<string> ReachedHireNames(IList<GameAction> reachedRows)
+        {
+            var names = new List<string>();
+            if (reachedRows == null) return names;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < reachedRows.Count; i++)
+            {
+                GameAction row = reachedRows[i];
+                if (row != null && !string.IsNullOrEmpty(row.KerbalName) && seen.Add(row.KerbalName))
+                    names.Add(row.KerbalName);
+            }
+            return names;
+        }
+
+        /// <summary>
+        /// Pure: the debug-menu creation row the clock reached for <paramref name="name"/>:
+        /// the first reached hire row of that name when it carries the made stats, else null.
+        /// A plain hire reached under the name (the player hired a same-named stock applicant)
+        /// is not a creation row, whatever creation rows of the name the ledger holds
+        /// elsewhere, so it neither makes the kerbal as made nor gives him the made stats.
+        /// </summary>
+        internal static GameAction ReachedCreationRow(IList<GameAction> reachedRows, string name)
+        {
+            if (reachedRows == null || string.IsNullOrEmpty(name)) return null;
+            for (int i = 0; i < reachedRows.Count; i++)
+            {
+                GameAction row = reachedRows[i];
+                if (row == null || row.Type != GameActionType.KerbalHire
+                    || !string.Equals(row.KerbalName, name, StringComparison.Ordinal))
+                    continue;
+                return row.CarriesCreatedKerbalStats ? row : null;
+            }
+            return null;
+        }
+
+        /// <summary>Live wrapper over the pure core, on the game's roster, for the hire rows
+        /// the clock reached. A missing kerbal whose reached row is his debug-menu creation
+        /// row is made again as made, and an applicant promoted at such a row is given the
+        /// made stats (<see cref="ReachedCreationRow"/>).</summary>
+        internal static int PromoteReachedCommittedHires(
+            KerbalRoster roster, IList<GameAction> reachedRows)
         {
             if (roster == null)
             {
                 ParsekLog.Verbose(Tag, "PromoteReachedCommittedHires: no roster - skipping");
                 return 0;
             }
+            List<string> kerbalNames = ReachedHireNames(reachedRows);
             using (SuppressionGuard.Crew())
             {
                 return PromoteReachedCommittedHires(
@@ -434,6 +581,327 @@ namespace Parsek
                         catch { pcm = null; }
                         if (pcm == null) return false;
                         pcm.type = ProtoCrewMember.KerbalType.Crew;
+                        return pcm.type == ProtoCrewMember.KerbalType.Crew;
+                    },
+                    name =>
+                    {
+                        GameAction creation = ReachedCreationRow(reachedRows, name);
+                        if (creation == null) return null;
+                        // As the spawn path creates a missing crew member, with his own stats.
+                        ProtoCrewMember pcm = roster.GetNewKerbal(ProtoCrewMember.KerbalType.Crew);
+                        if (pcm == null) return false;
+                        pcm.ChangeName(name);
+                        CheatKerbalCreation.ApplyStats(pcm, creation);
+                        pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
+                        return pcm.type == ProtoCrewMember.KerbalType.Crew;
+                    },
+                    name =>
+                    {
+                        GameAction creation = ReachedCreationRow(reachedRows, name);
+                        if (creation == null) return null;
+                        ProtoCrewMember pcm = null;
+                        try { pcm = roster[name]; }
+                        catch { pcm = null; }
+                        if (pcm == null) return false;
+                        CheatKerbalCreation.ApplyStats(pcm, creation);
+                        return true;
+                    },
+                    name => RecreateFromPreRewindRoster(roster, name));
+            }
+        }
+
+        /// <summary>
+        /// A kerbal a later pass hired that the restored save never offered (the applicant
+        /// list is drawn at random per save) is made again from the pre-rewind roster's copy
+        /// of him and hired (todo REWIND-RESTORED-WORLD-PHASE-3 item 2): his own name, trait,
+        /// stats and earned experience, Available at the complex. The restored-world load's own
+        /// capture answers first, then the carry (a hire reached in a later scene of that world).
+        /// Null when neither holds him.
+        /// </summary>
+        private static bool? RecreateFromPreRewindRoster(KerbalRoster roster, string name)
+        {
+            string source = ResolvePreRewindKerbalSource(
+                (string n, out ConfigNode c) => PreRewindWorldCapture.TryGetKerbal(n, out c),
+                (string n, out ConfigNode c) => RestoredWorldCarry.TryGetKerbal(n, out c),
+                name, out ConfigNode captured);
+            if (source == null)
+                return null;
+            ParsekLog.Verbose(Tag, $"Recreating '{name}' from the pre-rewind roster (source={source})");
+            try
+            {
+                Game.Modes mode = HighLogic.CurrentGame != null ? HighLogic.CurrentGame.Mode : Game.Modes.CAREER;
+                var pcm = new ProtoCrewMember(mode, captured.CreateCopy(), ProtoCrewMember.KerbalType.Crew);
+                if (!string.Equals(pcm.name, name, StringComparison.Ordinal))
+                    return false;
+                pcm.type = ProtoCrewMember.KerbalType.Crew;
+                pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
+                pcm.seatIdx = -1;
+                if (!roster.AddCrewMember(pcm))
+                    return false;
+                return roster.Exists(name);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, $"Recreating '{name}' from the pre-rewind roster threw {ex.GetType().Name}: {ex.Message}");
+                return false;
+            }
+        }
+
+        internal delegate bool TryGetKerbalNode(string name, out ConfigNode node);
+
+        /// <summary>
+        /// Pure: where the pre-rewind copy of <paramref name="name"/> comes from: "capture" (the
+        /// restored-world load in force), "carried" (a later scene of that world), or null.
+        /// </summary>
+        internal static string ResolvePreRewindKerbalSource(
+            TryGetKerbalNode capture, TryGetKerbalNode carried, string name, out ConfigNode node)
+        {
+            node = null;
+            if (capture != null && capture(name, out node) && node != null)
+                return "capture";
+            node = null;
+            if (carried != null && carried(name, out node) && node != null)
+                return "carried";
+            node = null;
+            return null;
+        }
+
+        /// <summary>
+        /// One kerbal the reached-rescue pass makes crew: the rescued kerbal's name and the
+        /// trait his rescue row recorded (null when unknown), which a kerbal created because
+        /// he is missing from the roster gets.
+        /// </summary>
+        internal struct RescueToMake
+        {
+            public string Name;
+            public string Trait;
+
+            public RescueToMake(string name, string trait)
+            {
+                Name = name;
+                Trait = trait;
+            }
+        }
+
+        /// <summary>What the reached-rescue pass does with one named kerbal.</summary>
+        internal enum RescuePromotion
+        {
+            /// <summary>No roster entry of that name (the loaded save predates the rescue
+            /// contract's offer, which is when stock creates the stranded kerbal): created as
+            /// Crew, Available, as the rescue flight left him (owner ruling 2026-11-30).</summary>
+            CreateMissing,
+            /// <summary>Not an Unowned kerbal: already crew (stock, the end spawn or an earlier
+            /// pass made him), or some other kerbal now carries the name.</summary>
+            NotUnowned,
+            /// <summary>Unowned but Dead or Missing in this world: left alone, so a promotion
+            /// never hands stock a kerbal to respawn.</summary>
+            NotAlive,
+            /// <summary>Unowned and aboard a vessel: becomes Crew, stays Assigned there.</summary>
+            PromoteAboard,
+            /// <summary>Unowned, Assigned and aboard no vessel: becomes Crew and Available.</summary>
+            PromoteFree,
+            /// <summary>Unowned and Available: becomes Crew, status kept.</summary>
+            PromoteKeepStatus
+        }
+
+        /// <summary>
+        /// The reached-rescue decision for one kerbal. <paramref name="aboardAnyVessel"/> is
+        /// read only for an Assigned Unowned kerbal. An Assigned kerbal aboard no vessel is
+        /// freed the way stock's <c>KerbalRoster.ValidateAssignments</c> frees an Assigned
+        /// crew member no protoVessel carries at every game load (decompiled KSP 1.12.5). Pure.
+        /// </summary>
+        internal static RescuePromotion DecideRescuePromotion(
+            ProtoCrewMember.KerbalType? type, ProtoCrewMember.RosterStatus? status, Func<bool> aboardAnyVessel)
+        {
+            if (!type.HasValue)
+                return RescuePromotion.CreateMissing;
+            if (type.Value != ProtoCrewMember.KerbalType.Unowned)
+                return RescuePromotion.NotUnowned;
+            if (status == ProtoCrewMember.RosterStatus.Dead || status == ProtoCrewMember.RosterStatus.Missing)
+                return RescuePromotion.NotAlive;
+            if (status == ProtoCrewMember.RosterStatus.Assigned)
+            {
+                bool aboard = aboardAnyVessel == null || aboardAnyVessel();
+                return aboard ? RescuePromotion.PromoteAboard : RescuePromotion.PromoteFree;
+            }
+            return RescuePromotion.PromoteKeepStatus;
+        }
+
+        /// <summary>
+        /// Makes the rescues whose rescue flight the clock has seen end (todo
+        /// REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER,
+        /// <see cref="LedgerOrchestrator.ResolveCommittedRescuesToMake"/>): a load back in time
+        /// put the rescued kerbal back among stock's Unowned contract kerbals (or before his
+        /// offer, off the roster), and nothing else rescues him again. Turns him into Crew the
+        /// way stock's <c>RecoverAsset.OnParameterStateChange</c> does (decompiled:
+        /// <c>type = Crew</c>), with the crew events suppressed: the ledger row is the record.
+        /// Where the flight left him decides his status: aboard its end-spawned vessel he stays
+        /// Assigned there; aboard no vessel (a recovered rescue) he is Available; missing from
+        /// the roster he is created Available with the recorded trait
+        /// (<paramref name="create"/>: name, trait). Idempotent by state: every later pass names
+        /// him again and finds him Crew. <paramref name="promote"/> takes the name and whether
+        /// to make him Available. Returns the number promoted or created.
+        /// </summary>
+        internal static int PromoteReachedCommittedRescues(
+            IList<RescueToMake> rescues,
+            Func<string, ProtoCrewMember.KerbalType?> readType,
+            Func<string, ProtoCrewMember.RosterStatus?> readStatus,
+            Func<string, bool> isAboardAnyVessel,
+            Func<string, bool, bool> promote,
+            Func<string, string, bool> create)
+        {
+            if (rescues == null || rescues.Count == 0 || readType == null
+                || readStatus == null || promote == null)
+                return 0;
+            int promoted = 0, freed = 0, created = 0, notUnowned = 0, notAlive = 0, failed = 0;
+            for (int i = 0; i < rescues.Count; i++)
+            {
+                string name = rescues[i].Name;
+                string trait = rescues[i].Trait;
+                if (string.IsNullOrEmpty(name)) continue;
+                ProtoCrewMember.KerbalType? type = readType(name);
+                ProtoCrewMember.RosterStatus? status = readStatus(name);
+                RescuePromotion decision = DecideRescuePromotion(type, status,
+                    () => isAboardAnyVessel == null || isAboardAnyVessel(name));
+                // Every past rescue is named on every pass, so the settled answers are
+                // rate-limited per kerbal.
+                switch (decision)
+                {
+                    case RescuePromotion.NotUnowned:
+                        notUnowned++;
+                        ParsekLog.VerboseRateLimited(Tag, "rescue-not-unowned|" + name,
+                            $"Committed rescue reached: '{name}' already type={type.Value}; nothing to do");
+                        continue;
+                    case RescuePromotion.NotAlive:
+                        notAlive++;
+                        ParsekLog.InfoRateLimited(Tag, "rescue-not-alive|" + name + "|" + status,
+                            $"Committed rescue reached but '{name}' is Unowned and {status.Value} in this world; " +
+                            "left alone (a promotion would hand stock a kerbal to respawn)");
+                        continue;
+                    case RescuePromotion.CreateMissing:
+                        if (create != null && create(name, trait))
+                        {
+                            created++;
+                            ParsekLog.Info(Tag,
+                                $"Committed rescue applied: '{name}' created as Crew (trait={trait ?? "(random)"}, " +
+                                "Available) as the clock reached the end of the flight that rescued him " +
+                                "(the loaded save predates his contract offer; no stock event: the ledger row is the record)");
+                        }
+                        else
+                        {
+                            failed++;
+                            ParsekLog.Warn(Tag,
+                                $"Committed rescue reached but '{name}' is not on the roster and creating him failed");
+                        }
+                        continue;
+                }
+                bool makeAvailable = decision == RescuePromotion.PromoteFree;
+                if (promote(name, makeAvailable))
+                {
+                    promoted++;
+                    if (makeAvailable) freed++;
+                    string where = decision == RescuePromotion.PromoteAboard
+                        ? "aboard a vessel: stays Assigned there"
+                        : makeAvailable
+                            ? "aboard no vessel: Assigned -> Available, as stock's ValidateAssignments does at load"
+                            : $"status {(status.HasValue ? status.Value.ToString() : "(unknown)")} kept";
+                    ParsekLog.Info(Tag,
+                        $"Committed rescue applied: '{name}' Unowned -> Crew as the clock reached the end of " +
+                        $"the flight that rescued him ({where}; no stock rescue event: the ledger row is the record)");
+                }
+                else
+                {
+                    failed++;
+                    ParsekLog.Warn(Tag, $"Committed rescue reached but promoting '{name}' failed");
+                }
+            }
+            string summary =
+                $"PromoteReachedCommittedRescues: rows={rescues.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"promoted={promoted.ToString(CultureInfo.InvariantCulture)} " +
+                $"freed={freed.ToString(CultureInfo.InvariantCulture)} " +
+                $"created={created.ToString(CultureInfo.InvariantCulture)} " +
+                $"notUnowned={notUnowned.ToString(CultureInfo.InvariantCulture)} " +
+                $"notAlive={notAlive.ToString(CultureInfo.InvariantCulture)} " +
+                $"failed={failed.ToString(CultureInfo.InvariantCulture)}";
+            // A pass that changed nothing (every named kerbal already crew) is the standing
+            // state of every later recalc: Verbose, rate-limited.
+            if (promoted > 0 || created > 0 || failed > 0)
+                ParsekLog.Info(Tag, summary);
+            else
+                ParsekLog.VerboseRateLimited(Tag, "rescue-pass-settled", summary);
+            return promoted + created;
+        }
+
+        /// <summary>Live wrapper over the pure rescue core, on the game's roster, with the
+        /// crew events suppressed (the type change fires <c>onKerbalTypeChange</c>, which
+        /// would book a second KerbalRescued). <paramref name="readCrewAboard"/> reads the
+        /// names aboard every saved and live vessel; it runs at most once per call and only
+        /// when an Assigned Unowned kerbal needs it.</summary>
+        internal static int PromoteReachedCommittedRescues(
+            KerbalRoster roster, IList<RescueToMake> rescues, Func<HashSet<string>> readCrewAboard)
+        {
+            if (roster == null)
+            {
+                ParsekLog.Verbose(Tag, "PromoteReachedCommittedRescues: no roster - skipping");
+                return 0;
+            }
+            Func<string, ProtoCrewMember> find = name =>
+            {
+                try { return roster[name]; }
+                catch { return null; }
+            };
+            HashSet<string> aboard = null;
+            using (SuppressionGuard.Crew())
+            {
+                return PromoteReachedCommittedRescues(
+                    rescues,
+                    name =>
+                    {
+                        ProtoCrewMember pcm = find(name);
+                        return pcm != null ? pcm.type : (ProtoCrewMember.KerbalType?)null;
+                    },
+                    name =>
+                    {
+                        ProtoCrewMember pcm = find(name);
+                        return pcm != null ? pcm.rosterStatus : (ProtoCrewMember.RosterStatus?)null;
+                    },
+                    name =>
+                    {
+                        // No reader, or one that failed: read him as aboard, so he is never
+                        // freed while a vessel may still carry him.
+                        if (aboard == null)
+                        {
+                            try { aboard = readCrewAboard != null ? readCrewAboard() : null; }
+                            catch (Exception ex)
+                            {
+                                ParsekLog.Warn(Tag,
+                                    $"PromoteReachedCommittedRescues: vessel crew read threw ({ex.GetType().Name}); " +
+                                    "treating every kerbal as aboard");
+                                aboard = null;
+                            }
+                            if (aboard == null) return true;
+                        }
+                        return aboard.Contains(name);
+                    },
+                    (name, makeAvailable) =>
+                    {
+                        ProtoCrewMember pcm = find(name);
+                        if (pcm == null) return false;
+                        pcm.type = ProtoCrewMember.KerbalType.Crew;
+                        if (makeAvailable)
+                            pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
+                        return pcm.type == ProtoCrewMember.KerbalType.Crew;
+                    },
+                    (name, trait) =>
+                    {
+                        // As the spawn path creates a missing crew member
+                        // (VesselSpawner.EnsureCrewExistInRoster), with the recorded trait.
+                        ProtoCrewMember pcm = roster.GetNewKerbal(ProtoCrewMember.KerbalType.Crew);
+                        if (pcm == null) return false;
+                        pcm.ChangeName(name);
+                        if (!string.IsNullOrEmpty(trait) && !IsTouristRole(trait))
+                            KerbalRoster.SetExperienceTrait(pcm, trait);
+                        pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
                         return pcm.type == ProtoCrewMember.KerbalType.Crew;
                     });
             }
@@ -1004,6 +1472,102 @@ namespace Parsek
             return missing;
         }
 
+        /// <summary>What <see cref="IKerbalRosterFacade.AdvanceFlightCounters"/> did.</summary>
+        internal enum FlightCounterAdvance
+        {
+            /// <summary>Both counters already at or above the target.</summary>
+            Unchanged,
+            /// <summary>At least one counter was raised.</summary>
+            Advanced,
+            /// <summary>
+            /// The kerbal's open FLIGHT_LOG holds entries: raising its counter now would split
+            /// that flight across two flight numbers, so neither counter moves until it archives.
+            /// </summary>
+            DeferredOpenFlight,
+            /// <summary>The target is implausibly far ahead (a corrupt entry): nothing moved.</summary>
+            Implausible,
+            /// <summary>The kerbal or one of its logs is missing.</summary>
+            Absent,
+        }
+
+        /// <summary>
+        /// Upper bound on how far one re-assert may raise a counter. Stock flight numbers grow
+        /// by one per recovery or death; a step count past this reads a corrupt entry, and
+        /// AddFlight is the only way to raise a counter, one step per call.
+        /// </summary>
+        internal const int MaxFlightCounterAdvanceSteps = 100000;
+
+        /// <summary>
+        /// Pure: the flight number the career log's counters must reach so they exceed every
+        /// entry's flight number, i.e. the highest entry flight + 1 (0 for an empty log).
+        ///
+        /// <para>
+        /// Decompile-verified stock invariant (KSP 1.12.5): an entry is stamped with the
+        /// FLIGHT_LOG counter when it is logged (<c>FlightLog.AddEntry(type, target)</c>,
+        /// <c>AddEntryUnique</c>), <c>ProtoCrewMember.ArchiveFlightLog</c> copies the entries
+        /// into the career log with their numbers and then calls <c>AddFlight()</c> on BOTH
+        /// logs, and its only callers (<c>VesselRecovery.recoverVesselCrew</c>, which first
+        /// logs <c>Recover</c>; <c>ProtoCrewMember.Die</c>, which first logs <c>Die</c>;
+        /// <c>ModuleExperienceManagement.FinalizeExperience</c>) run once per finished flight. So
+        /// after any archive both counters are above every archived entry. Nothing in
+        /// Assembly-CSharp reads the counter except <c>FlightLog.Save</c> and the stamping
+        /// above: <c>KerbalRoster.CalculateExperience</c> groups by the ENTRIES' numbers.
+        /// </para>
+        /// </summary>
+        internal static int ResolveNextFlightNumber(
+            IReadOnlyList<KerbalCareerLogEntry> rosterEntries,
+            IReadOnlyList<KerbalCareerLogEntry> appendedEntries)
+        {
+            int next = 0;
+            if (rosterEntries != null)
+            {
+                for (int i = 0; i < rosterEntries.Count; i++)
+                {
+                    if (string.IsNullOrEmpty(rosterEntries[i].Type)) continue;
+                    if (rosterEntries[i].Flight >= next) next = rosterEntries[i].Flight + 1;
+                }
+            }
+            if (appendedEntries != null)
+            {
+                for (int i = 0; i < appendedEntries.Count; i++)
+                {
+                    if (string.IsNullOrEmpty(appendedEntries[i].Type)) continue;
+                    if (appendedEntries[i].Flight >= next) next = appendedEntries[i].Flight + 1;
+                }
+            }
+            return next;
+        }
+
+        /// <summary>
+        /// Pure decision for <see cref="IKerbalRosterFacade.AdvanceFlightCounters"/>: how many
+        /// <c>AddFlight()</c> steps each counter takes to reach <paramref name="nextFlight"/>.
+        /// Never negative (a counter already past the target keeps its value: a kerbal can have
+        /// finished flights no ledger row describes). When the FLIGHT_LOG counter must move
+        /// while that log holds entries (a kerbal in flight), nothing moves: the open flight's
+        /// later entries would get another number than its earlier ones, splitting one flight
+        /// into two scoring groups when it archives, and moving only the career counter would
+        /// break stock's lockstep of the two. The next recalc after the archive catches up.
+        /// </summary>
+        internal static FlightCounterAdvance DecideFlightCounterAdvance(
+            int careerFlight, int flightLogFlight, int flightLogEntryCount, int nextFlight,
+            out int careerSteps, out int flightLogSteps)
+        {
+            careerSteps = 0;
+            flightLogSteps = 0;
+            long careerGap = (long)nextFlight - careerFlight;
+            long flightLogGap = (long)nextFlight - flightLogFlight;
+            if (careerGap <= 0 && flightLogGap <= 0)
+                return FlightCounterAdvance.Unchanged;
+            if (flightLogGap > 0 && flightLogEntryCount > 0)
+                return FlightCounterAdvance.DeferredOpenFlight;
+            if (careerGap > MaxFlightCounterAdvanceSteps || flightLogGap > MaxFlightCounterAdvanceSteps)
+                return FlightCounterAdvance.Implausible;
+
+            careerSteps = careerGap > 0 ? (int)careerGap : 0;
+            flightLogSteps = flightLogGap > 0 ? (int)flightLogGap : 0;
+            return FlightCounterAdvance.Advanced;
+        }
+
         /// <summary>
         /// Stock's <c>FlightLog.EntryType.Die</c>, matched by NAME because the ledger stores
         /// the entry type as the string stock serializes.
@@ -1025,7 +1589,9 @@ namespace Parsek
         /// </summary>
         private void ReassertCareerLogEntries(IKerbalRosterFacade roster)
         {
-            if (roster == null || careerEntriesByKerbal.Count == 0)
+            if (roster == null)
+                return;
+            if (careerEntriesByKerbal.Count == 0 && untaggedRecoveryFundsUTs.Count == 0)
                 return;
 
             // THE deferral gate, and it is the whole correctness argument for an
@@ -1050,48 +1616,144 @@ namespace Parsek
                 return;
             }
 
+            // Todo REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET, recover-only flights: proven from
+            // the untagged ExperienceGained events and this walk's untagged recovery funds rows.
+            RecoverOnlyScan recoverOnlyScan;
+            var recoverOnlyByKerbal = CollectRecoverOnlyFlights(out recoverOnlyScan);
+            var kerbalNames = new List<string>(careerEntriesByKerbal.Keys);
+            foreach (var name in recoverOnlyByKerbal.Keys)
+            {
+                if (!careerEntriesByKerbal.ContainsKey(name))
+                    kerbalNames.Add(name);
+            }
+            if (kerbalNames.Count == 0)
+            {
+                if (recoverOnlyScan.RecoverOnlyEvents > 0)
+                {
+                    ParsekLog.Verbose(Tag,
+                        $"Career-log re-assert: no ledger entries and no proven recover-only flight " +
+                        $"(recoverOnlyEvents={recoverOnlyScan.RecoverOnlyEvents} " +
+                        $"recoverOnlyUnmatched={recoverOnlyScan.Unmatched})");
+                }
+                return;
+            }
+
             int kerbalsPatched = 0;
             int entriesAppended = 0;
             int alreadyComplete = 0;
             int absentKerbals = 0;
-            foreach (var kvp in careerEntriesByKerbal)
+            int countersAdvanced = 0;
+            int countersDeferred = 0;
+            int countersImplausible = 0;
+            int recoverOnlyAppended = 0;
+            int recoverOnlyFlightTaken = 0;
+            for (int n = 0; n < kerbalNames.Count; n++)
             {
-                var rosterEntries = roster.GetCareerLogEntries(kvp.Key);
+                string kerbalName = kerbalNames[n];
+                KerbalCareerEntries ledgerEntries;
+                careerEntriesByKerbal.TryGetValue(kerbalName, out ledgerEntries);
+                var rosterEntries = roster.GetCareerLogEntries(kerbalName);
                 if (rosterEntries == null)
                 {
                     absentKerbals++;
                     continue;
                 }
 
-                var missing = ResolveMissingCareerEntries(kvp.Value, rosterEntries);
+                var missing = ResolveMissingCareerEntries(ledgerEntries, rosterEntries);
+                List<KerbalCareerLogEntry> recoverOnlyAppends = null;
+                List<KerbalCareerLogEntry> recoverOnlyEntries;
+                if (recoverOnlyByKerbal.TryGetValue(kerbalName, out recoverOnlyEntries))
+                {
+                    int taken;
+                    recoverOnlyAppends = ResolveRecoverOnlyAppends(
+                        recoverOnlyEntries, rosterEntries, ledgerEntries, out taken);
+                    recoverOnlyFlightTaken += taken;
+                    if (taken > 0)
+                    {
+                        ParsekLog.Verbose(Tag,
+                            $"Career-log re-assert: '{kerbalName}' {taken} recover-only flight(s) " +
+                            $"skipped - their flight number is already used by another flight");
+                    }
+                    missing.AddRange(recoverOnlyAppends);
+                }
+
                 if (missing.Count == 0)
                 {
                     alreadyComplete++;
-                    continue;
+                }
+                else
+                {
+                    int appended = roster.AppendCareerLogEntries(kerbalName, missing);
+                    if (appended < 0)
+                    {
+                        absentKerbals++;
+                        continue;
+                    }
+                    kerbalsPatched++;
+                    entriesAppended += appended;
+                    if (recoverOnlyAppends != null && recoverOnlyAppends.Count > 0)
+                    {
+                        recoverOnlyAppended += recoverOnlyAppends.Count;
+                        ParsekLog.Verbose(Tag,
+                            $"Career-log re-assert: '{kerbalName}' recover-only flights restored: " +
+                            $"[{FormatFlightNumbers(recoverOnlyAppends)}]");
+                    }
                 }
 
-                int appended = roster.AppendCareerLogEntries(kvp.Key, missing);
-                if (appended < 0)
+                // Todo REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET: the append re-stores entries
+                // with their own flight numbers, but the counters stay where the rewind
+                // point's roster left them (0 after a career-start rewind), so the save showed
+                // 0 flights and the next flight reused a replayed number. Runs on every pass,
+                // not only when this pass appended, so a log an older build re-asserted heals.
+                int nextFlight = ResolveNextFlightNumber(rosterEntries, missing);
+                int careerBefore, flightLogBefore;
+                var advance = roster.AdvanceFlightCounters(
+                    kerbalName, nextFlight, out careerBefore, out flightLogBefore);
+                switch (advance)
                 {
-                    absentKerbals++;
-                    continue;
+                    case FlightCounterAdvance.Advanced:
+                        countersAdvanced++;
+                        ParsekLog.Verbose(Tag,
+                            $"Career-log re-assert: '{kerbalName}' flight counters raised to " +
+                            $"{nextFlight} (career was {careerBefore}, flightLog was {flightLogBefore})");
+                        break;
+                    case FlightCounterAdvance.DeferredOpenFlight:
+                        countersDeferred++;
+                        ParsekLog.Verbose(Tag,
+                            $"Career-log re-assert: '{kerbalName}' flight counters left at " +
+                            $"career={careerBefore} flightLog={flightLogBefore} (target {nextFlight}) - " +
+                            $"the open flight log holds entries");
+                        break;
+                    case FlightCounterAdvance.Implausible:
+                        countersImplausible++;
+                        ParsekLog.Warn(Tag,
+                            $"Career-log re-assert: '{kerbalName}' flight counter target {nextFlight} is " +
+                            $"implausible (career={careerBefore} flightLog={flightLogBefore}) - left unchanged");
+                        break;
                 }
-                kerbalsPatched++;
-                entriesAppended += appended;
             }
 
-            if (kerbalsPatched > 0 || absentKerbals > 0)
+            if (kerbalsPatched > 0 || absentKerbals > 0 || countersAdvanced > 0
+                || countersDeferred > 0 || countersImplausible > 0)
             {
                 ParsekLog.Info(Tag,
-                    $"Career-log re-assert: kerbals={careerEntriesByKerbal.Count} " +
+                    $"Career-log re-assert: kerbals={kerbalNames.Count} " +
                     $"patched={kerbalsPatched} entriesAppended={entriesAppended} " +
-                    $"alreadyComplete={alreadyComplete} absent={absentKerbals}");
+                    $"alreadyComplete={alreadyComplete} absent={absentKerbals} " +
+                    $"countersAdvanced={countersAdvanced} countersDeferred={countersDeferred} " +
+                    $"countersImplausible={countersImplausible} " +
+                    $"recoverOnlyAppended={recoverOnlyAppended} " +
+                    $"recoverOnlyFlightTaken={recoverOnlyFlightTaken} " +
+                    $"recoverOnlyEvents={recoverOnlyScan.RecoverOnlyEvents} " +
+                    $"recoverOnlyUnmatched={recoverOnlyScan.Unmatched}");
             }
             else
             {
                 ParsekLog.Verbose(Tag,
-                    $"Career-log re-assert: kerbals={careerEntriesByKerbal.Count} " +
-                    $"all already complete");
+                    $"Career-log re-assert: kerbals={kerbalNames.Count} " +
+                    $"all already complete (recoverOnlyEvents={recoverOnlyScan.RecoverOnlyEvents} " +
+                    $"recoverOnlyUnmatched={recoverOnlyScan.Unmatched} " +
+                    $"recoverOnlyFlightTaken={recoverOnlyFlightTaken})");
             }
         }
 

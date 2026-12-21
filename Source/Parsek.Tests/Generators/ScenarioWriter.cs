@@ -65,6 +65,16 @@ namespace Parsek.Tests.Generators
         /// </summary>
         public Action<RewindPointQuicksaveWorld> RewindPointWorldAuthor { get; set; }
 
+        /// <summary>
+        /// When true, each RP quicksave sidecar is stored the way the writer stores a
+        /// current-layout point after the update: <c>&lt;rpId&gt;.sfs.gz</c> (gzip of the same
+        /// plain bytes), with the record keeping the logical <c>&lt;rpId&gt;.sfs</c> name
+        /// (design-recorder-format-step.md 8.6.2). False on every existing fixture: those
+        /// stand for points written before the update, so they stay plain and keep testing the
+        /// plain path (ruling R7).
+        /// </summary>
+        public bool CompressRewindPointQuicksaves { get; set; }
+
         // One-shot guard: InjectRewindB9 calls InjectIntoSaveFile once per target
         // file (persistent.sfs AND the run target), but the RP quicksave sidecar is a
         // single shared artifact under Parsek/RewindPoints/ that does not depend on
@@ -312,9 +322,12 @@ namespace Parsek.Tests.Generators
         /// recording, children = the separated vessels. Pass
         /// <paramref name="type"/> <see cref="BranchPointType.Undock"/> for an undock.
         /// </summary>
+        /// <paramref name="parentContinues"/> authors the coalescer shape (a decouple or
+        /// breakup whose parent recording keeps recording past it, key <c>parentContinues</c>).
         public static BranchPoint SeparationBranch(
             string branchPointId, string parentRecordingId, IEnumerable<string> childRecordingIds,
-            double splitUT, BranchPointType type = BranchPointType.JointBreak)
+            double splitUT, BranchPointType type = BranchPointType.JointBreak,
+            bool parentContinues = false)
         {
             return new BranchPoint
             {
@@ -323,7 +336,8 @@ namespace Parsek.Tests.Generators
                 Type = type,
                 SplitCause = type == BranchPointType.Undock ? "UNDOCK" : "DECOUPLE",
                 ParentRecordingIds = new List<string> { parentRecordingId },
-                ChildRecordingIds = new List<string>(childRecordingIds)
+                ChildRecordingIds = new List<string>(childRecordingIds),
+                ParentContinues = parentContinues
             };
         }
 
@@ -929,6 +943,15 @@ namespace Parsek.Tests.Generators
 
                 BuildRewindPointQuicksave(donorRoot, rp, destPath, trees,
                     RewindSlotVesselNamePrefix, RewindPointWorldAuthor);
+                if (CompressRewindPointQuicksaves)
+                {
+                    string plainCopy = destPath + ".plain";
+                    File.Move(destPath, plainCopy);
+                    if (!RewindFileContainer.TryWriteCompressedFromPlain(
+                            plainCopy, destPath, out _, out string reason))
+                        throw new IOException("compressed RP sidecar not written: " + reason);
+                    File.Delete(plainCopy);
+                }
             }
         }
 
@@ -1380,7 +1403,14 @@ namespace Parsek.Tests.Generators
                 RecordingSchemaGeneration = builder.GetSchemaGeneration(),
                 VesselPersistentId = builder.GetVesselPersistentIdOverride() ?? StableHashToUint(recordingId),
                 RecordedVesselGuid = builder.GetRecordedVesselGuid(),
-                ExplicitStartUT = builder.GetStartUT(),
+                // A builder with no flat points (its trajectory is all track sections or orbit
+                // segments) leaves the start unset, so the recording's start is its first
+                // sample, as production's finalizer sets it; GetStartUT's 0 would make the
+                // recording start at UT 0, before anything it recorded.
+                // WithExplicitStartUT overrides it (a placed part's start at its placement).
+                ExplicitStartUT = !double.IsNaN(builder.GetExplicitStartUTOverride())
+                    ? builder.GetExplicitStartUTOverride()
+                    : builder.GetPointCount() > 0 ? builder.GetStartUT() : double.NaN,
                 ExplicitEndUT = builder.GetEndUT(),
                 LoopPlayback = builder.GetLoopPlayback(),
                 LaunchSiteName = builder.GetLaunchSiteName(),
@@ -1393,6 +1423,8 @@ namespace Parsek.Tests.Generators
                 GhostVisualSnapshot = builder.GetGhostVisualSnapshot()?.CreateCopy(),
             };
             rec.GhostSnapshotMode = RecordingSidecarStore.DetermineGhostSnapshotMode(rec);
+            if (builder.GetSplitRuleVersion() > 0)
+                rec.SplitRuleVersion = builder.GetSplitRuleVersion();
 
             int? ts = builder.GetTerminalState();
             if (ts.HasValue)
@@ -1412,6 +1444,10 @@ namespace Parsek.Tests.Generators
             double terrainH = builder.GetTerrainHeightAtEnd();
             if (!double.IsNaN(terrainH))
                 rec.TerrainHeightAtEnd = terrainH;
+
+            SurfacePosition? terminalPosition = builder.GetTerminalPosition();
+            if (terminalPosition.HasValue)
+                rec.TerminalPosition = terminalPosition.Value;
 
             OrbitSegment? terminalOrbit = builder.GetTerminalOrbit();
             if (terminalOrbit.HasValue)
@@ -1462,6 +1498,10 @@ namespace Parsek.Tests.Generators
             var toolUses = builder.GetToolUses();
             if (toolUses != null)
                 rec.ToolUses = new List<ToolUse>(toolUses);
+            var deltaVSnapshots = builder.GetDeltaVSnapshots();
+            if (deltaVSnapshots != null && deltaVSnapshots.Count > 0)
+                rec.DeltaVSnapshots = new List<DeltaVSnapshot>(deltaVSnapshots);
+            rec.ScienceDataMoves = ScienceDataMoveList.Copy(builder.GetScienceDataMoves());
             rec.IsDebris = builder.GetIsDebris();
             // v13 debris parent-anchor contract: stamp adjacent to IsDebris
             // so cloned/merged/serialized synthetic debris recordings carry the

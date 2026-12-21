@@ -79,12 +79,80 @@ namespace Parsek
             return action.Type == GameActionType.VesselRecovered;
         }
 
+        /// <summary>
+        /// True for a <see cref="GameActionType.VesselTerminated"/> row tagged to
+        /// <paramref name="recordingId"/> with a UT after <paramref name="afterUT"/>. Not a
+        /// recovery row (<see cref="IsRecoveryRow"/> does not count it): the vessel left the
+        /// world through the player's Terminate, so its end spawn is refused
+        /// (<see cref="IsTerminatedByLedgerRow"/>) but nothing reads it as recovered.
+        /// </summary>
+        internal static bool IsVesselTerminatedRow(GameAction action, string recordingId, double afterUT)
+        {
+            if (!IsTaggedAfter(action, recordingId, afterUT)) return false;
+            return action.Type == GameActionType.VesselTerminated;
+        }
+
+        /// <summary>
+        /// Pure predicate, the termination twin of <see cref="IsRecoveredByLedgerRow"/>: the
+        /// recording's terminal left the vessel in the world
+        /// (<see cref="ResurrectionRetirementEligibility.VesselOutlivedTerminal"/>) and
+        /// <paramref name="ledger"/> holds a <see cref="GameActionType.VesselTerminated"/> row
+        /// tagged to it. No UT filter, as for a recovery: a terminated vessel never spawns
+        /// again, also after a rewind to before the termination. Only a tombstone (a Re-Fly
+        /// supersede of the owner) retires the evidence.
+        /// </summary>
+        internal static bool IsTerminatedByLedgerRow(Recording rec, IReadOnlyList<GameAction> ledger)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.RecordingId) || ledger == null) return false;
+            if (!ResurrectionRetirementEligibility.VesselOutlivedTerminal(rec.TerminalStateValue))
+                return false;
+            for (int i = 0; i < ledger.Count; i++)
+            {
+                if (IsVesselTerminatedRow(ledger[i], rec.RecordingId, double.NegativeInfinity))
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>Any recovery row kind (funds payout, crew close or vessel recovered).</summary>
         internal static bool IsRecoveryRow(GameAction action, string recordingId, double afterUT)
         {
             return IsRecoveryFundsRow(action, recordingId, afterUT)
                 || IsCrewCloseRow(action, recordingId, afterUT)
                 || IsVesselRecoveredRow(action, recordingId, afterUT);
+        }
+
+        /// <summary>
+        /// The UT of the earliest <see cref="GameActionType.VesselRecovered"/> row in
+        /// <paramref name="ledger"/> tagged to <paramref name="recordingId"/>: when the player
+        /// recovered that recording's vessel in the kept timeline. Only that row kind counts:
+        /// it is the one row a recovery writes in every game mode, and the one a Re-Fly Merge
+        /// writes for the recoveries the session skipped (never while the session runs, never on
+        /// a Discard). A payout or crew-close row is not that evidence: an in-flight payout
+        /// pairs under the flight that caused it (design section 2.12 Rule 3), and a crew close
+        /// needs an open-ended hold a predicted crash does not have. False when no such row exists.
+        /// Rows with a non-finite UT are ignored.
+        /// </summary>
+        internal static bool TryGetEarliestVesselRecoveredRowUT(
+            string recordingId,
+            IReadOnlyList<GameAction> ledger,
+            out double recoveryUT)
+        {
+            recoveryUT = double.NaN;
+            if (string.IsNullOrEmpty(recordingId) || ledger == null) return false;
+            bool found = false;
+            for (int i = 0; i < ledger.Count; i++)
+            {
+                GameAction action = ledger[i];
+                if (!IsVesselRecoveredRow(action, recordingId, double.NegativeInfinity)) continue;
+                if (double.IsNaN(action.UT) || double.IsInfinity(action.UT)) continue;
+                if (!found || action.UT < recoveryUT)
+                {
+                    recoveryUT = action.UT;
+                    found = true;
+                }
+            }
+            return found;
         }
 
         /// <summary>True when any row of <paramref name="ledger"/> is a recovery row for the recording.</summary>

@@ -83,6 +83,85 @@ namespace Parsek
             return PartEventType.Destroyed;
         }
 
+        /// <summary>The tracked-state value for a RealChute canopy state name this build does not know.</summary>
+        internal const int ParachuteStateUnknown = -1;
+
+        /// <summary>
+        /// Maps one RealChute canopy's <c>depState</c> (the name of RealChute's
+        /// <c>DeploymentStates</c>, github.com/StupidChris/RealChute <c>Parachute.cs</c>) onto
+        /// Parsek's four tracked states, the RealChute twin of <see cref="ClassifyParachuteState"/>.
+        /// STOWED (and the unresolved sentinel NONE) is Stowed; PREDEPLOYED is SemiDeployed;
+        /// DEPLOYED and LOWDEPLOYED are Deployed (a low deploy opens the canopy all the way, its
+        /// two clips back to back, which the ghost plays from the one event); CUT is Cut. Any other
+        /// name is <see cref="ParachuteStateUnknown"/>, which the poll skips. Pure.
+        /// <para>Unlike <see cref="ParachuteProtoModuleRead.MapRealChuteState"/>, which reads
+        /// LOWDEPLOYED as semi-deployed for the descent-rate prediction (the canopy is still
+        /// opening), this is the visual end state of the canopy.</para>
+        /// </summary>
+        internal static int ClassifyRealChuteCanopyState(string depState)
+        {
+            if (string.IsNullOrEmpty(depState))
+                return ParachuteStateUnknown;
+            switch (depState.Trim().ToUpperInvariant())
+            {
+                case "STOWED":
+                case "NONE":
+                    return ParachuteStateStowed;
+                case "PREDEPLOYED":
+                    return ParachuteStateSemiDeployed;
+                case "LOWDEPLOYED":
+                case "DEPLOYED":
+                    return ParachuteStateDeployed;
+                case "CUT":
+                    return ParachuteStateCut;
+                default:
+                    return ParachuteStateUnknown;
+            }
+        }
+
+        /// <summary>
+        /// The death of a part that carries a RealChute module: ParachuteDestroyed when any of
+        /// its canopies is open (semi or deployed), else Destroyed, the per-canopy twin of
+        /// <see cref="ClassifyPartDeath"/>. Every canopy entry of the part leaves the map, as the
+        /// stock map loses the part's entry.
+        /// </summary>
+        internal static PartEventType ClassifyRealChutePartDeath(
+            uint partPersistentId, bool hasRealChuteModule, Dictionary<ulong, int> canopyStates)
+        {
+            if (!hasRealChuteModule || canopyStates == null || canopyStates.Count == 0)
+                return PartEventType.Destroyed;
+            bool anyOpen = false;
+            List<ulong> partKeys = null;
+            foreach (var kvp in canopyStates)
+            {
+                DecodeEngineKey(kvp.Key, out uint pid, out _);
+                if (pid != partPersistentId) continue;
+                if (partKeys == null) partKeys = new List<ulong>();
+                partKeys.Add(kvp.Key);
+                if (IsDeployedParachuteState(kvp.Value)) anyOpen = true;
+            }
+            if (partKeys != null)
+                for (int i = 0; i < partKeys.Count; i++)
+                    canopyStates.Remove(partKeys[i]);
+            return anyOpen ? PartEventType.ParachuteDestroyed : PartEventType.Destroyed;
+        }
+
+        /// <summary>
+        /// The death classification of a part that may carry a stock chute, a RealChute module or
+        /// neither: the stock rule first (a stock part is classified exactly as before), and only
+        /// a part the stock rule calls an ordinary loss consults its RealChute canopies.
+        /// </summary>
+        internal static PartEventType ClassifyPartDeathWithRealChute(
+            uint partPersistentId,
+            bool hasParachuteModule, Dictionary<uint, int> parachuteStates,
+            bool hasRealChuteModule, Dictionary<ulong, int> realChuteCanopyStates)
+        {
+            PartEventType stock = ClassifyPartDeath(partPersistentId, hasParachuteModule, parachuteStates);
+            PartEventType realChute = ClassifyRealChutePartDeath(
+                partPersistentId, hasRealChuteModule, realChuteCanopyStates);
+            return stock == PartEventType.Destroyed ? realChute : stock;
+        }
+
         internal static void ClassifyLadderState(float animTime, out bool isExtended, out bool isRetracted)
         {
             isExtended = animTime >= 0.99f;
@@ -414,7 +493,8 @@ namespace Parsek
             Dictionary<ulong, float> lastRoboticPosition,
             Dictionary<ulong, double> lastRoboticSampleUT,
             Dictionary<ulong, float> departedEngineThrottles,
-            Dictionary<ulong, float> departedRcsThrottles)
+            Dictionary<ulong, float> departedRcsThrottles,
+            Dictionary<ulong, RcsNozzleMaskState> rcsNozzleStates = null)
         {
             var result = new DepartedKeyPruneResult();
             if (survivingPartPids == null
@@ -471,6 +551,8 @@ namespace Parsek
                 lastRcsThrottle.Remove(key);
             foreach (ulong key in DepartedKeysIn(rcsActiveFrameCount != null ? rcsActiveFrameCount.Keys : null))
                 rcsActiveFrameCount.Remove(key);
+            foreach (ulong key in DepartedKeysIn(rcsNozzleStates != null ? rcsNozzleStates.Keys : null))
+                rcsNozzleStates.Remove(key);
 
             // --- robotics: no inheritance path, so no carry-over ---
             foreach (ulong key in DepartedKeysIn(activeRoboticKeys))

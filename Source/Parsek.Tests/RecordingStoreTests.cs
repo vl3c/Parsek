@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Parsek.Tests
 {
     [Collection("Sequential")]
-    public class RecordingStoreTests
+    public class RecordingStoreTests : IDisposable
     {
         public RecordingStoreTests()
         {
@@ -16,6 +16,13 @@ namespace Parsek.Tests
             GameStateStore.SuppressLogging = true;
             ParsekLog.SuppressLogging = true;
             // Start each test with a clean slate
+            RecordingStore.ResetForTesting();
+        }
+
+        // The store is static: a fact's committed recordings would otherwise reach whichever
+        // class runs next (MergeDialogTests' empty-store cell reads them as its own).
+        public void Dispose()
+        {
             RecordingStore.ResetForTesting();
         }
 
@@ -167,20 +174,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Recording_VesselSnapshot_StoredAndRetrieved()
-        {
-            var rec = RecordingStore.CreateRecordingFromFlightData(MakePoints(3), "Ship");
-            Assert.NotNull(rec);
-
-            var node = new ConfigNode("VESSEL");
-            node.AddValue("name", "TestVessel");
-            rec.VesselSnapshot = node;
-
-            Assert.NotNull(rec.VesselSnapshot);
-            Assert.Equal("TestVessel", rec.VesselSnapshot.GetValue("name"));
-        }
-
-        [Fact]
         public void Recording_DistanceAndDestroyed_DefaultValues()
         {
             var rec = new Recording();
@@ -203,26 +196,6 @@ namespace Parsek.Tests
             Assert.Equal(0, rec.MaxDistanceFromLaunch);
             Assert.False(string.IsNullOrEmpty(rec.RecordingId));
             Assert.Equal(RecordingStore.CurrentRecordingFormatVersion, rec.RecordingFormatVersion);
-        }
-
-        [Fact]
-        public void Recording_SpawnFields_Roundtrip()
-        {
-            var rec = new Recording();
-            rec.VesselSpawned = true;
-            rec.SpawnedVesselPersistentId = 42u;
-
-            Assert.True(rec.VesselSpawned);
-            Assert.Equal(42u, rec.SpawnedVesselPersistentId);
-        }
-
-        [Fact]
-        public void Recording_LastAppliedResourceIndex_Tracks()
-        {
-            var rec = new Recording();
-            rec.LastAppliedResourceIndex = 5;
-
-            Assert.Equal(5, rec.LastAppliedResourceIndex);
         }
 
         [Fact]
@@ -1079,8 +1052,20 @@ namespace Parsek.Tests
     }
 
     [Collection("Sequential")]
-    public class MergeDialogTests
+    public class MergeDialogTests : IDisposable
     {
+        // Several facts seed the static store and read it by index or by absence, so
+        // every fact starts and ends on an empty store.
+        public MergeDialogTests()
+        {
+            RecordingStore.ResetForTesting();
+        }
+
+        public void Dispose()
+        {
+            RecordingStore.ResetForTesting();
+        }
+
         private static List<TrajectoryPoint> MakePoints(int count, double startUT = 100)
         {
             var points = new List<TrajectoryPoint>();

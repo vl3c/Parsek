@@ -535,7 +535,7 @@ jobs:
 # pointed every caller at the service.
 STORE_FORWARDERS = {
     ("CanRewind", 3): "RewindLauncher",
-    ("CanRewindWithResolvedSaveState", 4): "RewindLauncher",
+    ("CanRewindWithResolvedSaveState", 5): "RewindLauncher",
     ("CanFastForward", 3): "RewindLauncher",
     ("CanFastForwardAtUT", 4): "RewindLauncher",
     ("InitiateRewind", 1): "RewindLauncher",
@@ -544,7 +544,7 @@ STORE_FORWARDERS = {
     ("UnionActiveReFlyTreeIntoCommittedForMerge", 5): "TreeCommitService",
     ("RefreshSaveAndQuicksaveAfterDiscard", 2): "TreeDiscardService",
     ("RunOptimizationPass", 0): "CommittedListOptimizer",
-    ("TryDiscardActiveSwitchSegmentAttempt", 3): "SwitchSegmentAttempts",
+    ("TryDiscardActiveSwitchSegmentAttempt", 4): "SwitchSegmentAttempts",
 }
 
 
@@ -637,7 +637,8 @@ class RealTreeSemanticTests(unittest.TestCase):
         # the residue): greedy 125, replayed 125. Tightened to 124 by edge 6
         # (the reconcile helpers and their log-once state moved to
         # PostWalkActionReconciler, which leaves the residue): greedy 124,
-        # replayed 124.
+        # replayed 124. Tightened to 123 with the Route Trim window (measured
+        # 123 on its Debug build merged with main 2026-12-13).
         # History of the same pair: 250 under the text
         # bound 272 (62d9b1b56) and 263 (be2512a0d; W1b deleted the false
         # text edge ReFlyInvokeHold -> Hold, which moved the text residue 9
@@ -648,7 +649,7 @@ class RealTreeSemanticTests(unittest.TestCase):
         # it. Tighten the bound to the measured value in the PR that lowers
         # it; never loosen it, not even for a new type that only splits a
         # residue member.
-        self.assertLessEqual(semantic.ratchet_residue(self.result["semanticMeasure"]), 124)
+        self.assertLessEqual(semantic.ratchet_residue(self.result["semanticMeasure"]), 123)
 
 if __name__ == "__main__":
     unittest.main()

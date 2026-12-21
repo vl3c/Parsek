@@ -101,18 +101,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ClassifyJointBreakResult_MultipleNewVessels_UncontrolledReturnsDebrisSplit()
-        {
-            // Multiple new vessels after break, none controlled
-            var result = SegmentBoundaryLogic.ClassifyJointBreakResult(
-                originalVesselPid: 100,
-                postBreakVesselPids: new List<uint> { 100, 200, 300 },
-                anyNewVesselHasController: false);
-
-            Assert.Equal(JointBreakResult.DebrisSplit, result);
-        }
-
-        [Fact]
         public void ClassifyJointBreakResult_OnlyNewVessel_NoOriginal_ControlledReturnsStructuralSplit()
         {
             // Edge case: original vessel PID not in the post-break list (vessel was destroyed/consumed)

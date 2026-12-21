@@ -1,0 +1,583 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Parsek.Reaim
+{
+    /// <summary>What a turned arrival's later pieces would be used for (W1 step D, todo
+    /// REAIM-LATER-PIECE-TURN).</summary>
+    internal enum LaterPieceUse
+    {
+        /// <summary>No later piece of the transfer member's vessel line.</summary>
+        None = 0,
+        /// <summary>The line ends Landed or Splashed on the target: the pieces of the same landing
+        /// flight (a deorbit row, an atmosphere row, a surface row). The landing turn's clock waits
+        /// psi / 360 of a target day, so body-fixed data needs no turn; only inertial data does.</summary>
+        Landing = 1,
+        /// <summary>The line stays in orbit at the target: a ship parked there and flown again
+        /// (a switch back to it). No clock wait, so body-fixed data turns by psi too.</summary>
+        ParkedRefly = 2,
+    }
+
+    /// <summary>
+    /// One step forward along the transfer member's vessel line: the id of the next leg of the
+    /// SAME vessel (a sequence link, or the vessel's own switch continuation), or null where the
+    /// line ends or a fence stops it (<paramref name="fence"/> names it: a separation that leaves
+    /// another controlled vessel, a dock, an undock, an EVA). The builder supplies it from the
+    /// tree's mission structure.
+    /// </summary>
+    internal delegate string LaterPieceForwardStep(string legId, out string fence);
+
+    /// <summary>
+    /// The later pieces of a re-aim unit's vessel line at the target, identified once per unit
+    /// build from stored data (<see cref="OrbitArrivalTurn.IdentifyLaterPieces"/>), and whether the
+    /// switch of their use is on. Immutable; runtime only (never persisted, not in the window
+    /// digest: with the switch off it moves no clock and no solve).
+    /// </summary>
+    internal sealed class LaterPieceSet
+    {
+        internal static readonly LaterPieceSet None = new LaterPieceSet(
+            LaterPieceUse.None, null, null, null, null, null, null, null, null, double.NaN, false, null);
+
+        internal LaterPieceSet(LaterPieceUse use, int[] lineIndices, string[] acceptedIds, int[] acceptedIndices,
+            string[] turnedIds, int[] turnedIndices, Recording[] turnedRecordings, string decline,
+            string declinedPieceId, double targetRotationPeriodSeconds, bool switchOn, ulong[] turnedDigests)
+        {
+            TurnedRecordings = turnedRecordings ?? Array.Empty<Recording>();
+            Use = use;
+            LineIndices = lineIndices ?? Array.Empty<int>();
+            AcceptedIds = acceptedIds ?? Array.Empty<string>();
+            AcceptedIndices = acceptedIndices ?? Array.Empty<int>();
+            TurnedIds = turnedIds ?? Array.Empty<string>();
+            TurnedIndices = turnedIndices ?? Array.Empty<int>();
+            Decline = decline;
+            DeclinedPieceId = declinedPieceId;
+            TargetRotationPeriodSeconds = targetRotationPeriodSeconds;
+            SwitchOn = switchOn;
+            TurnedDigests = turnedDigests;
+        }
+
+        internal LaterPieceUse Use { get; }
+
+        /// <summary>Every candidate piece of the line (committed indices, start order), accepted
+        /// or not.</summary>
+        internal int[] LineIndices { get; }
+
+        /// <summary>Every accepted piece (committed ids / indices, in start order).</summary>
+        internal string[] AcceptedIds { get; }
+        internal int[] AcceptedIndices { get; }
+
+        /// <summary>The accepted pieces whose surface a turned window changes: every piece of a
+        /// parked-ship re-fly, and the pieces of a landing that hold inertial data at the target.
+        /// A body-fixed landing piece rides the held clock unchanged and is not listed.</summary>
+        internal string[] TurnedIds { get; }
+        internal int[] TurnedIndices { get; }
+
+        /// <summary>The turned pieces' recordings (same order as <see cref="TurnedIds"/>), so a
+        /// reader holding only an id (the map orbit path) turns the same piece.</summary>
+        internal Recording[] TurnedRecordings { get; }
+
+        /// <summary>Null when the whole line was accepted, else the first failing test of the
+        /// first failing piece (the chain is turned whole or not at all).</summary>
+        internal string Decline { get; }
+        internal string DeclinedPieceId { get; }
+
+        /// <summary>The target's sidereal day (the landing turn's hold period).</summary>
+        internal double TargetRotationPeriodSeconds { get; }
+
+        /// <summary>True when the use's switch is on AND the unit's turn takes the pieces (the
+        /// arrival turn of the use is eligible with them). Only then is any piece substituted.</summary>
+        internal bool SwitchOn { get; }
+
+        /// <summary>The window-cache digest of each turned piece (same order as
+        /// <see cref="TurnedIds"/>); null unless <see cref="SwitchOn"/>.</summary>
+        internal ulong[] TurnedDigests { get; }
+
+        internal bool Accepted => Use != LaterPieceUse.None && Decline == null;
+
+        /// <summary>True when <paramref name="recordingId"/> is a turned piece substituted on this
+        /// unit (switch on), with its cache digest.</summary>
+        internal bool TryGetSubstitutedPiece(string recordingId, out ulong digest)
+            => TryGetSubstitutedPiece(recordingId, out digest, out Recording _);
+
+        /// <summary><see cref="TryGetSubstitutedPiece(string, out ulong)"/>, also handing out the
+        /// piece's recording.</summary>
+        internal bool TryGetSubstitutedPiece(string recordingId, out ulong digest, out Recording piece)
+        {
+            digest = 0UL;
+            piece = null;
+            if (!SwitchOn || recordingId == null || TurnedDigests == null)
+                return false;
+            for (int k = 0; k < TurnedIds.Length; k++)
+            {
+                if (string.Equals(TurnedIds[k], recordingId, StringComparison.Ordinal))
+                {
+                    digest = k < TurnedDigests.Length ? TurnedDigests[k] : 0UL;
+                    piece = k < TurnedRecordings.Length ? TurnedRecordings[k] : null;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        internal LaterPieceSet WithSwitch(bool switchOn, ulong[] turnedDigests)
+            => new LaterPieceSet(Use, LineIndices, AcceptedIds, AcceptedIndices, TurnedIds, TurnedIndices,
+                TurnedRecordings, Decline,
+                DeclinedPieceId, TargetRotationPeriodSeconds, switchOn, switchOn ? turnedDigests : null);
+    }
+
+    /// <summary>
+    /// W1 step D, the later-piece turn (todo REAIM-LATER-PIECE-TURN, chain-pieces proposal
+    /// section 4 with the landing difference of the landings design note section 6). A ship's
+    /// flight at the target can be stored as several recordings of the same vessel line (version
+    /// 4 rows: a deorbit, an atmosphere and a surface row; or a parked ship flown again after a
+    /// switch back). The arrival turn reaches only the transfer member, so a later piece holding
+    /// inertial data at the target would replay unturned against the turned arrival. This file
+    /// identifies those pieces (stored data only, once per unit build) and turns one piece for one
+    /// window by the transfer's psi: inertial data (target orbit segments, predicted ones included,
+    /// section checkpoints, the terminal orbit LAN) gets LAN + psi; body-fixed data turns by
+    /// <c>psi - 360 * (W' - W) / T_rot</c>, which is 0 mod 360 for a landing (its clock waits the
+    /// turn) and psi for a parked-ship re-fly (no wait). Both uses ship behind switches that are
+    /// OFF. Pure.
+    /// </summary>
+    internal static partial class OrbitArrivalTurn
+    {
+        // ---- the two switches (both off: every unit plays as before) ----
+
+        /// <summary>W1 step E2: landing pieces with a target conic (a deorbit row) turn with the
+        /// landing. Off until E2 proves the turned deorbit conic meets the first body-fixed
+        /// sample on a recorded fixture.</summary>
+        internal const bool LandingPieceSwitch = false;
+
+        /// <summary>A ship parked at the target and flown again (owner ruling Q5: built, off
+        /// until a recorded flight needs it).</summary>
+        internal const bool ParkedReflyPieceSwitch = false;
+
+        /// <summary>Test-only: turns the landing piece switch on.</summary>
+        internal static bool LandingPieceSwitchOnForTesting;
+
+        /// <summary>Test-only: turns the parked-ship re-fly piece switch on.</summary>
+        internal static bool ParkedReflyPieceSwitchOnForTesting;
+
+        internal static bool IsPieceSwitchOn(LaterPieceUse use)
+        {
+            switch (use)
+            {
+                case LaterPieceUse.Landing: return LandingPieceSwitch || LandingPieceSwitchOnForTesting;
+                case LaterPieceUse.ParkedRefly: return ParkedReflyPieceSwitch || ParkedReflyPieceSwitchOnForTesting;
+                default: return false;
+            }
+        }
+
+        internal static string PieceUseToken(LaterPieceUse use)
+            => use == LaterPieceUse.Landing ? "landing" : use == LaterPieceUse.ParkedRefly ? "parked-refly" : "none";
+
+        // ---- piece decline reasons (IdentifyLaterPieces, fixed order per piece) ----
+        /// <summary>The orbit turn's reason, with the re-fly switch on, when the only thing of
+        /// the unit at the target is a same-line piece that failed identification.</summary>
+        internal const string ReasonPieceNotTurnable = "piece-not-turnable";
+        internal const string ReasonPieceNotLater = "piece-not-later";
+        internal const string ReasonPieceUnlinked = "piece-unlinked";
+        internal const string ReasonPieceFence = "piece-fence";
+
+        /// <summary>A body-fixed turn closer to 0 than this (degrees) is 0: the landing's
+        /// <c>W' - W</c> is the turn's own wait up to floating-point noise.</summary>
+        internal const double BodyFixedTurnZeroEpsilonDeg = 1e-6;
+
+        internal struct LaterPieceInputs
+        {
+            public string TargetBody;
+            public double RecordedArrivalUT;
+            public Recording TransferMember;
+            public IReadOnlyList<Recording> Committed;
+            public IReadOnlyList<int> MemberIndices;
+            public LaterPieceForwardStep Forward;
+            public Func<string, string> ReferenceBodyOf;
+            public double TargetRotationPeriodSeconds;
+        }
+
+        /// <summary>
+        /// True when <paramref name="piece"/> can be a leg of <paramref name="tm"/>'s vessel: not an
+        /// EVA kerbal, and the same launch (both guids known and equal; else the same in-tree
+        /// launch: same pid with guids not conclusively different; else, with no guid on either
+        /// side, the same chain). Never a bare pid match across launches. Pure.
+        /// </summary>
+        internal static bool IsSameVesselLine(Recording tm, Recording piece)
+        {
+            if (tm == null || piece == null || !string.IsNullOrEmpty(piece.EvaCrewName))
+                return false;
+            string gt = VesselLaunchIdentity.NormalizeGuid(tm.RecordedVesselGuid);
+            string gp = VesselLaunchIdentity.NormalizeGuid(piece.RecordedVesselGuid);
+            if (gt != null && gp != null)
+                return string.Equals(gt, gp, StringComparison.OrdinalIgnoreCase);
+            if (VesselLaunchIdentity.RecordingsShareLaunch(tm, piece))
+                return true;
+            return gt == null && gp == null && !string.IsNullOrEmpty(tm.ChainId)
+                && string.Equals(tm.ChainId, piece.ChainId, StringComparison.Ordinal)
+                && tm.ChainBranch == piece.ChainBranch;
+        }
+
+        /// <summary>
+        /// The later pieces of the transfer member's vessel line (chain-pieces proposal 4.1 with the
+        /// landing difference). Candidates are the unit's members other than the transfer member on
+        /// the same vessel line (<see cref="IsSameVesselLine"/>) with data after the recorded
+        /// arrival; none gives <see cref="LaterPieceSet.None"/>. The use is
+        /// <see cref="LaterPieceUse.Landing"/> when the line ends Landed or Splashed on the target,
+        /// else <see cref="LaterPieceUse.ParkedRefly"/>. Every candidate, in start order, must pass
+        /// (the first failure declines the whole line, its reason and piece named): later (starts
+        /// no earlier than 1 s before the transfer member ends); reached from the transfer member
+        /// forward along the line with no fence (<see cref="LaterPieceForwardStep"/>); no data on a
+        /// moon of the target; no data off the destination system; no Relative section after the
+        /// arrival; for a parked-ship re-fly, no Landed / Splashed or other non-orbit ending and no
+        /// atmosphere, surface or approach section; for a landing, no ground-ending predicted tail
+        /// (the playback turns that one with the planet already). Pure.
+        /// </summary>
+        internal static LaterPieceSet IdentifyLaterPieces(in LaterPieceInputs i)
+        {
+            Recording tm = i.TransferMember;
+            string target = i.TargetBody;
+            if (tm == null || string.IsNullOrEmpty(target) || i.Committed == null || i.MemberIndices == null)
+                return LaterPieceSet.None;
+            double arr = i.RecordedArrivalUT;
+            var candidates = new List<int>();
+            for (int m = 0; m < i.MemberIndices.Count; m++)
+            {
+                int idx = i.MemberIndices[m];
+                if (idx < 0 || idx >= i.Committed.Count)
+                    continue;
+                Recording r = i.Committed[idx];
+                if (r == null || ReferenceEquals(r, tm) || candidates.Contains(idx) || !IsSameVesselLine(tm, r))
+                    continue;
+                if (LastDataUT(r) > arr)
+                    candidates.Add(idx);
+            }
+            if (candidates.Count == 0)
+                return LaterPieceSet.None;
+            IReadOnlyList<Recording> committed = i.Committed;
+            candidates.Sort((a, b) =>
+            {
+                int c = committed[a].StartUT.CompareTo(committed[b].StartUT);
+                return c != 0 ? c : string.CompareOrdinal(committed[a].RecordingId, committed[b].RecordingId);
+            });
+            var candidateRecs = new List<Recording>(candidates.Count);
+            for (int k = 0; k < candidates.Count; k++)
+                candidateRecs.Add(committed[candidates[k]]);
+            LaterPieceUse use = LineEndsOnTargetSurface(tm, candidateRecs, target)
+                ? LaterPieceUse.Landing : LaterPieceUse.ParkedRefly;
+
+            HashSet<string> reached = WalkLineForward(tm.RecordingId, i.Forward, committed.Count, out string fence);
+            var acceptedIds = new List<string>();
+            var acceptedIdx = new List<int>();
+            var turnedIds = new List<string>();
+            var turnedIdx = new List<int>();
+            var turnedRecs = new List<Recording>();
+            for (int k = 0; k < candidates.Count; k++)
+            {
+                Recording p = candidateRecs[k];
+                string reason = PieceDecline(p, tm, use, reached, fence, target, arr, i.ReferenceBodyOf);
+                if (reason != null)
+                    return new LaterPieceSet(use, candidates.ToArray(), null, null, null, null, null, reason, p.RecordingId,
+                        i.TargetRotationPeriodSeconds, false, null);
+                acceptedIds.Add(p.RecordingId);
+                acceptedIdx.Add(candidates[k]);
+                if (use == LaterPieceUse.ParkedRefly || HoldsInertialDataAfter(p, target, arr, i.ReferenceBodyOf))
+                {
+                    turnedIds.Add(p.RecordingId);
+                    turnedIdx.Add(candidates[k]);
+                    turnedRecs.Add(p);
+                }
+            }
+            return new LaterPieceSet(use, candidates.ToArray(), acceptedIds.ToArray(), acceptedIdx.ToArray(), turnedIds.ToArray(),
+                turnedIdx.ToArray(), turnedRecs.ToArray(), null, null, i.TargetRotationPeriodSeconds, false, null);
+        }
+
+        private static HashSet<string> WalkLineForward(string startId, LaterPieceForwardStep forward, int maxSteps,
+            out string fence)
+        {
+            fence = null;
+            var reached = new HashSet<string>(StringComparer.Ordinal);
+            if (forward == null || string.IsNullOrEmpty(startId))
+                return reached;
+            string id = startId;
+            for (int step = 0; step <= maxSteps; step++)
+            {
+                string next = forward(id, out string stop);
+                if (next == null)
+                {
+                    fence = stop;
+                    break;
+                }
+                if (string.Equals(next, startId, StringComparison.Ordinal) || !reached.Add(next))
+                    break;
+                id = next;
+            }
+            return reached;
+        }
+
+        private static string PieceDecline(Recording p, Recording tm, LaterPieceUse use, HashSet<string> reached,
+            string fence, string target, double arr, Func<string, string> refOf)
+        {
+            if (p.StartUT < tm.EndUT - 1.0)
+                return ReasonPieceNotLater;
+            if (p.RecordingId == null || !reached.Contains(p.RecordingId))
+                return fence != null ? ReasonPieceFence + ":" + fence : ReasonPieceUnlinked;
+            if (AnyBodyAfter(p, arr, b => IsMoonOf(b, target, refOf)))
+                return ReasonMoon;
+            if (AnyBodyAfter(p, arr, b => !string.IsNullOrEmpty(b) && !InDestinationSystem(b, target, refOf)))
+                return ReasonLeavesTarget;
+            if (p.TrackSections != null)
+            {
+                for (int t = 0; t < p.TrackSections.Count; t++)
+                {
+                    if (p.TrackSections[t].endUT > arr && p.TrackSections[t].referenceFrame == ReferenceFrame.Relative)
+                        return ReasonRelativeSection;
+                }
+            }
+            if (use == LaterPieceUse.Landing)
+                return HasGroundEndingPredictedTailAfter(p, arr) ? ReasonPredictedGroundTail : null;
+
+            TerminalState? s = p.TerminalStateValue;
+            if (s == TerminalState.Landed || s == TerminalState.Splashed)
+                return ReasonLanding;
+            if (s.HasValue && s.Value != TerminalState.Orbiting)
+                return ReasonNotInOrbit;
+            if (!string.IsNullOrEmpty(p.TerminalOrbitBody)
+                && !string.Equals(p.TerminalOrbitBody, target, StringComparison.Ordinal))
+                return ReasonLeavesTarget;
+            if (p.TrackSections != null)
+            {
+                for (int t = 0; t < p.TrackSections.Count; t++)
+                {
+                    TrackSection sec = p.TrackSections[t];
+                    if (sec.endUT > arr
+                        && (sec.environment == SegmentEnvironment.Atmospheric
+                            || sec.environment == SegmentEnvironment.SurfaceMobile
+                            || sec.environment == SegmentEnvironment.SurfaceStationary
+                            || sec.environment == SegmentEnvironment.Approach))
+                        return ReasonAtmosphereOrSurface;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>The pieces of <paramref name="set"/> named by <paramref name="indices"/> as
+        /// recordings (null for no set), for the eligibility exemptions.</summary>
+        internal static List<Recording> PieceRecordings(LaterPieceSet set, IReadOnlyList<Recording> committed, int[] indices)
+        {
+            if (set == null || set.Use == LaterPieceUse.None || committed == null || indices == null)
+                return null;
+            int[] idx = indices;
+            var list = new List<Recording>(idx.Length);
+            for (int k = 0; k < idx.Length; k++)
+                if (idx[k] >= 0 && idx[k] < committed.Count && committed[idx[k]] != null)
+                    list.Add(committed[idx[k]]);
+            return list;
+        }
+
+        /// <summary>Mixes the shape of a piece's sections and points into its window-cache digest
+        /// (the digest of its orbit segments): counts, section bounds and frames, checkpoint counts
+        /// and point bounds, so an edited piece is a new cache key. Pure.</summary>
+        internal static ulong MixPieceShape(ulong h, Recording piece)
+        {
+            if (piece == null)
+                return h;
+            h = MixULong(h, (ulong)(piece.Points != null ? piece.Points.Count : -1));
+            if (piece.Points != null && piece.Points.Count > 0)
+            {
+                h = MixDouble(h, piece.Points[0].ut);
+                h = MixDouble(h, piece.Points[piece.Points.Count - 1].ut);
+            }
+            int n = piece.TrackSections != null ? piece.TrackSections.Count : -1;
+            h = MixULong(h, (ulong)n);
+            for (int t = 0; t < n; t++)
+            {
+                TrackSection sec = piece.TrackSections[t];
+                h = MixDouble(h, sec.startUT);
+                h = MixDouble(h, sec.endUT);
+                h = MixULong(h, (ulong)(int)sec.referenceFrame);
+                h = MixULong(h, (ulong)(sec.frames != null ? sec.frames.Count : -1));
+                h = MixULong(h, (ulong)(sec.bodyFixedFrames != null ? sec.bodyFixedFrames.Count : -1));
+                h = MixULong(h, (ulong)(sec.checkpoints != null ? sec.checkpoints.Count : -1));
+            }
+            return MixDouble(h, piece.TerminalOrbitLAN);
+        }
+
+        private static ulong MixDouble(ulong h, double v) => MixULong(h, (ulong)BitConverter.DoubleToInt64Bits(v));
+
+        private static ulong MixULong(ulong h, ulong v)
+        {
+            for (int b = 0; b < 8; b++)
+            {
+                h ^= (v >> (8 * b)) & 0xFFUL;
+                h *= 1099511628211UL;
+            }
+            return h;
+        }
+
+        // ------------------------------------------------------------------ the per-window turn
+
+        /// <summary>
+        /// The body-fixed turn of a later piece in a window whose transfer turned by
+        /// <paramref name="psiDeg"/>: <c>psi - 360 * (W' - W) / T_rot</c> wrapped to (-180, 180],
+        /// where <paramref name="holdDeltaSeconds"/> is <c>W' - W</c> (the extra wait the turn put
+        /// on the unit's clock at the SOI edge). A landing's wait is the turn's own
+        /// (<c>GhostPlaybackLogic.ApplyArrivalTurnToHold</c>), so the result is 0 mod 360 and the
+        /// planet carries its body-fixed data; an orbit arrival waits nothing, so the result is psi.
+        /// A result within <see cref="BodyFixedTurnZeroEpsilonDeg"/> of 0 is 0. NaN inputs or a
+        /// degenerate period with a non-zero wait give 0. Pure.
+        /// </summary>
+        internal static double PieceBodyFixedTurnDeg(double psiDeg, double holdDeltaSeconds, double rotationPeriodSeconds)
+        {
+            if (double.IsNaN(psiDeg) || double.IsInfinity(psiDeg))
+                return 0.0;
+            double spun = 0.0;
+            if (holdDeltaSeconds != 0.0)
+            {
+                if (double.IsNaN(holdDeltaSeconds) || double.IsInfinity(holdDeltaSeconds)
+                    || double.IsNaN(rotationPeriodSeconds) || double.IsInfinity(rotationPeriodSeconds)
+                    || rotationPeriodSeconds <= 0.0)
+                    return 0.0;
+                spun = 360.0 * holdDeltaSeconds / rotationPeriodSeconds;
+            }
+            double d = Wrap180(psiDeg - spun);
+            return Math.Abs(d) < BodyFixedTurnZeroEpsilonDeg || Math.Abs(Math.Abs(d) - 360.0) < BodyFixedTurnZeroEpsilonDeg
+                ? 0.0 : d;
+        }
+
+        /// <summary>The turned surface of one later piece for one window.</summary>
+        internal struct TurnedPieceSurface
+        {
+            /// <summary>The piece's orbit segments with every target-bodied one (predicted
+            /// included) turned by LAN + psi; the other bodies' segments as recorded.</summary>
+            public List<OrbitSegment> Segments;
+            /// <summary>Null when no section changed (the wrapper delegates the piece's own list),
+            /// else copies with target checkpoints turned and, for a non-zero body-fixed turn, the
+            /// Absolute frames and body-fixed frames on the target shifted.</summary>
+            public List<TrackSection> Sections;
+            /// <summary>Null when the body-fixed turn is 0 (delegated), else the flat points on the
+            /// target shifted.</summary>
+            public List<TrajectoryPoint> Points;
+        }
+
+        /// <summary>
+        /// Turns one later piece's surface for one window (chain-pieces proposal 4.2). Inertial
+        /// data on <paramref name="targetBody"/> (orbit segments, predicted included, and section
+        /// checkpoints) gets LAN + <paramref name="psiDeg"/>
+        /// (<see cref="ReaimSegmentAssembler.RotateLanForParkRephase"/>, the transfer's own
+        /// helper). Body-fixed data on the target (flat points, Absolute section frames and
+        /// body-fixed frames) turns by <paramref name="bodyFixedTurnDeg"/> about the spin axis at
+        /// the same UT (<see cref="ShiftBodyFixedPoint"/>); 0 leaves it as recorded and the
+        /// wrapper delegates the lists. Relative sections never reach here (identification
+        /// declines them). Pure.
+        /// </summary>
+        internal static TurnedPieceSurface TurnPieceSurface(
+            IReadOnlyList<OrbitSegment> segments, List<TrackSection> sections, List<TrajectoryPoint> points,
+            string targetBody, double psiDeg, double bodyFixedTurnDeg)
+        {
+            var result = new TurnedPieceSurface();
+            var segs = new List<OrbitSegment>(segments != null ? segments.Count : 0);
+            if (segments != null)
+                for (int s = 0; s < segments.Count; s++)
+                    segs.Add(TurnIfTarget(segments[s], targetBody, psiDeg));
+            result.Segments = segs;
+
+            bool shift = bodyFixedTurnDeg != 0.0;
+            if (sections != null && SectionsNeedTurn(sections, targetBody, shift))
+            {
+                var turned = new List<TrackSection>(sections.Count);
+                for (int t = 0; t < sections.Count; t++)
+                {
+                    TrackSection sec = sections[t];
+                    if (sec.checkpoints != null && AnyOnBody(sec.checkpoints, targetBody))
+                    {
+                        var cps = new List<OrbitSegment>(sec.checkpoints.Count);
+                        for (int c = 0; c < sec.checkpoints.Count; c++)
+                            cps.Add(TurnIfTarget(sec.checkpoints[c], targetBody, psiDeg));
+                        sec.checkpoints = cps;
+                    }
+                    if (shift && sec.referenceFrame == ReferenceFrame.Absolute)
+                        sec.frames = ShiftPointsOnBody(sec.frames, targetBody, bodyFixedTurnDeg);
+                    if (shift)
+                        sec.bodyFixedFrames = ShiftPointsOnBody(sec.bodyFixedFrames, targetBody, bodyFixedTurnDeg);
+                    turned.Add(sec);
+                }
+                result.Sections = turned;
+            }
+            if (shift && points != null && AnyPointOnBody(points, targetBody))
+                result.Points = ShiftPointsOnBody(points, targetBody, bodyFixedTurnDeg);
+            return result;
+        }
+
+        private static OrbitSegment TurnIfTarget(OrbitSegment seg, string targetBody, double psiDeg)
+            => string.Equals(seg.bodyName, targetBody, StringComparison.Ordinal)
+                ? ReaimSegmentAssembler.RotateLanForParkRephase(seg, psiDeg)
+                : seg;
+
+        private static bool SectionsNeedTurn(List<TrackSection> sections, string targetBody, bool shift)
+        {
+            for (int t = 0; t < sections.Count; t++)
+            {
+                TrackSection sec = sections[t];
+                if (sec.checkpoints != null && AnyOnBody(sec.checkpoints, targetBody))
+                    return true;
+                if (shift && ((sec.referenceFrame == ReferenceFrame.Absolute && AnyPointOnBody(sec.frames, targetBody))
+                    || AnyPointOnBody(sec.bodyFixedFrames, targetBody)))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool AnyOnBody(List<OrbitSegment> segs, string body)
+        {
+            for (int s = 0; s < segs.Count; s++)
+                if (string.Equals(segs[s].bodyName, body, StringComparison.Ordinal))
+                    return true;
+            return false;
+        }
+
+        private static bool AnyPointOnBody(List<TrajectoryPoint> pts, string body)
+        {
+            if (pts == null)
+                return false;
+            for (int p = 0; p < pts.Count; p++)
+                if (string.Equals(pts[p].bodyName, body, StringComparison.Ordinal))
+                    return true;
+            return false;
+        }
+
+        private static List<TrajectoryPoint> ShiftPointsOnBody(List<TrajectoryPoint> pts, string body, double turnDeg)
+        {
+            if (pts == null || !AnyPointOnBody(pts, body))
+                return pts;
+            var shifted = new List<TrajectoryPoint>(pts.Count);
+            for (int p = 0; p < pts.Count; p++)
+                shifted.Add(string.Equals(pts[p].bodyName, body, StringComparison.Ordinal)
+                    ? ShiftBodyFixedPoint(pts[p], turnDeg)
+                    : pts[p]);
+            return shifted;
+        }
+
+        /// <summary>
+        /// One body-fixed sample turned by <paramref name="turnDeg"/> about its body's spin axis at
+        /// its own UT: longitude + turn (the same sense as a LAN advance: at one UT an inertial
+        /// turn of +D about the pole is a body-fixed longitude change of +D, because body-fixed
+        /// longitude is inertial longitude less the rotation angle,
+        /// <c>TrajectoryMath.BoundaryFrame</c>), and the stored <c>srfRelRotation</c>
+        /// premultiplied by the same turn about the body's up axis. In the body-local frame the
+        /// rotation lives in (lon 0 on +x, lon 90 on +z, north on +y; Unity's AngleAxis about +y
+        /// turns +x toward -z) the position at <c>lon + D</c> is <c>AngleAxis(-D, up)</c> times the
+        /// position at <c>lon</c>, so the attitude is <c>AngleAxis(-D, up) * srfRel</c> (the
+        /// mirror of <c>TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation</c>). The
+        /// velocity's world axes are not stored with it, so it is left as recorded. Pure.
+        /// </summary>
+        internal static TrajectoryPoint ShiftBodyFixedPoint(TrajectoryPoint p, double turnDeg)
+        {
+            if (turnDeg == 0.0 || double.IsNaN(turnDeg) || double.IsInfinity(turnDeg))
+                return p;
+            p.longitude = Wrap180(p.longitude + turnDeg);
+            p.rotation = TrajectoryMath.PureMultiply(
+                TrajectoryMath.PureAngleAxis((float)(-turnDeg % 360.0), Vector3.up), p.rotation);
+            return p;
+        }
+    }
+}

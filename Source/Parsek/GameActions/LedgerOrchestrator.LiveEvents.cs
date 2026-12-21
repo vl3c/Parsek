@@ -61,7 +61,8 @@ namespace Parsek
             ReconcileKscAction(GameStateStore.Events, Ledger.Actions, action, evt.ut);
 
             // THE MILESTONE ROW'S RECALC IS DEFERRED ONE FRAME. Everything else on this
-            // door recalculates inline, exactly as before.
+            // door recalculates inline, unless a milestone row still awaits its reward
+            // (ShouldDeferKscRecalcForUnenrichedMilestone).
             //
             // Decompiled ordering: ProgressNode.Complete() raises OnProgressComplete
             // BEFORE every subclass calls AwardProgressStandard (CelestialBodyOrbit,
@@ -171,6 +172,11 @@ namespace Parsek
             // its event by capture moment, so it still finds the event at the raw clock.
             LedgerHeldWindow.StampKscOriginRow(action, "OnKscSpending");
 
+            // A contract the debug menu completes files its completion live-only under
+            // Cheating (owner ruling 2026-12-07), kept and re-applied after Parsek's own time
+            // travel to before it (owner ruling 2026-12-11, LiveOnlyIncome.ShouldDropOnLoad).
+            CheatLedgerScope.StampIfActive(action, "OnKscSpending");
+
             // THE DOOR STAMPS, IT DOES NOT SEED. Reviewed 2026-09-15 and corrected: an
             // earlier cut ensured the seed here, before the row reached the ledger. That
             // is unsafe for two of the four sources this door carries, because the live
@@ -210,12 +216,26 @@ namespace Parsek
         private static void ScheduleKscSpendingRecalc(GameActionType type, double eventUt, string reason)
         {
             var deferHost = ResolveKscDeferHost();
-            if (ShouldDeferKscRecalcOneFrame(type, deferHost != null))
+            bool deferForType = ShouldDeferKscRecalcOneFrame(type, deferHost != null);
+            int unenrichedMilestones = deferForType || deferHost == null
+                ? 0
+                : CountUnenrichedMilestoneRowsAt(eventUt, UnenrichedMilestoneSameEventToleranceSeconds);
+            if (deferForType || ShouldDeferKscRecalcForUnenrichedMilestone(deferHost != null, unenrichedMilestones))
             {
                 double deferredUt = eventUt;
-                ParsekLog.Verbose(Tag,
-                    $"OnKscSpending: deferring the recalc one frame for {type} - " +
-                    "the reward is applied after this handler returns");
+                if (deferForType)
+                {
+                    ParsekLog.Verbose(Tag,
+                        $"OnKscSpending: deferring the recalc one frame for {type} - " +
+                        "the reward is applied after this handler returns");
+                }
+                else
+                {
+                    ParsekLog.Verbose(Tag,
+                        $"OnKscSpending: deferring the recalc one frame for {type} - " +
+                        $"{unenrichedMilestones.ToString(CultureInfo.InvariantCulture)} milestone row(s) " +
+                        "still await their reward, so a walk now would count them at 0");
+                }
                 deferHost(() => RecalculateAndPatchForLiveTimelineEvent(
                     ResolveDeferredLiveEventUT(deferredUt, TryReadNowUTForDeferredRecalc(), reason),
                     reason));
@@ -293,6 +313,36 @@ namespace Parsek
             return hasFrameHost
                 && (type == GameActionType.MilestoneAchievement
                     || ShouldDeferKscReconcileOneFrame(type, hasFrameHost));
+        }
+
+        /// <summary>
+        /// How close (seconds of UT) a milestone row's capture moment must be to the KSC event
+        /// for the event to wait for its reward: stock raises the node's events in one call, at
+        /// one UT.
+        /// </summary>
+        internal const double UnenrichedMilestoneSameEventToleranceSeconds = 1.0;
+
+        /// <summary>
+        /// Pure: true when a KSC row of any type must still postpone its tail recalc one
+        /// frame because a milestone row captured at the event's UT still awaits its reward
+        /// (<see cref="CountUnenrichedMilestoneRowsAt"/>). Stock fires
+        /// <c>MilestoneKindAdded</c> (and can fire other KSC events) for the same progress node
+        /// between <c>OnProgressComplete</c> and <c>AwardProgressStandard</c>; an inline walk
+        /// there sees the milestone at 0, and the stock pool reference counts a rewind repeat
+        /// at effect 0, so its take-back is never stepped once the row is enriched and the
+        /// payment is read as a leak (todo KSC-KIND-ROW-COUNTS-REPEAT-BEFORE-ENRICHMENT).
+        ///
+        /// <para>
+        /// Bounded the way the milestone row's own defer is: one frame per event, and the
+        /// deferred action recalculates unconditionally rather than re-checking, so a
+        /// milestone that genuinely awards nothing (indistinguishable from a pending one) only
+        /// delays the KSC recalcs of its own UT by one frame and never holds one back. With no
+        /// frame host the answer is false (inline beats lost).
+        /// </para>
+        /// </summary>
+        internal static bool ShouldDeferKscRecalcForUnenrichedMilestone(bool hasFrameHost, int unenrichedMilestones)
+        {
+            return hasFrameHost && unenrichedMilestones > 0;
         }
 
         /// <summary>
@@ -448,6 +498,8 @@ namespace Parsek
                 // lead window moves to the held-through UT with the row that caused it, so
                 // the leg still binds to its cause).
                 LedgerHeldWindow.StampKscOriginRow(action, "OnStrategyCurrencyConversion");
+                // A leg diverted from a debug-menu completion's reward is live-only with it.
+                CheatLedgerScope.StampIfActive(action, "OnStrategyCurrencyConversion");
                 // Same contract as the OnKscSpending door: stamp only, never seed. See
                 // StampLiveWriteRowAgainstSeed for the event-ordering reason.
                 StampLiveWriteRowAgainstSeed(action, "strategy conversion " + action.Type);
@@ -478,8 +530,9 @@ namespace Parsek
             // (WarpToTimeConsumer.RunNextFrame, the repo's one-frame defer host) so the
             // query has finished applying; if the defer never runs, the rows still stand
             // and the next natural recalc picks them up.
+            var deferHost = ResolveKscDeferHost();
             var dispatch = StrategyConversionCapture.DecideRecalcDispatch(
-                written, WarpToTimeConsumer.Instance != null);
+                written, deferHost != null);
             ParsekLog.Verbose(Tag,
                 "OnStrategyCurrencyConversion recalc dispatch=" + dispatch +
                 " written=" + written.ToString(CultureInfo.InvariantCulture));
@@ -487,8 +540,9 @@ namespace Parsek
             if (dispatch == StrategyConversionRecalcDispatch.Deferred)
             {
                 double deferredUt = ut;
-                WarpToTimeConsumer.RunNextFrame(
-                    () => RecalculateAndPatchForLiveTimelineEvent(deferredUt, "strategy-conversion"));
+                deferHost(() => RecalculateAndPatchForLiveTimelineEvent(
+                    ResolveDeferredLiveEventUT(deferredUt, TryReadNowUTForDeferredRecalc(), "strategy-conversion"),
+                    "strategy-conversion"));
             }
             else if (dispatch == StrategyConversionRecalcDispatch.Immediate)
             {
@@ -497,13 +551,17 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Live-only income (design 3.15 step 9): files the rows
+        /// Live-only rows (design 3.15 step 9): files the rows
         /// <see cref="LiveOnlyIncome.BuildRows"/> built for an earning stock applied under a
-        /// reason no ledger channel converts, at the earning's own UT, untagged, as stock-applied
-        /// rows, so the next update steps them instead of filing a pool adjustment at its own
-        /// time. A time-travel load to before a row drops it
-        /// (<see cref="LiveOnlyIncome.DropAfterTimeTravelLoad"/>). Recalculates one frame later,
-        /// as the conversion door does: the query is still applying when this runs.
+        /// reason no ledger channel converts, the row <see cref="LiveOnlyIncome.BuildCheatChangeRow"/>
+        /// built for a cheat change (gain or loss, owner ruling 2026-12-07) and a made kerbal's
+        /// hire, at the change's own UT, untagged, as stock-applied rows, so the next update
+        /// steps them instead of filing a pool adjustment at its own time. A time-travel load to
+        /// before a row drops it, except that Parsek's own time travel keeps a cheat row
+        /// (<see cref="LiveOnlyIncome.DropAfterTimeTravelLoad"/>, owner ruling 2026-12-11).
+        /// Recalculates one frame later, as the conversion door does: a query is still applying
+        /// when the income door runs. The deferred walk cuts at the clock when the clock has
+        /// passed the row (<see cref="ResolveDeferredLiveEventUT"/>).
         /// </summary>
         internal static void OnLiveOnlyIncome(double ut, IList<GameAction> rows, string reason)
         {
@@ -522,18 +580,28 @@ namespace Parsek
                 StampLiveWriteRowAgainstSeed(action, "live-only income " + action.Type);
                 Ledger.AddAction(action, LedgerRowWriter.StockApplied);
                 ParsekLog.Info(LiveOnlyIncome.Tag,
-                    $"Live-only income filed: type={action.Type} {LiveOnlyIncome.FormatAmount(action)} " +
+                    $"Live-only {(LiveOnlyIncome.IsLoss(action) ? "loss" : "income")} filed: " +
+                    $"type={action.Type} {LiveOnlyIncome.FormatAmount(action)} " +
                     $"reason={reason ?? "(none)"} ut={ut.ToString("R", CultureInfo.InvariantCulture)} " +
-                    $"id={action.ActionId} (kept on this timeline; a rewind to before it drops it)");
+                    $"id={action.ActionId} (" + (LiveOnlyIncome.IsCheatRow(action)
+                        ? "a cheat: re-applied after a rewind to before it, undone by loading a save made "
+                            + "before it or reverting its flight)"
+                        : "mission or mod income: re-applied after a rewind to before it and counted once against "
+                            + "a repeat of its reason, undone by loading a save made before it or reverting its flight)"));
             }
 
+            // The deferred walk cuts at the clock when it has moved past this row: a later
+            // row filed (and patched into stock) in between is not future, and a cut at this
+            // row's UT would patch it back out for one walk (todo CHEAT-REAPPLY-STALE-CUTOFF).
+            var deferHost = ResolveKscDeferHost();
             var dispatch = StrategyConversionCapture.DecideRecalcDispatch(
-                rows.Count, WarpToTimeConsumer.Instance != null);
+                rows.Count, deferHost != null);
             if (dispatch == StrategyConversionRecalcDispatch.Deferred)
             {
                 double deferredUt = ut;
-                WarpToTimeConsumer.RunNextFrame(
-                    () => RecalculateAndPatchForLiveTimelineEvent(deferredUt, "live-only-income"));
+                deferHost(() => RecalculateAndPatchForLiveTimelineEvent(
+                    ResolveDeferredLiveEventUT(deferredUt, TryReadNowUTForDeferredRecalc(), "live-only-income"),
+                    "live-only-income"));
             }
             else if (dispatch == StrategyConversionRecalcDispatch.Immediate)
             {
@@ -799,7 +867,8 @@ namespace Parsek
         /// contract terminal outcomes, world-record / progress milestone achievements, and
         /// a KSC building collapse (stock <c>DestructibleBuilding.AddDamage</c> saves the
         /// persistent game right after <c>Demolish()</c>, so a discard that reloads no
-        /// quicksave leaves the building destroyed). These must survive a recording discard
+        /// quicksave leaves the building destroyed), and a kerbal rescue (stock makes him
+        /// crew when he boards). These must survive a recording discard
         /// (see <see cref="PreserveIrreversibleLiveGameplayOnDiscard"/>).
         ///
         /// <para>Science EARNINGS are handled separately (they ride
@@ -821,7 +890,10 @@ namespace Parsek
                 || type == GameStateEventType.MilestoneAchieved
                 || type == GameStateEventType.BuildingDestroyed
                 // Lab science is banked in the R&D pool the moment the lab pays it out.
-                || type == GameStateEventType.ScienceLabCredited;
+                || type == GameStateEventType.ScienceLabCredited
+                // A rescued kerbal is crew in the roster the moment he boards; a discard
+                // that reloads no quicksave keeps him aboard, so the ledger keeps the rescue.
+                || type == GameStateEventType.KerbalRescued;
         }
 
         /// <summary>

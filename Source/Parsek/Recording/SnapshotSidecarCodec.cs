@@ -31,7 +31,6 @@ namespace Parsek
     internal static class SnapshotSidecarCodec
     {
         private static readonly byte[] Magic = Encoding.ASCII.GetBytes("PSN0");
-        private static readonly uint[] Crc32Table = BuildCrc32Table();
         internal const int CurrentFormatVersion = 0;
         private const byte CodecDeflate = 1;
         private const string WrapperNodeName = "SNAPSHOT_SIDECAR";
@@ -123,6 +122,43 @@ namespace Parsek
         internal static bool TryLoad(string path, out ConfigNode node, out SnapshotSidecarProbe probe)
         {
             node = null;
+            if (!TryReadVerifiedPayload(path, out byte[] payload, out probe))
+                return false;
+
+            try
+            {
+                node = DeserializeWrappedPayload(payload, out string nodeName);
+                if (node == null)
+                {
+                    probe.FailureReason = "wrapped snapshot parse failed";
+                    return false;
+                }
+
+                probe.NodeName = nodeName;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                probe.FailureReason = ex.GetType().Name + ": " + ex.Message;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The save gate's payload check: probes the header, then reads, decompresses and checks
+        /// the payload's length and CRC32, without the ConfigNode parse <see cref="TryLoad"/> runs.
+        /// True when the payload is the bytes the codec wrote; the probe carries the failure reason
+        /// otherwise (the same reasons <see cref="TryLoad"/> reports for those steps).
+        /// </summary>
+        internal static bool TryVerifyPayload(string path, out SnapshotSidecarProbe probe)
+        {
+            return TryReadVerifiedPayload(path, out _, out probe);
+        }
+
+        private static bool TryReadVerifiedPayload(
+            string path, out byte[] payload, out SnapshotSidecarProbe probe)
+        {
+            payload = null;
             if (!TryProbe(path, out probe))
                 return false;
 
@@ -144,27 +180,20 @@ namespace Parsek
                         return false;
                     }
 
-                    byte[] payload = Decompress(compressedPayload, probe.UncompressedLength);
-                    if (payload.Length != probe.UncompressedLength)
+                    byte[] decompressed = Decompress(compressedPayload, probe.UncompressedLength);
+                    if (decompressed.Length != probe.UncompressedLength)
                     {
                         probe.FailureReason = "uncompressed length mismatch";
                         return false;
                     }
 
-                    if (ComputeCrc32(payload) != probe.Checksum)
+                    if (Crc32.Compute(decompressed) != probe.Checksum)
                     {
                         probe.FailureReason = "checksum mismatch";
                         return false;
                     }
 
-                    node = DeserializeWrappedPayload(payload, out string nodeName);
-                    if (node == null)
-                    {
-                        probe.FailureReason = "wrapped snapshot parse failed";
-                        return false;
-                    }
-
-                    probe.NodeName = nodeName;
+                    payload = decompressed;
                     return true;
                 }
             }
@@ -202,7 +231,7 @@ namespace Parsek
                 writer.Write(CodecDeflate);
                 writer.Write(payload.Length);
                 writer.Write(compressedPayload.Length);
-                writer.Write(ComputeCrc32(payload));
+                writer.Write(Crc32.Compute(payload));
                 writer.Write(compressedPayload);
                 writer.Flush();
 
@@ -409,34 +438,6 @@ namespace Parsek
                 deflater.CopyTo(output);
                 return output.ToArray();
             }
-        }
-
-        private static uint ComputeCrc32(byte[] payload)
-        {
-            uint crc = 0xFFFFFFFFu;
-            for (int i = 0; i < payload.Length; i++)
-                crc = (crc >> 8) ^ Crc32Table[(crc ^ payload[i]) & 0xFF];
-            return ~crc;
-        }
-
-        private static uint[] BuildCrc32Table()
-        {
-            var table = new uint[256];
-            for (uint i = 0; i < table.Length; i++)
-            {
-                uint value = i;
-                for (int bit = 0; bit < 8; bit++)
-                {
-                    if ((value & 1u) != 0)
-                        value = 0xEDB88320u ^ (value >> 1);
-                    else
-                        value >>= 1;
-                }
-
-                table[i] = value;
-            }
-
-            return table;
         }
     }
 }

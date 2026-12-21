@@ -531,13 +531,14 @@ namespace Parsek.Tests
             var tree = MakeTree("tree001", "rec-flush");
             PendingTreeSlot.StashPendingTree(tree);
 
-            // Simulate F5 mid-flight — flush pulls the event into a committed milestone,
-            // PruneProcessedEvents then removes it from the live events list.
+            // Simulate F5 mid-flight: the flush copies the event into a committed milestone.
+            // A later prune keeps it in the live list, because the pending tree's own commit
+            // has not converted it yet (WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE).
             var milestone = MilestoneStore.FlushPendingEvents(150.0);
             Assert.NotNull(milestone);
             GameStateStore.PruneProcessedEvents();
 
-            Assert.DoesNotContain(GameStateStore.Events, e => e.key == "guid-flush");
+            Assert.Contains(GameStateStore.Events, e => e.key == "guid-flush");
             Assert.Equal(1, MilestoneStore.MilestoneCount);
             Assert.Contains(MilestoneStore.Milestones[0].Events,
                 e => e.key == "guid-flush" && e.recordingId == "rec-flush");
@@ -823,46 +824,17 @@ namespace Parsek.Tests
                 $"{type}: empty tag with live recorder is tag drift, direct forward must be suppressed.");
         }
 
-        [Fact]
-        public void TechResearched_PredicateGateMatchesContractHandlers()
+        [Theory]
+        [InlineData(GameStateEventType.TechResearched, "node-part-upgrade")]
+        [InlineData(GameStateEventType.PartPurchased, "liquidEngineMini")]
+        [InlineData(GameStateEventType.CrewHired, "Jebediah Kerman")]
+        [InlineData(GameStateEventType.MilestoneAchieved, "Kerbin/FirstLaunch")]
+        [InlineData(GameStateEventType.StrategyActivated, "AggressiveNegotiations")]
+        [InlineData(GameStateEventType.StrategyDeactivated, "AggressiveNegotiations")]
+        [InlineData(GameStateEventType.FacilityUpgraded, "SPH")]
+        public void GatedHandlerEvent_PredicateGateMatchesContractHandlers(GameStateEventType type, string key)
         {
-            AssertPredicatePinsAllThreeScenarios(GameStateEventType.TechResearched, "node-part-upgrade");
-        }
-
-        [Fact]
-        public void PartPurchased_PredicateGateMatchesContractHandlers()
-        {
-            AssertPredicatePinsAllThreeScenarios(GameStateEventType.PartPurchased, "liquidEngineMini");
-        }
-
-        [Fact]
-        public void CrewHired_PredicateGateMatchesContractHandlers()
-        {
-            AssertPredicatePinsAllThreeScenarios(GameStateEventType.CrewHired, "Jebediah Kerman");
-        }
-
-        [Fact]
-        public void MilestoneAchieved_PredicateGateMatchesContractHandlers()
-        {
-            AssertPredicatePinsAllThreeScenarios(GameStateEventType.MilestoneAchieved, "Kerbin/FirstLaunch");
-        }
-
-        [Fact]
-        public void StrategyActivated_PredicateGateMatchesContractHandlers()
-        {
-            AssertPredicatePinsAllThreeScenarios(GameStateEventType.StrategyActivated, "AggressiveNegotiations");
-        }
-
-        [Fact]
-        public void StrategyDeactivated_PredicateGateMatchesContractHandlers()
-        {
-            AssertPredicatePinsAllThreeScenarios(GameStateEventType.StrategyDeactivated, "AggressiveNegotiations");
-        }
-
-        [Fact]
-        public void FacilityUpgraded_PredicateGateMatchesContractHandlers()
-        {
-            AssertPredicatePinsAllThreeScenarios(GameStateEventType.FacilityUpgraded, "SPH");
+            AssertPredicatePinsAllThreeScenarios(type, key);
         }
 
         // NAME SCOPE (audit F-recording-tree-033-02): this cell reaches no

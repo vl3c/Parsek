@@ -215,7 +215,7 @@ namespace Parsek
             TrajectoryPoint? last = rec.Points != null && rec.Points.Count > 0
                 ? (TrajectoryPoint?)rec.Points[rec.Points.Count - 1]
                 : null;
-            body = VesselSpawner.ResolveSpawnRotationBody(rec, last);
+            body = VesselSpawner.ResolveSpawnBody(rec, last, spawnUT);
             if (body == null)
             {
                 reason = "no-spawn-body";
@@ -297,6 +297,8 @@ namespace Parsek
             new Dictionary<string, ReadyEndEstimate>(StringComparer.Ordinal);
 
         internal static bool HasPendingPlacement => pendingPlacement != null;
+        /// <summary>A placement is being watched after its jump (far-watch entry refusal, design-far-watch.md 8.3).</summary>
+        internal static bool HasWatchedPlacement => watchedPlacement != null;
         internal static int ReadyEndCacheCount => readyEndCache.Count;
 
         /// <summary>
@@ -899,7 +901,7 @@ namespace Parsek
 
                 NotifyRecorder(recorder, t0, t1);
                 Planetarium.SetUniversalTime(t1);
-                ArmTimeJumpLaunchAutoRecordSuppression("placement");
+                ArmTimeJumpLaunchAutoRecordSuppression("placement", t0);
                 ConverterJumpPolicy.Apply(t0, t1, "placement");
                 // The ledger catches up in this frame, so a placement dropped before the next
                 // frame still leaves a complete plain forward jump.
@@ -1202,7 +1204,7 @@ namespace Parsek
             if (plan == null)
                 return;
             double now = Planetarium.GetUniversalTime();
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = FarWatchPlayerVessel.Resolve();
             Vector3d? drawn = plan.DrawnReference != null ? plan.DrawnReference() : null;
 
             int pendingUnpack = 0;

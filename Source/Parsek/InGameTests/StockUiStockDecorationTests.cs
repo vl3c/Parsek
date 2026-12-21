@@ -94,6 +94,93 @@ namespace Parsek.InGameTests
             yield return WaitForRdControllerClosed(8f);
         }
 
+        /// <summary>
+        /// TECH-TREE-REFRESH-CONTRACT-FREEZE: a stock redraw of the open tree repeats the static
+        /// node list and its links, which makes the part test contract walk explode. The first
+        /// half pins that stock still does it (a cell that cannot break proves nothing); the
+        /// second that Parsek's redraw leaves one entry per node and single links.
+        /// </summary>
+        [InGameTest(Category = "StockUiOverlay", Scene = GameScenes.SPACECENTER,
+            Description = "A Parsek redraw of the open R&D tree leaves the stock node list with one entry per node and single parent-to-child links, undoing the repeats a stock redraw adds, with every researched node still researched.")]
+        public IEnumerator RnDTreeRedrawLeavesSingleLinks()
+        {
+            yield return WaitForLoadedScene(GameScenes.SPACECENTER, 15f);
+            if (!CheckTechResearchCapableMode()) yield break;
+            yield return WaitForRdControllerClosed(8f);
+
+            RDController controller = null;
+            try
+            {
+                if (!TryEnterSpaceCenterBuilding<RnDBuilding>("R&D", out _))
+                    yield break;
+                yield return WaitForRdController(15f);
+                controller = RDController.Instance ?? Object.FindObjectOfType<RDController>();
+                RDController settling = controller;
+                yield return WaitUntilTrue(() => RdNodeStatesComputed(settling),
+                    "The R&D tree should have computed its node states", 5f);
+                // Let the screen finish opening: a redraw in its first frames can throw inside stock.
+                for (int i = 0; i < 10; i++)
+                    yield return null;
+
+                KspStatePatcher.RefreshTechTreeUi();
+                ProtoRDNode[] clean = AssetBase.RnDTechTree.GetTreeNodes();
+                int cleanCount = clean.Length;
+                int researchedBefore = CountResearchedProtoNodes(clean);
+                InGameAssert.AreEqual(0, KspStatePatcher.CountRepeatedTechNodes(clean),
+                    "A Parsek redraw should leave one entry per tech node");
+
+                yield return null;
+                ResearchAndDevelopment.RefreshTechTreeUI();
+                ResearchAndDevelopment.RefreshTechTreeUI();
+                int stockRepeated =
+                    KspStatePatcher.CountRepeatedTechNodes(AssetBase.RnDTechTree.GetTreeNodes());
+                int stockRepeatedLinks = CountRepeatedChildLinks(clean);
+                InGameAssert.IsTrue(stockRepeated > 0 && stockRepeatedLinks > 0,
+                    $"Premise: a stock redraw should repeat the node list (nodes={stockRepeated}, links={stockRepeatedLinks})");
+
+                yield return null;
+                KspStatePatcher.RefreshTechTreeUi();
+                ProtoRDNode[] after = AssetBase.RnDTechTree.GetTreeNodes();
+                int repeatedLinks = CountRepeatedChildLinks(after);
+                ParsekLog.Info("StockUiOverlay",
+                    $"R&D redraw cell: nodes={cleanCount} stockRepeatedNodes={stockRepeated} "
+                    + $"stockRepeatedLinks={stockRepeatedLinks} afterNodes={after.Length} afterRepeatedLinks={repeatedLinks}");
+                InGameAssert.AreEqual(cleanCount, after.Length,
+                    "The Parsek redraw should bring the node list back to one entry per node");
+                InGameAssert.AreEqual(0, repeatedLinks,
+                    "The Parsek redraw should leave every parent-to-child link single");
+                InGameAssert.AreEqual(researchedBefore, CountResearchedProtoNodes(after),
+                    "Reloading the node list should not change which nodes are researched");
+                yield return null;
+            }
+            finally
+            {
+                CloseRnDForOverlayTest(controller);
+            }
+            yield return WaitForRdControllerClosed(8f);
+        }
+
+        private static int CountResearchedProtoNodes(ProtoRDNode[] nodes)
+        {
+            int count = 0;
+            foreach (ProtoRDNode n in nodes)
+                if (n != null && n.tech != null && n.tech.state == RDTech.State.Available) count++;
+            return count;
+        }
+
+        private static int CountRepeatedChildLinks(ProtoRDNode[] nodes)
+        {
+            int repeated = 0;
+            foreach (ProtoRDNode n in nodes)
+            {
+                if (n == null || n.children == null) continue;
+                var seen = new HashSet<string>();
+                foreach (ProtoRDNode child in n.children)
+                    if (child != null && child.tech != null && !seen.Add(child.tech.techID)) repeated++;
+            }
+            return repeated;
+        }
+
         [InGameTest(Category = "StockUiOverlay", Scene = GameScenes.SPACECENTER,
             Description = "Stock-UI annotation: selecting a committed-future R&D node shows a non-interactable, greyed Research button with the explanation in the stock side-panel description, through a panel refresh; the button re-enables with its stock colours when the committed row goes.")]
         public IEnumerator RnDResearchButtonDisabledShowsItsReason()

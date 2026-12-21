@@ -287,23 +287,22 @@ namespace Parsek.Tests
             {
                 VesselSpawned = true,
                 SpawnedVesselPersistentId = 42,
+                SpawnAttempts = 2,
                 SpawnDeathCount = 0
             };
 
-            // Simulate first death
+            // First death: the vessel-gone check increments, then hands the
+            // recording to the production disposition RunSpawnDeathChecks calls.
             rec.SpawnDeathCount++;
-            bool shouldAbandon = VesselSpawner.ShouldAbandonSpawnDeathLoop(
-                rec.SpawnDeathCount, VesselSpawner.MaxSpawnDeathCycles);
+            ParsekPlaybackPolicy.SpawnDeathDisposition disposition =
+                ParsekPlaybackPolicy.ApplySpawnDeathDisposition(rec, out uint priorPid);
 
-            Assert.False(shouldAbandon);
-
-            // Apply reset state (what the vessel-gone check does)
-            rec.VesselSpawned = false;
-            rec.SpawnedVesselPersistentId = 0;
-            rec.CollisionBlockCount = 0;
-
+            Assert.Equal(ParsekPlaybackPolicy.SpawnDeathDisposition.ResetForRespawn, disposition);
+            Assert.Equal(42u, priorPid);
+            Assert.False(rec.SpawnAbandoned);
             Assert.False(rec.VesselSpawned);
             Assert.Equal(0u, rec.SpawnedVesselPersistentId);
+            Assert.Equal(0, rec.SpawnAttempts);
             Assert.Equal(1, rec.SpawnDeathCount); // count preserved across reset
         }
     }

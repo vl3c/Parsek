@@ -94,31 +94,34 @@ namespace Parsek
                 ep.BodyName, sit, ep.Latitude, ep.Longitude);
         }
 
-        // "Nx (~human)" — the cadence multiplier plus the resulting dispatch
-        // interval as a human duration (Phase 6). When the span is unknown the
-        // duration falls back to a dash from FormatDuration.
+        // "Nx (~human)": the cadence multiplier plus the resulting dispatch interval in
+        // the house compact duration (two largest units, "2x (~1d 4h)"); the "~" marks it
+        // as a rounded readout, and the Every cell / field carry the exact value. A
+        // dash when the span is unknown.
         internal static string FormatCadence(Route route)
         {
             int n = Route.ClampCadenceMultiplier(route.CadenceMultiplier);
-            string human = FormatDuration(route.DispatchInterval);
+            double seconds = route.DispatchInterval;
+            string human = seconds <= 0.0 || double.IsNaN(seconds) || double.IsInfinity(seconds)
+                ? "-"
+                : ParsekTimeFormat.FormatDuration(seconds);
             return string.Format(CultureInfo.InvariantCulture, LogisticsRoutePresentation.CadenceReadoutFormat, n, human);
         }
 
+        /// <summary>
+        /// A route interval or transit in the house game-time format: every non-zero part
+        /// of years, days, hours, minutes and seconds ("4m 42s", "1d 2h 5s", "1y 3d"),
+        /// following the player's calendar setting (<see cref="ParsekTimeFormat.FormatDurationFull"/>).
+        /// "0s" under one second, "-" when unknown (non-positive or non-finite).
+        /// <see cref="RouteCadence.ParseAndSnapInterval"/> reads the same text back, so the
+        /// Advanced interval field round-trips what it shows.
+        /// </summary>
         internal static string FormatDuration(double seconds)
         {
             if (seconds <= 0.0 || double.IsNaN(seconds) || double.IsInfinity(seconds))
                 return "-";
-            if (seconds < 60.0)
-                return string.Format(CultureInfo.InvariantCulture, "{0:F0}s", seconds);
-            if (seconds < 3600.0)
-                return string.Format(CultureInfo.InvariantCulture, "{0:F1}m", seconds / 60.0);
-            // The day length follows the player's calendar setting (Kerbin 6 h or Earth 24 h),
-            // and RouteCadence.ParseAndSnapInterval reads a typed "d" with the same length, so
-            // the displayed interval round-trips through the edit field on either calendar.
-            double secsPerDay = ParsekTimeFormat.SecsPerDay;
-            if (seconds < secsPerDay)
-                return string.Format(CultureInfo.InvariantCulture, "{0:F1}h", seconds / 3600.0);
-            return string.Format(CultureInfo.InvariantCulture, "{0:F1}d", seconds / secsPerDay);
+            string full = ParsekTimeFormat.FormatDurationFull(seconds);
+            return string.IsNullOrEmpty(full) ? "0s" : full;
         }
 
         // The place each stop names in the cargo cell and line: a single stop reads the

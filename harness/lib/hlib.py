@@ -111,8 +111,18 @@ ON_REQUEST_TIERS: Tuple[str, ...] = ("operator", "longhaul")
 LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 
 # The provisioned instance profiles (design + M-A6). stock-tree is stock-minimal
-# minus the two tech-tree mods, the scripted campaign program's host.
-INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree")
+# minus the two tech-tree mods, the scripted campaign program's host;
+# modded-restock is modded-compat minus the four Waterfall folders, the host of
+# the judged ReStock plume cases (part ghost parity P8, design E.6); c1-career is
+# modded-compat minus ProbesBeforeCrew, the mirror of V's play install that his
+# career lanes (RFF-1 / RFF-2, operator-local fixture) fly on; steam-mirror is a
+# copy of the owner's Steam install with all its mods (Scatterer, EVE and the
+# rest), the host of the render lanes for todo RENDER-PROBE-WHITE-MASK;
+# modded-realchute is modded-restock plus RealChute with its patches, the host of
+# the RealChute part ghost parity lane PP-16 (todo REALCHUTE-SUPPORT).
+INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
+                                      "modded-restock", "c1-career", "steam-mirror",
+                                      "modded-realchute")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -193,8 +203,17 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # InjectSinglePointHold`; the injector
                                         # refuses a target save at another UT.
                                         # No RP. Consumer:
-                                        # EX-2-single-point-held-ghost.
+                                        # SPW-11-rsc-warp-orbital-held-target.
                                         "single-point-hold",
+                                        # single-point-hold-wide: the same
+                                        # recording with its spawn box widened
+                                        # past the 1000 m orbit-route phase
+                                        # search, so the end spawn stays
+                                        # blocked and the ghost is held.
+                                        # `--filter InjectSinglePointHoldWide`.
+                                        # No RP. Consumer:
+                                        # EX-2-single-point-held-ghost.
+                                        "single-point-hold-wide",
                                         # spawn-safety: TWO committed
                                         # single-recording trees on
                                         # eva2-lko-crewed, both ending
@@ -386,6 +405,21 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # refuses a target save at another UT.
                                         # No RP. Consumer: CI-9-chain-tip-dock.
                                         "chain-tip-dock",
+                                        # chain-born-later: chain-tip-dock's
+                                        # shape on the same host, with the
+                                        # claimed vessel (its own derived pid
+                                        # and launch guid, absent from the
+                                        # save) BORN 30 s after the save UT:
+                                        # a parentless background recording
+                                        # with an engine ignite / shutdown and
+                                        # a 120 s orbit tail ~700 m ahead of
+                                        # the focused Kerbal X, ending
+                                        # Orbiting. `--filter
+                                        # InjectChainBornLater`; the injector
+                                        # refuses a target save at another UT.
+                                        # No RP. Consumer:
+                                        # CSB-1-chain-stand-in-waits-for-birth.
+                                        "chain-born-later",
                                         # launch-site-claim: ONE committed
                                         # two-recording tree on pad-runway-pair:
                                         # a Destroyed root ended before the
@@ -448,7 +482,80 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # injector refuses a target save at
                                         # another UT. No RP. Consumer:
                                         # RSC-3-ready-spawn-room.
-                                        "spawn-room")
+                                        "spawn-room",
+                                        # spawn-stack: TWO committed
+                                        # single-recording trees, "Stack Probe
+                                        # A" and "Stack Probe B", Landed on the
+                                        # SAME KSC grass point with a
+                                        # TerminalPosition, ending ~30,000 s
+                                        # after the save's clock, B 20 s after
+                                        # A. `--filter InjectSpawnStack`. No
+                                        # RP. Consumer:
+                                        # TSS-3-two-deliveries-same-spot-ts.
+                                        "spawn-stack",
+                                        # future-recording-map: ONE committed,
+                                        # NON-looped single-recording tree
+                                        # opening 600 s after the save's
+                                        # clock: a KSC ascent (one polyline
+                                        # leg) then a Kerbin orbit segment.
+                                        # `--filter InjectFutureRecordingMap`.
+                                        # No RP. Consumer:
+                                        # FRM-1-future-recording-draws-nothing-early.
+                                        "future-recording-map",
+                                        # passed-segments-map: ONE committed,
+                                        # NON-looped single-recording tree
+                                        # opening 60 s after the save's
+                                        # clock: a KSC ascent, two partial
+                                        # parking arcs, a transfer arc and
+                                        # one arc after it (Kerbin).
+                                        # `--filter InjectPassedSegmentsMap`.
+                                        # No RP. Consumer:
+                                        # FRM-2-map-draws-no-passed-segments.
+                                        "passed-segments-map",
+                                        # profile-sections-map: ONE committed,
+                                        # NON-looped single-recording tree
+                                        # opening 60 s after the save's
+                                        # clock: a Mun flight with an ascent,
+                                        # four burns, two Kerbin parking
+                                        # orbits, a transfer, a hyperbola and
+                                        # a Mun orbit.
+                                        # `--filter InjectProfileSectionsMap`.
+                                        # No RP. Consumer:
+                                        # FRM-3-map-lines-by-section.
+                                        "profile-sections-map",
+                                        # measured-stay-map: ONE committed,
+                                        # NON-looped single-recording tree
+                                        # opening 60 s after the save's
+                                        # clock: an ascent, a Kerbin
+                                        # parking orbit flown as physics
+                                        # points only (no stored orbit),
+                                        # a raise burn and the raised orbit.
+                                        # `--filter InjectMeasuredStayMap`.
+                                        # No RP. Consumer:
+                                        # FRM-4-measured-stay-ellipse.
+                                        "measured-stay-map",
+                                        # placed-part-hold: ONE committed
+                                        # tree, an EVA kerbal and the
+                                        # DeployedSeismicSensor he places
+                                        # (a GroundPartPlaced member whose
+                                        # recording starts at the placement,
+                                        # save + 60 s, and whose first
+                                        # sample comes at save + 180 s, on
+                                        # the surface).
+                                        # `--filter InjectPlacedPartHold`.
+                                        # No RP. Consumer:
+                                        # PLH-1-placed-part-hold-from-placement.
+                                        "placed-part-hold",
+                                        # placed-part-spawn: ONE committed
+                                        # tree, an EVA kerbal and the
+                                        # DeployedSciencePart he places,
+                                        # whose recording ends Landed at
+                                        # save + 75 s 0.15 m above the
+                                        # PQS terrain (the end spawn).
+                                        # `--filter InjectPlacedPartSpawn`.
+                                        # No RP. Consumer:
+                                        # PLH-2-placed-part-spawns-on-ground.
+                                        "placed-part-spawn")
 
 # Retry policies (design [retry].policy).
 RETRY_POLICIES: Tuple[str, ...] = ("once", "none")
@@ -578,7 +685,9 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #   RouteCommand is the Logistics window's Create Route button (through the shared
     #     RouteCreationService funnel) plus the three row operations, dispatched by an
     #     `action=` arg the way KscAction dispatches its sub-actions:
-    #     create / send-once / pause / activate / link / unlink / set-cadence / rescan
+    #     create / send-once / pause / activate / link / unlink / set-cadence / rescan /
+    #     delete / trim / sections (create also takes the optional trim args
+    #     `start=` / `end=`)
     #     (ROUTECOMMAND_ACTIONS is the mirrored tuple, pinned against the C# KnownActions).
     # Both SINGLE-PHASE (synchronous state mutation, read-back is a final answer), so
     # neither joins DEFERRED_SEAM_VERBS and both ride the 60 s default budget - which
@@ -776,7 +885,16 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     # (design-vessel-and-mission-names.md 15.3).
     #   PartAction button=undock|decouple|controlfrom|deploy|retract|startconverter|
     #     stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|
-    #     activate|explode|chute|runtest|transfer [part=<part name>]
+    #     activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|
+    #     breakpanel|breakwheel (stock's breakPanels() / DamageWheel(), the physics path's break;
+    #     refusals deployable-not-found / wheel-not-found)|takedata|collectall (the EVA
+    #     kerbal's "Take Data" on another vessel's experiment, ModuleScienceExperiment.
+    #     CollectDataExternalEvent with the kerbal active; a container's "Collect All",
+    #     ModuleScienceContainer.CollectAllAction on the active vessel; OK adds
+    #     `dataBefore= dataAfter=`, ERROR science-not-moved when the receiver did not grow;
+    #     refusals takedata-not-eva / takedata-needs-confirm / container-not-found /
+    #     collect-not-active-vessel)
+    #     [part=<part name>]
     #     [converter=<ConverterName>] [all=true] [pid=<pid>] [partPid=<part persistentId>]
     #     [resource=<R>] (transfer only: moves R from every other part of the vessel into
     #     the one named part, the vessel total unchanged; OK adds `resource= moved=
@@ -818,6 +936,12 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     gameSeconds= maxSrfSpeed= pathMeters= dockUT= partnerPid= partnerName= activePid=
     #     activeName= activeParts=`; seconds spent with no couple is ERROR
     #     drivevessel-did-not-dock; no Ready port refuses no-docking-port.
+    #     Crash mode (2026-11-16): `untilCrash=true` with wheelThrottle drives until the first
+    #     stock part death (onPartDie, any vessel), then cuts the throttle: OK `crashed=true
+    #     gameSeconds= maxSrfSpeed= impactSrfSpeed= pathMeters= crashUT= firstPart=
+    #     firstPartVesselPid= ownPartsLost= otherPartsLost= activePid= activeName=` (OK even
+    #     when the crash destroyed the driven vessel); no part death in the span is ERROR
+    #     drivevessel-did-not-crash.
     "DriveVessel",
     # ADDITIVE (51 -> 52 implemented, reserved unchanged at 4), roadmap TC-1.
     #   ReadVesselResources (pid=<p>[,<p>...] | rec=<id>[,<id>...]) [resources=<R>[,<R>...]]
@@ -908,6 +1032,129 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     with the applied values and whether stock clamped them. OK `focus= pitch=
     #     heading= distance= pitchClamped= distanceClamped= frames= hold=`.
     "DumpMapGeometry", "MapCamera",
+    # ADDITIVE (62 -> 63 implemented, reserved unchanged at 4), the part ghost parity tool
+    # (docs/dev/design-part-ghost-parity.md section 7).
+    #   PartParitySweep label=<label> [op=reset|run] [filter=] [source=] [skins=] [states=]
+    #     [contexts=] [views=] [tile=] [shard=k/n] [limit=] [controls=] [maxSeconds=60..480],
+    #     FLIGHT with an orbiting active vessel (an air run, contexts=air: a host at the
+    #     pad), TWO-PHASE, 540 s: one time-boxed step of the sweep (real
+    #     one-part vessels spawned co-orbital, each beside its ghost, photographed and
+    #     removed; files under <KSP root>/parsek-partparity/<label>/). OK `label= done= next=
+    #     cases= complete= crashed= setupFaults= controls= wall= hostDamaged= hostDamage=`.
+    "PartParitySweep",
+    # ADDITIVE (63 -> 64 implemented, reserved unchanged at 4), the flight Esc-menu "Quit to
+    # Main Menu" (stock saveAndExit(MAINMENU): confirm-exit, save, LoadScene(MAINMENU)).
+    #   ExitToMainMenu, FLIGHT, TWO-PHASE, 120 s: refused `dialog-required variant=` when a
+    #     merge modal would block the exit (a live Re-Fly, auto-merge off, an armed switch
+    #     segment session); otherwise the prefix commits a live or pending tree without the
+    #     dialog. OK `scene=MAINMENU persisted=true` once the main menu held for the NewGame
+    #     settle polls. The next boot step is `LoadGame`, which runs from the main menu.
+    "ExitToMainMenu",
+    # ADDITIVE (64 -> 65 implemented, reserved unchanged at 4), the EVA-17 host (a live
+    # jetpack flight recorded and replayed after a rewind).
+    #   EvaMove mode=jetpack|walk dir=forward|back|left|right|up|down seconds=<0.1..30>
+    #     [stow=true|false], FLIGHT, TWO-PHASE, 90 s: drives the active EVA kerbal with the
+    #     player's own movement input (the jetpack deployed through stock's ToggleJetpack
+    #     first) for `seconds` game seconds, the direction frozen in world space at the arm;
+    #     up / down and stow are jetpack only. OK `kerbal= evaPid= mode= dir= seconds=
+    #     startUT= endUT= effect= deployed= refPid= refDistStart= refDistEnd= refSpeed=` once
+    #     the input was released, a requested stow took and the scene settled.
+    "EvaMove",
+    # ADDITIVE (65 -> 66 implemented, reserved unchanged at 4), the FW-1 host (the far
+    # watch: a camera drone beside the player's ship, design-far-watch.md 17.4).
+    #   FarWatch op=start (index=<n> | tree=<id|handle>) [mode=follow|hold], FLIGHT,
+    #     TWO-PHASE, 120 s: OK `state=Following dronePid= shipPid= ghostIndex= mode=
+    #     lastEnd=` once the drone is the active vessel; ERROR `far-watch-ended:<reason>`
+    #     when the watch ended first. `op=stop` answers OK once it is back to Idle,
+    #     `op=status` at once. While a watch runs every other state-mutating verb but a
+    #     SaveGame to a residual name, WarpToUT, AlarmJump and EnterMapView / ExitMapView is
+    #     REJECTED `far-watch-active`.
+    "FarWatch",
+    # ADDITIVE (66 -> 68 implemented, reserved unchanged at 4), the Tracking Station route:
+    # the IN-SESSION Space Center <-> Tracking Station scene change a player makes, which
+    # `LoadGame scene=trackstation` (a cold save load) cannot reach. Both no-arg,
+    # TWO-PHASE, 120 s, each pressing one stock control once it is usable:
+    #   GoToTrackingStation, at the Space Center: the building click
+    #     (SpaceCenterBuilding.OnLeftClick -> TrackingStationBuilding.OnClicked: save
+    #     persistent, load TRACKSTATION). OK `scene=TRACKSTATION introDismissed=` once the
+    #     Tracking Station drew its settle frames (a new-game intro closed through its own
+    #     button first).
+    #   LeaveTrackingStation, in the Tracking Station: the Leave button
+    #     (SpaceTracking.BtnOnClick_LeaveTrackingStation: save persistent, load
+    #     SPACECENTER). OK `scene=SPACECENTER introDismissed=`.
+    "GoToTrackingStation", "LeaveTrackingStation",
+    # ADDITIVE (68 -> 69 implemented, reserved unchanged at 4), the leak soak's reading:
+    #   MemoryProbe label=<l> [collect=true|false], any scene with a loaded game, TWO-PHASE
+    #     with collect=true (the default: a full GC, Resources.UnloadUnusedAssets and a few
+    #     settle frames first), single-phase with collect=false. Logs ONE line
+    #     `memprobe label=<l> collect=<b> k=v ... elapsed=<s>s` (soakcheck.METRIC_KEYS);
+    #     OK `label=` plus a few key numbers. Non-mutating (NonMutatingVerbs).
+    "MemoryProbe",
+    # ADDITIVE (69 -> 70 implemented, reserved unchanged at 4), a rescue lane's setup:
+    #   PlaceBeside targetPid=<pid> | crew=<full kerbal name> distance=<m>, FLIGHT,
+    #     SINGLE-PHASE: the active vessel put in orbit `distance` metres ahead of the target
+    #     through stock's own Rendezvous cheat (FlightGlobals.SetShipOrbitRendezvous). OK
+    #     `pid= targetPid= target= distance= ut= settleUT=`; world-mutating.
+    "PlaceBeside",
+    # ADDITIVE (70 -> 71 implemented, reserved unchanged at 4), Mission Rewatch step 1
+    # (docs/dev/design-mission-rewatch.md 8, lane MRW-1):
+    #   Rewatch op=start tree=<id|first|latest|name:x>, SPACECENTER, TWO-PHASE, 240 s (it
+    #     crosses the rewind's load and the flight start): OK `state=Watching mission=<treeId>
+    #     member=<recordingId> startUT=<root start UT>` once the far watch adopted the drone;
+    #     ERROR `entry-refused:<token>`, `rewatch-aborted`; REJECTED `rewatch-active`,
+    #     `rewatch-wrong-scene` and the tree-handle refusals. `op=stop` (the visit's flight,
+    #     TWO-PHASE) answers OK `state=Idle scene=SPACECENTER restored=<n> deleted=<m>
+    #     verified=<bool>` once the cold return's Space Center settled; `op=status` at once;
+    #     `op=abandon` (test-only) answers OK, then the game quits mid-rewatch. Later ops
+    #     (`probe`, `jump`, `profile`, `jumpstop`) are listed at REWATCH_OPS.
+    "Rewatch",
+    # ADDITIVE (71 -> 72 implemented, reserved unchanged at 4), todo
+    # ABANDONED-STAGE-REFLY-RECOVERY-LANE:
+    #   CleanVessel pid=<pid> guid=<launch guid>, FLIGHT, TWO-PHASE, 60 s: stock's own
+    #     auto-clean (Vessel.Clean) of a named non-active, unloaded vessel on the home world,
+    #     a quick recovery (onVesselRecovered quick=true) that can run during a live Re-Fly.
+    #     OK `pid= guid= vessel= situation= recovered=true quick= ut=`; world-mutating.
+    "CleanVessel",
+    # ADDITIVE (72 -> 73 implemented, reserved unchanged at 4), map icons plan step 12:
+    #   FrameProbe label=<l> [frames=<30..3000, default 600>], any scene with a loaded game,
+    #     TWO-PHASE, 300 s: arms the per-frame timers, samples one entry per frame for N
+    #     frames, then logs ONE line `frameprobe label=<l> frames=<N> scene= mapView=
+    #     frameMsAvg= ... gcGen0=` (FRAMEPROBE_LINE_KEYS; a section never entered reads
+    #     `n/a`) and answers OK with the same keys. Non-mutating (NonMutatingVerbs).
+    "FrameProbe",
+    # ADDITIVE (73 -> 74 implemented, reserved unchanged at 4), todo CHEAT-TELEPORT-TEST-MODE:
+    #   CheatTeleport op=orbit body=<name> sma=<m> [confirm=0|1], FLIGHT: a player's Set Orbit
+    #     teleport through the teleport test mode's player scope and intercept, so its confirm
+    #     dialog opens as for the Alt+F12 button. confirm=0 answers OK `dialog=shown
+    #     confirmed=false` at once; confirm=1 presses Teleport and is TWO-PHASE, 240 s: OK
+    #     `confirmed=true outcome=replayed vessel= ut=` once the replay ran off the timeline.
+    #     World-mutating (it writes the return save and reloads the flight).
+    #     op=orbit-direct (todo CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4, lane CHEAT-3): the
+    #     same call OUTSIDE the player scope (another mod's direct call): stock moves the active
+    #     vessel on the timeline and the recorder sees it; single-phase OK `op= body= sma=
+    #     vessel= from= to= ut=`; confirm=1 refused.
+    "CheatTeleport",
+    # ADDITIVE (74 -> 75 implemented, reserved unchanged at 4), todo PARSEK-MENUS-KEY:
+    #   MenusKey op=press key=<KeyCode: A-Z, Alpha0-Alpha9, F1-F12> | op=bind
+    #     primary=<KeyCode> [secondary=<KeyCode|None>] | op=status, any scene with a loaded
+    #     game (press / status refuse outside FLIGHT and the Space Center,
+    #     menuskey-wrong-scene). press is TWO-PHASE, 60 s, Windows only: WM_KEYDOWN /
+    #     WM_KEYUP posted to KSP's own window, OK `op=press key= vk= seen=true frames=
+    #     releaseFrames= menus=open|closed binding= scene=` once Unity read the key down and
+    #     up, ERROR menuskey-key-not-seen when it never did. bind sets the binding and calls
+    #     stock's GameSettings.SaveSettings (OK `op=bind key= stored=`); status reads (OK
+    #     `op=status key= menus= scene= stored=`). World-mutating.
+    "MenusKey",
+    # ADDITIVE (75 -> 76 implemented, reserved unchanged at 4), todo LSD5-SEPRATRON-NO-PUSH:
+    #   SetVesselOrbit pid=<pid> op=shift [dSma=<m>] [dInc=<deg>] | op=restore, FLIGHT,
+    #     SINGLE-PHASE: a NON-active ORBITING vessel moved off its orbit on rails (semi-major
+    #     axis and inclination shifted, shape and phase at now kept) the way stock's Set Orbit
+    #     cheat sets the active vessel's, and put back on the orbit its first shift left
+    #     (op=restore). OK `op= pid= vessel= body= ut= sma= inc= ecc= pe= ap= posDelta=
+    #     settleUT=`; world-mutating. ADDITIVE op (lock plan step 3, lane LSD-7):
+    #     op=phase dDeg=<deg> keeps the orbit and moves the vessel along it (mean anomaly at
+    #     now + dDeg; restore undoes it too).
+    "SetVesselOrbit",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1069,7 +1316,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:544"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:577"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1091,8 +1338,21 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # TracedPath-handoff exemption (V15M-LINEBLINK-IS-TRACEDPATH-HANDOFF-CADENCE)
     # landed above it in the same file. Nothing about the seam instrument changed;
     # the new number was re-derived from the scan, not shifted by arithmetic.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:726"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2376"),
+    # It moved 2376 -> 2445 on 2026-11-22: the faithful-seed PhaseLock tolerance
+    # (todo SEAM-ENDPOINT-LENS-FORBID-ON-PHASE-LOCKED-MOON-LOOPS) landed above it.
+    # It moved 2506 -> 2567 on 2026-12-07: the Placed-icon checks of map icons
+    # step 6 (todo MAP-ICON-ONE-PLACEMENT-RECORD) landed above it.
+    # It moved 2567 -> 2688 (and the unaccounted-drawn-recording pointer 544 -> 561)
+    # on 2026-12-08: the Placed icon-teleport motion check of map icons step 6b
+    # landed above both.
+    # It moved 2688 -> 2703 on 2026-12-10: the R4b turned references of the
+    # probe's parity lenses (todo LOOP-FALL-KSC-TS-SINGLE-COPY option B) landed above it.
+    # The factory-parity guard moved 737 -> 757 on 2026-12-08: the chain signature
+    # key struct of todo MAP-ICON-FRAME-COST landed above it.
+    # It moved 757 -> 793 on 2026-12-10: the RunFrame pid copy (CopyFramePids) of the
+    # same todo landed above it.
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:840"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2855"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -1120,6 +1380,10 @@ LOGVALIDATE_MARKER_PAIRING_RULES: Tuple[str, ...] = (
     "SES-000", "SES-001", "REC-001", "REC-003",
 )
 LOGVALIDATE_RECORDING_RULES: Tuple[str, ...] = ("REC-001", "REC-003")
+# The one rule a live-recording run whose recording legitimately ends in the
+# background suppresses (`[expectations] recordingEndsInBackground = true`).
+LOGVALIDATE_RECORDING_STOP_RULE: str = "REC-003"
+RECORDING_ENDS_IN_BACKGROUND_KEY: str = "recordingEndsInBackground"
 LOGVALIDATE_ALWAYS_MANDATORY: Tuple[str, ...] = ("FMT-001", "FMT-002", "WRN-001")
 
 # The seam's own fallback deferral ceiling (design S8). Spec validation caps a
@@ -1142,8 +1406,9 @@ STEP_WAIT_MARGIN_SECONDS = 60
 # class, not the LoadGame class: it drives a scene exit and completes as soon as that
 # settles, so its C# budget is 120 s and it rides DISPATCH_DEFERRAL_BUDGET_SECONDS below.
 # Membership here is about the 540 s CAP governing a spec-declared budget, not about being
-# two-phase. SimulateStockSwitchClick is SINGLE-phase (the switch and Parsek's consume both
-# run synchronously inside SetActiveVessel), so it rides the plain 60 s default.
+# two-phase. SimulateStockSwitchClick is not a member either: its map site is single-phase,
+# and its ts / ksc sites (two-phase, a stock Fly into a FLIGHT load) ride the per-verb
+# 300 s row in DISPATCH_DEFERRAL_BUDGET_SECONDS below, under the cap.
 # The player-workflow lane added StartLoopPlayback for the same reason M-C1 added
 # TimeJump: it is a two-phase forward CLOCK jump (to the looped mission's next
 # faithful departure, which can be tens of millions of seconds ahead), so the 540 s
@@ -1173,10 +1438,15 @@ STEP_WAIT_MARGIN_SECONDS = 60
 # NewGame joins for LoadGame's reason: its terminal is gated on two scene loads and a save
 # written by CreateNewGame then re-read by the Space Center bootstrap, a whole world load,
 # and its 300 s budget sits under the cap.
+#
+# PartParitySweep joins for WarpToUT's reason: one step holds the FIFO head for minutes of
+# real time (waves of spawns, settles, renders and removals until its maxSeconds time box,
+# at most 480 s, ends), so its 540 s budget sits AT the cap and a spec's step budget must
+# stay under it (design-part-ghost-parity.md section 7).
 DEFERRED_SEAM_VERBS: Tuple[str, ...] = ("RunTests", "LoadGame", "InvokeRewind", "TimeJump",
                                         "EvaChuteDeploy", "StartLoopPlayback",
                                         "InvokeRewindToLaunch", "WarpToUT", "ReFlyRevert",
-                                        "NewGame")
+                                        "NewGame", "PartParitySweep")
 
 # Per-verb seam-side DISPATCH deferral budgets (seconds), mirroring the C#
 # DeferralBudget.BudgetSeconds table (TestCommands/TestCommandDispatcher.cs). A verb
@@ -1234,10 +1504,16 @@ DISPATCH_DEFERRAL_BUDGET_SECONDS: Dict[str, float] = {
     # parses a cold save off disk. Without the row the harness step-wait would ride the 60 s default + margin
     # and could KILL a healthy KSC bootstrap - which re-reads persistent.sfs and runs
     # SetProtoModules -> the pending-tree auto-commit - at ~120 s, converting a retryable
-    # seam TIMEOUT into a terminal KILLED. SimulateStockSwitchClick is deliberately ABSENT:
-    # the C# switch rides DefaultSeconds (60 s) because it is single-phase, and its budget
-    # only ever bounds the not-in-flight DEFER.
+    # seam TIMEOUT into a terminal KILLED.
     "ExitToSpaceCenter": 120.0,
+    # ExitToMainMenu mirrors the C# ExitToMainMenuSeconds = 120.0: the ExitToSpaceCenter
+    # size, a driven scene exit whose settle is the game unload rather than a save parse.
+    "ExitToMainMenu": 120.0,
+    # SimulateStockSwitchClick mirrors the C# SimulateStockSwitchClickSeconds = 300.0 (one
+    # budget per verb). Its ts / ksc sites press a stock Fly that saves persistent and loads
+    # FLIGHT from it, then wait for Parsek's consume to spend the intent: the LoadGame class.
+    # The map site is single-phase, so for it the row only bounds the not-in-flight DEFER.
+    "SimulateStockSwitchClick": 300.0,
     # Player-workflow lane. StartLoopPlayback mirrors the C#
     # StartLoopPlaybackSeconds = 120.0, sized like TimeJump because it IS the same
     # instantaneous clock set (Planetarium.SetUniversalTime via
@@ -1288,6 +1564,30 @@ DISPATCH_DEFERRAL_BUDGET_SECONDS: Dict[str, float] = {
     # a FLIGHT bootstrap that reads no save off disk (the LaunchFromEditor size). Not a
     # DEFERRED_SEAM_VERB: no spec declares a budget over the cap for it.
     "RevertToLaunch": 180.0,
+    # DeferralBudget.PartParitySweepSeconds: the step's own maxSeconds time box (at most
+    # 480 s) plus the last wave's teardown and the case files' write. The WarpToUT size, at
+    # MAX_DEFERRED_STEP_BUDGET_SECONDS.
+    "PartParitySweep": 540.0,
+    # DeferralBudget.EvaMoveSeconds: the held input (at most 30 game seconds at 1x) plus a
+    # minute for the pack toggle, the stow presses and the settle. Unmeasured (never flown).
+    "EvaMove": 90.0,
+    # DeferralBudget.FarWatchSeconds: the drone build, the two hand-overs and the teardown's
+    # terrain wait. Unmeasured (never flown).
+    "FarWatch": 120.0,
+    # DeferralBudget.RewatchSeconds: the return point, the rewind's load and the flight start
+    # (op=start), or the restore and the cold return load (op=stop). Unmeasured (never flown).
+    "Rewatch": 240.0,
+    # DeferralBudget.CheatTeleportSeconds: the return save's write, the entry reload's flight
+    # start, stock's PostInit and the unpack wait (confirm=1). Unmeasured (never flown).
+    "CheatTeleport": 240.0,
+    # DeferralBudget.TrackingStationRouteSeconds: stock's persistent save and one scene load
+    # that re-reads no save, the ExitToSpaceCenter size. Unmeasured (never flown).
+    "GoToTrackingStation": 120.0,
+    "LeaveTrackingStation": 120.0,
+    # DeferralBudget.FrameProbeSeconds: up to 3000 sampled frames at 10 fps, the floor of a
+    # dense map scene on a slow machine. Unmeasured (never flown). Not a DEFERRED_SEAM_VERB:
+    # it sits under the cap.
+    "FrameProbe": 300.0,
 }
 
 # Per-verb TAIL ROLE: what a seam verb DOES, used to decide whether it may still be
@@ -1535,6 +1835,18 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     # CrewTransfer moves a kerbal between two parts of a live vessel (stock state a save
     # captures, and the crew each half of a later undock carries).
     "CrewTransfer": TAIL_ROLE_WORLD_MUTATING,
+    # PlaceBeside moves the active vessel into a new orbit.
+    "PlaceBeside": TAIL_ROLE_WORLD_MUTATING,
+    # CleanVessel takes a vessel out of the world through stock's auto-clean (a recovery).
+    "CleanVessel": TAIL_ROLE_WORLD_MUTATING,
+    # CheatTeleport writes the return save, reloads the flight off the timeline and moves the
+    # active vessel into a new orbit.
+    "CheatTeleport": TAIL_ROLE_WORLD_MUTATING,
+    # MenusKey stores a setting (op=bind) and posts a key stock also reads (op=press: P
+    # deploys an EVA kerbal's parachute).
+    "MenusKey": TAIL_ROLE_WORLD_MUTATING,
+    # SetVesselOrbit moves a non-active vessel onto another orbit (stock state a save captures).
+    "SetVesselOrbit": TAIL_ROLE_WORLD_MUTATING,
     # CycleVessel switches the active vessel (stock state a save captures).
     "CycleVessel": TAIL_ROLE_WORLD_MUTATING,
     # The seat pair couples / undocks a kerbal's part (stock state a save captures).
@@ -1559,6 +1871,30 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     # which `inert` ("reads state or stamps the log") does not cover. The fail-safe
     # direction costs nothing: the UNMET tail skips both roles.
     "MapCamera": TAIL_ROLE_WORLD_MUTATING,
+    # PartParitySweep is WORLD-MUTATING, NOT inert, for PickUpFlag's reason and more
+    # strongly: it SPAWNS real vessels into the game, moves and destroys them, and writes
+    # the sweep files. `inert` ("reads state or stamps the log, never changes the game")
+    # cannot hold for a verb whose whole step is a sequence of vessel spawns and removals,
+    # and the C# NonMutatingVerbs list leaves it out for the same fact.
+    "PartParitySweep": TAIL_ROLE_WORLD_MUTATING,
+    # ExitToMainMenu writes the save and unloads the game: ExitToSpaceCenter's role.
+    "ExitToMainMenu": TAIL_ROLE_WORLD_MUTATING,
+    # EvaMove moves the kerbal and burns its jetpack propellant (stock state a save captures).
+    "EvaMove": TAIL_ROLE_WORLD_MUTATING,
+    # FarWatch builds and removes the camera drone and switches the active vessel twice.
+    "FarWatch": TAIL_ROLE_WORLD_MUTATING,
+    # Rewatch saves the game, copies the save folder aside, rewinds, starts a flight and puts
+    # the folder back on the way out (op=abandon also quits the game).
+    "Rewatch": TAIL_ROLE_WORLD_MUTATING,
+    # The Tracking Station route writes persistent.sfs and changes scene: ExitToSpaceCenter's
+    # role.
+    "GoToTrackingStation": TAIL_ROLE_WORLD_MUTATING,
+    "LeaveTrackingStation": TAIL_ROLE_WORLD_MUTATING,
+    # MemoryProbe reads memory, object counts, store sizes and file sizes and logs one line:
+    # DumpMapGeometry's row (its collection frees only what nothing references).
+    "MemoryProbe": TAIL_ROLE_INERT,
+    # FrameProbe times frames and three Parsek passes it does not drive, and logs one line.
+    "FrameProbe": TAIL_ROLE_INERT,
 }
 
 # ---------------------------------------------------------------------------
@@ -1587,10 +1923,10 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
 # analyzer / expectations / ledger chain already owns.
 #   outcome   -> gates. Its failure means the FLIGHT failed after the handoff.
 #   recording -> non-gating, exactly as before. Preserves the original carve-out.
-# The four M-C2 EVA verbs, EvaGroundScience and PickUpFlag are the whole outcome set
-# today: each one's OK/ERROR is a claim about a kerbal's in-world state (left the pod /
+# The four M-C2 EVA verbs, EvaGroundScience, PickUpFlag and EvaMove are the whole outcome
+# set today: each one's OK/ERROR is a claim about a kerbal's in-world state (left the pod /
 # boarded / flag planted / canopy opened and landed alive / part placed or picked up /
-# flag taken down). Everything else is Parsek or plumbing.
+# flag taken down / flew or walked under its own input). Everything else is Parsek or plumbing.
 #
 # The pairing is gated by a unit cell, so promoting a RESERVED verb or adding a new
 # one forces an explicit decision here instead of inheriting a default silently.
@@ -1769,6 +2105,21 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # CrewTransfer is `recording` for DriveVessel's reason: it sets up the subject the crew
     # claims are about (who sits in which half of a docked pair), never a mission outcome.
     "CrewTransfer": POST_MISSION_ROLE_RECORDING,
+    # PlaceBeside is `recording` for DriveVessel's reason: it sets up the subject (two
+    # vessels side by side in orbit), never a mission outcome.
+    "PlaceBeside": POST_MISSION_ROLE_RECORDING,
+    # CleanVessel is `recording` for KscMarkerRecover's reason: its OK is "stock fired
+    # onVesselRecovered for that launch", and the claims are about what Parsek did with it.
+    "CleanVessel": POST_MISSION_ROLE_RECORDING,
+    # CheatTeleport is `recording`: its OK is "the teleport test mode replayed the teleport
+    # off the timeline", a Parsek claim, never a mission outcome.
+    "CheatTeleport": POST_MISSION_ROLE_RECORDING,
+    # MenusKey is `recording`: its OK is "Unity read the key, and the Parsek menus are open /
+    # closed after it", a Parsek claim, never a mission outcome.
+    "MenusKey": POST_MISSION_ROLE_RECORDING,
+    # SetVesselOrbit is `recording` for DriveVessel's reason: it sets up the subject a Parsek
+    # claim is about (a station off the orbit a route recorded), never a mission outcome.
+    "SetVesselOrbit": POST_MISSION_ROLE_RECORDING,
     # CycleVessel is `recording`: its OK is a statement about Parsek's cycle filter (which
     # candidates it dropped, where the press landed), a Parsek claim, never a kerbal's state.
     "CycleVessel": POST_MISSION_ROLE_RECORDING,
@@ -1795,6 +2146,31 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # in-world state.
     "DumpMapGeometry": POST_MISSION_ROLE_RECORDING,
     "MapCamera": POST_MISSION_ROLE_RECORDING,
+    # PartParitySweep is `recording` for DumpMapGeometry's reason: its OK means "a sweep step
+    # wrote N case files", a statement about instrumentation and Parsek's ghosts, never a
+    # kerbal's in-world state.
+    "PartParitySweep": POST_MISSION_ROLE_RECORDING,
+    # ExitToMainMenu is `recording` for ExitToSpaceCenter's reason: its OK is a statement
+    # about the commit-on-exit and the scene change, never a kerbal's in-world state.
+    "ExitToMainMenu": POST_MISSION_ROLE_RECORDING,
+    # EvaMove is `outcome` for PlantFlag's reason: "the kerbal flew or walked under its own
+    # input" is a kerbal's in-world state no verifier re-derives.
+    "EvaMove": POST_MISSION_ROLE_OUTCOME,
+    # FarWatch is `recording`: its OK is a statement about Parsek's watch state machine and
+    # the drone it owns, never a kerbal's or the ship's in-world state.
+    "FarWatch": POST_MISSION_ROLE_RECORDING,
+    # Rewatch is `recording` for FarWatch's reason: its OK is a statement about Parsek's
+    # rewatch state machine and the folder restore, never a kerbal's in-world state.
+    "Rewatch": POST_MISSION_ROLE_RECORDING,
+    # The Tracking Station route is `recording` for ExitToSpaceCenter's reason: its OK is a
+    # statement about the scene change, never a kerbal's in-world state.
+    "GoToTrackingStation": POST_MISSION_ROLE_RECORDING,
+    "LeaveTrackingStation": POST_MISSION_ROLE_RECORDING,
+    # MemoryProbe is `recording` for DumpMapGeometry's reason: its OK is a statement about
+    # instrumentation (a reading was logged), never a kerbal's in-world state.
+    "MemoryProbe": POST_MISSION_ROLE_RECORDING,
+    # FrameProbe is `recording` for MemoryProbe's reason: its OK says a reading was logged.
+    "FrameProbe": POST_MISSION_ROLE_RECORDING,
 }
 
 
@@ -1984,8 +2360,11 @@ HANDLE_LABEL_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 
 # ${<ref>.<field>} where <ref> is a step label OR a harness step id and <field> is
 # one payload key. `${runSave}` keeps its own meaning and is the ONLY dot-less
-# form, so it can never match here.
-HANDLE_REF_RE = re.compile(r"\$\{([A-Za-z0-9][A-Za-z0-9_-]*)\.([A-Za-z0-9_]+)\}")
+# form, so it can never match here. An optional numeric offset
+# (`${slp.relaunchUt+5}`, `${x.ut-0.5}`) adds to a numeric field at substitution
+# time: the watch lanes land a few seconds AFTER a captured UT.
+HANDLE_REF_RE = re.compile(
+    r"\$\{([A-Za-z0-9][A-Za-z0-9_-]*)\.([A-Za-z0-9_]+)([+-][0-9]+(?:\.[0-9]+)?)?\}")
 
 
 
@@ -2181,6 +2560,17 @@ def substitute_handle_refs(value, store: Optional[Dict[str, Dict[str, str]]]):
                                             ",".join(fields) or "<none>")})
             continue
         resolved = fields[field]
+        offset = HANDLE_REF_RE.fullmatch(token).group(3)
+        if offset:
+            try:
+                resolved = repr(float(resolved) + float(offset))
+            except ValueError:
+                unresolved.append({"ref": token,
+                                   "kind": UNRESOLVED_HANDLE_NO_SUCH_FIELD,
+                                   "reason": "%r field %r is %r, not a number, so the "
+                                             "offset %s cannot apply"
+                                             % (ref, field, fields[field], offset)})
+                continue
         out = out.replace(token, resolved)
         subs.append({"ref": token, "value": resolved})
     return out, subs, unresolved
@@ -2887,10 +3277,8 @@ BATCH_ISOLATED_VALUES: Tuple[str, ...] = ("true", "false")
 # same argument the isolated guard above makes and the same job validate_spec has
 # everywhere else.
 #
-# What is deliberately NOT checked: whether v1 IMPLEMENTS the value. `site=ts` and
-# `site=ksc` are legal spellings the v1 verb answers REJECTED site-not-implemented,
-# and a spec that drives one with expect = "REJECTED" is a legitimate capability
-# probe. Only the SPELLING is closed here.
+# Only the SPELLING is closed here: `site=ts` / `site=ksc` (the Tracking Station Fly and
+# the KSC marker Fly, two-phase, each issued from its own scene) are as legal as `map`.
 #
 # `scene=flight` is absent from the accepted set on purpose and is not an oversight
 # to be "fixed": a forced FLIGHT boot is not expressible (the focusable route needs
@@ -2979,6 +3367,24 @@ LOADGAME_BACKUP_FAULT_KEY = "backupFault"
 LOADGAME_BACKUP_FAULT_VALUES: Tuple[str, ...] = ("fail",)
 LOADGAME_BACKUP_FAULT_INVALID_REASON = "backup-fault-arg-invalid"
 
+# `LoadGame loadFault=<phase>` (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER, lane LFH-1): arms a
+# ONE-SHOT fault that makes the next ParsekScenario.OnLoad throw as it enters the named
+# Cold-load phase, so the load-fault hold (Parsek inert, the PARSEK node written back
+# verbatim, a load from the main menu retries) can be driven live. The accepted values are
+# the Cold-only phases that load a save-scoped store, before the last one loaded
+# (TestCommandLoadGame.LoadFaultPhases); the parse is fail-closed and case-sensitive
+# (`load-fault-arg-invalid`). Only a load from the MAIN MENU is Cold, so the dispatcher also
+# refuses the arg on a load from any other scene (`load-fault-not-from-main-menu`), and
+# validate_load_fault_steps catches that pre-launch. Mirrored by
+# LoadGameLoadFaultSourceSyncTests. Automation-only: the arm is refused unless
+# PARSEK_TEST_COMMANDS=1 armed the seam.
+LOADGAME_LOAD_FAULT_KEY = "loadFault"
+LOADGAME_LOAD_FAULT_VALUES: Tuple[str, ...] = (
+    "vessel-names", "recording-trees", "missions", "milestones", "ledger-load", "routes",
+)
+LOADGAME_LOAD_FAULT_INVALID_REASON = "load-fault-arg-invalid"
+LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON = "load-fault-not-from-main-menu"
+
 # S4.4 `RecordingState awaitRecorderLive=`: a named-condition WAIT on the read verb.
 # With `refly` the seam DEFERS the read (`refly-recorder-not-live`) until a recorder is
 # live AND a re-fly session marker is live - the state in which a bare LoadGame refuses
@@ -2997,6 +3403,20 @@ RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES: Tuple[str, ...] = ("refly",)
 
 SWITCHCLICK_SITE_KEY = "site"
 SWITCHCLICK_SITE_VALUES: Tuple[str, ...] = ("map", "ts", "ksc")
+
+# SimulateStockSwitchClick site=ts / site=ksc, mirrored IN ORDER from the FlyRejectReasons /
+# FlyErrorReasons arrays of TestCommands/TestCommandSimulateSwitchClick.FlySites.cs
+# (SwitchClickFlySourceSyncTests), with the per-site wrong-scene DEFER tokens and the OK
+# payload's route.
+SWITCHCLICK_FLY_REJECT_REASONS: Tuple[str, ...] = (
+    "fly-control-missing", "cannot-fly-vessel", "target-not-owned",
+    "target-has-no-ksc-marker", "fly-button-locked")
+SWITCHCLICK_FLY_ERROR_REASONS: Tuple[str, ...] = (
+    "fly-select-failed", "fly-no-scene-load", "fly-intent-not-armed", "fly-wrong-vessel",
+    "fly-intent-not-consumed", "fly-returned-to-menu", "fly-timeout")
+SWITCHCLICK_SITE_SCENE_DEFERS: Dict[str, str] = {
+    "map": "not-in-flight", "ts": "not-in-trackstation", "ksc": "not-at-space-center"}
+SWITCHCLICK_FLY_ROUTE = "stock-fly-control"
 
 # career-ledger B.4: RunTests' `strict` arg, the per-scenario seam for
 # LedgerGroundTruthDiff.StrictPerIdentityForTesting (which promotes the ground-truth
@@ -3073,7 +3493,8 @@ LISTHANDLES_ROUTE_LOG_KEYS: Tuple[str, ...] = (
     "name", "status", "completed", "skipped", "cursor", "windowAnchor", "loopAnchorUT",
     "segment", "pendingStop", "cycleStartUT", "pendingDeliveryUT", "sendOnce", "pauseAfter",
     "origin", "stops", "stopPids", "stopFired", "dispatched", "debited", "pickedUp",
-    "delivered", "paused", "resumed", "held",
+    "delivered", "paused", "resumed", "held", "sources", "sourceIds", "sourceEpochs",
+    "sourceDrift",
 )
 
 # `ListHandles kind=timeline` (TL-1) writes one summary Info line, `listhandles timeline
@@ -3166,17 +3587,16 @@ UIACTION_OP_VALUES: Tuple[str, ...] = (
     # the per-op branch in validate_uiaction_step below (mirroring the seam, which checks
     # it in the applier for the same reason).
     "mock",
-    # Coverage wave 6 (D11 `clone`): `clone` is the Missions tab's Clone button body,
-    # MissionStore.Clone - a new Mission over the same tree carrying the source's include
-    # set and loop configuration. Like `select` it writes MISSION state that persists with
-    # the save, so a lane using it runs on a throwaway staged fixture. `window=missions`
-    # only, plus the OPTIONAL `mission=` selector op=select takes.
-    "clone",
     # `warp` presses the Real Spawn Control table's FIRST row warp button through the
     # button's own click body (SpawnControlUI.ExecuteRowWarp), and refuses when the table
     # has no row or the button is drawn disabled. Takes `window=` (only `spawncontrol`,
     # UIACTION_WARP_WINDOWS) and no other arg; `op=sort` picks which row is first.
-    "warp")
+    "warp",
+    # `trim` drives the Route Trim window (window=routetrim only) through its own bodies:
+    # no arg reads the open form back, `trimRow= trimTick=` sets one row's Use box, and
+    # `trimPress=` presses Apply / Create Paused / Create and Activate / Cancel. The form
+    # is opened by `op=target window=routetrim` (route= or mission=).
+    "trim")
 UIACTION_WINDOW_KEY = "window"
 UIACTION_WINDOW_VALUES: Tuple[str, ...] = (
     "main", "missions", "timeline", "kerbals", "logistics", "structure",
@@ -3184,6 +3604,13 @@ UIACTION_WINDOW_VALUES: Tuple[str, ...] = (
     # in route mode), opened from a supply route's Log button; populated by
     # op=target route=.
     "routehistory",
+    # The Mission Profile: one mission's flight as a row of phase blocks, opened from the
+    # Missions tab's Profile button; populated by op=target mission=.
+    "profile",
+    # The Route Trim window: a supply route's Trim... button (trim form) or a candidate's
+    # Create Route button (create form); opened by op=target route= / mission= and driven
+    # by op=trim.
+    "routetrim",
     "settings", "spawncontrol", "testrunner",
     # LAST, because it is the one window the main window has no button for: the global
     # Ctrl+Shift+T runner (TestRunnerShortcut), a separate MonoBehaviour that carries the
@@ -3282,11 +3709,10 @@ SAVEGAME_REFUSED_GUI_MOCK_REASON = "save-refused-gui-mock"
 # The windows the P1 applier has an injection seam and a builder family for, mirroring
 # GuiMockCatalogue.SupportedWindows. `op=mock` on any other window answers
 # mock-window-unsupported after a boot, so the validator refuses it here instead.
-UIACTION_MOCKABLE_WINDOWS: Tuple[str, ...] = ("kerbals", "structure")
+UIACTION_MOCKABLE_WINDOWS: Tuple[str, ...] = ("kerbals", "structure", "profile")
 
-# `op=playback`'s OPTIONAL recording selector, and `op=picker window=missions`'s. OPEN
-# valued (a RecordingId is a save-specific generated token, plus the picker's own `first`
-# convenience), so it is deliberately NOT a VERB_SCOPED_CLOSED_ARGS row - that table
+# `op=playback`'s OPTIONAL recording selector. OPEN valued (a RecordingId is a
+# save-specific generated token), so it is deliberately NOT a VERB_SCOPED_CLOSED_ARGS row - that table
 # models closed vocabularies. ABSENT on `op=playback` means EVERY recording, which is the
 # select-all header toggle's own path and the only form a COMMITTED spec can write.
 UIACTION_RECORDING_KEY = "recording"
@@ -3423,29 +3849,48 @@ UIACTION_AWAIT_KEY = "await"
 UIACTION_AWAIT_VALUES: Tuple[str, ...] = ("true", "false")
 
 # `op=edit field=` per window, mirroring TestCommandUiEdit's field table: WHICH in-place
-# text editor to put into edit mode. All three live on the one Missions window, whose
+# text editor to put into edit mode. All four live on the one Missions window, whose
 # chrome RecordingsTableUI owns - the first two are drawn by its Recordings tab and group
-# tree, the third by its Missions tab, so a lane selects the tab before it photographs
-# one.
+# tree, the last two by its Missions tab (the mission title, and since 2026-12-04 the
+# ship-row rename, keyed `<missionId>:<headRecordingId>`), so a lane selects the tab
+# before it photographs one.
 #
-# THE OTHER SIX EDITORS ARE ABSENT ON PURPOSE. The GUI has nine, across three idioms.
-# These three share the one idiom a seam can arm completely (a row key, a draft, and a
+# THE OTHER SIX EDITORS ARE ABSENT ON PURPOSE. The GUI has ten, across three idioms.
+# These four share the one idiom a seam can arm completely (a row key, a draft, and a
 # focus sentinel the next draw pass consumes with a single GUI.FocusControl). The two
 # Logistics editors need their route's detail panel expanded first and are mutually
 # exclusive with each other; the four period / auto-loop / warp editors enter edit mode
 # only when Unity's focused control name ALREADY matches, so writing their two fields
 # would draw an unfocused text box - a picture no click can produce. Filed in
 # docs/dev/todo-and-known-bugs.md rather than faked.
-# `RouteCommand action=`: the eight the C# KnownActions carries, in its order. NOT a
+# `RouteCommand action=`: the eleven the C# KnownActions carries, in its order. NOT a
 # VERB_SCOPED_CLOSED_ARGS row - that table admits one owner verb per arg key and `action`
 # is also KscAction's - so nothing else would catch a spec naming an action the seam does
 # not know. Mirrored here so a cell can compare the two mechanically.
 ROUTECOMMAND_ACTIONS: Tuple[str, ...] = (
-    "create", "send-once", "pause", "activate", "link", "unlink", "set-cadence", "rescan")
+    "create", "send-once", "pause", "activate", "link", "unlink", "set-cadence", "rescan",
+    "delete", "trim", "sections")
+
+# `KscAction action=`: the sub-actions the C# `TestCommandKscAction.ParseKind` accepts, in
+# its order. NOT a VERB_SCOPED_CLOSED_ARGS row for the same reason as ROUTECOMMAND_ACTIONS
+# (the key `action` has two owner verbs), so `KscActionVocabularySourceSyncTests` pins this
+# tuple to the C# switch and every committed spec's KscAction step to this tuple.
+KSCACTION_ACTIONS: Tuple[str, ...] = (
+    "research-node", "upgrade-facility", "hire-kerbal", "dismiss-kerbal",
+    "demolish-building", "repair-facility", "activate-strategy", "deactivate-strategy",
+    "accept-contract", "decline-contract", "cancel-contract", "sack-kerbal",
+    "press-strategy", "purchase-part", "purchase-all", "assign-crew", "define-upgrade",
+    "purchase-upgrade", "gift-tech", "cheat-currency", "debug-complete-contract")
+
+# `KscAction action=cheat-currency pool=`: the three pools the C# `CheatPoolArgs` names
+# (the Alt+F12 cheat menu's Career buttons: AddFunds / CheatAddScience / AddReputation,
+# each under TransactionReasons.Cheating). The amount is `amount=`, a finite non-zero
+# invariant number.
+KSCACTION_CHEAT_POOLS: Tuple[str, ...] = ("funds", "science", "reputation")
 
 UIACTION_EDIT_FIELD_KEY = "field"
 UIACTION_EDIT_FIELDS: Dict[str, Tuple[str, ...]] = {
-    "missions": ("recordingname", "groupname", "missiontitle"),
+    "missions": ("recordingname", "groupname", "missiontitle", "vesselname"),
 }
 
 # The draft text. SPELLED `draft` and not `text`, because `text=` is already op=find's and
@@ -3465,10 +3910,10 @@ UIACTION_COMMIT_KEY = "commit"
 UIACTION_COMMIT_VALUES: Tuple[str, ...] = ("true", "false")
 
 # The windows each row-armed popup belongs to, mirroring
-# TestCommandUiState.TryParsePicker: `missions` takes group= (Set Parent Group) or
-# recording= (Manage Groups), `logistics` takes route= (the round-trip link picker).
+# TestCommandUiState.TryParsePicker: `logistics` takes route= (the round-trip link
+# picker). The Missions window's folder picker (group= / recording=) went with the manual
+# folders (2026-12-09), so op=picker there answers picker-unsupported-window.
 UIACTION_PICKER_ARGS: Dict[str, Tuple[str, ...]] = {
-    "missions": ("group", "recording"),
     "logistics": ("route",),
 }
 
@@ -3484,6 +3929,16 @@ UIACTION_PICKER_ARGS: Dict[str, Tuple[str, ...]] = {
 ANSWERMERGE_DIALOG_KEY = "dialog"
 ANSWERMERGE_DIALOG_VALUES: Tuple[str, ...] = ("merge",)
 
+# `AnswerMergeDialog exit=`: HOW the Re-Fly conclusion leaves flight before the dialog is
+# answered. Absent = the saving Space Center exit; `quitWithoutSaving` = stock's Esc-menu
+# "Quit without saving" (confirm-exit, LoadScene, no save); `mainMenu` = "Quit to Main
+# Menu" (save, LoadScene(MAINMENU)). A Re-Fly keeps its dialog on every one of them.
+# Closed; a VERB_SCOPED_CLOSED_ARGS row (AnswerMergeExitSourceSyncTests keeps the key,
+# values and reason byte-equal to TestCommandMergeAnswer).
+ANSWERMERGE_EXIT_KEY = "exit"
+ANSWERMERGE_EXIT_VALUES: Tuple[str, ...] = ("quitWithoutSaving", "mainMenu")
+ANSWERMERGE_EXIT_INVALID_REASON = "answermergedialog-exit-arg-invalid"
+
 # `UiAction op=raise` / `op=dismiss`: WHICH Parsek modal, mirroring
 # TestCommandUiDialogRaise's table (TestCommands/TestCommandUiDialogRaise.cs).
 #
@@ -3492,17 +3947,19 @@ ANSWERMERGE_DIALOG_VALUES: Tuple[str, ...] = ("merge",)
 # `dialog=` is already AnswerMergeDialog's - so a `dialog=` here would be rejected
 # pre-launch as "only the AnswerMergeDialog verb reads it".
 #
-# THE SET IS EIGHT OF THE 19, and the absences are the design rather than a backlog: a
+# THE SET IS SEVEN OF THE 19, and the absences are the design rather than a backlog: a
 # row is here only when its spawn is reachable by a pure in-process call with data the
 # host already carries. The tree merge dialog needs a RecordingTree whose commit would
 # write invented history; the pre-switch dialog needs a live Vessel and RE-SPAWNS ITSELF
 # on non-button teardown; the ghost icon menu is spawned inside a Harmony Prefix over a
 # live ghost in map view; the Tracking Station popup's host scene runs no ParsekUI at
-# all; Re-Fly invoke / revert need a RewindPoint and a live session marker; Disband Group
-# needs a live group closure. All of those stay FILED with their reason. The three
-# Logistics confirms LEFT that list in wave 6: each needs a live Route / RouteCandidate,
-# and each of those is resolvable from the store the window already draws, which is the
-# same standard the recording-backed rows meet.
+# all; Re-Fly invoke / revert need a RewindPoint and a live session marker. All of those
+# stay FILED with their reason (Disband Group was one until it went with the manual
+# folders, 2026-12-09). The two
+# Logistics delete confirms LEFT that list in wave 6: each needs a live Route, resolvable
+# from the store the window already draws, which is the same standard the
+# recording-backed rows meet. (The Create Route confirm became the Route Trim window's
+# create form on 2026-12-12: `op=target window=routetrim mission=` opens it.)
 UIACTION_POPUP_KEY = "popup"
 UIACTION_POPUP_VALUES: Tuple[str, ...] = (
     # The two that need nothing at all from the host, and the only two with no mutating
@@ -3515,12 +3972,12 @@ UIACTION_POPUP_VALUES: Tuple[str, ...] = (
     # additionally needs one whose rewind OWNER resolves, which its spawn site silently
     # returns on - the seam answers REJECTED dialog-target-unavailable instead.
     "rewind", "fastforward", "seal",
-    # Wave 6: the three Logistics confirms, each needing a live Route / Route /
-    # RouteCandidate the seam resolves as "the first one" from the store the window
-    # itself draws. `deletedormantroute` is the one most likely to answer
-    # dialog-target-unavailable on a committed fixture - a save with routes but none
-    # dormant is the normal shape, and only a rewound one grows that bubble.
-    "deleteroute", "deletedormantroute", "createroute")
+    # Wave 6: the two Logistics delete confirms, each needing a live Route the seam
+    # resolves as "the first one" from the store the window itself draws.
+    # `deletedormantroute` is the one most likely to answer dialog-target-unavailable on
+    # a committed fixture - a save with routes but none dormant is the normal shape, and
+    # only a rewound one grows that bubble.
+    "deleteroute", "deletedormantroute")
 
 # `op=dismiss press=`: press one button instead of dismissing the popup outright.
 #
@@ -3563,12 +4020,30 @@ UIACTION_WINDOW_TABS: Dict[str, Tuple[str, ...]] = {
 # three take `popup=` instead (UIACTION_POPUP_KEY).
 UIACTION_OPS_NEEDING_WINDOW: Tuple[str, ...] = (
     "open", "close", "tab", "rect", "find", "expand", "target", "picker", "run",
-    "state", "sort", "select", "edit", "clone", "warp")
+    "state", "sort", "select", "edit", "warp", "trim")
 
-# The windows `op=warp` is defined for, mirroring TestCommandUiAction.WindowHasRowWarpButton:
-# the one window whose table rows carry a warp button. Any other window answers
-# `warp-unsupported-window`.
-UIACTION_WARP_WINDOWS: Tuple[str, ...] = ("spawncontrol",)
+# The windows `op=warp` is defined for, mirroring TestCommandUiAction.WindowHasWarpButton:
+# the Real Spawn Control table (its first row's warp button) and the Timeline ("Warp to
+# time"). Any other window answers `warp-unsupported-window`.
+UIACTION_WARP_WINDOWS: Tuple[str, ...] = ("spawncontrol", "timeline")
+
+# `op=warp window=timeline`'s args, mirroring TestCommandUiWarpTime: the four date fields
+# (all REQUIRED, decimal integers, committed through the warp boxes' own parse) and the
+# REQUIRED confirm answer. `window=spawncontrol` reads none of them and the seam REJECTS a
+# step that names one (`warp-arg-unsupported`).
+UIWARP_DATE_KEYS: Tuple[str, ...] = ("year", "day", "hour", "minute")
+UIWARP_CONFIRM_KEY = "confirm"
+UIWARP_CONFIRM_VALUES: Tuple[str, ...] = ("warp", "cancel")
+
+# `op=trim`'s args, mirroring TestCommandUiRouteTrim: a row index and its tick state (both
+# or neither), or one press token. A press excludes a tick; no arg reads the form back.
+UIROUTETRIM_WINDOWS: Tuple[str, ...] = ("routetrim",)
+UIROUTETRIM_ROW_KEY = "trimRow"
+UIROUTETRIM_TICK_KEY = "trimTick"
+UIROUTETRIM_TICK_VALUES: Tuple[str, ...] = ("true", "false")
+UIROUTETRIM_PRESS_KEY = "trimPress"
+UIROUTETRIM_PRESS_VALUES: Tuple[str, ...] = (
+    "apply", "createpaused", "createactivate", "cancel")
 
 # The four rect args, all REQUIRED together on `op=rect`: a partial rect mixes a
 # commanded position with a stale size, so the capture it produces is not reproducible.
@@ -3907,6 +4382,13 @@ EXIT_QUIT_WITHOUT_SAVING_KEY = "quitWithoutSaving"
 EXIT_QUIT_WITHOUT_SAVING_VALUES: Tuple[str, ...] = ("true",)
 EXIT_QUIT_WITHOUT_SAVING_INVALID_REASON = "exittospacecenter-quitwithoutsaving-arg-invalid"
 
+# ExitToMainMenu: mirrored from TestCommands/TestCommandExitToMainMenu.cs
+# (ExitToMainMenuSourceSyncTests keeps them byte-equal). No args. A refusal reuses
+# ExitToSpaceCenter's `dialog-required`; the two ERROR reasons are its own.
+EXIT_TO_MAIN_MENU_VERB = "ExitToMainMenu"
+EXIT_TO_MAIN_MENU_TIMEOUT_REASON = "exittomainmenu-timeout"
+EXIT_TO_MAIN_MENU_SAVE_FAILED_REASON = "exittomainmenu-save-failed"
+
 
 # TrackingStationRecover: mirrored from TestCommands/TestCommandTrackingStationRecover.cs
 # (TrackingStationRecoverSourceSyncTests keeps them byte-equal). One required pid= arg,
@@ -3934,6 +4416,34 @@ KSCRECOVER_REASONS: Tuple[str, ...] = (
     "kscrecover-wrong-scene", "kscrecover-vessel-not-found",
     "kscrecover-target-is-ghost", "kscrecover-not-recoverable",
     "kscrecover-marker-not-found", "kscrecover-button-locked",
+)
+
+
+# The Tracking Station route: mirrored from TestCommands/TestCommandTrackingStationRoute.cs
+# (TrackingStationRouteSourceSyncTests keeps them byte-equal). No args. The REJECTED
+# reasons are the C# `Reasons` array in order (the two *-locked ones arrive late, from the
+# poll, with nothing pressed); the ERROR reasons follow a press and stay unmapped, the
+# EDITORROUTE_POST_ACT_REASONS rule.
+TSROUTE_GO_VERB = "GoToTrackingStation"
+TSROUTE_LEAVE_VERB = "LeaveTrackingStation"
+TSROUTE_REFUSAL_REASONS: Tuple[str, ...] = (
+    "gototrackingstation-wrong-scene",
+    "gototrackingstation-merge-dialog-pending",
+    "gototrackingstation-building-not-found",
+    "gototrackingstation-facility-closed",
+    "gototrackingstation-facilities-locked",
+    "leavetrackingstation-wrong-scene",
+    "leavetrackingstation-merge-dialog-pending",
+    "leavetrackingstation-not-allowed",
+    "leavetrackingstation-leave-locked",
+)
+TSROUTE_POST_ACT_REASONS: Tuple[str, ...] = (
+    "gototrackingstation-returned-to-menu",
+    "gototrackingstation-timeout",
+    "gototrackingstation-intro-not-dismissed",
+    "leavetrackingstation-returned-to-menu",
+    "leavetrackingstation-timeout",
+    "leavetrackingstation-intro-not-dismissed",
 )
 
 
@@ -4000,6 +4510,15 @@ RENAMEVESSEL_PID_KEY = "pid"
 RENAMEVESSEL_PART_KEY = "part"
 RENAMEVESSEL_PRIORITY_KEY = "priority"
 RENAMEVESSEL_PRIORITY_MAX_DEFAULT = 20
+# The ghost rename: `rec=` (a committed recording id with a ghost map vessel in this scene)
+# renames the ship that ghost replays through stock's own UI and excludes `pid=` and the
+# part-naming pair; `type=` needs `rec=` and names one of the ship types a ghost's rename
+# dialog may show (TestCommandRenameVessel.GhostTypeValues, case-sensitive).
+RENAMEVESSEL_REC_KEY = "rec"
+RENAMEVESSEL_TYPE_KEY = "type"
+RENAMEVESSEL_GHOST_TYPES: Tuple[str, ...] = (
+    "Ship", "Plane", "Lander", "Probe", "Relay", "Rover", "Station", "Base",
+)
 RENAMEVESSEL_REASONS: Tuple[str, ...] = (
     "renamevessel-name-arg-missing", "renamevessel-name-arg-invalid",
     "renamevessel-pid-arg-invalid", "renamevessel-priority-arg-missing",
@@ -4009,6 +4528,10 @@ RENAMEVESSEL_REASONS: Tuple[str, ...] = (
     "renamevessel-vessel-unloaded", "renamevessel-part-not-found",
     "renamevessel-part-ambiguous", "renamevessel-part-naming-unavailable",
     "renamevessel-accept-unavailable",
+    "renamevessel-rec-with-pid", "renamevessel-rec-with-part",
+    "renamevessel-type-without-rec", "renamevessel-type-arg-invalid",
+    "renamevessel-ghost-map-closed", "renamevessel-ghost-not-found",
+    "renamevessel-ghost-panel-unavailable",
 )
 
 
@@ -4017,7 +4540,9 @@ def validate_rename_vessel_step(index: int, step_args: Dict) -> List[str]:
     must not be blank (the seam answers REJECTED renamevessel-name-arg-missing /
     -arg-invalid), and an OPTIONAL literal ``pid=`` must be an ASCII decimal in
     1..4294967295 (Recover's grammar); a ``${step.field}`` handle in either is checked by
-    the R10 static tier and resolved at run time."""
+    the R10 static tier and resolved at run time. The ghost rename's ``rec=`` excludes
+    ``pid=`` and the part-naming pair, and ``type=`` needs ``rec=`` and names one of
+    RENAMEVESSEL_GHOST_TYPES."""
     errors: List[str] = []
     raw_name = step_args.get(RENAMEVESSEL_NAME_KEY)
     if raw_name is None or str(raw_name) == "":
@@ -4058,6 +4583,32 @@ def validate_rename_vessel_step(index: int, step_args: Dict) -> List[str]:
             "slider); the seam answers REJECTED renamevessel-priority-arg-invalid"
             % (index, RENAMEVESSEL_PRIORITY_KEY, raw_priority,
                RENAMEVESSEL_PRIORITY_MAX_DEFAULT))
+    raw_rec = step_args.get(RENAMEVESSEL_REC_KEY)
+    raw_type = step_args.get(RENAMEVESSEL_TYPE_KEY)
+    has_rec = raw_rec is not None and str(raw_rec) != ""
+    has_type = raw_type is not None and str(raw_type) != ""
+    if has_type and not has_rec:
+        errors.append(
+            "driver.steps[%d].args.%s: given without %s=; the seam answers REJECTED "
+            "renamevessel-type-without-rec"
+            % (index, RENAMEVESSEL_TYPE_KEY, RENAMEVESSEL_REC_KEY))
+    elif has_rec:
+        raw_pid_text = "" if raw_pid is None else str(raw_pid)
+        if raw_pid_text != "":
+            errors.append(
+                "driver.steps[%d].args.%s: excludes %s= (a ghost has no live vessel to "
+                "name); the seam answers REJECTED renamevessel-rec-with-pid"
+                % (index, RENAMEVESSEL_REC_KEY, RENAMEVESSEL_PID_KEY))
+        elif has_part or has_priority:
+            errors.append(
+                "driver.steps[%d].args.%s: excludes the part-naming pair; the seam "
+                "answers REJECTED renamevessel-rec-with-part" % (index, RENAMEVESSEL_REC_KEY))
+        elif has_type and "${" not in str(raw_type) and str(raw_type) not in RENAMEVESSEL_GHOST_TYPES:
+            errors.append(
+                "driver.steps[%d].args.%s: %r must be one of %s (case-sensitive); the seam "
+                "answers REJECTED renamevessel-type-arg-invalid"
+                % (index, RENAMEVESSEL_TYPE_KEY, raw_type,
+                   " or ".join(repr(t) for t in RENAMEVESSEL_GHOST_TYPES)))
     return errors
 
 
@@ -4081,13 +4632,16 @@ PARTACTION_REC_KEY = "rec"
 PARTACTION_TOLERANCE_KEY = "tolerance"
 PARTACTION_PART_PID_KEY = "partPid"
 PARTACTION_RESOURCE_KEY = "resource"
+PARTACTION_AMOUNT_KEY = "amount"
 PARTACTION_BUTTONS_ACCEPTING_RESOURCE: Tuple[str, ...] = ("transfer",)
 PARTACTION_EXPECT_SNAPSHOT_VALUES: Tuple[str, ...] = ("true", "false")
 PARTACTION_BUTTONS_ACCEPTING_SNAPSHOT: Tuple[str, ...] = ("inspect",)
 PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "undock", "decouple", "controlfrom", "deploy", "retract", "startconverter",
     "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
-    "radiatoroff", "activate", "explode", "chute", "runtest", "transfer",
+    "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
+    "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
+    "collectall",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")
@@ -4096,13 +4650,15 @@ PARTACTION_ALL_KEY = "all"
 PARTACTION_ALL_VALUES: Tuple[str, ...] = ("true",)
 PARTACTION_BUTTONS_ACCEPTING_ALL: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES
-    if b not in ("undock", "decouple", "controlfrom", "explode", "transfer"))
+    if b not in ("undock", "decouple", "controlfrom", "explode", "transfer", "takedata",
+                 "collectall"))
 PARTACTION_REASONS: Tuple[str, ...] = (
     "partaction-button-arg-missing", "partaction-button-arg-invalid",
     "partaction-part-arg-missing", "partaction-converter-arg-unexpected",
     "partaction-all-arg-invalid", "partaction-all-arg-unexpected",
     "partaction-pid-arg-invalid", "partaction-part-pid-arg-invalid",
     "partaction-resource-arg-missing", "partaction-resource-arg-unexpected",
+    "partaction-amount-arg-invalid", "partaction-amount-arg-unexpected",
     "partaction-expect-snapshot-arg-invalid", "partaction-snapshot-arg-unexpected",
     "partaction-expect-snapshot-needs-rec", "partaction-rec-arg-invalid",
     "partaction-tolerance-arg-invalid",
@@ -4115,7 +4671,11 @@ PARTACTION_REASONS: Tuple[str, ...] = (
     "partaction-lab-page-missing", "partaction-lab-value-zero", "partaction-lab-unavailable",
     "partaction-radiator-not-found", "partaction-engine-not-found",
     "partaction-parachute-not-found", "partaction-resource-not-found",
-    "partaction-transfer-nothing-moved",
+    "partaction-transfer-nothing-moved", "partaction-servo-not-found",
+    "partaction-rotor-not-found", "partaction-deployable-not-found",
+    "partaction-wheel-not-found", "partaction-container-not-found",
+    "partaction-takedata-not-eva", "partaction-takedata-needs-confirm",
+    "partaction-collect-not-active-vessel",
 )
 
 
@@ -4197,6 +4757,21 @@ def validate_part_action_step(index: int, step_args: Dict) -> List[str]:
                 "seam answers REJECTED partaction-resource-arg-unexpected"
                 % (index, PARTACTION_RESOURCE_KEY,
                    " / ".join(PARTACTION_BUTTONS_ACCEPTING_RESOURCE), act))
+    raw_amount = step_args.get(PARTACTION_AMOUNT_KEY)
+    if raw_amount is not None and str(raw_amount) != "" and "${" not in str(raw_amount):
+        if (act is not None and "${" not in str(act) and str(act) in PARTACTION_BUTTON_VALUES
+                and str(act) not in PARTACTION_BUTTONS_ACCEPTING_RESOURCE):
+            errors.append(
+                "driver.steps[%d].args.%s: only %s reads it, but this step is button=%s; the "
+                "seam answers REJECTED partaction-amount-arg-unexpected"
+                % (index, PARTACTION_AMOUNT_KEY,
+                   " / ".join(PARTACTION_BUTTONS_ACCEPTING_RESOURCE), act))
+        elif not (re.fullmatch(r"[0-9]*\.?[0-9]+|[0-9]+\.", str(raw_amount))
+                  and float(str(raw_amount)) > 0.0):
+            errors.append(
+                "driver.steps[%d].args.%s: %r is not a positive plain decimal; the seam "
+                "answers REJECTED partaction-amount-arg-invalid"
+                % (index, PARTACTION_AMOUNT_KEY, raw_amount))
     errors.extend(_validate_part_action_snapshot_args(index, step_args, act))
     return errors
 
@@ -4292,6 +4867,9 @@ def validate_revert_to_launch_step(index: int, step_args: Dict) -> List[str]:
 # an OPTIONAL `maxSpeed=` (m/s, finite, in (0, 1]; only with `untilDocked=`). It ends OK at
 # stock's first couple of one of the vessel's Ready docking ports, else ERROR
 # drivevessel-did-not-dock when the span runs out.
+# Crash mode: the drive mode plus `untilCrash=true` (closed; refused with `settleBelow=` or
+# `untilDocked=`). It ends OK at the first stock part death of any vessel during the drive,
+# else ERROR drivevessel-did-not-crash when the span runs out.
 DRIVEVESSEL_VERB = "DriveVessel"
 DRIVEVESSEL_THROTTLE_KEY = "wheelThrottle"
 DRIVEVESSEL_SECONDS_KEY = "seconds"
@@ -4299,6 +4877,8 @@ DRIVEVESSEL_SETTLE_KEY = "settleBelow"
 DRIVEVESSEL_UNTIL_DOCKED_KEY = "untilDocked"
 DRIVEVESSEL_MAX_SPEED_KEY = "maxSpeed"
 DRIVEVESSEL_UNTIL_DOCKED_VALUES: Tuple[str, ...] = ("true",)
+DRIVEVESSEL_UNTIL_CRASH_KEY = "untilCrash"
+DRIVEVESSEL_UNTIL_CRASH_VALUES: Tuple[str, ...] = ("true",)
 DRIVEVESSEL_MAX_SECONDS = 30.0
 DRIVEVESSEL_MAX_SETTLE_BELOW = 0.1
 DRIVEVESSEL_MAX_DOCK_SPEED = 1.0
@@ -4308,6 +4888,7 @@ DRIVEVESSEL_REASONS: Tuple[str, ...] = (
     "drivevessel-seconds-arg-missing", "drivevessel-seconds-arg-invalid",
     "drivevessel-dock-arg-invalid", "drivevessel-dock-arg-conflict",
     "drivevessel-maxspeed-arg-invalid", "drivevessel-maxspeed-arg-unexpected",
+    "drivevessel-crash-arg-invalid", "drivevessel-crash-arg-conflict",
     "drivevessel-no-active-vessel", "drivevessel-vessel-packed",
     "drivevessel-not-on-surface", "drivevessel-no-wheel-motor",
     "drivevessel-no-docking-port",
@@ -4315,6 +4896,7 @@ DRIVEVESSEL_REASONS: Tuple[str, ...] = (
 DRIVEVESSEL_ERROR_REASONS: Tuple[str, ...] = (
     "drivevessel-vessel-lost", "drivevessel-did-not-move", "drivevessel-timeout",
     "drivevessel-did-not-settle", "drivevessel-did-not-dock",
+    "drivevessel-did-not-crash",
 )
 
 
@@ -4449,7 +5031,8 @@ def validate_drive_vessel_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``DriveVessel`` step: ``wheelThrottle=`` (drive) or
     ``settleBelow=`` (settle), never both, plus ``seconds=``, each REQUIRED and in range
     (the C# validators' bounds); the dock mode's ``untilDocked=true`` (not with settle) and
-    its optional ``maxSpeed=``; and no other key (the verb reads none, so it would be
+    its optional ``maxSpeed=``; the crash mode's ``untilCrash=true`` (not with settle or
+    dock); and no other key (the verb reads none, so it would be
     sent and silently ignored)."""
     errors: List[str] = []
     raw = step_args.get(DRIVEVESSEL_THROTTLE_KEY)
@@ -4516,8 +5099,22 @@ def validate_drive_vessel_step(index: int, step_args: Dict) -> List[str]:
                 "driver.steps[%d].args.%s: %r is not a speed in (0, %g] m/s; the seam answers "
                 "REJECTED drivevessel-maxspeed-arg-invalid"
                 % (index, DRIVEVESSEL_MAX_SPEED_KEY, max_speed, DRIVEVESSEL_MAX_DOCK_SPEED))
+    crash = step_args.get(DRIVEVESSEL_UNTIL_CRASH_KEY)
+    if crash is not None:
+        if isinstance(crash, bool) or str(crash) not in DRIVEVESSEL_UNTIL_CRASH_VALUES:
+            errors.append(
+                "driver.steps[%d].args.%s: %r is not the string 'true'; the seam answers "
+                "REJECTED drivevessel-crash-arg-invalid"
+                % (index, DRIVEVESSEL_UNTIL_CRASH_KEY, crash))
+        elif settle is not None or docked is not None:
+            errors.append(
+                "driver.steps[%d].args: %s=true takes neither %s nor %s; the seam answers "
+                "REJECTED drivevessel-crash-arg-conflict"
+                % (index, DRIVEVESSEL_UNTIL_CRASH_KEY, DRIVEVESSEL_SETTLE_KEY,
+                   DRIVEVESSEL_UNTIL_DOCKED_KEY))
     known = (DRIVEVESSEL_THROTTLE_KEY, DRIVEVESSEL_SECONDS_KEY, DRIVEVESSEL_SETTLE_KEY,
-             DRIVEVESSEL_UNTIL_DOCKED_KEY, DRIVEVESSEL_MAX_SPEED_KEY)
+             DRIVEVESSEL_UNTIL_DOCKED_KEY, DRIVEVESSEL_MAX_SPEED_KEY,
+             DRIVEVESSEL_UNTIL_CRASH_KEY)
     extra = sorted(str(k) for k in step_args if k not in known)
     if extra:
         errors.append("driver.steps[%d].args: %s reads only %s, so %s would be "
@@ -4557,7 +5154,8 @@ CYCLEVESSEL_REASONS: Tuple[str, ...] = (
 )
 CYCLEVESSEL_OUTCOMES: Tuple[str, ...] = (
     "stock-early-return", "no-active-vessel", "no-candidates", "left-to-stock",
-    "only-ghosts", "only-refused", "switched", "set-active-fallback", "inert",
+    "only-ghosts", "only-refused", "switched", "set-active-fallback",
+    "pre-switch-handoff", "inert",
 )
 
 
@@ -4585,6 +5183,32 @@ PICKUPFLAG_REASONS: Tuple[str, ...] = (
 )
 PICKUPFLAG_ERROR_REASONS: Tuple[str, ...] = (
     "pickupflag-threw", "pickupflag-flag-lost", "pickupflag-timeout",
+)
+
+
+# EvaMove: mirrored from TestCommands/TestCommandEvaMove.cs (EvaMoveSourceSyncTests).
+EVAMOVE_VERB = "EvaMove"
+EVAMOVE_MODE_KEY = "mode"
+EVAMOVE_DIR_KEY = "dir"
+EVAMOVE_SECONDS_KEY = "seconds"
+EVAMOVE_STOW_KEY = "stow"
+EVAMOVE_ARG_KEYS: Tuple[str, ...] = ("mode", "dir", "seconds", "stow")
+EVAMOVE_MODES: Tuple[str, ...] = ("jetpack", "walk")
+EVAMOVE_DIRS: Tuple[str, ...] = ("forward", "back", "left", "right", "up", "down")
+EVAMOVE_JETPACK_ONLY_DIRS: Tuple[str, ...] = ("up", "down")
+EVAMOVE_MIN_SECONDS = 0.1
+EVAMOVE_MAX_SECONDS = 30.0
+EVAMOVE_ARG_REASONS: Tuple[str, ...] = (
+    "evamove-mode-invalid", "evamove-dir-invalid", "evamove-seconds-invalid",
+    "evamove-stow-invalid",
+)
+EVAMOVE_REASONS: Tuple[str, ...] = (
+    "evamove-not-eva", "evamove-no-jetpack", "evamove-no-fuel", "evamove-ragdoll",
+    "evamove-not-on-ground", "evamove-pack-refused",
+)
+EVAMOVE_ERROR_REASONS: Tuple[str, ...] = (
+    "evamove-threw", "evamove-kerbal-lost", "evamove-ragdolled", "evamove-no-effect",
+    "evamove-stow-refused", "evamove-timeout",
 )
 
 
@@ -4711,7 +5335,8 @@ ALARMJUMP_ERROR_REASONS: Tuple[str, ...] = (
     "alarmjump-add-failed", "alarmjump-trigger-failed", "alarmjump-no-dialog",
     "alarmjump-jump-threw",
 )
-ALARMJUMP_DECISIONS: Tuple[str, ...] = ("leave-to-stock", "refuse-ghost", "refuse-refly", "inert")
+ALARMJUMP_DECISIONS: Tuple[str, ...] = ("leave-to-stock", "refuse-ghost", "refuse-refly",
+                                       "refuse-claimed", "inert")
 
 
 def validate_alarm_jump_step(index: int, step_args: Dict) -> List[str]:
@@ -4731,8 +5356,11 @@ def validate_alarm_jump_step(index: int, step_args: Dict) -> List[str]:
         errors.append("driver.steps[%d].args: %s takes only one of %s / %s; the seam answers "
                       "REJECTED alarmjump-target-arg-conflict"
                       % (index, ALARMJUMP_VERB, ALARMJUMP_VESSEL_KEY, ALARMJUMP_PID_KEY))
-    elif has_pid and (isinstance(pid, bool) or not str(pid).isdigit() or int(str(pid)) <= 0
-                      or int(str(pid)) > 0xFFFFFFFF):
+    elif has_pid and not (isinstance(pid, str) and HANDLE_REF_RE.fullmatch(pid)) and (
+            isinstance(pid, bool) or not str(pid).isdigit() or int(str(pid)) <= 0
+            or int(str(pid)) > 0xFFFFFFFF):
+        # A ${label.key} reference (a pid an earlier step answered, MRW-3's
+        # `Rewatch op=status otherVesselPid`) is checked when it resolves.
         errors.append("driver.steps[%d].args.%s: %r is not a positive uint; the seam answers "
                       "REJECTED alarmjump-pid-arg-invalid" % (index, ALARMJUMP_PID_KEY, pid))
     if ALARMJUMP_JUMP_KEY in step_args and str(step_args.get(ALARMJUMP_JUMP_KEY)) \
@@ -4757,6 +5385,682 @@ def validate_pick_up_flag_step(index: int, step_args: Dict) -> List[str]:
         return ["driver.steps[%d].args: %s reads no args, so %s would be silently ignored"
                 % (index, PICKUPFLAG_VERB, ", ".join(extra))]
     return []
+
+
+def validate_eva_move_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``EvaMove`` step, the C# TryParseArgs rules: mode and
+    dir from their closed sets (up / down jetpack only), seconds a number in [0.1, 30],
+    stow true / false and jetpack only, no other key."""
+    errors: List[str] = []
+    where = "driver.steps[%d].args" % index
+    mode = step_args.get(EVAMOVE_MODE_KEY)
+    if str(mode) not in EVAMOVE_MODES:
+        errors.append("%s.%s: %r is not one of %s (the seam would refuse "
+                      "evamove-mode-invalid)" % (where, EVAMOVE_MODE_KEY, mode, "/".join(EVAMOVE_MODES)))
+    direction = step_args.get(EVAMOVE_DIR_KEY)
+    if str(direction) not in EVAMOVE_DIRS:
+        errors.append("%s.%s: %r is not one of %s (the seam would refuse "
+                      "evamove-dir-invalid)" % (where, EVAMOVE_DIR_KEY, direction, "/".join(EVAMOVE_DIRS)))
+    elif str(mode) == "walk" and str(direction) in EVAMOVE_JETPACK_ONLY_DIRS:
+        errors.append("%s.%s: %r is jetpack only (the seam would refuse "
+                      "evamove-dir-invalid)" % (where, EVAMOVE_DIR_KEY, direction))
+    seconds = step_args.get(EVAMOVE_SECONDS_KEY)
+    if not value_is_handle_templated(seconds):
+        try:
+            value = float(str(seconds)) if not isinstance(seconds, bool) else float("nan")
+        except (TypeError, ValueError):
+            value = float("nan")
+        if not (EVAMOVE_MIN_SECONDS <= value <= EVAMOVE_MAX_SECONDS):
+            errors.append("%s.%s: %r is not a number in [%s, %s] (the seam would refuse "
+                          "evamove-seconds-invalid)" % (where, EVAMOVE_SECONDS_KEY, seconds,
+                                                        EVAMOVE_MIN_SECONDS, EVAMOVE_MAX_SECONDS))
+    if EVAMOVE_STOW_KEY in step_args:
+        stow = step_args.get(EVAMOVE_STOW_KEY)
+        stow_text = ("true" if stow else "false") if isinstance(stow, bool) else str(stow)
+        if stow_text not in ("true", "false"):
+            errors.append("%s.%s: %r is not true/false (the seam would refuse "
+                          "evamove-stow-invalid)" % (where, EVAMOVE_STOW_KEY, stow))
+        elif stow_text == "true" and str(mode) != "jetpack":
+            errors.append("%s.%s: stow is jetpack only (the seam would refuse "
+                          "evamove-stow-invalid)" % (where, EVAMOVE_STOW_KEY))
+    extra = sorted(str(k) for k in step_args if k not in EVAMOVE_ARG_KEYS)
+    if extra:
+        errors.append("%s: %s reads only %s, so %s would be silently ignored"
+                      % (where, EVAMOVE_VERB, ", ".join(EVAMOVE_ARG_KEYS), ", ".join(extra)))
+    return errors
+
+
+
+# FarWatch: mirrored from TestCommands/TestCommandFarWatch.cs (FarWatchSourceSyncTests).
+FARWATCH_VERB = "FarWatch"
+FARWATCH_OP_KEY = "op"
+FARWATCH_INDEX_KEY = "index"
+FARWATCH_TREE_KEY = "tree"
+FARWATCH_MODE_KEY = "mode"
+FARWATCH_VIA_KEY = "via"
+FARWATCH_REC_KEY = "rec"
+FARWATCH_DT_KEY = "dt"
+FARWATCH_BUTTON_KEY = "button"
+FARWATCH_PRESS_KEY = "press"
+FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec", "dt", "button", "press")
+FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "cycle", "node", "alarm", "autosave",
+                                 "markermenu", "markerwatch", "loseship",
+                                 "orbitcontract", "pausemenu", "cleanship",
+                                 "iconmenu", "iconwatch")
+FARWATCH_MODES: Tuple[str, ...] = ("follow", "hold")
+FARWATCH_VIA_VALUES: Tuple[str, ...] = ("seam", "map", "recordings", "timeline", "missions")
+# The window buttons a start can press (follow only; missions takes a tree).
+FARWATCH_VIA_BUTTONS: Tuple[str, ...] = ("recordings", "timeline", "missions")
+# The setup ops that take dt= (seconds ahead, > 0 and <= FARWATCH_MAX_DT_SECONDS).
+FARWATCH_DT_OPS: Tuple[str, ...] = ("node", "alarm")
+FARWATCH_MAX_DT_SECONDS = 21600.0
+# The flight map ghost marker menu ops: markermenu opens it on one target (index / tree /
+# rec, like start), markerwatch presses its Watch entry; neither reads mode, via or dt, and
+# markerwatch names no target (the seam would refuse marker-arg-unread). The ghost icon menu
+# ops (the stock map icon's menu of a ghost with a map vessel, lane FW-36) read the same args:
+# iconmenu one target, iconwatch none.
+FARWATCH_MARKER_OPS: Tuple[str, ...] = ("markermenu", "markerwatch", "iconmenu", "iconwatch")
+# The ops of FARWATCH_MARKER_OPS that open a menu on one target; the others press its Watch.
+FARWATCH_MENU_OPEN_OPS: Tuple[str, ...] = ("markermenu", "iconmenu")
+FARWATCH_MARKER_ARG_UNREAD_REASON = "marker-arg-unread"
+# op=loseship destroys the running watch's own ship and reads no other key; op=cleanship
+# (FW-35) removes it through stock's Vessel.Clean (the KSC debris cleanup's removal) and reads
+# no other key; op=orbitcontract (FW-28) accepts a stock orbit contract on the drone's orbit
+# and reads no other key either.
+FARWATCH_LOSESHIP_OP = "loseship"
+FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract", "cleanship")
+FARWATCH_LOSESHIP_ARG_UNREAD_REASON = "loseship-arg-unread"
+# op=pausemenu (FW-32, design-far-watch.md 9.3) reads one stock pause-menu button and, with
+# press=true, presses it; it reads no other key, and no other op reads button or press.
+FARWATCH_PAUSEMENU_OP = "pausemenu"
+FARWATCH_PAUSEMENU_BUTTONS: Tuple[str, ...] = ("revert", "load", "save", "spacecenter", "tracking",
+                                               "quit", "mainmenu")
+FARWATCH_PAUSEMENU_ARG_UNREAD_REASON = "pausemenu-arg-unread"
+
+
+def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``FarWatch`` step, the C# TryParseArgs rules: op from
+    its closed set (required); node / alarm need dt (a positive number of seconds, at most
+    a quarter day) and read nothing else; mode follow / hold; via seam / map / recordings /
+    timeline / missions (every via but seam needs follow, which is the default mode, and
+    missions needs a tree); for op=start, op=markermenu and op=iconmenu exactly one of index (a
+    non-negative integer or a ${ref}), tree and rec; markermenu / markerwatch / iconmenu /
+    iconwatch read no mode, via or dt, and markerwatch / iconwatch no target; loseship and cleanship read no key but op; no other key."""
+    errors: List[str] = []
+    where = "driver.steps[%d].args" % index
+    op = step_args.get(FARWATCH_OP_KEY)
+    if op is None:
+        errors.append("%s.%s: required (the seam would refuse op-missing)" % (where, FARWATCH_OP_KEY))
+    elif str(op) not in FARWATCH_OPS:
+        errors.append("%s.%s: %r is not one of %s (the seam would refuse op-invalid)"
+                      % (where, FARWATCH_OP_KEY, op, ", ".join(FARWATCH_OPS)))
+    if str(op) == FARWATCH_PAUSEMENU_OP:
+        return _validate_far_watch_pausemenu(where, step_args)
+    pause_keys = sorted(k for k in (FARWATCH_BUTTON_KEY, FARWATCH_PRESS_KEY) if k in step_args)
+    if op is not None and pause_keys:
+        errors.append("%s: only op=pausemenu reads %s (the seam would refuse %s)"
+                      % (where, ", ".join(pause_keys), FARWATCH_PAUSEMENU_ARG_UNREAD_REASON))
+    if str(op) in FARWATCH_DT_OPS:
+        raw = step_args.get(FARWATCH_DT_KEY)
+        if raw is None or str(raw) == "":
+            errors.append("%s.%s: required for op=%s (the seam would refuse dt-missing)"
+                          % (where, FARWATCH_DT_KEY, op))
+        elif not str(raw).startswith("${"):
+            try:
+                dt = float(str(raw))
+            except ValueError:
+                dt = float("nan")
+            if isinstance(raw, bool) or not (0.0 < dt <= FARWATCH_MAX_DT_SECONDS):
+                errors.append("%s.%s: %r is not a number of seconds in (0, %s] (the seam would "
+                              "refuse dt-invalid)" % (where, FARWATCH_DT_KEY, raw,
+                                                      int(FARWATCH_MAX_DT_SECONDS)))
+    elif FARWATCH_DT_KEY in step_args:
+        errors.append("%s.%s: only op=node / op=alarm read dt, so it would be silently ignored"
+                      % (where, FARWATCH_DT_KEY))
+    if FARWATCH_MODE_KEY in step_args and str(step_args.get(FARWATCH_MODE_KEY)) not in FARWATCH_MODES:
+        errors.append("%s.%s: %r is not one of %s (the seam would refuse mode-invalid)"
+                      % (where, FARWATCH_MODE_KEY, step_args.get(FARWATCH_MODE_KEY),
+                         ", ".join(FARWATCH_MODES)))
+    if FARWATCH_VIA_KEY in step_args:
+        via = str(step_args.get(FARWATCH_VIA_KEY))
+        hold = str(step_args.get(FARWATCH_MODE_KEY, "follow")) == "hold"
+        if via not in FARWATCH_VIA_VALUES:
+            errors.append("%s.%s: %r is not one of %s (the seam would refuse via-invalid)"
+                          % (where, FARWATCH_VIA_KEY, step_args.get(FARWATCH_VIA_KEY),
+                             ", ".join(FARWATCH_VIA_VALUES)))
+        elif via == "map" and hold:
+            errors.append("%s.%s: the map entry is follow only (the seam would refuse "
+                          "via-map-needs-follow)" % (where, FARWATCH_VIA_KEY))
+        elif via in FARWATCH_VIA_BUTTONS and hold:
+            errors.append("%s.%s: a window button entry is follow only (the seam would refuse "
+                          "via-button-needs-follow)" % (where, FARWATCH_VIA_KEY))
+        elif via == "missions" and FARWATCH_TREE_KEY not in step_args:
+            errors.append("%s.%s: the Missions Watch button takes a tree (the seam would refuse "
+                          "via-missions-needs-tree)" % (where, FARWATCH_VIA_KEY))
+    if str(op) in FARWATCH_NO_ARG_OPS:
+        unread = sorted(str(k) for k in step_args if k != FARWATCH_OP_KEY)
+        if unread:
+            errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                          % (where, op, ", ".join(unread), FARWATCH_LOSESHIP_ARG_UNREAD_REASON))
+        return errors
+    if str(op) in FARWATCH_MARKER_OPS:
+        # dt is reported once by the dt rule above.
+        unread = [k for k in (FARWATCH_MODE_KEY, FARWATCH_VIA_KEY) if k in step_args]
+        if str(op) not in FARWATCH_MENU_OPEN_OPS:
+            unread += [k for k in (FARWATCH_INDEX_KEY, FARWATCH_TREE_KEY, FARWATCH_REC_KEY) if k in step_args]
+        if unread:
+            errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                          % (where, op, ", ".join(sorted(unread)), FARWATCH_MARKER_ARG_UNREAD_REASON))
+    if str(op) in ("start",) + FARWATCH_MENU_OPEN_OPS:
+        has_index = FARWATCH_INDEX_KEY in step_args
+        has_tree = FARWATCH_TREE_KEY in step_args
+        has_rec = FARWATCH_REC_KEY in step_args
+        targets = int(has_index) + int(has_tree) + int(has_rec)
+        if targets > 1:
+            errors.append("%s: %s takes one of index, tree and rec (the seam would refuse "
+                          "target-ambiguous)" % (where, op))
+        elif targets == 0:
+            errors.append("%s: %s needs index, tree or rec (the seam would refuse "
+                          "target-missing)" % (where, op))
+        elif has_index:
+            raw = step_args.get(FARWATCH_INDEX_KEY)
+            text = str(raw)
+            if isinstance(raw, bool) or not (text.isdigit() or text.startswith("${")):
+                errors.append("%s.%s: %r is not a non-negative integer (the seam would refuse "
+                              "index-invalid)" % (where, FARWATCH_INDEX_KEY, raw))
+    extra = sorted(str(k) for k in step_args if k not in FARWATCH_ARG_KEYS)
+    if extra:
+        errors.append("%s: %s reads only %s, so %s would be silently ignored"
+                      % (where, FARWATCH_VERB, ", ".join(FARWATCH_ARG_KEYS), ", ".join(extra)))
+    return errors
+
+
+def _validate_far_watch_pausemenu(where: str, step_args: Dict) -> List[str]:
+    """op=pausemenu: button from FARWATCH_PAUSEMENU_BUTTONS (required), press true / false
+    (optional), no other key."""
+    errors: List[str] = []
+    unread = sorted(str(k) for k in step_args
+                    if k not in (FARWATCH_OP_KEY, FARWATCH_BUTTON_KEY, FARWATCH_PRESS_KEY))
+    if unread:
+        errors.append("%s: op=pausemenu does not read %s (the seam would refuse %s)"
+                      % (where, ", ".join(unread), FARWATCH_PAUSEMENU_ARG_UNREAD_REASON))
+    button = step_args.get(FARWATCH_BUTTON_KEY)
+    if button is None or str(button) == "":
+        errors.append("%s.%s: required for op=pausemenu (the seam would refuse button-missing)"
+                      % (where, FARWATCH_BUTTON_KEY))
+    elif str(button) not in FARWATCH_PAUSEMENU_BUTTONS:
+        errors.append("%s.%s: %r is not one of %s (the seam would refuse button-invalid)"
+                      % (where, FARWATCH_BUTTON_KEY, button, ", ".join(FARWATCH_PAUSEMENU_BUTTONS)))
+    if FARWATCH_PRESS_KEY in step_args:
+        press = step_args.get(FARWATCH_PRESS_KEY)
+        text = ("true" if press else "false") if isinstance(press, bool) else str(press)
+        if text not in ("true", "false", ""):
+            errors.append("%s.%s: %r is not true/false (the seam would refuse press-invalid)"
+                          % (where, FARWATCH_PRESS_KEY, press))
+    return errors
+
+
+# Rewatch (docs/dev/design-mission-rewatch.md 8 step 1): mirrored from
+# TestCommands/TestCommandRewatch.cs (RewatchSourceSyncTests).
+REWATCH_VERB = "Rewatch"
+REWATCH_OP_KEY = "op"
+REWATCH_TREE_KEY = "tree"
+REWATCH_CHECK_KEY = "check"
+REWATCH_TARGET_KEY = "target"
+REWATCH_TO_KEY = "to"
+REWATCH_ROW_KEY = "row"
+REWATCH_UT_KEY = "ut"
+REWATCH_SHOW_KEY = "show"
+REWATCH_AWAIT_KEY = "await"
+REWATCH_VESSEL_KEY = "vessel"
+REWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "tree", "check", "target", "to", "row", "ut", "show", "await",
+                                     "vessel")
+REWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "abandon", "probe", "jump", "profile", "jumpstop")
+# op=profile (design-mission-rewatch.md 13 item 6) does what the F key does, through the key's
+# own body: show=toggle (the default, absent), open or close (no-ops when the window already is
+# so); SINGLE-PHASE, OK `open= toggled= tree= mission=`. It reads no other key.
+REWATCH_PROFILE_OP = "profile"
+REWATCH_SHOW_VALUES: Tuple[str, ...] = ("open", "close", "toggle")
+# op=jumpstop does what the running row's `1x` does (cancel reason profile-stop), TWO-PHASE, OK
+# `reason= rateIndex= ut= started=` once the jump reads Cancelled at 1x. It reads no key.
+REWATCH_JUMPSTOP_OP = "jumpstop"
+# op=jump (design-mission-rewatch.md 13) warps to a mission moment the way a Profile row's `>`
+# does, TWO-PHASE, OK once it arrived at 1x: exactly one of to=<next|last>, row=<Profile row
+# key> or ut=<a number> (or a ${ref}); no other key.
+REWATCH_JUMP_OP = "jump"
+REWATCH_JUMP_TO_VALUES: Tuple[str, ...] = ("next", "last")
+# op=jump's optional reply timing: await=arrive (the default) answers at the arrival at 1x,
+# await=start answers once the session reads the jump running above 1x (or already arrived),
+# OK `row= targetUT= fromUT= ut= rate= seams= started=true outcome=`, so a later op=jumpstop
+# can press the `1x` mid-jump. The press is the same either way; no other op reads await.
+REWATCH_AWAIT_VALUES: Tuple[str, ...] = ("arrive", "start")
+# op=jump's optional line beside to=<next|last>: vessel=<a drawn Profile line's name> picks the
+# row on that vessel's line, not the watched one (a jump to another branch's moment, design 13
+# item 5's follow); a non-empty name, read only beside to. At run time no such line answers
+# REJECTED vessel-not-found, two lines of that name vessel-ambiguous.
+REWATCH_VESSEL_NOT_FOUND_REASON = "vessel-not-found"
+REWATCH_VESSEL_AMBIGUOUS_REASON = "vessel-ambiguous"
+# op=probe (step 2, design 8 row 2) drives one entry point of the mission-only rule through
+# its real code in the visit's flight: check=<one of these>, a target exactly for the three
+# that name one (a body name or a vessel's persistent id).
+REWATCH_PROBE_OP = "probe"
+REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab",
+                                          "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel",
+                                          "leaveconfirm", "part-menu-blocked", "vkey", "mod-notice")
+REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch")
+# op=abandon (test-only) answers OK and then quits the game without leaving the rewatch.
+REWATCH_ABANDON_OP = "abandon"
+# tree=<id> | first | latest | name:<x>.
+REWATCH_TREE_NAME_PREFIX = "name:"
+# The seam's parse refusals (REJECTED msg=<reason>), byte-equal to the C# constants.
+REWATCH_OP_MISSING_REASON = "op-missing"
+REWATCH_OP_INVALID_REASON = "op-invalid"
+REWATCH_TREE_MISSING_REASON = "tree-missing"
+REWATCH_ARG_UNREAD_REASON = "arg-unread"
+REWATCH_CHECK_MISSING_REASON = "check-missing"
+REWATCH_CHECK_INVALID_REASON = "check-invalid"
+REWATCH_TARGET_MISSING_REASON = "target-missing"
+REWATCH_JUMP_TARGET_MISSING_REASON = "jump-target-missing"
+REWATCH_JUMP_TARGET_AMBIGUOUS_REASON = "jump-target-ambiguous"
+REWATCH_TO_INVALID_REASON = "to-invalid"
+REWATCH_UT_INVALID_REASON = "ut-invalid"
+REWATCH_ROW_NOT_FOUND_REASON = "row-not-found"
+REWATCH_SHOW_INVALID_REASON = "show-invalid"
+REWATCH_AWAIT_INVALID_REASON = "await-invalid"
+REWATCH_PARSE_REASONS: Tuple[str, ...] = (
+    REWATCH_OP_MISSING_REASON, REWATCH_OP_INVALID_REASON, REWATCH_TREE_MISSING_REASON,
+    REWATCH_ARG_UNREAD_REASON, REWATCH_CHECK_MISSING_REASON, REWATCH_CHECK_INVALID_REASON,
+    REWATCH_TARGET_MISSING_REASON, REWATCH_JUMP_TARGET_MISSING_REASON,
+    REWATCH_JUMP_TARGET_AMBIGUOUS_REASON, REWATCH_TO_INVALID_REASON, REWATCH_UT_INVALID_REASON,
+    REWATCH_ROW_NOT_FOUND_REASON, REWATCH_SHOW_INVALID_REASON, REWATCH_AWAIT_INVALID_REASON,
+)
+# op=jump's run-time answers: the row picks (REJECTED) and the jump's own ERRORs.
+REWATCH_NO_LATER_ROW_REASON = "no-later-row"
+REWATCH_NO_PROFILE_REASON = "no-profile"
+REWATCH_JUMP_REFUSED_PREFIX = "jump-refused:"
+REWATCH_JUMP_CANCELLED_PREFIX = "jump-cancelled:"
+# op=profile's and op=jumpstop's run-time answers.
+REWATCH_NOT_ACTIVE_REASON = "rewatch-not-active"
+REWATCH_NO_MISSION_REASON = "no-mission"
+REWATCH_NO_FLIGHT_REASON = "no-flight"
+REWATCH_NO_RUNNING_JUMP_REASON = "no-running-jump"
+REWATCH_JUMP_STOP_FAILED_PREFIX = "jump-stop-failed:"
+# op=probe check=part-menu-blocked (design 15) answers REJECTED with this when the flight holds
+# no loaded real vessel (not the drone, not a ghost) to press a part menu on.
+REWATCH_NO_REAL_VESSEL_REASON = "no-real-vessel"
+# The run-time refusals a spec may pin.
+REWATCH_ENTRY_REFUSED_PREFIX = "entry-refused:"
+REWATCH_ABORTED_ERROR = "rewatch-aborted"
+REWATCH_TIMEOUT_ERROR = "rewatch-timeout"
+REWATCH_NOT_WATCHING_REASON = "rewatch-not-watching"
+REWATCH_WRONG_SCENE_REASON = "rewatch-wrong-scene"
+# The rewatch return points live in the instance's GameData (design 5.2).
+REWATCH_RETURN_POINT_SEGMENTS: Tuple[str, ...] = ("GameData", "Parsek", "PluginData", "Rewatch")
+
+
+def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``Rewatch`` step, the C# TryParseArgs rules: op from
+    its closed set (required); op=start needs a non-empty tree (an id, first, latest,
+    name:<x> or a ${ref}); every other op reads no tree; op=probe needs a check from its
+    closed set and a target exactly when the check names one; no other op reads check or
+    target; op=jump may name await (arrive or start), and vessel (a non-empty Profile line
+    name) beside to; op=profile reads only show (open, close
+    or toggle); op=jumpstop reads no key; no other op reads show or await; no key outside the
+    verb's set."""
+    errors: List[str] = []
+    where = "driver.steps[%d].args" % index
+    op = step_args.get(REWATCH_OP_KEY)
+    check = step_args.get(REWATCH_CHECK_KEY)
+    target = step_args.get(REWATCH_TARGET_KEY)
+    jump_keys = (REWATCH_TO_KEY, REWATCH_ROW_KEY, REWATCH_UT_KEY)
+    named = [k for k in jump_keys if k in step_args]
+    if REWATCH_SHOW_KEY in step_args and str(op) in REWATCH_OPS \
+            and str(op) not in (REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
+        errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_SHOW_KEY, REWATCH_ARG_UNREAD_REASON))
+    if REWATCH_VESSEL_KEY in step_args and str(op) in REWATCH_OPS \
+            and str(op) not in (REWATCH_JUMP_OP, REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
+        errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_VESSEL_KEY, REWATCH_ARG_UNREAD_REASON))
+    if REWATCH_AWAIT_KEY in step_args and str(op) in REWATCH_OPS \
+            and str(op) not in (REWATCH_JUMP_OP, REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
+        errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_AWAIT_KEY, REWATCH_ARG_UNREAD_REASON))
+    if str(op) in (REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
+        read = (REWATCH_SHOW_KEY,) if str(op) == REWATCH_PROFILE_OP else ()
+        unread = sorted(str(k) for k in step_args
+                        if k in REWATCH_ARG_KEYS and k != REWATCH_OP_KEY and k not in read)
+        if unread:
+            errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                          % (where, op, ", ".join(unread), REWATCH_ARG_UNREAD_REASON))
+        show = step_args.get(REWATCH_SHOW_KEY)
+        if str(op) == REWATCH_PROFILE_OP and REWATCH_SHOW_KEY in step_args \
+                and (isinstance(show, bool) or str(show) not in REWATCH_SHOW_VALUES):
+            errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                          % (where, REWATCH_SHOW_KEY, show, ", ".join(REWATCH_SHOW_VALUES),
+                             REWATCH_SHOW_INVALID_REASON))
+        extra = sorted(str(k) for k in step_args if k not in REWATCH_ARG_KEYS)
+        if extra:
+            errors.append("%s: %s reads only %s, so %s would be silently ignored"
+                          % (where, REWATCH_VERB, ", ".join(REWATCH_ARG_KEYS), ", ".join(extra)))
+        return errors
+    if str(op) == REWATCH_JUMP_OP:
+        await_value = step_args.get(REWATCH_AWAIT_KEY)
+        if REWATCH_AWAIT_KEY in step_args and (isinstance(await_value, bool)
+                                               or str(await_value) not in REWATCH_AWAIT_VALUES):
+            errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                          % (where, REWATCH_AWAIT_KEY, await_value, ", ".join(REWATCH_AWAIT_VALUES),
+                             REWATCH_AWAIT_INVALID_REASON))
+        if check is not None or target is not None or REWATCH_TREE_KEY in step_args:
+            errors.append("%s: op=jump reads only %s (the seam would refuse %s)"
+                          % (where, ", ".join(jump_keys), REWATCH_ARG_UNREAD_REASON))
+        if REWATCH_VESSEL_KEY in step_args:
+            vessel = step_args.get(REWATCH_VESSEL_KEY)
+            if named != [REWATCH_TO_KEY]:
+                errors.append("%s: op=jump reads %s only beside %s (the seam would refuse %s)"
+                              % (where, REWATCH_VESSEL_KEY, REWATCH_TO_KEY, REWATCH_ARG_UNREAD_REASON))
+            elif vessel is None or isinstance(vessel, bool) or not str(vessel).strip():
+                errors.append("%s.%s: an empty vessel name (the seam would refuse %s)"
+                              % (where, REWATCH_VESSEL_KEY, REWATCH_VESSEL_NOT_FOUND_REASON))
+        if not named:
+            errors.append("%s: op=jump names its target, one of %s (the seam would refuse %s)"
+                          % (where, ", ".join(jump_keys), REWATCH_JUMP_TARGET_MISSING_REASON))
+        elif len(named) > 1:
+            errors.append("%s: op=jump names one target, not %s (the seam would refuse %s)"
+                          % (where, ", ".join(named), REWATCH_JUMP_TARGET_AMBIGUOUS_REASON))
+        elif named[0] == REWATCH_TO_KEY and str(step_args.get(REWATCH_TO_KEY)) not in REWATCH_JUMP_TO_VALUES:
+            errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                          % (where, REWATCH_TO_KEY, step_args.get(REWATCH_TO_KEY),
+                             ", ".join(REWATCH_JUMP_TO_VALUES), REWATCH_TO_INVALID_REASON))
+        elif named[0] == REWATCH_ROW_KEY and not str(step_args.get(REWATCH_ROW_KEY)).strip():
+            errors.append("%s.%s: an empty row key (the seam would refuse %s)"
+                          % (where, REWATCH_ROW_KEY, REWATCH_ROW_NOT_FOUND_REASON))
+        elif named[0] == REWATCH_UT_KEY:
+            ut = str(step_args.get(REWATCH_UT_KEY))
+            if not ut.startswith("${"):
+                try:
+                    v = float(ut)
+                    if v != v or v in (float("inf"), float("-inf")):
+                        raise ValueError(ut)
+                except ValueError:
+                    errors.append("%s.%s: %r is not a number (the seam would refuse %s)"
+                                  % (where, REWATCH_UT_KEY, ut, REWATCH_UT_INVALID_REASON))
+        extra = sorted(str(k) for k in step_args if k not in REWATCH_ARG_KEYS)
+        if extra:
+            errors.append("%s: %s reads only %s, so %s would be silently ignored"
+                          % (where, REWATCH_VERB, ", ".join(REWATCH_ARG_KEYS), ", ".join(extra)))
+        return errors
+    if named and op is not None and str(op) in REWATCH_OPS:
+        errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                      % (where, op, ", ".join(named), REWATCH_ARG_UNREAD_REASON))
+    if str(op) == REWATCH_PROBE_OP:
+        if check is None:
+            errors.append("%s.%s: op=probe names the check (the seam would refuse %s)"
+                          % (where, REWATCH_CHECK_KEY, REWATCH_CHECK_MISSING_REASON))
+        elif str(check) not in REWATCH_PROBE_CHECKS:
+            errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                          % (where, REWATCH_CHECK_KEY, check, ", ".join(REWATCH_PROBE_CHECKS),
+                             REWATCH_CHECK_INVALID_REASON))
+        elif str(check) in REWATCH_PROBE_TARGET_CHECKS:
+            if target is None or isinstance(target, bool) or not str(target).strip():
+                errors.append("%s.%s: check=%s names its target (the seam would refuse %s)"
+                              % (where, REWATCH_TARGET_KEY, check, REWATCH_TARGET_MISSING_REASON))
+        elif target is not None:
+            errors.append("%s: check=%s does not read %s (the seam would refuse %s)"
+                          % (where, check, REWATCH_TARGET_KEY, REWATCH_ARG_UNREAD_REASON))
+    elif check is not None or target is not None:
+        errors.append("%s: op=%s does not read %s or %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_CHECK_KEY, REWATCH_TARGET_KEY, REWATCH_ARG_UNREAD_REASON))
+    if op is None:
+        errors.append("%s.%s: required (the seam would refuse %s)"
+                      % (where, REWATCH_OP_KEY, REWATCH_OP_MISSING_REASON))
+    elif str(op) not in REWATCH_OPS:
+        errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                      % (where, REWATCH_OP_KEY, op, ", ".join(REWATCH_OPS), REWATCH_OP_INVALID_REASON))
+    if str(op) == "start":
+        tree = step_args.get(REWATCH_TREE_KEY)
+        if tree is None or isinstance(tree, bool) or not str(tree).strip() \
+                or str(tree) == REWATCH_TREE_NAME_PREFIX:
+            errors.append("%s.%s: op=start names the mission (an id, first, latest or name:<x>; "
+                          "the seam would refuse %s)" % (where, REWATCH_TREE_KEY, REWATCH_TREE_MISSING_REASON))
+    elif op is not None and str(op) in REWATCH_OPS and REWATCH_TREE_KEY in step_args:
+        errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_TREE_KEY, REWATCH_ARG_UNREAD_REASON))
+    extra = sorted(str(k) for k in step_args if k not in REWATCH_ARG_KEYS)
+    if extra:
+        errors.append("%s: %s reads only %s, so %s would be silently ignored"
+                      % (where, REWATCH_VERB, ", ".join(REWATCH_ARG_KEYS), ", ".join(extra)))
+    return errors
+
+
+# ---------------------------------------------------------------------------
+# Two-boot lanes (the relaunch, design-autotest-harness-core.md "Two-boot lanes"; first
+# user: lane MRW-4, design-mission-rewatch.md 6.4). A seam step may carry the step-level
+# key `relaunchAfter`, which ends the current KSP boot once the step answered its expect:
+#   "exit" - the step itself makes the game quit (FlushAndQuit, Rewatch op=abandon); run.py
+#            waits for the process to exit (bounded, RELAUNCH_EXIT_WAIT_SECONDS, then KILLED
+#            scope relaunch-exit: a quit that never came).
+#   "kill" - any other seam step; run.py kills the process tree once it answered (a crash,
+#            nothing in the game runs after the answer).
+# Then run.py moves the boot's KSP.log / Player.log aside, launches KSP again on the SAME
+# install with NO re-staging (the save, the channel files and GameData/Parsek/PluginData/
+# stay as the boot left them) and drives the next step, which must be the next boot's
+# LoadGame of the staged save. Once KSP is down for good the set-aside logs are stitched
+# back in front of the last boot's (one marker line per later boot), so every reader after
+# the drive reads one KSP.log covering every boot of the attempt.
+# ---------------------------------------------------------------------------
+
+RELAUNCH_AFTER_KEY = "relaunchAfter"
+RELAUNCH_EXIT = "exit"
+RELAUNCH_KILL = "kill"
+RELAUNCH_VALUES: Tuple[str, ...] = (RELAUNCH_EXIT, RELAUNCH_KILL)
+# How long a boot may take to exit after its quitting step answered. KSP's own
+# Application.Quit teardown is seconds; past this the attempt is KILLED (scope
+# relaunch-exit): the seam answered OK for a quit that never came.
+RELAUNCH_EXIT_WAIT_SECONDS = 120.0
+RELAUNCH_KILL_SCOPE = "relaunch-exit"
+# The two per-boot logs KSP / Unity rewrite at every boot (Player.log is the instance's
+# own, slotrun.ksp_launch_args' -logFile).
+RELAUNCH_BOOT_LOGS: Tuple[str, ...] = ("KSP.log", "Player.log")
+# Step-level companion of `relaunchAfter` (lane MRW-4): a file run.py writes into the run
+# save between the two boots, as a path relative to the save folder, with a last write time
+# RELAUNCH_OLD_FILE_AGE_SECONDS in the past: a file the game's previous boot did not write,
+# or one it moved there (a move keeps the old time). An existing file is never touched.
+RELAUNCH_OLD_FILE_KEY = "relaunchOldFile"
+RELAUNCH_OLD_FILE_AGE_SECONDS = 30 * 86400.0
+RELAUNCH_OLD_FILE_TEXT = "written by run.py between two boots (relaunchOldFile)\n"
+_RELAUNCH_OLD_FILE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$")
+# One line in front of every boot after the first in a stitched log. No `[Parsek]` in it,
+# so the C# log validator never parses it as a Parsek line; a logContract may pin it to
+# order a boot's lines (`\[harness\] ---- relaunch: boot 2 `).
+RELAUNCH_STITCH_PREFIX = "[harness] ---- relaunch: boot "
+RELAUNCH_STITCH_MARKER = RELAUNCH_STITCH_PREFIX + "%d of this attempt starts here ----"
+
+
+def step_quits_the_game(step: Dict) -> bool:
+    """True when a seam step's OK means the game then quits on its own: FlushAndQuit, and
+    Rewatch op=abandon (test-only: OK, then Application.Quit without leaving the rewatch)."""
+    if not isinstance(step, dict):
+        return False
+    cmd = step.get("cmd")
+    if cmd == "FlushAndQuit":
+        return True
+    if cmd == REWATCH_VERB:
+        return str((step.get("args", {}) or {}).get(REWATCH_OP_KEY)) == REWATCH_ABANDON_OP
+    return False
+
+
+def step_relaunch_mode(step: Dict) -> Optional[str]:
+    """The step's relaunch mode ("exit" / "kill"), or None for a step that ends no boot.
+    Read only after validate_relaunch_steps accepted the spec."""
+    if not isinstance(step, dict):
+        return None
+    value = step.get(RELAUNCH_AFTER_KEY)
+    return value if value in RELAUNCH_VALUES else None
+
+
+def spec_boot_count(spec: Dict) -> int:
+    """How many KSP boots the spec's drive runs: one plus one per relaunch step."""
+    steps = ((spec or {}).get("driver", {}) or {}).get("steps", []) or []
+    return 1 + sum(1 for s in steps if step_relaunch_mode(s) is not None)
+
+
+def split_steps_into_boots(steps: Sequence[Dict]) -> List[List[int]]:
+    """The step indices of each boot, in boot order: a relaunch step is the LAST step of
+    its boot. A spec with no relaunch is one boot holding every index."""
+    boots: List[List[int]] = [[]]
+    for i, step in enumerate(steps or []):
+        boots[-1].append(i)
+        if step_relaunch_mode(step) is not None and i + 1 < len(steps):
+            boots.append([])
+    return boots
+
+
+def spec_expects_live_recording_in_last_boot(spec: Dict) -> bool:
+    """``spec_expects_live_recording`` over the LAST boot's steps only, the session the C#
+    log validator reads (ParsekKspLogParser.SelectLatestSession picks the last
+    `SessionStart`, and every boot prints one). Identical to ``spec_expects_live_recording``
+    for a one-boot spec. A two-boot lane whose recording happens in boot 1 (MRW-4) has
+    nothing to record in boot 2, so REC-001 / REC-003 are suppressed there; boot 1's lines
+    are read by the logContract (required / forbidden run over the stitched log)."""
+    driver = (spec or {}).get("driver", {}) or {}
+    steps = driver.get("steps", []) or []
+    boots = split_steps_into_boots(steps)
+    if len(boots) <= 1:
+        return spec_expects_live_recording(spec)
+    last = [steps[i] for i in boots[-1]]
+    sub = dict(spec)
+    sub["driver"] = dict(driver)
+    sub["driver"]["steps"] = last
+    return spec_expects_live_recording(sub)
+
+
+def validate_load_fault_steps(steps: Sequence[Dict]) -> List[str]:
+    """`LoadGame loadFault=` rides only a load that starts at the MAIN MENU (the only Cold
+    load, so the only one that reaches the phases): the first step of the run, the step
+    after a `relaunchAfter` step (the next boot's handshake) or the step after an
+    ExitToMainMenu. Anywhere else the seam answers REJECTED load-fault-not-from-main-menu
+    after a whole boot."""
+    errors: List[str] = []
+    steps = [s for s in (steps or []) if isinstance(s, dict)]
+    for i, step in enumerate(steps):
+        args = step.get("args") or {}
+        if not isinstance(args, dict) or LOADGAME_LOAD_FAULT_KEY not in args:
+            continue
+        if step.get("cmd") != "LoadGame":
+            continue  # the closed-arg table flags the arg on a verb that ignores it
+        prev = steps[i - 1] if i > 0 else None
+        from_main_menu = (prev is None
+                          or RELAUNCH_AFTER_KEY in prev
+                          or prev.get("cmd") == "ExitToMainMenu")
+        if not from_main_menu:
+            errors.append(
+                "driver.steps[%d].args.%s: only a load from the main menu is Cold (the run's "
+                "first step, the step after a %s step, or the step after ExitToMainMenu); "
+                "after %r the seam answers REJECTED %s"
+                % (i, LOADGAME_LOAD_FAULT_KEY, RELAUNCH_AFTER_KEY,
+                   prev.get("cmd") or prev.get("phase"),
+                   LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON))
+    return errors
+
+
+def validate_relaunch_steps(steps: Sequence[Dict], driver: Dict,
+                            run_save_name: Optional[str] = None) -> List[str]:
+    """The `relaunchAfter` rules: one of "exit" / "kill"; never on a mission-phase step;
+    expect OK (a refused step ends no boot); "exit" only on a step that quits the game
+    (FlushAndQuit, Rewatch op=abandon), "kill" never on one (the game is already going);
+    never the last step; the next step is the next boot's LoadGame of the staged save (KSP
+    boots to the main menu, where LoadGame is the boot handshake); and no autorun driver
+    (its env hook would fire a batch at every boot)."""
+    errors: List[str] = []
+    steps = [s for s in (steps or []) if isinstance(s, dict)]
+    any_relaunch = False
+    for i, step in enumerate(steps):
+        if RELAUNCH_OLD_FILE_KEY in step:
+            rel = step.get(RELAUNCH_OLD_FILE_KEY)
+            if not isinstance(rel, str) or not _RELAUNCH_OLD_FILE_RE.match(rel):
+                errors.append("driver.steps[%d].%s: %r must be a plain relative path inside the "
+                              "save folder ('/' separators, no '..')"
+                              % (i, RELAUNCH_OLD_FILE_KEY, rel))
+            if RELAUNCH_AFTER_KEY not in step:
+                errors.append("driver.steps[%d].%s: only a %s step has a gap between two boots "
+                              "to write the file in"
+                              % (i, RELAUNCH_OLD_FILE_KEY, RELAUNCH_AFTER_KEY))
+        if RELAUNCH_AFTER_KEY not in step:
+            continue
+        where = "driver.steps[%d].%s" % (i, RELAUNCH_AFTER_KEY)
+        value = step.get(RELAUNCH_AFTER_KEY)
+        if isinstance(value, bool) or value not in RELAUNCH_VALUES:
+            errors.append("%s: %r must be one of %s (or absent)"
+                          % (where, value, ", ".join('"%s"' % v for v in RELAUNCH_VALUES)))
+            continue
+        any_relaunch = True
+        if step.get("phase") == "mission":
+            errors.append("%s: a mission-phase step writes nothing to the seam and cannot "
+                          "end a boot" % where)
+            continue
+        quits = step_quits_the_game(step)
+        if value == RELAUNCH_EXIT and not quits:
+            errors.append("%s: \"exit\" only follows a step that quits the game (FlushAndQuit, "
+                          "Rewatch op=%s); %r would leave KSP running and the relaunch would "
+                          "wait out its exit window (use \"kill\" for a crash)"
+                          % (where, REWATCH_ABANDON_OP, step.get("cmd")))
+        if value == RELAUNCH_KILL and quits:
+            errors.append("%s: \"kill\" on a step that quits the game races the game's own "
+                          "exit; use \"exit\"" % where)
+        if step.get("expect", "OK") != "OK":
+            errors.append("%s: the step must expect OK (a refused step ends no boot, so there "
+                          "is nothing to relaunch after)" % where)
+        if i + 1 >= len(steps):
+            errors.append("%s: the last step cannot relaunch (no step drives the next boot)"
+                          % where)
+            continue
+        nxt = steps[i + 1]
+        if nxt.get("cmd") != "LoadGame":
+            errors.append("driver.steps[%d]: the step after a relaunch must be the next "
+                          "boot's LoadGame, got %r" % (i + 1, nxt.get("cmd") or nxt.get("phase")))
+        else:
+            save_arg = (nxt.get("args", {}) or {}).get("save")
+            if save_arg not in (RUN_SAVE_TOKEN, run_save_name):
+                errors.append("driver.steps[%d] LoadGame save=%r: the next boot loads the "
+                              "staged save ('%s'; nothing is re-staged between boots)"
+                              % (i + 1, save_arg, RUN_SAVE_TOKEN))
+    if any_relaunch and (driver or {}).get("autorun"):
+        errors.append("driver.autorun: a two-boot lane (%s) cannot use autorun: its env hook "
+                      "would fire the batch again at every boot" % RELAUNCH_AFTER_KEY)
+    return errors
+
+
+def relaunch_set_aside_name(log_name: str, boot_number: int) -> str:
+    """The instance-root file a finished boot's log is moved to before the next launch:
+    ``KSP.log`` of boot 1 -> ``KSP.boot1.log``."""
+    stem, dot, ext = log_name.rpartition(".")
+    if not dot:
+        return "%s.boot%d" % (log_name, boot_number)
+    return "%s.boot%d.%s" % (stem, boot_number, ext)
+
+
+def is_relaunch_set_aside_name(name: str) -> bool:
+    """True for a set-aside boot log (``KSP.boot<N>.log`` / ``Player.boot<N>.log``), which
+    staging removes so a lane killed between its boots leaves nothing for the next lane."""
+    for log_name in RELAUNCH_BOOT_LOGS:
+        stem, _, ext = log_name.rpartition(".")
+        if re.match(r"^%s\.boot[0-9]+\.%s$" % (re.escape(stem), re.escape(ext)), name or ""):
+            return True
+    return False
+
+
+def stitch_boot_logs(boot_texts: Sequence[str]) -> str:
+    """One log text from the boots' texts in boot order, a marker line in front of every
+    boot after the first. A boot text that does not end in a newline gets one."""
+    out: List[str] = []
+    for n, text in enumerate(boot_texts, start=1):
+        if n > 1:
+            out.append(RELAUNCH_STITCH_MARKER % n + "\n")
+        out.append(text)
+        if text and not text.endswith("\n"):
+            out.append("\n")
+    return "".join(out)
 
 
 def validate_eva_seat_step(index: int, cmd: str, step_args: Dict) -> List[str]:
@@ -4866,6 +6170,73 @@ def validate_cycle_vessel_step(index: int, step_args: Dict) -> List[str]:
     return errors
 
 
+# PlaceBeside: mirrored from TestCommands/TestCommandPlaceBeside.cs
+# (PlaceBesideSourceSyncTests). Exactly one of `targetPid=` / `crew=`; `distance=` REQUIRED,
+# metres in [PLACEBESIDE_MIN_DISTANCE, PLACEBESIDE_MAX_DISTANCE].
+PLACEBESIDE_VERB = "PlaceBeside"
+PLACEBESIDE_TARGET_PID_KEY = "targetPid"
+PLACEBESIDE_CREW_KEY = "crew"
+PLACEBESIDE_DISTANCE_KEY = "distance"
+PLACEBESIDE_MIN_DISTANCE = 2.0
+PLACEBESIDE_MAX_DISTANCE = 200.0
+PLACEBESIDE_REASONS: Tuple[str, ...] = (
+    "placebeside-target-arg-missing", "placebeside-target-arg-conflict",
+    "placebeside-target-pid-arg-invalid", "placebeside-distance-arg-missing",
+    "placebeside-distance-arg-invalid", "placebeside-no-active-vessel",
+    "placebeside-target-not-found", "placebeside-target-ambiguous",
+    "placebeside-target-is-active", "placebeside-target-not-in-flight",
+)
+
+
+def validate_place_beside_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``PlaceBeside`` step: exactly one of ``targetPid=``
+    (a positive uint, or a ``${label.key}`` handle) and ``crew=`` (not blank), ``distance=``
+    REQUIRED and a number in range, and no other key."""
+    errors: List[str] = []
+    pid = step_args.get(PLACEBESIDE_TARGET_PID_KEY)
+    crew = step_args.get(PLACEBESIDE_CREW_KEY)
+    has_pid = pid is not None and str(pid).strip() != ""
+    has_crew = crew is not None and str(crew).strip() != ""
+    if not has_pid and not has_crew:
+        errors.append("driver.steps[%d].args: %s needs %s or %s; the seam answers REJECTED "
+                      "placebeside-target-arg-missing"
+                      % (index, PLACEBESIDE_VERB, PLACEBESIDE_TARGET_PID_KEY, PLACEBESIDE_CREW_KEY))
+    elif has_pid and has_crew:
+        errors.append("driver.steps[%d].args: %s takes %s OR %s, not both; the seam answers "
+                      "REJECTED placebeside-target-arg-conflict"
+                      % (index, PLACEBESIDE_VERB, PLACEBESIDE_TARGET_PID_KEY, PLACEBESIDE_CREW_KEY))
+    elif has_pid and "${" not in str(pid):
+        text = str(pid)
+        if not (text.isascii() and text.isdigit()) or not (0 < int(text) <= 0xFFFFFFFF):
+            errors.append("driver.steps[%d].args.%s: %r is not a positive uint; the seam "
+                          "answers REJECTED placebeside-target-pid-arg-invalid"
+                          % (index, PLACEBESIDE_TARGET_PID_KEY, pid))
+    raw = step_args.get(PLACEBESIDE_DISTANCE_KEY)
+    if raw is None or str(raw).strip() == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "placebeside-distance-arg-missing"
+                      % (index, PLACEBESIDE_DISTANCE_KEY, PLACEBESIDE_VERB))
+    else:
+        try:
+            value = float(str(raw))
+        except ValueError:
+            value = float("nan")
+        if not (PLACEBESIDE_MIN_DISTANCE <= value <= PLACEBESIDE_MAX_DISTANCE):
+            errors.append("driver.steps[%d].args.%s: %r is not a distance in [%g, %g] m; the "
+                          "seam answers REJECTED placebeside-distance-arg-invalid"
+                          % (index, PLACEBESIDE_DISTANCE_KEY, raw, PLACEBESIDE_MIN_DISTANCE,
+                             PLACEBESIDE_MAX_DISTANCE))
+    extra = sorted(str(k) for k in step_args
+                   if k not in (PLACEBESIDE_TARGET_PID_KEY, PLACEBESIDE_CREW_KEY,
+                                PLACEBESIDE_DISTANCE_KEY))
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s, %s and %s, so %s would be "
+                      "silently ignored"
+                      % (index, PLACEBESIDE_VERB, PLACEBESIDE_TARGET_PID_KEY,
+                         PLACEBESIDE_CREW_KEY, PLACEBESIDE_DISTANCE_KEY, ", ".join(extra)))
+    return errors
+
+
 def validate_crew_transfer_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``CrewTransfer`` step: ``kerbal=`` and ``part=``
     REQUIRED and not blank (the seam answers REJECTED crewtransfer-*-arg-missing), and no
@@ -4953,6 +6324,358 @@ def validate_ksc_marker_recover_step(index: int, step_args: Dict) -> List[str]:
         errors.append(
             "driver.steps[%d].args.%s: %r is not a positive decimal persistentId; the "
             "seam answers REJECTED kscrecover-pid-arg-invalid" % (index, KSCRECOVER_PID_KEY, raw))
+    return errors
+
+
+# CleanVessel: mirrored from TestCommands/TestCommandCleanVessel.cs
+# (CleanVesselSourceSyncTests). `pid=` and `guid=` REQUIRED: a persistentId is craft-baked,
+# so the vessel is named by its pid AND its launch guid (Vessel.id), never the pid alone.
+CLEANVESSEL_VERB = "CleanVessel"
+CLEANVESSEL_PID_KEY = "pid"
+CLEANVESSEL_GUID_KEY = "guid"
+CLEANVESSEL_REASONS: Tuple[str, ...] = (
+    "cleanvessel-pid-arg-missing", "cleanvessel-pid-arg-invalid",
+    "cleanvessel-guid-arg-missing", "cleanvessel-guid-arg-invalid",
+    "cleanvessel-target-is-ghost", "cleanvessel-vessel-not-found",
+    "cleanvessel-launch-mismatch", "cleanvessel-target-is-drone",
+    "cleanvessel-target-is-active", "cleanvessel-target-loaded",
+    "cleanvessel-not-home-world",
+)
+CLEANVESSEL_ERROR_REASONS: Tuple[str, ...] = (
+    "cleanvessel-not-recovered", "cleanvessel-not-removed",
+    "cleanvessel-returned-to-menu", "cleanvessel-timeout",
+)
+
+
+# CheatTeleport: mirrored from TestCommands/TestCommandCheatTeleport.cs
+# (CheatTeleportSourceSyncTests). `op=orbit|orbit-direct`, `body=` and `sma=` REQUIRED;
+# `confirm=` 0 or 1 (`orbit-direct`: 0 only, it opens no dialog).
+CHEATTELEPORT_VERB = "CheatTeleport"
+CHEATTELEPORT_OP_KEY = "op"
+CHEATTELEPORT_BODY_KEY = "body"
+CHEATTELEPORT_SMA_KEY = "sma"
+CHEATTELEPORT_CONFIRM_KEY = "confirm"
+CHEATTELEPORT_OPS: Tuple[str, ...] = ("orbit", "orbit-direct")
+CHEATTELEPORT_DIRECT_OP = "orbit-direct"
+CHEATTELEPORT_ARG_KEYS: Tuple[str, ...] = ("op", "body", "sma", "confirm")
+CHEATTELEPORT_REASONS: Tuple[str, ...] = (
+    "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
+    "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
+    "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
+    "cheatteleport-no-active-vessel", "cheatteleport-body-not-found",
+    "cheatteleport-sma-below-surface", "cheatteleport-refused",
+    "cheatteleport-not-intercepted",
+)
+CHEATTELEPORT_ERROR_REASONS: Tuple[str, ...] = (
+    "cheatteleport-dialog-missing", "cheatteleport-entry-refused",
+    "cheatteleport-entry-failed", "cheatteleport-replay-failed",
+    "cheatteleport-returned-to-menu", "cheatteleport-timeout",
+)
+
+
+# MenusKey: mirrored from TestCommands/TestCommandMenusKey.cs (MenusKeySourceSyncTests).
+# `op=press key=` | `op=bind primary= [secondary=]` | `op=status`; a key is a KeyCode member
+# NAME (case-sensitive), press takes only A-Z, Alpha0-Alpha9 and F1-F12.
+MENUSKEY_VERB = "MenusKey"
+MENUSKEY_OP_KEY = "op"
+MENUSKEY_KEY_KEY = "key"
+MENUSKEY_PRIMARY_KEY = "primary"
+MENUSKEY_SECONDARY_KEY = "secondary"
+MENUSKEY_OPS: Tuple[str, ...] = ("press", "bind", "status")
+MENUSKEY_ARG_KEYS: Tuple[str, ...] = ("op", "key", "primary", "secondary")
+MENUSKEY_ARG_KEYS_BY_OP: Dict[str, Tuple[str, ...]] = {
+    "press": ("op", "key"),
+    "bind": ("op", "primary", "secondary"),
+    "status": ("op",),
+}
+MENUSKEY_PRESS_KEYS: Tuple[str, ...] = (
+    tuple(chr(c) for c in range(ord("A"), ord("Z") + 1))
+    + tuple("Alpha%d" % d for d in range(10))
+    + tuple("F%d" % f for f in range(1, 13)))
+MENUSKEY_REASONS: Tuple[str, ...] = (
+    "menuskey-op-arg-missing", "menuskey-op-arg-invalid",
+    "menuskey-key-arg-missing", "menuskey-key-arg-invalid",
+    "menuskey-primary-arg-missing", "menuskey-primary-arg-invalid",
+    "menuskey-secondary-arg-invalid", "menuskey-wrong-scene",
+    "menuskey-not-windows", "menuskey-window-not-found",
+    "menuskey-post-failed",
+)
+MENUSKEY_ERROR_REASONS: Tuple[str, ...] = (
+    "menuskey-key-not-seen", "menuskey-key-not-released",
+)
+
+
+def _menus_key_name_shape_ok(raw: str) -> bool:
+    """A KeyCode member name can only be letters and digits starting with a letter; the C#
+    side checks membership (``Enum.IsDefined``), which the harness cannot."""
+    return bool(raw) and raw[0].isalpha() and raw.isalnum() and raw.isascii()
+
+
+# SetVesselOrbit: mirrored from TestCommands/TestCommandSetVesselOrbit.cs
+# (SetVesselOrbitSourceSyncTests). `pid=` and `op=shift|restore|phase` REQUIRED; op=shift reads
+# `dSma=` (metres) and `dInc=` (degrees), at least one non-zero, within the bounds below; op=phase
+# reads `dDeg=` (degrees of mean anomaly, non-zero, within +-180).
+SETVESSELORBIT_VERB = "SetVesselOrbit"
+SETVESSELORBIT_PID_KEY = "pid"
+SETVESSELORBIT_OP_KEY = "op"
+SETVESSELORBIT_DSMA_KEY = "dSma"
+SETVESSELORBIT_DINC_KEY = "dInc"
+SETVESSELORBIT_DDEG_KEY = "dDeg"
+SETVESSELORBIT_OPS: Tuple[str, ...] = ("shift", "restore", "phase")
+SETVESSELORBIT_ARG_KEYS: Tuple[str, ...] = ("pid", "op", "dSma", "dInc", "dDeg")
+SETVESSELORBIT_ARG_KEYS_BY_OP: Dict[str, Tuple[str, ...]] = {
+    "shift": ("pid", "op", "dSma", "dInc"),
+    "restore": ("pid", "op"),
+    "phase": ("pid", "op", "dDeg"),
+}
+SETVESSELORBIT_MAX_ABS_DSMA = 1000000.0
+SETVESSELORBIT_MAX_ABS_DINC = 90.0
+SETVESSELORBIT_MAX_ABS_DDEG = 180.0
+SETVESSELORBIT_REASONS: Tuple[str, ...] = (
+    "setvesselorbit-pid-arg-missing", "setvesselorbit-pid-arg-invalid",
+    "setvesselorbit-op-arg-missing", "setvesselorbit-op-arg-invalid",
+    "setvesselorbit-dsma-arg-invalid", "setvesselorbit-dinc-arg-invalid",
+    "setvesselorbit-shift-arg-missing", "setvesselorbit-vessel-not-found",
+    "setvesselorbit-vessel-is-active", "setvesselorbit-vessel-landed",
+    "setvesselorbit-vessel-not-orbiting", "setvesselorbit-periapsis-too-low",
+    "setvesselorbit-apoapsis-past-soi", "setvesselorbit-inclination-out-of-range",
+    "setvesselorbit-no-saved-orbit", "setvesselorbit-restore-body-changed",
+    "setvesselorbit-pack-failed", "setvesselorbit-ddeg-arg-invalid",
+    "setvesselorbit-phase-arg-missing",
+)
+
+
+def _set_vessel_orbit_delta(raw, max_abs: float) -> Optional[float]:
+    """The parsed delta, 0.0 for an absent one, None when the seam would refuse it."""
+    if raw is None or str(raw) == "":
+        return 0.0
+    try:
+        value = float(str(raw))
+    except ValueError:
+        return None
+    if value != value or value in (float("inf"), float("-inf")) or abs(value) > max_abs:
+        return None
+    return value
+
+
+def validate_set_vessel_orbit_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``SetVesselOrbit`` step: ``pid=`` a positive uint (or a
+    ``${label.key}`` handle) and ``op=shift|restore|phase`` REQUIRED; op=shift needs ``dSma=`` and
+    / or ``dInc=`` in range with one non-zero, op=phase a non-zero ``dDeg=`` in range (a ``${...}``
+    handle is not checked); no key the op does not read."""
+    errors: List[str] = []
+    pid = step_args.get(SETVESSELORBIT_PID_KEY)
+    if pid is None or str(pid).strip() == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "setvesselorbit-pid-arg-missing"
+                      % (index, SETVESSELORBIT_PID_KEY, SETVESSELORBIT_VERB))
+    elif "${" not in str(pid):
+        text = str(pid)
+        if not (text.isascii() and text.isdigit()) or not (0 < int(text) <= 0xFFFFFFFF):
+            errors.append("driver.steps[%d].args.%s: %r is not a positive uint; the seam answers "
+                          "REJECTED setvesselorbit-pid-arg-invalid"
+                          % (index, SETVESSELORBIT_PID_KEY, pid))
+    op = step_args.get(SETVESSELORBIT_OP_KEY)
+    if op is None or str(op) == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "setvesselorbit-op-arg-missing"
+                      % (index, SETVESSELORBIT_OP_KEY, SETVESSELORBIT_VERB))
+        return errors
+    op = str(op)
+    if op not in SETVESSELORBIT_OPS:
+        errors.append("driver.steps[%d].args.%s: %r is not one of %s; the seam answers REJECTED "
+                      "setvesselorbit-op-arg-invalid"
+                      % (index, SETVESSELORBIT_OP_KEY, op, ", ".join(SETVESSELORBIT_OPS)))
+        return errors
+    if op == "shift":
+        raw_sma = step_args.get(SETVESSELORBIT_DSMA_KEY)
+        raw_inc = step_args.get(SETVESSELORBIT_DINC_KEY)
+        templated = any(r is not None and "${" in str(r) for r in (raw_sma, raw_inc))
+        d_sma = None if raw_sma is not None and "${" in str(raw_sma) else \
+            _set_vessel_orbit_delta(raw_sma, SETVESSELORBIT_MAX_ABS_DSMA)
+        d_inc = None if raw_inc is not None and "${" in str(raw_inc) else \
+            _set_vessel_orbit_delta(raw_inc, SETVESSELORBIT_MAX_ABS_DINC)
+        if d_sma is None and not (raw_sma is not None and "${" in str(raw_sma)):
+            errors.append("driver.steps[%d].args.%s: %r is not metres within +-%g; the seam "
+                          "answers REJECTED setvesselorbit-dsma-arg-invalid"
+                          % (index, SETVESSELORBIT_DSMA_KEY, raw_sma, SETVESSELORBIT_MAX_ABS_DSMA))
+        elif d_inc is None and not (raw_inc is not None and "${" in str(raw_inc)):
+            errors.append("driver.steps[%d].args.%s: %r is not degrees within +-%g; the seam "
+                          "answers REJECTED setvesselorbit-dinc-arg-invalid"
+                          % (index, SETVESSELORBIT_DINC_KEY, raw_inc, SETVESSELORBIT_MAX_ABS_DINC))
+        elif not templated and d_sma == 0.0 and d_inc == 0.0:
+            errors.append("driver.steps[%d].args: %s op=shift needs a non-zero %s or %s; the seam "
+                          "answers REJECTED setvesselorbit-shift-arg-missing"
+                          % (index, SETVESSELORBIT_VERB, SETVESSELORBIT_DSMA_KEY,
+                             SETVESSELORBIT_DINC_KEY))
+    if op == "phase":
+        raw_deg = step_args.get(SETVESSELORBIT_DDEG_KEY)
+        if not (raw_deg is not None and "${" in str(raw_deg)):
+            d_deg = _set_vessel_orbit_delta(raw_deg, SETVESSELORBIT_MAX_ABS_DDEG)
+            if d_deg is None:
+                errors.append("driver.steps[%d].args.%s: %r is not degrees within +-%g; the seam "
+                              "answers REJECTED setvesselorbit-ddeg-arg-invalid"
+                              % (index, SETVESSELORBIT_DDEG_KEY, raw_deg,
+                                 SETVESSELORBIT_MAX_ABS_DDEG))
+            elif d_deg == 0.0:
+                errors.append("driver.steps[%d].args: %s op=phase needs a non-zero %s; the seam "
+                              "answers REJECTED setvesselorbit-phase-arg-missing"
+                              % (index, SETVESSELORBIT_VERB, SETVESSELORBIT_DDEG_KEY))
+    known = SETVESSELORBIT_ARG_KEYS_BY_OP[op]
+    extra = sorted(str(k) for k in step_args if k not in known)
+    if extra:
+        errors.append("driver.steps[%d].args: %s op=%s reads only %s, so %s would be silently "
+                      "ignored" % (index, SETVESSELORBIT_VERB, op, ", ".join(known), ", ".join(extra)))
+    return errors
+
+
+def validate_menus_key_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``MenusKey`` step: ``op=press|bind|status`` REQUIRED;
+    press REQUIRES ``key=`` from ``MENUSKEY_PRESS_KEYS``; bind REQUIRES ``primary=`` (a key name,
+    not ``None``) and takes an optional ``secondary=``; no key another op reads."""
+    errors: List[str] = []
+    op = step_args.get(MENUSKEY_OP_KEY)
+    if op is None or str(op) == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "menuskey-op-arg-missing" % (index, MENUSKEY_OP_KEY, MENUSKEY_VERB))
+        return errors
+    op = str(op)
+    if op not in MENUSKEY_OPS:
+        errors.append("driver.steps[%d].args.%s: %r is not one of %s; the seam answers REJECTED "
+                      "menuskey-op-arg-invalid" % (index, MENUSKEY_OP_KEY, op, ", ".join(MENUSKEY_OPS)))
+        return errors
+    if op == "press":
+        key = step_args.get(MENUSKEY_KEY_KEY)
+        if key is None or str(key) == "":
+            errors.append("driver.steps[%d].args.%s: op=press REQUIRES it; the seam answers "
+                          "REJECTED menuskey-key-arg-missing" % (index, MENUSKEY_KEY_KEY))
+        elif str(key) not in MENUSKEY_PRESS_KEYS:
+            errors.append("driver.steps[%d].args.%s: %r is not a key op=press can post (A-Z, "
+                          "Alpha0-Alpha9, F1-F12); the seam answers REJECTED menuskey-key-arg-invalid"
+                          % (index, MENUSKEY_KEY_KEY, key))
+    elif op == "bind":
+        primary = step_args.get(MENUSKEY_PRIMARY_KEY)
+        if primary is None or str(primary) == "":
+            errors.append("driver.steps[%d].args.%s: op=bind REQUIRES it; the seam answers "
+                          "REJECTED menuskey-primary-arg-missing" % (index, MENUSKEY_PRIMARY_KEY))
+        elif str(primary) == "None" or not _menus_key_name_shape_ok(str(primary)):
+            errors.append("driver.steps[%d].args.%s: %r is not a key name other than None; the "
+                          "seam answers REJECTED menuskey-primary-arg-invalid"
+                          % (index, MENUSKEY_PRIMARY_KEY, primary))
+        secondary = step_args.get(MENUSKEY_SECONDARY_KEY)
+        if secondary is not None and not _menus_key_name_shape_ok(str(secondary)):
+            errors.append("driver.steps[%d].args.%s: %r is not a key name (None included); the "
+                          "seam answers REJECTED menuskey-secondary-arg-invalid"
+                          % (index, MENUSKEY_SECONDARY_KEY, secondary))
+    known = MENUSKEY_ARG_KEYS_BY_OP[op]
+    extra = sorted(str(k) for k in step_args if k not in known)
+    if extra:
+        errors.append("driver.steps[%d].args: %s op=%s reads only %s, so %s would be silently "
+                      "ignored" % (index, MENUSKEY_VERB, op, ", ".join(known), ", ".join(extra)))
+    return errors
+
+
+def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``CheatTeleport`` step: ``op=orbit|orbit-direct``, a
+    non-blank ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present
+    (``orbit-direct``: 0 only), and no other key."""
+    errors: List[str] = []
+    op = step_args.get(CHEATTELEPORT_OP_KEY)
+    if op is None or str(op) == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "cheatteleport-op-arg-missing" % (index, CHEATTELEPORT_OP_KEY, CHEATTELEPORT_VERB))
+    elif str(op) not in CHEATTELEPORT_OPS:
+        errors.append("driver.steps[%d].args.%s: %r is not one of %s; the seam answers REJECTED "
+                      "cheatteleport-op-arg-invalid"
+                      % (index, CHEATTELEPORT_OP_KEY, op, ", ".join(CHEATTELEPORT_OPS)))
+    body = step_args.get(CHEATTELEPORT_BODY_KEY)
+    if body is None or str(body).strip() == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "cheatteleport-body-arg-missing"
+                      % (index, CHEATTELEPORT_BODY_KEY, CHEATTELEPORT_VERB))
+    sma = step_args.get(CHEATTELEPORT_SMA_KEY)
+    if sma is None or str(sma) == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "cheatteleport-sma-arg-missing"
+                      % (index, CHEATTELEPORT_SMA_KEY, CHEATTELEPORT_VERB))
+    elif "${" not in str(sma):
+        try:
+            value = float(str(sma))
+        except ValueError:
+            value = float("nan")
+        if not (value == value and value not in (float("inf"),) and value > 0.0):
+            errors.append("driver.steps[%d].args.%s: %r is not a positive number of metres; "
+                          "the seam answers REJECTED cheatteleport-sma-arg-invalid"
+                          % (index, CHEATTELEPORT_SMA_KEY, sma))
+    confirm = step_args.get(CHEATTELEPORT_CONFIRM_KEY)
+    if confirm is not None and str(confirm) not in ("0", "1"):
+        errors.append("driver.steps[%d].args.%s: %r is not 0 or 1; the seam answers REJECTED "
+                      "cheatteleport-confirm-arg-invalid" % (index, CHEATTELEPORT_CONFIRM_KEY, confirm))
+    elif confirm is not None and str(confirm) == "1" and str(op) == CHEATTELEPORT_DIRECT_OP:
+        errors.append("driver.steps[%d].args.%s: op=%s opens no dialog to confirm; the seam "
+                      "answers REJECTED cheatteleport-confirm-arg-invalid"
+                      % (index, CHEATTELEPORT_CONFIRM_KEY, CHEATTELEPORT_DIRECT_OP))
+    known = CHEATTELEPORT_ARG_KEYS
+    extra = sorted(str(k) for k in step_args if k not in known)
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s, so %s would be silently ignored"
+                      % (index, CHEATTELEPORT_VERB, ", ".join(known), ", ".join(extra)))
+    return errors
+
+
+def _is_cs_guid_literal(text: str) -> bool:
+    """True when ``Guid.TryParse`` reads ``text`` as a non-empty guid in the N / D / B / P
+    formats (the seam's parse; no surrounding blanks)."""
+    if text != text.strip():
+        return False
+    core = text
+    if len(core) == 38 and ((core[0], core[-1]) in (("{", "}"), ("(", ")"))):
+        core = core[1:-1]
+    if len(core) == 36:
+        parts = core.split("-")
+        if [len(x) for x in parts] != [8, 4, 4, 4, 12]:
+            return False
+        core = "".join(parts)
+    elif core is not text:
+        return False
+    if len(core) != 32 or not re.fullmatch(r"[0-9A-Fa-f]{32}", core):
+        return False
+    return int(core, 16) != 0
+
+
+def validate_clean_vessel_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``CleanVessel`` step: ``pid=`` (an ASCII decimal in
+    1..4294967295) and ``guid=`` (a non-empty guid) REQUIRED, a ``${step.field}`` handle
+    resolved at run time, and no other key."""
+    errors: List[str] = []
+    raw = step_args.get(CLEANVESSEL_PID_KEY)
+    if raw is None or str(raw) == "":
+        errors.append(
+            "driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+            "cleanvessel-pid-arg-missing" % (index, CLEANVESSEL_PID_KEY, CLEANVESSEL_VERB))
+    elif "${" not in str(raw) and not (
+            re.fullmatch(r"[0-9]+", str(raw))
+            and 0 < int(str(raw)) <= RECOVER_PID_MAX):
+        errors.append(
+            "driver.steps[%d].args.%s: %r is not a positive decimal persistentId; the "
+            "seam answers REJECTED cleanvessel-pid-arg-invalid" % (index, CLEANVESSEL_PID_KEY, raw))
+    raw = step_args.get(CLEANVESSEL_GUID_KEY)
+    if raw is None or str(raw) == "":
+        errors.append(
+            "driver.steps[%d].args.%s: %s REQUIRES it (a pid alone never names a launch); "
+            "the seam answers REJECTED cleanvessel-guid-arg-missing"
+            % (index, CLEANVESSEL_GUID_KEY, CLEANVESSEL_VERB))
+    elif "${" not in str(raw) and not _is_cs_guid_literal(str(raw)):
+        errors.append(
+            "driver.steps[%d].args.%s: %r is not a non-empty guid; the seam answers "
+            "REJECTED cleanvessel-guid-arg-invalid" % (index, CLEANVESSEL_GUID_KEY, raw))
+    extra = sorted(str(k) for k in step_args
+                   if k not in (CLEANVESSEL_PID_KEY, CLEANVESSEL_GUID_KEY))
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s and %s, so %s would be "
+                      "silently ignored"
+                      % (index, CLEANVESSEL_VERB, CLEANVESSEL_PID_KEY, CLEANVESSEL_GUID_KEY,
+                         ", ".join(extra)))
     return errors
 
 
@@ -5074,6 +6797,125 @@ def validate_dump_map_geometry_step(index: int, step_args: Dict) -> List[str]:
     return errors
 
 
+# MemoryProbe: mirrored from TestCommands/TestCommandMemoryProbe.cs (MemoryProbeSourceSyncTests).
+# The line it logs and the metric keys it carries live in soakcheck.py, the module that
+# reads them.
+MEMORYPROBE_VERB = "MemoryProbe"
+MEMORYPROBE_COLLECT_KEY = "collect"
+MEMORYPROBE_COLLECT_VALUES: Tuple[str, ...] = ("true", "false")
+MEMORYPROBE_REASONS: Tuple[str, ...] = (
+    "label-arg-missing", "label-arg-invalid", "memoryprobe-collect-invalid",
+)
+MEMORYPROBE_ERROR_REASONS: Tuple[str, ...] = (
+    "memoryprobe-timeout", "memoryprobe-measure-failed",
+)
+
+
+def validate_memory_probe_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape checks for one ``MemoryProbe`` step.
+
+    ``label=`` is REQUIRED, ``DumpGuiTree``'s rule (the C# side delegates to
+    ``CaptureScreenshot``'s predicate): the label is one token of the ``memprobe`` line a
+    soak reads. ``collect=`` is optional and exactly ``true`` / ``false`` (the seam's parse
+    is case-sensitive, and a TOML bool would be sent as ``True``). No other key."""
+    errors = [e.replace("DumpGuiTree", MEMORYPROBE_VERB)
+              for e in validate_dump_gui_tree_step(index, step_args)]
+    if MEMORYPROBE_COLLECT_KEY in step_args \
+            and step_args.get(MEMORYPROBE_COLLECT_KEY) not in MEMORYPROBE_COLLECT_VALUES:
+        errors.append("driver.steps[%d].args.%s: %r must be the STRING 'true' or 'false'; "
+                      "the seam answers REJECTED memoryprobe-collect-invalid"
+                      % (index, MEMORYPROBE_COLLECT_KEY, step_args.get(MEMORYPROBE_COLLECT_KEY)))
+    extra = sorted(str(k) for k in step_args
+                   if k not in (CAPTURE_LABEL_KEY, MEMORYPROBE_COLLECT_KEY))
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s and %s, so %s would be "
+                      "silently ignored" % (index, MEMORYPROBE_VERB, CAPTURE_LABEL_KEY,
+                                            MEMORYPROBE_COLLECT_KEY, ", ".join(extra)))
+    return errors
+
+
+# FrameProbe: mirrored from TestCommands/TestCommandFrameProbe.cs (FrameProbeSourceSyncTests).
+# The run index's `frame` fact (runindex.py) reads the line.
+FRAMEPROBE_VERB = "FrameProbe"
+FRAMEPROBE_FRAMES_KEY = "frames"
+FRAMEPROBE_MIN_FRAMES = 30
+FRAMEPROBE_MAX_FRAMES = 3000
+FRAMEPROBE_LINE_PREFIX = "frameprobe"
+FRAMEPROBE_REASONS: Tuple[str, ...] = (
+    "label-arg-missing", "label-arg-invalid", "frameprobe-frames-invalid",
+)
+FRAMEPROBE_ERROR_REASONS: Tuple[str, ...] = (
+    "frameprobe-timeout",
+)
+FRAMEPROBE_LINE_KEYS: Tuple[str, ...] = (
+    "label", "frames", "scene", "mapView", "frameMsAvg", "frameMsP50", "frameMsP95",
+    "frameMsMax", "ghostMapVesselsMax", "ghostStatesMax", "presenceMsAvg",
+    "presenceMsMax", "directorMsAvg", "directorMsMax", "placementMsAvg",
+    "placementMsMax", "gcGen0",
+    "iconDriveMsAvg", "iconDriveMsMax", "iconDriveCallsAvg",
+    "orbitLineMsAvg", "orbitLineMsMax", "orbitLineCallsAvg",
+    "orbitArcMsAvg", "orbitArcMsMax", "orbitArcCallsAvg",
+    "vesselPatchesMsAvg", "vesselPatchesMsMax", "vesselPatchesCallsAvg",
+    "probedMsAvg",
+    # Third round (MAP-ICON-FRAME-COST): the stock-cost timers, inclusive time.
+    "stkOrbitRendererGhostMsAvg", "stkOrbitRendererGhostCallsAvg",
+    "stkOrbitRendererAllMsAvg", "stkOrbitRendererAllCallsAvg",
+    "stkVesselUpdateGhostMsAvg", "stkVesselUpdateGhostCallsAvg",
+    "stkVesselUpdateAllMsAvg", "stkVesselUpdateAllCallsAvg",
+    "stkVesselLateUpdateGhostMsAvg", "stkVesselLateUpdateGhostCallsAvg",
+    "stkVesselLateUpdateAllMsAvg", "stkVesselLateUpdateAllCallsAvg",
+    "stkVesselFixedUpdateGhostMsAvg", "stkVesselFixedUpdateGhostCallsAvg",
+    "stkVesselFixedUpdateAllMsAvg", "stkVesselFixedUpdateAllCallsAvg",
+    "stkPrecalcFixedGhostMsAvg", "stkPrecalcFixedGhostCallsAvg",
+    "stkPrecalcFixedAllMsAvg", "stkPrecalcFixedAllCallsAvg",
+    "stkPrecalcUpdateGhostMsAvg", "stkPrecalcUpdateGhostCallsAvg",
+    "stkPrecalcUpdateAllMsAvg", "stkPrecalcUpdateAllCallsAvg",
+    "stkOrbitDriverFixedGhostMsAvg", "stkOrbitDriverFixedGhostCallsAvg",
+    "stkOrbitDriverFixedAllMsAvg", "stkOrbitDriverFixedAllCallsAvg",
+    "stkDrawOrbitGhostMsAvg", "stkDrawOrbitGhostCallsAvg",
+    "stkDrawOrbitAllMsAvg", "stkDrawOrbitAllCallsAvg",
+    "stkUpdateSplineGhostMsAvg", "stkUpdateSplineGhostCallsAvg",
+    "stkUpdateSplineAllMsAvg", "stkUpdateSplineAllCallsAvg",
+    "stkNodeUpdateGhostMsAvg", "stkNodeUpdateGhostCallsAvg",
+    "stkNodeUpdateAllMsAvg", "stkNodeUpdateAllCallsAvg",
+    "stkUpdateFromParamsGhostMsAvg", "stkUpdateFromParamsGhostCallsAvg",
+    "stkUpdateFromParamsAllMsAvg", "stkUpdateFromParamsAllCallsAvg",
+    "stkMapUpdateAllMsAvg", "stkMapUpdateAllCallsAvg",
+    "stkMapNodeSpreadAllMsAvg", "stkMapNodeSpreadAllCallsAvg",
+    "stkFloatingOriginAllMsAvg", "stkFloatingOriginAllCallsAvg",
+    "stkCanvasUpdateAllMsAvg", "stkCanvasUpdateAllCallsAvg",
+    "stkEntryGhostMsAvg", "stkEntryAllMsAvg", "stkTimers",
+)
+
+
+def validate_frame_probe_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape checks for one ``FrameProbe`` step.
+
+    ``label=`` is REQUIRED, ``MemoryProbe``'s rule (one token of the ``frameprobe`` line).
+    ``frames=`` is optional and a STRING of ASCII digits in [30, 3000] (the seam's parse
+    takes no sign and no other culture; a TOML integer would be sent as its digits, so it
+    is accepted too). No other key."""
+    errors = [e.replace("DumpGuiTree", FRAMEPROBE_VERB)
+              for e in validate_dump_gui_tree_step(index, step_args)]
+    if FRAMEPROBE_FRAMES_KEY in step_args:
+        raw = step_args.get(FRAMEPROBE_FRAMES_KEY)
+        text = str(raw) if isinstance(raw, int) and not isinstance(raw, bool) else raw
+        ok = isinstance(text, str) and text.isascii() and text.isdigit() \
+            and FRAMEPROBE_MIN_FRAMES <= int(text) <= FRAMEPROBE_MAX_FRAMES
+        if not ok:
+            errors.append("driver.steps[%d].args.%s: %r must be an integer in [%d, %d]; the "
+                          "seam answers REJECTED frameprobe-frames-invalid"
+                          % (index, FRAMEPROBE_FRAMES_KEY, raw, FRAMEPROBE_MIN_FRAMES,
+                             FRAMEPROBE_MAX_FRAMES))
+    extra = sorted(str(k) for k in step_args
+                   if k not in (CAPTURE_LABEL_KEY, FRAMEPROBE_FRAMES_KEY))
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s and %s, so %s would be "
+                      "silently ignored" % (index, FRAMEPROBE_VERB, CAPTURE_LABEL_KEY,
+                                            FRAMEPROBE_FRAMES_KEY, ", ".join(extra)))
+    return errors
+
+
 def validate_map_camera_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape checks for one ``MapCamera`` step, the C# parse order.
 
@@ -5124,6 +6966,477 @@ def validate_map_camera_step(index: int, step_args: Dict) -> List[str]:
     if extra:
         errors.append("driver.steps[%d].args: %s reads only %s, so %s would be silently "
                       "ignored" % (index, v, ", ".join(MAPCAMERA_KEYS), ", ".join(extra)))
+    return errors
+
+
+# PartParitySweep: mirrored from TestCommands/TestCommandPartParitySweep.cs and
+# TestCommandPartParitySweepCompletion.cs (PartParitySweepSourceSyncTests, comment-stripped).
+# Contract: docs/dev/design-part-ghost-parity.md section 7. `op` is UiAction's
+# VERB_SCOPED_CLOSED_ARGS row, so validate_spec skips the table's owner check for this
+# verb's own keys and validate_part_parity_sweep_step checks every value here, in the C#
+# parse order. Every present arg that does not parse is a typed REJECTED (never clamped):
+# a widened sweep would overrun its step budget, a narrowed one would read as complete.
+PARTPARITY_VERB = "PartParitySweep"
+PARTPARITY_ARG_KEYS: Tuple[str, ...] = (
+    "label", "op", "filter", "source", "skins", "states", "contexts", "fx", "motion", "frames",
+    "views", "tile", "shard", "limit", "controls", "maxSeconds",
+)
+PARTPARITY_OP_VALUES: Tuple[str, ...] = ("reset", "run")
+PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all")
+PARTPARITY_CONTROLS_VALUES: Tuple[str, ...] = ("true", "false")
+PARTPARITY_VIEWS_TOKENS: Tuple[str, ...] = ("required", "all")
+# states= / contexts= (design-part-ghost-parity.md D.2; TryParseStates / TryParseContexts
+# over PartParityStateRules.KnownStates / KnownContexts): `none` (the default, a stowed
+# run), `all` (states only) or a csv of known names; `air` stands alone in contexts=.
+PARTPARITY_NONE_TOKEN = "none"
+PARTPARITY_STATES_ALL_TOKEN = "all"
+PARTPARITY_STATE_VALUES: Tuple[str, ...] = (
+    "stowed", "deployed", "open", "lit", "semi", "full", "jettisoned", "separated",
+)
+PARTPARITY_CONTEXT_VALUES: Tuple[str, ...] = ("alone", "stacked", "air", "fgv")
+PARTPARITY_AIR_CONTEXT = "air"
+# fx= (design-part-ghost-parity.md Appendix E.5; TryParseFx over PartParityFxRules): `none` (the
+# default), `all` (ArgWords) or a csv of FX words (ArgKnownWords), with no states= and at most contexts=air
+# beside it (FxCombinationValid). An fx= run with contexts=air holds its jets in the air and
+# meets the pad host rule (host-not-at-pad) like every air run.
+PARTPARITY_FX_VALUES: Tuple[str, ...] = ("plume", "rcs", "heat", "plate")
+PARTPARITY_FX_KNOWN_VALUES: Tuple[str, ...] = PARTPARITY_FX_VALUES + ("plume-main",)
+PARTPARITY_FX_ALL_TOKEN = "all"
+# P9 (design-part-ghost-parity.md Appendix G; PartParityFxRules.BurstArgWords / DustArgWords):
+# the fx= csv also names burst words (with exactly contexts=air) or the dust word (with
+# exactly contexts=ground, a context only a dust run names), one kind per run; fx=all stays
+# the P8 words. The live burst and dust driver is built (design G.7 piece X4,
+# TestCommandPartParitySweep.BurstDustRunsBuilt); a build without it would REJECT a
+# well-formed one burst-dust-runs-not-built.
+PARTPARITY_FX_BURST_VALUES: Tuple[str, ...] = ("explode", "vessel-explode", "burst-custom", "decouple")
+PARTPARITY_FX_DUST_VALUES: Tuple[str, ...] = ("dust",)
+PARTPARITY_GROUND_CONTEXT = "ground"
+PARTPARITY_BURST_DUST_RUNS_BUILT = True
+PARTPARITY_BURST_DUST_RUNS_NOT_BUILT_REASON = "burst-dust-runs-not-built"
+
+# motion= (Appendix H.1; TryParseMotion over PartParityMotionRules): `none` (the default),
+# `all` (ArgWords, never `light`) or a csv of motion words (ArgKnownWords), with no states=, no
+# fx= and at most contexts=air beside it (MotionCombinationValid). frames= (4..16, default 8)
+# only on a motion run.
+PARTPARITY_MOTION_VALUES: Tuple[str, ...] = (
+    "deployable", "gear", "ladder", "animation-group", "cargo-bay", "animate-generic",
+    "airbrake", "parachute", "robotics", "control-surface",
+)
+PARTPARITY_MOTION_KNOWN_VALUES: Tuple[str, ...] = PARTPARITY_MOTION_VALUES + ("light",)
+PARTPARITY_MOTION_ALL_TOKEN = "all"
+PARTPARITY_FRAMES_RANGE: Tuple[int, int] = (4, 16)
+PARTPARITY_VIEW_VALUES: Tuple[str, ...] = (
+    "side-a", "side-b", "top", "bottom", "side-c", "side-d", "hero",
+)
+PARTPARITY_TILE_RANGE: Tuple[int, int] = (256, 1024)
+PARTPARITY_MAX_SECONDS_RANGE: Tuple[int, int] = (60, 480)
+PARTPARITY_LIMIT_RANGE: Tuple[int, int] = (1, 100000)
+PARTPARITY_MAX_SHARDS = 64
+PARTPARITY_MAX_FILTER_LENGTH = 128
+# The C# default when maxSeconds= is absent (DefaultMaxSeconds).
+PARTPARITY_DEFAULT_MAX_SECONDS = 480
+PARTPARITY_REASONS: Tuple[str, ...] = (
+    "label-arg-missing", "label-arg-invalid", "op-arg-invalid",
+    "filter-arg-invalid", "source-arg-invalid", "skins-arg-invalid",
+    "states-arg-invalid", "contexts-arg-invalid", "fx-arg-invalid",
+    "motion-arg-invalid", "frames-arg-invalid", "views-arg-invalid", "tile-arg-invalid", "shard-arg-invalid",
+    "limit-arg-invalid", "controls-arg-invalid", "maxseconds-arg-invalid",
+    "burst-dust-runs-not-built", "no-active-vessel", "host-not-orbiting", "host-not-at-pad",
+)
+# Post-act terminals (ERROR): the step ran and failed or hung. NOT mapped to a refusal
+# subkind (nothing was refused; the runner may already have spawned vessels).
+PARTPARITY_ERROR_REASONS: Tuple[str, ...] = ("partparity-step-failed", "partparity-timeout")
+# The literal the capture engine's per-step summary Info line carries (design 11
+# "Logging"); a lane's logContract anchors on it.
+PARTPARITY_STEP_LINE_LITERAL = "PartParity step"
+
+# The partParity verifier row's verdict classes (partparity.py owns the evaluation;
+# literals here because classify_verdict reads them, pinned equal by
+# PartParityVerdictWiringTests). All three INVALID subkinds are terminal (absent from
+# RETRYABLE_INVALID_SUBKINDS: a retry's `op=reset` would discard the sweep) and NOT
+# flake-exempt (a misbehaving instrument is this lane's own instability).
+#   parity-controls    a control case did not reach its required outcome (design 4.5)
+#   parity-instrument  the Python recompute of the shape measures disagrees with C#
+#   parity-incomplete  the sweep did not reach done, or a planned case has neither a
+#                      complete sidecar nor a recorded setup fault
+#   parity-host-damaged  the C# host-integrity guard stopped the sweep: the host vessel
+#                      lost parts, left its orbit or vanished, so the unrun cases are the
+#                      instrument's fault (partparity ranks it ahead of the other four)
+#   parity-state-press a state run (design-part-ghost-parity.md D.6) where more than half
+#                      of one family's state cases ended action-failed or state-timeout:
+#                      that family's press / wait / poll path is broken, so its `error`
+#                      cases say nothing about its ghosts
+# When one run trips several, partparity.combine names one, in the order host-damaged >
+# controls > state-press > instrument > incomplete (the D.6 order: the press gate after
+# the controls, before the recompute); classify_verdict takes that subkind as given.
+PARTPARITY_INVALID_SUBKINDS: Tuple[str, ...] = (
+    "parity-controls", "parity-instrument", "parity-incomplete", "parity-host-damaged",
+    "parity-state-press",
+)
+# partparity.combine's ranking of the subkinds above, first wins.
+PARTPARITY_INVALID_SUBKIND_ORDER: Tuple[str, ...] = (
+    "parity-host-damaged", "parity-controls", "parity-state-press", "parity-instrument",
+    "parity-incomplete",
+)
+PARTPARITY_PARSEK_FAIL_SUBKIND = "part-parity"
+
+# ---------------------------------------------------------------------------
+# The part parity harvest leg (design-part-ghost-parity.md section 5.1). After the
+# lane's KSP exits, while the instance lock is still held, run.py MOVES each sweep
+# directory the spec's PartParitySweep steps name,
+#   <instance>/parsek-partparity/<label>/  ->  results/<runId>_partparity/<label>/
+# instead of copying up to a GB into the pipelined verifier's private copy; the
+# partParity row reads it in place. A same-volume rename; across volumes a copy
+# then a delete. Its own retention pass (the `_shots` pass only prunes names ending
+# `_shots`), and only manifest.json and the sidecars go to the results archive, under
+# `<runId>/partparity/<label>/` (the archive already owns `<runId>/manifest.json`).
+# ---------------------------------------------------------------------------
+
+PARTPARITY_RESULTS_DIR_SUFFIX = "_partparity"
+PARTPARITY_INSTANCE_ROOT = "parsek-partparity"
+PARTPARITY_ARCHIVE_SUBDIR = "partparity"
+PARTPARITY_ARCHIVE_MANIFEST = "manifest.json"
+PARTPARITY_ARCHIVE_SIDECAR_SUFFIX = ".part.json"
+# A full stock sweep is ~0.7 MB per case (atlas + thumbnail), so 500-1500 MB per
+# install; keep the newest few whole.
+PARTPARITY_KEEP_DIRS = 6
+PARTPARITY_MAX_TOTAL_BYTES = 8 * 1024 * 1024 * 1024
+# errno / winerror values of a rename across volumes, the one failure the harvest
+# answers with copy + delete (EXDEV on POSIX; ERROR_NOT_SAME_DEVICE on Windows).
+PARTPARITY_CROSS_DEVICE_ERRNOS: Tuple[int, ...] = (18,)
+PARTPARITY_CROSS_DEVICE_WINERRORS: Tuple[int, ...] = (17,)
+
+
+def partparity_results_dir_name(run_id: str) -> str:
+    """``<runId>_partparity``: the run's harvested sweep directories live below it."""
+    return "%s%s" % (run_id, PARTPARITY_RESULTS_DIR_SUFFIX)
+
+
+@dataclass(frozen=True)
+class PartParityHarvestEntry:
+    label: str
+    # "move" (the source exists) or "absent" (the sweep never wrote the label dir)
+    action: str
+
+
+def plan_part_parity_harvest(labels: Sequence[str],
+                             present_labels: Iterable[str]) -> Tuple[PartParityHarvestEntry, ...]:
+    """One entry per spec label, in spec order: ``move`` when the instance holds
+    ``parsek-partparity/<label>/``, else ``absent`` (recorded; the verifier's
+    completeness check turns it into INVALID(parity-incomplete))."""
+    present = set(present_labels or ())
+    return tuple(PartParityHarvestEntry(l, "move" if l in present else "absent")
+                 for l in labels)
+
+
+def partparity_move_needs_copy(errno_value: Optional[int],
+                               winerror: Optional[int] = None) -> bool:
+    """True when a rename failed only because source and destination are on different
+    volumes, the one case the harvest falls back to copy + delete. Any other rename
+    error is the harvest failing (recorded, never a silent copy of a locked tree)."""
+    return (errno_value in PARTPARITY_CROSS_DEVICE_ERRNOS
+            or winerror in PARTPARITY_CROSS_DEVICE_WINERRORS)
+
+
+def select_partparity_dirs_to_prune(entries: Sequence[Tuple[str, float, int]],
+                                    protect_name: Optional[str] = None,
+                                    keep_dirs: Optional[int] = None,
+                                    max_total_bytes: Optional[int] = None) -> List[str]:
+    """Which ``*_partparity`` dirs the retention pass removes: the ``_shots`` rule
+    (``select_shots_dirs_to_prune``: newest first, stop-on-trip, the current run's dir
+    always kept) over its own budgets. Entries whose name does not end in the suffix
+    are ignored, so a caller cannot hand it a sibling dir to delete."""
+    own = [e for e in entries if e[0].endswith(PARTPARITY_RESULTS_DIR_SUFFIX)]
+    return select_shots_dirs_to_prune(
+        own, protect_name=protect_name,
+        keep_dirs=PARTPARITY_KEEP_DIRS if keep_dirs is None else keep_dirs,
+        max_total_bytes=(PARTPARITY_MAX_TOTAL_BYTES if max_total_bytes is None
+                         else max_total_bytes))
+
+
+def select_partparity_archive_files(label_dirs: Dict[str, Iterable[str]]
+                                    ) -> List[Tuple[str, str]]:
+    """``(label, file name)`` rows of a harvested ``<runId>_partparity`` dir that go to
+    the results archive: each label's ``manifest.json`` and every ``*.part.json``,
+    sorted; atlases, thumbnails and every other file stay out (a sweep is hundreds of
+    MB of PNGs). Names with a path separator are refused."""
+    rows: List[Tuple[str, str]] = []
+    for label in sorted(label_dirs):
+        if not _is_plain_name(label):
+            continue
+        for name in sorted(label_dirs[label] or ()):
+            if not _is_plain_name(name):
+                continue
+            if (name == PARTPARITY_ARCHIVE_MANIFEST
+                    or name.endswith(PARTPARITY_ARCHIVE_SIDECAR_SUFFIX)):
+                rows.append((label, name))
+    return rows
+_PARTPARITY_DECIMAL_RE = re.compile(r"[0-9]+")
+_PARTPARITY_ID_CHARS_RE = re.compile(r"[A-Za-z0-9._-]+")
+_PARTPARITY_FILTER_RE = re.compile(r"[A-Za-z0-9._*?-]+")
+
+
+def _partparity_int_in_range(text: str, lo: int, hi: int) -> bool:
+    """TestCommandPartParitySweep.TryParseIntInRange: ASCII digits only (no sign, no
+    whitespace), within [lo, hi]."""
+    return bool(_PARTPARITY_DECIMAL_RE.fullmatch(text)) and lo <= int(text) <= hi
+
+
+def _partparity_shard_ok(text: str) -> bool:
+    """TryParseShard: ``k/n``, exactly one slash not at the start, 1 <= n <= 64, 1 <= k <= n."""
+    slash = text.find("/")
+    if slash <= 0 or slash != text.rfind("/"):
+        return False
+    n_text, k_text = text[slash + 1:], text[:slash]
+    if not _partparity_int_in_range(n_text, 1, PARTPARITY_MAX_SHARDS):
+        return False
+    return _partparity_int_in_range(k_text, 1, int(n_text))
+
+
+def _partparity_source_ok(text: str) -> bool:
+    """TryParseSourceCsv: a non-empty csv, every item non-empty and ``[A-Za-z0-9._-]``."""
+    if not text:
+        return False
+    return all(item and _PARTPARITY_ID_CHARS_RE.fullmatch(item) for item in text.split(","))
+
+
+def _partparity_states_ok(text: str) -> bool:
+    """TryParseStates: ``none``, ``all``, or a csv of known state words."""
+    if text in (PARTPARITY_NONE_TOKEN, PARTPARITY_STATES_ALL_TOKEN):
+        return True
+    if not text:
+        return False
+    return all(item in PARTPARITY_STATE_VALUES for item in text.split(","))
+
+
+def _partparity_contexts_ok(text: str) -> bool:
+    """TryParseContexts: ``none`` or a csv of known contexts (KnownRunContexts: P6's and the
+    dust run's ``ground``); ``air`` and ``ground`` only alone."""
+    if text == PARTPARITY_NONE_TOKEN:
+        return True
+    if not text:
+        return False
+    items = text.split(",")
+    if not all(item in PARTPARITY_CONTEXT_VALUES + (PARTPARITY_GROUND_CONTEXT,) for item in items):
+        return False
+    for alone in (PARTPARITY_AIR_CONTEXT, PARTPARITY_GROUND_CONTEXT):
+        if alone in items and set(items) != {alone}:
+            return False
+    return True
+
+
+def _partparity_fx_ok(text: str) -> bool:
+    """TryParseFx: ``none``, ``all``, or a csv of FX words (KnownArgWords: P8's and P9's)."""
+    if text in (PARTPARITY_NONE_TOKEN, PARTPARITY_FX_ALL_TOKEN):
+        return True
+    if not text:
+        return False
+    known = PARTPARITY_FX_KNOWN_VALUES + PARTPARITY_FX_BURST_VALUES + PARTPARITY_FX_DUST_VALUES
+    return all(item in known for item in text.split(","))
+
+
+def _partparity_fx_kind(fx_text: str) -> Optional[str]:
+    """The kind of a well-formed fx= value's words: ``p8``, ``burst``, ``dust``, or None for a
+    mix (FxCombinationValid refuses one)."""
+    words = (list(PARTPARITY_FX_VALUES) if fx_text == PARTPARITY_FX_ALL_TOKEN
+             else fx_text.split(","))
+    kinds = {"burst" if w in PARTPARITY_FX_BURST_VALUES
+             else "dust" if w in PARTPARITY_FX_DUST_VALUES else "p8" for w in words}
+    return kinds.pop() if len(kinds) == 1 else None
+
+
+def _partparity_fx_combination_ok(step_args: Dict, fx_text: Optional[str] = None) -> bool:
+    """FxCombinationValid: an fx= run names no states= and words of ONE kind; P8 words with
+    at most contexts=air, burst words with exactly contexts=air, the dust word with exactly
+    contexts=ground (``none`` reads as absent, as the C# parse leaves it null; contexts= is
+    canonicalised, so ``air,air`` is ``air``)."""
+    states = str(step_args.get("states", PARTPARITY_NONE_TOKEN))
+    contexts = str(step_args.get("contexts", PARTPARITY_NONE_TOKEN))
+    if states != PARTPARITY_NONE_TOKEN:
+        return False
+    kind = _partparity_fx_kind(fx_text) if fx_text is not None else "p8"
+    named = set() if contexts == PARTPARITY_NONE_TOKEN else set(contexts.split(","))
+    if kind == "burst":
+        return named == {PARTPARITY_AIR_CONTEXT}
+    if kind == "dust":
+        return named == {PARTPARITY_GROUND_CONTEXT}
+    return kind == "p8" and (not named or named == {PARTPARITY_AIR_CONTEXT})
+
+
+def _partparity_motion_ok(text: str) -> bool:
+    """TryParseMotion: ``none``, ``all``, or a csv of motion words."""
+    if text in (PARTPARITY_NONE_TOKEN, PARTPARITY_MOTION_ALL_TOKEN):
+        return True
+    if not text:
+        return False
+    return all(item in PARTPARITY_MOTION_KNOWN_VALUES for item in text.split(","))
+
+
+def _partparity_motion_combination_ok(step_args: Dict) -> bool:
+    """MotionCombinationValid: a motion= run names no states=, no fx= and at most
+    contexts=air (``none`` reads as absent)."""
+    return (str(step_args.get("fx", PARTPARITY_NONE_TOKEN)) == PARTPARITY_NONE_TOKEN
+            and _partparity_fx_combination_ok(step_args))
+
+
+def _partparity_views_ok(text: str) -> bool:
+    """TryParseViews: ``required``, ``all``, or a csv of known view names."""
+    if text in PARTPARITY_VIEWS_TOKENS:
+        return True
+    if not text:
+        return False
+    return all(item in PARTPARITY_VIEW_VALUES for item in text.split(","))
+
+
+def _partparity_filter_ok(text: str) -> bool:
+    """IsValidFilter: 1..128 chars of ``[A-Za-z0-9._-]`` plus the wildcards ``*`` / ``?``."""
+    return (0 < len(text) <= PARTPARITY_MAX_FILTER_LENGTH
+            and bool(_PARTPARITY_FILTER_RE.fullmatch(text)))
+
+
+def validate_part_parity_sweep_step(index: int, step_args: Dict,
+                                    budget: Optional[Any] = None) -> List[str]:
+    """Pre-launch shape checks for one ``PartParitySweep`` step, the C# parse order.
+
+    ``label=`` is REQUIRED and filename-safe (CaptureScreenshot's rule, which the C#
+    delegates to); every other arg is optional and, when present, must parse exactly as
+    ``TestCommandPartParitySweep.TryParseArgs`` parses it: ``op`` reset|run, ``filter`` a
+    1..128-char glob of ``[A-Za-z0-9._-*?]``, ``source`` a csv of ``[A-Za-z0-9._-]`` names,
+    ``skins`` default|all, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
+    of contexts (``air`` alone), ``fx`` none|all|a csv of FX words (no ``states`` and at most
+    ``contexts=air`` beside it; a burst csv with exactly ``contexts=air`` and ``fx=dust`` with
+    exactly ``contexts=ground``, the one context only a dust run names; a well-formed burst or
+    dust run is refused ``burst-dust-runs-not-built`` until the live driver lands), ``motion``
+    none|all|a csv of motion words (no ``states``, no ``fx`` and at most ``contexts=air``
+    beside it), ``frames`` 4..16 (a motion run only), ``views`` required|all|a csv of view
+    names, ``tile`` 256..1024,
+    ``shard`` k/n (n <= 64), ``limit`` 1..100000, ``controls`` true|false, ``maxSeconds``
+    60..480. No other key is read. When an ``op=run`` step (the default op) declares a
+    ``budget`` it must cover the step's time box (``maxSeconds``, 480 when absent; an
+    ``op=reset`` step only clears the label directory); the 540 s cap is validate_spec's
+    DEFERRED_SEAM_VERBS rule. A value carrying a ``${step.field}`` handle in an open arg
+    is resolved at run time, so its shape is not judged here; the closed args (op, skins,
+    controls) stay fail-closed."""
+    errors: List[str] = []
+    v = PARTPARITY_VERB
+
+    raw = step_args.get(CAPTURE_LABEL_KEY)
+    if raw is None:
+        errors.append(
+            "driver.steps[%d].args.%s: %s REQUIRES it - the label names the sweep "
+            "directory and the verb has no default, so the seam answers REJECTED "
+            "label-arg-missing" % (index, CAPTURE_LABEL_KEY, v))
+    else:
+        text = handle_shape_probe(raw)
+        if text is not None and (not _CAPTURE_LABEL_RE.fullmatch(text)
+                                 or len(text) > CAPTURE_LABEL_MAX_LENGTH):
+            errors.append(
+                "driver.steps[%d].args.%s: %r is not filename-safe (CaptureScreenshot's "
+                "label rule, max %d chars); the seam answers REJECTED label-arg-invalid"
+                % (index, CAPTURE_LABEL_KEY, text, CAPTURE_LABEL_MAX_LENGTH))
+
+    def closed(key, values, reason):
+        if key in step_args and str(step_args.get(key)) not in values:
+            errors.append(
+                "driver.steps[%d].args.%s: %r must be one of %s (case-sensitive string); "
+                "the seam answers REJECTED %s"
+                % (index, key, step_args.get(key), " or ".join(repr(x) for x in values),
+                   reason))
+
+    def shaped(key, ok, what, reason):
+        if key not in step_args:
+            return
+        text = handle_shape_probe(step_args.get(key))
+        if text is not None and not ok(text):
+            errors.append("driver.steps[%d].args.%s: %r must be %s; the seam answers "
+                          "REJECTED %s" % (index, key, text, what, reason))
+
+    closed("op", PARTPARITY_OP_VALUES, "op-arg-invalid")
+    shaped("filter", _partparity_filter_ok,
+           "a 1..%d-char glob of [A-Za-z0-9._-] plus * and ?" % PARTPARITY_MAX_FILTER_LENGTH,
+           "filter-arg-invalid")
+    shaped("source", _partparity_source_ok,
+           "a csv of [A-Za-z0-9._-] source names with no empty item", "source-arg-invalid")
+    closed("skins", PARTPARITY_SKINS_VALUES, "skins-arg-invalid")
+    shaped("states", _partparity_states_ok,
+           "'none', 'all' or a csv of %s" % ", ".join(PARTPARITY_STATE_VALUES),
+           "states-arg-invalid")
+    shaped("contexts", _partparity_contexts_ok,
+           "'none' or a csv of %s ('air' and 'ground' alone)"
+           % ", ".join(PARTPARITY_CONTEXT_VALUES + (PARTPARITY_GROUND_CONTEXT,)),
+           "contexts-arg-invalid")
+    shaped("fx", _partparity_fx_ok,
+           "'none', 'all' or a csv of %s" % ", ".join(
+               PARTPARITY_FX_KNOWN_VALUES + PARTPARITY_FX_BURST_VALUES + PARTPARITY_FX_DUST_VALUES),
+           "fx-arg-invalid")
+    fx_text = handle_shape_probe(step_args.get("fx")) if "fx" in step_args else None
+    fx_run = (fx_text is not None and fx_text != PARTPARITY_NONE_TOKEN
+              and _partparity_fx_ok(fx_text))
+    if fx_run and not _partparity_fx_combination_ok(step_args, fx_text):
+        errors.append("driver.steps[%d].args.fx: an FX run plans FX cases only, so it names no "
+                      "states= and words of one kind: P8 words with at most contexts=air, burst "
+                      "words with exactly contexts=air, dust with exactly contexts=ground; the "
+                      "seam answers REJECTED fx-arg-invalid" % index)
+    contexts_text = (handle_shape_probe(step_args.get("contexts"))
+                     if "contexts" in step_args else None)
+    if (contexts_text is not None and _partparity_contexts_ok(contexts_text)
+            and PARTPARITY_GROUND_CONTEXT in contexts_text.split(",")
+            and ("fx" not in step_args or fx_text == PARTPARITY_NONE_TOKEN)):
+        errors.append("driver.steps[%d].args.contexts: the ground context is the dust run's "
+                      "(fx=dust) alone; the seam answers REJECTED contexts-arg-invalid" % index)
+    burst_dust_run = (fx_run and _partparity_fx_kind(fx_text) in ("burst", "dust")
+                      and _partparity_fx_combination_ok(step_args, fx_text))
+    shaped("motion", _partparity_motion_ok,
+           "'none', 'all' or a csv of %s" % ", ".join(PARTPARITY_MOTION_KNOWN_VALUES),
+           "motion-arg-invalid")
+    motion_text = handle_shape_probe(step_args.get("motion")) if "motion" in step_args else None
+    motion_run = (motion_text is not None and motion_text != PARTPARITY_NONE_TOKEN
+                  and _partparity_motion_ok(motion_text))
+    if motion_run and not _partparity_motion_combination_ok(step_args):
+        errors.append("driver.steps[%d].args.motion: a motion run plans motion cases only, so it "
+                      "names no states=, no fx= and at most contexts=air; the seam answers REJECTED "
+                      "motion-arg-invalid" % index)
+    if "frames" in step_args:
+        frames_text = handle_shape_probe(step_args.get("frames"))
+        if frames_text is not None and (
+                not _partparity_int_in_range(frames_text, *PARTPARITY_FRAMES_RANGE)
+                or (motion_text is not None and not motion_run)
+                or "motion" not in step_args):
+            errors.append("driver.steps[%d].args.frames: %r must be an integer %d..%d on a "
+                          "motion= run; the seam answers REJECTED frames-arg-invalid"
+                          % ((index, frames_text) + PARTPARITY_FRAMES_RANGE))
+    shaped("views", _partparity_views_ok,
+           "'required', 'all' or a csv of %s" % ", ".join(PARTPARITY_VIEW_VALUES),
+           "views-arg-invalid")
+    shaped("tile", lambda t: _partparity_int_in_range(t, *PARTPARITY_TILE_RANGE),
+           "an integer %d..%d" % PARTPARITY_TILE_RANGE, "tile-arg-invalid")
+    shaped("shard", _partparity_shard_ok,
+           "k/n with 1 <= k <= n <= %d" % PARTPARITY_MAX_SHARDS, "shard-arg-invalid")
+    shaped("limit", lambda t: _partparity_int_in_range(t, *PARTPARITY_LIMIT_RANGE),
+           "an integer %d..%d" % PARTPARITY_LIMIT_RANGE, "limit-arg-invalid")
+    closed("controls", PARTPARITY_CONTROLS_VALUES, "controls-arg-invalid")
+    shaped("maxSeconds", lambda t: _partparity_int_in_range(t, *PARTPARITY_MAX_SECONDS_RANGE),
+           "an integer %d..%d" % PARTPARITY_MAX_SECONDS_RANGE, "maxseconds-arg-invalid")
+
+    if burst_dust_run and not PARTPARITY_BURST_DUST_RUNS_BUILT and not errors:
+        errors.append("driver.steps[%d].args.fx: a burst or dust run is not built yet (design-"
+                      "part-ghost-parity.md G.7 piece X4); the seam answers REJECTED %s"
+                      % (index, PARTPARITY_BURST_DUST_RUNS_NOT_BUILT_REASON))
+
+    if (isinstance(budget, (int, float)) and not isinstance(budget, bool)
+            and str(step_args.get("op", "run")) == "run"):
+        box_text = handle_shape_probe(step_args.get("maxSeconds", PARTPARITY_DEFAULT_MAX_SECONDS))
+        if box_text is not None and _PARTPARITY_DECIMAL_RE.fullmatch(box_text):
+            if budget < int(box_text):
+                errors.append(
+                    "driver.steps[%d].budget: %r is below the step's own time box "
+                    "(maxSeconds=%s); the step would be waited on for less than it runs"
+                    % (index, budget, box_text))
+
+    extra = sorted(str(k) for k in step_args if k not in PARTPARITY_ARG_KEYS)
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s, so %s would be silently "
+                      "ignored" % (index, v, ", ".join(PARTPARITY_ARG_KEYS), ", ".join(extra)))
     return errors
 
 
@@ -5312,15 +7625,95 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
             "the same key, which is what makes this easy to misplace)"
             % (index, UIACTION_RUN_CATEGORY_KEY, op))
 
+    warp_keys = UIWARP_DATE_KEYS + (UIWARP_CONFIRM_KEY,)
     if op == "warp":
         window_name = str(window) if window is not None else None
         if (window_name in UIACTION_WINDOW_VALUES
                 and window_name not in UIACTION_WARP_WINDOWS):
             errors.append(
-                "driver.steps[%d].args.%s: window %r has no row warp button, so op=warp "
+                "driver.steps[%d].args.%s: window %r has no warp button, so op=warp "
                 "answers REJECTED warp-unsupported-window. The ones that do are %s"
                 % (index, UIACTION_WINDOW_KEY, window_name,
                    ", ".join(UIACTION_WARP_WINDOWS)))
+        if window_name == "timeline":
+            missing = [k for k in UIWARP_DATE_KEYS if step_args.get(k) is None]
+            if missing:
+                errors.append(
+                    "driver.steps[%d].args: op=warp window=timeline REQUIRES all of %s "
+                    "(missing %s); the seam answers REJECTED warp-date-arg-missing"
+                    % (index, ",".join(UIWARP_DATE_KEYS), ",".join(missing)))
+            for key in UIWARP_DATE_KEYS:
+                raw = step_args.get(key)
+                if raw is None or value_is_handle_templated(raw):
+                    continue
+                if not re.match(r"^[+-]?[0-9]+$", str(raw).strip()):
+                    errors.append(
+                        "driver.steps[%d].args.%s: %r is not an integer; the warp box's "
+                        "own parse refuses it, so the seam answers REJECTED "
+                        "warp-date-arg-invalid" % (index, key, raw))
+            confirm = step_args.get(UIWARP_CONFIRM_KEY)
+            if confirm is None:
+                errors.append(
+                    "driver.steps[%d].args.%s: op=warp window=timeline REQUIRES it (one of "
+                    "%s): the click only raises the confirm dialog, so the step names which "
+                    "button answers it; the seam answers REJECTED warp-confirm-arg-missing"
+                    % (index, UIWARP_CONFIRM_KEY, " or ".join(repr(v) for v in UIWARP_CONFIRM_VALUES)))
+            elif str(confirm) not in UIWARP_CONFIRM_VALUES:
+                errors.append(
+                    "driver.steps[%d].args.%s: %r must be one of %s (case-sensitive); the "
+                    "seam answers REJECTED warp-confirm-arg-invalid"
+                    % (index, UIWARP_CONFIRM_KEY, confirm,
+                       " or ".join(repr(v) for v in UIWARP_CONFIRM_VALUES)))
+        else:
+            for key in warp_keys:
+                if key in step_args:
+                    errors.append(
+                        "driver.steps[%d].args.%s: only op=warp window=timeline reads it, "
+                        "but this step is window=%s; the seam answers REJECTED "
+                        "warp-arg-unsupported" % (index, key, window_name))
+    else:
+        for key in warp_keys:
+            if key in step_args:
+                errors.append(
+                    "driver.steps[%d].args.%s: only op=warp window=timeline reads it, but "
+                    "this step is op=%s -- the arg would be silently ignored"
+                    % (index, key, op))
+
+    trim_keys = (UIROUTETRIM_ROW_KEY, UIROUTETRIM_TICK_KEY, UIROUTETRIM_PRESS_KEY)
+    if op == "trim":
+        window_name = str(window) if window is not None else None
+        if (window_name in UIACTION_WINDOW_VALUES
+                and window_name not in UIROUTETRIM_WINDOWS):
+            errors.append(
+                "driver.steps[%d].args.%s: op=trim drives only the Route Trim window "
+                "(window=routetrim); the seam answers REJECTED trim-unsupported-window"
+                % (index, UIACTION_WINDOW_KEY))
+        has_row = step_args.get(UIROUTETRIM_ROW_KEY) is not None
+        has_tick = step_args.get(UIROUTETRIM_TICK_KEY) is not None
+        has_press = step_args.get(UIROUTETRIM_PRESS_KEY) is not None
+        if has_press and (has_row or has_tick):
+            errors.append(
+                "driver.steps[%d].args: op=trim takes %s= OR %s= %s=, not both; the seam "
+                "answers REJECTED trim-arg-conflict"
+                % (index, UIROUTETRIM_PRESS_KEY, UIROUTETRIM_ROW_KEY, UIROUTETRIM_TICK_KEY))
+        elif has_row != has_tick:
+            errors.append(
+                "driver.steps[%d].args: op=trim needs %s= and %s= together; the seam "
+                "answers REJECTED trim-tick-arg-missing"
+                % (index, UIROUTETRIM_ROW_KEY, UIROUTETRIM_TICK_KEY))
+        if has_row:
+            raw = step_args.get(UIROUTETRIM_ROW_KEY)
+            if (not value_is_handle_templated(raw)
+                    and not re.match(r"^[0-9]+$", str(raw).strip())):
+                errors.append(
+                    "driver.steps[%d].args.%s: %r is not a non-negative integer; the seam "
+                    "answers REJECTED trim-row-invalid" % (index, UIROUTETRIM_ROW_KEY, raw))
+    else:
+        for key in trim_keys:
+            if key in step_args:
+                errors.append(
+                    "driver.steps[%d].args.%s: only op=trim reads it, but this step is "
+                    "op=%s -- the arg would be silently ignored" % (index, key, op))
 
     if op not in ("expand", "playback", "state") and UIACTION_STATE_KEY in step_args:
         errors.append(
@@ -5406,11 +7799,11 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
         # the only form a committed spec can write (a RecordingId is save-specific), so
         # there is nothing to check beyond its presence being legal.
     elif op != "picker" and UIACTION_RECORDING_KEY in step_args:
-        # The two ops that read it are op=picker (window=missions, Manage Groups) and
-        # op=playback. Anywhere else the arg is sent and silently ignored, which is the
-        # failure this whole validator exists to catch pre-launch.
+        # The one op that reads it is op=playback (op=picker refuses it as a conflict,
+        # checked in its own block below). Anywhere else the arg is sent and silently
+        # ignored, which is the failure this whole validator exists to catch pre-launch.
         errors.append(
-            "driver.steps[%d].args.%s: only op=picker and op=playback read it, but this "
+            "driver.steps[%d].args.%s: only op=playback reads it, but this "
             "step is op=%s -- the arg would be silently ignored"
             % (index, UIACTION_RECORDING_KEY, op))
 
@@ -5593,20 +7986,11 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
     # 6, op=select's OPTIONAL one - so this is its own rule rather than an arm of the
     # include chain above. It was an arm of it once, which made an op=select step carrying
     # no mission= fall through to "only op=select reads it, but this step is op=select".
-    if op not in ("target", "select", "clone") and "mission" in step_args:
+    if op not in ("target", "select") and "mission" in step_args:
         errors.append(
-            "driver.steps[%d].args.mission: only op=target, op=select and op=clone read "
-            "it, but this step is op=%s -- the arg would be silently ignored"
+            "driver.steps[%d].args.mission: only op=target and op=select read it, but "
+            "this step is op=%s -- the arg would be silently ignored"
             % (index, op))
-
-    if op == "clone":
-        window_name = str(window) if window is not None else None
-        if window_name in UIACTION_WINDOW_VALUES and window_name != "missions":
-            errors.append(
-                "driver.steps[%d].args.%s: only the 'missions' window has a Clone "
-                "button, so op=clone against %r answers REJECTED "
-                "clone-unsupported-window"
-                % (index, UIACTION_WINDOW_KEY, window_name))
 
     if op == "edit":
         window_name = str(window) if window is not None else None
@@ -5657,22 +8041,40 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
 
     if op == "target":
         window_name = str(window) if window is not None else None
-        if window_name is not None and window_name not in ("structure", "routehistory"):
+        if (window_name is not None
+                and window_name not in ("structure", "routehistory", "profile",
+                                        "routetrim")):
             errors.append(
-                "driver.steps[%d].args.%s: only the 'structure' (Mission Log) and "
-                "'routehistory' (Route History) windows have a targeted opener, so "
-                "op=target against %r answers REJECTED target-unsupported-window"
+                "driver.steps[%d].args.%s: only the 'structure' (Mission Log), "
+                "'routehistory' (Route History), 'profile' (Mission Profile) and "
+                "'routetrim' (Route Trim) windows have a targeted opener, so op=target "
+                "against %r answers REJECTED target-unsupported-window"
                 % (index, UIACTION_WINDOW_KEY, window_name))
-        if window_name == "routehistory":
+        if window_name == "routetrim":
+            # Trim mode opens on a stored route (route=), Create mode on a drawn
+            # candidate (mission=, its tree): exactly one of the two.
+            named = [k for k in ("route", "mission") if step_args.get(k) is not None]
+            if not named:
+                errors.append(
+                    "driver.steps[%d].args: op=target window=routetrim REQUIRES route= "
+                    "(trim a stored route) or mission= (create from a candidate); the "
+                    "seam answers REJECTED target-arg-missing" % index)
+            elif len(named) > 1:
+                errors.append(
+                    "driver.steps[%d].args: op=target window=routetrim takes route= OR "
+                    "mission=, not both; the seam answers REJECTED "
+                    "target-route-and-mission" % index)
+        elif window_name == "routehistory":
             if step_args.get("route") is None:
                 errors.append(
                     "driver.steps[%d].args: op=target window=routehistory REQUIRES "
                     "route=; the seam answers REJECTED target-arg-missing" % index)
         elif step_args.get("route") is not None:
             errors.append(
-                "driver.steps[%d].args.route: the Mission Log takes mission=; a route's "
-                "runs are the Route History window (window=routehistory route=). The "
-                "seam answers REJECTED target-route-retired" % index)
+                "driver.steps[%d].args.route: the Mission Log and the Mission Profile "
+                "take mission=; a route's runs are the Route History window "
+                "(window=routehistory route=). The seam answers REJECTED "
+                "target-route-retired" % index)
         elif step_args.get("mission") is None:
             errors.append(
                 "driver.steps[%d].args: op=target REQUIRES mission=; the seam answers "
@@ -5844,6 +8246,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     LOADGAME_ALLOW_LIVE_RECORDER_KEY: ("LoadGame", LOADGAME_ALLOW_LIVE_RECORDER_VALUES),
     LOADGAME_PLAYER_LOAD_KEY: ("LoadGame", LOADGAME_PLAYER_LOAD_VALUES),
     LOADGAME_BACKUP_FAULT_KEY: ("LoadGame", LOADGAME_BACKUP_FAULT_VALUES),
+    LOADGAME_LOAD_FAULT_KEY: ("LoadGame", LOADGAME_LOAD_FAULT_VALUES),
     RECORDINGSTATE_AWAIT_RECORDER_LIVE_KEY: ("RecordingState",
                                              RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES),
     SWITCHCLICK_SITE_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_SITE_VALUES),
@@ -5866,7 +8269,10 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     UIACTION_AWAIT_KEY: ("UiAction", UIACTION_AWAIT_VALUES),
     UIACTION_COMMIT_KEY: ("UiAction", UIACTION_COMMIT_VALUES),
     UIACTION_DESCRIBE_KEY: ("UiAction", UIACTION_DESCRIBE_VALUES),
+    UIROUTETRIM_TICK_KEY: ("UiAction", UIROUTETRIM_TICK_VALUES),
+    UIROUTETRIM_PRESS_KEY: ("UiAction", UIROUTETRIM_PRESS_VALUES),
     ANSWERMERGE_DIALOG_KEY: ("AnswerMergeDialog", ANSWERMERGE_DIALOG_VALUES),
+    ANSWERMERGE_EXIT_KEY: ("AnswerMergeDialog", ANSWERMERGE_EXIT_VALUES),
     STOCKSCREEN_SCREEN_KEY: (STOCKSCREEN_VERB, STOCKSCREEN_SCREEN_VALUES),
     STOCKSCREEN_ACT_KEY: (STOCKSCREEN_VERB, STOCKSCREEN_ACT_VALUES),
     STOCKSCREEN_PANE_KEY: (STOCKSCREEN_VERB, STOCKSCREEN_PANE_VALUES),
@@ -7915,6 +10321,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
                                  if isinstance(spec.get("driver"), dict) else None))
     errors.extend(_snap_errors)
     warnings.extend(_snap_warnings)
+    # `trackingStationIntroDone = true` - sets stock's `tsComplete` so the Tracking
+    # Station's first-visit intro lock (intro_TS, which holds TIMEWARP) is never set.
+    errors.extend(savepatch.validate_ts_intro_done(fixture))
 
     driver = spec.get("driver", {}) or {}
     kind = driver.get("kind")
@@ -8148,6 +10557,31 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # for op=pointer's true/false); validate_map_camera_step checks it.
             if cmd == MAPCAMERA_VERB and arg_key in MAPCAMERA_KEYS:
                 continue
+            # PartParitySweep reads its own `op=` (reset|run; UiAction owns the table row);
+            # validate_part_parity_sweep_step checks it.
+            if cmd == PARTPARITY_VERB and arg_key in PARTPARITY_ARG_KEYS:
+                continue
+            # EvaMove reads its own `mode=` (jetpack|walk) and `dir=` (an axis; UiAction
+            # owns both table rows); validate_eva_move_step checks them.
+            if cmd == EVAMOVE_VERB and arg_key in EVAMOVE_ARG_KEYS:
+                continue
+            # FarWatch reads its own `op=` (start|stop|status) and `mode=` (follow|hold;
+            # UiAction owns both table rows); validate_far_watch_step checks them.
+            if cmd == FARWATCH_VERB and arg_key in FARWATCH_ARG_KEYS:
+                continue
+            # Rewatch reads its own `op=` / `tree=`; validate_rewatch_step checks them.
+            if cmd == REWATCH_VERB and arg_key in REWATCH_ARG_KEYS:
+                continue
+            # CheatTeleport reads its own `op=` (orbit); validate_cheat_teleport_step checks it.
+            if cmd == CHEATTELEPORT_VERB and arg_key in CHEATTELEPORT_ARG_KEYS:
+                continue
+            # MenusKey reads its own `op=` (press|bind|status); validate_menus_key_step checks it.
+            if cmd == MENUSKEY_VERB and arg_key in MENUSKEY_ARG_KEYS:
+                continue
+            # SetVesselOrbit reads its own `op=` (shift|restore|phase);
+            # validate_set_vessel_orbit_step checks it.
+            if cmd == SETVESSELORBIT_VERB and arg_key in SETVESSELORBIT_ARG_KEYS:
+                continue
             if cmd != owner_verb:
                 errors.append(
                     "driver.steps[%d].args.%s: only the %s verb reads it, but this "
@@ -8183,8 +10617,14 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_dump_gui_tree_step(i, step_args))
         elif cmd == DUMPMAPGEOMETRY_VERB:
             errors.extend(validate_dump_map_geometry_step(i, step_args))
+        elif cmd == MEMORYPROBE_VERB:
+            errors.extend(validate_memory_probe_step(i, step_args))
+        elif cmd == FRAMEPROBE_VERB:
+            errors.extend(validate_frame_probe_step(i, step_args))
         elif cmd == MAPCAMERA_VERB:
             errors.extend(validate_map_camera_step(i, step_args))
+        elif cmd == PARTPARITY_VERB:
+            errors.extend(validate_part_parity_sweep_step(i, step_args, step.get("budget")))
         elif cmd == STOCKSCREEN_VERB:
             errors.extend(validate_stock_screen_step(i, step_args))
         elif cmd == EDITORROUTE_GO_VERB:
@@ -8213,10 +10653,26 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_crew_transfer_step(i, step_args))
         elif cmd == CYCLEVESSEL_VERB:
             errors.extend(validate_cycle_vessel_step(i, step_args))
+        elif cmd == PLACEBESIDE_VERB:
+            errors.extend(validate_place_beside_step(i, step_args))
+        elif cmd == CLEANVESSEL_VERB:
+            errors.extend(validate_clean_vessel_step(i, step_args))
+        elif cmd == CHEATTELEPORT_VERB:
+            errors.extend(validate_cheat_teleport_step(i, step_args))
+        elif cmd == MENUSKEY_VERB:
+            errors.extend(validate_menus_key_step(i, step_args))
+        elif cmd == SETVESSELORBIT_VERB:
+            errors.extend(validate_set_vessel_orbit_step(i, step_args))
         elif cmd in (EVASEAT_BOARD_VERB, EVASEAT_LEAVE_VERB):
             errors.extend(validate_eva_seat_step(i, cmd, step_args))
         elif cmd == PICKUPFLAG_VERB:
             errors.extend(validate_pick_up_flag_step(i, step_args))
+        elif cmd == EVAMOVE_VERB:
+            errors.extend(validate_eva_move_step(i, step_args))
+        elif cmd == FARWATCH_VERB:
+            errors.extend(validate_far_watch_step(i, step_args))
+        elif cmd == REWATCH_VERB:
+            errors.extend(validate_rewatch_step(i, step_args))
         elif cmd == NEWGAME_VERB:
             errors.extend(validate_new_game_step(i, step_args, run_save_name))
         elif cmd == ALARMJUMP_VERB:
@@ -8561,6 +11017,13 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # rejection, never an item that evaluates as a silent no-op after the flight.
     if FORWARDED_SEEDS_KEY in log_contracts:
         errors.extend(validate_forwarded_seeds_spec(log_contracts.get(FORWARDED_SEEDS_KEY)))
+    if ghostbow.KEY in log_contracts:
+        errors.extend(ghostbow.validate(log_contracts.get(ghostbow.KEY)))
+
+    # Two-boot lanes: the `relaunchAfter` step key (validate_relaunch_steps).
+    errors.extend(validate_relaunch_steps(steps, driver, run_save_name))
+    # LoadGame loadFault= only on a load from the main menu (validate_load_fault_steps).
+    errors.extend(validate_load_fault_steps(steps))
 
     # Exactly one QUIT owner: a FlushAndQuit step XOR autorun.exit = true (N3).
     has_flush = any((s or {}).get("cmd") == "FlushAndQuit" for s in steps)
@@ -8754,6 +11217,10 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     if isinstance(recordings_block, dict) and saveparse.SAMPLING_BLOCK in recordings_block:
         errors.extend(samplingq.validate_sampling_expectations(
             recordings_block.get(saveparse.SAMPLING_BLOCK)))
+    # The sixth block: how each named vessel's recording ENDED (endingsq.py).
+    if isinstance(recordings_block, dict) and saveparse.ENDINGS_BLOCK in recordings_block:
+        errors.extend(endingsq.validate_endings_expectations(
+            recordings_block.get(saveparse.ENDINGS_BLOCK)))
     # The fourth M-C2 block: the ROUTES node. Top-level beside `rewind` because
     # that is where it lives in the save.
     if saveparse.ROUTES_BLOCK in expectations:
@@ -8814,6 +11281,30 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
                         "leak scan runs report-only and a rival id in the produced save "
                         "cannot red the run" % (RACE_FIXTURE_TABLE, raceparse.RACE_BLOCK,
                                                 raceparse.GATING_KEY))
+    # Career-compare verifier spec surface: [expectations.careerCompare]
+    # (careercmp.py). A malformed pair, an unknown facet in `known` / `minCompared`
+    # or an unknown tolerance key is a pre-launch rejection; a pair file no
+    # `SaveGame` step names is a warning (a mission may write it).
+    if careercmp.CAREER_COMPARE_BLOCK in expectations:
+        errors.extend(careercmp.validate_career_compare_expectations(
+            expectations.get(careercmp.CAREER_COMPARE_BLOCK)))
+    warnings.extend(careercmp.career_compare_expectation_warnings(expectations, steps))
+
+    # Leak-soak verifier spec surface: [expectations.soak] (soakcheck.py). A malformed
+    # block or an unknown metric is a pre-launch rejection; fewer MemoryProbe steps
+    # labelled <probes><n> than minProbes is a warning (a mission may probe).
+    if soakcheck.SOAK_BLOCK in expectations:
+        errors.extend(soakcheck.validate_soak_expectations(
+            expectations.get(soakcheck.SOAK_BLOCK)))
+    warnings.extend(soakcheck.soak_expectation_warnings(expectations, steps))
+
+    # Part ghost parity verifier spec surface: [expectations.partParity]
+    # (partparity.py, design-part-ghost-parity.md section 10). Only `gating` is a key;
+    # a declared block with no PartParitySweep step naming a literal label is refused,
+    # because the row would have no sweep directory to judge.
+    if partparity.PART_PARITY_BLOCK in expectations:
+        errors.extend(partparity.validate_part_parity_expectations(
+            expectations.get(partparity.PART_PARITY_BLOCK), steps))
 
     # VERB / BLOCK COUPLING. `PARSEK_RENDER_MANIFEST` is armed at launch by the
     # DECLARATION of [expectations.renderComposition] and by nothing else, so a
@@ -8892,6 +11383,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # Optional per-run window size (`screenResolution`) plus the known-key check
     # that keeps a misspelled opt-in from silently reading as "not declared".
     errors.extend(validate_screen_resolution(runtime))
+    errors.extend(validate_recording_ends_in_background(spec))
 
     retry = spec.get("retry", {}) or {}
     if retry.get("policy") not in RETRY_POLICIES:
@@ -9796,7 +12288,12 @@ import saveparse  # noqa: E402  (the M-C2/R9 pure sibling; save-parse spec-surfa
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]]; same rule - the module that APPLIES the block validates its spec surface)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling; same reason - the render-composition spec surface is validated by the module that evaluates it)
 import ghostlife  # noqa: E402  (the ghost-lifecycle pure sibling; same reason - the [expectations.ghostLifecycle] surface is validated by the module that evaluates it)
+import careercmp  # noqa: E402  (the career-compare pure sibling; the [expectations.careerCompare] surface is validated by the module that evaluates it)
+import soakcheck  # noqa: E402  (the leak-soak pure sibling; the [expectations.soak] surface is validated by the module that evaluates it)
+import partparity  # noqa: E402  (the part ghost parity pure sibling; same reason - the [expectations.partParity] surface is validated by the module that evaluates it)
 import samplingq  # noqa: E402  (the recording-sampling pure sibling; same reason - the [expectations.recordings.sampling] surface is validated by the module that evaluates it)
+import ghostbow  # noqa: E402  (the per-pair ghost bow pure sibling; the logContracts.ghostPairBow surface is validated by the module that evaluates it)
+import endingsq  # noqa: E402  (the recording-ending pure sibling; the [expectations.recordings.endings] surface is validated by the module that evaluates it)
 import raceparse  # noqa: E402  (the race evaluator, multiplayer T-05 / T-38; same reason - the [expectations.race] surface is validated by the module that evaluates it)
 
 
@@ -9962,14 +12459,14 @@ SETTINGS_SIDECAR_RELPATH: Tuple[str, ...] = (
 # ParsekSettingsPersistence.Save emits them (bool.ToString() -> "True"/"False");
 # its reader is bool.TryParse, which accepts either casing.
 TRACER_SETTING_KEYS: Tuple[str, ...] = (
-    "ghostRenderTracing", "mapRenderTracing", "ledgerTracing")
+    "ghostRenderTracing", "mapRenderTracing", "ledgerTracing", "renderProbe")
 
 # Sidecar-tracked settings the baseline pins ON (see the section comment above).
 PINNED_ON_SETTING_KEYS: Tuple[str, ...] = ("writeReadableSidecarMirrors",)
 
 
 def render_settings_sidecar_baseline() -> str:
-    """The exact settings.cfg body the harness stages: the three tracer flags
+    """The exact settings.cfg body the harness stages: the four tracer flags
     pinned False and the readable-mirror flag pinned True, nothing else.
 
     The file format is ConfigNode CONTENTS ONLY (no node-name wrapper) - that is
@@ -10336,6 +12833,40 @@ class LogValidateProfile:
     killed_run_mode: bool           # S13: a KILLED attempt truncates the tail
     suppressed_rules: Tuple[str, ...]
     mandatory_rules: Tuple[str, ...]
+    # A live-recording run whose recording ends in the background: REC-003 only.
+    suppress_recording_stop_rule: bool = False
+
+
+def spec_recording_ends_in_background(spec: Dict) -> bool:
+    """True when the spec declares ``[expectations] recordingEndsInBackground = true``:
+    the run records live, but its recording legitimately ends as a BACKGROUND
+    recording the quit never stops (always-tree mode: a switch away from the
+    recorded vessel backgrounds its recorder and nothing stops it; `FlushAndQuit`
+    never commits, and `OnDestroy`'s ForceStop and `FinalizeTreeRecordings` print
+    the Recorder `Recording stopped` line only for a live recorder that is not
+    backgrounded). REC-003 then has no line to find; REC-001 stays mandatory, so a
+    recording that never started still reds. Only an exact ``True`` counts."""
+    expectations = (spec or {}).get("expectations") or {}
+    return expectations.get(RECORDING_ENDS_IN_BACKGROUND_KEY) is True
+
+
+def validate_recording_ends_in_background(spec: Dict) -> List[str]:
+    """Spec errors for ``expectations.recordingEndsInBackground``: it must be a
+    bool, and true only on a spec that records live (without a live recording the
+    B1 profile already suppresses both REC rules, so the key would be inert)."""
+    expectations = (spec or {}).get("expectations") or {}
+    if not isinstance(expectations, dict) or RECORDING_ENDS_IN_BACKGROUND_KEY not in expectations:
+        return []
+    value = expectations[RECORDING_ENDS_IN_BACKGROUND_KEY]
+    if not isinstance(value, bool):
+        return ["expectations.%s: %r must be true or false"
+                % (RECORDING_ENDS_IN_BACKGROUND_KEY, value)]
+    if value and not spec_expects_live_recording(spec):
+        return ["expectations.%s = true on a spec that records nothing live (no "
+                "StartRecording step, no autoRecordOnLaunch / autoRecordOnEva = true): "
+                "REC-001 and REC-003 are already suppressed, so the key is inert"
+                % (RECORDING_ENDS_IN_BACKGROUND_KEY,)]
+    return []
 
 
 def spec_expects_live_recording(spec: Dict) -> bool:
@@ -10352,7 +12883,8 @@ def spec_expects_live_recording(spec: Dict) -> bool:
     driver = spec.get("driver", {}) or {}
     for step in driver.get("steps", []) or []:
         cmd = (step.get("cmd") or "")
-        if cmd == "StartRecording":
+        # A StartRecording the spec expects refused (GM-1: an inert game mode) records nothing.
+        if cmd == "StartRecording" and (step.get("expect") or "OK") == "OK":
             return True
         if cmd == "SetSetting":
             name = (step.get("args", {}) or {}).get("name", "")
@@ -10362,7 +12894,8 @@ def spec_expects_live_recording(spec: Dict) -> bool:
     return False
 
 
-def select_logvalidate_profile(live_recording_expected: bool, killed: bool) -> LogValidateProfile:
+def select_logvalidate_profile(live_recording_expected: bool, killed: bool,
+                               recording_ends_in_background: bool = False) -> LogValidateProfile:
     """Select the two orthogonal log-validation suppression profiles by run shape.
 
     - Recording-rules suppression (B1, REVISED after the first live run): IFF
@@ -10376,12 +12909,19 @@ def select_logvalidate_profile(live_recording_expected: bool, killed: bool) -> L
     - Killed-run mode (S13): a KILLED attempt adds ``-KilledRun``, suppressing the
       marker-pairing rules SES-000/SES-001/REC-001/REC-003 (a kill legitimately
       truncates the tail) while FMT/WRN stay mandatory.
-    The two are independent (a run can be in one, both, or neither).
+    - Background-end mode: a live-recording run that declares
+      ``recordingEndsInBackground`` (``spec_recording_ends_in_background``)
+      suppresses REC-003 alone; REC-001 stays mandatory. Inert without a live
+      recording (B1 already suppresses both).
+    The profiles are independent (a run can be in any combination).
     """
     suppress_rec = not live_recording_expected
+    suppress_stop = bool(live_recording_expected and recording_ends_in_background)
     suppressed: set = set()
     if suppress_rec:
         suppressed.update(LOGVALIDATE_RECORDING_RULES)
+    if suppress_stop:
+        suppressed.add(LOGVALIDATE_RECORDING_STOP_RULE)
     if killed:
         suppressed.update(LOGVALIDATE_MARKER_PAIRING_RULES)
     all_rules = set(LOGVALIDATE_MARKER_PAIRING_RULES) | set(LOGVALIDATE_ALWAYS_MANDATORY)
@@ -10391,6 +12931,7 @@ def select_logvalidate_profile(live_recording_expected: bool, killed: bool) -> L
         killed_run_mode=bool(killed),
         suppressed_rules=tuple(sorted(suppressed)),
         mandatory_rules=tuple(mandatory),
+        suppress_recording_stop_rule=suppress_stop,
     )
 
 
@@ -10767,7 +13308,8 @@ def evaluate_expectations(
     ``logContracts.required`` / ``logContracts.forbidden`` (LITERAL KSP.log line
     regex patterns applied with ``re.search`` over the log body) and
     ``logContracts.forwardedSeeds`` (the optimizer's forwarded seed lists, judged
-    entry by entry by ``evaluate_forwarded_seeds``). A mismatch ->
+    entry by entry by ``evaluate_forwarded_seeds``) and ``logContracts.ghostPairBow``
+    (how far a ghost bows between its samples, ``ghostbow.evaluate``). A mismatch ->
     FAIL (the caller reds PARSEK-FAIL expectation). The route/loop blocks are
     RESERVED: parsed + recorded SKIPPED until their verifiers land, so a scenario
     written now needs no format break then. ``world`` is NO LONGER reserved here
@@ -10814,6 +13356,7 @@ def evaluate_expectations(
         except re.error:
             mismatches.append("%s%s" % (EXPECTATION_FORBIDDEN_INVALID_PREFIX, pat))
     mismatches.extend(evaluate_forwarded_seeds(log_contracts.get(FORWARDED_SEEDS_KEY), text))
+    mismatches.extend(ghostbow.evaluate(log_contracts.get(ghostbow.KEY), text))
 
     reserved = tuple(b for b in RESERVED_EXPECTATION_BLOCKS if b in expectations)
     status = "PASS" if not mismatches else "FAIL"
@@ -11225,6 +13768,41 @@ UNITY_QUIT_MARKERS: Tuple[str, ...] = (
 # figures (parsekFrames, its site, afterQuit) and ``uncounted``, so ``total`` and every
 # armed ``maxTotal`` are unchanged by construction.
 UNITY_EXC_RECORD = re.compile(r"^\[EXC\s+\d{1,2}:\d{2}:\d{2}(?:\.\d+)?\]")
+# KNOWN THIRD-PARTY STACKS. A named allowance for one exact third-party stack that has
+# been measured as the other mod's own race, never something Parsek drives. An entry is
+# (todo id, header regex, throw-site regex, required frame regexes): a counted occurrence
+# matches when its header line matches, its throw site (the first non-transparent frame,
+# as for ``parsek_throw_site``) matches, every required frame is in its block, and the
+# block holds NO Parsek frame. A match is counted and reported as ``known_third_party``
+# (keyed by id in ``known_third_party_sites``) and ``maxTotal`` does not count it; it
+# never touches ``maxParsekFrames`` / ``maxParsekThrowSite``. Add an entry only with a
+# filed todo and an archive count; never one whose stack can carry a Parsek frame.
+# MECHJEB-NODEEXEC-BACKGROUNDJOB-NRE: MechJeb's node executor asks its stage stats for a
+# burn time and MechJebLib's fuel-flow BackgroundJob.StartJob throws an NRE (45 of 8364
+# archived runs, July to December 2026, on lanes from B6 to V1; zero Parsek frames).
+UNITY_KNOWN_THIRD_PARTY_STACKS: Tuple[Tuple[str, "re.Pattern", "re.Pattern",
+                                            Tuple["re.Pattern", ...]], ...] = (
+    ("MECHJEB-NODEEXEC-BACKGROUNDJOB-NRE",
+     re.compile(r"MechJeb module MechJebModule\w+ threw an exception in \w+: "
+                r"System\.NullReferenceException\b"),
+     re.compile(r"^\s*(?:at\s+)?MechJebLib\.Utils\.BackgroundJob`1\[T\][.:]StartJob\b"),
+     (re.compile(r"^\s*(?:at\s+)?MechJebLibBindings\.FuelFlowSimulation\.SimVesselManager"
+                 r"[.:]StartFuelFlowSimulationJob\b"),)),
+)
+
+
+def _match_known_third_party(header: str, throw_frame: Optional[str],
+                             frames: List[str]) -> Optional[str]:
+    """The id of the ``UNITY_KNOWN_THIRD_PARTY_STACKS`` entry a Parsek-free counted
+    block matches, else None (pure)."""
+    if throw_frame is None:
+        return None
+    for name, head_re, throw_re, required in UNITY_KNOWN_THIRD_PARTY_STACKS:
+        if head_re.search(header) is None or throw_re.match(throw_frame) is None:
+            continue
+        if all(any(r.match(f) is not None for f in frames) for r in required):
+            return name
+    return None
 UNITY_EVENT_HANDLER_EXCEPTION = re.compile(r"Exception handling event .*:\s*[\w.`+]*Exception\b")
 
 
@@ -11248,6 +13826,10 @@ class UnityStackScan:
     (counted patterns only, never a frames-only opener) logged after the first quit
     marker in a block with no Parsek frame: stock or third-party scene teardown after
     Parsek asked to quit, which an armed ``maxTotal`` does not count.
+    ``known_third_party`` is the part of ``counts`` (before the quit marker; after it the
+    block is already ``after_quit_frameless``) whose Parsek-free block matches an entry
+    of ``UNITY_KNOWN_THIRD_PARTY_STACKS``, keyed by entry id in
+    ``known_third_party_sites``; an armed ``maxTotal`` does not count it either.
     """
     counts: Dict[str, int]
     parsek_frames: int = 0
@@ -11259,6 +13841,8 @@ class UnityStackScan:
     parsek_caller: int = 0
     parsek_throw_site_sites: Dict[str, int] = field(default_factory=dict)
     after_quit_frameless: int = 0
+    known_third_party: int = 0
+    known_third_party_sites: Dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -11286,6 +13870,8 @@ class UnityExceptionResult:
     max_parsek_throw_site: Optional[int] = None
     parsek_throw_site_sites: Dict[str, int] = field(default_factory=dict)
     after_quit_frameless: Optional[int] = None
+    known_third_party: Optional[int] = None
+    known_third_party_sites: Dict[str, int] = field(default_factory=dict)
 
 
 def _normalize_parsek_frame(raw: str) -> str:
@@ -11316,6 +13902,8 @@ def scan_unity_exception_stacks(log_text: Optional[str]) -> UnityStackScan:
     handler that threw reads as a throw site, and a stock handler reads as neither (its
     ``[EXC]`` twin carries any Parsek caller). A block with no frame line (a truncated
     stack) has no throw site and, having no Parsek frame either, counts in neither.
+    A counted, Parsek-free block before the quit marker that matches an entry of
+    ``UNITY_KNOWN_THIRD_PARTY_STACKS`` counts toward ``known_third_party``.
     """
     counts: Dict[str, int] = {name: 0 for name, _ in UNITY_EXCEPTION_PATTERNS}
     sites: Dict[str, int] = {}
@@ -11324,6 +13912,8 @@ def scan_unity_exception_stacks(log_text: Optional[str]) -> UnityStackScan:
     parsek_throw_site = 0
     after_quit = 0
     after_quit_frameless = 0
+    known_third_party = 0
+    known_sites: Dict[str, int] = {}
     quit_seen = False
     uncounted = 0
     open_weight = 0          # pattern hits (1 for frames-only) of the open block
@@ -11332,13 +13922,22 @@ def scan_unity_exception_stacks(log_text: Optional[str]) -> UnityStackScan:
     open_site: Optional[str] = None
     open_throw_seen = False  # the block's throw-site frame line has been read
     open_throw_site: Optional[str] = None   # that frame, when it is a Parsek frame
+    open_header = ""         # the open block's header line
+    open_throw_frame: Optional[str] = None  # the throw-site frame line, any assembly
+    open_frames: List[str] = []             # the open block's frame lines
 
     def close_block() -> None:
         nonlocal parsek_frames, parsek_throw_site, open_weight, open_site
         nonlocal open_throw_seen, open_throw_site, after_quit_frameless
-        nonlocal open_counted, open_after_quit
+        nonlocal open_counted, open_after_quit, known_third_party
+        nonlocal open_header, open_throw_frame, open_frames
         if open_weight and open_site is None and open_counted and open_after_quit:
             after_quit_frameless += open_weight
+        elif open_weight and open_site is None and open_counted:
+            known = _match_known_third_party(open_header, open_throw_frame, open_frames)
+            if known is not None:
+                known_third_party += open_weight
+                known_sites[known] = known_sites.get(known, 0) + open_weight
         if open_weight and open_site is not None:
             parsek_frames += open_weight
             sites[open_site] = sites.get(open_site, 0) + open_weight
@@ -11351,6 +13950,9 @@ def scan_unity_exception_stacks(log_text: Optional[str]) -> UnityStackScan:
         open_throw_site = None
         open_counted = False
         open_after_quit = False
+        open_header = ""
+        open_throw_frame = None
+        open_frames = []
 
     for line in (log_text or "").splitlines():
         if "[Parsek]" in line:
@@ -11373,6 +13975,7 @@ def scan_unity_exception_stacks(log_text: Optional[str]) -> UnityStackScan:
             open_weight = hits
             open_counted = counted
             open_after_quit = quit_seen
+            open_header = line
             if quit_seen:
                 after_quit += hits
             continue
@@ -11384,17 +13987,21 @@ def scan_unity_exception_stacks(log_text: Optional[str]) -> UnityStackScan:
         m = UNITY_PARSEK_FRAME.match(line)
         if open_site is None and m is not None:
             open_site = _normalize_parsek_frame(m.group(1))
-        if not open_throw_seen and UNITY_STACK_FRAME.match(line) is not None:
+        is_frame = UNITY_STACK_FRAME.match(line) is not None
+        if is_frame:
+            open_frames.append(line)
+        if not open_throw_seen and is_frame:
             if UNITY_LOG_SITE_STOP_FRAME.match(line) is not None:
                 open_throw_seen = True       # engine throw site; the rest is the log site
             elif UNITY_THROW_SITE_TRANSPARENT_FRAME.match(line) is None:
                 open_throw_seen = True
+                open_throw_frame = line
                 if m is not None:
                     open_throw_site = _normalize_parsek_frame(m.group(1))
     close_block()
     return UnityStackScan(counts, parsek_frames, after_quit, quit_seen, sites, uncounted,
                           parsek_throw_site, parsek_frames - parsek_throw_site, throw_sites,
-                          after_quit_frameless)
+                          after_quit_frameless, known_third_party, known_sites)
 
 
 def scan_unity_exceptions(log_text: Optional[str]) -> Dict[str, int]:
@@ -11437,6 +14044,9 @@ def evaluate_unity_exceptions(counts: Optional[Dict[str, int]],
     ``OnDestroy``; todo L2-AFTER-QUIT-STOCK-NRE), so a zero ceiling stays a zero for the
     flight. ``total`` and ``counts`` still report every line, and an after-quit
     exception WITH a Parsek frame still counts (and feeds ``maxParsekFrames``).
+    It likewise does not count ``stacks.known_third_party`` (a named third-party stack
+    with no Parsek frame, ``UNITY_KNOWN_THIRD_PARTY_STACKS``), still reported in
+    ``total``.
 
     ``maxParsekFrames`` or ``maxParsekThrowSite`` armed with no ``stacks`` passed is
     FAIL-CLOSED ("unmeasured"): a ceiling that silently read as PASS because nobody
@@ -11452,7 +14062,9 @@ def evaluate_unity_exceptions(counts: Optional[Dict[str, int]],
     pc = stacks.parsek_caller if stacks is not None else None
     ts_sites = dict(stacks.parsek_throw_site_sites) if stacks is not None else {}
     aqf = stacks.after_quit_frameless if stacks is not None else None
-    gated_total = total - (aqf or 0)
+    ktp = stacks.known_third_party if stacks is not None else None
+    ktp_sites = dict(stacks.known_third_party_sites) if stacks is not None else {}
+    gated_total = total - (aqf or 0) - (ktp or 0)
 
     def _armed(key: str) -> Optional[int]:
         raw = block.get(key) if isinstance(block, dict) else None
@@ -11466,12 +14078,15 @@ def evaluate_unity_exceptions(counts: Optional[Dict[str, int]],
     if max_total is None and max_pf is None and max_pts is None:
         return UnityExceptionResult(UNITY_EXCEPTIONS_STATUS_REPORT, False, total, counts,
                                     None, tuple(), pf, aq, None, sites, pts, pc, None,
-                                    ts_sites, aqf)
+                                    ts_sites, aqf, ktp, ktp_sites)
     mismatches: List[str] = []
     if max_total is not None and gated_total > max_total:
         breakdown = ", ".join("%s=%d" % (n, counts.get(n, 0))
                               for n, _ in UNITY_EXCEPTION_PATTERNS if counts.get(n, 0))
         excluded = (" less %d frameless after quit" % aqf) if aqf else ""
+        if ktp:
+            excluded += " less %d known third-party (%s)" % (
+                ktp, ", ".join("%s=%d" % (k, ktp_sites[k]) for k in sorted(ktp_sites)))
         mismatches.append("unityExceptions.total %d%s > maxTotal %d (%s)"
                           % (gated_total, excluded, max_total, breakdown))
     if max_pf is not None:
@@ -11492,7 +14107,7 @@ def evaluate_unity_exceptions(counts: Optional[Dict[str, int]],
                               % (pts, max_pts, where))
     return UnityExceptionResult("FAIL" if mismatches else "PASS", True, total, counts,
                                 max_total, tuple(mismatches), pf, aq, max_pf, sites,
-                                pts, pc, max_pts, ts_sites, aqf)
+                                pts, pc, max_pts, ts_sites, aqf, ktp, ktp_sites)
 
 
 def validate_unity_exception_expectations(block: Optional[Dict]) -> List[str]:
@@ -12880,6 +15495,25 @@ VERDICTS: Tuple[str, ...] = (
     VERDICT_EXPECTED_FAIL, VERDICT_XPASS,
 )
 
+# Attended hold runs (run.py --hold, harness/lib/watchlane.py). A hold run asserts
+# nothing, so its OBSERVED is deliberately NOT a member of VERDICTS: every reader
+# that counts verdicts (coverage, flake, duration ledger, run index, lane health)
+# drops a hold result through is_hold_result before it looks at the verdict.
+RESULT_MODE_KEY = "mode"
+RESULT_MODE_HOLD = "hold"
+HOLD_VERDICT_OBSERVED = "OBSERVED"
+
+
+def is_hold_result(result) -> bool:
+    """True for a result record an attended ``--hold`` run wrote."""
+    return isinstance(result, dict) and result.get(RESULT_MODE_KEY) == RESULT_MODE_HOLD
+
+# The careerCompare row's PARSEK-FAIL subkind (careercmp.py).
+CAREER_COMPARE_SUBKIND = "career-compare"
+
+# The soak row's PARSEK-FAIL subkind (soakcheck.py).
+SOAK_GROWTH_SUBKIND = "soak-growth"
+
 # The PARSEK-FAIL subkinds classify_verdict can assign (the analyzer PARSEK-FAIL
 # path carries subkind "analyzer"). An expectedFail.subkind, when present, must
 # name one of these so the signature match is against a real failure class (S2).
@@ -12917,6 +15551,26 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
     # Ships REPORT-ONLY with NO committed spec arming it; the GHOSTLIFE_ARMED_SPECS
     # sweep in test_hlib.py keeps that set deliberate.
     "ghost-lifecycle",
+    # A GATING-armed [expectations.partParity] block with a failing part case
+    # (partparity.evaluate_sweep). Its own class: a red names a part whose ghost looks
+    # different from the real part, which no log line states. Ships REPORT-ONLY with
+    # NO committed spec arming it; the PARTPARITY_ARMED_SPECS sweep in test_hlib.py
+    # keeps that set deliberate.
+    "part-parity",
+    # A GATING-armed [expectations.careerCompare] problem (careercmp.evaluate_career_compare):
+    # a reference / candidate save pair differs on a facet the spec does not list as
+    # known, a declared save file is missing, or a facet compared fewer items than its
+    # `minCompared` floor. Its own class: a red names career state (pools, techs,
+    # milestones, roster, vessels) that a rewind + fast-forward did not reproduce. The
+    # CAREERCMP_ARMED_SPECS roster in test_hlib.py keeps the armed set deliberate.
+    CAREER_COMPARE_SUBKIND,
+    # A GATING-armed [expectations.soak] problem (soakcheck.evaluate_soak): across the
+    # post-warm-up cycle probes a store / object count changed, a memory or save-footprint
+    # metric grew faster than its declared slope, or a probe or metric was missing. Its
+    # own class: a red names a leak that repeating a cycle builds up, which no single
+    # save or log line states. The SOAK_ARMED_SPECS roster in test_hlib.py keeps the armed
+    # set deliberate.
+    SOAK_GROWTH_SUBKIND,
     # DRIVER-VALIDITY-PASSES-WITH-UNMET-STEPS: the driver stage stayed valid but a
     # driven seam step missed its expect (a post-mission recording verb answered
     # ERROR). The last red before PASS, so a run never reads green over an unmet step.
@@ -13339,6 +15993,16 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # KscAction gift-tech (stock's free tech unlock, UnlockProtoTechNode): the node did not
     # read Available after the call.
     "gift-not-applied": "driver-gate",
+    # KscAction cheat-currency (the cheat menu's Career buttons under Cheating) and
+    # debug-complete-contract (the debug menu's contract Complete inside Parsek's debug
+    # caller scope). A pool name or amount the seam cannot read is the SPEC's fault; a pool
+    # that did not move by the amount, or a contract Complete() left neither Completed nor
+    # Active, is a gate. A contract that is not Active is `contract-not-active` (above) and
+    # the committed-timeline backstop is `blocked-committed`.
+    "unknown-pool": "driver-arg",
+    "amount-arg-invalid": "driver-arg",
+    "cheat-not-applied": "driver-gate",
+    "complete-not-applied": "driver-gate",
     # R12 (design "> Update (R12)"). Both verbs ship a TYPED refusal taxonomy; without
     # these rows every one of them collapses to the coarse driver-verdict-mismatch and the
     # taxonomy is decorative on the harness side. Same retryability either way - these
@@ -13357,6 +16021,10 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # LoadGame backupFault= (pre-Parsek backup hold): a spelling fault, refused at dispatch
     # before the recorder / load-in-flight terms.
     "backup-fault-arg-invalid": "driver-arg",
+    # LoadGame loadFault= (the load-fault hold): a spelling fault, and the arg on a load that
+    # does not start at the main menu (only that load is Cold), both the SPEC's.
+    "load-fault-arg-invalid": "driver-arg",
+    "load-fault-not-from-main-menu": "driver-arg",
     # LoadGame focusPid= (vessel names): a malformed pid and a scene= beside it are the
     # SPEC's fault, and so are a pid the save does not carry and one it carries twice.
     "focus-pid-arg-invalid": "driver-arg",
@@ -13371,6 +16039,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # GATE decline, not a bad arg - the spec must set autoMerge (v1 supported shape).
     "dialog-required": "driver-gate",
     "exittospacecenter-quitwithoutsaving-arg-invalid": "driver-arg",
+    "answermergedialog-exit-arg-invalid": "driver-arg",
     # The D18 player-action pair (RealSpawn / Recover). The missing / malformed arg and the
     # unknown recording are the SPEC's fault (arg-class); every other refusal is a live
     # state the click would not act in - no row, a greyed or departure button, a vessel
@@ -13420,6 +16089,19 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "kscrecover-not-recoverable": "driver-gate",
     "kscrecover-marker-not-found": "driver-gate",
     "kscrecover-button-locked": "driver-gate",
+    # The Tracking Station route: every refusal is a live state the click would not act in
+    # (the wrong scene, a merge dialog up, a closed or missing building, a lock stock's own
+    # control respects); the verbs take no args, so none is the spec's spelling. Mirrored
+    # from the C# `Reasons` array (TrackingStationRouteSourceSyncTests).
+    "gototrackingstation-wrong-scene": "driver-gate",
+    "gototrackingstation-merge-dialog-pending": "driver-gate",
+    "gototrackingstation-building-not-found": "driver-gate",
+    "gototrackingstation-facility-closed": "driver-gate",
+    "gototrackingstation-facilities-locked": "driver-gate",
+    "leavetrackingstation-wrong-scene": "driver-gate",
+    "leavetrackingstation-merge-dialog-pending": "driver-gate",
+    "leavetrackingstation-not-allowed": "driver-gate",
+    "leavetrackingstation-leave-locked": "driver-gate",
     # ReFlyRevert: a malformed arg is the SPEC's fault; the wrong scene, no live Re-Fly
     # session, a pause menu that never opened, a greyed Revert Flight and an option stock
     # does not offer (Revert to VAB / SPH on a resumed flight) are live states the press
@@ -13458,6 +16140,17 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "renamevessel-part-not-found": "driver-arg",
     "renamevessel-part-ambiguous": "driver-arg",
     "renamevessel-part-naming-unavailable": "driver-gate",
+    # The ghost rename (rec=): rec= beside pid= or the part-naming pair, a type= without
+    # rec= and a type outside the ship types are the SPEC's fault; a closed flight map, a
+    # recording with no ghost map vessel in this scene (its ghost not yet created, or past
+    # its window) and a scene without stock's Vessel Info app are live states.
+    "renamevessel-rec-with-pid": "driver-arg",
+    "renamevessel-rec-with-part": "driver-arg",
+    "renamevessel-type-without-rec": "driver-arg",
+    "renamevessel-type-arg-invalid": "driver-arg",
+    "renamevessel-ghost-map-closed": "driver-gate",
+    "renamevessel-ghost-not-found": "driver-gate",
+    "renamevessel-ghost-panel-unavailable": "driver-gate",
     # PartAction: a missing / unknown button, a missing part, a converter filter on a
     # non-converter button, an all= that is not `true` or sits on a one-part button, a
     # malformed pid, a pid naming no live vessel, a ghost, a named part
@@ -13477,6 +16170,9 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "partaction-part-pid-arg-invalid": "driver-arg",
     "partaction-resource-arg-missing": "driver-arg",
     "partaction-resource-arg-unexpected": "driver-arg",
+    # amount= (the transfer cap) malformed, or given on another button.
+    "partaction-amount-arg-invalid": "driver-arg",
+    "partaction-amount-arg-unexpected": "driver-arg",
     # The inspect-only snapshot args: malformed, on another button, or incomplete.
     "partaction-expect-snapshot-arg-invalid": "driver-arg",
     "partaction-snapshot-arg-unexpected": "driver-arg",
@@ -13512,6 +16208,21 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # that moves nothing (destination full, no other part holding it) is a live state.
     "partaction-resource-not-found": "driver-arg",
     "partaction-transfer-nothing-moved": "driver-gate",
+    # The servo buttons on a part carrying no hinge / rotation servo: the same spec typo.
+    "partaction-servo-not-found": "driver-arg",
+    # The rotor buttons on a part carrying no Breaking Ground rotor: the same spec typo.
+    "partaction-rotor-not-found": "driver-arg",
+    # breakpanel / breakwheel on a named part carrying no ModuleDeployablePart /
+    # ModuleWheelDamage: a spec fault, like the other typed-module refusals.
+    "partaction-deployable-not-found": "driver-arg",
+    "partaction-wheel-not-found": "driver-arg",
+    # collectall on a part carrying no ModuleScienceContainer, or on a vessel that is not the
+    # active one, and takedata while no EVA kerbal is active: the spec's fault. A
+    # non-rerunnable experiment while stock would ask the player to confirm is a live setting.
+    "partaction-container-not-found": "driver-arg",
+    "partaction-collect-not-active-vessel": "driver-arg",
+    "partaction-takedata-not-eva": "driver-arg",
+    "partaction-takedata-needs-confirm": "driver-gate",
     # RevertToLaunch: a live Re-Fly marker and stock not offering the option are live states
     # (RevertToLaunchSourceSyncTests).
     "reverttolaunch-target-arg-invalid": "driver-arg",
@@ -13531,6 +16242,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "drivevessel-dock-arg-conflict": "driver-arg",
     "drivevessel-maxspeed-arg-invalid": "driver-arg",
     "drivevessel-maxspeed-arg-unexpected": "driver-arg",
+    "drivevessel-crash-arg-invalid": "driver-arg",
+    "drivevessel-crash-arg-conflict": "driver-arg",
     "drivevessel-no-active-vessel": "driver-gate",
     "drivevessel-vessel-packed": "driver-gate",
     "drivevessel-not-on-surface": "driver-gate",
@@ -13573,6 +16286,85 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "cyclevessel-direction-arg-invalid": "driver-arg",
     "cyclevessel-forceghost-arg-invalid": "driver-arg",
     "cyclevessel-no-active-vessel": "driver-gate",
+    # PlaceBeside: an arg the verb parses before reading the world is the SPEC's fault; a
+    # target the world does not hold (or holds twice, or holds landed) and no active vessel
+    # are live states the placement would not act in (PlaceBesideSourceSyncTests).
+    "placebeside-target-arg-missing": "driver-arg",
+    "placebeside-target-arg-conflict": "driver-arg",
+    "placebeside-target-pid-arg-invalid": "driver-arg",
+    "placebeside-distance-arg-missing": "driver-arg",
+    "placebeside-distance-arg-invalid": "driver-arg",
+    "placebeside-no-active-vessel": "driver-gate",
+    "placebeside-target-not-found": "driver-gate",
+    "placebeside-target-ambiguous": "driver-gate",
+    "placebeside-target-is-active": "driver-gate",
+    "placebeside-target-not-in-flight": "driver-gate",
+    # CleanVessel: a malformed arg is the SPEC's fault; a vessel the world does not hold
+    # (or holds as another launch, a ghost, the drone, the active or a loaded vessel, or
+    # away from the home world) is a live state the clean would not act in
+    # (CleanVesselSourceSyncTests).
+    "cleanvessel-pid-arg-missing": "driver-arg",
+    "cleanvessel-pid-arg-invalid": "driver-arg",
+    "cleanvessel-guid-arg-missing": "driver-arg",
+    "cleanvessel-guid-arg-invalid": "driver-arg",
+    "cleanvessel-target-is-ghost": "driver-gate",
+    "cleanvessel-vessel-not-found": "driver-gate",
+    "cleanvessel-launch-mismatch": "driver-gate",
+    "cleanvessel-target-is-drone": "driver-gate",
+    "cleanvessel-target-is-active": "driver-gate",
+    "cleanvessel-target-loaded": "driver-gate",
+    "cleanvessel-not-home-world": "driver-gate",
+    # CheatTeleport: a malformed arg is the SPEC's fault; no active vessel, an unknown body,
+    # an orbit under the surface, a refusal at the intercept or an inert game is a live state
+    # the teleport would not act in (CheatTeleportSourceSyncTests).
+    "cheatteleport-op-arg-missing": "driver-arg",
+    "cheatteleport-op-arg-invalid": "driver-arg",
+    "cheatteleport-body-arg-missing": "driver-arg",
+    "cheatteleport-sma-arg-missing": "driver-arg",
+    "cheatteleport-sma-arg-invalid": "driver-arg",
+    "cheatteleport-confirm-arg-invalid": "driver-arg",
+    "cheatteleport-no-active-vessel": "driver-gate",
+    "cheatteleport-body-not-found": "driver-gate",
+    "cheatteleport-sma-below-surface": "driver-gate",
+    "cheatteleport-refused": "driver-gate",
+    "cheatteleport-not-intercepted": "driver-gate",
+    # MenusKey: a malformed arg is the SPEC's fault; the wrong scene, a non-Windows host, no
+    # game window or a refused post is a live state the press would not act in
+    # (MenusKeySourceSyncTests).
+    "menuskey-op-arg-missing": "driver-arg",
+    "menuskey-op-arg-invalid": "driver-arg",
+    "menuskey-key-arg-missing": "driver-arg",
+    "menuskey-key-arg-invalid": "driver-arg",
+    "menuskey-primary-arg-missing": "driver-arg",
+    "menuskey-primary-arg-invalid": "driver-arg",
+    "menuskey-secondary-arg-invalid": "driver-arg",
+    "menuskey-wrong-scene": "driver-gate",
+    "menuskey-not-windows": "driver-gate",
+    "menuskey-window-not-found": "driver-gate",
+    "menuskey-post-failed": "driver-gate",
+    # SetVesselOrbit: a malformed arg is the SPEC's fault; a vessel the world does not hold, the
+    # active vessel, one not in orbit, an orbit that would not fit, nothing to restore and a
+    # vessel stock would not pack are live states the move would not act in
+    # (SetVesselOrbitSourceSyncTests).
+    "setvesselorbit-pid-arg-missing": "driver-arg",
+    "setvesselorbit-pid-arg-invalid": "driver-arg",
+    "setvesselorbit-op-arg-missing": "driver-arg",
+    "setvesselorbit-op-arg-invalid": "driver-arg",
+    "setvesselorbit-dsma-arg-invalid": "driver-arg",
+    "setvesselorbit-dinc-arg-invalid": "driver-arg",
+    "setvesselorbit-shift-arg-missing": "driver-arg",
+    "setvesselorbit-vessel-not-found": "driver-gate",
+    "setvesselorbit-vessel-is-active": "driver-gate",
+    "setvesselorbit-vessel-landed": "driver-gate",
+    "setvesselorbit-vessel-not-orbiting": "driver-gate",
+    "setvesselorbit-periapsis-too-low": "driver-gate",
+    "setvesselorbit-apoapsis-past-soi": "driver-gate",
+    "setvesselorbit-inclination-out-of-range": "driver-gate",
+    "setvesselorbit-no-saved-orbit": "driver-gate",
+    "setvesselorbit-restore-body-changed": "driver-gate",
+    "setvesselorbit-pack-failed": "driver-gate",
+    "setvesselorbit-ddeg-arg-invalid": "driver-arg",
+    "setvesselorbit-phase-arg-missing": "driver-arg",
     # EvaSeatBoard / EvaSeatLeave read no args, so every refusal is a live state the move
     # would not act in (the kerbal not out, no free seat in reach, nobody seated, a tourist,
     # or stock's FSM declining the board) (EvaSeatSourceSyncTests).
@@ -13590,6 +16382,20 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "pickupflag-not-eva": "driver-gate",
     "pickupflag-no-flag": "driver-gate",
     "pickupflag-not-near-flag": "driver-gate",
+    # EvaMove: an arg spelling or range is the SPEC's fault; every other refusal is a live
+    # state the move would not act in (no EVA kerbal, no jetpack or propellant, a ragdoll,
+    # a walk off the ground, stock's toggle refusing in the kerbal's FSM state)
+    # (EvaMoveSourceSyncTests).
+    "evamove-mode-invalid": "driver-arg",
+    "evamove-dir-invalid": "driver-arg",
+    "evamove-seconds-invalid": "driver-arg",
+    "evamove-stow-invalid": "driver-arg",
+    "evamove-not-eva": "driver-gate",
+    "evamove-no-jetpack": "driver-gate",
+    "evamove-no-fuel": "driver-gate",
+    "evamove-ragdoll": "driver-gate",
+    "evamove-not-on-ground": "driver-gate",
+    "evamove-pack-refused": "driver-gate",
     # The map-geometry pair (MapGeometrySeamVerbSourceSyncTests). MapCamera's arg
     # spellings, ranges and a body the game does not have are the SPEC's fault; a map that
     # is not open (FLIGHT) or a scene with no map is a live state the verb does not drive
@@ -13597,6 +16403,13 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # tokens and stay unmapped like theirs. The ERROR terminals (the capture failed, the
     # camera did not settle) are post-act and ride driver-verdict-mismatch.
     "mapcamera-focus-arg-missing": "driver-arg",
+    # MemoryProbe's collect= spelling is the spec's fault (its label tokens are
+    # CaptureScreenshot's and stay unmapped like theirs); its ERROR terminals (the unload
+    # timed out, the read threw) are post-act and ride driver-verdict-mismatch.
+    "memoryprobe-collect-invalid": "driver-arg",
+    # FrameProbe's frames= range is the spec's fault (its label tokens stay unmapped like
+    # MemoryProbe's); its ERROR terminal (the window did not fill in time) is post-act.
+    "frameprobe-frames-invalid": "driver-arg",
     "mapcamera-unknown-body": "driver-arg",
     "mapcamera-pitch-invalid": "driver-arg",
     "mapcamera-pitch-out-of-range": "driver-arg",
@@ -13608,6 +16421,28 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "mapcamera-hold-out-of-range": "driver-arg",
     "map-view-closed": "driver-gate",
     "not-in-map-scene": "driver-gate",
+    # PartParitySweep (PartParitySweepSourceSyncTests): the arg spellings are the SPEC's
+    # fault; a FLIGHT with no active vessel, or one not in a stable orbit, is a live state
+    # the sweep does not spawn around. Its label refusals are CaptureScreenshot's tokens and
+    # stay unmapped like theirs, and so does `op-arg-invalid`, UiAction's token (one reason
+    # string, one classification for both verbs).
+    "filter-arg-invalid": "driver-arg",
+    "source-arg-invalid": "driver-arg",
+    "skins-arg-invalid": "driver-arg",
+    "states-arg-invalid": "driver-arg",
+    "contexts-arg-invalid": "driver-arg",
+    "fx-arg-invalid": "driver-arg",
+    "burst-dust-runs-not-built": "driver-arg",
+    "motion-arg-invalid": "driver-arg",
+    "frames-arg-invalid": "driver-arg",
+    "views-arg-invalid": "driver-arg",
+    "tile-arg-invalid": "driver-arg",
+    "shard-arg-invalid": "driver-arg",
+    "limit-arg-invalid": "driver-arg",
+    "controls-arg-invalid": "driver-arg",
+    "maxseconds-arg-invalid": "driver-arg",
+    "host-not-orbiting": "driver-gate",
+    "host-not-at-pad": "driver-gate",
     # NewGame: the six arg refusals are the spec's fault; the rest are a live state the new
     # game would not start from (the wrong scene, another save loaded, stock's main-menu
     # lock, Parsek state a lane must resolve first) (NewGameSourceSyncTests).
@@ -13658,7 +16493,6 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # target-not-found / -name-ambiguous / -is-ghost are arg-class because each one means
     # the SPEC named the wrong thing, the same call `unknown-target` gets for KscAction.
     "site-arg-invalid": "driver-arg",
-    "site-not-implemented": "driver-arg",
     "target-arg-missing": "driver-arg",
     "pid-arg-invalid": "driver-arg",
     "vessel-arg-invalid": "driver-arg",
@@ -13672,6 +16506,15 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "target-already-active": "driver-gate",
     "target-unloaded": "driver-gate",
     "dialog-pending": "driver-dialog",
+    # SimulateStockSwitchClick site=ts / site=ksc (SWITCHCLICK_FLY_REJECT_REASONS): a
+    # target stock would not fly is the spec's naming error; a control that never drew or a
+    # locked Fly button is the live state's. The ERROR half (fly-no-scene-load, ...) is
+    # observed after the press and stays out of this table.
+    "fly-control-missing": "driver-gate",
+    "cannot-fly-vessel": "driver-gate",
+    "target-not-owned": "driver-arg",
+    "target-has-no-ksc-marker": "driver-arg",
+    "fly-button-locked": "driver-gate",
     # The loop lanes (design "> Update (the loop lanes)"): MissionConfig,
     # StartLoopPlayback and EnterWatchMode. Same R12 reasoning - the three verbs ship
     # typed refusals and without these rows every one of them collapses to the coarse
@@ -13695,6 +16538,11 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # Arg half: the SPEC named or spelled something wrong (the `unknown-target` call).
     "tree-arg-missing": "driver-arg",
     "unknown-tree": "driver-arg",
+    # The watch-lane tree handle (TestCommandTreeHandle: first / latest / name:<x>)
+    # named no tree, or more than one: the spec's handle, not the game.
+    "tree-handle-no-trees": "driver-arg",
+    "tree-handle-no-match": "driver-arg",
+    "tree-handle-ambiguous": "driver-arg",
     "index-arg-invalid": "driver-arg",
     "index-out-of-range": "driver-arg",
     "loop-arg-invalid": "driver-arg",
@@ -13798,6 +16646,22 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     #     button (not EndpointLost, or no surface stop), so the fix is an earlier step that
     #     loses the endpoint, never a better spelling.
     "rescan-not-offered": "driver-gate",
+    # The trim pair (`action=trim`, `action=sections`, and `start=` / `end=` on create;
+    # RouteTrimRefusals in C#). Arg half: `trim-arg-invalid` is a `start=` / `end=` the
+    # spec spelled wrong or numbered past the route's cargo windows. Gate half: the run
+    # reached a state the trim does not drive - the flight cannot be repeated from that
+    # start (`trim-not-eligible`, compound on the wire with the analysis or builder
+    # reason as its tail), the route is not Paused, a run is still in flight, the route
+    # is dormant or gone, its recorded flight is missing, or the trim would move a linked
+    # route's ends (an `action=unlink` first).
+    "trim-arg-invalid": "driver-arg",
+    "trim-not-eligible": "driver-gate",
+    "trim-route-missing": "driver-gate",
+    "trim-route-not-paused": "driver-gate",
+    "trim-run-in-flight": "driver-gate",
+    "trim-route-dormant": "driver-gate",
+    "trim-source-missing": "driver-gate",
+    "trim-breaks-link": "driver-gate",
     # The editor scene route. Arg half: the spec named something wrong (a facility, a
     # craft that is not in either Ships folder or the stock craft, a site this editor does
     # not offer). Gate half: the run is in a state the click does not drive - the wrong
@@ -13826,6 +16690,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # NOT mapped, deliberately: PartAction's `partaction-lab-walk-stopped`, the ERROR of an
     # all=true labprocess walk that refused on a later candidate after earlier presses had
     # already sent data. A post-act terminal like the three above.
+    # `partaction-science-not-moved` (a takedata / collectall press that left its receiving
+    # container no fuller) is the same kind of post-act terminal.
     #
     # NOT mapped, deliberately: StartLoopPlayback's `jump-timeout`. Like switch-threw /
     # switch-refused-by-stock it is a POST-arm terminal - the clock jump was initiated
@@ -14047,21 +16913,29 @@ def validate_expected_fail_block(exp_fail: object, expectations: Optional[Dict])
 
 
 # Parallel-run INVALID subkinds (install slots, harness/lib/slots.py). Every one is a
-# pre-boot refusal about the MACHINE, never about the scenario, so all four are
+# pre-boot refusal about the MACHINE, never about the scenario, so all six are
 # flake-exempt (FLAKE_EXEMPT_INVALID_SUBKINDS) and none is retried.
 #   port-busy              a kRPC port of the instance already accepts a connection
 #                          (another KSP or tool listens there; a mission would drive it).
 #   runner-token           a `run.py --slot` child whose parallel runner no longer holds
 #                          the machine lock (token mismatch, runner pid gone).
 #   slot-locked            the instance's slot lock is held by another live process.
-#   slot-profile-mismatch  a `--slot` child was handed a lane of another profile.
+#   slot-profile-mismatch  a `--slot` child (or a `--lease` run) was handed a lane of
+#                          another profile than its copy's.
+#   lease-invalid          a `run.py --lease` whose worktree holds no live copy lease
+#                          (none claimed, released, expired, or re-claimed by another).
+#   lease-exclusive        a `run.py --lease` was handed a lane that moves the cursor or
+#                          takes the foreground (parallel.exclusive_reason); such a lane
+#                          needs the whole machine, so it flies with no lease live.
 PORT_BUSY_SUBKIND = "port-busy"
 RUNNER_TOKEN_SUBKIND = "runner-token"
 SLOT_LOCKED_SUBKIND = "slot-locked"
 SLOT_PROFILE_MISMATCH_SUBKIND = "slot-profile-mismatch"
+LEASE_INVALID_SUBKIND = "lease-invalid"
+LEASE_EXCLUSIVE_SUBKIND = "lease-exclusive"
 PARALLEL_RUN_INVALID_SUBKINDS: Tuple[str, ...] = (
     PORT_BUSY_SUBKIND, RUNNER_TOKEN_SUBKIND, SLOT_LOCKED_SUBKIND,
-    SLOT_PROFILE_MISMATCH_SUBKIND,
+    SLOT_PROFILE_MISMATCH_SUBKIND, LEASE_INVALID_SUBKIND, LEASE_EXCLUSIVE_SUBKIND,
 )
 # Paired lanes (multiplayer T-54, "Paired lanes"). Listed apart from the machine
 # refusals above: it is about the PARTNER, not the machine.
@@ -14109,9 +16983,11 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
       verifier tooling timeout / analyzer-error -> INVALID (retry the subprocess)
       analyzer RED=1 real fail -> PARSEK-FAIL; stale-only/baseline-only -> INVALID
       post-mission outcome step unmet -> PARSEK-FAIL(mission-outcome)
+      part-parity instrument (host-damaged > controls > state-press > recompute >
+          completeness, the row names one) -> INVALID (no retry)
       log-contract / results / anomaly / unity-exception / expectation /
-          save-structure / render-composition / ghost-lifecycle / ledger
-          -> PARSEK-FAIL
+          save-structure / render-composition / ghost-lifecycle / part-parity /
+          career-compare / ledger -> PARSEK-FAIL
       unmet step, then a missing snapshotSaves save -> PARSEK-FAIL
       an armed raceParse scan that proved nothing -> INVALID(race-parse) (terminal)
       else -> PASS
@@ -14192,6 +17068,18 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
             elif analyzer.status == "PARSEK-FAIL":
                 base = V(VERDICT_PARSEK_FAIL, analyzer.subkind,
                          "analyzer red topRule=%s" % (analyzer.top_rule,))
+        if base is None and verifiers.get("part_parity_invalid", False):
+            # The part ghost parity instrument did not prove itself (a control not
+            # `ok`, a family whose state press mostly failed, a Python recompute that
+            # disagrees with the C# measures, a sweep that did not finish, or a host
+            # the integrity guard found damaged; the row has already picked one by
+            # PARTPARITY_INVALID_SUBKIND_ORDER). Nothing the row measured is evidence about the
+            # ghost, and the lane's step-line pins would read the same fault as a
+            # log-contract red, so this INVALID is placed ahead of every contract
+            # verifier. Terminal: a retry re-runs `op=reset` and discards the sweep.
+            base = V(VERDICT_INVALID,
+                     verifiers.get("part_parity_subkind") or PARTPARITY_INVALID_SUBKINDS[0],
+                     "part parity instrument: %s" % (verifiers.get("part_parity_reason") or "-"))
         if base is None:
             if verifiers.get("mission_outcome_unmet", False):
                 # EVA-4 2026-07-25: a post-mission OUTCOME step failed on a run whose
@@ -14251,6 +17139,28 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
                 # career ledger.
                 base = V(VERDICT_PARSEK_FAIL, "ghost-lifecycle",
                          "gating ghost-lifecycle expectations mismatch")
+            elif verifiers.get("part_parity_mismatch", False):
+                # Only reachable for a scenario that DECLARED [expectations.partParity]
+                # with gating = true; the part verdicts are report-only otherwise (the
+                # PARTPARITY_ARMED_SPECS sweep in test_hlib.py keeps that set
+                # deliberate). A red names a part whose ghost differs from the real part.
+                base = V(VERDICT_PARSEK_FAIL, PARTPARITY_PARSEK_FAIL_SUBKIND,
+                         "gating part-parity verdicts: a part case failed")
+            elif verifiers.get("career_compare_mismatch", False):
+                # Only reachable for a scenario that DECLARED
+                # [expectations.careerCompare] with gating = true (the
+                # CAREERCMP_ARMED_SPECS roster in test_hlib.py). Placed before ledger:
+                # a red names the save pair that differs, which is the more specific
+                # statement when both rows red over the same career.
+                base = V(VERDICT_PARSEK_FAIL, CAREER_COMPARE_SUBKIND,
+                         "gating career-compare: a reference / candidate save pair differs")
+            elif verifiers.get("soak_growth", False):
+                # Only reachable for a scenario that DECLARED [expectations.soak] with
+                # gating = true (the SOAK_ARMED_SPECS roster in test_hlib.py). After
+                # career-compare: a pair that differs names the state a cycle lost, the
+                # more specific claim when both red over the same run.
+                base = V(VERDICT_PARSEK_FAIL, SOAK_GROWTH_SUBKIND,
+                         "gating soak: a store, object count or footprint grew across cycles")
             elif verifiers.get("ledger_drift", False):
                 base = V(VERDICT_PARSEK_FAIL, "ledger", "world/ledger oracle drift")
             elif verifiers.get("unmet_step", False):
@@ -14377,6 +17287,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "physics-warp-not-in-flight",
     "allow-live-recorder-arg-invalid", "await-recorder-live-arg-invalid",
     "player-load-arg-invalid", "backup-fault-arg-invalid",
+    "load-fault-arg-invalid", "load-fault-not-from-main-menu",
     "cadence-arg-invalid", "cadence-arg-missing",
     "category-arg-empty", "dialog-arg-invalid",
     "drivevessel-seconds-arg-invalid", "drivevessel-seconds-arg-missing",
@@ -14384,19 +17295,45 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "drivevessel-throttle-arg-invalid", "drivevessel-throttle-arg-missing",
     "drivevessel-dock-arg-invalid", "drivevessel-dock-arg-conflict",
     "drivevessel-maxspeed-arg-invalid", "drivevessel-maxspeed-arg-unexpected",
+    "drivevessel-crash-arg-invalid", "drivevessel-crash-arg-conflict",
     "crewtransfer-kerbal-arg-missing", "crewtransfer-part-arg-missing",
     "cyclevessel-direction-arg-invalid", "cyclevessel-direction-arg-missing",
     "cyclevessel-forceghost-arg-invalid",
+    "placebeside-target-arg-missing", "placebeside-target-arg-conflict",
+    "placebeside-target-pid-arg-invalid", "placebeside-distance-arg-missing",
+    "placebeside-distance-arg-invalid",
+    "cleanvessel-pid-arg-missing", "cleanvessel-pid-arg-invalid",
+    "cleanvessel-guid-arg-missing", "cleanvessel-guid-arg-invalid",
+    "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
+    "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
+    "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
+    "menuskey-op-arg-missing", "menuskey-op-arg-invalid",
+    "menuskey-key-arg-missing", "menuskey-key-arg-invalid",
+    "menuskey-primary-arg-missing", "menuskey-primary-arg-invalid",
+    "menuskey-secondary-arg-invalid",
+    "setvesselorbit-pid-arg-missing", "setvesselorbit-pid-arg-invalid",
+    "setvesselorbit-op-arg-missing", "setvesselorbit-op-arg-invalid",
+    "setvesselorbit-dsma-arg-invalid", "setvesselorbit-dinc-arg-invalid",
+    "setvesselorbit-shift-arg-missing",
+    "setvesselorbit-ddeg-arg-invalid", "setvesselorbit-phase-arg-missing",
     "edit-commit-arg-invalid",
     "edit-field-arg-missing", "edit-key-arg-missing", "expand-key-arg-missing",
     "exittospacecenter-quitwithoutsaving-arg-invalid",
-    "factor-arg-invalid", "find-ctrl-arg-invalid", "find-index-arg-invalid",
+    "answermergedialog-exit-arg-invalid",
+    "factor-arg-invalid", "filter-arg-invalid", "find-ctrl-arg-invalid",
+    "find-index-arg-invalid",
     "find-text-arg-missing", "focus-pid-arg-invalid", "focus-pid-scene-conflict",
     "goeditor-craft-arg-invalid",
     "goeditor-facility-arg-invalid", "goeditor-facility-arg-missing",
     "index-arg-invalid", "interval-arg-invalid", "isolated-arg-invalid",
+    "controls-arg-invalid", "limit-arg-invalid", "maxseconds-arg-invalid",
+    "shard-arg-invalid", "skins-arg-invalid", "source-arg-invalid", "tile-arg-invalid",
+    "views-arg-invalid", "states-arg-invalid", "contexts-arg-invalid", "fx-arg-invalid",
+    "burst-dust-runs-not-built",
+    "motion-arg-invalid", "frames-arg-invalid",
     "kind-arg-invalid", "kind-arg-missing", "kscrecover-pid-arg-invalid",
     "kscrecover-pid-arg-missing", "label-arg-invalid", "label-arg-missing",
+    "memoryprobe-collect-invalid", "frameprobe-frames-invalid",
     "loop-arg-invalid",
     "mapcamera-distance-invalid", "mapcamera-distance-out-of-range",
     "mapcamera-focus-arg-missing", "mapcamera-heading-invalid",
@@ -14410,6 +17347,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "partaction-part-arg-missing", "partaction-pid-arg-invalid",
     "partaction-part-pid-arg-invalid", "partaction-resource-arg-missing",
     "partaction-resource-arg-unexpected",
+    "partaction-amount-arg-invalid", "partaction-amount-arg-unexpected",
     "partaction-expect-snapshot-arg-invalid", "partaction-snapshot-arg-unexpected",
     "partaction-expect-snapshot-needs-rec", "partaction-rec-arg-invalid",
     "partaction-tolerance-arg-invalid", "picker-arg-conflict", "picker-arg-missing",
@@ -14431,7 +17369,9 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "reverttolaunch-target-arg-invalid",
     "renamevessel-name-arg-missing", "renamevessel-pid-arg-invalid",
     "renamevessel-priority-arg-invalid", "renamevessel-priority-arg-missing",
-    "renamevessel-priority-without-part",
+    "renamevessel-priority-without-part", "renamevessel-rec-with-part",
+    "renamevessel-rec-with-pid", "renamevessel-type-arg-invalid",
+    "renamevessel-type-without-rec",
     "route-arg-missing", "run-await-arg-invalid",
     "run-category-arg-missing", "safewritecrash-phase-arg-invalid",
     "safewritecrash-phase-arg-missing", "safewritecrash-recording-arg-missing",
@@ -15429,13 +18369,55 @@ FLAKE_NUMERATOR_VERDICTS: Tuple[str, ...] = (VERDICT_INVALID, VERDICT_KILLED)
 # The pipelined post-quit worker raised (a harness defect, not the scenario): the
 # lane gets an INVALID row naming the exception. Not retryable, flake-exempt.
 POST_QUIT_ERROR_SUBKIND = "post-quit-error"
+# The disk that holds the instance has less free space than the run floor: the
+# lane refuses before staging or booting KSP (a full disk mid-flight truncates
+# saves and logs). Machine state, not the scenario: not retryable, flake-exempt.
+DISK_FLOOR_SUBKIND = "disk-floor"
 FLAKE_EXEMPT_INVALID_SUBKINDS: Tuple[str, ...] = (
     VENV_INVALID_SUBKIND, "instance-locked", "instance-busy", POST_QUIT_ERROR_SUBKIND,
+    DISK_FLOOR_SUBKIND,
     # The selection-start Parsek.Tests build failed: a property of the worktree, and
     # every selected scenario receives the same row before any KSP boot.
     TESTS_BUILD_INVALID_SUBKIND,
     # Parallel-run refusals (see PARALLEL_RUN_INVALID_SUBKINDS): machine state.
 ) + PARALLEL_RUN_INVALID_SUBKINDS + PAIR_INVALID_SUBKINDS
+
+
+# The run floor: run.py refuses a lane INVALID(disk-floor) when the disk that
+# holds the instance has less free space than this. A flight writes a few hundred
+# MB (save, logs, screenshots) and KSP itself needs headroom, so 15 GB stops the
+# flights well before the disk fills. Override with PARSEK_HARNESS_DISK_FLOOR_GB
+# (a number of GB; 0 turns the floor off).
+DISK_FLOOR_DEFAULT_GB = 15.0
+DISK_FLOOR_ENV = "PARSEK_HARNESS_DISK_FLOOR_GB"
+
+
+def disk_floor_bytes(env_value: Optional[str]) -> int:
+    """The run floor in bytes from the env override (None / empty / unparsable /
+    negative -> the default; 0 -> 0, the floor off)."""
+    gb = DISK_FLOOR_DEFAULT_GB
+    if env_value is not None and str(env_value).strip() != "":
+        try:
+            parsed = float(str(env_value).strip())
+            if parsed >= 0:
+                gb = parsed
+        except ValueError:
+            pass
+    return int(gb * 1024 * 1024 * 1024)
+
+
+def decide_disk_floor(free_bytes: Optional[int], floor_bytes: int) -> Tuple[bool, str]:
+    """(ok, reason) for the pre-launch free-space check. An unknown free space
+    (None) or a floor of 0 passes: the check must never refuse a lane on a probe
+    it could not make."""
+    if floor_bytes <= 0:
+        return True, "floor-off"
+    if free_bytes is None:
+        return True, "free-unknown"
+    if free_bytes < floor_bytes:
+        return False, ("free %.1f GB is under the %.1f GB floor"
+                       % (free_bytes / 1024.0 ** 3, floor_bytes / 1024.0 ** 3))
+    return True, "ok"
 
 
 def flake_entry_is_exempt(attempt: Dict) -> bool:
@@ -15918,7 +18900,10 @@ ARTIFACT_LOG_TAIL_BYTES = 56 * 1024 * 1024
 # geometry to `Screenshots/<label>.map.json` for the same reason
 # (docs/dev/design-map-geometry-dump.md); its size is bounded by the dump's own point
 # caps (on the order of 20 MB at the 262144-point cap), well under the byte cap below.
-ARTIFACT_SHOTS_SUFFIXES: Tuple[str, ...] = (".png", ".jpg", ".jpeg", ".gui.json", ".map.json")
+# The FXC flight rig (part parity P9 X8, lane FXC-1) writes its index of marks, shots and
+# controls to `Screenshots/fxc1-*.fxc.json` beside its PNGs, so the reference page finds
+# every picture it names in the same `_shots` folder (a few hundred KB).
+ARTIFACT_SHOTS_SUFFIXES: Tuple[str, ...] = (".png", ".jpg", ".jpeg", ".gui.json", ".map.json", ".fxc.json")
 # P1b (GUI state gallery). RAISED FROM 64, which was the single highest-leverage
 # number in the design: a capture PAIR is TWO files (both `.png` and `.gui.json` are in
 # ARTIFACT_SHOTS_SUFFIXES above), so a 64-file cap harvested at most 32 STATES and
@@ -16559,7 +19544,9 @@ def _is_plain_name(name: str) -> bool:
 
 def plan_results_archive(run_id: str, present_names: Iterable[str],
                          shots_ksp_log_present: bool,
-                         harness_log_name: Optional[str]) -> ResultsArchivePlan:
+                         harness_log_name: Optional[str],
+                         partparity_files: Sequence[Tuple[str, str]] = ()
+                         ) -> ResultsArchivePlan:
     """Which of a run's artifacts go into its archive dir, and under which names.
 
     ``present_names`` is the results-dir listing (file names; the caller does
@@ -16568,6 +19555,9 @@ def plan_results_archive(run_id: str, present_names: Iterable[str],
     the invocation's harness log, or None when there is none to copy. A run
     with no result JSON archives nothing: the result is what names the verdict,
     and an archive without one cannot be told apart from a stray copy.
+    ``partparity_files`` are ``(label, name)`` rows of the run's harvested part
+    parity sweeps (``select_partparity_archive_files``); each is archived as
+    ``partparity/<label>/<name>``, never reported missing (most lanes sweep none).
     """
     if not _is_plain_name(run_id or ""):
         return ResultsArchivePlan(run_id, (), (), "invalid run id")
@@ -16598,6 +19588,10 @@ def plan_results_archive(run_id: str, present_names: Iterable[str],
                                     RESULTS_ARCHIVE_KSP_LOG_NAME, gzip=True))
     else:
         missing.append(run_id + "_shots/KSP.log")
+    for label, name in partparity_files or ():
+        if _is_plain_name(label) and _is_plain_name(name):
+            entries.append(ArchiveEntry((partparity_results_dir_name(run_id), label, name),
+                                        "/".join((PARTPARITY_ARCHIVE_SUBDIR, label, name))))
     return ResultsArchivePlan(run_id, tuple(entries), tuple(missing), None)
 
 

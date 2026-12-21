@@ -323,6 +323,7 @@ namespace Parsek.Tests
             SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                 LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                 LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                VesselNameStore.ForgetLegsOfScopedDiscard,
                 out discardReason);
 
             Assert.Equal(0, GameStateStore.EventCount);

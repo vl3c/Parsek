@@ -166,6 +166,23 @@ namespace Parsek.Tests
                 leaves, committed, "active-tip"));
         }
 
+        [Fact]
+        public void CountSpawnedLeafTips_ExcludeDebris_LeavesDebrisTipsOut()
+        {
+            var vessel = Seg("vessel", "t", null, -1);
+            vessel.VesselSpawned = true;
+            var debris = Seg("debris", "t", null, -1);
+            debris.VesselSpawned = true;
+            debris.IsDebris = true;
+            var committed = new List<Recording> { vessel, debris };
+            var leaves = new List<Recording> { vessel, debris };
+
+            Assert.Equal(2, InFlightCommitOptimization.CountSpawnedLeafTips(
+                leaves, committed, "active-tip"));
+            Assert.Equal(1, InFlightCommitOptimization.CountSpawnedLeafTips(
+                leaves, committed, "active-tip", excludeDebris: true));
+        }
+
         // --- RunPassAndResolveActiveTip: a throw never stops the commit ---
 
         private readonly List<string> logLines = new List<string>();
@@ -330,22 +347,33 @@ namespace Parsek.Tests
 
             // The body lives on ParsekFlightMergeFlow; ParsekFlight keeps a one-line forwarder of the
             // same signature, so the declaration is the one a line break follows.
-            const string decl = "public void CommitTreeFlight()\n";
+            const string decl = "public void CommitTreeFlight(bool abandonActiveVessel = false, bool leavesFlightScene = false)\n";
             int declIdx = prepared.IndexOf(decl, StringComparison.Ordinal);
             Assert.True(declIdx >= 0, "CommitTreeFlight declaration not found");
             Assert.Equal(declIdx, prepared.LastIndexOf(decl, StringComparison.Ordinal));
             string body = SourceScanText.BraceMatchedBlock(prepared, prepared.IndexOf('{', declIdx));
 
             int commitIdx = body.IndexOf("TreeCommitService.CommitTree(host.activeTree);", StringComparison.Ordinal);
-            int passIdx = body.IndexOf("RunInFlightCommitOptimizationPass(activeRec, activeRecId)", StringComparison.Ordinal);
-            int ledgerIdx = body.IndexOf("LedgerOrchestrator.NotifyLedgerTreeCommitted(host.activeTree);", StringComparison.Ordinal);
-            int spawnIdx = body.IndexOf("SpawnTreeLeaves(host.activeTree, activeTipId);", StringComparison.Ordinal);
+            int passIdx = body.IndexOf("RunInFlightCommitOptimizationPass(activeRec, activeRecId, keepsFlying)", StringComparison.Ordinal);
+            // A commit after which the player keeps flying holds the active recording's tail:
+            // the pre-switch Merge (abandon) and a commit that leaves the scene do not.
+            Assert.Contains("bool keepsFlying = !abandonActiveVessel && !leavesFlightScene;", body);
+            // The notify and the spawn read the committed tree the commit resolved (a RULE 3
+            // union folds the live copy into it, BATCH-B2), never the dropped live copy.
+            int resolveIdx = body.IndexOf("TreeCommitService.ResolveCommittedTreeAfterCommit(host.activeTree,", StringComparison.Ordinal);
+            int ledgerIdx = body.IndexOf("LedgerOrchestrator.NotifyLedgerTreeCommitted(committedTree);", StringComparison.Ordinal);
+            int spawnIdx = body.IndexOf("SpawnTreeLeaves(committedTree, activeTipId);", StringComparison.Ordinal);
+            Assert.True(resolveIdx > 0 && ledgerIdx > resolveIdx && spawnIdx > resolveIdx,
+                "CommitTreeFlight must resolve the committed tree before the ledger notify and the leaf spawn");
+            // The route prompt classifies the same committed tree, never the dropped live copy.
+            Assert.Contains("RouteRunPrompt.NotifyTreeCommitted(committedTree);", body);
+            Assert.DoesNotContain("committedTreeForPrompt = host.activeTree", body);
             Assert.True(commitIdx >= 0, "CommitTreeFlight no longer commits through TreeCommitService.CommitTree");
             Assert.True(passIdx > commitIdx, "CommitTreeFlight does not run the optimization pass after the commit");
             Assert.True(ledgerIdx > passIdx, "the optimization pass must run before the ledger notify (MergeCommit order)");
             Assert.True(spawnIdx > passIdx, "the leaves must spawn after the pass, with the resolved active tip id");
 
-            const string helperDecl = "private string RunInFlightCommitOptimizationPass(Recording activeRec, string activeRecId)";
+            const string helperDecl = "private string RunInFlightCommitOptimizationPass(Recording activeRec, string activeRecId, bool keepsFlying)";
             int helperIdx = prepared.IndexOf(helperDecl, StringComparison.Ordinal);
             Assert.True(helperIdx >= 0, "RunInFlightCommitOptimizationPass declaration not found");
             string helper = SourceScanText.BraceMatchedBlock(prepared, prepared.IndexOf('{', helperIdx));
@@ -354,7 +382,7 @@ namespace Parsek.Tests
             // The pass runs only through the guarded runner, never as a bare call that could
             // throw out of the commit before the ledger notify and the leaf spawn.
             Assert.Contains("InFlightCommitOptimization.RunPassAndResolveActiveTip(", helper);
-            Assert.Contains("CommittedListOptimizer.RunOptimizationPass,", helper);
+            Assert.Contains("() => CommittedListOptimizer.RunOptimizationPass(keepsFlying ? activeRecId : null),", helper);
             Assert.DoesNotContain("RunOptimizationPass()", helper);
             Assert.DoesNotContain("RunOptimizationPass()", body);
         }

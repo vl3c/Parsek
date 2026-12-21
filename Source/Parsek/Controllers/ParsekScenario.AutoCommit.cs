@@ -23,17 +23,35 @@ namespace Parsek
             {
                 if (PendingTreeSlot.HasPendingTree)
                 {
-                    AutoCommitTreeGhostOnly(PendingTreeSlot.PendingTree);
+                    // A Re-Fly attempt stays ghost-only whole, as on the outside-flight
+                    // branch's re-fly-active reason.
+                    var safetyNetScenario = ParsekScenario.Instance;
+                    bool safetyNetReFlyActive =
+                        !object.ReferenceEquals(null, safetyNetScenario)
+                        && safetyNetScenario.ActiveReFlySessionMarker != null;
+                    AutoCommitTreeGhostOnly(PendingTreeSlot.PendingTree,
+                        keepCommittedVessels: !safetyNetReFlyActive);
                     var treeToCommit = PendingTreeSlot.PendingTree;
                     // Resources were applied live during the originating flight (the
                     // pending tree came from a prior FLIGHT scene). MarkTreeAsApplied
                     // disarms the lump-sum replay path so the next FLIGHT entry does
                     // not re-credit the already-live income — same rationale as
                     // MergeDialog.MergeCommit (Phase C).
-                    CommitPendingTreeAsApplied(treeToCommit);
-                    LedgerOrchestrator.NotifyLedgerTreeCommitted(treeToCommit);
-                    ParsekLog.Warn("Scenario",
-                        "Safety net: committed pending tree on save outside Flight");
+                    if (!CommitPendingTreeAsApplied(treeToCommit))
+                    {
+                        ParsekLog.Warn("Scenario",
+                            "Safety net: pending tree skipped as a duplicate of a committed tree " +
+                            "on save outside Flight - nothing committed, pending tree dropped");
+                    }
+                    else
+                    {
+                        LedgerOrchestrator.NotifyLedgerTreeCommitted(
+                            TreeCommitService.ResolveCommittedTreeAfterCommit(treeToCommit, "safety-net"));
+                        ParsekLog.Warn("Scenario",
+                            "Safety net: committed pending tree on save outside Flight");
+                    }
+                    DropScheduledRestoreAfterOutsideFlightCommit(
+                        "safety-net", treeToCommit?.TreeName);
                 }
             }
         }
@@ -58,11 +76,61 @@ namespace Parsek
         /// the pending tree instead of committing it. None of the current callers are on
         /// that path — the revert branch runs <see cref="TreeDiscardService.DiscardPendingTree"/>
         /// (or <see cref="PendingTreeSlot.UnstashPendingTreeOnRevert"/>) instead (#434).</para>
+        ///
+        /// <para>Returns false when the pending tree was skipped as a duplicate of a committed
+        /// tree (nothing committed, nothing marked, the pending slot cleared); callers then
+        /// report no commit.</para>
         /// </summary>
-        internal static void CommitPendingTreeAsApplied(RecordingTree tree)
+        internal static bool CommitPendingTreeAsApplied(RecordingTree tree)
         {
-            TreeCommitService.CommitPendingTree();
+            // False only for a duplicate skip (a pending tree that did not reach the timeline);
+            // with no pending tree at all the commit is a no-op and the mark still runs.
+            bool hadPendingTree = PendingTreeSlot.HasPendingTree;
+            if (!TreeCommitService.CommitPendingTree() && hadPendingTree)
+                return false;
             RecordingStore.MarkTreeAsApplied(tree);
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: does an outside-FLIGHT commit drop the flight-ready restore schedule? The
+        /// schedule exists only to resume the pending tree on the next onFlightReady
+        /// (<see cref="ScheduleActiveTreeRestoreOnFlightReady"/>, armed by the limbo dispatch
+        /// and the cold active-tree restore with no scene check), so once no pending tree is
+        /// left there is nothing for it to restore. Left armed it outlives the load: the next
+        /// FLIGHT entry defers its stock-action intent consume and skips the committed-tree
+        /// restore for a restore coroutine that exits at once, and the in-session ledger walk
+        /// refuses the current-UT cutoff. A pending tree still stashed (a commit that threw
+        /// before it emptied the slot) keeps the schedule.
+        /// </summary>
+        internal static bool ShouldDropScheduledRestoreAfterOutsideFlightCommit(
+            ActiveTreeRestoreMode mode, bool hasPendingTreeAfterCommit)
+        {
+            return mode != ActiveTreeRestoreMode.None && !hasPendingTreeAfterCommit;
+        }
+
+        private static void DropScheduledRestoreAfterOutsideFlightCommit(
+            string context, string committedTreeName)
+        {
+            ActiveTreeRestoreMode mode = ScheduleActiveTreeRestoreOnFlightReady;
+            bool hasPendingAfter = PendingTreeSlot.HasPendingTree;
+            if (!ShouldDropScheduledRestoreAfterOutsideFlightCommit(mode, hasPendingAfter))
+            {
+                if (mode != ActiveTreeRestoreMode.None)
+                {
+                    ParsekLog.Info("Scenario",
+                        $"autocommit-outside-flight ({context}): kept the flight-ready {mode} " +
+                        $"restore - pending tree '{PendingTreeSlot.PendingTree?.TreeName}' " +
+                        $"(state={PendingTreeSlot.PendingTreeStateValue}) is still stashed");
+                }
+                return;
+            }
+
+            ScheduleActiveTreeRestoreOnFlightReady = ActiveTreeRestoreMode.None;
+            ClearPendingQuickloadResumeContext();
+            ParsekLog.Info("Scenario",
+                $"autocommit-outside-flight ({context}): dropped the flight-ready {mode} " +
+                $"restore scheduled for the committed tree '{committedTreeName}'");
         }
 
         /// <summary>
@@ -149,8 +217,16 @@ namespace Parsek
             PendingTreeState pendingState,
             bool reFlyActive,
             GameScenes loadedScene,
-            out string ghostOnlyReason)
+            out string ghostOnlyReason,
+            bool uninstallGap = false)
         {
+            // A tree recorded before an uninstall gap: the game ran on without Parsek, so the
+            // recorded part is history only (design-uninstall-gap-takeover.md risk R3).
+            if (uninstallGap)
+            {
+                ghostOnlyReason = "uninstall-gap";
+                return AutoCommitFidelity.GhostOnly;
+            }
             if (!isAutoMerge)
             {
                 ghostOnlyReason = "not-automerge";
@@ -237,7 +313,7 @@ namespace Parsek
         /// MAINMENU. Shared by the warm scene-change fallback and the cold-load
         /// pending-outside-flight paths.
         /// </summary>
-        private static void AutoCommitPendingTreeOutsideFlight(string context)
+        private static void AutoCommitPendingTreeOutsideFlight(string context, bool uninstallGap = false)
         {
             if (!PendingTreeSlot.HasPendingTree)
             {
@@ -295,7 +371,8 @@ namespace Parsek
                     pendingStateAtCommit,
                     reFlyActive,
                     HighLogic.LoadedScene,
-                    out ghostOnlyReason);
+                    out ghostOnlyReason,
+                    uninstallGap);
 
                 if (route != AutoCommitFidelity.GhostOnly)
                 {
@@ -348,19 +425,37 @@ namespace Parsek
                 else
                 {
                     string reason = ghostOnlyReason;
-                    int snapshotsNulled = AutoCommitTreeGhostOnly(pt);
-                    CommitPendingTreeAsApplied(pt);
-                    LedgerOrchestrator.NotifyLedgerTreeCommitted(pt);
-                    ScreenMessages.PostScreenMessage("[Parsek] Tree recording merged to timeline", 5f);
-                    CommittedListOptimizer.RunOptimizationPass();
-                    // snapshotsNulled is the fidelity fact this line exists to carry: it
-                    // is the number of full-fidelity VesselSnapshots this branch DESTROYED
-                    // (spawn-at-end eligibility lost). Zero means the tree was already
-                    // ghost-only and nothing was given up; nonzero is the measurement the
-                    // AUTOMERGE-ON-BY-DEFAULT question turns on.
-                    ParsekLog.Info("Scenario",
-                        $"Ghost-only auto-commit ({context}, reason={reason}): tree='{pt.TreeName}' " +
-                        $"recordings={pt.Recordings.Count} snapshotsNulled={snapshotsNulled}");
+                    // reason=re-fly-active writes no supersede rows on purpose: a Re-Fly
+                    // supersede is never done silently. The attempt stays NotCommitted under
+                    // its session marker; while the marker validates the session (and its
+                    // Discard) stays alive, and once it does not the load-time sweep ends the
+                    // session and discards the attempt as a zombie, keeping the old flight.
+                    // An uninstall gap keeps no snapshot either: the vessels flew on in the gap,
+                    // so no end spawn may stand in for them.
+                    int snapshotsNulled = AutoCommitTreeGhostOnly(
+                        pt, keepCommittedVessels: !reFlyActive && !uninstallGap);
+                    if (!CommitPendingTreeAsApplied(pt))
+                    {
+                        ParsekLog.Warn("Scenario",
+                            $"Ghost-only auto-commit ({context}, reason={reason}): tree='{pt.TreeName}' " +
+                            "skipped as a duplicate of a committed tree - nothing committed, " +
+                            "pending tree dropped, no toast");
+                    }
+                    else
+                    {
+                        LedgerOrchestrator.NotifyLedgerTreeCommitted(
+                            TreeCommitService.ResolveCommittedTreeAfterCommit(pt, "ghost-only-auto-commit"));
+                        ScreenMessages.PostScreenMessage("[Parsek] Tree recording merged to timeline", 5f);
+                        CommittedListOptimizer.RunOptimizationPass();
+                        // snapshotsNulled is the fidelity fact this line exists to carry: it
+                        // is the number of full-fidelity VesselSnapshots this branch DESTROYED
+                        // (spawn-at-end eligibility lost). Zero means the tree was already
+                        // ghost-only and nothing was given up; nonzero is the measurement the
+                        // AUTOMERGE-ON-BY-DEFAULT question turns on.
+                        ParsekLog.Info("Scenario",
+                            $"Ghost-only auto-commit ({context}, reason={reason}): tree='{pt.TreeName}' " +
+                            $"recordings={pt.Recordings.Count} snapshotsNulled={snapshotsNulled}");
+                    }
                 }
             }
             catch (System.Exception ex)
@@ -371,27 +466,87 @@ namespace Parsek
                     "retries, but an OnSave outside FLIGHT reaches it first and commits it " +
                     "ghost-only via the safety net");
             }
+
+            // After the catch on purpose: a commit that threw with the tree still stashed
+            // keeps the schedule (the helper sees the pending tree), and one that threw after
+            // emptying the slot leaves nothing for the schedule to restore.
+            DropScheduledRestoreAfterOutsideFlightCommit(context, pt?.TreeName);
         }
 
         /// <summary>
-        /// Prepares all recordings in a pending tree for ghost-only commit (no vessel spawn).
-        /// Nulls vessel snapshot and unreserves crew. Call TreeCommitService.CommitPendingTree() after this.
+        /// Prepares the recordings of a pending tree for ghost-only commit (no vessel spawn):
+        /// nulls each vessel snapshot and unreserves its crew. Call
+        /// TreeCommitService.CommitPendingTree() after this.
+        /// <para>A recording that flies on a vessel this tree already committed keeps its
+        /// snapshot and crew (<paramref name="keepCommittedVessels"/>, every caller but the
+        /// Re-Fly branch): that vessel's return at its end was granted at the earlier commit,
+        /// and a commit with no dialog does not take it back. Since split rules version 4 the
+        /// later flying is a new chain piece that holds the ending, so nulling its snapshot
+        /// left the committed vessel with no return at all (todo
+        /// GHOST-ONLY-COMMIT-DROPS-COMMITTED-VESSEL-RETURN).</para>
         /// <para>Returns the number of recordings that actually HAD a
-        /// <see cref="Recording.VesselSnapshot"/> to null — i.e. how much full-fidelity
+        /// <see cref="Recording.VesselSnapshot"/> to null - i.e. how much full-fidelity
         /// spawn-at-end eligibility this commit gave up. The caller logs it.</para>
         /// </summary>
-        internal static int AutoCommitTreeGhostOnly(RecordingTree tree)
+        internal static int AutoCommitTreeGhostOnly(RecordingTree tree, bool keepCommittedVessels = true)
         {
             int snapshotsNulled = 0;
+            int snapshotsKept = 0;
+            RecordingTree committedTwin = keepCommittedVessels
+                ? FindCommittedTreeById(tree?.Id)
+                : null;
             foreach (var rec in tree.Recordings.Values)
             {
+                if (rec == null) continue;
+                if (rec.VesselSnapshot != null
+                    && FliesCommittedVesselOfTree(rec, committedTwin))
+                {
+                    snapshotsKept++;
+                    continue;
+                }
                 if (rec.VesselSnapshot != null) snapshotsNulled++;
                 CrewReservationManager.UnreserveCrewInSnapshot(rec.VesselSnapshot);
                 rec.VesselSnapshot = null;
             }
             ParsekLog.Info("Scenario", $"Auto-commit tree ghost-only: tree '{tree.Id}' " +
-                $"({tree.Recordings.Count} recordings, {snapshotsNulled} snapshot(s) nulled)");
+                $"({tree.Recordings.Count} recordings, {snapshotsNulled} snapshot(s) nulled" +
+                (snapshotsKept > 0
+                    ? $", {snapshotsKept} kept on a vessel the tree already committed)"
+                    : ")"));
             return snapshotsNulled;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="rec"/> of a pending copy of <paramref name="committedTwin"/>
+        /// (the committed tree with the same id) flies a vessel that tree committed with a
+        /// snapshot: the same recording id, or a recording of the same launch
+        /// (<see cref="VesselLaunchIdentity.RecordingsShareLaunch"/>, a version-4 later-flight
+        /// piece; or both launch guids known and equal, a resumed-spawn segment, which carries
+        /// the spawn pid with the original guid). An unknown guid never matches by name. Pure.
+        /// </summary>
+        internal static bool FliesCommittedVesselOfTree(Recording rec, RecordingTree committedTwin)
+        {
+            if (rec == null || committedTwin?.Recordings == null)
+                return false;
+            foreach (Recording committedRec in committedTwin.Recordings.Values)
+            {
+                if (committedRec == null || ReferenceEquals(committedRec, rec)
+                    || committedRec.VesselSnapshot == null)
+                    continue;
+                if (string.Equals(committedRec.RecordingId, rec.RecordingId, StringComparison.Ordinal)
+                    || VesselLaunchIdentity.RecordingsShareLaunch(committedRec, rec)
+                    || BothGuidsKnownAndEqual(committedRec, rec))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool BothGuidsKnownAndEqual(Recording a, Recording b)
+        {
+            string ga = VesselLaunchIdentity.NormalizeGuid(a.RecordedVesselGuid);
+            string gb = VesselLaunchIdentity.NormalizeGuid(b.RecordedVesselGuid);
+            return ga != null && gb != null
+                && string.Equals(ga, gb, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

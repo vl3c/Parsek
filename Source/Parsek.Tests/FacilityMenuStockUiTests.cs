@@ -82,6 +82,17 @@ namespace Parsek.Tests
                 FacilityCost = 75000f
             };
 
+        /// <summary>An upgrade row with no capture number, as an older save's is: the purchase
+        /// state rule never judges it, so it still holds the Upgrade (owner ruling 2026-12-06,
+        /// rule 3). <see cref="Upgrade"/> rows are stamped by the ledger: ordinary numbered
+        /// upgrades, which no longer hold it.</summary>
+        private static GameAction OlderSaveUpgrade(double ut, string facilityId, int toLevel)
+        {
+            var a = Upgrade(ut, facilityId, toLevel);
+            a.CaptureSequence = CaptureSequence.Unsequenced;
+            return a;
+        }
+
         // ---------------- target resolution ----------------
 
         [Fact]
@@ -163,7 +174,7 @@ namespace Parsek.Tests
         [Fact]
         public void ForFacilityMenu_BeforeTheCommittedUpgrade_MarksAndBlocksWithTheExplanation()
         {
-            Ledger.AddAction(Upgrade(1000, LaunchPadId, 2));
+            Ledger.AddAction(OlderSaveUpgrade(1000, LaunchPadId, 2));
             var d = StockUiDecorationQuery.ForFacilityMenu(CommittedFutureIndexCache.Current, 500, LaunchPadId, null, false, Fmt);
 
             Assert.Equal(StockUiScreen.FacilityMenu, d.Screen);
@@ -180,7 +191,7 @@ namespace Parsek.Tests
         [InlineData(5000.0)]
         public void ForFacilityMenu_AtAndAfterTheCommittedUpgrade_LeavesTheMenuStock(double now)
         {
-            Ledger.AddAction(Upgrade(1000, LaunchPadId, 2));
+            Ledger.AddAction(OlderSaveUpgrade(1000, LaunchPadId, 2));
             var d = StockUiDecorationQuery.ForFacilityMenu(CommittedFutureIndexCache.Current, now, LaunchPadId, null, false, Fmt);
             Assert.False(d.Marked);
             Assert.False(d.Blocked);
@@ -191,7 +202,7 @@ namespace Parsek.Tests
         [Fact]
         public void ForFacilityMenu_AnotherFacility_NoFacility_AndReplay_AreUnmarked()
         {
-            Ledger.AddAction(Upgrade(1000, LaunchPadId, 2));
+            Ledger.AddAction(OlderSaveUpgrade(1000, LaunchPadId, 2));
             var index = CommittedFutureIndexCache.Current;
             Assert.False(StockUiDecorationQuery.ForFacilityMenu(index, 500, VabId, null, false, Fmt).Blocked);
             Assert.False(StockUiDecorationQuery.ForFacilityMenu(index, 500, null, null, false, Fmt).Blocked);
@@ -204,8 +215,8 @@ namespace Parsek.Tests
         [Fact]
         public void ForFacilityMenu_TwoCommittedUpgrades_ListsBothUntilTheFirstPasses()
         {
-            Ledger.AddAction(Upgrade(1000, LaunchPadId, 2));
-            Ledger.AddAction(Upgrade(2000, LaunchPadId, 3));
+            Ledger.AddAction(OlderSaveUpgrade(1000, LaunchPadId, 2));
+            Ledger.AddAction(OlderSaveUpgrade(2000, LaunchPadId, 3));
             var index = CommittedFutureIndexCache.Current;
             var both = StockUiDecorationQuery.ForFacilityMenu(index, 500, LaunchPadId, null, false, Fmt);
             Assert.Equal("Upgraded to level 2 on D10 and to level 3 on D20, blocked by timeline until then.", both.Why);
@@ -213,6 +224,33 @@ namespace Parsek.Tests
             Assert.True(later.Blocked);
             Assert.Equal(2000, later.UT);
             Assert.Equal("Upgraded to level 3 on D20, blocked by timeline until then.", later.Why);
+        }
+
+        // catches: the 2026-10-07 block surviving the 2026-12-06 ruling (an ordinary numbered
+        // committed upgrade ahead greying the Upgrade a player may now buy earlier).
+        [Fact]
+        public void ForFacilityMenu_AnOrdinaryNumberedUpgradeAhead_LeavesTheMenuStock_AtAnyLevel()
+        {
+            Ledger.AddAction(Upgrade(1000, LaunchPadId, 2));
+            Ledger.AddAction(Upgrade(2000, LaunchPadId, 3));
+            var index = CommittedFutureIndexCache.Current;
+            Assert.All(index.FutureEntries(CommittedFutureKind.FacilityUpgrade, LaunchPadId, 500),
+                e => Assert.True(e.CaptureSequence > 0, "the ledger stamps a written row"));
+
+            var d = StockUiDecorationQuery.ForFacilityMenu(index, 500, LaunchPadId, null, false, Fmt);
+            Assert.False(d.Marked);
+            Assert.False(d.Blocked);
+            Assert.Equal(StockUiDecorationKind.None, d.Kind);
+            Assert.False(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, LaunchPadId, 500));
+            Assert.Equal(2, StockUiReservationPredicates.FacilityUpgradesLeftToPurchaseRule(index, LaunchPadId, 500));
+
+            CommittedFutureIndexCache.NowUtProviderForTesting = () => 500;
+            Assert.False(FacilityUpgradePatch.TryBlockFacilityUpgradeById(LaunchPadId));
+            Assert.Empty(dialogs);
+            Assert.Contains(logLines, l => l.Contains("[INFO][FacilityUpgradePatch]")
+                && l.Contains("Allowing facility upgrade: 'SpaceCenter/LaunchPad' - 2 committed future upgrade row(s) "
+                    + "left to the purchase state rule")
+                && l.Contains("no committed future Rebuild or unnumbered upgrade"));
         }
 
         [Fact]
@@ -285,7 +323,7 @@ namespace Parsek.Tests
         [Fact]
         public void LogFacilityMenu_WritesOneInfoLineAndTheWhyAsVerbose()
         {
-            Ledger.AddAction(Upgrade(1000, LaunchPadId, 2));
+            Ledger.AddAction(OlderSaveUpgrade(1000, LaunchPadId, 2));
             var d = StockUiDecorationQuery.ForFacilityMenu(CommittedFutureIndexCache.Current, 500, LaunchPadId, null, false, Fmt);
             StockUiDecorationQuery.LogFacilityMenu(d, false, "values modified");
 
@@ -310,8 +348,10 @@ namespace Parsek.Tests
 
             Assert.Contains(logLines, l => l.Contains("[INFO][StockUiOverlay]")
                 && l.Contains("decorate screen=FacilityMenu facility=SpaceCenter/VehicleAssemblyBuilding marked=false blocked=false"));
-            Assert.Contains(logLines, l => l.Contains("unmarked: no committed future level change of this facility, "
-                + "and no committed future repair covers its destruction"));
+            Assert.Contains(logLines, l => l.Contains("unmarked: no committed future level change of this facility "
+                + "holds the upgrade (a Rebuild or an unnumbered upgrade; an ordinary committed upgrade is left to the "
+                + "purchase state rule), and no paid committed future repair covers its destruction (a free one is "
+                + "left to the intact rule)"));
             Assert.Contains(logLines, l => l.Contains("(timeline changed) unmarked: action replay in progress"));
             Assert.Contains(logLines, l => l.Contains("decorate screen=FacilityMenu facility=<none> marked=false blocked=false"));
             Assert.Contains(logLines, l => l.Contains("unmarked: the building has no upgradeable facility"));
@@ -336,8 +376,10 @@ namespace Parsek.Tests
         [Fact]
         public void Pairing_FacilityUpgrade_GreyedFacilitiesAreExactlyTheRefusedOnes_WithTheSameText()
         {
-            Ledger.AddAction(Upgrade(500, LaunchPadId, 2));
-            Ledger.AddAction(Upgrade(50, VabId, 2));
+            Ledger.AddAction(OlderSaveUpgrade(500, LaunchPadId, 2));
+            Ledger.AddAction(OlderSaveUpgrade(50, VabId, 2));
+            // An ordinary numbered upgrade ahead holds neither (owner ruling 2026-12-06).
+            Ledger.AddAction(Upgrade(500, TrackingId, 2));
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 100;
             var ids = new[] { LaunchPadId, VabId, TrackingId };
 
@@ -359,7 +401,7 @@ namespace Parsek.Tests
         [Fact]
         public void Pairing_F1_TheGreyedUpgradeLiftsWithTheRefusal_OnceTheClockPassesTheCommittedUT()
         {
-            Ledger.AddAction(Upgrade(1000, LaunchPadId, 2));
+            Ledger.AddAction(OlderSaveUpgrade(1000, LaunchPadId, 2));
             foreach (double now in new[] { 0.0, 500.0, 999.9, 1000.0, 1000.1, 5000.0 })
             {
                 CommittedFutureIndexCache.NowUtProviderForTesting = () => now;
@@ -376,7 +418,7 @@ namespace Parsek.Tests
         [Fact]
         public void Pairing_DuringReplay_NeitherTheMenuNorTheRefusalBlocks()
         {
-            Ledger.AddAction(Upgrade(1000, LaunchPadId, 2));
+            Ledger.AddAction(OlderSaveUpgrade(1000, LaunchPadId, 2));
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 500;
             GameStateRecorder.IsReplayingActions = true;
 

@@ -36,7 +36,7 @@ namespace Parsek
 
     /// <summary>
     /// The missions that share one reason: ONE line in the near-miss list
-    /// ("No dock was recorded (18): Kerbal X, Kerbal X [2], Duna Supply 1 ..."), its hover
+    /// ("Did not end with an undocking (18): Kerbal X, Kerbal X [2], Duna Supply 1 ..."), its hover
     /// the names, and when expanded one row per mission with its own Dismiss.
     /// </summary>
     internal sealed class NearMissGroup
@@ -53,7 +53,7 @@ namespace Parsek
         /// detail), so every member row reads "Name - sentence".</summary>
         public bool MembersShowReason;
         public readonly List<NearMissMember> Members = new List<NearMissMember>();
-        /// <summary>"No dock was recorded (18): A, B, C ..."</summary>
+        /// <summary>"Did not end with an undocking (18): A, B, C ..."</summary>
         public string HeaderText;
         /// <summary>The hover: every name, cut with "+N more" to the strip.</summary>
         public string Tooltip;
@@ -87,7 +87,7 @@ namespace Parsek
                 return "Not finished yet";
             switch (status)
             {
-                case RouteAnalysisStatus.MissingRouteProof: return "No dock was recorded";
+                case RouteAnalysisStatus.MissingRouteProof: return "Did not end with an undocking";
                 case RouteAnalysisStatus.MultipleConnectionWindows: return "Two transfers at the same moment";
                 case RouteAnalysisStatus.NoDeliveryManifest: return "No cargo moved";
                 case RouteAnalysisStatus.MixedPickupDelivery: return "Stored part gained from nowhere";
@@ -103,9 +103,9 @@ namespace Parsek
 
         /// <summary>
         /// Whether a reason's full sentence says more than its short reason. Two do not:
-        /// "No dock was recorded on this flight, so there is nothing to repeat." and
-        /// "Endpoint vessel could not be identified at dock time." only restate "No dock
-        /// was recorded" / "Docked vessel not identified", so an opened group of them
+        /// "The route is not valid because the flight did not end with an undocking." and
+        /// "Endpoint vessel could not be identified at dock time." only restate "Did not
+        /// end with an undocking" / "Docked vessel not identified", so an opened group of them
         /// shows its missions alone. Every other clause carries advice or a count.
         /// </summary>
         internal static bool ReasonAddsToShort(RouteAnalysisStatus status, bool notSealed)
@@ -210,7 +210,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// "No dock was recorded (18): Kerbal X, Kerbal X [2], Duna Supply 1 ...": the short
+        /// "Did not end with an undocking (18): Kerbal X, Kerbal X [2], Duna Supply 1 ...": the short
         /// reason, the count and as many names as fit <paramref name="previewMaxChars"/>
         /// (always at least one), " ..." when names were left out.
         /// </summary>

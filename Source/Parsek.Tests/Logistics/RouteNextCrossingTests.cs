@@ -350,7 +350,7 @@ namespace Parsek.Tests.Logistics
 
             RouteOrchestrator.TryComputeSecondsToNextDockCrossing(route, nowUT: 1100.0, out _);
 
-            // LastObservedLoopCycleIndex untouched (only ProcessLoopRoute snaps it).
+            // LastObservedLoopCycleIndex untouched (only the loop-route run queue snaps it).
             Assert.Equal(3, route.LastObservedLoopCycleIndex);
         }
 

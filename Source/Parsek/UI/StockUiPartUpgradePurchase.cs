@@ -13,8 +13,8 @@ namespace Parsek
     /// -> <c>PartUpgradeHandler.SetUnlocked</c> + <c>GameEvents.OnPartUpgradePurchased</c>,
     /// on which stock's Funding charges the upgrade's <c>entryCost</c>. Two refusals, one
     /// decision: an upgrade the committed timeline buys later (the walk would charge it
-    /// twice), and an upgrade whose price would dig into what later costs and open contract
-    /// penalties need (committed-value rule 3). The tooltip greys its purchase button and
+    /// twice), and an upgrade whose price would dig into what later costs need
+    /// (committed-value rule 3). The tooltip greys its purchase button and
     /// says why; the backstop on <c>onPurchaseUpgrade</c> refuses with the same text. The
     /// state half is <c>KspStatePatcher.PatchUnlockedUpgrades</c>.
     /// </summary>
@@ -32,6 +32,10 @@ namespace Parsek
             internal string Title;
             /// <summary>The committed purchase's UT, or NaN (also for a reserve refusal).</summary>
             internal double UT;
+            /// <summary>The allowed-earlier note (owner ruling 2026-12-06), or null: set only
+            /// on an unblocked upgrade whose committed purchase is left to the purchase state
+            /// rule. Shown in the slot <see cref="Why"/> uses; a refusal clears it.</summary>
+            internal string Note;
         }
 
         /// <summary>Pure: the committed-future decision for one upgrade over the index.</summary>
@@ -42,8 +46,13 @@ namespace Parsek
             var d = new Decision { UpgradeName = upgradeName, UT = double.NaN };
             if (!StockUiReservationPredicates.IsPartUpgradePurchaseBlocked(
                     index, upgradeName, currentUT, bypassEntryPurchase, unlockedInStock))
+            {
+                if (!bypassEntryPurchase && !unlockedInStock)
+                    d.Note = StockUiReservationPredicates.NotePartUpgradePurchase(index, upgradeName, currentUT, formatDate);
                 return d;
-            var entry = StockUiReservationPredicates.CommittedPartUpgradePurchaseAfter(index, upgradeName, currentUT);
+            }
+            var entry = StockUiReservationPredicates.EarlierPurchaseHolders(
+                index, CommittedFutureKind.PartUpgradePurchase, upgradeName, currentUT)[0];
             var text = ReservationExplanation.PartUpgradePurchase(entry, formatDate);
             d.Blocked = true;
             d.Why = text.Body;
@@ -55,7 +64,7 @@ namespace Parsek
         /// <summary>
         /// Pure: the click-reservation layer (committed-value rule 3), as for a part: an
         /// upgrade no committed purchase blocks is refused when buying it now would spend funds
-        /// a later cost, or an open contract's penalty while such a cost lies ahead, needs.
+        /// a later cost needs.
         /// </summary>
         internal static Decision LayerReserve(Decision d, PurchaseRefusal r)
         {
@@ -64,6 +73,8 @@ namespace Parsek
             d.Why = ClickReservationGate.PurchaseReason(r);
             d.Title = ReservationExplanation.ClickReserve().Title;
             d.UT = double.NaN;
+            // The refusal wins over an allowed-earlier note (owner ruling 2026-12-06).
+            d.Note = null;
             return d;
         }
 
@@ -137,13 +148,31 @@ namespace Parsek
             }
 
             var d = DecideLive(upgrade);
+            var ic = CultureInfo.InvariantCulture;
             if (!d.Blocked)
             {
+                if (d.Note != null)
+                {
+                    var left = StockUiReservationPredicates.PurchasesLeftToPurchaseRule(
+                        CommittedFutureIndexCache.Current, CommittedFutureKind.PartUpgradePurchase, upgrade.name,
+                        CommittedFutureIndexCache.CurrentUT());
+                    ParsekLog.Info(Tag,
+                        "Allowing part upgrade purchase: '" + upgrade.name + "' (" + TitleOf(upgrade) + ") source=" + source
+                        + " - " + left.Count.ToString(ic) + " committed future purchase row(s) left to the purchase state rule"
+                        + (left.Count > 0
+                            ? " (first ut=" + left[0].UT.ToString("F0", ic) + " cseq=" + left[0].CaptureSequence.ToString(ic)
+                              + " cost=" + left[0].Amount.ToString("F0", ic) + ")"
+                            : "")
+                        + ": charged now, the later row is not charged, laterRowFree="
+                        + (left.Count > 0 && StockUiReservationPredicates.IsFreeOnTimeline(left[0]) ? "true" : "false")
+                        + " nowUT="
+                        + CommittedFutureIndexCache.CurrentUT().ToString("F0", ic));
+                    return false;
+                }
                 ParsekLog.Verbose(Tag, "Part upgrade purchase allowed: '" + upgrade.name + "' source=" + source);
                 return false;
             }
 
-            var ic = CultureInfo.InvariantCulture;
             ParsekLog.Info(Tag,
                 "Blocking part upgrade purchase: '" + upgrade.name + "' (" + TitleOf(upgrade) + ") source=" + source
                 + (double.IsNaN(d.UT) ? " - reserved for later costs" : " - committed future purchase ut=" + d.UT.ToString("F0", ic))
@@ -195,7 +224,13 @@ namespace Parsek
             if (tooltip == null || partIcon == null || partIcon.isPart || partIcon.isEmptySlot) return;
             if (partIcon.upgrade == null) return;
             var d = DecideLive(partIcon.upgrade);
-            if (!d.Blocked) return;
+            if (!d.Blocked)
+            {
+                // The allowed-earlier note, text only, in the same slot (owner ruling 2026-12-06).
+                if (d.Note != null)
+                    StockUiPartPurchase.AppendTooltipGreyoutReason(tooltip, d.Note, "upgrade tooltip note");
+                return;
+            }
             StockUiPartPurchase.AppendTooltipGreyoutReason(tooltip, d.Why, "upgrade tooltip greyout message");
         }
 

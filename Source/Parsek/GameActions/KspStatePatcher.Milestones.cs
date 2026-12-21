@@ -39,7 +39,7 @@ namespace Parsek
         /// re-triggered milestones as new events.
         /// </summary>
         internal static void PatchMilestones(MilestonesModule milestones,
-            bool authoritativeRepeatableRecordState = false)
+            bool authoritativeRepeatableRecordState = false, double? walkUtCutoff = null)
         {
             if (milestones == null)
             {
@@ -106,17 +106,43 @@ namespace Parsek
             // changed-set for the per-node reached/complete flips below. Add a
             // milestone changed-set (and a presence read-back) when Tier-B is extended
             // to milestones; until then milestone changes are not traced.
+            var detailCounts = new MilestoneNodeDetails.Counts();
+            bool onLoad = ParsekScenario.IsOnLoadInProgress;
+            ResolveMilestonePatchClocks(walkUtCutoff, onLoad,
+                RecordingStore.RewindUTAdjustmentPending,
+                onLoad ? ParsekScenario.ReadLoadedFlightStateUTRaw() : double.NaN,
+                ParsekScenario.GetCurrentTimelineUTForLedgerRecalc,
+                out double kindClockUT, out double loadedSaveObserveUT);
+            bool armed = LegacyKindReadArmed;
+            LegacyKindReadArmed = false;
+            var scenario = ParsekScenario.Instance;
+            bool readLegacy = ShouldReadLegacyKinds(armed, onLoad,
+                GameStateRecorder.HasActiveUncommittedTree(), PendingTreeSlot.HasPendingTree,
+                !ReferenceEquals(null, scenario) && scenario.ActiveReFlySessionMarker != null);
+            if (armed)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"PatchMilestones: legacy completion-kind read {(readLegacy ? "runs" : "skipped")} " +
+                    $"(onLoad={(onLoad ? "true" : "false")}, savedUT={loadedSaveObserveUT.ToString("R", IC)})");
+            }
             PatchProgressNodeTree(tree, milestones, reachedField, completeField,
                 mannedProp, unmannedProp,
                 "", authoritativeRepeatableRecordState,
                 ref credited, ref unreached, ref skipped,
-                ref seedKept, ref seedRecordBands);
+                ref seedKept, ref seedRecordBands, detailCounts,
+                readLegacy ? loadedSaveObserveUT : double.NaN, kindClockUT);
 
             ParsekLog.Info(Tag,
                 $"PatchMilestones: credited={credited.ToString(IC)}, " +
                 $"unreached={unreached.ToString(IC)}, " +
                 $"skipped={skipped.ToString(IC)}, " +
                 $"moduleCredited={milestones.GetCreditedCount().ToString(IC)}");
+            if (detailCounts.Any)
+            {
+                ParsekLog.Info(Tag,
+                    "PatchMilestones: stock node details synced with the ledger rows (" +
+                    detailCounts.Describe() + ")");
+            }
 
             if (milestones.PreLedgerSeedOneShotCount > 0 || milestones.PreLedgerSeedRecordCount > 0)
             {
@@ -130,6 +156,65 @@ namespace Parsek
                         seedKept, seedRecordBands,
                         milestones.PreLedgerSeedOneShotCount, milestones.PreLedgerSeedRecordCount));
             }
+        }
+
+        /// <summary>
+        /// Pure: the two clocks a patch walk reads the completion kinds by.
+        /// <paramref name="kindClockUT"/> is the time the replayed state stands for: a real
+        /// walk cutoff, else the loaded save's own UT while a load runs, else the live clock;
+        /// NaN while a rewind's UT adjustment is pending (the clock is not the loaded game's
+        /// yet). <paramref name="loadedSaveObserveUT"/> is the loaded save's UT while a load
+        /// runs and NaN otherwise: the only time the live tree's flags are evidence of a
+        /// save's own state (a cutoff walk's tree is the world from before the jump, and a
+        /// live tree can hold a flight that is not committed).
+        /// </summary>
+        internal static void ResolveMilestonePatchClocks(
+            double? walkUtCutoff, bool onLoadInProgress, bool rewindUTAdjustmentPending,
+            double loadedSaveUT, Func<double> liveClockUT,
+            out double kindClockUT, out double loadedSaveObserveUT)
+        {
+            kindClockUT = double.NaN;
+            loadedSaveObserveUT = double.NaN;
+            if (walkUtCutoff.HasValue && CommittedMilestoneReach.IsRealClock(walkUtCutoff.Value))
+            {
+                kindClockUT = walkUtCutoff.Value;
+                return;
+            }
+            double now = double.NaN;
+            if (onLoadInProgress)
+                now = loadedSaveUT;
+            else if (liveClockUT != null)
+                now = liveClockUT();
+            if (!CommittedMilestoneReach.IsRealClock(now))
+                return;
+            if (onLoadInProgress)
+                loadedSaveObserveUT = now;
+            if (!rewindUTAdjustmentPending)
+                kindClockUT = now;
+        }
+
+        /// <summary>
+        /// Armed by the Cold ledger load (<see cref="LedgerOrchestrator"/>'s OnLoad), consumed
+        /// by the next <see cref="PatchMilestones"/>: the one walk that may read the completion
+        /// kinds of rows an older build captured from the loaded save itself
+        /// (todo REPLAY-MANNED-UPGRADE-LOST).
+        /// </summary>
+        internal static bool LegacyKindReadArmed;
+
+        /// <summary>Arms <see cref="LegacyKindReadArmed"/> (the Cold ledger load's one call),
+        /// so the static is written only by its own type.</summary>
+        internal static void ArmLegacyKindRead() => LegacyKindReadArmed = true;
+
+        /// <summary>
+        /// Pure: the walk reads legacy completion kinds only inside the Cold load that armed it,
+        /// and only when the loaded save holds no flight Parsek has not committed (an active
+        /// uncommitted or pending tree) and no Re-Fly session: a flag such a flight set is not
+        /// committed history and would outlive a discard.
+        /// </summary>
+        internal static bool ShouldReadLegacyKinds(bool armed, bool onLoadInProgress,
+            bool hasUncommittedTree, bool hasPendingTree, bool reFlySessionActive)
+        {
+            return armed && onLoadInProgress && !hasUncommittedTree && !hasPendingTree && !reFlySessionActive;
         }
 
         /// <summary>
@@ -168,8 +253,12 @@ namespace Parsek
             string pathPrefix,
             bool authoritativeRepeatableRecordState,
             ref int credited, ref int unreached, ref int skipped,
-            ref int seedKept, ref int seedRecordBands)
+            ref int seedKept, ref int seedRecordBands,
+            MilestoneNodeDetails.Counts detailCounts = null,
+            double legacyObserveUT = double.NaN, double kindClockUT = double.NaN)
         {
+            if (detailCounts == null)
+                detailCounts = new MilestoneNodeDetails.Counts();
             for (int i = 0; i < tree.Count; i++)
             {
                 var node = tree[i];
@@ -181,15 +270,41 @@ namespace Parsek
                     : pathPrefix + "/" + nodeId;
 
                 int effectiveCount = milestones.GetEffectiveMilestoneCount(qualifiedId);
+                bool recordWasReached = node.IsReached;
+                bool recordWasComplete = node.IsComplete;
+                double recordBefore = ReadRepeatableRecordValue(node);
+                // An unpaid first-band reach (todo REPLAY-RECORD-UNPAID-REACH-LOST) counts only
+                // while no threshold of the record is credited: a paid band is the rows' own.
+                MilestonesModule.RecordReach unpaidReach = default;
+                bool hasUnpaidReach = effectiveCount <= 0
+                    && milestones.TryGetRecordReach(qualifiedId, out unpaidReach);
                 if (PatchRepeatableRecordNode(
                     node, effectiveCount, qualifiedId, reachedField, completeField,
-                    authoritativeRepeatableRecordState, out bool repeatableChanged))
+                    authoritativeRepeatableRecordState, out bool repeatableChanged,
+                    hasUnpaidReach ? unpaidReach.Value : double.NaN))
                 {
+                    double recordAfter = ReadRepeatableRecordValue(node);
+                    bool bandMoved = recordWasReached != node.IsReached
+                        || recordWasComplete != node.IsComplete
+                        || Math.Abs(recordAfter - recordBefore) > RecordStateEpsilon;
+                    if (milestones.TryGetLastRecordCreditUT(qualifiedId, out double lastCreditUT))
+                    {
+                        MilestoneNodeDetails.SyncRecordDate(node, lastCreditUT, bandMoved,
+                            qualifiedId, detailCounts);
+                    }
+                    else if (hasUnpaidReach && node.IsReached && !node.IsComplete
+                        && Math.Abs(recordAfter - unpaidReach.Value) <= RecordStateEpsilon)
+                    {
+                        // The node holds the reach row's value: it gets that row's date, the
+                        // UT of the improvement stock last dated it with.
+                        MilestoneNodeDetails.SyncRecordReachDate(node, unpaidReach.UT, bandMoved,
+                            qualifiedId, detailCounts);
+                    }
                     if (milestones.GetPreLedgerRecordPaidCount(qualifiedId) > 0)
                         seedRecordBands++;
                     if (repeatableChanged)
                     {
-                        if (effectiveCount > 0)
+                        if (effectiveCount > 0 || (hasUnpaidReach && node.IsReached))
                             credited++;
                         else
                             unreached++;
@@ -204,6 +319,7 @@ namespace Parsek
                     // Check if this milestone should be achieved.
                     // Try qualified path first, then bare Id for backward compat on top-level nodes.
                     bool shouldBeAchieved = milestones.IsMilestoneCredited(qualifiedId);
+                    string creditedId = qualifiedId;
                     if (!shouldBeAchieved && string.IsNullOrEmpty(pathPrefix))
                     {
                         // Top-level node — bare Id is already the qualified path, no fallback needed
@@ -214,6 +330,7 @@ namespace Parsek
                         if (milestones.IsMilestoneCredited(nodeId))
                         {
                             shouldBeAchieved = true;
+                            creditedId = nodeId;
                             // Bug #594: this diagnostic fires every recalc walk for the
                             // same (nodeId, qualifiedId) pair — once a fallback match
                             // exists for an old recording, every walk re-emits the
@@ -242,6 +359,10 @@ namespace Parsek
 
                         ParsekLog.Verbose(Tag,
                             $"PatchMilestones: set achieved '{qualifiedId}'");
+                        GameAction creditingRow = milestones.GetCreditingRow(creditedId);
+                        MilestoneNodeDetails.ApplyRow(node, creditingRow, qualifiedId, detailCounts,
+                            MilestoneNodeDetails.ResolveHeldKinds(milestones.GetWalkKinds(qualifiedId),
+                                creditingRow, kindClockUT));
                     }
                     else if (!shouldBeAchieved && isCurrentlyAchieved)
                     {
@@ -258,6 +379,12 @@ namespace Parsek
                     else
                     {
                         skipped++;
+                        if (shouldBeAchieved)
+                        {
+                            MilestoneNodeDetails.SyncCompleteNode(node,
+                                milestones.GetCreditingRow(creditedId), qualifiedId, detailCounts,
+                                milestones.GetWalkKinds(qualifiedId), kindClockUT, legacyObserveUT);
+                        }
                     }
                 }
 
@@ -268,9 +395,94 @@ namespace Parsek
                         reachedField, completeField, mannedProp, unmannedProp,
                         qualifiedId, authoritativeRepeatableRecordState,
                         ref credited, ref unreached, ref skipped,
-                        ref seedKept, ref seedRecordBands);
+                        ref seedKept, ref seedRecordBands, detailCounts,
+                        legacyObserveUT, kindClockUT);
+
+                    ParentReachChange parentChange =
+                        SyncParentReachedToSubtree(node, reachedField, allowUnreach: true,
+                            qualifiedId: qualifiedId, detailCounts: detailCounts);
+                    if (parentChange == ParentReachChange.Reach)
+                    {
+                        ParsekLog.Verbose(Tag,
+                            $"PatchMilestones: set reached parent '{qualifiedId}' " +
+                            "(a node of its subtree is reached)");
+                    }
+                    else if (parentChange == ParentReachChange.Unreach)
+                    {
+                        ParsekLog.Verbose(Tag,
+                            $"PatchMilestones: cleared reached parent '{qualifiedId}' " +
+                            "(no node of its subtree is reached)");
+                    }
                 }
             }
+        }
+
+        internal enum ParentReachChange
+        {
+            None,
+            Reach,
+            Unreach
+        }
+
+        /// <summary>
+        /// Pure: how a parent progress node's <c>reached</c> flag must change so it agrees
+        /// with its subtree. Stock reaches a body subtree node only from its own
+        /// <c>OnProgressReached</c> handler (decompiled KSP 1.12.5
+        /// <c>CelestialBodySubtree.OnAchievementAchieve</c>), which the patch's field writes
+        /// never fire, and <c>ProgressTree.Save</c> writes no node that is not reached, its
+        /// whole subtree included. So a patched "Mun/Orbit" under an unreached "Mun" is lost
+        /// on the next save. A reached child reaches the parent. With no reached child the
+        /// parent is cleared only when <paramref name="allowUnreach"/> (the add-only pass
+        /// never clears) and the parent is not complete (a complete parent is the patch's
+        /// own credited one-shot decision).
+        /// </summary>
+        internal static ParentReachChange DecideParentReach(
+            bool parentReached, bool parentComplete, bool anyChildReached, bool allowUnreach)
+        {
+            if (anyChildReached)
+                return parentReached ? ParentReachChange.None : ParentReachChange.Reach;
+            if (!allowUnreach || !parentReached || parentComplete)
+                return ParentReachChange.None;
+            return ParentReachChange.Unreach;
+        }
+
+        internal static bool AnyNodeReached(ProgressTree tree)
+        {
+            if (tree == null)
+                return false;
+            for (int i = 0; i < tree.Count; i++)
+            {
+                ProgressNode child = tree[i];
+                if (child != null && child.IsReached)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Applies <see cref="DecideParentReach"/> to <paramref name="node"/> through the
+        /// private <c>reached</c> field, the way the child patch does: no <c>Reach()</c>, no
+        /// GameEvents, no reward. Call after the subtree itself was patched.
+        /// </summary>
+        internal static ParentReachChange SyncParentReachedToSubtree(
+            ProgressNode node, FieldInfo reachedField, bool allowUnreach,
+            string qualifiedId = null, MilestoneNodeDetails.Counts detailCounts = null)
+        {
+            if (node == null || reachedField == null
+                || node.Subtree == null || node.Subtree.Count == 0)
+                return ParentReachChange.None;
+
+            ParentReachChange change = DecideParentReach(
+                node.IsReached, node.IsComplete, AnyNodeReached(node.Subtree), allowUnreach);
+            if (change == ParentReachChange.Reach)
+                reachedField.SetValue(node, true);
+            else if (change == ParentReachChange.Unreach)
+                reachedField.SetValue(node, false);
+            // Stock's Reach() stamps the date of the first achievement under the body; the
+            // field write above stamps nothing (todo REPLAY-MILESTONE-DETAILS-LOST).
+            MilestoneNodeDetails.SyncParentReachDate(node, change == ParentReachChange.Reach,
+                qualifiedId ?? node.Id, detailCounts);
+            return change;
         }
 
         internal struct RepeatableRecordState
@@ -663,7 +875,8 @@ namespace Parsek
         internal static bool PatchRepeatableRecordNode(
             ProgressNode node, int effectiveCount, string qualifiedId,
             FieldInfo reachedField, FieldInfo completeField,
-            bool authoritativeRepeatableRecordState, out bool changed)
+            bool authoritativeRepeatableRecordState, out bool changed,
+            double unpaidReach = double.NaN)
         {
             changed = false;
 
@@ -695,17 +908,23 @@ namespace Parsek
                 return true;
             }
 
+            // The committed unpaid reach (todo REPLAY-RECORD-UNPAID-REACH-LOST), only while no
+            // threshold is credited and only strictly inside the unpaid first band: stock derives
+            // its next reward threshold from `record` on load, so a value at or past a threshold
+            // it never paid would stop it paying that threshold.
+            double reachInput = ResolveUnpaidReachInput(node, effectiveCount, unpaidReach, qualifiedId);
             RepeatableRecordState targetState;
             if (authoritativeRepeatableRecordState)
             {
-                if (!TryComputeRepeatableRecordState(node, effectiveCount, out targetState))
+                if (!TryComputeRepeatableRecordState(node, effectiveCount, reachInput, out targetState))
                     return false;
             }
             else
             {
                 double liveRecord = NormalizeRepeatableRecordValue(recordField.GetValue(node), double.MaxValue);
+                double currentRecord = double.IsNaN(reachInput) ? liveRecord : Math.Max(liveRecord, reachInput);
                 if (!TryComputeRepeatableRecordState(
-                    node, effectiveCount, liveRecord, out targetState))
+                    node, effectiveCount, currentRecord, out targetState))
                 {
                     return false;
                 }
@@ -775,10 +994,83 @@ namespace Parsek
                     $"complete={targetState.Complete.ToString(IC)} " +
                     $"record={targetState.Record.ToString("F1", IC)} " +
                     $"nextThreshold={targetState.RewardThreshold.ToString("F1", IC)} " +
-                    $"nextInterval={targetState.RewardInterval.ToString(IC)}");
+                    $"nextInterval={targetState.RewardInterval.ToString(IC)}" +
+                    (double.IsNaN(reachInput)
+                        ? ""
+                        : $" unpaidReach={reachInput.ToString("R", IC)} (from a committed reach row)"));
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// The first reward threshold of a repeatable record node (stock's
+        /// <c>FindNextRecord(0, max, round, ref interval)</c>, decompiled KSP 1.12.5): a record
+        /// strictly below it has paid nothing. False when the node is not a record node or the
+        /// threshold is not a finite value.
+        /// </summary>
+        internal static bool TryGetFirstRecordThreshold(ProgressNode node, out double threshold)
+        {
+            threshold = double.NaN;
+            if (!TryGetRepeatableRecordDefinition(node, out double maxRecord, out double roundValue))
+                return false;
+            int interval = 1;
+            double first = FinePrint.Utilities.ProgressUtilities.FindNextRecord(
+                0.0, maxRecord, roundValue, ref interval);
+            if (double.IsNaN(first) || double.IsInfinity(first) || first == double.MaxValue || first <= 0.0)
+                return false;
+            threshold = first;
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: the unpaid reach value the record patch may use, NaN when none. Only while no
+        /// threshold is credited (<paramref name="effectiveCount"/> 0) and only a positive value
+        /// strictly below the first reward threshold (todo REPLAY-RECORD-UNPAID-REACH-LOST): the
+        /// unpaid band never reaches into a paid one.
+        /// </summary>
+        internal static double ClampUnpaidReach(int effectiveCount, double unpaidReach, double firstThreshold)
+        {
+            if (effectiveCount > 0 || double.IsNaN(unpaidReach) || double.IsInfinity(unpaidReach)
+                || unpaidReach <= RecordStateEpsilon)
+                return double.NaN;
+            if (double.IsNaN(firstThreshold) || !(unpaidReach < firstThreshold - RecordStateEpsilon))
+                return double.NaN;
+            return unpaidReach;
+        }
+
+        /// <summary>
+        /// <see cref="ClampUnpaidReach"/> against the node's own first threshold, with a
+        /// rate-limited line when a reach is refused for reaching into a paid band.
+        /// </summary>
+        internal static double ResolveUnpaidReachInput(
+            ProgressNode node, int effectiveCount, double unpaidReach, string qualifiedId)
+        {
+            if (double.IsNaN(unpaidReach) || effectiveCount > 0)
+                return double.NaN;
+            TryGetFirstRecordThreshold(node, out double firstThreshold);
+            double input = ClampUnpaidReach(effectiveCount, unpaidReach, firstThreshold);
+            if (double.IsNaN(input))
+            {
+                ParsekLog.VerboseRateLimited(Tag, "record-reach-refused-" + (qualifiedId ?? ""),
+                    $"PatchMilestones: unpaid reach of record '{qualifiedId ?? ""}' refused " +
+                    $"(reach={unpaidReach.ToString("R", IC)} firstThreshold={firstThreshold.ToString("R", IC)}): " +
+                    "only a value strictly inside the unpaid first band is restored");
+            }
+            return input;
+        }
+
+        /// <summary>The live <c>record</c> value of a repeatable record node, NaN when it has none.</summary>
+        internal static double ReadRepeatableRecordValue(ProgressNode node)
+        {
+            if (!IsRepeatableRecordType(node))
+                return double.NaN;
+            FieldInfo recordField = node.GetType().GetField("record",
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            if (recordField == null)
+                return double.NaN;
+            object value = recordField.GetValue(node);
+            return value is double d ? d : double.NaN;
         }
 
         private static double NormalizeRepeatableRecordValue(object value, double maxRecord)

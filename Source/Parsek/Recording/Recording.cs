@@ -38,18 +38,20 @@ namespace Parsek
 
         // Cascade depth from primary recording. 0 = primary recording (active vessel),
         // 1 = primary debris (boosters/fairings decoupled by gen-0 vessel). Background
-        // splits whose parent is at Generation >= MaxRecordingGeneration are skipped
-        // entirely — fragments-of-fragments stay alive in KSP but Parsek does not
-        // track them. See bug #284 and BackgroundRecorder.HandleBackgroundVesselSplit.
+        // splits whose parent is plain debris at Generation >= MaxRecordingGeneration are
+        // skipped entirely - fragments-of-fragments stay alive in KSP but Parsek does not
+        // track them; a parent with crew or a probe core records every breakup. See bug
+        // #284 and BackgroundRecorder.HandleBackgroundVesselSplit.
         // Persisted in .sfs (RecordingTree.SaveRecordingInto/LoadRecordingFrom) so the
         // cascade cap remains correct after F5/F9 — without persistence, a gen-1 booster
         // would reload as gen-0 and a subsequent breakup would slip past the cap.
         public int Generation;
 
         // Loop sync: debris follows parent recording's loop clock (-1 = independent).
-        // Index into CommittedRecordings / engine trajectories list. Recomputed on every
-        // RunOptimizationPass call (after every commit and at load). The list is stable
-        // between passes because commits always trigger a full recompute. Not serialized.
+        // Index into CommittedRecordings / engine trajectories list. Recomputed by every
+        // RunOptimizationPass; between passes the committed-list primitives
+        // (RecordingStore.RemoveCommittedAt / InsertCommittedAt) shift it like any other
+        // index-keyed state. Not serialized.
         public int LoopSyncParentIdx { get; set; } = -1;
 
         public bool LoopPlayback;
@@ -63,11 +65,26 @@ namespace Parsek
         public double LoopStartUT = double.NaN;  // NaN = use StartUT (loop entire recording)
         public double LoopEndUT = double.NaN;    // NaN = use EndUT (loop entire recording)
         public uint LoopAnchorVesselId;  // Anchor vessel for relative loop playback (0 = no anchor, use absolute positioning)
+        // Live vessels outside this recording's tree that the active recorder anchored a
+        // Relative section to (pid + launch guid + name + first use); null = none. Saved as the
+        // optional FOREIGN_ANCHOR child nodes (ForeignAnchors), written only when present.
+        internal List<ForeignAnchorRecord> ForeignAnchors;
         public string LoopAnchorBodyName;  // Body the anchor was on when loop was configured (null = not set)
 
         // UI grouping tags (e.g. "Synthetic", "Part Showcase") — multi-group membership
         public List<string> RecordingGroups;
         public string AutoAssignedStandaloneGroupName;
+        // Set when a load folded a hand-made folder away from this recording
+        // (ManualFolderFoldBack): different folders used to keep RecordingOptimizer.CanAutoMerge
+        // from joining it with a neighbour, so the fold must not let a merge happen that the
+        // player's folders refused. Saved as the optional key folderMergeHold.
+        public bool FolderMergeHold;
+        // A row of split rules 1 to 3 whose player settings (loop, loop range, ghost off, hide,
+        // loop interval or anchor) refused a merge, a trim or a split at an optimization pass:
+        // the refusal stays when the setting is undone (RecordingOptimizer.SettingsHold.cs, todo
+        // COMMITTED-ROW-IMMUTABILITY-GAPS gap 5). A RecordingOptimizer.SettingsHoldKind mask.
+        // Saved as the optional key settingsHold, written only while non-zero.
+        public int SettingsHold;
 
         // Dirty flag: true when sidecar file data (trajectory, events, sections) has changed
         // since last SaveRecordingFiles call. Checked in OnSave to skip unchanged recordings.
@@ -115,6 +132,11 @@ namespace Parsek
         [NonSerialized] internal bool LoadedTrajectorySchemaCompatible;
         [NonSerialized] internal string LoadedTrajectorySchemaFailureReason;
 
+        // Playback-only conics over the recording's unrecorded coast holes (UnrecordedCoastBridge,
+        // todo REWATCH-COAST-THROUGH-BODY). Never written: a bridge put in OrbitSegments or
+        // TrackSections would be promoted into a sidecar section on the next write.
+        [NonSerialized] internal UnrecordedCoastBridgeCache CoastBridgeCache;
+
         [NonSerialized] internal bool SegmentBodyDisplayLabelCacheValid;
         [NonSerialized] internal string SegmentBodyDisplayLabelCache;
         [NonSerialized] internal int SegmentBodyDisplayLabelCachePointCount;
@@ -148,6 +170,46 @@ namespace Parsek
         // and docs/dev/plans/refly-finalize-stripped-vessel-landed-fix.md for
         // rationale. NotSerialized so a fresh session always reads false.
         [NonSerialized] internal bool RestoredFromCommittedTreeThisFrame;
+
+        /// <summary>
+        /// Clears every end-of-recording spawn bookkeeping field as one set: the spawn claim
+        /// (<see cref="VesselSpawned"/>, <see cref="SpawnedVesselPersistentId"/>), the attempt
+        /// and death counters and the abandon family (<see cref="SpawnAbandoned"/>,
+        /// <see cref="WalkbackExhausted"/>, <see cref="CollisionBlockCount"/>,
+        /// <see cref="DuplicateBlockerRecovered"/>, <see cref="SpawnedDebrisGone"/>). The resets that put a recording back to
+        /// "no vessel yet" (the in-session load, the Re-Fly strip reconcile, a rewind) all go
+        /// through here, so none leaves a stale abandon behind: a stale
+        /// <see cref="SpawnAbandoned"/> made the spawn core read a later failed attempt as
+        /// spawned (<c>VesselSpawned = SpawnAbandoned || pid != 0</c>) and switched off the
+        /// spawn-death check of a later successful one. The terminal-orbit safety verdict is
+        /// the caller's (<c>TerminalOrbitSpawnSafety.Clear</c>), and recorded content
+        /// (<see cref="VesselDestroyed"/>, the terminal state) is never touched here.
+        /// </summary>
+        /// <summary>
+        /// Settles a spawned debris end vessel that has left the world: spawned, with no
+        /// vessel, abandoned, and <see cref="SpawnedDebrisGone"/> so the settle survives a
+        /// save. No spawn death is counted.
+        /// </summary>
+        internal void MarkSpawnedDebrisGone()
+        {
+            VesselSpawned = true;
+            SpawnedVesselPersistentId = 0;
+            SpawnAbandoned = true;
+            SpawnedDebrisGone = true;
+        }
+
+        internal void ClearTransientSpawnState()
+        {
+            VesselSpawned = false;
+            SpawnedVesselPersistentId = 0;
+            SpawnAttempts = 0;
+            SpawnDeathCount = 0;
+            CollisionBlockCount = 0;
+            SpawnAbandoned = false;
+            WalkbackExhausted = false;
+            DuplicateBlockerRecovered = false;
+            SpawnedDebrisGone = false;
+        }
 
         /// <summary>
         /// Marks this recording as needing its <c>.prec</c> sidecar file rewritten
@@ -205,6 +267,30 @@ namespace Parsek
         public string SegmentPhase;      // "atmo", "exo", "approach", or "surface" (null = untagged/legacy)
         public string SegmentBodyName;   // body name at split point (e.g., "Kerbin", "Duna")
 
+        // The optimizer split rules this recording is judged by (owner ruling Q5, "freeze old
+        // recordings"; RecordingOptimizer.SplitRules.cs). 0 = not committed yet (stamped with
+        // the current version when it enters the committed list), 1 = the rules before
+        // 2026-11-21 (what a recording saved without the key loads as), 2 = the current rules.
+        // Persisted as `splitRuleVersion`, written only above 1 (an in-flight tree is stamped
+        // before it is saved).
+        public int SplitRuleVersion;
+
+        // The row's mission-profile role, stamped by the optimizer split pass on version-2 and
+        // later rows (RecordingOptimizer.SegmentRoles: ascent, space, aerobraking, reentry,
+        // approach, surface, atmosphere; version 3 adds circularization, orbit, transfer,
+        // injection, deorbit, descent). null = untagged (version 1, EVA, never split). Two rows with
+        // different roles never merge back. Persisted as `segmentRole`.
+        public string SegmentRole;
+
+        // Split rule version 4 (docs/dev/design-split-rule-v4.md 1.6, 6.1; not wired while
+        // version 3 is current, so nothing sets these yet). SplitPending: a version-4 row the
+        // commit's optimization pass has not organized yet. SplitCommitEnd: on a pending row,
+        // its end was its line's end at the commit that added it, so a later pass reads that
+        // end as a commit end (3.9). Persisted as `splitPending` / `splitCommitEnd`, each
+        // written only while true (additive optional keys, no format bump).
+        public bool SplitPending;
+        public bool SplitCommitEnd;
+
         // Location context (Phase 10) — body, biome, situation at recording start and end
         public string StartBodyName;     // body at recording start (null = not set / legacy)
         public string StartBiome;        // biome at recording start (null = not set / unavailable)
@@ -244,7 +330,57 @@ namespace Parsek
         public string ChainId;       // null = standalone; shared GUID for chain members
         public int ChainIndex = -1;  // -1 = not chained; 0-based position within chain
         public int ChainBranch;      // 0 = primary path; >0 = parallel continuation (ghost-only, no spawn)
+        /// <summary>
+        /// The DISPLAY name: the vessel identity's current name (a player decision held by
+        /// <c>VesselNameStore</c>) when one covers this leg, else <see cref="RecordedName"/>.
+        /// Memory only in that role: the save writes <see cref="RecordedName"/> under the
+        /// <c>vesselName</c> key (owner rule 2026-12-07: a recording never changes after it is
+        /// made). Change it for display through <see cref="SetDisplayVesselName"/>.
+        /// </summary>
         public string VesselName = "";
+
+        /// <summary>
+        /// The name stock gave the vessel when this leg was recorded (design-vessel-and-mission-names.md
+        /// 6.3, ruling 10). Null means "never set apart from <see cref="VesselName"/>": then
+        /// <see cref="VesselName"/> still holds the recorded name, because every display write
+        /// (<see cref="SetDisplayVesselName"/>) fills this field first. Read it through
+        /// <see cref="RecordedName"/>.
+        /// </summary>
+        public string RecordedVesselName;
+
+        /// <summary>The name this leg was recorded with: <see cref="RecordedVesselName"/>, else <see cref="VesselName"/>.</summary>
+        internal string RecordedName => RecordedVesselName ?? VesselName;
+
+        /// <summary>
+        /// Sets the name at recording time (a leg captured from a live vessel, a codec read, an
+        /// open leg taking stock's automatic name): both the recorded and the display name.
+        /// </summary>
+        internal void SetRecordedVesselName(string name)
+        {
+            VesselName = name;
+            RecordedVesselName = name;
+        }
+
+        /// <summary>
+        /// Sets the display name only (the vessel name apply pass, a revert undo): the recorded
+        /// name is frozen first, so the save keeps writing what the leg was recorded with.
+        /// </summary>
+        internal void SetDisplayVesselName(string name)
+        {
+            if (RecordedVesselName == null) RecordedVesselName = VesselName;
+            VesselName = name;
+        }
+
+        /// <summary>
+        /// A new leg or copy made from <paramref name="source"/> (a clone, a split half, a fork, a
+        /// merge, a repair): it takes both the source's display and recorded names.
+        /// </summary>
+        internal void CopyVesselNamesFrom(Recording source)
+        {
+            if (source == null) return;
+            VesselName = source.VesselName;
+            RecordedVesselName = source.RecordedVesselName;
+        }
 
         // --- Tree linkage (null for legacy/standalone recordings) ---
         public string TreeId;                          // null = standalone (pre-tree recording)
@@ -264,6 +400,78 @@ namespace Parsek
         // --- Terminal state ---
         public TerminalState? TerminalStateValue;      // null = not yet terminated (still recording or legacy)
 
+        // True when the terminal is Parsek's own prediction, false when KSP or the player
+        // reached it. Destroyed: an extrapolated crash stamped while KSP still had the vessel,
+        // or one it never saw destroyed. It does NOT spare the crew: a Destroyed ending kills
+        // them whether KSP destroyed the vessel or Parsek predicted the crash (owner ruling
+        // Q6c); the takeover (Q1b) and the playback read it. Landed / Splashed: a chute
+        // descent Parsek predicted to touchdown (owner ruling Q4), which keeps the separation
+        // open for a Re-Fly (Q4c); the crew stay Aboard as on any landing. Orbiting /
+        // SubOrbital: a final orbit a predicted tail reached (owner ruling Q8: an escape
+        // followed to its last body, a coast past a patched-conic change); stock holds the
+        // vessel on rails meanwhile and may still meet what the predictor missed, so the
+        // reconciler squares it with stock (P-STOCK); the crew stay Aboard. Every other
+        // terminal keeps it false (Recording.IsPredictableTerminal). Persisted sparse as
+        // terminalPredicted (written only when true; absent = false). Decided only through
+        // StampTerminalState (the codec and the copy sites carry it).
+        public bool TerminalPredicted;
+
+        // True when the Destroyed terminal sealed an identity loss over a remnant KSP still
+        // keeps (a breakup wreck that lost the recorded controllers, MarkDestroyedAtTerminal
+        // with vesselSurvives). The vessel itself was not destroyed, so its crew are decided
+        // per part (owner ruling Q6b): only a kerbal whose part KSP destroyed, or who is no
+        // longer aboard the remnant, dies. Only with a Destroyed terminal; persisted sparse as
+        // terminalRemnantSurvives. Decided only through StampTerminalState.
+        public bool TerminalRemnantSurvives;
+
+        // True on a Destroyed ending whose replay ends without the destroyed-vessel explosion
+        // (owner ruling 2026-11-21): a chuted craft stock deleted out of range is recorded as
+        // stock decided (vessel gone, crew dead, no spawn), but its ghost comes down under its
+        // canopies to the ground and ends there quietly. A marker, not derived: a chute descent
+        // that ends Destroyed is otherwise a crash (too fast under its canopies, which explodes),
+        // and the stock deletion that tells them apart is not visible in the recorded data.
+        // Persisted sparse as quietEnd (written only when true). Decided only through
+        // StampTerminalState (the codec and the copy sites carry it); kept only with Destroyed.
+        public bool QuietDestroyedEnd;
+
+        // True on a predicted Orbiting ending whose low point sits among the body's peaks and
+        // whose ground scan found no crash in the passes it checked (owner ruling 2026-11-22):
+        // the replay ends where Parsek stopped checking the ground and the stage spawns there on
+        // its orbit with its crew aboard; from then on stock decides. The spawn safety check
+        // lets this one ending through its periapsis floor; every other reader keeps the floor.
+        // A marker, not derived: an Orbiting verdict below the floor is otherwise a defect.
+        // Persisted sparse as groundScanEnd (written only when true). Decided only through
+        // StampTerminalState (the codec and the copy sites carry it); kept only with a
+        // predicted Orbiting ending.
+        public bool GroundScanEndOrbit;
+
+        // The latest UT at which Parsek saw stock hold this recording's own vessel (its launch
+        // guid) in the current timeline: stamped when a predicted chute touchdown commits while
+        // the vessel is still in the game, and on every reconciler pass that finds it. NaN =
+        // not known in this timeline (an older recording, or a time-travel load to before the
+        // stamp cleared it). PredictedTouchdownStockFate reads it to tell "stock deleted the
+        // vessel" (it was here and is gone) from "this timeline has not reached it yet" (a
+        // rewind: the replay spawns it at its touchdown). Bookkeeping, not recorded content.
+        // Persisted sparse as stockHeldUT (written only when finite).
+        public double StockHeldVesselUT = double.NaN;
+
+        // The kerbals stock actually recovered with the vessel, read from the recovered
+        // ProtoVessel (or, for the flight-scene Recover, the live vessel when the request armed)
+        // at the recovery, before the end snapshot is dropped. A kerbal named here is Recovered
+        // whatever seat he started in (he may have moved by IVA out of a part that later
+        // exploded); null = not known (an older recording, or a recovery stamped without the
+        // vessel's crew), and the per-part rule then reads the start seat. Only with a Recovered
+        // terminal; persisted sparse as a RECOVERED_CREW node. Decided only through
+        // StampTerminalState (the codec and the copy sites carry it).
+        public List<string> RecoveredCrewNames;
+
+        // The stock ground-science cluster (DeployedScience SCIENCECLUSTER node) whose
+        // controller part is in this recording's end vessel, saved at the tree commit so a
+        // later end spawn can register it again with its progress kept
+        // (GroundScienceClusterCopy). Written once, never refreshed; null = none. Persisted
+        // sparse as a GROUND_SCIENCE_CLUSTER child node; travels with the end state.
+        public ConfigNode GroundScienceClusterNode;
+
         // Terminal orbit (for Orbiting/SubOrbital terminal state)
         // Stored as Keplerian elements to avoid runtime Orbit object dependency in tests.
         public double TerminalOrbitInclination;
@@ -274,6 +482,59 @@ namespace Parsek
         public double TerminalOrbitMeanAnomalyAtEpoch;
         public double TerminalOrbitEpoch;
         public string TerminalOrbitBody;
+
+        /// <summary>The recorded terminal orbit as a zero-length segment at its epoch.</summary>
+        internal OrbitSegment TerminalOrbitAsSegment()
+        {
+            return new OrbitSegment
+            {
+                startUT = TerminalOrbitEpoch,
+                endUT = TerminalOrbitEpoch,
+                inclination = TerminalOrbitInclination,
+                eccentricity = TerminalOrbitEccentricity,
+                semiMajorAxis = TerminalOrbitSemiMajorAxis,
+                longitudeOfAscendingNode = TerminalOrbitLAN,
+                argumentOfPeriapsis = TerminalOrbitArgumentOfPeriapsis,
+                meanAnomalyAtEpoch = TerminalOrbitMeanAnomalyAtEpoch,
+                epoch = TerminalOrbitEpoch,
+                bodyName = TerminalOrbitBody,
+                isPredicted = true
+            };
+        }
+
+        /// <summary>
+        /// True when the recording ends on an escape trajectory that spawns on its recorded
+        /// path (owner ruling Q10, 2026-11-18): see <see cref="EscapeTrajectoryTerminal"/>.
+        /// </summary>
+        internal static bool IsEscapeTrajectoryTerminal(Recording rec)
+        {
+            return IsEscapeTrajectoryTerminal(rec, out _);
+        }
+
+        /// <summary>
+        /// True when the recording could be an escape-trajectory terminal once its vessel
+        /// snapshot is read: SubOrbital with a propagatable recorded terminal orbit. The
+        /// closed-conic escape evidence is the snapshot's own situation, so a consumer that
+        /// holds no snapshot (the lazy re-hydration) asks this, then the full test.
+        /// </summary>
+        internal static bool IsEscapeTrajectoryTerminalCandidate(Recording rec)
+        {
+            return rec != null
+                && rec.TerminalStateValue == TerminalState.SubOrbital
+                && EscapeTrajectoryTerminal.IsPropagatableTerminalOrbit(rec.TerminalOrbitAsSegment());
+        }
+
+        /// <inheritdoc cref="IsEscapeTrajectoryTerminal(Recording)"/>
+        internal static bool IsEscapeTrajectoryTerminal(Recording rec, out string evidence)
+        {
+            evidence = null;
+            return rec != null
+                && EscapeTrajectoryTerminal.IsEscapeTerminal(
+                    rec.TerminalStateValue,
+                    rec.TerminalOrbitAsSegment(),
+                    rec.VesselSnapshot?.GetValue("sit"),
+                    out evidence);
+        }
 
         // Terminal surface position (for Landed/Splashed terminal state)
         public SurfacePosition? TerminalPosition;      // null if not landed/splashed
@@ -338,6 +599,22 @@ namespace Parsek
         // RouteOriginProof proves non-KSC origin debit authority.
         internal List<RouteConnectionWindow> RouteConnectionWindows;
         internal RouteOriginProof RouteOriginProof;
+
+        // The game's own delta-v readout at launch, burns, staging, separations and the end
+        // (design-mission-profile.md section 8.1), in UT order; null = none (an old flight,
+        // a background-only recording, or the stock Delta-V calculation off). Display data
+        // only: playback, spawning, the ledger and the optimizer's decisions never read it.
+        // The focused recorder writes it straight into the tree recording; saved as the
+        // optional DELTAV metadata node (DeltaVSnapshotCodec).
+        internal List<DeltaVSnapshot> DeltaVSnapshots;
+
+        // Where the vessel's science data went: each move of a subject into or out of one of
+        // its holders (a part, or the kerbal on EVA), in UT order; null = none (an old flight,
+        // or no data moved). Display data only (the vessel Log): playback, spawning, the ledger
+        // and the optimizer's decisions never read it. The science data tracker writes it
+        // straight into the tree recording; saved as the optional SCIENCE_DATA metadata node
+        // (ScienceDataMoveCodec).
+        internal List<ScienceDataMove> ScienceDataMoves;
 
         // Full-run transport-scoped cargo manifest (M2 / plan D3). null = no
         // data (pre-M2 recording, BG-voided leg, or optimizer-split half) -
@@ -447,6 +724,11 @@ namespace Parsek
         // A null in-memory snapshot with no sidecar cannot gain one later, so
         // caching the failure is safe; reset implicitly each session (default false).
         public bool VesselSnapshotHydrationFailed;
+        // Transient (not serialized): the recording gave its end snapshot away (an optimizer
+        // split moved it to the second half), so the _vessel.craft sidecar on disk is stale.
+        // The next sidecar write deletes it and lazy hydration never reads it back (todo
+        // CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9). Cleared once the file is gone.
+        [NonSerialized] internal bool VesselSnapshotGivenAway;
 
         public uint SpawnedVesselPersistentId;  // persistentId of spawned vessel (0 = not yet spawned)
         public string TerminalSpawnSupersededByRecordingId; // Later continuation owns the real terminal spawn
@@ -455,7 +737,7 @@ namespace Parsek
         public bool SpawnAbandoned;              // True after collision/death limit reached — prevents vessel-gone check from resetting (transient)
         public bool WalkbackExhausted;           // True after TryWalkbackForEndOfRecordingSpawn scanned entire trajectory with no clear sub-step — distinct from SpawnAbandoned for diagnostics (transient, #264)
         public bool DuplicateBlockerRecovered;   // True after a same-name blocker was recovered once — prevents recovery loops (transient, #112)
-        public int SpawnDeathCount;              // Spawn-then-die cycles: vessel spawned but immediately destroyed (transient)
+        public int SpawnDeathCount;              // Spawn-then-die cycles: vessel spawned but immediately destroyed (persisted as spawnDeathCount so the cap binds across loads)
 
         // Terminal-orbit spawn safety. The soft altitude-deferred hold is transient
         // and re-evaluated against the propagated orbit on the next spawn attempt;
@@ -463,6 +745,13 @@ namespace Parsek
         // RecordingTreeRecordCodec so a known-dead terminal-orbit vessel is not
         // re-materialized after a scene reload (BUG-C, 2026-06-07 career playtest).
         public bool TerminalSpawnSafetyDeferred;  // True while terminal-orbit real spawn is waiting for a safe propagated UT (transient)
+        /// <summary>
+        /// A debris end vessel Parsek spawned has since left the world (stock's debris limit,
+        /// a clean-up, a crash): debris is the player's to clear, so it is never spawned back
+        /// until a rewind (todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED). Persisted as
+        /// <c>spawnedDebrisGone</c>; cleared with the rest of the spawn state.
+        /// </summary>
+        public bool SpawnedDebrisGone;
         public bool TerminalSpawnCannotSpawnSafely; // True when terminal orbit cannot be materialized safely as an on-rails vessel (persisted: durable abandon)
         public string TerminalSpawnSafetyReasonCode; // Persisted alongside TerminalSpawnCannotSpawnSafely
         public string TerminalSpawnSafetyReason;
@@ -559,7 +848,15 @@ namespace Parsek
             if (OrbitSegments != null && OrbitSegments.Count > 0)
             {
                 double orbitStartUT = OrbitSegments[0].startUT;
+                // The segment that ends last, not [Count-1]: a rails span closed twice can sort
+                // its shorter copy last (todo ORBIT-SEGMENT-DUPLICATE-RAILS-SPAN). Inline, so this
+                // plain data type references no resolver.
                 double orbitEndUT = OrbitSegments[OrbitSegments.Count - 1].endUT;
+                for (int i = OrbitSegments.Count - 2; i >= 0; i--)
+                {
+                    if (OrbitSegments[i].endUT > orbitEndUT)
+                        orbitEndUT = OrbitSegments[i].endUT;
+                }
                 if (!found || orbitStartUT < startUT)
                     startUT = orbitStartUT;
                 if (!found || orbitEndUT > endUT)
@@ -778,7 +1075,8 @@ namespace Parsek
             Recording recording,
             TerminalState? previous,
             TerminalState? updated,
-            string context);
+            string context,
+            bool predictedChanged);
 
         /// <summary>
         /// The single installed terminal-stamp observer. Owned by the crew-end-state
@@ -788,6 +1086,21 @@ namespace Parsek
         /// static constructor). Tests may null it to exercise the uninstalled branch.
         /// </summary>
         internal static TerminalStampObserver OnTerminalStamped;
+
+        /// <summary>
+        /// The endings a prediction can write: a crash (Destroyed), a chute touchdown
+        /// (Landed / Splashed, owner ruling Q4) and a final orbit a predicted tail reached
+        /// (Orbiting / SubOrbital, owner ruling Q8). <see cref="TerminalPredicted"/> is kept
+        /// only with one of them.
+        /// </summary>
+        internal static bool IsPredictableTerminal(TerminalState? value)
+        {
+            return value == TerminalState.Destroyed
+                || value == TerminalState.Landed
+                || value == TerminalState.Splashed
+                || value == TerminalState.Orbiting
+                || value == TerminalState.SubOrbital;
+        }
 
         /// <summary>
         /// THE seam every production site that DECIDES a terminal verdict for a
@@ -820,10 +1133,79 @@ namespace Parsek
         ///
         /// Returns true when crew end states were invalidated by this stamp.
         /// </summary>
-        internal bool StampTerminalState(TerminalState? value, string context)
+        /// <para><paramref name="predicted"/> says whether a Destroyed (or chute-touchdown
+        /// Landed / Splashed) verdict is Parsek's own prediction (see
+        /// <see cref="TerminalPredicted"/>). Every stamp sets the flag, so a site that does not
+        /// pass it (every confirmed destruction, every other terminal, a retraction) leaves it
+        /// false; it is kept only with a value <see cref="IsPredictableTerminal"/> accepts. A
+        /// change of the flag alone (a predicted crash later confirmed, or the reverse) is
+        /// handed to the observer too, because the crew end states read it.</para>
+        /// <para><paramref name="remnantSurvives"/> says whether a Destroyed verdict sealed an
+        /// identity loss over a remnant KSP keeps (see <see cref="TerminalRemnantSurvives"/>);
+        /// kept only with a Destroyed value, and a change of it alone is handed to the observer
+        /// as well, because the per-part crew answer reads it.</para>
+        /// <para><paramref name="quietEnd"/> says whether a Destroyed replay ends without the
+        /// explosion (see <see cref="QuietDestroyedEnd"/>); kept only with a Destroyed value.
+        /// It does not touch the crew answer, so a change of it alone is only logged.</para>
+        /// <para><paramref name="recoveredCrew"/> names the kerbals stock recovered with the vessel
+        /// (see <see cref="RecoveredCrewNames"/>); kept only with a Recovered value, null when
+        /// not known. A change of it alone is handed to the observer, because the crew answer
+        /// reads it.</para>
+        internal bool StampTerminalState(TerminalState? value, string context, bool predicted = false,
+            bool remnantSurvives = false, bool quietEnd = false, IEnumerable<string> recoveredCrew = null,
+            bool groundScanEnd = false)
         {
             TerminalState? previous = TerminalStateValue;
+            bool previousPredicted = TerminalPredicted;
+            bool previousRemnant = TerminalRemnantSurvives;
+            List<string> previousRecoveredCrew = RecoveredCrewNames;
+            RecoveredCrewNames = value == TerminalState.Recovered && recoveredCrew != null
+                ? CopyRecoveredCrew(recoveredCrew)
+                : null;
+            bool recoveredCrewChanged = !SameRecoveredCrew(previousRecoveredCrew, RecoveredCrewNames);
+            if (recoveredCrewChanged)
+            {
+                ParsekLog.Verbose("Recording",
+                    "terminal recovered crew " + FormatRecoveredCrew(previousRecoveredCrew) + "->"
+                    + FormatRecoveredCrew(RecoveredCrewNames) + " rec=" + (RecordingId ?? "(null)")
+                    + " context=" + (context ?? "null"));
+            }
             TerminalStateValue = value;
+            TerminalPredicted = predicted && IsPredictableTerminal(value);
+            TerminalRemnantSurvives = remnantSurvives && value == TerminalState.Destroyed;
+            bool previousQuietEnd = QuietDestroyedEnd;
+            QuietDestroyedEnd = quietEnd && value == TerminalState.Destroyed;
+            if (previousQuietEnd != QuietDestroyedEnd)
+            {
+                ParsekLog.Verbose("Recording",
+                    "terminal quiet-end flag " + (previousQuietEnd ? "true" : "false") + "->"
+                    + (QuietDestroyedEnd ? "true" : "false") + " rec=" + (RecordingId ?? "(null)")
+                    + " context=" + (context ?? "null"));
+            }
+            bool previousGroundScanEnd = GroundScanEndOrbit;
+            GroundScanEndOrbit = groundScanEnd && TerminalPredicted && value == TerminalState.Orbiting;
+            if (previousGroundScanEnd != GroundScanEndOrbit)
+            {
+                ParsekLog.Verbose("Recording",
+                    "terminal ground-scan-end flag " + (previousGroundScanEnd ? "true" : "false") + "->"
+                    + (GroundScanEndOrbit ? "true" : "false") + " rec=" + (RecordingId ?? "(null)")
+                    + " context=" + (context ?? "null"));
+            }
+            bool predictedChanged = previousPredicted != TerminalPredicted;
+            bool remnantChanged = previousRemnant != TerminalRemnantSurvives;
+            if (predictedChanged || remnantChanged)
+            {
+                ParsekLog.Verbose("Recording",
+                    "terminal predicted flag " + (previousPredicted ? "true" : "false") + "->"
+                    + (TerminalPredicted ? "true" : "false")
+                    + (remnantChanged
+                        ? " remnantSurvives " + (previousRemnant ? "true" : "false") + "->"
+                            + (TerminalRemnantSurvives ? "true" : "false")
+                        : "")
+                    + " rec=" + (RecordingId ?? "(null)")
+                    + " terminal=" + (value.HasValue ? value.Value.ToString() : "null")
+                    + " context=" + (context ?? "null"));
+            }
             TerminalStampObserver observer = OnTerminalStamped;
             if (observer == null)
             {
@@ -841,7 +1223,37 @@ namespace Parsek
                     double.MaxValue);
                 return false;
             }
-            return observer(this, previous, value, context);
+            return observer(this, previous, value, context,
+                predictedChanged || remnantChanged || recoveredCrewChanged);
+        }
+
+        /// <summary>A copy of a recovered-crew list without empty names (never null).</summary>
+        internal static List<string> CopyRecoveredCrew(IEnumerable<string> names)
+        {
+            var copy = new List<string>();
+            if (names == null)
+                return copy;
+            foreach (string name in names)
+                if (!string.IsNullOrEmpty(name) && !copy.Contains(name))
+                    copy.Add(name);
+            return copy;
+        }
+
+        private static bool SameRecoveredCrew(List<string> a, List<string> b)
+        {
+            if (a == null || b == null)
+                return a == null && b == null;
+            if (a.Count != b.Count)
+                return false;
+            for (int i = 0; i < a.Count; i++)
+                if (!b.Contains(a[i]))
+                    return false;
+            return true;
+        }
+
+        private static string FormatRecoveredCrew(List<string> names)
+        {
+            return names == null ? "unknown" : "[" + string.Join(",", names.ToArray()) + "]";
         }
 
         /// <summary>
@@ -853,14 +1265,22 @@ namespace Parsek
         /// terrain height, or endpoint phase). Used by the BG go-on-rails identity-loss
         /// override (and available to any future destruction-detection seam that needs
         /// the same hygiene). Idempotent.
+        /// <para><paramref name="vesselSurvives"/>: KSP still has the vessel (a breakup remnant
+        /// that lost the recorded controllers). The ending is then stamped as one KSP did not
+        /// carry out (<see cref="TerminalPredicted"/>) over a surviving remnant
+        /// (<see cref="TerminalRemnantSurvives"/>), so the crew still sitting in it are not
+        /// killed by it (owner ruling Q6b); only a kerbal whose part KSP destroyed dies.</para>
         /// </summary>
-        internal void MarkDestroyedAtTerminal(double terminalUT, string source)
+        internal void MarkDestroyedAtTerminal(double terminalUT, string source, bool vesselSurvives = false)
         {
             bool wasAlreadyDestroyed = VesselDestroyed
-                && TerminalStateValue == TerminalState.Destroyed;
+                && TerminalStateValue == TerminalState.Destroyed
+                && TerminalPredicted == vesselSurvives
+                && TerminalRemnantSurvives == vesselSurvives;
 
             VesselDestroyed = true;
-            StampTerminalState(TerminalState.Destroyed, "MarkDestroyedAtTerminal:" + (source ?? "(none)"));
+            StampTerminalState(TerminalState.Destroyed, "MarkDestroyedAtTerminal:" + (source ?? "(none)"),
+                predicted: vesselSurvives, remnantSurvives: vesselSurvives);
             ExplicitEndUT = terminalUT;
 
             // Clear surface-terminal data — leaving these set produces contradictory
@@ -900,7 +1320,7 @@ namespace Parsek
                 ParsekLog.Info("Recording",
                     $"MarkDestroyedAtTerminal: rec={RecordingId ?? "(null)"} " +
                     $"terminalUT={terminalUT.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)} " +
-                    $"source={source ?? "(none)"}");
+                    $"source={source ?? "(none)"} vesselSurvives={vesselSurvives}");
             }
         }
 
@@ -948,6 +1368,10 @@ namespace Parsek
             RewindReservedRep = source.RewindReservedRep;
             SegmentPhase = source.SegmentPhase;
             SegmentBodyName = source.SegmentBodyName;
+            SplitRuleVersion = source.SplitRuleVersion;
+            SplitPending = source.SplitPending;
+            SplitCommitEnd = source.SplitCommitEnd;
+            SegmentRole = source.SegmentRole;
             PlaybackEnabled = source.PlaybackEnabled;
             Hidden = source.Hidden;
             EndBiome = source.EndBiome;
@@ -960,6 +1384,15 @@ namespace Parsek
             VesselPersistentId = source.VesselPersistentId;
             RecordedVesselGuid = source.RecordedVesselGuid;
             TerminalStateValue = source.TerminalStateValue;
+            TerminalPredicted = source.TerminalPredicted;
+            TerminalRemnantSurvives = source.TerminalRemnantSurvives;
+            QuietDestroyedEnd = source.QuietDestroyedEnd;
+            GroundScanEndOrbit = source.GroundScanEndOrbit;
+            StockHeldVesselUT = source.StockHeldVesselUT;
+            RecoveredCrewNames = source.RecoveredCrewNames != null
+                ? new List<string>(source.RecoveredCrewNames)
+                : null;
+            GroundScienceClusterNode = source.GroundScienceClusterNode?.CreateCopy();
             TerminalOrbitInclination = source.TerminalOrbitInclination;
             TerminalOrbitEccentricity = source.TerminalOrbitEccentricity;
             TerminalOrbitSemiMajorAxis = source.TerminalOrbitSemiMajorAxis;
@@ -979,6 +1412,8 @@ namespace Parsek
             ExplicitEndUT = source.ExplicitEndUT;
             RecordingGroups = source.RecordingGroups != null
                 ? new List<string>(source.RecordingGroups) : null;
+            FolderMergeHold = source.FolderMergeHold;
+            SettingsHold = source.SettingsHold;
             StartResources = source.StartResources;
             EndResources = source.EndResources;
             StartInventory = source.StartInventory;
@@ -999,6 +1434,16 @@ namespace Parsek
             RouteRunManifest = source.RouteRunManifest != null ? source.RouteRunManifest.DeepClone() : null;
             RunManifestVoided = source.RunManifestVoided;
             RouteHarvestWindows = RouteProofMetadata.CloneHarvestWindows(source.RouteHarvestWindows);
+            // Snapshots are immutable, so a list copy is a full copy.
+            DeltaVSnapshots = source.DeltaVSnapshots != null && source.DeltaVSnapshots.Count > 0
+                ? new List<DeltaVSnapshot>(source.DeltaVSnapshots)
+                : null;
+            ScienceDataMoves = ScienceDataMoveList.Copy(source.ScienceDataMoves);
+            // The foreign anchors name the pids the copied track sections carry.
+            // Value-type entries: a new list is an independent copy (empty -> null, as the codec reads it).
+            ForeignAnchors = source.ForeignAnchors != null && source.ForeignAnchors.Count > 0
+                ? new List<ForeignAnchorRecord>(source.ForeignAnchors)
+                : null;
             // WARNING: this copies the resolved FLAG but NOT the CrewEndStates dictionary
             // (only DeepClone carries both). Today's callers copy from sources whose end
             // states are still unresolved, so nothing is transferred; a future consumer
@@ -1029,6 +1474,97 @@ namespace Parsek
             // preserved across recording creation/commit boundaries within a tree session.
             // Loaded recordings reset to 0 since the field is [NonSerialized].
             Generation = source.Generation;
+        }
+
+        /// <summary>
+        /// Split step: moves the end-of-flight fields onto <paramref name="second"/>, the later
+        /// half of a cut at <paramref name="splitUT"/>: <see cref="VesselSituation"/>,
+        /// <see cref="DockTargetVesselPid"/>, <see cref="TransferTargetVesselPid"/> with its
+        /// <see cref="TransferKind"/>, and every route connection window not closed (undocked)
+        /// before the cut. A window closed before the cut stays here.
+        /// </summary>
+        internal void MoveEndOfFlightFieldsTo(
+            Recording second, double splitUT, out int windowsMoved, out int windowsKept)
+        {
+            windowsMoved = 0;
+            windowsKept = 0;
+            if (second == null) return;
+            second.VesselSituation = VesselSituation;
+            VesselSituation = null;
+            second.DockTargetVesselPid = DockTargetVesselPid;
+            DockTargetVesselPid = 0;
+            second.TransferTargetVesselPid = TransferTargetVesselPid;
+            second.TransferKind = TransferKind;
+            TransferTargetVesselPid = 0;
+            TransferKind = default(RouteConnectionKind);
+
+            if (RouteConnectionWindows == null || RouteConnectionWindows.Count == 0) return;
+            var kept = new List<RouteConnectionWindow>();
+            var moved = new List<RouteConnectionWindow>();
+            for (int i = 0; i < RouteConnectionWindows.Count; i++)
+            {
+                var w = RouteConnectionWindows[i];
+                bool closedBeforeCut = w != null && w.IsComplete
+                    && !double.IsNaN(splitUT) && w.UndockUT < splitUT;
+                if (closedBeforeCut) kept.Add(w); else moved.Add(w);
+            }
+            windowsKept = kept.Count;
+            windowsMoved = moved.Count;
+            RouteConnectionWindows = kept.Count > 0 ? kept : null;
+            second.RouteConnectionWindows = moved.Count > 0 ? moved : null;
+        }
+
+        /// <summary>
+        /// Split step: partitions <see cref="RouteHarvestWindows"/> between this recording
+        /// (the earlier half) and <paramref name="second"/> (the later half of a cut at
+        /// <paramref name="splitUT"/>) by each window's <see cref="RouteHarvestWindow.StartUT"/>:
+        /// a window that opened before the cut stays here, every other window (opened at or
+        /// after the cut, or with no valid start) moves. A window that straddles the cut is
+        /// kept WHOLE on this half and never clipped: its start and end manifests were measured
+        /// on the live vessel at its own edges, and a clipped window would claim a
+        /// measurement nobody took. The route harvest analysis filters windows by StartUT
+        /// too (<c>RouteHarvestAnalysis.ComputeHarvestedTotals</c>), so the half that holds a
+        /// window's start is the half whose span credits it. Window objects move, they are
+        /// not copied. <paramref name="straddling"/> counts the kept windows still open or
+        /// closed after the cut.
+        /// </summary>
+        internal void MoveRouteHarvestWindowsTo(
+            Recording second, double splitUT,
+            out int windowsMoved, out int windowsKept, out int straddling)
+        {
+            windowsMoved = 0;
+            windowsKept = 0;
+            straddling = 0;
+            if (second == null) return;
+            if (RouteHarvestWindows == null || RouteHarvestWindows.Count == 0)
+            {
+                RouteHarvestWindows = null;
+                second.RouteHarvestWindows = null;
+                return;
+            }
+
+            var kept = new List<RouteHarvestWindow>();
+            var moved = new List<RouteHarvestWindow>();
+            for (int i = 0; i < RouteHarvestWindows.Count; i++)
+            {
+                RouteHarvestWindow w = RouteHarvestWindows[i];
+                bool startsBeforeCut = w != null && !double.IsNaN(w.StartUT)
+                    && !double.IsNaN(splitUT) && w.StartUT < splitUT;
+                if (startsBeforeCut)
+                {
+                    kept.Add(w);
+                    if (w.IsOpen || w.EndUT > splitUT)
+                        straddling++;
+                }
+                else
+                {
+                    moved.Add(w);
+                }
+            }
+            windowsKept = kept.Count;
+            windowsMoved = moved.Count;
+            RouteHarvestWindows = kept.Count > 0 ? kept : null;
+            second.RouteHarvestWindows = moved.Count > 0 ? moved : null;
         }
 
         /// <summary>
@@ -1068,13 +1604,14 @@ namespace Parsek
             var clone = new Recording();
             clone.ApplyPersistenceArtifactsFrom(source);
             clone.CopyStartLocationFrom(source);
-            clone.VesselName = source.VesselName;
+            clone.CopyVesselNamesFrom(source);
             clone.MergeState = source.MergeState;
             clone.CreatingSessionId = source.CreatingSessionId;
             clone.SupersedeTargetId = source.SupersedeTargetId;
             clone.ProvisionalForRpId = source.ProvisionalForRpId;
             clone.SwitchSegmentSessionId = source.SwitchSegmentSessionId;
             clone.AutoAssignedStandaloneGroupName = source.AutoAssignedStandaloneGroupName;
+            clone.FolderMergeHold = source.FolderMergeHold;
 
             clone.Points = source.Points != null
                 ? new List<TrajectoryPoint>(source.Points)
@@ -1137,6 +1674,7 @@ namespace Parsek
             clone.SidecarEpochAdvancePending = source.SidecarEpochAdvancePending;
             clone.PrecHash = source.PrecHash;
             clone.VesselSnapshotHash = source.VesselSnapshotHash;
+            clone.VesselSnapshotGivenAway = source.VesselSnapshotGivenAway;
             clone.GhostSnapshotHash = source.GhostSnapshotHash;
             clone.SidecarVersionsResolved = source.SidecarVersionsResolved;
             clone.SidecarLoadFailed = source.SidecarLoadFailed;
@@ -1153,6 +1691,7 @@ namespace Parsek
             clone.SpawnAbandoned = source.SpawnAbandoned;
             clone.WalkbackExhausted = source.WalkbackExhausted;
             clone.DuplicateBlockerRecovered = source.DuplicateBlockerRecovered;
+            clone.SpawnedDebrisGone = source.SpawnedDebrisGone;
             clone.SpawnDeathCount = source.SpawnDeathCount;
             clone.TerminalSpawnSafetyDeferred = source.TerminalSpawnSafetyDeferred;
             clone.TerminalSpawnCannotSpawnSafely = source.TerminalSpawnCannotSpawnSafely;
@@ -1308,6 +1847,7 @@ namespace Parsek
                 VesselPersistentId = VesselPersistentId,
                 RecordedVesselGuid = RecordedVesselGuid,
                 VesselName = VesselName,
+                RecordedVesselName = RecordedVesselName,
                 TreeId = TreeId,
                 ChainId = ChainId,
                 ChainIndex = ChainIndex,
@@ -1500,6 +2040,7 @@ namespace Parsek
         double IPlaybackTrajectory.LoopStartUT => LoopStartUT;
         double IPlaybackTrajectory.LoopEndUT => LoopEndUT;
         TerminalState? IPlaybackTrajectory.TerminalStateValue => TerminalStateValue;
+        bool IPlaybackTrajectory.QuietDestroyedEnd => QuietDestroyedEnd;
         SurfacePosition? IPlaybackTrajectory.SurfacePos => SurfacePos;
         double IPlaybackTrajectory.TerrainHeightAtEnd => TerrainHeightAtEnd;
         bool IPlaybackTrajectory.PlaybackEnabled => GhostVisible;

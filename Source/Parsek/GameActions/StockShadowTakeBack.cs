@@ -542,5 +542,26 @@ namespace Parsek
               .Append(" for it; the pool reference had lost the row's counted entry, the pool is left as it is)");
             return sb.ToString();
         }
+
+        /// <summary>
+        /// The Info line for a row <see cref="StockPoolReference.IsSettledFromOlderSave"/> settled:
+        /// an older build's save dropped its counted entry, so its take-back part is not taken
+        /// again (TAKE-BACK-AGAIN-ON-OLD-BUILD-SAVE).
+        /// </summary>
+        internal static string FormatSettledFromOlderSave(
+            StockPool pool, double amount, double lastPatchUT, string actionId, GameAction row)
+        {
+            var sb = new StringBuilder();
+            sb.Append("Settled ").Append(DescribeIdentity(row))
+              .Append(" (row ").Append(row?.ActionId ?? actionId ?? "(none)")
+              .Append(" ut=").Append(row != null ? row.UT.ToString("R", IC) : "?")
+              .Append(" cseq=").Append(row != null ? row.CaptureSequence.ToString(IC) : "?")
+              .Append(") at its walk effect in ").Append(pool)
+              .Append(": not taking back ").Append(amount.ToString("R", IC))
+              .Append(" again; the loaded pool reference was saved by an older build that dropped counted rows")
+              .Append(" with effect 0, and the row is at or before its last patch (ut=")
+              .Append(lastPatchUT.ToString("R", IC)).Append("), so its pool holds no new payment for it");
+            return sb.ToString();
+        }
     }
 }

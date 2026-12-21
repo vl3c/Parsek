@@ -145,6 +145,16 @@ namespace Parsek
                     $"vessel-switch flag not armed (frame={frame})");
                 return false;
             }
+            if (CameraDroneIdentity.SwitchTokenHeld)
+            {
+                // A far-watch hand-over is not a player switch at either end
+                // (design-far-watch.md 7.1 step 3): armed, a FLIGHT -> FLIGHT scene change
+                // within the window would read as a Tracking Station switch.
+                ParsekLog.Info("Scenario",
+                    $"Vessel switch '{fromName}' -> '{toName}' is a far-watch hand-over " +
+                    $"(switch token held) - vessel-switch flag not armed (frame={frame})");
+                return false;
+            }
             vesselSwitchPending = true;
             // Time.frameCount is monotonic across scene loads within a single
             // KSP session (Unity only resets it on application restart, not on
@@ -282,6 +292,10 @@ namespace Parsek
                 // A Warp to time request belongs to the game being unloaded; the warp paths
                 // load the Space Center, never the main menu, so none is mid-flight here.
                 WarpToTimeRequest.DropAll("main-menu");
+                // The off-timeline state lives while its game is loaded: a load from the main
+                // menu reads the save's own marker again (design-teleport-test-mode.md 5).
+                OffTimelineMode.Clear("main-menu");
+                CheatTeleportTestMode.ClearPending("main-menu");
                 ParsekLog.Info("Scenario",
                     "Main menu transition — reset initialLoadDone to prevent stale data leak");
             }
@@ -309,8 +323,86 @@ namespace Parsek
             RecoveryPayoutContextStore.Clear($"scene switch to {newScene}");
         }
 
+        // Mission Rewatch's cold return (design-mission-rewatch.md 6.3), consumed by the next
+        // OnLoad's classification so that Cold load reads cold reason rewatch-return.
+        private static bool rewatchColdReturnArmed;
+
+        /// <summary>
+        /// Mission Rewatch's cold return (design-mission-rewatch.md 6.3): the session resets the
+        /// main-menu transition makes for a game that stays loaded (the next load is Cold and the
+        /// previous folder is forgotten, so every Parsek store is rebuilt from the restored save
+        /// by the Cold branch and its save-scoped reset), armed with cold reason
+        /// <c>rewatch-return</c>. Kept apart from <see cref="OnMainMenuTransition"/>: the unload
+        /// clears there (the warp request, the save-file intent, the handoff) are the Cold
+        /// load's own here (ResetSaveScopedSessionState, the classification, the cold-load drop).
+        /// </summary>
+        internal static void ArmColdReturnForRewatch()
+        {
+            ResetSessionForColdReturn("rewatch-cold-return");
+            rewatchColdReturnArmed = true;
+            ParsekLog.Info("Scenario", "Rewatch cold return armed: the next load is Cold (initialLoadDone reset)");
+        }
+
+        /// <summary>Reads and clears the rewatch cold-return arm (the next OnLoad's classification).</summary>
+        private static bool ConsumeRewatchColdReturn()
+        {
+            bool armed = rewatchColdReturnArmed;
+            rewatchColdReturnArmed = false;
+            return armed;
+        }
+
+        // The teleport test mode's return to the timeline (design-teleport-test-mode.md 5),
+        // consumed by the same OnLoad's classification so that Cold load reads cold reason
+        // off-timeline-return.
+        private static bool offTimelineColdReturnArmed;
+
+        /// <summary>
+        /// The teleport test mode's return (design-teleport-test-mode.md 5): an unmarked node
+        /// loaded in the save that is off the timeline. Memory still holds the timeline as it
+        /// stood at the teleport, which the loaded save may predate, so the load is made Cold
+        /// (the rewatch return's session resets) and every store is rebuilt from the loaded save.
+        /// </summary>
+        internal static void ArmColdReturnForOffTimelineExit()
+        {
+            ResetSessionForColdReturn("off-timeline-return");
+            offTimelineColdReturnArmed = true;
+            ParsekLog.Info("Scenario",
+                "Off-timeline cold return armed: this load is Cold (initialLoadDone reset)");
+        }
+
+        /// <summary>Reads and clears the off-timeline cold-return arm (this OnLoad's classification).</summary>
+        private static bool ConsumeOffTimelineColdReturn()
+        {
+            bool armed = offTimelineColdReturnArmed;
+            offTimelineColdReturnArmed = false;
+            return armed;
+        }
+
+        /// <summary>
+        /// The session resets the main-menu transition makes for a game that stays loaded, so the
+        /// next load is Cold with no previous folder; shared by the two armed cold returns.
+        /// </summary>
+        private static void ResetSessionForColdReturn(string reason)
+        {
+            initialLoadDone = false;
+            committedTreeStateLoaded = false;
+            lastSaveFolder = null;
+            lastOnSaveScene = GameScenes.MAINMENU;
+            lastSceneChangeRequestedUT = -1.0;
+            RewindLauncher.PendingCleanupPids = null;
+            RewindLauncher.PendingCleanupNames = null;
+            RewindLauncher.PendingRevertPreExistingPids = null;
+            PlaybackScopeTracker.Reset();
+            RouteStore.ClearAllEscrow(reason);
+        }
+
         private void OnVesselSwitching(Vessel from, Vessel to)
         {
+            if ((from != null && CameraDrone.Is(from)) || (to != null && CameraDrone.Is(to)))
+            {
+                ParsekLog.Info("Scenario", "OnVesselSwitching: far-watch drone hand-over, vessel switch flag not armed");
+                return;
+            }
             TryArmVesselSwitchFlag(from?.vesselName, to?.vesselName, UnityEngine.Time.frameCount);
         }
 
@@ -333,13 +425,17 @@ namespace Parsek
         /// <see cref="OnLoad"/>, so a static handler here aborts the whole OnLoad before
         /// recordings load and the next save then writes 0 RECORDING_TREE nodes — a silent
         /// recording-index wipe. Unsubscribed in <see cref="OnDestroy"/>, so the
-        /// disposed-instance edge is already handled. The body only makes a static call,
-        /// so instance-ness has no behavioral cost.
+        /// disposed-instance edge is already handled. The body only makes static calls
+        /// (it also forgets the last time jump's clock-set record), so instance-ness has
+        /// no behavioral cost.
         /// </summary>
         private void OnGameSceneSwitchClearEscrow(
             GameEvents.FromToAction<GameScenes, GameScenes> action)
         {
             RouteStore.ClearAllEscrow($"scene-switch {action.from}->{action.to}");
+            // The last time jump's frame and clocks shape the map render probe's checks, which
+            // drop their per-pid samples on this same event; no jump outlives its scene.
+            TimeJumpManager.ForgetLastClockSet($"scene-switch {action.from}->{action.to}");
         }
     }
 }

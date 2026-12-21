@@ -87,9 +87,9 @@ namespace Parsek.Tests
             };
         }
 
-        // The node SaveRecordingInto wrote for BuildRichRecording() on the multiplayer branch
-        // BEFORE the tool-use fact existed (captured from that build, 2026-11-16). A recording
-        // with no tool uses must keep writing exactly this.
+        // The node SaveRecordingInto writes for BuildRichRecording() on a build without the
+        // tool-use fact: recording format 2, folders in the save's FOLDERS node (a recording
+        // entry holds no folder name). A recording with no tool uses must write exactly this.
         private const string RichRecordingNodeBeforeToolUse =
             "RECORDING\n" +
             "  recordingId = rich-rec\n" +
@@ -111,7 +111,7 @@ namespace Parsek.Tests
             "  tOrbMna = 0.5\n" +
             "  tOrbEpoch = 880\n" +
             "  tOrbBody = Kerbin\n" +
-            "  recordingFormatVersion = 1\n" +
+            "  recordingFormatVersion = 2\n" +
             "  recordingSchemaGeneration = 4\n" +
             "  loopPlayback = True\n" +
             "  loopIntervalSeconds = 120\n" +
@@ -128,7 +128,6 @@ namespace Parsek.Tests
             "  preLaunchFunds = 1000\n" +
             "  lastResIdx = -1\n" +
             "  pointCount = 0\n" +
-            "  recordingGroup = Group A\n" +
             "  parentAnchorRecordingId = anchor-rec\n" +
             "  maxDist = 12345.5\n" +
             "  generation = 1\n" +

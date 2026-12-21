@@ -15,7 +15,7 @@ namespace Parsek
         /// or noun-first with exact dates. Basic: what each run delivers and where, the next
         /// run, the dated hold / partial lines, the capacity context and Re-scan of a broken
         /// route, the last delivery from the route event log, the run cost, the mission the route was
-        /// built from, the round-trip partner, and Rename / Delete / Update parts. Advanced
+        /// built from, the round-trip partner, and Rename | Delete, Log and Update parts. Advanced
         /// adds the Every and Priority steppers, Flights used and Link round-trip. A route's runs live in
         /// its Route History window (the Log button), not here. Every
         /// conditional line is keyed on a CACHED legibility field (never on live route state
@@ -182,7 +182,7 @@ namespace Parsek
 
             if (LogisticsDeliveryPresentation.ShouldOfferEndpointRescan(route.Status, endpoint))
             {
-                if (GUILayout.Button(new GUIContent("Re-scan for endpoint",
+                if (RewatchEditLock.Button("logistics-rescan", new GUIContent("Re-scan for endpoint",
                         "Search the destination body for a surface vessel near the recorded endpoint, then restart the route if found."),
                         GUILayout.Width(180f)))
                 {
@@ -201,8 +201,8 @@ namespace Parsek
                 GUILayout.Button(new GUIContent("Re-scan for endpoint",
                     LogisticsDeliveryPresentation.RescanIneligibleReason(endpoint)),
                     GUILayout.Width(180f));
-                DisabledHoverEcho.CarryLastControl(
-                    false, LogisticsDeliveryPresentation.RescanIneligibleReason(endpoint));
+                DisabledHoverEcho.CarryLastControl(false, RewatchEditLock.ReasonFirst(
+                    RewatchEditLock.IsLocked, LogisticsDeliveryPresentation.RescanIneligibleReason(endpoint)));
                 GUI.enabled = prevEnabled;
                 GUILayout.Label(LogisticsDeliveryPresentation.RescanIneligibleReason(endpoint),
                     detailStyle, GUILayout.ExpandWidth(true));
@@ -231,7 +231,7 @@ namespace Parsek
 
             if (LogisticsDeliveryPresentation.ShouldOfferRouteEndpointRescan(route.Status, route.Stops))
             {
-                if (GUILayout.Button(new GUIContent("Re-scan for endpoint",
+                if (RewatchEditLock.Button("logistics-rescan", new GUIContent("Re-scan for endpoint",
                         "Search each stop's body for a surface vessel near its recorded endpoint, then restart the route if every stop is found."),
                         GUILayout.Width(180f)))
                 {
@@ -248,7 +248,7 @@ namespace Parsek
                 bool prevEnabled = GUI.enabled;
                 GUI.enabled = false;
                 GUILayout.Button(new GUIContent("Re-scan for endpoint", reason), GUILayout.Width(180f));
-                DisabledHoverEcho.CarryLastControl(false, reason);
+                DisabledHoverEcho.CarryLastControl(false, RewatchEditLock.ReasonFirst(RewatchEditLock.IsLocked, reason));
                 GUI.enabled = prevEnabled;
                 GUILayout.Label(reason, detailStyle, GUILayout.ExpandWidth(true));
             }
@@ -310,12 +310,29 @@ namespace Parsek
             return !string.IsNullOrEmpty(name) ? name : ShortId(treeId);
         }
 
-        /// <summary>How many slots carry a button: Rename, Delete and Update parts, plus Link
-        /// in Advanced. Update parts is in both modes (it changes which parts take cargo, not
-        /// when a route runs) and precedes Link, so a mode switch never moves it. Pure.</summary>
+        /// <summary>How many slots the detail block fills: Rename | Delete, Log, Trim..., Update
+        /// parts, plus Link in Advanced. Trim... and Update parts are in both modes (they change
+        /// what a run repeats and which parts take cargo, not when a route runs) and precede
+        /// Link, so a mode switch never moves them. Pure.</summary>
         internal static int RouteDetailSlotCount(bool showsTuning)
         {
-            return showsTuning ? 4 : 3;
+            return showsTuning ? 5 : 4;
+        }
+
+        /// <summary>What detail slot <paramref name="slot"/> holds (owner layouts 2026-12-12):
+        /// Rename | Delete first, Log under them, Trim... under Log, then Update parts, then
+        /// Link round-trip... in Advanced. Pure.</summary>
+        internal static RouteDetailSlot RouteDetailSlotAt(int slot, bool showsTuning)
+        {
+            switch (slot)
+            {
+                case 0: return RouteDetailSlot.RenameDelete;
+                case 1: return RouteDetailSlot.Log;
+                case 2: return RouteDetailSlot.Trim;
+                case 3: return RouteDetailSlot.UpdateParts;
+                case 4: return showsTuning ? RouteDetailSlot.Link : RouteDetailSlot.None;
+                default: return RouteDetailSlot.None;
+            }
         }
 
         // The slot cell's width: the row's Interact column, less how far the detail box's
@@ -356,74 +373,91 @@ namespace Parsek
         private void DrawDetailSlotButton(Route route, int slot)
         {
             float w = InteractSingleWidth;
-            switch (slot)
+            switch (RouteDetailSlotAt(slot, drawTuning))
             {
-                case RenameSlot:
-                {
-                    bool editing = string.Equals(renamingRouteId, route.Id, System.StringComparison.Ordinal);
-                    const string renamingReason = "Renaming: Enter saves, Escape cancels";
-                    bool prev = GUI.enabled;
-                    GUI.enabled = !editing;
-                    bool clicked = GUILayout.Button(new GUIContent("Rename", "Edit this route's name"),
-                        detailSlotButtonStyle, GUILayout.Width(w));
-                    DisabledHoverEcho.CarryLastControl(!editing, renamingReason);
-                    GUI.enabled = prev;
-                    if (clicked && !editing)
+                case RouteDetailSlot.RenameDelete:
+                    // Rename and Delete side by side at the row's pair width (owner layout
+                    // 2026-12-12), the Pause / Send line's shape.
+                    DrawRouteRenameButton(route, interactPairWidth);
+                    GUILayout.Space(MissionsWindowUI.InteractButtonGap);
+                    if (RewatchEditLock.Button("logistics-delete", new GUIContent("Delete", "Delete this route (asks first)."),
+                            interactPairButtonStyle, GUILayout.Width(interactPairWidth)))
+                        pendingConfirmDeleteRoute = route;
+                    return;
+                case RouteDetailSlot.Log:
+                    // The route's Route History window (owner layout 2026-12-12: the Log
+                    // belongs with the route's own details; Watch took its row cell).
+                    if (GUILayout.Button(new GUIContent(LogisticsRoutePresentation.LogButtonLabel,
+                            LogisticsRoutePresentation.LogButtonTooltip),
+                            detailSlotButtonStyle, GUILayout.Width(w)))
                     {
-                        // Editing the interval and the name at once would cross-wire the two
-                        // deferred commits; the interval edit-start already suppresses itself
-                        // while a rename is active, so clear any pending interval edit first.
-                        ClearIntervalEdit();
-                        renamingRouteId = route.Id;
-                        renamingRouteText = route.Name ?? string.Empty;
-                        renamingRouteFocused = false;
-                        renamingRouteRect = default;
-                        ParsekLog.Verbose("UI",
-                            $"Logistics: rename started route={ShortId(route.Id)} current='{route.Name}'");
+                        ParsekLog.Info("UI", $"Route Log button: route={(string.IsNullOrEmpty(route.Id) ? "<null>" : route.Id)} opens Route History");
+                        parentUI.OpenRouteHistoryWindow(route.Id, route.Name);
+                    }
+                    return;
+                case RouteDetailSlot.Trim:
+                {
+                    // Opens the Route Trim window's trim form (owner ruling 2026-12-12: Trim
+                    // below Log). Greyed with its reason unless the route can be trimmed now:
+                    // Paused with nothing armed, no run under way, not dormant, its mission
+                    // still there (RouteTrimService.LiveApplyGate, cached with the legibility).
+                    RouteLegibility leg = GetLegibility(route);
+                    string reason = leg.TrimDisabledReason;
+                    bool live = string.IsNullOrEmpty(reason);
+                    bool rewatchLocked = RewatchEditLock.IsLocked;
+                    bool prev = GUI.enabled;
+                    GUI.enabled = live && !rewatchLocked;
+                    bool clicked = GUILayout.Button(new GUIContent(
+                            RouteTrimPresentation.TrimButtonLabel,
+                            live ? RouteTrimPresentation.TrimButtonTooltip : null),
+                        detailSlotButtonStyle, GUILayout.Width(w));
+                    DisabledHoverEcho.CarryLastControl(live && !rewatchLocked,
+                        RewatchEditLock.ReasonFirst(rewatchLocked, reason));
+                    GUI.enabled = prev;
+                    if (clicked && live && !RewatchEditLock.RefuseEdit("logistics-trim"))
+                    {
+                        RouteTrimWindowUI trimWindow = ParsekWindowSet.Of(parentUI)?.GetRouteTrimUI();
+                        string refusal = trimWindow != null
+                            ? trimWindow.OpenForRoute(route.Id)
+                            : "no-route-trim-window";
+                        ParsekLog.Info("UI", $"Route Trim button: route={ShortId(route.Id)} " +
+                            (refusal == null ? "opens the Route Trim window" : "refused reason=" + refusal));
+                        if (refusal != null)
+                            lastLegibilityComputeRealtime = -1f;
                     }
                     return;
                 }
-                case DeleteSlot:
-                    if (GUILayout.Button(new GUIContent("Delete", "Delete this route (asks first)."),
-                            detailSlotButtonStyle, GUILayout.Width(w)))
-                        pendingConfirmDeleteRoute = route;
-                    return;
-                case UpdatePartsSlot:
+                case RouteDetailSlot.UpdateParts:
                 {
                     // Re-captures every endpoint's current parts as its own (owner ruling
                     // 2026-10-07). Greyed with its reason while a run is under way: that run's
-                    // cargo was gated against the part sets it dispatched with. The action
-                    // logs the per-endpoint counts; the hover dates the last press.
+                    // cargo was gated against the part sets it dispatched with. A press opens
+                    // the confirm that lists what it would change (owner request 2026-12-12,
+                    // SpawnUpdatePartsConfirmation); its Update applies, logs and posts the
+                    // depot configuration notice. The hover dates the last press.
                     string reason = LogisticsRoutePresentation.UpdatePartsDisabledReason(route);
                     bool live = string.IsNullOrEmpty(reason);
+                    // A rewatch greys it too, its reason first (its save is put back when it ends).
+                    bool rewatchLocked = RewatchEditLock.IsLocked;
                     RouteLegibility leg = GetLegibility(route);
                     bool prev = GUI.enabled;
-                    GUI.enabled = live;
+                    GUI.enabled = live && !rewatchLocked;
                     bool clicked = GUILayout.Button(new GUIContent(
                             LogisticsRoutePresentation.UpdatePartsButtonLabel,
                             leg.UpdatePartsTooltip ?? LogisticsRoutePresentation.UpdatePartsTooltip),
                         detailSlotButtonStyle, GUILayout.Width(w));
-                    DisabledHoverEcho.CarryLastControl(live, reason);
+                    DisabledHoverEcho.CarryLastControl(live && !rewatchLocked,
+                        RewatchEditLock.ReasonFirst(rewatchLocked, reason));
                     GUI.enabled = prev;
-                    if (clicked && live)
+                    if (clicked && live && !RewatchEditLock.RefuseEdit("logistics-update-parts"))
                     {
-                        RouteEndpointPartAdoption.AdoptionResult result =
-                            RouteEndpointPartAdoption.AdoptCurrentParts(route);
-                        ParsekLog.Verbose("UI",
-                            $"Logistics: update parts button route={ShortId(route.Id)} " +
-                            $"adopted={result.AdoptedCount.ToString(CultureInfo.InvariantCulture)}/" +
-                            $"{result.Endpoints.Count.ToString(CultureInfo.InvariantCulture)}");
-                        // Refresh the hover's date and the capacity line next frame.
-                        lastLegibilityComputeRealtime = -1f;
+                        // Opens the confirm next frame top (ApplyPendingActions); nothing is
+                        // adopted until its Update.
+                        pendingConfirmUpdatePartsRoute = route;
                     }
                     return;
                 }
-                case LinkSlot:
-                    if (!drawTuning)
-                    {
-                        GUILayout.Space(w);
-                        return;
-                    }
+                case RouteDetailSlot.Link:
                     // Round-trip link control (Advanced). Unlinked: "Link round-trip..." arms
                     // the partner picker. Linked: "Unlink" breaks the pair inline, DIRECTLY in
                     // the click branch (synchronous draw path, so the async-callback trap does
@@ -431,12 +465,12 @@ namespace Parsek
                     // detail refresh next frame.
                     if (string.IsNullOrEmpty(route.LinkedRouteId))
                     {
-                        if (GUILayout.Button(new GUIContent("Link round-trip...",
+                        if (RewatchEditLock.Button("logistics-link", new GUIContent("Link round-trip...",
                                 "Pair this route with another so they alternate: each runs only after its partner completes a run (a single reused transport flying out and back)."),
                                 detailSlotButtonStyle, GUILayout.Width(w)))
                             OpenLinkPicker(route, ParsekUiScale.GuiPointToScaledRoot(Event.current.mousePosition));
                     }
-                    else if (GUILayout.Button(new GUIContent("Unlink",
+                    else if (RewatchEditLock.Button("logistics-unlink", new GUIContent("Unlink",
                                  "Break this route's round-trip pairing; both routes return to running on their own schedule."),
                                  detailSlotButtonStyle, GUILayout.Width(w)))
                     {
@@ -450,6 +484,103 @@ namespace Parsek
                     GUILayout.Space(w);
                     return;
             }
+        }
+
+        private void DrawRouteRenameButton(Route route, float width)
+        {
+            bool editing = string.Equals(renamingRouteId, route.Id, System.StringComparison.Ordinal);
+            const string renamingReason = "Renaming: Enter saves, Escape cancels";
+            // A rewatch greys Rename first (its save is put back when it ends).
+            bool renameLocked = RewatchEditLock.IsLocked;
+            bool renameEnabled = !editing && !renameLocked;
+            bool prev = GUI.enabled;
+            GUI.enabled = renameEnabled;
+            bool clicked = GUILayout.Button(new GUIContent("Rename", "Edit this route's name"),
+                interactPairButtonStyle, GUILayout.Width(width));
+            DisabledHoverEcho.CarryLastControl(renameEnabled,
+                RewatchEditLock.ReasonFirst(renameLocked, renamingReason));
+            GUI.enabled = prev;
+            if (clicked && !editing && !RewatchEditLock.RefuseEdit("logistics-rename"))
+            {
+                // Editing the interval and the name at once would cross-wire the two
+                // deferred commits; the interval edit-start already suppresses itself
+                // while a rename is active, so clear any pending interval edit first.
+                ClearIntervalEdit();
+                renamingRouteId = route.Id;
+                renamingRouteText = route.Name ?? string.Empty;
+                renamingRouteFocused = false;
+                renamingRouteRect = default;
+                ParsekLog.Verbose("UI",
+                    $"Logistics: rename started route={ShortId(route.Id)} current='{route.Name}'");
+            }
+        }
+
+        // ----- Watch (owner request 2026-12-12) -----
+        //
+        // The route row's Interact line 2 [Go to][Watch]: follows the route's ghost with the
+        // camera, the mission Watch's behaviour over the route's backing mission
+        // (MissionsWindowUI.ResolveRouteWatchTarget). Always drawn; greyed with its reason
+        // outside flight, while no ghost of the route flies, or when the watch refuses. The
+        // state is read at most every RouteWatchRefreshSeconds per route (a mission view
+        // build); a click re-reads it.
+
+        private const float RouteWatchRefreshSeconds = 0.25f;
+
+        private struct RouteWatchCache
+        {
+            public float Realtime;
+            public RouteWatchView View;
+        }
+
+        private readonly Dictionary<string, RouteWatchCache> routeWatchCache =
+            new Dictionary<string, RouteWatchCache>(System.StringComparer.Ordinal);
+
+        private RouteWatchView ReadRouteWatchView(Route route)
+        {
+            MissionsWindowUI missions = ParsekWindowSet.Of(parentUI)?.GetMissionsUI();
+            if (!drawWatch || missions == null)
+                return LogisticsRoutePresentation.DecideRouteWatch(false, false, false, -1, null);
+            return missions.ReadRouteWatchView(route);
+        }
+
+        private RouteWatchView GetRouteWatchView(Route route)
+        {
+            string key = route.Id ?? string.Empty;
+            bool have = routeWatchCache.TryGetValue(key, out RouteWatchCache cached);
+            float now = Time.realtimeSinceStartup;
+            if (have && now >= cached.Realtime && now - cached.Realtime < RouteWatchRefreshSeconds)
+                return cached.View;
+            RouteWatchView view = ReadRouteWatchView(route);
+            if (!have || view.Enabled != cached.View.Enabled || view.Watching != cached.View.Watching
+                || !string.Equals(view.Reason, cached.View.Reason, System.StringComparison.Ordinal))
+                ParsekLog.Verbose("UI",
+                    $"Logistics: route watch state route={ShortId(route.Id)} enabled={view.Enabled} " +
+                    $"watching={view.Watching} reason='{view.Reason}'");
+            routeWatchCache[key] = new RouteWatchCache { Realtime = now, View = view };
+            return view;
+        }
+
+        private void DrawRouteWatchButton(Route route, float width)
+        {
+            RouteWatchView view = GetRouteWatchView(route);
+            bool prev = GUI.enabled;
+            GUI.enabled = view.Enabled;
+            bool clicked = GUILayout.Button(new GUIContent(
+                    view.Watching ? LogisticsRoutePresentation.RouteWatchingButtonLabel
+                        : LogisticsRoutePresentation.RouteWatchButtonLabel,
+                    view.Watching ? LogisticsRoutePresentation.RouteWatchingTooltip
+                        : LogisticsRoutePresentation.RouteWatchTooltip),
+                interactPairButtonStyle, GUILayout.Width(width));
+            DisabledHoverEcho.CarryLastControl(view.Enabled, view.Reason ?? string.Empty);
+            GUI.enabled = prev;
+            if (clicked && view.Enabled)
+                PressRouteWatch(route);
+        }
+
+        private void PressRouteWatch(Route route)
+        {
+            ParsekWindowSet.Of(parentUI)?.GetMissionsUI()?.PressRouteWatch(route);
+            routeWatchCache.Remove(route.Id ?? string.Empty);
         }
 
         /// <summary>
@@ -509,7 +640,8 @@ namespace Parsek
         /// </summary>
         private void CommitRouteRename(Route route)
         {
-            if (route == null)
+            // A rename left open when a rewatch started is dropped, never committed.
+            if (route == null || RewatchEditLock.RefuseEdit("logistics-rename"))
             {
                 ClearRouteRename();
                 return;
@@ -656,12 +788,16 @@ namespace Parsek
             bool atFloor = n <= 1;
             const string cadenceAtFloorReason =
                 "Already at the minimum (1x = the fastest the run allows)";
-            GUI.enabled = !atFloor;
+            // A rewatch greys both steppers first (its save is put back when it ends).
+            bool rewatchLocked = RewatchEditLock.IsLocked;
+            bool minusEnabled = !atFloor && !rewatchLocked;
+            GUI.enabled = minusEnabled;
             bool cadenceDownClicked = GUILayout.Button(new GUIContent("-",
                     atFloor ? cadenceAtFloorReason : "Run more often"),
                     GUI.skin.button, GUILayout.Width(LogisticsRoutePresentation.StepperButtonWidth));
-            DisabledHoverEcho.CarryLastControl(!atFloor, cadenceAtFloorReason);
-            if (cadenceDownClicked)
+            DisabledHoverEcho.CarryLastControl(minusEnabled,
+                RewatchEditLock.ReasonFirst(rewatchLocked, cadenceAtFloorReason));
+            if (cadenceDownClicked && !RewatchEditLock.RefuseEdit("logistics-cadence"))
             {
                 pendingCadenceRoute = route;
                 pendingCadenceMultiplier = RouteCadence.StepMultiplier(n, -1);
@@ -674,7 +810,7 @@ namespace Parsek
                 windowed ? RouteWindowBasisPresentation.FormatWindowedCadence(n) : FormatCadence(route),
                 detailStyle, GUILayout.Width(stepperValueWidth));
 
-            if (GUILayout.Button(new GUIContent("+", "Run less often"), GUI.skin.button,
+            if (RewatchEditLock.Button("logistics-cadence", new GUIContent("+", "Run less often"), GUI.skin.button,
                     GUILayout.Width(LogisticsRoutePresentation.StepperButtonWidth)))
             {
                 pendingCadenceRoute = route;
@@ -705,12 +841,15 @@ namespace Parsek
             // "-" decrements (no-op + greyed at the 0 floor).
             bool atFloor = p <= 0;
             const string priorityAtFloorReason = "Already at the highest priority (0)";
-            GUI.enabled = !atFloor;
+            bool rewatchLocked = RewatchEditLock.IsLocked;
+            bool minusEnabled = !atFloor && !rewatchLocked;
+            GUI.enabled = minusEnabled;
             bool priorityDownClicked = GUILayout.Button(new GUIContent("-",
                     atFloor ? priorityAtFloorReason : "Run earlier when routes are due at once"),
                     GUI.skin.button, GUILayout.Width(LogisticsRoutePresentation.StepperButtonWidth));
-            DisabledHoverEcho.CarryLastControl(!atFloor, priorityAtFloorReason);
-            if (priorityDownClicked)
+            DisabledHoverEcho.CarryLastControl(minusEnabled,
+                RewatchEditLock.ReasonFirst(rewatchLocked, priorityAtFloorReason));
+            if (priorityDownClicked && !RewatchEditLock.RefuseEdit("logistics-priority"))
             {
                 pendingPriorityRoute = route;
                 pendingPriorityValue = RoutePriority.Step(p, -1);
@@ -719,7 +858,7 @@ namespace Parsek
 
             GUILayout.Label(p.ToString(CultureInfo.InvariantCulture), detailStyle, GUILayout.Width(stepperValueWidth));
 
-            if (GUILayout.Button(new GUIContent("+", "Run later when routes are due at once"), GUI.skin.button,
+            if (RewatchEditLock.Button("logistics-priority", new GUIContent("+", "Run later when routes are due at once"), GUI.skin.button,
                     GUILayout.Width(LogisticsRoutePresentation.StepperButtonWidth)))
             {
                 pendingPriorityRoute = route;

@@ -10,8 +10,11 @@ namespace Parsek
     /// <see cref="FilterCandidatesForReFlyProvisional(ReFlySessionMarker, string, System.Collections.Generic.ICollection{string}, System.Collections.Generic.IReadOnlyList{RecordingAnchorCandidate})"/>:
     /// while a re-fly is active, drop every nearest-search candidate whose
     /// recording id is a member of the same <see cref="RecordingTree"/> as
-    /// the provisional, so the recorder authors Relative against real
-    /// out-of-tree anchors only (stations / bases / live loop anchors). See
+    /// the provisional, so the recorder authors Relative only against anchors
+    /// outside that tree. A real vessel in no tree (another mission's station)
+    /// never reaches this filter: it is a <see cref="AnchorCandidateSource.ForeignLive"/>
+    /// candidate the recorder picks separately when no recording anchor is in
+    /// range (<see cref="ForeignAnchorSelection"/>). See
     /// <c>docs/dev/plans/narrow-refly-relative-gate.md</c>.
     ///
     /// <para><see cref="IsActiveRecordingReFlyProvisional(ReFlySessionMarker, string)"/>
@@ -67,15 +70,16 @@ namespace Parsek
         /// re-fly session is active and the recording being authored IS the
         /// provisional, drops every candidate whose recording id is a member
         /// of the same <see cref="RecordingTree.Recordings"/> keyset as the
-        /// provisional. Real persistent vessels / stations / bases live in
-        /// other trees (or no tree at all), so they pass through and remain
-        /// eligible for the nearest-search.
+        /// provisional. Recording anchors of other trees (their live peers and
+        /// ghosts) pass through and remain eligible for the nearest-search.
+        /// A real vessel in no tree is not in this list at all: the recorder
+        /// holds it as a <see cref="AnchorCandidateSource.ForeignLive"/>
+        /// candidate and picks it after this search finds nothing in range.
         ///
-        /// <para>The narrowed gate keeps the nearest-search behavior for real
-        /// anchors (preserving Relative-against-live-station for
-        /// docking-mid-rewind and Relative-against-live-loop-anchor for
-        /// loop-anchored re-fly forks) while never authoring Relative against
-        /// a same-tree (superseded) sibling.</para>
+        /// <para>The narrowed gate keeps the nearest-search behavior for
+        /// anchors outside the tree (and the foreign pick keeps
+        /// Relative-against-live-station for docking-mid-rewind) while never
+        /// authoring Relative against a same-tree (superseded) sibling.</para>
         ///
         /// <para>Pure overload: marker and same-tree recording-id set are
         /// injected so xUnit fixtures can pin every branch without touching
