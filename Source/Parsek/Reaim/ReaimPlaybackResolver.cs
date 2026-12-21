@@ -140,6 +140,26 @@ namespace Parsek.Reaim
             => plan.LandingTurnEligible && !plan.OrbitArrivalTurnEligible;
 
         /// <summary>
+        /// The body whose recorded post-arrival Absolute sections a window's
+        /// <see cref="ReaimedTrajectory"/> names for the flight positioner: the target body on a
+        /// window whose landing turn engaged (<see cref="ShouldSolveLandingTurn"/> and a non-zero
+        /// <paramref name="arrivalTurnDeg"/>, which the build writes only on a turned window) with
+        /// the capture on its recorded clock (<paramref name="captureShiftSeconds"/> 0, always so on
+        /// a turned window: the turn refuses the parking departure). After the held clock those
+        /// body-fixed samples are the turned path as they stand. Null for an orbit-arrival turn
+        /// (no hold, so the samples would sit psi off its turned conics), a declined or faithful
+        /// window and a re-timed capture. Pure.
+        /// </summary>
+        internal static string LandingTurnSectionsBody(
+            ReaimMissionPlan plan, double arrivalTurnDeg, double captureShiftSeconds)
+        {
+            if (!ShouldSolveLandingTurn(plan) || arrivalTurnDeg == 0.0 || double.IsNaN(arrivalTurnDeg)
+                || captureShiftSeconds != 0.0 || string.IsNullOrEmpty(plan.TargetBody))
+                return null;
+            return plan.TargetBody;
+        }
+
+        /// <summary>
         /// Called when the committed set / missions change and the loop units are rebuilt. Keeps
         /// every cached window: the key carries the digest of everything a build reads, so an edited
         /// recording, plan or schedule gets a new key, while an unchanged one keeps the answer it
@@ -364,9 +384,14 @@ namespace Parsek.Reaim
                 List<PartEvent> retimedPartEvents = ReaimSegmentAssembler.ShiftCapturePartEvents(
                     inner.PartEvents, resolved.RecordedArrivalUT, resolved.CaptureShiftSeconds);
                 // An orbit arrival ends on the (turned) arrival orbit: hand the terminal orbit out
-                // turned by the same angle (0 = delegated, byte-identical).
+                // turned by the same angle (0 = delegated, byte-identical). A landing-turned window
+                // also names the member's recorded post-arrival sections on the target, so the flight
+                // ghost is placed where no assembled segment covers the UT (todo
+                // REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS).
                 return new ReaimedTrajectory(inner, resolved.Segments, retimedPartEvents,
-                    resolved.OrbitArrivalTurnDeg, plan.TargetBody);
+                    resolved.OrbitArrivalTurnDeg, plan.TargetBody,
+                    LandingTurnSectionsBody(plan, resolved.OrbitArrivalTurnDeg, resolved.CaptureShiftSeconds),
+                    resolved.RecordedArrivalUT);
             }
             return inner;
         }

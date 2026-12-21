@@ -58,6 +58,14 @@ namespace Parsek
                 }
             }
 
+            if (!foundSegment)
+            {
+                // No segment covers the UT. A landing-turned re-aim window names the member's own
+                // recorded sections there; anything else leaves the model where it is.
+                TryPositionLandingTurnSection(index, traj, state, ut);
+                return;
+            }
+
             if (foundSegment)
             {
                 if (!TrajectoryMath.HasUsableOrbitSegmentElements(seg))
@@ -106,6 +114,73 @@ namespace Parsek
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// A landing-turned re-aim window's ghost where none of its assembled segments covers the UT
+        /// (todo REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS): the window's
+        /// <see cref="Parsek.Reaim.ReaimedTrajectory"/> presents no points or sections, so the engine
+        /// places it from orbit only, and between the arrival's conics (over the recorded Absolute
+        /// sections after the SOI arrival) nothing moved the model. This places it on the covering
+        /// recorded section the window names
+        /// (<see cref="Parsek.Reaim.ReaimedTrajectory.TryFindLandingTurnSection"/>) through the
+        /// section-frames path a plain recording takes, with the state's body-fixed shift
+        /// (<see cref="GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds"/>: the knob shift under
+        /// the loop turn-back opened by the caller). No extra turn: after the held clock the recorded
+        /// samples at today's rotation are the turned path. The point write stamps the positioned
+        /// frame through the caller's <c>positioningState</c>. False, placing nothing, for every other
+        /// trajectory and UT.
+        /// </summary>
+        private bool TryPositionLandingTurnSection(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut)
+        {
+            var reaimed = traj as Parsek.Reaim.ReaimedTrajectory;
+            if (reaimed == null || state?.ghost == null
+                || !reaimed.TryFindLandingTurnSection(ut, out int sectionIdx))
+                return false;
+            List<TrackSection> sections = reaimed.Inner.TrackSections;
+            if (!ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback(
+                    sections, sectionIdx, out List<TrajectoryPoint> frames, out string frameSource))
+                return false;
+
+            int playbackIdx = state.playbackIndex;
+            InterpolationResult interpResult;
+            double priorBodyFixedShiftSeconds = activeBodyFixedShiftSeconds;
+            activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
+            try
+            {
+                InterpolateAndPosition(
+                    state.ghost,
+                    frames,
+                    null,
+                    ref playbackIdx,
+                    ut,
+                    index * 10000,
+                    out interpResult,
+                    allowActivation: ParsekFlight.ShouldAutoActivateGhost(state),
+                    skipOrbitSegments: true,
+                    recordingId: traj.RecordingId,
+                    sectionIndex: sectionIdx,
+                    pointFrameSource: frameSource,
+                    coastScope: CoastArcScope.ForSection(sections[sectionIdx]));
+            }
+            finally
+            {
+                activeBodyFixedShiftSeconds = priorBodyFixedShiftSeconds;
+            }
+            state.SetInterpolated(interpResult);
+            state.playbackIndex = playbackIdx;
+
+            TrackSection section = sections[sectionIdx];
+            // Per frame while the window is between its conics: the key and the message are built
+            // only when the line emits.
+            ParsekLog.VerboseRateLimited("Playback", $"landing-turn-section|{traj.RecordingId}",
+                CultureInfo.InvariantCulture,
+                $"Landing-turned re-aim ghost placed on its recorded section: rec={ShortRecordingId(traj.RecordingId)} " +
+                $"ut={ut:F2} section={sectionIdx} [{section.startUT:F2},{section.endUT:F2}] " +
+                $"body={reaimed.LandingTurnBody} frames={frames.Count} source={frameSource}",
+                5.0);
+            return true;
         }
 
         /// <summary>
