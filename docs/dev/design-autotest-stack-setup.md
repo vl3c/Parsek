@@ -240,9 +240,9 @@ on drift or partial failure.
   `Code\Parsek\Kerbal Space Program`. Never modified by this script (read-only
   source for cloning and for mod payloads).
 - **Automation instance**: a cloned KSP directory the harness launches.
-  Six profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
-  `c1-career` and `steam-mirror` (cloned from the owner's Steam install instead of
-  the dev install, below).
+  Seven profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
+  `c1-career`, `steam-mirror` (cloned from the owner's Steam install instead of
+  the dev install, below) and `modded-realchute`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -430,6 +430,18 @@ it with `provision.py --profile modded-restock`; a spec selects it with
 `instanceProfile = "modded-restock"`. It is a secondary instance under the same
 byte-identical `Parsek.dll` admission rule. The D17 registry dimension stays
 `modded-compat`'s.
+
+`modded-realchute.toml` (2026-12-20, todo REALCHUTE-SUPPORT) is `modded-restock` plus one
+pinned optional mod, `RealChute` (pin `realchute`: RealChute 1.4.10.1, the whole
+`GameData/RealChute` folder with its `Patches`, so the install plays CKAN's RealChute and
+RealChuteForStock packages together), appended after modded-restock's own optional mods,
+and its own `instanceDir` (`automation/modded-realchute`); every other key is
+modded-restock's, which `test_provlib.ModdedRealchuteProfileTests` asserts key for key. On
+it `RC_ReStockPatches.cfg` turns the five ReStock chutes into RealChuteModule parts beside
+RealChute's own four, the parts the part ghost parity lane PP-16 photographs. It is a
+profile of its own because the patch removes stock `ModuleParachute` from those chutes,
+which would change what the modded-restock lanes photograph. kRPC port base 50120. The D17
+registry dimension stays `modded-compat`'s.
 
 `c1-career.toml` (2026-11-30) is `modded-compat` with `ProbesBeforeCrew` removed from
 `devSourcedMods` and its own `instanceDir` (`automation/c1-career`); every other key is
@@ -831,7 +843,8 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   when the owner is away.
 - **kRPC ports.** The SETTINGS phase stamps the golden kRPC settings with the
   slot's ports: profile base (stock-minimal 50000, stock-tree 50020,
-  modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror 50100) + `2*(K-1)` for RPC and the next
+  modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror 50100,
+  modded-realchute 50120) + `2*(K-1)` for RPC and the next
   port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to

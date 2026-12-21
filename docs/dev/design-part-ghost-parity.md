@@ -1684,6 +1684,40 @@ BUILT (S7, 2026-11-22): `Source/Parsek/TestCommands/PartParityAirContext.cs`, th
   down), far beyond the canopy cap: todo GHOST-CHUTE-CANOPY-AIM; the ReStock semi read-back:
   todo PARTPARITY-RESTOCK-SEMI-READBACK. The 3 deg window caught every case at its first done
   frame, so it needs no re-pin (D.12).
+- RealChute (2026-12-20, todo REALCHUTE-SUPPORT; install `modded-realchute`, lane PP-16,
+  never flown). A part whose first RealChute module (`RealChuteModule`, no `ModuleParachute`)
+  has canopies gets a semi and a full case PER CANOPY (`PartParityStateOption.Canopy`, case
+  tiebreak `-m<module>c<canopy>`; a stock chute's options and words are unchanged). The spawn
+  authors the target canopy's `deploymentAlt` at the deploy altitude and `cutAlt = -1`, and
+  holds every other canopy of the part stowed (`minIsPressure`, `minPressure = 1e9`, and
+  `cutAlt = -1` too: under ANY canopy's `cutAlt` RealChute's `CanDeploy` lets every canopy of
+  a secondary-chute part deploy, so RC.cone.double's drogue `cutAlt = 1000` would open both;
+  `PartParityAirPlan.AuthorRealChuteCanopies`). Every RealChute case part (its `ProceduralChute`
+  declares SIZE nodes: RealChute's own four parts) is authored, in the air and the stowed
+  sweeps alike, the way the VAB saves a freshly placed part (`GhostCoOrbitalRig.AuthorPartNode`
+  over the pure `RealChuteEditorDefaults`): `initiated = True`, `originalSize` = the prefab's
+  model root scale, the config's `size`, the editor's default `caseId` and one `CHUTE` per
+  canopy with its default `chuteID` / `modelID` / `typeID`. Bare, such a part's flight
+  `UpdateScale` scales its case to `originalSize * SIZE = 0` and the real side of every picture
+  is empty (PP-16 / PP-17 at 9920ae7: `realBox=0x0x0`); the ghost is built from the same
+  snapshot, so the pictures compare the library case and canopy looks and the case size. The
+  stock chutes RealChute's patch converts get their library ids the same way, as a VAB-built
+  converted chute carries them, where they have a library: `RC_StockPatches.cfg` (library
+  `StockReplacement`, no SIZE) applies only without ReStock, and on `modded-realchute`
+  `RC_ReStockPatches.cfg` names none, so there they stay bare and keep ReStock's canopy. The press calls the canopy's own
+  `Parachute.PreDeploy()` by reflection and sets the module `staged` (and clears `armed` /
+  `wait`), so RealChute's FixedUpdate runs the canopy without its arming or charge wait
+  (`PartParityRealChute.PressPreDeploy`); a full case raises the canopy's `deploymentAlt` to
+  5000 once it reads PREDEPLOYED and RealChute deploys it itself. The canopy window measures
+  the canopy transform (`parachuteName`) against RealChute's aim, minus the part's drag
+  direction (flipped by `reverseOrientation`), with the canopy's own up as the `LookRotation`
+  up (RealChute's roll rule; the ghost carries that roll from aim to aim and through a clip's
+  end). A swapped-in library canopy rests with its up down the part, so on these upright falls
+  its first aim has no roll of its own: the cluster's clock position about the riser is the
+  fall's angle of attack or RealChute's noise on both sides, not a parity verdict (todo
+  REALCHUTE-LIBRARY-ROOT-SCALE-AND-ROLL). The air controls keep the Mk16: on this install
+  it is a one-canopy RealChute part, so `ctl-state-events-dropped-air` is its canopy 0 at semi
+  and `ctl-real-vs-real` photographs it stowed (the arm press drives `ModuleParachute` only).
 
 ### D.5 The ghost side: three ghosts per state case
 

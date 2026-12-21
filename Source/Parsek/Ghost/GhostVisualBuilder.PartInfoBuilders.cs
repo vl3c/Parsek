@@ -140,10 +140,21 @@ namespace Parsek
             Transform ghostCanopy, CanopySample sample, ParachuteGhostInfo info,
             string partName, uint persistentId)
         {
-            Transform parent = ghostCanopy.parent;
             // The sampler's frame: the clone of prefab "model", else of the prefab root.
             Transform sampleRoot = prefab.transform.Find("model") ?? prefab.transform;
             cloneMap.TryGetValue(sampleRoot, out Transform ghostModel);
+            MoveCanopySampleToGhostModelFrame(ghostModel, ghostCanopy, sample, info, partName, persistentId);
+        }
+
+        /// <summary>
+        /// <see cref="MoveCanopySampleToParentFrame"/> with the ghost's copy of the sampled model
+        /// root given (a RealChute library canopy is sampled in its own model's root frame).
+        /// </summary>
+        private static void MoveCanopySampleToGhostModelFrame(
+            Transform ghostModel, Transform ghostCanopy, CanopySample sample, ParachuteGhostInfo info,
+            string partName, uint persistentId)
+        {
+            Transform parent = ghostCanopy.parent;
             if (parent == null || ghostModel == null)
             {
                 ParsekLog.Verbose("GhostVisual",

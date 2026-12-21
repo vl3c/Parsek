@@ -108,6 +108,79 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The first module of <paramref name="p"/> whose <c>moduleName</c> is RealChute's
+        /// <c>RealChuteModule</c>, or null. Matched by name: Parsek does not reference RealChute,
+        /// and a stock install has no such module, so this is a string compare per module.
+        /// </summary>
+        internal static PartModule FindRealChuteModule(Part p)
+        {
+            if (p == null || p.Modules == null) return null;
+            for (int m = 0; m < p.Modules.Count; m++)
+            {
+                PartModule module = p.Modules[m];
+                if (module != null && string.Equals(module.moduleName,
+                        ParachuteProtoModuleRead.RealChuteModuleName, StringComparison.Ordinal))
+                    return module;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The RealChute twin of <see cref="PollParachutes"/>: every canopy of every
+        /// <c>RealChuteModule</c> on the vessel, read by reflection
+        /// (<see cref="RealChuteLiveRead.TryReadCanopyStates"/>), runs the stock transition table
+        /// against the per-canopy map (<see cref="FlightRecorder.CheckRealChuteCanopyTransition"/>),
+        /// so each canopy of a two-canopy part opens, cuts and repacks on its own event. A module
+        /// whose canopies cannot be read is skipped with a rate-limited Warn. A stock install
+        /// carries no RealChuteModule, so this appends nothing there.
+        /// </summary>
+        internal static void PollRealChuteCanopies(Vessel v, Dictionary<ulong, int> canopyStates,
+            double ut, PartPollSink sink)
+        {
+            if (v == null || v.parts == null || canopyStates == null) return;
+
+            List<string> states = null;
+            for (int i = 0; i < v.parts.Count; i++)
+            {
+                Part p = v.parts[i];
+                if (p == null) continue;
+                PartModule module = FindRealChuteModule(p);
+                if (module == null) continue;
+
+                if (states == null) states = new List<string>();
+                if (!RealChuteLiveRead.TryReadCanopyStates(module, states, out string failure))
+                {
+                    ParsekLog.WarnRateLimited(sink.Tag, "realchute-canopies-unreadable-" + failure,
+                        $"RealChute canopies unreadable on '{p.partInfo?.name ?? "unknown"}' " +
+                        $"pid={p.persistentId}: {failure} (RealChute version with another shape?); " +
+                        "its canopies are not recorded", 60.0);
+                    continue;
+                }
+
+                string partName = p.partInfo?.name ?? "unknown";
+                for (int c = 0; c < states.Count; c++)
+                {
+                    int state = FlightRecorder.ClassifyRealChuteCanopyState(states[c]);
+                    if (state == FlightRecorder.ParachuteStateUnknown)
+                    {
+                        ParsekLog.WarnRateLimited(sink.Tag, "realchute-canopy-state-unknown",
+                            $"RealChute canopy state '{states[c] ?? "<unreadable>"}' not known on " +
+                            $"'{partName}' pid={p.persistentId} canopy={c}; canopy left as it was", 60.0);
+                        continue;
+                    }
+                    var evt = FlightRecorder.CheckRealChuteCanopyTransition(
+                        p.persistentId, c, partName, state, canopyStates, ut);
+                    if (evt.HasValue)
+                    {
+                        sink.Events.Add(evt.Value);
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                            $"pid={evt.Value.partPersistentId} canopy={c} (RealChute){sink.EventSuffix()}");
+                    }
+                }
+            }
+        }
+
         // Component.gameObject and GameObject.activeInHierarchy are Unity ECalls: a method
         // that calls one directly cannot be JIT-compiled under the Windows .NET test host
         // (SecurityException on entry), so the read lives here, never inlined into the loop.

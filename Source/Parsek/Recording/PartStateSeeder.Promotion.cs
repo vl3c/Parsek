@@ -180,6 +180,7 @@ namespace Parsek
                 SetOn(shown.openCargoBays, pid, spawn.cargoBayOpen.Value);
             ApplySpawnDeployable(shown, fact, spawn);
             ApplySpawnChute(shown, fact, spawn);
+            ApplySpawnRealChuteCanopies(shown, fact, spawn);
             ApplySpawnLight(shown, fact, spawn);
 
             SetModuleOn(shown.deployedLadders, pid, fact.ladderIndex, spawn.ladderExtended);
@@ -258,6 +259,34 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The RealChute canopies the start snapshot shows (one <c>PARACHUTE</c> state per
+        /// canopy, <see cref="SnapshotPartBaseline.realChuteCanopyStates"/>), per canopy.
+        /// </summary>
+        private static void ApplySpawnRealChuteCanopies(
+            PartTrackingSets shown, PromotionPartFacts fact, SnapshotPartBaseline spawn)
+        {
+            if (!fact.hasRealChute || spawn.realChuteCanopyStates == null
+                || shown.realChuteCanopyStates == null)
+                return;
+            for (int c = 0; c < spawn.realChuteCanopyStates.Count && c <= 255; c++)
+            {
+                int state = FlightRecorder.ClassifyRealChuteCanopyState(spawn.realChuteCanopyStates[c]);
+                if (state == FlightRecorder.ParachuteStateUnknown) continue;
+                SetRealChuteCanopyState(shown, fact.pid, c, state);
+            }
+        }
+
+        private static void SetRealChuteCanopyState(PartTrackingSets shown, uint pid, int canopy, int state)
+        {
+            if (shown.realChuteCanopyStates == null || canopy < 0 || canopy > 255) return;
+            ulong key = FlightRecorder.EncodeEngineKey(pid, canopy);
+            if (state == FlightRecorder.ParachuteStateStowed)
+                shown.realChuteCanopyStates.Remove(key);
+            else
+                shown.realChuteCanopyStates[key] = state;
+        }
+
         private static void ApplySpawnLight(
             PartTrackingSets shown, PromotionPartFacts fact, SnapshotPartBaseline spawn)
         {
@@ -270,12 +299,37 @@ namespace Parsek
                 shown.lightBlinkRates[fact.pid] = spawn.lightBlinkRate.Value;
         }
 
+        private static bool TryApplyRecordedRealChuteState(PartTrackingSets shown, uint pid, PartEvent evt)
+        {
+            switch (evt.eventType)
+            {
+                case PartEventType.ParachuteSemiDeployed:
+                    SetRealChuteCanopyState(shown, pid, evt.moduleIndex, FlightRecorder.ParachuteStateSemiDeployed);
+                    return true;
+                case PartEventType.ParachuteDeployed:
+                    SetRealChuteCanopyState(shown, pid, evt.moduleIndex, FlightRecorder.ParachuteStateDeployed);
+                    return true;
+                case PartEventType.ParachuteCut:
+                    SetRealChuteCanopyState(shown, pid, evt.moduleIndex, FlightRecorder.ParachuteStateCut);
+                    return true;
+                case PartEventType.ParachuteRepacked:
+                    SetRealChuteCanopyState(shown, pid, evt.moduleIndex, FlightRecorder.ParachuteStateStowed);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         /// <summary>Applies one recorded state event to the shown states. Event types of other
         /// families are ignored.</summary>
         private static void ApplyRecordedState(
             PartTrackingSets shown, PromotionPartFacts fact, PartEvent evt)
         {
             uint pid = fact.pid;
+            // A RealChute part's chute events name a canopy (moduleIndex); they read back into
+            // the per-canopy map, never the stock one.
+            if (fact.hasRealChute && TryApplyRecordedRealChuteState(shown, pid, evt))
+                return;
             switch (evt.eventType)
             {
                 case PartEventType.ParachuteSemiDeployed:
@@ -457,6 +511,7 @@ namespace Parsek
                 pid = p.persistentId,
                 partName = p.partInfo?.name ?? "unknown",
                 hasChute = chute != null,
+                hasRealChute = PartStatePoller.FindRealChuteModule(p) != null,
                 chuteOutsideSnapshotReader = chute != null && chute.moduleName != "ModuleParachute",
                 hasDeployable = deployable != null,
                 hasPosedDeployable = deployable != null

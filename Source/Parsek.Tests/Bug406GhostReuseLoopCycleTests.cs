@@ -58,7 +58,7 @@ namespace Parsek.Tests
             var partTree = new Dictionary<uint, List<uint>>();
             var logicalIds = new HashSet<uint> { 100000, 101111 };
             var deployableInfos = new Dictionary<uint, DeployableGhostInfo>();
-            var parachuteInfos = new Dictionary<uint, ParachuteGhostInfo>();
+            var parachuteInfos = new Dictionary<ulong, ParachuteGhostInfo>();
             var jettisonInfos = new Dictionary<uint, JettisonGhostInfo>();
             var lightInfos = new Dictionary<uint, LightGhostInfo>();
             var fairingInfos = new Dictionary<uint, FairingGhostInfo>();

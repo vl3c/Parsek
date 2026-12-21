@@ -274,7 +274,9 @@ namespace Parsek
             if (p.vessel.persistentId != RecordingVesselId) return;
 
             bool hasChute = p.FindModuleImplementing<ModuleParachute>() != null;
-            var evtType = ClassifyPartDeath(p.persistentId, hasChute, parachuteStates);
+            bool hasRealChute = PartStatePoller.FindRealChuteModule(p) != null;
+            var evtType = ClassifyPartDeathWithRealChute(
+                p.persistentId, hasChute, parachuteStates, hasRealChute, realChuteCanopyStates);
 
             PartEvents.Add(BuildDestroyedPartEvent(
                 p.persistentId, p.partInfo?.name, Planetarium.GetUniversalTime(), evtType));
@@ -862,6 +864,8 @@ namespace Parsek
 
                 if (p.FindModuleImplementing<ModuleParachute>() != null)
                     coverage.ParachuteParts.Add(partRef);
+                else if (PartStatePoller.FindRealChuteModule(p) != null)
+                    coverage.ParachuteParts.Add(partRef + "(RealChute)");
 
                 ModuleDeployablePart deployable = p.FindModuleImplementing<ModuleDeployablePart>();
                 if (deployable != null)
@@ -1907,6 +1911,7 @@ namespace Parsek
             forceBrokenJointChildPartIds.Clear();
             preAttachedUndockPartIds.Clear();
             parachuteStates.Clear();
+            realChuteCanopyStates.Clear();
             jettisonedShrouds.Clear();
             jettisonNameRawCache.Clear();
             parsedJettisonNamesCache.Clear();
@@ -2347,6 +2352,7 @@ namespace Parsek
                 deployedFairings = deployedFairings,
                 jettisonedShrouds = jettisonedShrouds,
                 parachuteStates = parachuteStates,
+                realChuteCanopyStates = realChuteCanopyStates,
                 extendedDeployables = extendedDeployables,
                 brokenDeployables = brokenDeployables,
                 activeConverterParts = activeConverterParts,

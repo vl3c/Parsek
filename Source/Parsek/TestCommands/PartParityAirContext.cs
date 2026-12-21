@@ -131,8 +131,56 @@ namespace Parsek.TestCommands
         /// player drags. Never for a semi case, never twice.
         /// </summary>
         internal static bool ShouldRaiseForFull(string state, string deploymentState, bool animationPlaying, bool alreadyRaised)
+            => ShouldRaiseForFull(state, deploymentState, animationPlaying, alreadyRaised, false);
+
+        /// <summary>As above; a RealChute canopy waits for its own semi word,
+        /// <c>PREDEPLOYED</c>, and the raise is its <c>Parachute.deploymentAlt</c> (RealChute
+        /// opens a pre-deployed canopy fully once its true altitude is at or under it).</summary>
+        internal static bool ShouldRaiseForFull(string state, string deploymentState, bool animationPlaying,
+            bool alreadyRaised, bool realChute)
             => state == PartParityStateRules.StateFull && !alreadyRaised && !animationPlaying
-               && string.Equals(deploymentState, "SEMIDEPLOYED", StringComparison.Ordinal);
+               && string.Equals(deploymentState,
+                   realChute ? PartParityStateRules.RealChuteStatePreDeployed : "SEMIDEPLOYED", StringComparison.Ordinal);
+
+        /// <summary>The <c>minPressure</c> (atm) written into a RealChute canopy the case must keep
+        /// stowed: no atmosphere reaches it, so RealChute's own deployment clause stays false.</summary>
+        internal const double RealChuteHoldStowedMinPressureAtm = 1.0e9;
+
+        /// <summary>
+        /// Pure: the air authoring of one RealChute MODULE node (design D.4 for RealChute): the
+        /// case's own canopy <paramref name="targetCanopy"/> gets <c>deploymentAlt</c> =
+        /// <paramref name="deployAltitude"/> and <c>cutAlt = -1</c> (no auto-cut), so a canopy the
+        /// driver pre-deploys stays semi until the full case raises its deploy altitude; every
+        /// other canopy gets <c>minIsPressure = True</c> and a <c>minPressure</c> no atmosphere
+        /// reaches (<see cref="RealChuteHoldStowedMinPressureAtm"/>), so RealChute's own
+        /// <c>DeploymentClause</c> keeps it stowed whatever the module does, and <c>cutAlt = -1</c>
+        /// too: on a part with a secondary chute RealChute's <c>Parachute.CanDeploy</c> is also
+        /// true, clause or not, for EVERY canopy once the craft is at or under ANY canopy's
+        /// <c>cutAlt</c>, and its STOWED branch then low-deploys under <c>deploymentAlt</c>, so a
+        /// held drogue keeping its config <c>cutAlt = 1000</c> would open both canopies under
+        /// 1000 m. -1 keeps every canopy stowed (a stowed control). Returns how many canopies
+        /// were written.
+        /// </summary>
+        internal static int AuthorRealChuteCanopies(ConfigNode moduleNode, int targetCanopy, double deployAltitude)
+        {
+            if (moduleNode == null) return 0;
+            ConfigNode[] canopies = moduleNode.GetNodes(ParachuteProtoModuleRead.RealChuteCanopyNodeName);
+            for (int c = 0; c < canopies.Length; c++)
+            {
+                if (c == targetCanopy)
+                {
+                    canopies[c].SetValue("deploymentAlt", deployAltitude.ToString("R", Ic), true);
+                    canopies[c].SetValue("cutAlt", "-1", true);
+                }
+                else
+                {
+                    canopies[c].SetValue("minIsPressure", "True", true);
+                    canopies[c].SetValue("minPressure", RealChuteHoldStowedMinPressureAtm.ToString("R", Ic), true);
+                    canopies[c].SetValue("cutAlt", "-1", true);
+                }
+            }
+            return canopies.Length;
+        }
 
         /// <summary>The full case's state timeout once it raised its deploy altitude: the time
         /// already spent since the press plus <see cref="PartParityStateRules.ChuteFullTimeoutSeconds"/>
@@ -250,7 +298,8 @@ namespace Parsek.TestCommands
                 node = PartParityCaseAuthoring.AuthorVesselNode(
                     wc.Entry.Info, wc.RealVariant, wc.SkinOption, wc.CaseId, ctx.Host, out bool _);
             }
-            int chutes = AuthorChuteAltitude(node, PartParityStateRules.ChuteDeployAltitudeSemi);
+            int chutes = AuthorChuteAltitude(node, PartParityStateRules.ChuteDeployAltitudeSemi,
+                wc.State?.Option != null ? wc.State.Option.Canopy : -1);
 
             CelestialBody body = ctx.Host != null ? ctx.Host.mainBody : FlightGlobals.GetHomeBody();
             PartParityAirPlan.SlotLatLon(slot, count, body.Radius, out double lat, out double lon);
@@ -329,12 +378,18 @@ namespace Parsek.TestCommands
 
         /// <summary>Writes <c>deployAltitude</c> into every <c>ModuleParachute</c> MODULE node of
         /// the vessel node (the n-th MODULE node of a PART is its prefab's n-th module, the
-        /// authoring contract of <c>GhostCoOrbitalRig.AuthorPartNode</c>). Returns how many.</summary>
-        private static int AuthorChuteAltitude(ConfigNode vesselNode, double deployAltitude)
+        /// authoring contract of <c>GhostCoOrbitalRig.AuthorPartNode</c>), and authors every
+        /// RealChute module's canopies (<see cref="PartParityAirPlan.AuthorRealChuteCanopies"/>:
+        /// the subject's <paramref name="targetCanopy"/> at the deploy altitude, every other
+        /// canopy held stowed). Returns how many chutes and canopies were written.</summary>
+        private static int AuthorChuteAltitude(ConfigNode vesselNode, double deployAltitude, int targetCanopy)
         {
             int n = 0;
+            bool subject = true;
             foreach (ConfigNode p in vesselNode.GetNodes("PART"))
             {
+                int target = subject ? targetCanopy : -1;
+                subject = false;
                 string partName = p.GetValue("name");
                 AvailablePart info = partName != null ? PartLoader.getPartInfoByName(partName) : null;
                 Part prefab = info?.partPrefab;
@@ -342,6 +397,11 @@ namespace Parsek.TestCommands
                 if (prefab == null || prefab.Modules == null || modules.Length != prefab.Modules.Count) continue;
                 for (int i = 0; i < modules.Length; i++)
                 {
+                    if (prefab.Modules[i] != null && prefab.Modules[i].moduleName == PartParityStateRules.ModuleRealChute)
+                    {
+                        n += PartParityAirPlan.AuthorRealChuteCanopies(modules[i], target, deployAltitude);
+                        continue;
+                    }
                     if (!(prefab.Modules[i] is ModuleParachute)) continue;
                     modules[i].SetValue("deployAltitude", deployAltitude.ToString("R", Ic), true);
                     n++;
@@ -579,6 +639,11 @@ namespace Parsek.TestCommands
         internal static void StepFull(WaveCase wc, PartParityStateRun run, Part part, float now, bool animating)
         {
             if (run == null || !run.Air || run.Option == null) return;
+            if (run.Option.Canopy >= 0)
+            {
+                StepFullRealChute(wc, run, part, now, animating);
+                return;
+            }
             ModuleParachute chute = ChuteOf(part, run.Option);
             if (chute == null) return;
             string ds = chute.deploymentState.ToString();
@@ -591,6 +656,34 @@ namespace Parsek.TestCommands
             run.TimeoutSeconds = PartParityAirPlan.FullTimeoutAfterRaise(since);
             ParsekLog.Info(Tag, $"case {wc.CaseId}: semi done after {since.ToString("0.00", Ic)}s; deployAltitude " +
                 $"{before.ToString("0", Ic)} -> {chute.deployAltitude.ToString("0", Ic)} for the full canopy " +
+                $"(timeout now {run.TimeoutSeconds.ToString("0.0", Ic)}s from the press) agl={HeightAboveTerrain(wc.Real).ToString("0", Ic)}m");
+        }
+
+        /// <summary>The RealChute twin of <see cref="StepFull"/>: once the canopy is
+        /// <c>PREDEPLOYED</c> and no clip plays, its <c>Parachute.deploymentAlt</c> goes to
+        /// <see cref="PartParityStateRules.ChuteDeployAltitudeFull"/>, under which RealChute's own
+        /// <c>UpdateParachute</c> opens it fully on its next physics frame.</summary>
+        private static void StepFullRealChute(WaveCase wc, PartParityStateRun run, Part part, float now, bool animating)
+        {
+            string ds = PartParityRealChute.CanopyState(part, run.Option.Canopy);
+            if (!PartParityAirPlan.ShouldRaiseForFull(run.Option.State, ds, animating, run.FullRaised, true)) return;
+            object canopy = PartParityRealChute.Canopy(PartParityRealChute.ModuleOf(part), run.Option.Canopy, out string failure);
+            float before = PartParityRealChute.ReadFloat(canopy, PartParityRealChute.CanopyFieldDeploymentAlt);
+            bool written = canopy != null && PartParityRealChute.SetField(canopy, PartParityRealChute.CanopyFieldDeploymentAlt,
+                (float)PartParityStateRules.ChuteDeployAltitudeFull);
+            run.FullRaised = true;
+            double since = now - run.PressRealtime;
+            run.SemiDoneSeconds = since;
+            run.TimeoutSeconds = PartParityAirPlan.FullTimeoutAfterRaise(since);
+            if (!written)
+            {
+                ParsekLog.Warn(Tag, $"case {wc.CaseId}: canopy {run.Option.Canopy.ToString(Ic)} deploymentAlt not writable " +
+                    $"({failure ?? "field missing"}); the full canopy will time out");
+                return;
+            }
+            ParsekLog.Info(Tag, $"case {wc.CaseId}: semi done after {since.ToString("0.00", Ic)}s; canopy " +
+                $"{run.Option.Canopy.ToString(Ic)} deploymentAlt {before.ToString("0", Ic)} -> " +
+                $"{PartParityStateRules.ChuteDeployAltitudeFull.ToString("0", Ic)} for the full canopy " +
                 $"(timeout now {run.TimeoutSeconds.ToString("0.0", Ic)}s from the press) agl={HeightAboveTerrain(wc.Real).ToString("0", Ic)}m");
         }
 
@@ -634,6 +727,11 @@ namespace Parsek.TestCommands
             tilt = double.NaN;
             wobble = double.NaN;
             Part part = wc.Real.rootPart;
+            if (wc.State.Option != null && wc.State.Option.Canopy >= 0)
+            {
+                MeasureRealChuteCanopy(wc, part, out tilt, out wobble);
+                return;
+            }
             ModuleParachute chute = ChuteOf(part, wc.State.Option);
             if (chute == null) return;
             Transform canopy = string.IsNullOrEmpty(chute.canopyName) ? null : part.FindModelTransform(chute.canopyName);
@@ -654,6 +752,38 @@ namespace Parsek.TestCommands
             if (chute.symmetryCount > 0 && part.vessel != null)
                 upwards = Vector3.Normalize(part.vessel.CurrentCoM - part.transform.localPosition);
             wobble = Quaternion.Angle(canopy.rotation, Quaternion.LookRotation(aim, upwards));
+        }
+
+        /// <summary>
+        /// The RealChute canopy's tilt and wobble (design D.4 for RealChute): RealChute aims a
+        /// deployed canopy at <c>LookRotation(+-dragVector, canopy.up)</c> with its
+        /// <c>dragVector = -velocity</c> (Parachute.FollowDragDirection, minus when the module
+        /// reverses its orientation), then adds its own noise; stock's <c>part.dragVectorDir</c>
+        /// is the airflow velocity's direction, so the un-noised aim is <c>-dragVectorDir</c>
+        /// (reversed: <c>+dragVectorDir</c>). The tilt is the angle between the part's +Y and that
+        /// aim, the wobble the rotation between the canopy and <c>LookRotation(aim, canopy.up)</c>.
+        /// </summary>
+        private static void MeasureRealChuteCanopy(WaveCase wc, Part part, out double tilt, out double wobble)
+        {
+            tilt = double.NaN;
+            wobble = double.NaN;
+            PartModule module = PartParityRealChute.ModuleOf(part);
+            object canopyObj = PartParityRealChute.Canopy(module, wc.State.Option.Canopy, out _);
+            string name = PartParityRealChute.ReadString(canopyObj, PartParityRealChute.CanopyFieldParachuteName);
+            Transform canopy = string.IsNullOrEmpty(name) ? null : part.FindModelTransform(name);
+            wc.State.CanopyTransform = canopy != null ? name : null;
+            if (canopy != null)
+            {
+                Vector3 lp = part.transform.InverseTransformPoint(canopy.position);
+                wc.State.CanopyPivotLocal = new double[] { lp.x, lp.y, lp.z };
+            }
+            Vector3 drag = part.dragVectorDir;
+            if (canopy == null || drag == Vector3.zero) return;
+            bool reverse = PartParityRealChute.ReadBool(module, PartParityRealChute.FieldReverseOrientation);
+            Vector3 aim = (reverse ? 1f : -1f) * drag;
+            Vector3 up = part.transform.up;
+            tilt = PartParityAirPlan.AngleDeg(up.x, up.y, up.z, aim.x, aim.y, aim.z);
+            wobble = Quaternion.Angle(canopy.rotation, Quaternion.LookRotation(aim, canopy.up));
         }
 
         internal static double HeightAboveTerrain(Vessel v)

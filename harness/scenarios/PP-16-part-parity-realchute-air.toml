@@ -1,0 +1,121 @@
+schema = 1
+id = "PP-16-part-parity-realchute-air"
+tier = "operator"
+# PART GHOST PARITY OF REALCHUTE CANOPIES IN THE AIR (owner request 2026-12-20, todo
+# REALCHUTE-SUPPORT: "use the part image comparison tool for validation"). PP-6's air chute
+# label on the modded-realchute install (modded-restock plus RealChute 1.4.10.1 with its stock
+# patch, harness/provision/profiles/modded-realchute.toml), where no chute carries
+# ModuleParachute any more: RealChute's four parts (RC_cone, RC_stack, RC_radial,
+# RC_cone_double) and the five stock chutes its patch converts (parachuteSingle,
+# parachuteDrogue, parachuteLarge, parachuteRadial, radialDrogue) each carry one
+# RealChuteModule with one or two canopies. The stowed pictures of the same parts are PP-17's
+# (an orbit host; a lane stages one fixture, design D.4).
+#
+# WHAT THE LANE FLIES. PP-6's shape: `b1-pad-craft` (sandbox, the "Jumping Flea" PRELAUNCH on
+# the KSC pad), every auto-record setting off, verbose logging on, `op=reset` and two
+# resuming `op=run contexts=air states=all` steps, then the RealChuteGhostVisual in-game
+# category and quit. Each case vessel spawns 1600 m up over the KSC showcase band, falling
+# at 10 m/s. A RealChute case is ONE CANOPY at semi or full (PartParityStateRules: the
+# canopy index is the case's tiebreak, `semi-m<module>c<canopy>`): the spawn authors that
+# canopy's deploymentAlt at 500 m and cutAlt -1 and holds every other canopy of the part
+# stowed (minIsPressure, minPressure 1e9; PartParityAirPlan.AuthorRealChuteCanopies); the
+# press calls the canopy's own Parachute.PreDeploy() by reflection and stages the module
+# past its arming and charge wait (staged = true, armed = false, wait = false;
+# PartParityRealChute.PressPreDeploy), so RealChute's own FixedUpdate flies it; a full case
+# then raises the canopy's deploymentAlt to 5000 and RealChute deploys it itself. The
+# canopy window measures the canopy transform (`parachuteName`) against RealChute's own aim
+# (minus the part's drag direction, flipped for reverseOrientation). The ghost side is the
+# per-canopy appliers of todo REALCHUTE-SUPPORT (event route: the stowed snapshot plus the
+# canopy events the recorder's own RealChute poller recorded).
+#
+# CASES. Expected 22 (2 per one-canopy part, 4 per two-canopy part: RC_cone 2, RC_stack 4,
+# RC_radial 2, RC_cone_double 4, the five patched stock chutes 10), plus the air control set
+# (ctl-empty, ctl-ghost-absent, ctl-real-vs-real on the patched Mk16, which stays STOWED
+# here because the control's arm press drives ModuleParachute only, and
+# ctl-state-events-dropped-air: the Mk16's canopy 0 at semi
+# with its event-route ghost built without the polled events). The step logs the exact
+# counts on its `state cases:` line. The in-game category adds 5 ghost-build cells.
+#
+# GATES. PP-6's: the partParity verifier row's instrument gates (controls, press,
+# recompute, completeness, host) gate; the part verdicts are REPORT-ONLY (`gating = false`).
+# The log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line,
+# the `state cases:` line with `contexts=air`, the in-game batch line (never flown: `total=7`
+# literal, the split regexed) and no `[Parsek][ERROR]`.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-6's host and steps; the
+# in-game category rides this lane's boot rather than its own. (2) No idle waits: no warp,
+# the sweep starts on the pad. (3) The time box is the measurement. (4)/(5) No burns, no
+# coasts. (6) `[retry] policy = "none"`: a retry's `op=reset` would clear the files a reading
+# run keeps. (7) Recording count pinned at 0. (8)/(9) tier operator by purpose (a
+# report-only reading lane); flight_efficiency.py after the first green flight.
+#
+# AUTHORED 2026-12-20, never flown.
+description = "AUTHORED 2026-12-20 (todo REALCHUTE-SUPPORT), never flown: part ghost parity of every RealChute canopy on modded-realchute (RealChute's four parts and the five stock chutes its patch converts), each canopy opened for real to semi and full over the KSC showcase band beside its Parsek ghosts, two PartParitySweep contexts=air states=all steps on a pad host, then the RealChuteGhostVisual in-game category; judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-realchute"
+tags = ["part-parity", "ghost-visual", "modded-realchute", "PP-16"]
+
+[fixture]
+saveTemplate = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Clear the label directory. The reset carries contexts=air: the applier admits every step
+  # by its run kind, and this host is on the pad.
+  { cmd = "PartParitySweep", args = { label = "pp16", op = "reset", contexts = "air" }, expect = "OK", budget = 120 },
+  # Every RealChute canopy at semi and full; the second step resumes or answers done at once.
+  { cmd = "PartParitySweep", args = { label = "pp16", op = "run", contexts = "air", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp16", op = "run", contexts = "air", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The RealChute ghost-build cells, last so they cannot stop the sweep.
+  { cmd = "RunTests",   args = { category = "RealChuteGhostVisual" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# No D7 claim: the part verdicts are report-only.
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# Report-only part verdicts (design D.6); the instrument gates regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The capture engine's run-step summary line: every control ok, no case crashed.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp16 op=run ok=true label=pp16 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  # The seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp16 elapsed=[0-9.]+s label=pp16 done=(true|false) ",
+  # The step planned an air state run (PartParityStateRules.FormatCounts).
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=air install=[1-9][0-9]* \\(",
+  # The in-game category (never flown: total pinned, the split regexed).
+  "BATCH_COMPLETE v1 total=7 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RealChuteGhostVisual scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The load step 300 s, the reset 120, two 540 s run steps, RunTests 300 (1800), plus boot.
+budgetSeconds = 2100
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

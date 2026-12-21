@@ -113,8 +113,25 @@ class PinnedModArtifactTests(unittest.TestCase):
         self.assertEqual(["UtilityWeight"], self.pins["utilityweight"]["gamedataFolders"])
         self.assertEqual(["SHED"], self.pins["picoport"]["gamedataFolders"])
 
+    def test_the_realchute_pin_carries_the_ckan_meta_digest(self):
+        # Pinned on 2026-12-20 from the one download of the zip, which hashed to the
+        # CKAN-meta record's sha256 (RealChute-v1.4.10.1.ckan); the whole RealChute
+        # folder is installed, Patches included (todo REALCHUTE-SUPPORT).
+        self.assertEqual("8204d2f98e2e73a9f525b4b613f211be9e329cb4a89d0259557859f1f0292070",
+                         self.pins["realchute"]["sha256"])
+        self.assertEqual(["RealChute"], self.pins["realchute"]["gamedataFolders"])
+        self.assertEqual("1.4.10.1", self.pins["realchute"]["version"])
+
+    def test_only_modded_realchute_pins_realchute(self):
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = [n for n in names
+                   if any(o.get("pin") == "realchute"
+                          for o in _load("profiles/" + n).get("optionalMods", []))]
+        self.assertEqual(["modded-realchute.toml"], holders)
+
     def test_both_modded_profiles_pin_the_mod_parts(self):
-        for prof in ("profiles/modded-compat.toml", "profiles/modded-restock.toml"):
+        for prof in ("profiles/modded-compat.toml", "profiles/modded-restock.toml",
+                     "profiles/modded-realchute.toml"):
             opts = {o["name"]: o for o in _load(prof)["optionalMods"]}
             self.assertEqual("utilityweight", opts["UtilityWeight"]["pin"], prof)
             self.assertEqual("picoport", opts["PicoPort"]["pin"], prof)

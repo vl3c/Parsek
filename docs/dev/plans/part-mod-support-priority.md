@@ -1,7 +1,7 @@
 # Plan: which popular part mods to support next (todo PART-MOD-SUPPORT-PRIORITY)
 
 Status: PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later").
-Nothing built. The ranking below is the owner's order of 2026-12-16 (13:46Z to 13:56Z);
+Rank 3 (RealChute) built 2026-12-20 on request; the rest not built. The ranking below is the owner's order of 2026-12-16 (13:46Z to 13:56Z);
 the per-mod gaps are read from Parsek's code and notes plus the mods' public pages, and are
 not yet checked in the mods' source or in game. Working copy of the same list:
 https://claude.ai/artifact/CzNgq5CMoBiUfzQ3iweqVF
@@ -41,7 +41,8 @@ the default. Four kinds of gap:
 
 Already supported and tested: B9PartSwitch, ReStock and ReStock+, Waterfall with Stock
 Waterfall Effects, Utility Weight, PicoPort, PersistentRotation, Community Tech Tree. Handled in
-code but not flown: RealChute landings of abandoned stages, StageRecovery, Firefly.
+code but not flown: RealChute landings of abandoned stages and RealChute canopies on replays
+(rank 3, built 2026-12-20), StageRecovery, Firefly.
 
 ## 3. The ranked list
 
@@ -51,7 +52,7 @@ Downloads are CKAN lifetime totals (section 6).
 | --- | --- | --- | --- | --- |
 | 1 | TweakScale (classic and Rescaled) | 1.53M + 1.09M | Replays draw every resized part at its default size | Small |
 | 2 | KAS | 0.61M | Risk to check: a winch or pipe link may read as a dock, or be missed | Small to check; large if links read as docks |
-| 3 | RealChute | 0.99M | Abandoned-stage landings already work; replayed canopies never open | Small |
+| 3 | RealChute | 0.99M | Built 2026-12-20 (canopies replay per canopy, case size, VAB looks); not flown | Small |
 | 4 | DMagic Orbital Science, Station Science | 0.76M / 0.19M + 0.14M | Deploy animations not replayed; science pay path unchecked | Small to medium |
 | 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | Mostly fine; to measure: station centrifuges that never spin or inflate, reactor and engine glow | Medium, measure first |
 | 6 | Spaceplane and rocket part packs (Mk2 and Mk3 Expansion, OPT, AirplanePlus, Mk IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra) | 0.23M to 0.51M each | Probably fine: stock modules plus B9 and Waterfall; to measure | Small, measure only |
@@ -74,8 +75,10 @@ Downloads are CKAN lifetime totals (section 6).
    (`onPartCouple`), which Parsek would read as a dock. If it does, the fix runs through
    docking, undocking and supply route logic.
 3. RealChute. Parsek already reads RealChute canopies for abandoned-stage landings
-   (`RealChuteLiveRead`, `ParachuteProtoModuleRead`). The replay needs the same read to open
-   the canopies at the recorded moments; the parachute poll today reads `ModuleParachute` only.
+   (`RealChuteLiveRead`, `ParachuteProtoModuleRead`). Built 2026-12-20 (todo REALCHUTE-SUPPORT):
+   both recorders poll every canopy (event `moduleIndex` = canopy index) and the ghost builds and
+   opens each canopy on its own, with the case at the picked size; a second step draws the
+   canopy model and textures a texture library swaps in (todo REALCHUTE-VAB-LOOKS).
 4. DMagic and Station Science. Their experiments deploy through their own modules
    (`DMModuleScienceAnimate` derives from the stock science experiment, not from
    `ModuleAnimateGeneric`), so replays never unfold them. Science paid through KSP's normal

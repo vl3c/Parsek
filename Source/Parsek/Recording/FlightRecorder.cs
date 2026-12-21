@@ -138,6 +138,8 @@ namespace Parsek
         // 0=stowed/active, 1=semi, 2=deployed, 3=cut — see ClassifyParachuteState. Stowed is the
         // implicit default and removes the entry, so this only holds non-build-time-pose chutes.
         private Dictionary<uint, int> parachuteStates = new Dictionary<uint, int>();
+        // The same four states per RealChute canopy, keyed EncodeEngineKey(pid, canopy index).
+        private Dictionary<ulong, int> realChuteCanopyStates = new Dictionary<ulong, int>();
         private HashSet<uint> jettisonedShrouds = new HashSet<uint>();
         private Dictionary<ulong, string> jettisonNameRawCache = new Dictionary<ulong, string>();
         private Dictionary<ulong, string[]> parsedJettisonNamesCache = new Dictionary<ulong, string[]>();

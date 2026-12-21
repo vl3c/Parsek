@@ -362,7 +362,7 @@ namespace Parsek
             try
             {
                 int meshCount;
-                ParachuteGhostInfo parachuteInfo; JettisonGhostInfo jettisonInfo;
+                List<ParachuteGhostInfo> parachuteInfos; JettisonGhostInfo jettisonInfo;
                 List<EngineGhostInfo> engineInfos; DeployableGhostInfo deployableInfo;
                 WheelDamageGhostInfo wheelDamageInfo; HeatGhostInfo heatInfo;
                 LightGhostInfo lightInfo; FairingGhostInfo fairingInfo;
@@ -371,7 +371,7 @@ namespace Parsek
                 List<ColorChangerGhostInfo> colorChangerInfos; CompoundPartGhostInfo compoundPartInfo;
                 GhostAppliedSkin appliedSkin;
                 AddPartVisuals(holder.transform, ownerNode, prefab, lend.ownerPid, lend.partName, out meshCount,
-                    out parachuteInfo, out jettisonInfo, out engineInfos, out deployableInfo,
+                    out parachuteInfos, out jettisonInfo, out engineInfos, out deployableInfo,
                     out wheelDamageInfo, out heatInfo, out lightInfo, out fairingInfo, out rcsInfos,
                     out roboticInfos, out synthesizedMotionInfos, out colorChangerInfos,
                     out compoundPartInfo, out appliedSkin,

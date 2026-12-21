@@ -836,5 +836,87 @@ namespace Parsek.Tests
             Assert.Equal(PartParityStateRules.DedicatedHandlerTypes, types);
             Assert.Equal(PartParityStateRules.DedicatedHandlerModuleNames, names);
         }
-    }
+    
+        // ----- RealChute canopy cases (todo REALCHUTE-SUPPORT) -----
+
+        private static PartParityStateModule RealChuteMod(int index, int canopies)
+        {
+            PartParityStateModule m = Mod(index, "RealChuteModule", null, "caseMass", "0.1");
+            for (int c = 0; c < canopies; c++)
+                m.Config.AddNode("PARACHUTE").AddValue("parachuteName", "canopy" + c);
+            return m;
+        }
+
+        [Fact]
+        public void RealChute_OneCanopy_IsSemiAndFull_InTheAir_ByPreDeploy()
+        {
+            var r = Enumerate(Part("RC.cone", "", RealChuteMod(0, 1), Mod(1, "ProceduralChute")));
+            Assert.Equal(new[] { "semi/air", "full/air" }, r.Cases.Select(Pair));
+            Assert.All(r.Cases, k => Assert.Equal("PreDeploy", k.StateOption.Action));
+            Assert.All(r.Cases, k => Assert.Equal(0, k.StateOption.Canopy));
+            Assert.All(r.Cases, k => Assert.Equal("parachute", k.StateOption.Family));
+            Assert.All(r.Cases, k => Assert.Equal(0, k.StateOption.ModuleIndex));
+            Assert.Empty(r.Exclusions);
+            Assert.StartsWith("rc.cone--default--semi--air--", TestCommandPartParitySweep.CaseId(r.Cases[0]));
+        }
+
+        [Fact]
+        public void RealChute_TwoCanopies_EachCanopyItsOwnCases_TiebrokenByCanopy()
+        {
+            var r = Enumerate(Part("RC.cone.double", "", Mod(0, "ModuleTestSubject"), RealChuteMod(1, 2), Mod(2, "ProceduralChute")));
+            Assert.Equal(new[] { "semi-m1c0/air", "full-m1c0/air", "semi-m1c1/air", "full-m1c1/air" }, r.Cases.Select(Pair));
+            Assert.Equal(new[] { 0, 0, 1, 1 }, r.Cases.Select(k => k.StateOption.Canopy));
+            Assert.Equal(new[] { "semi", "full", "semi", "full" }, r.Cases.Select(k => k.StateOption.State));
+            // The harness viewer's state word splits at the module tiebreak.
+            Assert.All(r.Cases, k => Assert.Equal(k.StateOption.State,
+                k.State.Split(new[] { PartParityStateRules.ModuleTiebreakPrefix }, StringSplitOptions.None)[0]));
+            Assert.Equal(4, r.Cases.Select(TestCommandPartParitySweep.CaseId).Distinct().Count());
+        }
+
+        [Fact]
+        public void RealChute_IsNotCasedBesideAStockChute_NorWithNoCanopyNodes()
+        {
+            // The poller reads a RealChuteModule only on a part with no ModuleParachute.
+            var stock = Enumerate(Part("hybrid", "", Mod(0, "ModuleParachute"), RealChuteMod(1, 2)));
+            Assert.Equal(new[] { "semi/air", "full/air" }, stock.Cases.Select(Pair));
+            Assert.All(stock.Cases, k => Assert.Equal(-1, k.StateOption.Canopy));
+            Assert.All(stock.Cases, k => Assert.Equal("Deploy", k.StateOption.Action));
+
+            Assert.Empty(Enumerate(Part("bare", "", RealChuteMod(0, 0))).Cases);
+            Assert.Empty(Enumerate(Part("noConfig", "", Mod(0, "RealChuteModule"))).Cases);
+            Assert.Equal(0, PartParityStateRules.RealChuteCanopyCount(null));
+        }
+
+        [Fact]
+        public void RealChute_TiebreakWord_LeavesEveryOtherCaseUnchanged()
+        {
+            Assert.Equal("deployed-m3", PartParityStateRules.TiebreakWord("deployed", 3, -1));
+            Assert.Equal(PartParityStateRules.TiebreakWord("deployed", 3), PartParityStateRules.TiebreakWord("deployed", 3, -1));
+            Assert.Equal("semi-m0c1", PartParityStateRules.TiebreakWord("semi", 0, 1));
+        }
+
+        [Fact]
+        public void RealChute_StateReached_ReadsTheCanopysDepState()
+        {
+            var semi = new PartParityStateOption { Family = "parachute", State = "semi", Action = "PreDeploy", Canopy = 1 };
+            var full = new PartParityStateOption { Family = "parachute", State = "full", Action = "PreDeploy", Canopy = 1 };
+            Assert.True(PartParityStateRules.StateReached(semi,
+                new PartParityStateObservation { ParachuteState = "PREDEPLOYED", AnimationPlaying = false }));
+            Assert.False(PartParityStateRules.StateReached(semi,
+                new PartParityStateObservation { ParachuteState = "PREDEPLOYED", AnimationPlaying = true }));
+            Assert.False(PartParityStateRules.StateReached(semi,
+                new PartParityStateObservation { ParachuteState = "SEMIDEPLOYED", AnimationPlaying = false }));
+            Assert.False(PartParityStateRules.StateReached(semi,
+                new PartParityStateObservation { ParachuteState = "LOWDEPLOYED", AnimationPlaying = false }));
+            Assert.True(PartParityStateRules.StateReached(full,
+                new PartParityStateObservation { ParachuteState = "DEPLOYED", AnimationPlaying = false }));
+            Assert.False(PartParityStateRules.StateReached(full,
+                new PartParityStateObservation { ParachuteState = "PREDEPLOYED", AnimationPlaying = false }));
+            Assert.False(PartParityStateRules.StateReached(full,
+                new PartParityStateObservation { ParachuteState = "CUT", AnimationPlaying = false }));
+            // The air timeouts and the wait bucket are the stock chute's.
+            Assert.Equal(10.0, PartParityStateRules.StateTimeoutSeconds(semi, 3.0, 1.0));
+            Assert.Equal(15.0, PartParityStateRules.StateTimeoutSeconds(full, 3.0, 1.0));
+        }
+}
 }

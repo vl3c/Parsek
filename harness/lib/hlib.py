@@ -117,9 +117,12 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-compat minus ProbesBeforeCrew, the mirror of V's play install that his
 # career lanes (RFF-1 / RFF-2, operator-local fixture) fly on; steam-mirror is a
 # copy of the owner's Steam install with all its mods (Scatterer, EVE and the
-# rest), the host of the render lanes for todo RENDER-PROBE-WHITE-MASK.
+# rest), the host of the render lanes for todo RENDER-PROBE-WHITE-MASK;
+# modded-realchute is modded-restock plus RealChute with its patches, the host of
+# the RealChute part ghost parity lane PP-16 (todo REALCHUTE-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
-                                      "modded-restock", "c1-career", "steam-mirror")
+                                      "modded-restock", "c1-career", "steam-mirror",
+                                      "modded-realchute")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture

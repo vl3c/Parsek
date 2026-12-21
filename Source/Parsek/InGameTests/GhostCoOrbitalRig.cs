@@ -33,7 +33,9 @@ namespace Parsek.InGameTests
         /// each carrying only its name unless <paramref name="customize"/> adds values. A
         /// variant name is written twice, the way stock saves one: <c>moduleVariantName</c> on
         /// the part and <c>selectedVariant</c> on its <c>ModulePartVariants</c> module (before
-        /// <paramref name="customize"/> runs).
+        /// <paramref name="customize"/> runs). A RealChute module gets its config's canopy nodes,
+        /// and a RealChute case part's <c>ProceduralChute</c> the state the VAB saves
+        /// (<see cref="AuthorRealChuteEditorState"/>), also before <paramref name="customize"/>.
         /// </summary>
         internal static ConfigNode AuthorPartNode(
             AvailablePart info, uint flightId, int parentIndex, Vector3 position,
@@ -58,6 +60,7 @@ namespace Parsek.InGameTests
             bool hasVariant = !string.IsNullOrEmpty(variantName);
             if (hasVariant)
                 p.SetValue("moduleVariantName", variantName, true);
+            int realChuteOrdinal = 0, proceduralChuteOrdinal = 0;
             for (int i = 0; i < prefab.Modules.Count; i++)
             {
                 PartModule m = prefab.Modules[i];
@@ -67,9 +70,58 @@ namespace Parsek.InGameTests
                 mn.AddValue("isEnabled", "True");
                 if (hasVariant && m.moduleName == "ModulePartVariants")
                     mn.AddValue("selectedVariant", variantName);
+                // RealChute loads its canopies only from the MODULE node's PARACHUTE children.
+                if (m.moduleName == ParachuteProtoModuleRead.RealChuteModuleName)
+                    ParachuteProtoModuleRead.CopyRealChuteCanopyNodes(info.partConfig, realChuteOrdinal++, mn);
+                if (m.moduleName == RealChuteEditorDefaults.ProceduralChuteModuleName)
+                    AuthorRealChuteEditorState(info, proceduralChuteOrdinal++, mn);
                 customize?.Invoke(mn, m.moduleName);
             }
             return p;
+        }
+
+        /// <summary>
+        /// A RealChute case part (its <c>ProceduralChute</c> declares SIZE nodes) is authored the
+        /// way a VAB-built craft saves it (<see cref="RealChuteEditorDefaults"/>): <c>initiated</c>,
+        /// <c>originalSize</c> = the prefab's model root scale (what the editor's first start
+        /// reads off the fresh part), the config's <c>size</c>, the editor's default
+        /// <c>caseId</c> and one <c>CHUTE</c> per canopy with its default <c>chuteID</c> /
+        /// <c>modelID</c>. Bare, such a part's flight <c>UpdateScale</c> scales its case to zero
+        /// and its library looks stay unset. The stock chutes RealChute's patch converts get
+        /// their library ids the same way (no SIZE nodes, so the case scale is untouched).
+        /// </summary>
+        private static void AuthorRealChuteEditorState(AvailablePart info, int ordinal, ConfigNode moduleNode)
+        {
+            ConfigNode configProcedural = NthModuleConfig(info.partConfig, RealChuteEditorDefaults.ProceduralChuteModuleName, ordinal);
+            if (!RealChuteEditorDefaults.RigAuthorsEditorState(configProcedural)) return;
+            // ProceduralChute reads part.Modules["RealChuteModule"], the part's first one.
+            ConfigNode configRealChute = NthModuleConfig(info.partConfig, ParachuteProtoModuleRead.RealChuteModuleName, 0);
+            string libraryName = (configProcedural.GetValue("textureLibrary") ?? string.Empty).Trim();
+            RealChuteTextureLibrary library = libraryName.Length > 0 && GameDatabase.Instance != null
+                ? RealChuteLibraryLooks.FindLibrary(
+                    GameDatabase.Instance.GetConfigNodes(RealChuteLibraryLooks.TextureLibraryNodeName), libraryName)
+                : null;
+            Part prefab = info.partPrefab;
+            Transform modelRoot = prefab.transform.childCount > 0 ? prefab.transform.GetChild(0) : null;
+            Vector3 originalSize = modelRoot != null ? modelRoot.localScale : Vector3.one;
+            RealChuteEditorState state = RealChuteEditorDefaults.Resolve(configProcedural, configRealChute, library);
+            int chutes = RealChuteEditorDefaults.AuthorModuleNode(moduleNode, state, originalSize);
+            ParsekLog.Info("TestRunner", $"RealChute part '{info.name}' authored as the VAB saves it: " +
+                $"library='{libraryName}' loaded={library != null} originalSize=({originalSize.x.ToString("0.###", IC)}," +
+                $"{originalSize.y.ToString("0.###", IC)},{originalSize.z.ToString("0.###", IC)}) " +
+                $"chutes={chutes.ToString(IC)} {RealChuteEditorDefaults.Describe(state)}");
+        }
+
+        private static ConfigNode NthModuleConfig(ConfigNode partConfig, string moduleName, int ordinal)
+        {
+            if (partConfig == null || ordinal < 0) return null;
+            int seen = 0;
+            foreach (ConfigNode module in partConfig.GetNodes("MODULE"))
+            {
+                if (!string.Equals(module.GetValue("name"), moduleName, StringComparison.Ordinal)) continue;
+                if (seen++ == ordinal) return module;
+            }
+            return null;
         }
 
         /// <summary><paramref name="count"/> distinct flight ids unique in the current game.</summary>

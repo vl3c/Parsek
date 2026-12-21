@@ -884,6 +884,7 @@ namespace Parsek
                 deployedFairings = state.deployedFairings,
                 jettisonedShrouds = state.jettisonedShrouds,
                 parachuteStates = state.parachuteStates,
+                realChuteCanopyStates = state.realChuteCanopyStates,
                 extendedDeployables = state.extendedDeployables,
                 brokenDeployables = state.brokenDeployables,
                 activeConverterParts = state.activeConverterParts,

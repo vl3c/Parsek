@@ -68,6 +68,12 @@ namespace Parsek
         public bool? surfaceDeployed;
         /// <summary>ModuleParachute.persistentState, verbatim and upper-cased (STOWED / ACTIVE / SEMIDEPLOYED / DEPLOYED / CUT).</summary>
         public string parachutePersistentState;
+        /// <summary>
+        /// RealChute <c>RealChuteModule</c>: each canopy's persisted <c>depState</c>, verbatim and
+        /// upper-cased, one entry per <c>PARACHUTE</c> node in order (the canopy index); null
+        /// for a canopy with no state. Null when the part carries no RealChute module.
+        /// </summary>
+        public List<string> realChuteCanopyStates;
         /// <summary>ModuleLight.isOn.</summary>
         public bool? lightOn;
         /// <summary>ModuleLight.isBlinking.</summary>
@@ -90,6 +96,7 @@ namespace Parsek
             || animationGroupDeployed.HasValue
             || surfaceDeployed.HasValue
             || !string.IsNullOrEmpty(parachutePersistentState)
+            || (realChuteCanopyStates != null && realChuteCanopyStates.Count > 0)
             || lightOn.HasValue
             || lightBlinking.HasValue
             || lightBlinkRate.HasValue
@@ -229,6 +236,10 @@ namespace Parsek
                                 baseline.parachutePersistentState =
                                     chuteState.Trim().ToUpperInvariant();
                         }
+                        continue;
+                    case ParachuteProtoModuleRead.RealChuteModuleName:
+                        if (baseline.realChuteCanopyStates == null)
+                            baseline.realChuteCanopyStates = ReadSnapshotRealChuteCanopyStates(module);
                         continue;
                     case "ModuleLight":
                         hasModuleLight = true;
@@ -625,6 +636,25 @@ namespace Parsek
                 break;
             }
             return true;
+        }
+
+        /// <summary>
+        /// Pure: each <c>PARACHUTE</c> child's <c>depState</c> of a persisted RealChute module,
+        /// trimmed and upper-cased, in node order (null for a canopy with none). Null when the
+        /// module has no canopy node.
+        /// </summary>
+        internal static List<string> ReadSnapshotRealChuteCanopyStates(ConfigNode module)
+        {
+            if (module == null) return null;
+            ConfigNode[] canopies = module.GetNodes(ParachuteProtoModuleRead.RealChuteCanopyNodeName);
+            if (canopies == null || canopies.Length == 0) return null;
+            var states = new List<string>(canopies.Length);
+            for (int i = 0; i < canopies.Length; i++)
+            {
+                string raw = canopies[i]?.GetValue("depState");
+                states.Add(string.IsNullOrEmpty(raw) ? null : raw.Trim().ToUpperInvariant());
+            }
+            return states;
         }
 
         private static bool TryParseSnapshotBool(string raw, out bool value)

@@ -19,6 +19,7 @@ namespace Parsek
             clone.deployedFairings = new HashSet<uint>(source.deployedFairings ?? new HashSet<uint>());
             clone.jettisonedShrouds = new HashSet<uint>(source.jettisonedShrouds ?? new HashSet<uint>());
             clone.parachuteStates = new Dictionary<uint, int>(source.parachuteStates ?? new Dictionary<uint, int>());
+            clone.realChuteCanopyStates = new Dictionary<ulong, int>(source.realChuteCanopyStates ?? new Dictionary<ulong, int>());
             clone.extendedDeployables = new HashSet<uint>(source.extendedDeployables ?? new HashSet<uint>());
             clone.brokenDeployables = new HashSet<uint>(source.brokenDeployables ?? new HashSet<uint>());
             clone.activeConverterParts = new HashSet<uint>(source.activeConverterParts ?? new HashSet<uint>());
@@ -195,6 +196,7 @@ namespace Parsek
 
             // --- parachutes: routed through the same 4-state transition table the poll uses ---
             DiffParachutes(before, after, Emit);
+            DiffRealChuteCanopies(before, after, Emit);
 
             // --- module-keyed deployable families (all speak DeployableExtended/Retracted) ---
 
@@ -318,6 +320,37 @@ namespace Parsek
                 foreach (var kvp in before.parachuteStates) Consider(kvp.Key);
             if (after.parachuteStates != null)
                 foreach (var kvp in after.parachuteStates) Consider(kvp.Key);
+        }
+
+        /// <summary>The per-canopy twin of <see cref="DiffParachutes"/> (canopy index as moduleIndex).</summary>
+        private static void DiffRealChuteCanopies(
+            PartTrackingSets before, PartTrackingSets after,
+            System.Action<uint, int, PartEventType, float> emit)
+        {
+            var keys = new List<ulong>();
+            var seen = new HashSet<ulong>();
+            if (before.realChuteCanopyStates != null)
+                foreach (var kvp in before.realChuteCanopyStates) if (seen.Add(kvp.Key)) keys.Add(kvp.Key);
+            if (after.realChuteCanopyStates != null)
+                foreach (var kvp in after.realChuteCanopyStates) if (seen.Add(kvp.Key)) keys.Add(kvp.Key);
+            if (keys.Count == 0) return;
+            keys.Sort();
+
+            int StateOf(Dictionary<ulong, int> map, ulong key)
+            {
+                if (map != null && map.TryGetValue(key, out int state)) return state;
+                return FlightRecorder.ParachuteStateStowed;
+            }
+
+            for (int i = 0; i < keys.Count; i++)
+            {
+                PartEventType? type = FlightRecorder.ClassifyParachuteTransitionEvent(
+                    StateOf(before.realChuteCanopyStates, keys[i]),
+                    StateOf(after.realChuteCanopyStates, keys[i]));
+                if (!type.HasValue) continue;
+                FlightRecorder.DecodeEngineKey(keys[i], out uint pid, out int canopy);
+                emit(pid, canopy, type.Value, 0f);
+            }
         }
 
         private static void DiffAnimateHeat(

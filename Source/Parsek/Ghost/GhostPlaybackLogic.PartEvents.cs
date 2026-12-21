@@ -228,14 +228,14 @@ namespace Parsek
                         evt.eventType,
                         GhostPartEventSurface.Parachute,
                         evt.partPersistentId,
-                        ApplyParachuteCutEvent(state, evt.partPersistentId));
+                        ApplyParachuteCutEvent(state, evt.partPersistentId, evt.moduleIndex));
                     break;
                 case PartEventType.ParachuteRepacked:
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.Parachute,
                         evt.partPersistentId,
-                        ApplyParachuteRepackedEvent(state, evt.partPersistentId));
+                        ApplyParachuteRepackedEvent(state, evt.partPersistentId, evt.moduleIndex));
                     break;
                 case PartEventType.ShroudJettisoned:
                     tally.Record(
@@ -261,14 +261,14 @@ namespace Parsek
                         evt.eventType,
                         GhostPartEventSurface.Parachute,
                         evt.partPersistentId,
-                        ApplyParachuteSemiDeployedEvent(state, evt.partPersistentId, evt.ut));
+                        ApplyParachuteSemiDeployedEvent(state, evt.partPersistentId, evt.ut, evt.moduleIndex));
                     break;
                 case PartEventType.ParachuteDeployed:
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.Parachute,
                         evt.partPersistentId,
-                        ApplyParachuteDeployedEvent(state, ghost, evt.partPersistentId, evt.ut));
+                        ApplyParachuteDeployedEvent(state, ghost, evt.partPersistentId, evt.ut, evt.moduleIndex));
                     break;
                 case PartEventType.EngineIgnited:
                     // Producers never emit a zero-throttle ignition (#165,
@@ -1104,12 +1104,13 @@ namespace Parsek
         private static GhostPartEventOutcome ApplyParachuteSemiDeployedEvent(
             GhostPlaybackState state,
             uint partPersistentId,
-            double eventUT = double.NaN)
+            double eventUT = double.NaN,
+            int moduleIndex = 0)
         {
             if (state?.parachuteInfos == null) return GhostPartEventOutcome.NoFamilyState;
 
             ParachuteGhostInfo semiInfo;
-            if (!state.parachuteInfos.TryGetValue(partPersistentId, out semiInfo)
+            if (!TryGetParachuteInfo(state.parachuteInfos, partPersistentId, moduleIndex, out semiInfo)
                 || semiInfo == null)
                 return GhostPartEventOutcome.NoInfoForPart;
             if (semiInfo.canopyTransform == null)
@@ -1124,6 +1125,7 @@ namespace Parsek
                 AdvanceCanopyGrowth(semiInfo, eventUT);
             else
                 WriteCanopyStageEndPose(semiInfo, CanopyPoseStage.SemiDeployed);
+            semiInfo.shownStage = CanopyPoseStage.SemiDeployed;
             BeginCanopyAim(state, semiInfo, CanopyPoseStage.SemiDeployed);
             if (TryResolveParachuteCanopyActive(PartEventType.ParachuteSemiDeployed, out bool semiCanopyActive))
                 SetGhostCanopyActive(semiInfo, semiCanopyActive, "semi-deployed");
@@ -1248,6 +1250,7 @@ namespace Parsek
             if (info == null) return;
             StopCanopyAim(info);
             StopCanopyGrowth(info);
+            info.shownStage = CanopyPoseStage.Stowed;
             if (info.canopyTransform != null)
             {
                 info.canopyTransform.localScale = info.stowedCanopyScale;
@@ -1286,9 +1289,10 @@ namespace Parsek
                 foreach (var kvp in state.snapshotBaselines)
                 {
                     if (kvp.Value == null) continue;
-                    if (ApplySnapshotParachuteBaseline(state, kvp.Key,
-                            ResolveSnapshotBaselineActions(kvp.Value).parachuteAction))
+                    SnapshotBaselineActions actions = ResolveSnapshotBaselineActions(kvp.Value);
+                    if (ApplySnapshotParachuteBaseline(state, kvp.Key, actions.parachuteAction))
                         baselines++;
+                    baselines += ApplySnapshotRealChuteBaseline(state, kvp.Key, actions.realChuteCanopyActions);
                 }
             }
             state.parachuteEventsApplied = false;
@@ -1300,13 +1304,15 @@ namespace Parsek
 
         private static GhostPartEventOutcome ApplyParachuteCutEvent(
             GhostPlaybackState state,
-            uint partPersistentId)
+            uint partPersistentId,
+            int moduleIndex = 0)
         {
             GhostPartEventOutcome outcome = GhostPartEventOutcome.NoFamilyState;
             if (state.parachuteInfos != null)
             {
                 ParachuteGhostInfo cutInfo;
-                if (!state.parachuteInfos.TryGetValue(partPersistentId, out cutInfo))
+                if (!TryGetParachuteInfo(state.parachuteInfos, partPersistentId, moduleIndex, out cutInfo)
+                    || cutInfo == null)
                 {
                     outcome = GhostPartEventOutcome.NoInfoForPart;
                 }
@@ -1315,6 +1321,7 @@ namespace Parsek
                     bool touched = false;
                     StopCanopyAim(cutInfo);
                     StopCanopyGrowth(cutInfo);
+                    cutInfo.shownStage = CanopyPoseStage.Stowed;
                     if (cutInfo.canopyTransform != null)
                     {
                         cutInfo.canopyTransform.localScale = Vector3.zero;
@@ -1354,13 +1361,15 @@ namespace Parsek
         /// </summary>
         private static GhostPartEventOutcome ApplyParachuteRepackedEvent(
             GhostPlaybackState state,
-            uint partPersistentId)
+            uint partPersistentId,
+            int moduleIndex = 0)
         {
             GhostPartEventOutcome outcome = GhostPartEventOutcome.NoFamilyState;
             if (state.parachuteInfos != null)
             {
                 ParachuteGhostInfo repackInfo;
-                if (!state.parachuteInfos.TryGetValue(partPersistentId, out repackInfo))
+                if (!TryGetParachuteInfo(state.parachuteInfos, partPersistentId, moduleIndex, out repackInfo)
+                    || repackInfo == null)
                 {
                     outcome = GhostPartEventOutcome.NoInfoForPart;
                 }
@@ -1369,6 +1378,7 @@ namespace Parsek
                     bool touched = false;
                     StopCanopyAim(repackInfo);
                     StopCanopyGrowth(repackInfo);
+                    repackInfo.shownStage = CanopyPoseStage.Stowed;
                     if (repackInfo.canopyTransform != null)
                     {
                         repackInfo.canopyTransform.localScale = repackInfo.stowedCanopyScale;
@@ -1407,14 +1417,17 @@ namespace Parsek
             uint partPersistentId,
             ref bool visibilityChanged)
         {
-            // Clean up canopy visuals before hiding the part
+            // Clean up canopy visuals before hiding the part (every canopy of a RealChute part).
             if (state.parachuteInfos != null)
             {
-                ParachuteGhostInfo destroyedInfo;
-                if (state.parachuteInfos.TryGetValue(partPersistentId, out destroyedInfo))
+                foreach (var kvp in state.parachuteInfos)
                 {
+                    ParachuteGhostInfo destroyedInfo = kvp.Value;
+                    if (destroyedInfo == null || destroyedInfo.partPersistentId != partPersistentId)
+                        continue;
                     StopCanopyAim(destroyedInfo);
                     StopCanopyGrowth(destroyedInfo);
+                    destroyedInfo.shownStage = CanopyPoseStage.Stowed;
                     if (destroyedInfo.canopyTransform != null)
                     {
                         destroyedInfo.canopyTransform.localScale = Vector3.zero;
@@ -2141,21 +2154,25 @@ namespace Parsek
         /// </summary>
         private static GhostPartEventOutcome ApplyParachuteDeployedEvent(
             GhostPlaybackState state, GameObject ghost, uint partPersistentId,
-            double eventUT = double.NaN)
+            double eventUT = double.NaN, int moduleIndex = 0)
         {
             bool usedRealCanopy = false;
 
             if (state.parachuteInfos != null)
             {
                 ParachuteGhostInfo info;
-                if (state.parachuteInfos.TryGetValue(partPersistentId, out info) && info.canopyTransform != null)
+                if (TryGetParachuteInfo(state.parachuteInfos, partPersistentId, moduleIndex, out info)
+                    && info != null && info.canopyTransform != null)
                 {
+                    if (info.isRealChute)
+                        BeginRealChuteDeployedGrowth(state, info, eventUT);
                     // Stock plays the full clip from the event at deploymentSpeed (see the semi
                     // applier); a baseline or a start seed shows the open canopy.
-                    if (TryBeginCanopyGrowth(state, info, CanopyPoseStage.Deployed, eventUT))
+                    else if (TryBeginCanopyGrowth(state, info, CanopyPoseStage.Deployed, eventUT))
                         AdvanceCanopyGrowth(info, eventUT);
                     else
                         WriteCanopyStageEndPose(info, CanopyPoseStage.Deployed);
+                    info.shownStage = CanopyPoseStage.Deployed;
                     BeginCanopyAim(state, info, CanopyPoseStage.Deployed);
                     if (TryResolveParachuteCanopyActive(PartEventType.ParachuteDeployed, out bool deployedCanopyActive))
                         SetGhostCanopyActive(info, deployedCanopyActive, "deployed");
@@ -2164,6 +2181,11 @@ namespace Parsek
                     usedRealCanopy = true;
                 }
             }
+
+            // A RealChute part whose ghost lacks this one canopy draws nothing for it: its other
+            // canopies are real, and a fabricated sphere would sit over them.
+            if (!usedRealCanopy && GhostHasRealChuteCanopies(state, partPersistentId))
+                return GhostPartEventOutcome.NoInfoForPart;
 
             if (!usedRealCanopy)
             {
@@ -2177,6 +2199,64 @@ namespace Parsek
             }
 
             return GhostPartEventOutcome.Applied;
+        }
+
+        /// <summary>
+        /// A RealChute deploy event: the plan of <see cref="ResolveRealChuteDeployPlan"/> armed
+        /// on the canopy (the pre clip first from packed, the full clip after a pre clip still
+        /// playing, else the full clip from the event; a seed or baseline shows the open canopy).
+        /// </summary>
+        private static void BeginRealChuteDeployedGrowth(GhostPlaybackState state, ParachuteGhostInfo info, double eventUT)
+        {
+            double floor = state != null ? state.parachuteGrowthFloorUT : double.NaN;
+            bool growFromEvent = ShouldGrowCanopyFromEvent(eventUT, floor);
+            bool semiUsable = info.semiDeployedSampled && IsUsableGrowthCurve(info.semiGrowth);
+            float semiSeconds = semiUsable ? info.semiGrowth.durationSeconds : float.NaN;
+            RealChuteDeployPlan plan = ResolveRealChuteDeployPlan(info.shownStage, growFromEvent, semiUsable,
+                info.growthStage, info.growthStartUT, semiSeconds, eventUT, out double deployedStartUT);
+            switch (plan)
+            {
+                case RealChuteDeployPlan.SemiThenDeployed:
+                    if (TryBeginCanopyGrowth(state, info, CanopyPoseStage.SemiDeployed, eventUT))
+                    {
+                        info.chainedDeployedStartUT = deployedStartUT;
+                        AdvanceCanopyGrowth(info, eventUT);
+                    }
+                    else
+                        WriteCanopyStageEndPose(info, CanopyPoseStage.Deployed);
+                    break;
+                case RealChuteDeployPlan.ChainAfterSemi:
+                    info.chainedDeployedStartUT = deployedStartUT;
+                    AdvanceCanopyGrowth(info, eventUT);
+                    break;
+                default:
+                    if (TryBeginCanopyGrowth(state, info, CanopyPoseStage.Deployed, eventUT))
+                        AdvanceCanopyGrowth(info, eventUT);
+                    else
+                        WriteCanopyStageEndPose(info, CanopyPoseStage.Deployed);
+                    break;
+            }
+            ParsekLog.VerboseRateLimited("GhostVisual",
+                "realchute-deploy-" + info.partPersistentId.ToString(CultureInfo.InvariantCulture) + "-" +
+                info.canopyIndex.ToString(CultureInfo.InvariantCulture),
+                $"RealChute canopy deploy: pid={info.partPersistentId.ToString(CultureInfo.InvariantCulture)} " +
+                $"canopy={info.canopyIndex.ToString(CultureInfo.InvariantCulture)} plan={plan} " +
+                $"eventUT={eventUT.ToString("0.###", CultureInfo.InvariantCulture)} " +
+                $"fullClipUT={deployedStartUT.ToString("0.###", CultureInfo.InvariantCulture)} " +
+                $"vessel='{state?.vesselName ?? "unknown"}'", 5.0);
+        }
+
+        /// <summary>Whether the ghost carries any RealChute canopy of this part.</summary>
+        internal static bool GhostHasRealChuteCanopies(GhostPlaybackState state, uint partPersistentId)
+        {
+            if (state?.parachuteInfos == null) return false;
+            foreach (var kvp in state.parachuteInfos)
+            {
+                ParachuteGhostInfo info = kvp.Value;
+                if (info != null && info.isRealChute && info.partPersistentId == partPersistentId)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>

@@ -158,7 +158,9 @@ namespace Parsek
         private void CheckParachuteState(Vessel v, BackgroundVesselState state,
             Recording treeRec, double ut)
         {
-            PartStatePoller.PollParachutes(v, state.parachuteStates, ut, BindPollSink(state, treeRec));
+            PartPollSink sink = BindPollSink(state, treeRec);
+            PartStatePoller.PollParachutes(v, state.parachuteStates, ut, sink);
+            PartStatePoller.PollRealChuteCanopies(v, state.realChuteCanopyStates, ut, sink);
         }
 
         private void CheckJettisonState(Vessel v, BackgroundVesselState state,

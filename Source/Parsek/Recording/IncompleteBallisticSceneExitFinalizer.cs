@@ -3360,15 +3360,20 @@ namespace Parsek
             if (events == null || events.Count == 0 || double.IsNaN(ut))
                 return false;
 
-            var open = new Dictionary<uint, bool>();
-            var lastUT = new Dictionary<uint, double>();
-            var order = new List<uint>();
+            // Keyed per canopy (pid, moduleIndex): a RealChute part's canopies open and cut on
+            // their own (a stock chute is canopy 0). A part-wide close (destroyed, decoupled)
+            // closes every canopy of the part seen so far and any reported before it.
+            var open = new Dictionary<ulong, bool>();
+            var lastUT = new Dictionary<ulong, double>();
+            var partClosedUT = new Dictionary<uint, double>();
+            var order = new List<ulong>();
             for (int i = 0; i < events.Count; i++)
             {
                 PartEvent evt = events[i];
                 if (evt.ut > ut)
                     continue;
                 bool? state = null;
+                bool partWide = false;
                 switch (evt.eventType)
                 {
                     case PartEventType.ParachuteDeployed:
@@ -3376,36 +3381,58 @@ namespace Parsek
                         state = true;
                         break;
                     case PartEventType.ParachuteCut:
-                    case PartEventType.ParachuteDestroyed:
                     case PartEventType.ParachuteRepacked:
+                        state = false;
+                        break;
+                    case PartEventType.ParachuteDestroyed:
                     case PartEventType.Destroyed:
                     // A chute that is the root of a piece that came off no longer slows
                     // this vessel; the recorder writes no chute event for a departed part.
                     case PartEventType.Decoupled:
                         state = false;
+                        partWide = true;
                         break;
                 }
                 if (!state.HasValue)
                     continue;
+                uint pid = evt.partPersistentId;
+                if (partWide)
+                {
+                    if (!partClosedUT.TryGetValue(pid, out double closed) || evt.ut > closed)
+                        partClosedUT[pid] = evt.ut;
+                    for (int k = 0; k < order.Count; k++)
+                    {
+                        ulong key = order[k];
+                        if ((uint)(key >> 8) != pid || lastUT[key] > evt.ut)
+                            continue;
+                        lastUT[key] = evt.ut;
+                        open[key] = false;
+                    }
+                    continue;
+                }
+                ulong canopyKey = FlightRecorder.EncodeEngineKey(pid,
+                    evt.moduleIndex >= 0 && evt.moduleIndex <= 255 ? evt.moduleIndex : 0);
                 // The latest event at or before ut wins; list order breaks a UT tie.
-                if (lastUT.TryGetValue(evt.partPersistentId, out double seenUT))
+                if (partClosedUT.TryGetValue(pid, out double partClosed) && evt.ut < partClosed)
+                    continue;
+                if (lastUT.TryGetValue(canopyKey, out double seenUT))
                 {
                     if (evt.ut < seenUT)
                         continue;
                 }
                 else
                 {
-                    order.Add(evt.partPersistentId);
+                    order.Add(canopyKey);
                 }
-                lastUT[evt.partPersistentId] = evt.ut;
-                open[evt.partPersistentId] = state.Value;
+                lastUT[canopyKey] = evt.ut;
+                open[canopyKey] = state.Value;
             }
 
             for (int i = 0; i < order.Count; i++)
             {
                 if (open[order[i]])
                 {
-                    partPid = order[i];
+                    partPid = (uint)(order[i] >> 8);
                     return true;
                 }
             }

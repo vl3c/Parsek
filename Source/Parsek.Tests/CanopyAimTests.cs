@@ -204,9 +204,9 @@ namespace Parsek.Tests
         public void UpdateWithNoGhost_IsANoOp()
         {
             var state = new GhostPlaybackState();
-            state.parachuteInfos = new System.Collections.Generic.Dictionary<uint, ParachuteGhostInfo>
+            state.parachuteInfos = new System.Collections.Generic.Dictionary<ulong, ParachuteGhostInfo>
             {
-                { 1u, new ParachuteGhostInfo { canopyAimStage = CanopyPoseStage.Deployed } }
+                { GhostPlaybackLogic.ParachuteInfoKey(1u, 0), new ParachuteGhostInfo { canopyAimStage = CanopyPoseStage.Deployed } }
             };
             GhostPlaybackLogic.UpdateParachuteCanopyAim(state, 1.0);
             GhostPlaybackLogic.UpdateParachuteCanopyAim(null, 1.0);
@@ -241,5 +241,22 @@ namespace Parsek.Tests
             Assert.Equal(PartParityStateRules.StateStowed, PartParityStateDriver.ClassifyCanopyStage(
                 false, true, false, true, true));
         }
-    }
+    
+        // A RealChute canopy whose semi and full poses share one scale reads the stage the
+        // ghost applied (REALCHUTE-SUPPORT); every other reading keeps the classifier's word.
+        [Fact]
+        public void ReadBack_RealChuteTie_ReadsTheShownStage()
+        {
+            Assert.Equal(PartParityStateRules.StateSemi, PartParityStateDriver.ResolveRealChuteCanopyTie(
+                PartParityStateRules.StateFull, true, true, CanopyPoseStage.SemiDeployed));
+            Assert.Equal(PartParityStateRules.StateFull, PartParityStateDriver.ResolveRealChuteCanopyTie(
+                PartParityStateRules.StateFull, true, true, CanopyPoseStage.Deployed));
+            Assert.Equal(PartParityStateRules.StateFull, PartParityStateDriver.ResolveRealChuteCanopyTie(
+                PartParityStateRules.StateFull, true, true, CanopyPoseStage.Stowed));
+            Assert.Equal(PartParityStateRules.StateFull, PartParityStateDriver.ResolveRealChuteCanopyTie(
+                PartParityStateRules.StateFull, true, false, CanopyPoseStage.SemiDeployed));
+            Assert.Equal(PartParityStateRules.StateStowed, PartParityStateDriver.ResolveRealChuteCanopyTie(
+                PartParityStateRules.StateStowed, false, false, CanopyPoseStage.Deployed));
+        }
+}
 }

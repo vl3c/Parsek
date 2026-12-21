@@ -1145,7 +1145,7 @@ namespace Parsek.TestCommands
                         list.Add(r.servoTransform);
                     break;
                 case PartParityMotionRules.KindCanopy:
-                    if (state.parachuteInfos != null && state.parachuteInfos.TryGetValue(pid, out ParachuteGhostInfo pc) && pc != null)
+                    if (state.parachuteInfos != null && GhostPlaybackLogic.TryGetParachuteInfo(state.parachuteInfos, pid, 0, out ParachuteGhostInfo pc) && pc != null)
                     {
                         // A rigged canopy's deploy clips move the bones under the canopy, never the
                         // root's scale (ReStock); a stock canopy has no bones and keeps its root.
@@ -1162,7 +1162,7 @@ namespace Parsek.TestCommands
         /// <summary>Whether the ghost's canopy is rigged: its info carries animated bones.</summary>
         private static bool HasCanopyBones(GhostPlaybackState state, uint pid)
         {
-            if (state?.parachuteInfos == null || !state.parachuteInfos.TryGetValue(pid, out ParachuteGhostInfo pc) || pc?.canopyBones == null)
+            if (state?.parachuteInfos == null || !GhostPlaybackLogic.TryGetParachuteInfo(state.parachuteInfos, pid, 0, out ParachuteGhostInfo pc) || pc?.canopyBones == null)
                 return false;
             foreach (CanopyBonePose b in pc.canopyBones)
                 if (b?.bone != null) return true;
@@ -1355,7 +1355,7 @@ namespace Parsek.TestCommands
                         }, 0.0);
                     break;
                 case PartParityMotionRules.KindCanopy:
-                    if (state.parachuteInfos != null && state.parachuteInfos.TryGetValue(pid, out ParachuteGhostInfo pc) && pc?.canopyTransform != null)
+                    if (state.parachuteInfos != null && GhostPlaybackLogic.TryGetParachuteInfo(state.parachuteInfos, pid, 0, out ParachuteGhostInfo pc) && pc?.canopyTransform != null)
                     {
                         bool full = m.Option.State == PartParityMotionRules.StateFull;
                         pc.canopyTransform.localScale = full ? pc.deployedCanopyScale : pc.semiDeployedCanopyScale;

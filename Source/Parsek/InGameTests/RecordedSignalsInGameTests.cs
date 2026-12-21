@@ -186,7 +186,7 @@ namespace Parsek.InGameTests
                 GhostPlaybackLogic.PopulateGhostInfoDictionaries(state, build);
 
                 if (state.parachuteInfos == null ||
-                    !state.parachuteInfos.TryGetValue(FixturePartPid, out ParachuteGhostInfo info) ||
+                    !GhostPlaybackLogic.TryGetParachuteInfo(state.parachuteInfos, FixturePartPid, 0, out ParachuteGhostInfo info) ||
                     info == null || info.capTransform == null || info.canopyTransform == null)
                 {
                     InGameAssert.Skip("the ghost built for '" + partName + "' carries no " +
