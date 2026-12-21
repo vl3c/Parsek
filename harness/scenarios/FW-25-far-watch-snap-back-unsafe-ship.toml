@@ -38,8 +38,9 @@ id = "FW-25-far-watch-snap-back-unsafe-ship"
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: W1's host and tree, derived by a builder; no flight of its own.
-#   2 no idle waits: explicit-UT 1x WarpToUT legs to just past the cutoff.
-#   3 minimal dwells: the last leg ends about 18 s past the computed exit cutoff.
+#   2 no idle waits: explicit-UT WarpToUT legs, 1x only from 10 s before the takeover to just past the
+#     cutoff.
+#   3 minimal dwells: the last leg ends 8 s past the measured exit cutoff (UT 21706.9).
 #   4/5 not applicable.
 #   6 fail fast: retry "none".
 #   7 tight windows: the recordings count is FW-4's window.
@@ -68,10 +69,12 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "ExitMapView",                                                     expect = "OK" },
   # The ascent member is live from the anchor (UT 21583.965).
-  { cmd = "WarpToUT", args = { ut = "21590", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "21590", maxRate = "10" },                 expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "c05c834cd2754892b4588e7ce9220c3f" }, expect = "OK", budget = 120 },
-  # 1x across the 190 km takeover and the 205 km exit cutoff (computed about 21671 and 21707).
-  { cmd = "WarpToUT", args = { ut = "21725", maxRate = "1" },                 expect = "OK", budget = 240 },
+  # 1x across the 190 km takeover and the 205 km exit cutoff (measured 21670.4 and 21706.9).
+  # Warped to 10 s before the takeover.
+  { cmd = "WarpToUT", args = { ut = "21660", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "21715", maxRate = "1" },                 expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
