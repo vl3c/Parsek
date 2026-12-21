@@ -489,6 +489,11 @@ namespace Parsek
                 // segment, so open it here, from its own last recorded UT.
                 backgroundRecorder.OpenOrbitSegmentsForRestoredOnRailsMembers(
                     FlightRecorder.FindVesselByPid, SafeCurrentUtForResumeAnchor(), reason);
+                // A member already loaded and in physics (the ship just left by an in-bubble
+                // switch) gets no go-off-rails event to start its loaded state, so start it
+                // here, or every physics frame would skip it.
+                backgroundRecorder.InitializeLoadedStatesForRestoredPhysicsMembers(
+                    FlightRecorder.FindVesselByPid, reason);
                 // The finalization caches are in-memory only, so a restored tree's members
                 // start with none: rebuild each live member's from its vessel now, before any
                 // of them can end (an on-rails member gets no periodic refresh until it opens

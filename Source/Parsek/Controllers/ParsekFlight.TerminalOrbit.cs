@@ -40,6 +40,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when a terminal orbit tuple differs between two snapshots (body, or any element
+        /// compared exactly): the write between them changed the stored orbit.
+        /// </summary>
+        internal static bool TerminalOrbitTupleChanged(
+            TerminalOrbitMetadataSnapshot before, TerminalOrbitMetadataSnapshot after)
+        {
+            return !string.Equals(before.body, after.body, StringComparison.Ordinal)
+                || !before.inclination.Equals(after.inclination)
+                || !before.eccentricity.Equals(after.eccentricity)
+                || !before.semiMajorAxis.Equals(after.semiMajorAxis)
+                || !before.lan.Equals(after.lan)
+                || !before.argumentOfPeriapsis.Equals(after.argumentOfPeriapsis)
+                || !before.meanAnomalyAtEpoch.Equals(after.meanAnomalyAtEpoch)
+                || !before.epoch.Equals(after.epoch);
+        }
+
+        /// <summary>
         /// Removes zero-point leaf recordings from the tree (#173). These empty leaves have no
         /// trajectory data, no orbit segments, and no surface position. They can be same-frame
         /// debris fragments or transient placeholders left behind by split/finalize edge cases.
@@ -978,7 +995,17 @@ namespace Parsek
             return endpointAligned;
         }
 
-        internal static void PopulateTerminalOrbitFromLastSegment(Recording rec)
+        /// <summary>
+        /// Copies the last ending orbit segment into the terminal orbit when
+        /// <see cref="ShouldPopulateTerminalOrbitFromLastSegment"/> says it is the recording's end.
+        /// <paramref name="replacingSameCallLiveCapture"/>: the tuple being replaced was written
+        /// moments earlier by the same finalize from the live vessel (a vessel still on its
+        /// escape hyperbola whose recording already carries the orbit it escapes to), so the
+        /// replacement is the designed outcome, logged at Info, not a stale cache.
+        /// </summary>
+        internal static void PopulateTerminalOrbitFromLastSegment(
+            Recording rec,
+            bool replacingSameCallLiveCapture = false)
         {
             if (!ShouldPopulateTerminalOrbitFromLastSegment(rec)) return;
 
@@ -1004,6 +1031,19 @@ namespace Parsek
                         seg.semiMajorAxis,
                         previousEpoch,
                         seg.epoch));
+                return;
+            }
+
+            if (healingStaleCachedTuple && replacingSameCallLiveCapture)
+            {
+                ParsekLog.Info("Flight",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "PopulateTerminalOrbitFromLastSegment: replaced the live-vessel capture for '{0}' with the recording's own later segment liveBody={1} liveSma={2:F1} newBody={3} newSma={4:F1}",
+                        rec.RecordingId ?? "(null)",
+                        previousBody ?? "(empty)",
+                        previousSemiMajorAxis,
+                        seg.bodyName,
+                        seg.semiMajorAxis));
                 return;
             }
 
