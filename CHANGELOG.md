@@ -34,6 +34,8 @@ Not released yet.
   markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
 - **The map line ahead of a landing ghost now meets the end of its incoming orbit,** with no bend
   or break between them. (MAP-FORWARD-ONESIDED-LEG-ROTATED)
+- **The map line ahead of a ghost no longer disappears while a kerbal is outside,** and no longer
+  stops at an EVA, a staging or an undock ahead. (MAP-LINE-ENDS-AT-EVA)
 - **Map view no longer draws ghost lines or markers beside your own flying ships** after a
   merge, or for a past flight that is not replaying. (MAP-FORWARD-LINE-OF-LIVE-VESSEL)
 - **Fewer hitches when time warp starts with far-away ghosts in orbit:** their models are no
