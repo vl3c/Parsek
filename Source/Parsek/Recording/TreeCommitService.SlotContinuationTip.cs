@@ -122,6 +122,7 @@ namespace Parsek
             if (supersedeForkIds != null) stopIds.UnionWith(supersedeForkIds);
 
             int slotsChecked = 0, carried = 0, concluded = 0, keptClosed = 0, noPredecessor = 0;
+            int skippedTipIsOrigin = 0, skippedTipNotInTree = 0, skippedTipNotNew = 0;
             for (int r = 0; r < scenario.RewindPoints.Count; r++)
             {
                 RewindPoint rp = scenario.RewindPoints[r];
@@ -133,26 +134,71 @@ namespace Parsek
                     if (string.IsNullOrEmpty(originId) || !committedSnapshot.Contains(originId))
                         continue;
 
+                    bool originInTree = tree.Recordings.ContainsKey(originId);
+                    // The tree's own instances first: on the replace path (split rules 1 to 3)
+                    // the committed origin does not carry the switch link its live copy got.
                     string tipId = EffectiveState.EffectiveTipRecordingId(
-                        originId, supersedes, recById: null, treeContext: tree);
+                        originId, supersedes, recById: tree.Recordings, treeContext: tree);
                     if (string.IsNullOrEmpty(tipId)
                         || string.Equals(tipId, originId, StringComparison.Ordinal))
+                    {
+                        skippedTipIsOrigin++;
+                        if (originInTree)
+                            ParsekLog.Verbose("UnfinishedFlights",
+                                $"CommitTree: continuation-tip carry skipped origin={originId} " +
+                                $"rp={rp.RewindPointId ?? "<no-rp>"} slot={s.ToString(CultureInfo.InvariantCulture)} " +
+                                "reason=tipIsOrigin");
                         continue;
+                    }
                     Recording tipRec;
                     if (!tree.Recordings.TryGetValue(tipId, out tipRec) || tipRec == null)
+                    {
+                        skippedTipNotInTree++;
+                        if (originInTree)
+                            ParsekLog.Verbose("UnfinishedFlights",
+                                $"CommitTree: continuation-tip carry skipped origin={originId} tip={tipId} " +
+                                $"rp={rp.RewindPointId ?? "<no-rp>"} slot={s.ToString(CultureInfo.InvariantCulture)} " +
+                                "reason=tipNotInTree");
                         continue;
+                    }
                     bool tipIsNew = IsFirstCommitForPromotion(tipId, committedSnapshot, supersedeForkIds);
                     if (!tipIsNew || tipRec.MergeState != MergeState.Immutable)
+                    {
+                        skippedTipNotNew++;
+                        ParsekLog.Verbose("UnfinishedFlights",
+                            $"CommitTree: continuation-tip carry skipped origin={originId} tip={tipId} " +
+                            $"rp={rp.RewindPointId ?? "<no-rp>"} slot={s.ToString(CultureInfo.InvariantCulture)} " +
+                            $"reason={(tipIsNew ? "tipNotImmutable" : "tipNotNew")} tipState={tipRec.MergeState}");
                         continue;
+                    }
 
                     slotsChecked++;
                     Recording previousTip = FindPreviousCommittedSlotTip(tipRec, tree, stopIds);
+                    // The open / closed state is the COMMITTED instance's: on the replace path
+                    // `tree` holds the live copy, whose MergeState can predate a Seal or a Stash
+                    // the player pressed during this flight (the player-field carry restores
+                    // the committed state only later, in FinalizeTreeCommit).
+                    Recording previousTipState = previousTip;
+                    string previousStateSource = "tree";
+                    if (previousTip != null && !string.IsNullOrEmpty(previousTip.RecordingId))
+                    {
+                        Recording committedPrevious =
+                            EffectiveState.FindCommittedRecordingByIdRaw(previousTip.RecordingId);
+                        if (committedPrevious != null)
+                        {
+                            previousTipState = committedPrevious;
+                            previousStateSource = ReferenceEquals(committedPrevious, previousTip)
+                                ? "committed" : "committedInstance";
+                        }
+                    }
                     SlotContinuationTipCarry decision =
-                        DecideSlotContinuationTipCarry(tipRec, tipIsNew, previousTip);
+                        DecideSlotContinuationTipCarry(tipRec, tipIsNew, previousTipState);
                     string slotText =
                         $"rec={tipId} vessel='{tipRec.VesselName ?? "<unnamed>"}' " +
                         $"previousTip={previousTip?.RecordingId ?? "<none>"} " +
-                        $"previousState={(previousTip != null ? previousTip.MergeState.ToString() : "<none>")} " +
+                        $"previousState={(previousTipState != null ? previousTipState.MergeState.ToString() : "<none>")} " +
+                        $"previousStateFrom={previousStateSource} " +
+                        $"stashed={(slot.Stashed ? "true" : "false")} " +
                         $"origin={originId} slot={s.ToString(CultureInfo.InvariantCulture)} " +
                         $"rp={rp.RewindPointId ?? "<no-rp>"}";
 
@@ -195,10 +241,13 @@ namespace Parsek
                         continue;
                     }
 
-                    // The same two gates the first commit's promotion applies to a slot head.
+                    // The first commit's candidate-shape gate, except for a stashed slot: a
+                    // Stash keeps a stable (landed, splashed) leaf open, and TryQualify's own
+                    // stashed branch decides it (rewind design, Stash is monotonic).
                     string qualifyReason;
                     bool qualifies;
-                    if (!UnfinishedFlightClassifier.IsUnfinishedFlightCandidateShape(subject, tree))
+                    if (!slot.Stashed
+                        && !UnfinishedFlightClassifier.IsUnfinishedFlightCandidateShape(subject, tree))
                     {
                         qualifies = false;
                         qualifyReason = "notCandidateShape";
@@ -234,9 +283,12 @@ namespace Parsek
                 }
             }
 
-            if (slotsChecked > 0)
+            if (slotsChecked > 0 || skippedTipIsOrigin > 0 || skippedTipNotInTree > 0 || skippedTipNotNew > 0)
                 ParsekLog.Verbose("UnfinishedFlights",
                     $"CommitTree: continuation-tip carry tree={tree.Id ?? "<no-id>"} " +
+                    $"skippedTipIsOrigin={skippedTipIsOrigin.ToString(CultureInfo.InvariantCulture)} " +
+                    $"skippedTipNotInTree={skippedTipNotInTree.ToString(CultureInfo.InvariantCulture)} " +
+                    $"skippedTipNotNew={skippedTipNotNew.ToString(CultureInfo.InvariantCulture)} " +
                     $"slots={slotsChecked.ToString(CultureInfo.InvariantCulture)} " +
                     $"carried={carried.ToString(CultureInfo.InvariantCulture)} " +
                     $"concluded={concluded.ToString(CultureInfo.InvariantCulture)} " +
