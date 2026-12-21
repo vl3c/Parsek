@@ -77,6 +77,8 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **Switching away from a probe of your mission no longer swaps it for a copy on another path,**
+  so its correction burns stay done. (TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT)
 - **A looped mission to another planet no longer jumps millions of km at each planet after its
   first loop:** every loop draws its own transfer. (REAIM-STALE-ORBIT-CACHE-SEAM-JUMP)
 - **Fewer hitches with the Missions window open:** a mission is worked out again only when
@@ -133,6 +135,10 @@ Not released yet.
   and no stand-in comes back for him. (BOARD-POINT-AT-STALE-SAMPLE)
 - **Science a landed ship transmits while standing still is always booked to its experiment,** also
   when debris the ship dropped is still in orbit. (SCIENCE-AFTER-TAIL-TRIM-LOST)
+- **Career events stay in the save's history after a flight leaves a probe coasting away,**
+  instead of being dropped at every later merge. (MILESTONE-WATERMARK-AT-PREDICTED-TAIL-END)
+- **An award earned in the flight you are flying is no longer lost** when another flight is merged
+  first, for example after a rewind. (WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE)
 
 ### Rewind
 

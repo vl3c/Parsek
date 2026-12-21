@@ -121,6 +121,93 @@ namespace Parsek
             return latest;
         }
 
+        /// <summary>How far past its owner's recorded end a milestone may end before it is healed.</summary>
+        internal const double MilestoneEndHealToleranceSeconds = 1.0;
+
+        /// <summary>
+        /// The end a committed milestone should carry, given what its owner recorded: a milestone
+        /// may not end past the latest of its owner's recorded end and its own latest event, so a
+        /// milestone a build before todo MILESTONE-WATERMARK-AT-PREDICTED-TAIL-END ended at a
+        /// predicted tail (decades ahead) comes back to a recorded instant. Returns
+        /// <paramref name="endUT"/> unchanged when the owner's recorded end is unknown (NaN), when
+        /// it is not past that floor by more than <see cref="MilestoneEndHealToleranceSeconds"/>,
+        /// and never raises it. Lowering only keeps more events in the live store (none of the
+        /// milestone's own events lies past the floor), so no event is lost or captured twice.
+        /// Pure.
+        /// </summary>
+        internal static double ResolveHealedMilestoneEndUT(
+            double endUT, double ownerRecordedEndUT, double latestEventUT)
+        {
+            if (double.IsNaN(endUT) || double.IsNaN(ownerRecordedEndUT)
+                || double.IsInfinity(ownerRecordedEndUT))
+                return endUT;
+            double floor = ownerRecordedEndUT;
+            if (!double.IsNaN(latestEventUT) && !double.IsInfinity(latestEventUT)
+                && latestEventUT > floor)
+                floor = latestEventUT;
+            if (endUT <= floor + MilestoneEndHealToleranceSeconds)
+                return endUT;
+            return floor;
+        }
+
+        /// <summary>
+        /// Lowers every committed milestone whose end lies past its owner's recorded end
+        /// (<see cref="ResolveHealedMilestoneEndUT"/>; <paramref name="ownerRecordedEndUT"/>
+        /// answers a milestone's <see cref="Milestone.RecordingId"/>, NaN for an unknown owner).
+        /// Run by a commit before it creates its own milestone. Returns how many were lowered.
+        /// </summary>
+        internal static int HealMilestoneEndsPastRecordedEnd(
+            Func<string, double> ownerRecordedEndUT, string caller)
+        {
+            if (ownerRecordedEndUT == null || IsHeldFromNewerVersion)
+                return 0;
+            int healed = 0, unknownOwner = 0, inspected = 0;
+            for (int i = 0; i < milestones.Count; i++)
+            {
+                var m = milestones[i];
+                if (m == null || !m.Committed || string.IsNullOrEmpty(m.RecordingId))
+                    continue;
+                double latestEventUT = double.NaN;
+                if (m.Events != null)
+                {
+                    for (int j = 0; j < m.Events.Count; j++)
+                    {
+                        double ut = m.Events[j].ut;
+                        if (double.IsNaN(latestEventUT) || ut > latestEventUT)
+                            latestEventUT = ut;
+                    }
+                }
+                // Only a milestone ending past its own latest event can be past its owner's end.
+                if (!double.IsNaN(latestEventUT)
+                    && m.EndUT <= latestEventUT + MilestoneEndHealToleranceSeconds)
+                    continue;
+                inspected++;
+                double ownerEnd = ownerRecordedEndUT(m.RecordingId);
+                if (double.IsNaN(ownerEnd))
+                {
+                    unknownOwner++;
+                    continue;
+                }
+                double healedEnd = ResolveHealedMilestoneEndUT(m.EndUT, ownerEnd, latestEventUT);
+                if (healedEnd == m.EndUT)
+                    continue;
+                ParsekLog.Info("MilestoneStore",
+                    $"Milestone end healed ({caller}): id={ShortId(m.MilestoneId)} owner={m.RecordingId} " +
+                    $"endUT={m.EndUT.ToString("F1", CultureInfo.InvariantCulture)} -> " +
+                    $"{healedEnd.ToString("F1", CultureInfo.InvariantCulture)} " +
+                    $"(owner recorded end={ownerEnd.ToString("F1", CultureInfo.InvariantCulture)}, " +
+                    $"events={(m.Events != null ? m.Events.Count : 0).ToString(CultureInfo.InvariantCulture)}): " +
+                    "it ended past what its owner recorded");
+                m.EndUT = healedEnd;
+                healed++;
+            }
+            ParsekLog.Verbose("MilestoneStore",
+                $"HealMilestoneEndsPastRecordedEnd ({caller}): milestones={milestones.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"inspected={inspected.ToString(CultureInfo.InvariantCulture)} healed={healed.ToString(CultureInfo.InvariantCulture)} " +
+                $"unknownOwner={unknownOwner.ToString(CultureInfo.InvariantCulture)}");
+            return healed;
+        }
+
         internal static Milestone CreateMilestone(string recordingId, double currentUT)
         {
             double startUT = 0;

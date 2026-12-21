@@ -112,6 +112,7 @@ keys = [
     "Parsek.GhostPlaybackLogic::FxMagnitudeWriteFailureCount",
     "Parsek.GhostPlaybackLogic::activeExplosionOneShotAudioSources",
     "Parsek.GhostPlaybackLogic::cachedVesselPids",
+    "Parsek.GhostPlaybackLogic::heldVesselLaunchGuidResolver",
     "Parsek.GhostPlaybackLogic::isGhostedOverride",
     "Parsek.GhostPlaybackLogic::liveSameCraftOverride",
     "Parsek.GhostPlaybackLogic::loopIntervalClampWarned",

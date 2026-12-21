@@ -57,8 +57,9 @@ namespace Parsek
             // Capture a game state baseline at each commit (single funnel point)
             GameStateStore.CaptureBaselineIfNeeded();
 
-            // Create a milestone bundling game state events since the previous milestone
-            MilestoneStore.CreateMilestone(rec.RecordingId, rec.EndUT);
+            // Create a milestone bundling game state events since the previous milestone,
+            // up to the recording's last recorded instant (never its predicted tail).
+            CreateCommitMilestone(rec.RecordingId, ResolveMilestoneRecordedEndUT(rec), "direct commit");
         }
 
         /// <summary>
@@ -861,9 +862,9 @@ namespace Parsek
             // Capture a game state baseline at each commit
             GameStateStore.CaptureBaselineIfNeeded();
 
-            // Create a milestone bundling game state events since the previous milestone
-            double endUT = ComputeTreeEndUT(tree);
-            MilestoneStore.CreateMilestone(tree.Id, endUT);
+            // Create a milestone bundling game state events since the previous milestone,
+            // up to the tree's last recorded instant (never a predicted tail).
+            CreateCommitMilestone(tree.Id, ComputeTreeRecordedEndUT(tree), "tree commit");
         }
 
         /// <summary>
@@ -940,18 +941,6 @@ namespace Parsek
         internal static bool IsCommittedTreeIndex(int index, int count)
         {
             return index >= 0 && index < count;
-        }
-
-        /// <summary>The latest recording end UT of the tree; 0 when none ends after 0.</summary>
-        internal static double ComputeTreeEndUT(RecordingTree tree)
-        {
-            double endUT = 0;
-            foreach (var rec in tree.Recordings.Values)
-            {
-                double recEnd = rec.EndUT;
-                if (recEnd > endUT) endUT = recEnd;
-            }
-            return endUT;
         }
 
         internal static int FindCommittedRecordingIndex(Recording rec)
