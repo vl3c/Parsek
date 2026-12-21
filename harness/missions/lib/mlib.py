@@ -909,7 +909,8 @@ ACTION_MJ_PLAN_PARK_TRIM = "mj_plan_park_trim"              # value = None
 # MechJeb SmartASS. WARP_TO carries an ABSOLUTE target UT; the runner implements
 # it with sc.warp_to(ut) (blocking RAILS warp -- permitted, the B4 spec sets
 # allow_rails_warp).
-ACTION_AP_POINT_RETROGRADE = "ap_point_retrograde"         # value = None
+ACTION_AP_POINT_RETROGRADE = "ap_point_retrograde"         # value = None, or the kRPC
+                                                           # AutoPilot stopping_time (s)
 ACTION_AP_DISENGAGE = "ap_disengage"                       # value = None
 # The prograde sibling of AP_POINT_RETROGRADE (SOI-1): kRPC's native AutoPilot in
 # vessel.orbital_reference_frame, target_direction (0, 1, 0). That frame is rebuilt
@@ -4889,6 +4890,10 @@ class B4Params:
     ascent_timeout: float
     circularize_timeout: float
     deorbit_periapsis: float = 25000.0     # burn until periapsis <= this (metres)
+    # kRPC AutoPilot stopping_time (s) for the retrograde slew; None leaves kRPC's own
+    # 0.5, which caps the slew at half a second's worth of torque: 0.49 deg/s on the
+    # Kerbal X orbiter, 350 s for the half turn. Spec key retroStoppingTimeSeconds.
+    retro_stopping_time: Optional[float] = None
     retro_settle_seconds: float = 10.0     # MINIMUM game-time settle before throttle-up
     max_attitude_error_deg: float = 5.0    # AND-gate: AutoPilot error must be at/below
                                            # this before the burn starts. The first live
@@ -5090,6 +5095,9 @@ def b4_params_from_dict(params: Dict) -> B4Params:
         ascent_timeout=float(params.get("ascentTimeoutSeconds", 420)),
         circularize_timeout=float(params.get("circularizeTimeoutSeconds", 300)),
         deorbit_periapsis=float(params.get("deorbitPeriapsisMeters", 25000)),
+        retro_stopping_time=(float(params["retroStoppingTimeSeconds"])
+                             if params.get("retroStoppingTimeSeconds") is not None
+                             else None),
         retro_settle_seconds=float(params.get("retroSettleSeconds", 10)),
         max_attitude_error_deg=float(params.get("maxAttitudeErrorDeg", 5.0)),
         stage_settle_seconds=float(params.get("stageSettleSeconds", 2.0)),
@@ -12500,7 +12508,7 @@ def b4_decide(state: B4State, snapshot: TelemetrySnapshot) -> Tuple[B4State, Lis
         # ORBIT is a one-frame waypoint (phase evidence for the reachedOrbit
         # assertion): immediately point retrograde and enter DEORBIT.
         return (_b4_enter(state, B4_DEORBIT, snapshot.ut, peak),
-                [Action(ACTION_AP_POINT_RETROGRADE)])
+                [Action(ACTION_AP_POINT_RETROGRADE, state.params.retro_stopping_time)])
 
     if state.phase == B4_DEORBIT:
         if _is_finite(snapshot.periapsis) and snapshot.periapsis <= state.params.deorbit_periapsis:

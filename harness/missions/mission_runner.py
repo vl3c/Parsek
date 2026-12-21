@@ -1819,6 +1819,18 @@ class KrpcMissionControl(MissionControl):
                 ap.deceleration_time = (15.0, 15.0, 15.0)
             except Exception:
                 pass  # tuning is best-effort; the attitude gate is the safety
+            if action.value is not None:
+                # The slew-rate cap: kRPC's max angular velocity is the available
+                # angular acceleration times stopping_time (default 0.5 s).
+                try:
+                    ap.stopping_time = (float(action.value),) * 3
+                    _stdout_sink(mlib.format_mission_log_line(
+                        "Info", "Autopilot", "retrograde slew stopping_time=%.2f s"
+                        % float(action.value)))
+                except Exception as exc:
+                    _stdout_sink(mlib.format_mission_log_line(
+                        "Warn", "Autopilot", "stopping_time not set (%s: %s); the slew "
+                        "runs at kRPC's default" % (type(exc).__name__, exc)))
             ap.engage()
         elif kind == mlib.ACTION_AP_POINT_PROGRADE:
             # The prograde sibling of AP_POINT_RETROGRADE above (SOI-1): the same

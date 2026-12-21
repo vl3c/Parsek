@@ -202,7 +202,7 @@ B4_PARAMS = {
     "ascentTimeoutSeconds": 420,
     "circularizeTimeoutSeconds": 300,
     "deorbitPeriapsisMeters": 25000,
-    "retroSettleSeconds": 10,
+    "retroSettleSeconds": 10, "retroStoppingTimeSeconds": 3,
     # DELIBERATE FIXTURE DIVERGENCE from the B4 spec's 70000 (see
     # MissionParamsMatchTheSpecsTests._VALUE_DIVERGENCES): the scripted
     # reentry frames below are written around a 45,000 m warp threshold, and

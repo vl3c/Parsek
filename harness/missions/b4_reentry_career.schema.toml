@@ -52,6 +52,17 @@ required = true
 type = "number"
 min = 0.0
 
+# kRPC AutoPilot stopping_time (s) for that slew. kRPC caps the turn rate at the
+# available angular acceleration times this, and its 0.5 s default turns the Kerbal X
+# orbiter at 0.49 deg/s: 350 s at 1x for the half turn. 3 s turns it six times faster and
+# still brakes on a fifth of the torque (deceleration_time is 15 s). Optional; absent =
+# kRPC's default.
+[params.retroStoppingTimeSeconds]
+required = false
+type = "number"
+min = 0.5
+max = 5.0
+
 # AND-gate with the settle wait: the AutoPilot pointing error (degrees) must be
 # at/below this before the deorbit burn starts. Time-only settling burned
 # mid-flip on the first live B4 flight (2026-07-20): the Kerbal X needs a ~180

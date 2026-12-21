@@ -1243,8 +1243,9 @@ SITE_HINTS: Dict[Tuple[str, str], Tuple[str, Tuple[str, ...]]] = {
                      "real time before warping it", ()),
     ("attitude-align", "DEORBIT"): (
         "DEORBIT waits at 1x for the kRPC autopilot to slew retrograde before the "
-        "burn; rails warp freezes rotation, so the lever is the autopilot or "
-        "physics warp", ("retroSettleSeconds", "maxAttitudeErrorDeg")),
+        "burn; rails warp freezes rotation, so the lever is the autopilot's turn "
+        "rate (kRPC caps it at 0.5 s of torque unless retroStoppingTimeSeconds is set)",
+        ("retroStoppingTimeSeconds", "retroSettleSeconds", "maxAttitudeErrorDeg")),
     ("attitude-align", "CORRECTION-BURN"): (
         "the DIY burner's pre-burn flip runs at 1x or low physics warp until the "
         "attitude gate opens; rails warp freezes rotation",

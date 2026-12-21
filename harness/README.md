@@ -605,8 +605,13 @@ every decision closed, which is the pre-policy 1x behaviour.
   `bdock_decide`).
 
 Not warped by design: B4's retrograde slew (an attitude slew, outside the
-ruling's coasts and node waits; rails freezes rotation), the ascent's
-circularization align-and-settle (MechJeb-internal), the landed settle.
+ruling's coasts and node waits; rails freezes rotation). Turn it faster instead:
+kRPC's AutoPilot caps the turn rate at the available angular acceleration times
+its `stopping_time`, whose 0.5 s default turned the Kerbal X orbiter at 0.49 deg/s
+(350 s for the half turn), and `retroStoppingTimeSeconds` raises it (3 on B4,
+MAPBR-1 and MRW-5; the attitude gate still decides when the burn starts). Also not
+warped: the ascent's circularization align-and-settle (MechJeb-internal), the landed
+settle.
 Never warped: a commanded burn, the inside of an atmosphere, a pending stage or
 seam step, a real-time replay (GS-8's WATCH / PLAYBACK-WAIT stay 1x by design).
 Every warp the policy emits carries its reason in the action's text, so the

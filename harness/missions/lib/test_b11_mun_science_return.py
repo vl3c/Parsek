@@ -49,7 +49,8 @@ from test_shells import FakeMissionControl, run, snap  # noqa: E402
 import test_b11_mun_orbit_return as t11  # noqa: E402
 from test_b11_mun_orbit_return import (CAREER_PARAMS, DEPART_PARAMS,  # noqa: E402
                                        PLAIN_PARAMS as MOR_PLAIN_PARAMS,
-                                       _orbit_frames, _return_tail_frames)
+                                       _orbit_frames, _return_tail_frames,
+                                       state_text)
 
 CS6C_SPEC = "CS-6c-career-mun-science"
 
@@ -249,20 +250,6 @@ def _whole_flight(kept=5):
                                deployed=mlib.CHUTE_STATE_DEPLOYED)[6:]
     frames += [dataclasses.replace(f, science_data_count=kept) for f in tail]
     return frames
-
-
-# Fields added after the digests were taken, at the inert value they hold with their key
-# absent. Dropping exactly that text keeps the pinned digests comparable; any other value
-# stays in the trace and reds them.
-INERT_NODE_HOLD = (", node_wait_phases=()", ", node_hold_ut=None", ", node_hold_issues=0",
-                   ", node_hold_stall_frames=0")
-
-
-def state_text(state):
-    text = repr(state)
-    for inert in INERT_NODE_HOLD:
-        text = text.replace(inert, "")
-    return text
 
 
 def _trace_digest(decide, state, frames, evaluate):
