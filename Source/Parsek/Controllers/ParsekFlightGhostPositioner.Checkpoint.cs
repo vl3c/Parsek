@@ -438,6 +438,7 @@ namespace Parsek
             Quaternion ghostRot = planetTurn.ApplyRotation(unturnedRot);
 
             ghost.transform.position = cp.PlacedPos;
+            NoteGhostPositioned(ghost);
             ghost.transform.rotation = ghostRot;
             double traceCurrentUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : playbackUT;
             if (GhostRenderTrace.ShouldEmitPhase(recordingId, traceCurrentUT))

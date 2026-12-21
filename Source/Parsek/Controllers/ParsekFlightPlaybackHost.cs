@@ -3953,6 +3953,7 @@ namespace Parsek
             if (!ParsekFlight.IsFiniteVector3d(pos))
                 return;
             state.ghost.transform.position = pos;
+            ParsekFlightGhostPositioner.StampPositionedThisFrame(state);
             state.ghost.transform.rotation = h.Body.bodyTransform.rotation * h.SurfaceRelativeRotation;
             host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
             {

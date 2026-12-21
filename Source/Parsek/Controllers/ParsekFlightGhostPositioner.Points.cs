@@ -263,6 +263,7 @@ namespace Parsek
             interpolatedRot = TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
                 interpolatedRot, shiftBefore, bodyBefore);
             ghost.transform.position = interpolatedPos;
+            NoteGhostPositioned(ghost);
             ghost.transform.rotation = bodyBefore.bodyTransform.rotation * interpolatedRot;
 
             double traceCurrentUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : targetUT;
@@ -578,6 +579,7 @@ namespace Parsek
                 TrajectoryMath.SanitizeQuaternion(point.rotation), shift, body);
 
             ghost.transform.position = worldPos;
+            NoteGhostPositioned(ghost);
             ghost.transform.rotation = body.bodyTransform.rotation * sanitized;
             double traceCurrentUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : point.ut;
             if (GhostRenderTrace.ShouldEmitPhase(recordingId, traceCurrentUT))
@@ -630,6 +632,7 @@ namespace Parsek
                 return;
             }
             ghost.transform.position = body.GetWorldSurfacePosition(surfPos.latitude, surfPos.longitude, surfPos.altitude);
+            NoteGhostPositioned(ghost);
             ghost.transform.rotation = body.bodyTransform.rotation * surfPos.rotation;
             double tracePlaybackUT = double.IsNaN(pointUT) && Planetarium.fetch != null
                 ? Planetarium.GetUniversalTime()

@@ -28,6 +28,11 @@ namespace Parsek
         // is available (legacy / pending states with null traj).
         public string recordingId;
         public GameObject ghost;
+        // The Unity frame the flight positioner last wrote this ghost's world position in, -1
+        // before the first write (ParsekFlightGhostPositioner.NoteGhostPositioned). The map icon
+        // reads the model's transform as its pose only on that very frame
+        // (GhostMapPlacementResolver.IsMeshPoseFresh). Never persisted.
+        internal int positionedFrame = -1;
         public int playbackIndex;
         public int kscPlaybackFrameSourceKey;
         public int partEventIndex;

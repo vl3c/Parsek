@@ -19,7 +19,8 @@ namespace Parsek
     /// tail (in a loop, a predicted path that ends on the ground turned with the planet, as
     /// the flight ghost and the Space Center ghost draw it);</item>
     /// <item>an orbit checkpoint stretch is refused: it is a conic phase, drawn by the stock
-    /// icon;</item>
+    /// icon; except a short one between two other sections (at most
+    /// <see cref="ShortCheckpointBridgeMaxSeconds"/> across), which the samples bridge;</item>
     /// <item>a docking-frame (Relative) stretch only through its recorded body-fixed frames, and
     /// only where they cover the UT, never clamped to an end;</item>
     /// <item>otherwise the recorded points, interpolated between the two samples around the UT,
@@ -127,9 +128,11 @@ namespace Parsek
 
         /// <summary>
         /// The flight scene's 3D model pose for a committed recording index: true with the
-        /// model's world position when the ghost model is visible and positioned.
+        /// model's world position when the ghost model is visible and positioned, and the Unity
+        /// frame the engine last wrote that position in (<c>GhostPlaybackState.positionedFrame</c>,
+        /// -1 never).
         /// </summary>
-        internal delegate bool MeshPoseProbe(int recordingIndex, out Vector3d worldPos);
+        internal delegate bool MeshPoseProbe(int recordingIndex, out Vector3d worldPos, out int positionedFrame);
 
         /// <summary>
         /// The planet turn for a longitude shift of <c>shiftSeconds</c> around a body, read from
@@ -164,6 +167,7 @@ namespace Parsek
             new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string[]> refusalKeys =
             new Dictionary<string, string[]>(StringComparer.Ordinal);
+        private readonly Dictionary<int, string> staleMeshKeys = new Dictionary<int, string>();
 
         /// <param name="logTag">The scene's log subsystem tag.</param>
         /// <param name="logPrefix">The scene's marker name in log lines ("Map marker",
@@ -186,16 +190,82 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Today's flight rule for the 3D model: the positioned, visible ghost model answers
-        /// unless <paramref name="meshPoseAllowed"/> is false (the polyline owns the phase, so
-        /// the model transform is stale between reseeds). False where the scene has no model.
+        /// The flight rule for the 3D model: the positioned, visible ghost model answers unless
+        /// <paramref name="meshPoseAllowed"/> is false (the polyline owns the phase, so the model
+        /// transform is stale between reseeds), and only when the engine wrote its position on
+        /// <paramref name="currentFrame"/> (<see cref="IsMeshPoseFresh"/>; todo
+        /// MAP-ICON-STALE-FLIGHT-MESH-POSE). A model the engine left alone is refused with one
+        /// rate-limited line, and the caller keeps the recorded pose. False where the scene has
+        /// no model.
         /// </summary>
-        internal bool TryResolveMeshPose(int recordingIndex, bool meshPoseAllowed, out Vector3d worldPos)
+        internal bool TryResolveMeshPose(
+            int recordingIndex, bool meshPoseAllowed, int currentFrame, out Vector3d worldPos)
         {
             worldPos = Vector3d.zero;
             if (!meshPoseAllowed || meshPoseProbe == null)
                 return false;
-            return meshPoseProbe(recordingIndex, out worldPos);
+            if (!meshPoseProbe(recordingIndex, out Vector3d probed, out int positionedFrame))
+                return false;
+            if (!IsMeshPoseFresh(positionedFrame, currentFrame))
+            {
+                LogStaleMeshPose(recordingIndex, positionedFrame, currentFrame);
+                return false;
+            }
+            worldPos = probed;
+            return true;
+        }
+
+        /// <summary>
+        /// PURE: is a ghost model's transform this frame's pose? Only when the engine wrote it on
+        /// <paramref name="currentFrame"/> itself. The engine positions every ghost in
+        /// <c>ParsekFlight.Update</c>, and both readers run later in the same frame (the placement
+        /// pass in <c>LateUpdate</c>, the plain marker in <c>OnGUI</c>), so a stamp from any
+        /// earlier frame means the engine did not place the model this frame: its transform is
+        /// stale (in the rotating world frame, far from the planet, by millions of metres).
+        /// </summary>
+        internal static bool IsMeshPoseFresh(int positionedFrame, int currentFrame)
+        {
+            return positionedFrame >= 0 && positionedFrame == currentFrame;
+        }
+
+        private void LogStaleMeshPose(int recordingIndex, int positionedFrame, int currentFrame)
+        {
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            string key;
+            if (!staleMeshKeys.TryGetValue(recordingIndex, out key))
+            {
+                key = keyPrefix + "mesh-stale-" + recordingIndex.ToString(CultureInfo.InvariantCulture);
+                staleMeshKeys[recordingIndex] = key;
+            }
+            ParsekLog.VerboseRateLimitedComposed(logTag, key,
+                new LogState
+                {
+                    Prefix = logPrefix,
+                    RecordingIndex = recordingIndex,
+                    A = positionedFrame,
+                    B = currentFrame,
+                },
+                st => string.Format(CultureInfo.InvariantCulture,
+                    "{0} mesh pose rejected (stale): rec=#{1} positionedFrame={2:F0} frame={3:F0} ageFrames={4}",
+                    st.Prefix, st.RecordingIndex, st.A, st.B,
+                    st.A < 0.0 ? "never" : (st.B - st.A).ToString("F0", CultureInfo.InvariantCulture)),
+                5.0);
+        }
+
+        /// <summary>The <c>source=</c> token of a placement source in the placement log lines.
+        /// Pure.</summary>
+        internal static string SourceToken(PlacementSource source)
+        {
+            switch (source)
+            {
+                case PlacementSource.MeshPose: return "Mesh";
+                case PlacementSource.OrbitTail: return "OrbitTail";
+                case PlacementSource.TailSlide: return "TailSlide";
+                case PlacementSource.Samples: return "Samples";
+                case PlacementSource.PolylineHead: return "Head";
+                default: return "None";
+            }
         }
 
         /// <summary>
@@ -235,7 +305,8 @@ namespace Parsek
             PlacementPlan sampled;
             int sectionIdx = TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, sampleUT);
             TrackSection section = sectionIdx >= 0 ? rec.TrackSections[sectionIdx] : default(TrackSection);
-            if (sectionIdx >= 0 && section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
+            if (sectionIdx >= 0 && section.referenceFrame == ReferenceFrame.OrbitalCheckpoint
+                && !IsShortCheckpointBridge(rec.TrackSections, sectionIdx))
                 return Refuse(PlacementRefusal.CheckpointSection);
             if (sectionIdx >= 0 && section.referenceFrame == ReferenceFrame.Relative)
             {
@@ -257,6 +328,38 @@ namespace Parsek
             }
             sampled.SurfaceHold = surfaceHold && sampled.Refusal == PlacementRefusal.None;
             return sampled;
+        }
+
+        /// <summary>
+        /// The longest stretch (recorded seconds, from the end of the section before an orbit
+        /// checkpoint section to the start of the one after it) the flat samples bridge across
+        /// that checkpoint (<see cref="IsShortCheckpointBridge"/>).
+        /// </summary>
+        internal const double ShortCheckpointBridgeMaxSeconds = 2.0;
+
+        /// <summary>
+        /// PURE: is the orbit checkpoint section at <paramref name="sectionIdx"/> a short hand-off
+        /// the flat samples place across, rather than a conic phase? True when it sits between two
+        /// sections that are not orbit checkpoints and the stretch from the end of the one before
+        /// to the start of the one after is at most <see cref="ShortCheckpointBridgeMaxSeconds"/>.
+        /// The recorder writes such a stretch when the vessel goes on rails for a moment (0.66 s
+        /// at Eve in V3L, between two Absolute sections); refusing it dropped the icon to its
+        /// conic for a frame or two at high warp (todo MAP-ICON-STALE-FLIGHT-MESH-POSE). The
+        /// samples on both sides then answer, as they already do in the gaps around the section,
+        /// so the pose stays continuous with its neighbours (and their loop turn-back). A longer
+        /// checkpoint is still refused: it is a conic phase.
+        /// </summary>
+        internal static bool IsShortCheckpointBridge(List<TrackSection> sections, int sectionIdx)
+        {
+            if (sections == null || sectionIdx <= 0 || sectionIdx >= sections.Count - 1)
+                return false;
+            TrackSection before = sections[sectionIdx - 1];
+            TrackSection after = sections[sectionIdx + 1];
+            if (before.referenceFrame == ReferenceFrame.OrbitalCheckpoint
+                || after.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
+                return false;
+            double span = after.startUT - before.endUT;
+            return !double.IsNaN(span) && span >= 0.0 && span <= ShortCheckpointBridgeMaxSeconds;
         }
 
         /// <summary>

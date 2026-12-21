@@ -285,6 +285,142 @@ namespace Parsek.Tests
 
         // ---- the Mun 4 report ----
 
+        // ---- the flight model rule and the short checkpoint (todo MAP-ICON-STALE-FLIGHT-MESH-POSE) ----
+
+        private static GhostMapPlacementResolver StampedResolver(CelestialBody body, Vector3d model, int stamp)
+        {
+            return new GhostMapPlacementResolver("GhostIconPlace", "Icon placement", "icon-place-test-",
+                (int index, out Vector3d pos, out int positionedFrame) =>
+                {
+                    pos = model;
+                    positionedFrame = stamp;
+                    return true;
+                },
+                bodyLookup: name => name == body.bodyName ? body : null);
+        }
+
+        private static Recording EveDescent(double checkpointSeconds)
+        {
+            double cpStart = 345.84;
+            double cpEnd = cpStart + checkpointSeconds;
+            var seg = new OrbitSegment
+            {
+                startUT = cpStart, endUT = cpEnd, bodyName = "Eve",
+                semiMajorAxis = -6347493.5, eccentricity = 1.126,
+            };
+            var b = new RecordingBuilder("Eve descent").WithRecordingId("eve-descent")
+                .AddTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.Absolute,
+                    TrackSectionSource.Active, 281.70, 345.46,
+                    frames: new List<TrajectoryPoint>
+                    {
+                        EvePt(281.70, -7.0, 147.0, 1300000.0), EvePt(345.46, -7.6, 148.0, 1223264.0),
+                    })
+                .AddOrbitalCheckpointSection(cpStart, cpEnd, seg)
+                .AddTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.Absolute,
+                    TrackSectionSource.Active, cpEnd, cpEnd + 190.0,
+                    frames: new List<TrajectoryPoint>
+                    {
+                        EvePt(cpEnd, -7.67, 148.2, 1215013.0), EvePt(cpEnd + 190.0, -9.0, 152.0, 740000.0),
+                    })
+                .AddPoint(281.70, -7.0, 147.0, 1300000.0, "Eve")
+                .AddPoint(345.46, -7.6, 148.0, 1223264.0, "Eve")
+                .AddPoint(cpEnd, -7.67, 148.2, 1215013.0, "Eve")
+                .AddPoint(cpEnd + 190.0, -9.0, 152.0, 740000.0, "Eve");
+            var rec = new Recording { RecordingId = "eve-descent", VesselName = "Eve descent" };
+            TrajectoryTextSidecarCodec.DeserializeTrajectoryFrom(b.BuildTrajectoryNode(), rec);
+            return rec;
+        }
+
+        private static TrajectoryPoint EvePt(double ut, double lat, double lon, double alt)
+        {
+            return new TrajectoryPoint
+            {
+                ut = ut, latitude = lat, longitude = lon, altitude = alt,
+                bodyName = "Eve", rotation = UnityEngine.Quaternion.identity,
+            };
+        }
+
+        /// <summary>
+        /// V3L at Eve (run 2026-12-21_1058): the engine left the re-aimed member's flight model
+        /// alone for frames on end while the world frame turned, and the pass took that stale
+        /// transform over the recorded pose (dPos 1,851,567 m into Eve, then 219,687,978 m out).
+        /// A model stamped on an earlier frame is refused and the recorded pose kept; a model
+        /// stamped this frame replaces it exactly as before.
+        /// </summary>
+        [Fact]
+        public void FlightMeshPose_StaleModelKeepsTheRecordedPose_FreshModelStillWins()
+        {
+            CelestialBody eve = TestBodyRegistry.CreateBody("Eve", 700000.0, 8.1717302e12);
+            Recording rec = EveDescent(0.66);
+            var model = new Vector3d(-2.19e8, 1.0e7, 3.0e6);
+            int cache = -1;
+            GhostIconPlacementPass.PoseResolution recorded = GhostIconPlacementPass.ResolveRecordedPose(
+                StampedResolver(eve, model, 21389), rec, 3, 300.0, 0.0, ref cache);
+            Assert.Equal(GhostIconPoseKind.Recorded, recorded.Kind);
+            Assert.Equal(GhostMapPlacementResolver.PlacementSource.Samples, recorded.Source);
+
+            GhostIconPlacementPass.PoseResolution stale = GhostIconPlacementPass.ApplyFlightMeshPose(
+                recorded, StampedResolver(eve, model, 21389), 3, meshPoseAllowed: true, frame: 21390);
+            Assert.Equal(GhostMapPlacementResolver.PlacementSource.Samples, stale.Source);
+            Assert.Equal(recorded.BodyRelative.x, stale.BodyRelative.x);
+            Assert.Equal(recorded.BodyRelative.y, stale.BodyRelative.y);
+            Assert.Equal(recorded.BodyRelative.z, stale.BodyRelative.z);
+            GhostIconPlacement staleRecord = GhostIconPlacementPass.BuildRecord(
+                Pid, 21390, 300.0, "director-terminal-suppress", false, false, false, stale, writerAccepted: true);
+            Assert.Equal("Samples", staleRecord.Source);
+            Assert.Equal(GhostIconMode.Placed, staleRecord.Mode);
+
+            GhostIconPlacementPass.PoseResolution fresh = GhostIconPlacementPass.ApplyFlightMeshPose(
+                recorded, StampedResolver(eve, model, 21390), 3, meshPoseAllowed: true, frame: 21390);
+            Assert.Equal(GhostMapPlacementResolver.PlacementSource.MeshPose, fresh.Source);
+            Vector3d expected = model - eve.position;
+            Assert.Equal(expected.x, fresh.BodyRelative.x);
+            Assert.Equal(expected.y, fresh.BodyRelative.y);
+            Assert.Equal(expected.z, fresh.BodyRelative.z);
+            Assert.Equal(recorded.Kind, fresh.Kind);
+            Assert.Equal(recorded.SampleUT, fresh.SampleUT);
+            Assert.Equal("Mesh", GhostIconPlacementPass.BuildRecord(
+                Pid, 21390, 300.0, "director-terminal-suppress", false, false, false, fresh,
+                writerAccepted: true).Source);
+
+            // The polyline phase keeps the model out whatever its stamp.
+            GhostIconPlacementPass.PoseResolution polyline = GhostIconPlacementPass.ApplyFlightMeshPose(
+                recorded, StampedResolver(eve, model, 21390), 3, meshPoseAllowed: false, frame: 21390);
+            Assert.Equal(GhostMapPlacementResolver.PlacementSource.Samples, polyline.Source);
+        }
+
+        /// <summary>
+        /// V3L at Eve: a 0.66 s on-rails checkpoint between two point sections refused the pose for
+        /// a frame or two at 100x, the icon fell back and then to its conic (the stock line on for
+        /// two frames, a line-blink). The samples now bridge such a short checkpoint, so the ghost
+        /// stays Placed; a long checkpoint is still a conic phase and falls back as before.
+        /// </summary>
+        [Fact]
+        public void ShortCheckpoint_StaysPlaced_LongCheckpointStillFallsBack()
+        {
+            CelestialBody eve = TestBodyRegistry.CreateBody("Eve", 700000.0, 8.1717302e12);
+            GhostMapPlacementResolver resolver = new GhostMapPlacementResolver(
+                "GhostIconPlace", "Icon placement", "icon-place-test-", null,
+                bodyLookup: name => name == "Eve" ? eve : null);
+
+            int cache = -1;
+            GhostIconPlacementPass.PoseResolution inShort = GhostIconPlacementPass.ResolveRecordedPose(
+                resolver, EveDescent(0.66), 3, 346.10, 0.0, ref cache);
+            Assert.Equal(GhostIconPoseKind.Recorded, inShort.Kind);
+            GhostIconPlacement shortRecord = GhostIconPlacementPass.BuildRecord(
+                Pid, 21778, 346.10, "director-terminal-suppress", false, false, false, inShort, writerAccepted: true);
+            Assert.Equal(GhostIconMode.Placed, shortRecord.Mode);
+            Assert.Equal("Samples", shortRecord.Source);
+
+            cache = -1;
+            GhostIconPlacementPass.PoseResolution inLong = GhostIconPlacementPass.ResolveRecordedPose(
+                resolver, EveDescent(120.0), 3, 400.0, 0.0, ref cache);
+            Assert.Equal(GhostIconPoseKind.Refused, inLong.Kind);
+            Assert.Equal(GhostIconMode.Fallback, GhostIconPlacementPass.BuildRecord(
+                Pid, 21778, 400.0, "director-terminal-suppress", false, false, false, inLong,
+                writerAccepted: false).Mode);
+        }
+
         // "Ghost: Mun 4 - SPL" (TS row "Orbiting Kerbin", MET 2m 26s, flight map view, 2026-12-05)
         // showed two icons: the plain marker with its label on the drawn path, and the stock icon
         // far away, on an orbit the ghost was not on yet. No log of the report exists, so these

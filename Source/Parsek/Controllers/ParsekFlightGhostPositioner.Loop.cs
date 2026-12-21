@@ -539,6 +539,7 @@ namespace Parsek
                 }
 
                 ghost.transform.position = ghostPos;
+                NoteGhostPositioned(ghost);
                 ghost.transform.rotation = TrajectoryMath.ResolveRelativePlaybackRotation(
                     anchorPose.worldRotation,
                     interpolatedRot);
@@ -684,6 +685,7 @@ namespace Parsek
                     dz);
 
                 ghost.transform.position = ghostPos;
+                NoteGhostPositioned(ghost);
                 ghost.transform.rotation = TrajectoryMath.ResolveRelativePlaybackRotation(
                     anchorPose.worldRotation,
                     sanitized);

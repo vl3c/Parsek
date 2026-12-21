@@ -1719,7 +1719,11 @@ ghost CommNet node's sample branch) no longer resolve the icon separately: both 
 `GhostMapPlacementResolver` (`Controllers/`, pure `Plan` + `[NoInlining]` shell `TryResolve`)
 and call nothing else. The rules, in order: nothing outside the recording's span, the tail
 included; the orbit tail, then the slide below; an `OrbitalCheckpoint` stretch is refused (a
-conic phase, the stock icon's); a Relative stretch only through `bodyFixedFrames` that cover the
+conic phase, the stock icon's), except a short one between two other sections, at most
+`ShortCheckpointBridgeMaxSeconds` (2 s) from the end of the one before to the start of the one
+after, which the flat samples place across (`IsShortCheckpointBridge`, todo
+MAP-ICON-STALE-FLIGHT-MESH-POSE: a 0.66 s on-rails moment dropped the icon to its conic for two
+frames); a Relative stretch only through `bodyFixedFrames` that cover the
 UT (`ParsekFlight.BodyFixedPrimaryCoversPlaybackUT`), never clamped; otherwise the flat points
 interpolated between the two samples around the UT, never past the first or last sample, with a
 Relative endpoint read through `FlatPointFrameDispatch` or refused; a recording that ended
@@ -1729,7 +1733,13 @@ with no tail shows nothing there. A refusal inside the recording still rides the
 where it owns the phase (`ShouldRidePolylineOnRefusal`: the polyline draws a frameless orbit
 checkpoint stretch through its conic gap fill), in both scenes. The flight scene adds the 3D
 model's pose ahead of these through a probe (`TryResolveMeshPose`: a positioned visible model,
-unless the polyline owns the phase). The Tracking Station used to answer the lower bracket
+unless the polyline owns the phase, and only on the frame the engine wrote its position,
+`GhostPlaybackState.positionedFrame` stamped by the flight positioner after each write and
+compared with the current frame by `IsMeshPoseFresh`; the engine positions in
+`ParsekFlight.Update`, the placement pass reads in `LateUpdate` and the plain marker in `OnGUI`
+of the same frame. A stale model, which in the rotating world frame is millions of metres off
+far from the planet, is refused and the recorded pose kept; todo
+MAP-ICON-STALE-FLIGHT-MESH-POSE). The Tracking Station used to answer the lower bracket
 sample (a stepping icon) and to fall back to the nearest section; the flight marker used to clamp
 inside a docking stretch's body-fixed frames. The marker ride (`TryAnchorMarkerToPolyline`) is
 unchanged; the polyline decide pass's published head joins as a source ahead of the samples in

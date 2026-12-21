@@ -222,6 +222,39 @@ namespace Parsek.Tests
                 .AddPoint(210.0, 6.0, 6.0, 72500.0), "checkpoint");
         }
 
+        /// <summary>
+        /// The V3L Eve shape (todo MAP-ICON-STALE-FLIGHT-MESH-POSE): Absolute 100-110, a 0.66 s
+        /// on-rails orbit checkpoint 110.38-111.04, Absolute 111.04-120 (one second from the end of
+        /// the section before to the start of the one after). <paramref name="leading"/> puts the
+        /// short checkpoint first instead (99.34-100), with no section before it.
+        /// </summary>
+        private static Recording ShortCheckpoint(bool leading = false)
+        {
+            double cpStart = leading ? 99.34 : 110.38;
+            double cpEnd = leading ? 100.0 : 111.04;
+            var seg = new OrbitSegment
+            {
+                startUT = cpStart, endUT = cpEnd, bodyName = "Kerbin",
+                semiMajorAxis = 700000.0, eccentricity = 0.0,
+            };
+            var builder = new RecordingBuilder("ShortCheckpoint").WithRecordingId("short-checkpoint");
+            if (leading)
+                builder = builder.AddOrbitalCheckpointSection(cpStart, cpEnd, seg);
+            builder = builder.AddTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.Absolute,
+                TrackSectionSource.Active, 100.0, 110.0,
+                frames: new List<TrajectoryPoint> { Pt(100.0, 0.0, 0.0, 70000.0), Pt(110.0, 1.0, 1.0, 71000.0) });
+            if (!leading)
+                builder = builder.AddOrbitalCheckpointSection(cpStart, cpEnd, seg);
+            builder = builder.AddTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.Absolute,
+                    TrackSectionSource.Active, 111.04, 120.0,
+                    frames: new List<TrajectoryPoint> { Pt(111.04, 1.1, 1.1, 71100.0), Pt(120.0, 2.0, 2.0, 72000.0) })
+                .AddPoint(100.0, 0.0, 0.0, 70000.0)
+                .AddPoint(110.0, 1.0, 1.0, 71000.0)
+                .AddPoint(111.04, 1.1, 1.1, 71100.0)
+                .AddPoint(120.0, 2.0, 2.0, 72000.0);
+            return Load(builder, leading ? "short-checkpoint-first" : "short-checkpoint");
+        }
+
         private static GhostMapPlacementResolver.PlacementPlan Plan(Recording rec, double ut)
         {
             int cache = -1;
@@ -257,6 +290,12 @@ namespace Parsek.Tests
             yield return new object[] { "checkpoint", 150.0, "None", "CheckpointSection", "None" };
             yield return new object[] { "checkpoint", 105.0, "Samples", "None", "FlatPoints" };
             yield return new object[] { "checkpoint", 205.0, "Samples", "None", "FlatPoints" };
+            // A short checkpoint between two point sections is bridged by the samples (no frame
+            // drops to the conic); one with no section before it is still refused.
+            yield return new object[] { "short-checkpoint", 110.7, "Samples", "None", "FlatPoints" };
+            yield return new object[] { "short-checkpoint", 110.2, "Samples", "None", "FlatPoints" };
+            yield return new object[] { "short-checkpoint", 111.5, "Samples", "None", "FlatPoints" };
+            yield return new object[] { "short-checkpoint-first", 99.7, "None", "CheckpointSection", "None" };
             // A surface ending holds its last sample inside the recording; any other ending
             // with no tail shows nothing past the last sample.
             yield return new object[] { "landed", 1000.0, "Samples", "None", "FlatPoints" };
@@ -281,6 +320,8 @@ namespace Parsek.Tests
                 case "single-shadow": return SingleShadowSample();
                 case "one": return SinglePoint();
                 case "checkpoint": return Checkpoint();
+                case "short-checkpoint": return ShortCheckpoint();
+                case "short-checkpoint-first": return ShortCheckpoint(leading: true);
                 case "landed": return LateEnd("landed", TerminalState.Landed);
                 case "splashed": return LateEnd("splashed", TerminalState.Splashed);
                 case "suborbital-late": return LateEnd("suborbital-late", TerminalState.SubOrbital);
@@ -446,14 +487,63 @@ namespace Parsek.Tests
         {
             Vector3d modelPos = new Vector3d(1.0, 2.0, 3.0);
             var flight = new GhostMapPlacementResolver("GhostMap", "Map marker", "map-marker-",
-                (int index, out Vector3d pos) => { pos = modelPos; return index == 4; });
+                (int index, out Vector3d pos, out int positionedFrame) =>
+                {
+                    pos = modelPos;
+                    positionedFrame = 700;
+                    return index == 4;
+                });
             var trackingStation = new GhostMapPlacementResolver("TrackingStation", "TS marker", "ts-marker-", null);
 
-            Assert.True(flight.TryResolveMeshPose(4, meshPoseAllowed: true, out Vector3d got));
+            Assert.True(flight.TryResolveMeshPose(4, meshPoseAllowed: true, currentFrame: 700, out Vector3d got));
             Assert.Equal(2.0, got.y, 9);
-            Assert.False(flight.TryResolveMeshPose(4, meshPoseAllowed: false, out _));
-            Assert.False(flight.TryResolveMeshPose(5, meshPoseAllowed: true, out _));
-            Assert.False(trackingStation.TryResolveMeshPose(4, meshPoseAllowed: true, out _));
+            Assert.False(flight.TryResolveMeshPose(4, meshPoseAllowed: false, currentFrame: 700, out _));
+            Assert.False(flight.TryResolveMeshPose(5, meshPoseAllowed: true, currentFrame: 700, out _));
+            Assert.False(trackingStation.TryResolveMeshPose(4, meshPoseAllowed: true, currentFrame: 700, out _));
+        }
+
+        /// <summary>
+        /// Todo MAP-ICON-STALE-FLIGHT-MESH-POSE: the model's transform is the ghost's pose only on
+        /// the frame the engine wrote it. V3L at Eve: the engine left a re-aimed member's model
+        /// alone for frames on end in the rotating world frame, and the icon followed the stale
+        /// transform into the planet and 219,293 km out. A stamp from an earlier frame (or none)
+        /// is refused with one line naming the ages.
+        /// </summary>
+        [Fact]
+        public void TryResolveMeshPose_RefusesAModelTheEngineDidNotPlaceThisFrame()
+        {
+            int stamp = 21389;
+            var flight = new GhostMapPlacementResolver("GhostIconPlace", "Icon placement", "icon-place-flight-",
+                (int index, out Vector3d pos, out int positionedFrame) =>
+                {
+                    pos = new Vector3d(6.4e9, 0.0, 0.0);
+                    positionedFrame = stamp;
+                    return true;
+                });
+
+            Assert.False(flight.TryResolveMeshPose(3, meshPoseAllowed: true, currentFrame: 21390, out Vector3d stale));
+            Assert.Equal(0.0, stale.x);
+            Assert.Contains(logLines, l => l.Contains("[GhostIconPlace]")
+                && l.Contains("Icon placement mesh pose rejected (stale): rec=#3 positionedFrame=21389 frame=21390 ageFrames=1"));
+
+            stamp = -1;
+            Assert.False(flight.TryResolveMeshPose(4, meshPoseAllowed: true, currentFrame: 21390, out _));
+            Assert.Contains(logLines, l => l.Contains("rec=#4 positionedFrame=-1 frame=21390 ageFrames=never"));
+
+            stamp = 21390;
+            Assert.True(flight.TryResolveMeshPose(3, meshPoseAllowed: true, currentFrame: 21390, out Vector3d fresh));
+            Assert.Equal(6.4e9, fresh.x);
+        }
+
+        [Theory]
+        [InlineData(10, 10, true)]
+        [InlineData(9, 10, false)]
+        [InlineData(11, 10, false)]
+        [InlineData(-1, 10, false)]
+        [InlineData(-1, -1, false)]
+        public void IsMeshPoseFresh_OnlyTheCurrentFrame(int positionedFrame, int currentFrame, bool fresh)
+        {
+            Assert.Equal(fresh, GhostMapPlacementResolver.IsMeshPoseFresh(positionedFrame, currentFrame));
         }
 
         // ---- the shell's refusals and their log lines ----
@@ -617,7 +707,7 @@ namespace Parsek.Tests
         {
             foreach (string name in new[]
                 { "ascent", "crash", "late", "docking", "docking-no-shadow", "single-shadow", "one", "checkpoint",
-                  "landed", "suborbital-late" })
+                  "short-checkpoint", "landed", "suborbital-late" })
                 yield return new object[] { name };
         }
 
@@ -644,7 +734,12 @@ namespace Parsek.Tests
                 return body;
             };
             var flight = new GhostMapPlacementResolver("GhostMap", "Map marker", "map-marker-",
-                (int index, out Vector3d pos) => { pos = Vector3d.zero; return false; },
+                (int index, out Vector3d pos, out int positionedFrame) =>
+                {
+                    pos = Vector3d.zero;
+                    positionedFrame = -1;
+                    return false;
+                },
                 bodyLookup: lookup);
             var trackingStation = new GhostMapPlacementResolver("TrackingStation", "TS marker", "ts-marker-", null,
                 bodyLookup: lookup);
@@ -736,6 +831,31 @@ namespace Parsek.Tests
             Assert.Contains("GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(", trackingStation);
             Assert.Contains("GhostMapPlacementResolver.IsInsidePlacementSpan(", trackingStation);
             Assert.DoesNotContain("GhostPlaybackLogic.IsInsidePointsOrTail(", trackingStation);
+        }
+
+        /// <summary>
+        /// Todo MAP-ICON-STALE-FLIGHT-MESH-POSE: every write of an engine ghost's world position
+        /// in the flight positioner stamps the frame right after it, or the icon refuses a model
+        /// the engine did place (the stale-mesh rule reads only that stamp). Code only, so a
+        /// comment cannot satisfy it.
+        /// </summary>
+        [Fact]
+        public void EveryPositionerGhostWrite_StampsThePositionedFrame()
+        {
+            string sourceDir = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek"));
+            string code = StripComments(ParsekFlightGhostPositionerSourceFiles.ReadAll(sourceDir));
+            var write = new Regex(@"\b((?:state\.)?ghost)\.transform\.position\s*=\s*[^;]+;");
+            int writes = 0;
+            foreach (Match m in write.Matches(code))
+            {
+                writes++;
+                string next = code.Substring(m.Index + m.Length, Math.Min(200, code.Length - m.Index - m.Length));
+                string stamp = Regex.Match(next, @"^\s*([A-Za-z.]+)\(").Groups[1].Value;
+                Assert.True(stamp == "NoteGhostPositioned" || stamp == "StampPositionedThisFrame",
+                    "unstamped ghost position write: " + m.Value);
+            }
+            Assert.Equal(11, writes);
         }
 
         private static string StripComments(string source)

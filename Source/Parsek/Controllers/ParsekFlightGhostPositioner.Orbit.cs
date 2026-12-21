@@ -229,6 +229,7 @@ namespace Parsek
                     TrajectoryMath.SanitizeQuaternion(last.rotation), shift, body)
                 : endRot;
             state.ghost.transform.position = worldPos;
+            NoteGhostPositioned(state.ghost);
             state.ghost.transform.rotation = Quaternion.Slerp(
                 startRot, endRot, (float)GhostPlaybackLogic.SmoothStep01(fraction));
             // Replace the tail-start Orbit entry: the LateUpdate re-apply must hold the slide
@@ -465,6 +466,7 @@ namespace Parsek
             }
 
             ghost.transform.position = worldPos;
+            NoteGhostPositioned(ghost);
 
             Vector3d velocity;
             try
