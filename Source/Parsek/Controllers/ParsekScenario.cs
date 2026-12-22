@@ -490,6 +490,7 @@ namespace Parsek
 
             try
             {
+                RouteOrchestrator.SetClockRate(ReadClockRateCore());
                 RouteOrchestrator.Tick(currentUT);
             }
             catch (Exception ex)
@@ -1279,6 +1280,9 @@ namespace Parsek
         // Release JIT from folding the read back into the caller.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static float ReadUnityRealtimeSinceStartupCore() => UnityEngine.Time.realtimeSinceStartup;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ReadClockRateCore() => TimeWarp.CurrentRate;
 
         /// <summary>
         /// Pure: the restored-world context a load's occupancy audit is armed for, or null when

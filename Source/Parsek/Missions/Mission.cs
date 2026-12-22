@@ -79,6 +79,13 @@ namespace Parsek
         public string RouteDestinationStationGuid;
         public double RouteDestinationDockUT = double.NaN;
 
+        // Route-owned backing missions only (never saved): the recorded dock at which a round trip
+        // comes back to its start station after the destination
+        // (RouteBackingMission.ResolveReturnDockUT). The station ladder keeps the start station in
+        // place there too on a run flown as recorded or with changed laps (lock plan 5.4).
+        // NaN = the route does not come back to its start station.
+        public double RouteReturnDockUT = double.NaN;
+
         // Route-owned backing missions only (never saved): the base of the route's station ladder
         // chain (docs/dev/plans/plan-route-destination-lock.md 4.6 item 4), copied from the route
         // or, on the first ladder build of a route that has none, derived from its cursors

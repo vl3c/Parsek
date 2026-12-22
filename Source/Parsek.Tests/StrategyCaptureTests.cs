@@ -1017,7 +1017,7 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "GameActions", "GameStateRecorder.cs"));
             Assert.True(File.Exists(path), "source file not found for scan: " + path);
-            string source = File.ReadAllText(path);
+            string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
 
             int handlerStart = source.IndexOf("private void OnScienceChanged(", StringComparison.Ordinal);
             Assert.True(handlerStart >= 0, "OnScienceChanged not found");

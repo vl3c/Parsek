@@ -55,7 +55,7 @@ namespace Parsek.Tests
         [Fact]
         public void SwapMessage_IsShownOnceFromTheSwapSiteAndOnlyForRealSwaps()
         {
-            string src = TooltipEchoBudgetTests.ReadParsekSource("Crew/CrewReservationManager.cs")
+            string src = SourceScanText.StripCSharpComments(TooltipEchoBudgetTests.ReadParsekSource("Crew/CrewReservationManager.cs"))
                 .Replace("\r\n", "\n");
             int start = src.IndexOf("public static int SwapReservedCrewInFlight()",
                 StringComparison.Ordinal);
@@ -127,7 +127,8 @@ namespace Parsek.Tests
         [Fact]
         public void DismissalBlock_RaisesTheExistingActionBlockedDialog()
         {
-            string src = TooltipEchoBudgetTests.ReadParsekSource("Patches/KerbalDismissalPatch.cs");
+            string src = SourceScanText.StripCSharpComments(
+                TooltipEchoBudgetTests.ReadParsekSource("Patches/KerbalDismissalPatch.cs"));
             Assert.Contains("CommittedActionDialog.ShowBlocked(", src);
             Assert.Contains("DescribeDismissalBlock(kerbals.GetReservationKind(kerbalName),", src);
             Assert.Contains("kerbals.ShouldBlockDismissal(kerbalName)", src);

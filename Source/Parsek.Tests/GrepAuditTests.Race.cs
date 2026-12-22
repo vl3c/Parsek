@@ -1799,9 +1799,13 @@ namespace Parsek.Tests
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceBoot.cs", "HasRaceMark",
                 "the log line of each scene request: a race save is named as one while Parsek is inert too"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceBoot.cs", "IsRaceActive",
-                "the same log line, which prints both answers"),
+                "the same log line, which prints both answers; and the race session, which lives while the race is active"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceScenario.cs", "HasRaceMark",
                 "compares the loaded mark with the one decided at the scene request; identity, not activity"),
+            new RaceGateReader("Source/Parsek/TestCommands/ParsekTestCommandAddon.RaceCommand.cs", "HasRaceMark",
+                "RaceCommand action=status prints both answers for a lane to read"),
+            new RaceGateReader("Source/Parsek/TestCommands/ParsekTestCommandAddon.RaceCommand.cs", "IsRaceActive",
+                "the same payload"),
         };
 
         private const string RaceGateFile = "Source/Parsek/RaceCore/RaceGate.cs";

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Xunit;
 
@@ -9,6 +10,7 @@ namespace Parsek.Tests
     /// Re-Fly, Discard Re-fly) keeps the player's current difficulty settings instead of the
     /// ones saved in the rewind save.
     /// </summary>
+    [Collection("Sequential")]
     public class DifficultySettingsCarryTests
     {
         private static ConfigNode Params(float funds, bool allowNegative, string extra = null)
@@ -45,9 +47,21 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ApplyTo_NullGameOrNode_IsANoOp()
+        public void ApplyTo_NullGame_IsANoOp()
         {
-            DifficultySettingsCarry.ApplyTo(null, Params(1f, false), "test");
+            // A null game that reached the core would be caught and warned about, so the
+            // silent log is the proof that the guard returned first.
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            try
+            {
+                DifficultySettingsCarry.ApplyTo(null, Params(1f, false), "test");
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+            Assert.Empty(logLines);
         }
 
         // Each of Parsek's own time-travel loads captures the live parameters before its

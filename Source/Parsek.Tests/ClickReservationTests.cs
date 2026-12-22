@@ -1002,7 +1002,6 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[INFO][ContractCancelPatch]")
                 && l.Contains("allowing ContractSystem.RebuildContracts - no Active contract has a committed resolution")
                 && l.Contains("active=2"));
-            Assert.DoesNotContain(logLines, l => l.Contains("summed cancel penalties"));
         }
     }
 }

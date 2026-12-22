@@ -509,7 +509,7 @@ namespace Parsek.Tests
                                        relativePath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(path),
                 "source moved, this guard is vacuous: " + path);
-            return SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            return SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
         }
 
         private static string ResolveRepoRoot()

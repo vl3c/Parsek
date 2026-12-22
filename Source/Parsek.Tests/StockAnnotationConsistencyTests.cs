@@ -320,8 +320,8 @@ namespace Parsek.Tests
         [Fact]
         public void ScienceShortage_TheGateAndTheMarkReadOnePredicate()
         {
-            string patch = TooltipEchoBudgetTests.ReadParsekSource("Patches/TechResearchPatch.cs");
-            string rnd = TooltipEchoBudgetTests.ReadParsekSource("UI/StockUiRnDDecoration.cs");
+            string patch = SourceScanText.StripCSharpComments(TooltipEchoBudgetTests.ReadParsekSource("Patches/TechResearchPatch.cs"));
+            string rnd = SourceScanText.StripCSharpComments(TooltipEchoBudgetTests.ReadParsekSource("UI/StockUiRnDDecoration.cs"));
             Assert.Contains("if (IsScienceShort(sciCostCheck, out free))", patch);
             Assert.Contains("Patches.TechResearchPatch.IsScienceShort(cost, out free)", rnd);
             Assert.DoesNotContain("Not enough science", patch);

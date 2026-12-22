@@ -230,5 +230,76 @@ namespace Parsek.Tests
             Assert.False(DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam(null, 109.9));
             Assert.False(DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam(sections, double.NaN));
         }
+
+        // The Duna lander of the owner's Steam rewatch 2026-12-21 (recording 1203a855): the last
+        // section closes at the lander's last sample, the row at Bob's EVA two ticks later, where
+        // the next recording (533f4e84) starts.
+        private const double LanderSectionEnd = 111942734.55722491;
+        private const double LanderRowEnd = 111942734.59722491;
+
+        private static MockTrajectory LanderEndingAtAnEva(double rowEnd = LanderRowEnd)
+        {
+            var traj = new MockTrajectory
+            {
+                RecordingId = "lander-rec",
+                VesselName = "Duna 4 - CL Test 1 Lander",
+                IsDebris = false,
+                ParentAnchorRecordingId = "parent-rec",
+                EndUTOverride = rowEnd,
+            };
+            traj.TrackSections.Add(Absolute(111942733.61722511, LanderSectionEnd));
+            traj.Points.Add(Pt(111942733.61722511));
+            traj.Points.Add(Pt(LanderSectionEnd));
+            return traj;
+        }
+
+        [Theory]
+        [InlineData(111942734.557227)]
+        [InlineData(111942734.58100887)]     // the frame that ended the watch (K.log line 98288)
+        [InlineData(LanderRowEnd)]
+        public void RowEndHole_ToTheRecordingsOwnEnd_IsASeam_NotRetired(double ut)
+        {
+            Assert.False(Retires(LanderEndingAtAnEva(), ut, out string reason));
+            Assert.Equal(DebrisRelativePlaybackPolicy.CoveredBySectionSeamReason, reason);
+        }
+
+        [Fact]
+        public void RowEndHole_LongerThanOneSampleInterval_StillRetires()
+        {
+            MockTrajectory traj = LanderEndingAtAnEva(rowEnd: LanderSectionEnd + 0.52);
+
+            Assert.True(Retires(traj, LanderSectionEnd + 0.1, out string reason));
+            Assert.Equal(DebrisRelativePlaybackPolicy.NoCoveringSectionReason, reason);
+        }
+
+        [Fact]
+        public void RowEndHole_PastTheRowsOwnEnd_StillRetires()
+        {
+            Assert.True(Retires(LanderEndingAtAnEva(), LanderRowEnd + 0.01, out string reason));
+            Assert.Equal(DebrisRelativePlaybackPolicy.NoCoveringSectionReason, reason);
+        }
+
+        [Fact]
+        public void RowEndHole_WithARecordedOrbitPastTheSection_IsNotDrawnFromPoints()
+        {
+            // An orbit segment that is not predicted is never the parent-anchored fallback.
+            MockTrajectory traj = LanderEndingAtAnEva();
+            traj.OrbitSegments.Add(new OrbitSegment
+            {
+                startUT = LanderSectionEnd, endUT = LanderRowEnd, bodyName = "Duna",
+                semiMajorAxis = 400000.0, isPredicted = false,
+            });
+
+            Assert.False(DebrisRelativePlaybackPolicy.IsOnRowEndSeam(traj, 111942734.58100887));
+        }
+
+        [Fact]
+        public void RowEndHole_WhoseRelativeSectionHasNoShadowAtItsEnd_IsNotASeam()
+        {
+            MockTrajectory traj = LanderEndingAtAnEva();
+            traj.TrackSections[0] = Relative(111942733.61722511, LanderSectionEnd, 111942733.9);
+
+            Assert.False(DebrisRelativePlaybackPolicy.IsOnRowEndSeam(traj, 111942734.58100887));
+        }
     }
 }

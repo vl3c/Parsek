@@ -1,0 +1,176 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Parsek.Tests.Generators;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// Seats, sites, looks and names (multiplayer R1-09, design 7.3 and 7.4). Every case is asked in
+    /// every order the records can arrive in: all PCs must agree.
+    /// </summary>
+    public class RaceSlotsTests
+    {
+        private static readonly DateTime Start = new DateTime(2026, 12, 22, 18, 0, 0, DateTimeKind.Utc);
+
+        private static PlayerManifest P(char id, int slot, int look, int minute, string name = null)
+        {
+            return new PlayerManifest(InMemoryRaceFolder.PlayerId(id), name ?? "Player " + id, look, slot,
+                Start.AddMinutes(minute));
+        }
+
+        private static string Ids(IEnumerable<PlayerManifest> players)
+        {
+            return new string(players.Select(p => p.PlayerId[2]).ToArray());
+        }
+
+        private static IEnumerable<PlayerManifest[]> Orders(PlayerManifest[] players)
+        {
+            if (players.Length < 2)
+                return new[] { players };
+            return players.SelectMany((p, i) => Orders(players.Where((_, k) => k != i).ToArray())
+                .Select(rest => new[] { p }.Concat(rest).ToArray()));
+        }
+
+        private static RaceClash Clash(PlayerManifest[] players, char id)
+        {
+            RaceClash first = null;
+            foreach (PlayerManifest[] order in Orders(players))
+            {
+                RaceClash c = RaceSlots.ResolveClashes(order, InMemoryRaceFolder.PlayerId(id));
+                Assert.NotNull(c);
+                if (first == null)
+                    first = c;
+                Assert.Equal(first.SameSiteAs, c.SameSiteAs);
+                Assert.Equal(first.LaterAtSite, c.LaterAtSite);
+                Assert.Equal(first.Look, c.Look);
+                Assert.Equal(first.LookChanged, c.LookChanged);
+            }
+            return first;
+        }
+
+        [Fact]
+        public void FourJoinsInOrder_GetSites0123_AndLooks0123()
+        {
+            var players = new List<PlayerManifest>();
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.Equal(i, RaceSlots.FirstFreeSlot(players));
+                Assert.Equal(i, RaceSlots.FirstFreeLook(players));
+                Assert.Equal(Enumerable.Range(i, 4 - i), RaceSlots.FreeLooks(players));
+                players.Add(P((char)('a' + i), i, i, i));
+            }
+            Assert.Equal(-1, RaceSlots.FirstFreeSlot(players));
+            Assert.Equal(-1, RaceSlots.FirstFreeLook(players));
+            Assert.Empty(RaceSlots.FreeLooks(players));
+        }
+
+        [Fact]
+        public void ASiteTakenOutOfOrder_LeavesTheLowerOneFirst()
+        {
+            var players = new List<PlayerManifest> { P('a', 1, 0, 0) };
+            Assert.Equal(0, RaceSlots.FirstFreeSlot(players));
+            players.Add(P('b', 0, 1, 1));
+            Assert.Equal(2, RaceSlots.FirstFreeSlot(players));
+        }
+
+        [Fact]
+        public void Order_IsByJoinTime_ThenById()
+        {
+            PlayerManifest[] players = { P('a', 0, 0, 5), P('b', 1, 1, 1), P('c', 2, 2, 1), P('d', 3, 3, 0) };
+            foreach (PlayerManifest[] order in Orders(players))
+                Assert.Equal("dbca", Ids(RaceSlots.OrderPlayers(order)));
+        }
+
+        [Fact]
+        public void FiveFolders_TheLatestIsIgnored()
+        {
+            PlayerManifest[] players =
+            {
+                P('a', 0, 0, 0), P('b', 1, 1, 1), P('c', 2, 2, 2), P('d', 3, 3, 3), P('e', 3, 3, 3),
+            };
+            foreach (PlayerManifest[] order in Orders(players))
+            {
+                List<PlayerManifest> ignored;
+                Assert.Equal("abcd", Ids(RaceSlots.RacePlayers(order, out ignored)));
+                Assert.Equal("e", Ids(ignored));
+            }
+            List<PlayerManifest> none;
+            Assert.Empty(RaceSlots.RacePlayers(new PlayerManifest[0], out none));
+            Assert.Empty(none);
+        }
+
+        [Fact]
+        public void TwoOnOneSite_AreReportedToBoth_AndTheLaterOneIsNamed()
+        {
+            PlayerManifest[] players = { P('a', 1, 0, 0), P('b', 1, 1, 0), P('c', 2, 2, 1) };
+            RaceClash a = Clash(players, 'a'), b = Clash(players, 'b'), c = Clash(players, 'c');
+            Assert.Equal(InMemoryRaceFolder.PlayerId('b'), a.SameSiteAs);
+            Assert.False(a.LaterAtSite);
+            Assert.Equal(InMemoryRaceFolder.PlayerId('a'), b.SameSiteAs);
+            Assert.True(b.LaterAtSite);
+            Assert.Null(c.SameSiteAs);
+            Assert.False(c.LaterAtSite);
+            Assert.False(a.LookChanged || b.LookChanged || c.LookChanged);
+        }
+
+        [Fact]
+        public void ASiteFromANewerStanding_IsTheOneInTheRecordTheCallerPasses()
+        {
+            PlayerManifest joinRecord = P('b', 1, 1, 1);
+            var now = new PlayerManifest(joinRecord.PlayerId, joinRecord.DisplayName, joinRecord.Look, 3,
+                joinRecord.JoinedRealTime);
+            Assert.NotNull(Clash(new[] { P('a', 1, 0, 0), joinRecord }, 'a').SameSiteAs);
+            Assert.Null(Clash(new[] { P('a', 1, 0, 0), now }, 'a').SameSiteAs);
+        }
+
+        [Fact]
+        public void TwoOnOneLook_TheLaterOneGetsTheFirstFreeOne()
+        {
+            PlayerManifest[] players = { P('a', 0, 0, 0), P('b', 1, 0, 1), P('c', 2, 1, 2) };
+            Assert.Equal(0, Clash(players, 'a').Look);
+            Assert.False(Clash(players, 'a').LookChanged);
+            // Look 1 is c's own choice, so b gets 2 although c joined later.
+            Assert.Equal(2, Clash(players, 'b').Look);
+            Assert.True(Clash(players, 'b').LookChanged);
+            Assert.Equal(1, Clash(players, 'c').Look);
+            Assert.False(Clash(players, 'c').LookChanged);
+        }
+
+        [Fact]
+        public void EveryChoiceOfLooks_EndsWithOneLookEach()
+        {
+            for (int code = 0; code < 256; code++)
+            {
+                PlayerManifest[] players = Enumerable.Range(0, 4)
+                    .Select(i => P((char)('a' + i), i, (code >> (2 * i)) & 3, 0)).ToArray();
+                int[] looks = players.Select(p => RaceSlots.ResolveClashes(players.Reverse(), p.PlayerId).Look).ToArray();
+                Assert.Equal(4, looks.Distinct().Count());
+                Assert.Equal(players[0].Look, looks[0]);
+            }
+        }
+
+        [Fact]
+        public void APlayerWithoutASeat_HasNoClash()
+        {
+            Assert.Null(RaceSlots.ResolveClashes(new[] { P('a', 0, 0, 0) }, InMemoryRaceFolder.PlayerId('e')));
+        }
+
+        [Theory]
+        [InlineData("Vera", true)]
+        [InlineData("  vERA ", true)]
+        [InlineData("Ver", false)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void Names(string wanted, bool taken)
+        {
+            RaceCodecCells.InGerman(() =>
+            {
+                PlayerManifest[] players = { P('a', 0, 0, 0, "Vera"), P('b', 1, 1, 1, "Bob") };
+                Assert.Equal(taken, RaceSlots.IsNameTaken(players, wanted, InMemoryRaceFolder.PlayerId('b')));
+                Assert.False(RaceSlots.IsNameTaken(players, wanted, InMemoryRaceFolder.PlayerId('a')));
+            });
+        }
+    }
+}

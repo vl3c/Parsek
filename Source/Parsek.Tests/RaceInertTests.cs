@@ -24,6 +24,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            RaceSession.Current?.Detach();
             RaceGate.Clear(out _);
             ParsekLog.ResetTestOverrides();
         }
@@ -56,6 +57,18 @@ namespace Parsek.Tests
             Assert.Equal("no-mark", d.Reason);
             Assert.Equal(before, game.ToString());
             Assert.Equal(scenarios, game.GetNodes("SCENARIO").Length);
+        }
+
+        [Fact]
+        public void ASinglePlayerSave_OpensNoSession_ReadsNoFile_AndLogsNothing()
+        {
+            ParsekRaceBoot.ApplyAfterLoad(ParsekRaceBoot.DecideFor(SinglePlayer(null, "career")), "FLIGHT");
+            logLines.Clear();
+            Assert.Null(ParsekRaceBoot.ReconcileSession(false));
+            Assert.Null(ParsekRaceBoot.ReconcileSession(true));
+            Assert.Null(RaceSession.Current);
+            Assert.Null(RaceRuntime.Current);
+            Assert.Empty(logLines);
         }
 
         [Fact]
