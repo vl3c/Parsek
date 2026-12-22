@@ -401,3 +401,15 @@ version = "1.4.3"
 downloadUrl = "https://github.com/DMagic1/Orbital-Science/releases/download/1.4.3/DMagic_Orbital_Science-1.4.3.zip"
 sha256 = "a648deee718e84cab673f8b9b8db0a65f90aeceeaa9954f40de0da0eebbadbe9"
 gamedataFolders = ["DMagicOrbitalScience"]
+
+[kerbalplanetarybasesystems]
+# Kerbal Planetary Base Systems 1.6.16 (Nils277, now n116-software): base modules, corridors and
+# garages (todo KPBS-BASE-MODULES). CC-BY-NC-4.0, so its files are never committed here. The zip
+# also carries CommunityResourcePack, which the nearfutureelectrical pin installs, and a loose
+# KSPModFileLocalizer.dll, which only localizes file names. 38004420 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.6.16"
+downloadUrl = "https://github.com/n116-software/KerbalPlanetaryBaseSystems/releases/download/1.6.16/Kerbal_Planetary_Base_Systems-1.6.16.zip"
+sha256 = "0799a3c538a779abe7505359e577d7cfe94fd63f9f2be53de5e4a78ac70cd058"
+gamedataFolders = ["PlanetaryBaseInc", "CommunityCategoryKit"]
