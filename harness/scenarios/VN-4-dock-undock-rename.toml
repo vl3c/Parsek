@@ -115,6 +115,7 @@ maxPhasingOrbits            = 5
 matchSpeedMetersPerSec      = 1.0
 matchTimeoutSeconds         = 600
 dockSpeedMetersPerSec       = 0.5
+dockFarSpeedMetersPerSec    = 1.0
 rendezvousTimeoutSeconds    = 30000
 dockTimeoutSeconds          = 1800
 dockNoProgressSeconds       = 120
@@ -130,13 +131,16 @@ allowedAnomalies = []
 [expectations.recordings]
 # CI-9's four (the injected carrier root and tip, the Kerbal X's pre-dock parent and its
 # merged child) plus the undock's split children. The ceiling absorbs optimizer splits.
-count = { min = 4, max = 12 }
+# RE-PINNED 2026-12-22 (lane review) from {4, 12}: the last archived PASS
+# `2026-12-13_0611` read 6; this window holds on its last 6 PASS runs.
+count = { min = 6, max = 7 }
 
-# REPORT-ONLY until a reading run. The target's identity (its pre-dock leg and its
+# Report-only until 2026-12-22. The target's identity (its pre-dock leg and its
 # post-undock leg) all "VN4 Tug Final", no leg on an earlier name; the save's live vessels:
 # the leaving ship "VN4 Tug Final", the Kerbal X unrenamed.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0611`; every bound inverted reds.
+gating         = true
 recordingNames = { "VN4 Tug Final" = { min = 2 }, "VN4 Tug Docked" = { max = 0 }, "VN4 Tug" = { max = 0 }, "CTD Target" = { max = 0 } }
 vesselNames    = { "VN4 Tug Final" = { min = 1, max = 1 }, "Kerbal X" = { min = 1, max = 1 }, "VN4 Tug Docked" = { max = 0 }, "VN4 Tug" = { max = 0 }, "CTD Target" = { max = 0 } }
 

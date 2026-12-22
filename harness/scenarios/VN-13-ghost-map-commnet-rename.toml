@@ -84,9 +84,10 @@ allowedAnomalies = []
 # The preset's three relays (CN-1's exact pin); nothing records.
 count = { min = 3, max = 3 }
 
-# REPORT-ONLY until a reading run.
+# Report-only until 2026-12-22.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0606`; every bound inverted reds.
+gating         = true
 recordingNames = { "VN13 Relay" = { min = 1, max = 1 }, "CN Relay A" = { max = 0 }, "CN Relay B" = { min = 1, max = 1 } }
 
 [expectations.logContracts]

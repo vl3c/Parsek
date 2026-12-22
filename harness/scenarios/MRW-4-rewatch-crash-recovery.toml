@@ -118,7 +118,7 @@ steps = [
 throttle              = 1.0
 apoapsisWindowMeters  = { min = 6000, max = 30000 }
 chuteArmMaxRateMps    = 30
-chuteFullDeployAltMeters = 2500
+chuteFullDeployAltMeters = 1400
 landedSituations      = ["LANDED", "SPLASHED"]
 ascentTimeoutSeconds  = 90
 coastTimeoutSeconds   = 180
@@ -136,8 +136,9 @@ pairs = [ { reference = "mrw4-ref", candidate = "mrw4-after" } ]
 minCompared = { kerbals = 5, vessels = 1, milestones = 6 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY until a reading run matches it: the hop's one committed tree.
-gating         = false
+# Report-only until 2026-12-22: the hop's one committed tree.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-19_2249`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 
 [expectations.logContracts]

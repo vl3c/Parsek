@@ -418,7 +418,7 @@ steps = [
 
   # ---- the respawn: past death + RespawnTimer (7200) at the Space Center ----
   { cmd = "MissionMark",    args = { label = "rw7-before-respawn" },                       expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "193300", maxRate = "100" },                     expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",       args = { ut = "193300", maxRate = "1000" },                     expect = "OK", budget = 240 },
   { cmd = "MissionMark",    args = { label = "rw7-respawned" },                            expect = "OK" },
   { cmd = "SaveGame",       args = { name = "rw07-08-after-respawn" },                    expect = "OK", budget = 120 },
 
@@ -708,10 +708,11 @@ forbidden = [
   "\\[Pipeline-Anchor\\] Anchor \\S+ exceeds bubble radius",
 ]
 
-# REPORT-ONLY until the reading run: the point survives (the stand's slot stays open), the
+# Report-only until 2026-12-22: the point survives (the stand's slot stays open), the
 # merge writes its supersede rows and tombstones the re-fly's own rep penalty (variant B).
 [expectations.rewind]
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0248`; every bound inverted reds.
+gating        = true
 rewindPoints  = { min = 1, max = 1 }
 supersedeRows = { min = 1 }
 tombstones    = { min = 1 }

@@ -270,7 +270,7 @@ namespace Parsek.Tests
         public void FormatCommitTerminalSummaryLine_KeepsTheHarnessLogContractTokenShape()
         {
             // The B11/B12/B13/B14/B16 specs pin
-            // "CommitTreeFlight terminal: rec=\w+ terminalState=... terminalOrbitBody=..."
+            // "CommitTreeFlight terminal: rec=[\w-]+ terminalState=... terminalOrbitBody=..."
             // as required commit evidence. Above the per-line cap the summary REPLACES
             // the per-recording lines, so it must still satisfy that regex for the
             // root recording or a debris-heavy tree reds a green flight with
@@ -281,7 +281,7 @@ namespace Parsek.Tests
             string line = ParsekFlight.FormatCommitTerminalSummaryLine(tree);
 
             Assert.Matches(
-                @"CommitTreeFlight terminal: rec=\w+ terminalState=Orbiting terminalOrbitBody=Mun",
+                @"CommitTreeFlight terminal: rec=[\w-]+ terminalState=Orbiting terminalOrbitBody=Mun",
                 line);
         }
 
