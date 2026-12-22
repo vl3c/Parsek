@@ -218,6 +218,9 @@ namespace Parsek.Tests
             Assert.Equal("865", group.Left);
             Assert.Equal(burns[2].Result, group.Result);
             Assert.Contains("Open it to see each burn", group.Hover);
+            // The group row's result is its last burn's, and the hover says that orbit.
+            Assert.Contains("Open it to see each burn. Orbit after: Ap ", group.Hover);
+            Assert.Empty(MissionProfileFixtureTests.MissingFromHover(group));
 
             // The window shows the group closed: its burns stay hidden until the caret opens it.
             HashSet<string> starts = MissionProfileWindowUI.StartsCollapsedKeysOf(p.Rows);
@@ -288,6 +291,27 @@ namespace Parsek.Tests
             Assert.Equal("Corrections (2)", ProfileLabels.BurnGroupLabel(ProfileBurnKind.Correction, 2));
             Assert.Equal("Landing burns (4): 1m 8s of engine time over 2m 58s, 211 m/s spent. Open it to see each burn.",
                 ProfileLabels.BurnGroupHover("Landing burns (4)", 4, 68, 178, "211"));
+        }
+
+        // catches: the removed result column coming back into the window, or its width taken from
+        // the Element column (owner report 2026-12-21).
+        [Fact]
+        public void Window_DrawsNoResultColumn()
+        {
+            string source = SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "UI", "MissionProfileWindowUI.cs")));
+            Assert.DoesNotContain("Orbit / result", source);
+            Assert.DoesNotContain("ColW_Result", source);
+            Assert.DoesNotContain("row.Result", source);
+            Assert.Contains("GUILayout.Label(\"Element\", header, GUILayout.ExpandWidth(true))", source);
+        }
+
+        // The gallery's Mun return reads the same way: nothing of a result is lost to the hover.
+        [Fact]
+        public void GalleryMunReturn_HoversSayEveryResult()
+        {
+            Assert.All(GuiMockProfileStates.BuildMunReturn().Rows, r => Assert.True(
+                MissionProfileFixtureTests.MissingFromHover(r).Length == 0, r.Element + " | " + r.Result + " | " + r.Hover));
         }
 
         [Fact]

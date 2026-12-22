@@ -322,7 +322,7 @@ namespace Parsek
         /// <summary>"about 140 km" for an orbit inferred from a held altitude.</summary>
         internal static string About(double altitude) => "about " + Distance(altitude);
 
-        /// <summary>The Orbit / result cell for the orbit a burn produced or a coast holds.
+        /// <summary>The result text (<see cref="MissionProfileRow.Result"/>) for the orbit a burn produced or a coast holds.
         /// <paramref name="encounterPe"/> is the periapsis around the encountered body when one
         /// is stored (NaN otherwise).</summary>
         internal static string OrbitResult(ProfileOrbit o, double encounterPe)

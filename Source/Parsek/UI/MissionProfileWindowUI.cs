@@ -49,7 +49,6 @@ namespace Parsek
         internal const float ColW_Duration = 80f;
         internal const float ColW_Spent = 80f;
         internal const float ColW_Left = 80f;
-        internal const float ColW_Result = 190f;
         // One tree level of indent in the Element cell, and the caret's slot.
         internal const float IndentPerDepth = 14f;
         internal const float CaretSlotWidth = 18f;
@@ -677,7 +676,6 @@ namespace Parsek
             GUILayout.Label("Duration", header, GUILayout.Width(ColW_Duration));
             GUILayout.Label("Spent \u0394v", header, GUILayout.Width(ColW_Spent));
             GUILayout.Label("Left \u0394v", header, GUILayout.Width(ColW_Left));
-            GUILayout.Label("Orbit / result", header, GUILayout.Width(ColW_Result));
             GUILayout.EndHorizontal();
         }
 
@@ -726,7 +724,6 @@ namespace Parsek
                 GUILayout.Label(new GUIContent(row.Spent ?? "", hover),
                     DrawsSpentInOrange(row) ? spentCellLabel : cellStyle, GUILayout.Width(ColW_Spent));
                 GUILayout.Label(new GUIContent(row.Left ?? "", hover), cellStyle, GUILayout.Width(ColW_Left));
-                GUILayout.Label(new GUIContent(row.Result ?? "", hover), cellStyle, GUILayout.Width(ColW_Result));
                 GUILayout.EndHorizontal();
             }
         }

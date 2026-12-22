@@ -48,6 +48,11 @@ namespace Parsek
         public string Duration = "";
         public string Spent = "";
         public string Left = "";
+        // The orbit a phase or burn ends on, or how it ended ("83 x 77 km, 0.1 deg", "Pe 140 km",
+        // "landed 3,854 m"). No column draws it (removed 2026-12-21, the owner's final word
+        // pending); it is kept because the phase and event hovers are built from it, because
+        // the tests hold every hover to it, and because the column comes back as three lines in
+        // the window (its width, its header label, its row label).
         public string Result = "";
 
         // The hover strip's sentence (section 2.4).

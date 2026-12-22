@@ -35,6 +35,13 @@ stored install-wide in `PluginData/settings.cfg`. No Parsek-drawn window, overla
 screen message: the window, dialog and message populations do not change. The stock Settings row
 is the owner's explicit exception to the no-new-UI-surfaces rule, not a precedent.
 
+SURFACE CHANGE 2026-12-21, the Mission Profile's last column (owner report 2026-12-21, todo
+PROFILE-RESULT-COLUMN; built as the recommended option, owner's final word pending): the `Orbit / result`
+column (190 wide) leaves the Profile window; the `Element` column takes its width and the window
+stays 1160 x 640. Its text is in the row's hover: the burn hovers gained the encounter's periapsis,
+the burn group hovers the orbit after, the transfer hovers the orbit they arrive in, the dock
+hovers which ship was absorbed and the placed part hovers its outcome.
+
 BEHAVIOUR CHANGE 2026-12-14, the window layout memory (owner request 2026-12-14 18:33Z, todo
 PARSEK-WINDOW-LAYOUT-ON-HIDE; 1.0.5). The player rule: hiding the Parsek windows with the toolbar
 button or the Parsek menus key remembers which windows were open, where they stood and what they
@@ -1612,8 +1619,8 @@ Columns: `Time` 130 (the launch date on the first line row, `T+2y 371d h:mm:ss` 
 days only once reached), `Element` expand
 (depth indent, then a caret on phases and vessel lines, then the label; the Summary block,
 the line headers and each line's main phases bold), `Location` 150, `Duration` 80, `Spent` 74 (in the house orange
-`StatusColorKind.Orange` #ff9940 when it holds a figure, the `~` estimate included), `Left` 74,
-`Orbit / result` 190. Rows are `MissionProfileBuilder.BuildProfile`'s: the Summary block, then
+`StatusColorKind.Orange` #ff9940 when it holds a figure, the `~` estimate included), `Left` 74
+(an `Orbit / result` column stood last until 2026-12-21; its text is in the hover). Rows are `MissionProfileBuilder.BuildProfile`'s: the Summary block, then
 one vessel line per vessel with its phases and events. Every cell carries the row's hover
 sentence, read in the single-line strip above `Close`. Carets: `Collapse this element.` /
 `Expand this element.`; collapse state lives in the window per mission, cleared on open. Empty

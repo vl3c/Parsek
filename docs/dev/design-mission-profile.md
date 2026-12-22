@@ -156,7 +156,15 @@ Click: `ParsekLog.Info("UI", "Mission Profile button: tree=... mission=... name=
 | Duration | 80 | Phases and burns: `3m 52s`, `2h 26m`, `4d 2h`, `2y 371d` (the top two units, same calendar as Time). Instant events: empty. |
 | Spent (header `Spent \u0394v`, the Greek capital delta) | 80 | Drawn in the house orange, a new palette entry `ParsekUI.StatusColorKind.Orange` = (1, 0.6, 0.25), #ff9940, between the countdown amber #ffcc66 and the error red (owner decision 2026-11-22: "use an orange color for the spent deltav values"); the `~` of an estimate in the same orange. Delta-v spent: per burn, per phase (the sum of its burns, ascent and landing included) and per vessel line, from the game's own delta-v recorded at each step (section 8.1). Flights recorded before that: burns only, `~` estimate (4.6) or `-`. |
 | Left (header `Left \u0394v`) | 80 | Delta-v left after the burn, at the phase end, at a staging that dropped fuel, and at the line's end (8.1). Empty for flights recorded before that. |
-| Orbit / result | 190 | The orbit a coast holds or a burn produced: `83 x 77 km, 0.1 deg` (Ap x Pe above the surface, inclination). Hyperbolic: `escape, Pe 38 km`. Encounters: `Mun encounter, Pe 229 km`. Surface: `landed 3,854 m`. End rows: the outcome. |
+
+There is no `Orbit / result` column any more (owner report 2026-12-21: "I'm not sure if the last
+column with orbit / result brings any value - the entry title text is rather clear about what is
+going on"; built as the recommended option, owner's final word pending; Q13). Element takes its 190 units, and
+what the column said is in the row's hover (2.4). The builder still fills `MissionProfileRow.Result`:
+the orbit a coast holds or a burn produced, `83 x 77 km, 0.1 deg` (Ap x Pe above the surface,
+inclination); hyperbolic, `escape, Pe 38 km`; an encounter, `Mun encounter, Pe 229 km`; the surface,
+`landed 3,854 m`; an ending, the outcome. The hovers are built from it, the tests hold every hover
+to it, and the column comes back as three lines in the window.
 
 Units: km above 10 km, m below; delta-v in m/s, whole numbers; inclination one decimal; the in-game
 cell prints the degree sign (stock KSP does; this doc writes "deg" to stay ASCII). All numbers
@@ -170,8 +178,10 @@ with the game date and time the row happened at, to the second (`Y1, D32, 03:22:
 owner request 2026-12-01: the calendar time of a touchdown should not need the Timeline). The Log's
 hover does the same. Examples (date prefix left out):
 
-- burn: `Transfer burn: 29 s at 82 km on the LV-T45, 862 m/s spent, 1,022 m/s left. Orbit after: Ap 11,524 km, Pe 82 km, 0.9 deg; Mun encounter.`
-- phase: `Mun orbit: 2h 26m, 229 x 229 km then 45 x 30 km, 2 burns, 2 EVAs.`
+- burn: `Transfer burn: 29 s at 82 km on the LV-T45, 862 m/s spent, 1,022 m/s left. Orbit after: Ap 11,524 km, Pe 82 km, 0.9 deg; Mun encounter, Pe 229 km.`
+- burn group: `Landing burns (4): 1m 8s of engine time over 2m 58s, 211 m/s spent. Open it to see each burn. Orbit after: ...` (the last burn's orbit, when known)
+- phase: `Mun orbit: 2h 26m, 229 x 229 km then 45 x 30 km, 2 burns, 2 EVAs.`; a transfer says where it arrives (`..., into Mun orbit, 2 burns.`), a dock which ship was absorbed, an orbit left on an escape or an encounter says so
+- SOI change, touchdown: `Entered Mun SOI: Pe 140 km.`, `Touchdown: landed 3,854 m.`
 - inferred: `Capture burn: 23 s at periapsis. Orbit after inferred from the altitude holding at 140 km for 3 minutes; no orbit sample, so no delta-v.`
 - data gap: `Orbit after the burn is unknown: the vessel stayed in physics range and no orbit sample was recorded.`
 - vessel header: `Kerbal X Probe: separated at T+0:05:01 (decoupled); 1 phase; ends Orbiting Kerbin. Aboard: probe x1.`
@@ -254,7 +264,7 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
   clipped or flown again, no other mission's dock and no drawn line under it
   (`MissionProfileBuilder.IsQuietPlacedPart`) is drawn as its `Part placed: <part>` event row alone:
   no caret, Result the part's outcome (`Landed`; `Landed, <body>` only when the part ended on
-  another body than the phase the row sits in), hover the event's followed by `It stays where it
+  another body than the phase the row sits in), hover the event's followed by that outcome and `It stays where it
   was placed.` The row stays on the kerbal's line, so its `>>>` in a rewatch keeps watching the
   kerbal. A part that did anything after its placement (moved, flew, was destroyed) keeps its own
   line under the row. The part's 13 s line in the play test was the recording stopping, not the
@@ -1725,7 +1735,7 @@ A.3's approach burns and final orbit read the stored terminal orbit (`117 x 102 
   dock-partner resolvers, the committed trees and their mission names, and the career totals summed
   from ELS rows tagged to the effective ids (`SumCareer`: science, funds and reputation earnings,
   spendings, penalties, milestones and contract results).
-- Draw: seven columns of 2.3; the Element cell carries the depth indent and a caret slot (a
+- Draw: the columns of 2.3 (seven as built then); the Element cell carries the depth indent and a caret slot (a
   clickable glyph on a row other rows hang under); Summary, line headers and each line's main phases bold
   (`IsStrongRow`, owner 2026-12-03: "all main profile sections should be in bold text"; a sub-phase
   hangs under a phase row and stays in the body style), the Empty row muted,
@@ -2064,7 +2074,7 @@ Interview of 2026-11-22 (owner answers, quoted where the wording matters):
 | Q9 | Debris | Each piece's ending in the stage separation hover. |
 | Q10 | Key numbers | Speed, max-Q and heating are out ("not relevant"). |
 | Q12 | Summary contents | Bodies and landing sites, crew and EVA time, career results, craft facts. |
-| Q13 | Columns | Time, Element, Location, Duration, Spent, Left, Orbit / result. |
+| Q13 | Columns | Time, Element, Location, Duration, Spent, Left, Orbit / result. Reopened by the owner 2026-12-21: `Orbit / result` left out (built as the recommended option, owner's final word pending), its text in the hover (2.3). |
 
 | Q11 | Maximum altitude | Only as the result of a phase that shows no orbit (4.6). |
 | Q14 | Redundant elements | Remove `Landing legs down` rows; events show a Location only where it differs from their phase or names a site or biome. Liftoff, Atmosphere exit and the vessel row's Spent / Left stay. |
@@ -2188,6 +2198,9 @@ not repeat; the window draws `deg` as the
 degree sign. The fixtures predate 8.1, so Spent shows the estimate fallback on burns only and Left
 is empty; the estimates are the build's stored-frame vector computation (11.1), `-` where a burn
 has no orbit on one side. Each fixture's Summary block follows its table as one line.
+
+The `Orbit / result` column of the tables is `MissionProfileRow.Result`: the window stopped drawing
+it on 2026-12-21 (2.3, Q13) and says it in the row's hover.
 
 ### A.1 CS Mun Science (`cs-career-mun4`): Mun orbit, two EVAs, return, recovery
 

@@ -108,6 +108,8 @@ namespace Parsek
                 sb.Append(", ").Append(first).Append(" then ").Append(last);
             else if (!string.IsNullOrEmpty(last))
                 sb.Append(", ").Append(last);
+            string end = PhaseEndWords(p, result);
+            if (!string.IsNullOrEmpty(end)) sb.Append(", ").Append(end);
             int burns = 0, evas = 0, flags = 0;
             foreach (ProfileEvent e in p.Events)
             {
@@ -140,6 +142,27 @@ namespace Parsek
             if (!o.HasShape) return "";
             string shape = o.Kind == ProfileOrbitKind.InOrbit ? ProfileLabels.OrbitShape(o) : ProfileLabels.ApPe(o);
             return o.IsMeasuredOnly ? shape + " (" + ProfileLabels.MeasuredWording + ")" : shape;
+        }
+
+        // What MissionProfileRow.Result says of a phase whose hover shows its orbits and those
+        // orbit texts do not: where a transfer arrives, which ship a dock kept, that the last
+        // orbit escapes, falls or meets a body.
+        private static string PhaseEndWords(ProfilePhase p, string result)
+        {
+            if (!ShowsOrbitInHover(p.Kind) || p.Kind == ProfilePhaseKind.Rendezvous) return "";
+            if (p.Kind == ProfilePhaseKind.Docked) return result;
+            if (p.Kind == ProfilePhaseKind.Transfer)
+                // A transfer no orbit follows results in its last orbit's periapsis, said already.
+                return string.IsNullOrEmpty(result) || result.StartsWith("Pe ", StringComparison.Ordinal) ? "" : "into " + result;
+            ProfileOrbit o = p.LastOrbit;
+            if (!o.IsKnown || o.Tier == ProfileEvidenceTier.Inferred) return "";
+            if (!string.IsNullOrEmpty(o.Encounter) && o.DirectEncounter && !o.EncounterIsExit)
+                return o.Encounter + " encounter";
+            if (!o.HasShape)
+                return o.Kind == ProfileOrbitKind.Falling ? "falling"
+                    : o.Kind == ProfileOrbitKind.Leaving ? "leaving" : "";
+            return o.EncounterIsExit || (o.Energy == ProfileOrbitEnergy.Escaping && double.IsInfinity(o.ApoapsisAltitude))
+                ? "escape" : "";
         }
 
         private static string EventHover(ProfileRowContext ctx, MissionProfileLine line, ProfileEvent e, string label)
@@ -184,7 +207,7 @@ namespace Parsek
         }
 
         // "Transfer burn: 29 s at 82 km on the LV-T45, 862 m/s spent, 1,022 m/s left. Orbit
-        // after: Ap 11,524 km, Pe 82 km, 0.9 deg; Mun encounter."
+        // after: Ap 11,524 km, Pe 82 km, 0.9 deg; Mun encounter, Pe 229 km."
         private static string BurnHover(ProfileRowContext ctx, MissionProfileLine line, ProfileEvent e, string label)
         {
             var sb = new StringBuilder(label).Append(": ").Append(ctx.Duration(e.BurnSeconds));
@@ -224,8 +247,9 @@ namespace Parsek
             }
             if (!o.HasShape)
             {
-                sb.Append(" Orbit after: ").Append(o.Kind == ProfileOrbitKind.Falling ? "falling" : "leaving");
-                if (!string.IsNullOrEmpty(o.Encounter)) sb.Append("; ").Append(o.Encounter).Append(" encounter");
+                sb.Append(" Orbit after: ").Append(CoastsToTheSurface(e) ? CoastToSurfaceText
+                    : o.Kind == ProfileOrbitKind.Falling ? "falling" : "leaving");
+                if (!string.IsNullOrEmpty(o.Encounter)) AppendEncounter(sb, line, e);
                 sb.Append('.');
                 return;
             }
@@ -233,17 +257,25 @@ namespace Parsek
             if (o.Energy == ProfileOrbitEnergy.Escaping && double.IsInfinity(o.ApoapsisAltitude))
             {
                 sb.Append(orbitAfter).Append("escape, Pe ").Append(ProfileLabels.Distance(o.PeriapsisAltitude));
-                if (!string.IsNullOrEmpty(o.Encounter) && !o.EncounterIsExit)
-                    sb.Append("; ").Append(o.Encounter).Append(" encounter");
+                if (!string.IsNullOrEmpty(o.Encounter) && !o.EncounterIsExit) AppendEncounter(sb, line, e);
                 sb.Append('.');
                 return;
             }
             sb.Append(orbitAfter).Append(ProfileLabels.ApPe(o));
             string inc = ProfileLabels.Inclination(o.InclinationDeg);
             if (!string.IsNullOrEmpty(inc)) sb.Append(", ").Append(inc);
-            if (!string.IsNullOrEmpty(o.Encounter) && !o.EncounterIsExit)
-                sb.Append("; ").Append(o.Encounter).Append(" encounter");
+            if (o.EncounterIsExit) sb.Append("; escape");
+            else if (!string.IsNullOrEmpty(o.Encounter)) AppendEncounter(sb, line, e);
             sb.Append('.');
+        }
+
+        // "; Mun encounter, Pe 229 km": the periapsis around the met body where the burn leads
+        // there directly and the recording holds that orbit.
+        private static void AppendEncounter(StringBuilder sb, MissionProfileLine line, ProfileEvent e)
+        {
+            sb.Append("; ").Append(e.After.Encounter).Append(" encounter");
+            double pe = e.After.DirectEncounter ? EncounterPeriapsis(line.Plan, e) : double.NaN;
+            if (!double.IsNaN(pe)) sb.Append(", Pe ").Append(ProfileLabels.Distance(pe));
         }
 
         private static string EngineTitles(ProfileRowContext ctx, List<string> parts)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 
 namespace Parsek
 {
@@ -325,6 +326,12 @@ namespace Parsek
             row.Hover = ProfileLabels.BurnGroupHover(label, count, seconds, BurnEnd(last) - first.UT,
                 spentKnown ? row.Spent : null, ctx.Request.SecondsPerDay, ctx.Request.DaysPerYear);
             ctx.Profile.Rows.Add(row);
+            if (last.After.IsKnown)
+            {
+                var hover = new StringBuilder(row.Hover);
+                AppendOrbitAfter(hover, line, last);
+                row.Hover = hover.ToString();
+            }
             foreach (ProfileEvent b in burns) EmitEvent(ctx, line, b, p, depth + 1, key);
         }
 
@@ -437,7 +444,7 @@ namespace Parsek
                 ctx.Profile.QuietPlacedParts++;
                 row.FoldedLineId = child.LineId;
                 row.Result = QuietPartResult(child.Plan, phase);
-                row.Hover = row.Hover + " " + ProfileLabels.QuietPartSentence;
+                row.Hover = row.Hover + " " + row.Result + ". " + ProfileLabels.QuietPartSentence;
                 ctx.Profile.Rows.Add(row);
                 return;
             }
@@ -726,15 +733,19 @@ namespace Parsek
             }
         }
 
+        private const string CoastToSurfaceText = "falling (coast to the surface)";
+
+        private static bool CoastsToTheSurface(ProfileEvent e)
+            => (e.BurnKind == ProfileBurnKind.Deorbit || e.BurnKind == ProfileBurnKind.Landing)
+               && e.After.Tier == ProfileEvidenceTier.Structural && e.After.Periapsis == ProfilePeriapsis.SubSurface;
+
         private static string EventResult(MissionProfileLine line, ProfileEvent e)
         {
             switch (e.Kind)
             {
                 case ProfileEventKind.Burn:
                     if (e.FloorBurn) return "";
-                    if ((e.BurnKind == ProfileBurnKind.Deorbit || e.BurnKind == ProfileBurnKind.Landing)
-                        && e.After.Tier == ProfileEvidenceTier.Structural && e.After.Periapsis == ProfilePeriapsis.SubSurface)
-                        return "falling (coast to the surface)";
+                    if (CoastsToTheSurface(e)) return CoastToSurfaceText;
                     return ProfileLabels.OrbitResult(e.After, EncounterPeriapsis(line.Plan, e));
                 case ProfileEventKind.SoiEntry:
                     return e.After.HasShape ? "Pe " + ProfileLabels.Distance(e.After.PeriapsisAltitude) : "";

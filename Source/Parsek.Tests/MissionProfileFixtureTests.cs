@@ -320,6 +320,50 @@ namespace Parsek.Tests
             Assert.Equal("own ship absorbed into the partner", RowOf(p, "Docked to Kerbal X (mission 'Kerbal X')").Result);
         }
 
+        // catches: a value the removed result column showed that its row's hover does not say
+        // (owner report 2026-12-21; the column's text is still MissionProfileRow.Result).
+        [Theory]
+        [InlineData("mun-landing-recorded", MunLandingTree)]
+        [InlineData("cs-career-mun4", MunScienceTree)]
+        [InlineData("bdock-recorded", BdockDockingTree)]
+        [InlineData("bdock-recorded", BdockFirstTree)]
+        public void EveryResult_IsSaidByItsRowsHover(string fixture, string treeId)
+        {
+            MissionProfile p = Load(fixture, treeId).Profile;
+            Assert.True(p.Rows.Count(r => !string.IsNullOrEmpty(r.Result)) > 5);
+            Assert.All(p.Rows, r => Assert.True(MissingFromHover(r).Length == 0,
+                r.Element + ": hover lacks '" + string.Join(" ", MissingFromHover(r)) + "' of '" + r.Result + "': " + r.Hover));
+        }
+
+        // The numbers and words of a row's result its hover does not carry.
+        internal static string[] MissingFromHover(MissionProfileRow r)
+        {
+            char[] cut = { ' ', '(', ')' };
+            Func<string, string[]> words = t => (t ?? "").Split(cut, StringSplitOptions.RemoveEmptyEntries)
+                .Select(w => w.TrimEnd(',', '.', ';', ':').ToLowerInvariant()).ToArray();
+            var said = new HashSet<string>(words(r.Hover), StringComparer.Ordinal);
+            return words(r.Result).Where(w => w != "x" && w != ProfileLabels.Missing && !said.Contains(w)).ToArray();
+        }
+
+        // The four kinds the owner's question named, read as sentences.
+        [Fact]
+        public void Hovers_CarryTheNumbersTheResultColumnShowed()
+        {
+            MissionProfile landing = Load("mun-landing-recorded", MunLandingTree).Profile;
+            Assert.Contains("140 x 140 km, 0.8" + Deg, RowOf(landing, "Mun orbit").Hover);
+            Assert.EndsWith("Entered Mun SOI: Pe 140 km.", RowOf(landing, "Entered Mun SOI").Hover);
+            Assert.EndsWith("Touchdown: landed 3,854 m.", RowOf(landing, "Touchdown").Hover);
+            Assert.Contains("into Mun orbit", RowOf(landing, "Transfer to Mun").Hover);
+            Assert.Contains("to 70 km, Ap 80 km", RowOf(landing, "Ascent").Hover);
+            MissionProfile science = Load("cs-career-mun4", MunScienceTree).Profile;
+            Assert.Contains("Orbit after: Ap 11,524 km, Pe 82 km", RowOf(science, "Transfer burn").Hover);
+            Assert.EndsWith("; Mun encounter, Pe 229 km.", RowOf(science, "Correction").Hover);
+            Assert.EndsWith("; ends Recovered. Aboard: pod x1, crew x1.", RowOf(science, "CS Mun Science (Jebediah)").Hover);
+            Assert.Contains("direct entry", RowOf(science, "Reentry").Hover);
+            Assert.Contains("own ship absorbed into the partner",
+                RowOf(Load("bdock-recorded", BdockDockingTree).Profile, "Docked to Kerbal X (mission 'Kerbal X')").Hover);
+        }
+
         // catches: the Profile's vessel lines drifting from the Missions tab's vessel rows on
         // the appendix fixtures (section 5's agreement, pinned by row identity).
         [Theory]
