@@ -4771,6 +4771,20 @@ Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the de
 and the no-tree answer of the three reads). Owed on the PC: in-game `GhostPlayback` and
 `Pipeline-Anchor`, lanes S1.4 and H11.
 
+## MP-RACE-LOOK-TABLE, R5-07 as built: the four race looks as data [BUILT 2026-12-22, branch `mp/r5-07-look-table`; no player-visible change; H15 at `total=8` owed on the PC, colors wait for spike S3]
+
+`RaceCore/RaceLookTable.cs` holds the four looks (design 7.4): the suit, the expansion it needs, the
+kerbal part per gender, the id of Parsek's replacement set and the player's color, with the part
+name rules. The part names are the ones stock's `ProtoCrewMember.GetKerbalEVAPartName()` returns.
+Placeholders, all in the one block marked PLACEHOLDERS in that file: the four colors (S3a) and the
+suit a replacement set is built on (S3b, today the base suit). A look number outside the table reads
+as look 0 with a `[RaceLooks]` warning.
+
+Nothing in the mod reads it yet. It lands on its in-game cell (README rule 2), `GhostVisuals`
+`RaceLookPartsMatchStock` on lane H15: the table's part is the one stock picks for each suit and
+gender, the base-game parts are loaded, and the name rules match exactly the loaded parts that carry
+a `KerbalEVA` module. First readers: R5-08 (parts), R4-10 and R5-09 (colors), R3W-21 (the part rule).
+
 ## MP-A5-TRAJECTORY-STYLE, R5-03 as built: the ghost playback engine takes build options and a style per trajectory [DONE 2026-12-22, branch `mp/r5-03-engine-build-options`; seam only, no product change]
 
 The engine's last constructor takes two optional sources after `catalog`:

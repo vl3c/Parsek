@@ -859,7 +859,7 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 64 | 0% | 0% | 0% | 2,985 | 0% | 0% | 0 |
+| RaceCore * | 71 | 0% | 0% | 0% | 3,173 | 0% | 0% | 0 |
 | RaceWorld | 75 | 3% | 1% | 1% | 1,898 | 3% | 1% |  |
 | Core * | 313 | 5% | 2% | 3% | 15,711 | 6% | 2% | 14 |
 | LogIO | 294 | 9% | 6% | 3% | 10,759 | 14% | 9% |  |
@@ -914,7 +914,7 @@ rules is headless however long its leak list.
 - **RaceCore**: the race-mode rules (multiplayer): the race mark's value,
   the read codecs of the mark and of the race files over ConfigNode, the race
   format constants, the seat rules, the folder ports, the child handler
-  contract and the race gate's decision. It names no game type and has no leaks. Only the floor,
+  contract, the race gate's decision and the look table. It names no game type and has no leaks. Only the floor,
   the UI and the entry layer may name it, and it names nothing above the
   floor (the `[forbidden]` edges in `modules.toml`, design 15.4).
 
