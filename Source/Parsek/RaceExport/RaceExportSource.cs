@@ -142,7 +142,7 @@ namespace Parsek
         // As the reader asks it of the tree file (RivalFlightLoader.CanSolveTerminalOrbit).
         private bool CanSolveTerminalOrbit(Recording rec)
         {
-            return string.IsNullOrEmpty(rec.TerminalOrbitBody) || rec.TerminalOrbitSemiMajorAxis == 0.0
+            return string.IsNullOrEmpty(rec.TerminalOrbitBody)
                 || StockOrbitLimits.CanSolve(
                     new OrbitSegment
                     {
