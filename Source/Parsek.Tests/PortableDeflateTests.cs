@@ -11,6 +11,13 @@ namespace Parsek.Tests
     /// <summary>The compressor of shared files (multiplayer R3E-03): any inflater reads it, and its bytes are pinned.</summary>
     public class PortableDeflateTests
     {
+        private static byte[] Compress(byte[] input)
+        {
+            var deflate = new PortableDeflate(input);
+            while (!deflate.Step(int.MaxValue)) { }
+            return deflate.ToArray();
+        }
+
         internal static byte[] Inflate(byte[] compressed)
         {
             using (var from = new DeflateStream(new MemoryStream(compressed), CompressionMode.Decompress))
@@ -58,7 +65,7 @@ namespace Parsek.Tests
         [MemberData(nameof(Inputs))]
         public void AnyInflaterReadsIt_AndTheStepsDoNotShow(string name, byte[] input)
         {
-            byte[] whole = PortableDeflate.Compress(input);
+            byte[] whole = Compress(input);
             Assert.True(input.SequenceEqual(Inflate(whole)), name);
             var stepped = new PortableDeflate(input);
             int steps = 1;
@@ -75,7 +82,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheBytes_AreThese_OnEveryMachine()
         {
-            byte[] compressed = PortableDeflate.Compress(SnapshotLike(400));
+            byte[] compressed = Compress(SnapshotLike(400));
             Assert.Equal("3617 93c0ebc1cde18360", compressed.Length + " " + RaceHash.Name64(compressed));
             Assert.Throws<InvalidOperationException>(() => new PortableDeflate(new byte[1]).ToArray());
         }

@@ -78,14 +78,6 @@ namespace Parsek
                 head[i] = -1;
         }
 
-        /// <summary>The whole of <paramref name="input"/> at once.</summary>
-        internal static byte[] Compress(byte[] input)
-        {
-            var deflate = new PortableDeflate(input);
-            while (!deflate.Step(int.MaxValue)) { }
-            return deflate.ToArray();
-        }
-
         /// <summary>
         /// Takes about <paramref name="maxInputBytes"/> more of the input; true once all is written.
         /// The size of the steps changes nothing in the output.
