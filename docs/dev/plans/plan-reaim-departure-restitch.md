@@ -333,7 +333,7 @@ re-aimed change only within a step of 600 s, so each lane crosses D0 at 1x. Bend
   0.005, and `census crossings=1 measured=1 jumps=0 ... unmeasured=0`. V10, V12A, V2 and V3L require it and
   forbid `verdict=jump` and `verdict=unmeasured` there. The control is V10's spec on a build before P5,
   which must read `verdict=jump` with a ratio of about 1.
-- All but M2: `departure turn engaged: member= window= psiD= left= advance=`, once per window, the
+- All but M2: `departure turn engaged member= window= psiD= left= advance=`, once per window, the
   numbers pinned from the unit; V10, V12A and V3L also the early `relaunchUt`.
 - V3R does not read the flight-side `[ReaimSeam]` line at D0, as first planned here: its observer is
   parked at Duna, the ghost at Kerbin is hidden by distance there, and a hidden ghost is not sampled.
