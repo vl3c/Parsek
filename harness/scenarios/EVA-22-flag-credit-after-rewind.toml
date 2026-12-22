@@ -1,6 +1,6 @@
 schema = 1
 id = "EVA-22-flag-credit-after-rewind"
-# NIGHTLY (seam lane on a recorded fixture). AUTHORED 2026-12-22, NEVER FLOWN (todo
+# NIGHTLY (seam lane on a recorded fixture). LIVE-PROVEN 2026-12-22 on its first flight (todo
 # REWIND-LOSES-OPEN-CREW-XP, project review GAP4-2). Every token is read from the source and
 # from EVA-1's, EVA-7's, TSS-2's and CI-7's logs.
 #

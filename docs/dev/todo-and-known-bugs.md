@@ -383,7 +383,7 @@ Small items, listed only here ("once" = read once, not checked again):
 - With the entries back, stock's own checks at the recovery (the "returned from" world firsts, a tourist's trip) read them too, as they would have without the rewind.
 - Kept as it was: a seat flown by a stand-in and spawned with the original gives nothing (the deeds are the stand-in's), and a level-up in a lab before the recorded end is lost with the rewind when no recovery recorded it.
 - A ship stock is unloading reads loaded with no parts, so its crew is read from its protoVessel (`VesselUnloadState.ReadCrew`, also for the crew inventories). An entry whose kerbal is not in the spawned ship logs `outcome=NotAboard`.
-- Tests: `CrewFlightLogSnapshotTests`, `VesselUnloadStateTests.ReadCrew_MidUnload_TakesTheCrewFromTheProtoVessel`. Flight owed: `EVA-22-flag-credit-after-rewind` (Jeb plants a flag on a recorded EVA, commit, rewind, spawned in the Tracking Station, recovered), authored, never flown; red on 0336111a2 for want of the `outcome=Added` line.
+- Tests: `CrewFlightLogSnapshotTests`, `VesselUnloadStateTests.ReadCrew_MidUnload_TakesTheCrewFromTheProtoVessel`. Flight: `EVA-22-flag-credit-after-rewind` (Jeb plants a flag on a recorded EVA, commit, rewind, spawned in the Tracking Station, recovered), flown 2026-12-22: green on 925430b8e; red on 0336111a2, where the saved career log lacks the flag.
 
 ---
 
