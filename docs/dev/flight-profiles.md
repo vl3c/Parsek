@@ -1776,7 +1776,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | L14-contract-requirements-loss-terminal-row | nightly | career-requirements-loss-pad | seam | Kerbin | save, warp | - | LIVE-PROVEN 2026-10-24 |
 | L15-resolved-contract-deadline-passes | nightly | eva2-lko-contract-done | seam | Kerbin | rewind-to-launch, reload, save, warp | - | LIVE-PROVEN 2026-12-20 |
 | L2-ledger-groundtruth-career | nightly | career-pad-craft | seam | - | - | LedgerGroundTruth | RE-FLOWN GREEN 2026-10-22 for PR #2175: 2... |
-| L3-career-science-recover | nightly | career-science-pad | science_bench_recover | Kerbin | - | - | RE-PINNED 2026-12-22, FLIGHT OWED: |
+| L3-career-science-recover | nightly | career-science-pad | science_bench_recover | Kerbin | - | - | RE-PINNED 2026-12-22, FLOWN 2026-12-22_12... |
 | L3-strategy-currency-conversion | nightly | strategy-career | seam | Kerbin | - | StrategyLifecycle | RE-FLOWN 2026-10-16 2026-10-16_2228 PASS... |
 | L3-strategy-exchanger-floor | nightly | fresh-career | seam | Kerbin | - | StrategyLifecycle | RE-FLOWN 2026-10-16 2026-10-16_2229 PASS... |
 | L4-ledger-groundtruth-strict | nightly | career-earned-pad | seam | - | - | LedgerGroundTruth | CLAIMED 2026-08-20 AT LAST, AFTER TWO COR... |
@@ -2190,7 +2190,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| RB-1-rewind-readback-divergence | operator | career-science-pad +inj rewind-... | science_bench_recover | Kerbin | re-fly, reload, save | - | RE-PINNED 2026-12-22, FLIGHT OWED: |
+| RB-1-rewind-readback-divergence | operator | career-science-pad +inj rewind-... | science_bench_recover | Kerbin | re-fly, reload, save | - | RE-PINNED 2026-12-22, FLOWN 2026-12-22_17... |
 | RB-3-refly-hold-redrawn-after-reload | operator | career-science-pad +inj rewind-... | science_bench_recover | Kerbin | re-fly, reload, save, time-jump | - | LIVE-PROVEN 2026-10-22 |
 | RB-4-rewind-to-launch-keeps-open-refly | nightly | gs1-two-stage-pad | gs1_auto_chute_booster | Kerbin | rewind-to-launch, re-fly, reload, save +1 | - | LIVE-PROVEN 2026-10-25 |
 | RB-5-rewind-to-launch-keeps-sealed-retry | nightly | gs1-two-stage-pad | gs1_auto_chute_booster | Kerbin | rewind-to-launch, re-fly, reload, save +1 | - | LIVE-PROVEN 2026-10-25 |

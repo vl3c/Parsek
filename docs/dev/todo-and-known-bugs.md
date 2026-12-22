@@ -165,22 +165,29 @@ Design, two ways to launch on whole days without drift:
 
 ---
 
-## LANE-REVIEW-CONFIRM-FLIGHTS: confirm the merges and tightened gates of the 2026-12-22 lane review by flight [FILED 2026-12-22; the spec changes are on branch `ts-lane-review`]
+## LANE-REVIEW-CONFIRM-FLIGHTS: confirm the merges and tightened gates of the 2026-12-22 lane review by flight [FILED 2026-12-22, FLOWN 2026-12-22 but for the lanes named below; PR 3417]
 
-- Done, offline only: 12 lanes merged into hosts, 135 count windows re-pinned, 230 report-only save blocks armed on 169 lanes, seven expectations corrected. Full tables and the list of what was not checked: `docs/dev/research/lane-review-2026-12-22.md`.
+- Flown 2026-12-22: 184 lanes, 183 green on their last flight (AST-3 has no result, AST3-DOCK-DOES-NOT-LATCH).
+- Done: 12 lanes merged into hosts, 135 count windows re-pinned, 230 report-only save blocks armed on 169 lanes, seven expectations corrected. Full tables and the list of what was not checked: `docs/dev/research/lane-review-2026-12-22.md`.
 - Wrong expectations found: EVA-15, KSS-2, SPW-7, SPW-9 and SPW-10 expected the pad debris of the host save after a Rewind to Launch. Stock deletes it at the Space Center load, so the reload focuses the orbiting Kerbal X Probe, not a landed debris. SPW-7 therefore does not cover a LANDED recorder during an orbital end spawn, and no other lane does.
 - B48's count floor was 7 while its fixture now gives 6: the next flight would have failed on a sound build.
-- Left to do: fly the hosts and the corrected lanes (section 4 of the review); settle the lanes whose spec changed after their last green run (section 2.5: CS-5, CS-6, KSS-1, GPOS-2, GS-12, ST-1, MRW-6, FW-22 and 20 GUI lanes pinning `windows=13`); arm the 15 blocks with a single green reading after a second one.
+- Left to do: fly the changed stock-tree and modded lanes and MC-5; settle the lanes whose spec changed after their last green run (section 2.5: CS-5, CS-6, MRW-6 and 20 GUI lanes pinning `windows=13`); arm the 15 blocks with a single green reading after a second one.
 - Next saving, not applied: 94 pure batch lanes on 15 shared hosts cost about 63 s of boot and quit each (section 1.3).
-- For the owner (section 3): of the three operator lanes over 1,800 s CS-7 is now longhaul, B47 and CS-6c wait for a flight to show their time after the December wait cuts, B16 stays on request (it claims nothing a daily or nightly lane does not), and 19 cheap green operator lanes moved to nightly on 2026-12-22 (28 registry values no daily or nightly lane claimed); DBR-1 and LFH-1 (two more values) wait for a second green flight.
+- For the owner (section 3): of the three operator lanes over 1,800 s CS-7 is now longhaul, B47 now takes 1,694 s (`2026-12-22_1649`), CS-6c waits for a flight to show its time after the December wait cuts, B16 stays on request (it claims nothing a daily or nightly lane does not), and 19 cheap green operator lanes moved to nightly on 2026-12-22 (28 registry values no daily or nightly lane claimed); DBR-1 and LFH-1 (two more values) wait for a second green flight.
 
-## ~~REPUTATION-START-OF-ZERO-NOT-STORED~~: a new career rewound to its first launch kept the reputation that flight earned [FILED and FIXED 2026-12-22 from the lane review; ledger, medium; flight of HC-2, QL-2 and QL-2b owed]
+## ~~REPUTATION-START-OF-ZERO-NOT-STORED~~: a new career rewound to its first launch kept the reputation that flight earned [FILED and FIXED 2026-12-22 from the lane review; ledger, medium; HC-2 `2026-12-22_1320`, QL-2 `_1324` and QL-2b `_1328` PASS with the fix]
 
 - What the player saw: a new career starts at 0 reputation. The first flight sets speed and altitude records (+2 reputation), uses time warp, is recovered. Rewind to its launch: the reputation went from 0 up to 2. Found by `HC-2-hard-career-earn-spend` (`2026-12-22_1300`), which has warped under the canopy since the lane review.
 - Cause: the starting reputation was stored only when the pool read non-zero, because a pool that has not loaded also reads 0. In a career that starts at 0 the first later recalculation did it: leaving warp in the first flight, or an F9, stored the 2 the flight had earned as the start of the career. The commit then left the flight's rows out of the walk, so the total was right until a rewind cut the rows off and kept the start value.
 - Fix: a pool about zero is stored as the start once Reputation's OnLoad has provably run (`CurrencyPoolProbe.ReputationSingletonLoaded`), the rule funds and science already follow. A pool that has not loaded still waits.
 - A career that already stored a wrong start keeps it: the value is not repaired, and only a rewind to before that first flight shows it.
 - Lanes: HC-2, QL-2 and QL-2b now require `Seeded initial reputation: amount=0, total=3` and forbid any other start value. The rows-inside-the-start rule stays for careers whose first read is not zero (`ReputationSeedUncommittedRecordingTests`).
+
+## AST3-DOCK-DOES-NOT-LATCH: AST-3's autopilot docking hangs at contact and the lane gives no result [FILED 2026-12-22 from the lane review; test mission, low]
+
+- `2026-12-22_1857` and its retry `_1911_a2`: the approach is normal, then the ports sit 0.4 to 0.5 m apart without latching, MechJeb keeps pushing, the pair turns at about 3 degrees per second and the monopropellant runs out: INVALID(autopilot-flake). `2026-12-22_1623` and `2026-12-12_1542` hung the same way but docked in the end, on an orbit pushed into the atmosphere. 5 of the last 12 archived flights passed.
+- Not a Parsek failure: the mission stops before the mining route is checked. Why the ports do not latch is not known.
+- To do: read the port state and the relative attitude at contact from an archived log, then fix the docking step (`KG-DOCK-TGT` / B-DOCK's DOCK in `harness/missions/lib/mlib.py`) or the fixture, and fly AST-3.
 
 ## REFLY-START-LEAVES-ABANDONED-FLIGHT-EVENTS: a Re-Fly start leaves events of the flight it abandoned in the save [FILED 2026-12-22 from the lane review; game state store, low; no effect on the player found]
 
