@@ -22,6 +22,9 @@ namespace Parsek
         /// </summary>
         internal const double MaxLineDipMeters = 1000.0;
 
+        // Both ends of a line are turned into places, each with four sines and cosines.
+        private const int LineUnits = 10;
+
         internal struct Result
         {
             public int HoleCount;
@@ -75,7 +78,7 @@ namespace Parsek
         {
             for (int i = Math.Max(1, FirstAfter(points, hole.StartUT)); i < points.Count && points[i - 1].ut < hole.EndUT; i++)
             {
-                budget?.Charge(1);
+                budget?.Charge(LineUnits);
                 TrajectoryPoint a = points[i - 1];
                 TrajectoryPoint b = points[i];
                 if (LineStaysOutOfBody(a, b, bodies))

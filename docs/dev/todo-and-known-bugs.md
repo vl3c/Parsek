@@ -4974,15 +4974,18 @@ blank the parts this install lacks, attach. `RaceWorld/RivalRelativeSections.cs`
 - **Refusals.** missing-file, too-large, newer-format, unreadable, wrong-recording, bad-number,
   missing-body, empty, no-parts, too-much-work. Each logs one line and makes the flight unplayable; none
   throws.
-- **Work budget** (`RivalWorkBudget`, 20 million visits a load). The holes are sorted and joined and the
+- **Work budget** (`RivalWorkBudget`, 3 million visits a load). The holes are sorted and joined and the
   points swept once, so that part grows with the file. Two steps still multiply: a decoupled piece's
-  sections against its own times, and the flat points against the Relative sections. They and the part
-  lookups charge the budget before they run, and a file over it is refused as too-much-work. The
+  sections against its own times, and the flat points against the Relative sections. Each question and
+  each search charges what it is about to cost, and a file over the budget is refused as too-much-work.
+  The most a recording of the committed fixture saves takes is 0.1 million (0.15 million for the longest
+  tour, asked as if it were a decoupled piece). The
   decoder's own repairs of a stored flat list (`TrajectoryTextSidecarCodec`) run before any limit on
   spans, so they are linear too: they once walked every section, or the rest of the list, for each point.
 - **Orbits stock cannot solve** are refused as bad-number: `StockOrbitLimits` (module Trajectory) derives
   the range from the uncapped loops of the decompiled `Orbit` (a negative eccentricity, one within 1e-6
-  above or 1e-9 below 1, an axis of the wrong sign or under 1 m, an endless mean anomaly). It covers the
+  above or 1e-9 below 1, an axis of the wrong sign or under 1 m, an endless mean anomaly), and an open
+  orbit may not lie beyond 1e18 m at the times it is asked for. It covers the
   file's segments, its checkpoints and the header's terminal orbit; the header loader (R3W-03) asks it
   about the same terminal orbit.
 - **Numbers in the ghost file.** Only the values the ghost is placed or shaped by are looked at
@@ -4995,7 +4998,9 @@ blank the parts this install lacks, attach. `RaceWorld/RivalRelativeSections.cs`
 
 Cost (mono, cloud machine, main thread): 40 to 60 ms for the largest committed flight (92 parts, 171
 sections), 30 ms of it stock's parse of the ghost, which an own ghost pays too; 14 to 20 ms for a 14-part
-craft with 3000 points. A trajectory file inside every limit costs about a second at the worst. The text
+craft with 3000 points. A trajectory file inside every limit costs about a second at the worst, most of it
+decoding half a million points; the stretches that are not drawn are kept in order and joined, so a frame
+finds its own with one search however many there are. The text
 of a hostile ghost file is held by the limits above, not by the budget. The plan pins no number; S11 measures the first open
 on the PC.
 

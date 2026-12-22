@@ -596,7 +596,63 @@ namespace Parsek.Tests
             // A craft of parts nobody has.
             Recording small = Recorded(1, Flown(T0, T0 + 10));
             Write(small, Craft(Enumerable.Range(0, 1100).Select(i => "part." + (char)('a' + i % 26) + i + "x").ToArray()));
-            Assert.Equal(RivalFlightLoader.ReasonTooMuchWork, RefusalOf(small));
+            Assert.Equal(RivalFlightLoader.ReasonTooMuchWork, RefusalOf(small, name => false));
+        }
+
+        // Sections that all hold every point, whose samples no point is: each search runs to its end.
+        [Theory]
+        [InlineData(1000, 3000, 40)]
+        [InlineData(4900, 4000, 1)]
+        public void OverlappingRelativeSections_AreRefusedBeforeTheTimeIsSpent(int sections, int points, int frames)
+        {
+            const double Span = 1000.0;
+            TrackSection[] beside = Enumerable.Range(0, sections).Select(i => Beside(T0, T0)).ToArray();
+            for (int i = 0; i < sections; i++)
+            {
+                beside[i].endUT = T0 + Span;
+                beside[i].frames = Enumerable.Range(0, frames).Select(k => At(T0 + k * Span / frames, 1.0)).ToList();
+                beside[i].bodyFixedFrames = new List<TrajectoryPoint>();
+            }
+            Recording rec = Recorded(2, beside);
+            rec.Points = Enumerable.Range(0, points).Select(i => At(T0 + i * Span / points)).ToList();
+            Write(rec);
+            Assert.Equal(RivalFlightLoader.ReasonTooMuchWork, RefusalOf(rec));
+        }
+
+        // Sections that overlap, share edges, end before they start, or hold two samples of one time.
+        [Fact]
+        public void ThePlacedPoints_AreWhatTheDispatchAnswersOverAllSections()
+        {
+            var random = new System.Random(6);
+            var seen = new Dictionary<FlatPointFrame, int>();
+            for (int round = 0; round < 300; round++)
+            {
+                var relative = new List<TrackSection>();
+                for (int i = random.Next(5); i > 0; i--)
+                {
+                    double start = T0 + random.Next(12) * 0.25;
+                    TrackSection s = Beside(start, start + random.Next(5) * 0.25, random.Next(5));
+                    if (random.Next(3) == 0)
+                        s.frames.Add(s.frames[s.frames.Count - 1]);
+                    if (random.Next(5) == 0)
+                        s.endUT = s.startUT - 1.0;
+                    relative.Add(s);
+                }
+                List<TrajectoryPoint> flat = relative.SelectMany(s => s.frames).Concat(Run(T0, T0 + 5)).ToList();
+                var expected = new List<TrajectoryPoint>();
+                foreach (TrajectoryPoint p in flat)
+                {
+                    FlatPointFrame frame = FlatPointFrameDispatch.Classify(relative, p, out TrajectoryPoint placed);
+                    seen[frame] = seen.TryGetValue(frame, out int n) ? n + 1 : 1;
+                    if (frame != FlatPointFrame.RelativeNoShadow)
+                        expected.Add(placed);
+                }
+                var points = new List<TrajectoryPoint>();
+                RivalFlightLoader.AddPlacedPoints(relative, flat, points, new RivalWorkBudget());
+                Assert.Equal(expected, points);
+            }
+            Assert.Equal(3, seen.Count);
+            Assert.All(seen.Values, n => Assert.InRange(n, 100, int.MaxValue));
         }
 
         // The decoder repairs a flat list that holds more than the sections do. Both repairs once walked

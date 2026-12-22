@@ -125,6 +125,7 @@ namespace Parsek
         private List<TrackSection> trackSections = new List<TrackSection>();
         private List<PartEvent> partEvents = new List<PartEvent>();
         private readonly List<FlagEvent> flagEvents = new List<FlagEvent>();
+        // In order of time, no two of them overlapping.
         private List<RivalUtWindow> notDrawnWindows = new List<RivalUtWindow>();
         private ConfigNode ghostVisualSnapshot;
 
@@ -210,6 +211,8 @@ namespace Parsek
                 newNotDrawn = open;
             }
             newNotDrawn.AddRange(coast.NotDrawn);
+            // Asked in every frame. Two windows that only touch stay two: the sample between them is drawn.
+            newNotDrawn = RivalSpanCover.SortAndMerge(newNotDrawn, joinTouching: false);
 
             points = newPoints;
             trackSections = newSections;
@@ -242,10 +245,18 @@ namespace Parsek
         /// </summary>
         internal bool IsNotDrawnAt(double ut)
         {
-            for (int i = 0; i < notDrawnWindows.Count; i++)
-                if (ut > notDrawnWindows[i].StartUT && ut < notDrawnWindows[i].EndUT)
-                    return true;
-            return false;
+            // The last window that starts before the time: they are in order and none reaches into the next.
+            int low = 0;
+            int high = notDrawnWindows.Count;
+            while (low < high)
+            {
+                int middle = (low + high) / 2;
+                if (notDrawnWindows[middle].StartUT < ut)
+                    low = middle + 1;
+                else
+                    high = middle;
+            }
+            return low > 0 && ut < notDrawnWindows[low - 1].EndUT;
         }
 
         private static bool HasRelativeSection(List<TrackSection> sections)
