@@ -323,7 +323,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ## ~~MISSING-MOD-DISABLES-REWIND-POINT: one look at the Recordings window with a part mod missing disables its rewind points for good~~ DONE 2026-12-22 (project review RWD1-1; Re-Fly; xUnit `RewindPointContainerTests`; no flight owed)
 
-- The gate refuses a point with missing parts and names them, but no longer marks it corrupted (Warn `Missing parts: ...` ... `(not marked Corrupted)`); the check runs again after 60 s and after a restart, so the point works once the mod is back. A damaged or unparsable file is still marked.
+- The gate refuses a point with missing parts and names them, but no longer marks it corrupted (Warn `Missing parts: ...` ... `(not marked Corrupted)`); the check runs again after a scene change or a restart, so the point works once the mod is back. A damaged or unparsable file is still marked.
 - Points an older version marked: the save keeps no reason, so the load drops each mark the gate can set again (`ParsekScenario.IsRecheckableCorruptedMark`: the file is still named and a slot is usable). The missing-file mark and the all-slots-disabled mark stay.
 
 ---
