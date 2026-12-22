@@ -160,9 +160,10 @@ allowedAnomalies = []
 # PREDICTED 5 (see the header); {5,6} until the reading run pins it.
 count = { min = 5, max = 6 }
 
-# REPORT-ONLY until the reading run: the save after the reload holds no rewind point.
+# Report-only until 2026-12-22: the save after the reload holds no rewind point.
 [expectations.rewind]
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-21_1356`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

@@ -1275,11 +1275,13 @@ namespace Parsek
                 return;
             }
 
+            double repUT = Planetarium.GetUniversalTime();
             var repEvt = new GameStateEvent
             {
-                ut = Planetarium.GetUniversalTime(),
+                ut = repUT,
                 eventType = GameStateEventType.ReputationChanged,
                 key = reason.ToString(),
+                detail = TakeReputationEventDetail(reason.ToString(), repUT),
                 valueBefore = oldReputation,
                 valueAfter = newReputation
             };

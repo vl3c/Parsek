@@ -84,6 +84,13 @@ required = true
 type = "number"
 min = 0.0
 
+# Fail fast on a missed grab: the target nearer than this for 3 frames with nothing
+# captured (0 = off). Set it below the lane's own capture distances.
+[params.missDistanceMeters]
+required = false
+type = "number"
+min = 0.0
+
 [params.approachAbortExtraMeters]
 required = false
 type = "number"
@@ -162,6 +169,13 @@ type = "number"
 min = 0.0
 
 [params.settleSeconds]
+required = false
+type = "number"
+min = 0.0
+
+# KG-SETTLE: the lowest periapsis altitude the finished vessel may be left on; absent or
+# 0 = no check. For a spec that warps after the mission.
+[params.minPeriapsisMeters]
 required = false
 type = "number"
 min = 0.0

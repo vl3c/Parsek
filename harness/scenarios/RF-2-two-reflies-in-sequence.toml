@@ -153,7 +153,9 @@ allowedAnomalies = []
 # RH-1's window verbatim and for its reason: the fixture stages 19 sidecars and what two
 # rewinds plus two merges leave is what the reading measures. The floor is the
 # anti-vacuity half.
-count = { min = 2, max = 30 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 30}: the last archived PASS
+# `2026-11-24_0645` read 23; this window holds on its last 6 PASS runs.
+count = { min = 23, max = 30 }
 
 [expectations.logContracts]
 # THE COUNTS ARE THE LANE. Four numbers carry the whole assertion and each is only

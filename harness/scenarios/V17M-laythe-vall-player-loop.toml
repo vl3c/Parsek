@@ -754,7 +754,9 @@ allowedAnomalies = []
 #       commits and flushes without re-loading - so this is where it would show.
 # => { min = 1, max = 3 }, matching B26's own window and deliberately wider than
 # every predecessor's {1,2}.
-count = { min = 1, max = 3 }
+# RE-PINNED 2026-12-22 (lane review) from {1, 3}: the last archived PASS
+# `2026-11-24_0637` read 1; this window holds on its last 5 PASS runs.
+count = { min = 1, max = 1 }
 
 [expectations.logContracts]
 # SEVEN TOKENS, and the two that a reader will notice are MISSING are missing on

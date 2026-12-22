@@ -15,8 +15,8 @@ id = "FW-8-far-watch-follow-save-reload"
 # `refly-a-recorded`: the Jumping Flea (pid 2905720181) PRELAUNCH on the KSC pad is the
 # ship; tree 47cea2fe7d9e4e9eb6a729a7e280cc41 ("Kerbal X With Probe") looped, the near
 # watch entered 5 s after the relaunch. The ascent leaves the pad: its distance from the
-# pad crosses 190 km about 165 s after the relaunch (290 km at about 212 s; read from the committed recordings'
-# points, mission UT ~244.7 with relaunchUt mapping to mission UT 32.94), so the near
+# pad crosses 190 km 165 s after the relaunch (measured: every archived run of the hosts that
+# share this prefix takes over at relaunchUt+165.0; relaunchUt maps to mission UT 32.94), so the near
 # watch's takeover (design 8.4, `CheckTakeover`) starts the far watch with no seam start:
 # the camera drone is built beside the pad, takes focus and follows the ghost, and PQS and
 # the floating origin rebuild around a drone 190 km out while the ship stays packed on
@@ -25,7 +25,7 @@ id = "FW-8-far-watch-follow-save-reload"
 # WHAT IT PROVES:
 #   1. The takeover path: `takeover requested`, HandoverOut -> Following, with the ship's
 #      camera saved from the near watch's watch-entry values (source=WatchEntry).
-#   2. A residual save written while following 290+ km out (seam `SaveGame fw8-follow`,
+#   2. A residual save written while following 190+ km out (seam `SaveGame fw8-follow`,
 #      the one save H7 allows) goes through the strip: drone removed, the active index
 #      re-derived by the ship's guid.
 #   3. The seam `LoadGame` is refused while the watch runs (expect REJECTED,
@@ -41,9 +41,8 @@ id = "FW-8-far-watch-follow-save-reload"
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: WL-1's setup prefix verbatim; WL-1 itself is a picture lane and stays as is.
 #   2 no idle waits: every game-time wait is an explicit-UT WarpToUT from the relaunch.
-#   3 minimal dwells: the 10x leg ends 32 s before the estimated takeover and the 1x leg
-#     48 s after it, a margin for the estimate (the takeover UT is computed, not
-#     measured); tighten both after the first flight reads `takeover requested ... ut=`.
+#   3 minimal dwells: the 10x leg ends 7 s before the measured takeover (relaunchUt+165.0)
+#     and the 1x leg 20 s after it (Following comes 0.1 s after the takeover).
 #   4/5 not applicable (no burn, no coast mission).
 #   6 fail fast: retry "none"; if the takeover never happens the expected-REJECTED
 #     LoadGame answers OK and the run stops there.
@@ -71,15 +70,15 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
-  # The ascent to about 140 km from the pad, warped (the ship on the pad allows rails warp).
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+140}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # The ascent to 7 s before the takeover, warped (the ship on the pad allows rails warp).
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+158}", maxRate = "10" }, expect = "OK", budget = 300 },
   # 1x across the 190 km crossing (about relaunchUt+165, V 2026-11-30: 200 km near range): the takeover happens inside this leg.
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+185}", maxRate = "1" }, expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "RecordingState", expect = "OK" },
-  # The one save H7 allows during a far watch, written 290+ km from the ship.
+  # The one save H7 allows during a far watch, written 190+ km from the ship.
   { cmd = "SaveGame", args = { name = "fw8-follow" }, expect = "OK", budget = 120 },
   # Every load is blocked while the watch runs (design 9.5).
   { cmd = "LoadGame", args = { save = "${runSave}", name = "fw8-follow" }, expect = "REJECTED", budget = 60 },
