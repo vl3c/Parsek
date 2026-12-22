@@ -412,6 +412,9 @@ namespace Parsek.Tests
             rec.FilesDirty = false;
             rec.MergeState = MergeState.Immutable;
             rec.SupersedeTargetId = null;
+            // An orbit there is, or the flight is held back.
+            rec.TerminalOrbitEccentricity = 0.25;
+            rec.TerminalOrbitSemiMajorAxis = 700123.5;
             var node = new ConfigNode("RECORDING");
             RecordingTreeRecordCodec.SaveRecordingInto(node, rec);
             string[] written = node.values.Cast<ConfigNode.Value>().Select(v => v.name)

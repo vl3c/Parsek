@@ -327,7 +327,7 @@ namespace Parsek.Tests
         {
             Recording rec = Flight();
             TrajectoryPoint p = rec.Points[1];
-            p.bodyName = null;
+            p.bodyName = "";
             rec.Points[1] = p;
             Assert.Equal("trajectory-no-body missing-body", string.Join(" ", Verdicts(rec)));
 

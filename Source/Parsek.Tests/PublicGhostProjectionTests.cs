@@ -62,6 +62,19 @@ namespace Parsek.Tests
             return distinct ? Distinct(all) : all.Select(f => { f.Hash = SidecarContentHash.ComputeFile(f.Path); return f; }).ToList();
         }
 
+        /// <summary>Every snapshot file, a craft's beside its own ghost's too: any of them can be the look
+        /// of a flight whose ghost is the craft.</summary>
+        internal static List<Flight> Snapshots()
+        {
+            return Distinct(RecordingFolders().SelectMany(folder => Directory.GetFiles(folder, "*.craft")
+                .OrderBy(p => p, StringComparer.Ordinal).Where(SnapshotSidecarCodec.HasBinaryMagic)
+                .Select(path => new Flight
+                {
+                    Save = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(folder)),
+                    Id = System.IO.Path.GetFileNameWithoutExtension(path), Path = path,
+                })));
+        }
+
         internal static List<Flight> Trajectories()
         {
             return Distinct(RecordingFolders().SelectMany(folder => Directory.GetFiles(folder, "*.prec")
@@ -293,7 +306,7 @@ namespace Parsek.Tests
             var cutButNamed = new SortedSet<string>(StringComparer.Ordinal);
             // The smallest saves hold no module the others lack; one file of each content is enough.
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (PublicPayloadFixtures.Flight flight in PublicPayloadFixtures.Ghosts())
+            foreach (PublicPayloadFixtures.Flight flight in PublicPayloadFixtures.Snapshots())
             {
                 if (!seen.Add(flight.Hash))
                     continue;

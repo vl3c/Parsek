@@ -112,12 +112,13 @@ namespace Parsek
             const int Passes = 6;
             long points = Count(flight.Points), samples = points;
             long segments = Count(flight.OrbitSegments), sections = Count(flight.TrackSections), checkpoints = 0;
-            long shared = 0;
+            long shared = 0, edges = 4 + 2 * segments + 2 * sections;
             bool noSamples = false;
             foreach (TrackSection s in flight.TrackSections)
             {
                 samples += Count(s.frames) + Count(s.bodyFixedFrames);
                 checkpoints += Count(s.checkpoints);
+                edges += (Count(s.frames) > 0 ? 2 : 0) + (Count(s.bodyFixedFrames) > 0 ? 2 : 0);
                 if (s.referenceFrame != ReferenceFrame.Relative)
                     continue;
                 shared += SamplesSharingATime(s.frames);
@@ -127,7 +128,7 @@ namespace Parsek
             if (flatStored)
                 work += points * shared;
             if (parentAnchored)
-                work += (4 + 2 * segments + 6 * sections) * (segments + sections + (noSamples ? points : 0));
+                work += edges * (segments + sections + (noSamples ? points : 0));
             return work;
         }
 
