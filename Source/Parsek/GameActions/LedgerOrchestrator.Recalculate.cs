@@ -1254,8 +1254,15 @@ namespace Parsek
                     " walkClockUT=" + clockUT.ToString("R", CultureInfo.InvariantCulture));
                 return;
             }
-            if (names.Count > 0)
-                KerbalsModule.ApplyReachedCommittedDismissals(HighLogic.CurrentGame?.CrewRoster, names);
+            if (names.Count == 0)
+                return;
+            HashSet<string> aboard = null;
+            KerbalsModule.ApplyReachedCommittedDismissals(HighLogic.CurrentGame?.CrewRoster, names,
+                name => kerbals.MustDismissalWait(name, n =>
+                {
+                    if (aboard == null) aboard = KspStatePatcher.ReadCrewAboardAnyVessel();
+                    return aboard.Contains(n);
+                }));
         }
 
         private static bool HasDismissalRow(IReadOnlyList<GameAction> actions)

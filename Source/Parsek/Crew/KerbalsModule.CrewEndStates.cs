@@ -73,6 +73,9 @@ namespace Parsek
             var slotsMap = kerbals != null ? kerbals.Slots : null;
             if (slotsMap == null || string.IsNullOrEmpty(crewName))
                 return null;
+            // A one-time stand-in the player hired since flies for himself.
+            if (kerbals.IsPlayersOwnChainMember(crewName))
+                return null;
 
             foreach (var slot in slotsMap.Values)
             {
@@ -1151,7 +1154,7 @@ namespace Parsek
         // ────────────────────────────────────────────────────────
 
         /// <summary>
-        /// Ensure the chain has a stand-in at every depth where the occupant is reserved.
+        /// Ensure the chain has a stand-in at every depth where the occupant is reserved or left.
         /// Stand-in names are reused from existing chain entries (deterministic).
         /// New names are generated only when a new depth is needed.
         /// </summary>
@@ -1159,10 +1162,11 @@ namespace Parsek
         {
             // Start with the owner. If reserved, need a stand-in at depth 0.
             // If that stand-in is also reserved, need depth 1, etc.
+            // A stand-in who left the chain (dismissed, hired) leaves the seat to the next one.
             string currentOccupant = slot.OwnerName;
             int depth = 0;
 
-            while (IsReservedNow(currentOccupant))
+            while (IsReservedNow(currentOccupant) || (depth > 0 && HasLeftChain(currentOccupant)))
             {
                 if (depth >= slot.Chain.Count)
                 {

@@ -114,6 +114,9 @@ namespace Parsek
                     rawCrewRecordings++;
                     rawCrewMembers += rawCrew.Count;
                 }
+                List<string> seatedStandIns = ReadSeatedStandIns(rec.GhostVisualSnapshot, rec.VesselSnapshot);
+                if (seatedStandIns != null)
+                    seatedStandInsByRecording[rec.RecordingId] = seatedStandIns;
 
                 // Count chains that contain a looping segment (diagnostic only)
                 if (isLoop && isChain && !string.IsNullOrEmpty(chainId))
@@ -214,9 +217,16 @@ namespace Parsek
 
             NoteUntaggedRecoveryFunds(action);
 
+            if (action.Type == GameActionType.KerbalDismissal)
+            {
+                NoteReachedRosterRow(action);
+                return;
+            }
+
             string rosterKerbalName;
             if (TryGetRosterCreatedKerbalName(action, out rosterKerbalName))
             {
+                NoteReachedRosterRow(action);
                 ledgerCreatedKerbals.Add(rosterKerbalName);
                 // The latest roster-creating row decides whether the name is a rescued
                 // kerbal (stock reuses names: a later hire or stand-in is somebody else).
@@ -279,6 +289,7 @@ namespace Parsek
                 foreach (var rawName in rawCrew)
                     allRecordingCrew.Add(rawName);
             }
+            NoteSeatedStandIns(recordingId, meta.EndUT);
 
             KerbalEndState endState = action.KerbalEndStateField;
 
@@ -810,6 +821,8 @@ namespace Parsek
             // 0. A respawn-on death merged with an open-ended co-row is a permanent loss
             // (decided on the merged set, so it never depends on row order).
             ResolveOpenEndedRespawnDeaths(reservations);
+
+            ResolveChainExits();
 
             // 1. Build/update chains for temporary reservations
             int permanentReservations = 0;

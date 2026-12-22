@@ -1022,8 +1022,10 @@ namespace Parsek
                 // A firing on the timeline (design 9.12.1): marked on the row's status and
                 // the Dismiss button held until its UT (KerbalDismissalPatch reads the same
                 // entry, so the mark and the block pair). An applicant row is not one he can
-                // be fired from (a rewind to before his hire), so it carries no such mark.
-                var dismissal = tab == AstronautApplicantsTab
+                // be fired from (a rewind to before his hire), so it carries no such mark; an
+                // active stand-in fills his seat until then and reads as one (design 9.4).
+                string standInFor = context.ActiveStandInOwner != null ? context.ActiveStandInOwner(name) : null;
+                var dismissal = tab == AstronautApplicantsTab || !string.IsNullOrEmpty(standInFor)
                     ? null
                     : index?.FirstFuture(CommittedFutureKind.KerbalDismissal, name, currentUT);
                 if (dismissal != null)
@@ -1050,7 +1052,8 @@ namespace Parsek
                             : StockUiDecorationKind.KerbalOnFlight,
                         text, double.NaN);
                 }
-                else if (kind == KerbalReservationKind.ReservedRetired)
+                // Stock reuses names: an applicant called like a stand-in who is gone is new.
+                else if (kind == KerbalReservationKind.ReservedRetired && tab != AstronautApplicantsTab)
                 {
                     d.Kind = StockUiDecorationKind.KerbalRetiredStandIn;
                     d.Marked = true;
@@ -1063,12 +1066,11 @@ namespace Parsek
                     // per-member fact, Kerbals window ruling 10), a displaced chain member, or
                     // a returned owner a committed flight names. The why is the refusal the
                     // dismiss button's tooltip draws; only the active stand-in gets a label.
-                    string owner = context.ActiveStandInOwner != null ? context.ActiveStandInOwner(name) : null;
-                    if (!string.IsNullOrEmpty(owner))
+                    if (!string.IsNullOrEmpty(standInFor))
                     {
                         d.Kind = StockUiDecorationKind.KerbalStandIn;
                         d.Marked = true;
-                        d.Title = StandInTitle(owner);
+                        d.Title = StandInTitle(standInFor);
                     }
                     d.Why = dismissalRefusal;
                     if (d.Kind == StockUiDecorationKind.KerbalStandIn)

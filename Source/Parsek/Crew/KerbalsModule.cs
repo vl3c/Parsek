@@ -650,8 +650,9 @@ namespace Parsek
 
         /// <summary>
         /// Returns the list of retired kerbal names for UI display.
-        /// Retired kerbals are stand-ins that were displaced by the original kerbal
-        /// returning. They remain in the roster but are blocked from dismissal.
+        /// Retired kerbals are stand-ins who flew and whose owner has his seat back. They
+        /// stay in the roster until the player dismisses them; one an older build deleted is
+        /// still named here and is in no stock list.
         /// Returns a snapshot — safe to enumerate while the module recalculates.
         /// </summary>
         internal IReadOnlyList<string> GetRetiredKerbals()
@@ -713,6 +714,7 @@ namespace Parsek
             touristPassengers.Clear();
             rescueRecordingByKerbal.Clear();
             extendedRowCounts.Clear();
+            ClearStandInExitState();
         }
 
         /// <summary>
@@ -926,6 +928,7 @@ namespace Parsek
             untaggedRecoveryFundsUTs.Clear();
             touristPassengers.Clear();
             rescueRecordingByKerbal.Clear();
+            ClearStandInExitState();
             ReFlySessionActiveOverrideForTesting = null;
             walkClockUT = double.NaN;
             nextReservationReleaseUT = double.PositiveInfinity;

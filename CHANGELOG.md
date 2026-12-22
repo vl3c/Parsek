@@ -248,6 +248,8 @@ Not released yet.
   a stand-in flew it. (STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL)
 - **The crew of a ship that just came back are no longer offered for your next launch,** and a
   stand-in aboard a ship is no longer deleted when the kerbal he stands in for returns.
+- **A stand-in who flew a mission stays when the original kerbal returns:** he can't fly again,
+  takes no crew place, and you can dismiss him for good. (STAND-IN-WHO-FLEW-IS-DELETED)
 - **Experience a kerbal banked in a lab is no longer lost by a later rewind** once he is recovered.
   (GAP4-3)
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;

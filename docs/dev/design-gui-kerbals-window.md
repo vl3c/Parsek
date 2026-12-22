@@ -64,6 +64,10 @@ window, both tabs, no Basic-specific variant.
     `Available` kerbal the player cannot find anywhere. Omitted rather than shown as retired: "retired" has a
     meaning (flew a committed flight, then displaced) that this kerbal does not have, and
     he is in no stock list the player can open. `KerbalsPresentation.IsDeletedStandIn`.
+    Since the owner ruling of 2026-12-22 (game-actions design 9.4) a RETIRED stand-in the stock
+    roster no longer carries is omitted the same way (an older build deleted him, and already
+    gone stays gone), and a stand-in who was dismissed or hired since is not listed under the
+    owner (`KerbalsModule.SlotsWithoutLeavers`).
 12. **There is no Since column** (rec 3). It would be `-` for most statuses, a reservation's
     date can read in the future after a rewind, and it would date a mission by its END while
     the Flights tab dates it by its START. When a kerbal died is in the Lost hover text.
@@ -128,8 +132,8 @@ list no longer carries.
 |---|---|
 | `HighLogic.CurrentGame.CrewRoster.Crew` | every one, always |
 | `.Applicants`, `.Tourist` | only when `KerbalsModule.IsManaged(name)` - a hiring pool of forty applicants is not what this window is for |
-| `KerbalsModule.Slots` (owners AND chain members) | added when the stock list does not carry the name - EXCEPT a deleted stand-in (ruling 11: displaced, not in the stock roster, not retired, not reserved), which is omitted and counted in the VM summary's `omittedStandIns=` |
-| `KerbalsModule.GetRetiredKerbals()` | added when the stock list does not carry the name |
+| `KerbalsModule.Slots` (owners AND chain members) | added when the stock list does not carry the name - EXCEPT a deleted stand-in (ruling 11: displaced or retired, not in the stock roster, not reserved), which is omitted and counted in the VM summary's `omittedStandIns=` |
+| `KerbalsModule.GetRetiredKerbals()` | adds no row: it only gives the `Retired` status |
 
 Sort: GROUPED BY SLOT (ruling 14). Top-level rows by kerbal name, `StringComparer.Ordinal`
 ascending, within each partition; each slot owner's row is followed directly by his chain
