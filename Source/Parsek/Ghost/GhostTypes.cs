@@ -512,6 +512,8 @@ namespace Parsek
         public List<DeploySharedTransform> sharedPoses;
         /// <summary>The module in part.Modules whose events move this clip; read only with <see cref="clips"/>.</summary>
         public int moduleIndex = -1;
+        /// <summary>The clip a cargo bay names: the bay's own events move it, whatever index they carry.</summary>
+        public bool cargoBay;
         /// <summary>Stock's animation layer of the clip (<c>ModuleAnimateGeneric.layer</c>).</summary>
         public int clipLayer;
         /// <summary>

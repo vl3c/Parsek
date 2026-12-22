@@ -291,9 +291,11 @@ The corridor rule, as the mod has it. An arm shows at a node that holds a part. 
 
 No outside look, so nothing to record: `ModuleKPBSNuclearStorage`, `ModuleKPBSConverter`, `PlanetaryGreenhouse`, `ModuleKPBSTransparendPodHelper`. The other doors, ramps, legs and lamps use stock modules and replay as those do.
 
-Known gaps. The garage side wall has two door clips and a stock cargo bay module; only the first door is recorded (todo CARGO-BAY-SECOND-DOOR). A neighbour attached with EVA construction during a recording grows no arm on that recording's ghost. With Kerbalism the greenhouse has no `PlanetaryModule`; its light alone is covered by code and was not tested.
+The garage side wall has two stock door animations and a stock cargo bay module that names one of them; the other is recorded as a deploy of its own (todo CARGO-BAY-SECOND-DOOR).
 
-**Status:** xUnit-proven (`PlanetaryBasePartTests`, both recorders over stand-in modules). In-game cells `PlanetaryBaseParts` (5, FLIGHT, each skips without the mod) and the lanes PP-28 and PP-29 on `modded-parts` are written, not flown.
+Known gaps. A neighbour attached with EVA construction during a recording grows no arm on that recording's ghost. With Kerbalism the greenhouse has no `PlanetaryModule`; its light alone is covered by code and was not tested.
+
+**Status:** xUnit-proven (`PlanetaryBasePartTests`, both recorders over stand-in modules). In-game cells `PlanetaryBaseParts` (6, FLIGHT, each skips without the mod) and the lanes PP-28 and PP-29 on `modded-parts` are written, not flown.
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.

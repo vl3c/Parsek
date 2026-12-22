@@ -11,6 +11,8 @@ namespace Parsek
         public int moduleIndex;
         public string animationName;
         public int layer;
+        /// <summary>The clip the part's cargo bay names, which the bay's own events move.</summary>
+        public bool cargoBay;
         /// <summary>The module's table row; null for a standalone ModuleAnimateGeneric.</summary>
         public ModPartModuleRow row;
     }
@@ -20,17 +22,18 @@ namespace Parsek
         /// <summary>
         /// The part's deploy modules when the recorder writes events for two or more of them, in
         /// module order; null otherwise. The same choice the recorder makes: none on a part with a
-        /// dedicated handler, the mod table's modules where it has one, else every
+        /// dedicated handler, the bay's animation and the others on one whose only handler is a bay, the mod table's modules where it has one, else every
         /// ModuleAnimateGeneric (subclasses included) that names a clip.
         /// </summary>
         internal static List<DeployClipModule> CollectSeveralDeployModules(Part prefab)
         {
             if (prefab == null || prefab.Modules == null || prefab.Modules.Count < 2) return null;
+            if (FlightRecorder.SkipsStandaloneAnimateGeneric(prefab, out int bayModuleIndex)) return null;
             List<DeployClipModule> result = null;
             DeployClipModule first = default;
             bool any = false;
             List<string> names = HasModPartVisualModule(prefab) ? ModPartModulePoll.ModuleNames(prefab) : null;
-            bool fromTable = names != null && ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Deploy);
+            bool fromTable = names != null && bayModuleIndex < 0 && ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Deploy);
             for (int m = 0; m < prefab.Modules.Count; m++)
             {
                 DeployClipModule module;
@@ -52,6 +55,7 @@ namespace Parsek
                     module = new DeployClipModule
                     {
                         moduleIndex = m, animationName = animate.animationName, layer = animate.layer,
+                        cargoBay = m == bayModuleIndex,
                     };
                 }
                 if (!any)
@@ -63,7 +67,7 @@ namespace Parsek
                 if (result == null) result = new List<DeployClipModule> { first };
                 result.Add(module);
             }
-            return result != null && !FlightRecorder.HasDedicatedAnimateHandler(prefab) ? result : null;
+            return result;
         }
 
         /// <summary>
@@ -132,9 +136,11 @@ namespace Parsek
         /// One info per module, joined by <see cref="DeployableGhostInfo.clips"/>; returns the first. A
         /// module whose clip moves no transform keeps an empty info, so its events do not move a
         /// sibling and a colour clip can join it later. Null when no clip moves anything.
+        /// A bay's clip is <paramref name="bayClip"/>, sampled and stamped by the bay's own rules.
         /// </summary>
         private static DeployableGhostInfo BuildDeployClips(
-            Part prefab, List<DeployClipModule> modules, Transform modelNode, uint persistentId, string partName)
+            Part prefab, List<DeployClipModule> modules, Transform modelNode, uint persistentId, string partName,
+            DeployableGhostInfo bayClip = null)
         {
             var clips = new List<DeployableGhostInfo>();
             int built = 0;
@@ -142,12 +148,13 @@ namespace Parsek
             {
                 DeployClipModule module = modules[i];
                 string label = module.row != null ? module.row.moduleName : "AnimateGeneric";
-                DeployableGhostInfo clip = ResolveSampledStatesToDeployableInfo(
+                DeployableGhostInfo clip = module.cargoBay ? bayClip : ResolveSampledStatesToDeployableInfo(
                     module.row != null
                         ? SampleModPartClipStates(prefab, module.animationName, module.row.StowedTime, module.row.deployedTime)
                         : SampleStandaloneAnimateGenericStates(prefab, module.animationName),
                     modelNode, persistentId, partName, label, logUnresolved: true);
                 bool moves = clip != null;
+                float baySeconds = module.cargoBay && moves ? clip.clipLengthSeconds : float.NaN;
                 if (clip == null)
                     clip = new DeployableGhostInfo
                     {
@@ -159,6 +166,11 @@ namespace Parsek
                     StampStartMarkedDeploy(clip, module.row, prefab.Modules[module.moduleIndex]);
                 if (!moves) continue;
                 built++;
+                if (module.cargoBay)
+                {
+                    clip.clipLengthSeconds = baySeconds;
+                    continue;
+                }
                 if (!clip.startSeedSnaps)
                     StampEndMarkedDeployMotion(clip, partName, persistentId, label, 1f, 1f, 1f);
             }
@@ -187,6 +199,7 @@ namespace Parsek
         {
             clip.clips = clips;
             clip.moduleIndex = module.moduleIndex;
+            clip.cargoBay = module.cargoBay;
             clip.clipLayer = module.layer;
             // The part's own key holds the length of whichever clip was sampled last.
             clip.clipLengthSeconds = ResolveDeployableClipSeconds(
@@ -215,7 +228,7 @@ namespace Parsek
             Part prefab, List<DeployClipModule> modules, string animationName,
             uint persistentId, string partName, ref DeployableGhostInfo deployableInfo)
         {
-            int index = modules.FindIndex(m => string.Equals(m.animationName, animationName, StringComparison.Ordinal));
+            int index = modules.FindIndex(m => !m.cargoBay && string.Equals(m.animationName, animationName, StringComparison.Ordinal));
             if (index < 0) return null;
             if (deployableInfo == null)
             {

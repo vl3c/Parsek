@@ -1,4 +1,4 @@
-Also 2026-12-22 (**PP-28 AND PP-29 AUTHORED, NEVER FLOWN: PART PARITY OF KERBAL PLANETARY BASE SYSTEMS ON `modded-parts` (907 -> 909 scenarios, live-proven unchanged at 729, 4 -> 6 not yet green)**, branch `claude/project-thread-ptfepo`, todo KPBS-BASE-MODULES). The `modded-parts` profile gains a thirteenth pinned mod, Kerbal Planetary Base Systems 1.6.16 (pin `kerbalplanetarybasesystems`, folders `PlanetaryBaseInc` and `CommunityCategoryKit`). PP-28 sweeps its parts stowed in every skin, PP-29 in every orbit state case and then runs the new in-game category `PlanetaryBaseParts` (5 cells, INTERIM-pinned). The states sweep plans stock deploying modules only, so the mod's own modules are checked by the cells, one of them on a real spawned module beside its ghost.
+Also 2026-12-22 (**PP-28 AND PP-29 AUTHORED, NEVER FLOWN: PART PARITY OF KERBAL PLANETARY BASE SYSTEMS ON `modded-parts` (907 -> 909 scenarios, live-proven unchanged at 729, 4 -> 6 not yet green)**, branch `claude/project-thread-ptfepo`, todo KPBS-BASE-MODULES). The `modded-parts` profile gains a thirteenth pinned mod, Kerbal Planetary Base Systems 1.6.16 (pin `kerbalplanetarybasesystems`, folders `PlanetaryBaseInc` and `CommunityCategoryKit`). PP-28 sweeps its parts stowed in every skin, PP-29 in every orbit state case and then runs the new in-game category `PlanetaryBaseParts` (6 cells, INTERIM-pinned). The states sweep plans stock deploying modules only, so the mod's own modules are checked by the cells, one of them on a real spawned module beside its ghost.
 
 Also 2026-12-22 (**PR 3449 MERGED WITH MAIN AGAIN (907 scenarios, 729 live-proven, 4 not yet green)**): the counts below are each branch's own.
 
@@ -3933,7 +3933,7 @@ the cell. Its control flies it with only the defect assertions removed and must 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
 | PP-28-part-parity-kpbs-stowed | operator (modded-parts) | **AUTHORED 2026-12-22, NEVER FLOWN** (todo KPBS-BASE-MODULES). PP-11's shape: the parts of Kerbal Planetary Base Systems stowed, every skin. Instrument gates gate, part verdicts report-only | D14 kerbin, sandbox, scene-flight |
-| PP-29-part-parity-kpbs-states | operator (modded-parts) | **AUTHORED 2026-12-22, NEVER FLOWN** (todo KPBS-BASE-MODULES). PP-4's shape: the parts of Kerbal Planetary Base Systems in every orbit state case, then `PlanetaryBaseParts` (`total=5`, split open). Instrument gates gate, part verdicts report-only | D14 kerbin, sandbox, scene-flight |
+| PP-29-part-parity-kpbs-states | operator (modded-parts) | **AUTHORED 2026-12-22, NEVER FLOWN** (todo KPBS-BASE-MODULES). PP-4's shape: the parts of Kerbal Planetary Base Systems in every orbit state case, then `PlanetaryBaseParts` (`total=6`, split open). Instrument gates gate, part verdicts report-only | D14 kerbin, sandbox, scene-flight |
 
 
 | Test case | Tier | Parsek surface verified | Coverage cells |

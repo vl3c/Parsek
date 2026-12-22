@@ -719,6 +719,12 @@ namespace Parsek
                             }
 
                         }
+
+                        // A door or lamp the bay does not name follows its own events.
+                        List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
+                        if (several != null)
+                            deployableInfo = BuildDeployClips(
+                                prefab, several, modelNodeTransform, persistentId, partName, deployableInfo);
                     }
                 }
             }

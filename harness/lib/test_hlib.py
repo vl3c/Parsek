@@ -5217,7 +5217,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # DMagicPartModules category, `total=5` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. LEFT on 2026-12-22 (`_0423`), pinned whole.
     # PP-29-part-parity-kpbs-states ENTERED on 2026-12-22 (todo KPBS-BASE-MODULES: the
-    # PlanetaryBaseParts category, `total=5` literal with the split regexed; every cell skips
+    # PlanetaryBaseParts category, `total=6` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. It leaves on its first green flight.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",

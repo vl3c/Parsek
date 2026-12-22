@@ -286,6 +286,45 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "The garage side wall's two doors move on their own events: the bay's events open the door the bay names, the deploy events the other")]
+        public void TheGarageSideWallMovesBothDoors()
+        {
+            const string wall = "KKAOSS.garage.side.g.2";
+            Part prefab = PartsWith("ModuleCargoBay").Find(p => p.partInfo.name == wall);
+            if (prefab == null) InGameAssert.Skip(wall + " is not loaded");
+            InGameAssert.IsFalse(FlightRecorder.SkipsStandaloneAnimateGeneric(prefab, out int bayIndex), "the recorder reads the second door");
+            int otherIndex = Enumerable.Range(0, prefab.Modules.Count)
+                .First(m => m != bayIndex && prefab.Modules[m] is ModuleAnimateGeneric);
+            double t0 = Planetarium.GetUniversalTime();
+            Recording rec = ModPartModuleGhostTests.Fixture(prefab, t0);
+            ModPartModuleGhostTests.AddEvent(rec, t0 + 100.0, PartEventType.CargoBayOpened);
+            ModPartModuleGhostTests.AddEvent(rec, t0 + 200.0, PartEventType.DeployableExtended, 0f, otherIndex);
+            ModPartModuleGhostTests.AddEvent(rec, t0 + 300.0, PartEventType.CargoBayClosed);
+            ModPartModuleGhostTests.WithGhost(rec, state =>
+            {
+                DeployableGhostInfo bay = GhostPlaybackLogic.FindDeployableClip(state, PartPid, bayIndex);
+                DeployableGhostInfo other = GhostPlaybackLogic.FindDeployableClip(state, PartPid, otherIndex);
+                InGameAssert.IsTrue(bay != null && other != null && bay != other, wall + ": the ghost has both doors");
+                InGameAssert.IsTrue(bay.transforms.Count > 0 && other.transforms.Count > 0, wall + ": both doors move something");
+                void At(double after, float bayAt, float otherAt)
+                {
+                    ModPartModuleGhostTests.Play(rec, state, t0 + after);
+                    InGameAssert.IsTrue(Math.Abs(bay.deployFraction - bayAt) < 0.01f
+                            && Math.Abs(other.deployFraction - otherAt) < 0.01f,
+                        string.Format(IC, "{0} at +{1:F0}: bay door {2:F2} (want {3:F0}), other door {4:F2} (want {5:F0})",
+                            wall, after, bay.deployFraction, bayAt, other.deployFraction, otherAt));
+                }
+                At(1.0, 0f, 0f);
+                At(150.0, 1f, 0f);
+                At(250.0, 1f, 1f);
+                At(350.0, 0f, 1f);
+                ParsekLog.Info("TestRunner", string.Format(IC,
+                    "PlanetaryBaseParts doors '{0}': bay midx={1} transforms={2}, other midx={3} transforms={4}",
+                    wall, bayIndex, bay.transforms.Count, otherIndex, other.transforms.Count));
+            });
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "A crossing closes the corners between unused arms with wall pieces and opens them where a part is attached")]
         public void ACrossingClosesItsUnusedCorners()
         {
