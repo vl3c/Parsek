@@ -29,8 +29,8 @@ top_things = [
     { thing = "game:UnityEngine.UI.Button", count = 6 },
 ]
 modules = [
-    { name = "RaceCore", headless = true, methods = 177, reachMethods = 0, directMethods = 0, instructions = 7967, reachInstructions = 0, directInstructions = 0, leaks = 0 },
-    { name = "RaceExport", headless = false, methods = 13, reachMethods = 0, directMethods = 0, instructions = 1126, reachInstructions = 0, directInstructions = 0 },
+    { name = "RaceCore", headless = true, methods = 177, reachMethods = 0, directMethods = 0, instructions = 7978, reachInstructions = 0, directInstructions = 0, leaks = 0 },
+    { name = "RaceExport", headless = false, methods = 18, reachMethods = 0, directMethods = 0, instructions = 1370, reachInstructions = 0, directInstructions = 0 },
     { name = "Core", headless = true, methods = 313, reachMethods = 16, directMethods = 6, instructions = 15711, reachInstructions = 911, directInstructions = 264, leaks = 14 },
     { name = "RaceWorld", headless = false, methods = 126, reachMethods = 9, directMethods = 5, instructions = 4292, reachInstructions = 465, directInstructions = 310 },
     { name = "LogIO", headless = false, methods = 294, reachMethods = 27, directMethods = 17, instructions = 10759, reachInstructions = 1528, directInstructions = 981 },
