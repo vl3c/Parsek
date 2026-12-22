@@ -134,6 +134,63 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void SoiTurnInHorizon_LevelsThePictureOverTheTurn_NotInOneFrame()
+        {
+            // Into the Mun's SOI: the horizon's up goes from away from Kerbin to away from the Mun,
+            // while the sight turns to look down past the ghost at the new body.
+            Vector3 oldUp = new Vector3(0f, 1f, 0f);
+            Vector3 newUp = new Vector3(0.9f, -0.1f, 0.4f).normalized;
+            Vector3 sight = new Vector3(0.2f, -0.3f, 1f).normalized;
+            Vector3 lastUp = Vector3.Cross(sight, Vector3.Cross(oldUp, sight)).normalized;
+            Vector3 toSight = (sight - newUp * 0.5f).normalized;
+
+            float seconds = FarWatchCameraCarry.SoiSwingSeconds;
+            WatchCameraRollEaseState ease = WatchCameraRollEase.Arm(sight, lastUp, 0f, seconds, "soi-turn");
+            Vector3 shownUp = lastUp, shownForward = sight;
+            float worst = 0f, uneased = 0f;
+            for (int frame = 0; frame <= 125; frame++)
+            {
+                float now = frame / 60f;
+                Vector3 forward = FarWatchCameraCarry.SlerpUnit(sight, toSight, now / seconds);
+                Vector3 level = Vector3.Cross(forward, Vector3.Cross(newUp, forward)).normalized;
+                if (frame == 0)
+                {
+                    uneased = Gap(lastUp, level);
+                    Assert.Null(WatchCameraRollEase.Begin(ref ease, forward, level, out float jump));
+                    Assert.True(jump < 1f);
+                }
+                Vector3 right = Vector3.Cross(level, forward);
+                float roll = WatchCameraRollEase.Tick(ref ease, now) * (float)D;
+                Vector3 up = level * (float)Math.Cos(roll) - right * (float)Math.Sin(roll);
+                worst = Math.Max(worst, Gap(up, shownUp - forward * Vector3.Dot(shownUp, forward)));
+                shownUp = up;
+                shownForward = forward;
+            }
+            Assert.True(uneased > 40f, "the flip alone turns the picture " + uneased);
+            Assert.True(worst < 4f, "worst step " + worst);
+            Assert.True(Gap(shownUp, Vector3.Cross(shownForward, Vector3.Cross(newUp, shownForward))) < 0.1f);
+        }
+
+        /// <summary>
+        /// The far watch arms the roll from the view of the frame before the SOI change (stock may
+        /// have written this frame's camera with the new up already), in Horizon only: the stars
+        /// Free holds do not flip.
+        /// </summary>
+        [Fact]
+        public void SoiTurn_ArmsTheRollFromTheLastFramesView_InHorizonOnly()
+        {
+            string ctl = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
+            string tick = FarWatchSource.Body(ctl, "private void TickSoiCameraSwing()");
+            int mode = tick.IndexOf("host.WatchCameraModeForFarWatch == WatchCameraMode.HorizonLocked", StringComparison.Ordinal);
+            int arm = tick.IndexOf("host.ArmWatchCameraRollForFarWatch(\"soi-turn\", soiLastForward, soiLastUp,", StringComparison.Ordinal);
+            int swing = tick.IndexOf("soiSwingActive = true;", StringComparison.Ordinal);
+            Assert.True(mode >= 0 && arm > mode && swing > arm);
+            string sample = FarWatchSource.Body(ctl, "private void SampleCameraView()");
+            Assert.Contains("soiLastForward = pivot.forward;", sample);
+            Assert.Contains("soiLastUp = pivot.up;", sample);
+        }
+
+        [Fact]
         public void EveryModeChange_ArmsTheRoll_AndOnlyTheWatchEndsIt()
         {
             string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
