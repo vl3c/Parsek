@@ -211,6 +211,37 @@ class SyntheticResourceTests(unittest.TestCase):
         self.assertEqual(2, len(_diff_lines(_SYNTHETIC, after)))
         self.assertEqual(2, len(notes))
 
+    def test_full_and_empty_write_every_tank_of_a_multi_tank_vessel(self):
+        path = os.path.join(HARNESS_ROOT, "fixtures", "saves",
+                            "bdock-redock-transfer-recorded", "persistent.sfs")
+        with open(path, encoding="utf-8", newline="") as f:
+            text = f.read()
+        after, notes = savepatch.apply_live_state(
+            text, [{"pid": 2710512000, "resources": {"Ore": "full"}},
+                   {"pid": 2710513000, "resources": {"Ore": "empty"}}])
+        lines = _lines(after)
+        ore = {pid: [savepatch.get_value(lines, n, "amount")
+                     for n in savepatch._resource_nodes(lines, span, "Ore")]
+               for _name, pid, span in savepatch.flightstate_vessels(lines)}
+        self.assertEqual(["75"] * 3, ore["2710512000"])
+        self.assertEqual(["0"] * 3, ore["2710513000"])
+        self.assertEqual("pid=2710512000 name=Station A resources=[Ore 0->75 Ore 75->75 "
+                         "Ore 75->75] inventory=keep", notes[0])
+
+    def test_a_tank_word_needs_a_tank_and_a_number_still_needs_one_tank(self):
+        for value in savepatch.TANK_WORDS:
+            with self.assertRaises(savepatch.LiveStatePatchError):
+                savepatch.apply_live_state(
+                    _SYNTHETIC, [{"pid": 111, "resources": {"Ore": value}}])
+            self.assertEqual([], savepatch.validate_live_state(
+                {"liveState": [{"pid": 1, "resources": {"Ore": value}}]}))
+            # One named tank takes a number only.
+            self.assertTrue(savepatch.validate_live_state({"liveState": [
+                {"pid": 1, "partResources": [
+                    {"part": "tank", "resources": {"Ore": value}}]}]}))
+        self.assertTrue(savepatch.validate_live_state(
+            {"liveState": [{"pid": 1, "resources": {"Ore": "half"}}]}))
+
     def test_above_max_is_a_hard_error_not_a_clamp(self):
         with self.assertRaises(savepatch.LiveStatePatchError) as ctx:
             savepatch.apply_live_state(
@@ -1012,6 +1043,19 @@ class SyntheticFillTests(unittest.TestCase):
         self.assertEqual("evaChute,evaChute,evaChute", csv)
         self.assertIn("fill=evaChute x2 slots=3 [c0s0,c0s2]", notes[0])
 
+    def test_several_parts_are_dealt_in_turn_over_the_free_slots(self):
+        text = _fill_save([(1, "evaChute", "900")], [(0, "evaScienceKit", "901")])
+        after, notes = self._fill(
+            text, {"pid": 111,
+                   "fill": {"part": "evaScienceKit,evaChute", "slots": 4}})
+        (entries, csv), = self._slots(after, 111)
+        self.assertEqual([(0, "evaScienceKit"), (1, "evaChute"), (2, "evaChute"),
+                          (3, "evaScienceKit")], entries)
+        self.assertEqual("evaScienceKit,evaChute,evaChute,evaScienceKit", csv)
+        self.assertIn("fill=evaScienceKit,evaChute x3 slots=4 [c0s0,c0s2,c0s3]", notes[0])
+        self.assertTrue(savepatch.validate_live_state({"liveState": [
+            {"pid": 1, "fill": {"part": "evaChute, evaScienceKit", "slots": 3}}]}))
+
     def test_the_note_only_appears_when_the_key_is_declared(self):
         text = _fill_save([(0, "evaChute", "900")], None)
         _after, notes = self._fill(text, {"pid": 111, "inventory": "keep",
@@ -1487,6 +1531,12 @@ class CommittedSpecUsageTests(unittest.TestCase):
         # pad craft (2905720181, activeVessel = 1) is the only vessel the rig's legs see.
         "b1-pad-craft": (
             2774188063,   # `Ast. OTI-107`, FLIGHTSTATE index 0
+        ),
+        # IR-6b fills the origin station's tanks and empties the destination's, so four
+        # runs fit and a fifth exactly.
+        "bdock-redock-transfer-recorded": (
+            2710512000,   # `Station A`, 3 RadialOreTanks, the route's origin
+            2710513000,   # `Station B`, 3 RadialOreTanks, the destination
         ),
         # EVA-20 retypes the crewless rover Debris (`vesselType = "Debris"`) so stock's
         # EVA construction PickupPart will take a leaf off it.

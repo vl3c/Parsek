@@ -68,7 +68,7 @@ a refinery's input charged (#3331); the forward jump no longer turns orbits (#33
 | R2 | `ROUTE-APPROACH-ANCHORED-TO-START-STATION` | the route ship docks at the destination's port, not beside it | nothing (in flight) |
 | R3 | T2.4, lock step 4 | rung 2: a route waits extra whole laps of a coast it already flew, so two stations line up sooner (built 2026-12-21, lane LSD-11) | R1 |
 | R4 | T2.5, lock step 5 | rung 2 on a direct transfer under one lap | R3 |
-| R5 | T1.3, T1.4, T1.6, then T1.5 | warp catch-up rest: compact run rows, one Route History summary row for a long catch-up, cargo landing at each caught-up run's instant (built 2026-12-22), the rest of its lanes (T1.5, owed) | nothing |
+| R5 | T1.3, T1.4, T1.6, then T1.5 | warp catch-up rest: compact run rows, one Route History summary row for a long catch-up, cargo landing at each caught-up run's instant (built 2026-12-22), the rest of its lanes (T1.5: IR-6b and RVR-22's warp half authored 2026-12-22, flights owed) | nothing |
 | R6 | T3.1, T3.2a, T3.2b, T3.2c, T5.0c, T3.3 | instant docks steps 1b to 3: docked time leaves the run, ground stops pause about 10 s, station stops wait whole orbits | R5's T1.3 for T3.2c |
 | R7 | T5.0d, T3.4 | instant docks step 4: one up-front schedule over every wait place; one design pass shared with track S step S6 | R6 |
 | R8 | T5.0b, T2.6 | lock step 6: A to B to C, waiting docked at B (Q1) | R4, R7 |

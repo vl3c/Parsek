@@ -1,0 +1,249 @@
+schema = 1
+id = "IR-6b-route-warp-runs-folded"
+tier = "operator"
+# =====================================================================================
+# IR-6b: A WARP, AND THEN ONE TIME JUMP, OVER FOUR RUNS OF A ROUTE WHOSE DESTINATION HAS ROOM
+# FOR ALL OF THEM (docs/dev/plans/plan-route-warp-catch-up.md section 6 step 5,
+# docs/dev/plans/plan-routes-1-0-6.md T1.5; owner rulings R7 and "one row for a long warp").
+#
+# NEVER FLOWN (authored 2026-12-22 on branch `claude/route-warp-lanes-local`, tag
+# `pending-flight`).
+#
+# THE HOST is LSD-8's `bdock-redock-transfer-recorded` (RDK-1's route, Station A to Station B,
+# 45 Ore a run, no stored parts), the one committed host whose route can be given room for more
+# than three runs: IR-6's `rover-route-recorded` fits two (six inventory slots, three a run),
+# and at most three runs of one warp keep their own rows. The staged state fills Station A's
+# three Ore tanks (3 x 75 = 225) and empties Station B's, so five runs of 45 fit exactly.
+#
+# THE ACTS:
+#   0. LoadGame focused on Station A, seal, create "IR6B Ore Run", activate (about UT 3960),
+#      warp to 4000, SaveGame `ir6b-start`.
+#   1. WARP: WarpToUT 10600 at 50x. The route tick flies one run a tick, cycles 0 to 3, and the
+#      fourth equal run folds the four into one stored row.
+#   2. SAVE, MAIN MENU, COLD LOAD of `ir6b-folded`: the same row, counters and cargo again.
+#   3. JUMP: a player's load of `ir6b-start` (cargo and log back to none), then ONE TimeJump of
+#      four Station A laps. One tick flies the four owed runs and they fold the same way.
+#   4. THE NEXT RUN docks at 1x (12374.93): two ordinary rows, nothing joins the stored row.
+#
+# THE NUMBERS come from the production code run on this fixture:
+# `RouteWarpLaneFixtureTests.LaneIr6b_WarpThenJump_FourRunsFold_TheNextRunAtNormalSpeedDoesNot`
+# (route built from the fixture's tree, the production loop unit, tick, delivery planner, event
+# log, Route History builder, save and load) reads the docks 4547.63, 6504.46, 8461.28, 10418.10
+# and 12374.93, period 1956.823, stored rows 2 (the activation and the table), and the Route
+# History texts the `UiAction op=find` steps look up. Station A 225 - 4 x 45 = 45 and then 0,
+# Station B 180 and then 225. The run instants take LSD-8's +-3 s (its flight read them 0.03 s
+# early); the jump is 4 x 1956.823 = 7827.29 s, whole laps, because a TimeJump leaves the
+# focused station where it was.
+#
+# FIRST-FLIGHT WATCH ITEMS (not verified here):
+#   * the four run instants are equally spaced to 1e-3 s in the live game too
+#     (`RouteRunTable`'s own limit). The station orbits are on rails for the whole warp, and the
+#     cell's spacing is equal to 1e-9 s; if a live orbit re-read moves one instant by more, no
+#     `Run table: ... opened` line prints and act 1 reds there. That is a product finding (a
+#     warp's rows would not fold for station routes), not a pin to loosen.
+#   * the Route History window draws in FLIGHT with the main window open, and `op=find` reads
+#     one exact match per row (`matches=1`).
+#   * the cold load restores Station A's committed tree as a new segment, dropped by the
+#     StopRecording + DiscardTree pair as after LSD-8's loads.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: RDK-0's recorded flight is the host; no flight here. LSD-8 cannot carry it: its
+#     cargo allows three runs and its pins forbid cycle 3.
+#   2 explicit-UT waits only. 3 minimal dwells: 25 s at 1x around run 5's dock.
+#   4 the warp is under test (6600 game s at 50x, about 130 s wall); act 3 is one instant jump.
+#   5 no coast lead needed. 6 fail fast: a seam lane; retry once.
+#   7 tight windows: recordings 10..10, cargo, counters and row texts pinned in every act.
+#   8 tier operator until the first green flight (expected wall about 6 min: LSD-8 took 193 s,
+#     plus 1600 more game s at 50x, a main-menu round trip, a second warp and the 1x stretch).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "IR-6b, NEVER FLOWN: on bdock-redock-transfer-recorded with Station A's Ore tanks full and Station B's empty, the Station A to Station B route flies four runs under one 50x warp: every run's 45 Ore lands (A 45, B 180), the four runs are one stored row and one Route History row (Runs 1 to 4: Delivered 180.0 Ore), and a save, the main menu and a cold load show the same. From the save before the runs one time jump of four laps flies the same four runs in one tick to the same row, and run 5, docking at normal speed, keeps its own two rows (A 0, B 225)."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "warp", "time-jump", "route-history", "live-state", "IR-6b",
+        "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
+injectedRecordings = "none"
+craft = []
+
+# Three RadialOreTanks each: five runs of 45 leave Station A and fit in Station B exactly.
+[[fixture.liveState]]
+pid       = 2710512000                # Station A, the origin
+resources = { Ore = "full" }
+
+[[fixture.liveState]]
+pid       = 2710513000                # Station B, the destination
+resources = { Ore = "empty" }
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",             args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",        expect = "OK" },
+  { cmd = "DiscardTree",          expect = "OK" },
+  { cmd = "SetSetting",           args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",           args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # The staged cargo: four runs' worth and one more at the origin, and exactly as much room.
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:225", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "ListHandles",          args = { kind = "committed" }, label = "c0", expect = "OK" },
+  { cmd = "SealSlot",             args = { tree = "${c0.rec0tree}" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",         args = { action = "create", tree = "${c0.rec0tree}", name = "IR6B Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",         args = { action = "activate", route = "IR6B Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",             args = { ut = "4000", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame",             args = { name = "ir6b-start" }, expect = "OK", budget = 120 },
+  # ACT 1: one warp over four runs.
+  { cmd = "MissionMark",         args = { label = "ir6b-warp" }, expect = "OK" },
+  { cmd = "WarpToUT",             args = { ut = "10600", maxRate = "50" }, expect = "OK", budget = 500 },
+  { cmd = "MissionMark",         args = { label = "ir6b-warped" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "w1a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:180", tolerance = "0.01" }, label = "w1b", expect = "OK" },
+  { cmd = "ListHandles",          args = { kind = "routes" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "target", window = "routehistory", route = "IR6B Ore Run" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "rect", window = "routehistory", x = "270", y = "8", w = "1000", h = "520" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "find", window = "routehistory", text = "Runs 1 to 4: Delivered 180.0 Ore (cost 180.0 Ore)" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "close", window = "routehistory" }, expect = "OK" },
+  # ACT 2: a save, the main menu and a cold load give the same rows and cargo.
+  { cmd = "SaveGame",             args = { name = "ir6b-folded" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "ir6b-cold" }, expect = "OK" },
+  { cmd = "ExitToMainMenu",       expect = "OK", budget = 120 },
+  { cmd = "LoadGame",             args = { save = "${runSave}", name = "ir6b-folded", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",        expect = "OK" },
+  { cmd = "DiscardTree",          expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "ir6b-cold-loaded" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "c1a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:180", tolerance = "0.01" }, label = "c1b", expect = "OK" },
+  { cmd = "ListHandles",          args = { kind = "routes" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "target", window = "routehistory", route = "IR6B Ore Run" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "rect", window = "routehistory", x = "270", y = "8", w = "1000", h = "520" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "find", window = "routehistory", text = "Runs 1 to 4: Delivered 180.0 Ore (cost 180.0 Ore)" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "close", window = "routehistory" }, expect = "OK" },
+  # ACT 3: back to the save from before the runs, then ONE Parsek time jump over all four.
+  { cmd = "MissionMark",         args = { label = "ir6b-back" }, expect = "OK" },
+  { cmd = "LoadGame",             args = { save = "${runSave}", name = "ir6b-start", focusPid = "2710512000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",        expect = "OK" },
+  { cmd = "DiscardTree",          expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:225", tolerance = "0.01" }, label = "j0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "j0b", expect = "OK" },
+  # The jump is timed from this mark, with no step between them, so Station A (frozen by a
+  # jump) is left at most one seam round trip out of its phase.
+  { cmd = "MissionMark",         args = { label = "ir6b-loaded" }, label = "ld", expect = "OK" },
+  { cmd = "TimeJump",             args = { ut = "${ld.ut+7827.29}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",             args = { ut = "${ld.ut+7831}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "ir6b-jumped" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "j1a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:180", tolerance = "0.01" }, label = "j1b", expect = "OK" },
+  { cmd = "ListHandles",          args = { kind = "routes" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "target", window = "routehistory", route = "IR6B Ore Run" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "rect", window = "routehistory", x = "270", y = "8", w = "1000", h = "520" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "find", window = "routehistory", text = "Runs 1 to 4: Delivered 180.0 Ore (cost 180.0 Ore)" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "close", window = "routehistory" }, expect = "OK" },
+  # ACT 4: the next run docks at normal speed.
+  { cmd = "MissionMark",         args = { label = "ir6b-next" }, expect = "OK" },
+  { cmd = "WarpToUT",             args = { ut = "12355", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "ir6b-1x" }, expect = "OK" },
+  { cmd = "WarpToUT",             args = { ut = "12380", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "ir6b-done" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "n1a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:225", tolerance = "0.01" }, label = "n1b", expect = "OK" },
+  { cmd = "ListHandles",          args = { kind = "routes" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "target", window = "routehistory", route = "IR6B Ore Run" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "rect", window = "routehistory", x = "270", y = "8", w = "1000", h = "520" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "find", window = "routehistory", text = "Runs 1 to 4: Delivered 180.0 Ore (cost 180.0 Ore)" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "find", window = "routehistory", text = "Run 5: Sent, cost 45.0 Ore" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "find", window = "routehistory", text = "Run 5: Delivered 45.0 Ore" }, expect = "OK" },
+  { cmd = "UiAction",             args = { op = "close", window = "routehistory" }, expect = "OK" },
+  { cmd = "SaveGame",             expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",         expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "dispatch-cadence"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RDK-0's committed tree (derived); this lane records nothing.
+count = { min = 10, max = 10 }
+
+[expectations.routes]
+# REPORT-ONLY, derived (the produced save is act 4's): one route, Active, five runs.
+gating                = false
+count                 = { min = 1, max = 1 }
+dormant               = { max = 0 }
+stops                 = { min = 1, max = 1 }
+completedCycles       = { min = 5, max = 5 }
+skippedCycles         = { min = 0, max = 0 }
+statuses              = { Active = { min = 1, max = 1 } }
+connectionKinds       = { DockingPort = { min = 1, max = 1 } }
+destinationVesselPids = ["2710513000"]
+
+[expectations.logContracts]
+required = [
+  "sealslot complete mode=tree tree=[0-9a-f]{32} ",
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='IR6B Ore Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='IR6B Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # ACT 1: four runs, one a tick, stored as one row and shown as one row.
+  "(?s)MISSIONMARK label=ir6b-warp (?:(?!MISSIONMARK label=ir6b-warped ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=454[4-9]\\.[0-9]+",
+  "(?s)MISSIONMARK label=ir6b-warp (?:(?!MISSIONMARK label=ir6b-warped ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=650[1-7]\\.[0-9]+",
+  "(?s)MISSIONMARK label=ir6b-warp (?:(?!MISSIONMARK label=ir6b-warped ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-2 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=84(?:5[89]|6[0-4])\\.[0-9]+",
+  "(?s)MISSIONMARK label=ir6b-warp (?:(?!MISSIONMARK label=ir6b-warped ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-3 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=104(?:1[5-9]|2[01])\\.[0-9]+",
+  "(?s)MISSIONMARK label=ir6b-warp (?:(?!MISSIONMARK label=ir6b-warped ).)*?Run table: route [^ \\r\\n]+ opened runs=4 rowsPerRun=3 period=195[67]\\.[0-9]+ cycleStep=1 storedRows=2\\b",
+  "(?s)MISSIONMARK label=ir6b-warped (?:(?!MISSIONMARK label=ir6b-cold ).)*?readvesselresources expect resource=Ore expected=45\\.0000 actual=4[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=180\\.0000 actual=1(?:79|80)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "(?s)MISSIONMARK label=ir6b-warped (?:(?!MISSIONMARK label=ir6b-cold ).)*?listhandles route index=0 id=\\S+ name='IR6B Ore Run' status=Active completed=4 skipped=0 [^\\r\\n]*dispatched=4 debited=4 pickedUp=0 delivered=4\\b",
+  "(?s)MISSIONMARK label=ir6b-warped (?:(?!MISSIONMARK label=ir6b-cold ).)*?uiaction find window=routehistory text=Runs 1 to 4: Delivered 180\\.0 Ore \\(cost 180\\.0 Ore\\) ctrl=[^ \\r\\n]+ match=exact matches=1 ",
+  # ACT 2: the same after a cold load.
+  "(?s)MISSIONMARK label=ir6b-cold (?:(?!MISSIONMARK label=ir6b-cold-loaded ).)*?exittomainmenu complete scene=MAINMENU (?:(?!MISSIONMARK label=ir6b-cold-loaded ).)*?Load: route event log loaded events=2 routes=1 dropped=0 node=present",
+  "(?s)MISSIONMARK label=ir6b-cold-loaded (?:(?!MISSIONMARK label=ir6b-back ).)*?readvesselresources expect resource=Ore expected=45\\.0000 actual=4[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=180\\.0000 actual=1(?:79|80)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "(?s)MISSIONMARK label=ir6b-cold-loaded (?:(?!MISSIONMARK label=ir6b-back ).)*?listhandles route index=0 id=\\S+ name='IR6B Ore Run' status=Active completed=4 skipped=0 [^\\r\\n]*dispatched=4 debited=4 pickedUp=0 delivered=4\\b",
+  "(?s)MISSIONMARK label=ir6b-cold-loaded (?:(?!MISSIONMARK label=ir6b-back ).)*?uiaction find window=routehistory text=Runs 1 to 4: Delivered 180\\.0 Ore \\(cost 180\\.0 Ore\\) ctrl=[^ \\r\\n]+ match=exact matches=1 ",
+  # ACT 3: the load takes the runs back; one jump flies all four in one tick, to the same rows.
+  "(?s)MISSIONMARK label=ir6b-back (?:(?!MISSIONMARK label=ir6b-loaded ).)*?Load: route event log loaded events=1 routes=1 dropped=0 node=present",
+  "(?s)MISSIONMARK label=ir6b-back (?:(?!MISSIONMARK label=ir6b-loaded ).)*?readvesselresources expect resource=Ore expected=225\\.0000 actual=22[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=0\\.0000 actual=-?0\\.00[0-9]{2} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "(?s)MISSIONMARK label=ir6b-loaded (?:(?!MISSIONMARK label=ir6b-jumped ).)*?Route catch-up: flew 4 window\\(s\\) for 1 route\\(s\\) ut=118[0-9.]+ first=454[4-9]\\.[0-9]+ last=104(?:1[5-9]|2[01])\\.[0-9]+ held=0 carried=0 budget=ok ",
+  "(?s)MISSIONMARK label=ir6b-loaded (?:(?!MISSIONMARK label=ir6b-jumped ).)*?Run table: route [^ \\r\\n]+ opened runs=4 rowsPerRun=3 period=195[67]\\.[0-9]+ cycleStep=1 storedRows=2\\b",
+  "(?s)MISSIONMARK label=ir6b-jumped (?:(?!MISSIONMARK label=ir6b-next ).)*?readvesselresources expect resource=Ore expected=45\\.0000 actual=4[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=180\\.0000 actual=1(?:79|80)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "(?s)MISSIONMARK label=ir6b-jumped (?:(?!MISSIONMARK label=ir6b-next ).)*?listhandles route index=0 id=\\S+ name='IR6B Ore Run' status=Active completed=4 skipped=0 [^\\r\\n]*dispatched=4 debited=4 pickedUp=0 delivered=4\\b",
+  "(?s)MISSIONMARK label=ir6b-jumped (?:(?!MISSIONMARK label=ir6b-next ).)*?uiaction find window=routehistory text=Runs 1 to 4: Delivered 180\\.0 Ore \\(cost 180\\.0 Ore\\) ctrl=[^ \\r\\n]+ match=exact matches=1 ",
+  # ACT 4: run 5 docks at 1x and stays an ordinary run beside the summary row.
+  "(?s)MISSIONMARK label=ir6b-1x (?:(?!MISSIONMARK label=ir6b-done ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-4 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=123(?:7[2-8])\\.[0-9]+",
+  "(?s)MISSIONMARK label=ir6b-done .*?readvesselresources expect resource=Ore expected=0\\.0000 actual=-?0\\.00[0-9]{2} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=225\\.0000 actual=22[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "(?s)MISSIONMARK label=ir6b-done .*?listhandles route index=0 id=\\S+ name='IR6B Ore Run' status=Active completed=5 skipped=0 [^\\r\\n]*dispatched=5 debited=5 pickedUp=0 delivered=5\\b",
+  "(?s)MISSIONMARK label=ir6b-done .*?uiaction find window=routehistory text=Runs 1 to 4: Delivered 180\\.0 Ore \\(cost 180\\.0 Ore\\) ctrl=[^ \\r\\n]+ match=exact matches=1 ",
+  "(?s)MISSIONMARK label=ir6b-done .*?uiaction find window=routehistory text=Run 5: Sent, cost 45\\.0 Ore ctrl=[^ \\r\\n]+ match=exact matches=1 ",
+  "(?s)MISSIONMARK label=ir6b-done .*?uiaction find window=routehistory text=Run 5: Delivered 45\\.0 Ore ctrl=[^ \\r\\n]+ match=exact matches=1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "NullReferenceException",
+  "routecommand rejected",
+  "routecommand refused",
+  "timejump refused",
+  "warptout refused",
+  "uiaction (?:rejected|error)",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "RouteHeld: route ",
+  # A stored row lost at a load.
+  "Load: dropped [0-9]+ unreadable route event",
+  # Run 5 is flown at normal speed: it must not join the table.
+  "Run table: route [^ \\r\\n]+ run appended ",
+  # The warp is one window a tick.
+  "(?s)MISSIONMARK label=ir6b-warp (?:(?!MISSIONMARK label=ir6b-warped ).)*?Route catch-up: flew (?:[2-9]|[1-9][0-9]+) window",
+  # Run 6 docks at about 14331.8, past every act.
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-5 FIRED",
+]
+
+[runtime]
+# Three LoadGames (300 s each), a seal, a route create, 7100 game s of rails warp at 50x, one
+# jump, 30 s at 1x, ten reads, a main-menu exit and three saves.
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
