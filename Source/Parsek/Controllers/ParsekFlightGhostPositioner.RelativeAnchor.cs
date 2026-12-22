@@ -135,7 +135,7 @@ namespace Parsek
                 focusTree,
                 recordingId,
                 ParsekScenario.Instance?.ActiveReFlySessionMarker,
-                catalog);
+                lane.Catalog);
             // Default, so never a Relative one, when the caller names no section.
             TrackSection focusSection = default(TrackSection);
             if (focusTree.Recordings != null
@@ -274,7 +274,7 @@ namespace Parsek
             string recordingId,
             out RecordingTree focusTree)
         {
-            return catalog.TryFindTreeHolding(
+            return lane.Catalog.TryFindTreeHolding(
                 recordingId,
                 CatalogTreeOrder.CommittedFirstContainsKey,
                 out focusTree);
