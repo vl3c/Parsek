@@ -6,6 +6,17 @@ using System.Threading;
 
 namespace Parsek
 {
+    /// <summary>What lies under a name where a file was to be written.</summary>
+    internal enum RaceFileState
+    {
+        Absent,
+        /// <summary>A file with exactly the bytes of the write.</summary>
+        Same,
+        Other,
+        /// <summary>It cannot be read now.</summary>
+        Unknown,
+    }
+
     /// <summary>
     /// What one caller has put in a shared folder, so that exactly that can be taken back, and its
     /// patience with the locks sync programs and virus scanners hold for a moment (design 6.3). Both
@@ -23,7 +34,7 @@ namespace Parsek
 
         private const int FirstWaitMs = 10;
 
-        private sealed class Written
+        private sealed class NotedFile
         {
             internal string Path;
             /// <summary>Null for a temporary file, whose name nobody else has.</summary>
@@ -33,7 +44,7 @@ namespace Parsek
         private readonly string root;
         private readonly Action<string, string> move;
         private readonly Action<int> wait;
-        private readonly List<Written> files = new List<Written>();
+        private readonly List<NotedFile> files = new List<NotedFile>();
         private int waitedMs, nextWaitMs;
 
         /// <summary>The folders made for the files, outermost first.</summary>
@@ -56,7 +67,7 @@ namespace Parsek
         /// </summary>
         internal void Rename(string temporary, string path, byte[] bytes)
         {
-            files.Add(new Written { Path = path, Bytes = bytes });
+            files.Add(new NotedFile { Path = path, Bytes = bytes });
             StartWaiting();
             while (true)
             {
@@ -77,7 +88,7 @@ namespace Parsek
         /// <summary>Notes a temporary file whose write or rename failed.</summary>
         internal void AddTemporary(string path)
         {
-            files.Add(new Written { Path = path });
+            files.Add(new NotedFile { Path = path });
         }
 
         /// <summary>
@@ -103,17 +114,63 @@ namespace Parsek
             return IsEmpty;
         }
 
-        private bool RemoveFile(Written file)
+        private bool RemoveFile(NotedFile file)
         {
             // A folder that is out of reach shows no file and still holds it. Asked on both sides of
             // the removal: it can go away in between.
             if (!Directory.Exists(root))
                 return false;
-            RaceFileState state = file.Bytes != null ? RaceFolder.Compare(file.Path, file.Bytes) : RaceFileState.Same;
+            RaceFileState state = file.Bytes != null ? Compare(file.Path, file.Bytes) : RaceFileState.Same;
             // Other bytes are somebody else's file, which took the name first.
             bool gone = state == RaceFileState.Absent || state == RaceFileState.Other
-                || (state == RaceFileState.Same && RaceFolder.TryDeleteFile(file.Path));
+                || (state == RaceFileState.Same && TryDeleteFile(file.Path));
             return gone && Directory.Exists(root);
+        }
+
+        internal static RaceFileState Compare(string path, byte[] bytes)
+        {
+            try
+            {
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete))
+                {
+                    if (stream.Length != bytes.Length)
+                        return RaceFileState.Other;
+                    foreach (byte b in bytes)
+                    {
+                        if (stream.ReadByte() != b)
+                            return RaceFileState.Other;
+                    }
+                    return RaceFileState.Same;
+                }
+            }
+            catch (Exception ex)
+            {
+                return ex is FileNotFoundException || ex is DirectoryNotFoundException
+                    ? RaceFileState.Absent : RaceFileState.Unknown;
+            }
+        }
+
+        /// <summary>
+        /// True when the file is not there afterwards. That its whole folder is out of reach reads the
+        /// same: in a shared folder the caller asks for the root too (<see cref="Undo"/>).
+        /// </summary>
+        internal static bool TryDeleteFile(string path)
+        {
+            try
+            {
+                File.Delete(path);
+                return true;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("Race", "A race file could not be removed: " + ex.GetType().Name);
+                return false;
+            }
         }
 
         private bool RemoveDirectory(string path)
