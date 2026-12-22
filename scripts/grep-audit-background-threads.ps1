@@ -30,6 +30,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "grep-audit-lib.ps1")
 
 if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
     $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -100,19 +101,18 @@ $repoRootFull = (Resolve-Path $RepoRoot).Path -replace '\\', '/'
 
 $files = Get-ChildItem -Path $sourceRoot -Recurse -Filter *.cs -File
 foreach ($file in $files) {
+    if (-not (Test-GrepAuditFileHoldsToken $file.FullName $patterns)) { continue }
     $fullPath = $file.FullName -replace '\\', '/'
     $rel = $fullPath
     if ($rel.StartsWith($repoRootFull, [System.StringComparison]::OrdinalIgnoreCase)) {
         $rel = $rel.Substring($repoRootFull.Length).TrimStart('/')
     }
 
-    $lines = Get-Content -LiteralPath $file.FullName
+    $lines = [System.IO.File]::ReadAllLines($file.FullName)
     for ($i = 0; $i -lt $lines.Length; $i++) {
         $text = $lines[$i]
         foreach ($pat in $patterns) {
-            # -clike treats [ ] ? * as wildcards; the token set above contains
-            # none of them, so a literal wrap is enough.
-            if ($text -clike "*$pat*") {
+            if ($text.Contains($pat)) {
                 $hitsTotal++
                 if (-not (Test-Allowed $rel)) {
                     $lineNum = $i + 1

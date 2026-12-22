@@ -149,7 +149,7 @@ namespace Parsek.Tests
             if (!File.Exists(mainPath))
                 mainPath = Path.Combine(root, "Parsek", RendererPath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(mainPath), "Source file not found at " + mainPath);
-            return GhostTrajectoryPolylineRendererSourceFiles.ReadAll(Path.GetDirectoryName(mainPath));
+            return SourceScanText.StripCSharpComments(GhostTrajectoryPolylineRendererSourceFiles.ReadAll(Path.GetDirectoryName(mainPath)));
         }
 
         private static string ReadParsekSource(string relPath)
@@ -161,7 +161,7 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(root, "Parsek", relPath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(path), "Source file not found at " + path);
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         // Strip line comments so the in-code fence notes (which name the deleted symbols on purpose,

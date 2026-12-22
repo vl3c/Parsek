@@ -394,7 +394,7 @@ namespace Parsek.Tests
             string flightPath = Path.Combine(projectRoot,
                 "Source", "Parsek", "Controllers", "ParsekFlight.cs");
             Assert.True(File.Exists(flightPath));
-            string source = ParsekFlightSourceFiles.ReadText(flightPath);
+            string source = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(flightPath));
 
             // The on-surface situations are captured into a local that is then
             // threaded into the Evaluate call as targetIsOnSurface. Isolate the
@@ -559,7 +559,7 @@ namespace Parsek.Tests
                 "Source", "Parsek", "Controllers", "ParsekFlight.cs");
             Assert.True(File.Exists(flightPath),
                 $"ParsekFlight.cs not found at {flightPath}");
-            string source = ParsekFlightSourceFiles.ReadText(flightPath);
+            string source = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(flightPath));
 
             // Gate 1: the helper itself must exist.
             Assert.Contains("BindLiveRecorderToSwitchSegment", source);
@@ -643,7 +643,7 @@ namespace Parsek.Tests
             string flightPath = Path.Combine(projectRoot,
                 "Source", "Parsek", "Controllers", "ParsekFlight.cs");
             Assert.True(File.Exists(flightPath));
-            string source = ParsekFlightSourceFiles.ReadText(flightPath);
+            string source = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(flightPath));
 
             // Locate the OnFlightReady method body.
             int methodStart = source.IndexOf("void OnFlightReady()");
@@ -726,7 +726,7 @@ namespace Parsek.Tests
             string flightPath = Path.Combine(projectRoot,
                 "Source", "Parsek", "Controllers", "ParsekFlight.cs");
             Assert.True(File.Exists(flightPath));
-            string source = ParsekFlightSourceFiles.ReadText(flightPath);
+            string source = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(flightPath));
 
             // (a) DispatchConsumeIntentIfArmed body checks
             //     ScheduleActiveTreeRestoreOnFlightReady and returns when the

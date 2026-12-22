@@ -127,7 +127,7 @@ namespace Parsek.Tests
             Array.Sort(partials, StringComparer.Ordinal);
             var sb = new System.Text.StringBuilder(main);
             foreach (string partial in partials)
-                sb.Append('\n').Append(File.ReadAllText(partial));
+                sb.Append('\n').Append(SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(partial)));
             return sb.ToString();
         }
 
@@ -151,7 +151,7 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(root, "Parsek", relPath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(path), "Source file not found at " + path);
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         // Strip line comments so the fence notes (which name the pre-fix symbols on purpose,

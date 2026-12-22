@@ -370,7 +370,7 @@ namespace Parsek.Tests
             string scenarioPath = Path.Combine(projectRoot, "Source", "Parsek", "Controllers", "ParsekScenario.cs");
             Assert.True(File.Exists(scenarioPath), $"ParsekScenario.cs not found at {scenarioPath}");
 
-            string source = ParsekScenarioSourceFiles.ReadText(scenarioPath);
+            string source = SourceScanText.StripCSharpComments(ParsekScenarioSourceFiles.ReadText(scenarioPath));
             int start = source.IndexOf(
                 "private static void SaveActiveTreeIfAny(ConfigNode node)", StringComparison.Ordinal);
             Assert.True(start >= 0, "SaveActiveTreeIfAny method signature not found");

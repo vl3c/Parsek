@@ -152,7 +152,7 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(root, "Parsek", relPath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(path), "Source file not found at " + path);
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         // The engine is a partial class over GhostPlaybackEngine.cs and its
@@ -165,7 +165,7 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(root, "Parsek", EnginePath);
             Assert.True(File.Exists(path), "Source file not found at " + path);
-            return GhostPlaybackEngineSourceFiles.ReadAll(Path.GetDirectoryName(path));
+            return SourceScanText.StripCSharpComments(GhostPlaybackEngineSourceFiles.ReadAll(Path.GetDirectoryName(path)));
         }
 
         private static string StripComments(string source)

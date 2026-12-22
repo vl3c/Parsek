@@ -492,6 +492,7 @@ keys = [
     "Parsek.GhostPlaybackEngine::TryUpdateLoopSyncedDebris",
     "Parsek.GhostPlaybackEngine::UpdatePlaybackEntry",
     "Parsek.GhostPlaybackEngine::UpdateUnitMemberPlayback",
+    "Parsek.GhostPlaybackLogic::ApplyOnePartEvent",
     "Parsek.GhostPlaybackLogic::FindNextWatchTarget",
     "Parsek.GhostPlaybackLogic::TryGetPendingWatchActivationUT",
     "Parsek.GhostVisualBuilder::AddPartVisuals",
@@ -548,4 +549,5 @@ keys = [
     "Parsek.UnfinishedFlightClassifier::TryQualify",
     "Parsek.VesselIdentity::Resolve",
     "Parsek.VesselSpawner::SpawnOrRecoverIfTooClose",
+    "Parsek.WatchModeController::EnterWatchMode",
 ]

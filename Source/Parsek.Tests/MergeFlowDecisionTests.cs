@@ -828,7 +828,9 @@ namespace Parsek.Tests
             string path = System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Controllers", "ParsekFlightMergeFlow.cs");
-            string[] lines = System.IO.File.ReadAllLines(path);
+            // Comments out: a commented-out teardown must not count as one.
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
+            string[] lines = text.Split('\n');
             int drops = 0;
             for (int i = 0; i < lines.Length; i++)
             {
@@ -842,7 +844,6 @@ namespace Parsek.Tests
                     + " drops the background recorder without a teardown");
             }
             Assert.True(drops >= 4, "expected the four drop sites, found " + drops);
-            string text = System.IO.File.ReadAllText(path);
             Assert.Contains("ReleaseBackgroundRecorderAfterInFlightCommit(treeName);", text);
         }
     }

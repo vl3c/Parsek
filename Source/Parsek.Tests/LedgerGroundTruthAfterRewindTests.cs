@@ -96,7 +96,7 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(AppContext.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "InGameTests", "LedgerGroundTruthHarness.cs");
-            string src = File.ReadAllText(Path.GetFullPath(path));
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.GetFullPath(path)));
 
             Assert.Contains("RecalculateAndPatchForCurrentTimelineIfFutureActions(", src);
             Assert.DoesNotContain("LedgerOrchestrator.RecalculateAndPatch();", src);
@@ -125,7 +125,7 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(AppContext.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "InGameTests", "LedgerGroundTruthHarness.cs");
-            string src = File.ReadAllText(Path.GetFullPath(path));
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.GetFullPath(path)));
 
             Assert.Contains("ScanResearchedTechIds(clockUT, out bool hasTechSurface)", src);
             Assert.Contains("ScanRecoveryCredits(clockUT)", src);
@@ -225,7 +225,7 @@ namespace Parsek.Tests
             var cells = new List<string>();
             foreach (string file in Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
             {
-                string src = File.ReadAllText(file);
+                string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(file));
                 if (!src.Contains("Category = \"LedgerGroundTruth\"")) continue;
                 cells.Add(Path.GetFileName(file));
                 Assert.False(src.Contains("LedgerOrchestrator.RecalculateAndPatch();"),

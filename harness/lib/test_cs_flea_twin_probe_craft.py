@@ -9,8 +9,9 @@ flight whose decouple refuses `partaction-part-not-found`.
 import importlib.util
 import os
 import re
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 HARNESS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(HARNESS_ROOT, "tools")
@@ -73,8 +74,7 @@ class CsFleaTwinProbeCraftTests(unittest.TestCase):
     def test_the_lanes_name_the_craft_and_its_decoupler_pids(self):
         for fname in LANES:
             with self.subTest(lane=fname):
-                with open(os.path.join(SCENARIOS, fname), "rb") as fh:
-                    spec = tomllib.load(fh)
+                spec = load_toml(os.path.join(SCENARIOS, fname))
                 crafts = [s["args"].get("craft") for s in spec["driver"]["steps"]
                           if s["cmd"] == "GoToEditor"]
                 self.assertIn(self.b.SHIP_NAME, crafts)

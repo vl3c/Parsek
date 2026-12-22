@@ -1,0 +1,180 @@
+schema = 1
+id = "OPM-1-outer-planets-replays"
+# =====================================================================================
+# RECORDINGS AROUND THE PLANETS OF A PLANET PACK REPLAY WHERE THEY WERE FLOWN
+# (todo PLANET-MOD-SUPPORT-PRIORITY, docs/dev/plans/planet-mod-support-priority.md rank 1;
+# owner approval 2026-12-21).
+#
+# LIVE-PROVEN 2026-12-22 (run 2026-12-22_0139, PASS attempt 1, 339 s) on `modded-planets`:
+# modded-compat plus Outer Planets Mod 2.2.12 and Kronometer 1.12.0.2. The first Parsek lane
+# on a planet pack.
+#
+# THE SUBJECT. Outer Planets Mod adds Sarnus and Urlum (and more) through Kopernicus and
+# makes Eeloo, a planet in stock, a moon of Sarnus. Parsek stores a body by NAME and asks
+# the running game for everything else. The `outer-planets` preset
+# (Source/Parsek.Tests/Generators/OuterPlanetsFixture.cs) injects three committed
+# single-recording trees into `gloops-airshow` (sandbox, a craft on the KSC pad, UT 21.16),
+# each opening at UT 36.16: an orbiter of Sarnus (ends UT 3636.16; the one with a launch
+# save), of Urlum and of Eeloo (both end about UT 100036). Ghost-only: nothing spawns.
+#
+# NUMBERS TAKEN FROM THE MOD'S CONFIG, matched live on 2026-12-22: the three body radii and the three orbit
+# sizes, all in OuterPlanetsReplayPreset
+# (Source/Parsek/InGameTests/OuterPlanetsInGameTests.cs), and this spec's MapCamera
+# distances, which are sized off them. The first in-game cell compares the radii and orbits
+# with the live bodies, prints every body of the install, and fails with the right numbers
+# when they are wrong. A red there is the fixture's, not Parsek's: correct the table and
+# re-fly before reading anything else.
+#
+# WHAT IT CHECKS, one boot, four views and the calendar:
+#   flight map       the OuterPlanetsReplay cells in FLIGHT with the map open (each recording
+#                    has a map ghost around ITS body, on its recorded orbit), one picture per body
+#   flight           a far watch on the Urlum ghost and one on the Eeloo ghost: the drone
+#                    crosses from Kerbin to each body and stays within 10 km of the ghost the
+#                    engine draws
+#   Tracking Station the same cells in TRACKSTATION, and a picture
+#   Mission Rewatch  the Sarnus mission: the visit's drone starts in orbit of Sarnus (the
+#                    root's own body, not Kerbin), adopts, films, stops, restores the save
+#   calendar         the ModdedCalendar cells: the install carries Kronometer, which replaces the
+#                    game's date formatter; Parsek's dates and durations equal the game's on the
+#                    mod's shipped lengths and on two others
+# plus no `[Parsek][ERROR]` line and none of the lines Parsek writes when a body name does
+# not resolve.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse a flight - no lane flies on this install; one boot carries all four views.
+#   2 no idle waits - every wait is an explicit-UT WarpToUT. The first (UT 40, 18 s at 1x)
+#     waits for the recordings to open; they open 15 s after the save because a rewatch
+#     starts 10 s before its root and must not start before the launch save's clock.
+#   3 minimal dwells - 5 s of watch per far watch, 15 s of replay in the rewatch.
+#   4 burns / 5 b5 coasts - none. The one long wait (to UT 3700, past the Sarnus end) is
+#     rails-warped in the Tracking Station.
+#   6 fail fast - `[retry] policy = "none"`: the outcome is deterministic.
+#   7 tight windows - 3 recordings exactly. The batch lines pin `total=2` and `failed=0` with
+#     the split regexed until the first flight; the cells' own PASS lines are required in both
+#     scenes, so a batch that skipped them cannot read green.
+#   8 tier by measured cost - operator, 339 s / 9 flight_efficiency.py - owed.
+# =====================================================================================
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-22 (todo PLANET-MOD-SUPPORT-PRIORITY): Parsek on a planet pack. Three injected recordings in orbit of Sarnus, Urlum and Eeloo (a moon of Sarnus with Outer Planets Mod) replay on the flight map, under a far watch, in the Tracking Station and, the Sarnus one, in a Mission Rewatch, each on its recorded orbit around its own body, with no Parsek error and no recording skipped for a missing body. Flies on modded-planets only."
+instanceProfile = "modded-planets"
+tags = ["OPM-1", "planet-pack", "outer-planets", "modded-planets", "ghost-map-presence",
+        "far-watch", "tracking-station", "rewatch", "calendar", "synthetic", "ingame-batch", "never-flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "outer-planets"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },       expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },   expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },             expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },        expect = "OK" },
+  # The recordings open at UT 36.16.
+  { cmd = "WarpToUT",          args = { ut = "40", maxRate = "1" },                       expect = "OK", budget = 120 },
+  # ---- the flight map ----
+  { cmd = "EnterMapView",                                                                 expect = "OK", budget = 60 },
+  { cmd = "RunTests",          args = { category = "OuterPlanetsReplay" },                expect = "OK", budget = 300 },
+  # The batch reloads the scene when it ends, which closes the map.
+  { cmd = "EnterMapView",                                                                 expect = "OK" },
+  { cmd = "MapCamera",         args = { focus = "Sarnus", pitch = "20", heading = "0", distance = "22000000" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "opm1-map-sarnus" },                      expect = "OK" },
+  { cmd = "MapCamera",         args = { focus = "Urlum", pitch = "20", heading = "0", distance = "14000000" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "opm1-map-urlum" },                       expect = "OK" },
+  { cmd = "MapCamera",         args = { focus = "Eeloo", pitch = "20", heading = "0", distance = "1200000" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "opm1-map-eeloo" },                       expect = "OK" },
+  { cmd = "ExitMapView",                                                                  expect = "OK" },
+  # ---- the calendar mod (Kronometer): Parsek counts time as the game prints it ----
+  { cmd = "RunTests",          args = { category = "ModdedCalendar" },                    expect = "OK", budget = 120 },
+  # ---- the flight view, at the ghosts ----
+  { cmd = "FarWatch",          args = { op = "start", rec = "opm-urlum-orbiter", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "opm1-watch-urlum" },      label = "fwu",  expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${fwu.ut+5}", maxRate = "1" },              expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "opm1-flight-urlum" },                    expect = "OK" },
+  { cmd = "FarWatch",          args = { op = "stop" },                                    expect = "OK", budget = 120 },
+  { cmd = "FarWatch",          args = { op = "start", rec = "opm-eeloo-orbiter", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "opm1-watch-eeloo" },      label = "fwe",  expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${fwe.ut+5}", maxRate = "1" },              expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "opm1-flight-eeloo" },                    expect = "OK" },
+  { cmd = "FarWatch",          args = { op = "stop" },                                    expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                            expect = "OK", budget = 120 },
+  # ---- the Tracking Station ----
+  { cmd = "GoToTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "RunTests",          args = { category = "OuterPlanetsReplay" },                expect = "OK", budget = 300 },
+  { cmd = "MapCamera",         args = { focus = "Sarnus", pitch = "20", heading = "0", distance = "50000000" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "opm1-ts-sarnus-eeloo" },                 expect = "OK" },
+  # Past the Sarnus recording's end (UT 3636.16), so the rewatch shows a finished mission.
+  { cmd = "WarpToUT",          args = { ut = "3700" },                                    expect = "OK", budget = 300 },
+  { cmd = "LeaveTrackingStation",                                                         expect = "OK", budget = 120 },
+  # ---- the Mission Rewatch ----
+  { cmd = "Rewatch",           args = { op = "start", tree = "tree-opm-sarnus-orbiter" }, label = "rw", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+15}", maxRate = "1" },         expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "opm1-rewatch-sarnus" },                  expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                                    expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "one category batched twice in one boot, in FLIGHT and in TRACKSTATION; one pattern requires both batch lines in order and the two cells' own PASS lines are required per scene"
+required = [
+  # The premise: the bodies are there, Eeloo is a moon of Sarnus, the offline numbers fit.
+  "OuterPlanetsReplay \\(FLIGHT\\) body: name=Eeloo index=[0-9]+ parent=Sarnus ",
+  "OuterPlanetsReplay \\(FLIGHT\\) bodies PASS: bodies=[0-9]+ checked=3",
+  # The replays on the flight map and in the Tracking Station, each on its recorded orbit.
+  "OuterPlanetsReplay \\(FLIGHT\\) ghosts PASS: checked=3 ",
+  "OuterPlanetsReplay \\(TRACKSTATION\\) ghosts PASS: checked=3 ",
+  # One pattern for the three batches, in flight order. A boot's tally keeps every cell it has run:
+  # 2, then 4 with the calendar's two, then the same four in the Tracking Station.
+  "(?s)BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=OuterPlanetsReplay scene=FLIGHT.*?BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=ModdedCalendar scene=FLIGHT.*?BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=OuterPlanetsReplay scene=TRACKSTATION",
+  # The calendar mod: followed as installed (stock's lengths), then on other lengths, each date and
+  # duration equal to what the game's own formatter prints.
+  "\\[Calendar\\] Following the game's modded calendar: formatter=Kronometer\\.ClockFormatter minute=60 hour=3600 day=[0-9]+ year=[0-9]+",
+  "\\[Calendar\\] Following the game's modded calendar: formatter=Kronometer\\.ClockFormatter minute=60 hour=3600 day=36000 year=10800000",
+  "ModdedCalendar date: calendar='installed' typed=Y2 D41 3:05 ut=[0-9.]+ game='[^'\\n]*41[^'\\n]*3:05'",
+  "ModdedCalendar PASS: calendar='installed' ",
+  "ModdedCalendar PASS: calendar='ten-hour days' ",
+  "ModdedCalendar PASS: calendar='fractional' ",
+  # The flight view: from the pad to each ghost and back, the drone at the ghost the engine drew.
+  "(?s)\\[CameraDrone\\] drone body Kerbin -> Urlum recordingBody=\\S+ match=\\S+ pid=[0-9]+.*?\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ghostRec=opm-urlum-orbiter",
+  "\\[FarWatch\\] follow body=Urlum recordingBody=Urlum match=True rec=#[0-9]+",
+  "(?s)\\[CameraDrone\\] drone body Kerbin -> Eeloo recordingBody=\\S+ match=\\S+ pid=[0-9]+.*?\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ghostRec=opm-eeloo-orbiter",
+  "\\[FarWatch\\] follow body=Eeloo recordingBody=Eeloo match=True rec=#[0-9]+",
+  # The rewatch: the drone starts at the root's own body, the visit ends by the seam's stop.
+  "\\[Rewatch\\] Entering drone=[0-9]+ body=Sarnus root=opm-sarnus-orbiter ",
+  "(?s)\\[Rewatch\\] Entering drone=.*?\\[Rewatch\\] Adopted drone=[0-9]+ member=opm-sarnus-orbiter.*?\\[FarWatch\\] follow body=Sarnus recordingBody=Sarnus match=True.*?\\[Rewatch\\] Leave reason=Seam.*?\\[Rewatch\\] Return restore [^\\n]*verified=True.*?\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Every line Parsek writes when a stored body name does not resolve.
+  "\\[Parsek\\][^\\n]*body '[^'\\n]*' not found",
+  "\\[Parsek\\][^\\n]*[Bb]ody not found",
+  "\\[Parsek\\][^\\n]*body-(?:not-found|missing|unresolved)",
+  "\\[Parsek\\][^\\n]*reason=no-body",
+  # The far watch and the rewatch refused or lost their ghost.
+  "farwatch rejected reason=",
+  "follow watch lost its watch-mode target",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[FarWatch\\] rewatch entry curtain lifted reason=(?!framed\\b)",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

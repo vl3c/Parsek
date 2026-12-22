@@ -315,7 +315,7 @@ namespace Parsek.Tests.Logistics
         {
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string Read(string rel) => System.IO.File.ReadAllText(System.IO.Path.Combine(root, rel));
+            string Read(string rel) => SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(root, rel)));
             string delivery = Read("Source/Parsek/Logistics/RouteOrchestrator.Delivery.cs");
             Assert.Contains("stopIndex * SeqStride + 3, RouteEventLog.RowsForCycle(route.Id, cycleId));", delivery);
             Assert.Equal(3, CountOf(delivery, "RouteEventLog.RowsForCycle(routeId, cycleId);"));

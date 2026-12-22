@@ -191,7 +191,7 @@ namespace Parsek.Tests
         {
             string path = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", file));
-            string text = StripLineComments(File.ReadAllText(path));
+            string text = StripLineComments(SourceTextCache.ReadAllText(path));
             MatchCollection calls = Regex.Matches(text, @"Positioner\.TryResolvePlaybackWorldPosition\(([^;]*)\)");
             Assert.Equal(expectedCalls, calls.Count);
             foreach (Match call in calls)
@@ -203,15 +203,6 @@ namespace Parsek.Tests
         }
 
         private static string StripLineComments(string source)
-        {
-            var lines = source.Split('\n');
-            for (int i = 0; i < lines.Length; i++)
-            {
-                int c = lines[i].IndexOf("//", StringComparison.Ordinal);
-                if (c >= 0)
-                    lines[i] = lines[i].Substring(0, c);
-            }
-            return string.Join("\n", lines);
-        }
+            => SourceScanText.StripCSharpComments(source);
     }
 }

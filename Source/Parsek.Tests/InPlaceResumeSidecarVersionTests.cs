@@ -109,7 +109,7 @@ namespace Parsek.Tests
             Assert.Equal(h2, SidecarContentHash.ComputeFile(HeadPath(RootId)));
             Assert.True(File.Exists(VersionPath(RootId, h1)));
             Assert.Contains(logLines, l => l.Contains("writing restore-attempt recording '" + RootId + "'"));
-            Assert.DoesNotContain(logLines, l => l.Contains("skipped dirty sidecar save for committed-restore overlap"));
+            Assert.DoesNotContain(logLines, l => l.Contains("skipped dirty sidecar save"));
 
             // The committed copy is current through its version: not rewritten, epoch unmoved,
             // still naming H1. A second save changes nothing either (no ping-pong).

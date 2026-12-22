@@ -40,6 +40,9 @@ namespace Parsek
         /// <summary>A row's game date and time for its hover sentence (the Log's
         /// <c>FormatGameTime</c> in game). Null: the hover carries no date.</summary>
         public Func<double, string> GameTimeFormatter;
+        /// <summary>The game's calendar, handed in (this module reads no game settings), for the
+        /// elapsed times and durations. Kerbin's when not set.</summary>
+        public GameCalendar Calendar;
         /// <summary>Internal part name -> player title (the Log's resolver).</summary>
         public Func<string, string> PartTitleResolver;
         /// <summary>The other side of a Dock / Board for a viewer recording (the Log's resolver).</summary>

@@ -20,8 +20,9 @@ namespace Parsek.Logistics
         /// <see cref="TryParseDurationText"/>: the window's own game-time form
         /// ("4m 42s", "1y 3d 2h"), or one number with an optional trailing unit
         /// (<c>s</c>, <c>m</c>/<c>min</c>, <c>h</c>, <c>d</c>, <c>y</c>; a day and a year
-        /// follow the player's calendar, <see cref="ParsekTimeFormat.SecsPerDay"/>:
-        /// 21600 s on the Kerbin calendar, 86400 s on the Earth calendar); a plain
+        /// follow the game's calendar, <see cref="ParsekTimeFormat.SecsPerDay"/>:
+        /// 21600 s on the Kerbin calendar, 86400 s on the Earth calendar, a mod's own
+        /// day under a calendar mod); a plain
         /// number is read as seconds. So "4m 42s", "30m", "2 h",
         /// "1d", "90s", and "1800" are all accepted:
         /// <c>N = ceil(target / span)</c>, floored at 1 via
@@ -72,7 +73,8 @@ namespace Parsek.Logistics
             // Accept the window's displayed game-time form ("4m 42s", "1y 3d 2h") and a
             // single number with an optional trailing unit ("30m", "2 h", "1d", "90s", "14.0m",
             // or a plain number = seconds). "d" and "y" follow the player's calendar
-            // (ParsekTimeFormat: 6 h days / 426 d years on Kerbin, 24 h / 365 d on Earth).
+            // (ParsekTimeFormat: 6 h days / 426 d years on Kerbin, 24 h / 365 d on Earth, or
+            // a calendar mod's own); the result is seconds, so the route stores no unit.
             double target;
             if (!TryParseDurationText(text, out target))
             {
@@ -125,7 +127,7 @@ namespace Parsek.Logistics
                 string lower = raw.ToLowerInvariant();
                 double factor = 1.0;
                 int unitLength = 0;
-                if (lower.EndsWith("min")) { factor = 60.0; unitLength = 3; }
+                if (lower.EndsWith("min")) { factor = UnitFactor("min"); unitLength = 3; }
                 else if (lower.Length > 0 && UnitFactor(lower.Substring(lower.Length - 1)) > 0.0)
                 {
                     factor = UnitFactor(lower.Substring(lower.Length - 1));
@@ -162,9 +164,9 @@ namespace Parsek.Logistics
             switch (unit)
             {
                 case "s": return 1.0;
-                case "m": return 60.0;
-                case "min": return 60.0;
-                case "h": return 3600.0;
+                case "m": return ParsekTimeFormat.SecsPerMinute;
+                case "min": return ParsekTimeFormat.SecsPerMinute;
+                case "h": return ParsekTimeFormat.SecsPerHour;
                 case "d": return ParsekTimeFormat.SecsPerDay;
                 case "y": return ParsekTimeFormat.SecsPerYear;
                 default: return 0.0;
