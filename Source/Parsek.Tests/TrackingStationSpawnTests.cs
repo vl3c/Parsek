@@ -304,6 +304,32 @@ namespace Parsek.Tests
             Assert.Equal(0u, rec.SpawnedVesselPersistentId);
         }
 
+        // Todo PER-FRAME-COSTS-2026-12-22: the decisions of a pass share one chain index (the pass
+        // runs four times a second over every recording), and the scope is closed before the spawns
+        // and after a pass that throws.
+        [Fact]
+        public void TryRunTrackingStationSpawnHandoffs_AsksTheChainIndex_AndClosesTheScope()
+        {
+            RealCareerShape.Install(1);
+            CommittedChainIndexScope.ResetForTesting();
+            try
+            {
+                GhostPlaybackLogic.SetVesselExistsOverrideForTesting(_ => false);
+                GhostMapPresence.TryRunTrackingStationSpawnHandoffs(
+                    RecordingStore.CommittedRecordings, RealCareerShape.NowUT);
+
+                Assert.False(CommittedChainIndexScope.IsOpen);
+                Assert.True(CommittedChainIndexScope.Lookups > 0);
+                Assert.Equal(0, CommittedChainIndexScope.Fallbacks);
+
+                RecordingStore.AddCommittedInternal(null);
+                Record.Exception(() => GhostMapPresence.TryRunTrackingStationSpawnHandoffs(
+                    RecordingStore.CommittedRecordings, RealCareerShape.NowUT));
+                Assert.False(CommittedChainIndexScope.IsOpen);
+            }
+            finally { CommittedChainIndexScope.ResetForTesting(); }
+        }
+
         [Fact]
         public void TryRunTrackingStationSpawnHandoffForIndex_OnlyTouchesSelectedRecording()
         {

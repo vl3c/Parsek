@@ -460,6 +460,40 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Takes back the ending a switch gave a background member's recording, because the
+        /// segment that was to continue it is discarded and nothing continues it (todo
+        /// LOOK-AT-SHIP-STOPS-ITS-RECORDING). Clears what an ending sets (terminal, crew answer,
+        /// terminal orbit and surface metadata); every recorded sample and the explicit end
+        /// stay. The caller decides whether the recording may be reopened
+        /// (<c>SwitchSegmentAttempts.ClassifyReopenAfterDiscard</c>). Logs one Info line.
+        /// </summary>
+        internal static void ReopenSwitchClosedRecording(Recording rec, string context)
+        {
+            if (rec == null)
+                return;
+            TerminalState? previousTerminal = rec.TerminalStateValue;
+            rec.StampTerminalState(null, "ReopenSwitchClosedRecording:" + (context ?? "(none)"));
+            bool crewCleared = ClearDroppedEndingCrewAnswer(rec, previousTerminal);
+            rec.VesselDestroyed = false;
+            ClearTerminalOrbit(rec);
+            rec.TerminalPosition = null;
+            rec.TerrainHeightAtEnd = double.NaN;
+            RecordingEndpointResolver.RefreshEndpointDecision(
+                rec, "ReopenSwitchClosedRecording", logDecision: false);
+            rec.MarkFilesDirty();
+            ParsekLog.Info(LogTag,
+                string.Format(CultureInfo.InvariantCulture,
+                    "Recording reopened after a discarded switch: context={0} rec={1} vessel='{2}' pid={3} " +
+                    "previousTerminal={4} crewEndStatesCleared={5}",
+                    context ?? "(none)",
+                    rec.RecordingId ?? "(null)",
+                    rec.VesselName ?? "",
+                    rec.VesselPersistentId,
+                    previousTerminal.HasValue ? previousTerminal.Value.ToString() : "null",
+                    crewCleared ? "true" : "false"));
+        }
+
+        /// <summary>
         /// Every predicted segment of <paramref name="rec"/> becomes recorded history (the
         /// takeover-after-the-end branch), and so does every predicted descent section
         /// (<see cref="TrackSectionSource.Predicted"/> becomes

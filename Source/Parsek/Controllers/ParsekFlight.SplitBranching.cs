@@ -1489,6 +1489,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: true when a couple event joined two OTHER vessels, neither of them the recorded
+        /// one. Stock docks any two loaded ships whose ports meet, flown or not. An event whose
+        /// sides cannot be told apart (an unknown pid, or both parts already on one vessel) is
+        /// not proof of that and answers false.
+        /// </summary>
+        internal static bool IsCoupleBetweenOtherVessels(
+            uint fromVesselPid, uint toVesselPid, uint recordedVesselPid)
+        {
+            return fromVesselPid != 0u && toVesselPid != 0u && recordedVesselPid != 0u
+                && fromVesselPid != toVesselPid
+                && fromVesselPid != recordedVesselPid
+                && toVesselPid != recordedVesselPid;
+        }
+
+        /// <summary>
         /// Validation gate for route-eligibility of a dock partner. Returns true when
         /// the partner has a known Parsek recording — either an entry in the current
         /// <paramref name="activeTreeRecordings"/> (excluding the recorder's own

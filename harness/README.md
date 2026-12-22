@@ -3308,7 +3308,9 @@ inventory = "clear"                  # and empty both containers
   would mean two different things and the tokens derived from it would be
   underivable). An amount above `maxAmount` is a SPEC ERROR and aborts; it is never
   clamped, because a silent cap makes every derived token wrong while the run stays
-  green.
+  green. The words `"full"` and `"empty"` in place of a number write EVERY tank of that
+  resource (to its own `maxAmount`, or 0), so they also serve a multi-tank vessel
+  (IR-6b's two stations).
 * `partResources` - the per-tank form for a vessel carrying a resource in more than
   one tank: an array of `{ part = "<PART name>", resources = { <Resource> = <amount> } }`.
   `part` is the PART node's `name =` exactly as the save writes it (dot form) and must
@@ -3324,7 +3326,9 @@ inventory = "clear"                  # and empty both containers
   bytes).
 * `fill = { part = "<partName>", slots = N }` - CLONE a `STOREDPART` node ALREADY
   PRESENT IN THIS SAVE into EVERY FREE SLOT of every `ModuleInventoryPart` on the
-  vessel. See the section below; it is a separate key, composable with `inventory`.
+  vessel. `part` may list several names separated by bare commas, dealt in turn over
+  the free slots (RVR-22). See the section below; it is a separate key, composable
+  with `inventory`.
 * `situation = "LANDED"` - rewrite a PRELAUNCH vessel's own `sit` to LANDED and
   nothing else, so `DriveVessel` (which drives only a LANDED or SPLASHED vessel) can
   drive a rover a rollout left PRELAUNCH. "LANDED" is the only value and PRELAUNCH

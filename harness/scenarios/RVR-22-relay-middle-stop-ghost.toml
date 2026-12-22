@@ -33,16 +33,46 @@ tier = "nightly"
 # (`RouteIntermediateStopRenderTests`), because its ghost would carry the same vessel name
 # "B" as the docked stretch and no log line tells the two apart by name.
 #
-# NEVER FLOWN (authored 2026-12-12 on branch claude/project-thread-xb7ffs).
+# THE SECOND HALF, added 2026-12-22 (docs/dev/plans/plan-route-warp-catch-up.md section 6
+# step 5: every window of every run delivered under warp on a multi-stop route). The warp
+# after the ghost check covers the rest of run 1 and the whole of run 2: four windows, at
+# P + 44.38 (B), P + 162.74 (A), P + 207.12 (B), P + 325.48 (A). It ends at P + 345, before
+# run 3's first dock (P + 369.86). Two runs is what this host can hold: B's tank covers two
+# pickups of 154.4 and A's six inventory slots take two deliveries of three. So the staged
+# state fills B's tank, gives it a second chute and a second station (three clones over its
+# three free slots, dealt chute, station, chute; its kit slot holds two already) and empties
+# rover A. Three or fewer runs of one warp keep their own rows, so nothing folds here; a
+# multi-stop fold is pinned in xUnit (`RouteRunTableTests`). The first half reads none of
+# this: the ghost plays the recording, not the live rovers' cargo.
+#
+# The numbers come from the production code run on this fixture:
+# `RouteWarpLaneFixtureTests.LaneRvr22_WarpOverTwoMultiStopRuns_EachStopsCargoMovesTwice`
+# (B 400 - 2 x 154.4 = 91.2, A 2 x 200 = 400, no partial window).
+#
+# The first half FLOWN GREEN 2026-12-12 (`2026-12-12_1653`); the second half NEVER FLOWN
+# (authored 2026-12-22 on branch claude/route-warp-lanes-local). Watch: the staged second
+# station and chute are volume over what a container's stock limit may allow; stock loads
+# stored parts without checking it.
 # =====================================================================================
-description = "RVR-22: activate the two-stop relay route on rover-relay-c-recorded and watch its loop ghost dock at the middle stop B: the docked ghost hides B's 16 parts (transporter only) and the route's backing Mission drops B's own leg after the undock. NEVER FLOWN."
+description = "RVR-22: activate the two-stop relay route on rover-relay-c-recorded and watch its loop ghost dock at the middle stop B: the docked ghost hides B's 16 parts (transporter only) and the route's backing Mission drops B's own leg after the undock. Then a warp over the rest of two runs (second half NEVER FLOWN): with rover B stocked for two runs and rover A empty, all four windows move their cargo, B 400 -> 91.2 and A 0 -> 400 LiquidFuel, two runs completed and none held."
 instanceProfile = "stock-minimal"
-tags = ["seam-verbs", "logistics", "route-create", "route-ghost", "recorded-fixture", "RVR-22"]
+tags = ["seam-verbs", "logistics", "route-create", "route-ghost", "recorded-fixture",
+        "route-pickup", "route-delivery", "warp", "live-state", "RVR-22"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
 injectedRecordings = "none"
 craft              = []
+
+[[fixture.liveState]]
+pid       = 90564594                  # rover B, the pickup stop
+resources = { LiquidFuel = 400 }
+fill      = { part = "evaChute,DeployedCentralStation", slots = 3 }
+
+[[fixture.liveState]]
+pid       = 4280917262                # rover A, the delivery stop
+resources = { LiquidFuel = 0 }
+inventory = "clear"
 
 [driver]
 kind = "seam"
@@ -55,8 +85,16 @@ steps = [
   { cmd = "SealSlot",     args = { tree = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "relay-c" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "activate", route = "relay-c" },   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",  args = { label = "rvr22-active" }, label = "act",    expect = "OK" },
   # Inside the docked stretch at B (header): P + 44.34 .. P + 101.06.
-  { cmd = "WarpToUT",     args = { ut = "475", maxRate = "1" },               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",     args = { ut = "500", maxRate = "1" },               expect = "OK", budget = 180 },
+  # The second half (header): four windows, then short of run 3's first dock.
+  { cmd = "MissionMark",  args = { label = "rvr22-warp" },                    expect = "OK" },
+  { cmd = "WarpToUT",     args = { ut = "${act.ut+345}", maxRate = "50" },    expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr22-warped" },                  expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:91.2", tolerance = "0.01" }, label = "w1b", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, label = "w1a", expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
   { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                     expect = "OK" },
 ]
@@ -79,10 +117,25 @@ required  = [
   "IntermediateStopRender: route=[0-9a-f]+ tree=88c012a6eed94bf09ff73397a4a31410 middleStops=1 resolved=1 unresolved=0 stationLegRecordings=1 ",
   "BuildMission: id=[^ ]+ tree=88c012a6eed94bf09ff73397a4a31410 [^\\r\\n]*stationLegKeys=[1-9][0-9]* hiddenPartRecordings=1 ",
   "Ghost #[0-9]+ \"B\" loop part mask: hid 16 of 16 station part\\(s\\)",
+  # The second half: run 1 (its first window at 1x, before the warp) and run 2, both stops.
+  "(?s)MISSIONMARK label=rvr22-active (?:(?!MISSIONMARK label=rvr22-warp ).)*?LoopRoute\\(multi\\): route [0-9a-f]{8} cycle=cycle-0 cMin=[0-9]+ dispatch fired \\(carrierStopIndex=0\\)",
+  "(?s)MISSIONMARK label=rvr22-active (?:(?!MISSIONMARK label=rvr22-warp ).)*?Origin debit: route=\\S+ origin=B pid=90564594 resource=LiquidFuel requested=154\\.(?:4|39999)[0-9]* debited=154\\.(?:4|39999)[0-9]* tankBefore=400 tankAfter=245\\.(?:6|59999)[0-9]* ",
+  "(?s)MISSIONMARK label=rvr22-warp (?:(?!MISSIONMARK label=rvr22-warped ).)*?Delivery write: route=\\S+ dest=A pid=4280917262 resource=LiquidFuel requested=200 written=200 tankBefore=0 tankAfter=200 capacity=400 ",
+  "(?s)MISSIONMARK label=rvr22-warp (?:(?!MISSIONMARK label=rvr22-warped ).)*?LoopRoute\\(multi\\): route [0-9a-f]{8} cycle=cycle-1 cMin=[0-9]+ dispatch fired \\(carrierStopIndex=0\\)",
+  "(?s)MISSIONMARK label=rvr22-warp (?:(?!MISSIONMARK label=rvr22-warped ).)*?Origin debit: route=\\S+ origin=B pid=90564594 resource=LiquidFuel requested=154\\.(?:4|39999)[0-9]* debited=154\\.(?:4|39999)[0-9]* tankBefore=245\\.(?:6|59999)[0-9]* tankAfter=91\\.(?:2|19999)[0-9]* ",
+  "(?s)MISSIONMARK label=rvr22-warp (?:(?!MISSIONMARK label=rvr22-warped ).)*?Delivery write: route=\\S+ dest=A pid=4280917262 resource=LiquidFuel requested=200 written=200 tankBefore=(?:200|199\\.9999)[0-9.]* tankAfter=(?:400|399\\.9999)[0-9.]* capacity=400 ",
+  "(?s)MISSIONMARK label=rvr22-warped .*?readvesselresources expect resource=LiquidFuel expected=91\\.2000 actual=91\\.(?:19|20)[0-9]{2} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=LiquidFuel expected=400\\.0000 actual=(?:399\\.99|400\\.00)[0-9]{2} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "(?s)MISSIONMARK label=rvr22-warped .*?listhandles route index=0 id=\\S+ name='relay-c' status=Active completed=2 skipped=0 [^\\r\\n]*dispatched=2 debited=0 pickedUp=2 delivered=2\\b",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "routecommand rejected",
+  # Both runs are covered by the staged cargo, and run 3 is never reached.
+  "BLOCKED kind=",
+  "RouteHeld: route ",
+  "LoopRoute\\(multi\\): route [0-9a-f]{8} cycle=cycle-2 ",
+  # Two runs keep their own rows.
+  "Run table: route ",
 ]
 
 [expectations.routes]
@@ -92,11 +145,13 @@ gating   = true
 count    = { min = 1, max = 1 }
 dormant  = { min = 0, max = 0 }
 stops    = { min = 2, max = 2 }
+completedCycles = { min = 2, max = 2 }
+skippedCycles   = { min = 0, max = 0 }
 statuses = { Active = { min = 1, max = 1 } }
 
 [runtime]
 # LoadGame 300 + the route verbs 240 + a deferred 1x WarpToUT of about 80 s (180 budget) +
-# SaveGame 120 and the fast verbs; 1200 clears it.
+# a second warp of about 260 game s at 50x, SaveGame 120 and the fast verbs; 1200 clears it.
 budgetSeconds = 1200
 
 [retry]

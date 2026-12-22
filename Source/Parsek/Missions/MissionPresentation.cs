@@ -182,10 +182,9 @@ namespace Parsek
 
         // The two "Next launch" (formerly TTL) state words (T1.5).
         internal const string NextLaunchTooltipNotAligned =
-            "Not aligned: this mission is not on a faithful launch schedule (its shape cannot be " +
-            "phase-locked, no loop unit was built, or no launch lines up with the station yet).";
+            "Not aligned: no repeat launch lines up with the planets or station the way the original did.";
         internal const string NextLaunchTooltipContinuous =
-            "Continuous: the loop has no window to line up with, so it relaunches on its own cadence.";
+            "Continuous: nothing to line up with, so it repeats at its own interval.";
 
         /// <summary>
         /// The next-launch warning for a launch outside its alignment tolerance when no named

@@ -117,7 +117,7 @@ tier = "nightly"
 # copy is safe because at scene entry the restore has not taken yet (flight 1 measured
 # exactly that: `stoprecording stopped=false idle=true` at 13:10:53.634); here it has.
 # ONE RESIDUAL, stated rather than hidden: `CanRewind` also refuses on `HasPendingTree`
-# ("Merge or discard pending tree first"). A plain `StopRecording` is not expected to
+# ("Merge or discard your last flight first"). A plain `StopRecording` is not expected to
 # populate the pending slot - that slot is the post-revert limbo - but this has not been
 # measured on this path. If it does, the run reds LOUDLY and by name on the
 # `invokerewindtolaunch refused: rewind-gate` forbid rather than reading green, and the
@@ -706,7 +706,7 @@ forbidden = [
   "reject id=[0-9]+ cmd=InvokeRewindToLaunch reason=recording-active",
   # The gate refusal this lane exists to have stopped seeing: any `rewind-gate` reason
   # means step 18 never started a rewind. Deliberately the PREFIX, so all four
-  # `CanRewind` reasons red here - including "Merge or discard pending tree first", the
+  # `CanRewind` reasons red here - including "Merge or discard your last flight first", the
   # one residual the FLIGHT 1 block names as unmeasured on this path.
   "invokerewindtolaunch refused: rewind-gate",
 ]

@@ -31,7 +31,17 @@ tier = "daily"
 #     while it stands and stay open, both draw again once it is dismissed, and a probe
 #     under the cursor ghost menu's name leaves them drawn (the cell's PASS line, plus the
 #     gate's hidden / shown-again lines for the probe).
-description = "The in-game EscClose category on the FLIGHT host: Esc closes the front Parsek window, a press raises the window under it, a text field or a stock dialog takes Esc first, the main window closes everything, both stock Esc readers carry the swallow prefix, and a Parsek dialog stands in front of the Parsek windows."
+#  5. Backing out of a Parsek dialog leaves nothing behind (todos REFLY-DIALOG-ESC-LOCKS-
+#     CONTROLS, MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS; DialogEscapeInGameTests). Four cells,
+#     each on the live stock popup with stock's own two Esc calls (OnDismiss, Dismiss): Esc
+#     on the Revert during Re-Fly dialog and its Continue Flying button (reached through
+#     PauseMenu.Display and FlightDriver.RevertToLaunch, which Parsek's prefix refuses)
+#     leave no input lock and a running flight; Esc on the Seal confirmation leaves no
+#     lock; Esc on the merge dialog of a held-back scene exit (FlightGlobals' id tables
+#     cleared, then HighLogic.LoadScene) leaves the vessel and its parts found by id. Each
+#     writes a "closed via=" state line before it asserts, so a red says what was left.
+#     Built 2026-12-22 to red on the unfixed build: the commit before the fix carries them.
+description = "The in-game EscClose category on the FLIGHT host: Esc closes the front Parsek window, a press raises the window under it, a text field or a stock dialog takes Esc first, the main window closes everything, both stock Esc readers carry the swallow prefix, a Parsek dialog stands in front of the Parsek windows, and backing out of a Parsek dialog with Esc leaves no control locked, no paused flight and no empty vessel id table."
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "ui", "esc-close", "ESC-1"]
 
@@ -61,10 +71,14 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=EscClose scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=EscClose scene=FLIGHT",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] EscClose_InGame: PASS order, press, text field, dialog, last window, main closes all",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] EscClose_InGame: PASS swallow prefixes attached",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] EscClose_InGame: PASS dialog in front: windows set aside while it stands, back when it closes, cursor menu exempt",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] DialogEscape_InGame: PASS revert dialog via=esc: controls back, flight running",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] DialogEscape_InGame: PASS revert dialog via=continue: controls back, flight running",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] DialogEscape_InGame: PASS seal dialog via=esc: controls back",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] DialogEscape_InGame: PASS merge dialog via=esc: vessel and parts still found by id",
   "\\[Parsek\\]\\[INFO\\]\\[UI\\] Parsek windows hidden while a Parsek dialog is open: dialog=ParsekDialogFrontProbe",
   "\\[Parsek\\]\\[INFO\\]\\[UI\\] Parsek windows shown again: dialog closed=ParsekDialogFrontProbe",
   "\\[Parsek\\]\\[INFO\\]\\[EscClose\\] Esc closed window=timeline all=false source=ingame-test reason=front open=timeline,settings,kerbals,main",

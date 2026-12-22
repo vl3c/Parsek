@@ -27,6 +27,7 @@ C:ParsekLog.Info
 S:"Rewind"
 S:$"OnLoad: SpawnSuppressedByRewind scope evaluated — "
 S:$"protectedActiveSource={protectedCount}; same-tree future recordings remain spawn-eligible (#573/#589)"
+C:ClearDockMarksUndoneByRewind
 A:flightState
 A:allCommitted
 C:RecordingStore.CollectAllCommittedRecordings

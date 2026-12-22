@@ -1130,8 +1130,8 @@ these corrections and additions:
   system temp folder (never the save folder: neither the Load menu nor the collector sees it),
   runs the same `ConfigNode.Load` and deletes it: `RewindPointQuicksaveReader.LoadStoredQuicksaveNode`, used by
   the gate, the hold reload and the in-game tests. The gate marks the point corrupted only for
-  damage (`RewindFileDamagedException`, a null parse, missing parts, anything else the parse
-  throws). An `IOException` or `UnauthorizedAccessException`
+  damage (`RewindFileDamagedException`, a null parse, anything else the parse throws); missing
+  parts are refused without the mark (todo MISSING-MOD-DISABLES-REWIND-POINT). An `IOException` or `UnauthorizedAccessException`
   (`RewindPointQuicksaveReader.IsReadEnvironmentFailure`: the stored file unreadable, or the
   expanded copy not written because the temp folder is full or read-only) fails the check with
   `Quicksave file could not be read (<message>)` and one Warn `Precondition failed: rp=<id>
