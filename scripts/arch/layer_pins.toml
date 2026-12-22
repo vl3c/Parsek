@@ -673,6 +673,15 @@ pairs = [
 ]
 
 [[backward]]
+edge = "RaceWorld -> Controllers"
+layers = "features -> entry"
+count = 2
+pairs = [
+    "RivalFlightLoader -> DebrisRelativePlaybackPolicy",
+    "RivalFlightLoader -> ParentAnchoredDebrisCoverageDiagnostic",
+]
+
+[[backward]]
 edge = "Recording -> SwitchIntent"
 layers = "model -> features"
 count = 2

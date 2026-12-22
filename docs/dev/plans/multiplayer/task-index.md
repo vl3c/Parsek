@@ -244,11 +244,11 @@ went.
 | R1-26 | The Continue page | M | R1-14 | - | - | - | in-game | - | 4 |
 | R1-27 | The later of two same-moment joiners moves | S | R1-09, R2-04, R3E-18, T-18 | - | - | r1 Q4 (answered 2026-12-22: a) | in-game | - | 6 |
 
-### A.6 `r2-sites.md` (16 tasks, 0 dropped, 0 merged, 16 pull requests left)
+### A.6 `r2-sites.md` (16 tasks, 0 dropped, 1 merged, 15 pull requests left)
 
 | id | title (short) | size | hard dependencies | spikes | soft (not counted) | owner gate | PC | lands in PR of | wave |
 |---|---|---|---|---|---|---|---|---|---|
-| R2-01 | Site table and the reconcile decision, wire... | M | R1-03, R1-04, P1-02, R3W-02 | - | S1b (the final spots; R2-12 needs them) | r2 Q1 (answered: refuse the load, R2-02) | in-game | - | 0 (in review) |
+| R2-01 | Site table and the reconcile decision, wire... | M | R1-03, R1-04, P1-02, R3W-02 | - | S1b (the final spots; R2-12 needs them) | r2 Q1 (answered: refuse the load, R2-02) | in-game | - | merged #3466 |
 | R2-02 | Kerbin fingerprint and the modified-Kerbin... | M | R2-01, R1-10 | - | - | - | in-game | - | 1 |
 | R2-03 | The three terrain patches in every race save | M | R2-01 | - | - | - | in-game | - | 1 |
 | R2-04 | Move the working space center to the home site | M | R2-03 | - | - | - | in-game | - | 2 |
@@ -307,7 +307,7 @@ went.
 | R3W-01 | Neutral skip reason for host-filtered entries | S | P2c-03 | - | - | - | no | - | merged #3412 |
 | R3W-02 | `RivalFlight` value type | S | P2c-01, P12-01 | - | - | - | in-game | - | merged #3406 |
 | R3W-03 | Header loader from the tree file | S | R3W-02, R3E-01 | - | - | - | in-game | - | 2 (being built) |
-| R3W-04 | Payload loader and the flattening of relati... | M | R3W-02, P6-05, R3E-30 | - | S10a, S10b (measure the drift bound; built without them) | - | in-game | - | 0 (in review) |
+| R3W-04 | Payload loader and the flattening of relati... | M | R3W-02, P6-05, R3E-30 | - | S10a, S10b (measure the drift bound; built without them) | - | in-game | - | 0 (in review, #3470) |
 | R3W-05 | `RivalStore` | M | R3W-03, R3E-04, T-16 | - | - | - | in-game | - | 5 |
 | R3W-06 | `RivalPlaybackPolicy` | S | P2c-03, R3W-02 | - | - | - | in-game | - | merged #3446 |
 | R3W-07 | Rival frame: flags and the open queue (pure) | S | R3W-01, R3W-02 | - | - | - | in-game | - | merged #3446 |

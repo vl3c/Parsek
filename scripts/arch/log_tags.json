@@ -2814,6 +2814,16 @@
    },
    "sites": 7
   },
+  "RaceSites": {
+   "levels": {
+    "INFO": 2,
+    "WARN": 2
+   },
+   "modules": {
+    "RaceWorld": 4
+   },
+   "sites": 4
+  },
   "ReFlySession": {
    "levels": {
     "ERROR": 3,
@@ -3343,13 +3353,14 @@
   },
   "RivalLane": {
    "levels": {
-    "INFO": 3,
-    "VERBOSE": 6
+    "INFO": 5,
+    "VERBOSE": 6,
+    "WARN": 1
    },
    "modules": {
-    "RaceWorld": 9
+    "RaceWorld": 12
    },
-   "sites": 9
+   "sites": 12
   },
   "Route": {
    "helperSites": 1,
