@@ -183,6 +183,36 @@ namespace Parsek.Tests.MapRender
             }
         }
 
+        /// <summary>The optional sixth slot: the window's S4 site-align offset in triggerUT.</summary>
+        [Fact]
+        public void NoteDescentPhaseEvent_CarriesTheSiteAlignOffset_AndOmitsANonFiniteOne()
+        {
+            RenderCompositionRecorder.ForceEnabledForTesting = true;
+            try
+            {
+                RenderCompositionRecorder.NoteDescentPhaseEvent(
+                    3, 1, 9000.0, "Loiter", 9500.0, 8800.0, 0.0, double.NaN, 0.0, 0.0);
+                RenderCompositionRecorder.NoteDescentPhaseEvent(
+                    3, 2, 19000.0, "Loiter", 19500.0, 18800.0, 0.0, double.NaN, -2500.25, 3060.5);
+                RenderCompositionRecorder.NoteDescentPhaseEvent(
+                    3, 3, 29000.0, "Loiter", 29500.0, 28800.0, 0.0, double.NaN, 0.0, double.NaN);
+                // Same debounce key as cycle 2 with another offset: a duplicate.
+                RenderCompositionRecorder.NoteDescentPhaseEvent(
+                    3, 2, 19001.0, "Loiter", 19500.0, 18800.0, 0.0, double.NaN, -2500.25, 0.0);
+
+                ConfigNode[] events = Observed(RenderCompositionRecorder.ManifestForTesting)
+                    .GetNodes("CLOCK_EVENT");
+                Assert.Equal(3, events.Length);
+                Assert.Equal("0", events[0].GetValue("detailF"));
+                Assert.Equal("3060.5", events[1].GetValue("detailF"));
+                Assert.False(events[2].HasValue("detailF"));
+            }
+            finally
+            {
+                RenderCompositionRecorder.ForceEnabledForTesting = false;
+            }
+        }
+
         // =====================================================================================
         //  Decisions 4 + 5: recorded-clock endpoints + ownerIndex on a DWELL
         // =====================================================================================
