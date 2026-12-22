@@ -2964,6 +2964,9 @@ step-level key `relaunchAfter`:
   opens that file with no sharing before it launches the next boot and lets it go once the
   next boot's `LoadGame` has answered (lane MRW-19: another program uses a file of the save).
   That `LoadGame` may expect `REJECTED`. The lock is real on Windows only.
+- `relaunchAddSeconds = <seconds>` on the same step (optional): between the boots run.py adds
+  that to the clock of the run save's `persistent.sfs` (FLIGHTSTATE's own `UT`) and changes
+  nothing else: a save played on while Parsek was not installed (lane MRW-20).
 
 Between the boots run.py moves `KSP.log` / `Player.log` aside (`KSP.boot1.log`), launches
 again exactly as the first time (same env, args, launch spacing, window handling) and

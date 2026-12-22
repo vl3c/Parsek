@@ -2226,7 +2226,8 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
     # A NewGame `as=<runSave>-<suffix>` step (the main-menu save switch) creates a second
     # Parsek-less save; should a backup be written for it, it lands as
     # "<runSave>-<suffix> (pre-Parsek <ts>)" and is reaped
-    # by the same rule (hlib.is_run_save_backup_entry). The second save itself is left for
+    # by the same rule (hlib.is_run_save_backup_entry), and so is the save a rewatch's return
+    # point became, "<runSave> (before rewatch <ts>)" (lane MRW-20). The second save itself is left for
     # the next run's NewGame to overwrite, like stock's New Game.
     if os.path.isdir(saves_dir):
         for entry in os.listdir(saves_dir):
@@ -2234,7 +2235,7 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
                 backup_dir = os.path.join(saves_dir, entry)
                 if os.path.isdir(backup_dir) and _is_strictly_inside(backup_dir, saves_dir):
                     shutil.rmtree(backup_dir, ignore_errors=True)
-                    logger.verbose("Stage", "reaped prior pre-Parsek backup: %s" % entry)
+                    logger.verbose("Stage", "reaped a save Parsek made in a prior run: %s" % entry)
     os.makedirs(saves_dir, exist_ok=True)
     shutil.copytree(template_abs, target_save)
 
@@ -3187,6 +3188,27 @@ def plant_old_file(save_dir: str, rel_path: str,
     return True
 
 
+def raise_clock(save_dir: str, seconds: float, logger: "HarnessLogger") -> bool:
+    """The `relaunchAddSeconds` of a relaunch step (hlib.RELAUNCH_ADD_SECONDS_KEY): only the
+    clock of persistent.sfs moves, every other byte stays. False when it has none."""
+    path = os.path.join(save_dir, "persistent.sfs")
+    try:
+        with open(path, "r", encoding="utf-8", newline="") as fh:
+            raised = hlib.raise_save_clock(fh.read(), seconds)
+        if raised is not None:
+            with open(path, "w", encoding="utf-8", newline="") as fh:
+                fh.write(raised[0])
+    except OSError as ex:
+        logger.warn("Relaunch", "clock NOT raised path=%s (%s)" % (path, ex))
+        return False
+    if raised is None:
+        logger.warn("Relaunch", "clock NOT raised path=%s (no FLIGHTSTATE UT)" % path)
+        return False
+    logger.info("Relaunch", "raised the save's clock between the boots path=%s ut=%r -> %r"
+                % (path, raised[1], raised[2]))
+    return True
+
+
 def _open_exclusive(path: str):
     """Open ``path`` so no other program can open, replace or delete it, and return an object
     with ``close()``. Windows: CreateFileW with share mode 0. Elsewhere there is no such
@@ -3303,6 +3325,9 @@ def _relaunch_between_boots(result: "DriveResult", step: Dict, step_id: str, ver
     old_file = step.get(hlib.RELAUNCH_OLD_FILE_KEY)
     if old_file:
         plant_old_file(save_dir, old_file, logger)
+    add_seconds = step.get(hlib.RELAUNCH_ADD_SECONDS_KEY)
+    if add_seconds:
+        raise_clock(save_dir, add_seconds, logger)
     held_file = step.get(hlib.RELAUNCH_HOLD_FILE_KEY)
     if held_file:
         hold_file(result, save_dir, held_file, logger)

@@ -9193,6 +9193,26 @@ class TwoBootSmokeTests(unittest.TestCase):
                            hlib.RELAUNCH_OLD_FILE_AGE_SECONDS - 60)
         self.assertEqual(1, self._harness_log().count("planted an old file between the boots"))
 
+    def test_the_clock_is_raised_once_between_the_boots(self):
+        spec = self._two_boot_spec("exit")
+        spec["driver"]["steps"][2]["relaunchAddSeconds"] = 600
+        sfs = "GAME\n{\n\tFLIGHTSTATE\n\t{\n\t\tUT = 3.5\n\t}\n}\n"
+        with open(os.path.join(self.template, "persistent.sfs"), "w", encoding="utf-8") as fh:
+            fh.write(sfs)
+        path = os.path.join(self.instance, "saves", "fresh-career", "persistent.sfs")
+        rt = FakeRuntime("pass")
+        real_launch = rt.launch
+        seen = []
+
+        def launching(*args, **kwargs):
+            with open(path, "r", encoding="utf-8") as fh:
+                seen.append(fh.read())
+            return real_launch(*args, **kwargs)
+        rt.launch = launching
+        self._assert_two_boot_pass(self._run(spec, rt), rt, "exit")
+        self.assertEqual([sfs, sfs.replace("3.5", "603.5")], seen)
+        self.assertEqual(1, self._harness_log().count("raised the save's clock between the boots"))
+
     def test_the_held_file_is_held_across_the_relaunch_and_let_go_after_the_next_step(self):
         spec = self._two_boot_spec("exit")
         spec["driver"]["steps"][2]["relaunchHoldFile"] = "persistent.sfs"
