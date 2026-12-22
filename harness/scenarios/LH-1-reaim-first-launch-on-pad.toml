@@ -120,7 +120,7 @@ required = [
   "capturescreenshot ok label=lh-1-first-launch-on-pad bytes=",
   # Loop 1's climb above the air: drawn from the recording, rising, and watched across the hand-over.
   "startloopplayback initiated: mission='[^']*' tree=ced7848157674b8ea19311377c0f6fbc relaunchUt=53762429[0-9]{2}\\.",
-  "\\[Reaim\\] re-aim ghost drawn on its recorded launch: rec=[0-9a-f-]{32,36} cycle=1 loopUT=25472776(3[89]|4[0-6])\\.[0-9]{2} sinceStart=[1-8]\\.[0-9]s section=[0-9]+ body=Kerbin alt=7[1-5][0-9]{3}",
+  "\\[Reaim\\] re-aim ghost drawn on its recorded launch: rec=[\\w-]+ cycle=1 loopUT=25472776(3[89]|4[0-6])\\.[0-9]{2} sinceStart=[1-8]\\.[0-9]s section=[0-9]+ body=Kerbin alt=7[1-5][0-9]{3}",
   "\\[CameraFollow\\] unit watch retarget owner=[0-9]+ member #[0-9]+->#[0-9]+ at loopUT=254727763[78]\\.",
 ]
 forbidden = [

@@ -143,11 +143,15 @@ namespace Parsek.Tests
         /// <paramref name="mutate"/>, when given, edits the committed list the builder reads
         /// before the build. <paramref name="bodies"/>, when given, replaces the stock rotating
         /// bodies (a test that needs a live station passes one that answers its vessel orbit).</summary>
+        // optimized: through the save's own optimizer pass, as the game loads it. A flight it cuts plays its
+        // transfer from a new row with a new id, which a pin on the stored id would never match.
         internal static LoadedUnit BuildUnit(string fixture, Action<List<Recording>> mutate = null,
-            IBodyInfo bodies = null)
+            IBodyInfo bodies = null, bool optimized = false)
         {
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
+            if (optimized)
+                CommittedListOptimizer.RunOptimizationPass();
             List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
             Assert.NotEmpty(trees);
             var committed = RecordingStore.CommittedRecordings.ToList();

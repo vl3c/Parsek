@@ -262,11 +262,11 @@ Read in code on `4075d61db9`, and again after the build on main of 2026-12-22.
 | `ReaimSegmentAssembler.ReplaceHeliocentricLeg` (`:371`) | YES: one `transferSegment`, every Sun coast in the window collapses into it | overload with a second arc; first arc ends and second starts at the fold; no second arc = today's path untouched |
 | Coalescing, `TrajectoryMath.CoalesceSameOrbitFragments` (called by the assembler, `ChainAssembler`, `PhaseFactory` and the polyline) | merges neighbours whose angles differ by 0.01 degree or less; both arcs share size and shape, so only the angles keep them apart | a pair it would merge is refused as `fold-too-small` before it is stored (only a target in almost the same plane, Duna, can come near) |
 | `GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic` | YES, a trap: it hides a recorded correction-burn leg only when ONE Sun segment spans it. A fold inside the burn would leave the old leg drawn, far off the path | test the union of touching Sun segments |
-| `GhostMapPresence.ExpandStoredBoundsAcrossEquivalentSegments` (the clip of the drawn line and the icon's window) | YES, a second trap, found in the build: it widens the applied window over the recorded coast's equal fragments. The recorded coast starts with the first arc and runs past the fold, so the first arc was drawn on past it (9 of 20 folded Eve windows, 4 of 20 Moho, 14 of 15 Eeloo, 14 of 19 Jool, 15 of 19 Dres) | not widened when the window ends where a built window changes orbit around the same body (`ReaimPlaybackResolver.IsBuiltOrbitChange`) |
+| `GhostMapPresence.ExpandStoredBoundsAcrossEquivalentSegments` (the clip of the drawn line and the icon's window) | YES, a second trap, found in the build: it widens the applied window over the recorded coast's equal fragments. The recorded coast starts with the first arc and runs past the fold, so the first arc was drawn on past it (9 of 20 folded Eve windows, 4 of 20 Moho, 14 of 15 Eeloo, 14 of 19 Jool, 15 of 19 Dres) | not widened when the window ends where a built window changes orbit around the same body (`ReaimPlaybackResolver.IsBuiltOrbitChange`: two touching pieces around one body that are not the same orbit to the map, so a line still runs on over a split predicted descent) |
 | `ReaimEndToEndInGameTest` (`AssertSaneWindowSegments`) | 3 segments, but its hand-built plans are not turn-eligible, so they never fold | nothing |
 | `ReaimWindowDigest` | hashes inputs only | nothing: no plan flag was added. The switch is a constant, and the turn flags, the parking orbit and the exit instant it reads are hashed already |
-| Seam census, `MapRenderProbe.ComputeSeamEndpointGeometry` | no: `FindCrossBodySuccessorIndex` steps over a same-body split. On the first arc it answers `reaimed-seam-instant-unknown`, so the arrival seam is judged only from the second arc | nothing; the lanes dwell after the fold |
-| `SeamCrossingTracker` | no: counts body changes | nothing |
+| Seam census, `MapRenderProbe.ComputeSeamEndpointGeometry` | no: `FindCrossBodySuccessorIndex` steps over a same-body split. On the first arc it answers `reaimed-seam-instant-unknown`, so the arrival seam is judged only from the second arc. YES, found by the flights of 2026-12-22: the drawn orbit follows its seed one frame late, so on the frame after the fold it read the first arc at the arrival (`outsideSoi=1`, ratios 57.1 Moho, 3.35 Eve, 1.02 Jool, 108 Dres, 39.9 Eeloo, the first arc's own numbers to the digit; the second arc reads 0.909 to 1.000). The path drawn was right | the census waits until the orbit has its seed (`MapRenderProbe.WaitsForSeedOrbit`, at most 30 frames, then it measures what is drawn) |
+| `SeamCrossingTracker` | no: counts body changes | measures the fold too, as a hand-over between two orbits of one body: `seam-join ... body=Sun verdict=clean|gap gap= tol=1000m`. Not counted as a crossing |
 | `ForwardRenderWindow`, `SelectForwardArcSegmentIndices` | no: runs to the next body change, any number of arcs | nothing; the arc ahead of the fold is drawn by the forward pass |
 | `ChainAssembler`, `ShadowRenderDriver` | no: marks generated segments by body | nothing |
 | Flight ghost, map ghost, Tracking Station | no: they pick the segment under the clock | the icon must not jump at the fold: position is continuous, the orbit reseeds |
@@ -337,12 +337,14 @@ keep one arc.
 
 What each lane must prove:
 
+- All of V8, V10, V11A, V12A and V13A: `seam-join ... body=Sun verdict=clean`, the two arcs meeting within
+  1000 m in the game, and no `verdict=gap`.
 - V11A (Moho window 0, today `centre(vinf-latitude)`): `legs=two`, `arriveAnchor=shell`, the arrival seam
   census `outsideSoi=0` read on the second arc, no `icon-jump` and no `line-blink` across the fold. Its
   mid-transfer jump (4,584,797) is on the first arc, so the lane now also plays the fold (5,497,743)
   with the clock running and stops once on the second arc, where the census can read.
-- V10, V12A, V13A (window 0 folds in the model): `legs=two` and the same census and trace rows, V10 and
-  V12A with the clean crossing of Kerbin's edge onto the first arc. Their `tilt-correction` and
+- V10, V12A, V13A (window 0 folds in the model): `legs=two` and the same census and trace rows. These
+  three and V11A with the clean crossing of Kerbin's edge onto the first arc. Their `tilt-correction` and
   `departUT=` tokens should stand, because the centre solve still runs.
 - V8 (Eve): `arriveAnchor=shell` on a window that declines today.
 - V3L (Eve 3): `legs=two reason=fold-smaller` in windows 0 and 1, both edges clean, both dropped stages

@@ -150,7 +150,9 @@ namespace Parsek.Tests
             internal Copy At(long n, double ut)
             {
                 double t = ut - Launch(n), exit = u.RecordedSoiExitUT - u.SpanStartUT, wait = Advance(n);
-                double phase = t <= exit ? t : t <= exit + wait ? exit : t - wait;
+                // A turned copy waits on the planet's side of the edge, so it crosses when the wait is over.
+                double stand = psi(n) == 0.0 ? exit : exit - GhostPlaybackLogic.TurnedLaunchHoldLeadSeconds;
+                double phase = t <= stand ? t : t <= stand + wait ? stand : t - wait;
                 return new Copy
                 {
                     Cycle = n,
@@ -425,6 +427,61 @@ namespace Parsek.Tests
                 double room0 = unit.PhaseAnchorUT - unit.SpanEndUT;
                 Assert.True(room0 >= Day);
             }
+        }
+
+        // The Space Center's early copy (ParsekKSC.UpdateEarlyLaunchCopyKsc decides with these two): up from the
+        // next launch's lift-off to the cycle boundary, from the pad on, one cycle throughout, then handed to
+        // the ordinary slot at the same recorded instant. A row that starts later joins at its own start, a
+        // unit with room between copies never needs one, and a ghost of another cycle makes way.
+        [Theory]
+        [InlineData("held-tight", 0.0)]
+        [InlineData("snapped-tight", 0.0)]
+        [InlineData("held-tight", 160.0)]
+        public void TheSpaceCentersEarlyCopy_IsUpFromLiftOffToTheHandOver(string shape, double rowStartsAfter)
+        {
+            GhostPlaybackLogic.LoopUnit unit = Synthetic(shape, Turns["every-window"]);
+            double rowStart = unit.SpanStartUT + rowStartsAfter, rowEnd = unit.SpanEndUT;
+            var rec = new Recording { RecordingId = "row", VesselName = "Row" };
+            rec.Points.Add(new TrajectoryPoint { ut = rowStart, bodyName = "Kerbin" });
+            rec.Points.Add(new TrajectoryPoint { ut = rowEnd, bodyName = "Kerbin" });
+            bool Up(in GhostPlaybackLogic.LoopUnit u, double ut, out double loopUT, out long cycle)
+                => ParsekKSC.TryGetEarlyLaunchCopyClock(0, rec, ut, u, rowStart, rowEnd, out loopUT, out cycle);
+            int copies = 0;
+            for (long w = 1; w < Windows; w++)
+            {
+                double boundary = unit.PhaseAnchorUT + w * unit.CadenceSeconds;
+                double advance = GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(unit.PhaseAnchorUT, unit.SpanStartUT, w,
+                    unit.CadenceSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.ArrivalTurnSource);
+                double launch = boundary - advance, first = launch + rowStartsAfter;
+                double handOver = boundary, previousEnds = boundary - unit.CadenceSeconds + (unit.SpanEndUT - unit.SpanStartUT);
+                if (previousEnds - first < 100.0)
+                    continue;
+                copies++;
+                Assert.False(Up(unit, first - 1.0, out _, out _));
+                for (int k = 0; k <= 20; k++)
+                {
+                    double at = first + 0.5 + (handOver - first - 1.0) * k / 20.0;
+                    Assert.True(Up(unit, at, out double loopUT, out long cycle), "w" + w + " not up " + (at - launch) + " s after lift-off");
+                    Assert.Equal(w, cycle);
+                    Assert.Equal(unit.SpanStartUT + (at - launch), loopUT, 3);
+                }
+                Assert.False(Up(unit, handOver + 0.5, out _, out _));
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, handOver + 0.5, out double ordinary, out long ordinaryCycle));
+                Assert.Equal(w, ordinaryCycle);
+                Assert.Equal(unit.SpanStartUT + (handOver + 0.5 - launch), ordinary, 3);
+            }
+            Assert.True(copies > 5, "copies " + copies);
+
+            GhostPlaybackLogic.LoopUnit roomy = Synthetic("snapped-roomy", Turns["every-window"]);
+            for (double at = roomy.PhaseAnchorUT; at < roomy.PhaseAnchorUT + 3.0 * roomy.CadenceSeconds; at += 0.05 * Day)
+                Assert.False(Up(roomy, at, out _, out _));
+
+            var copy = new GhostPlaybackState { isBoundaryOverlapSecondary = true, loopCycleIndex = 1 };
+            Assert.True(ParsekKSC.IsEarlyLaunchCopyOf(copy, 1));
+            Assert.False(ParsekKSC.IsEarlyLaunchCopyOf(copy, 2));
+            copy.isBoundaryOverlapSecondary = false;
+            Assert.False(ParsekKSC.IsEarlyLaunchCopyOf(copy, 1));
+            Assert.False(ParsekKSC.IsEarlyLaunchCopyOf(null, 1));
         }
 
         // Trap 3, why OrbitDepartureTurn declines a fall past the span: switching the hold on ends a unit's

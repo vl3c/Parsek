@@ -120,15 +120,15 @@ required = [
   "startloopplayback initiated:",
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' later pieces use=landing line=4 accepted=4 turned=1 .*switch=on",
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' landing turn ELIGIBLE \\(Kerbin->Duna\\)",
-  "\\[ReaimPlayback\\] member=0c8368939292431e8dbf43db1e011f29 window=0 landing turn engaged: psi=55\\.522deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
-  "\\[ReaimPlayback\\] member=0c8368939292431e8dbf43db1e011f29 window=1 landing turn engaged: psi=113\\.098deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
+  "\\[ReaimPlayback\\] member=[\\w-]+ window=0 landing turn engaged: psi=55\\.522deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
+  "\\[ReaimPlayback\\] member=[\\w-]+ window=1 landing turn engaged: psi=113\\.098deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
   # The departure turn (DepartureTurnLaneSyncTests holds numbers and patterns); the Kerbin edge
   # itself is not watched here (tracers off), V2 reads it on the same flight's orbits.
-  "departure turn engaged member=0c8368939292431e8dbf43db1e011f29 window=0 psiD=81\\.1[0-9]{2} left=0\\.[78][0-9] advance=1669[0-9]\\.[0-9]",
-  "departure turn engaged member=0c8368939292431e8dbf43db1e011f29 window=1 psiD=135\\.0[0-9]{2} left=0\\.[67][0-9] advance=1346[0-9]\\.[0-9]",
+  "departure turn engaged member=[\\w-]+ window=0 psiD=81\\.1[0-9]{2} left=0\\.[78][0-9] advance=1669[0-9]\\.[0-9]",
+  "departure turn engaged member=[\\w-]+ window=1 psiD=135\\.0[0-9]{2} left=0\\.[67][0-9] advance=1346[0-9]\\.[0-9]",
   # A landing may bend in mid-course too (T5 of plan-reaim-transfer-plane.md); Duna's corners are small,
   # so this one keeps one arc and says so.
-  "transfer plane: member=0c8368939292431e8dbf43db1e011f29 window=0 legs=one reason=corners-small foldUT=NaN mid=0\\.00 arrive=0\\.0[0-9] depart=0\\.[78][0-9]",
+  "transfer plane: member=[\\w-]+ window=0 legs=one reason=corners-small foldUT=NaN mid=0\\.00 arrive=0\\.0[0-9] depart=0\\.[78][0-9]",
   # The later piece, turned by the arrival's own angle in both windows, and drawn turned.
   "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=0 psi=54\\.7[89]",
   "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=1 psi=112\\.53",
@@ -146,12 +146,12 @@ required = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "landing turn not eligible reason=",
-  "landing turn declined: member=0c8368939292431e8dbf43db1e011f29",
-  "departure turn declined: member=0c8368939292431e8dbf43db1e011f29",
+  "landing turn declined: member=[\\w-]+",
+  "departure turn declined: member=[\\w-]+",
   "later piece not turned: ",
   "later pieces not switched on: ",
   "window=[01] window not turned: drawn as recorded",
-  "reaim window fell back faithful: member=0c8368939292431e8dbf43db1e011f29",
+  "reaim window fell back faithful: member=[\\w-]+",
   "seam-endpoint summary evaluated=[0-9]+ outsideSoi=[1-9]",
   "maxGhostDevM=[0-9]{5,}",
   "drone follow target jumped kind=SameBody",

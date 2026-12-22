@@ -10,7 +10,9 @@ namespace Parsek.Reaim
         /// <paramref name="memberId"/> goes from one orbit to the next around the same body, as a
         /// folded transfer does (docs/dev/plans/plan-reaim-transfer-plane.md). A map orbit applied up
         /// to that instant ends there: the recorded coast around it says nothing about the drawn arc
-        /// (<c>GhostMapPresence.TryGetVisibleOrbitBoundsForGhostVessel</c>). Reads built windows only.
+        /// (<c>GhostMapPresence.TryGetVisibleOrbitBoundsForGhostVessel</c>). Two pieces of one orbit that
+        /// touch (a flown coast and its predicted rest) are not a change: the line runs on over them.
+        /// Reads built windows only.
         /// </summary>
         internal bool IsBuiltOrbitChange(string memberId, double recordedUT)
         {
@@ -23,7 +25,8 @@ namespace Parsek.Reaim
                 for (int i = 1; segs != null && i < segs.Count; i++)
                     if (Math.Abs(segs[i].startUT - recordedUT) <= toleranceSeconds
                         && segs[i - 1].endUT == segs[i].startUT
-                        && segs[i - 1].bodyName == segs[i].bodyName)
+                        && segs[i - 1].bodyName == segs[i].bodyName
+                        && !TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(segs[i - 1], segs[i]))
                         return true;
             }
             return false;

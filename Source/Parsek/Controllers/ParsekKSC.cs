@@ -1454,6 +1454,28 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether the next cycle's early copy of member <paramref name="i"/> is up at
+        /// <paramref name="currentUT"/>, and the cycle and loop time it plays.
+        /// </summary>
+        internal static bool TryGetEarlyLaunchCopyClock(
+            int i, Recording rec, double currentUT, in GhostPlaybackLogic.LoopUnit unit,
+            double memberStartUT, double memberEndUT, out double loopUT, out long cycle)
+        {
+            return GhostPlaybackEngine.DecideUnitMemberBoundarySecondary(
+                    unit, currentUT, memberStartUT, memberEndUT,
+                    unit.HasDescentTrigger && unit.IsDescentMember(i), out loopUT, out cycle)
+                    == GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render
+                && loopUT >= GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
+        }
+
+        /// <summary>Whether <paramref name="state"/> is the early copy of <paramref name="cycle"/>: any
+        /// other ghost in the overlap list makes way for a new one.</summary>
+        internal static bool IsEarlyLaunchCopyOf(GhostPlaybackState state, long cycle)
+        {
+            return state != null && state.isBoundaryOverlapSecondary && state.loopCycleIndex == cycle;
+        }
+
+        /// <summary>
         /// The early-launching next copy of a loop unit whose previous copy still flies
         /// (<see cref="GhostPlaybackLogic.SpanLoopFrame.HasSecondary"/>), the flight engine's
         /// <c>UpdateBoundaryOverlapSecondary</c>: the overlap list holds exactly one ghost of the next
@@ -1470,11 +1492,7 @@ namespace Parsek
             double memberStartUT, double memberEndUT, float warpRate,
             bool suppressGhosts, bool suppressVisualFx)
         {
-            var decision = GhostPlaybackEngine.DecideUnitMemberBoundarySecondary(
-                unit, currentUT, memberStartUT, memberEndUT,
-                unit.HasDescentTrigger && unit.IsDescentMember(i), out double loopUT, out long cycle);
-            if (decision != GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render
-                || loopUT < GhostPlaybackEngine.ResolveGhostActivationStartUT(rec)
+            if (!TryGetEarlyLaunchCopyClock(i, rec, currentUT, unit, memberStartUT, memberEndUT, out double loopUT, out long cycle)
                 || (suppressGhosts
                     && GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(warpRate, rec, loopUT)))
                 return false;
@@ -1485,8 +1503,7 @@ namespace Parsek
                 kscOverlapGhosts[i] = overlaps;
             }
             GhostPlaybackState state = overlaps.Count == 1 ? overlaps[0] : null;
-            bool justSpawned = state == null || state.ghost == null
-                || !state.isBoundaryOverlapSecondary || state.loopCycleIndex != cycle;
+            bool justSpawned = !IsEarlyLaunchCopyOf(state, cycle) || state.ghost == null;
             if (justSpawned)
             {
                 DestroyAllKscOverlapGhosts(i);

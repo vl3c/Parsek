@@ -480,7 +480,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | revert | 26 | IR 4, QL 4, RW 4, VN 3, LAB 2, FAR 1, FXR 1, LX 1, REV 1, RF 1 +4 |
 | reload | 238 | V 27, QL 25, RF 16, EVA 11, LAB 10, SPW 9, FW 8, RW 8, MINE 7 +65 |
 | save | 407 | RW 28, QL 26, V 21, MRW 20, RVR 18, EVA 17, LAB 14, CS 13, MINE 13 +96 |
-| warp | 463 | FW 34, RW 28, V 25, PP 20, LAB 18, EVA 17, MRW 16, QL 16, MINE 15 +114 |
+| warp | 464 | FW 34, RW 28, V 26, PP 20, LAB 18, EVA 17, MRW 16, QL 16, MINE 15 +114 |
 | physics-warp | 25 | QL 5, ASR 4, MRW 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1 +2 |
 | time-jump | 161 | V 44, RVR 16, FW 12, RF 9, TP 8, IR 6, QL 6, GUI 5, H 5, MINE 5 +30 |
 | scene-change | 290 | V 29, RW 28, QL 14, MRW 13, CS 11, RF 11, RLH 9, IR 8, LAB 8, FW 7 +85 |
@@ -503,7 +503,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 | Duna | 36 | 3 | - | 1 | 9 | 12 | 13 | - | 12 | 9 | 1 | - |
 | Ike | 13 | 1 | 1 | 1 | 7 | 7 | 6 | - | 3 | 5 | 1 | - |
 | Dres | 8 | - | - | - | - | 6 | 2 | - | 2 | 1 | - | - |
-| Jool | 48 | 2 | - | - | 14 | 9 | 17 | 1 | 16 | 12 | 1 | - |
+| Jool | 48 | 2 | - | - | 14 | 9 | 18 | 1 | 16 | 12 | 1 | - |
 | Laythe | 28 | 2 | - | - | 8 | 6 | 9 | 1 | 8 | 7 | - | - |
 | Vall | 11 | - | - | - | 3 | 1 | 3 | - | 3 | 3 | - | - |
 | Tylo | 13 | 1 | - | - | 3 | 1 | 2 | - | 1 | 2 | - | - |
@@ -680,7 +680,7 @@ Lanes per family (rows) per timeline operation (columns).
 | TSG | 1 | - | - | - | - | - | 1 | - | - | 1 | - | - |
 | TSS | 3 | 2 | - | - | 3 | 3 | 3 | - | - | 2 | - | - |
 | UIS | 1 | - | - | - | - | - | - | - | - | - | - | - |
-| V | 65 | - | - | - | 27 | 21 | 25 | 1 | 44 | 29 | - | - |
+| V | 65 | - | - | - | 27 | 21 | 26 | 1 | 44 | 29 | - | - |
 | VB | 1 | - | - | - | - | 1 | 1 | - | - | - | - | - |
 | VN | 16 | 2 | 3 | 3 | 7 | 9 | 9 | - | - | 3 | - | - |
 | W | 1 | - | - | - | - | - | 1 | - | 1 | - | - | - |
@@ -767,7 +767,7 @@ Lanes per family (rows) per timeline operation (columns).
 | LoadGame | 907 | H 75, V 65, B 42, FW 34, RF 32, GUI 28, RW 28, QL 27, PP 25, L 23 +162 |
 | SetSetting | 895 | H 75, V 65, B 42, FW 34, RF 31, GUI 28, RW 28, QL 27, PP 25, L 23 +161 |
 | StopRecording | 508 | V 61, FW 29, RW 27, RF 26, RVR 23, EVA 21, LAB 17, H 15, MINE 15 +105 |
-| WarpToUT | 463 | FW 34, RW 28, V 25, PP 20, LAB 18, EVA 17, MRW 16, QL 16, MINE 15 +114 |
+| WarpToUT | 464 | FW 34, RW 28, V 26, PP 20, LAB 18, EVA 17, MRW 16, QL 16, MINE 15 +114 |
 | SaveGame | 407 | RW 28, QL 26, V 21, MRW 20, RVR 18, EVA 17, LAB 14, CS 13, MINE 13 +96 |
 | DiscardTree | 344 | V 61, FW 29, RVR 23, LAB 17, EVA 16, H 15, MINE 15, B 14, IR 10 +70 |
 | RecordingState | 334 | RF 28, V 23, FW 20, QL 20, LAB 14, EVA 13, MINE 13, VN 12, CS 11 +77 |
@@ -2701,13 +2701,13 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | V1-map-dwell-mun-orbit | nightly | b2-lko-craft +inj rewind-b9 | v1_map_dwell | Kerbin, Mun | - | - | SPAWN SEED GUARD 2026-12-08, FLOWN GREEN... |
-| V10-dres-loop-arrival | operator | dres-orbit-recorded | seam | Dres | warp, time-jump | - | RE-PINNED 2026-12-22 (NOT FLOWN), the mid... |
+| V10-dres-loop-arrival | operator | dres-orbit-recorded | seam | Dres | warp, time-jump | - | FLOWN 2026-12-22, RED ON ITS SCRIPT AND T... |
 | V11-moho-player-loop | operator | moho-orbit-recorded | seam | Moho | - | - | LIVE-PROVEN 2026-08-13 |
-| V11A-moho-loop-arrival | operator | moho-orbit-recorded | seam | Moho | warp, time-jump | - | RESHAPED 2026-12-22 (NOT FLOWN), the mid-... |
+| V11A-moho-loop-arrival | operator | moho-orbit-recorded | seam | Moho | warp, time-jump | - | FLOWN 2026-12-22, RED ON ITS SCRIPT AND T... |
 | V12-eeloo-player-loop | operator | eeloo-orbit-recorded | seam | Eeloo | - | - | FLOWN TWICE GREEN 2026-08-13 AND ARMED TH... |
-| V12A-eeloo-loop-arrival | operator | eeloo-orbit-recorded | seam | Eeloo | warp, time-jump | - | RE-PINNED 2026-12-22 (NOT FLOWN), the mid... |
+| V12A-eeloo-loop-arrival | operator | eeloo-orbit-recorded | seam | Eeloo | warp, time-jump | - | FLOWN 2026-12-22, RED ON ITS SCRIPT AND T... |
 | V13-jool-player-loop | operator | jool-orbit-recorded | seam | Jool | - | - | THE JOOL PROGRAM'S LOOP-UNIT READING, ARM... |
-| V13A-jool-loop-arrival | operator | jool-orbit-recorded | seam | Jool | time-jump | - | RE-PINNED 2026-12-22 (NOT FLOWN), the mid... |
+| V13A-jool-loop-arrival | operator | jool-orbit-recorded | seam | Jool | warp, time-jump | - | FLOWN 2026-12-22, RED ON ITS SCRIPT AND T... |
 | V14M-ike-player-loop | operator | ike-orbit-recorded | seam | Duna, Ike | time-jump | - | LIVE-PROVEN 2026-08-18 |
 | V14T-ike-ts-arrival | operator | ike-orbit-recorded | seam | Duna, Ike | reload, save, time-jump, scene-change | - | LIVE-PROVEN 2026-08-18 |
 | V15M-gilly-player-loop | operator | gilly-orbit-recorded | seam | Eve, Gilly | time-jump | - | CRITERION (b) RENDER-TOKEN CONTROL FLOWN... |
@@ -2762,7 +2762,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V7M-minmus-player-loop | operator | minmus-orbit-recorded | seam | Minmus | time-jump | - | RE-FLOWN 2026-11-30 ON THE 200 km NEAR RA... |
 | V7T-minmus-ts-arrival | operator | minmus-orbit-recorded | seam | Minmus | reload, save, time-jump, scene-change | - | 2026-09-27: FLOWN GREEN (2026-09-27_1230,... |
 | V7W-minmus-physics-warp | nightly | minmus-orbit-recorded | seam | Minmus | warp, physics-warp, time-jump | - | LIVE-PROVEN 2026-09-26 |
-| V8-eve-player-loop | nightly | eve-orbit-recorded | seam | Eve | time-jump | - | RE-PINNED 2026-12-22 (NOT FLOWN), the mid... |
+| V8-eve-player-loop | nightly | eve-orbit-recorded | seam | Eve | time-jump | - | FLOWN 2026-12-22, RED ON ITS SCRIPT AND T... |
 | V8F-eve-loop-faithful | nightly | eve-orbit-recorded | seam | Eve | time-jump | - | RE-FLOWN GREEN 2026-11-22 ON THE FAITHFUL... |
 | V8T-eve-ts-arrival | operator | eve-orbit-recorded | seam | Eve | reload, save, time-jump, scene-change | - | CRITERION (b) RENDER-TOKEN CONTROL FLOWN... |
 

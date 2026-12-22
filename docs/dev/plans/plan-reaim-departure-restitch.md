@@ -1,7 +1,7 @@
 # Plan: the departure restitch of looped interplanetary missions (track S, step S3)
 
 Status 2026-12-22: BUILT, steps P1 to P5, and switched ON (`OrbitDepartureTurn.DepartureTurnSwitch`);
-the proving lanes of P6 are written, not flown. Where the arrival turns too, the Sun leg may also bend in
+the proving lanes of P6 are written, not flown on a build with the turn. Where the arrival turns too, the Sun leg may also bend in
 mid-course (step S8's T5, `plan-reaim-transfer-plane.md` section 5): sections 2 and 5 measure the turn
 with one arc, section 7 what ships. Section 5 is answered (owner ruling 2026-12-22, option
 A). Todo REAIM-SOI-EDGE-DEPARTURE-JUMP, weakness W1 of
@@ -21,7 +21,9 @@ The candidate idea holds up. Per window:
    recorded exit velocity's bearing up with the window's departure v-infinity.
 2. Start the Sun leg at the turned SOI exit point, not at the centre.
 3. Launch earlier by `(-psiD / 360 * day) mod day` (on top of today's advance), so the planet stands
-   psiD further round when the recorded ascent replays, and wait that time out at the SOI edge.
+   psiD further round when the recorded ascent replays, and wait that time out at the SOI edge: on
+   the launch planet's own leg, 60 s of flight before its end, so the ship moves with the planet while
+   it waits and passes the edge at D_k.
 
 Two parts of the idea needed correcting. The turn is only about the spin axis, so the up-down part of
 the direction stays (section 5). And the move must be repaid at the SOI edge, not kept: the departure
@@ -247,10 +249,11 @@ Per window: `exit-state`, `departure-vinf-latitude`, `departure-solver`, `not-ou
 ## 7. What the player sees
 
 For every turned window: the ship lifts off from its own pad and flies its own ascent, parks, and
-burns toward the planet it is going to this time. At the edge of the launch planet's space it waits
-(up to a Kerbin day, seconds under warp) and goes on from the same spot. The launch comes up to a day
-earlier than the countdown shows today; the countdown shows the new time. The arrival is where and
-when it is today.
+burns toward the planet it is going to this time. Just inside the edge of the launch planet's space it
+waits (up to a Kerbin day, seconds under warp), moving with the planet, and then goes on. The launch
+comes up to a day earlier than the countdown shows today; the countdown shows the new time. It reaches
+the other planet when it does today. A landing that turns with its arrival may come down a few minutes
+earlier than today (below).
 
 | Mission | First window | Tenth window (number 9) |
 |---|---|---|
@@ -265,9 +268,23 @@ Rules in plain words:
 
 - A looped ship never jumps when it leaves its planet, or that window looks exactly as it does now.
 - It always starts from the pad it was launched from.
-- Arrival times, landings and deliveries do not move.
+- The time it reaches the other planet does not move, and a dock and its delivery keep their instants.
+- A turned landing can come a few minutes earlier: turning both ends in one solve changes the arrival's
+  turn a little, and the ship waits that turn out before it comes down. Eve 3's first two windows land
+  141 and 196 s earlier. The spot is the recorded one.
 - A mission that starts by docking at a station near the launch planet, or that swings past the Mun
   on the way out, looks as it does now.
+
+Where the wait stands (found by V10's control flight of 2026-12-22 and headless, fixed the same day).
+The clock used to stand on the recorded exit instant itself. That instant reads as the Sun leg, so a
+turned ship changed to the Sun leg at the START of its wait and stood there while the planet moved off,
+0.4 to 3 spheres of influence, and joined it again at D_k. It now stands `TurnedLaunchHoldLeadSeconds`
+(60 s, at most half the flight to the edge) before the exit
+(`GhostPlaybackLogic.LaunchHoldPhasePos`): longer than the 30 s of game time the map's live orbit window
+may run between two refreshes, so the line and the icon stay lit. Measured on seven flights, windows 0
+to 3 (`DepartureHoldSeamTests`): 0.997 to 1.000 spheres from the planet through the whole wait, one
+crossing, at D_k, with a gap of at most 1.5 km. A window that does not turn keeps the old clock bit for
+bit, its jump at the start of its own wait included.
 
 ## 8. Build steps
 
@@ -333,6 +350,8 @@ re-aimed change only within a step of 600 s, so each lane crosses D0 at 1x. Bend
 |---|---|---|
 | V10-dres-loop-arrival | launch hold, 119 -> 0 (39 with one arc) | 1x across D0 = 31,276,743 |
 | V12A-eeloo-loop-arrival | launch hold, 169 -> 0 (10 with one arc) | 1x across D0 = 54,007,648 |
+| V11A-moho-loop-arrival | pad-snapped, Moho, 104 -> under 1 | 1x across D0 = 3,361,722, launch 15,100 s early |
+| V13A-jool-loop-arrival | launch hold, turned by 92 degrees | 1x across D0 = 34,417,886, launch 1,501 s early |
 | V2-loop-arrival-dwell | pad-snapped, duna-direct, 81 -> 1 | nothing to fly: its departure dwell already crosses D0 at 1x with the map traced |
 | V3L-eve3-landing-loop | pad-snapped, Eve, 129 -> 0 (11 with one arc) | 1x across D0 = 158,907,176, tracers on earlier; windows 0 and 1 both turned |
 | V3L2-duna-landing-loop | pad-snapped, Duna landing | windows 0 and 1 turned at both ends; warp targets and the later pieces' psi moved |
@@ -340,9 +359,13 @@ re-aimed change only within a step of 600 s, so each lane crosses D0 at 1x. Bend
 | M2-periodicity-solver | - | the in-game cell |
 
 - The seam: `seam-crossing ... from=Kerbin to=Sun verdict=clean ... reaimed=true` with a ratio of at most
-  0.005, and `census crossings=1 measured=1 jumps=0 ... unmeasured=0`. V10, V12A, V2 and V3L require it and
-  forbid `verdict=jump` and `verdict=unmeasured` there. The control is V10's spec on a build before P5,
-  which must read `verdict=jump` with a ratio of about 1.
+  0.005, and `census crossings=1 measured=1 jumps=0 ... unmeasured=0`. V10, V11A, V12A, V13A, V2 and V3L
+  require it and forbid `verdict=jump` and `verdict=unmeasured` there. The control, the same steps with
+  the turn off (`DepartureHoldSeamTests.TheLanesSteps_ReadTheLinesTheSpecRequires` flies them headless):
+  a pad-snapped flight (V11A, V2, V3L, V3L2) reads `verdict=jump` with a ratio of 1.0001. A launch-held
+  one (V10, V12A, V13A) changes to the Sun leg at the start of its own wait, hours before D0, so at the
+  lane's steps it reads `verdict=unmeasured why=reaimed-seam-instant-unknown` (V10 flown that way
+  2026-12-22_1951, V12A) or no crossing at all (V13A). Either is red.
 - All but M2: `departure turn engaged member= window= psiD= left= advance=`, once per window, the
   numbers pinned from the unit; V10, V12A and V3L also the early `relaunchUt`.
 - V3R does not read the flight-side `[ReaimSeam]` line at D0, as first planned here: its observer is

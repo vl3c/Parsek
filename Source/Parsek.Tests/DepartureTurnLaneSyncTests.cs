@@ -42,21 +42,24 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
-        private static string ReadSpec(string name)
+        internal static string ReadSpec(string name)
             => File.ReadAllText(Path.Combine(SyntheticRecordingTests.ProjectRoot, "harness", "scenarios", name)).Replace("\r\n", "\n");
 
         // The strings of a log contract list, TOML escapes undone.
-        private static List<string> Patterns(string spec, string list)
+        internal static List<string> Patterns(string spec, string list)
         {
             string body = Regex.Match(spec, @"\n" + list + @"\s*=\s*\[\n(.*?)\n\]", RegexOptions.Singleline).Groups[1].Value;
             return Regex.Matches(body, @"(?m)^  ""((?:[^""\\]|\\.)*)"",?$").Cast<Match>()
                 .Select(m => Regex.Replace(m.Groups[1].Value, @"\\(.)", "$1")).ToList();
         }
 
-        private static GhostPlaybackLogic.LoopUnit Unit(string fixture, double loopAnchorUT, out Recording transfer)
+        internal static GhostPlaybackLogic.LoopUnit Unit(string fixture, double loopAnchorUT, out Recording transfer)
         {
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
+            // The game loads the save through the optimizer: a flight it cuts plays its transfer from a new
+            // row with a new id, so a pin on the stored id never matches in a flight.
+            CommittedListOptimizer.RunOptimizationPass();
             List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
             List<Recording> committed = RecordingStore.CommittedRecordings.ToList();
             CommittedListOptimizer.PopulateLoopSyncParentIndices(committed);
@@ -97,6 +100,8 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("V10-dres-loop-arrival.toml", "dres-orbit-recorded", 0.0, 1, true)]
         [InlineData("V12A-eeloo-loop-arrival.toml", "eeloo-orbit-recorded", 0.0, 1, true)]
+        [InlineData("V11A-moho-loop-arrival.toml", "moho-orbit-recorded", 0.0, 1, true)]
+        [InlineData("V13A-jool-loop-arrival.toml", "jool-orbit-recorded", 0.0, 1, true)]
         [InlineData("V3L-eve3-landing-loop.toml", "eve3-landing-stock", 149661400.0, 2, true)]
         [InlineData("V3L2-duna-landing-loop.toml", "duna-direct-landing-recorded", 0.0, 2, false)]
         [InlineData("V2-loop-arrival-dwell.toml", "duna-direct-recorded", 0.0, 1, false)]
@@ -153,7 +158,7 @@ namespace Parsek.Tests
                 Assert.Equal(2, seam.Count);
                 Assert.Matches(seam[0], Crossing(SeamCrossingTracker.VerdictClean, null, 0.0003));
                 Assert.DoesNotMatch(seam[0], Crossing(SeamCrossingTracker.VerdictJump, null, 1.0001));
-                string no = Assert.Single(forbidden, p => p.Contains("verdict="));
+                string no = Assert.Single(forbidden, p => p.Contains("to=Sun verdict="));
                 Assert.DoesNotMatch(no, Crossing(SeamCrossingTracker.VerdictClean, null, 0.0003));
                 Assert.Matches(no, Crossing(SeamCrossingTracker.VerdictJump, null, 1.0001));
                 Assert.Matches(no, Crossing(SeamCrossingTracker.VerdictUnmeasured, SeamCrossingTracker.WhyReaimed, double.NaN));
@@ -163,6 +168,41 @@ namespace Parsek.Tests
             string declined = Assert.Single(forbidden, p => p.Contains("departure turn declined"));
             Assert.Contains("member=", declined);
             Assert.DoesNotContain(required, p => Regex.IsMatch(p, @"departure turn declined"));
+        }
+
+        // catches: a pattern on a recording id the game never prints. A load cuts the stored flight and the row
+        // after a cut gets a new id each time, so a spec may name only an id that is still there afterwards.
+        [Theory]
+        [InlineData("V10-dres-loop-arrival.toml", "dres-orbit-recorded")]
+        [InlineData("V11A-moho-loop-arrival.toml", "moho-orbit-recorded")]
+        [InlineData("V12A-eeloo-loop-arrival.toml", "eeloo-orbit-recorded")]
+        [InlineData("V13A-jool-loop-arrival.toml", "jool-orbit-recorded")]
+        [InlineData("V8-eve-player-loop.toml", "eve-orbit-recorded")]
+        [InlineData("V2-loop-arrival-dwell.toml", "duna-direct-recorded")]
+        [InlineData("V3R-flight-arrival-reaim.toml", "duna-direct-recorded")]
+        [InlineData("V3L-eve3-landing-loop.toml", "eve3-landing-stock")]
+        [InlineData("V3L2-duna-landing-loop.toml", "duna-direct-landing-recorded")]
+        [InlineData("LH-1-reaim-first-launch-on-pad.toml", "duna-park-recorded")]
+        [InlineData("LH-2-reaim-later-loop-launch-burns.toml", "dres-orbit-recorded")]
+        public void ThePinnedIds_AreStillThereAfterTheLoad(string specName, string fixture)
+        {
+            string spec = ReadSpec(specName);
+            Assert.Contains("fixtures/saves/" + fixture + "\"", spec);
+            OptimizerRepeatPassSweepTests.Reset();
+            OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
+            CommittedListOptimizer.RunOptimizationPass();
+            var there = new HashSet<string>(RecordingStore.CommittedRecordings.Select(r => r.RecordingId)
+                .Concat(RecordingStore.CommittedTrees.Select(t => t.Id)));
+            // The row after a cut: there, but under another id next time.
+            var stored = new HashSet<string>(there.Where(id => File.ReadAllText(Path.Combine(
+                FixtureCorpus.HarnessSavesRoot(), fixture, "persistent.sfs")).Contains(id)));
+            foreach (string p in Patterns(spec, "required"))
+                foreach (Match m in Regex.Matches(p, "[0-9a-f]{32}"))
+                {
+                    output.WriteLine(m.Value);
+                    Assert.True(stored.Contains(m.Value), m.Value + " is not in the loaded save: " + p);
+                }
+            Assert.DoesNotContain(Patterns(spec, "required"), p => Regex.IsMatch(p, "transfer plane: member=[0-9a-f]{8}|departure turn engaged member=[0-9a-f]{8}"));
         }
 
         // The slow pass of the Eve landing lane brackets what it was sized to see: the entry and the held

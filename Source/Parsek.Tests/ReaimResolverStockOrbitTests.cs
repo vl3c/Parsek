@@ -99,7 +99,7 @@ namespace Parsek.Tests
         private Subject Load(string fixture)
         {
             var s = new Subject { Unit = OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
-                committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed)) };
+                committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed), optimized: true) };
             s.Launch = StockBody(s.Plan.LaunchBody);
             s.Target = StockBody(s.Plan.TargetBody);
             s.Member = s.Unit.Committed[s.Unit.TransferMemberIndex];
@@ -310,7 +310,9 @@ namespace Parsek.Tests
                 .Select(m => double.Parse(m.Groups[1].Value, IC)).ToList();
             Assert.Contains(jumps, ut => ut > fold && ut < arrival);
             if (lane != "V11A-moho-loop-arrival") return;
-            double warp = double.Parse(Regex.Match(spec, "(?m)^  \\{ cmd = \"WarpToUT\", args = \\{ ut = \"([0-9.]+)\"").Groups[1].Value, IC);
+            // Its warps before this one cross the departure.
+            double warp = Regex.Matches(spec, "(?m)^  \\{ cmd = \"WarpToUT\", args = \\{ ut = \"([0-9.]+)\"").Cast<Match>()
+                .Select(m => double.Parse(m.Groups[1].Value, IC)).Last();
             Assert.InRange(warp - fold, 200.0, 400.0);
             Assert.Contains(jumps, ut => ut < fold && fold - ut < 400.0);
         }
@@ -380,6 +382,44 @@ namespace Parsek.Tests
             output.WriteLine(fixture + " two=" + two + " would overrun=" + overrun + " recorded: "
                 + string.Join(" ", recorded.Select(x => x.bodyName + "[" + x.startUT.ToString("F0", IC) + "," + x.endUT.ToString("F0", IC) + "]")));
             Assert.True(two > 0);
+        }
+
+        // catches: the fold's stop taking two touching pieces of one orbit for a change of orbit. A recording
+        // that ends in the game's own prediction can hold that coast in two pieces, and the line drawn on the
+        // first must run on over the second.
+        [Theory]
+        [InlineData("dres-orbit-recorded", false)]
+        [InlineData("dres-orbit-recorded", true)]
+        [InlineData("eeloo-orbit-recorded", false)]
+        [InlineData("eeloo-orbit-recorded", true)]
+        public void ALineIntoASplitPredictedTail_RunsOnOverTheSplit(string fixture, bool folded)
+        {
+            Subject s = Load(fixture);
+            GhostMapPresence.ResetForTesting();
+            RecordingStore.ResetForTesting();
+            List<OrbitSegment> recorded = s.Member.OrbitSegments;
+            OrbitSegment flown = recorded[recorded.Count - 1], tail = flown;
+            Assert.Equal(s.Plan.TargetBody, flown.bodyName);
+            flown.endUT = tail.startUT = 0.5 * (flown.startUT + flown.endUT);
+            flown.isPredicted = tail.isPredicted = true;
+            recorded[recorded.Count - 1] = flown;
+            recorded.Add(tail);
+            RecordingStore.AddCommittedInternal(s.Member);
+            ReaimPlaybackResolver.FoldPolicyForTesting = folded ? (TransferFoldPolicy?)null : TransferFoldPolicy.Never;
+            ReaimPlaybackResolver.Shared.ResetForTesting();
+            Assert.True(ReaimPlaybackResolver.Shared.TryResolveWindowSegments(s.Member.RecordingId, recorded,
+                s.Plan, s.Unit.Schedule, 0, out List<OrbitSegment> segs, out _));
+            Assert.Equal(folded ? 2 : 1, segs.Count(x => x.bodyName == "Sun"));
+            output.WriteLine(string.Join(" ", segs.Select(x => x.bodyName + "[" + x.startUT.ToString("F0", IC) + "," + x.endUT.ToString("F0", IC) + (x.isPredicted ? "p]" : "]"))));
+
+            const uint pid = 812346u;
+            const double shift = 4096.0;
+            GhostMapPresence.TrackEndpointTailGhostBoundsForTesting(pid, 0, s.Member.RecordingId, flown.bodyName,
+                flown.startUT + shift, flown.endUT + shift);
+            GhostMapPresence.ghostOrbitEpochShift[pid] = shift;
+            GhostMapPresence.ghostOrbitLoopShiftedPids.Add(pid);
+            Assert.True(GhostMapPresence.TryGetVisibleOrbitBoundsForGhostVessel(pid, flown.startUT + shift + 1.0, out _, out double end));
+            Assert.Equal(tail.endUT, end - shift, 3);
         }
 
         // A fold the stock conics do not confirm is solved again as one arc: the window keeps its turn

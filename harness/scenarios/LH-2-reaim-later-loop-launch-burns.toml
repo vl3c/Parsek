@@ -37,7 +37,9 @@ id = "LH-2-reaim-later-loop-launch-burns"
 # the seam answers, so the body constants (the game's anchor is 1.2 s off this one) do not matter:
 #   span [26.240, 20393408.243], phase anchor 31222081.869, cadence 22785807.800, launch hold on
 #   cut 2704.316 + 8436247.830, shift ends at the recorded SOI exit 8490936.215
-#   launches: loop 0 31203593.905, loop 1 54002885.749, loop 2 76780628.167
+#   launches (the departure turn on, DepartureHoldSeamTests.TheLaunchLanes_NameTheUnitsLaunches):
+#   loop 0 31217119.899, loop 1 54001593.236, loop 2 76793224.985. The turn moves a launch, never
+#   what an offset from it shows: the clock runs 1:1 from the pad to the wait before the SOI exit.
 #   loop 1            offset from launch   recorded UT              altitude    ship to ghost
 #   far watch start        1003.0          1029.240                 543 km      1464 km
 #   burn 1 (samples)       1060.9- 1216.1  1087.176-1242.296        570-627 km  1515-1628 km
@@ -129,10 +131,10 @@ required = [
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' launch parking orbit cut by 843624[78]\\.[0-9]s: recorded samples after it shifted to stay on their orbit until soiExit=8490936\\.[0-9]",
   # Loop 1's first burn above the air, at the recording's own altitude. The recording id is
   # new on every load (the ascent split's second half).
-  "\\[Reaim\\] re-aim ghost drawn on its recorded launch: rec=[0-9a-f-]{32,36} cycle=1 loopUT=1[012][0-9]{2}\\.[0-9]{2} sinceStart=(8[6-9][0-9]|9[0-9]{2}|10[01][0-9])\\.[0-9]s section=[0-9]+ body=Kerbin alt=(5[6-9][0-9]|6[0-2][0-9])[0-9]{3}",
+  "\\[Reaim\\] re-aim ghost drawn on its recorded launch: rec=[\\w-]+ cycle=1 loopUT=1[012][0-9]{2}\\.[0-9]{2} sinceStart=(8[6-9][0-9]|9[0-9]{2}|10[01][0-9])\\.[0-9]s section=[0-9]+ body=Kerbin alt=(5[6-9][0-9]|6[0-2][0-9])[0-9]{3}",
   # The transfer burn after the cut.
-  "\\[Reaim\\] re-aim ghost drawn on its recorded launch: rec=[0-9a-f-]{32,36} cycle=1 loopUT=8447[5-9][0-9]{2}\\.[0-9]{2} sinceStart=[0-9]+\\.[0-9]s section=[0-9]+ body=Kerbin alt=(7[6-9][0-9]|8[0-5][0-9])[0-9]{3}",
-  "\\[Engine\\] launch side after a cut parking orbit: #[0-9]+ rec=[0-9a-f-]{32,36} cycle=1 bodyFixedShift=-843624[78]\\.[0-9]s keeps the recorded samples on their orbit",
+  "\\[Reaim\\] re-aim ghost drawn on its recorded launch: rec=[\\w-]+ cycle=1 loopUT=8447[5-9][0-9]{2}\\.[0-9]{2} sinceStart=[0-9]+\\.[0-9]s section=[0-9]+ body=Kerbin alt=(7[6-9][0-9]|8[0-5][0-9])[0-9]{3}",
+  "\\[Engine\\] launch side after a cut parking orbit: #[0-9]+ rec=[\\w-]+ cycle=1 bodyFixedShift=-843624[78]\\.[0-9]s keeps the recorded samples on their orbit",
   "\\[FarWatch\\] direct far start entered watch mode rec=#1 ok=True",
   "\\[FarWatch\\] follow body=Kerbin recordingBody=Kerbin match=True rec=#1 ",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
