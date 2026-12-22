@@ -1529,8 +1529,8 @@ namespace Parsek
                 vtype,
                 context => OnAtmosphericMarkerClicked(
                     recordingIndexForClick, markerRecording, markerKey,
-                    onLinePos, false, context));
-            FollowDrawnMarker(markerKey, onLinePos);
+                    markerPos, false, context));
+            FollowDrawnMarker(markerKey, markerPos);
 
             // GAP-1: per-INSTANCE marker-decision line, keyed by the SAME per-instance markerKey
             // (recId#cycle) the EmitMarker call below uses - NOT the bare recordingId. The overlap path
