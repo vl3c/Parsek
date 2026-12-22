@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 namespace Parsek
 {
@@ -13,19 +14,67 @@ namespace Parsek
         /// <summary>Every kerbal's name outside a vessel.</summary>
         internal const string Kerbal = "Kerbal on EVA";
 
+        /// <summary>What <see cref="RecordingGroupStore.GenerateUniqueGroupName"/> puts after a name that is taken.</summary>
+        private static readonly Regex Number = new Regex(@"( #[0-9a-f]+)+$", RegexOptions.CultureInvariant);
+
         private readonly HashSet<string> kerbals = new HashSet<string>(StringComparer.Ordinal);
 
-        internal RacePublicNames(IEnumerable<Recording> recordings)
+        /// <param name="missions">Whole: a mission can be named after a flight that is not shared.</param>
+        internal RacePublicNames(IEnumerable<RecordingTree> missions)
         {
-            foreach (Recording rec in recordings)
+            // The crew end states name the kerbal a stand-in stands in for, never the stand-in.
+            foreach (KeyValuePair<string, string> pair in CrewReservationManager.CrewReplacements)
             {
-                if (!string.IsNullOrEmpty(rec.EvaCrewName))
-                    kerbals.Add(rec.EvaCrewName);
-                if (rec.CrewEndStates != null)
-                    kerbals.UnionWith(rec.CrewEndStates.Keys);
-                if (rec.RecoveredCrewNames != null)
-                    kerbals.UnionWith(rec.RecoveredCrewNames);
+                Add(pair.Key);
+                Add(pair.Value);
             }
+            foreach (RecordingTree mission in missions)
+            {
+                foreach (Recording rec in mission.Recordings.Values)
+                    AddKerbalsOf(rec);
+            }
+        }
+
+        private void AddKerbalsOf(Recording rec)
+        {
+            Add(rec.EvaCrewName);
+            if (IsKerbal(rec))
+                Add(rec.RecordedName);
+            foreach (string name in (IEnumerable<string>)rec.CrewEndStates?.Keys ?? new string[0])
+                Add(name);
+            foreach (string name in rec.RecoveredCrewNames ?? new List<string>())
+                Add(name);
+            // A vessel a kerbal sat down on can carry the kerbal's name.
+            foreach (string name in CrewReservationManager.ExtractCrewFromSnapshot(rec.GhostVisualSnapshot))
+                Add(name);
+            if (!ReferenceEquals(rec.VesselSnapshot, rec.GhostVisualSnapshot))
+            {
+                foreach (string name in CrewReservationManager.ExtractCrewFromSnapshot(rec.VesselSnapshot))
+                    Add(name);
+            }
+        }
+
+        private void Add(string name)
+        {
+            name = (name ?? "").Trim();
+            if (name.Length > 0)
+                kerbals.Add(name);
+        }
+
+        /// <summary>
+        /// A flight whose vessel is a kerbal. The crew name is set only when the kerbal left a vessel
+        /// that was being recorded; else the start or a snapshot tells.
+        /// </summary>
+        private static bool IsKerbal(Recording rec)
+        {
+            return !string.IsNullOrEmpty(rec.EvaCrewName)
+                || string.Equals(rec.StartSituation, "EVA", StringComparison.OrdinalIgnoreCase)
+                || IsKerbal(rec.GhostVisualSnapshot) || IsKerbal(rec.VesselSnapshot);
+        }
+
+        private static bool IsKerbal(ConfigNode snapshot)
+        {
+            return snapshot != null && snapshot.GetValue("type") == "EVA";
         }
 
         internal string Of(string name)
@@ -33,12 +82,15 @@ namespace Parsek
             name = (name ?? "").Trim();
             if (kerbals.Contains(name))
                 return Kerbal;
+            Match number = Number.Match(name);
+            if (number.Success && kerbals.Contains(name.Substring(0, number.Index)))
+                return Kerbal + number.Value;
             return RaceNames.FitsCfgValue(name) ? name : RaceCfgText.CleanValue(name);
         }
 
         internal string OfVessel(Recording rec, string name)
         {
-            return string.IsNullOrEmpty(rec.EvaCrewName) ? Of(name) : Kerbal;
+            return IsKerbal(rec) ? Kerbal : Of(name);
         }
     }
 }
