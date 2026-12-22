@@ -31,7 +31,7 @@ top_things = [
 modules = [
     { name = "RaceCore", headless = true, methods = 174, reachMethods = 0, directMethods = 0, instructions = 7751, reachInstructions = 0, directInstructions = 0, leaks = 0 },
     { name = "Core", headless = true, methods = 316, reachMethods = 16, directMethods = 6, instructions = 15855, reachInstructions = 911, directInstructions = 264, leaks = 14 },
-    { name = "RaceWorld", headless = false, methods = 174, reachMethods = 11, directMethods = 7, instructions = 8509, reachInstructions = 560, directInstructions = 405 },
+    { name = "RaceWorld", headless = false, methods = 175, reachMethods = 11, directMethods = 7, instructions = 8599, reachInstructions = 560, directInstructions = 405 },
     { name = "LogIO", headless = false, methods = 300, reachMethods = 27, directMethods = 17, instructions = 11050, reachInstructions = 1528, directInstructions = 981 },
     { name = "Trajectory", headless = true, methods = 377, reachMethods = 63, directMethods = 50, instructions = 27298, reachInstructions = 5187, directInstructions = 2247, leaks = 80 },
     { name = "Missions", headless = true, methods = 1385, reachMethods = 137, directMethods = 58, instructions = 125019, reachInstructions = 25607, directInstructions = 4870, leaks = 174 },
