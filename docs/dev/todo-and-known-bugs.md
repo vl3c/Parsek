@@ -256,11 +256,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## CLEANUP-RECOVERY-PAYS-PLAYER: when Parsek clears its own duplicate ship, stock pays the player for recovering it [FILED 2026-12-22 from the project review, finding LED2-1; career, low-medium, rare]
+## CLEANUP-RECOVERY-PAYS-PLAYER: when Parsek clears its own duplicate ship, stock pays the player for recovering it [FILED 2026-12-22 from the project review, finding LED2-1; career, low-medium, rare; VALIDATED 2026-12-22: no way to reach it found, nothing built]
 
-- Cause: `ShipConstruction.RecoverVesselFromFlight` at `ParsekFlightSpawnHost.cs` 1017 and 1169 and `VesselSpawner.EndOfRecording.cs` 966; Parsek refuses the ledger rows, so the money stays as an untagged adjustment.
-- Proof: by reading; the trigger is not shown (a variant of lane SWL-1).
-- Fix (S-M): remove the ship with `ClaimedVesselRemoval`.
+- Cause, if it is ever reached: `ShipConstruction.RecoverVesselFromFlight` at `ParsekFlightSpawnHost.cs` 1017 and 1169 and `VesselSpawner.EndOfRecording.cs` 966; Parsek refuses the ledger rows, so the money would stay as an untagged adjustment.
+- Read 2026-12-22: the 966 branch needs a recording already marked spawned to be spawned again, which every caller skips or clears first; 1169 runs only from the leaf spawn of a test seam or in-flight commit and skips the leaf's own and adopted ships; the load strip removes the ships 1017 looks for before it runs. Lanes SB-1, RSC-3, EX-2 and REV-1 forbid these log lines and are green.
+- Do not fix without a log that shows one of the lines. Then: remove the ship with `ClaimedVesselRemoval`.
 
 ---
 
@@ -279,11 +279,13 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## REWIND-LOSES-OPEN-CREW-XP: after a plain rewind, crew still out on a committed flight lose their unbanked experience [FILED 2026-12-22 from the project review, finding GAP4-2; career, medium, read once]
+## REWIND-LOSES-OPEN-CREW-XP: after a plain rewind, crew still out on a committed flight lose their unbanked experience [FILED 2026-12-22 from the project review, finding GAP4-2; career, medium, VALIDATED 2026-12-22 by reading, not built]
 
 - What: a Mun landing and a flag count for nothing when the crew comes home after the rewind.
-- Cause: experience is captured only at a vessel recovery (`GameStateRecorder.Handlers.cs`, about 2720), and spawned crew are restored by name only.
-- Proof: by reading; the loss needs a flight. Fix (M): at commit store the open flight-log entries of crew still aboard (new optional key), and add the missing ones at the spawn.
+- Cause: a kerbal's open flight log is only in the roster (stock `ProtoCrewMember`, node `FLIGHT_LOG`). The rewind loads the roster of the launch. `VesselSpawner.CrewRoster` restores crew by name only, stock never copies a ship's log back to its crew (`ModuleTripLogger`, `VesselRecovery`), and Parsek writes an experience row only at a recovery.
+- State shown: `mun-landing-recorded` and `duna-one-recorded` hold crew with open, unbanked entries up to a landing. The loss itself needs a flight.
+- Fix (M, needs one new optional save key, so not built in the review batch): at commit store, per kerbal aboard at the end, the open entries (flight number, kind, body); at the spawn, once the kerbal is aboard, add the entries his live open log lacks, never a duplicate and never to a log already banked. An old save has no key and stays as today. The ship snapshot's own trip log is no substitute: it holds no flags and is wrong for a kerbal who changed ships.
+- Proof owed: unit tests of the merge rule, and a lane that lands, commits, rewinds, warps to the spawn, recovers and reads the kerbal's career log.
 
 ---
 
