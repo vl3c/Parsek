@@ -1124,14 +1124,13 @@ namespace Parsek
             int recordingIndex, double currentUT, double memberStartUT, double memberEndUT, out double loopUT)
             => engine.TryResolveUnitMemberPlaybackUT(
                 recordingIndex, currentUT, memberStartUT, memberEndUT, out loopUT);
-        internal GhostPlaybackLogic.LoopUnitSet cachedLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
 
         /// <summary>
         /// Read-only accessor on the current frame's cached loop unit set.
         /// Exposed for <see cref="Parsek.Display.GhostTrajectoryPolylineRenderer"/>'s
         /// DDOL Driver (mirrors <c>ParsekTrackingStation.CurrentCachedLoopUnits</c>).
         /// </summary>
-        internal GhostPlaybackLogic.LoopUnitSet CurrentCachedLoopUnits => cachedLoopUnits;
+        internal GhostPlaybackLogic.LoopUnitSet CurrentCachedLoopUnits => Lane.cachedLoopUnits;
 
         // The map group lookup over this controller's own recording-to-sections cache
         // (docs/dev/design-map-lines-by-section.md 2.2, 2.7): the Recordings table's tree

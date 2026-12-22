@@ -1827,7 +1827,7 @@ namespace Parsek
                 // Computed here (the later BUG-B dormancy block reuses it) so the Step-2
                 // suppression below can scope itself to loop members only.
                 bool loopingLike = GhostPlaybackLogic.ResolveLoopingLike(
-                    rec, i, chainLooping, committed, host.cachedLoopUnits,
+                    rec, i, chainLooping, committed, host.Lane.cachedLoopUnits,
                     out bool loopSyncedChild);
                 if (loopSyncedChild)
                     loopSyncedChildCount++;
@@ -2331,7 +2331,7 @@ namespace Parsek
             {
                 try
                 {
-                    host.mapViewScene.SetFrameInputs(host.cachedLoopUnits, Planetarium.GetUniversalTime());
+                    host.mapViewScene.SetFrameInputs(host.Lane.cachedLoopUnits, Planetarium.GetUniversalTime());
                     long frameCostDirectorT0 = FrameCostProbe.Begin();
                     MapRender.ShadowRenderDriver.RunFrame(host.mapViewScene);
                     FrameCostProbe.End(FrameCostSection.Director, frameCostDirectorT0);
@@ -2577,11 +2577,11 @@ namespace Parsek
         // no further wiring is needed here - route members simply never appear in the re-aim substitution.
         private void SubstituteReaimTrajectories(double currentUT)
         {
-            if (host.cachedLoopUnits == null || host.cachedLoopUnits.Count == 0)
+            if (host.Lane.cachedLoopUnits == null || host.Lane.cachedLoopUnits.Count == 0)
                 return;
 
             int substituted = 0;
-            foreach (var kv in host.cachedLoopUnits.UnitsByOwner)
+            foreach (var kv in host.Lane.cachedLoopUnits.UnitsByOwner)
             {
                 GhostPlaybackLogic.LoopUnit unit = kv.Value;
                 if (!unit.IsReaim || unit.MemberIndices == null)
@@ -2736,9 +2736,9 @@ namespace Parsek
                 "Flight", signature, builtLoopUnits, committed, unioned);
             // Publish the LIVE view: a unit before its first loop instance is left out, so its
             // members play their first run as ordinary recordings (operator ruling 2026-09-24).
-            host.cachedLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
-                "Flight", builtLoopUnits, host.cachedLoopUnits, routeSelectUT, committed);
-            host.engine.SetLoopUnits(host.cachedLoopUnits);
+            host.Lane.cachedLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
+                "Flight", builtLoopUnits, host.Lane.cachedLoopUnits, routeSelectUT, committed);
+            host.engine.SetLoopUnits(host.Lane.cachedLoopUnits);
 
             // If the player is WATCHING a member of a mission loop and the new selection just
             // dropped that member from the unit (interval trimmed out, the loop turned off, or
@@ -2757,7 +2757,7 @@ namespace Parsek
             else
             {
                 int watchedIdx = host.watchMode.WatchedRecordingIndex;
-                bool isUnitMember = host.cachedLoopUnits.IsMember(watchedIdx);
+                bool isUnitMember = host.Lane.cachedLoopUnits.IsMember(watchedIdx);
                 Recording watchedRec = committed != null && watchedIdx < committed.Count
                     ? committed[watchedIdx] : null;
                 bool loopsOnItsOwn = WatchModeController.RecordingLoopsOnItsOwn(watchedRec);

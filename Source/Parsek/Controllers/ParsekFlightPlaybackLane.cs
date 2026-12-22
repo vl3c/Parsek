@@ -36,6 +36,11 @@ namespace Parsek
         internal readonly HashSet<string> unknownFrameTagWarned =
             new HashSet<string>(StringComparer.Ordinal);
 
+        // This frame's loop units: the set the playback host pushed into the engine (SetLoopUnits),
+        // the positioner's member lookup and the map's per-instance reads. The playback host keeps
+        // the signature-cached build behind it (builtLoopUnits).
+        internal GhostPlaybackLogic.LoopUnitSet cachedLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
+
         // One ghost's last positioning inputs (ParsekFlight's floating-origin correction).
         internal struct GhostPosEntry
         {

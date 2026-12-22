@@ -113,7 +113,7 @@ namespace Parsek
                 double currentUT = Planetarium.GetUniversalTime();
                 CelestialBody segBody = FindLiveBodyByBodyNameOrNull(FlightGlobals.Bodies, seg.bodyName);
                 CelestialBody target = null, launch = null;
-                if (host.cachedLoopUnits != null && host.cachedLoopUnits.TryGetUnitForMember(memberIndex, out GhostPlaybackLogic.LoopUnit unit)
+                if (host.Lane.cachedLoopUnits != null && host.Lane.cachedLoopUnits.TryGetUnitForMember(memberIndex, out GhostPlaybackLogic.LoopUnit unit)
                     && unit.ReaimPlan.HasValue)
                 {
                     target = FindLiveBodyByBodyNameOrNull(FlightGlobals.Bodies, unit.ReaimPlan.Value.TargetBody);
