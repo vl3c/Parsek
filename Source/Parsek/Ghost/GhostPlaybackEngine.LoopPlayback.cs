@@ -550,7 +550,8 @@ namespace Parsek
             // Pause window: position at end, hide parts, zero velocity for reentry decay
             if (inPauseWindow)
             {
-                HandleLoopPauseWindow(index, traj, flags, state, ctx.currentUT, ctx.warpRate);
+                HandleLoopPauseWindow(index, traj, flags, state, ctx.currentUT, ctx.warpRate,
+                    ResolveCycleEndAgeSeconds(index, traj, ctx, cycleIndex));
                 return;
             }
 
@@ -587,7 +588,8 @@ namespace Parsek
         /// The cycle boundary of <see cref="UpdateLoopingPlayback"/>, for a ghost state that exists: a pending
         /// (never built) ghost only advances its cycle index; a loaded one is positioned at the loop endpoint,
         /// fires the explosion and the camera / restart events unless the anchor retired there, and is reused
-        /// for the new cycle.
+        /// for the new cycle. An end that warp skipped long ago (<see cref="IsCycleEndTooOldForEffects"/>)
+        /// goes by as an ending with no crash does.
         /// </summary>
         internal void HandleLoopCycleBoundary(int index, IPlaybackTrajectory traj,
             TrajectoryPlaybackFlags flags, FrameContext ctx, GhostPlaybackState state,
@@ -620,15 +622,21 @@ namespace Parsek
                 bool loopEndpointRetired = RelativeAnchorResolution.ShouldSkipPostPositionPipeline(
                     state.anchorRetiredThisFrame);
 
+                double endAge = ResolveCycleEndAgeSeconds(index, traj, ctx, state.loopCycleIndex);
+                bool endTooOld = IsCycleEndTooOldForEffects(endAge, ctx.warpRate);
+
                 // P9 Y6: the cycle's last pose, before the explosion (owner ruling Q1 b spares parts in the water).
                 if (!loopEndpointRetired)
                     EvaluateGhostSplashAtEnd(index, traj, state, ResolveLoopPlaybackEndpointUT(traj),
-                        GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: true);
+                        GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: !endTooOld);
 
-                bool needsExplosion = !loopEndpointRetired
+                bool explosionDue = !loopEndpointRetired
                 && !state.explosionFired
                 && GhostPlaybackLogic.ShouldTriggerExplosionAtPlaybackUT(
                     traj, ResolveLoopPlaybackEndpointUT(traj));
+                bool needsExplosion = explosionDue && !endTooOld;
+                if (explosionDue && endTooOld)
+                    LogOldCycleEnd(index, traj, endAge, "a new cycle");
 
                 if (loopEndpointRetired)
                 {
@@ -930,6 +938,11 @@ namespace Parsek
                 effectiveCadence,
                 GhostPlayback.MaxOverlapGhostsPerRecording, out firstCycle, out lastCycle);
 
+            // The slot's copy flies its own cycle's window, the older copies theirs (each asked for in
+            // UpdateExpireAndPositionOverlaps, from the slot's trajectory).
+            IPlaybackTrajectory slotTraj = traj;
+            traj = CopyTrajectory(index, slotTraj, lastCycle);
+
             List<GhostPlaybackState> overlaps;
             if (!overlapGhosts.TryGetValue(index, out overlaps))
             {
@@ -958,7 +971,7 @@ namespace Parsek
                     ctx.currentUT, lastCycle, scheduleStartUT, cycleDuration, duration))
             {
                 EndNewestCopy(
-                    index, traj, flags, ctx, primaryState, lastCycle,
+                    index, traj, slotTraj, flags, ctx, primaryState, lastCycle,
                     duration, cycleDuration, playbackStartUT, scheduleStartUT,
                     suppressVisualFx,
                     keepCadence ? GhostPlaybackLogic.OldestDrawnFallCycle(lastCycle) : long.MinValue, ends);
@@ -1159,7 +1172,7 @@ namespace Parsek
                 return;
 
             // Update overlap ghosts (older cycles)
-            UpdateExpireAndPositionOverlaps(index, traj, flags, ctx, overlaps,
+            UpdateExpireAndPositionOverlaps(index, slotTraj, flags, ctx, overlaps,
                 duration, cycleDuration, playbackStartUT, scheduleStartUT, suppressVisualFx,
                 keepCadence ? GhostPlaybackLogic.OldestDrawnFallCycle(lastCycle) : long.MinValue,
                 ends: ends);
@@ -1170,7 +1183,7 @@ namespace Parsek
         /// exceeds duration (triggers explosion + camera event), removes null entries,
         /// and positions remaining overlaps at their current loop UT.
         /// </summary>
-        private void UpdateExpireAndPositionOverlaps(int index, IPlaybackTrajectory traj,
+        private void UpdateExpireAndPositionOverlaps(int index, IPlaybackTrajectory slotTraj,
             TrajectoryPlaybackFlags flags, FrameContext ctx,
             List<GhostPlaybackState> overlaps,
             double duration, double cycleDuration,
@@ -1198,6 +1211,7 @@ namespace Parsek
                 }
 
                 long cycle = ovState.loopCycleIndex;
+                IPlaybackTrajectory traj = CopyTrajectory(index, slotTraj, cycle);
                 if (GhostPlaybackLogic.IsFallCopyPastCap(cycle, oldestDrawnCycle))
                 {
                     EndFallCopyQuietly(
@@ -1382,11 +1396,15 @@ namespace Parsek
         /// <summary>
         /// Handles the loop pause window: positions ghost at the final loop point,
         /// hides all parts (crash-site hold), zeroes velocity for reentry FX decay,
-        /// and triggers explosion if the recording ended in destruction.
+        /// and triggers explosion if the recording ended in destruction, unless that end is
+        /// <paramref name="endAgeSeconds"/> past and too old for it
+        /// (<see cref="IsCycleEndTooOldForEffects"/>).
         /// </summary>
         private void HandleLoopPauseWindow(int index, IPlaybackTrajectory traj,
-            TrajectoryPlaybackFlags flags, GhostPlaybackState state, double frameUT, float warpRate)
+            TrajectoryPlaybackFlags flags, GhostPlaybackState state, double frameUT, float warpRate,
+            double endAgeSeconds)
         {
+            bool endTooOld = IsCycleEndTooOldForEffects(endAgeSeconds, warpRate);
             // Bug #613 (PR #594 P1): clear retire signal before positioning;
             // gate visuals/activation/appearance on it after. The loop-pause
             // window calls PositionGhostAtLoopEndpoint -> positioner.PositionLoop,
@@ -1418,11 +1436,17 @@ namespace Parsek
             if (GhostPlaybackLogic.ShouldEvaluateLoopPauseEndSplash(
                     loopPauseRetired, state.pauseHidden, state.explosionFired))
                 EvaluateGhostSplashAtEnd(index, traj, state, ResolveLoopPlaybackEndpointUT(traj),
-                    GhostPlaybackLogic.ShouldSuppressVisualFx(warpRate), allowTransientEffects: true);
+                    GhostPlaybackLogic.ShouldSuppressVisualFx(warpRate), allowTransientEffects: !endTooOld);
             if (!loopPauseRetired
                 && GhostPlaybackLogic.ShouldTriggerExplosionAtPlaybackUT(
                     traj, ResolveLoopPlaybackEndpointUT(traj)))
             {
+                if (endTooOld && !state.explosionFired)
+                {
+                    // Spent, as an explosion out of view at warp is: the next boundary does not play it either.
+                    state.explosionFired = true;
+                    LogOldCycleEnd(index, traj, endAgeSeconds, "the pause window");
+                }
                 TriggerExplosionIfDestroyed(state, traj, index, warpRate);
             }
             else if (loopPauseRetired)
@@ -1667,10 +1691,14 @@ namespace Parsek
                 LoopTiming.MinCycleDuration);
             double anchorUT = autoLoopQueueScratch[0].PlaybackStartUT;
             double cadenceSeconds = launchGapSeconds * autoLoopQueueScratch.Count;
-            ParsekLog.Verbose("Engine",
-                $"Auto loop queue rebuilt: count={autoLoopQueueScratch.Count} " +
-                $"anchorUT={anchorUT.ToString("R", CultureInfo.InvariantCulture)} " +
-                $"cadence={cadenceSeconds.ToString("R", CultureInfo.InvariantCulture)}s");
+            // Rebuilt every frame, written when the queue changes.
+            if (ParsekLog.WritesVerbose)
+            {
+                string queue = $"count={autoLoopQueueScratch.Count} " +
+                    $"anchorUT={anchorUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                    $"cadence={cadenceSeconds.ToString("R", CultureInfo.InvariantCulture)}s";
+                ParsekLog.VerboseOnChange("Engine", "auto-loop-queue", queue, "Auto loop queue rebuilt: " + queue);
+            }
             for (int slot = 0; slot < autoLoopQueueScratch.Count; slot++)
             {
                 var candidate = autoLoopQueueScratch[slot];

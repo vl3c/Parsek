@@ -4237,15 +4237,17 @@ class RealTreeSmokeTests(unittest.TestCase):
         # catch-up, so all four join: 495.
         # MissionMemberWindows (the loop span rule the route's stop render asks without naming
         # the loop builder) reads the ghost logic's member window, so it joins: 496.
+        # The re-aim resolver is asked by window, not by live time
+        # (REAIM-WINDOW-PICK-IGNORES-EARLY-LAUNCH), so it calls no span clock and leaves: 495.
         # The offer of a flight that is a route only in part (T4.2): the Logistics window
         # owns RouteTrimService.TrimOfferCache, which holds one TrimOfferSearch per flight,
-        # and both read the recording tree and the route candidate, so both join: 498.
+        # and both read the recording tree and the route candidate, so both join: 497.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [498, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [497, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4505,12 +4507,15 @@ class RealTreeSmokeTests(unittest.TestCase):
         # ghost playback cut (491 -> 455, 455 -> 426).
         # The folded catch-up runs' four types (see above) sit on the uncut side of all four
         # cuts (495 -> 459, 459 -> 430, 430 -> 408, 408 -> 387); MissionMemberWindows goes with
-        # the ghost playback cut (496 -> 460, 460 -> 430). The trim offer's search and cache
-        # sit on the uncut side of all four (498 -> 462, 462 -> 432, 432 -> 410, 410 -> 389).
+        # the ghost playback cut (496 -> 460, 460 -> 430).
+        # The re-aim resolver's leaving (see above) goes with the ghost playback cut
+        # (495 -> 459, 459 -> 430).
+        # The trim offer's search and cache sit on the uncut side of all four (497 -> 461,
+        # 461 -> 432).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 498)
-        self.assertEqual(first["sizeAfter"], 462)
+        self.assertEqual(first["sizeBefore"], 497)
+        self.assertEqual(first["sizeAfter"], 461)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4518,7 +4523,7 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 462)
+        self.assertEqual(second["sizeBefore"], 461)
         self.assertEqual(second["sizeAfter"], 432)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])

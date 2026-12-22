@@ -37,6 +37,10 @@ namespace Parsek
         private readonly List<SegmentEvent> segmentEvents;
         private readonly List<TrackSection> trackSections;
         private readonly double explicitEndUT;
+        // A target that waited for its files when the overlay went on (Recording.SidecarUnreadableKept).
+        private readonly bool unreadableKept;
+        private readonly string unreadableKeptReason;
+        private readonly int unreadableKeptPayloadSize;
         private bool restored;
 
         internal int AddedPoints { get; private set; }
@@ -53,6 +57,9 @@ namespace Parsek
             segmentEvents = new List<SegmentEvent>(target.SegmentEvents);
             trackSections = new List<TrackSection>(target.TrackSections);
             explicitEndUT = target.ExplicitEndUT;
+            unreadableKept = target.SidecarUnreadableKept;
+            unreadableKeptReason = target.SidecarLoadFailureReason;
+            unreadableKeptPayloadSize = target.SidecarUnreadableKeptPayloadSize;
         }
 
         /// <summary>
@@ -189,6 +196,19 @@ namespace Parsek
             ReplaceContents(target.SegmentEvents, segmentEvents);
             ReplaceContents(target.TrackSections, trackSections);
             target.ExplicitEndUT = explicitEndUT;
+            // The save in between may have joined the target's files with its new data and written
+            // both; the lists above are without them again, so the target waits for its files again
+            // and its next write reads them back from what that save wrote.
+            if (unreadableKept && !target.SidecarUnreadableKept)
+            {
+                target.SidecarLoadFailed = true;
+                target.SidecarLoadFailureReason = unreadableKeptReason;
+                target.SidecarUnreadableKept = true;
+                target.SidecarUnreadableKeptPayloadSize = unreadableKeptPayloadSize;
+                ParsekLog.Info(Tag,
+                    $"Parked split overlay removed: rec={target.RecordingId ?? "<null>"} waits for its files again " +
+                    "(the save in between joined them with its new data)");
+            }
             target.MarkFilesDirty();
         }
 

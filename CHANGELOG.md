@@ -90,6 +90,18 @@ Not released yet.
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
 - **A big ship's ghost no longer vanishes as a load or staging finishes,** and its undocks show as
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
+- **The map stays usable when a ship of a looped mission you focused ends its flight** while newer
+  ones fly on. (MAP-COPY-BOOKKEEPING)
+- **A looping ghost starts each run with the lights it was recorded with and a clean heat shield.**
+  (LOOP-RESET-KEEPS-OLD-COLOURS)
+- **A looping ghost's old crash no longer explodes when you leave time warp,** in flight and at the
+  Space Center.
+- **Watching an older copy of a loop, the camera stays on it when your ship changes,** and the
+  Watching box shows its distance. (WATCH-CAMERA-ON-NEWEST-COPY)
+- **The watch camera and the map keep time with a ghost on the Auto loop** while a mission loops
+  beside it.
+- **A flight to another planet whose loop you turn off and on again no longer shows its old path**
+  on the map. (REAIM-MAP-LEG-TURN-LEFTOVERS)
 - **Esc now closes the ghost popup in the Tracking Station,** which came straight back.
 - **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
 - **A part a kerbal held before an F5 still shows in the replay after an F9.** (FLT-2)
@@ -137,6 +149,8 @@ Not released yet.
   so its correction burns stay done. (TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT)
 - **A looped mission to another planet no longer jumps millions of km at each planet after its
   first loop:** every loop draws its own transfer. (REAIM-STALE-ORBIT-CACHE-SEAM-JUMP)
+- **A looped mission or supply route no longer stops for good after its 8192nd launch,** and
+  looped moon missions no longer cause a hitch late in a career. (LOOP-SCHEDULE-STOPS-AT-8192)
 - **Fewer hitches with the Missions window open:** a mission is worked out again only when
   something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
 - **The Recordings window no longer slows a large career to a crawl** once a flight has left a
@@ -193,6 +207,15 @@ Not released yet.
   and Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
 - **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**
   for the rest of that flight. (MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS)
+
+### Saving and loading
+
+- **A file another program holds for a moment no longer drops your flight from a save:** the save
+  waits briefly, then writes the rest of the flight anyway. (SAVE-LOCKED-FILE-DROPS-FLIGHT)
+- **A piece of a flight whose file cannot be read during a load is kept, not lost:** a later load
+  reads it again once the file is fine. (LOAD-UNREADABLE-FILE-DROPS-RECORDING)
+- **Mission, folder, route and ship names you type with "//" in them are refused,** because the
+  save file would cut them short. (FOLDER-NAME-DOUBLE-SLASH)
 
 ### Installing Parsek into a running career
 

@@ -413,6 +413,10 @@ namespace Parsek
                 }
             }
 
+            // 1a. Colour changers: cabin lights out, heat shield char off. The snapshot baselines
+            //     below light a lamp again that was on when the recording began.
+            ResetColorChangersToBuild(state);
+
             // 1b. Nozzle glow: back to the recording start, written over the cold heat write.
             RestartNozzleGlows(state);
             UpdateNozzleGlows(state, state.nozzleGlowStartUT);

@@ -91,7 +91,7 @@ namespace Parsek
         /// warp keeps the watched slot, so the camera never loses its target there.
         /// </summary>
         private void EndNewestCopy(
-            int index, IPlaybackTrajectory traj, TrajectoryPlaybackFlags flags, FrameContext ctx,
+            int index, IPlaybackTrajectory traj, IPlaybackTrajectory slotTraj, TrajectoryPlaybackFlags flags, FrameContext ctx,
             GhostPlaybackState primaryState, long newestCycle,
             double duration, double cycleDuration, double playbackStartUT, double scheduleStartUT,
             bool suppressVisualFx, long oldestDrawnCycle, in GhostPlaybackLogic.OverlapCopyEnds ends)
@@ -130,7 +130,7 @@ namespace Parsek
                     MoveToOverlapCopies(index, primaryState, primaryState.loopCycleIndex);
             }
             if (overlapGhosts.TryGetValue(index, out List<GhostPlaybackState> overlaps) && overlaps.Count > 0)
-                UpdateExpireAndPositionOverlaps(index, traj, flags, ctx, overlaps,
+                UpdateExpireAndPositionOverlaps(index, slotTraj, flags, ctx, overlaps,
                     duration, cycleDuration, playbackStartUT, scheduleStartUT, suppressVisualFx,
                     oldestDrawnCycle, ends: ends);
         }
