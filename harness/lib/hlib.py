@@ -123,8 +123,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-planets is modded-compat plus Outer Planets Mod, the host of the planet
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
-# Redux, SystemHeat and the Near Future packs, the host of the mod part parity
-# lanes PP-20 to PP-25 (todo PART-MOD-SUPPORT-PRIORITY).
+# Redux, SystemHeat, the Near Future packs and DMagic Orbital Science, the host of the
+# mod part parity lanes PP-20 to PP-27 (todo PART-MOD-SUPPORT-PRIORITY).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets")

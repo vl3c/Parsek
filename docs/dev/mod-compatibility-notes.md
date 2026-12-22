@@ -254,7 +254,7 @@ Known conflicts, both outside Parsek: CKAN marks the mod as conflicting with For
 
 Science: ordinary DMagic results pay through stock and reach the timeline as stock science does. Its asteroid science correction is booked, untagged (todo DMAGIC-ASTEROID-CORRECTION-UNTAGGED).
 
-**Status:** xUnit-proven (`DMagicPartModuleTests`, both recorders over stand-in modules). Not flown.
+**Status:** xUnit-proven (`DMagicPartModuleTests`, both recorders over stand-in modules). In-game cells `DMagicPartModules` (5, FLIGHT, each skips without the mod) are written. Not flown: the harness install `modded-parts` pins the mod, with KSPCommunityFixes 1.41.1 from the dev install (the reported crash line), and lanes PP-26 (stowed) and PP-27 (states, then the cells) sweep its parts.
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.

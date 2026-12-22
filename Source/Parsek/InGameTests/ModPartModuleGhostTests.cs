@@ -13,9 +13,9 @@ namespace Parsek.InGameTests
     public class ModPartModuleGhostTests
     {
         private const string Category = "ModPartModules";
-        private const uint PartPid = 100000u;
+        internal const uint PartPid = 100000u;
 
-        private static Part FindPrefab(string moduleName, string alsoCarries = null)
+        internal static Part FindPrefab(string moduleName, string alsoCarries = null)
         {
             foreach (AvailablePart ap in PartLoader.LoadedPartsList)
             {
@@ -29,7 +29,7 @@ namespace Parsek.InGameTests
             return null;
         }
 
-        private static Recording Fixture(Part prefab, double t0, params (string module, string key, string value)[] state)
+        internal static Recording Fixture(Part prefab, double t0, params (string module, string key, string value)[] state)
         {
             var snapshot = new ConfigNode("VESSEL");
             snapshot.AddValue("name", "parsektest-mod-part");
@@ -62,14 +62,14 @@ namespace Parsek.InGameTests
             };
         }
 
-        private static void AddEvent(Recording rec, double ut, PartEventType type, float value = 0f, int midx = 0)
+        internal static void AddEvent(Recording rec, double ut, PartEventType type, float value = 0f, int midx = 0)
             => rec.PartEvents.Add(new PartEvent
             {
                 ut = ut, partPersistentId = PartPid, eventType = type, partName = rec.VesselName,
                 value = value, moduleIndex = midx,
             });
 
-        private static void WithGhost(Recording rec, Action<GhostPlaybackState> check)
+        internal static void WithGhost(Recording rec, Action<GhostPlaybackState> check)
         {
             GhostBuildResult build = GhostVisualBuilder.BuildTimelineGhostFromSnapshot(rec, "ParsekTest_ModPart");
             InGameAssert.IsNotNull(build?.root, "no ghost built");
@@ -85,7 +85,7 @@ namespace Parsek.InGameTests
             }
         }
 
-        private static DeployableGhostInfo ClipOf(GhostPlaybackState state, string what)
+        internal static DeployableGhostInfo ClipOf(GhostPlaybackState state, string what)
         {
             DeployableGhostInfo info = null;
             state.deployableInfos?.TryGetValue(PartPid, out info);
@@ -109,7 +109,7 @@ namespace Parsek.InGameTests
             return all.HasValue ? all.Value.size.magnitude : 0f;
         }
 
-        private static void Play(Recording rec, GhostPlaybackState state, double ut)
+        internal static void Play(Recording rec, GhostPlaybackState state, double ut)
         {
             GhostPlaybackLogic.ApplyPartEvents(-1, rec, ut, state);
             GhostPlaybackLogic.UpdateActiveDeployables(state, ut);
