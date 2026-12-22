@@ -2907,6 +2907,7 @@ python tools/run_index.py trend <LANE> [--last 10]    # verdict, wall, warnings,
 python tools/run_index.py health-regressions          # report-only, see below
 python tools/run_index.py health-build                # lane-health.json from an existing index
 python tools/run_index.py lanes-for (--module M | --subsystem TAG) [--min-lines 5]
+python tools/run_index.py race-leaks                  # exit 1 when a single-player lane logs a race line
 python tools/run_index.py publish --index F [--health F] --repo DIR --remote R --branch metrics [--dir flights]
 python tools/run_index.py fetch --repo DIR --remote R --branch metrics [--dir flights] --out F [--health-out F]
 ```
@@ -2923,6 +2924,17 @@ error of it: one boot or scene load writes a few one-shot lines of most modules,
 so without a floor every lane matches (all 578 for Logistics on the real
 archive). It prints how many lanes fell under the floor; `--min-lines 0` lists
 them all. The default is a guess, not yet calibrated on the real archive.
+
+`race-leaks` holds single player to its contract with the multiplayer race
+(`design-competitive-multiplayer.md` 15.8): a lane without the tag `race` logs no
+race line but the gate's `Gate: not a race save reason=no-mark ...`, which every
+save with no race mark writes once per scene. It reads `lane-health.json` (each
+lane's latest PASS) and exits 1 naming each lane that logged another. The race
+tags are the ones a race folder (`RaceCore`, `RaceExport`, `RaceWorld`) writes and
+the `Race...` ones other mod code writes, from `scripts/arch/log_tags.json`; the
+in-game tests' own tags do not count. A single-player lane therefore hosts no race
+test category: RACE-20 does. A health file an older tool wrote does not count the
+gate's lines apart and reads every one as a leak: run `health-build` first.
 
 Where it is published (owner ruling 2026-11-12): the `metrics` branch, the one
 CI's `metrics` job appends `metrics.jsonl` to, with the flight results kept apart
@@ -4192,6 +4204,8 @@ added here in the same commit.
 `BootStallWatchdogTests.test_receipt_marker_is_the_csharp_receipt_literal` reads `Source/Parsek/TestCommands/TestCommandDiagnostics.cs` so `hlib.SEAM_RECEIPT_MARKER` stays the seam's `recv id=` receipt line the boot watchdog's main-menu phase waits for (reword it and every healthy boot reads as a main-menu hang).
 
 `test_ledger_optional.MilestoneCaptureParseTests.test_the_pattern_tracks_the_csharp_literal` reads `Source/Parsek/GameActions/GameStateRecorder.Handlers.cs` so `hlib.MILESTONE_AWARD_LINE_RE` stays the `Milestone enriched:` line an optional ledger award's capture side reads (reword it and every optional award reds as booked on one side only).
+
+`test_runindex.RaceLeakTests.test_the_idle_line_is_the_one_the_gate_writes` reads `Source/Parsek/Controllers/ParsekRaceBoot.cs` and `Source/Parsek/RaceCore/RaceGate.cs` for the race gate's `Gate: not a race save reason=no-mark ...` line (reword it and `race-leaks` names every single-player lane). RACE-20 pins the same line; xUnit `SinglePlayerInertnessTests` matches that lane's patterns against it.
 
 `UnityStackScanTests.test_quit_markers_are_the_literals_the_mod_writes` reads `Source/Parsek/TestCommands/ParsekTestCommandAddon.cs` and `Source/Parsek/InGameTests/InGameTestRunner.cs` for the `flushandquit: Application.Quit` / `autorun exit: teardown+export complete` literals `hlib.UNITY_QUIT_MARKERS` matches (reword either and `afterQuit` silently reads 0 on every run).
 

@@ -18,6 +18,7 @@ the archive can read it.
     python harness/tools/run_index.py health-regressions [--index FILE]
     python harness/tools/run_index.py health-build [--index FILE] [--archive DIR] [--out FILE]
     python harness/tools/run_index.py lanes-for (--module M | --subsystem S) [--min-lines 5] [--health FILE]
+    python harness/tools/run_index.py race-leaks [--health FILE] [--tag-map FILE] [--json]
     python harness/tools/run_index.py publish --index FILE [--health FILE] --repo DIR --remote R --branch metrics [--dir flights]
     python harness/tools/run_index.py fetch --repo DIR --remote R --branch metrics [--dir flights] --out FILE [--health-out FILE]
 
@@ -476,8 +477,11 @@ def build_health(archive_root: str, rows: Sequence[Dict], tag_map: Optional[Dict
     need = [r["runId"] for r in latest.values() if r["runId"] not in have]
     missed: List[Tuple[str, str]] = []
     if need:
-        _rows, skipped, got = index_archive(archive_root, need, workers, set(need))
+        fresh, skipped, got = index_archive(archive_root, need, workers, set(need))
         have.update(got)
+        # An index line an older tool wrote lacks the newer health keys; the log was just read.
+        scanned = {r["runId"]: r.get("health") for r in fresh}
+        latest = {lane: dict(r, health=scanned.get(r["runId"], r.get("health"))) for lane, r in latest.items()}
         missed.extend(skipped)
     modules = runindex.tag_modules(tag_map)
     entries = {}
@@ -1012,6 +1016,27 @@ def cmd_lanes_for(args) -> int:
     return 0
 
 
+def cmd_race_leaks(args) -> int:
+    data, err = _read_json(_health_path(args))
+    if not isinstance(data, dict):
+        print("run_index: lane health %s: %s" % (_health_path(args), err), file=sys.stderr)
+        return 1
+    tag_map, note = load_tag_map(args.tag_map)
+    if tag_map is None:
+        print("run_index: %s" % note, file=sys.stderr)
+        return 1
+    found = runindex.race_leaks(data, tag_map)
+    if args.json:
+        _print_json(found)
+        return 1 if found else 0
+    print("%d single-player lane(s) log a race line (latest PASS of each; race tags: %s)"
+          % (len(found), ", ".join(runindex.race_log_tags(tag_map))))
+    for f in found:
+        print("  %-48s %7d lines %s %s" % (f["lane"], f["lines"], f["runId"],
+                                           " ".join("%s=%d" % kv for kv in f["tags"].items())))
+    return 1 if found else 0
+
+
 def cmd_publish(args) -> int:
     parsed = _need_index(os.path.abspath(args.index))
     rows = parsed.rows
@@ -1146,6 +1171,14 @@ def build_parser() -> argparse.ArgumentParser:
                         % runindex.LANES_FOR_MIN_LINES)
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_lanes_for)
+
+    p = sub.add_parser("race-leaks", help="single-player lanes whose latest PASS logs a multiplayer race line "
+                                          "(exit 1 when any does)")
+    archive_arg(p)
+    p.add_argument("--health", default=None, help="lane-health file (default <archive>/lane-health.json)")
+    p.add_argument("--tag-map", default=None)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_race_leaks)
 
     p = sub.add_parser("publish", help="merge the index into a git branch and push (no checkout needed)")
     p.add_argument("--index", required=True)

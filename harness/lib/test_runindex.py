@@ -957,6 +957,59 @@ class LaneHealthTests(unittest.TestCase):
         self.assertIsNone(runindex.merge_lane_health(None, None))
 
 
+RACE_IDLE = "Gate: not a race save reason=no-mark scene=%s mark=False active=False"
+
+
+class RaceLeakTests(unittest.TestCase):
+    """The single-player negative contract (multiplayer plan T-44)."""
+
+    TAGS = {"schema": runindex.TAG_MAP_SCHEMA, "totals": {"tags": 5}, "tags": {
+        "Race": {"modules": {"Controllers": 9}},
+        "RivalLane": {"modules": {"RaceWorld": 2}},
+        "RaceModeInGame": {"modules": {"InGameTests": 6}},
+        "RaceSeam": {"modules": {"TestCommands": 1}},
+        "Flight": {"modules": {"Controllers": 5}}}}
+
+    def _leaks(self, lane, *lines):
+        scan = runindex.scan_lines([_pline(level, tag, text) for level, tag, text in lines])
+        row = _row("2026-12-22_0900_" + lane, lane=lane, health=scan.compact())
+        entry = runindex.lane_health_entry(row, scan.breakdown(), runindex.tag_modules(self.TAGS))
+        return runindex.race_leaks(runindex.build_lane_health({lane: entry}, self.TAGS), self.TAGS)
+
+    def test_the_committed_map_yields_the_race_tags(self):
+        with open(os.path.join(REPO_ROOT, "scripts", "arch", "log_tags.json"), "r", encoding="utf-8") as fh:
+            committed = runindex.race_log_tags(json.load(fh))
+        self.assertLessEqual({"Race", "RivalLane"}, set(committed))
+        self.assertNotIn("RaceModeInGame", committed)
+        self.assertEqual(["Race", "RivalLane"], runindex.race_log_tags(self.TAGS))
+
+    def test_a_single_player_lane_logs_the_idle_line_only(self):
+        self.assertEqual([], self._leaks("B1-pad", ("INFO", "Race", RACE_IDLE % "FLIGHT"),
+                                         ("INFO", "Race", RACE_IDLE % "SPACECENTER"),
+                                         ("INFO", "Flight", "x"), ("INFO", "RaceModeInGame", "x")))
+
+    def test_one_race_line_in_a_single_player_lane_is_red(self):
+        for line in (("INFO", "Race", "Gate: race save raceId=a playerId=p slot=2 scene=FLIGHT mark=True active=True"),
+                     ("INFO", "Race", RACE_IDLE.replace("no-mark", "link-newer") % "FLIGHT"),
+                     ("WARN", "Race", "x"), ("VERBOSE", "RivalLane", "x")):
+            found = self._leaks("B1-pad", ("INFO", "Race", RACE_IDLE % "FLIGHT"), line)
+            self.assertEqual([("B1-pad", 1, {line[1]: 1})], [(f["lane"], f["lines"], f["tags"]) for f in found], line)
+
+    def test_a_race_lane_may_log_race_lines(self):
+        self.assertEqual([], self._leaks("RACE-9-in-game-ksc", ("INFO", "RivalLane", "x")))
+
+    def test_the_idle_line_is_the_one_the_gate_writes(self):
+        with open(os.path.join(REPO_ROOT, "Source", "Parsek", "Controllers", "ParsekRaceBoot.cs"),
+                  "r", encoding="utf-8-sig") as fh:
+            source = fh.read()
+        self.assertIn('"Gate: not a race save reason=" + next.Reason + " scene=" + scene + " mark=False active=False"',
+                      source)
+        self.assertIn('Tag = "%s"' % runindex.RACE_GATE_TAG, source)
+        with open(os.path.join(REPO_ROOT, "Source", "Parsek", "RaceCore", "RaceGate.cs"),
+                  "r", encoding="utf-8-sig") as fh:
+            self.assertIn('ReasonNoMark = "no-mark"', fh.read())
+
+
 # ---------------------------------------------------------------------------
 # the tool over a synthetic archive
 # ---------------------------------------------------------------------------
@@ -1005,6 +1058,32 @@ class ToolTests(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             rc = run_index.main(list(argv))
         return rc, out.getvalue()
+
+    def test_race_leaks_reads_the_health_file_and_fails_on_a_leak(self):
+        tag_map = os.path.join(self.tmp, "tags.json")
+        with open(tag_map, "w", encoding="utf-8") as fh:
+            json.dump(RaceLeakTests.TAGS, fh)
+        health = os.path.join(self.tmp, "lane-health.json")
+        idle = _pline("INFO", "Race", RACE_IDLE % "FLIGHT")
+
+        def race_leaks(log):
+            _write_run(self.archive, "2026-10-13_0900_L",
+                       _result("2026-10-13_0900_L", started="2026-10-13T09:00:00Z", lane="L"), log_lines=log)
+            self._main("rebuild", "--archive", self.archive)
+            # An index line an older tool wrote has no raceIdle: the build reads the log's own.
+            with open(self.index, "r", encoding="utf-8") as fh:
+                text = fh.read()
+            self.assertIn('"raceIdle":1,', text)
+            with open(self.index, "w", encoding="utf-8") as fh:
+                fh.write(text.replace('"raceIdle":1,', ""))
+            self._main("health-build", "--archive", self.archive, "--out", health, "--tag-map", tag_map)
+            return self._main("race-leaks", "--health", health, "--tag-map", tag_map)
+
+        rc, out = race_leaks([idle])
+        self.assertEqual((0, True), (rc, out.startswith("0 single-player lane(s) log a race line")), out)
+        rc, out = race_leaks([idle, _pline("INFO", "RivalLane", "x")])
+        self.assertEqual(1, rc)
+        self.assertIn("RivalLane=1", out)
 
     def test_rebuild_reads_every_run_and_reports_skips_and_gaps(self):
         rc, out = self._main("rebuild", "--archive", self.archive, "--health-out",
