@@ -1021,10 +1021,10 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 258 lan
 
 | gating table | lanes |
 |---|---|
-| recordings.structure | 101 |
-| rewind | 88 |
+| recordings.structure | 222 |
+| rewind | 181 |
+| routes | 35 |
 | careerCompare | 24 |
-| routes | 19 |
 | ghostLifecycle | 9 |
 | partParity | 7 |
 | renderComposition | 7 |

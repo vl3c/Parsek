@@ -194,9 +194,10 @@ allowedAnomalies = []
 # `2026-12-13_0618` read 3; this window holds on its last 6 PASS runs.
 count = { min = 3, max = 4 }
 
-# REPORT-ONLY until a reading run; QL-4's prediction.
+# Report-only until 2026-12-22; QL-4's prediction.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0618`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 recordings     = { min = 2, max = 8 }
@@ -204,7 +205,8 @@ terminalStates = { Landed = { min = 2 }, SubOrbital = { max = 0 } }
 branchPoints   = { JointBreak = { min = 1 } }
 
 [expectations.rewind]
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0618`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

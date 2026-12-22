@@ -264,16 +264,18 @@ D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
 allowedAnomalies = []
 
 [expectations.recordings.structure]
-# REPORT-ONLY until a reading run: one tree, two docks and two undocks.
-gating = false
+# Report-only until 2026-12-22: one tree, two docks and two undocks.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0437`; every bound inverted reds.
+gating = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 branchPoints   = { Dock = { min = 2, max = 2 }, Undock = { min = 2, max = 2 } }
 
 [expectations.routes]
-# REPORT-ONLY until a reading run: the one route, materialized after the rewind, one cycle
+# Report-only until 2026-12-22: the one route, materialized after the rewind, one cycle
 # completed on the rewound timeline, paused after it.
-gating          = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0437`; every bound inverted reds.
+gating          = true
 count           = { min = 1, max = 1 }
 completedCycles = { min = 1, max = 1 }
 statuses        = { Paused = { min = 1, max = 1 } }

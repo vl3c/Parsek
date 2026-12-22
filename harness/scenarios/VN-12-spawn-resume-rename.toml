@@ -118,10 +118,11 @@ allowedAnomalies = []
 # `2026-12-08_0312` read 2; this window holds on its last 6 PASS runs.
 count = { min = 2, max = 2 }
 
-# REPORT-ONLY until a reading run. One live probe under the row's name; the resumed
+# Report-only until 2026-12-22. One live probe under the row's name; the resumed
 # recording on it, nothing on an earlier name.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-08_0312`; every bound inverted reds.
+gating         = true
 vesselNames    = { "VN12 Relay Final" = { min = 1, max = 1 }, "VN12 Relay Resumed" = { max = 0 }, "Spawn Control Target" = { max = 0 } }
 recordingNames = { "VN12 Relay Final" = { min = 1 }, "VN12 Relay Resumed" = { max = 0 }, "Spawn Control Target" = { max = 0 } }
 

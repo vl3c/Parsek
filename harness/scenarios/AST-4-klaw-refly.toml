@@ -144,11 +144,12 @@ allowedAnomalies = []
 count = { min = 4, max = 4 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY. The reading run of 2026-11-15 (`2026-11-15_1941_AST-4-klaw-refly`) matched
-# every window below; arming is the operator's call. One tree, the separation and the grab,
+# Report-only until 2026-12-22. The reading run of 2026-11-15 (`2026-11-15_1941_AST-4-klaw-refly`) matched
+# every window below. One tree, the separation and the grab,
 # two spawned vessels (the probe holding the rock, the mothership the attempt flew), one rock
 # part in the produced save (no second copy), the rock never a recording of its own.
-gating            = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0310`; every bound inverted reds.
+gating            = true
 trees             = { min = 1, max = 1 }
 committedTrees    = { min = 1, max = 1 }
 branchPoints      = { Dock = { min = 1, max = 1 }, JointBreak = { min = 1, max = 1 } }
@@ -158,12 +159,13 @@ vesselNames       = { "AST Klaw" = { min = 1, max = 1 }, "AST Klaw Probe" = { mi
 recordingNames    = { "AST Klaw" = { min = 2, max = 2 }, "AST Klaw Probe" = { min = 2, max = 2 }, "Ast. VPA-167" = { min = 0, max = 0 } }
 
 [expectations.rewind]
-# REPORT-ONLY. The split authors one point (the `RewindPoint begin: ... slots=2` token), but
+# Report-only until 2026-12-22. The split authors one point (the `RewindPoint begin: ... slots=2` token), but
 # the produced save is read after the merge: the merge leaves both slots Immutable and the
 # next load reaps the point (`Reaped rp=... slots=2`). The reading run of 2026-11-15
 # (`2026-11-15_1941_AST-4-klaw-refly`) read 0 points (the authored guess, 1, did not see the
 # reap), one supersede row (the attempt over the mothership's slot) and no tombstone.
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0310`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { min = 1, max = 1 }
 tombstones    = { max = 0 }

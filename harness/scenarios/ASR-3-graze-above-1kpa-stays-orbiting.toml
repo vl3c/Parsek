@@ -95,7 +95,7 @@ forbidden = [
   "CommitTreeFlight terminal: rec=\\w+ terminalState=Destroyed",
 ]
 
-# REPORT-ONLY (gating absent). C#-dependent; arm after the first reading run.
+# C#-dependent; report-only until the arming of 2026-12-22 below.
 [expectations.recordings.endings.vessels."Kerbal X Probe"]
 ended          = { min = 1, max = 1 }
 terminalStates = ["Orbiting"]
@@ -105,6 +105,8 @@ ended          = { min = 1, max = 1 }
 terminalStates = ["Orbiting"]
 
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_1727`; every bound inverted reds.
+gating        = true
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 

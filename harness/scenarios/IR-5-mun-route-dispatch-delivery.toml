@@ -125,7 +125,9 @@ forbidden = [
 ]
 
 [expectations.routes]
-# Report-only (no `gating` key) until a reading run matches every window.
+# Report-only until 2026-12-22.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-19_2340`; every bound inverted reds.
+gating          = true
 count           = { min = 2, max = 2 }
 dormant         = { min = 0, max = 0 }
 stops           = { min = 2, max = 2 }

@@ -213,6 +213,9 @@ class InterbodyRouteSpecFixtureSyncTests(unittest.TestCase):
         # arming of V26M / V26T (both windows read the line; V26T's block is bare
         # again) and the `routes` arming of the deleted B32 / V26M.
         ("V26T-interbody-route-ts-arrival.toml", "routes"),
+        # IR-5, `routes`, ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-19_2340`; two or
+        # more green runs read these facets, every bound inverted offline reds.
+        ("IR-5-mun-route-dispatch-delivery.toml", "routes"),
     }
 
     def test_only_the_allowlist_arms_a_gate_over_this_fixture(self):

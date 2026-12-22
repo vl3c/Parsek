@@ -136,7 +136,7 @@ forbidden = [
   "IsUnfinishedFlight=true rec=\\S+ reason=stableLeafUnconcluded slot=1 focusSlot=0 terminal=SubOrbital",
 ]
 
-# REPORT-ONLY (gating absent). C#-dependent; arm after the first reading run.
+# C#-dependent; report-only until the arming of 2026-12-22 below.
 [expectations.recordings.endings.vessels."GS1 Auto-Chute Booster Probe"]
 ended          = { min = 1, max = 1 }
 terminalStates = ["Destroyed"]
@@ -147,15 +147,19 @@ tailSeconds    = { min = 5 }
 ended          = { min = 1, max = 1 }
 terminalStates = ["Landed", "Splashed"]
 
-# REPORT-ONLY: the crash keeps the booster's slot open (owner ruling Q14), so the
+# Report-only until 2026-12-22: the crash keeps the booster's slot open (owner ruling Q14), so the
 # RewindPoint the split authored is NOT reaped (RF-1's shape, not GS-1's); read, not gated.
 # No tombstone: the booster is a probe, so its Destroyed kills nobody.
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0245`; every bound inverted reds.
+gating        = true
 rewindPoints  = { min = 1, max = 1 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0245`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 terminalStates = { Landed = { min = 1 }, Destroyed = { min = 1 }, SubOrbital = { max = 0 } }

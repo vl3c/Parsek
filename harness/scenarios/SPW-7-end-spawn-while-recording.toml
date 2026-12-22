@@ -112,7 +112,8 @@ count = { min = 2, max = 2 }
 # The player's live recording is therefore the orbiting Kerbal X Probe: both runs
 # (`2026-11-17_2317`, `2026-11-24_0511`) read Orbiting 2 and 2 spawned pids.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0511`; every bound inverted reds.
+gating         = true
 trees          = { min = 2, max = 2 }
 committedTrees = { min = 2, max = 2 }
 recordings     = { min = 2, max = 2 }

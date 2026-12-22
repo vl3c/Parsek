@@ -105,11 +105,15 @@ forbidden = [
 ]
 
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-02_1622`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-02_1622`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 trees          = { min = 1, max = 2 }
 

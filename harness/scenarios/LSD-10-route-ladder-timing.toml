@@ -212,8 +212,9 @@ allowedAnomalies = []
 count = { min = 10, max = 10 }
 
 [expectations.routes]
-# REPORT-ONLY, derived: one route of one DockingPort stop at Station B, Active, three runs.
-gating                = false
+# Report-only until 2026-12-22, derived: one route of one DockingPort stop at Station B, Active, three runs.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-20_1540`; every bound inverted reds.
+gating                = true
 count                 = { min = 1, max = 1 }
 dormant               = { max = 0 }
 stops                 = { min = 1, max = 1 }

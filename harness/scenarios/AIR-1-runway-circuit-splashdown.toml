@@ -287,8 +287,9 @@ allowedAnomalies = []
 count = { min = 2, max = 40 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY until a reading run matches it; the first flight is that reading.
-gating         = false
+# Report-only until 2026-12-22; the first flight is that reading.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-08_0740`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 recordings     = { min = 1, max = 40 }

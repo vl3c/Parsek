@@ -139,13 +139,17 @@ forbidden = [
   "missionconfig error",
 ]
 
-# REPORT-ONLY (gating absent): ASR-4's structure, nothing spawns, no Re-Fly machinery runs.
+# Report-only until 2026-12-22: ASR-4's structure, nothing spawns, no Re-Fly machinery runs.
 [expectations.recordings.structure]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-21_1510`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 terminalStates = { Destroyed = { min = 1, max = 1 }, SubOrbital = { min = 1, max = 1 } }
 
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-21_1510`; every bound inverted reds.
+gating        = true
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 

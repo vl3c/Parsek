@@ -3,7 +3,7 @@ id = "VN-5-stock-revert-cancels-rename"
 # =====================================================================================
 # VN-5: A PLAIN STOCK REVERT TO LAUNCH CANCELS THE STOCK RENAME MADE IN THAT FLIGHT AND
 # KEEPS THE PARSEK ONE (design docs/dev/design-vessel-and-mission-names.md 7.6 and 15.3,
-# ruling 5, todo GC-7). AUTHORED 2026-10-12 on branch `vessel-names-proof`, LIVE-PROVEN 2026-10-12: result `2026-10-12_1420` PASS attempt 1 (first flight) on automation DLL 67e2036bd368d2a0. saveParse stays REPORT-ONLY until an operator arms it.
+# ruling 5, todo GC-7). AUTHORED 2026-10-12 on branch `vessel-names-proof`, LIVE-PROVEN 2026-10-12: result `2026-10-12_1420` PASS attempt 1 (first flight) on automation DLL 67e2036bd368d2a0. saveParse was REPORT-ONLY until 2026-12-22 (armed below).
 #
 # WHY A NEW VERB. VN-2 proved the same undo through Discard Re-Fly (load kind DiscardReFly);
 # the plain stock revert (load kind StockRevert, the same MemoryUndoRevertedFlight policy
@@ -100,10 +100,11 @@ allowedAnomalies = []
 # `2026-12-13_0612` read 1; this window holds on its last 6 PASS runs.
 count = { min = 1, max = 1 }
 
-# REPORT-ONLY until a reading run. The committed leg and the live pad craft carry the
+# Report-only until 2026-12-22. The committed leg and the live pad craft carry the
 # Parsek name; nothing carries the cancelled stock name.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0612`; every bound inverted reds.
+gating         = true
 recordingNames = { "VN5 Parsek" = { min = 1 }, "VN5 Stock" = { max = 0 }, "GS1 Auto-Chute Booster" = { max = 0 } }
 vesselNames    = { "VN5 Parsek" = { min = 1, max = 1 }, "VN5 Stock" = { max = 0 }, "GS1 Auto-Chute Booster" = { max = 0 } }
 

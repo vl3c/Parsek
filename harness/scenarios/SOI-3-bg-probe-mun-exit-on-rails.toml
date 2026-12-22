@@ -170,15 +170,19 @@ forbidden = [
   "SOI changed off rails for background vessel:",
 ]
 
-# REPORT-ONLY (gating absent = false). The split authors a two-slot RewindPoint (RF-21);
+# Report-only until 2026-12-22. The split authors a two-slot RewindPoint (RF-21);
 # whether the commit keeps it (the probe leaf is a stable, unconcluded slot) is read, not
 # pinned. No supersede row, no tombstone: nothing is re-flown and nobody dies.
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0558`; every bound inverted reds.
+gating        = true
 rewindPoints  = { min = 1, max = 1 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0558`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 recordings     = { min = 2, max = 2 }

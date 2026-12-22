@@ -135,7 +135,7 @@ forbidden = [
   "CommitTreeFlight terminal: rec=\\w+ terminalState=SubOrbital",
 ]
 
-# REPORT-ONLY (gating absent). C#-dependent; arm after the first reading run.
+# C#-dependent; report-only until the arming of 2026-12-22 below.
 # The boosters fall inside the bubble until near the ground (reading `2026-11-21_1845`:
 # tails 2.0-8.6 s and one 41.1 s, end altitude 63-65 m, one predicted segment each), so
 # the tail is not asserted; the end altitude and the predicted segment carry "ends at the
@@ -161,10 +161,14 @@ tailSeconds       = { min = 60 }
 endAltitudeMeters = { min = -500, max = 5000 }
 
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0248`; every bound inverted reds.
+gating        = true
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0248`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 

@@ -114,10 +114,11 @@ allowedAnomalies = []
 count = { min = 2, max = 2 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY, AST-1's shape. The reading run of 2026-11-15
+# Report-only until 2026-12-22, AST-1's shape. The reading run of 2026-11-15
 # (`2026-11-15_2010_COM-1-comet-klaw-grab`) matched every window below; arming is the
 # operator's call.
-gating            = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0317`; every bound inverted reds.
+gating            = true
 trees             = { min = 1, max = 1 }
 committedTrees    = { min = 1, max = 1 }
 branchPoints      = { Dock = { min = 1, max = 1 } }

@@ -6,7 +6,7 @@ id = "VN-2-refly-rename-discard"
 # GC-7). AUTHORED 2026-10-11 on branch `vessel-names-links`. LIVE-PROVEN on its first flight
 # `2026-10-11_1653` (PASS attempt 1, automation DLL sha256 prefix 62700230107ab2b4): every
 # token matched, and the report-only saveParse read `recordingNames {VN2 Booster: 1,
-# VN2 Pod: 1}`. saveParse stays REPORT-ONLY until an operator arms it. No RunTests step, so
+# VN2 Pod: 1}`. saveParse was REPORT-ONLY until 2026-12-22 (armed below). No RunTests step, so
 # no batch pin.
 #
 # THE HOST is RF-1's flight (live-proven): GS-1's two-stage hop exits to the Space Center
@@ -118,11 +118,12 @@ allowedAnomalies = []
 # `2026-12-13_1006` read 2; this window holds on its last 6 PASS runs.
 count = { min = 2, max = 3 }
 
-# REPORT-ONLY until a reading run. The committed legs after the discard: the booster on its
+# Report-only until 2026-12-22. The committed legs after the discard: the booster on its
 # Parsek name, the pod's identity (its recording, legs >= 1 on GS-1) on the Parsek name made inside
 # the attempt, nothing on the cancelled stock name or a replaced name.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_1006`; every bound inverted reds.
+gating         = true
 recordingNames = { "VN2 Booster" = { min = 1 }, "VN2 Pod" = { min = 1 }, "VN2 Booster Stock" = { max = 0 }, "GS1 Auto-Chute Booster Probe" = { max = 0 }, "GS1 Auto-Chute Booster" = { max = 0 } }
 
 [expectations.logContracts]

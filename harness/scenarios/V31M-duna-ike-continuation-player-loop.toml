@@ -106,13 +106,17 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# REPORT-ONLY until a reading; the source fixture's lanes read 0 / 0 / 0.
+# Report-only until 2026-12-22; the source fixture's lanes read 0 / 0 / 0.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-01_1954`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY: the forge's one committed tree.
+# Report-only until 2026-12-22: the forge's one committed tree.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-01_1954`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 trees          = { min = 1, max = 2 }
 

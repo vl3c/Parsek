@@ -211,14 +211,15 @@ allowedAnomalies = []
 # DiscardTree). No legitimate variance: an exact window.
 count = { min = 3, max = 3 }
 
-# REPORT-ONLY until a reading run (arming is a per-scenario decision). Expected: one
+# Report-only until 2026-12-22. Expected: one
 # committed tree, 3 recordings, the two leaves Orbiting, one EVA branch point, and in the
 # final save the two spawned vessels once each beside the probe.
 # CORRECTED 2026-12-22 (lane review): stock removes the pad debris at the Space Center load
 # after the rewind ("it was debris cluttering up KSC"), so no archived run ever read the
 # `Kerbal X Debris` this block used to expect (report-only, so no run went red).
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0330`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 recordings     = { min = 3, max = 3 }

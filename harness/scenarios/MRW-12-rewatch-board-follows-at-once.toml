@@ -127,8 +127,9 @@ pairs = [ { reference = "mrw12-ref", candidate = "mrw12-after" } ]
 minCompared = { kerbals = 1, vessels = 1 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY: the rewatch adds, removes and splits nothing: the EVA flight's one committed tree.
-gating         = false
+# Report-only until 2026-12-22: the rewatch adds, removes and splits nothing: the EVA flight's one committed tree.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-18_1826`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 
 [expectations.logContracts]

@@ -150,11 +150,13 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# REPORT-ONLY (no `gating`), derived:
+# Report-only until 2026-12-22, derived:
 #   supersedeRows at least 2: both merges' rows survive the rewind (pre-fix: both dropped).
 #   tombstones    0: nobody dies on this profile (RF-4's reading).
 #   rewindPoints  not pinned: the seal reaps the point when its last open slot closes
 #                 (RF-4 reads 0); a first reading measures it.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0524`; every bound inverted reds.
+gating        = true
 supersedeRows = { min = 2 }
 tombstones    = { max = 0 }
 
