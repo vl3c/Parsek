@@ -49,8 +49,9 @@ namespace Parsek
         StaleCrossRun = 1,
 
         /// <summary>
-        /// Marker exceeded its per-action wall-clock TTL (10 s for TS / KSC
-        /// Fly, 2 s for Map Switch-To). Clear with reason <c>stale-intent</c>.
+        /// Marker exceeded its per-action wall-clock TTL (10 s from its
+        /// flight's <c>onFlightReady</c> for TS / KSC Fly, 2 s from the click
+        /// for Map Switch-To). Clear with reason <c>stale-intent</c>.
         /// </summary>
         StaleIntentTtlExpired = 2,
 
@@ -59,6 +60,14 @@ namespace Parsek
         /// and consume). Clear with reason <c>stale-intent</c>.
         /// </summary>
         StaleIntentUtRegressed = 3,
+
+        /// <summary>
+        /// A TS / KSC Fly marker outside the FLIGHT load its own click started
+        /// (<see cref="StockActionIntentLoadTie"/>): the click was refused, or
+        /// another load came after it. Clear with reason
+        /// <c>stale-intent-not-its-load</c>.
+        /// </summary>
+        StaleIntentNotItsLoad = 4,
     }
 
     /// <summary>
@@ -77,10 +86,11 @@ namespace Parsek
     internal sealed class StockActionIntentMarker
     {
         /// <summary>
-        /// Wall-clock TTL for Tracking Station Fly / KSC marker Fly. These
-        /// arm in TRACKSTATION / SPACECENTER and consume in FLIGHT after
-        /// a scene load (which on slow installs can take several seconds);
-        /// 10 s is the plan's documented headroom.
+        /// Wall-clock TTL for Tracking Station Fly / KSC marker Fly, counted
+        /// from the first <c>onFlightReady</c> of the flight the click asked
+        /// for. The load before it has no limit: it takes as long as the PC
+        /// needs, and <see cref="StockActionIntentLoadTie"/> keeps the marker
+        /// off every other load. What is left to wait for is a tree restore.
         /// </summary>
         internal const double TrackingStationOrKscFlyTtlSeconds = 10.0;
 
@@ -114,8 +124,8 @@ namespace Parsek
         /// <summary>
         /// <see cref="UnityEngine.Time.realtimeSinceStartup"/> at arm time.
         /// Compared against the current value at consume time to enforce
-        /// <see cref="TrackingStationOrKscFlyTtlSeconds"/> /
-        /// <see cref="MapSwitchToTtlSeconds"/>.
+        /// <see cref="MapSwitchToTtlSeconds"/>; for the two Fly actions it is
+        /// only the logged age.
         /// </summary>
         internal float CapturedRealtime;
 
@@ -260,6 +270,16 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether <paramref name="action"/> reaches its flight through a scene
+        /// load (a Fly) rather than inside the click (Map Switch-To).
+        /// </summary>
+        internal static bool IsFlyAction(StockActionType action)
+        {
+            return action == StockActionType.TrackingStationFly
+                || action == StockActionType.KscMarkerFly;
+        }
+
+        /// <summary>
         /// Pure staleness predicate. Returns the classification the OnLoad
         /// tail should act on. Exposed as a pure static method so unit
         /// tests can pin every branch without driving the live KSP
@@ -269,24 +289,35 @@ namespace Parsek
         /// <param name="currentProcessSessionId">Current <see cref="ParsekProcess.ProcessSessionId"/>.</param>
         /// <param name="currentRealtime">Current <see cref="UnityEngine.Time.realtimeSinceStartup"/>.</param>
         /// <param name="currentUT">Current Planetarium UT.</param>
+        /// <param name="load">The Fly click this process is loading a flight for
+        /// (<see cref="StockActionIntentLoadTie.Current"/>); Map Switch-To ignores it.</param>
         internal static StockActionIntentStaleness EvaluateStaleness(
             StockActionIntentMarker marker,
             Guid currentProcessSessionId,
             float currentRealtime,
-            double currentUT)
+            double currentUT,
+            StockActionIntentLoadState load)
         {
             if (marker == null) throw new ArgumentNullException(nameof(marker));
 
             if (marker.ProcessSessionId != currentProcessSessionId)
                 return StockActionIntentStaleness.StaleCrossRun;
 
-            double ttl = GetTtlSeconds(marker.Action);
-            double elapsed = (double)currentRealtime - (double)marker.CapturedRealtime;
-            // Negative elapsed (clock regressed somehow) is treated as
-            // fresh — the wall-clock can monotonically increase only;
-            // a regression is below noise on a single-process run.
-            if (elapsed > ttl)
-                return StockActionIntentStaleness.StaleIntentTtlExpired;
+            bool isFly = IsFlyAction(marker.Action);
+            if (isFly && !load.IsLoadOf(marker.IntentId))
+                return StockActionIntentStaleness.StaleIntentNotItsLoad;
+
+            // A Fly's limit starts once its flight is ready: the load before it takes as
+            // long as the PC needs, and only that one load gets this far.
+            if (!isFly || load.Stage == StockActionIntentLoadStage.FlightReady)
+            {
+                double countedFrom = isFly ? load.FlightReadyRealtime : marker.CapturedRealtime;
+                // Negative elapsed (clock regressed somehow) is treated as
+                // fresh: the wall-clock can monotonically increase only;
+                // a regression is below noise on a single-process run.
+                if ((double)currentRealtime - countedFrom > GetTtlSeconds(marker.Action))
+                    return StockActionIntentStaleness.StaleIntentTtlExpired;
+            }
 
             if (currentUT < marker.CapturedUT - UtRegressionToleranceSeconds)
                 return StockActionIntentStaleness.StaleIntentUtRegressed;

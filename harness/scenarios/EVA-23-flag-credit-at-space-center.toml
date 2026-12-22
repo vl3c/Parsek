@@ -1,6 +1,6 @@
 schema = 1
 id = "EVA-23-flag-credit-at-space-center"
-# NIGHTLY (seam lane on a recorded fixture). NEVER FLOWN (todo REWIND-CREW-XP-LOST-TO-STAND-IN).
+# NIGHTLY (seam lane on a recorded fixture). LIVE-PROVEN 2026-12-22 (todo REWIND-CREW-XP-LOST-TO-STAND-IN).
 # Every token is read from the source and from EVA-22's and EVA-7's logs.
 #
 # THE STORY (ordinary play, the usual way past a flight's end after a rewind): a kerbal plants a

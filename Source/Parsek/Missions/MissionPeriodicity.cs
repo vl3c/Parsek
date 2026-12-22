@@ -868,8 +868,11 @@ namespace Parsek
         // 4096 covers both with headroom and leaves room for planet packs. A too-small bound does NOT
         // cause runaway drift (the search always restarts from the previous launch and picks the next
         // good k); it just yields more amber (over-tolerance) bounded-best launches. The search is
-        // O(this) cheap CircularPhaseError calls per relaunch (returning early at the first faithful
-        // k), amortized + cached. Documented tunable, like MaxJointMultiples.
+        // O(this) cheap CircularPhaseError calls for one launch (returning early at the first faithful
+        // k); a schedule scores each k once for all its launches (MissionRelaunchSchedule.WindowScan).
+        // Measured 2026-12-22 (todo LOOP-SCHEDULE-STOPS-AT-8192): with two periods every aligned
+        // launch past this bound is over 340 years out (the resonant Jool moons), so a longer or
+        // exact search would only trade a slightly late launch for none.
         internal const int ScheduleLookaheadMultiples = 4096;
 
         // M4b phasing-loiter knob (docs/dev/plans/mission-loiter-knob.md section 3): the cap on
@@ -879,13 +882,17 @@ namespace Parsek
         // windows instead (the outer scan compensates). A constant, not a setting.
         internal const int MaxExtraLoiterRevs = 10;
 
-        // Hard safety cap on cached schedule launches, a CPU valve against a pathological tiny
-        // dominant period (malformed body data) that would otherwise generate astronomically many
-        // launches. Far above any realistic within-tolerance launch count over a long game. On hit,
-        // the resolver logs a rate-limited Warn and parks at the last cached launch (graceful, no
-        // crash, no unbounded CPU); realistic configs never approach it. The lone station grid
-        // (TryBuildLoneStationSchedule) caches no launch list and is not bound by it.
-        internal const int MaxScheduleSteps = 8192;
+        // Hard safety caps on a cached schedule, a CPU valve against a pathological tiny dominant
+        // period (malformed body data) that would otherwise generate astronomically many
+        // launches. On hit, the resolver logs a Warn once and parks at the last cached launch
+        // (graceful, no crash, no unbounded CPU), which stops the loop for good, so the launch
+        // cap has to lie past any real game: one launch every Kerbin day reaches 262,144 after
+        // 615 years (8192, the old cap, after 19). MaxScheduleScoredSteps bounds the work the
+        // other way, for a schedule whose every search scores a whole look-ahead window: 2^25 is
+        // what 8192 such launches scored. The lone station grid (TryBuildLoneStationSchedule)
+        // caches no launch list and is bound by neither.
+        internal const int MaxScheduleSteps = 1 << 18;
+        internal const long MaxScheduleScoredSteps = 1L << 25;
 
         // Two periods within this relative tolerance are treated as equal (tidal-collapse): such
         // constraints line up at every window, so a config whose dropped constraints all share the
@@ -3408,7 +3415,7 @@ namespace Parsek
         // first window at or after the previous one plus the spacing: a constant step of
         // loneStepK windows. Those launches are computed in closed form (LoneLaunchUT), never
         // cached, so the schedule has no length cap (a cached one stopped after
-        // MaxScheduleSteps launches, about 1.7 Kerbin years of one launch per lap).
+        // 8192 launches, about 1.7 Kerbin years of one launch per lap).
         private readonly bool loneGrid;
         private long loneStepK;
 
@@ -3692,14 +3699,18 @@ namespace Parsek
         {
             if (double.IsNaN(FirstLaunchUT))
                 return false;
-            if (launches.Count >= MissionPeriodicity.MaxScheduleSteps)
+            if (launches.Count >= MissionPeriodicity.MaxScheduleSteps
+                || ScoredStepCount >= MissionPeriodicity.MaxScheduleScoredSteps)
             {
                 if (!capWarned)
                 {
                     capWarned = true;
+                    var ic = CultureInfo.InvariantCulture;
                     ParsekLog.Warn("MissionPeriodicity",
                         $"MissionRelaunchSchedule: reached MaxScheduleSteps " +
-                        $"({MissionPeriodicity.MaxScheduleSteps.ToString(CultureInfo.InvariantCulture)}); " +
+                        $"({MissionPeriodicity.MaxScheduleSteps.ToString(ic)}) or MaxScheduleScoredSteps " +
+                        $"({MissionPeriodicity.MaxScheduleScoredSteps.ToString(ic)}): " +
+                        $"launches={launches.Count.ToString(ic)} scored={ScoredStepCount.ToString(ic)}; " +
                         "parking at the last cached launch (pathological short anchor period?)");
                 }
                 return false;
@@ -3922,32 +3933,7 @@ namespace Parsek
             }
             // Always a whole window: a bounded-best pick depends on the window it ran over.
             int count = lookaheadMultiples;
-            int stationOtherIndex = stationLock.StationGroup == StationScheduleGroup.Other
-                ? stationLock.StationIndex : -1;
-            int stationShiftIndex = stationLock.StationGroup == StationScheduleGroup.Shift
-                ? stationLock.StationIndex : -1;
-
-            long d = 0;
-            bool found;
-            if (knob == null)
-            {
-                found = MissionPeriodicity.TryFindNextScheduleK(
-                    anchorPeriod, otherPeriods, otherTolerances,
-                    null, null, 0.0, 0, 0,
-                    tailScanK, count,
-                    out k, out d, out resid, out within,
-                    stationLock.OtherBiases, null, stationOtherIndex, -1);
-            }
-            else
-            {
-                found = MissionPeriodicity.TryFindNextScheduleK(
-                    anchorPeriod, otherPeriods, otherTolerances,
-                    knob.ShiftPeriods, knob.ShiftTolerances,
-                    knob.PeriodSeconds, knob.ShiftMin, knob.ShiftMax,
-                    tailScanK, count,
-                    out k, out d, out resid, out within,
-                    stationLock.OtherBiases, stationLock.ShiftBiases, stationOtherIndex, stationShiftIndex);
-            }
+            bool found = TryFindInWindow(tailScanK, out k, out long d, out resid, out within);
 
             if (!found)
             {
@@ -4036,19 +4022,10 @@ namespace Parsek
         // right after this returns true). Pure apart from the rate-limited per-window Verbose.
         private bool ResolveLaunch(long kStart, out long k, out double resid, out bool within)
         {
-            if (knob == null)
-            {
-                return MissionPeriodicity.TryFindNextScheduleK(
-                    anchorPeriod, otherPeriods, otherTolerances,
-                    kStart, lookaheadMultiples, out k, out resid, out within);
-            }
-            if (!MissionPeriodicity.TryFindNextScheduleK(
-                    anchorPeriod, otherPeriods, otherTolerances,
-                    knob.ShiftPeriods, knob.ShiftTolerances,
-                    knob.PeriodSeconds, knob.ShiftMin, knob.ShiftMax,
-                    kStart, lookaheadMultiples,
-                    out k, out long d, out resid, out within))
+            if (!TryFindInWindow(kStart, out k, out long d, out resid, out within))
                 return false;
+            if (knob == null)
+                return true;
             timings.Add(BuildTimingEntry(d, resid, within));
             if (!MissionPeriodicity.SuppressLogging)
             {

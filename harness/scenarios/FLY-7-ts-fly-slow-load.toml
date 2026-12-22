@@ -10,12 +10,15 @@ id = "FLY-7-ts-fly-slow-load"
 # of the flight has loaded yet. Real time passes, game time does not, as with a slow disk.
 # Neither the intent nor its limit is touched.
 #
-# RED ON THE CODE OF 2026-12-22 (tip 7f21d8fad): StockActionIntentMarker drops a Fly click
-# after 10 s of real time and ParsekScenario.OnLoad checks it before the flight exists:
-#   [SwitchIntent] cleared: ... action=TrackingStationFly ... reason=stale-intent ageS=<over 15>
+# THE RULE. A Fly click is tied to the FLIGHT load it starts (StockActionIntentLoadTie) and
+# that load has no limit; the 10 s limit runs from the flight's onFlightReady.
+#
+# FLOWN RED ON 6889e9293e (2026-12-22): the limit ran from the click, and ParsekScenario.OnLoad
+# checked it before the flight existed:
+#   [SwitchIntent] cleared: ... action=TrackingStationFly ... reason=stale-intent ageS=16.2
 # No other rule records a ship that is already in orbit (the launch and staging triggers want
 # a ship on the ground, the after-switch watch wants a switch inside the flight), so
-# `stoprecording stopped=false idle=true` and the save holds 0 recordings.
+# `recordingstate recording=false` and the save held 0 recordings.
 #
 # FAST-LANE CHECKLIST: FLY-3's flight plus the 15 s stall; no other wait, no burn, no warp.
 # =====================================================================================
@@ -58,10 +61,12 @@ required = [
   "switchclick fly observed FLIGHT load request site=ts targetPid=2614652043 intentArmed=true",
   # The premise: the load really was held for longer than the limit.
   "switchclick fly load stalled site=ts seconds=15 heldS=1[5-9]\\.",
-  # The claim: the click outlives the slow load.
+  # The claim: the click outlives the slow load. Its age is real time since the press.
+  "\\[SwitchIntent\\] intent kept-armed on OnLoad: intentId=\\S+ action=TrackingStationFly targetPid=2614652043 ageS=(?:1[5-9]|[2-9]\\d|\\d{3,})\\.\\d loadStage=Loaded",
   "\\[SwitchSegment\\] created intentId=\\S+ .*focusedPid=2614652043 focusedName='Kerbal X Probe' reason=TrackingStationFly",
-  "\\[SwitchIntent\\] cleared: intentId=\\S+ action=TrackingStationFly targetPid=2614652043 reason=consumed-into-segment",
+  "\\[SwitchIntent\\] cleared: intentId=\\S+ action=TrackingStationFly targetPid=2614652043 reason=consumed-into-segment ageS=(?:1[5-9]|[2-9]\\d|\\d{3,})\\.\\d",
   "switchclick complete site=ts targetPid=2614652043 .*activeVesselPid=2614652043 switched=true",
+  "recordingstate recording=true",
   "stoprecording stopped=true",
 ]
 forbidden = [

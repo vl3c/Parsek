@@ -21,8 +21,9 @@ namespace Parsek
         /// reason <c>stale-cross-run</c>.</summary>
         Refused_StaleCrossRun = 1,
 
-        /// <summary>Marker exceeded its TTL or UT regressed — cleared with
-        /// reason <c>stale-intent-ttl</c> / <c>stale-intent-ut-regressed</c>.</summary>
+        /// <summary>Marker exceeded its TTL, UT regressed, or the flight is not the
+        /// one its click asked for; cleared with reason <c>stale-intent-ttl</c> /
+        /// <c>stale-intent-ut-regressed</c> / <c>stale-intent-not-its-load</c>.</summary>
         Refused_StaleIntent = 2,
 
         /// <summary>Marker targeted a different vessel than the one that just
@@ -151,6 +152,8 @@ namespace Parsek
             /// auto-record trigger; clear the marker with
             /// <c>on-surface-defer-to-trigger</c>.</summary>
             OnSurfaceDeferToTrigger = 9,
+
+            StaleIntentNotItsLoad = 10,
         }
 
         /// <summary>
@@ -165,6 +168,7 @@ namespace Parsek
                 case Outcome.StaleCrossRun: return "stale-cross-run";
                 case Outcome.StaleIntentTtlExpired: return "stale-intent-ttl";
                 case Outcome.StaleIntentUtRegressed: return "stale-intent-ut-regressed";
+                case Outcome.StaleIntentNotItsLoad: return "stale-intent-not-its-load";
                 case Outcome.TargetMismatch: return "stale-target-mismatch";
                 case Outcome.DuplicateSameTarget: return "duplicate-intent-same-target";
                 case Outcome.MissedSwitchRecovery: return "stale-cross-run";
@@ -188,6 +192,7 @@ namespace Parsek
                 case Outcome.StaleCrossRun: return SwitchSegmentEntryRoute.Refused_StaleCrossRun;
                 case Outcome.StaleIntentTtlExpired:
                 case Outcome.StaleIntentUtRegressed:
+                case Outcome.StaleIntentNotItsLoad:
                     return SwitchSegmentEntryRoute.Refused_StaleIntent;
                 case Outcome.TargetMismatch: return SwitchSegmentEntryRoute.Refused_TargetMismatch;
                 case Outcome.DuplicateSameTarget: return SwitchSegmentEntryRoute.Refused_DuplicateSameTarget;
@@ -226,6 +231,7 @@ namespace Parsek
         /// marker is declined with <see cref="Outcome.OnSurfaceDeferToTrigger"/>.
         /// Covers a Parsek-spawned committed vessel (reported LANDED) and a saved
         /// landed craft, not just a fresh PRELAUNCH craft on the pad.</param>
+        /// <param name="load"><see cref="StockActionIntentLoadTie.Current"/> at consume time.</param>
         internal static Outcome Evaluate(
             StockActionIntentMarker marker,
             uint newVesselPersistentId,
@@ -234,7 +240,8 @@ namespace Parsek
             double currentUT,
             bool missedSwitchRecoveryInProgress,
             uint activeSessionFocusedPid,
-            bool targetIsOnSurface)
+            bool targetIsOnSurface,
+            StockActionIntentLoadState load)
         {
             if (marker == null)
                 return Outcome.NoIntent;
@@ -247,7 +254,7 @@ namespace Parsek
             // The recovery refusal only fires when the marker would
             // otherwise have been Fresh.
             StockActionIntentStaleness staleness = StockActionIntentMarker.EvaluateStaleness(
-                marker, currentProcessSessionId, currentRealtime, currentUT);
+                marker, currentProcessSessionId, currentRealtime, currentUT, load);
             switch (staleness)
             {
                 case StockActionIntentStaleness.StaleCrossRun:
@@ -256,6 +263,8 @@ namespace Parsek
                     return Outcome.StaleIntentTtlExpired;
                 case StockActionIntentStaleness.StaleIntentUtRegressed:
                     return Outcome.StaleIntentUtRegressed;
+                case StockActionIntentStaleness.StaleIntentNotItsLoad:
+                    return Outcome.StaleIntentNotItsLoad;
                 case StockActionIntentStaleness.Fresh:
                 default:
                     break;

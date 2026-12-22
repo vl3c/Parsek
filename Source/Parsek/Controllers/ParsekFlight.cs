@@ -1425,6 +1425,8 @@ namespace Parsek
             engine.ResolvePlaybackPlace = Positioner.TryResolvePlaybackWorldPosition;
             engine.ResolveHeldGhostPlace = PlaybackHost.TryResolveHeldGhostPlace;
             engine.CoastLineEndGhost = PlaybackHost.TryCoastLineEndGhost;
+            // Copies of one re-aimed loop member fly different windows.
+            engine.ResolveCopyTrajectory = PlaybackHost.ResolveCopyTrajectory;
             // Mission Rewatch countdown (owner ruling 2026-12-01): the rewatched root's ghost is
             // drawn standing at its first point before its start.
             engine.IsPreStartHeld = idx => farWatch != null && farWatch.IsRewatchRootIndex(idx);
@@ -2289,10 +2291,15 @@ namespace Parsek
         /// </summary>
         /// <summary>
         /// The trajectory the engine plays for <paramref name="index"/> (a re-aim loop member's
-        /// window transfer), so the far watch resolves the ghost where it is drawn.
+        /// window transfer; the watched copy's own window when the watch is on an older copy), so the
+        /// far watch resolves the ghost where it is drawn.
         /// </summary>
         internal IPlaybackTrajectory PlaybackTrajectoryForFarWatch(int index, Recording rec)
-            => PlaybackHost.PlaybackTrajectoryFor(index, rec);
+        {
+            IPlaybackTrajectory slotTraj = PlaybackHost.PlaybackTrajectoryFor(index, rec);
+            GhostPlaybackState copy = FindWatchedOverlapCopyForFarWatch(index);
+            return copy != null ? PlaybackHost.ResolveCopyTrajectory(index, slotTraj, copy.loopCycleIndex) : slotTraj;
+        }
 
         internal GhostPlaybackState WatchedGhostStateForFarWatch(int index)
         {
@@ -2606,6 +2613,9 @@ namespace Parsek
             // From here on an onVesselSwitching in this scene is a real focus change;
             // the scene-entry initial focus fired before this point and was ignored.
             ParsekScenario.NoteFlightSceneReadyForVesselSwitchFlag();
+            // The load a Fly click asked for is over: its intent has its limit from now on.
+            // Before every early return below.
+            StockActionIntentLoadTie.NoteFlightReady(Time.realtimeSinceStartup);
             LogFlightReadyFocus();
             // A loaded game never holds a camera drone: every save strips it (design 9). The one
             // drone a load brings on purpose is a Mission Rewatch flight start's own
