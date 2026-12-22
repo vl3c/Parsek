@@ -21,6 +21,15 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## HARNESS-LANE-BOOT-COST: every lane pays about 60 s outside its own work [FILED 2026-12-21; three parts built on branch `ts-lane-boot`, flights on the PC owed; test harness, medium]
+
+- Measured (December 2026 runs): KSP boot 31 s, each verifier `dotnet test` 18 s, an injected or ledger-seeded lane 15 to 19 s more before launch.
+- Built: kRPC's documentation XML hidden for the boot (`harness/lib/krpcdocs.py`, expected 4 s a boot); the three `dotnet test` scripts discover only the class they run (`PARSEK_TEST_ONLY_CLASS`); several lanes in one KSP process behind `run.py --shared-boot`, default off (`harness/lib/sharedboot.py`).
+- Also fixed there: a verifier script whose test filter matched nothing exited 0 and read as a pass; the scripts now fail on it.
+- Owed: time the boot and the verifiers on the PC, then the five checks in `docs/dev/plans/plan-harness-shared-boot.md` section 8 before a tier uses the flag.
+
+---
+
 ## ~~MAP-FORWARD-LINE-OF-LIVE-VESSEL~~: map view drew ghost lines around Jool for the player's own flying probes while at the tip of the timeline [FILED and FIXED 2026-12-21 from the owner's Steam play session of 2026-12-21 12:16-15:20 (mission "Jool 2 - Fly-By", save 46 of "Parsek C1", build bdb9950443; collected `logs/2026-12-21_1522_steam-mission-46`, analysis `analysis/map-lines.md` on the owner's PC); branch `fix/map-forward-live` (1.0.6); xUnit `MapLineGhostVisibilityTests`, `PolylineDriverWalkDeleteGateTests`; lane MFL-1 LIVE-PROVEN `2026-12-21_1454`, RF-7M re-pinned; map, Tracking Station, medium]
 
 - What the owner saw: lines in map view around Jool that should not have been there, with no rewind (at the tip of the timeline).
