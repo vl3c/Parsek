@@ -46,7 +46,8 @@ namespace Parsek.InGameTests
             gameNode.AddNode(probe.CreateCopy());
             string expected = probe.ToString();
 
-            var scratch = new Game(gameNode);
+            // Stock Game(ConfigNode) looks for the GAME node inside the node it is given.
+            var scratch = new Game(root);
             AssertProtoEquals(scratch, expected, "after new Game(node)");
 
             GamePersistence.UpdateScenarioModules(scratch);
@@ -61,7 +62,7 @@ namespace Parsek.InGameTests
             InGameAssert.AreEqual(expected, savedMarks[0].ToString(),
                 "the race mark Game.Save wrote must equal the probe byte for byte");
 
-            var reloaded = new Game(savedGame);
+            var reloaded = new Game(saved);
             AssertProtoEquals(reloaded, expected, "after a second new Game(saved node)");
 
             RaceLink parsed;
@@ -170,7 +171,7 @@ namespace Parsek.InGameTests
             gameNode.RemoveNodes("FLIGHTSTATE");
             RemoveRaceScenarioNodes(gameNode);
             gameNode.AddNode(BuildProbeNode());
-            var cached = new Game(gameNode);
+            var cached = new Game(root);
             ProtoScenarioModule own = FindRaceProto(HighLogic.CurrentGame);
             string ownNode = own != null ? own.GetData().ToString() : null;
 

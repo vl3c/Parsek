@@ -6,6 +6,7 @@
     cd harness && python tools/campaign_runner.py stop --name cs-1
     cd harness && python tools/campaign_runner.py resume --name cs-1
     cd harness && python tools/campaign_runner.py promote --name cs-1 --stage CS-4
+    cd harness && python tools/campaign_runner.py run --lease --ladder cs-career --name cs-2 --from CS-4 --to CS-4b
 
 Every decision lives in ``lib/campaign.py`` (pure, unit-tested); this file does
 the I/O. It is the parallel runner with a different queue: the machine lock,
@@ -25,12 +26,20 @@ child runs ``run.py --slot <s> --stage-from <stage>/in``. A stage that is not
 green, a green stage with no snapshot, or a harvest that refuses breaks its
 chain there: later stages never fly, and ``campaign.txt`` names the stage.
 
+UNDER A COPY LEASE (``--lease``): the lanes fly one after another on this
+worktree's leased copy through ``run.py --lease``, beside other sessions' leases.
+No machine lock, no DLL sweep, no Unity prefs, no build and no bookkeeping here:
+a leased ``run.py`` does its own. ``LeaseKeeper`` watches the lease between lanes
+and holds the worktree's ``results/campaign/.lease-runner.lock``. The queue, the
+handover, stop and resume are the same code as above.
+
 Contract: harness/README.md, "Campaign chains".
 
 EXIT CODES: 0 every selected stage green; 1 a chain broke, or stages were left
 unflown; 2 a refused ladder, range or name, no slot for a profile, slots on
-different DLLs; 3 the machine lock is held, or a stop left stages unflown; 4 the
-runner itself broke.
+different DLLs, or a lease that cannot fly the range; 3 the machine lock (or the
+leased copy) is held, or a stop or a lost lease left stages unflown; 4 the runner
+itself broke.
 
 Stdlib only.
 """
@@ -44,6 +53,7 @@ import json
 import os
 import shutil
 import sys
+import threading
 import time
 import traceback
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -55,9 +65,15 @@ if HERE not in sys.path:
 import parallel_runner as pr  # noqa: E402  (puts lib/ and provision/ on sys.path)
 import campaign  # noqa: E402
 import hlib  # noqa: E402
+import leaseio  # noqa: E402
+import leases  # noqa: E402
+import machinelock  # noqa: E402
 import parallel  # noqa: E402
+import provlib  # noqa: E402
+import slots  # noqa: E402
 
 SELECTION_LABEL = "campaign-runner"
+LEASE_SELECTION_LABEL = "campaign-runner --lease"
 
 
 # ---------------------------------------------------------------------------
@@ -163,7 +179,7 @@ def read_plan(run_dir: str) -> Optional[Dict]:
 
 
 def write_verdict(run_dir: str, loaded: Loaded, records: Dict[str, campaign.StageRecord],
-                  stopped: bool) -> Tuple[str, int, str]:
+                  stopped: bool, note: str = "") -> Tuple[str, int, str]:
     outcome, code, detail = campaign.campaign_outcome(loaded.ladder, records, stopped)
     lines = ["# campaign %s ladder=%s outcome=%s exit=%d"
              % (loaded.plan.get("name"), loaded.full.name, outcome, code)]
@@ -173,6 +189,8 @@ def write_verdict(run_dir: str, loaded: Loaded, records: Dict[str, campaign.Stag
             st.chain, st.spec_id, campaign.describe_record(rec) if rec else "NOT-FLOWN",
             (rec.source if rec and rec.source else "-")))
     lines += [o.line() for o in campaign.chain_outcomes(loaded.ladder, records)]
+    if note:
+        lines.append("stopped: %s" % note)
     pr.write_text_atomic(os.path.join(run_dir, campaign.VERDICT_FILE), "\n".join(lines) + "\n")
     return outcome, code, detail
 
@@ -298,6 +316,153 @@ def settle_stage(ctx: pr.Context, run_dir: str, loaded: Loaded, stage: campaign.
 
 
 # ---------------------------------------------------------------------------
+# The copy lease (--lease)
+# ---------------------------------------------------------------------------
+
+
+def worktree_root(ctx: pr.Context) -> str:
+    return os.path.dirname(os.path.abspath(ctx.harness_root))
+
+
+def lease_runner_lock_path(ctx: pr.Context) -> str:
+    return campaign_dir(ctx, campaign.LEASE_RUNNER_LOCK_FILE)
+
+
+def live_copy_lock(ctx: pr.Context, slot: str) -> Optional[Dict]:
+    """The payload of ``slot``'s slot lock while a live process holds it, else None."""
+    states = [s for s in machinelock.read_slot_locks(ctx.umbrella_root) if s.slot == slot]
+    held = provlib.live_slot_locks(states, os.getpid(), time.time(), ctx.pid_alive_fn)
+    return (held[0].lock or {}) if held else None
+
+
+def lease_preflight(ctx: pr.Context, loaded: Loaded, todo: Sequence[campaign.Stage],
+                    slots_requested: int) -> Tuple[Optional[Tuple[int, str]], Optional[Dict]]:
+    """((exit code, message), None) when this worktree's lease cannot fly ``todo``,
+    else (None, the lease). Reads only."""
+    decision, lease = leaseio.resolve(worktree_root(ctx), ctx.umbrella_root, time.time())
+    if not decision.ok:
+        return (parallel.EXIT_USAGE, "no live copy lease (%s): %s"
+                % (decision.reason, decision.detail)), None
+    slot = str(lease["slot"])
+    why = campaign.lease_refusal(todo, loaded.specs_by_id, slot, slots.parse_slot_name(slot)[0],
+                                 slots_requested, parallel.exclusive_reason)
+    if why:
+        return (parallel.EXIT_USAGE, why), None
+    drift = leases.decide_dll_pin(lease, pr.slot_dll_shas(ctx, [slot])[0][1])
+    if drift is not None:
+        return (parallel.EXIT_NEEDS_PROVISION,
+                "the leased copy %s does not carry its lease's Parsek.dll (pin=%s deployed=%s); "
+                "run `python provision/provision.py --profile %s --lease`"
+                % (slot, drift[0][:16], drift[1][:16], slots.parse_slot_name(slot)[0])), None
+    holder = live_copy_lock(ctx, slot)
+    if holder is not None:
+        return (parallel.EXIT_SKIPPED, "a run is already flying in the leased copy %s (%s)"
+                % (slot, machinelock.describe_holder(holder))), None
+    return None, lease
+
+
+class LeaseKeeper(pr.LockKeeper):
+    """What ``pr.LockKeeper`` is to the machine lock, for a leased run: ``lost`` is set,
+    with ``reason``, when the copy stops being this run's.
+
+    It holds and heartbeats the worktree's own runner lock. The lease itself is renewed
+    by every leased ``run.py`` at its attempt boundaries; ``check`` renews it between
+    lanes, and the beat only when a single attempt has used up half of it. A lease
+    re-pinned under the run (somebody provisioned the copy between two lanes) also ends
+    it: one campaign flies one Parsek.dll."""
+
+    def __init__(self, ctx: pr.Context, name: str, log: pr.RunnerLog, lease: Dict):
+        super().__init__(ctx, name, log, LEASE_SELECTION_LABEL)
+        self.lease = dict(lease)
+        self.slot = str(lease["slot"])
+        self.reason = ""
+        self._mutex = threading.Lock()
+
+    def acquire(self) -> Tuple[bool, str]:
+        path, reason, holder = machinelock.acquire(
+            lease_runner_lock_path(self.ctx), payload_fn=self.payload, now_fn=time.time,
+            pid_alive_fn=self.ctx.pid_alive_fn, log_fn=self._log_fn)
+        if path is None:
+            return False, "another leased campaign of this worktree is running (%s: %s)" % (
+                reason, machinelock.describe_holder(holder))
+        self.path = path
+        if not self.check():
+            machinelock.release(path, log_fn=self._log_fn)
+            return False, self.reason
+        self._thread = threading.Thread(target=self._beat, name="campaign-lease-heartbeat",
+                                        daemon=True)
+        self._thread.start()
+        return True, reason
+
+    def _lose(self, reason: str) -> bool:
+        if not self.lost.is_set():
+            self.reason = reason
+            self.log.error("Lease", "%s; no new lane starts" % reason)
+            self.lost.set()
+        return False
+
+    def lose(self, reason: str) -> None:
+        with self._mutex:
+            self._lose(reason)
+
+    def check(self, only_when_due: bool = False) -> bool:
+        with self._mutex:
+            if self.lost.is_set():
+                return False
+            now = time.time()
+            token = str(self.lease["token"])
+            lease = leaseio.read_lease(self.ctx.umbrella_root, self.slot)
+            if not only_when_due or not lease or lease.get("token") != token \
+                    or leases.renew_due(lease, now):
+                # A live run.py of this worktree in the copy keeps an expired lease ours,
+                # as it does for run.py itself.
+                holder = live_copy_lock(self.ctx, self.slot)
+                flying = holder is not None and leases.same_worktree(
+                    holder.get("worktree"), worktree_root(self.ctx))
+                lease = leaseio.renew_if_ours(self.ctx.umbrella_root, token, self.slot, now,
+                                              holding_slot_lock=flying)
+            if lease is None:
+                return self._lose("the copy lease of %s is no longer this worktree's (released, "
+                                  "expired or re-claimed)" % self.slot)
+            if lease.get("dllSha256") != self.lease.get("dllSha256"):
+                return self._lose("the leased copy %s was re-provisioned mid-campaign (DLL pin "
+                                  "%s -> %s)" % (self.slot,
+                                                 str(self.lease.get("dllSha256"))[:12],
+                                                 str(lease.get("dllSha256"))[:12]))
+            return True
+
+    def _beat(self) -> None:
+        while not self._stop.wait(self.ctx.heartbeat_seconds):
+            if not machinelock.heartbeat(self.path, payload_fn=self.payload,
+                                         log_fn=self._log_fn):
+                self.lose("lost the campaign's own lock %s" % self.path)
+            if not self.check(only_when_due=True):
+                return
+
+
+def fly_under_lease(ctx: pr.Context, folder: pr.RunFolder, loaded: Loaded, lease: Dict,
+                    lane_count: int, log: pr.RunnerLog, loop) -> Tuple[Optional[int],
+                                                                       pr.LoopResult, str]:
+    """``pr.fly_under_machine_lock`` for a leased run: (refusal exit code or None, the
+    loop's result, why the lease ended it or "")."""
+    keeper = LeaseKeeper(ctx, str(loaded.plan.get("name")), log, lease)
+    ok, reason = keeper.acquire()
+    if not ok:
+        return _refuse(log, parallel.EXIT_SKIPPED, "Lease",
+                       "nothing started: %s" % reason), pr.LoopResult(), ""
+    try:
+        log.info("Lease", "flying under %s" % leases.describe_lease(lease, time.time()))
+        pr._clear_stale_stop_request(ctx, log)
+        folder.event("start", pid=os.getpid(), lanes=lane_count, lease=keeper.slot)
+        mode = str(loaded.plan.get("windowMode"))
+        result = loop(keeper, pr.WindowsJob(log), parallel.WindowResolution(
+            mode, detail="requested %s; run.py --lease resolves it at each launch" % mode))
+    finally:
+        keeper.release()
+    return None, result, keeper.reason
+
+
+# ---------------------------------------------------------------------------
 # The dispatch loop
 # ---------------------------------------------------------------------------
 
@@ -345,6 +510,7 @@ def _campaign_dispatch(ctx: pr.Context, folder: pr.RunFolder, loaded: Loaded,
     result = pr.LoopResult()
     last_start: Optional[float] = None
     last_wait: Optional[Tuple[str, str]] = None
+    leased = isinstance(keeper, LeaseKeeper)
     mem_cache: Tuple[float, Optional[parallel.MemoryReading]] = (0.0, None)
     green = [s for s in plan_ids if records.get(s) and records[s].green]
     log.info("Plan", "%d stage(s) in range, %d already green%s"
@@ -361,6 +527,15 @@ def _campaign_dispatch(ctx: pr.Context, folder: pr.RunFolder, loaded: Loaded,
                 continue
             result.ran += 1
             result.run_ids.extend(outcome.run_ids)
+            if leased:
+                refused = campaign.copy_refused(pr.read_json(child.report_path),
+                                                child.lane.lane_id)
+                if refused and keeper.check():
+                    keeper.lose("run.py stopped at the leased copy %s on lane %s (%s)"
+                                % (keeper.slot, child.lane.lane_id, refused))
+                if refused:
+                    continue
+                keeper.check()
             stage = ladder.stage(child.lane.lane_id)
             rec = settle_stage(ctx, run_dir, loaded, stage, outcome, source, log)
             write_record(run_dir, stage, rec)
@@ -403,6 +578,8 @@ def _campaign_dispatch(ctx: pr.Context, folder: pr.RunFolder, loaded: Loaded,
         if decision.action == parallel.ACTION_DONE:
             break
         if decision.action == parallel.ACTION_START:
+            if not keeper.check():
+                continue
             lane = next(l for l in pending if l.lane_id == decision.lane_id)
             stage = ladder.stage(lane.lane_id)
             try:
@@ -423,7 +600,7 @@ def _campaign_dispatch(ctx: pr.Context, folder: pr.RunFolder, loaded: Loaded,
             window = decision.window or resolution.mode
             desktop = resolution.desktop_id if window == parallel.WINDOW_DESKTOP else None
             child = pr._spawn_child(ctx, folder, job, seq, lane, decision.slot, window, desktop,
-                                    keeper.token, log, extra_argv=extra)
+                                    keeper.token, log, extra_argv=extra, leased=leased)
             running[seq] = (child, source)
             last_start = child.started
             last_wait = None
@@ -483,7 +660,8 @@ def cmd_run(ctx: pr.Context, args, log: pr.RunnerLog) -> int:
         return _refuse(log, parallel.EXIT_USAGE, "Select",
                        "campaign %s already has a plan; use `resume --name %s` or another name"
                        % (args.name, args.name))
-    n_slots = parallel.clamp_slots(args.slots)
+    requested = args.slots or ("1" if args.lease else str(parallel.DEFAULT_SLOTS))
+    n_slots = parallel.clamp_slots(requested)
     if n_slots is None:
         return _refuse(log, parallel.EXIT_USAGE, "Select", "--slots must be %d..%d"
                        % (parallel.MIN_SLOTS, parallel.MAX_SLOTS))
@@ -495,7 +673,7 @@ def cmd_run(ctx: pr.Context, args, log: pr.RunnerLog) -> int:
     plan = {"schema": campaign.PLAN_SCHEMA, "name": args.name, "ladder": args.ladder,
             "ladderTable": table, "from": args.from_ref, "to": args.to_ref,
             "createdUtc": pr.utcnow_iso(), "gitHead": pr.git_head(ctx),
-            "windowMode": args.window, "slotsAtStart": n_slots}
+            "windowMode": args.window, "slotsAtStart": n_slots, "lease": bool(args.lease)}
     try:
         loaded = build_loaded(ctx, plan)
     except campaign.LadderError as exc:
@@ -503,6 +681,11 @@ def cmd_run(ctx: pr.Context, args, log: pr.RunnerLog) -> int:
     problems = check_ladder(ctx, loaded.ladder, loaded.specs_by_id)
     if problems:
         return _refuse(log, parallel.EXIT_USAGE, "Ladder", "refused: %s" % "; ".join(problems))
+    if args.lease:
+        # Before the run folder exists, so a refused name stays free.
+        refusal, _lease = lease_preflight(ctx, loaded, loaded.ladder.stages(), n_slots)
+        if refusal is not None:
+            return _refuse(log, refusal[0], "Lease", refusal[1])
     durations, medians = pr.load_durations(ctx), pr.load_index_medians(ctx)
     p50 = {s.spec_id: parallel.lane_p50(s.spec_id, durations, medians)
            for s in loaded.ladder.stages()}
@@ -531,7 +714,13 @@ def cmd_resume(ctx: pr.Context, args, log: pr.RunnerLog) -> int:
     except campaign.LadderError as exc:
         return _refuse(log, parallel.EXIT_USAGE, "Ladder", "refused on resume: %s" % exc)
     folder = pr.RunFolder(run_dir)
+    if args.lease and not plan.get("lease"):
+        plan["lease"] = True
+        pr.write_json_atomic(os.path.join(run_dir, campaign.PLAN_FILE), plan)
+        log.info("Resume", "this campaign flies under the worktree's copy lease from now on")
     slots_value, stop = folder.read_control(int(plan.get("slotsAtStart") or 2))
+    if plan.get("lease"):
+        slots_value = 1
     if stop:
         log.info("Resume", "clearing the stop flag left by the previous invocation")
     folder.write_control(slots_value, False)
@@ -549,7 +738,15 @@ def execute(ctx: pr.Context, folder: pr.RunFolder, loaded: Loaded, log: pr.Runne
         outcome, code, detail = write_verdict(folder.path, loaded, records, False)
         log.info("Done", "every stage is green; outcome=%s exit=%d %s" % (outcome, code, detail))
         return code
-    by_profile = parallel.slots_by_profile(pr.discover_slot_names(ctx))
+    if loaded.plan.get("lease"):
+        refusal, lease = lease_preflight(ctx, loaded, todo, 1)
+        if refusal is not None:
+            return _refuse(log, refusal[0], "Lease", refusal[1])
+        slot = str(lease["slot"])
+        by_profile = {slots.parse_slot_name(slot)[0]: [slot]}
+    else:
+        lease = None
+        by_profile = parallel.slots_by_profile(pr.discover_slot_names(ctx))
     missing = sorted({s.profile for s in todo} - set(by_profile))
     if missing:
         return _refuse(log, parallel.EXIT_NEEDS_PROVISION, "Slots",
@@ -561,14 +758,22 @@ def execute(ctx: pr.Context, folder: pr.RunFolder, loaded: Loaded, log: pr.Runne
     def loop(keeper, job, resolution):
         return campaign_loop(ctx, folder, loaded, by_profile, resolution, keeper, job, log)
 
-    refused, result = pr.fly_under_machine_lock(
-        ctx, folder, str(loaded.plan.get("name")), str(loaded.plan.get("windowMode")), used,
-        len(todo), log, loop, SELECTION_LABEL)
+    lost = ""
+    if lease is not None:
+        refused, result, lost = fly_under_lease(ctx, folder, loaded, lease, len(todo), log, loop)
+    else:
+        refused, result = pr.fly_under_machine_lock(
+            ctx, folder, str(loaded.plan.get("name")), str(loaded.plan.get("windowMode")), used,
+            len(todo), log, loop, SELECTION_LABEL)
     if refused is not None:
         return refused
     records = load_records(folder.path, loaded.ladder)
-    outcome, code, detail = write_verdict(folder.path, loaded, records, result.stopped)
-    if result.lock_lost and code == parallel.EXIT_GREEN:
+    # A lost lease leaves the rest unflown and resumable, like a stop.
+    outcome, code, detail = write_verdict(folder.path, loaded, records,
+                                          result.stopped or bool(lost), lost)
+    if lost:
+        detail += "; stopped: %s" % lost
+    if lease is None and result.lock_lost and code == parallel.EXIT_GREEN:
         outcome, code = campaign.OUTCOME_RED, campaign.EXIT_RED
     folder.event("end", outcome=outcome, exit=code, detail=detail)
     (log.info if code == campaign.EXIT_GREEN else log.warn)(
@@ -603,7 +808,10 @@ def cmd_status(ctx: pr.Context, args, log: pr.RunnerLog) -> int:
     folder = pr.RunFolder(run_dir)
     events = folder.events()
     log.raw("campaign %s ladder=%s: %s" % (args.name, loaded.full.name,
-                                           pr.runner_state(ctx, args.name, events)))
+                                           pr.runner_state(
+                                               ctx, args.name, events,
+                                               lease_runner_lock_path(ctx)
+                                               if plan.get("lease") else None)))
     records = load_records(run_dir, loaded.ladder)
     for st in loaded.ladder.stages():
         rec = records.get(st.spec_id)
@@ -674,13 +882,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--name", required=True, help="run name: results/campaign/<name>/")
     p.add_argument("--from", dest="from_ref", help="first stage (spec id or label)")
     p.add_argument("--to", dest="to_ref", help="last stage (spec id or label)")
-    p.add_argument("--slots", default=str(parallel.DEFAULT_SLOTS),
-                   help="stages at once (two chains pipeline on two)")
+    p.add_argument("--slots",
+                   help="stages at once (default %d: two chains pipeline on two; always 1 "
+                        "with --lease)" % parallel.DEFAULT_SLOTS)
+    p.add_argument("--lease", action="store_true",
+                   help="fly one lane after another on this worktree's leased copy "
+                        "(tools/ksp_lease.py claim) through run.py --lease, instead of "
+                        "taking the whole machine")
     p.add_argument("--window", choices=parallel.WINDOW_MODES, default=parallel.WINDOW_DESKTOP)
     p.add_argument("--dry-run", action="store_true",
                    help="print each stage's source and the p50 schedule; write nothing")
     p = sub.add_parser("resume", help="fly again from the stage that broke or was not flown")
     p.add_argument("--name", required=True)
+    p.add_argument("--lease", action="store_true",
+                   help="continue under this worktree's copy lease a campaign that was started "
+                        "on the whole machine (one started with --lease stays under it)")
     p = sub.add_parser("stop", help="running stages finish, nothing new starts")
     p.add_argument("--name", required=True)
     p = sub.add_parser("status", help="each stage's record and each chain's verdict")

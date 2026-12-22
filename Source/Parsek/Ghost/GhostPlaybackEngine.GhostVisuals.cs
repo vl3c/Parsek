@@ -551,7 +551,7 @@ namespace Parsek
                 return;
 
             bool authoredGapHasShadow =
-                AuthoredFrameGapHasShadowCoverage(traj, playbackUT);
+                AuthoredFrameGapHasShadowCoverage(traj, playbackUT, catalog);
             if (authoredGapHasShadow
                 && TryPositionBodyFixedPrimary(
                     index,

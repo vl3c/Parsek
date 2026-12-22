@@ -10,4 +10,5 @@
 #
 # One file per line: its repo-relative path (Source/Parsek/RaceWorld/<Name>.cs), a blank, then
 # the reason it reads recordings (required). A listed file must exist once RaceWorld does.
-# R3W-02 (RivalFlight.cs), R3W-03, R3W-04 and R3W-27 add their loader files here.
+# R3W-03, R3W-04 and R3W-27 add their loader files here.
+Source/Parsek/RaceWorld/RivalFlight.cs IPlaybackTrajectory's own members are typed with PartEvent, FlagEvent, SurfacePosition and LoopTimeUnit; no recording, tree or codec is named

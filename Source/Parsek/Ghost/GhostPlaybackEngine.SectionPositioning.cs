@@ -55,18 +55,20 @@ namespace Parsek
 
         internal static bool ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
             IPlaybackTrajectory traj,
-            double playbackUT)
+            double playbackUT,
+            IPlaybackCatalog catalog = null)
         {
             return ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
-                traj, playbackUT, out _);
+                traj, playbackUT, out _, catalog);
         }
 
         internal static bool ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
             IPlaybackTrajectory traj,
             double playbackUT,
-            out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic)
+            out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic,
+            IPlaybackCatalog catalog = null)
         {
-            if (!ShouldApplyOrdinaryParentAnchoredDebrisCoveragePolicy(traj, playbackUT))
+            if (!ShouldApplyOrdinaryParentAnchoredDebrisCoveragePolicy(traj, playbackUT, catalog))
             {
                 diagnostic = default;
                 return false;
@@ -213,19 +215,21 @@ namespace Parsek
 
         internal static bool ShouldApplyOrdinaryParentAnchoredDebrisCoveragePolicy(
             IPlaybackTrajectory traj,
-            double playbackUT)
+            double playbackUT,
+            IPlaybackCatalog catalog = null)
         {
             return DebrisRelativePlaybackPolicy.ShouldRetireOnRecordedParentAnchorMiss(traj)
                 && traj.LoopAnchorVesselId == 0u
-                && !ShouldUseLoopAnchoredDebrisChain(traj, playbackUT);
+                && !ShouldUseLoopAnchoredDebrisChain(traj, playbackUT, catalog);
         }
 
         internal static bool ShouldSkipRecordedRelativeResolverForAuthoredFrameGap(
             IPlaybackTrajectory traj,
             double playbackUT,
-            out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic)
+            out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic,
+            IPlaybackCatalog catalog = null)
         {
-            if (!ShouldApplyOrdinaryParentAnchoredDebrisCoveragePolicy(traj, playbackUT))
+            if (!ShouldApplyOrdinaryParentAnchoredDebrisCoveragePolicy(traj, playbackUT, catalog))
             {
                 diagnostic = default;
                 return false;
@@ -255,13 +259,14 @@ namespace Parsek
             // sections (see plan section 7).
             bool parentAnchored = IsParentAnchoredBodyFixedPrimaryCandidate(traj);
             bool loopAnchoredDebrisChain = parentAnchored
-                && ShouldUseLoopAnchoredDebrisChain(traj, playbackUT);
+                && ShouldUseLoopAnchoredDebrisChain(traj, playbackUT, catalog);
             DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic = default;
             if (!loopAnchoredDebrisChain
                 && ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
                     traj,
                     playbackUT,
-                    out diagnostic))
+                    out diagnostic,
+                    catalog))
             {
                 MarkParentAnchoredDebrisCoverageRetired(
                     index,
@@ -493,9 +498,11 @@ namespace Parsek
         // chains are debris-of-a-looped-vessel; controlled-decoupled children do
         // not participate in loop-anchored chains today (no design support for
         // re-attaching a controlled vessel as a loop anchor's payload).
+        // A null catalog reads the player's own timeline.
         internal static bool ShouldUseLoopAnchoredDebrisChain(
             IPlaybackTrajectory traj,
-            double playbackUT)
+            double playbackUT,
+            IPlaybackCatalog catalog = null)
         {
             if (traj == null
                 || !traj.IsDebris
@@ -504,7 +511,9 @@ namespace Parsek
                 return false;
             }
 
-            if (!TryFindPlaybackRecordingTree(traj, out RecordingTree tree, out _)
+            if (string.IsNullOrWhiteSpace(traj.RecordingId)
+                || !(catalog ?? RecordingPlaybackCatalog.Own).TryFindTreeHolding(
+                    traj.RecordingId, CatalogTreeOrder.PendingFirstNonNull, out RecordingTree tree)
                 || tree?.Recordings == null)
             {
                 return false;
@@ -579,51 +588,6 @@ namespace Parsek
             return false;
         }
 
-        private static bool TryFindPlaybackRecordingTree(
-            IPlaybackTrajectory traj,
-            out RecordingTree tree,
-            out Recording recording)
-        {
-            tree = null;
-            recording = null;
-            if (traj == null || string.IsNullOrWhiteSpace(traj.RecordingId))
-                return false;
-
-            if (PendingTreeSlot.HasPendingTree
-                && TryFindRecordingInTree(PendingTreeSlot.PendingTree, traj.RecordingId, out recording))
-            {
-                tree = PendingTreeSlot.PendingTree;
-                return true;
-            }
-
-            List<RecordingTree> committedTrees = RecordingStore.CommittedTrees;
-            if (committedTrees != null)
-            {
-                for (int i = 0; i < committedTrees.Count; i++)
-                {
-                    if (TryFindRecordingInTree(committedTrees[i], traj.RecordingId, out recording))
-                    {
-                        tree = committedTrees[i];
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-
-        private static bool TryFindRecordingInTree(
-            RecordingTree tree,
-            string recordingId,
-            out Recording recording)
-        {
-            recording = null;
-            return tree?.Recordings != null
-                && !string.IsNullOrWhiteSpace(recordingId)
-                && tree.Recordings.TryGetValue(recordingId, out recording)
-                && recording != null;
-        }
-
         /// <summary>
         /// Sentinel check for InterpolateAndPosition's complete-failure paths
         /// (empty points list, body-lookup miss). Both write
@@ -642,13 +606,14 @@ namespace Parsek
             double playbackUT,
             string callsite)
         {
-            if (ShouldUseLoopAnchoredDebrisChain(traj, playbackUT))
+            if (ShouldUseLoopAnchoredDebrisChain(traj, playbackUT, catalog))
                 return false;
 
             if (!ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
                     traj,
                     playbackUT,
-                    out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic))
+                    out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic,
+                    catalog))
             {
                 return false;
             }
@@ -670,13 +635,14 @@ namespace Parsek
             out bool ghostActive)
         {
             ghostActive = HasLoadedGhostVisuals(state);
-            if (ShouldUseLoopAnchoredDebrisChain(traj, playbackUT))
+            if (ShouldUseLoopAnchoredDebrisChain(traj, playbackUT, catalog))
                 return false;
 
             if (!ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
                     traj,
                     playbackUT,
-                    out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic))
+                    out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic,
+                    catalog))
             {
                 return false;
             }
@@ -901,19 +867,20 @@ namespace Parsek
         /// gap has a body-fixed shadow. Pure.
         /// </summary>
         internal static bool ShouldPositionLoopFromOrbitTail(
-            IPlaybackTrajectory traj, double loopUT)
+            IPlaybackTrajectory traj, double loopUT, IPlaybackCatalog catalog = null)
         {
-            return !AuthoredFrameGapHasShadowCoverage(traj, loopUT)
+            return !AuthoredFrameGapHasShadowCoverage(traj, loopUT, catalog)
                 && ShouldUseOrbitTailPlayback(traj, loopUT);
         }
 
         internal static bool AuthoredFrameGapHasShadowCoverage(
-            IPlaybackTrajectory traj, double playbackUT)
+            IPlaybackTrajectory traj, double playbackUT, IPlaybackCatalog catalog = null)
         {
             return ShouldSkipRecordedRelativeResolverForAuthoredFrameGap(
                     traj,
                     playbackUT,
-                    out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic)
+                    out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic,
+                    catalog)
                 && diagnostic.BodyFixedFramesCoverUT;
         }
 

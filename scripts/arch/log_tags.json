@@ -3278,6 +3278,16 @@
    },
    "sites": 19
   },
+  "RivalLane": {
+   "levels": {
+    "INFO": 1,
+    "VERBOSE": 1
+   },
+   "modules": {
+    "RaceWorld": 2
+   },
+   "sites": 2
+  },
   "Route": {
    "helperSites": 1,
    "levels": {
@@ -3870,16 +3880,16 @@
    "helperSites": 2,
    "levels": {
     "ERROR": 11,
-    "INFO": 459,
+    "INFO": 460,
     "VERBOSE": 237,
     "WARN": 193,
     "mixed": 2
    },
    "modules": {
-    "InGameTests": 901,
+    "InGameTests": 902,
     "TestCommands": 1
    },
-   "sites": 902
+   "sites": 903
   },
   "TestSub": {
    "levels": {
