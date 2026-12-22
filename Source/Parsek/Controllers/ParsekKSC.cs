@@ -542,6 +542,10 @@ namespace Parsek
             passGhostChains = null;
             passGhostChainsBuilt = false;
 
+            // The cached map the flight pass and the Tracking Station read; asking per recording
+            // builds a set and a list for each (todo PER-FRAME-COSTS-2026-12-22).
+            var timelineInactiveIds = EffectiveState.ComputeTimelineInactiveRecordingIds(
+                committed, supersedes, retirements);
             var structuralPass = new KscStructuralPassCounts();
             for (int i = 0; i < committed.Count; i++)
             {
@@ -564,9 +568,9 @@ namespace Parsek
                     && PlaybackScopeTracker.IsHistoricalNeverReplayed(
                         rec.RecordingId, currentUT, kscActivationStartUT);
 
-                TimelineInactiveReason inactiveReason;
-                bool inactive = IsTimelineInactiveForKsc(rec, supersedes, retirements, out inactiveReason);
-                if (inactive)
+                TimelineInactiveReason inactiveReason = TimelineInactiveReason.None;
+                if (!string.IsNullOrEmpty(rec.RecordingId)
+                    && timelineInactiveIds.TryGetValue(rec.RecordingId, out inactiveReason))
                 {
                     if (kscGhosts.ContainsKey(i))
                     {

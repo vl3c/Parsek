@@ -3,6 +3,49 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-22, player words (todo PLAYER-TEXTS-DEVELOPER-WORDS): wording only. No
+button label changes: `Stash`, `Seal`, `Fly`, `FF`, `Forward`, `Rewind` and the `STASH` row keep
+their names, and the act of putting a row away is called archive everywhere.
+- Refused archive: `Cannot archive '<name>': it is an Unfinished Flight. Fly it again or press Seal
+  first.`; a folder's refusal says `Fly or Seal them first, ...`.
+- Every `Seal` hover is one text (`RecordingsTableUI.SealFlightTooltip`): `Close this flight for
+  good: it can no longer be flown again. The recording stays.` The `Stash` hover: `Keep this flight
+  in STASH so you can fly it again later.`
+- A greyed `Fly`: `This separation can no longer be flown again.` (point or slot gone), `This craft
+  was not found when the separation was saved.`, `Another Re-Fly is starting.`, `Another Re-Fly is
+  running. Merge or discard it first.`, `The save for this separation is damaged.`, `There is no save
+  for this separation.`, `This flight earned something after the separation, so it stays as
+  flown.` (also the message when the ledger changed under an open confirm), else `This flight
+  cannot be flown again right now.` The recorded slot token and the `recordingAction:` token stay
+  in the log (`CanInvokeSlot: ... disabledReason=`).
+- Watch: `This recording has no ghost flying right now.`, `Debris cannot be watched`, `Too far to
+  watch right now.`; a folder's `W`: `Watch <vessel>`, `Watch <vessel> instead`, `Exit watch mode`,
+  `Nothing in this folder can be watched right now`.
+- `The craft stood still in this part, so there is nothing to watch.` for both `still` rows,
+  `Sub-orbital` for the end position, and plain words for the Watch header, the name hover, the
+  Kerbals Mission hover, `Run Diagnostics Report`, the rewind confirm's replay count and the two
+  `Next launch` words (`not aligned`, `continuous`).
+
+SURFACE CHANGE 2026-12-22, window fixes of the project review (todo EDIT-FIELD-CLICK-AWAY,
+TIMELINE-ROWS-NOT-FOUND, TS-MARKER-CLICK-DOES-NOT-FOCUS): behaviour and two hover texts, no new
+window, dialog, overlay, message or control.
+- Every inline edit field commits on a press of any mouse button outside its own rect, and on
+  Enter; a press inside only moves the caret (`UI/EditFieldClickAway.cs`: rect taken on Repaint,
+  compared in screen space). Escape cancels the edit, except in the three loop period boxes
+  (Recordings, Missions, Settings), where it only takes the keyboard off the field. The Missions and
+  Settings period boxes open with the exact stored value and an unchanged text writes nothing.
+- Timeline: a preset keeps its real range, only the `Custom` sliders are held inside the recorded
+  span. A jump from Kerbals lands on the flight's start row (`TimelineRecordingJump.Resolve`) and
+  opens the view, the `Recordings` filter or the range only when they hide that row.
+- First-open heights are cut to the room under the window's top edge
+  (`WideWindowLayout.CapFirstOpenHeight`): Recordings, Timeline, Kerbals, Structure, Mission
+  Profile, Route Trim and Route History.
+- Kerbals: a kerbal stock lists as Dead or Missing reads `Lost`. A greyed `Warp to Next Spawn`
+  carries its reason as its hover. A folder sorts by `Launch Site` and `#` as its rows do; its
+  Phase cell is blank, so a Phase sort still leaves folders by name. A Diagnostics report drops the
+  cached storage sizes first.
+- Tracking Station: a click on a plain Parsek marker moves the camera to the place it is drawn at.
+
 SURFACE CHANGE 2026-12-21, the mission elapsed time (owner report 2026-12-21, todo
 MISSION-CLOCK-YEARS-DAYS; owner ruling 2026-12-22 (card)): no window, column or
 control joins or goes. The Time cells of the Mission Log and the Mission Profile count years and
@@ -1103,7 +1146,8 @@ unused cells empty on the right.
   always visible. `Custom` shows the sliders (`SetCustomRangeSelected`; switched on over a
   preset it keeps that range without the preset's name, switched off it clears to `All`); a
   slider drag lights `Custom` (`ApplyCustomSliderRange`); a preset turns `Custom` off
-  (`ApplyTimeRangePreset`). `Custom` is disabled while the data spans no range. Each slider
+  (`ApplyTimeRangePreset`) and keeps its real range, also past the last recording, so Space Center
+  rows stay in it. `Custom` is disabled while the data spans no range. Each slider
   prints its own value. The range is the shared time-range filter the Recordings tab also
   applies (3.2).
 
@@ -1134,7 +1178,8 @@ label (drawn with box-drawing characters) followed by a rule; its hover is
 `NowDividerTooltip` (`Rows below happen on their date and hold stock controls until then.`).
 Opening the window scrolls the list once so the divider shows with two rows above it
 (`ResolveOpenScrollY`, measured from the drawn rows on the first Repaint after the open; the
-Kerbals cross-link's own target wins over it, and later scrolling is the player's).
+Kerbals cross-link's own target, the start row of the clicked flight, wins over it, and later
+scrolling is the player's).
 Empty state: `No timeline entries.`
 
 Row hover (`TimelineRowHoverTracker`): the description label carries a tooltip that the
@@ -1219,8 +1264,8 @@ most W + one of FF / R + Go to. The first row after now shows its time as the ho
 
 The rewind gate is five preconditions evaluated in this order, and the failing one's string
 becomes both the hover and the disabled-hover echo: `Rewind already in progress`,
-`No rewind save available`, `Stop recording before rewinding`, `Merge or discard pending tree
-first`, `Rewind save file missing` (`RewindLauncher.CanRewind`). Precondition 2 also removes
+`No rewind save available`, `Stop recording before rewinding`, `Merge or discard your last
+flight first`, `Rewind save file missing` (`RewindLauncher.CanRewind`). Precondition 2 also removes
 the button, so only 1, 3, 4 and 5 are reachable as greyed states. The FF gate is a
 six-condition near-mirror (`RewindLauncher.CanFastForward`).
 
@@ -1775,7 +1820,8 @@ verbose summary counts the ghosts it hid by distance (`hidden beyond spawn radiu
 main window's `Real Spawn Control (N)` counts the same list.
 
 Footer: the single-line tooltip echo strip, then `Warp to Next Spawn` (expands; greyed when no
-row is inside both warp gates; its hover, `Warps to when <craft> is due to spawn here, in 56s.` or
+listed craft can be warped to, with the hover `No craft here can be warped to right now; hover its
+Warp button for why.`, or the camera drone's reason; else its hover, `Warps to when <craft> is due to spawn here, in 56s.` or
 `Warps to just before <craft> leaves orbit in 2m 0s; it does not spawn here.`, is handed to
 the strip explicitly, because the button draws below it) and `Close` (132 px), the resize
 handle and drag.
@@ -2713,10 +2759,10 @@ instance and a 1920x1080 player screen. "First-open" rects are seeded only when
 |---|---|---|---|---|---|
 | main | none | 250 x content (both hosts draw it at `GUILayout.Width(250)` and reset its height each frame) | NO handle | yes | yes |
 | Missions | **1355** x 150 (`RecordingsTableUI.MinWindowWidth` / `MinWindowHeight`) | 1355 x 2x main height (400 before the main window has drawn), cut to the screen | yes | capped to 1280, both tabs scroll sideways (header with the rows) | yes, unchanged |
-| Timeline | 610 x 150 (`TimelineWindowUI.MinWindowWidth` / `MinWindowHeight`) | 820 x max(600, main height) | yes | yes | yes |
-| Kerbals | 586 x 150 (`KerbalsWindowUI.MinWindowWidth` / `MinWindowHeight`) | 760 x 400 | yes | yes | yes |
+| Timeline | 730 x 150 (`TimelineWindowUI.MinWindowWidth` / `MinWindowHeight`) | 940 x max(600, main height), cut to the screen | yes | yes | yes |
+| Kerbals | 586 x 150 (`KerbalsWindowUI.MinWindowWidth` / `MinWindowHeight`) | 760 x 400, cut to the screen | yes | yes | yes |
 | Logistics | **1410** x 500 (`UI/LogisticsWindowUI.cs:390-391`) | 1556 x 500 | yes | capped to 1280, its section stack keeps its 1410 layout and scrolls sideways in its own scroll view | yes, unchanged |
-| Structure | 420 x 160 (`UI/StructureListWindowUI.cs:69-70`) | 820 x 320 | yes | yes | yes |
+| Structure | 420 x 160 (`StructureListWindowUI.MinWindowWidth` / `MinWindowHeight`) | 900 x 320, cut to the screen | yes | yes | yes |
 | Settings | none | 280 x 600 (the 600 is replaced by a height fit on first open and on every mode change) | NO handle; height is fixed between fits | yes | yes |
 | Real Spawn Control | 350 x 150 (`SpawnControlUI.MinWindowWidth` / `MinWindowHeight`) | 750 x rows (`SpawnControlPresentation.FirstOpenHeight`, 191 for one row) | yes | yes | yes |
 | Test Runner (Settings) | 320 x 600 (`TestRunnerUI.MinWindowWidth` / `MinWindowHeight`) | 440 x 600 | yes | yes, 600 of 720 | yes |

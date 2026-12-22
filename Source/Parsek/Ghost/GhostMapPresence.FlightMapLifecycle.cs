@@ -301,7 +301,7 @@ namespace Parsek
                     //    pending -- and is NOT gated by these flags.)
                     bool isLoopMemberInWindow = pendingLoopShift != 0.0;
                     bool acceptTerminalOrbitForLoopSynthesis = ResolvePendingMapCreateLoopSynthesis(
-                        idx, traj, isLoopMemberInWindow, pendingLoopShift);
+                        idx, traj, isLoopMemberInWindow, pendingLoopShift, loopUnits);
 
                     TrackingStationGhostSource source = ResolvePendingMapCreateSource(
                         idx, pending, traj, effUT, committedForOverlapSkip,
@@ -433,11 +433,12 @@ namespace Parsek
         // Pass 1 helper: the loop-synthesis decision of one pending entry (a Mission-loop member in
         // its window whose terminal orbit is same-body) and its rate-limited line.
         internal static bool ResolvePendingMapCreateLoopSynthesis(
-            int idx, IPlaybackTrajectory traj, bool isLoopMemberInWindow, double pendingLoopShift)
+            int idx, IPlaybackTrajectory traj, bool isLoopMemberInWindow, double pendingLoopShift,
+            GhostPlaybackLogic.LoopUnitSet loopUnits = null)
         {
             bool acceptTerminalOrbitForLoopSynthesis =
                 isLoopMemberInWindow
-                && GhostMapPresence.IsTerminalOrbitSynthesisSafeForLoopMember(traj);
+                && GhostMapPresence.IsTerminalOrbitSynthesisSafeForLoopMember(idx, traj, loopUnits);
             if (acceptTerminalOrbitForLoopSynthesis && ParsekLog.IsVerboseEnabled)
             {
                 ParsekLog.VerboseRateLimited("Policy",
@@ -658,7 +659,7 @@ namespace Parsek
                 {
                     ResolveFlightMapNoSegmentArm(
                         idx, rec, effUT, currentUT, loopEpochShiftSeconds, kvp.Value, effectiveSegments,
-                        ref orbitUpdates, ref toRemoveFromMap, ref toRequeue);
+                        ref orbitUpdates, ref toRemoveFromMap, ref toRequeue, loopUnits);
                     continue;
                 }
 
@@ -804,7 +805,8 @@ namespace Parsek
             int idx, Recording rec, double effUT, double currentUT, double loopEpochShiftSeconds,
             (string body, double sma, double ecc) lastKey, List<OrbitSegment> effectiveSegments,
             ref List<KeyValuePair<int, (string body, double sma, double ecc)>> orbitUpdates,
-            ref List<int> toRemoveFromMap, ref List<(int idx, string expectedBody)> toRequeue)
+            ref List<int> toRemoveFromMap, ref List<(int idx, string expectedBody)> toRequeue,
+            GhostPlaybackLogic.LoopUnitSet loopUnits = null)
         {
             int cachedStateVectorIndex = flightStateVectorCachedIndices.TryGetValue(idx, out int cached)
                 ? cached
@@ -849,7 +851,8 @@ namespace Parsek
                 ref cachedStateVectorIndex,
                 out OrbitSegment fallbackSegment,
                 out var fallbackKey,
-                out bool fallbackChanged))
+                out bool fallbackChanged,
+                loopUnits))
             {
                 flightStateVectorCachedIndices[idx] = cachedStateVectorIndex;
                 if (fallbackChanged)
@@ -890,7 +893,7 @@ namespace Parsek
             if (TrySwitchFlightGhostToPlaced(
                     idx, rec, effUT, loopEpochShiftSeconds, noSegmentReason,
                     allowSoiGapStateVectorFallback: hasFutureSegment,
-                    expectedSoiGapBody: futureSegmentBody))
+                    expectedSoiGapBody: futureSegmentBody, loopUnits: loopUnits))
             {
                 if (toRemoveFromMap == null) toRemoveFromMap = new List<int>();
                 toRemoveFromMap.Add(idx);
@@ -1063,7 +1066,7 @@ namespace Parsek
                         // Loop-aware caller (state-vector orbit update pass): plan section 1.4.
                         bool acceptTerminalOrbitForLoopSynthesis =
                             loopEpochShiftSeconds != 0.0
-                            && GhostMapPresence.IsTerminalOrbitSynthesisSafeForLoopMember(traj);
+                            && GhostMapPresence.IsTerminalOrbitSynthesisSafeForLoopMember(idx, traj, loopUnits);
                         TrackingStationGhostSource source = GhostMapPresence.ResolveMapPresenceGhostSource(
                             traj,
                             false,
@@ -1172,7 +1175,8 @@ namespace Parsek
                         // Map icons step 8: inside the ghost's life the vessel stays and goes Placed.
                         if (TrySwitchFlightGhostToPlaced(
                                 idx, traj, effUT, loopEpochShiftSeconds, "below-state-vector-threshold",
-                                allowSoiGapStateVectorFallback: false, expectedSoiGapBody: null))
+                                allowSoiGapStateVectorFallback: false, expectedSoiGapBody: null,
+                                loopUnits: loopUnits))
                         {
                             if (toExitStateVector == null) toExitStateVector = new List<int>();
                             toExitStateVector.Add(idx);

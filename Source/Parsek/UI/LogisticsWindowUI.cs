@@ -926,18 +926,11 @@ namespace Parsek
             if (Event.current.type == EventType.Layout && RewatchEditLock.IsLocked)
                 CancelEditsForRewatch();
 
-            if (Event.current.type != EventType.MouseDown)
-                return;
-
-            Vector2 mouse = Event.current.mousePosition;
-
-            if (renamingRouteId != null && renamingRouteRect.width > 0
-                && !renamingRouteRect.Contains(mouse))
+            if (renamingRouteId != null && EditFieldClickAway.IsPressOutside(renamingRouteRect))
             {
                 CommitRouteRename(FindRouteById(routes, renamingRouteId));
             }
-            else if (intervalEditRouteId != null && intervalEditRect.width > 0
-                && !intervalEditRect.Contains(mouse))
+            else if (intervalEditRouteId != null && EditFieldClickAway.IsPressOutside(intervalEditRect))
             {
                 Route route = FindRouteById(routes, intervalEditRouteId);
                 if (route != null)

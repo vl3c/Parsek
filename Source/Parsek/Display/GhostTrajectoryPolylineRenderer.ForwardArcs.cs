@@ -847,6 +847,49 @@ namespace Parsek.Display
                 || (loopUnits != null && loopUnits.IsMember(parentIdx));
         }
 
+        /// <summary>Where a chain's recorded data starts and how many pieces it has.</summary>
+        internal struct ChainDataStart
+        {
+            public double StartUT;
+            public int Members;
+        }
+
+        /// <summary>
+        /// Every chain's data start over <paramref name="committed"/>, into <paramref name="into"/>
+        /// (cleared first): one walk for a whole map pass instead of one per chain
+        /// (todo PER-FRAME-COSTS-2026-12-22). Pure.
+        /// </summary>
+        internal static void CollectChainDataStarts(
+            IReadOnlyList<Recording> committed, Dictionary<string, ChainDataStart> into)
+        {
+            into.Clear();
+            if (committed == null) return;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording m = committed[i];
+                if (m == null || string.IsNullOrEmpty(m.RecordingId) || !m.IsChainRecording) continue;
+                double startUT = m.StartUT;
+                if (into.TryGetValue(m.ChainId, out ChainDataStart known) && known.StartUT < startUT)
+                    startUT = known.StartUT;
+                into[m.ChainId] = new ChainDataStart { StartUT = startUT, Members = known.Members + 1 };
+            }
+        }
+
+        /// <summary>
+        /// The head has not reached <paramref name="rec"/>'s run (its own data, or its chain's): the
+        /// answer the forward pass reaches after collecting the run
+        /// (<see cref="ForwardRenderWindow.ForwardStopReason.BeforeDataStart"/>). A chain start
+        /// taken over pieces the run leaves out is only earlier, so this never says so too soon.
+        /// Pure.
+        /// </summary>
+        internal static bool IsRunNotStarted(
+            Recording rec, double headUT, Dictionary<string, ChainDataStart> chainStarts, out ChainDataStart run)
+        {
+            if (!rec.IsChainRecording || !chainStarts.TryGetValue(rec.ChainId, out run))
+                run = new ChainDataStart { StartUT = rec.StartUT, Members = 1 };
+            return ForwardRenderWindow.IsBeforeDataStart(headUT, run.StartUT);
+        }
+
         /// <summary>
         /// Chain-aware run membership (playtest-4 chain-boundary fix): the recordings whose legs/arcs
         /// participate in ONE render run. A chain (shared <c>Recording.ChainId</c>) splits one logical
