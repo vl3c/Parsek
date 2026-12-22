@@ -180,9 +180,9 @@ and spool animations on large parts and its procedural fairing radii (not reprod
 `specialScale` under Rescaled (not reproduced). Waterfall effects that scale with their parent could
 come out at f squared. The ghost builder never reads the snapshot's `mirror`, with or without this mod.
 
-**Status:** xUnit-proven (`GhostPartScaleTests`, `PartParitySkinRulesTests`). NOT FLOWN: lane PP-18
-(`skins=scaled`) on the `modded-parts` install is owed, and the fork that install does not carry
-needs an install of its own.
+**Status:** xUnit-proven (`GhostPartScaleTests`, `PartParitySkinRulesTests`). Lane PP-18
+(`skins=scaled`, `modded-parts`, TweakScale Rescaled) flew once on 2026-12-22: every part alike by eye
+at half and double size, the lane itself not yet green. The other fork needs an install of its own.
 
 ## Part modules of Station Parts Expansion Redux, Near Future and SystemHeat
 Parts whose motion or glow runs on the mod's own PartModule (todo MOD-PART-MODULE-REPLAY). The modules are matched by name and read by reflection, with no reference to a mod assembly; `ModPartModuleTable` (`Source/Parsek/Recording/ModPartModuleTable.cs`) holds everything that differs between them. Field names, clips and rates come from the decompiled mods (Station Parts Expansion Redux 2.0.11, Near Future Solar 1.3.3, Electrical 2.0.1, Spacecraft 1.4.6, Aeronautics 2.1.2, Launch Vehicles 2.2.2, SystemHeat 0.9.1, read 2026-12-21).

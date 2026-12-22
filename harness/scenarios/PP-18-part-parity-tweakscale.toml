@@ -16,9 +16,10 @@ tier = "operator"
 # REAL part: a model still at size 1 is the setup fault `skin-not-applied`.
 #
 # WHAT IT CANNOT READ. A strut's or fuel line's drawn line (a case vessel has one part), a
-# wheel's rolling, a landing on a resized part, and a RealChute part (PP-16 / PP-17's install).
+# wheel's rolling, a landing on a resized part, and a RealChute part (PP-16 / PP-17's install). Struts and fuel
+# lines get no case at all: Rescaled's `Squad_Ignored.cfg` takes its module off them.
 #
-# TEN LABELS, one per selection (the sweep takes one `filter=` glob). A `states=` label plans
+# NINE LABELS, one per selection (the sweep takes one `filter=` glob). A `states=` label plans
 # state cases only and an `fx=` label plume cases only, so the lights, the panel and the wheels
 # each have a second, stowed label (`...0`).
 #
@@ -34,8 +35,10 @@ tier = "operator"
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
 # (8)/(9) after the first flight: tier by measured p50 and a flight_efficiency.py check.
 #
-# AUTHORED 2026-12-22, NEVER FLOWN.
-description = "AUTHORED 2026-12-22 (todo TWEAKSCALE-SUPPORT), NEVER FLOWN: part ghost parity of parts resized with TweakScale to half and double size on modded-parts (four variant tanks, a radial tank, a strut end, lights, a solar panel, rover wheels, one engine's plume), photographed beside their Parsek ghosts in LKO over ten name-filtered skins=scaled PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# FIRST FLIGHT 2026-12-22 (run `2026-12-22_0304`): INVALID(parity-incomplete). A tenth label
+# (`strutConnector`) planned no case and was removed, and the ghost's `resized x2` line was
+# rate-limited behind the `x0.5` one (its key now carries the size). NOT YET GREEN.
+description = "FLOWN ONCE 2026-12-22, NOT YET GREEN (todo TWEAKSCALE-SUPPORT): part ghost parity of parts resized with TweakScale to half and double size on modded-parts (four variant tanks, a radial tank, lights, a solar panel, rover wheels, one engine's plume), photographed beside their Parsek ghosts in LKO over nine name-filtered skins=scaled PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-parts"
 tags = ["part-parity", "ghost-visual", "modded-parts", "PP-18"]
 
@@ -62,9 +65,6 @@ steps = [
   # A radially attached part.
   { cmd = "PartParitySweep", args = { label = "pp18rad", op = "reset" }, expect = "OK", budget = 120 },
   { cmd = "PartParitySweep", args = { label = "pp18rad", op = "run", filter = "radialRCSTank", skins = "scaled", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
-  # The strut's end piece (a case vessel has no second end, so no line is drawn).
-  { cmd = "PartParitySweep", args = { label = "pp18str", op = "reset" }, expect = "OK", budget = 120 },
-  { cmd = "PartParitySweep", args = { label = "pp18str", op = "run", filter = "strutConnector", skins = "scaled", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
   # Lights, off, then lit.
   { cmd = "PartParitySweep", args = { label = "pp18lit0", op = "reset" }, expect = "OK", budget = 120 },
   { cmd = "PartParitySweep", args = { label = "pp18lit0", op = "run", filter = "spotLight1*", skins = "scaled", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
@@ -106,8 +106,6 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp18tank elapsed=[0-9.]+s label=pp18tank done=true ",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp18rad op=run ok=true label=pp18rad done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp18rad elapsed=[0-9.]+s label=pp18rad done=true ",
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp18str op=run ok=true label=pp18str done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp18str elapsed=[0-9.]+s label=pp18str done=true ",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp18lit0 op=run ok=true label=pp18lit0 done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp18lit0 elapsed=[0-9.]+s label=pp18lit0 done=true ",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp18lit op=run ok=true label=pp18lit done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
@@ -133,9 +131,9 @@ forbidden = [
 ]
 
 [runtime]
-# Boot and load ~180 s, the load 300, the warp 120, ten resets 120 each, nine 300 s run steps
-# and one of 540 s (4860 at worst; the selections are small), plus boot.
-budgetSeconds = 5160
+# Boot and load ~180 s, the load 300, the warp 120, nine resets 120 each, eight 300 s run steps
+# and one of 540 s (4440 at worst; the selections are small), plus boot.
+budgetSeconds = 4740
 
 [retry]
 policy = "none"
