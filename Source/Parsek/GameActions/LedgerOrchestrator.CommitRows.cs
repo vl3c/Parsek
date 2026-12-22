@@ -1070,16 +1070,18 @@ namespace Parsek
             if (NeedsCrewEndStatePopulation(rec))
                 KerbalsModule.PopulateCrewEndStates(rec);
 
-            return BuildKerbalDeathRepPenaltyActions(rec, recordingId, startUT, endUT, repSeedOrigin);
+            return BuildKerbalDeathRepPenaltyActions(
+                rec, recordingId, startUT, endUT, repSeedOrigin, GameStateStore.Events);
         }
 
         /// <summary>
         /// The read-only body of <see cref="CreateKerbalDeathRepPenaltyActions"/>: reads
-        /// <paramref name="rec"/>'s crew end states as they are.
+        /// <paramref name="rec"/>'s crew end states as they are, and the losses out of
+        /// <paramref name="events"/> (the merge preview's carry tags the store does not have yet).
         /// </summary>
         internal static List<GameAction> BuildKerbalDeathRepPenaltyActions(
             Recording rec, string recordingId, double startUT, double endUT,
-            ReputationSeedOrigin repSeedOrigin)
+            ReputationSeedOrigin repSeedOrigin, IReadOnlyList<GameStateEvent> events)
         {
             var result = new List<GameAction>();
             if (rec == null) return result;
@@ -1092,7 +1094,7 @@ namespace Parsek
                 endStates.Add(crew[i].EndState);
 
             var decision = KerbalDeathRepPenalty.Decide(
-                endStates, GameStateStore.Events, recordingId, endUT);
+                endStates, events, recordingId, endUT);
 
             if (decision.DeadCount == 0)
                 return result;
