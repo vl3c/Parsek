@@ -22188,9 +22188,13 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         "nf-power": "NearFutureSolar,NearFutureElectrical,NearFuturePropulsion,"
                     "NearFutureAeronautics,NearFutureExploration,SystemHeat",
         "dmagic": "DMagicOrbitalScience",
+        "kpbs": "PlanetaryBaseInc",
     }
     # Group -> (stowed lane number, states lane number).
-    NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27)}
+    NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
+               "kpbs": (28, 29)}
+    # Authored, no first flight yet.
+    NEVER_FLOWN = (28, 29)
 
     def _lanes(self):
         for group, source in self.GROUPS.items():
@@ -22223,8 +22227,9 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                 self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
                 self.assertEqual("none", spec["retry"]["policy"])
                 self.assertEqual(0, spec["expectations"]["recordings"]["count"]["max"])
-                self.assertIn("flown", spec["tags"])
-                self.assertIn("LIVE-PROVEN", spec["description"])
+                self.assertEqual(number not in self.NEVER_FLOWN, "flown" in spec["tags"])
+                self.assertEqual(number not in self.NEVER_FLOWN,
+                                 "LIVE-PROVEN" in spec["description"])
 
     def test_the_groups_cover_every_pinned_mod_that_ships_parts(self):
         # TweakScale scales other mods' parts and ships none; its lane is its own.
@@ -22234,7 +22239,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         # Bundled resources and plugins, and TweakScale: no parts of their own to sweep.
         no_parts = {"TweakScale", "TSSafetyNet", "999_Scale_Redist.dll", "CommunityResourcePack",
                     "DynamicBatteryStorage", "DeployableEngines", "NearFutureProps",
-                    "WildBlueIndustries"}
+                    "WildBlueIndustries", "CommunityCategoryKit"}
         swept = {s for source in self.GROUPS.values() for s in source.split(",")}
         self.assertEqual(added - no_parts, swept)
 
