@@ -22060,8 +22060,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
 
     def test_the_groups_cover_every_pinned_mod_that_ships_parts(self):
         # TweakScale scales other mods' parts and ships none; its lane is its own.
-        with open(os.path.join(HARNESS_ROOT, "provision", "pins.toml"), "rb") as fh:
-            pins = tomllib.load(fh)
+        pins = load_toml(os.path.join(HARNESS_ROOT, "provision", "pins.toml"))
         added = (self._pinned_folders("modded-parts", pins)
                  - self._pinned_folders("modded-restock", pins))
         # Bundled resources and plugins, and TweakScale: no parts of their own to sweep.
@@ -22073,8 +22072,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
 
     def _pinned_folders(self, profile, pins):
         path = os.path.join(HARNESS_ROOT, "provision", "profiles", profile + ".toml")
-        with open(path, "rb") as fh:
-            mods = tomllib.load(fh)["optionalMods"]
+        mods = load_toml(path)["optionalMods"]
         return {f for m in mods if m.get("pin") for f in pins[m["pin"]]["gamedataFolders"]}
 
     def test_each_lane_pins_its_own_label_and_a_states_lane_its_counts_line(self):
