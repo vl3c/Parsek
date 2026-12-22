@@ -238,6 +238,8 @@ namespace Parsek.Tests
 
             var expected = new ConfigNode();
             mark.CopyTo(expected);
+            // What ConfigNode.Parse calls the node it returns.
+            expected.name = "root";
             Assert.Equal(expected.ToString(), ConfigNode.Parse(cut).ToString());
         }
 
@@ -287,7 +289,7 @@ namespace Parsek.Tests
                 rows.Select(r => r.Title));
             Assert.Equal(new[] { true, true, true, true, true, false, false }, rows.Select(r => r.Loads));
             Assert.Equal(new[] { null, null, null, RaceSaveListing.NoteFilesMissing, RaceSaveListing.NoteFilesMissing,
-                RaceSaveListing.NoteNewer, RaceSaveListing.NoteUnreadable }, rows.Select(r => r.Note));
+                RaceSaveListing.NoteNewer, RaceSaveListing.NoteUnreadable }, rows.Select(r => r.Problem));
             Assert.Equal(new[] { false, true, true, false, false, false, false }, rows.Select(r => r.HasTwin));
             Assert.Contains(log, l => l.Contains("[Race] Continue: saves=10 rows=7"));
 

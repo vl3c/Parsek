@@ -20,7 +20,7 @@ namespace Parsek
         internal string PlayerId;
         internal DateTime LastPlayed;
         /// <summary>What is wrong with the save, for the player; null when nothing is.</summary>
-        internal string Note;
+        internal string Problem;
         /// <summary>Whether this Parsek can open it as a multiplayer game.</summary>
         internal bool Loads;
         /// <summary>Another row is the same player in the same game, so only the folder tells them apart.</summary>
@@ -114,7 +114,7 @@ namespace Parsek
             }
             if (link == null)
             {
-                row.Note = reason == RaceLinkCodec.ReasonFormatNewer ? NoteNewer : NoteUnreadable;
+                row.Problem = reason == RaceLinkCodec.ReasonFormatNewer ? NoteNewer : NoteUnreadable;
                 return row;
             }
 
@@ -127,7 +127,7 @@ namespace Parsek
                 row.Title = race.Name;
             row.PlayerName = local?.DisplayName;
             if (!ownRace || local == null)
-                row.Note = NoteFilesMissing;
+                row.Problem = NoteFilesMissing;
             return row;
         }
 

@@ -89,8 +89,8 @@ namespace Parsek
                 RaceManifestCodec.TryReadLocal(node, out local, out localReason);
 
             RaceSaveRow row = RaceSaveListing.ToRow(Path.GetFileName(directory), File.GetLastWriteTime(path), mark, race, local);
-            if (row.Note != null)
-                ParsekLog.Info(Tag, "Continue: save=" + row.Save + " loads=" + row.Loads + " note=[" + row.Note
+            if (row.Problem != null)
+                ParsekLog.Info(Tag, "Continue: save=" + row.Save + " loads=" + row.Loads + " note=[" + row.Problem
                     + "] race.cfg=" + (raceReason ?? "ok") + " local.cfg=" + (localReason ?? "ok"));
             return row;
         }

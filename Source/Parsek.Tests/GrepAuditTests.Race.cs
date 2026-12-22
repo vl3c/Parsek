@@ -71,6 +71,10 @@ namespace Parsek.Tests
         /// (<c>InGameTests/</c>) are tooling, not race files, and keep their own tags.</summary>
         internal static readonly string[] RaceLogTags = { "Race", "RaceLooks", "RivalLane" };
 
+        /// <summary>The tag of the main menu window every session passes, a single-player one too. Not
+        /// a race tag: a single-player log may hold it.</summary>
+        internal const string StartNewLogTag = "StartNew";
+
         internal const string RaceNoWriterAllowlist = "race-no-writer-allowlist.txt";
 
         private static readonly Regex RaceAliasUsing = new Regex(
@@ -1717,7 +1721,8 @@ namespace Parsek.Tests
         public void RaceLogTags_EveryRaceLogCallUsesAListedTag()
         {
             RaceScanResult scan = RaceSourceScan(ResolveRepoRoot());
-            List<string> violations = RaceLogTagViolations(scan.Files, RaceLogTags);
+            List<string> violations = RaceLogTagViolations(scan.Files,
+                RaceLogTags.Concat(new[] { StartNewLogTag }).ToArray());
             Assert.True(violations.Count == 0,
                 "a race file logs under a tag that is not in GrepAuditTests.RaceLogTags (plan OV-57: one plain "
                 + "tag per subsystem; a task that first logs under a new tag adds it there):\n"

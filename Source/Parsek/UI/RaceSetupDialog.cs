@@ -45,7 +45,7 @@ namespace Parsek
     /// </summary>
     internal sealed class RaceSetupDialog
     {
-        internal const string Tag = "StartNew";
+        private const string Tag = "StartNew";
         internal const string LockId = "ParsekRaceSetup";
         internal const string NamePrefix = "ParsekRaceSetup";
 
@@ -66,6 +66,8 @@ namespace Parsek
         private MenuNavigation keys;
         private DialogGUIButton firstKey;
         private bool multiplayerPicked;
+        /// <summary>Whether stock was asked for a window and has not returned it: a half-built one may stand.</summary>
+        private bool spawning;
         private RaceSaveScan scan;
         private RaceSaveRow picked;
 
@@ -154,7 +156,7 @@ namespace Parsek
             {
                 InputLockManager.RemoveControlLock(LockId);
                 Dismiss(broken);
-                if (broken == null)
+                if (spawning)
                     PopupDialog.DismissPopup(name);
             }
         }
@@ -165,6 +167,7 @@ namespace Parsek
         private void Show()
         {
             Popup = null;
+            spawning = false;
             keys = null;
             firstKey = null;
             typedText.Clear();
@@ -200,7 +203,9 @@ namespace Parsek
             var dialog = new MultiOptionDialog(NamePrefix + Page, "", title, art.Skin, new Rect(0.5f, 0.5f, Width, 100f), page);
             if (Busy)
                 dialog.OnUpdate = Search;
+            spawning = true;
             PopupDialog window = PopupDialog.SpawnPopupDialog(centre, centre, dialog, false, art.Skin);
+            spawning = false;
             Popup = window;
             window.OnDismiss = () =>
             {
@@ -334,8 +339,8 @@ namespace Parsek
 
         internal static string DetailLine(RaceSaveRow row, Func<string, string> modeText)
         {
-            if (row.Note != null)
-                return row.Note;
+            if (row.Problem != null)
+                return row.Problem;
             return "You play as " + row.PlayerName + ". " + modeText(row.GameMode);
         }
 

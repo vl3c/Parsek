@@ -18,6 +18,9 @@ namespace Parsek
     {
         internal const int MaxFramesToWait = 120;
 
+        // Every single-player session passes here, and a race line in one is a finding (T-44).
+        private const string Tag = "StartNew";
+
         private MainMenu menu;
         private Callback kept;
 
@@ -49,11 +52,11 @@ namespace Parsek
                     continue;
                 kept = button.onTap;
                 button.onTap = OnStartNew;
-                ParsekLog.Verbose(RaceSetupDialog.Tag, "Start New taken: kept=" + kept.Method.DeclaringType?.Name + "."
+                ParsekLog.Verbose(Tag, "Start New taken: kept=" + kept.Method.DeclaringType?.Name + "."
                     + kept.Method.Name + " frame=" + frame);
                 yield break;
             }
-            ParsekLog.Warn(RaceSetupDialog.Tag, "Start New not found on the main menu, it stays as it is");
+            ParsekLog.Warn(Tag, "Start New not found on the main menu, it stays as it is");
         }
 
         /// <summary>

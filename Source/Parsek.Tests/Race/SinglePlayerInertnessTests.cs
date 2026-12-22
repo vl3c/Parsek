@@ -130,6 +130,21 @@ namespace Parsek.Tests.Race
                 }
             },
             {
+                "ParsekRaceMenu.Start", new Entry
+                {
+                    Ungated = "puts the Singleplayer / Multiplayer window behind Start New at the main menu; no game exists",
+                    // What it waits for; the button itself needs the game.
+                    Invoke = v => Assert.True(ParsekRaceMenu.IsStillEmpty(null)),
+                }
+            },
+            {
+                "ParsekRaceMenu.OnDestroy", new Entry
+                {
+                    Ungated = "closes that window when the main menu goes away",
+                    Invoke = v => new ParsekRaceMenu().OnDestroy(),
+                }
+            },
+            {
                 "ParsekRaceScenario.OnAwake", new Entry
                 {
                     Ungated = "stock builds this module only from a race mark's proto; makes an empty list",
