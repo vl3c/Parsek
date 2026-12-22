@@ -59,8 +59,20 @@ namespace Parsek.TestCommands
                     TestCommandFlushAndQuit.BoundaryTimeoutReason, dequeueHead: true);
                 return;
             }
-            ParsekLog.Info(Tag, $"flushandquit stay=menu: main menu settled elapsed={elapsedText}s, "
-                + "waiting for the next lane's command channel");
+            // The harness cuts the lanes apart at this line in KSP.log. Stock flushes that file only
+            // every few lines (KSPLog.LogToFile, flushEvery) and a settled menu logs nothing more, so
+            // the line would sit in the buffer until the harness gives up.
+            bool instantFlush = GameSettings.LOG_INSTANT_FLUSH;
+            GameSettings.LOG_INSTANT_FLUSH = true;
+            try
+            {
+                ParsekLog.Info(Tag, $"flushandquit stay=menu: main menu settled elapsed={elapsedText}s, "
+                    + "waiting for the next lane's command channel");
+            }
+            finally
+            {
+                GameSettings.LOG_INSTANT_FLUSH = instantFlush;
+            }
             sharedBootChannelRestartArmed = true;
             // In a game mode Parsek stays out of, the prefix never took the one-shot token.
             SceneExitInterceptor.s_AllowNextLoadScene = false;

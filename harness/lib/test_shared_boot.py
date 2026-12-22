@@ -175,8 +175,11 @@ class SeamLiteralTests(unittest.TestCase):
         self.assertIn('case "%s": mode = FlushStayMode.Menu' % sharedboot.STAY_MENU, pure)
         self.assertIn("BoundaryBudgetSeconds = 120.0", pure)
         self.assertGreater(sharedboot.BOUNDARY_WAIT_SECONDS, 120.0)
-        self.assertIn('Info(Tag, $"flushandquit stay=menu: main menu settled ',
-                      self.source("ParsekTestCommandAddon.SharedBoot.cs"))
+        settled = self.source("ParsekTestCommandAddon.SharedBoot.cs")
+        line = settled.index('Info(Tag, $"flushandquit stay=menu: main menu settled ')
+        # stock buffers KSP.log, and nothing after this line would push it to disk
+        self.assertIn("GameSettings.LOG_INSTANT_FLUSH = true;", settled[:line])
+        self.assertIn("GameSettings.LOG_INSTANT_FLUSH = instantFlush;", settled[line:])
         self.assertEqual(2, self.source("ParsekTestCommandAddon.cs").count(
             'Info(Tag, $"flushandquit: saved='))
         self.assertIn('Info(Tag, $"recv id={id} cmd=', self.source("TestCommandDiagnostics.cs"))
