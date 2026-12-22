@@ -4,8 +4,9 @@ id = "FW-37-watch-hold-end-orbit-and-limit"
 # FW-37: THE HOLD AT THE END OF A WATCHED MISSION LINE: THE GHOST COASTS ON ITS END ORBIT
 # (A LOOP THAT DOES NOT OVERLAP), AND A HOLD WITH NO COPY TO FOLLOW ENDS AFTER 45 S (A LOOP
 # THAT OVERLAPS). NEAR WATCH. Todos LOOP-WATCH-HOLD-HAS-NO-LIMIT and WATCH-HOLD-FAMILY-LEFTOVERS.
-# AUTHORED 2026-12-22, NEVER FLOWN: every token below is read from the code, every number is
-# computed from the host's orbit and FW-24's flights.
+# FLOWN ONCE, 2026-12-22_0330: ACT 1 PROVEN (startGapM=1.3, 2285 m from the end spot after 1 s,
+# 4526 m after 2 s), ACT 2 NEVER STARTED: its copy flew 425.6 km from the ship and the watch was
+# refused, because its loop place was a wrong guess (THE LOOP PLACE). Act 2 re-pinned, re-flight owed.
 #
 # WHY A NEW SHAPE. The limit needs an overlapping mission with a stretch longer than 48 s in
 # which none of its copies is drawn, entered from a watched end. No committed fixture has one,
@@ -24,25 +25,23 @@ id = "FW-37-watch-hold-end-orbit-and-limit"
 # near the end keeps the commit's boring-tail trim off B). Span about 423.8 to 1224, with
 # nothing drawn from 470 to 1190.
 #
-# THE LOOP PLACE. The last 34 s of B are physics-rate points (body-fixed), its end orbit is an
-# inertial conic. A replay D seconds later turns the points with Kerbin, so the ghost's end and
-# the start of its end orbit agree only when D is near a whole Kerbin rotation (21549.425 s); the
-# coast is refused above a 1000 m gap (`LineEndCoastMaxStartGapMeters`, about 5.5 s of D).
-# The loop anchor is the first 5 s grid step from the span start (ut0 = 423.8) after the
-# MissionConfig, so arming at 21971.3 gives 21973.8, D = 21550.0, a gap of about 120 m. A larger gap
-# is the known limit of the coast, not a defect of this lane's subject.
+# THE LOOP PLACE. The mission is orbit-only, so the loop turns its body-fixed points back with its
+# orbit (LoopTurnBack): a copy flown D seconds later keeps the recorded inertial place and the
+# ghost's end meets its end orbit at any D. The loop anchor is the first 5 s grid step from the
+# span start (ut0 = 423.8) after the MissionConfig.
 #
-# THE PLAYER'S SHIP is Kerbal X itself (FW-31's precedent), 11 orbits on. Copies fly where the
-# ship was D seconds before, so a TimeJump of 21550 - T = 19592.65 s, which keeps the loaded
-# ship's inertial place, puts the ship beside act 1's copies (about 0.1 km); act 2's
-# D = 23700.0 leaves it about 6 km away. Both are near watches.
+# THE PLAYER'S SHIP is Kerbal X itself (FW-31's precedent). The TimeJump of 19592.65 s keeps its
+# inertial place, so it meets a copy again whenever D = 19592.65 + a whole number of its periods
+# (1957.35 s). Act 1: arming at 21971.3 gives anchor 21973.8, D = 21550.0 (one period, 0.1 km).
+# Act 2: arming at 23926.3 gives 23928.8, D = 23505.0 (two periods less 2.35 s, about 5.3 km).
+# Both are near watches.
 #
 # ACT 1 (interval 900, longer than the span: one copy at a time; anchor a1 about 21973.8):
 #   a1+766  B's ghost appears; the watch starts at a1+770 (past B's first on-rails second).
 #   a1+800  B ends in orbit, the mission's last line: the camera holds 3 s and the ghost is drawn
 #           on its end orbit, over 1 km from its end spot after half a second.
 #   a1+803  the next launch is 97 s away: the hold ends, no copy is drawn, the watch returns.
-# ACT 2 (interval 490, shorter than the span: overlapping copies; anchor a2 about 24123.8):
+# ACT 2 (interval 490, shorter than the span: overlapping copies; anchor a2 about 23928.8):
 #   a2+770  the watch starts on B of copy 0 (A of copy 1 flew a2+490 to a2+536).
 #   a2+800  B ends, the camera holds 3 s; the next copy of any row is A of copy 2 at a2+980.
 #   a2+803  the hold goes on for want of a copy; 45 s as the player sees them later (a2+848 at 1x)
@@ -65,7 +64,7 @@ id = "FW-37-watch-hold-end-orbit-and-limit"
 #   9 flight_efficiency.py owed after the first green flight. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "On eva2-lko-crewed without the Probe, Kerbal X is recorded twice with a gap (424-470, then a Tracking Station Fly at 1190-1224) as one mission that ends in orbit. Looped every 900 s, a near watch of its end must see the ghost coast on its end orbit while the camera holds, then return to the ship. Looped every 490 s, the same end has no other copy drawn for 180 s, and the hold must end by itself after 45 s. Never flown."
+description = "On eva2-lko-crewed without the Probe, Kerbal X is recorded twice with a gap (424-470, then a Tracking Station Fly at 1190-1224) as one mission that ends in orbit. Looped every 900 s, a near watch of its end must see the ghost coast on its end orbit while the camera holds, then return to the ship. Looped every 490 s, the same end has no other copy drawn for 180 s, and the hold must end by itself after 45 s."
 instanceProfile = "stock-minimal"
 tags = ["FW-37", "watch-mode", "loop-playback", "continuation", "switch-segment",
         "tracking-station-fly", "kerbin", "sandbox", "pending-flight"]
@@ -137,8 +136,8 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "${m1.phaseAnchorUt+810}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "fw37-coast-done" },               expect = "OK" },
   # ---- ACT 2: overlapping copies, none drawn for 180 s after B's end; the 45 s limit ----
-  { cmd = "WarpToUT",   args = { ut = "24111", maxRate = "50" },               expect = "OK", budget = 180 },
-  { cmd = "WarpToUT",   args = { ut = "24121.3", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "23916", maxRate = "50" },               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "23926.3", maxRate = "1" },              expect = "OK", budget = 120 },
   { cmd = "MissionConfig", args = { tree = "${ca.rec0tree}", loop = "true", intervalSeconds = "490", unit = "sec" }, label = "m2", expect = "OK" },
   { cmd = "MissionMark", args = { label = "fw37-limit-armed-${m2.phaseAnchorUt}-end" }, expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "${m2.phaseAnchorUt+755}", maxRate = "50" }, expect = "OK", budget = 180 },
@@ -168,9 +167,9 @@ required = [
   "MISSIONMARK label=fw37-b-count-2-",
   "MissionLoopUnit: mission='[^']*' tree=[0-9a-f]+ members=2 [^\\r\\n]*span=\\[42[0-9][.0-9]*,12[12][0-9][.0-9]*\\] ",
   "\\[MissionPeriodicity\\] Solve: dominant=\\? method=unconstrained P=5 ",
-  # The loop places: whole Kerbin rotations after the recorded flight (THE LOOP PLACE).
+  # The loop places: whole orbits of the ship after the recorded flight (THE LOOP PLACE).
   "MISSIONMARK label=fw37-coast-armed-2197[34](\\.[0-9]+)?-end ",
-  "MISSIONMARK label=fw37-limit-armed-2412[34](\\.[0-9]+)?-end ",
+  "MISSIONMARK label=fw37-limit-armed-2392[89](\\.[0-9]+)?-end ",
   "missionconfig applied: mission='[^']*' tree=[0-9a-f]+ loop=True intervalSeconds=900 [^\\r\\n]*unitBuilt=True ",
   "missionconfig applied: mission='[^']*' tree=[0-9a-f]+ loop=True intervalSeconds=490 [^\\r\\n]*unitBuilt=True [^\\r\\n]*overlapCadenceSeconds=490 ",
   "MissionLoopUnit: mission='[^']*' tree=[0-9a-f]+ members=2 [^\\r\\n]*overlapCadence=490 overlaps=yes ",
