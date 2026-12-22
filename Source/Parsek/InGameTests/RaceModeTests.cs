@@ -3,12 +3,11 @@ using System.Collections.Generic;
 namespace Parsek.InGameTests
 {
     /// <summary>
-    /// Live proof of the race mark (multiplayer R1-03, design 6.2): the scenario node of
-    /// <see cref="ParsekRaceScenario"/>, a module stock never adds on its own, survives stock's
-    /// own game load, scenario update and save, byte for byte. The xUnit suite proves the
-    /// module's verbatim round trip and the codec; only the real game proves what stock does with
-    /// the proto. Hosted by RACE-9 (a race save), but the scratch half needs no race and runs in
-    /// any save that has a persistent.sfs.
+    /// Live proof of the race mark and the race gate (multiplayer R1-03, R1-04, R1-24). The xUnit
+    /// suite proves the codec, the module's verbatim round trip and the gate's decision table; only
+    /// the real game proves what stock does with the proto, and what the live game hands the gate.
+    /// Hosted by RACE-9 (a race save); the cells that need no race run in any save that has a
+    /// persistent.sfs.
     /// </summary>
     public class RaceModeTests
     {
@@ -102,6 +101,125 @@ namespace Parsek.InGameTests
                 "the live module must write back the node it loaded");
             ParsekLog.Info(Tag, "MarkSurvivesSaveLoad: live module instantiated and verbatim, raceId="
                 + module.Link.RaceId);
+        }
+
+        [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
+            Description = "In a loaded race save the race gate holds the save's own mark and answers "
+                + "yes to both questions, decided from the live game.")]
+        public void GateIsTrueInARaceSave()
+        {
+            ParsekRaceScenario module = RequireRunningRace();
+            if (module == null)
+                return;
+            InGameAssert.IsTrue(RaceGate.HasRaceMark, "RaceGate.HasRaceMark in a race save");
+            InGameAssert.IsTrue(RaceGate.IsRaceActive, "RaceGate.IsRaceActive in a race save with Parsek running");
+            InGameAssert.IsTrue(RaceGate.SameLink(module.Link, RaceGate.CurrentLink),
+                "the gate must hold the mark the live race scenario loaded");
+
+            // Leaving for any scene but a resumed flight reads this same game, before its modules go.
+            RaceGateDecision next = ParsekRaceBoot.DecideFor(ParsekRaceBoot.ReadEnteredGame(GameScenes.EDITOR));
+            InGameAssert.IsTrue(next.IsRaceActive && RaceGate.SameLink(module.Link, next.Link),
+                "a scene request from this save must decide the same race: " + next);
+            ParsekLog.Info(Tag, "GateIsTrueInARaceSave: raceId=" + RaceGate.CurrentLink.RaceId);
+        }
+
+        [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
+            Description = "With Parsek inert in a race save (the off-timeline state set for this save), "
+                + "HasRaceMark stays true and IsRaceActive turns false; both are true again after it.")]
+        public void InertKeepsTheMark()
+        {
+            if (RequireRunningRace() == null)
+                return;
+            RaceLink link = RaceGate.CurrentLink;
+            // One frame: nothing saves or leaves the scene while the state is set.
+            OffTimelineMode.Enter(HighLogic.SaveFolder, null, 0.0, "RaceModeTests.InertKeepsTheMark");
+            try
+            {
+                InGameAssert.IsTrue(ParsekGameModeGate.IsInertForCurrentGame, "the forced inert state must read inert");
+                ParsekRaceBoot.ApplyAfterLoad(
+                    ParsekRaceBoot.DecideFor(ParsekRaceBoot.ReadLoadedGame()), "RaceModeTests");
+                InGameAssert.IsTrue(RaceGate.HasRaceMark, "HasRaceMark must hold while Parsek is inert");
+                InGameAssert.IsFalse(RaceGate.IsRaceActive, "IsRaceActive must be false while Parsek is inert");
+                InGameAssert.IsTrue(RaceGate.SameLink(link, RaceGate.CurrentLink), "the mark must be unchanged");
+            }
+            finally
+            {
+                OffTimelineMode.Clear("RaceModeTests.InertKeepsTheMark");
+                ParsekRaceBoot.ApplyAfterLoad(
+                    ParsekRaceBoot.DecideFor(ParsekRaceBoot.ReadLoadedGame()), "RaceModeTests");
+            }
+            InGameAssert.IsTrue(RaceGate.IsRaceActive, "the race must be active again after the inert state");
+            ParsekLog.Info(Tag, "InertKeepsTheMark: mark held while inert, active again after");
+        }
+
+        [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
+            Description = "A request for a flight resumed from FlightDriver.FlightStateCache reads that "
+                + "game's race mark; every other request, and an empty cache, reads HighLogic.CurrentGame.")]
+        public void GateReadsTheGameBeingEntered()
+        {
+            string saveFolder = HighLogic.SaveFolder;
+            ConfigNode root = HighLogic.CurrentGame == null || string.IsNullOrEmpty(saveFolder)
+                ? null
+                : GamePersistence.LoadSFSFile("persistent", saveFolder);
+            ConfigNode gameNode = root != null ? root.GetNode("GAME") : null;
+            if (gameNode == null)
+            {
+                InGameAssert.Skip("requires a loaded game with a persistent.sfs");
+                return;
+            }
+            gameNode.RemoveNodes("FLIGHTSTATE");
+            RemoveRaceScenarioNodes(gameNode);
+            gameNode.AddNode(BuildProbeNode());
+            var cached = new Game(gameNode);
+            ProtoScenarioModule own = FindRaceProto(HighLogic.CurrentGame);
+            string ownNode = own != null ? own.GetData().ToString() : null;
+
+            FlightDriver.StartupBehaviours startup = FlightDriver.StartupBehaviour;
+            Game cache = FlightDriver.FlightStateCache;
+            try
+            {
+                FlightDriver.FlightStateCache = cached;
+                FlightDriver.StartupBehaviour = FlightDriver.StartupBehaviours.RESUME_SAVED_CACHE;
+                RaceGateDecision resumed = ParsekRaceBoot.DecideFor(ParsekRaceBoot.ReadEnteredGame(GameScenes.FLIGHT));
+                InGameAssert.IsTrue(resumed.HasRaceMark, "a resumed flight must read the cached game: " + resumed);
+                InGameAssert.AreEqual(ProbeRaceId, resumed.Link.RaceId, "the cached game's raceId");
+                AssertReadsOwnGame(GameScenes.SPACECENTER, ownNode, "a Space Center request with a flight cached");
+
+                FlightDriver.StartupBehaviour = FlightDriver.StartupBehaviours.NEW_FROM_FILE;
+                AssertReadsOwnGame(GameScenes.FLIGHT, ownNode, "a new launch with an older flight cached");
+
+                FlightDriver.FlightStateCache = null;
+                FlightDriver.StartupBehaviour = FlightDriver.StartupBehaviours.RESUME_SAVED_CACHE;
+                AssertReadsOwnGame(GameScenes.FLIGHT, ownNode, "a resume with an empty cache");
+            }
+            finally
+            {
+                FlightDriver.FlightStateCache = cache;
+                FlightDriver.StartupBehaviour = startup;
+            }
+            ParsekLog.Info(Tag, "GateReadsTheGameBeingEntered: cached and current games told apart, own mark="
+                + (ownNode != null));
+        }
+
+        private static void AssertReadsOwnGame(GameScenes target, string ownNode, string what)
+        {
+            ParsekRaceBoot.GameFacts facts = ParsekRaceBoot.ReadEnteredGame(target);
+            InGameAssert.IsTrue(facts.HasGame, what + " must read the loaded game");
+            InGameAssert.AreEqual(ownNode ?? "", facts.RaceNode != null ? facts.RaceNode.ToString() : "",
+                what + " must read the loaded game's own race mark");
+        }
+
+        /// <summary>The live race scenario of a race save Parsek runs in, or null after a Skip.</summary>
+        private static ParsekRaceScenario RequireRunningRace()
+        {
+            ProtoScenarioModule proto = FindRaceProto(HighLogic.CurrentGame);
+            var module = proto != null ? proto.moduleRef as ParsekRaceScenario : null;
+            if (module == null || module.Link == null || ParsekGameModeGate.IsInertForCurrentGame)
+            {
+                InGameAssert.Skip("requires a loaded race save (RACE-9) with Parsek running in it");
+                return null;
+            }
+            return module;
         }
 
         private static ConfigNode BuildProbeNode()

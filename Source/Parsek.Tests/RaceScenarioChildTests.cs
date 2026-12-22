@@ -22,10 +22,12 @@ namespace Parsek.Tests
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekGameModeGate.ResetForTesting();
             ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.CAREER;
+            RaceGate.Clear(out _);
         }
 
         public void Dispose()
         {
+            RaceGate.Clear(out _);
             ParsekGameModeGate.ResetForTesting();
             ParsekLog.ResetTestOverrides();
         }

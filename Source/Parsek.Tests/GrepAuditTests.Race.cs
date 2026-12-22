@@ -1769,5 +1769,135 @@ namespace Parsek.Tests
                 "Source/Parsek/RaceWorld/B.cs:1: [log-tag] using static ParsekLog",
             }, red.ToArray());
         }
+
+        // ------------------------------------------------------------------ the race gate's readers
+
+        internal sealed class RaceGateReader
+        {
+            public readonly string File;
+            public readonly string Answer;
+            public readonly string Reason;
+
+            public RaceGateReader(string file, string answer, string reason)
+            {
+                File = file;
+                Answer = answer;
+                Reason = reason;
+            }
+        }
+
+        /// <summary>
+        /// Every production file that reads one of <c>RaceGate</c>'s two answers, and why it asks
+        /// that one (plan R1-24). The rule: what the race fixed in the player's world asks
+        /// <c>HasRaceMark</c>, which holds while Parsek is inert (sites, content check, launch
+        /// rules, held settings); what the race does asks <c>IsRaceActive</c>, which does not
+        /// (sharing, receiving, the board, the rivals, every race screen). A reader that asks the
+        /// wrong one either moves the player's space center or shares from a save Parsek is off in.
+        /// </summary>
+        internal static readonly RaceGateReader[] RaceGateReaders =
+        {
+            new RaceGateReader("Source/Parsek/Controllers/ParsekRaceBoot.cs", "HasRaceMark",
+                "the log line of each scene request: a race save is named as one while Parsek is inert too"),
+            new RaceGateReader("Source/Parsek/Controllers/ParsekRaceBoot.cs", "IsRaceActive",
+                "the same log line, which prints both answers"),
+            new RaceGateReader("Source/Parsek/Controllers/ParsekRaceScenario.cs", "HasRaceMark",
+                "compares the loaded mark with the one decided at the scene request; identity, not activity"),
+        };
+
+        private const string RaceGateFile = "Source/Parsek/RaceCore/RaceGate.cs";
+
+        /// <summary>
+        /// Differences between <paramref name="table"/> and the files that name either answer in code:
+        /// <c>[unlisted]</c> for a reader without a row, <c>[stale]</c> for a row without a reader,
+        /// <c>[no-reason]</c> for an empty reason. Any mention counts, through <c>RaceGate</c>, a
+        /// decision object or a <c>using static</c>.
+        /// </summary>
+        internal static List<string> RaceGateReaderViolations(
+            IEnumerable<KeyValuePair<string, string>> files, IList<RaceGateReader> table)
+        {
+            var answer = new Regex(@"(?<![A-Za-z0-9_])(HasRaceMark|IsRaceActive)(?![A-Za-z0-9_])", RegexOptions.CultureInvariant);
+            var found = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var file in files)
+            {
+                if (file.Key == RaceGateFile || !answer.IsMatch(file.Value)) continue;
+                foreach (Match m in answer.Matches(RaceLexFile(file.Key, "", file.Value).MaskedText))
+                    found.Add(file.Key + ": " + m.Groups[1].Value);
+            }
+            var listed = new HashSet<string>(table.Select(r => r.File + ": " + r.Answer), StringComparer.Ordinal);
+            var violations = found.Where(f => !listed.Contains(f)).Select(f => "[unlisted] " + f)
+                .Concat(listed.Where(l => !found.Contains(l)).Select(l => "[stale] " + l))
+                .Concat(table.Where(r => string.IsNullOrWhiteSpace(r.Reason)).Select(r => "[no-reason] " + r.File + ": " + r.Answer))
+                .ToList();
+            violations.Sort(StringComparer.Ordinal);
+            return violations;
+        }
+
+        /// <summary>Every production source file (the in-game tests are tooling, not readers).</summary>
+        private static List<KeyValuePair<string, string>> RaceProductionSources()
+        {
+            string repoRoot = ResolveRepoRoot();
+            string sourceRoot = Path.Combine(repoRoot, "Source", "Parsek");
+            var files = new List<KeyValuePair<string, string>>();
+            foreach (string dir in Directory.EnumerateDirectories(sourceRoot))
+            {
+                string name = Path.GetFileName(dir);
+                if (name == "InGameTests" || name == "bin" || name == "obj") continue;
+                foreach (string p in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+                    files.Add(new KeyValuePair<string, string>(
+                        "Source/Parsek/" + p.Substring(sourceRoot.Length + 1).Replace('\\', '/'),
+                        SourceTextCache.ReadAllText(p)));
+            }
+            return files;
+        }
+
+        [Fact]
+        public void RaceGateReaders_AreEachListedWithTheAnswerTheyAskAndWhy()
+        {
+            List<KeyValuePair<string, string>> files = RaceProductionSources();
+            Assert.True(files.Count > 500, "the reader scan saw only " + files.Count + " production files");
+            Assert.Contains(files, f => f.Key == RaceGateFile);
+            List<string> violations = RaceGateReaderViolations(files, RaceGateReaders);
+            Assert.True(violations.Count == 0,
+                "GrepAuditTests.RaceGateReaders and the readers of RaceGate.HasRaceMark / IsRaceActive differ. "
+                + "Add a row that says why this file asks that answer (HasRaceMark holds while Parsek is inert, "
+                + "IsRaceActive does not), or drop the row:\n" + string.Join("\n", violations));
+        }
+
+        [Fact]
+        public void RaceGateReaders_PlantedReader_IsRed()
+        {
+            var files = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("Source/Parsek/RaceWorld/A.cs",
+                    "// RaceGate.HasRaceMark in a comment\nclass A { string s = \"IsRaceActive\"; }\n"),
+                new KeyValuePair<string, string>("Source/Parsek/UI/B.cs", "class B { bool x = RaceGate\n.IsRaceActive; }\n"),
+                new KeyValuePair<string, string>("Source/Parsek/UI/C.cs", "class C { bool F(RaceGateDecision d) { return d.HasRaceMark; } }\n"),
+                new KeyValuePair<string, string>("Source/Parsek/UI/D.cs", "using static Parsek.RaceGate;\nclass D { bool x = IsRaceActive; }\n"),
+                new KeyValuePair<string, string>("Source/Parsek/UI/E.cs", "class E { bool x = RaceGate.HasRaceMark; }\n"),
+            };
+            Assert.Equal(new[]
+            {
+                "[no-reason] Source/Parsek/UI/E.cs: HasRaceMark",
+                "[stale] Source/Parsek/UI/Gone.cs: HasRaceMark",
+                "[unlisted] Source/Parsek/UI/B.cs: IsRaceActive",
+                "[unlisted] Source/Parsek/UI/C.cs: HasRaceMark",
+                "[unlisted] Source/Parsek/UI/D.cs: IsRaceActive",
+            }, RaceGateReaderViolations(files, new[]
+            {
+                new RaceGateReader("Source/Parsek/UI/E.cs", "HasRaceMark", " "),
+                new RaceGateReader("Source/Parsek/UI/Gone.cs", "HasRaceMark", "gone"),
+            }).ToArray());
+        }
+
+        [Fact]
+        public void RaceSceneRequest_HasOneHandler()
+        {
+            // Plan OV-51: a second race handler of the scene request would run before or after the
+            // gate's decision by subscription order, and read the previous game's answer.
+            var subscribe = new Regex(@"onGameSceneLoadRequested\s*\.\s*Add\s*\(", RegexOptions.CultureInvariant);
+            RaceScanResult scan = RaceSourceScan(ResolveRepoRoot());
+            Assert.Equal(new[] { "Source/Parsek/Controllers/ParsekRaceBoot.cs" },
+                scan.Files.SelectMany(f => subscribe.Matches(f.MaskedText).Cast<Match>().Select(_ => f.Rel)).ToArray());
+        }
     }
 }

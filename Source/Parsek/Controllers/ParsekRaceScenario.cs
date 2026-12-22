@@ -53,7 +53,9 @@ namespace Parsek
         {
             keptNode = node != null ? node.CreateCopy() : null;
             link = null;
-            if (ParsekGameModeGate.CheckInert("ParsekRaceScenario.OnLoad"))
+            bool inert = ParsekGameModeGate.CheckInert("ParsekRaceScenario.OnLoad");
+            DecideGateFromLoadedNode(inert);
+            if (inert)
             {
                 held = true;
                 LogHeld("inert");
@@ -72,6 +74,24 @@ namespace Parsek
                 "Mark loaded: raceId={0} playerId={1} slot={2} format={3} children={4} handled={5}",
                 link.RaceId, link.PlayerId, link.SiteSlot, link.RaceLinkFormat,
                 keptNode.nodes.Count, handled));
+        }
+
+        /// <summary>
+        /// The race gate's second decision, from the node the loaded game really carries. It parses
+        /// the node itself: <see cref="Link"/> stays null while Parsek is inert, and an inert race
+        /// save still has its mark. The warning names a mark that is not the one decided at the
+        /// scene request, which only a save file from another race or seat copied into this save
+        /// folder explains.
+        /// </summary>
+        private void DecideGateFromLoadedNode(bool inert)
+        {
+            RaceGateDecision loaded = RaceGate.Decide(
+                keptNode, ParsekGameModeGate.IsCurrentGameActiveMode, inert);
+            if (loaded.Link != null && RaceGate.HasRaceMark
+                && !RaceGate.SameLink(RaceGate.CurrentLink, loaded.Link))
+                ParsekLog.Warn(Tag, "Gate: the loaded race mark is not the one of the scene request, loaded="
+                    + loaded);
+            ParsekRaceBoot.ApplyAfterLoad(loaded, "ParsekRaceScenario.OnLoad");
         }
 
         public override void OnSave(ConfigNode node)

@@ -1296,3 +1296,9 @@ name = "Parsek.RelativeAnchorCoastArc"
 reason = "which line each Relative section was measured from, derived from the recording"
 [type.fields]
 verdicts = "process: weak table keyed by a section's frame list; a load builds new lists"
+
+[[type]]
+name = "Parsek.RaceGate"
+reason = "the multiplayer race gate: one answer for the whole process, about whichever game is loaded"
+[type.fields]
+current = "process: the race gate's decision; recomputed at every scene request and again after the load, cleared at every main menu return, never owned by a load"
