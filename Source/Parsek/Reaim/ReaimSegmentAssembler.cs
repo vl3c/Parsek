@@ -367,6 +367,12 @@ namespace Parsek.Reaim
         /// approach connects to the re-aimed transfer's actual SOI-entry bearing. The rotation and the
         /// time-shift are independent and compose; the body-fixed descent members never route through
         /// here, so the landing site is untouched by construction (the ratified recorded-site decision).</para>
+        ///
+        /// <para><paramref name="departureTurnDeg"/> (default 0 = no rotation, byte-identical): the
+        /// departure turn (<see cref="OrbitDepartureTurn"/>). Every <paramref name="launchBody"/>-bodied
+        /// segment, before the ship's exit or after it, is turned about the launch planet's pole by this
+        /// angle, so the whole launch side stays one rigid picture and its escape ends where the
+        /// re-solved transfer starts.</para>
         /// </summary>
         internal static List<OrbitSegment> ReplaceHeliocentricLeg(
             IReadOnlyList<OrbitSegment> memberSegments, OrbitSegment transferSegment,
@@ -375,7 +381,8 @@ namespace Parsek.Reaim
             double parkDeltaLonDeg = 0.0,
             double captureRetimeShiftSeconds = 0.0, string targetBody = null,
             double arrivalRestitchRotationDeg = 0.0,
-            bool includePredictedArrivalSegments = false)
+            bool includePredictedArrivalSegments = false,
+            string launchBody = null, double departureTurnDeg = 0.0)
         {
             if (memberSegments == null || string.IsNullOrEmpty(commonAncestor))
                 return null;
@@ -453,6 +460,11 @@ namespace Parsek.Reaim
                         && s.endUT <= recordedDepartureUT + 1.0)
                     {
                         result.Add(RotateLanForParkRephase(s, parkDeltaLonDeg));
+                    }
+                    else if (departureTurnDeg != 0.0 && !string.IsNullOrEmpty(launchBody)
+                        && s.bodyName == launchBody)
+                    {
+                        result.Add(RotateLanForParkRephase(s, departureTurnDeg));
                     }
                     else
                     {

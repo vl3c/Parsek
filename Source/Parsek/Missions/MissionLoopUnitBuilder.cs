@@ -714,7 +714,8 @@ namespace Parsek
             if (reaimPlan.HasValue)
                 reaimPlan = StampDepartureTurn(
                     mission, tree, committed, memberIndices, departureExtraction, bodyInfo, reaimPlan.Value,
-                    transferMemberIndex, spanStartUT, spanEndUT, phaseAnchorUT, fallMembers, reaimSchedule);
+                    transferMemberIndex, spanStartUT, spanEndUT, phaseAnchorUT, fallMembers, reaimSchedule,
+                    launchHoldEngaged);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the
@@ -829,7 +830,7 @@ namespace Parsek
             Mission mission, RecordingTree tree, IReadOnlyList<Recording> committed, List<int> memberIndices,
             in ConstraintExtraction extraction, IBodyInfo bodyInfo, ReaimMissionPlan plan, int transferMemberIndex,
             double spanStartUT, double spanEndUT, double phaseAnchorUT, int fallMembers,
-            ReaimWindowPlanner.ReaimWindowSchedule? schedule)
+            ReaimWindowPlanner.ReaimWindowSchedule? schedule, bool launchHoldEngaged)
         {
             var members = new List<Recording>(memberIndices.Count);
             for (int m = 0; m < memberIndices.Count; m++)
@@ -888,6 +889,7 @@ namespace Parsek
             plan.DepartureTurnEligible = plan.DepartureTurnDecline == null;
             plan.DepartureTurnNoRoomBeforeFirst = plan.DepartureTurnEligible
                 && !Parsek.Reaim.OrbitDepartureTurn.FirstCopyHasRoom(phaseAnchorUT, spanEndUT, inputs.LaunchDaySeconds);
+            plan.DepartureTurnLaunchOffsetSeconds = launchHoldEngaged ? phaseAnchorUT - spanStartUT : double.NaN;
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim",
                     $"MissionLoopUnit: mission='{mission.Name}' departure turn " +

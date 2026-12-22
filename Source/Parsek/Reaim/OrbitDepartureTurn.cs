@@ -6,7 +6,8 @@ namespace Parsek.Reaim
     /// <summary>
     /// PURE maths of the departure turn of a looped re-aimed interplanetary mission (plan
     /// docs/dev/plans/plan-reaim-departure-restitch.md, todo REAIM-SOI-EDGE-DEPARTURE-JUMP), the
-    /// launch-side mirror of <see cref="OrbitArrivalTurn"/>. NOTHING IN PLAYBACK CALLS IT YET.
+    /// launch-side mirror of <see cref="OrbitArrivalTurn"/>. The live half that feeds it stock orbits
+    /// is <c>ReaimPlaybackResolver.SolveDepartureTurn</c>.
     ///
     /// <para>Each window's leg is solved between two points instead of two body centres:
     /// <c>r1 = rLaunch(dep) + R(psiD) * rExit</c>, the recorded SOI-exit point turned about the
@@ -88,6 +89,8 @@ namespace Parsek.Reaim
             public double DepartStepDeg;
             public double ArriveStepDeg;
             public Vector3d R1, V1, R2, V2;
+            /// <summary>Where the drawn leg ends (parent-relative): R2, except on a re-pinned leg.</summary>
+            public Vector3d EndPos;
             public double CentreVinfLatitudeDeg;
             /// <summary>Angle between the recorded (unturned) exit velocity and the centre
             /// solution's departure v-infinity: today's mismatch.</summary>
@@ -247,7 +250,8 @@ namespace Parsek.Reaim
             r.MinExitRadiusRatio = minRatio;
             if (minRatio < 1.0 - OutsideRadiusMargin)
                 return Decline(r, ReasonInsideExitRadius, "minRatio=" + minRatio.ToString("F4", CultureInfo.InvariantCulture));
-            double endMiss = (conic.GetPositionAtUT(i.DepartureUT + i.TofSeconds).xzy - i.TargetPos).magnitude;
+            r.EndPos = conic.GetPositionAtUT(i.DepartureUT + i.TofSeconds).xzy;
+            double endMiss = (r.EndPos - i.TargetPos).magnitude;
             double shell = Math.Max(i.TargetSoi, turnArrival ? i.EntryPos.magnitude : 0.0);
             r.EndMissSoi = endMiss / i.TargetSoi;
             if (!(endMiss <= shell * (1.0 + OrbitArrivalTurn.EndpointToleranceSoiFraction)))
