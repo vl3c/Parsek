@@ -83,6 +83,8 @@ namespace Parsek
         internal static Func<string, bool> AllowSceneLoad;
         /// <summary>A rewatch owns the game (any state but Idle): Parsek's own time and scene actions are greyed.</summary>
         internal static Func<bool> IsRunning;
+        /// <summary>A later start may still put this save folder back (design 6.4). Reads the disk.</summary>
+        internal static Func<string, bool> ReturnPointPending;
         /// <summary>The save could not be put back: the main menu is the way out (the pause menu's Main Menu and Quit stay open).</summary>
         internal static Func<bool> MainMenuExitOpen;
         /// <summary>The rewatch flight is ending: no real vessel may be spawned into it.</summary>
@@ -230,6 +232,18 @@ namespace Parsek
         internal static void InstallNextShip(Func<string, double> memberLineEndUT)
         {
             MemberLineEndUT = memberLineEndUT;
+        }
+
+        /// <summary>The leftover return point's read (design 5.2), installed by the session.</summary>
+        internal static void InstallReturnPoint(Func<string, bool> returnPointPending)
+        {
+            ReturnPointPending = returnPointPending;
+        }
+
+        /// <summary>False (no return point) until the session installs the read.</summary>
+        internal static bool CallReturnPointPending(string saveFolder)
+        {
+            return ReturnPointPending != null && ReturnPointPending(saveFolder);
         }
 
         /// <summary>The jump follow's read (design 13.9), installed by the session.</summary>

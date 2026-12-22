@@ -582,7 +582,7 @@ namespace Parsek
                 if (!known.TryGetValue(name, out bool here))
                 {
                     budget.Charge(PartLookupUnits);
-                    here = GhostPlaybackLogic.IsSplashKerbalPartName(name) || hasPart(name);
+                    here = RaceLookTable.IsKerbalEvaPartName(name) || hasPart(name);
                     known[name] = here;
                     if (!here)
                         missing.Add(name);

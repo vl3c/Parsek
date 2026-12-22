@@ -45,7 +45,7 @@ namespace Parsek
     /// controllable ghost's attitude source changes between Recorded and Aligned, its final
     /// attitude eases from the last shown one to the new target over <see cref="EaseSeconds"/>
     /// of real time; a watch moving from ghost A to a new ghost B seeds B's ease from A's last
-    /// attitude. Owned by the flight playback host and driven only by its final writer
+    /// attitude. Held by the engine's playback lane and driven only by the final writer
     /// (the playback host's ApplyGhostReapplyTransform, through the positioner's ResolveFinalAttitude), so the ease happens in one
     /// place. Display-only: nothing here is saved, and uncontrolled ghosts never reach it.
     /// The decision core (<see cref="BeginFrame(int, float)"/>, <see cref="Resolve"/>)
