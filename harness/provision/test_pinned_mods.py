@@ -65,7 +65,8 @@ class PinnedModPinTests(unittest.TestCase):
     def test_missing_table_wrong_kind_and_bad_folders_are_refused(self):
         self.assertIn("no [x] table", provlib.validate_pinned_mod_pin("x", None))
         self.assertIn("kind", provlib.validate_pinned_mod_pin("x", dict(self.GOOD, kind="release")))
-        for folders in ([], None, "PersistentRotation", ["a/b"], ["a\\b"], [".."], [""]):
+        for folders in ([], None, "PersistentRotation", ["a/b/c"], ["a\\b"], [".."], [""],
+                        ["a/.."], ["/a"], ["a/"], ["C:/a"], [3]):
             self.assertIsNotNone(
                 provlib.validate_pinned_mod_pin("x", dict(self.GOOD, gamedataFolders=folders)),
                 folders)
@@ -73,6 +74,15 @@ class PinnedModPinTests(unittest.TestCase):
     def test_a_bare_dll_name_is_a_valid_entry(self):
         self.assertIsNone(provlib.validate_pinned_mod_pin(
             "x", dict(self.GOOD, gamedataFolders=["TweakScale", "999_Scale_Redist.dll"])))
+
+    def test_a_subfolder_entry_and_a_nested_root_are_valid(self):
+        self.assertIsNone(provlib.validate_pinned_mod_pin(
+            "x", dict(self.GOOD, gamedataFolders=["SpaceY/SpaceYExpanded"])))
+        for root in ("Gamedata", "Mk2Expansion-1.9.1.4/GameData"):
+            self.assertIsNone(provlib.validate_pinned_mod_pin("x", dict(self.GOOD, gamedataRoot=root)))
+        for root in ("", "../GameData", "a//b", "a\\b", "/GameData", "C:/x", None, 3):
+            self.assertIn("gamedataRoot", provlib.validate_pinned_mod_pin(
+                "x", dict(self.GOOD, gamedataRoot=root)) or "", root)
 
     def test_profile_pinned_mods_keeps_profile_order_and_skips_unpinned(self):
         prof = {"optionalMods": [
@@ -110,6 +120,16 @@ class PinnedModConflictTests(unittest.TestCase):
     def test_the_stack_and_the_stock_payload_are_never_overwritten(self):
         for folder in ("Squad", "SquadExpansion", "kRPC", "MechJeb2", "Parsek"):
             self.assertEqual(1, len(self._run({"a": [folder]})), folder)
+
+    def test_subfolders_side_by_side_do_not_clash_but_a_parent_does(self):
+        self.assertEqual([], self._run({"a": ["S/Lifters", "S/Corp"], "b": ["S/Expanded"]}))
+        self.assertEqual(1, len(self._run({"a": ["S/Lifters"], "b": ["s/lifters"]})))
+        self.assertEqual(1, len(self._run({"a": ["S/Lifters"], "b": ["S"]})))
+        self.assertEqual(1, len(self._run({"a": ["S"], "b": ["S/Lifters"]})))
+        self.assertEqual(1, len(self._run({"a": ["Old/Sub"]}, dev=["Old"])))
+        self.assertEqual(1, len(self._run({"a": ["Squad/Sub"]})))
+        # A shared name prefix is not a shared folder.
+        self.assertEqual([], self._run({"a": ["OPT"], "b": ["OPT_Legacy"]}))
 
     def test_no_committed_profile_clashes(self):
         pins = _load("pins.toml")
@@ -235,6 +255,60 @@ class PinnedModArtifactTests(unittest.TestCase):
                    if o.get("pin") in want}
         self.assertEqual({"modded-parts.toml"}, holders)
 
+    def test_the_part_pack_pins_carry_the_downloaded_digests(self):
+        # Pinned on 2026-12-22 from one download of each zip, hashed beside it.
+        want = {
+            "mk2expansion": ("1.9.1.4", "0955475e62f7432ce6aa10053bf89b8d21f7346b56f377d689a31089948db000",
+                             ["Mk2Expansion", "CommunityResourcePack"]),
+            "mk3expansion": ("1.6.1.4", "b7bf72d2c0e8ba41924e74489afa16b79cd3336513a3def5e292a776470e7a3e",
+                             ["Mk3Expansion"]),
+            "markivsystem": ("3.2.1", "bf6c3a8bec25f14cd79e39de69c32db3b59e1676409f1251ec72f1c059663165",
+                             ["MarkIVSystem", "NearFutureProps"]),
+            "optreconfig": ("3.4.9.8", "24e513fd966f8c9a57746ef546828c496dd60167171509b240ddfd2e22befed7",
+                            ["OPT_Reconfig"]),
+            "optcontinued": ("3.4.9.8", "c81f716439de81b7e731c9b1d0c38b0cf00014d093d3e5bc004b2352562a1af5",
+                             ["OPT"]),
+            "optlegacy": ("3.4.9.8", "1f04b6837aaa66ceb80930e9b6294484c7363d0d5b1ca509bb520a8a3da09df1",
+                          ["OPT_Legacy"]),
+            "airplaneplus": ("26.6.2.5", "839c7b26fcbac145c4c74a16fb561f4f2da19cdb4d7c972e7cf8ae89d5a1e295",
+                             ["AirplanePlus"]),
+            "firespitter": ("7.17", "ce19d8abc5ef3343752146644f4f8baa25daae4f38124541399590d4156e87fc",
+                            ["Firespitter"]),
+            "interstellarfuelswitch": ("3.30.0", "ba748967ae434415fd3cbaffd76a2768ee95bbc4e561a3eb3e8db40584deb356",
+                                       ["InterstellarFuelSwitch", "999_Scale_Redist.dll"]),
+            "tantares": ("28.0", "0640fd75a6125469a86ac33c366b2c6896840ca582622bad4dace66297cfd51c",
+                         ["Tantares"]),
+            "tantareslv": ("16.2", "8190fa412a45d73a0051e5b4d2566212a8605a2e1b8e174866c462963809fd54",
+                           ["TantaresLV"]),
+            "tantaressp": ("6.0", "b885aec233e115ec853025ac28d51dd1e08f9092457b5f8daafe6218c87c7fe2",
+                           ["TantaresSP"]),
+            "tantaressaf": ("3.0", "8a9efc242f96d49a840f2d9f27a24e878dc140a125a05312bff88b9948d6f052",
+                            ["TantaresSAF"]),
+            "simpleadjustablefairings": ("1.12.0", "5ccdbc87785eaff8926750f74ecc70614ef5de5f84a6e2928639a02820ff127e",
+                                         ["SimpleAdjustableFairings"]),
+            "spaceylifters": ("2.0.3.1", "4e1a0f815ed59a77f3b03464a91ac64022c3c512913df45a599921476ae49182",
+                              ["SpaceY/SpaceYLifters", "SpaceY/SpaceYCorp"]),
+            "spaceyexpanded": ("2.0.2.2", "6e4c7a84b28408c6e8528e7f4d3bfc5d41160ffc681a1c681dce6f4b1a7ada2a",
+                               ["SpaceY/SpaceYExpanded"]),
+            "tundraexploration": ("7.2.0", "e08fd74e81bba431a64a204e42a7ce8778a1c1767b227575b69a228f23b1629a",
+                                  ["TundraExploration", "TundraTechnologies"]),
+            "kerbalreusabilityexpansion": ("2.9.3", "8a82dea6da0f1b4235cdf3e6acb10550f224b329389ade3e8557ff3c7956a0f0",
+                                           ["KerbalReusabilityExpansion"]),
+            "kspcommunitypartmodules": ("0.5.1", "609fc54396af08399a37f9126f3839e898e5cfed688a49e0cdb3c5ee52dba294",
+                                        ["KSPCommunityPartModules"]),
+            "bluedogdesignbureau": ("1.14.0", "ef30a528e7ce1b04e226f9b94f72ccd4461fbf6cac86d2d80294d20034613435",
+                                    ["Bluedog_DB", "DMagicScienceAnimate", "SimpleAdjustableFairings", "DeployableEngines", "SystemHeat", "Waterfall", "CommunityResourcePack"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-planes.toml", "modded-rockets.toml", "modded-bluedog.toml"},
+                         holders)
+
     def test_the_launch_site_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.
         want = {
@@ -351,6 +425,24 @@ class PinnedModZipPlanTests(unittest.TestCase):
         # Rooted without GameData/, the same file is wrapped.
         self.assertEqual([("999_Scale_Redist.dll", "GameData/999_Scale_Redist.dll")],
                          provlib.plan_pinned_mod_install(["999_Scale_Redist.dll"], folders))
+
+    def test_a_nested_or_respelled_root_is_stripped_and_nothing_else_is_read(self):
+        names = ["Pack-1.0/GameData/Pack/a.cfg", "Pack-1.0/GameData/B9PartSwitch/b.cfg",
+                 "Pack-1.0/Extras/Pack/x.cfg", "Pack/bare.cfg", "GameData/Pack/g.cfg",
+                 "Pack-1.0/GameData/../GameData/Pack/up.cfg", "Pack-1.0/Readme.txt"]
+        self.assertEqual([("Pack-1.0/GameData/Pack/a.cfg", "GameData/Pack/a.cfg")],
+                         provlib.plan_pinned_mod_install(names, ["Pack"], "Pack-1.0/GameData"))
+        self.assertEqual([("Gamedata/Pack/a.cfg", "GameData/Pack/a.cfg")],
+                         provlib.plan_pinned_mod_install(["Gamedata/Pack/a.cfg", "GAMEDATA/Pack/b.cfg"],
+                                                         ["Pack"], "Gamedata"))
+
+    def test_a_subfolder_entry_takes_only_that_subfolder(self):
+        names = ["GameData/S/Expanded/a.cfg", "GameData/S/Lifters/b.cfg", "GameData/S/readme.txt",
+                 "GameData/S/ExpandedX/c.cfg", "GameData/S/Expanded/../Lifters/d.cfg"]
+        plan = provlib.plan_pinned_mod_install(names, ["S/Expanded"])
+        self.assertEqual([(names[0], names[0])], plan)
+        self.assertEqual([], provlib.pinned_mod_missing_entries(plan, ["S/Expanded"]))
+        self.assertEqual(["S/Corp"], provlib.pinned_mod_missing_entries(plan, ["S/Expanded", "S/Corp"]))
 
     def test_folder_match_is_exact(self):
         self.assertEqual([], provlib.plan_pinned_mod_install(
@@ -486,6 +578,33 @@ class PinnedModInstallShellTests(unittest.TestCase):
         for folder, rec in ctx.pinned_mods.items():
             self.assertEqual(self.provision._content_tree_hash(self._inst(folder), ctx),
                              rec["treeHash"], folder)
+
+    def test_two_pins_share_a_folder_through_their_own_subfolders(self):
+        # SpaceY Heavy Lifters and Expanded: installing the second must not clear the first.
+        other = _zip([("Root/GameData/S/Expanded/e.cfg", b"exp"), ("Root/GameData/Other/o.cfg", b"no")])
+        other_sha = self.provision.sha256_bytes(other)
+        self.zip = _zip([("GameData/S/Lifters/l.cfg", b"lift")])
+        self.sha = self.provision.sha256_bytes(self.zip)
+        self.pins["pr"].update(sha256=self.sha, gamedataFolders=["S/Lifters"])
+        self.pins["ex"] = dict(self.pins["pr"], sha256=other_sha, gamedataRoot="Root/GameData",
+                               gamedataFolders=["S/Expanded"])
+        self.profile["optionalMods"].append({"name": "EX", "required": True, "pin": "ex"})
+        self._seed(self.zip)
+        with open(os.path.join(self.um, "automation", ".artifact-cache", other_sha), "wb") as fh:
+            fh.write(other)
+        for _ in range(2):
+            ctx = self._ctx()
+            self.provision._install_pinned_mods(ctx)
+            self.assertFalse(ctx.aborted, ctx.abort_reason)
+            self.assertEqual(["S"], os.listdir(self._inst()))
+            self.assertEqual(["Expanded", "Lifters"], sorted(os.listdir(self._inst("S"))))
+        self.assertEqual(["S/Expanded", "S/Lifters"], sorted(ctx.pinned_mods))
+        self.assertEqual(3, self.provision._pinned_mod_unpacked_bytes(ctx, "ex"))
+        self.assertTrue(any("GameData/S/Expanded" in l and "files=1" in l for l in ctx.log_lines))
+        drift = []
+        manifest = {"pinnedMods": ctx.pinned_mods}
+        self.provision._verify_pinned_mods(ctx, manifest, lambda *a: drift.append(a))
+        self.assertEqual([], drift)
 
     def _tweakscale_shape(self):
         self.zip = _zip([

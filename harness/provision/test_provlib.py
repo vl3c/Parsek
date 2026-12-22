@@ -262,6 +262,73 @@ class ModdedPartsProfileTests(unittest.TestCase):
                              "modded-parts differs from modded-restock at %r" % key)
 
 
+class PartPackProfileTests(unittest.TestCase):
+    """modded-planes, modded-rockets and modded-bluedog (todo PART-PACK-SUPPORT, lanes PP-30 to
+    PP-35) are each modded-restock plus EXACTLY their own part packs and the plugins those need,
+    appended after modded-restock's own optional mods."""
+
+    ADDED = {
+        "modded-planes": ["mk2expansion", "mk3expansion", "markivsystem", "optreconfig",
+                          "optcontinued", "optlegacy", "airplaneplus", "firespitter",
+                          "interstellarfuelswitch"],
+        "modded-rockets": ["tantares", "tantareslv", "tantaressp", "tantaressaf",
+                           "simpleadjustablefairings", "spaceylifters", "spaceyexpanded",
+                           "firespitter", "tundraexploration", "kerbalreusabilityexpansion",
+                           "kspcommunitypartmodules"],
+        "modded-bluedog": ["bluedogdesignbureau"],
+    }
+    # GameData entries the packs need beside their own part folders.
+    NEEDED = {
+        "modded-planes": {"CommunityResourcePack", "NearFutureProps", "OPT_Reconfig",
+                          "Firespitter", "999_Scale_Redist.dll"},
+        "modded-rockets": {"SimpleAdjustableFairings", "SpaceY/SpaceYLifters", "SpaceY/SpaceYCorp",
+                           "Firespitter", "KerbalReusabilityExpansion", "KSPCommunityPartModules"},
+        "modded-bluedog": {"DMagicScienceAnimate", "SimpleAdjustableFairings",
+                           "DeployableEngines", "SystemHeat", "Waterfall",
+                           "CommunityResourcePack"},
+    }
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_each_adds_exactly_its_part_pack_pins(self):
+        mr = self._load("modded-restock.toml")
+        n = len(mr["optionalMods"])
+        for name, want in self.ADDED.items():
+            with self.subTest(profile=name):
+                prof = self._load(name + ".toml")
+                self.assertEqual(mr["optionalMods"], prof["optionalMods"][:n])
+                added = prof["optionalMods"][n:]
+                self.assertEqual(want, [o["pin"] for o in added])
+                self.assertTrue(all(o["required"] for o in added))
+                # What the packs need from the dev install.
+                for dep in ("B9PartSwitch", "ReStock", "ModuleManager.4.2.3.dll",
+                            "CommunityTechTree", "000_Harmony"):
+                    self.assertIn(dep, prof["devSourcedMods"])
+
+    def test_each_matches_modded_restock_everywhere_else(self):
+        mr = self._load("modded-restock.toml")
+        for name in self.ADDED:
+            prof = self._load(name + ".toml")
+            self.assertEqual(name, prof["name"])
+            self.assertEqual("automation/" + name, prof["instanceDir"])
+            for key in set(mr) | set(prof):
+                if key in ("name", "instanceDir", "optionalMods"):
+                    continue
+                self.assertEqual(mr.get(key), prof.get(key),
+                                 "%s differs from modded-restock at %r" % (name, key))
+
+    def test_each_installs_what_its_packs_need_and_no_tweakscale(self):
+        with open(os.path.join(os.path.dirname(PROFILES_DIR), "pins.toml"), "rb") as fh:
+            pins = tomllib.load(fh)
+        for name, want in self.NEEDED.items():
+            folders = {f for _n, key in provlib.profile_pinned_mods(self._load(name + ".toml"))
+                       for f in pins[key]["gamedataFolders"]}
+            self.assertEqual(set(), want - folders, name)
+            self.assertNotIn("TweakScale", folders)
+
+
 class ModdedPlanetsProfileTests(unittest.TestCase):
     """modded-planets (todo PLANET-MOD-SUPPORT-PRIORITY, lane OPM-1) is modded-compat plus
     EXACTLY the pinned planet pack and calendar mod, appended after modded-compat's own optional mods, so a

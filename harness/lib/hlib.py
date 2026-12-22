@@ -127,11 +127,15 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Base Systems, the host of the mod part parity lanes PP-20 to PP-29 (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
 # sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
-# LAUNCH-SITE-MOD-SUPPORT-PRIORITY).
+# LAUNCH-SITE-MOD-SUPPORT-PRIORITY);
+# modded-planes, modded-rockets and modded-bluedog are modded-restock plus one group of part
+# packs each (spaceplanes and aircraft; rockets; Bluedog Design Bureau), the hosts of the part
+# parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
-                                      "modded-sites")
+                                      "modded-sites", "modded-planes", "modded-rockets",
+                                      "modded-bluedog")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -15030,6 +15034,10 @@ BOOT_READY_MARKER = "Scene Change : From LOADING to MAINMENU"
 SEAM_RECEIPT_MARKER = "[TestCommands] recv id="
 BOOT_STALL_NO_GROWTH_SECONDS = 90.0
 BOOT_MAINMENU_DEADLINE_SECONDS = 240.0
+# An install whose GameData is far larger than any measured one gets a longer deadline.
+# modded-bluedog adds 2.6 GB of textures and 1.4k parts; its boot is not measured yet, so
+# this is a bound and not a measurement (lower it after the first flights).
+BOOT_MAINMENU_DEADLINE_BY_PROFILE: Dict[str, float] = {"modded-bluedog": 600.0}
 
 BOOT_STALL_RULE_NO_GROWTH = "no-growth"
 BOOT_STALL_RULE_NO_MAINMENU = "no-mainmenu"
@@ -15046,6 +15054,14 @@ BOOT_WATCH_PHASE_OFF = "off"
 class BootWatchdogLimits:
     no_growth_seconds: float = BOOT_STALL_NO_GROWTH_SECONDS
     mainmenu_deadline_seconds: float = BOOT_MAINMENU_DEADLINE_SECONDS
+
+
+def boot_limits_for_profile(limits: BootWatchdogLimits, profile: str) -> BootWatchdogLimits:
+    """``limits`` with the profile's own main-menu deadline where it has a longer one."""
+    deadline = BOOT_MAINMENU_DEADLINE_BY_PROFILE.get(profile or "", 0.0)
+    if deadline <= limits.mainmenu_deadline_seconds:
+        return limits
+    return BootWatchdogLimits(limits.no_growth_seconds, deadline)
 
 
 @dataclass(frozen=True)

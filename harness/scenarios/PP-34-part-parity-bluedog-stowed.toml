@@ -1,0 +1,152 @@
+schema = 1
+id = "PP-34-part-parity-bluedog-stowed"
+tier = "operator"
+# PART GHOST PARITY OF BLUEDOG DESIGN BUREAU 1.14.0, STOWED, A CHOSEN SUBSET (todo
+# PART-PACK-SUPPORT), beside their Parsek ghosts in LKO on the modded-bluedog install
+# (harness/provision/profiles/modded-bluedog.toml). PP-28's host and steps with PP-18's
+# one-filter labels.
+#
+# WHY A SUBSET. The mod has about 1410 parts and 3870 skins; every skin would take about 45
+# minutes. The parts that move or build themselves with the mod's own modules are taken by
+# name, one label per name group, at the base skin, and one label takes every twentieth case
+# of the whole mod in every skin (`shard=1/20`), which spreads over all its spacecraft. The
+# names were read from the mod's configs.
+# What each named group holds:
+# - `*.SAF`: 38 parts with ModuleSimpleAdjustableFairing;
+# - `bluedog.PSM.*`: six petal adapters with ModuleBdbDecouplerAnimation;
+# - `bluedog.Saturn.*`: ModuleBdbJettison (six), ModuleBdbDecouplerAnimation (two), engines
+# with ModuleAdvancedLookAtConstraint and ModuleDeployableEngine;
+# - `bluedog.Gemini.*`: ModuleBdbSymmetricalPart, DMModuleScienceAnimateGeneric,
+# ModuleBdbDepthMask;
+# - `bluedog.Skylab.*`: ModuleBdbSymmetricalPart, DMModuleScienceAnimateGeneric (seven),
+# ModuleBdbJettison (four), radiators;
+# - `bluedog.CentaurD*`: engines with ModuleAdvancedLookAtConstraint and
+# ModuleDeployableEngine;
+# - `bluedog.Peacekeeper.*`: ModuleBdbAnimatedEngine and ModuleDeployableEngine;
+# - `bluedog.Mercury*`: the landing bag, the escape tower and the retropack.
+#
+# NOT READ HERE. What those modules do when they move: the sweep presses stock families only
+# (PP-35's header). Engine plumes: Waterfall draws them on this install.
+#
+# SIZING. About 280 named cases and 195 sampled ones at 0.5 to 0.85 s each, plus the boot,
+# load and each label's controls. A run step stops itself after its `maxSeconds` and the
+# next one resumes where it stopped; a step after the sweep is done answers at once. If the
+# last step of a label answers `done=false` the run reads INVALID(parity-incomplete): add
+# run steps, never a longer step.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
+# verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
+# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The
+# log pins, per label: the run-step line with `crashed=0` and `controls=ok`, the applier's
+# OK line, and no `[Parsek][ERROR]`.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-28's host and steps; one
+# stowed and one states lane per install. (2) The one game-time wait is an explicit-UT
+# WarpToUT on rails. (3) The time box is the measurement. (4)/(5) No burns, no coasts. (6)
+# `[retry] policy = "none"`: a retry's `op=reset` would clear the files a reading run keeps.
+# (7) Recording count pinned at 0. (8) Tier: operator, estimated 8 to 12 minutes; re-derive
+# from the first flight's wall. (9) flight_efficiency.py check owed.
+#
+# NEVER FLOWN (authored 2026-12-22).
+description = "AUTHORED 2026-12-22 (todo PART-PACK-SUPPORT), never flown: part ghost parity of a chosen subset of Bluedog Design Bureau 1.14.0 on modded-bluedog: the parts with adjustable fairings, petal adapters, jettisoned panels, mirrored panels, unfolding experiments and jointed engines by name, and every twentieth case of the whole mod, stowed beside their Parsek ghosts in LKO over nine PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-bluedog"
+tags = ["part-parity", "ghost-visual", "modded-bluedog", "PP-34"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Adjustable fairings.
+  { cmd = "PartParitySweep", args = { label = "pp34saf", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp34saf", op = "run", filter = "*.SAF", skins = "default", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  # Petal adapters.
+  { cmd = "PartParitySweep", args = { label = "pp34psm", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp34psm", op = "run", filter = "bluedog.PSM.*", skins = "default", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  # Saturn stages and engines.
+  { cmd = "PartParitySweep", args = { label = "pp34sat", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp34sat", op = "run", filter = "bluedog.Saturn.*", skins = "default", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  # Gemini.
+  { cmd = "PartParitySweep", args = { label = "pp34gem", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp34gem", op = "run", filter = "bluedog.Gemini.*", skins = "default", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  # Skylab.
+  { cmd = "PartParitySweep", args = { label = "pp34sky", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp34sky", op = "run", filter = "bluedog.Skylab.*", skins = "default", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  # Centaur D and its RL10 engines.
+  { cmd = "PartParitySweep", args = { label = "pp34cen", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp34cen", op = "run", filter = "bluedog.CentaurD*", skins = "default", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  # Peacekeeper motors with extending nozzles.
+  { cmd = "PartParitySweep", args = { label = "pp34pkm", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp34pkm", op = "run", filter = "bluedog.Peacekeeper.*", skins = "default", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  # Mercury.
+  { cmd = "PartParitySweep", args = { label = "pp34mer", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp34mer", op = "run", filter = "bluedog.Mercury*", skins = "default", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  # Every twentieth case of the whole mod, every skin.
+  { cmd = "PartParitySweep", args = { label = "pp34all", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp34all", op = "run", source = "Bluedog_DB", skins = "all", shard = "1/20", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # Per label: the capture engine's run-step summary line (every control ok, no case crashed),
+  # then the seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp34saf op=run ok=true label=pp34saf done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp34saf elapsed=[0-9.]+s label=pp34saf done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp34psm op=run ok=true label=pp34psm done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp34psm elapsed=[0-9.]+s label=pp34psm done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp34sat op=run ok=true label=pp34sat done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp34sat elapsed=[0-9.]+s label=pp34sat done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp34gem op=run ok=true label=pp34gem done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp34gem elapsed=[0-9.]+s label=pp34gem done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp34sky op=run ok=true label=pp34sky done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp34sky elapsed=[0-9.]+s label=pp34sky done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp34cen op=run ok=true label=pp34cen done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp34cen elapsed=[0-9.]+s label=pp34cen done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp34pkm op=run ok=true label=pp34pkm done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp34pkm elapsed=[0-9.]+s label=pp34pkm done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp34mer op=run ok=true label=pp34mer done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp34mer elapsed=[0-9.]+s label=pp34mer done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp34all op=run ok=true label=pp34all done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp34all elapsed=[0-9.]+s label=pp34all done=(true|false) ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets (LoadGame 300, the warp 120, 9 resets of 120 s, 9 run steps) come to 4440 s;
+# the rest is the slower boot of the modded install.
+budgetSeconds = 4740
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

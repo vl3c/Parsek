@@ -40,6 +40,12 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-27 | modded-parts | `pp27` (DMagic Orbital Science, deployed states) | no |
 | PP-28 | modded-parts | `pp28` (Kerbal Planetary Base Systems, stowed, every skin) | no |
 | PP-29 | modded-parts | `pp29` (Kerbal Planetary Base Systems, deployed states) | no |
+| PP-30 | modded-planes | `pp30` (Mk2 / Mk3 Expansion, Mark IV, Airplane Plus, Firespitter, Interstellar Fuel Switch, stowed, every skin), `pp30opt` (OPT, stowed, base skin) | no, never flown |
+| PP-31 | modded-planes | `pp31` (all of PP-30's packs, deployed states) | no, never flown |
+| PP-32 | modded-rockets | `pp32` (Tantares, TantaresLV / SP / SAF, SpaceY, Tundra, Kerbal Reusability Expansion, stowed, every skin) | no, never flown |
+| PP-33 | modded-rockets | `pp33` (PP-32's packs, deployed states) | no, never flown |
+| PP-34 | modded-bluedog | `pp34saf`, `pp34psm`, `pp34sat`, `pp34gem`, `pp34sky`, `pp34cen`, `pp34pkm`, `pp34mer` (Bluedog Design Bureau parts with special modules, stowed, base skin), `pp34all` (every twentieth case of the mod, every skin) | no, never flown |
+| PP-35 | modded-bluedog | `pp35` (every sixth orbit state case of Bluedog Design Bureau) | no, never flown |
 | FXC-1 | stock-minimal | screenshots only (reentry, splash) | no |
 | SPL-1 | stock-minimal | screenshots only (splash) | no |
 
@@ -86,7 +92,8 @@ Regenerating everything: `python tools/parity_regen.py run --provision`, about 7
 minutes on one copy (stock-minimal about 171, modded-compat about 71, modded-restock
 about 29, from each lane's last measured wall; modded-realchute about 80, modded-parts
 about 416 and PP-12 are estimated from their budgets, PP-12's rig measured about 22 minutes), about half with
-`--slots 2`.
+`--slots 2`. The never-flown lanes PP-30 to PP-35 add about 340 minutes by their budgets,
+about 70 to 110 by their sizing.
 
 ## Where outputs live
 

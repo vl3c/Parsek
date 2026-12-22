@@ -8820,6 +8820,18 @@ class BootStallWatchdogTests(unittest.TestCase):
         self.assertIn(hlib.BOOT_HANG_SUBKIND, hlib.RETRYABLE_INVALID_SUBKINDS)
         self.assertNotIn(hlib.BOOT_HANG_SUBKIND, hlib.FLAKE_EXEMPT_INVALID_SUBKINDS)
 
+    def test_only_the_largest_install_has_a_longer_main_menu_deadline(self):
+        base = hlib.BootWatchdogLimits()
+        for profile in hlib.INSTANCE_PROFILES + (None,):
+            got = hlib.boot_limits_for_profile(base, profile)
+            if profile == "modded-bluedog":
+                self.assertEqual(600.0, got.mainmenu_deadline_seconds)
+                self.assertEqual(base.no_growth_seconds, got.no_growth_seconds)
+            else:
+                self.assertIs(base, got)
+        self.assertLessEqual(set(hlib.BOOT_MAINMENU_DEADLINE_BY_PROFILE),
+                             set(hlib.INSTANCE_PROFILES))
+
     def test_ready_boot_never_stalls(self):
         d = hlib.decide_boot_stall(10000.0, 10000.0, True, self.LIM)
         self.assertFalse(d.stalled)
@@ -11403,6 +11415,12 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-27-part-parity-dmagic-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the DMagicPartModules in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0423)",
         "PP-28-part-parity-kpbs-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo KPBS-BASE-MODULES): the parts of Kerbal Planetary Base Systems stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_2154)",
         "PP-29-part-parity-kpbs-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo KPBS-BASE-MODULES): the parts of Kerbal Planetary Base Systems in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the PlanetaryBaseParts in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_2150)",
+        "PP-30-part-parity-planes-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-28's shape on modded-planes (todo PART-PACK-SUPPORT): the parts of Mk2 Expansion, Mk3 Expansion, Mark IV, OPT, Airplane Plus, Firespitter and Interstellar Fuel Switch stowed beside their Parsek ghosts in LKO, every skin except for OPT, over two source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-22, never flown",
+        "PP-31-part-parity-planes-states.toml": "tier=operator by PURPOSE, NOT debt: PP-29's shape on modded-planes (todo PART-PACK-SUPPORT): the parts of Mk2 Expansion, Mk3 Expansion, Mark IV, OPT, Airplane Plus, Firespitter and Interstellar Fuel Switch in every orbit state case beside their Parsek ghosts in LKO over four resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-22, never flown",
+        "PP-32-part-parity-rockets-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-28's shape on modded-rockets (todo PART-PACK-SUPPORT): the parts of Tantares, TantaresLV, TantaresSP, TantaresSAF, SpaceY, Tundra Exploration and Kerbal Reusability Expansion stowed in every skin beside their Parsek ghosts in LKO over five resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-22, never flown",
+        "PP-33-part-parity-rockets-states.toml": "tier=operator by PURPOSE, NOT debt: PP-29's shape on modded-rockets (todo PART-PACK-SUPPORT): the parts of Tantares, TantaresLV, TantaresSP, TantaresSAF, SpaceY, Tundra Exploration and Kerbal Reusability Expansion in every orbit state case beside their Parsek ghosts in LKO over five resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-22, never flown",
+        "PP-34-part-parity-bluedog-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-28's shape on modded-bluedog with PP-18's one-filter labels (todo PART-PACK-SUPPORT): the parts of Bluedog Design Bureau with special modules by name and every twentieth case of the whole mod, stowed beside their Parsek ghosts in LKO over nine PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-22, never flown",
+        "PP-35-part-parity-bluedog-states.toml": "tier=operator by PURPOSE, NOT debt: PP-29's shape on modded-bluedog (todo PART-PACK-SUPPORT): every sixth orbit state case of Bluedog Design Bureau beside its Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-22, never flown",
         "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst and dust reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air and every ModuleSurfaceFX engine's launch dust on the ground and over the sea, real against ghost from the b1-pad-craft pad host over two labels, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); owed: its first flight, nothing else",
         "PP-14-part-parity-motion-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's orbit MOTION reading run on stock-minimal (design-part-ghost-parity.md Appendix H, H.4, H.7 row M6): every transforming stock part pressed for real in LKO and photographed live through its motion beside its event-route ghost posed at each real frame's UT and progress, over two `motion=all` PartParitySweep steps on PP-3's host, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-27 (`2026-11-27_2359`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
         "PP-15-part-parity-motion-modded.toml": "tier=operator by PURPOSE, NOT debt: PP-14's orbit motion reading run on modded-compat (ReStock, ReStock+, Waterfall, B9PartSwitch; design-part-ghost-parity.md Appendix H, H.4, H.7 row M6) over two `motion=all` PartParitySweep steps on PP-4's host; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-28 (`2026-11-28_0007`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
@@ -22282,6 +22300,112 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                 self.assertIsNone(re.search(pins[0], line.replace("crashed=0", "crashed=2")))
                 counts = [p for p in required if "state cases:" in p]
                 self.assertEqual(1 if axis == "states" else 0, len(counts), required)
+
+
+class PartParityPartPackLanesShapeTests(unittest.TestCase):
+    """PP-30 to PP-35 (todo PART-PACK-SUPPORT): one stowed and one states lane on each of
+    modded-planes, modded-rockets and modded-bluedog, PP-28's and PP-29's shape, report-only.
+    Bluedog Design Bureau is too large for one lane, so its lanes take a chosen subset."""
+
+    PLANES = ("Mk2Expansion,Mk3Expansion,MarkIVSystem,AirplanePlus,Firespitter,"
+              "InterstellarFuelSwitch")
+    OPT = "OPT,OPT_Legacy,OPT_Reconfig"
+    ROCKETS = ("Tantares,TantaresLV,TantaresSP,TantaresSAF,SpaceY,TundraExploration,"
+               "TundraTechnologies,KerbalReusabilityExpansion")
+    BLUEDOG_FILTERS = {
+        "pp34saf": "*.SAF", "pp34psm": "bluedog.PSM.*", "pp34sat": "bluedog.Saturn.*",
+        "pp34gem": "bluedog.Gemini.*", "pp34sky": "bluedog.Skylab.*",
+        "pp34cen": "bluedog.CentaurD*", "pp34pkm": "bluedog.Peacekeeper.*",
+        "pp34mer": "bluedog.Mercury*"}
+
+    # Lane -> (profile, states lane, {label: (selection arguments, run steps)}).
+    LANES = {
+        "PP-30-part-parity-planes-stowed.toml": ("modded-planes", False, {
+            "pp30": ({"source": PLANES, "skins": "all"}, 3),
+            "pp30opt": ({"source": OPT, "skins": "default"}, 2)}),
+        "PP-31-part-parity-planes-states.toml": ("modded-planes", True, {
+            "pp31": ({"source": PLANES + "," + OPT, "states": "all"}, 4)}),
+        "PP-32-part-parity-rockets-stowed.toml": ("modded-rockets", False, {
+            "pp32": ({"source": ROCKETS, "skins": "all"}, 5)}),
+        "PP-33-part-parity-rockets-states.toml": ("modded-rockets", True, {
+            "pp33": ({"source": ROCKETS, "states": "all"}, 5)}),
+        "PP-34-part-parity-bluedog-stowed.toml": ("modded-bluedog", False, dict(
+            [(label, ({"filter": f, "skins": "default"}, 1))
+             for label, f in BLUEDOG_FILTERS.items()]
+            + [("pp34all", ({"source": "Bluedog_DB", "skins": "all", "shard": "1/20"}, 1))])),
+        "PP-35-part-parity-bluedog-states.toml": ("modded-bluedog", True, {
+            "pp35": ({"source": "Bluedog_DB", "states": "all", "shard": "1/6"}, 3)}),
+    }
+
+    def test_each_lane_sweeps_its_selection_in_resumable_steps(self):
+        for name, (profile, _states, labels) in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual(profile, spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual("fixtures/saves/eva2-lko-crewed", spec["fixture"]["saveTemplate"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual(list(labels), partparity.sweep_labels(spec))
+                sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
+                for label, (selection, runs) in labels.items():
+                    mine = [s for s in sweeps if s["args"]["label"] == label]
+                    self.assertEqual({"label": label, "op": "reset"}, mine[0]["args"])
+                    self.assertEqual(runs, len(mine[1:]), label)
+                    for step in mine[1:]:
+                        # Identical arguments: a changed one is another selection, not a resume.
+                        args = dict(step["args"])
+                        box = int(args.pop("maxSeconds"))
+                        self.assertEqual(dict(selection, label=label, op="run", controls="true"),
+                                         args)
+                        self.assertEqual(box + 60, step["budget"])
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                self.assertNotIn(name, PartParityArmedRosterTests.PARTPARITY_ARMED_SPECS)
+                total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+                self.assertEqual("none", spec["retry"]["policy"])
+                self.assertEqual(0, spec["expectations"]["recordings"]["count"]["max"])
+                self.assertNotIn("flown", spec["tags"])
+                self.assertIn("never flown", spec["description"])
+
+    def test_the_lanes_cover_every_pinned_pack_that_ships_parts(self):
+        pins = load_toml(os.path.join(HARNESS_ROOT, "provision", "pins.toml"))
+        # Bundled resources, props and plugins: no parts of their own to sweep.
+        no_parts = {"CommunityResourcePack", "NearFutureProps", "999_Scale_Redist.dll",
+                    "SimpleAdjustableFairings", "KSPCommunityPartModules",
+                    "DMagicScienceAnimate", "DeployableEngines", "SystemHeat", "Waterfall"}
+        base = self._pinned_folders("modded-restock", pins)
+        installed, swept = set(), {True: set(), False: set()}
+        for _name, (profile, states, labels) in self.LANES.items():
+            installed |= {f.split("/")[0] for f in self._pinned_folders(profile, pins) - base}
+            for selection, _runs in labels.values():
+                swept[states] |= set(filter(None, selection.get("source", "").split(",")))
+        self.assertEqual(installed - no_parts, swept[False])
+        self.assertEqual(installed - no_parts, swept[True])
+
+    def _pinned_folders(self, profile, pins):
+        path = os.path.join(HARNESS_ROOT, "provision", "profiles", profile + ".toml")
+        mods = load_toml(path)["optionalMods"]
+        return {f for m in mods if m.get("pin") for f in pins[m["pin"]]["gamedataFolders"]}
+
+    def test_each_label_pins_its_own_lines_and_a_states_lane_its_counts_line(self):
+        for name, (_profile, states, labels) in self.LANES.items():
+            with self.subTest(lane=name):
+                required = load_spec(name)["expectations"]["logContracts"]["required"]
+                pins = [p for p in required if hlib.PARTPARITY_STEP_LINE_LITERAL in p]
+                self.assertEqual(len(labels), len(pins))
+                for label in labels:
+                    line = ("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
+                            "label=%s done=true next=178 cases=178 complete=178 crashed=0 "
+                            "setupFaults=1 controls=ok wall=301.4" % (label, label))
+                    matched = [p for p in pins if re.search(p, line)]
+                    self.assertEqual(1, len(matched), label)
+                    for bad in (line.replace("controls=ok", "controls=bad"),
+                                line.replace("crashed=0", "crashed=2")):
+                        self.assertIsNone(re.search(matched[0], bad))
+                    self.assertEqual(1, sum("partparitysweep complete label=%s " % label in p
+                                            for p in required))
+                counts = [p for p in required if "state cases:" in p]
+                self.assertEqual(1 if states else 0, len(counts), required)
 
 
 class PartParityStateLaneShapeTests(unittest.TestCase):
