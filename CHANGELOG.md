@@ -101,6 +101,8 @@ Not released yet.
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
 - **The Mission Profile shows each EVA and each placed ground part as one row,** instead of
   repeating the kerbal's name or the part two or three times. (PROFILE-EVA-ONE-ROW)
+- **The Mission Profile reads an orbit flown by hand better when RCS thrusters fire for a long
+  time,** instead of counting that burn as coasting. (MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN)
 - **A looped trip to Moho or Eeloo now draws its transfer ending on the planet** in every window,
   instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 - **A looped trip that ends in orbit at another planet no longer jumps where it arrives:** its
@@ -174,10 +176,12 @@ Not released yet.
   route made before 1.0.6 keeps its old charge: create it again. (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY)
 - **Docking several times at one station in a flight now makes one route stop** with the net cargo;
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
-- **A supply route between orbiting stations launches when both line up as flown within 2 days,**
-  else at once timed to its first stop, and pauses while that stop is moved. (ROUTES-FINISH-1-0-6)
+- **A supply route between orbiting stations launches when both line up within 2 days,** as flown or
+  with extra laps of a coast it flew, else at once for its first stop. (ROUTES-FINISH-1-0-6)
 - **A route ship flying from one station to another now docks at the destination's port,** not
   a few hundred metres away. (ROUTE-APPROACH-ANCHORED-TO-START-STATION)
+- **A looped ship on its way to dock at a real station no longer jumps far away for 20 seconds**
+  minutes before the dock. (LOOPED-DOCK-APPROACH-BODY-FIXED-JUMP)
 - **A route from the pad to a station that waits for its station to line up now shows when it looks
   again** in its Next column, instead of "No run scheduled".
 - **A looped landing route to another planet delivers when its ship lands,** no longer up to a
