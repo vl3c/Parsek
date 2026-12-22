@@ -27,27 +27,27 @@ namespace Parsek
         internal const string ReasonUnsafeText = "ghost-unsafe-text";
 
         /// <summary>The names kept in a node. A child node that is not named goes with all that is in it.</summary>
-        internal sealed class Kept
+        internal sealed class PublicKeys
         {
             internal readonly HashSet<string> Values;
-            internal readonly Dictionary<string, Kept> Nodes = new Dictionary<string, Kept>(StringComparer.Ordinal);
+            internal readonly Dictionary<string, PublicKeys> Nodes = new Dictionary<string, PublicKeys>(StringComparer.Ordinal);
             /// <summary>Of them, those that say where the craft or a part is: left out, the part would be
             /// somewhere else.</summary>
             internal readonly HashSet<string> Places = new HashSet<string>(StringComparer.Ordinal);
 
-            internal Kept(params string[] values)
+            internal PublicKeys(params string[] values)
             {
                 Values = new HashSet<string>(values, StringComparer.Ordinal);
             }
 
-            internal Kept PlacedBy(params string[] places)
+            internal PublicKeys PlacedBy(params string[] places)
             {
                 Values.UnionWith(places);
                 Places.UnionWith(places);
                 return this;
             }
 
-            internal Kept With(string node, Kept kept)
+            internal PublicKeys With(string node, PublicKeys kept)
             {
                 Nodes.Add(node, kept);
                 return this;
@@ -61,7 +61,7 @@ namespace Parsek
         /// name in the snapshot is the n-th of the prefab. The fields of the modules in
         /// <see cref="ModPartModuleTable"/> are added from that table, and for those modules alone.
         /// </summary>
-        private static readonly Kept Module = new Kept(
+        private static readonly PublicKeys Module = new PublicKeys(
                 "name", "moduleID",
                 // Animations, deployed parts, gear, ladders, control surfaces.
                 "animTime", "animSwitch", "animState", "animStates", "state", "stateString", "StateName",
@@ -85,25 +85,25 @@ namespace Parsek
                 "mirrorRotation", "reverseThrust", "inverted", "servoTransformPosition", "servoTransformRotation",
                 // Asteroids and comets.
                 "seed", "currentState", "prefabBaseURL")
-            .With("XSECTION", new Kept("h", "r"))
-            .With("PARACHUTE", new Kept("parachuteName", "baseParachuteName", "capName",
+            .With("XSECTION", new PublicKeys("h", "r"))
+            .With("PARACHUTE", new PublicKeys("parachuteName", "baseParachuteName", "capName",
                 "preDeploymentAnimation", "deploymentAnimation", "preDeploymentSpeed", "deploymentSpeed",
                 "forcedOrientation", "maxRotation", "preDeployedDiameter", "deployedDiameter",
                 "referenceDiameter", "canopyCount", "depState"))
-            .With("CHUTE", new Kept("chuteID", "modelID"));
+            .With("CHUTE", new PublicKeys("chuteID", "modelID"));
 
-        internal static readonly Kept Vessel = new Kept("type", "lastUT", "root").PlacedBy("CoM")
-            .With("CTRLSTATE", new Kept("mainThrottle"))
-            .With("PART", new Kept("name", "part", "persistentId", "parent", "attN", "srfN", "sym",
+        internal static readonly PublicKeys Vessel = new PublicKeys("type", "lastUT", "root").PlacedBy("CoM")
+            .With("CTRLSTATE", new PublicKeys("mainThrottle"))
+            .With("PART", new PublicKeys("name", "part", "persistentId", "parent", "attN", "srfN", "sym",
                     "moduleVariantName", "flag").PlacedBy("pos", "position", "rot", "rotation")
-                .With("PARTDATA", new Kept("pos", "rot", "tpersID"))
-                .With("RESOURCE", new Kept("name", "amount", "maxAmount"))
+                .With("PARTDATA", new PublicKeys("pos", "rot", "tpersID"))
+                .With("RESOURCE", new PublicKeys("name", "amount", "maxAmount"))
                 .With("MODULE", Module));
 
         private struct Frame
         {
             /// <summary>Null inside a node that is not shared.</summary>
-            internal Kept Kept;
+            internal PublicKeys Keys;
             /// <summary>More that this one module keeps.</summary>
             internal HashSet<string> Also;
         }
@@ -191,12 +191,12 @@ namespace Parsek
             named = false;
             var frame = new Frame();
             if (open.Count == 0)
-                frame.Kept = Wrapper;
+                frame.Keys = Wrapper;
             else if (open.Count == 1)
-                frame.Kept = Vessel;
-            else if (open[open.Count - 1].Kept != null)
-                open[open.Count - 1].Kept.Nodes.TryGetValue(Text(nameStart, nameStart + nameLength), out frame.Kept);
-            if (frame.Kept != null)
+                frame.Keys = Vessel;
+            else if (open[open.Count - 1].Keys != null)
+                open[open.Count - 1].Keys.Nodes.TryGetValue(Text(nameStart, nameStart + nameLength), out frame.Keys);
+            if (frame.Keys != null)
             {
                 Write(open.Count, nameStart, nameLength);
                 Write(open.Count, (byte)'{');
@@ -204,8 +204,8 @@ namespace Parsek
             open.Add(frame);
         }
 
-        private static readonly Kept Wrapper = new Kept();
-        private static readonly Kept Part = Vessel.Nodes["PART"];
+        private static readonly PublicKeys Wrapper = new PublicKeys();
+        private static readonly PublicKeys Part = Vessel.Nodes["PART"];
 
         private void Close()
         {
@@ -214,7 +214,7 @@ namespace Parsek
                 Reason = ReasonUnreadable;
                 return;
             }
-            Kept ended = open[open.Count - 1].Kept;
+            PublicKeys ended = open[open.Count - 1].Keys;
             open.RemoveAt(open.Count - 1);
             if (ended != null)
                 Write(open.Count, (byte)'}');
@@ -229,16 +229,16 @@ namespace Parsek
                 return;
             }
             Frame frame = open[open.Count - 1];
-            if (frame.Kept == null)
+            if (frame.Keys == null)
                 return;
             int keyEnd = equals, valueStart = equals + 1;
             Trim(ref start, ref keyEnd);
             Trim(ref valueStart, ref end);
             string key = Text(start, keyEnd);
-            if (!frame.Kept.Values.Contains(key) && (frame.Also == null || !frame.Also.Contains(key)))
+            if (!frame.Keys.Values.Contains(key) && (frame.Also == null || !frame.Also.Contains(key)))
                 return;
             string value = Text(valueStart, end);
-            if (frame.Kept == Module && key == "name")
+            if (frame.Keys == Module && key == "name")
             {
                 frame.Also = FieldsOf(value);
                 open[open.Count - 1] = frame;
@@ -249,11 +249,11 @@ namespace Parsek
             // A name is a name, also one that reads like a number.
             if (key != "name" && RacePayloadLimits.HoldsBadNumber(value))
             {
-                if (frame.Kept.Places.Contains(key))
+                if (frame.Keys.Places.Contains(key))
                     Reason = ReasonBadNumber;
                 return;
             }
-            if (frame.Kept == Part && (key == "name" || key == "part"))
+            if (frame.Keys == Part && (key == "name" || key == "part"))
             {
                 // A number behind the name is the part's own, not the name's.
                 int line = value.LastIndexOf('_');
