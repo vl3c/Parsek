@@ -25398,8 +25398,7 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         specs_with_describe = set()
         for path in sorted(glob.glob(os.path.join(SCENARIOS_DIR, "*.toml"))):
             name = os.path.basename(path)
-            with open(path, "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(path)
             for text in self._spec_strings(spec):
                 if "uiaction describe" not in text:
                     continue
@@ -25464,8 +25463,7 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         rendered = 0
         for path in sorted(glob.glob(os.path.join(SCENARIOS_DIR, "*.toml"))):
             name = os.path.basename(path)
-            with open(path, "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(path)
             for pattern in self._describe_patterns(spec):
                 with self.subTest(spec=name, pattern=pattern):
                     line = (pattern.replace("complexity=[a-z]+", "complexity=advanced")
@@ -32651,8 +32649,7 @@ class RaceTagConventionTests(unittest.TestCase):
     def test_every_committed_spec_keeps_the_race_tag_convention(self):
         problems = []
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             problem = hlib.race_tag_problem(spec)
             if problem:
                 problems.append("%s: %s" % (name, problem))
@@ -32687,8 +32684,7 @@ class RaceTagConventionTests(unittest.TestCase):
         # spec of each kind, names exactly the bad ones.
         specs = []
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                specs.append(tomllib.load(fh))
+            specs.append(load_toml(os.path.join(SCENARIOS_DIR, name)))
         specs.append(self._spec("RACE-1-setup-create-join", ["ingame-batch"]))
         specs.append(self._spec("H15-ghost-visuals-copy", ["race"]))
         flagged = [s["id"] for s in specs if hlib.race_tag_problem(s)]
@@ -32823,7 +32819,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
             with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
                 raw = fh.read()
             with self.subTest(spec=name):
-                spec = tomllib.loads(raw.decode("utf-8"))
+                spec = load_toml(os.path.join(SCENARIOS_DIR, name))
                 if name in RaceFolderHarnessStepSpecTests.HARNESS_STEP_SPECS:
                     # The paired-lane proof pair (multiplayer T-54): the pair folder only.
                     self.assertTrue(hlib.spec_uses_pair_folder(spec))
@@ -33044,8 +33040,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
 
     def test_no_committed_spec_declares_snapshot_saves(self):
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.loads(fh.read().decode("utf-8"))
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             with self.subTest(spec=name):
                 self.assertNotIn(hlib.SNAPSHOT_SAVES_KEY, spec.get("fixture") or {})
 
@@ -33241,8 +33236,7 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
     def test_no_committed_spec_uses_a_harness_step(self):
         users = set()
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.loads(fh.read().decode("utf-8"))
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             steps = (spec.get("driver") or {}).get("steps") or []
             if any(hlib.is_harness_step(s) for s in steps):
                 users.add(name)
@@ -33374,8 +33368,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
     def test_no_committed_spec_arms_the_leak_scan_unlisted(self):
         armed = []
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             if raceparse.race_gating_armed(spec.get("expectations") or {}):
                 armed.append(name)
         self.assertEqual(sorted(self.RACEPARSE_ARMED_SPECS), armed,
@@ -33388,8 +33381,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
         # the paired-lane proof pair (multiplayer T-54, new lanes, on the pair folder),
         # where it runs report-only; no other lane's verdict or result JSON can move.
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             with self.subTest(spec=name):
                 if name in RaceFolderHarnessStepSpecTests.HARNESS_STEP_SPECS:
                     self.assertTrue(hlib.spec_uses_pair_folder(spec))

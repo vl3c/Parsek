@@ -58,6 +58,9 @@ class EligibilityTests(unittest.TestCase):
             "cursor-or-focus": lambda s: s["runtime"].update(exclusive=True),
             "injected-recordings":
                 lambda s: s["fixture"].update(injectedRecordings="all-synthetic"),
+            "paired-lane": lambda s: s.update(pair={"group": "g", "role": "a"}),
+            "race-shared-folder": lambda s: s["fixture"].update(race={"sharedFolder": "empty"}),
+            "harness-step": lambda s: steps(s).insert(1, {"harness": "raceFolder", "args": {}}),
             "expectation:soak": lambda s: s["expectations"].update(soak={"x": 1}),
             "expected-fail": lambda s: s.update(expectedFail={"bugId": "B"}),
             "quit-line-contract": lambda s: s["expectations"]["logContracts"].update(

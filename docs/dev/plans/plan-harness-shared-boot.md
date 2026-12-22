@@ -72,6 +72,8 @@ render manifest, 16 run the part parity sweep, 11 move the cursor or take the fo
   process is not a clean start. The largest group left; a later version could put ONE such lane LAST in
   a boot, which needs no trust in what it leaves behind.
 - Injected recordings: `inject-recordings.ps1` refuses while KSP holds KSP.log open.
+- Multiplayer lanes: a paired lane, one with `[fixture.race]` (staging wipes the shared folder the live KSP
+  reads) and one with a `harness` step fly alone.
 - `expectedFail` lanes: their red is the wanted result, and a red always flies again.
 
 Two lanes may share a boot only with an equal `boot_key`: install, window size (`screenResolution`)

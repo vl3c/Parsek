@@ -82,6 +82,13 @@ def ineligible_reason(spec: Dict) -> str:
         return "mission"
     if driver.get("autorun"):
         return "autorun"
+    if hlib.spec_pair(spec) is not None:
+        return "paired-lane"  # meets a partner's KSP at barriers; a wait would hold the boot
+    if hlib.spec_race_fixture(spec) is not None:
+        # The live KSP reads and watches the shared folder that staging wipes between lanes.
+        return "race-shared-folder"
+    if any(hlib.is_harness_step(s) for s in steps):
+        return "harness-step"
     if not steps or steps[0].get("cmd") != "LoadGame":
         return "first-step-not-loadgame"
     if [i for i, s in enumerate(steps) if s.get("cmd") == "FlushAndQuit"] != [len(steps) - 1]:
