@@ -6,7 +6,8 @@ on the floor), 15.2 / 15.14 (the `ParsekRace*` placement rule, now obsolete: DC-
 7.3 and 7.7 (the launch-area shape test, the home space center value), 6.3 (id safety), 7.2
 (the create-and-start core).
 Phase R0b, steps 1 and 2 of the analysis's order of work. Left on 2026-12-22: P1-02 and P1-03,
-one pull request; every other task here is merged (`task-index.md` section A). Line numbers are
+one pull request (#3404, open; its lanes EX-1, LF-1, LF-2, MC-4 and SWS-1 passed on the
+owner's PC that day); every other task here is merged (`task-index.md` section A). Line numbers are
 from before main was merged; `SpawnCollisionDetector` is a partial class in `Ghost/` now.
 
 ## 1. Goal and scope

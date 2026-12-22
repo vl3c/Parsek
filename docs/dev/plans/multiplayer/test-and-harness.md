@@ -1,10 +1,10 @@
 # Race test and harness machinery - implementation plan
 
 Status: PLAN (2026-11-14, reviewed 2026-12-22). Merged: T-01 to T-07, T-38, T-45, T-49, T-54, T-59
-(pull requests in `task-index.md` section A). In an open pull request: T-60 (#3402). Design sections covered: 11 (in full), the
-gates of 6.4, 10 (log tags as test anchors), 15.8, 15.10 (harness-made opponents, the seed only),
-15.14. Phases: R0b (the day-one tasks), then alongside R1 to R6; one optional task (T-34) on the
-parallel runner, which is on main.
+(pull requests in `task-index.md` section A). In an open pull request: T-60 (#3402). Design sections
+covered: 11 (in full), the gates of 6.4, 10 (log tags as test anchors), 15.8, 15.10 (harness-made
+opponents, the seed only), 15.14. Phases: R0b (the day-one tasks), then alongside R1 to R6; one
+optional task (T-34) on the parallel runner, which is on main.
 
 Reworked 2026-11-15 for the ground-up milestones (README section "Milestones", task-index
 section F): the owner asked to build from the ground up and test in parallel, to reuse the
@@ -273,9 +273,9 @@ with play without scoring off). RACE-0 (T-07, a stock baseline) and RACE-20 (T-4
 single-player save) load no race save and stay on `stock-minimal`.
 
 Tier and tag (2026-11-15): every race lane (RACE, SITES, RCA, RCB, RCI) is `tier = "operator"`, as
-every `stock-tree` lane is today (64 of 64 specs on 2026-12-22), whatever its profile, and carries the tag
-`race`; nothing joins the nightly tier. The race lanes are flown on request on a leased copy when a
-milestone's exit proof is due (README rule 11): `ksp_lease.py claim --owner <task> --profile
+every `stock-tree` lane is today (64 of 64 specs on 2026-12-22), whatever its profile, and carries
+the tag `race`; nothing joins the nightly tier. The race lanes are flown on request on a leased copy
+when a milestone's exit proof is due (README rule 11): `ksp_lease.py claim --owner <task> --profile
 stock-tree`, `provision.py --profile stock-tree --lease`, then `run.py --lease --tag race` (or
 `--ids-file`); a lane of another profile is refused, so the few off `stock-tree` fly on a lease of
 theirs. `parallel_runner.py run --tag race` (T-45) is for a window in which one session has the

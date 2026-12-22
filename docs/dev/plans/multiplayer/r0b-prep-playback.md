@@ -1,7 +1,7 @@
 # Playback prerefactors P2c, P2a, P2b (phase R0b) - implementation plan
 
-Status line: PLAN (2026-11-14, reviewed 2026-12-22). All of P2c, P2a-03 to P2a-07 and P2b-01 are
-merged (`task-index.md` section A); left are P2a-02 and P2b-02 to P2b-10. Design sections 15.5,
+Status line: PLAN (2026-11-14, reviewed 2026-12-22). All of P2c, P2a and P2b-01 are
+merged (`task-index.md` section A; P2a-02 last, #3403); left are P2b-02 to P2b-10. Design sections 15.5,
 15.6, 15.11 (rows P2a, P2b, P2c). Phase R0b.
 
 ## 1. Goal and scope
@@ -694,8 +694,8 @@ proven alone:
   bullet: one sentence naming the lane and what it holds; `cp .claude/CLAUDE.md AGENTS.md`. Knot:
   the lane references only BCL types now, so the canary should not move; run it.
 - **Size:** S. **Depends on:** P2a-02 to P2a-07, P2c-03 and R5-03 (Tracks A, C, D merged;
-  P2a-03 and P2a-04, merged, were the positioner edits that had to land first; left are P2a-02
-  and R5-03, whose engine arguments merge before the window opens: an order, not a code need).
+  P2a-03 and P2a-04, merged, were the positioner edits that had to land first; left is
+  R5-03, whose engine arguments merge before the window opens: an order, not a code need).
 - **PC:** no (IL-identical bodies); covered by the series run.
 - **Risk:** low; fold-proven.
 
@@ -898,7 +898,7 @@ Hot files (two tasks touching one of them must land in order):
 
 Tracks:
 
-- Left on 2026-12-22: P2a-02, then R5-03, then Track E. Everything else below is merged.
+- Left on 2026-12-22: R5-03 (#3414, open), then Track E. Everything else below is merged.
 - Track A (engine): P2c-02 -> P2c-03 -> P2c-04 -> P2a-02 (P2a-02 also after P2a-05).
 - Track B (independent, any time): P2c-01, P2b-01. P2a-01 is the port's specification, not a
   pull request.

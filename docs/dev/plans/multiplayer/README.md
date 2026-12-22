@@ -4,7 +4,8 @@ In progress. The plan is of 2026-11-14, with the owner's answers and the milesto
 2026-11-15; work was paused after the first 47 tasks and resumed on 2026-12-21, when main (1.0.x)
 was merged into the branch (#3396). A full review on 2026-12-22 checked every open task against
 today's code, a second and deeper one the same day and the owner's answers changed more;
-`task-index.md` E.3 lists what. 204 tasks are left, in 178 pull requests.
+`task-index.md` E.3 lists what. 48 tasks are merged; 203 are left, in 177 pull requests, 11 of
+which are open.
 All of it lands on the branch `multiplayer`, not on main (section 3, rule 10).
 The multiplayer mode ships as version 1.1.0 (owner, 2026-11-14), and 1.1.0 holds
 multiplayer only (owner, 2026-11-15); single-player fixes ship from main as 1.0.x.
@@ -27,8 +28,8 @@ code. Every task below is one pull request with its own tests, docs and one clea
 | `task-index.md` | every task once, with its dependencies, its wave or the pull request that merged it, its milestone (section F), the shared files, the PC use, what to start now (C.2) | picking the next task |
 | `design-corrections.md` | 138 corrections to the design found while planning, folded into design v3 on 2026-11-15 (kept as the record; its design line numbers are v2's), and 26 questions for the owner with their answers | to see why the design changed, or which questions are still open |
 | `r0-spikes.md` | 17 spikes on the owner's PC that settle the open feasibility questions; no spike holds R1-03, R1-04 or P1-03 any more (2026-12-22) | S4a, S4b and S5 first of all; S6 before R1-10; S1b before R2 |
-| `r0b-prep-small.md` | prerefactors P12, P11, P7, P1, P10; only P1-02 with P1-03 is left | now |
-| `r0b-prep-playback.md` | prerefactors P2c, P2a, P2b (the second playback lane); P2a-02 and the three P2b pull requests are left | now |
+| `r0b-prep-small.md` | prerefactors P12, P11, P7, P1, P10; only P1-02 with P1-03 is left (#3404, open) | now |
+| `r0b-prep-playback.md` | prerefactors P2c, P2a, P2b (the second playback lane); only the three P2b pull requests are left | after R5-03 |
 | `r0b-prep-map-watch-codec.md` | prerefactors P3 and P6 (merged), P3b (deferred; rewrite it before building it) | when watching a rival is scheduled |
 | `r1-mode-and-setup.md` | the Multiplayer mode, the race mark, the race freeze, the Start New window, create, join and continue, the setup dialog | phase R1 |
 | `r2-sites.md` | the four space centers, the camera, the launch-site rule | phase R2 |
@@ -78,7 +79,7 @@ Counts and waves as of 2026-12-22; a wave counts from today (section 5).
 
 | Milestone | Tasks (merged) | Waves left | DO / SEE | Exit proof (task-index F has the full list) |
 |---|---|---|---|---|
-| MS-1a Test bench and prepared ground | 56 (37) | 0 to 5 | The race test bench runs headless and the prepared ground is in; single-player Parsek is unchanged; the spike answers are in the design. | T-01, T-02, T-05 and T-38 cells; RACE-0 (T-07); `--tag race` (T-45); the campaign runner's replay (T-49); the prerefactor lanes; S13's reports |
+| MS-1a Test bench and prepared ground | 56 (38) | 0 to 5 | The race test bench runs headless and the prepared ground is in; single-player Parsek is unchanged; the spike answers are in the design. | T-01, T-02, T-05 and T-38 cells; RACE-0 (T-07); `--tag race` (T-45); the campaign runner's replay (T-49); the prerefactor lanes; S13's reports |
 | MS-1b A race save, created and joined | 19 (1) | 0 to 5 | Through the seam, a race save is created and three players join it at slots 1 to 3; a test game says so; a single-player save stays byte-identical. | RACE-1 (T-13); RACE-9, its own race at slot 1 (T-29); RACE-20 and the inertness test (T-44, T-10); the format and race grep gates; the race overlay's validator and staging cells (T-48; first flown by T-53) |
 | MS-1c Headless skeleton: two machines, one board | 22 (2) | 4 to 10 | In xUnit alone, N simulated machines exchange standings through a fake synced folder and compute byte-equal boards in any arrival order. | `RaceFolderBuilderTests` (T-16), `RaceSyncSimulatorTests` (T-18), same files same board (T-31), the import and board tests (R3E-18, R4-04 with T-52) |
 | MS-1d Live skeleton: two games, one folder, one flight, one board | 35 (2) | 0 to 11 | Two real saves share one folder: A flies and exports, B syncs and sees A's ghost and A's row; the two scripted players trade a first and see each other's ghosts. | RACE-6 (T-28, T-39), RACE-3 (T-26), RACE-2 (T-24), RACE-10 (T-35); the P2b lanes; RCA-1, RCB-1, RCA-2 to its sync head (T-53), flown under a lease (T-60) |
@@ -484,26 +485,26 @@ The review of 2026-12-22 and the owner's rulings of that day changed these:
 
 ## 5. What starts first
 
-`task-index.md` puts the 178 pull requests that are left (204 tasks) into 16 waves: a task is in
+`task-index.md` puts the 177 pull requests that are left (203 tasks) into 16 waves: a task is in
 wave 0 when everything it needs is merged, and in wave N when everything it needs is in a lower
 wave. A wave is not a week; it only says what can run side by side. The milestones (section 2) say
 what to take first: what MS-1a still needs, then the rest of the skeleton.
 
-**Ready on 2026-12-22** (11 tasks, 10 pull requests): S0, P1-02, P1-03, P2a-02, R1-03, R3E-30, R3W-01,
-R3W-02, R3W-33, R5-02, T-60. Six of them have an open pull request (`task-index.md`, "In flight"),
-and R1-05 and R1-06 are stacked on R1-03's.
+**Ready on 2026-12-22** (11 tasks, 10 pull requests): S0, P1-02, P1-03, R1-03, R3E-30, R3W-01, R3W-02,
+R3W-33, R5-02, R5-03, T-60. All but S0 and R3E-30 have an open pull request (`task-index.md`, "In
+flight"), and R1-04 with R1-24, R1-05 and R1-06 are open on top of R1-03's.
 `task-index.md` C.2 has the table with the files and the PC use:
 
-| Track | Now | Then | Why |
+| Track | Open or free now | Next | Why |
 |-------|-----|------|-----|
-| Gate | R1-03 | R1-04 with R1-24, R1-25, R1-08 with R1-09, R1-10 | the critical chain: everything waits for it |
+| Gate | R1-03, R1-05, R1-06, R1-04 with R1-24 | R1-25, R1-08 with R1-09, R1-10 | the critical chain: everything waits for it |
 | Rival types | R3W-02, R3W-01 | R3W-06, R3W-07 | R3W-02 registers `RaceWorld`, which R1-08 needs |
 | Map pose | R3W-33 | - | free of everything else |
 | Snapshot limit | R3E-30 | - | one small file; R3W-04 needs it |
-| Engine and lane | P2a-02 | R5-03, then P2b in three pull requests | main keeps changing these files, so they go early |
+| Engine and lane | R5-03 | P2b in three pull requests | main keeps changing these files, so they go early |
 | Launch area | P1-02 with P1-03 | R4-01 with R4-02 | the sites need it |
 | Harness | T-60 | T-12, T-48 | scripted careers must fly beside other sessions |
-| Looks | R5-02 | R5-04, R5-12 | before R5-03 (same options type) |
+| Looks | R5-02 | R5-04, R5-12 | R5-04 needs R5-03; R5-12 needs S3 |
 | Spikes | S0 | S4a, S4b, S5, then S6 as reworked | the owner's PC; moving the space center is the one part with no second choice agreed; S6 is the one spike before R1-10 |
 
 Merge one pull request at a time and regenerate the pin files after each; two tracks that edit the
@@ -579,11 +580,9 @@ piece of the plan, run after the race works end to end on a plain shared folder.
 The rulings of 2026-11-15 on the tech tree and the counted parts (design 13.A) were not
 numbered questions. The one point of them that was assumed, the part sets ticked at Create, the
 owner answered on 2026-12-22: the ones the creator has installed. The same day he answered where a
-saved multiplayer game is reopened: from Resume Saved and from Start New, Multiplayer.
-
-**Assumed until the owner answers (1).** Two friends join at the same moment and get the same space
-center: the later one moves to the next free one, but only before their first launch (R1-27; r1
-section 10, question 4; asked 2026-12-22).
+saved multiplayer game is reopened (from Resume Saved and from Start New, Multiplayer) and what
+happens when two friends join at the same moment and get the same space center (the later one moves
+to the next free one, before their first launch, R1-27).
 
 Trees other than stock, with the creator's tree as
 everyone's reference, are later.

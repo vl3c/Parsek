@@ -261,8 +261,8 @@ Tracking Station, `ParsekTrackingStation.cs`: no engine. `Start` (:250) runs the
   `pv.Load`, then hardens physics. `BuildGhostProtoVesselNode` (:1903) builds a one-part
   (`sensorBarometer`), `Ghost: `-named, ORBITING node; the vessel type comes from
   `traj.VesselSnapshot` through `ResolveVesselType` (:2038; `Ship` when null). There is no
-  landed variant, and there must be none (R3W-33). `StripFromSave` (:1293, called from `ParsekScenario.Save.cs:37`) drops
-  every guarded pid from the saved flight state.
+  landed variant, and there must be none (R3W-33). `StripFromSave` (:1293, called from
+  `ParsekScenario.Save.cs:37`) drops every guarded pid from the saved flight state.
 - Index-keyed own presence: `CreateGhostVesselForRecording(int recordingIndex, ...)`
   (`GhostMapPresence.ProtoVesselLifecycle.cs:544`), `TrackRecordingGhostVessel` (:1313). P3 extracts
   the build / register / remove / strip primitive from this.

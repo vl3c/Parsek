@@ -953,13 +953,13 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   so the fact holds across scene changes; its row in `LoadReconcilePolicy` lands here (2026-12-22):
   on a plain rewind, a Re-Fly start and a Discard Re-Fly the facts are the union of memory and the
   loaded save, because the player's state of the race goes on through them; a cold load and a
-  quickload take the loaded save's own copy (section 9 item 8). This is the first `IRaceScenarioChild` handler, so
-  it first closes R1-03's open point: `ParsekRaceScenario.OnLoad` clears `held` before the handlers
-  run, and a handler that throws would let the next save overwrite its child with half-loaded facts.
-  Codec `DISCLOSURE { modDigest
-  difficultyDigest testTooling MOD { name version } DIFFICULTY { <the keys of RaceDifficulty.Keys,
-  in order, and their values> } }`; the `DIFFICULTY` child is additive (an older standing without
-  it reads as digest only). Showing it is R6.
+  quickload take the loaded save's own copy (section 9 item 8). This is the first
+  `IRaceScenarioChild` handler, so it first closes R1-03's open point: `ParsekRaceScenario.OnLoad`
+  clears `held` before the handlers run, and a handler that throws would let the next save overwrite
+  its child with half-loaded facts. Codec `DISCLOSURE { modDigest difficultyDigest testTooling MOD {
+  name version } DIFFICULTY { <the keys of RaceDifficulty.Keys, in order, and their values> } }`;
+  the `DIFFICULTY` child is additive (an older standing without it reads as digest only). Showing it
+  is R6.
 - **Proof:** digest stability tests; changing a `ParsekSettings` value (a
   `CustomParameterNode` of the same `GameParameters`) leaves the copy and the digest
   unchanged, and so does a mod's custom node; changing an `AdvancedParams` value changes

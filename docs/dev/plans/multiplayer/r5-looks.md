@@ -341,13 +341,13 @@ change it.
   (`TryBeginTimelineGhostBuild`, `AdvanceTimelineGhostBuild`, `CompleteTimelineGhostBuild` in
   `GhostPlaybackEngine.GhostVisuals.cs`), so the engine asks the source once at the begin and stores
   the options on `PendingGhostVisualBuild`: every later frame of that build uses the same ones. A
-  build that is dropped is not resumed; the next one begins again and asks again. The one-frame path (`GhostVisualBuilder.
-  BuildTimelineGhostFromSnapshot`) takes them too. It colors the fallback
+  build that is dropped is not resumed; the next one begins again and asks again. The one-frame path
+  (`GhostVisualBuilder. BuildTimelineGhostFromSnapshot`) takes them too. It colors the fallback
   sphere from the style when one is set (`:84`, `:163-167`). This task owns the type
-  `PlaybackTrajectoryStyle` (a sealed class; null means no style) and the engine arguments;
-  R5-04 and R5-05 own the sites. R3W-15 only supplies the rival lane's style source through
-  this type, with a neutral placeholder color until R5-07 (OV-43). `LabelPrefix` has one
-  format, `"<display name> - "` (OV-45); the type stores the string and does not build it.
+  `PlaybackTrajectoryStyle` (a sealed class; null means no style) and the engine arguments; R5-04
+  and R5-05 own the sites. R3W-15 only supplies the rival lane's style source through this type,
+  with a neutral placeholder color until R5-07 (OV-43). `LabelPrefix` has one format, `"<display
+  name> - "` (OV-45); the type stores the string and does not build it.
 - **Proof:** xUnit `PlaybackTrajectoryStyleTests` (immutability, null style resolves to the
   existing `ghostColor`, through an `internal static ResolveSphereColor`); a build under way
   keeps the options it began with, and one begun after a dropped build asks again; the engine suites

@@ -1608,11 +1608,11 @@ end (section 3.1). A share sent in between would exist in the shared folder and 
     replayed date are drawn; `[` and `]` never land on a rival; Watch and Focus on one are refused
     with the existing text.
 - **Proof:** xUnit `RaceFreezeTests` (each reason; allowed again after it; `none` in a
-  single-player save and at the main menu with no game). A source gate in `GrepAuditTests.Race.cs` on R1-06's scanner: a race file
-  that calls a write member of `IRaceFolder`, of the shared-folder port or of `FileIOUtils` also
-  asks `RaceFreeze`, with an anti-vacuity and a planted-red cell. In-game
-  `RaceModeTests.FrozenWhileRewatching` (SPACECENTER, RACE-9; the first caller, A1): with the
-  rewatch probe forced on, a write is refused and logged; off again, it is allowed. The two-save
+  single-player save and at the main menu with no game). A source gate in `GrepAuditTests.Race.cs`
+  on R1-06's scanner: a race file that calls a write member of `IRaceFolder`, of the shared-folder
+  port or of `FileIOUtils` also asks `RaceFreeze`, with an anti-vacuity and a planted-red cell.
+  In-game `RaceModeTests.FrozenWhileRewatching` (SPACECENTER, RACE-9; the first caller, A1): with
+  the rewatch probe forced on, a write is refused and logged; off again, it is allowed. The two-save
   proof is a later step of RACE-6 (T-28): share, rewatch, return, share; one unbroken sequence and
   no "two computers" message. Log: `[Race] Freeze: on reason=.. | off after=..s`, once per change.
 - **Registers:** `lifetimes.toml` (the probe, `process`); `headless_pins.toml`;
@@ -1669,8 +1669,9 @@ stock Resume Saved AND from Start New, Multiplayer).
 
 ### R1-27 The later of two same-moment joiners moves
 
-New 2026-12-22; the owner decided it that day ("the later one moves before first launch"). Two players who join at the
-same moment, before either's file has reached the other, can both be given the same space center.
+New 2026-12-22; the owner decided it that day ("the later one moves before first launch"). Two
+players who join at the same moment, before either's file has reached the other, can both be given
+the same space center.
 
 - **Rule for the player:** the earlier of the two keeps it. The later one, by the order everyone
   agrees on (`joinedRealTime`, then player id), moves to the first free space center, but only
