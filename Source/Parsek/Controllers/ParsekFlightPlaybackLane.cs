@@ -9,6 +9,13 @@ namespace Parsek
     // from one engine to the next.
     internal sealed class ParsekFlightPlaybackLane
     {
+        // Cache to avoid reconstructing Orbit objects every frame
+        internal Dictionary<long, Orbit> orbitCache = new Dictionary<long, Orbit>();
+        // The elements each orbitCache entry was built from (same keys); a key whose segment
+        // changed under it (a re-aimed loop window) rebuilds instead of reusing the old conic.
+        internal readonly Dictionary<long, OrbitCacheElements> orbitCacheSources =
+            new Dictionary<long, OrbitCacheElements>();
+
         // Diagnostic logging guards (log once per state transition, not per frame)
         internal HashSet<long> loggedOrbitSegments = new HashSet<long>();
         internal HashSet<long> loggedOrbitRotationSegments = new HashSet<long>();

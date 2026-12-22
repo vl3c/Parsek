@@ -193,8 +193,8 @@ namespace Parsek
         private void SetOrbitTailInterpolated(
             GhostPlaybackState state, OrbitSegment seg, double ut, long cacheKey)
         {
-            if (state?.ghost == null || host.orbitCache == null
-                || !host.orbitCache.TryGetValue(cacheKey, out Orbit orbit) || orbit == null)
+            if (state?.ghost == null || host.Lane.orbitCache == null
+                || !host.Lane.orbitCache.TryGetValue(cacheKey, out Orbit orbit) || orbit == null)
                 return;
             CelestialBody body = orbit.referenceBody;
             if (body == null)
@@ -262,8 +262,8 @@ namespace Parsek
                 planetTurnSeconds: ResolveLoopTailPlanetTurnSeconds(traj, seg, state, ut));
             GhostPlaybackLogic.TailPlanetTurn startTurn = lastOrbitPlacementTurn;
             GhostCoastPlacement startCoast = lastOrbitPlacementCoast;
-            if (host.orbitCache == null
-                || !host.orbitCache.TryGetValue(cacheKey, out Orbit orbit) || orbit == null)
+            if (host.Lane.orbitCache == null
+                || !host.Lane.orbitCache.TryGetValue(cacheKey, out Orbit orbit) || orbit == null)
                 return;
             CelestialBody body = orbit.referenceBody;
             if (body == null)
@@ -370,7 +370,7 @@ namespace Parsek
                             attitudeTraj: coastTrajectory);
                         Vector3 vel = Vector3.zero;
                         Orbit orbit;
-                        bool hasOrbit = host.orbitCache.TryGetValue(cacheKey, out orbit);
+                        bool hasOrbit = host.Lane.orbitCache.TryGetValue(cacheKey, out orbit);
                         Vector3d zupVelocity = hasOrbit ? orbit.getOrbitalVelocityAtUT(targetUT) : Vector3d.zero;
                         if (hasOrbit)
                             vel = zupVelocity;
@@ -404,8 +404,8 @@ namespace Parsek
 
         internal void ClearOrbitPlaybackCaches()
         {
-            host.orbitCache?.Clear();
-            host.orbitCacheSources?.Clear();
+            host.Lane.orbitCache?.Clear();
+            host.Lane.orbitCacheSources?.Clear();
             predictedOrbitTailContinuityCache?.Clear();
         }
 
@@ -982,8 +982,8 @@ namespace Parsek
             out Orbit orbit, out Exception buildError)
         {
             buildError = null;
-            if (host.orbitCache.TryGetValue(cacheKey, out orbit) && orbit != null
-                && OrbitCacheElements.IsCurrent(host.orbitCacheSources, cacheKey, segment))
+            if (host.Lane.orbitCache.TryGetValue(cacheKey, out orbit) && orbit != null
+                && OrbitCacheElements.IsCurrent(host.Lane.orbitCacheSources, cacheKey, segment))
                 return true;
             bool replaced = orbit != null;
             try
@@ -1004,9 +1004,9 @@ namespace Parsek
                 buildError = ex;
                 return false;
             }
-            host.orbitCache[cacheKey] = orbit;
-            if (host.orbitCacheSources != null)
-                host.orbitCacheSources[cacheKey] = OrbitCacheElements.From(segment);
+            host.Lane.orbitCache[cacheKey] = orbit;
+            if (host.Lane.orbitCacheSources != null)
+                host.Lane.orbitCacheSources[cacheKey] = OrbitCacheElements.From(segment);
             if (replaced)
                 ParsekLog.VerboseRateLimited("Playback", "orbit-cache-rebuilt-" + cacheKey.ToString(CultureInfo.InvariantCulture),
                     string.Format(CultureInfo.InvariantCulture,

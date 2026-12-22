@@ -154,7 +154,7 @@ namespace Parsek.InGameTests
         private static void Run(CaseSpec spec)
         {
             ParsekFlight flight = ParsekFlight.Instance;
-            if (flight == null || flight.Positioner == null || flight.orbitCache == null)
+            if (flight == null || flight.Positioner == null || flight.Lane.orbitCache == null)
             {
                 InGameAssert.Skip("needs a ParsekFlight instance with its ghost positioner (FLIGHT scene)");
                 return;
@@ -244,7 +244,7 @@ namespace Parsek.InGameTests
                 ParsekLog.VerboseOverrideForTesting = priorVerbose;
                 flight.ghostPosEntries.RemoveAll(e => e.ghost == ghost);
                 for (int k = 0; k < checkpoints.Count; k++)
-                    flight.orbitCache.Remove(ParsekFlightGhostPositioner.BuildCheckpointOrbitCacheKey(index, 0, k));
+                    flight.Lane.orbitCache.Remove(ParsekFlightGhostPositioner.BuildCheckpointOrbitCacheKey(index, 0, k));
                 UnityEngine.Object.Destroy(ghost);
             }
 

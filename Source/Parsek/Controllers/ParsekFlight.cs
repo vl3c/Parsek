@@ -3741,13 +3741,6 @@ namespace Parsek
         /// <summary>Test-only wall-clock override for the L4 summary gate.</summary>
         internal static Func<DateTime> NowProviderForTesting;
 
-        // Cache to avoid reconstructing Orbit objects every frame
-        internal Dictionary<long, Orbit> orbitCache = new Dictionary<long, Orbit>();
-        // The elements each orbitCache entry was built from (same keys); a key whose segment
-        // changed under it (a re-aimed loop window) rebuilds instead of reusing the old conic.
-        internal readonly Dictionary<long, OrbitCacheElements> orbitCacheSources =
-            new Dictionary<long, OrbitCacheElements>();
-
         internal const bool NormalPlaybackPointHermiteEnabled = false;
 
         private const double RecordedAnchorFallbackGapWarnThresholdSeconds = 5.0;

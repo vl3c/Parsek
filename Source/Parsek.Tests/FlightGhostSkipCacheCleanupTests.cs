@@ -113,7 +113,6 @@ namespace Parsek.Tests
         {
             ParsekFlight host = CreateFlightHostWithGhostSkipState(identities);
             SetPrivateField(host, "engine", new GhostPlaybackEngine(null));
-            SetPrivateFieldFromDefaultConstructor(host, "orbitCache");
             SetPrivateFieldFromDefaultConstructor(host, "nearbySpawnCandidates");
             SetPrivateFieldFromDefaultConstructor(host, "proximityVelocitySamples");
             SetPrivateFieldFromDefaultConstructor(host, "notifiedSpawnRecordingIds");
