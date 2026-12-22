@@ -1821,134 +1821,10 @@ namespace Parsek
                             $"/{recordedSpan.ToString("F0", ric)}");
                     }
 
-                    // Destination-SOI arrival alignment (re-aim cross-parent arrival): the loop-clock
-                    // arrival HOLD that defers the in-SOI replay so the destination-side phase recurs
-                    // to recorded - the destination's ROTATION at the deorbit for a landing, or the
-                    // destination STATION's orbital phase at the SOI entry for an orbit-rendezvous
-                    // (M4c Tier 2, T_station for T_rot). None (hold 0) for rotation alignment off /
-                    // an unsupported destination (incl. the D8 dual-constraint shapes, which carry
-                    // the amber reason) / an orbit-only no-station arrival, leaving the span clock
-                    // byte-identical. extraction is in scope; phaseAnchorUT + loiterCuts are final
-                    // (post pad-align).
-                    // M-MIS-2 P4: a Supported landing whose destination parking loiter would
-                    // otherwise trip the ArrivalHoldPlanner refusal takes the joint trim+hold
-                    // path - re-time the destination loiter (keepRevs) so the deorbit aligns,
-                    // and assemble the final cuts = launch-side cuts + the re-timed destination
-                    // cut. EVERY other shape (no destination loiter, station, orbit-only, Drop,
-                    // unsupported, degenerate) returns None and falls through to the shipped
-                    // ComputeArrivalHold with `loiterCuts == cuts`, byte-identical to today.
-                    DestinationLoiterTrim.DestinationLoiterTrimResult destTrim =
-                        TrySolveDestinationLoiterTrim(
-                            extraction, plan, loiterRuns, launchSideCuts, phaseAnchorUT,
-                            spanStartUT, span, transitedBodyRotationMode, bodyInfo);
-                    if (destTrim.Applied)
-                    {
-                        // Reassigning loiterCuts here is consistent with the cutBeforeDeparture
-                        // phase-anchor shift already computed from the full `cuts`: every cut that
-                        // differs between `cuts` and `p4Cuts` (the dropped post-arrival keepRevs=1
-                        // dest cut, the re-timed dest cut) starts at/after the SOI entry, hence
-                        // after the departure, so it contributes 0 to CompressSpanUT(departureUT)
-                        // and the shift is identical either way.
-                        var p4Cuts = new List<GhostPlaybackLogic.LoopCut>(launchSideCuts);
-                        if (destTrim.HasDestinationCut)
-                            p4Cuts.Add(destTrim.DestinationCut);
-                        loiterCuts = p4Cuts;
-                        // None-based construction so the joint-hold fields keep their documented
-                        // NaN/0 "not joint" sentinels (a bare object initializer would zero them).
-                        arrivalHold = ArrivalHoldPlanner.ArrivalHoldResult.None;
-                        arrivalHold.HoldSeconds = destTrim.HoldSeconds;
-                        arrivalHold.HoldAtUT = destTrim.HoldAtUT;
-                        arrivalHold.AlignPeriodSeconds = destTrim.AlignPeriodSeconds;
-                        arrivalHold.Applied = true;
-                        if (!SuppressLogging)
-                        {
-                            var aic = CultureInfo.InvariantCulture;
-                            ParsekLog.Info("Reaim",
-                                $"MissionLoopUnit: mission='{mission.Name}' ARRIVAL HOLD dest={plan.TargetBody} " +
-                                $"kind=rotation keepRevs={destTrim.DestinationKeepRevs.ToString(aic)}/" +
-                                $"{destTrim.DestinationWholeRevs.ToString(aic)} " +
-                                $"cutLen={(destTrim.HasDestinationCut ? destTrim.DestinationCut.LengthSeconds.ToString("F0", aic) : "0")}s " +
-                                $"Talign={destTrim.AlignPeriodSeconds.ToString("R", aic)}s " +
-                                $"hold={destTrim.HoldSeconds.ToString("R", aic)}s at " +
-                                $"recordedArrivalUT={plan.RecordedArrivalUT.ToString("R", aic)} " +
-                                $"(re-timed destination loiter, mode={transitedBodyRotationMode})");
-                        }
-                    }
-                    else
-                    {
-                        // Moon configuration hold (a lone moon after the planet arrival, or the
-                        // M-MIS-6 multi-moon tour): every moon encounter is aligned by ONE hold at
-                        // the SOI entry, which holds only while the recorded in-SOI timeline is
-                        // rigid, so the hold is tried with the destination loiter whole (launch-side
-                        // cuts only; the phase anchor shift above counts cuts before the departure
-                        // only). When that hold still declines, the original cuts come back so the
-                        // loop at least keeps its compressed loiter. Every other shape runs the
-                        // shipped ComputeArrivalHold on the cuts unchanged.
-                        arrivalHold = ComputeArrivalHoldKeepingMoonLoiterWhole(
-                            mission.Name, extraction, plan, loiterCuts, launchSideCuts,
-                            transitedBodyRotationMode, phaseAnchorUT, spanStartUT, bodyInfo,
-                            sched.SynodicPeriodSeconds, effectiveCadence, span, out loiterCuts);
-                        // W1 landings A2: a direct-path landing or station dock whose plain hold
-                        // refused a destination loiter cut retries it with that loiter whole.
-                        arrivalHold = RetryPlainHoldKeepingDestinationLoiterWhole(
-                            mission.Name, extraction, plan, arrivalHold, loiterCuts, launchSideCuts,
-                            transitedBodyRotationMode, phaseAnchorUT, spanStartUT, bodyInfo,
-                            effectiveCadence, span,
-                            launchHoldEngaged ? launchHoldRotationPeriod : double.NaN,
-                            out loiterCuts);
-                        if (arrivalHold.Applied && !SuppressLogging)
-                        {
-                            var aic = CultureInfo.InvariantCulture;
-                            string kind = arrivalHold.IsConfigHold
-                                ? "config"
-                                : arrivalHold.IsJointHold
-                                    ? "joint" : (arrivalHold.IsStationHold ? "station" : "rotation");
-                            ParsekLog.Info("Reaim",
-                                $"MissionLoopUnit: mission='{mission.Name}' ARRIVAL HOLD dest={plan.TargetBody} " +
-                                $"kind={kind} " +
-                                (arrivalHold.IsStationHold
-                                    ? $"pid={arrivalHold.AlignAnchorPid.ToString(aic)} "
-                                    : "") +
-                                $"Talign={arrivalHold.AlignPeriodSeconds.ToString("R", aic)}s " +
-                                (arrivalHold.IsJointHold
-                                    ? $"Trot={arrivalHold.JointSecondaryPeriodSeconds.ToString("R", aic)}s " +
-                                      $"rotTol={arrivalHold.JointSecondaryToleranceSeconds.ToString("F1", aic)}s " +
-                                      $"budget={arrivalHold.JointMaxWholeHoldPeriods.ToString(aic)} " +
-                                      $"k={arrivalHold.JointChosenWindowK.ToString(aic)} " +
-                                      $"residual={arrivalHold.JointResidualSeconds.ToString("F1", aic)}s "
-                                    : "") +
-                                (arrivalHold.IsConfigHold
-                                    ? $"moons={arrivalHold.ConfigMoonCount.ToString(aic)} " +
-                                      $"alignedWindows={arrivalHold.ConfigAlignedWindowHorizon.ToString(aic)} " +
-                                      $"window1Residual={arrivalHold.ConfigFirstWindowResidualSeconds.ToString("F1", aic)}s "
-                                    : "") +
-                                $"hold={arrivalHold.HoldSeconds.ToString("R", aic)}s at " +
-                                $"recordedArrivalUT={plan.RecordedArrivalUT.ToString("R", aic)} " +
-                                $"(aligns the {(arrivalHold.IsConfigHold ? (arrivalHold.ConfigMoonCount == 1 ? "moon orbital" : "multi-moon configuration") : arrivalHold.IsJointHold ? "station orbital + landing rotation" : arrivalHold.IsStationHold ? "station orbital" : "deorbit rotation")} " +
-                                $"phase{(arrivalHold.IsJointHold || arrivalHold.IsConfigHold ? "s" : "")}, mode={transitedBodyRotationMode})");
-                        }
-                    }
-
-                    // The reserve makes room for the rotation hold only; a landing whose final hold
-                    // is not applied (a destination cut the trim cannot re-time, e.g. a capture
-                    // ellipse then a one-revolution lower orbit) gets today's unit back: today's
-                    // cadence and anchor, pad alignment, launch hold and no unreserved clock. The
-                    // hold is not recomputed: its refusal reads the cuts and the destination shape,
-                    // not the anchor or the cadence. Runs before the descent trigger's fence reads
-                    // the arrival hold, the cadence and the launch hold.
-                    if (!double.IsNaN(unreservedCadenceSeconds) && !arrivalHold.Applied)
-                    {
-                        UndoLandingCadenceReserve(
-                            mission.Name, plan.TargetBody, preReserveSched, preReservePad,
-                            preReserveAnchorUT, preReserveCadence,
-                            plan.Supported && soiExitValid, launchRotationPeriod, plan.RecordedSoiExitUT,
-                            ref sched, ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence,
-                            ref launchHoldEngaged, ref launchHoldRotationPeriod, ref launchHoldSoiExitUT,
-                            ref unreservedCadenceSeconds, ref unreservedPhaseAnchorUT);
-                        reaimSchedule = sched;
-                    }
-
-                    // DESCENT TRIGGER engagement (docs/dev/plans/reaim-descent-trigger.md). A re-aim
+                    // DESCENT TRIGGER decision (docs/dev/plans/reaim-descent-trigger.md). Taken before the
+                    // arrival hold below, because on the parking path the hold's whole-loiter retry
+                    // applies only where this trigger does not time the landing; it reads recorded data
+                    // only (no hold, no cadence, no cut), and the engagement follows the hold. A re-aim
                     // looped landing whose re-aimed transfer arrives EARLIER than recorded
                     // (captureShift < 0) shifts the destination parking/capture conics ~|captureShift|
                     // earlier (PR #1177) to meet the early transfer, opening a gap before the body-fixed
@@ -1960,7 +1836,7 @@ namespace Parsek
                     // ROTATION constraint still mis-renders, and that path then never fires (the live log
                     // showed zero ARRIVAL HOLD lines for the failing subject). captureShift is the
                     // build-time equivalent of the per-window resolver value (newArrival - recordedArrival
-                    // ≈ HohmannTof - recordedTof), ~constant across loops. Sentinels (-1 / NaN) keep every
+                    // ~= HohmannTof - recordedTof), ~constant across loops. Sentinels (-1 / NaN) keep every
                     // other unit byte-identical.
                     ReaimLoiterCompressor.LoiterRun descentRun = default(ReaimLoiterCompressor.LoiterRun);
                     bool foundDescentRun = false;
@@ -2056,6 +1932,160 @@ namespace Parsek
                         Parsek.Reaim.DescentTrigger.EvaluateEngage(
                             foundDescentRun, descentWindows, descentSet.Length, seamUT,
                             descCaptureShift, descTrot, plan.RecordedSoiExitUT, descentSeamEpsSeconds);
+                    bool parkingTriggerTimesArrival = !descDirectPath && descentDecision.Engage;
+
+                    // Destination-SOI arrival alignment (re-aim cross-parent arrival): the loop-clock
+                    // arrival HOLD that defers the in-SOI replay so the destination-side phase recurs
+                    // to recorded - the destination's ROTATION at the deorbit for a landing, or the
+                    // destination STATION's orbital phase at the SOI entry for an orbit-rendezvous
+                    // (M4c Tier 2, T_station for T_rot). None (hold 0) for rotation alignment off /
+                    // an unsupported destination (incl. the D8 dual-constraint shapes, which carry
+                    // the amber reason) / an orbit-only no-station arrival, leaving the span clock
+                    // byte-identical. extraction is in scope; phaseAnchorUT + loiterCuts are final
+                    // (post pad-align).
+                    // M-MIS-2 P4: a Supported landing whose destination parking loiter would
+                    // otherwise trip the ArrivalHoldPlanner refusal takes the joint trim+hold
+                    // path - re-time the destination loiter (keepRevs) so the deorbit aligns,
+                    // and assemble the final cuts = launch-side cuts + the re-timed destination
+                    // cut. EVERY other shape (no destination loiter, station, orbit-only, Drop,
+                    // unsupported, degenerate) returns None and falls through to the shipped
+                    // ComputeArrivalHold with `loiterCuts == cuts`, byte-identical to today.
+                    DestinationLoiterTrim.DestinationLoiterTrimResult destTrim =
+                        TrySolveDestinationLoiterTrim(
+                            extraction, plan, loiterRuns, launchSideCuts, phaseAnchorUT,
+                            spanStartUT, span, transitedBodyRotationMode, bodyInfo);
+                    if (destTrim.Applied)
+                    {
+                        // Reassigning loiterCuts here is consistent with the cutBeforeDeparture
+                        // phase-anchor shift already computed from the full `cuts`: every cut that
+                        // differs between `cuts` and `p4Cuts` (the dropped post-arrival keepRevs=1
+                        // dest cut, the re-timed dest cut) starts at/after the SOI entry, hence
+                        // after the departure, so it contributes 0 to CompressSpanUT(departureUT)
+                        // and the shift is identical either way.
+                        var p4Cuts = new List<GhostPlaybackLogic.LoopCut>(launchSideCuts);
+                        if (destTrim.HasDestinationCut)
+                            p4Cuts.Add(destTrim.DestinationCut);
+                        loiterCuts = p4Cuts;
+                        // None-based construction so the joint-hold fields keep their documented
+                        // NaN/0 "not joint" sentinels (a bare object initializer would zero them).
+                        arrivalHold = ArrivalHoldPlanner.ArrivalHoldResult.None;
+                        arrivalHold.HoldSeconds = destTrim.HoldSeconds;
+                        arrivalHold.HoldAtUT = destTrim.HoldAtUT;
+                        arrivalHold.AlignPeriodSeconds = destTrim.AlignPeriodSeconds;
+                        arrivalHold.Applied = true;
+                        if (!SuppressLogging)
+                        {
+                            var aic = CultureInfo.InvariantCulture;
+                            ParsekLog.Info("Reaim",
+                                $"MissionLoopUnit: mission='{mission.Name}' ARRIVAL HOLD dest={plan.TargetBody} " +
+                                $"kind=rotation keepRevs={destTrim.DestinationKeepRevs.ToString(aic)}/" +
+                                $"{destTrim.DestinationWholeRevs.ToString(aic)} " +
+                                $"cutLen={(destTrim.HasDestinationCut ? destTrim.DestinationCut.LengthSeconds.ToString("F0", aic) : "0")}s " +
+                                $"Talign={destTrim.AlignPeriodSeconds.ToString("R", aic)}s " +
+                                $"hold={destTrim.HoldSeconds.ToString("R", aic)}s at " +
+                                $"recordedArrivalUT={plan.RecordedArrivalUT.ToString("R", aic)} " +
+                                $"(re-timed destination loiter, mode={transitedBodyRotationMode})");
+                        }
+                    }
+                    else
+                    {
+                        // Moon configuration hold (a lone moon after the planet arrival, or the
+                        // M-MIS-6 multi-moon tour): every moon encounter is aligned by ONE hold at
+                        // the SOI entry, which holds only while the recorded in-SOI timeline is
+                        // rigid, so the hold is tried with the destination loiter whole (launch-side
+                        // cuts only; the phase anchor shift above counts cuts before the departure
+                        // only). When that hold still declines, the original cuts come back so the
+                        // loop at least keeps its compressed loiter. Every other shape runs the
+                        // shipped ComputeArrivalHold on the cuts unchanged.
+                        arrivalHold = ComputeArrivalHoldKeepingMoonLoiterWhole(
+                            mission.Name, extraction, plan, loiterCuts, launchSideCuts,
+                            transitedBodyRotationMode, phaseAnchorUT, spanStartUT, bodyInfo,
+                            sched.SynodicPeriodSeconds, effectiveCadence, span, out loiterCuts);
+                        // W1 landings A2 (and S2 for the parking path): a landing or station dock whose
+                        // plain hold refused a destination loiter cut, and whose descent no parking-path
+                        // trigger times, retries it with that loiter whole.
+                        arrivalHold = RetryPlainHoldKeepingDestinationLoiterWhole(
+                            mission.Name, extraction, plan, arrivalHold, loiterCuts, launchSideCuts,
+                            transitedBodyRotationMode, phaseAnchorUT, spanStartUT, bodyInfo,
+                            effectiveCadence, span,
+                            launchHoldEngaged ? launchHoldRotationPeriod : double.NaN,
+                            parkingTriggerTimesArrival,
+                            out loiterCuts);
+                        if (arrivalHold.Applied && !SuppressLogging)
+                        {
+                            var aic = CultureInfo.InvariantCulture;
+                            string kind = arrivalHold.IsConfigHold
+                                ? "config"
+                                : arrivalHold.IsJointHold
+                                    ? "joint" : (arrivalHold.IsStationHold ? "station" : "rotation");
+                            ParsekLog.Info("Reaim",
+                                $"MissionLoopUnit: mission='{mission.Name}' ARRIVAL HOLD dest={plan.TargetBody} " +
+                                $"kind={kind} " +
+                                (arrivalHold.IsStationHold
+                                    ? $"pid={arrivalHold.AlignAnchorPid.ToString(aic)} "
+                                    : "") +
+                                $"Talign={arrivalHold.AlignPeriodSeconds.ToString("R", aic)}s " +
+                                (arrivalHold.IsJointHold
+                                    ? $"Trot={arrivalHold.JointSecondaryPeriodSeconds.ToString("R", aic)}s " +
+                                      $"rotTol={arrivalHold.JointSecondaryToleranceSeconds.ToString("F1", aic)}s " +
+                                      $"budget={arrivalHold.JointMaxWholeHoldPeriods.ToString(aic)} " +
+                                      $"k={arrivalHold.JointChosenWindowK.ToString(aic)} " +
+                                      $"residual={arrivalHold.JointResidualSeconds.ToString("F1", aic)}s "
+                                    : "") +
+                                (arrivalHold.IsConfigHold
+                                    ? $"moons={arrivalHold.ConfigMoonCount.ToString(aic)} " +
+                                      $"alignedWindows={arrivalHold.ConfigAlignedWindowHorizon.ToString(aic)} " +
+                                      $"window1Residual={arrivalHold.ConfigFirstWindowResidualSeconds.ToString("F1", aic)}s "
+                                    : "") +
+                                $"hold={arrivalHold.HoldSeconds.ToString("R", aic)}s at " +
+                                $"recordedArrivalUT={plan.RecordedArrivalUT.ToString("R", aic)} " +
+                                $"(aligns the {(arrivalHold.IsConfigHold ? (arrivalHold.ConfigMoonCount == 1 ? "moon orbital" : "multi-moon configuration") : arrivalHold.IsJointHold ? "station orbital + landing rotation" : arrivalHold.IsStationHold ? "station orbital" : "deorbit rotation")} " +
+                                $"phase{(arrivalHold.IsJointHold || arrivalHold.IsConfigHold ? "s" : "")}, mode={transitedBodyRotationMode})");
+                        }
+                    }
+
+                    // The reserve makes room for the rotation hold only; a landing whose final hold
+                    // is not applied (a destination cut the trim cannot re-time, e.g. a capture
+                    // ellipse then a one-revolution lower orbit) gets today's unit back: today's
+                    // cadence and anchor, pad alignment, launch hold and no unreserved clock. The
+                    // hold is not recomputed: its refusal reads the cuts and the destination shape,
+                    // not the anchor or the cadence. Runs before the descent trigger's fence reads
+                    // the arrival hold, the cadence and the launch hold.
+                    if (!double.IsNaN(unreservedCadenceSeconds) && !arrivalHold.Applied)
+                    {
+                        UndoLandingCadenceReserve(
+                            mission.Name, plan.TargetBody, preReserveSched, preReservePad,
+                            preReserveAnchorUT, preReserveCadence,
+                            plan.Supported && soiExitValid, launchRotationPeriod, plan.RecordedSoiExitUT,
+                            ref sched, ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence,
+                            ref launchHoldEngaged, ref launchHoldRotationPeriod, ref launchHoldSoiExitUT,
+                            ref unreservedCadenceSeconds, ref unreservedPhaseAnchorUT);
+                        reaimSchedule = sched;
+                    }
+
+                    // A parking-path trigger times the landing from the window's shifted conic end and
+                    // leaves the arrival hold out of that time. The two agree while the shift is 0 (a
+                    // faithful window) or moves the conic end before the hold's place on the clock (the
+                    // SOI entry). In between, a hold would freeze the ship at the SOI edge while the
+                    // trigger starts its descent, up to a target day early, so the hold is given up and
+                    // the ship waits for its site in the parking orbit instead. The cuts, and a cadence
+                    // reserved for the wait, stay: the trigger waits up to the same target day.
+                    if (parkingTriggerTimesArrival && ParkingTriggerDisplacesArrivalHold(
+                            arrivalHold, descCaptureShift, seamUT))
+                    {
+                        if (!SuppressLogging)
+                        {
+                            var phic = CultureInfo.InvariantCulture;
+                            ParsekLog.Info("ReaimDescent",
+                                $"MissionLoopUnit: mission='{mission.Name}' arrival hold given up path=parking " +
+                                $"reason=trigger-times-landing dest={plan.TargetBody} " +
+                                $"hold={arrivalHold.HoldSeconds.ToString("R", phic)}s " +
+                                $"captureShift={descCaptureShift.ToString("R", phic)}s " +
+                                $"entryToDeorbit={(seamUT - arrivalHold.HoldAtUT).ToString("R", phic)}s " +
+                                "(the ship waits in its parking orbit, not at the SOI edge)");
+                        }
+                        arrivalHold = ArrivalHoldPlanner.ArrivalHoldResult.None;
+                    }
 
                     // DIRECT-PATH FENCE (W1 landings PR A, todo REAIM-DIRECT-DESCENT-TRIGGER-EARLY): on
                     // the direct path the geometric shift times the trigger off a conic end the drawn
@@ -3237,17 +3267,35 @@ namespace Parsek
             return launchSideCuts != null && launchSideCuts.Count > 0 ? launchSideCuts : null;
         }
 
+        /// <summary>
+        /// True when an engaged parking-path descent trigger and the unit's rotation hold disagree:
+        /// the build shift moves the parking conic's end earlier (a negative
+        /// <paramref name="captureShiftSeconds"/>) but not past the hold's place on the clock, so the
+        /// held clock reaches the conic end up to one hold later than the trigger's entry time, which
+        /// does not count the hold. The build shift stands for every window: the resolver tries it
+        /// first, and a window that falls back faithful (shift 0) needs no hold either, its trigger
+        /// firing at the instant the hold would have aligned. A station, joint or moon configuration
+        /// hold is left alone (the trigger does not align those). Pure.
+        /// </summary>
+        internal static bool ParkingTriggerDisplacesArrivalHold(
+            in ArrivalHoldPlanner.ArrivalHoldResult hold, double captureShiftSeconds, double seamUT)
+        {
+            if (!hold.Applied || hold.IsStationHold || hold.IsJointHold || hold.IsConfigHold)
+                return false;
+            return captureShiftSeconds < 0.0 && seamUT + captureShiftSeconds > hold.HoldAtUT;
+        }
+
         /// <summary>The arrival shapes the W1 landings A2 retry gives a plain hold (see
         /// <see cref="RetryPlainHoldKeepingDestinationLoiterWhole"/>).</summary>
         internal enum WholeLoiterHoldShape
         {
             /// <summary>Not a shape the retry touches: today's answer stands.</summary>
             None,
-            /// <summary>A direct-path landing on the target on the single-period rotation hold: a
+            /// <summary>A landing on the target on the single-period rotation hold: a
             /// Supported, station-free set with at most one constrained moon, alignment not
             /// Drop.</summary>
             Landing,
-            /// <summary>A direct-path dock to a destination station: a Supported set with a
+            /// <summary>A dock to a destination station: a Supported set with a
             /// station, no landing rotation and no constrained moon.</summary>
             StationDock,
         }
@@ -3255,17 +3303,19 @@ namespace Parsek
         /// <summary>
         /// Which arrival the A2 retry applies to (review F3: the joint landing+station hold, the
         /// 2+ moon configuration hold and an Unsupported set keep today's answer). A landing and a
-        /// station dock alike only on the direct path, where PR A's fence reads the final hold and
-        /// leaves the descent trigger off: on the parking path the fence keeps the trigger, which
-        /// times the descent from the shifted capture conic end and leaves the arrival hold out of
-        /// it, so a hold there would start the descent before the held clock reaches the deorbit
-        /// point (a hold under a parking-path trigger is plan step A3's). Pure.
+        /// station dock alike, on the direct path (where PR A's fence reads the final hold and leaves
+        /// the descent trigger off) and on the parking path where no trigger engages (a flight as fast
+        /// as the circular estimate or faster, or a descent the trigger cannot follow): there nothing
+        /// but the hold aligns the arrival. Where the parking-path trigger engages
+        /// (<paramref name="parkingTriggerTimesArrival"/>) it aligns the landing itself, from the
+        /// shifted capture conic end and with the arrival hold left out, so a hold there would start
+        /// the descent before the held clock reaches the deorbit point. Pure.
         /// </summary>
         internal static WholeLoiterHoldShape ClassifyWholeLoiterHoldShape(
             DestinationConstraintExtractor.DestinationConstraintSet destSet,
-            TransitedBodyRotationMode mode, bool directPath)
+            TransitedBodyRotationMode mode, bool parkingTriggerTimesArrival)
         {
-            if (!directPath || !destSet.Supported || destSet.IsJointLandingStation)
+            if (parkingTriggerTimesArrival || !destSet.Supported || destSet.IsJointLandingStation)
                 return WholeLoiterHoldShape.None;
             if (destSet.HasLandingRotation)
             {
@@ -3301,9 +3351,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// W1 landings A2 (owner ruling: every looped landing pauses at the SOI edge, here for
-        /// direct-path landings; review F1: direct docks after a parking orbit of 2+ revolutions
-        /// get a station hold). When the
+        /// W1 landings A2 (owner ruling: every looped landing pauses at the SOI edge; review F1:
+        /// docks after a parking orbit of 2+ revolutions get a station hold), except an arrival the
+        /// parking-path descent trigger times (<paramref name="parkingTriggerTimesArrival"/>). When the
         /// unit's hold is not applied because the plain hold refuses a loiter cut after the SOI
         /// entry (the P4 re-timer declined, or the arrival is a station dock P4 never serves), the
         /// plain hold is computed again with the destination loiter whole (launch-side cuts only),
@@ -3323,6 +3373,7 @@ namespace Parsek
             TransitedBodyRotationMode mode, double phaseAnchorUT, double spanStartUT,
             IBodyInfo bodyInfo, double effectiveCadence, double span,
             double launchHoldPeriodSeconds,
+            bool parkingTriggerTimesArrival,
             out IReadOnlyList<GhostPlaybackLogic.LoopCut> cutsUsed)
         {
             cutsUsed = loiterCuts;
@@ -3339,9 +3390,8 @@ namespace Parsek
             DestinationConstraintExtractor.DestinationConstraintSet destSet =
                 DestinationConstraintExtractor.ExtractDestinationConstraints(
                     extraction.Constraints, plan.TargetBody, bodyInfo);
-            bool directPath = ReaimSegmentAssembler.DepartsFromLaunchBodyCenter(
-                plan.DepartedFromHeliocentricPark);
-            WholeLoiterHoldShape shape = ClassifyWholeLoiterHoldShape(destSet, mode, directPath);
+            WholeLoiterHoldShape shape = ClassifyWholeLoiterHoldShape(
+                destSet, mode, parkingTriggerTimesArrival);
             if (shape == WholeLoiterHoldShape.None)
                 return hold;
 

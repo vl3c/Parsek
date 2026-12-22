@@ -77,9 +77,9 @@ namespace Parsek.Logistics
 
             RouteAnalysisResult result;
             if (kind == RouteStartKind.Stop)
-                result = AnalyzeStopStart(ordered, originRec, tree, trim, logMode);
+                result = AnalyzeStopStart(ordered, originRec, tree, sourcePathIds, trim, logMode);
             else if (kind == RouteStartKind.Harvest)
-                result = AnalyzeHarvestStart(ordered, tree, trim, logMode);
+                result = AnalyzeHarvestStart(ordered, tree, sourcePathIds, trim, logMode);
             else
                 result = AnalyzeDefaultStartWithEnd(ordered, originRec, tree, sourcePathIds, trim,
                     droppedAfterEnd, logMode);
@@ -214,6 +214,7 @@ namespace Parsek.Logistics
             List<WindowOnRecording> ordered,
             Recording originRec,
             RecordingTree tree,
+            HashSet<string> sourcePathIds,
             RouteTrimChoice trim,
             RouteAnalysisLogMode logMode)
         {
@@ -275,6 +276,10 @@ namespace Parsek.Logistics
             if (IsDefaultMidTreeOrigin(ordered, visitFirst, originRec))
                 return RefuseTrim(RouteAnalysisStatus.MidRecordingStartTrimUnsupported,
                     TrimRefusal.StartIsDefaultOrigin, tree, trim, start, logMode);
+
+            reject = CheckUnclosedWindows(tree, sourcePathIds, ordered, w.DockUT, logMode);
+            if (reject != null)
+                return StampTrim(reject, trim);
 
             List<PerWindowManifests> visits = DropEmptyVisits(allVisits, 1, logMode);
             reject = CheckWindowDirections(allVisits, midTreeDockedOrigin: true, logMode);
