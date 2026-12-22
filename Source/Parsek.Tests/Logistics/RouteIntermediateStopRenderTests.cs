@@ -365,7 +365,7 @@ namespace Parsek.Tests.Logistics
         //   -> undock -> stationB2 [600..700], tug2 [600..800] -> dock C -> stackC [800..900] -> undock
         // transportDominantAtRedock: stack2 keeps the TRANSPORT's identity and the second undock
         // lists the transport first, so tug2 and stackC are on that one line as well.
-        private static RecordingTree BuildTwoDocksAtBThenCTree(
+        internal static RecordingTree BuildTwoDocksAtBThenCTree(
             string treeId, bool transportDominantAtRedock = false, double tugEndUT = 500)
         {
             Recording R(string id, uint pid, double start, double end, string parentBp, string childBp)
