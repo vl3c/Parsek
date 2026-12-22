@@ -43,7 +43,7 @@ Source/Parsek/LogIO/NewSaveStarter.cs 4
 # new file's temporary, and the removal of such a temporary or of a file this process just wrote.
 Source/Parsek/RaceWorld/RaceFolder.cs 2
 # The shared folder: the empty directories a failed create made there itself.
-Source/Parsek/RaceWorld/RaceSharedFolder.cs 1
+Source/Parsek/RaceWorld/RaceWriteTrail.cs 1
 # Analyzer codec round trip: its own temp file.
 Source/Parsek/Analyzer/Rules/Inv10CodecRoundtrip.cs 1
 # Career-start snapshot: the root temp written by SaveGame, and its move INTO Parsek/Saves.

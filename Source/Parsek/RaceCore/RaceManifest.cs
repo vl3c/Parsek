@@ -46,8 +46,16 @@ namespace Parsek
         internal readonly int SiteSlot;
         internal readonly DateTime JoinedRealTime;
 
-        internal PlayerManifest(string playerId, string displayName, int look, int siteSlot, DateTime joinedRealTime)
+        /// <summary>
+        /// The race the record was written for; null when the file does not say. Two races made in one
+        /// synced folder at the same moment leave both their creators' records in it.
+        /// </summary>
+        internal readonly string RaceId;
+
+        internal PlayerManifest(string playerId, string displayName, int look, int siteSlot, DateTime joinedRealTime,
+            string raceId = null)
         {
+            RaceId = raceId;
             PlayerId = playerId;
             DisplayName = displayName;
             Look = look;
@@ -161,7 +169,7 @@ namespace Parsek
         {
             player = null;
             int format, look, slot;
-            string id, name;
+            string id, name, raceId = null;
             DateTime joined;
             if (!TryReadFormat(node, out format, out reason))
                 return false;
@@ -171,13 +179,16 @@ namespace Parsek
                 reason = ReasonKindUnsupported;
                 return false;
             }
+            if (HasValue(node, RaceLinkCodec.KeyRaceId)
+                && !TryReadId(node, RaceLinkCodec.KeyRaceId, RaceIds.IsRaceId, out raceId, out reason))
+                return false;
             if (!TryReadId(node, RaceLinkCodec.KeyPlayerId, RaceIds.IsPlayerId, out id, out reason)
                 || !TryReadName(node, KeyDisplayName, out name, out reason)
                 || !TryReadIndex(node, KeyLook, RaceSlots.LookCount, out look, out reason)
                 || !TryReadIndex(node, RaceLinkCodec.KeySiteSlot, RaceSlots.SeatCount, out slot, out reason)
                 || !TryReadStamp(node, KeyJoinedRealTime, out joined, out reason))
                 return false;
-            player = new PlayerManifest(id, name, look, slot, joined);
+            player = new PlayerManifest(id, name, look, slot, joined, raceId);
             return true;
         }
 
@@ -253,6 +264,7 @@ namespace Parsek
         {
             var node = new ConfigNode();
             node.AddValue(KeyRaceFormat, Text(RaceFormat.Current));
+            AddIfSet(node, RaceLinkCodec.KeyRaceId, player.RaceId);
             node.AddValue(RaceLinkCodec.KeyPlayerId, player.PlayerId);
             node.AddValue(KeyDisplayName, player.DisplayName);
             node.AddValue(KeyKind, KindHuman);

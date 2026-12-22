@@ -114,7 +114,7 @@ namespace Parsek
                 return Refuse(RaceSetupReasons.SavePathTooLong, out reason);
 
             // The creator has the first seat: the stock space center.
-            var player = new PlayerManifest(RaceIds.NewPlayerId(), displayName, request.Look, 0, install.UtcNow);
+            var player = new PlayerManifest(RaceIds.NewPlayerId(), displayName, request.Look, 0, install.UtcNow, race.RaceId);
             var link = new RaceLink(RaceFormat.LinkCurrent, race.RaceId, player.PlayerId, player.SiteSlot,
                 race.SiteTableId, race.LadderId, race.DateUnit, race.Calendar, race.AlternateSites,
                 race.GameMode, race.DifficultyDigest, partSets);
@@ -122,20 +122,24 @@ namespace Parsek
             var built = new RaceCreatePlan(link,
                 request.SaveName ?? RaceNames.BuildSaveName(raceName, displayName, budget), folder, request.Look);
 
-            // Each file has to read back through the codec every player's game uses.
+            // Each file has to read back through the codec every player's game uses, and say the same.
             ConfigNode node;
             RaceManifest raceBack;
             PlayerManifest playerBack;
             RaceLocal localBack;
             string why;
             if (!TryFormat(RaceManifestCodec.WriteRace(race), out built.RaceFile, out node, out why)
-                || !RaceManifestCodec.TryReadRace(node, out raceBack, out why))
+                || !RaceManifestCodec.TryReadRace(node, out raceBack, out why)
+                || !IsSame(RaceManifestCodec.KeyName, raceName, raceBack.Name, out why))
                 return Refuse(NotReadable(RaceManifestCodec.RaceFileName, why), out reason);
             if (!TryFormat(RaceManifestCodec.WritePlayer(player), out built.PlayerFile, out node, out why)
-                || !RaceManifestCodec.TryReadPlayer(node, out playerBack, out why))
+                || !RaceManifestCodec.TryReadPlayer(node, out playerBack, out why)
+                || !IsSame(RaceManifestCodec.KeyDisplayName, displayName, playerBack.DisplayName, out why))
                 return Refuse(NotReadable(RaceManifestCodec.PlayerFileName, why), out reason);
             if (!TryFormat(RaceManifestCodec.WriteLocal(local), out built.LocalFile, out node, out why)
-                || !RaceManifestCodec.TryReadLocal(node, out localBack, out why))
+                || !RaceManifestCodec.TryReadLocal(node, out localBack, out why)
+                || !IsSame(RaceManifestCodec.KeyDisplayName, displayName, localBack.DisplayName, out why)
+                || !IsSame(RaceManifestCodec.KeySharedFolderPath, folder, localBack.SharedFolderPath, out why))
                 return Refuse(NotReadable(RaceManifestCodec.LocalFileName, why), out reason);
             plan = built;
             reason = null;
@@ -147,6 +151,12 @@ namespace Parsek
             back = null;
             return RaceCfgText.TryFormat(contents, out bytes, out reason)
                 && RaceCfgText.TryParse(bytes, out back, out reason);
+        }
+
+        private static bool IsSame(string key, string written, string back, out string reason)
+        {
+            reason = string.Equals(written, back, StringComparison.Ordinal) ? null : "differs:" + key;
+            return reason == null;
         }
 
         private static string NotReadable(string file, string why)
