@@ -39,7 +39,7 @@ id = "L15-resolved-contract-deadline-passes"
 #   1200-1230 B: Kerbal X recorded again into tree T2 and committed. Its crew rows at
 #             about 1199.9 are the row ahead that keeps the later stretch crew-only.
 #   Rewind-to-Launch on T1 by id, SaveGame `l15-rewound`, reload it with the probe
-#   focused (FW-22 act 1, no watch), 1x to 428, then 50x to 1150.
+#   focused (FW-22 act 1, no watch), 5x to 428, then 50x to 1150.
 # MEASURED on FW-22 `2026-12-19_2301` (acts 1 and 2): that reload's warp exit at about
 # 1147.5 logs `Flight clock crossing: window=(408.91, 1147.52] passed, crew assignments
 # only` (A's crew rows at 423.79 crossed, B's at 1199.91 still ahead; the crossing is
@@ -129,7 +129,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
   { cmd = "MissionMark", args = { label = "l15-reloaded" },                  expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "428", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "428", maxRate = "5" },                 expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "l15-crossing-start" },            expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "1150", maxRate = "50" },                expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "l15-crossing-done" },             expect = "OK" },

@@ -11,7 +11,7 @@ id = "PVS-1-poodle-bells-after-staging"
 # never moved the isFairing shroud with the part on the engine's bottom node.
 #
 # SHAPE. WL-1's setup on `refly-a-recorded` (tree 47cea2fe..., launch 32.94, the Poodle's
-# lower stage decouples at recorded ut 188.82, about 156 s after the launch), played at 1x
+# lower stage decouples at recorded ut 188.82, about 156 s after the launch), played at 1x from relaunchUt+140
 # and watched UP CLOSE through EnterWatchMode's camera framing args (watch entry otherwise
 # keeps the pad camera's distance, which leaves the ghost a few pixels wide): one picture
 # with the shroud on before staging, three after it from three angles at 15 m. Recording #8
@@ -45,8 +45,10 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", distance = "15", pitch = "-10" }, expect = "OK", budget = 120 },
+  # The climb to 5 s before the first picture, warped; the staging (about +156) plays at 1x.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+140}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+145}", maxRate = "1" }, expect = "OK", budget = 300 },
   { cmd = "CaptureScreenshot", args = { label = "pvs-before-t145" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+165}", maxRate = "1" }, expect = "OK", budget = 120 },

@@ -103,15 +103,15 @@ steps = [
   { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
   { cmd = "MissionMark",         args = { label = "mine14-rewound-reloaded" },            expect = "OK" },
-  # The recording starts near UT 31; at UT 60 its ghost stands 120 m from the watcher.
-  { cmd = "WarpToUT",            args = { ut = "60", maxRate = "1" },                     expect = "OK", budget = 120 },
+  # The recording starts near UT 31 (the proximity notice prints there); at UT 42 its ghost stands 120 m from the watcher.
+  { cmd = "WarpToUT",            args = { ut = "42", maxRate = "1" },                     expect = "OK", budget = 120 },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c1",             expect = "OK" },
   { cmd = "MissionMark",         args = { label = "mine14-ghost-live-spawned-${c1.rec0spawned}" }, expect = "OK" },
   # The replay through the overheat, at V's 100x cap, to just before the end ...
   { cmd = "WarpToUT",            args = { ut = "3660", maxRate = "100" },                 expect = "OK", budget = 300 },
   { cmd = "MissionMark",         args = { label = "mine14-replay-before-end" },           expect = "OK" },
   # ... then 1x across the end: the rover spawns beside the watcher.
-  { cmd = "WarpToUT",            args = { ut = "3690", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "3678", maxRate = "1" },                   expect = "OK", budget = 120 },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c2",             expect = "OK" },
   { cmd = "MissionMark",         args = { label = "mine14-spawned-${c2.rec0spawned}-${c2.rec0spawnedPid}" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore,LiquidFuel,Oxidizer,MonoPropellant", expectSnapshot = "true", tolerance = "0.01" }, label = "rs", expect = "OK" },

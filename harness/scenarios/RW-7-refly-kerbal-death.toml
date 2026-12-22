@@ -418,7 +418,7 @@ steps = [
 
   # ---- the respawn: past death + RespawnTimer (7200) at the Space Center ----
   { cmd = "MissionMark",    args = { label = "rw7-before-respawn" },                       expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "193300", maxRate = "100" },                     expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",       args = { ut = "193300", maxRate = "1000" },                     expect = "OK", budget = 240 },
   { cmd = "MissionMark",    args = { label = "rw7-respawned" },                            expect = "OK" },
   { cmd = "SaveGame",       args = { name = "rw07-08-after-respawn" },                    expect = "OK", budget = 120 },
 

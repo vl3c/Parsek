@@ -28,7 +28,7 @@
 #   2. The rover: the rewind lands at the Space Center, so straight to the SPH, the stock
 #      `Bug-E Buggy`, launched to the Runway (autoRecordOnLaunch off, so no recording). It is
 #      the owner's rover: a live surface craft that is neither an endpoint nor the transport.
-#   3. `send-once` and a warp to 3000: the cycle's endpoint resolution runs with the rover
+#   3. `send-once` and a warp to 600: the cycle's endpoint resolution runs with the rover
 #      out. The silo stop and the depot origin must transfer to the RESPAWNED silo and depot,
 #      within metres, and the cargo must move depot -> silo.
 #
@@ -54,7 +54,7 @@
 schema = 1
 id = "RS-2-route-rewind-respawned-depot-runway-rover"
 tier = "nightly"
-description = "RS-2, NEVER FLOWN: on miner-rover-relay, MINE-4's recorded flight (the miner docks to the Ore Depot, loads, undocks, backs into the Ore Silo, unloads, undocks), commit, seal and create RS2 Ore Shuttle (depot = docked origin, silo = stop). Rewind-to-Launch the tree and warp to 600: the depot, silo and miner respawn as Parsek spawns with fresh pids and the route materializes. Roll the stock Bug-E Buggy out to the Runway, then send-once and warp to 3000: the silo stop and the depot origin must transfer to their own respawns within metres (never to the rover or the respawned miner), the transfer line carries the new launch-guid tail, the one-vessel guard skips the rebound silo while resolving the depot, and 75 Ore moves depot -> silo. Gates the fixed end state of ROUTE-ENDPOINT-DEPOT-LEG-COUNTED-AS-TRANSPORT / ROUTE-ENDPOINT-PROXIMITY-REBINDS-BOTH-ENDS-TO-ONE-VESSEL; the Steam source-ref shape itself is pinned headlessly."
+description = "RS-2, NEVER FLOWN: on miner-rover-relay, MINE-4's recorded flight (the miner docks to the Ore Depot, loads, undocks, backs into the Ore Silo, unloads, undocks), commit, seal and create RS2 Ore Shuttle (depot = docked origin, silo = stop). Rewind-to-Launch the tree and warp to 600: the depot, silo and miner respawn as Parsek spawns with fresh pids and the route materializes. Roll the stock Bug-E Buggy out to the Runway, then send-once and warp to 600: the silo stop and the depot origin must transfer to their own respawns within metres (never to the rover or the respawned miner), the transfer line carries the new launch-guid tail, the one-vessel guard skips the rebound silo while resolving the depot, and 75 Ore moves depot -> silo. Gates the fixed end state of ROUTE-ENDPOINT-DEPOT-LEG-COUNTED-AS-TRANSPORT / ROUTE-ENDPOINT-PROXIMITY-REBINDS-BOTH-ENDS-TO-ONE-VESSEL; the Steam source-ref shape itself is pinned headlessly."
 instanceProfile = "stock-minimal"
 tags = ["mining", "logistics", "route", "dock", "docked-origin", "rewind", "endpoint-resolve", "RS-2"]
 
@@ -79,11 +79,11 @@ steps = [
   { cmd = "PartAction",          args = { button = "controlfrom", part = "probeStackSmall", partPid = "2300437286" }, expect = "OK" },
   { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
   { cmd = "RecordingState",                                                               expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "60", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "45", maxRate = "1" },                     expect = "OK", budget = 120 },
   # 1. Forward into the depot until the front ports couple.
   { cmd = "MissionMark",         args = { label = "rs2-dock-depot" },                   expect = "OK" },
   { cmd = "DriveVessel",         args = { wheelThrottle = "0.5", seconds = "20", untilDocked = "true", maxSpeed = "0.25" }, label = "dkd", expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "95", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "80", maxRate = "1" },                     expect = "OK", budget = 120 },
   # Load: everything else's Ore into the miner's first ore tank (its capacity, 75).
   { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "3466353313", resource = "Ore" }, label = "tl", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, expect = "OK" },
@@ -96,13 +96,14 @@ steps = [
   # the miner FLYING for a few frames (flight 2026-11-07_0945_a2 drove 70 ms after the
   # undock: `drivevessel-not-on-surface`; flight `_1003` was back on the ground within
   # 0.4 s). Waiting longer fails too: brakes on, the miner creeps back down the slope and
-  # docks the silo by itself (`_1003`: undock UT 94.9, settle from 95.8, self-dock at
-  # 105.74, so the dock drive then had nothing to dock). The undock lands at about UT 94.9
-  # (the warp to 95 stops just short), so 95.6 is always ahead.
-  { cmd = "WarpToUT",            args = { ut = "95.6", maxRate = "1" },                   expect = "OK", budget = 60 },
+  # docks the silo by itself (`_1003`, whose legs ran 15 s later: undock UT 94.9, settle from 95.8, self-dock at
+  # 105.74, so the dock drive then had nothing to dock). The undock lands at about UT 79.9
+  # (the warp to 80 stops just short), so 80.6 is always ahead.
+  { cmd = "WarpToUT",            args = { ut = "80.6", maxRate = "1" },                   expect = "OK", budget = 60 },
   { cmd = "MissionMark",         args = { label = "rs2-dock-silo" },                    expect = "OK" },
   { cmd = "DriveVessel",         args = { wheelThrottle = "-0.5", seconds = "30", untilDocked = "true", maxSpeed = "0.4" }, label = "dks", expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "170", maxRate = "1" },                    expect = "OK", budget = 120 },
+  # Past the drive (30 s at most from UT 80.6; measured 7 s).
+  { cmd = "WarpToUT",            args = { ut = "115", maxRate = "1" },                    expect = "OK", budget = 120 },
   # The miner (now docked to the empty silo) holds 75, the depot kept 75.
   { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "rm1", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "${und1.newPid}", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "rdep1", expect = "OK" },
@@ -111,7 +112,7 @@ steps = [
   { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, expect = "OK" },
   { cmd = "MissionMark",         args = { label = "rs2-undock-silo" },                  expect = "OK" },
   { cmd = "PartAction",          args = { button = "undock" }, label = "und2",            expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "180", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "125", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "${und2.newPid}", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "rsilo1", expect = "OK" },
   # 2. Commit; CommitTree on the still-active miner re-takes the committed tree (a
@@ -134,7 +135,7 @@ steps = [
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                             expect = "OK", budget = 300 },
   { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
   { cmd = "MissionMark",         args = { label = "rs2-rewound" },                        expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "600", maxRate = "10" },                   expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "300", maxRate = "10" },                   expect = "OK", budget = 300 },
   { cmd = "ListHandles",         args = { kind = "committed" },                           expect = "OK" },
   { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
   { cmd = "MissionMark",         args = { label = "rs2-materialized" },                   expect = "OK" },
@@ -148,7 +149,7 @@ steps = [
   { cmd = "MissionMark",         args = { label = "rs2-rover-out" },                      expect = "OK" },
   # 5. One cycle with the rover out: the endpoint resolution and the delivery.
   { cmd = "RouteCommand",        args = { action = "send-once", route = "RS2 Ore Shuttle" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT",            args = { ut = "3000", maxRate = "100" },                 expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "600", maxRate = "100" },                 expect = "OK", budget = 300 },
   { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
   { cmd = "MissionMark",         args = { label = "rs2-delivered" },                      expect = "OK" },
   { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },

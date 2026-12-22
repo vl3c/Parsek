@@ -42,8 +42,8 @@ tier = "operator"
 #       Tracking Station matches the live orbit to the recorded one.
 #
 # FIRST-FLIGHT RISKS: the trim (an untrimmed end at ~470 is still crossed at the Space
-# Center, nothing changes); the Tracking Station opening UT (the 10x wait's target leaves ~4 min of
-# Space Center time for the batch and the save).
+# Center, nothing changes); the Tracking Station opening UT (the 10x wait's target leaves 1 min of game time past the
+# Space Center leg's UT 2000).
 #
 # FIRST FLIGHT 2026-11-17_2336 (parallel runner run spawn-flight-2026-11-18, main
 # 64c68379, Debug DLL bd950021...): PARSEK-FAIL(expectation) on ONE token, a SPEC error.
@@ -114,7 +114,8 @@ steps = [
   { cmd = "SaveGame",   args = { name = "persistent" },                                        expect = "OK", budget = 120 },
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "kss2-ts" },                                         expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "2500", maxRate = "10" },                                expect = "OK", budget = 180 },
+  # The handoff spawned inside the load (header); 60 s keeps a few 0.25 s handoff ticks after it.
+  { cmd = "WarpToUT",   args = { ut = "2060", maxRate = "10" },                                expect = "OK", budget = 180 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c2",                          expect = "OK" },
   { cmd = "MissionMark", args = { label = "kss2-ts-spawned-${c2.rec0spawned}-${c2.rec0spawnedPid}-end" }, expect = "OK" },
   { cmd = "RunTests",   args = { category = "LeafVesselPlacement" },                           expect = "OK", budget = 300 },

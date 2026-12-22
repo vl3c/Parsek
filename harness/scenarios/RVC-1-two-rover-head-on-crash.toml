@@ -85,7 +85,7 @@ tier = "operator"
 # from UT ~113.5 to ~133.5, past the contact at ~127.1 and the depot's transition at
 # ~130.1, ending before the post-impact slide that broke flight 1's miner), then the
 # lane explodes one radiator on EACH rover (the miner's `radPanelSm` 4129919072 and the
-# depot's 2576286852, both leaves on the MiniISRU) after the 1x wait to UT 170. The
+# depot's 2576286852, both leaves on the MiniISRU) after the 1x wait to UT 150. The
 # impact itself stays gated by the depot's SurfaceMobile transition between the crash
 # mark and the explodes, which held on all three flights. `DriveVessel untilCrash=true`
 # has no flier after this.
@@ -113,7 +113,7 @@ tier = "operator"
 # then drives straight back at full throttle for 20 s (a plain timed DriveVessel: wheel
 # throttle only, no steering, the parking brake restored at the end). No steering is
 # needed: the depot sits on the line the miner backed out along, and all three flights hit
-# it at UT ~127.1 and pushed it (flights 1-3 above). The 1x wait to UT 170 lets both rovers
+# it at UT ~127.1 and pushed it (flights 1-3 above). The 1x wait to UT 150 lets both rovers
 # come to rest while both recorders run; then one radiator on each rover is destroyed by
 # stock Part.explode (FX then Die, so onPartDie fires as on an impact), since the impact
 # itself breaks nothing.
@@ -222,14 +222,14 @@ steps = [
   { cmd = "DriveVessel",         args = { wheelThrottle = "1", seconds = "20" },          label = "cr", expect = "OK" },
   # Both rovers come to rest at 1x with both recorders running (the drive ends by about
   # UT 133.5).
-  { cmd = "WarpToUT",            args = { ut = "170", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "150", maxRate = "1" },                    expect = "OK", budget = 120 },
   # The part deaths, made deterministic (no impact of flights 1-3 broke a part at the
   # impact): one radiator per rover, each a leaf on its MiniISRU (no split), by stock
   # Part.explode (FX then Die, so onPartDie fires as on an impact). The miner's first (the
   # active recorder), then the depot's by the undock's new pid (the background recorder).
   { cmd = "PartAction",          args = { button = "explode", pid = "110406740", part = "radPanelSm", partPid = "4129919072" }, label = "mx", expect = "OK" },
   { cmd = "PartAction",          args = { button = "explode", pid = "${und.newPid}", part = "radPanelSm", partPid = "2576286852" }, label = "dx", expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "185", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",            args = { ut = "160", maxRate = "1" },                    expect = "OK", budget = 60 },
   { cmd = "MissionMark",         args = { label = "rvc1-after-crash" },                   expect = "OK" },
   { cmd = "RecordingState",                                                               expect = "OK" },
   # 5. THE COMMIT: leave for the Space Center (an active OR a pending tree, GS-7's gate).
@@ -255,11 +255,11 @@ steps = [
   { cmd = "SetSetting",          args = { name = "ghostRenderTracing", value = "true" },  expect = "OK" },
   { cmd = "MissionMark",         args = { label = "rvc1-rewound-reloaded" },              expect = "OK" },
   # 7. THE REPLAY: 5x on rails to just before the undock, then 1x through the reverse, the
-  # crash and the recordings' end (the exit at about UT 185).
+  # crash and the recordings' end (the exit at about UT 160).
   { cmd = "WarpToUT",            args = { ut = "90", maxRate = "5" },                     expect = "OK", budget = 120 },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c1",             expect = "OK" },
   { cmd = "MissionMark",         args = { label = "rvc1-replay-before-undock" },          expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "205", maxRate = "1" },                    expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",            args = { ut = "182", maxRate = "1" },                    expect = "OK", budget = 240 },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c2",             expect = "OK" },
   { cmd = "MissionMark",         args = { label = "rvc1-replayed" },                      expect = "OK" },
   { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
