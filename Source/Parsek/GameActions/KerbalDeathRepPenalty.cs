@@ -51,6 +51,16 @@ namespace Parsek
         /// </summary>
         internal const string HitCountDetailField = "hits";
 
+        /// <summary>
+        /// The <see cref="GameStateEvent.detail"/> field that names the kerbals a VesselLoss
+        /// event was charged for, separated by <see cref="KilledCrewSeparator"/>. The event's tag
+        /// is the recording that was being FLOWN; the name is what finds the ship he died on.
+        /// Absent on events an older build captured.
+        /// </summary>
+        internal const string KilledCrewDetailField = "crew";
+
+        internal const char KilledCrewSeparator = '|';
+
         /// <summary>Reason text when the recording carries no <see cref="KerbalEndState.Dead"/> crew.</summary>
         internal const string ReasonNoDeadCrew = "no dead crew";
 
@@ -116,12 +126,82 @@ namespace Parsek
                 ? hits : 1;
         }
 
-        /// <summary>The detail text of a VesselLoss event once the store merged one more hit
-        /// into <paramref name="existing"/>.</summary>
-        internal static string DetailWithOneMoreHit(GameStateEvent existing)
+        /// <summary>The detail text of a VesselLoss event once the store merged
+        /// <paramref name="incoming"/>'s hit into <paramref name="existing"/>.</summary>
+        internal static string DetailWithOneMoreHit(GameStateEvent existing, GameStateEvent incoming)
         {
-            return HitCountDetailField + "="
+            string hits = HitCountDetailField + "="
                 + (HitCount(existing) + 1).ToString(CultureInfo.InvariantCulture);
+            var names = new List<string>(KilledCrew(existing));
+            foreach (string name in KilledCrew(incoming))
+            {
+                if (!names.Contains(name)) names.Add(name);
+            }
+            return names.Count == 0
+                ? hits
+                : hits + ";" + KilledCrewDetailField + "="
+                    + string.Join(KilledCrewSeparator.ToString(), names.ToArray());
+        }
+
+        /// <summary>The detail text of one captured hit: the kerbal stock charged it for, or null
+        /// when he is not known or his name would break the field.</summary>
+        internal static string DetailForKilledKerbal(string kerbalName)
+        {
+            return string.IsNullOrEmpty(kerbalName)
+                    || kerbalName.IndexOfAny(new[] { ';', KilledCrewSeparator }) >= 0
+                ? null
+                : KilledCrewDetailField + "=" + kerbalName;
+        }
+
+        /// <summary>The kerbals a VesselLoss event names, empty when it names none.</summary>
+        internal static string[] KilledCrew(GameStateEvent evt)
+        {
+            string names = GameStateEventDisplay.ExtractDetailField(evt.detail, KilledCrewDetailField);
+            return string.IsNullOrEmpty(names)
+                ? new string[0]
+                : names.Split(new[] { KilledCrewSeparator }, StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        /// <summary>One recording of the committing flight, as <see cref="FindShipOfTheDead"/>
+        /// reads it.</summary>
+        internal struct ShipCrewDeaths
+        {
+            public string RecordingId;
+            public double StartUT;
+            public double EndUT;
+            public ICollection<string> DeadCrew;
+        }
+
+        /// <summary>
+        /// The recording a captured loss belongs to when it is not the one its tag names: the
+        /// ship the named kerbal died on. Null leaves the tag: no name, the tagged recording lost
+        /// one of the named kerbals itself, or no recording of the flight did (a ship outside it).
+        /// Of several recordings that hold him dead (an earlier attempt's stays in the tree) the
+        /// one that had begun and ends nearest the loss is his.
+        /// </summary>
+        internal static string FindShipOfTheDead(GameStateEvent evt, IReadOnlyList<ShipCrewDeaths> ships)
+        {
+            string[] killed = KilledCrew(evt);
+            if (killed.Length == 0 || ships == null || !IsVesselLoss(evt)) return null;
+            string owner = null;
+            double nearest = double.PositiveInfinity;
+            for (int i = 0; i < ships.Count; i++)
+            {
+                ShipCrewDeaths ship = ships[i];
+                bool lostOne = false;
+                for (int k = 0; k < killed.Length && !lostOne; k++)
+                    lostOne = ship.DeadCrew != null && ship.DeadCrew.Contains(killed[k]);
+                if (!lostOne) continue;
+                if (string.Equals(ship.RecordingId, evt.recordingId, StringComparison.Ordinal))
+                    return null;
+                double distance = Math.Abs(ship.EndUT - evt.ut);
+                if (ship.StartUT <= evt.ut && distance < nearest)
+                {
+                    nearest = distance;
+                    owner = ship.RecordingId;
+                }
+            }
+            return owner;
         }
 
         /// <summary>
@@ -165,8 +245,9 @@ namespace Parsek
         ///
         /// <para>
         /// NEVER MORE HITS THAN DEAD CREW. An event is tagged with the recording that was
-        /// ACTIVE when it fired, so a kerbal who died on another ship leaves a loss under
-        /// this recording's tag that is not its own. The losses are taken nearest
+        /// ACTIVE when it fired; the commit moves one that names a kerbal of another ship of the
+        /// flight to that ship (<see cref="FindShipOfTheDead"/>), but one that names nobody (an
+        /// older build's) can still be another ship's. The losses are taken nearest
         /// <paramref name="deathReferenceUT"/> first - the recording's end - ties going to the
         /// earlier entry in <paramref name="events"/>, until the hits they hold
         /// (<see cref="HitCount"/>) account for every dead kerbal. So one event holding both
