@@ -293,7 +293,7 @@ namespace Parsek.Tests
             var set = new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [u.OwnerIndex] = u }, u.MemberIndices.ToDictionary(i => i, i => u.OwnerIndex));
             int d = u.MemberIndices.First(u.IsDescentMember), t = u.TransferMemberIndex;
-            Recording last = committed[d], transfer = committed[t];
+            Recording last = committed[d];
             double day = Bodies.RotationPeriod("Duna");
             double At(long k, double recordedUT) => u.PhaseAnchorForCycle(k) + k * u.CadenceSeconds
                 + GhostPlaybackLogic.CompressSpanUT(recordedUT, u.LoiterCuts) - u.SpanStartUT;
@@ -305,7 +305,9 @@ namespace Parsek.Tests
             double lead0 = double.NaN, worstOffset = 0.0;
             for (long k = 0; k < 6; k++)
             {
-                double due = At(k, last.StartUT), entry = At(k, c.ArrivalUT), first = double.NaN;
+                // The re-aimed transfer arrives captureShift from the recorded slot, and the orbit with it.
+                double due = At(k, last.StartUT), first = double.NaN;
+                double entry = At(k, c.ArrivalUT) + GhostPlaybackLogic.ResolveDescentCaptureShiftSeconds(u, k);
                 for (double ut = At(k, u.SpanStartUT) + 1.0; ut < due + day; ut += 500.0)
                     if (!Hidden(d, ut)) { first = ut; break; }
                 Assert.False(double.IsNaN(first), "window " + k + ": the last piece is never drawn");
@@ -314,6 +316,7 @@ namespace Parsek.Tests
                 worstOffset = Math.Max(worstOffset, Math.Abs(u.MoonLaunch.LaunchOffsetSeconds(k)));
                 output.WriteLine(string.Format(IC, "{0} window {1}: offset {2:F0} s, last piece drawn {3:F0} s before its recorded place, {4:F0} s after the Duna edge",
                     moon, k, u.MoonLaunch.LaunchOffsetSeconds(k), lead, first - entry));
+                Assert.True(first > entry, "window " + k + ": the last piece is drawn before the ship is at the target");
                 // One day of the target is the whole freedom the trigger has.
                 Assert.True(Math.Abs(lead - lead0) <= day + 1000.0, "window " + k + " lead " + lead.ToString("F0", IC) + " against " + lead0.ToString("F0", IC));
                 // Until then the ship itself is drawn, and it hands over only once.
