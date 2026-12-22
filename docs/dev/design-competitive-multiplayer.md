@@ -145,7 +145,7 @@ These are binding. Quotes are the owner's words.
   into main.
 - The Multiplayer menu entry is not hidden behind a developer switch: it is always visible on
   the `multiplayer` branch, which no player sees before the final merge (answer to question
-  Q-08; 7.1, 14). (The entry itself is replaced by the Start New window of 2026-12-21, below;
+  Q-08; 7.1, 14). (The entry itself is replaced by the Start New window of 2026-12-22, below;
   the same rule holds for it.)
 - The race's calendar (6-hour or 24-hour days) is the creator's own calendar setting at
   creation, shown in the setup dialog, with no field of its own; after the exact-second
@@ -268,7 +268,7 @@ These are binding. Quotes are the owner's words.
 
 **2026-12-21 and 2026-12-22**
 
-- Work on multiplayer is resumed.
+- Work on multiplayer is resumed (2026-12-21). The rulings below are of 2026-12-22.
 - Branches named `mp/...` may be pushed and merged into `multiplayer` after a review and green
   tests, without asking each time ("From now on", decision card).
 - Pressing Start New opens a new window that asks Singleplayer or Multiplayer, before the window
@@ -277,7 +277,7 @@ These are binding. Quotes are the owner's words.
   unchanged; Multiplayer opens the race setup dialog. This replaces the separate Multiplayer
   entry in the main menu, which is not built (7.1).
 - Every multiplayer screen looks like stock KSP: "the multiplayer UI will have to be visually
-  similar to stock ksp UI"; and again on 2026-12-22: "the UI should look like stock KSP, and I was
+  similar to stock ksp UI"; and again the same day: "the UI should look like stock KSP, and I was
   thinking of adding a new window for Singleplayer / Multiplayer before the career type
   selection". That binds the new window, the setup dialog and the Space Race window. The first
   two are stock's own popup windows; the Space Race window wears a copy of stock's skin (7.2,
@@ -288,6 +288,9 @@ These are binding. Quotes are the owner's words.
 - When a game is created, the part sets ticked at first are the ones the creator has installed
   (decision card "The ones the creator has installed", 2026-12-22; 7.2). This replaces the
   assumption that none is ticked.
+- Two friends who join at the same moment and get the same space center: the later one moves to the
+  next free one, before their first launch (decision card "The later one moves before first
+  launch", 2026-12-22; 7.3).
 
 **UI exception.** The standing rule "no new player-facing UI surfaces" gets four owner exceptions
 from the rulings above: the Singleplayer / Multiplayer window that Start New opens, the race setup
@@ -1168,7 +1171,7 @@ own calendar setting.
 ### 7.1 The Multiplayer mode and the race mark
 
 **Start New asks first.** Pressing Start New in the stock main menu opens a new window with two
-choices, **Singleplayer** and **Multiplayer**, and a way back (owner, 2026-12-21). Singleplayer
+choices, **Singleplayer** and **Multiplayer**, and a way back (owner, 2026-12-22). Singleplayer
 opens stock's own window that picks the game type, exactly as it is today. Multiplayer opens the
 race setup dialog (7.2). The main menu itself gains no entry. Resume Saved stays stock's and lists
 race saves with all others; the Multiplayer screen has a Continue page that lists race saves only
@@ -1226,7 +1229,7 @@ back under the player's space center, pad and parked vessels.
 One dialog, opened by the Multiplayer choice of Start New, with three actions: Create, Join and
 Continue. Its pages are stock popup windows in stock's skin, as wide as stock's own new-game
 window, like the window that opens it: multiplayer screens look like stock KSP
-(owner, 2026-12-21 and 2026-12-22). Create and Join have two pages each, so that a page still fits
+(owner, 2026-12-22). Create and Join have two pages each, so that a page still fits
 the screen at the largest UI scale. A stock popup shows no Parsek hover text, so whatever a player
 must know stands on the page.
 
@@ -1532,7 +1535,7 @@ Two players who join at the same moment, before the folder synced, can claim the
 the same look. A site is never changed once its player has launched: the home site is part of the
 race mark, vessels stand on it, and a load must find it where the save left it. So:
 
-- *The same site* (assumed until the owner answers, 2026-12-22): the later joiner (by
+- *The same site* (owner, 2026-12-22): the later joiner (by
   `joinedRealTime`, ties by player id, so every game picks the same one) moves to the first free
   site, as long as they have not launched anything, and one message says so. The new site goes
   out in their next standing, and their buildings stand there from the next scene on. Has the
@@ -1688,27 +1691,28 @@ restores, then applies (edge case 31). Which game is being loaded is not the sam
 (decompiled, KSP 1.12.5). From the main menu it is already the current game at the request. When a
 flight save is loaded or a flight reverted, stock holds the new game in
 `FlightDriver.FlightStateCache` and the current game is still the old one, so the handler reads the
-cache there. When a Space Center save is loaded from inside a game it is still the old one too.
-Such a load normally stays inside one save folder, where the mark is the same. The race gate
-therefore decides twice, at the scene request and again after the load, and the second answer wins
-and is logged when it differs. For the gate that is enough. It is not for the terrain, where a late
-answer is too late: spike S4a proves every way in before the sites are built, and if one fails, the
+cache there. When a Space Center save is loaded from inside a game, or a flight is reverted to the
+editor, it is still the old one too (stock writes `persistent.sfs`, then asks for the scene). Such a
+load normally stays inside one save folder, where the mark is the same. The race gate therefore
+decides twice, at the scene request and again after the load, and the second answer wins and is
+logged when it differs. For the gate that is enough. It is not for the terrain, where a late answer
+is too late: spike S4a proves every way in before the sites are built, and if one fails, the
 reconcile moves to an earlier hook of that way in, the loaded game's post-load event or a prefix on
 `Game.Start`, so one place still decides on every way in. Apply and restore are one pair of
 operations with an in-game test on both. A failed step rolls the whole set back to stock and logs
 the step. A race save whose sites cannot be set up (a step fails, or Kerbin was changed by a mod
 after the race started) is not loaded: the game stays at the main menu with one message naming the
-reason, and the save is not touched, because loading it on stock Kerbin could destroy the vessels
-at its home site (owner, 2026-11-15). The refusal is decided before the save's first scene loads,
-in a prefix on `Game.Start()`, which every way into a saved game calls and which is what loads that
+reason, and the save is not touched, because loading it on stock Kerbin could destroy the vessels at
+its home site (owner, 2026-11-15). The refusal is decided before the save's first scene loads, in a
+prefix on `Game.Start()`, which every way into a saved game calls and which is what loads that
 scene; a scene request cannot do it, since stock fires the request event and then loads the scene
 anyway. Stock itself rewrites `persistent.sfs` from the game it has just read before `Game.Start()`
 (the load dialog and the quickload), so "untouched" means no scene ran and no Parsek code wrote;
 spike S4a checks the file's bytes. If the prefix cannot be used, the load finishes at the stock
-space center with the save copied aside first and copied back after the return to the main menu.
-The same prefix, with the same fallback, compares the save's tech tree and counted parts with the
-race content table (7.2): it refuses the load when the race does not allow play without scoring,
-and otherwise shows the one warning, Continue or Cancel, before the scene loads.
+space center with the save copied aside first and copied back after the return to the main menu. The
+same prefix, with the same fallback, compares the save's tech tree and counted parts with the race
+content table (7.2): it refuses the load when the race does not allow play without scoring, and
+otherwise shows the one warning, Continue or Cancel, before the scene loads.
 
 ### 7.4 Looks
 
@@ -1846,13 +1850,14 @@ flight that was merged and is not superseded, retired or discarded. So:
 **Nothing is shared or received during a Mission Rewatch, or while Parsek is off** (review of
 2026-12-22). A Mission Rewatch copies the save folder, plays in an older copy of the world and
 puts every file back at the end; a share sent in between would be in the shared folder and not
-in the save. For the player: from pressing Rewatch until you are back, you see your rivals as they
-were known when you pressed it, and nothing goes out or comes in. Sharing continues at the
-first check after your return, and messages wait for it. "Sync now", the Multiplayer settings
+in the save. The race folder is part of that copy and comes back unchanged, because nothing writes
+to it during the visit. For the player: from pressing Rewatch until you are back, you see your
+rivals as they were known when you pressed it, and nothing goes out or comes in. Sharing continues
+at the first check after your return, and messages wait for it. "Sync now", the Multiplayer settings
 and the show toggles are greyed with the text Parsek already uses there, "Not available while
-rewatching". The same pause holds while Parsek is off (7.1), teleport test mode included.
-Every writer of race data and every import asks one predicate first (15.7), and none keeps a
-queue: the first tick afterwards works from the state it finds.
+rewatching". The same pause holds while Parsek is off (7.1), teleport test mode included. Every
+writer of race data and every import asks one predicate first (15.7), and none keeps a queue: the
+first tick afterwards works from the state it finds.
 
 **Sync ticks.** Save load, entering the Space Center or the Tracking Station, after a tree
 commit or a Re-Fly merge, a low-frequency poll in the Space Center and the Tracking Station,
@@ -2522,7 +2527,7 @@ after it is marked "arrived late" locally (7.10).
 ### 7.13 The Space Race window
 
 A new window, present only while a race is active (7.1), opened from a button in the main Parsek
-window. **It must look like stock KSP**, as every multiplayer screen does (owner, 2026-12-21 and
+window. **It must look like stock KSP**, as every multiplayer screen does (owner,
 2026-12-22). It is a Parsek window on the shared table frame (A6), drawn with a skin copied from
 stock's own UI skin: same background, borders, buttons and text colors. A stock popup window would
 not do for a table: it would hold hundreds of text objects, jump back to the top at every sync, and
@@ -2737,7 +2742,7 @@ is the one place where what a machine remembers decides what it scores (principl
    of the two, press Sync now, and sharing goes on (7.15). The supported way to move machines is to
    copy the save and play it in one place at a time (7.2).
 4. **Two joiners claim one slot or one look.** Section 7.3: the later joiner moves to the next free
-   site if they have not launched yet, else both keep it (assumed until the owner answers); a
+   site if they have not launched yet, else both keep it (owner, 2026-12-22); a
    clashing look is changed for the later joiner.
 5. **The shared folder is offline or gone.** The save plays on with the cached rivals. If the
    folder is deleted for good, every player's save is still a complete game; relinking a new
@@ -3334,9 +3339,10 @@ S8 is about to run (listed again at the end of 13.C).
 | Q-13 | How must the two saves of the "rivals change nothing" lane match? | DECIDED 2026-11-16: identical except for a fixed, listed set of clock values (6.4, 11) |
 | Resumed | Does the work go on? | DECIDED 2026-12-21: yes |
 | Merging | Does each task ask before it is pushed and merged? | DECIDED 2026-12-22: no; branches named `mp/...` may be pushed and merged into `multiplayer` after a review and green tests, from now on (decision card "From now on") |
-| Start New | Where does a player choose multiplayer? | DECIDED 2026-12-21: in a new window that Start New opens, Singleplayer or Multiplayer, before the window that picks the game type. It replaces the separate main menu entry of 2026-11-14, which is not built (7.1) |
-| Stock look | What do the multiplayer screens look like? | DECIDED 2026-12-21 and again 2026-12-22 ("the UI should look like stock KSP"): the new window, the setup dialog and the Space Race window. The first two are stock popup windows; the Space Race window is drawn with a copy of stock's skin (7.2, 7.13) |
+| Start New | Where does a player choose multiplayer? | DECIDED 2026-12-22: in a new window that Start New opens, Singleplayer or Multiplayer, before the window that picks the game type. It replaces the separate main menu entry of 2026-11-14, which is not built (7.1) |
+| Stock look | What do the multiplayer screens look like? | DECIDED 2026-12-22 ("the UI should look like stock KSP"): the new window, the setup dialog and the Space Race window. The first two are stock popup windows; the Space Race window is drawn with a copy of stock's skin (7.2, 7.13) |
 | Reopening | Where is a saved multiplayer game reopened? | DECIDED 2026-12-22 (decision card "Also under Start New, Multiplayer"): from stock's Resume Saved, and from a Continue page under Start New, Multiplayer (7.2) |
+| Same-moment joins | Two friends join at the same moment and get the same space center? | DECIDED 2026-12-22 (decision card "The later one moves before first launch"): the later one, by an order every game agrees on, moves to the next free site before their first launch; after it both keep the site (7.3) |
 
 ### 13.B Chosen by the designer, for the owner to overrule
 
@@ -3351,7 +3357,6 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | An any-time replay viewer of rival flights is later; in the first build a rival flight is seen while the local clock is inside it, without the Watch camera (owner answer Q-07, 13.A) | 7.7, 7.13 |
 | Under "no retakes": a block lasts only while the rival's claim stands, and improving your own date never costs you the date you had | 7.11 |
 | Moving to a new PC is copying the save folder; "start over in my seat" exists only for a lost save and says what it costs | 7.2 |
-| Two players who claimed one site at the same moment: the later one, by an order every game agrees on, moves to the next free site if they have not launched yet; else both keep it (assumed, asked of the owner 2026-12-22) | 7.3 |
 | The 60-second standing-still rule is not in the first build | 7.7 |
 | Rival sites get no map marker (how the folder location is entered is the owner's, 13.A) | 0, 7.2 |
 | Every file access is on the main thread first; one background worker that only copies files comes only with the owner's yes, as an exception to the no-threads rule, after spike S8, which runs last (question Q-18) | 15.9 |
@@ -3438,11 +3443,9 @@ so none was asked; the owner can overrule any of them.
 **Owner questions still open.** Numbered as in
 `docs/dev/plans/multiplayer/design-corrections.md`, part 2, which gives each its options.
 Until the owner answers, the design and the plans follow the recommendation given here.
-The questions the owner answered on 2026-11-15 are in 13.A.
+The questions the owner has answered are in 13.A.
 
 - *Assumed as recommended; the plans already follow them.*
-  - Two players who join at the same moment and get the same space center: the later one moves
-    to the next free one, if they have not launched yet (asked 2026-12-22) (7.3).
   - Q-25: two game copies racing on one PC is an optional operator lane (11).
 - *Asked after a spike.*
   - Q-18 (S8): may the race copy files on one background worker? Recommended: yes if S8
