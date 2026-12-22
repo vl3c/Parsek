@@ -1,0 +1,106 @@
+version = 2
+recordingSchemaGeneration = 4
+recordingId = df422d00354c45db9a7fd0b6c6576a5e
+sidecarEpoch = 2
+sectionAuthoritative = True
+TRACK_SECTION
+{
+	env = 2
+	ref = 0
+	startUT = 2680.8264983740864
+	endUT = 2680.8464983740864
+	sampleRate = 0
+	minAlt = 91695.92
+	maxAlt = 91695.92
+	POINT
+	{
+		ut = 2680.8464983740864
+		lat = -0.0093264076326031939
+		lon = -4.0097123617072636
+		alt = 91695.920471271616
+		rotX = 0.02858091
+		rotY = 0.0509153
+		rotZ = 0.4472232
+		rotW = -0.8925146
+		body = Kerbin
+		velX = 1710.16064
+		velY = 3.35353255
+		velZ = -1123.72681
+		funds = 0
+		science = 0
+		rep = 0
+	}
+}
+TRACK_SECTION
+{
+	env = 2
+	ref = 2
+	startUT = 2680.8464983740864
+	endUT = 7347.5464983740785
+	sampleRate = 0
+	src = 2
+	ORBIT_SEGMENT
+	{
+		startUT = 2680.8464983740864
+		endUT = 7347.5464983740785
+		inc = 0.0859959477323707
+		ecc = 0.010292130454846263
+		sma = 684691.52097554959
+		lan = 137.03183795770497
+		argPe = 180.03033246401839
+		mna = 3.0296054833673693
+		epoch = 2680.8464983740864
+		body = Kerbin
+		isPredicted = False
+		ofrX = 0.0490169041
+		ofrY = -0.06689368
+		ofrZ = 0.313808352
+		ofrW = 0.945857763
+	}
+}
+TRACK_SECTION
+{
+	env = 2
+	ref = 0
+	startUT = 7347.5464983740785
+	endUT = 7350.0264983741326
+	sampleRate = 0.8064516
+	minAlt = 78038.1
+	maxAlt = 78057.64
+	POINT
+	{
+		ut = 7347.5464983740785
+		lat = 0.029291860674977015
+		lon = 84.402869523190745
+		alt = 78057.637434578035
+		rotX = 0.0291936565
+		rotY = 0.0505751334
+		rotZ = 0.446182936
+		rotW = -0.8930345
+		body = Kerbin
+		velX = 1190.12317
+		velY = -3.24080539
+		velZ = 1724.76416
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 7350.0264983741326
+		lat = 0.028612530578732445
+		lon = 84.842016795894523
+		alt = 78038.101966678747
+		rotX = 0.0292461328
+		rotY = 0.0505482964
+		rotZ = 0.446178854
+		rotW = -0.893036366
+		body = Kerbin
+		velX = 1177.06177
+		velY = -3.25041676
+		velZ = 1733.79
+		funds = 0
+		science = 0
+		rep = 0
+	}
+}

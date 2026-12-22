@@ -1691,6 +1691,13 @@ and answers OK with `applied`, `statusBefore`, `midCycle` (the route had an open
 (nothing returns it and the undelivered windows never fire); the store logs
 `RemoveRoute: route <id> removed mid-cycle: cycle=... pickups=N deliveries=M` naming it.
 
+**A flight only a part of which can be a route** (since 2026-12-22) is created with `start=` / `end=`
+naming that part: when the whole flight is refused and either arg is given, the gate analyses the
+asked-for part instead, and refuses `trim-not-eligible <reason>` when that is refused too. Without
+the args it is `candidate-ineligible <RouteAnalysisStatus>` as before. The gate line ends with
+`trimEligible=true|false|<not-asked>`. The Logistics window finds the part by itself (`UiAction
+op=target window=routetrim mission=`); the seam never picks one.
+
 **The create refusals are walked in `RouteCandidateFinder.DeriveCandidates`' OWN gate
 order** (dismissed -> sealed -> eligible -> already-promoted) so the token names the FIRST
 gate that closed and a lane's fix is the right one: `tree-not-sealed` wants an earlier

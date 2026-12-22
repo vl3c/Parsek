@@ -155,6 +155,7 @@ namespace Parsek
         private string renamingRecordingText = "";
         private bool renamingRecordingFocused;
         private Rect activeRenameRect;
+        private string renameCommitQueuedFor;
 
         // Double-click detection (same by-id rule as the rename capture)
         private string lastClickedRecordingId;
@@ -958,9 +959,11 @@ namespace Parsek
             if (Event.current.type == EventType.Layout && RewatchEditLock.IsLocked)
                 CancelEditsForRewatch();
 
-            // Click outside active rename field -> commit and close
-            if ((renamingRecordingId != null || renamingGroup != null)
-                && EditFieldClickAway.IsPressOutside(activeRenameRect))
+            // Click outside active rename field -> commit and close, on the next Layout pass:
+            // the folder editor draws one control more than the folder's label, and a new name
+            // re-sorts the rows.
+            if (EditFieldClickAway.TakeCommitOnLayout(ref renameCommitQueuedFor,
+                    ActiveRenameKey(renamingRecordingId, renamingGroup), activeRenameRect))
             {
                 if (renamingRecordingId != null)
                     CommitRecordingRename(committed);
@@ -971,6 +974,14 @@ namespace Parsek
             // Click outside active loop period field -> commit and defocus
             if (loopPeriodFocusedRi >= 0 && EditFieldClickAway.IsPressOutside(loopPeriodEditRect))
                 CommitLoopPeriodEdit(committed);
+        }
+
+        /// <summary>The open rename's identity (null: neither editor is open). A recording id
+        /// and a folder name never read the same.</summary>
+        internal static string ActiveRenameKey(string recordingId, string groupName)
+        {
+            if (recordingId != null) return "recording:" + recordingId;
+            return groupName != null ? "folder:" + groupName : null;
         }
 
         // One-shot capture of actual header/body cell rects for alignment debugging.
