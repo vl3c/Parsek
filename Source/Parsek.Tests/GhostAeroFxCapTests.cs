@@ -327,8 +327,8 @@ namespace Parsek.Tests
         /// <summary>The method's text, comments dropped and white space runs made one space.</summary>
         private static string MethodBody(string file, string signature)
         {
-            string src = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", file)).Replace("\r\n", "\n");
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", file))).Replace("\r\n", "\n");
             int start = src.IndexOf(signature, StringComparison.Ordinal);
             Assert.True(start > 0, signature + " not found in " + file);
             int end = src.IndexOf("\n        }\n", start, StringComparison.Ordinal);

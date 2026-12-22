@@ -1085,7 +1085,7 @@ namespace Parsek.Tests
             // in the text, so a source-wide IndexOf was satisfied by that call instead and the very
             // refactor this cell names - moving the door's write behind the defer - left it
             // green.
-            string src = LedgerOrchestratorSource.ReadAll();
+            string src = SourceScanText.StripCSharpComments(LedgerOrchestratorSource.ReadAll());
             int doorIdx = src.IndexOf(
                 "internal static void OnStrategyCurrencyConversion", StringComparison.Ordinal);
             Assert.True(doorIdx > 0, "OnStrategyCurrencyConversion not found in LedgerOrchestrator");
@@ -1193,13 +1193,13 @@ namespace Parsek.Tests
         public void GuardedClampLine_MatchesBothDirectionsAndNamesTheResource()
         {
             // Shaped exactly like KspStatePatcher.EmitDrawdownGuardClamp writes them.
-            string drawdown = "[Parsek][WRN][KspStatePatcher] PatchScience: GUARDED DRAWDOWN clamped "
+            string drawdown = "[Parsek][WARN][KspStatePatcher] PatchScience: GUARDED DRAWDOWN clamped "
                 + "resource=Science running=-163.25 live=36.75 wouldBeTarget=-163.25 clampedTo=36.75 "
                 + "(no time-travel context) - earned value preserved; ledger may be missing an earning channel";
-            string uplift = "[Parsek][WRN][KspStatePatcher] PatchFunds: GUARDED UPLIFT clamped "
+            string uplift = "[Parsek][WARN][KspStatePatcher] PatchFunds: GUARDED UPLIFT clamped "
                 + "resource=Funds running=500168.13 live=500000 wouldBeTarget=500168.13 clampedTo=500000 "
                 + "(no time-travel context) - spent value held; ledger may be missing a spending channel";
-            string repClamp = "[Parsek][WRN][KspStatePatcher] PatchReputation: GUARDED DRAWDOWN clamped "
+            string repClamp = "[Parsek][WARN][KspStatePatcher] PatchReputation: GUARDED DRAWDOWN clamped "
                 + "resource=Reputation running=0 live=0.03354 wouldBeTarget=0 clampedTo=0.03354 "
                 + "(no time-travel context) - earned value preserved; ledger may be missing an earning channel";
 
@@ -1397,7 +1397,7 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(root, "Parsek", relPath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(path), "Source file not found at " + path);
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
     }
 }

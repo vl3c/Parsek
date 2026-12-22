@@ -37,32 +37,8 @@ namespace Parsek.Tests
     /// </para>
     ///
     /// <para>
-    /// FIXTURE LOCATION, AND THE HONEST LIMIT OF THIS FILE UNTIL #1660 LANDS.
-    /// `refly-a-recorded` lands on `main` with PR #1660 (branch `refly-lanes`). Until it
-    /// merges the only copy is in that branch's worktree, so the candidate list below
-    /// tries the IN-REPO path FIRST and falls back to the sibling worktree; when #1660
-    /// merges the fallback becomes dead weight and can be deleted without touching an
-    /// assertion.
-    /// </para>
-    ///
-    /// <para>
-    /// With the fixture absent from BOTH paths every cell here is INERT: it writes a
-    /// `SKIP:` line naming the paths it tried and returns, which xUnit records as a PASS
-    /// that asserted nothing. That is deliberate rather than ideal - this suite has no
-    /// conditional-skip primitive, and a hard assert would red CI on every machine that
-    /// is not this one - but it must not be mistaken for coverage. On `ubuntu-latest`,
-    /// where no sibling worktree exists, THESE SIX CELLS PROVE NOTHING until the fixture
-    /// is committed; a green `tests` check is not evidence that they ran. Worse than
-    /// that, and stated plainly because the earlier wording overclaimed it: a
-    /// skipped-by-path run PASSES SILENTLY. The `SKIP:` line goes to
-    /// `ITestOutputHelper`, which the default console logger does not print for a
-    /// PASSING test, so on an ordinary `dotnet test` (or `cloud-test.sh`) run the inert
-    /// state and the load-bearing state look IDENTICAL; the line is recoverable only
-    /// from a TRX/`--logger` capture or by raising verbosity. The remedy is not more
-    /// output, it is the fixture: these cells become load-bearing automatically the
-    /// moment #1660 puts `refly-a-recorded` on the in-repo path, because that path is
-    /// tried first, and until then the honest reading of a green run here is "no
-    /// evidence either way".
+    /// The fixture is `harness/fixtures/saves/refly-a-recorded`, committed. A cell that cannot
+    /// find it fails.
     /// </para>
     /// </summary>
     [Collection("Sequential")]
@@ -131,23 +107,18 @@ namespace Parsek.Tests
                 rel => Path.GetFullPath(Path.Combine(baseDir, rel))));
         }
 
+        private static string MissingFixture()
+            => "the committed refly-a-recorded fixture is missing; looked in: " + DescribeCandidates();
+
         /// <summary>
-        /// Loads the fixture through the production decode path, or returns null when the
-        /// fixture is not present (the caller then skips with the paths it tried).
+        /// Loads the committed fixture through the production decode path; a missing fixture
+        /// fails the cell.
         /// </summary>
-        private AnalyzerModel LoadFixtureModel(out string skipReason)
+        private AnalyzerModel LoadFixtureModel()
         {
             string dir = ResolveFixtureDir();
-            if (dir == null)
-            {
-                skipReason = "refly-a-recorded fixture not found; looked in: " + DescribeCandidates();
-                return null;
-            }
-
-            skipReason = null;
-            // Echo the resolved directory so a green run names the bytes it read: these
-            // cells return early when the fixture is absent, and this line is what tells
-            // a reader the run was not vacuous.
+            Assert.True(dir != null, MissingFixture());
+            // Name the bytes a run read.
             output.WriteLine("fixture=" + dir);
             return SaveDirectoryLoader.Load(dir, _ => null);
         }
@@ -163,9 +134,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheHeadDecodesAsCommittedProvisional_AndTheTipAsImmutable()
         {
-            string skip;
-            AnalyzerModel model = LoadFixtureModel(out skip);
-            if (model == null) { output.WriteLine("SKIP: " + skip); return; }
+            AnalyzerModel model = LoadFixtureModel();
 
             Recording head = ById(model, HeadRecordingId);
             Recording tip = ById(model, TipRecordingId);
@@ -185,9 +154,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheTipCarriesTheTerminal_AndTheHeadKeepsItsOwn()
         {
-            string skip;
-            AnalyzerModel model = LoadFixtureModel(out skip);
-            if (model == null) { output.WriteLine("SKIP: " + skip); return; }
+            AnalyzerModel model = LoadFixtureModel();
 
             Recording head = ById(model, HeadRecordingId);
             Recording tip = ById(model, TipRecordingId);
@@ -205,9 +172,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheTwoHalvesAreOneChain_HeadAtIndexZeroTipAtIndexOne()
         {
-            string skip;
-            AnalyzerModel model = LoadFixtureModel(out skip);
-            if (model == null) { output.WriteLine("SKIP: " + skip); return; }
+            AnalyzerModel model = LoadFixtureModel();
 
             Recording head = ById(model, HeadRecordingId);
             Recording tip = ById(model, TipRecordingId);
@@ -225,9 +190,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheTipCarriesTwoPredictedOrbitSegments_FromTheSceneExitTail()
         {
-            string skip;
-            AnalyzerModel model = LoadFixtureModel(out skip);
-            if (model == null) { output.WriteLine("SKIP: " + skip); return; }
+            AnalyzerModel model = LoadFixtureModel();
 
             Recording tip = ById(model, TipRecordingId);
             Assert.NotNull(tip);
@@ -249,9 +212,7 @@ namespace Parsek.Tests
         [Fact]
         public void Inv12FiresOnTheDecodedFixture_AsWarnAndNotRed()
         {
-            string skip;
-            AnalyzerModel model = LoadFixtureModel(out skip);
-            if (model == null) { output.WriteLine("SKIP: " + skip); return; }
+            AnalyzerModel model = LoadFixtureModel();
 
             AnalysisReport report = InvariantEvaluator.Evaluate(
                 model, new IRecordingInvariant[] { new Inv12SplitClosedSlot() });
@@ -274,14 +235,8 @@ namespace Parsek.Tests
         [Fact]
         public void TheSaveCarriesNoRewindPointAtAll_WhichIsTheDamage()
         {
-            string skip;
             string dir = ResolveFixtureDir();
-            if (dir == null)
-            {
-                skip = "refly-a-recorded fixture not found; looked in: " + DescribeCandidates();
-                output.WriteLine("SKIP: " + skip);
-                return;
-            }
+            Assert.True(dir != null, MissingFixture());
 
             // The reaper deleted it: the slot read closed, so the RP became
             // reap-eligible and its quicksave went with it. This is why INV12 has to be

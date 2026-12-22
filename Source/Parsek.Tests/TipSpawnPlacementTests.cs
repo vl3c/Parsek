@@ -212,14 +212,14 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_BothWalkbacks_ReadOnlyTheResolvedPoints()
         {
-            string eor = StripLineComments(File.ReadAllText(ParsekSource("Controllers", "VesselSpawner.EndOfRecording.cs")));
+            string eor = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "VesselSpawner.EndOfRecording.cs")));
             string eorWalk = ExtractMethodBody(eor, "internal static bool TryWalkbackForEndOfRecordingSpawn(");
             Assert.Contains("SpawnCollisionDetector.ResolveWalkbackPointsOnBody(", eorWalk);
             Assert.DoesNotContain("WalkbackAlongTrajectorySubdivided(\n                rec.Points", eorWalk.Replace("\r", ""));
             string collisions = ExtractMethodBody(eor, "Vector3d pos) CheckSpawnCollisions(");
             Assert.Contains("SpawnCollisionDetector.ResolveWalkbackPointsOnBody(", collisions);
 
-            string ghoster = StripLineComments(File.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
+            string ghoster = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
             string chainWalk = ExtractMethodBody(ghoster, "private uint TryWalkbackSpawn(");
             Assert.Contains("SpawnCollisionDetector.ResolveWalkbackPointsOnBody(", chainWalk);
             Assert.DoesNotContain("tipRecording.Points,\n                    walkbackBody.Radius", chainWalk.Replace("\r", ""));
@@ -269,7 +269,7 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_EverySplashedSpawnPath_SharesTheDepthRuleWithTheSeaFloorUnderIt()
         {
-            string eor = StripLineComments(File.ReadAllText(ParsekSource("Controllers", "VesselSpawner.EndOfRecording.cs")));
+            string eor = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "VesselSpawner.EndOfRecording.cs")));
             string walk = ExtractMethodBody(eor, "internal static bool TryWalkbackForEndOfRecordingSpawn(");
             string endpoint = ExtractMethodBody(eor, "internal static void ResolveSpawnPosition(");
             string refloor = ExtractMethodBody(eor, "internal static double ReFloorNudgedSurfaceSpawnAltitude(");
@@ -283,7 +283,7 @@ namespace Parsek.Tests
 
             string helper = ExtractMethodBody(eor, "private static void ApplyEndOfRecordingLandedDeOverlap(");
             Assert.Contains("ReFloorNudgedSurfaceSpawnAltitude(", helper);
-            string ksc = StripLineComments(File.ReadAllText(ParsekSource("Controllers", "ParsekKSC.cs")));
+            string ksc = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "ParsekKSC.cs")));
             Assert.Contains("VesselSpawner.ReFloorNudgedSurfaceSpawnAltitude(", ksc);
         }
 
@@ -305,7 +305,7 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_ChainTipSpawn_FloorsASplashedTipBeforeWritingTheSnapshot()
         {
-            string ghoster = StripLineComments(File.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
+            string ghoster = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
             string body = ExtractMethodBody(ghoster, "private uint SpawnChainTipWithResolvedState(");
             int floor = body.IndexOf("body.TerrainAltitude(spawnLat, spawnLon, true)", StringComparison.Ordinal);
             int clamp = body.IndexOf("spawnAlt = ResolveChainTipSurfaceSpawnAltitude(", StringComparison.Ordinal);
@@ -322,7 +322,7 @@ namespace Parsek.Tests
             Assert.False(TerrainCorrector.ShouldCorrectTerrain(TerminalState.Splashed, -50.0));
             Assert.True(TerrainCorrector.ShouldCorrectTerrain(TerminalState.Landed, 65.0));
 
-            string ghoster = StripLineComments(File.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
+            string ghoster = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
             string body = ExtractMethodBody(ghoster, "private uint SpawnChainTipWithResolvedState(");
             int gate = body.IndexOf("TerrainCorrector.ShouldCorrectTerrain(", StringComparison.Ordinal);
             int apply = body.IndexOf("ApplyTerrainCorrection(tipRecording, spawnSnapshot)", StringComparison.Ordinal);
@@ -372,7 +372,7 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_SpawnAtPosition_ReadsOverWaterThroughTheSeam()
         {
-            string spawner = StripLineComments(File.ReadAllText(ParsekSource("Controllers", "VesselSpawner.cs")));
+            string spawner = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "VesselSpawner.cs")));
             string body = ExtractMethodBody(spawner, "public static uint SpawnAtPosition(");
             Assert.Contains("IsSpawnOverWater(body.ocean, lat, lon, body.TerrainAltitude)", body);
             Assert.DoesNotContain("TerrainAltitude(lat, lon) < 0", body);
@@ -416,7 +416,7 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_ChainTipSpawn_RunsTheDeadCrewGuardBeforeSpawning()
         {
-            string ghoster = StripLineComments(File.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
+            string ghoster = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
             string body = ExtractMethodBody(ghoster, "private uint SpawnChainTipWithResolvedState(");
             int guard = body.IndexOf("VesselSpawner.TryAbandonChainTipForDeadCrew(", StringComparison.Ordinal);
             int spawnAtPosition = body.IndexOf("VesselSpawner.SpawnAtPosition(", StringComparison.Ordinal);
@@ -454,13 +454,13 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_EveryRespawnFallback_RunsTheDeadCrewGuardFirst()
         {
-            string eor = StripLineComments(File.ReadAllText(ParsekSource("Controllers", "VesselSpawner.EndOfRecording.cs")));
+            string eor = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "VesselSpawner.EndOfRecording.cs")));
             string spawn = ExtractMethodBody(eor.Replace("\r", ""),
                 "public static void SpawnOrRecoverIfTooClose(\n            Recording rec,");
             AssertGuardBeforeEachCall(spawn, "TryAbandonEndOfRecordingSpawnForDeadCrew(rec, index)",
                 "RespawnValidatedRecording(", "SpawnOrRecoverIfTooClose");
 
-            string ghoster = StripLineComments(File.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
+            string ghoster = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
             foreach (string sig in new[] { "internal uint SpawnAtChainTip(", "internal uint TrySpawnBlockedChain(" })
             {
                 AssertGuardBeforeEachCall(ExtractMethodBody(ghoster, sig),
@@ -487,7 +487,7 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_ChainTipSpawn_CollisionChecksAnOrbitalTipAtItsPropagatedPosition()
         {
-            string ghoster = StripLineComments(File.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
+            string ghoster = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
             string body = ExtractMethodBody(ghoster, "internal uint SpawnAtChainTip(");
             int resolve = body.IndexOf("VesselSpawner.TryResolveRecordedTerminalOrbitSpawnState(", StringComparison.Ordinal);
             // The overlap check lives in ResolveChainTipSpawnOverlap, which an orbital tip
@@ -571,7 +571,7 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_EndOfRecordingSpawn_DeOverlapsAgainstUnloadedLandedVesselsBeforeTheCollisionCheck()
         {
-            string eor = StripLineComments(File.ReadAllText(
+            string eor = StripLineComments(SourceTextCache.ReadAllText(
                 ParsekSource("Controllers", "VesselSpawner.EndOfRecording.cs"))).Replace("\r", "");
             string spawn = ExtractMethodBody(eor,
                 "public static void SpawnOrRecoverIfTooClose(\n            Recording rec,");
@@ -603,7 +603,7 @@ namespace Parsek.Tests
             Assert.Contains("if (!includeLoadedVessels && v.loaded)", gather);
 
             // The Space Center spawn keeps every landed vessel, loaded ones included.
-            string ksc = StripLineComments(File.ReadAllText(ParsekSource("Controllers", "ParsekKSC.cs")));
+            string ksc = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "ParsekKSC.cs")));
             Assert.Contains("VesselSpawner.GatherExistingLandedVesselPositions(", ksc);
             Assert.DoesNotContain("includeLoadedVessels", ksc);
         }
@@ -729,9 +729,7 @@ namespace Parsek.Tests
         }
 
         private static string StripLineComments(string source)
-        {
-            return Regex.Replace(source, @"//[^\r\n]*", string.Empty);
-        }
+            => SourceScanText.StripCSharpComments(source);
 
         private static string ExtractMethodBody(string source, string signature)
         {

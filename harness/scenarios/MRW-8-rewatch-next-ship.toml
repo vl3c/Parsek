@@ -109,6 +109,10 @@ id = "MRW-8-rewatch-next-ship"
 #      through stock's public PostScreenMessage; the PostMessage prefix drops it (Verbose
 #      `Mod notice hidden during the rewatch: 'Disabling EC Usage'`) and the probe reads
 #      `rewatch=true hidden=true`. BetterTimeWarp need not be installed.
+#   3c. The stock notice hiding (design 16, todo REWATCH-SCIENCE-NOTICES, added 2026-12-21, NOT
+#      YET FLOWN): `Rewatch op=probe check=science-notice` posts stock's own lab transmission
+#      error message (a listed source) and a message to stock's mailbox; the visit hides both
+#      and the probe reads `rewatch=true screenHidden=true mailHidden=true`.
 #   4. The whole mission's end: the booster's line ends Destroyed quietly (S12: a quiet
 #      Destroyed keeps the early countdown, no explosion wait), nothing else flies (the pod
 #      is real, no ghost: `NextShip none source=approach step=EndRewatch why=none-flying` on
@@ -158,7 +162,7 @@ id = "MRW-8-rewatch-next-ship"
 #   9 flight_efficiency.py owed after the first green flight (leg 3b's target first).
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch next ship (todos REWATCH-WHOLE-MISSION-END, REWATCH-REAL-SHIPS-UNTOUCHABLE; design-mission-rewatch.md 14 and 15) on ASR-2's GS1 hop (gs1-two-stage-pad) with the mission's pitch-over so the pod lands outside the 50 m pad circle: the pod lands first while the probe-cored booster is still under canopy, the exit auto-merges; at the Space Center Rewatch op=start follows the pod; 6 s before the pod's end at 1x the pick names the booster, 'Next: <ship>' counts 5 to 1, the camera jumps 1 s before the pod's end, the pod turns real behind it, op=probe check=part-menu-blocked finds that real pod's part menu blocked by the lock, op=probe check=mod-notice reads BetterTimeWarp's EC text hidden (added 2026-12-17); the booster's quiet Destroyed end finds no ship left, the end countdown runs and the visit leaves MissionEnded with the restore verified; careerCompare clean. AUTHORED 2026-12-10; FLOWN ONCE 2026-12-10 (2026-12-10_2344, INVALID: the next-ship jump worked, but the vertical hop's pod landed on the pad and was retired, so the probe found no real vessel), RE-PINNED 2026-12-11 with the pitch-over; second flight 2026-12-11_0038 PARSEK-FAIL on a lane-side careerCompare reference (fixed by a Space Center warp before the reference save); LIVE-PROVEN 2026-12-11 (2026-12-11_0053, PASS attempt 1)."
+description = "Mission Rewatch next ship (todos REWATCH-WHOLE-MISSION-END, REWATCH-REAL-SHIPS-UNTOUCHABLE; design-mission-rewatch.md 14 and 15) on ASR-2's GS1 hop (gs1-two-stage-pad) with the mission's pitch-over so the pod lands outside the 50 m pad circle: the pod lands first while the probe-cored booster is still under canopy, the exit auto-merges; at the Space Center Rewatch op=start follows the pod; 6 s before the pod's end at 1x the pick names the booster, 'Next: <ship>' counts 5 to 1, the camera jumps 1 s before the pod's end, the pod turns real behind it, op=probe check=part-menu-blocked finds that real pod's part menu blocked by the lock, op=probe check=mod-notice reads BetterTimeWarp's EC text hidden (added 2026-12-17), op=probe check=science-notice reads a stock science message and a mailbox message hidden (added 2026-12-21, not yet flown); the booster's quiet Destroyed end finds no ship left, the end countdown runs and the visit leaves MissionEnded with the restore verified; careerCompare clean. AUTHORED 2026-12-10; FLOWN ONCE 2026-12-10 (2026-12-10_2344, INVALID: the next-ship jump worked, but the vertical hop's pod landed on the pad and was retired, so the probe found no real vessel), RE-PINNED 2026-12-11 with the pitch-over; second flight 2026-12-11_0038 PARSEK-FAIL on a lane-side careerCompare reference (fixed by a Space Center warp before the reference save); LIVE-PROVEN 2026-12-11 (2026-12-11_0053, PASS attempt 1)."
 instanceProfile = "stock-minimal"
 tags = ["MRW-8", "rewatch", "far-watch", "watch-mode", "next-ship", "interaction-lock",
         "staging", "controlled-child", "kerbin", "save-compare", "flown"]
@@ -175,7 +179,7 @@ mission = "gs1_auto_chute_booster"
 # `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
 # Budget arithmetic: LoadGame 300 + mission 900 + ExitToSpaceCenter 120 + two SaveGame 240 +
 # Rewatch start 300 + WarpToUT 300 + 180 + probe 60 + WarpToUT 120 + 420 + the inert and
-# default steps (SetSetting x3, three status steps, FlushAndQuit) = about 3300; runtime 3600.
+# default steps (SetSetting x3, three status steps, FlushAndQuit, the two notice probes 120) = about 3420; runtime 3600.
 steps = [
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
   { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
@@ -205,6 +209,8 @@ steps = [
   { cmd = "Rewatch",           args = { op = "probe", check = "part-menu-blocked" }, label = "pm", expect = "OK", budget = 60 },
   # The mod notice hiding: BetterTimeWarp's EC text posted through stock is dropped in the visit.
   { cmd = "Rewatch",           args = { op = "probe", check = "mod-notice" }, label = "mn", expect = "OK", budget = 60 },
+  # The stock notice hiding: a science source's screen message and a mailbox message.
+  { cmd = "Rewatch",           args = { op = "probe", check = "science-notice" }, label = "sn", expect = "OK", budget = 60 },
   { cmd = "Rewatch",           args = { op = "status" },                  label = "st",    expect = "OK" },
   # Leg 3a: the booster's canopy descent under warp to ~28 game s before its approach settle
   # (UT 229.6 on the first flight): never inside the approach's step-down.
@@ -290,6 +296,8 @@ required = [
   "(?s)\\[Rewatch\\] Interaction refused surface=part-menu part=[^\\n]+? pid=([0-9]+) vessel=\"[^\"\\n]+\" vesselPid=([0-9]+): real vessels cannot be touched in a rewatch.*?\\[TestCommands\\] rewatch probe check=PartMenuBlocked vesselPid=\\2 partPid=\\1 part=[^ \\n]+ lock=on listedBefore=false listedAfter=false blocked=true",
   # 3b. The mod notice: dropped by the PostMessage prefix, and the probe reads it hidden.
   "(?s)\\[Rewatch\\] Mod notice hidden during the rewatch: 'Disabling EC Usage'.*?\\[TestCommands\\] rewatch probe check=ModNotice text=Disabling_EC_Usage rewatch=true hidden=true",
+  # 3c. The stock notices: the lab's screen message and the mailbox message are both refused.
+  "(?s)\\[Rewatch\\] Stock notice hidden during the rewatch: source=ModuleScienceLab\\.TransmissionErrorScreenMessage '[^\\n]*PARSEK-SCIENCE-NOTICE-PROBE.*?\\[Rewatch\\] Mailbox message hidden during the rewatch: 'PARSEK-SCIENCE-NOTICE-PROBE'.*?\\[TestCommands\\] rewatch probe check=ScienceNotice rewatch=true screenHidden=true mailHidden=true",
   # Still watching the booster after the jump.
   "(?s)\\[Rewatch\\] NextShip jump target=([0-9a-z_]+) .*?\\[TestCommands\\] rewatch status state=Watching [^\\n]*following=\\1 [^\\n]*watching=true",
   # 4. The booster's end: its line, read once the jump target is watched, ends Destroyed

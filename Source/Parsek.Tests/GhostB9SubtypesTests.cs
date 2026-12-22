@@ -145,15 +145,15 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData("TEXTURE")]
-        [InlineData("MATERIAL")]
-        [InlineData("MODULE")]
-        public void Resolve_ASubtypeWithTextureMaterialOrModuleRules_IsUnmodelled(string node)
+        [InlineData("MODULE", null)]
+        [InlineData("MATERIAL", "COLOR")]
+        public void Resolve_ASubtypeWithModuleRulesOrAMaterialColour_IsUnmodelled(string node, string child)
         {
             var part = new ConfigNode("PART");
             ConfigNode m = B9Module(part, "plumeSwitch");
             Subtype(m, "default");
-            Subtype(m, "hydrolox").AddNode(node);
+            ConfigNode rule = Subtype(m, "hydrolox").AddNode(node);
+            if (child != null) rule.AddNode(child);
             Assert.True(GhostB9Subtypes.Resolve(part, SnapshotPart(("plumeSwitch", "default")))[0].Modelled);
             Assert.False(GhostB9Subtypes.Resolve(part, SnapshotPart(("plumeSwitch", "hydrolox")))[0].Modelled);
         }
@@ -371,6 +371,32 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void DisabledTransformNames_HideForGood_UnlessTheShownSubtypeListsThem()
+        {
+            // sspx-lab-5-1's shape: no switch at all.
+            var plain = new ConfigNode("PART");
+            ConfigNode off = plain.AddNode("MODULE");
+            off.AddValue("name", GhostB9Subtypes.DisableModuleName);
+            off.AddValue("transform", "TelescopeDomeMetal");
+            off.AddValue("transform", " TelescopeDomeDoorMetal ");
+            Assert.Equal(new[] { "TelescopeDomeDoorMetal", "TelescopeDomeMetal" },
+                GhostB9Subtypes.DisabledTransformNames(plain, GhostB9Subtypes.Resolve(plain, null))
+                    .OrderBy(n => n, System.StringComparer.Ordinal));
+
+            ConfigNode part = ToggleConfig();
+            off = part.AddNode("MODULE");
+            off.AddValue("name", GhostB9Subtypes.DisableModuleName);
+            off.AddValue("transform", "Dome");
+            off.AddValue("transform", "Decal");
+            Assert.Equal(new[] { "Decal", "Dome" }, GhostB9Subtypes.DisabledTransformNames(part,
+                GhostB9Subtypes.Resolve(part, SnapshotPart(("shell", "tall"), ("cap", "plain"))))
+                    .OrderBy(n => n, System.StringComparer.Ordinal));
+            Assert.Equal(new[] { "Decal" }, GhostB9Subtypes.DisabledTransformNames(part,
+                GhostB9Subtypes.Resolve(part, SnapshotPart(("shell", "tall"), ("cap", "domed")))));
+            Assert.Empty(GhostB9Subtypes.DisabledTransformNames(ToggleConfig(), null));
+        }
+
+        [Fact]
         public void HiddenTransformNames_TheUtilityWeightSizesHideNothing()
         {
             // Every size subtype lists the same transform, so the shown one always keeps it.
@@ -423,13 +449,76 @@ namespace Parsek.Tests
             Assert.Null(GhostVisualBuilder.ToAppliedB9Subtypes(null));
         }
 
+        /// <summary>Station Parts' surface switch (trimmed).</summary>
+        private static B9ModuleSelection InsulatedSurface()
+        {
+            var part = new ConfigNode("PART");
+            ConfigNode m = B9Module(part, "surfaceSwitch");
+            Subtype(m, "White");
+            ConfigNode s = Subtype(m, "Insulated", "10");
+            ConfigNode main = s.AddNode("TEXTURE");
+            main.AddValue("texture", "SSPX/sspx-125-3");
+            main.AddValue("transform", "125Habitation");
+            ConfigNode bump = s.AddNode("TEXTURE");
+            bump.AddValue("texture", "SSPX/sspx-125-3-n");
+            bump.AddValue("baseTransform", "125*");
+            bump.AddValue("currentTexture", "sspx-125-1-n");
+            bump.AddValue("isNormalMap", "true");
+            s.AddNode("TEXTURE").AddValue("transform", "125Habitation");
+            ConfigNode mat = s.AddNode("MATERIAL");
+            mat.AddValue("transform", "125Habitation");
+            ConfigNode shine = mat.AddNode("FLOAT");
+            shine.AddValue("shaderProperty", "_Shininess");
+            shine.AddValue("value", "0.08");
+            return Assert.Single(GhostB9Subtypes.Resolve(part, null));
+        }
+
+        [Fact]
+        public void Resolve_TheShownSubtypesTexturesAndFloats_InB9sOrder()
+        {
+            B9ModuleSelection sel = InsulatedSurface();
+            Assert.Equal("Insulated", sel.Subtype);
+            Assert.True(sel.Modelled);
+            // The TEXTURE node without a texture is left out.
+            Assert.Equal(new[] { "_MainTex", "_BumpMap", "_Shininess" }, sel.MaterialRules.Select(r => r.ShaderProperty));
+            Assert.Equal("SSPX/sspx-125-3", sel.MaterialRules[0].TexturePath);
+            Assert.False(sel.MaterialRules[0].IsNormalMap);
+            Assert.True(sel.MaterialRules[1].IsNormalMap);
+            Assert.Null(sel.MaterialRules[2].TexturePath);
+            Assert.Equal(0.08f, sel.MaterialRules[2].Value);
+        }
+
+        [Fact]
+        public void AMaterialRule_PicksByTransform_ByBaseTransformAndBelow_OrEverything()
+        {
+            List<B9MaterialRule> rules = InsulatedSurface().MaterialRules;
+            string[] onIt = { "125Habitation", "model" }, below = { "Window", "125Habitation" }, other = { "Endcap", "model" };
+            Assert.True(rules[0].Picks(onIt));
+            Assert.False(rules[0].Picks(below));
+            Assert.True(rules[1].Picks(onIt));
+            Assert.True(rules[1].Picks(below));
+            Assert.False(rules[1].Picks(other));
+            var all = new B9MaterialRule { Transforms = new List<B9NameMatcher>(), BaseTransforms = new List<B9NameMatcher>() };
+            Assert.True(all.Picks(other));
+        }
+
+        [Fact]
+        public void ACurrentTexture_IsComparedByTheLastPartOfTheName()
+        {
+            List<B9MaterialRule> rules = InsulatedSurface().MaterialRules;
+            Assert.True(rules[1].ReplacesTexture("SSPX/Parts/sspx-125-1-n"));
+            Assert.False(rules[1].ReplacesTexture("SSPX/Parts/sspx-125-2-n"));
+            Assert.False(rules[1].ReplacesTexture(null));
+            Assert.True(rules[0].ReplacesTexture("anything"));
+        }
+
         [Fact]
         public void Describe_NamesEveryModule()
         {
             var part = new ConfigNode("PART");
             ConfigNode m = B9Module(part, null);
             Subtype(m, "a");
-            Subtype(m, "b").AddNode("TEXTURE");
+            Subtype(m, "b").AddNode("MODULE");
             Assert.Equal("b9=b(snapshot,unmodelled)",
                 GhostB9Subtypes.Describe(GhostB9Subtypes.Resolve(part, SnapshotPart((null, "b")))));
             Assert.Equal("<none>", GhostB9Subtypes.Describe(null));

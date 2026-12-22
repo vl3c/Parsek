@@ -121,6 +121,9 @@ namespace Parsek
 
         private KerbalsViewModel? cachedVM;
 
+        // The calendar the gathered view model's date cells were printed in.
+        private GameCalendar gatheredCalendar;
+
         /// <summary>
         /// The built view model, writable from outside the draw pass. The expand seam's
         /// key enumerations read it (a key the window does not draw must never be
@@ -620,6 +623,10 @@ namespace Parsek
             // Breathing room below the title bar - matches Timeline's visual spacing.
             GUILayout.Space(5);
 
+            GameCalendar calendar = ParsekTimeFormat.Calendar;
+            if (cachedVM != null && !calendar.Equals(gatheredCalendar))
+                InvalidateCache();
+            gatheredCalendar = calendar;
             if (cachedVM == null) cachedVM = GatherViewModel();
             var vm = cachedVM.Value;
 
@@ -1001,6 +1008,7 @@ namespace Parsek
         /// </summary>
         private KerbalsViewModel GatherViewModel()
         {
+            gatheredCalendar = ParsekTimeFormat.Calendar;
             var kerbals = LedgerOrchestrator.Kerbals;
             // [Phase 3] ERS-routed: the kerbals window reads visible recordings only;
             // NotCommitted / superseded / session-suppressed entries are excluded from

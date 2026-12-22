@@ -383,7 +383,7 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string path = Path.Combine(projectRoot, "Source", "Parsek", "Controllers",
                 "ParsekScenario.VesselLifecycle.cs");
-            string text = File.ReadAllText(path);
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             int handler = text.IndexOf("private void OnVesselRecovered(ProtoVessel pv, bool quick)", StringComparison.Ordinal);
             Assert.True(handler >= 0);
             int convert = text.IndexOf("ReconcileRecoveredCommittedPredictions(", handler, StringComparison.Ordinal);

@@ -558,9 +558,7 @@ def real_tree_semantic(il_path):
     the CI step that runs them all disassembles and parses the DLL once."""
     key = str(Path(il_path).resolve())
     if key not in _REAL_SEMANTIC:
-        rules, tooling, _forbidden, _allowed = archview.load_rules(archview.DEFAULT_MODULES)
-        model = archview.build_model(REAL_SOURCE, rules, tooling, measure_sizes=False)
-        result = semantic.build(model, None, REAL_SOURCE, parsed=ilgraph.load_parsed(il_path))
+        model, result = semantic.real_tree(il_path, REAL_SOURCE, archview.DEFAULT_MODULES)
         _REAL_SEMANTIC.clear()
         _REAL_SEMANTIC[key] = (model, result)
     return _REAL_SEMANTIC[key]
@@ -588,7 +586,7 @@ class RealTreeSemanticTests(unittest.TestCase):
         # here anyway, so a re-added copy would only hide the edge from the
         # text scan again. The service still declares every member.
         declared = {}
-        for method in self.result["parsed"]["methods"]:
+        for method in ilgraph.load_parsed(Path(os.environ[IL_ENV]))["methods"]:
             if method["type"] is None:
                 continue
             declared.setdefault(ilgraph.short_name(method["type"]), set()).add(

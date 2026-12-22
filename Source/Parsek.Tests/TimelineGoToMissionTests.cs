@@ -332,7 +332,7 @@ namespace Parsek.Tests
                 path = Path.Combine(projectRoot, "Parsek", "Controllers", "ParsekFlight.cs");
             Assert.True(File.Exists(path), $"ParsekFlight.cs not found at {path}");
 
-            string dense = Regex.Replace(ParsekFlightSourceFiles.ReadAll(Path.GetDirectoryName(path)), @"\s+", string.Empty);
+            string dense = Regex.Replace(SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadAll(Path.GetDirectoryName(path))), @"\s+", string.Empty);
 
             Assert.Contains(
                 "SelectiveSpawnUI.FormatProximityNotification(cand,currentUT,ParsekUI.IsSpawnControlReachable)",
@@ -389,7 +389,7 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(projectRoot, "Parsek", "UI", "TimelineWindowUI.cs");
             Assert.True(File.Exists(path), $"TimelineWindowUI.cs not found at {path}");
-            return ParsekFlightSourceFiles.ReadText(path);
+            return SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(path));
         }
     }
 }

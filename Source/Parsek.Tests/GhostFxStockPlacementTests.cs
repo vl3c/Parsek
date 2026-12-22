@@ -21,8 +21,8 @@ namespace Parsek.Tests
             Assert.Equal((double)expected, actual.z, 4);
         }
 
-        private static string Source(string file) => File.ReadAllText(Path.Combine(
-            AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", file));
+        private static string Source(string file) => SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+            AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", file)));
 
         // PP-9 `2026-11-23_1050`, real side: RAPIER and RCSBlock.v2 (rescale 1.25) read 0.80 on the
         // first nozzle and 0.64 on every other; the Valiant's single mount 0.80; the Poodle's last
@@ -123,13 +123,15 @@ namespace Parsek.Tests
             Assert.Contains("fxInstance.transform.localScale = GhostVisualBuilder.NestedModelFxScale(", engine);
             Assert.Contains("single || srcFxTransform == firstMount, Vector3.one);", engine);
             // Stock nests under every mount, so the first is taken before the variant filter.
-            Assert.True(engine.IndexOf("Transform firstMount =", StringComparison.Ordinal)
-                < engine.IndexOf("variant-model-filter-", StringComparison.Ordinal));
+            int firstMount = engine.IndexOf("Transform firstMount =", StringComparison.Ordinal);
+            Assert.True(firstMount >= 0
+                && firstMount < engine.IndexOf("variant-model-filter-", StringComparison.Ordinal));
             Assert.Contains("? LegacyFxLocalRotation", engine);
             Assert.Contains("LegacyFxLocalPosition(child.name, child.localPosition, legacyFxOffset);", engine);
             Assert.Contains("fxClone.transform.localPosition = legacyLocalPos;", engine);
             string rcs = Source("GhostVisualBuilder.RcsFx.cs");
-            Assert.Contains("allFxTransforms[0].lossyScale, srcFxTransform.lossyScale,", rcs);
+            Assert.Contains("FxMountLossyScale(allFxTransforms[0], modelRoot, partSize.Factor),", rcs);
+            Assert.Contains("FxMountLossyScale(srcFxTransform, modelRoot, partSize.Factor),", rcs);
             Assert.Contains("srcFxTransform == allFxTransforms[0], fxDefinitions[f].localScale)", rcs);
             // Stock's EFFECTS prefabs sit on identity, whatever the ghost's world attitude.
             Assert.Contains("if (isRapierOwnTrail || (isStockAsset && !reanchored))", engine);

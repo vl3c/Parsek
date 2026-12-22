@@ -429,8 +429,24 @@ namespace Parsek.Tests
         [Fact]
         public void GroundedClearance_BelowTheTrustedMinimum_KeepsTheFloor()
         {
-            Assert.Equal(0.5, ParsekFlight.ResolveGroundedGhostClearance(0.5, -1.5), 9);
-            Assert.Equal(-1.0, ParsekFlight.ResolveGroundedGhostClearance(0.5, -1.0), 9);
+            Assert.Equal(0.5, ParsekFlight.ResolveGroundedGhostClearance(0.5, -10.1), 9);
+            Assert.Equal(-10.0, ParsekFlight.ResolveGroundedGhostClearance(0.5, -10.0), 9);
+        }
+
+        // catches: a trusted minimum of -1 m (todo REWATCH-EVA-GHOST-HOVER). Bob Kerman walked
+        // over a Duna hill whose triangles lie up to 1.9 m below the smooth PQS height, so his
+        // samples record down to -1.67 m; the 0.5 m floor then drew him 2.1 m off the ground
+        // (rewatch log 2026-12-22: alt=3371.80 terrain=3373.75 -> 3374.25,
+        // recordedClearance=-1.600). Both the clamp pass and the held-ghost floor read this.
+        [Theory]
+        [InlineData(3373.75, -1.600, 3372.15)]
+        [InlineData(3373.16, -1.069, 3372.091)]
+        [InlineData(3373.75, -1.670, 3372.08)]
+        public void GroundedGhost_OnAHillBelowThePqsHeight_SitsWhereItWasRecorded(
+            double terrain, double clearance, double expected)
+        {
+            Assert.Equal(expected, ParsekFlight.ResolveGroundedGhostSnapAltitude(terrain, 0.5, clearance), 6);
+            Assert.Equal(clearance, ParsekFlight.ResolveGroundedGhostClearance(0.5, clearance), 9);
         }
 
         [Fact]
@@ -491,12 +507,12 @@ namespace Parsek.Tests
         public void GroundedSnap_PartRecordedBelowPqs_SitsWhereItStood()
         {
             Assert.Equal(11.989, ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, -0.011), 9);
-            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, -1.5)));
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(12.0, 0.5, -10.5)));
         }
 
         // catches: a standing EVA kerbal whose recorded clearance is above the in-bubble floor
         // (Duna 2026-12-19: 0.7 to 0.9 m above PQS where the collider stands above it) left on
-        // the bucketed terrain cache, hovering or sinking by up to a metre on a slope (todo
+        // a coarse terrain cache, hovering or sinking by up to a metre on a slope (todo
         // REWATCH-EVA-GHOST-HOVER).
         [Fact]
         public void GroundedSnap_KerbalAboveTheFloor_SitsAtLiveTerrainPlusRecordedClearance()
@@ -524,7 +540,7 @@ namespace Parsek.Tests
         public void GroundedSnap_KerbalPastTheBubbleOrBelowTheBand_NotSnapped()
         {
             Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(3360.25, 2.0, 0.85)));
-            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(3360.25, 0.5, -1.1)));
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(3360.25, 0.5, -10.1)));
         }
 
         [Fact]

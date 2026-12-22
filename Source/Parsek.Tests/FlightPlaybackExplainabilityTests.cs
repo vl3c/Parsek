@@ -329,13 +329,10 @@ namespace Parsek.Tests
 
                 // One batched summary for the whole list, NOT one line per recording.
                 var summaryLines = logLines
-                    .Where(l => l.Contains("[Spawner]") && l.Contains("Spawn suppressed:"))
+                    .Where(l => l.Contains("[Spawner]") && l.Contains("Spawn suppressed"))
                     .ToList();
                 Assert.Single(summaryLines);
                 Assert.Contains("3 recording(s)", summaryLines[0]);
-                // The former per-recording "Spawn suppressed for #N" line is gone.
-                Assert.DoesNotContain(logLines, l =>
-                    l.Contains("[Spawner]") && l.Contains("Spawn suppressed for #"));
             }
             finally
             {
@@ -414,7 +411,7 @@ namespace Parsek.Tests
                         && l.Contains("Step-2 live-anchor-double: suppressed=1 this frame (gate=live-bind-event)"));
 
                 var summaryLines = logLines
-                    .Where(l => l.Contains("[Spawner]") && l.Contains("Spawn suppressed:"))
+                    .Where(l => l.Contains("[Spawner]") && l.Contains("Spawn suppressed"))
                     .ToList();
                 Assert.Single(summaryLines);
                 // The head total counts ONLY the genuinely spawn-suppressed recording; the

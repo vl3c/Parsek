@@ -39,8 +39,8 @@ namespace Parsek.Tests
         {
             // MapRenderTrace.FormatFaithfulParitySummary (called by MapRenderProbe.LateUpdate) builds the line from this literal; a reword would leave the in-game
             // test waiting for a line that never comes.
-            string probe = System.IO.File.ReadAllText(System.IO.Path.Combine(
-                RepoRoot(), "Source", "Parsek", "MapRender", "MapRenderTrace.cs"));
+            string probe = SourceScanText.StripCSharpComments(System.IO.File.ReadAllText(System.IO.Path.Combine(
+                RepoRoot(), "Source", "Parsek", "MapRender", "MapRenderTrace.cs")));
             Assert.Contains("sb.Append(\"faithful-parity summary sampled=\")", probe);
             Assert.Contains(".Append(\" overTolerance=\")", probe);
         }

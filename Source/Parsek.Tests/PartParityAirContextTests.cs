@@ -25,7 +25,7 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string path = Path.Combine(root, "Source", "Parsek", "TestCommands", file);
             Assert.True(File.Exists(path), path);
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         // ----- slots on the showcase band -----
@@ -313,7 +313,7 @@ namespace Parsek.Tests
             Assert.Contains("GhostCoOrbitalRig.SpawnInAir(node, body, lat, lon, alt, PartParityStateRules.AirSpawnDescentMps,", air);
             Assert.DoesNotContain("SpawnCoOrbital", air);
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string rig = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "InGameTests", "GhostCoOrbitalRig.cs"));
+            string rig = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "InGameTests", "GhostCoOrbitalRig.cs")));
             int spawn = rig.IndexOf("internal static uint SpawnInAir(", StringComparison.Ordinal);
             Assert.True(spawn >= 0);
             string body = rig.Substring(spawn, rig.IndexOf("return pid;", spawn, StringComparison.Ordinal) - spawn);

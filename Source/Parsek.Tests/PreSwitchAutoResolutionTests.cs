@@ -169,7 +169,7 @@ namespace Parsek.Tests
             all[0] = root;
             all[1] = "Source";
             Array.Copy(parts, 0, all, 2, parts.Length);
-            return File.ReadAllText(Path.Combine(all)).Replace("\r\n", "\n");
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(all))).Replace("\r\n", "\n");
         }
 
         // catches: the Prefix spawning the dialog before (or without) the auto-resolution.

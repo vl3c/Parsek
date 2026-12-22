@@ -861,6 +861,8 @@ namespace Parsek.Tests
                     DrawStart = 1, DrawEnd = 5, PointCount = 6,
                 });
                 Assert.Equal("Leg clipped: rec=r1 leg=2 kind=head from=12.3 to=NaN drawStart=1 drawEnd=5 m=6", line);
+                Assert.EndsWith(" m=6 inSpace=1", GhostTrajectoryPolylineRenderer.FormatLegClipLine(
+                    new GhostTrajectoryPolylineRenderer.LegClipLogState { RecordingId = "r1", PointCount = 6, InSpace = true }));
             }
             finally { System.Threading.Thread.CurrentThread.CurrentCulture = prior; }
         }

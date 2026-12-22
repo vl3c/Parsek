@@ -509,6 +509,7 @@ namespace Parsek.Tests
             Planet target = Body(plan.TargetBody);
             Assert.True(plan.OrbitArrivalTurnEligible,
                 fixture + ": the builder must stamp the orbit-arrival turn eligible, decline=" + plan.OrbitArrivalTurnDecline);
+            Assert.Equal(Windows, windows.Count(x => x.Window >= 1));
             int fallbacks = 0;
             foreach (WindowOutcome o in windows.Where(x => x.Window >= 1))
             {
@@ -523,8 +524,7 @@ namespace Parsek.Tests
                     fixture + " w" + o.Window + " inside the entry radius");
                 AssertCensusOnTheLoopClock(fixture, unit, o, target);
             }
-            if (expectedFallbacks >= 0)
-                Assert.Equal(expectedFallbacks, fallbacks);
+            Assert.Equal(expectedFallbacks, fallbacks);
         }
     }
 }
