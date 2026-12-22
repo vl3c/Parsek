@@ -1169,8 +1169,8 @@ save edits, UT 355.83). Ships about to join, for three docking cases no recorded
 The tug's elements come from the station's state vector with the offset and the speed added
 along world up, so the approach is a straight line on the port axis. Part bodies are donor text
 byte for byte (`lab-lko-sandbox`, `bdock-recorded`, `miner-rover-full`); positions and
-identities are invented. That stock's port magnets finish the drift is a first-flight
-observation. Drift-gated by `--check` and `harness/lib/test_dock_neighbours_fixtures.py`.
+identities are invented. All three flew 2026-12-22: the claw took hold and the ports docked by
+the drift alone. Drift-gated by `--check` and `harness/lib/test_dock_neighbours_fixtures.py`.
 
 ## lab-pad-career (GAME Mode = CAREER, 1 VESSEL PRELAUNCH, derived from strategy-career + lab-pad-seeded)
 

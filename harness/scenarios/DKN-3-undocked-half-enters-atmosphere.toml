@@ -3,7 +3,8 @@ id = "DKN-3-undocked-half-enters-atmosphere"
 tier = "operator"
 # =====================================================================================
 # DKN-3: TWO SHIPS UNDOCK JUST ABOVE THE ATMOSPHERE AND FALL INTO IT SIDE BY SIDE (todo
-# BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE). AUTHORED 2026-12-22, NEVER FLOWN.
+# BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE). LIVE-PROVEN 2026-12-22, red on the build before the fix
+# and PASS on the fix.
 #
 # THE DEFECT. The half nobody flies is stored as metres from the flown half while it is within
 # 2.3 km. When its environment changed (here: space to atmosphere at 70 km) the background
@@ -12,9 +13,9 @@ tier = "operator"
 # themselves in the same frame, a landing leaves the metres mode by itself, and every
 # committed undock stays in orbit or on the ground, so no committed recording shows it.
 #
-# EXPECTED ON THE BUILD BEFORE THE FIX: `TrackSection started: env=Atmospheric ref=Absolute
-# source=Background` at the crossing, which is forbidden below, so the lane reads
-# PARSEK-FAIL(expectations) there.
+# ON THE BUILD BEFORE THE FIX (7efd68940, flown 2026-12-22): `TrackSection started:
+# env=Atmospheric ref=Absolute source=Background` at the crossing, which is forbidden below, so
+# the lane reads PARSEK-FAIL(expectations) there.
 #
 # HOST: `dkn-drift-dock-descent` (harness/tools/build_dock_neighbours_fixtures.py), save UT
 # 355.83: `DKN Tug` (active, pid 2710524000) port to port with `DKN Station` (pid 2710523000),
@@ -31,12 +32,12 @@ tier = "operator"
 # pair separates as a decoupled piece, which repairs itself, so AST-4's host cannot serve; (2)
 # explicit-UT waits only; (3) 145 s of 1x, all of it inside physics range by need; (4) to
 # (5) no burn, no coast; (6) an undock with no docked pair is refused by the seam; no retry
-# (deterministic); (7) count to pin on the first green flight; (8) about 4 min of wall
-# expected; (9) flight_efficiency.py owed after the first green flight.
+# (deterministic); (7) count still to pin from the green run; (8) about 4 min of wall
+# expected; (9) flight_efficiency.py owed.
 # =====================================================================================
-description = "DKN-3 (never flown): a tug docks by drift above Kerbin, undocks at about 74 km and falls through the 70 km edge beside the other half; the background half, stored as metres from the flown one, must stay so across the change to Atmospheric instead of having its metres read as latitude and longitude."
+description = "DKN-3: a tug docks by drift above Kerbin, undocks at about 74 km and falls through the 70 km edge beside the other half; the background half, stored as metres from the flown one, must stay so across the change to Atmospheric instead of having its metres read as latitude and longitude."
 instanceProfile = "stock-minimal"
-tags = ["dock", "undock", "background", "relative-frame", "atmosphere", "DKN-3", "pending-flight"]
+tags = ["dock", "undock", "background", "relative-frame", "atmosphere", "DKN-3", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/dkn-drift-dock-descent"

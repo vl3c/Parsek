@@ -3,19 +3,21 @@ id = "DKN-1-claw-grabs-heavier-ship"
 tier = "operator"
 # =====================================================================================
 # DKN-1: A CLAW TUG GRABS A SHIP THAT OUTRANKS IT, THEN THE PLAYER LEAVES FOR THE SPACE
-# CENTER (todo CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED). AUTHORED 2026-12-22, NEVER FLOWN.
+# CENTER (todo CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED). LIVE-PROVEN 2026-12-22, red on the
+# build before the fix and PASS on the fix.
 #
-# THE DEFECT, found by reading. Stock merges the lower-ranked ship into the higher one (type
-# first, then mass). For a claw whose own ship is the lower one, ModuleGrappleNode.Grapple
-# moves the focus to the other ship BEFORE Part.Couple; a docking port couples first and
-# moves the focus after. The focus change put the recorder in the background, so the couple
-# found no recorder: the tug's recording broke off with no Docked ending, the merged ship was
-# not recorded, and the tug could be placed again later as a second ship. The Klaw lanes
-# (AST-*, COM-1) grab rocks, which rank below every ship, so they never take this order.
+# THE DEFECT. Stock merges the lower-ranked ship into the higher one (type first, then mass).
+# For a claw whose own ship is the lower one, ModuleGrappleNode.Grapple moves the focus to the
+# other ship BEFORE Part.Couple; a docking port couples first and moves the focus after. The
+# focus change put the recorder in the background, so the couple found no recorder: the tug's
+# recording ended still orbiting, with no Docked ending, the joined ship got a new recording of
+# its own that was not linked to the tug's, and the tug could be placed again later as a second
+# ship. The Klaw lanes (AST-*, COM-1) grab rocks, which rank below every ship, so they never
+# take this order.
 #
-# EXPECTED ON THE BUILD BEFORE THE FIX: `onPartCouple: no dock merge armed` after the grab,
-# no `Tree merge created: type=Dock`, so this lane reads PARSEK-FAIL(expectations). Fly it
-# there once: the red is the proof that the defect is real.
+# ON THE BUILD BEFORE THE FIX (7efd68940, flown 2026-12-22): `onPartCouple: no dock merge armed`
+# after the grab, no `Tree merge created: type=Dock`, so this lane reads
+# PARSEK-FAIL(expectations): the proof that the defect is real.
 #
 # HOST: `dkn-claw-lko` (harness/tools/build_dock_neighbours_fixtures.py): `AST Klaw` (active,
 # type Probe, pid 2710401000, AST-1's probe) and `DKN Derelict` (type Ship, pid 2710521000, a
@@ -26,16 +28,16 @@ tier = "operator"
 # close under RCS until the part count rises, hold 10 s), then the scene exit with autoMerge
 # on, which commits the tree, and a save at the Space Center.
 #
-# FAST-LANE CHECKLIST: (1) no committed lane grabs a ship, and AST-1's own flight cannot take
-# a second target without losing its rock proof; (2) the one wait is an explicit-UT WarpToUT;
-# (3) the 1x time is the approach (AST-1: 126 s) and a 10 s hold; (4) no burns; (5) no
-# coasts; (6) approach give-up 300 s, target 30 s; no retry, so the red on the unfixed build
-# is flown once; (7) count 2..2 by design, structure windows to pin on the first green; (8)
-# expected about 4 min of wall; (9) flight_efficiency.py owed after the first green flight.
+# FAST-LANE CHECKLIST: (1) no committed lane grabs a ship, and AST-1's own flight cannot take a
+# second target without losing its rock proof; (2) the one wait is an explicit-UT WarpToUT; (3)
+# the 1x time is the approach (AST-1: 126 s) and a 10 s hold; (4) no burns; (5) no coasts; (6)
+# approach give-up 300 s, target 30 s; no retry, a red here is a defect; (7) count 2..2 by
+# design, structure windows still to pin from the green run; (8) expected about 4 min of wall;
+# (9) flight_efficiency.py owed.
 # =====================================================================================
-description = "DKN-1 (never flown): a claw tug of type Probe grabs a heavier derelict of type Ship in low Kerbin orbit, so stock moves the focus to the derelict before it joins the two; the tug's recording must end Docked into a merge child that carries the joined ship, and after leaving for the Space Center there is no second tug."
+description = "DKN-1: a claw tug of type Probe grabs a heavier derelict of type Ship in low Kerbin orbit, so stock moves the focus to the derelict before it joins the two; the tug's recording must end Docked into a merge child that carries the joined ship, and after leaving for the Space Center there is no second tug."
 instanceProfile = "stock-minimal"
-tags = ["klaw", "grapple", "dock", "rcs", "scene-exit", "DKN-1", "pending-flight"]
+tags = ["klaw", "grapple", "dock", "rcs", "scene-exit", "DKN-1", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/dkn-claw-lko"
@@ -75,6 +77,11 @@ targetTimeoutSeconds   = 30
 # The tank's wall is 1.25 m from its axis and the Klaw's cap about 0.6 m ahead of the probe's
 # centre; the last metres close at the 0.15 m/s floor, under stock's 0.3 m/s capture limit.
 standoffMeters         = 2
+# The tank is round: a cap that touches it off its axis meets the wall at an angle stock
+# refuses to grab. On the defaults (0.05, 0.02) the claw touched 1 m off axis and never took
+# hold (flown 2026-12-22, INVALID); with these it does.
+lateralGain            = 0.12
+translationDeadband    = 0.01
 approachTimeoutSeconds = 300
 holdSeconds            = 10
 settleSeconds          = 5
@@ -94,7 +101,7 @@ allowedAnomalies = []
 count = { min = 2, max = 2 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY until the first green flight. No second tug in the produced save.
+# REPORT-ONLY until the windows are read off the green run. No second tug in the produced save.
 gating            = false
 trees             = { min = 1, max = 1 }
 committedTrees    = { min = 1, max = 1 }

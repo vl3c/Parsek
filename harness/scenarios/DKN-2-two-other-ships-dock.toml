@@ -3,16 +3,17 @@ id = "DKN-2-two-other-ships-dock"
 tier = "operator"
 # =====================================================================================
 # DKN-2: TWO OTHER SHIPS DOCK 100 M AWAY WHILE A THIRD ONE IS RECORDED (todo
-# TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING). AUTHORED 2026-12-22, NEVER FLOWN.
+# TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING). LIVE-PROVEN 2026-12-22, red on the build before the fix
+# and PASS on the fix.
 #
 # THE DEFECT. Stock docks any two loaded ships whose ports meet, flown or not, and
 # `ParsekFlightSplitBrancher.OnPartCouple` read "I am not the one that stays" as "I am the
 # one absorbed": the watcher's recording ended Docked and the rest of the flight was stored
 # as the station's.
 #
-# EXPECTED ON THE BUILD BEFORE THE FIX: `onPartCouple (tree): dock merge pending
-# (merged=2710523000, absorbed=2710522000, isTarget=False)`, which is forbidden below, so the
-# lane reads PARSEK-FAIL(expectations) there.
+# ON THE BUILD BEFORE THE FIX (7efd68940, flown 2026-12-22): `onPartCouple (tree): dock merge
+# pending (merged=2710523000, absorbed=2710522000, isTarget=False)`, which is forbidden below,
+# so the lane reads PARSEK-FAIL(expectations) there.
 #
 # HOST: `dkn-drift-dock-lko` (harness/tools/build_dock_neighbours_fixtures.py), save UT 355.83:
 #   `DKN Watcher` (active, pid 2710522000) 100 m behind `DKN Station` (pid 2710523000), and
@@ -26,11 +27,11 @@ tier = "operator"
 # explicit-UT waits only; (3) 95 s of 1x, about half of it the drift the recording needs
 # before the couple; (4) to (5) no burn, no coast; (6) a dock that never happens fails its
 # own required line; no retry (deterministic); (7) count 1..1; (8) about 3 min of wall
-# expected; (9) flight_efficiency.py owed after the first green flight.
+# expected; (9) flight_efficiency.py owed.
 # =====================================================================================
-description = "DKN-2 (never flown): the recorded watcher floats 100 m from a station while an unflown tug drifts into the station's port and docks; the watcher's own recording must go on as the watcher's, with no Dock ending and no second recording."
+description = "DKN-2: the recorded watcher floats 100 m from a station while an unflown tug drifts into the station's port and docks; the watcher's own recording must go on as the watcher's, with no Dock ending and no second recording."
 instanceProfile = "stock-minimal"
-tags = ["dock", "third-party-dock", "DKN-2", "pending-flight"]
+tags = ["dock", "third-party-dock", "DKN-2", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/dkn-drift-dock-lko"
@@ -73,7 +74,7 @@ allowedAnomalies = []
 count = { min = 1, max = 1 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY until the first green flight. The tug is part of the station in the save.
+# REPORT-ONLY until the windows are read off the green run. The tug is part of the station.
 gating         = false
 trees          = { min = 1, max = 1 }
 branchPoints   = { Dock = { min = 0, max = 0 } }
