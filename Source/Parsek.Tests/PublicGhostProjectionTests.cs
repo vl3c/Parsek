@@ -25,8 +25,9 @@ namespace Parsek.Tests
 
         private static IEnumerable<string> RecordingFolders()
         {
-            return FixtureCorpus.SaveDirs().Select(d => System.IO.Path.Combine(d, "Parsek", "Recordings"))
-                .Where(Directory.Exists);
+            // The files at the head of recording-quarantine-ksc are damaged or strayed copies on purpose.
+            return FixtureCorpus.SaveDirs().Where(d => System.IO.Path.GetFileName(d) != "recording-quarantine-ksc")
+                .Select(d => System.IO.Path.Combine(d, "Parsek", "Recordings")).Where(Directory.Exists);
         }
 
         private static List<Flight> Distinct(IEnumerable<Flight> flights)

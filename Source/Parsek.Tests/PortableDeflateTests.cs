@@ -76,7 +76,7 @@ namespace Parsek.Tests
         public void TheBytes_AreThese_OnEveryMachine()
         {
             byte[] compressed = PortableDeflate.Compress(SnapshotLike(400));
-            Assert.Equal("PINBYTES", compressed.Length + " " + RaceHash.Name64(compressed));
+            Assert.Equal("3617 93c0ebc1cde18360", compressed.Length + " " + RaceHash.Name64(compressed));
             Assert.Throws<InvalidOperationException>(() => new PortableDeflate(new byte[1]).ToArray());
         }
     }
