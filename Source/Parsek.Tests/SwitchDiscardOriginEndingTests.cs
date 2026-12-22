@@ -30,6 +30,7 @@ namespace Parsek.Tests
             ResetAll();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekLog.VerboseOverrideForTesting = true;
+            GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid => pid == MemberPid);
         }
 
         public void Dispose()
@@ -42,6 +43,7 @@ namespace Parsek.Tests
         private static void ResetAll()
         {
             SetFlightInstance(null);
+            GhostPlaybackLogic.ResetVesselExistsOverride();
             ParsekScenario.ResetInstanceForTesting();
             LedgerOrchestrator.ResetForTesting();
             RecordingStore.ResetForTesting();
@@ -87,6 +89,24 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void InFlightDiscard_AfterTheMemberDockedAway_KeepsTheEnding()
+        {
+            // The member docked into another ship during the discarded switch: its vessel is gone,
+            // so a reopened row would be ended Destroyed, crew dead, by the next commit.
+            RecordingTree tree = SwitchToMember(out Recording ship, out Recording member,
+                out ParsekFlight flight);
+            SetFlightInstance(flight);
+            GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid => pid == ship.VesselPersistentId);
+
+            Discard();
+
+            Assert.Equal(TerminalState.Landed, member.TerminalStateValue);
+            Assert.False(tree.BackgroundMap.ContainsKey(MemberPid));
+            Assert.Contains(logLines, l => l.Contains("[SwitchSegment]")
+                && l.Contains("not reopened: reason=vessel-gone"));
+        }
+
+        [Fact]
         public void EndingTheSwitchDidNotGive_IsNotNamedAndStays()
         {
             var member = Rec("rec_member", MemberPid);
@@ -100,20 +120,23 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(null, true, false, true, true, "switch-stamped-no-ending")]
-        [InlineData("m", true, true, true, true, "committed-restore-clone")]
-        [InlineData("m", false, false, true, true, "tree-not-flying")]
-        [InlineData("m", true, false, false, true, "recording-gone")]
-        [InlineData("m", true, false, true, false, "no-ending")]
-        [InlineData("m", true, false, true, true, null)]
+        [InlineData(null, true, false, true, true, true, "switch-stamped-no-ending")]
+        [InlineData("m", true, true, true, true, true, "committed-restore-clone")]
+        [InlineData("m", false, false, true, true, true, "tree-not-flying")]
+        [InlineData("m", true, false, false, true, true, "recording-gone")]
+        [InlineData("m", true, false, true, false, true, "no-ending")]
+        [InlineData("m", true, false, true, true, false, "vessel-gone")]
+        [InlineData("m", true, false, true, true, true, null)]
         public void ClassifyReopenAfterDiscard_Cells(
-            string stampedId, bool flying, bool clone, bool hasRec, bool ended, string expected)
+            string stampedId, bool flying, bool clone, bool hasRec, bool ended, bool vesselInWorld,
+            string expected)
         {
             Recording rec = hasRec ? Rec("m", MemberPid) : null;
             if (hasRec && ended)
                 rec.TerminalStateValue = TerminalState.Orbiting;
             Assert.Equal(expected,
-                SwitchSegmentAttempts.ClassifyReopenAfterDiscard(stampedId, rec, flying, clone));
+                SwitchSegmentAttempts.ClassifyReopenAfterDiscard(
+                    stampedId, rec, flying, clone, vesselInWorld));
         }
 
         [Fact]

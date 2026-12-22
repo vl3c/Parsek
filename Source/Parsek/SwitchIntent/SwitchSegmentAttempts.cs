@@ -377,11 +377,14 @@ namespace Parsek
         /// Why the ending a discarded switch gave a background member's recording stays, or null
         /// when the recording is reopened. Only a member of the tree still flying is: a stashed
         /// tree was finalized at the scene exit, so a reopened row there would never get an
-        /// ending again, and a committed-restore clone is dropped whole. Pure.
+        /// ending again, and a committed-restore clone is dropped whole. A vessel that left the
+        /// world while the discarded switch flew (it docked away) keeps the ending too: nothing is
+        /// left to record, and the next commit would end the open row Destroyed with its crew dead.
+        /// Pure.
         /// </summary>
         internal static string ClassifyReopenAfterDiscard(
             string endingStampedRecordingId, Recording rec, bool treeStillFlying,
-            bool committedRestoreClone)
+            bool committedRestoreClone, bool vesselInWorld)
         {
             if (string.IsNullOrEmpty(endingStampedRecordingId))
                 return "switch-stamped-no-ending";
@@ -393,6 +396,8 @@ namespace Parsek
                 return "recording-gone";
             if (!rec.TerminalStateValue.HasValue)
                 return "no-ending";
+            if (!vesselInWorld)
+                return "vessel-gone";
             return null;
         }
 
@@ -411,8 +416,14 @@ namespace Parsek
             bool treeStillFlying =
                 ReferenceEquals(segmentTree, ParsekFlight.Instance?.ActiveTreeForSerialization)
                 && !ReferenceEquals(segmentTree, PendingTreeSlot.PendingTree);
+            bool vesselInWorld = false;
+            if (rec != null && treeStillFlying)
+            {
+                GhostPlaybackLogic.InvalidateVesselCache();
+                vesselInWorld = GhostPlaybackLogic.RealVesselExistsForRecording(rec);
+            }
             string keepReason = ClassifyReopenAfterDiscard(
-                stampedId, rec, treeStillFlying, isCommittedRestoreClone);
+                stampedId, rec, treeStillFlying, isCommittedRestoreClone, vesselInWorld);
             if (keepReason != null)
             {
                 ParsekLog.Verbose("SwitchSegment",
