@@ -4234,9 +4234,7 @@
  "totals": {
   "forwarders": 75,
   "nonLiteralSites": 235,
-  "sites": 12628,
-
-  "sites": 12619,
+  "sites": 12630,
   "tags": 360
  }
 }
