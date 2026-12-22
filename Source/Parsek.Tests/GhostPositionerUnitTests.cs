@@ -511,6 +511,31 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void LastBodyFixedFrameAtOrBefore_SectionsOutOfTimeOrder_TakesTheLatestSampleByUT()
+        {
+            var sections = new List<TrackSection>
+            {
+                Section(ReferenceFrame.Relative, 10, 20, bodyFixed: Pts(12, 14)),
+                Section(ReferenceFrame.Relative, 0, 10, bodyFixed: Pts(0, 5)),
+            };
+            Assert.Equal(14, ParsekFlightGhostPositioner.FindLastBodyFixedFrameAtOrBefore(sections, 15).Value.ut);
+            Assert.Equal(5, ParsekFlightGhostPositioner.FindLastBodyFixedFrameAtOrBefore(sections, 11).Value.ut);
+        }
+
+        [Fact]
+        public void TracePrediction_Unresolved_IsNeverADeltaFromZero()
+        {
+            var ghost = new Vector3d(600000, 12, -5);
+            string unresolved = ParsekFlightGhostPositioner.FormatTracePrediction(false, Vector3d.zero, ghost);
+            Assert.Equal(
+                " predictedWorld=<unresolved> predictedVsActual=<unresolved> |predDelta|=NaN", unresolved);
+            string resolved = ParsekFlightGhostPositioner.FormatTracePrediction(
+                true, new Vector3d(600000, 9, -1), ghost);
+            Assert.Contains("|predDelta|=5.000", resolved);
+            Assert.DoesNotContain("unresolved", resolved);
+        }
+
+        [Fact]
         public void TraceDistance_Format()
         {
             Assert.Equal("NaN", ParsekFlightGhostPositioner.FormatTraceDistance(double.NaN));

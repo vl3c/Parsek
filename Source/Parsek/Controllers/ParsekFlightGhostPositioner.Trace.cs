@@ -45,6 +45,7 @@ namespace Parsek
             // offset).
             double lerpAlpha = double.NaN;
             Vector3d predictedWorld = Vector3d.zero;
+            bool predictedResolved = false;
             if (beforeFrame.HasValue && afterFrame.HasValue)
             {
                 lerpAlpha = TraceSeparation.ComputeLerpAlpha(
@@ -63,10 +64,10 @@ namespace Parsek
                         afterFrame.Value.longitude,
                         afterFrame.Value.altitude);
                     predictedWorld = worldBefore + (worldAfter - worldBefore) * lerpAlpha;
+                    predictedResolved = true;
                 }
             }
             Vector3d worldStep = ghostWorld - ghostWorldBefore;
-            Vector3d predictedVsActual = ghostWorld - predictedWorld;
             // Parent ghost world position (rendered) so we can log the
             // RENDERED parent-vs-debris distance on screen. Looked up via
             // the engine's recordingId mapping; returns false when the
@@ -119,14 +120,19 @@ namespace Parsek
                         target.Section.frames, playbackUT);
             }
             // Recorded body-fixed distance: subtract the parent's
-            // body-fixed primary world position at the bracketing UT from
-            // the debris's body-fixed primary world. Computed
+            // body-fixed primary world position at the debris before-frame's
+            // UT (its latest sample at or before it, on the parent's own
+            // body) from the debris's body-fixed primary world. The two
+            // streams are sampled independently, so recordedBodyFixedDt says
+            // how much older the parent sample is: at orbital speed each
+            // second of it adds the ship's speed in metres to the distance. Computed
             // independently of playback math - ghost transforms drop out
             // entirely. Reflects what the recorder wrote into the two
             // independent body-fixed streams. If this doesn't match the
             // recorded anchor-local distance, the two recording surfaces
             // disagree about parent-vs-debris geometry.
             double recordedBodyFixedDist = double.NaN;
+            double recordedBodyFixedDt = double.NaN;
             if (beforeFrame.HasValue && !string.IsNullOrEmpty(beforeFrame.Value.bodyName)
                 && !string.IsNullOrWhiteSpace(traj.ParentAnchorRecordingId))
             {
@@ -138,10 +144,15 @@ namespace Parsek
                     && parentRec.TrackSections != null)
                 {
                     TrajectoryPoint? parentBefore = FindLastBodyFixedFrameAtOrBefore(
-                        parentRec.TrackSections, playbackUT);
-                    if (parentBefore.HasValue)
+                        parentRec.TrackSections, beforeFrame.Value.ut);
+                    CelestialBody parentBody =
+                        parentBefore.HasValue && !string.IsNullOrEmpty(parentBefore.Value.bodyName)
+                            ? FindBodyByNameOrNull(FlightGlobals.Bodies, parentBefore.Value.bodyName)
+                            : null;
+                    if (parentBody != null)
                     {
-                        Vector3d parentBodyFixedWorld = body.GetWorldSurfacePosition(
+                        recordedBodyFixedDt = beforeFrame.Value.ut - parentBefore.Value.ut;
+                        Vector3d parentBodyFixedWorld = parentBody.GetWorldSurfacePosition(
                             parentBefore.Value.latitude,
                             parentBefore.Value.longitude,
                             parentBefore.Value.altitude);
@@ -167,15 +178,31 @@ namespace Parsek
                 " ghostWorld=" + TraceSeparation.FormatVector3d(ghostWorld) +
                 " worldStep=" + TraceSeparation.FormatVector3d(worldStep) +
                 " |worldStep|=" + worldStep.magnitude.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) +
-                " predictedWorld=" + TraceSeparation.FormatVector3d(predictedWorld) +
-                " predictedVsActual=" + TraceSeparation.FormatVector3d(predictedVsActual) +
-                " |predDelta|=" + predictedVsActual.magnitude.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) +
+                FormatTracePrediction(predictedResolved, predictedWorld, ghostWorld) +
                 " parentGhostFound=" + parentGhostFound +
                 " parentGhostWorld=" + (parentGhostFound ? TraceSeparation.FormatVector3d(parentGhostWorld) : "<unresolved>") +
                 " renderedParentDist=" + FormatTraceDistance(renderedParentDist) +
                 " recordedAnchorLocalDist=" + FormatTraceDistance(recordedAnchorLocalDist) +
                 " interpolatedAnchorLocalDist=" + FormatTraceDistance(interpolatedAnchorLocalDist) +
-                " recordedBodyFixedDist=" + FormatTraceDistance(recordedBodyFixedDist));
+                " recordedBodyFixedDist=" + FormatTraceDistance(recordedBodyFixedDist) +
+                " recordedBodyFixedDt=" + FormatTraceDistance(recordedBodyFixedDt));
+        }
+
+        /// <summary>
+        /// The row's prediction fields. With no two-sided bracket (playback past the last
+        /// body-fixed frame) or no body there is no predicted position, so the fields read
+        /// unresolved / NaN: a delta from the zero vector would be the ghost's whole world
+        /// position, which the row's triage rule reads as a playback-math defect.
+        /// </summary>
+        internal static string FormatTracePrediction(
+            bool resolved, Vector3d predictedWorld, Vector3d ghostWorld)
+        {
+            if (!resolved)
+                return " predictedWorld=<unresolved> predictedVsActual=<unresolved> |predDelta|=NaN";
+            Vector3d predictedVsActual = ghostWorld - predictedWorld;
+            return " predictedWorld=" + TraceSeparation.FormatVector3d(predictedWorld) +
+                " predictedVsActual=" + TraceSeparation.FormatVector3d(predictedVsActual) +
+                " |predDelta|=" + FormatTraceDistance(predictedVsActual.magnitude);
         }
 
         /// <summary>
@@ -242,12 +269,12 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Walks every section's body-fixed frames in order and returns the last sample at or
-        /// before the playback UT; within a section the scan stops at the first later sample,
-        /// and a later section's qualifying sample replaces an earlier one.
+        /// The latest body-fixed sample at or before the UT over every section, whatever order
+        /// the sections are listed in; within a section the scan stops at the first later
+        /// sample, and of two samples at one UT the later-listed section's wins.
         /// </summary>
         internal static TrajectoryPoint? FindLastBodyFixedFrameAtOrBefore(
-            List<TrackSection> trackSections, double playbackUT)
+            List<TrackSection> trackSections, double ut)
         {
             TrajectoryPoint? parentBefore = null;
             for (int s = 0; s < trackSections.Count; s++)
@@ -255,12 +282,16 @@ namespace Parsek
                 var ps = trackSections[s];
                 if (ps.bodyFixedFrames == null || ps.bodyFixedFrames.Count == 0)
                     continue;
+                int lastIdx = -1;
                 for (int j = 0; j < ps.bodyFixedFrames.Count; j++)
                 {
-                    if (ps.bodyFixedFrames[j].ut <= playbackUT)
-                        parentBefore = ps.bodyFixedFrames[j];
+                    if (ps.bodyFixedFrames[j].ut <= ut)
+                        lastIdx = j;
                     else break;
                 }
+                if (lastIdx >= 0
+                    && (!parentBefore.HasValue || ps.bodyFixedFrames[lastIdx].ut >= parentBefore.Value.ut))
+                    parentBefore = ps.bodyFixedFrames[lastIdx];
             }
             return parentBefore;
         }
