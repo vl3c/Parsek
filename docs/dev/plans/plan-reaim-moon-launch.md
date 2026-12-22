@@ -95,7 +95,7 @@ Minmus:
 | Fixed cadence, whole Minmus days | 41.8 | 0 | 10.5 / 17.2 / 0.1 / 8.4 d |
 | Fixed cadence, whole Minmus orbits | 0 | 37 to 177 deg | 235 / 366 / 424 / 366 d |
 | Each window its own launch, whole Minmus orbits | 0 | 159 to 179 deg | 24.0 / 24.7 / 24.6 / 24.9 d |
-| The same, plus whole revolutions in the Minmus parking orbit | 0.10 | 0 | 24.0 / 24.7 / 24.6 / 24.9 d |
+| The same, plus whole revolutions in the Minmus parking orbit (best of the last four pad days, up to 52 revolutions) | 0.10 | 0 | 24.0 / 24.7 / 24.6 / 24.9 d |
 | The same, waiting in a recorded Kerbin parking orbit too | 0.10 | 0 | 0 |
 | Each window its own launch, departure turned (section 6) | 0 | not read, see section 6 | 23.2 / 24.9 / 21.3 / 22.0 d |
 
@@ -123,7 +123,7 @@ straight to escape has no wait place: pad and place cannot both be met, so it st
 | Mission | Today | After the build |
 |---|---|---|
 | Mun to a planet | 20 copies going nowhere | one copy per window, off the pad as flown, meets the planet; leaves up to 3.2 d from the best day |
-| Minmus to a planet, with an orbit round Minmus | the same | the same; the ghost circles Minmus up to 13 times more than recorded; up to 25 d from the best day |
+| Minmus to a planet, with an orbit round Minmus | the same | the same; the ghost circles Minmus up to 13 times more than recorded and leaves within 0.19 SOI of its place; up to 25 d from the best day |
 | Either, with a Kerbin parking orbit | meets the planet; jumps by up to 9.8 (Mun) or 41 (Minmus) SOI radii on leaving the moon | no jump at the moon; the wait is in the Kerbin orbit |
 | Minmus pad straight to escape | refused | refused, as today, with a reason that names the missing parking orbit |
 
@@ -148,8 +148,8 @@ needs a look:
 **A turn on its own is not possible here.** S3 turns the launch side about Kerbin's axis and keeps the
 departure instant. From a moon the turned escape would start where the moon is not. S3 must decline
 these missions with its `launch-moon` reason, and it must ask the MISSION's launch body: the
-half-aimed case of section 1 has no moon in the transfer row, and S3's plan lists moon launches as
-"not re-aimed at all today", which is not true for that case.
+half-aimed case of section 1 has no moon in the transfer row (S3's plan section 6 says so since
+2026-12-22).
 
 **A turn together with the launch time is possible.** The moon goes round Kerbin by itself. If the
 ghost leaves later by `theta / 360 * P_moon`, the moon, its climb and the escape have all turned by
@@ -162,7 +162,9 @@ theta. So the launch shift IS the turn.
 - Minmus: turn about MINMUS's orbit axis (6 degrees off Kerbin's), or the exit misses the moon. That
   tips the escape, so 5 to 13 degrees of bend stay. At most 25 d off. The pad still needs the parking
   wait, whose half revolution of rounding adds up to 0.1 SOI of place.
-- The stored orbits then need a node turn by theta, as in S3. Pad and climb data need none.
+- The stored orbits then need a turn by theta. For the Mun that is a node turn, as in S3. For Minmus it
+  is a full rotation about Minmus's orbit axis, inclination and argument of periapsis included: a node
+  turn alone misses Minmus by up to 4.4 of its SOI radii. Pad and climb data need none.
 
 **The repay does not carry over.** S3 launches earlier and stands still at the SOI edge for up to six
 hours. Half a Mun orbit is 19 h and half a Minmus orbit is 150 h: too long to stand still. A moon
@@ -191,15 +193,24 @@ was left out for four reasons:
    keeps today's unit and logs `[Reaim] ... moon launch recognized moon=Minmus planet=Kerbin
    target=Duna`. Every existing fixture's plan must be bit-identical.
 3. **Per-window departures.** Give `ReaimWindowSchedule` a list of departures instead of
-   `first + k * synodic`; the relaunch schedule machinery already serves uneven launches to every
-   clock. Fill it with today's even values first and prove every unit bit-identical. S3's later
-   refinement and S10 (W12, slow drift) need the same list.
+   `first + k * synodic`. The relaunch schedule cannot carry it as it is: the schedule branch of
+   `ComputeSpanLoopFrame` (`GhostPlaybackLogic.SpanClock.cs:1629`) returns before the loiter cuts, the
+   arrival hold, the arrival turn and the launch hold, the resolver passes `schedule: null`, and
+   `DescentTrigger` counts `anchor + N * cadence`. So the list goes into the WINDOW clock: one function
+   answers the launch UT of window k (the even value when there is no list), and the span clock's
+   ordinary branch, the resolver (`GhostPlaybackLogic.ResolveReaimWindow`), the descent trigger, the
+   countdown and the route clock all ask it, holds and cuts applied as today. Fill it with today's
+   even values first and prove every unit bit-identical. S3's later refinement and S10 (W12, slow
+   drift) need the same list.
 4. **Mun.** Launch k = the whole number of Mun orbits nearest window k, never before the first-play
    floor. Refuse the loiter cut at the launch moon unless the cut is a whole number of moon orbits
    within half a parking revolution (0.27 SOI for the Mun, 0.19 for Minmus).
-5. **Minmus.** Pad on the last whole Minmus day that leaves room, then whole extra revolutions in its
-   parking orbit (at most 13), so that the exit falls on a whole Minmus orbit. An extra-lap wait
-   already exists for routes (rung 2, `LaunchTimingEntry`); use that clock, not a new one. This is one
+5. **Minmus.** Pad on a whole Minmus day, then whole extra revolutions in its parking orbit, so that the
+   exit falls on a whole Minmus orbit. The last whole day that leaves room takes at most 13 extra
+   revolutions and leaves up to 0.19 SOI of place; choosing among the last four days gives the 0.10 of
+   section 4 at up to 52 revolutions (`ReaimMoonLaunchTests.ParkWait`). Take the last day: 0.19 SOI is
+   small beside today's 41. The extra-lap wait of routes (rung 2, `LaunchTimingEntry`) carries one
+   extension and no arrival hold, so the wait has to join the window clock of step 3. This is one
    more wait for the shared schedule of S6 / R7.
 6. **Kerbin parking orbit.** Take the moon orbit BEFORE the window and spend the rest there, whole
    revolutions, per window. This replaces the Kerbin-day snap of the half-aimed case.
