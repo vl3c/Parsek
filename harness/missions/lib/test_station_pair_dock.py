@@ -11,7 +11,11 @@ Three groups:
   4. THE PHASING TRANSFER (`phasingTransfer`, lane PHC-0): the pure orbit helpers, the
      SP-XF-* phases over a scripted transfer, their give-ups, and the rails-warp
      predicate.
-  3. SPEC / SCHEMA SYNC for every lane flying it (LSD-5, RDK-0, RDK-2, PHC-0, PHC-1):
+  5. THE THIRD LEG'S OTHER SHAPES: the re-dock at the first station (RDK-3), the round
+     trip with its docked stay and one-lap return (STY-0), and the re-dock flown by the
+     station (RDK-4).
+  3. SPEC / SCHEMA SYNC for every lane flying it (LSD-5, RDK-0, RDK-2 to RDK-4, PHC-0,
+     PHC-1, STY-0):
      the mission name, the fixture, every required param present and none undeclared, one
      mission step after a load, and the first post-mission WarpToUT / TimeJump past the
      mission's game-time bound.
@@ -45,10 +49,16 @@ LANE = "LSD-5-route-start-station-moved"
 PHASING_LANE = "PHC-0-station-phasing-coast-record"
 # The same transfer with no whole laps: half a lap of coast between the burns.
 DIRECT_LANE = "PHC-1-station-direct-coast-record"
+# The recording lanes of plan-routes-1-0-6 T6.1, T5.0c and T6.6.
+ORIGIN_REDOCK_LANE = "RDK-3-origin-redock-record"
+STAY_LANE = "STY-0-station-stay-round-trip-record"
+FLIP_LANE = "RDK-4-station-flown-redock-record"
 LANES = (LANE, "RDK-0-redock-transfer-record", "RDK-2-redock-bounce-route-offered",
-         PHASING_LANE, DIRECT_LANE)
+         PHASING_LANE, DIRECT_LANE, ORIGIN_REDOCK_LANE, STAY_LANE, FLIP_LANE)
 REDOCK_LANES = LANES[1:3]
 FIXTURE = "station-pair-lko"
+# The lanes that need Station B's RCS or Station A's one-tank store.
+RCS_FIXTURE_LANES = (STAY_LANE, FLIP_LANE)
 # The fixture's game UT (harness/tools/build_station_pair_lko.py keeps lab-lko-sandbox's).
 FIXTURE_UT = 355.83
 
@@ -1026,6 +1036,461 @@ class SPairPhasingShellTests(unittest.TestCase):
         self.assertIn(mlib.ACTION_WARP_TO_UT, kinds)
 
 
+# --- 5. THE THIRD LEG'S OTHER SHAPES ----------------------------------------------
+
+_BASE = {"tugName": TUG, "firstTargetName": "Station A", "secondTargetName": "Station B",
+         "transferPart": "RadialOreTank", "transferPartPid": "4242",
+         "transferResource": "Ore", "secondTransferPart": "RadialOreTank",
+         "secondTransferPartPid": "4343", "secondTransferResource": "Ore"}
+ORIGIN_REDOCK_PARAMS = dict(_BASE, redockFirstTarget=True, transferAmount=50,
+                            secondTransferAmount=25)
+ORIGIN_REDOCK = mlib.spair_params_from_dict(ORIGIN_REDOCK_PARAMS)
+STAY_PARAMS = dict(_BASE, returnToFirstTarget=True, stayLaps=5)
+STAY = mlib.spair_params_from_dict(STAY_PARAMS)
+FLIP = mlib.spair_params_from_dict(dict(_BASE, redockFromStation=True))
+FLIP_STEADY = dataclasses.replace(FLIP, stabilize=True)
+
+START_LAP = mlib.spair_orbit_period(START_SMA, MU)
+STAY_END = 406.0 + 5 * START_LAP
+
+
+def _third_leg_head():
+    """FLIGHT up to leg 2's transfer OK (UT 406)."""
+    return FLIGHT[:17] + [_seam(406.0, mlib.SPAIR_TAG_TRANSFER_2, "OK")]
+
+
+def _unsteady_turn(t, station, tag):
+    """The un-stabilized turn: the undock's OK, the switch, the back-off, the coast."""
+    return [_seam(t, tag, "OK", vessel_name=station),
+            _s(t + 1, vessel_name=TUG), _s(t + 2, vessel_name=TUG),
+            _s(t + 3, vessel_name=TUG), _s(t + 13, vessel_name=TUG),
+            _s(t + 23, vessel_name=TUG)]
+
+
+def _stay_flight(lead=4000.0, station_sma=START_SMA + 60.0, cut_sma=None,
+                 distance=None):
+    """The round trip: the stay, the undock, the return lap and the third dock."""
+    target = mlib.spair_return_target_sma(station_sma, lead)
+    end = STAY_END
+    f = _third_leg_head()[:-1]
+    f += [_orb(406.0, START_SMA, seam_command_tag=mlib.SPAIR_TAG_TRANSFER_2,
+               seam_command_result="OK", docking_state="Docked"),      # -> SP-STAY
+          _orb(406.0, START_SMA, docking_state="Docked"),              # warp issued
+          _orb(5000.0, START_SMA, docking_state="Docked", warp_mode="RAILS",
+               warp_rate=50.0, warping_to=end),
+          _orb(end, START_SMA, docking_state="Docked"),                # arrived
+          _orb(end + 5.0, START_SMA, docking_state="Docked")]          # -> SP-SEAM (undock)
+    t = end + 6.0
+    f += _unsteady_turn(t, "Station B", mlib.SPAIR_TAG_UNDOCK_2)       # -> SP-RT-SEP
+    t += 24.0
+    kw = {"target_lead": lead, "target_sma": station_sma,
+          "target_distance": abs(lead) if distance is None else distance}
+    f += [_orb(t, START_SMA, target_distance=40.0),
+          _orb(t + 1, START_SMA, target_distance=120.0)]               # -> SP-RT-ALIGN
+    f += [_orb(t + 2 + i, START_SMA, ap_error=1.0, **kw) for i in range(4)]
+    f += [_orb(t + 7, 0.5 * (START_SMA + target), ap_error=1.0, **kw),
+          _orb(t + 8, target if cut_sma is None else cut_sma, ap_error=1.0, **kw),
+          _orb(t + 9, target if cut_sma is None else cut_sma, **kw),
+          _orb(t + 10, target if cut_sma is None else cut_sma, **kw)]  # -> the warp
+    return f, t
+
+
+def _return_tail(t, sma, distance=400.0):
+    arrive = t + 10 + mlib.spair_orbit_period(sma, MU) - 20.0
+    return [_orb(t + 1000, sma, warp_mode="RAILS", warping_to=arrive),
+            _orb(arrive, sma, target_distance=distance),               # -> SP-TARGET3
+            _approach(arrive + 1, distance), _approach(arrive + 2, distance - 1),
+            _s(arrive + 3, docking_state="Ready", target_set=True, mj_docking_enabled=True,
+               target_distance=distance - 2),
+            _s(arrive + 200, docking_state="Ready", target_set=True,
+               mj_docking_enabled=True, target_distance=55.0),
+            _s(arrive + 201, docking_state="Ready", target_set=True,
+               mj_docking_enabled=True, target_distance=54.0),
+            _docked(arrive + 300), _s(arrive + 305, docking_state="Docked")]
+
+
+def _fly_stay(params=STAY, **kw):
+    f, t = _stay_flight(**kw)
+    sma = f[-1].apoapsis + RADIUS
+    return _walk(f + _return_tail(t, sma), params)
+
+
+class SPairItineraryTests(unittest.TestCase):
+
+    def test_each_shapes_legs(self):
+        a, b = "Station A", "Station B"
+        self.assertEqual(mlib.spair_itinerary(PARAMS), (a, b))
+        self.assertEqual(mlib.spair_itinerary(REDOCK), (a, b, b))
+        self.assertEqual(mlib.spair_itinerary(ORIGIN_REDOCK), (a, a, b))
+        self.assertEqual(mlib.spair_itinerary(STAY), (a, b, a))
+        self.assertEqual(mlib.spair_itinerary(FLIP), (a, b, TUG))
+
+    def test_two_shapes_or_a_stay_without_the_round_trip_are_refused(self):
+        with self.assertRaises(ValueError):
+            mlib.spair_params_from_dict({"redockFirstTarget": True, "redockSecondTarget": True})
+        with self.assertRaises(ValueError):
+            mlib.spair_params_from_dict({"stayLaps": 5})
+        with self.assertRaises(ValueError):
+            mlib.spair_params_from_dict({"stayLaps": 5, "redockSecondTarget": True})
+
+    def test_the_keys_default_off(self):
+        p = mlib.spair_params_from_dict({})
+        self.assertFalse(mlib.spair_has_third_leg(p))
+        self.assertEqual((p.stay_laps, p.transfer_amount, p.second_transfer_amount),
+                         (0.0, 0.0, 0.0))
+
+    def test_the_amounts_cap_the_seam_transfers(self):
+        self.assertEqual(mlib.spair_transfer_action(ORIGIN_REDOCK).seam_args[-1],
+                         ("amount", "50"))
+        self.assertEqual(mlib.spair_second_transfer_action(ORIGIN_REDOCK).seam_args[-1],
+                         ("amount", "25"))
+        self.assertEqual(mlib.spair_transfer_action(PARAMS).seam_args[-1],
+                         ("resource", "Ore"))
+
+    def test_the_bound_adds_each_shapes_own_give_ups(self):
+        base = mlib.spair_game_time_bound(0.0, REDOCK)
+        self.assertAlmostEqual(mlib.spair_game_time_bound(0.0, ORIGIN_REDOCK), base)
+        self.assertAlmostEqual(
+            mlib.spair_game_time_bound(0.0, STAY) - base,
+            STAY.stay_timeout + STAY.xfer_separation_timeout + STAY.return_coast_timeout
+            + mlib.SPAIR_RT_MAX_BURNS * (STAY.xfer_align_timeout + STAY.xfer_burn_timeout
+                                         + STAY.xfer_settle_seconds))
+        self.assertAlmostEqual(mlib.spair_game_time_bound(0.0, FLIP) - base,
+                               FLIP.switch_timeout)
+
+    def test_rails_warp_only_in_the_stay_and_the_return_lap(self):
+        allow = mlib.spair_rails_warp_permitted
+        for params, phases in (
+                (STAY, {mlib.SPAIR_STAY, mlib.SPAIR_RT_COAST, mlib.SPAIR_TARGET3}),
+                (ORIGIN_REDOCK, set()), (FLIP, set())):
+            got = {ph for ph in mlib.SPAIR_PHASES if allow(dataclasses.replace(
+                mlib.spair_initial_state(params), phase=ph))}
+            self.assertEqual(got, phases)
+
+
+class SPairOriginRedockTests(unittest.TestCase):
+
+    def test_the_first_station_twice_then_the_second(self):
+        frames = (_third_leg_head()
+                  + _unsteady_turn(407.0, "Station A", mlib.SPAIR_TAG_UNDOCK_2)
+                  + [_approach(431.0, 50.0), _approach(432.0, 49.0), _docked(600.0),
+                     _s(605.0, docking_state="Docked")])
+        st, log = _walk(frames, ORIGIN_REDOCK)
+        self.assertTrue(st.done)
+        self.assertIsNone(st.verdict, st.flake_reason)
+        flat = [a for _ph, acts in log for a in acts]
+        self.assertEqual([a.text for a in flat
+                          if a.kind == mlib.ACTION_TARGET_NEAREST_NAMED_VESSEL],
+                         ["Station A", "Station A", "Station B"])
+        out = mlib.evaluate_spair_assertions([], ORIGIN_REDOCK, st.phases_reached, st)
+        self.assertTrue(all(o.met for o in out), out)
+        self.assertEqual(out[-1].name, "redocked")
+
+    def test_the_second_hold_is_on_the_first_station(self):
+        frames = _third_leg_head() + [
+            _seam(407.0, mlib.SPAIR_TAG_UNDOCK_2, "OK", vessel_name="Station A")]
+        # The stabilized head: replay the A turn's holds from STEADY_FLIGHT.
+        steady = dataclasses.replace(ORIGIN_REDOCK, stabilize=True)
+        cut = next(i for i, f in enumerate(STEADY_FLIGHT)
+                   if f.seam_command_tag == mlib.SPAIR_TAG_UNDOCK_2)
+        st, _log = _walk(STEADY_FLIGHT[:cut] + frames[-1:], steady)
+        self.assertEqual((st.phase, st.hold_name), (mlib.SPAIR_HOLD, "Station A"))
+
+
+class SPairReturnMathTests(unittest.TestCase):
+
+    def _at(self, sma, mean):
+        """A point of an e = 0.0104 orbit in the plane, periapsis on +x."""
+        e, big = 0.0104, mean
+        for _ in range(40):
+            big = mean + e * mlib.math.sin(big)
+        return (sma * (mlib.math.cos(big) - e),
+                0.0, sma * (1 - e * e) ** 0.5 * mlib.math.sin(big))
+
+    def test_the_lead_is_signed_and_handedness_free(self):
+        for sign in (1.0, -1.0):
+            own = (START_SMA, 0.0, 0.0)
+            ahead = (START_SMA, 0.0, sign * 20000.0)
+            for metres in (3000.0, -3000.0):
+                a = metres / START_SMA
+                other = (START_SMA * mlib.math.cos(a), 0.0,
+                         sign * START_SMA * mlib.math.sin(a))
+                self.assertAlmostEqual(mlib.spair_along_track_lead(
+                    own, ahead, other, START_SMA), metres, places=3)
+        self.assertTrue(mlib.math.isnan(mlib.spair_along_track_lead(
+            (1.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), 1.0)))
+        self.assertTrue(mlib.math.isnan(mlib.spair_along_track_lead(
+            (float("nan"), 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), 1.0)))
+
+    def test_one_lap_on_the_target_orbit_closes_the_lead_at_any_point(self):
+        # Two-body truth: both orbits share the shape; the tug's SMA is the sized one.
+        for lead_m in (5000.0, -5000.0):
+            for mean in (0.3, 2.0, 4.5):
+                station_mean = mean + lead_m / START_SMA
+                own = self._at(START_SMA, mean)
+                lead = mlib.spair_along_track_lead(
+                    own, self._at(START_SMA, mean + 0.01), self._at(START_SMA, station_mean),
+                    START_SMA)
+                target = mlib.spair_return_target_sma(START_SMA, lead)
+                self.assertEqual(target < START_SMA, lead_m > 0)
+                lap = mlib.spair_orbit_period(target, MU)
+                station_after = station_mean + 2 * mlib.math.pi * lap / START_LAP
+                left = mlib.spair_along_track_lead(
+                    own, self._at(START_SMA, mean + 0.01),
+                    self._at(START_SMA, station_after), START_SMA)
+                self.assertLess(abs(left), 60.0)
+                self.assertAlmostEqual(mlib.spair_return_miss(target, START_SMA, lead), 0.0)
+
+    def test_unread_inputs_are_nan(self):
+        nan = float("nan")
+        self.assertTrue(mlib.math.isnan(mlib.spair_return_target_sma(nan, 1.0)))
+        self.assertTrue(mlib.math.isnan(mlib.spair_return_miss(1.0, nan, 1.0)))
+
+
+class SPairStayTests(unittest.TestCase):
+
+    def test_the_round_trip_meets_every_assertion(self):
+        st, log = _fly_stay()
+        self.assertTrue(st.done)
+        self.assertIsNone(st.verdict, st.flake_reason)
+        out = mlib.evaluate_spair_assertions([], STAY, st.phases_reached, st)
+        self.assertTrue(all(o.met for o in out), out)
+        self.assertTrue({"stayed", "returned", "secondUndocked", "redocked"}
+                        <= {o.name for o in out})
+        i = st.phases_reached.index(mlib.SPAIR_STAY)
+        self.assertEqual([p for p in st.phases_reached[i:] if p.startswith("SP-RT-")],
+                         [mlib.SPAIR_RT_SEP, mlib.SPAIR_RT_ALIGN, mlib.SPAIR_RT_BURN,
+                          mlib.SPAIR_RT_COAST])
+
+    def test_the_stay_warps_whole_laps_of_the_pairs_orbit_before_the_undock(self):
+        st, log = _fly_stay()
+        warps = [a.value for _ph, acts in log for a in acts
+                 if a.kind == mlib.ACTION_WARP_TO_UT]
+        self.assertEqual(len(warps), 2)
+        self.assertAlmostEqual(warps[0], STAY_END, places=6)
+        self.assertGreater(st.stay_seconds, 5 * START_LAP)
+        tags = [a.seam_tag for _ph, acts in log for a in acts
+                if a.kind == mlib.ACTION_PARSEK_SEAM_COMMAND]
+        self.assertEqual(tags, [mlib.SPAIR_TAG_TRANSFER, mlib.SPAIR_TAG_UNDOCK,
+                                mlib.SPAIR_TAG_TRANSFER_2, mlib.SPAIR_TAG_UNDOCK_2])
+
+    def test_a_station_ahead_is_caught_from_below_and_one_behind_from_above(self):
+        for lead, forward in ((4000.0, -0.1), (-4000.0, 0.1)):
+            with self.subTest(lead=lead):
+                st, log = _fly_stay(lead=lead)
+                self.assertIsNone(st.verdict, st.flake_reason)
+                burn = [a.translation for ph, acts in log if ph == mlib.SPAIR_RT_BURN
+                        for a in acts if a.kind == mlib.ACTION_SET_TRANSLATION]
+                self.assertEqual(burn, [(0.0, forward, 0.0)])
+                self.assertAlmostEqual(st.rt_target_sma,
+                                       START_SMA + 60.0 - lead / (3 * mlib.math.pi))
+
+    def test_the_last_dock_runs_fast_then_at_the_ordinary_speed(self):
+        _st, log = _fly_stay()
+        speeds = [a.value for _ph, acts in log for a in acts
+                  if a.kind == mlib.ACTION_MJ_ENABLE_DOCKING]
+        self.assertEqual(speeds, [0.5, 0.5, 2.0, 0.5])
+
+    def test_a_missed_cut_burns_again(self):
+        target = mlib.spair_return_target_sma(START_SMA + 60.0, 4000.0)
+        f, t = _stay_flight(cut_sma=target - 50.0)     # 471 m past the station a lap on
+        st, _log = _walk(f, STAY)
+        self.assertEqual(st.phase, mlib.SPAIR_RT_ALIGN)
+        self.assertAlmostEqual(st.rt_miss, -50.0 * 3 * mlib.math.pi, places=3)
+
+    def test_a_miss_over_the_limit_after_the_last_burn_gives_up(self):
+        f, t = _stay_flight()
+        st = mlib.spair_initial_state(STAY)
+        for frame in f[:-2]:
+            st, _a = mlib.spair_decide(st, frame)
+        self.assertEqual(st.phase, mlib.SPAIR_RT_COAST)
+        st = dataclasses.replace(st, rt_burns=mlib.SPAIR_RT_MAX_BURNS)
+        far = dataclasses.replace(f[-1], target_lead=9000.0)
+        st, _a = mlib.spair_decide(st, far)
+        self.assertEqual(st.verdict, mlib.MISSION_FLAKE)
+        self.assertIn("after 3 burns", st.flake_reason)
+
+    def test_a_station_still_beside_the_tug_is_docked_at_once(self):
+        f, t = _stay_flight(lead=150.0, distance=200.0)
+        st, _log = _walk(f[:-4], STAY)
+        self.assertEqual(st.phase, mlib.SPAIR_TARGET3)
+        self.assertTrue(st.returned)
+        self.assertEqual(st.rt_burns, 0)
+
+    def test_an_unread_station_orbit_never_sizes_a_burn(self):
+        f, t = _stay_flight()
+        blind = [dataclasses.replace(x, target_lead=float("nan")) for x in f[:-4]]
+        st, _log = _walk(blind + [_orb(t + 400.0, START_SMA, ap_error=1.0)], STAY)
+        self.assertEqual(st.flake_phase, mlib.SPAIR_RT_ALIGN)
+        self.assertIn("lead of 'Station A'=", st.flake_reason)
+
+    def test_a_pair_that_comes_apart_or_a_stay_that_never_ends_gives_up(self):
+        f, _t = _stay_flight()
+        cut = next(i for i, x in enumerate(f) if x.warp_mode == "RAILS")
+        st, _log = _walk(f[:cut] + [_orb(5000.0, START_SMA, docking_state="Ready")], STAY)
+        self.assertIn("came apart", st.flake_reason)
+        st, _log = _walk(f[:cut] + [_orb(20000.0, START_SMA, docking_state="Docked",
+                                         warp_mode="RAILS")], STAY)
+        self.assertIn("docked stay did not end", st.flake_reason)
+
+    def _until(self, frames, phase, params=STAY):
+        """The state and the frame index at which ``phase`` is first entered."""
+        st = mlib.spair_initial_state(params)
+        for i, frame in enumerate(frames):
+            st, _a = mlib.spair_decide(st, frame)
+            if st.phase == phase:
+                return st, i
+        self.fail("never entered %s (%s)" % (phase, st.flake_reason))
+
+    def test_the_mission_log_carries_the_stay_and_the_return_numbers(self):
+        state_fields = {f.name for f in dataclasses.fields(mlib.SPairState)}
+        shown = {name for name, _label in mlib.MACHINE_DIFF_FIELDS}
+        for name in ("rail_target_ut", "rail_issues", "stay_start_ut", "stay_seconds",
+                     "rt_burns", "rt_lead", "rt_target_sma", "rt_miss"):
+            self.assertIn(name, state_fields)
+            self.assertIn(name, shown)
+
+    def test_the_undock_waits_for_the_pair_to_settle_after_the_warp(self):
+        f, _t = _stay_flight()
+        i = next(i for i, x in enumerate(f) if x.ut == STAY_END)
+        st, log = _walk(f[:i + 1] + [_orb(STAY_END + 1.0, START_SMA, docking_state="Docked")],
+                        STAY)
+        self.assertEqual(st.phase, mlib.SPAIR_STAY)
+        self.assertFalse(st.stayed)
+
+    def test_a_warp_that_never_starts_is_asked_for_again(self):
+        f, _t = _stay_flight()
+        cut = next(i for i, x in enumerate(f) if x.warp_mode == "RAILS")
+        late = 406.0 + mlib.SPAIR_XF_WARP_REISSUE_SECONDS
+        st, _log = _walk(f[:cut] + [_orb(late - 1.0, START_SMA, docking_state="Docked")], STAY)
+        self.assertEqual(st.rail_issues, 1)
+        st, _log = _walk(f[:cut] + [_orb(late, START_SMA, docking_state="Docked")], STAY)
+        self.assertEqual(st.rail_issues, 2)
+
+    def test_a_warp_past_its_target_is_cancelled_once(self):
+        f, _t = _stay_flight()
+        cut = next(i for i, x in enumerate(f) if x.warp_mode == "RAILS")
+        over = [_orb(STAY_END + d, START_SMA, docking_state="Docked", warp_mode="RAILS")
+                for d in (5.0, 10.0)]
+        st, log = _walk(f[:cut] + over, STAY)
+        self.assertEqual(sum(a.kind == mlib.ACTION_CANCEL_WARP
+                             for _ph, acts in log for a in acts), 1)
+        self.assertEqual(st.phase, mlib.SPAIR_STAY)
+
+    def test_a_target_within_one_frame_of_thrust_is_not_burned_for(self):
+        lead = 20.0 * 3 * mlib.math.pi
+        f, _t = _stay_flight(lead=lead, station_sma=START_SMA, distance=400.0)
+        st, _i = self._until(f[:-3], mlib.SPAIR_RT_COAST)
+        self.assertNotIn(mlib.SPAIR_RT_BURN, st.phases_reached)
+        self.assertEqual(st.rt_burns, 1)
+
+    def test_the_cut_leads_by_the_measured_rate(self):
+        f, t = _stay_flight()
+        st, i = self._until(f, mlib.SPAIR_RT_BURN)
+        # 40 m/s of semi-major axis, 0.5 s of lead: cut 20 m short, not 25 m short.
+        ut, sma = st.rt_sample
+        up = st.rt_direction
+        for short, phase in ((25.0, mlib.SPAIR_RT_BURN), (19.0, mlib.SPAIR_RT_COAST)):
+            with self.subTest(short=short):
+                now = st.rt_target_sma - up * short
+                got, _a = mlib.spair_decide(
+                    dataclasses.replace(st, rt_sample=(ut, now - up * 40.0)),
+                    _orb(ut + 1.0, now))
+                self.assertEqual(got.phase, phase)
+
+    def test_each_return_phase_gives_up_on_its_own_budget(self):
+        f, _t = _stay_flight()
+        for phase, params, frame, words in (
+                (mlib.SPAIR_RT_SEP, STAY, {"target_distance": 40.0}, "never drew 100 m clear"),
+                (mlib.SPAIR_RT_BURN, STAY, {}, "return burn 1 never brought"),
+                (mlib.SPAIR_RT_COAST, STAY, {"warp_mode": "RAILS"},
+                 "the return lap did not end")):
+            with self.subTest(phase=phase):
+                st, i = self._until(f, phase, params)
+                got, _a = mlib.spair_decide(st, _orb(f[i].ut + 5000.0, START_SMA, **frame))
+                self.assertEqual(got.verdict, mlib.MISSION_FLAKE)
+                self.assertEqual(got.flake_phase, phase)
+                self.assertIn(words, got.flake_reason)
+
+
+class _FakeOrbit:
+    def __init__(self, sma, angle, body="Kerbin"):
+        self.semi_major_axis = sma
+        self._angle = angle
+        self.body = type("B", (), {"name": body, "non_rotating_reference_frame": object()})()
+
+    def position_at(self, ut, _frame):
+        a = self._angle + ut * 0.0032
+        return (self.semi_major_axis * mlib.math.cos(a), 0.0,
+                self.semi_major_axis * mlib.math.sin(a))
+
+
+class SPairTargetOrbitReadTests(unittest.TestCase):
+
+    def _read(self, target):
+        own = type("V", (), {"orbit": _FakeOrbit(700000.0, 0.0)})()
+        sc = type("S", (), {"target_vessel": target, "ut": 100.0})()
+        return mission_runner.KrpcMissionControl._read_target_orbit(None, sc, own)
+
+    def test_the_station_ahead_reads_its_sma_and_a_positive_lead(self):
+        sma, lead = self._read(type("V", (), {"orbit": _FakeOrbit(700100.0, 0.01)})())
+        self.assertEqual(sma, 700100.0)
+        self.assertAlmostEqual(lead, 7000.0, places=3)
+
+    def test_no_target_or_another_body_is_unread(self):
+        for target in (None, type("V", (), {"orbit": _FakeOrbit(1.0, 0.0, "Mun")})()):
+            self.assertTrue(all(mlib.math.isnan(x) for x in self._read(target)))
+
+
+class SPairFlipTests(unittest.TestCase):
+
+    def _station(self, ut, w=CALM):
+        return _s(ut, vessel_name="Station B", angular_velocity=w)
+
+    def _tail(self, t):
+        return [_approach(t, 30.0), _approach(t + 1, 29.0), _docked(t + 100),
+                _s(t + 105, docking_state="Docked")]
+
+    def test_the_station_flies_onto_the_tug(self):
+        frames = (STEADY_FLIGHT[:next(i for i, f in enumerate(STEADY_FLIGHT)
+                                      if f.ut == 450.0)]
+                  + [self._station(446.0 + i, 0.2) for i in range(3)]      # -> SP-STEADY
+                  + _calm_run(449.0, "Station B")                          # -> SP-TARGET3
+                  + self._tail(454.0))
+        st, log = _walk(frames, FLIP_STEADY)
+        self.assertTrue(st.done)
+        self.assertIsNone(st.verdict, st.flake_reason)
+        flat = [a for _ph, acts in log for a in acts]
+        self.assertEqual([a.text for a in flat
+                          if a.kind == mlib.ACTION_SWITCH_TO_NEAREST_NAMED_VESSEL],
+                         [TUG, TUG, "Station B"])
+        self.assertEqual([a.text for a in flat
+                          if a.kind == mlib.ACTION_TARGET_NEAREST_NAMED_VESSEL],
+                         ["Station A", "Station B", TUG])
+        out = mlib.evaluate_spair_assertions([], FLIP_STEADY, st.phases_reached, st)
+        self.assertTrue(all(o.met for o in out), out)
+        self.assertIn("flipped", [o.name for o in out])
+
+    def test_a_switch_to_the_station_that_never_takes_flakes(self):
+        frames = _third_leg_head() + _unsteady_turn(
+            407.0, "Station B", mlib.SPAIR_TAG_UNDOCK_2) + [_s(500.0, vessel_name=TUG)]
+        st, _log = _walk(frames, FLIP)
+        self.assertEqual(st.flake_phase, mlib.SPAIR_FLIP)
+        self.assertIn("never read 'Station B'", st.flake_reason)
+        # And no number of the tug's own reads is taken for the station's.
+        st, _log = _walk(frames[:-1] + [_s(431.0 + i, vessel_name=TUG) for i in range(5)], FLIP)
+        self.assertEqual(st.phase, mlib.SPAIR_FLIP)
+        self.assertFalse(st.flipped)
+
+    def test_a_turning_station_is_named(self):
+        frames = (STEADY_FLIGHT[:next(i for i, f in enumerate(STEADY_FLIGHT)
+                                      if f.ut == 450.0)]
+                  + [self._station(446.0 + i, 0.2) for i in range(40)])
+        st, _log = _walk(frames, FLIP_STEADY)
+        self.assertEqual(st.flake_phase, mlib.SPAIR_STEADY)
+        self.assertIn("the station 'Station B' still turning", st.flake_reason)
+
+
 def _load_spec(lane=LANE):
     with open(os.path.join(SCENARIOS, lane + ".toml"), "rb") as fh:
         return tomllib.load(fh)
@@ -1051,7 +1516,8 @@ class SPairSpecSyncTests(unittest.TestCase):
                 self.assertEqual(spec["id"], lane)
                 self.assertEqual(spec["driver"]["kind"], "autopilot")
                 self.assertEqual(spec["driver"]["mission"], "station_pair_dock")
-                self.assertEqual(spec["fixture"]["saveTemplate"], "fixtures/saves/" + FIXTURE)
+                fixture = "station-pair-rcs-lko" if lane in RCS_FIXTURE_LANES else FIXTURE
+                self.assertEqual(spec["fixture"]["saveTemplate"], "fixtures/saves/" + fixture)
                 params = spec["driver"]["missionParams"]
                 for key, rule in schema.items():
                     if rule.get("required"):
@@ -1089,6 +1555,16 @@ class SPairSpecSyncTests(unittest.TestCase):
                          {"phasingCoastLaps"})
         self.assertEqual(set(direct), set(phasing))
         self.assertEqual(direct["phasingCoastLaps"], 0)
+
+    def test_the_recording_lanes_fly_their_own_third_leg(self):
+        for lane, itinerary in ((ORIGIN_REDOCK_LANE, ("Station A", "Station A", "Station B")),
+                                (STAY_LANE, ("Station A", "Station B", "Station A")),
+                                (FLIP_LANE, ("Station A", "Station B", TUG))):
+            with self.subTest(lane=lane):
+                p = mlib.spair_params_from_dict(_load_spec(lane)["driver"]["missionParams"])
+                self.assertEqual(mlib.spair_itinerary(p), itinerary)
+                self.assertTrue(p.stabilize)
+                self.assertEqual(p.stay_laps, 5.0 if lane == STAY_LANE else 0.0)
 
     def test_exactly_one_mission_step_after_a_load(self):
         for lane in LANES:

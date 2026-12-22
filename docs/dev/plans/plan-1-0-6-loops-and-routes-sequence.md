@@ -69,12 +69,12 @@ a refinery's input charged (#3331); the forward jump no longer turns orbits (#33
 | R3 | T2.4, lock step 4 | rung 2: a route waits extra whole laps of a coast it already flew, so two stations line up sooner (built 2026-12-21, lane LSD-11) | R1 |
 | R4 | T2.5, lock step 5 | rung 2 on a direct transfer under one lap | R3 |
 | R5 | T1.3, T1.4, T1.6, then T1.5 | warp catch-up rest: compact run rows, one Route History summary row for a long catch-up, cargo landing at each caught-up run's instant (built 2026-12-22), the rest of its lanes (T1.5: IR-6b and RVR-22's warp half authored 2026-12-22, flights owed) | nothing |
-| R6 | T3.1, T3.2a, T3.2b, T3.2c, T5.0c, T3.3 | instant docks steps 1b to 3: docked time leaves the run, ground stops pause about 10 s, station stops wait whole orbits | R5's T1.3 for T3.2c |
+| R6 | T3.1, T3.2a, T3.2b, T3.2c, T5.0c, T3.3 | instant docks steps 1b to 3: docked time leaves the run, ground stops pause about 10 s, station stops wait whole orbits (T5.0c's recording lane STY-0 authored 2026-12-22, never flown) | R5's T1.3 for T3.2c |
 | R7 | T5.0d, T3.4 | instant docks step 4: one up-front schedule over every wait place; one design pass shared with track S step S6 | R6 |
 | R8 | T5.0b, T2.6 | lock step 6: A to B to C, waiting docked at B (Q1) | R4, R7 |
 | R9 | T2.7 | lock step 7, rung 3: a solver near-copy of the transfer within +10% delta-v, extra fuel charged to the source; rung 3b (catch-up hop) first, then rung 3a (a new transfer round one planet, F3 ruled yes) | R4 |
 | R10 | ~~T4.1d~~ (built 2026-12-21), ~~T4.2~~ (built 2026-12-22, lane RVR-26 owed a flight) | trim: a loop unit that cannot be built is refused in the preview; flights that qualify only once trimmed are offered | nothing |
-| R11 | ~~`ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST`~~ (fixed 2026-12-21), ~~T6.1~~ (same fix, pinned 2026-12-22; fixture and lane owed), ~~T6.2~~ (same fix), ~~T6.4~~, ~~T6.5~~ (both fixed 2026-12-22), ~~T6.6~~ (built 2026-12-22, fixture and lane owed), T6.7 | route bugs; T6.6 a re-dock flown from the station is that station's stop (ruled 2026-12-20) | nothing |
+| R11 | ~~`ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST`~~ (fixed 2026-12-21), ~~T6.1~~ (same fix, pinned 2026-12-22; recording lane RDK-3 authored, never flown; route lane owed), ~~T6.2~~ (same fix), ~~T6.4~~, ~~T6.5~~ (both fixed 2026-12-22), ~~T6.6~~ (built 2026-12-22; recording lane RDK-4 authored, never flown; route lane owed), T6.7 | route bugs; T6.6 a re-dock flown from the station is that station's stop (ruled 2026-12-20) | nothing |
 | R12 | T5.0a, T5.0e, T2.0c, T5.3, T5.4, T5.5, T5.7a to T5.7d, T5.8 to T5.15 | the proving lanes for every route feature; each lane right after the step it proves where it has one | the step it proves |
 | R13 | T7.1 to T7.3 | docs, PDFs, the owner's career play (A6) | the rest |
 

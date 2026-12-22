@@ -462,7 +462,8 @@ class KrpcMissionControl(MissionControl):
                  read_klaw: bool = False,
                  read_aircraft: bool = False,
                  read_air_target: bool = False,
-                 read_depth: bool = False) -> None:
+                 read_depth: bool = False,
+                 read_target_orbit: bool = False) -> None:
         self._use_mechjeb = use_mechjeb
         self._client_name = client_name
         # OPT-IN B-DOCK docking/rendezvous/transfer telemetry (design section 5.2).
@@ -502,6 +503,11 @@ class KrpcMissionControl(MissionControl):
         # the B12 flight-3 lesson: an altitude-trend rails stair cannot bound a
         # capture point, only the orbit's own clock can.
         self._read_periapsis = bool(read_periapsis)
+        # OPT-IN target-orbit telemetry (station_pair_dock's one-lap return): the target
+        # vessel's semi-major axis and its along-track lead. OFF everywhere else so every
+        # other mission's read_snapshot stays byte-identical (NaN sentinels). About eight
+        # RPCs per poll while a target vessel is set.
+        self._read_target_orbit_on = bool(read_target_orbit)
         # OPT-IN landing telemetry (B13/B14 LANDING lane): MechJeb
         # LandingAutopilot.Enabled (the OBSERVED channel the descent supervisor
         # gates on), its Status string (diagnosability) and the surface
@@ -816,6 +822,8 @@ class KrpcMissionControl(MissionControl):
             target_rel_speed = float("nan")
             target_ca_ut = float("nan")
             target_ca_distance = float("nan")
+            target_sma = float("nan")
+            target_lead = float("nan")
             node_next_pe = float("nan")
             docking_state = ""
             target_set = False
@@ -835,6 +843,8 @@ class KrpcMissionControl(MissionControl):
                 target_distance, target_rel_speed, target_set = \
                     self._read_target_controller()
                 target_ca_ut, target_ca_distance = self._read_target_closest_approach(sc, v)
+                if self._read_target_orbit_on:
+                    target_sma, target_lead = self._read_target_orbit(sc, v)
                 node_next_pe = self._read_node_next_pe(nodes)
                 mj_rv_enabled, mj_dock_enabled = self._read_docking_ap_enabled()
                 docking_state = self._read_docking_state(v)
@@ -1166,6 +1176,8 @@ class KrpcMissionControl(MissionControl):
                 target_rel_speed=target_rel_speed,
                 target_ca_ut=target_ca_ut,
                 target_ca_distance=target_ca_distance,
+                target_sma=target_sma,
+                target_lead=target_lead,
                 node_next_pe=node_next_pe,
                 docking_state=docking_state,
                 target_set=target_set,
@@ -4282,6 +4294,29 @@ class KrpcMissionControl(MissionControl):
             target_orbit = tv.orbit
             return (float(orbit.time_of_closest_approach(target_orbit)),
                     float(orbit.distance_at_closest_approach(target_orbit)))
+        except Exception:
+            return float("nan"), float("nan")
+
+    def _read_target_orbit(self, sc, vessel) -> Tuple[float, float]:
+        """(semi-major axis, along-track lead) of the target VESSEL in metres, both
+        vessels placed from their orbits (an unloaded station has no live position to
+        trust); mlib.spair_along_track_lead. (NaN, NaN) with no target vessel, another
+        body's orbit or any fault."""
+        try:
+            tv = sc.target_vessel
+            if tv is None:
+                return float("nan"), float("nan")
+            orbit, target_orbit = vessel.orbit, tv.orbit
+            body = orbit.body
+            if str(target_orbit.body.name) != str(body.name):
+                return float("nan"), float("nan")
+            frame = body.non_rotating_reference_frame
+            ut = float(sc.ut)
+            own_sma = float(orbit.semi_major_axis)
+            lead = mlib.spair_along_track_lead(
+                orbit.position_at(ut, frame), orbit.position_at(ut + 10.0, frame),
+                target_orbit.position_at(ut, frame), own_sma)
+            return float(target_orbit.semi_major_axis), lead
         except Exception:
             return float("nan"), float("nan")
 
