@@ -4900,6 +4900,8 @@ Decided in it:
   recurses once per brace. Every refusal has a reason and is logged once per scene.
 - **No name from a file reaches a path unchecked** (`RacePathRules`, `RaceIds`, both on
   `SafeFileId`), and only a folder named exactly like a player id is opened.
+  A shared folder path with a brace is refused where it is typed, because the `local.cfg` that
+  holds it would not read again.
 - **No path is logged or sent over the seam.**
 
 Owed by the writers (R1-10, R1-15): refuse braces, `//`, control characters and more than 64
