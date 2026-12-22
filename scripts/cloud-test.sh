@@ -63,16 +63,27 @@ if [ -z "$RUNNER" ]; then
   exit 2
 fi
 
+# The runner starts from the test output folder with -noappdomain. By default it
+# runs the tests in a second AppDomain, and under mono every one of the 39,000
+# discovered cases then crosses the domain boundary: 43 to 49 s for a 32-test
+# class against 2.4 s without it (-noshadow alone saves about 5 s). The runner has to
+# sit beside the tests because without the second domain
+# AppDomain.BaseDirectory is the runner's own folder, and the tests climb from
+# it to the repo root.
+cp -f "$(dirname "$RUNNER")"/xunit* "$OUT/"
+RUNNER="$OUT/xunit.console.exe"
+
 echo "== Running tests under mono ($RUNNER)"
 # -parallel none: the suite has [Collection("Sequential")] classes sharing
 # static state; serial execution keeps mono runs deterministic. The whole
 # suite takes tens of minutes this way; scripts/ci_test_timings.py over an
 # `-xml` results file names the tests and classes the time goes to.
 #
-# A temp folder of its own for the run, deleted on exit: xunit leaves a ~60 MB
-# shadow copy of the output in the temp folder every time, and on the PC's CI
-# runners /tmp is memory counted against the runner's limit, so 30 runs of
-# leftovers starved the compiler (todo CI-RUNNER-TMP-FILLS-MEMORY). In a CI job
+# A temp folder of its own for the run, deleted on exit: tests leave files in the
+# temp folder (and xunit left a ~60 MB shadow copy there while it ran them in a
+# second AppDomain), and on the PC's CI runners /tmp is memory counted against
+# the runner's limit, so 30 runs of leftovers starved the compiler
+# (todo CI-RUNNER-TMP-FILLS-MEMORY). In a CI job
 # it sits under RUNNER_TEMP, which is on disk and which the runner empties at
 # every job, so a killed job's leftovers go too. No `exec`: the trap needs the
 # shell to outlive mono.
@@ -88,8 +99,8 @@ CALLER_MONO_GC_PARAMS="${MONO_GC_PARAMS:-}"
 export MONO_GC_PARAMS="${MONO_GC_PARAMS:-nursery-size=64m,soft-heap-limit=3g}"
 SHARD_GC_PARAMS="nursery-size=64m,soft-heap-limit=1536m"
 # The sharded run (CLOUD_TEST_SHARDS=N > 1). Each shard gets its own folder in
-# the run's temp folder: its TMPDIR (so a test's temp files, and xunit's shadow
-# copy, never meet another process's), its discovery report, its results and
+# the run's temp folder: its TMPDIR (so a test's temp files never meet another
+# process's), its discovery report, its results and
 # its exit code. The classes that write a fixed path outside the temp folder
 # (the dev-save injectors) are pinned to shard 1 by TestShardFramework.cs, which
 # balances the rest by the measured class times in scripts/test-shard-weights.txt.
@@ -132,7 +143,7 @@ run_sharded() {
       set +e
       PARSEK_TEST_SHARD="$i/$SHARDS" PARSEK_TEST_SHARD_REPORT="$dir/report.txt" \
       PARSEK_TEST_SHARD_WEIGHTS="$REPO_ROOT/scripts/test-shard-weights.txt" TMPDIR="$dir/tmp" \
-        mono "$RUNNER" Parsek.Tests.dll -parallel none ${args[@]+"${args[@]}"} -xml "$dir/results.xml" 2>&1 \
+        mono "$RUNNER" Parsek.Tests.dll -noappdomain -parallel none ${args[@]+"${args[@]}"} -xml "$dir/results.xml" 2>&1 \
         | sed -u "s|^|[shard $i/$SHARDS] |"
       echo "${PIPESTATUS[0]} $(( $(date +%s) - start ))" > "$dir/exit"
     ) &
@@ -205,4 +216,4 @@ if [ "$SHARDS" -gt 1 ]; then
   run_sharded "$@"
   exit $?
 fi
-TMPDIR="$RUN_TMP" mono "$RUNNER" Parsek.Tests.dll -parallel none "$@"
+TMPDIR="$RUN_TMP" mono "$RUNNER" Parsek.Tests.dll -noappdomain -parallel none "$@"

@@ -145,10 +145,23 @@ class ShardTests(unittest.TestCase):
         self.assertIn("selected no tests", err)
 
 
+def assert_runner_in_output_without_app_domain(case, root, runs):
+    """-noappdomain needs the runner beside the tests: AppDomain.BaseDirectory,
+    from which the tests climb to the repo root, is then the runner's folder."""
+    out = os.path.join(root, "repo", "Source", "Parsek.Tests", "bin", "Debug", "net472")
+    with open(os.path.join(root, "args.txt"), encoding="utf-8") as fh:
+        lines = fh.read().splitlines()
+    case.assertEqual(len(lines), runs)
+    for line in lines:
+        case.assertTrue(line.startswith(os.path.join(out, "xunit.console.exe") + " Parsek.Tests.dll "), line)
+        case.assertIn(" -noappdomain ", line + " ")
+    case.assertTrue(os.path.isfile(os.path.join(out, "xunit.console.exe")))
+
+
 @unittest.skipIf(os.name == "nt", "runs the bash script with stub dotnet / mono programs")
 class CloudTestTempFolderTests(unittest.TestCase):
-    """xunit leaves a shadow copy of the test output in the temp folder on every
-    run; on the PC's CI runners /tmp is memory (todo CI-RUNNER-TMP-FILLS-MEMORY)."""
+    """The tests leave files in the temp folder; on the PC's CI runners /tmp is
+    memory (todo CI-RUNNER-TMP-FILLS-MEMORY)."""
 
     def _run(self, root, mono_exit):
         def put(rel, text="", mode=0o644):
@@ -165,8 +178,8 @@ class CloudTestTempFolderTests(unittest.TestCase):
         put("ksp/KSP_x64_Data/Managed/Assembly-CSharp.dll")
         put("home/.nuget/packages/xunit.runner.console/2.4.2/tools/net472/xunit.console.exe")
         put("bin/dotnet", "#!/bin/sh\nexit 0\n", 0o755)
-        put("bin/mono", "#!/bin/sh\nmkdir \"$TMPDIR/shadow\" && echo \"$TMPDIR\" > \"%s/tmpdir.txt\"\nexit %d\n"
-            % (root, mono_exit), 0o755)
+        put("bin/mono", "#!/bin/sh\nmkdir \"$TMPDIR/shadow\" && echo \"$TMPDIR\" > \"%s/tmpdir.txt\"\necho \"$*\" >> \"%s/args.txt\"\nexit %d\n"
+            % (root, root, mono_exit), 0o755)
         job_temp = os.path.join(root, "job-temp")
         os.makedirs(job_temp)
         env = dict(os.environ, KSPDIR=os.path.join(root, "ksp"), HOME=os.path.join(root, "home"),
@@ -185,6 +198,7 @@ class CloudTestTempFolderTests(unittest.TestCase):
                 self.assertEqual(code, mono_exit)
                 self.assertEqual(os.path.dirname(used), job_temp)
                 self.assertEqual(os.listdir(job_temp), [])
+                assert_runner_in_output_without_app_domain(self, root, 1)
 
 
 # A stand-in for `mono xunit.console.exe`: one result and one discovery report
@@ -193,6 +207,7 @@ class CloudTestTempFolderTests(unittest.TestCase):
 # class C<i>, and exits with STUB_EXIT_<i> (default 0).
 STUB_MONO = """#!/bin/bash
 xml=""
+echo "$*" >> "%(root)s/args.txt"
 while [ $# -gt 0 ]; do [ "$1" = "-xml" ] && xml="$2"; shift; done
 i="${PARSEK_TEST_SHARD%%/*}"
 mkdir "$TMPDIR/shadow" && echo "$TMPDIR" >> "%(root)s/tmpdirs.txt"
@@ -251,6 +266,7 @@ class CloudTestShardTests(unittest.TestCase):
             with open(os.path.join(root, "tmpdirs.txt"), encoding="utf-8") as fh:
                 used = fh.read().split()
             self.assertEqual(len(set(used)), 2)
+            assert_runner_in_output_without_app_domain(self, root, 2)
             self.assertEqual(os.listdir(job_temp), [])
             with open(os.path.join(root, "weights.txt"), encoding="utf-8") as fh:
                 self.assertTrue(fh.read().strip().endswith("scripts/test-shard-weights.txt"))
