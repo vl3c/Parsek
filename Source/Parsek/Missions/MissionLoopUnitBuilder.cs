@@ -430,6 +430,9 @@ namespace Parsek
             string stationConstraintState = "skipped";
             uint emittedStationPid = 0;
             StationLockResult stationLock = default;
+            // What the departure turn reads of the extraction (step 7h): the mission's launch body and
+            // its constraints. The transfer row of a moon launch names the planet.
+            ConstraintExtraction departureExtraction = default;
             // M-MIS-8 FAIL CLOSED: with cross-tree partner-journey members aboard, the
             // periodicity extraction and the re-aim classifier only see the mission's OWN tree
             // (two trees = two launches, two pads, two constraint sets), so a phase-locked
@@ -454,6 +457,7 @@ namespace Parsek
                 ConstraintExtraction extraction = ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
                     mission.SpanStartFloorUT, routeFocus);
+                departureExtraction = extraction;
                 stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
                 // The lock is focused only when the extraction was: a cross-parent route keeps
                 // today's extraction and lock, which the re-aim arrival hold reads.
@@ -705,6 +709,13 @@ namespace Parsek
                 }
             }
 
+            // 7h. Departure turn (OrbitDepartureTurn): decided after ApplyReaim has settled every
+            //     arrival hold, so no hold-room check reads a launch hold this turn would switch on.
+            if (reaimPlan.HasValue)
+                reaimPlan = StampDepartureTurn(
+                    mission, tree, committed, memberIndices, departureExtraction, bodyInfo, reaimPlan.Value,
+                    transferMemberIndex, spanStartUT, spanEndUT, fallMembers);
+
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the
             //    optional re-aim plan + synodic schedule drive the flight engine's per-window transfer
@@ -776,6 +787,61 @@ namespace Parsek
                 stationLock);
 
             return true;
+        }
+
+        /// <summary>
+        /// The departure turn's unit decision (OrbitDepartureTurn.DecideEligibility, plan
+        /// plan-reaim-departure-restitch.md section 6) stamped on <paramref name="plan"/>, with one
+        /// Info line per build naming the first failing reason. Pure apart from the log.
+        /// </summary>
+        private static ReaimMissionPlan StampDepartureTurn(
+            Mission mission, RecordingTree tree, IReadOnlyList<Recording> committed, List<int> memberIndices,
+            in ConstraintExtraction extraction, IBodyInfo bodyInfo, ReaimMissionPlan plan, int transferMemberIndex,
+            double spanStartUT, double spanEndUT, int fallMembers)
+        {
+            var members = new List<Recording>(memberIndices.Count);
+            for (int m = 0; m < memberIndices.Count; m++)
+                if (memberIndices[m] >= 0 && memberIndices[m] < committed.Count && committed[memberIndices[m]] != null)
+                    members.Add(committed[memberIndices[m]]);
+            List<Recording> riders = CollectLoopRiders(committed, memberIndices, mission.TreeId);
+            bool falls = fallMembers > 0;
+            for (int r = 0; r < riders.Count && !falls; r++)
+                falls = GhostPlaybackLogic.HasPredictedDataPast(riders[r], spanEndUT + LoopTiming.BoundaryEpsilon);
+            bool station = StationOriginLock.HasOriginStation(mission);
+            for (int c = 0; extraction.Constraints != null && c < extraction.Constraints.Count && !station; c++)
+                station = extraction.Constraints[c].Kind == ConstraintKind.VesselOrbital
+                    && string.Equals(extraction.Constraints[c].BodyName, plan.LaunchBody, StringComparison.Ordinal);
+            var inputs = new Parsek.Reaim.OrbitDepartureTurn.EligibilityInputs
+            {
+                LaunchBody = plan.LaunchBody,
+                MissionLaunchBody = extraction.LaunchBodyName,
+                CommonAncestor = plan.CommonAncestor,
+                RecordedSoiExitUT = plan.RecordedSoiExitUT,
+                RecordedArrivalUT = plan.RecordedArrivalUT,
+                SpanStartUT = spanStartUT,
+                DepartedFromHeliocentricPark = plan.DepartedFromHeliocentricPark,
+                LaunchDaySeconds = bodyInfo.RotationPeriod(plan.LaunchBody),
+                HasLaunchStation = station,
+                FallsPastSpan = falls,
+                TransferMember = transferMemberIndex >= 0 && transferMemberIndex < committed.Count
+                    ? committed[transferMemberIndex] : null,
+                Members = members,
+                LoopRiders = riders,
+                MemberIndices = memberIndices,
+                BranchPoints = tree.BranchPoints,
+                ReferenceBodyOf = b => bodyInfo.ReferenceBodyName(b),
+            };
+            plan.DepartureTurnDecline = Parsek.Reaim.OrbitDepartureTurn.DecideEligibility(inputs, out string detail);
+            plan.DepartureTurnEligible = plan.DepartureTurnDecline == null;
+            if (!SuppressLogging)
+                ParsekLog.Info("Reaim",
+                    $"MissionLoopUnit: mission='{mission.Name}' departure turn " +
+                    (plan.DepartureTurnEligible
+                        ? $"ELIGIBLE ({plan.LaunchBody}->{plan.TargetBody})"
+                        : $"not eligible reason={plan.DepartureTurnDecline}" +
+                          (detail != null ? $" at={detail}" : "") +
+                          $" ({plan.LaunchBody}->{plan.TargetBody}): today's departure look"));
+            return plan;
         }
 
         // The end UT of each loiter cut, the form the landing-rider rule reads (null: no cut).

@@ -29,7 +29,9 @@ instant is the window's key in the resolver, the cadence and the route clock (se
 
 `OrbitDepartureTurnFixtureTests`, windows 0 to 20 of each fixture's real loop unit, two-body stock
 planets, the product's Lambert solver. duna-direct-landing and duna-ike give duna-direct's numbers,
-eve-gilly gives eve-orbit's.
+eve-gilly gives eve-orbit's. The eve-orbit flight spends 54 minutes inside the Mun's SOI on its way
+out (UT 11838940 to 11842185), so section 6 declines it (`launch-moon`, found building P2): its column
+stands for a flat-orbit Eve departure without that pass, not for what the fixture will do.
 
 "Bend" is the angle between the escape's direction at the SOI edge and the Sun leg's.
 
@@ -196,7 +198,10 @@ Tilting the parking orbit as well is not an option: the ascent would no longer s
 ## 6. Which missions turn
 
 Decided once per loop unit, from stored data, reason logged once. Reasons already used by the arrival
-keep their names.
+keep their names. Built (P2, `OrbitDepartureTurn.DecideEligibility`), first failing reason in this
+order: `no-transfer-member`, `not-heliocentric`, `solar-park`, `launch-moon`, `launch-station`,
+`loop-anchor`, `launch-day`, `exit-state`, `launch-data-after-exit`, `piece-not-turnable`,
+`debris-not-turnable`, `fall-past-span`.
 
 | Case | Decision | Why |
 |---|---|---|
@@ -205,13 +210,14 @@ keep their names.
 | Direct ascent, no parking orbit | turned if a launch-body orbit reaches the SOI exit (within 1 s) | the solve needs only the exit state; without such an orbit `exit-state` |
 | Earlier recordings of the ship (ascent, circularization, orbit rows) | turned with it | duna-one and eve3 store the launch as 2 to 3 recordings; the mirror of the later-piece turn (`OrbitArrivalTurn.Pieces.cs`). A piece that cannot turn declines the unit, `piece-not-turnable` |
 | Stages dropped near the launch planet | turned with the ship | the landing-rider rule (`ResolveLandingTurnRiderBody`), launch body instead of target. Every fixture read has them. Debris on a loop anchor or a live Relative anchor declines, `debris-not-turnable` |
-| Another controlled vessel of the mission with orbits at the launch planet | turned, its orbits after the ship's exit too (duna-one's probe stays at Kerbin, orbits only) | an orbit does not care where the planet stands. Ground or air data there after the exit declines, `launch-data-after-exit`: the advance is repaid by then and that data would sit psiD off the orbit |
-| Dock, undock or station at the launch planet; a supply route loading there | declined, `launch-station` | the live station is where it is. Cargo and delivery are untouched. A route that loads on the pad turns like any mission |
-| Pass by a moon of the launch planet before leaving, or a mission whose FIRST recording starts at a moon | declined, `launch-moon` | the moon would not be there after a turn. The rule reads the mission's launch body: the transfer row of a moon launch with a kept Kerbin parking orbit says Kerbin |
+| Another controlled vessel of the mission with orbits at the launch planet | turned, its orbits after the ship's exit too (duna-one's probe stays at Kerbin, orbits only) | an orbit does not care where the planet stands. Ground or air data there after the exit declines, `launch-data-after-exit`: the advance is repaid by then and that data would sit psiD off the orbit. So do a burn recorded as points, a predicted fall still going then, and any data of the ship itself back there |
+| Dock, undock or station at the launch planet; a supply route loading there | declined, `launch-station` | the live station is where it is. Cargo and delivery are untouched. A route that loads on the pad turns like any mission. Every dock and undock counts, a partner recorded in the mission's own tree too (a depot joins the tree as a background member, interbody-route), so a craft that turns round and docks with its own lander in Kerbin orbit declines as well; telling the two apart is a later refinement |
+| Pass by a moon of the launch planet before leaving, or a mission whose FIRST recording starts at a moon | declined, `launch-moon` (eve-orbit and eve-gilly: 54 minutes in the Mun's SOI) | the moon would not be there after a turn; it is not there in today's loop either, whose windows do not wait for it. The rule reads the mission's launch body: the transfer row of a moon launch with a kept Kerbin parking orbit says Kerbin |
 | Mission leaving a solar park | declined, `solar-park` | that path already meets the live launch planet (duna-park) |
 | Launch from a moon | straight from the moon: not re-aimed today, refused by the single-hop guard (`ReaimClassifier.cs:203`). With a kept Kerbin parking orbit: re-aimed today, with the moon up to 41 (Minmus) or 9.8 (Mun) of its SOI radii out of place; declined here, `launch-moon` | belongs to S5, `plan-reaim-moon-launch.md` |
 | Moon-to-moon loops | declined, `not-heliocentric` | owner ruling: no per-leg solve inside moon systems |
 | Launch planet that does not turn, or whose day is over 100,000 s | declined, `launch-day` | Moho's day is 1.21 million s: up to 14 days standing at the SOI edge. Kerbin, Duna and Eve pass |
+| Something falls on past the loop's span | declined, `fall-past-span` | trap 3 of section 3: its separate falling copies need uniform cycles |
 | Live loop anchor, Drop alignment | `loop-anchor` declines; Drop alignment turns | Drop concerns the target's rotation, not the launch |
 
 Per window: `exit-state`, `departure-vinf-latitude`, `departure-solver`, `not-outbound`,
@@ -248,7 +254,7 @@ Each is one PR, playback unchanged until P5.
 | PR | Work | Tests |
 |---|---|---|
 | P1 (built 2026-12-22, todo REAIM-WINDOW-PICK-IGNORES-EARLY-LAUNCH) | The resolver answers by the drawn copy's cycle: `ResolveForFrame`, `TryResolveWindowSegments` and the piece twins take the cycle, called from `ParsekFlightPlaybackHost.cs:2601` and `:2642` and `GhostMapPresence.OrbitLines.cs:79` to `:175`; the early second ghost asks for its own cycle | primary and secondary in the borrow window get windows N and N+1; before the anchor, window 0; every other frame reads the same entry as before |
-| P2 | The unit decision (section 6) and its log line; plan fields in the window digest; no solve yet | one cell per row of section 6, a census over the fixtures |
+| P2 (built 2026-12-22) | The unit decision (section 6) and its log line; plan fields in the window digest; no solve yet | one cell per row of section 6, a census over the fixtures (`OrbitDepartureTurnEligibilityTests`: 20 of 23 re-aimed units eligible, duna-park `solar-park`, eve-orbit and eve-gilly `launch-moon`) |
 | P3 | The source answers both turns; the advance formula in `ComputePerLoopLaunchAdvanceSeconds`; raw advance exactly 0 on pad-snapped units; traps 2 to 5 of section 3. No unit carries a nonzero turn yet | a declined window followed by a turned one launches early and matches the countdown; every reader gives the same launch time for a fake turn (extend `ArrivalTurnSourceWiringTests`, `RouteLoopClockHoldArgWiringTests`); zero turn is bit-identical on all fixtures |
 | P4 | Earlier pieces and dropped stages of the launch side, behind a switch that is off; the map line's anchor for turned launch orbits (the launch twin of `ResolveLandingTurnedMapOrbitSegments`, `GhostMapPresence.OrbitLines.cs:122`) and the flight ghost's recorded launch sections (twin of `TryFindLandingTurnSection`, because a window's own `TrackSections` are empty) | turned conic meets the body-fixed samples at the moved clock, per fixture hand-off |
 | P5 | Switch on: `BuildWindowSegments` calls the live solve, `ReplaceHeliocentricLeg` turns launch-body segments, decline = today | declined windows bit-identical; the fixture table through the resolver; in-game cell beside `OrbitArrivalTurnInGameTest` for the sign on the live frame |
