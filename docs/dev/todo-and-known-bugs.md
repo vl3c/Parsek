@@ -393,7 +393,12 @@ Small items, listed only here ("once" = read once, not checked again):
 ## REWIND-CREW-XP-LOST-TO-STAND-IN: a flight that ends while you are at the Space Center gives the kerbal's stand-in the seat, and the kerbal's open deeds go to nobody [FILED 2026-12-22, by reading, while authoring EVA-22; career, medium]
 
 - What: the fix above works when the ship is spawned in a flight or in the Tracking Station. At the Space Center `ParsekKSC.SpawnAtKscEnd` first swaps every held kerbal for his stand-in (`CrewReservationManager.SwapReservedCrewInSnapshot`; EVA-7's log: `Snapshot swap: 'Jebediah Kerman' -> 'Mitcal Kerman'`). The recorded entries are keyed by the original, who is not aboard, so nothing is restored: log `[CrewFlightLog] Restore: 'Jebediah Kerman' outcome=NotAboard`.
-- Not decided: whether the original should keep his seat there, as in the other two scenes (his stand-in is usually free), or should get his entries without being aboard. An owner question; not built.
+- Story, by reading: Jeb flies a recorded flight that is committed with him still aboard; he is held and a stand-in is hired. The player rewinds, which always lands at the Space Center, and warps past the flight's end there. The ship appears with the stand-in in Jeb's seat (or with the seat empty when the stand-in is aboard another ship). Ordinary play, the usual way to pass a flight's end after a rewind. Jeb stays at the complex, held until the ship is recovered, and earns nothing; the ship has a level 0 crew.
+- Why the swap is there: v1 todo 167 copied the flight scene's swap. That swap now leaves ships Parsek spawned alone on purpose (`CrewReservationManager.SwapReservedCrewInFlight`: "crew already set by spawn path"), so the Space Center is the only place that still seats stand-ins in a returned ship.
+- Not decided, an owner question; no ruling answers it. Nearest: the Re-Fly design's 1.8 rule 7 (a kerbal is crew where the flight left him) and game-actions design 9.4 (a stand-in fills the roster slot while the owner is held).
+  - A (recommended): the original takes his own seat at the Space Center too, the stand-in stays free. The fix above then pays his experience. The dead and duplicate-crew checks stay. EVA-7, EVA-21 and `KscCrewSwapTests` pin the swap and need new pins.
+  - B: the stand-in keeps the seat and the original is paid when the ship is recovered, without having been aboard. More code and a new rule.
+  - C: leave it: the experience is lost and a rookie flies the ship.
 
 ---
 
