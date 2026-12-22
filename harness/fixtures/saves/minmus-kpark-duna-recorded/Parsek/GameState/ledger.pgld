@@ -1,0 +1,373 @@
+version = 0
+recordingSchemaGeneration = 4
+takeBackFromCseq = 1
+allowNegativeLocked = 0
+GAME_ACTION
+{
+	ut = 1038447.4203925536
+	type = 4
+	actionId = act_a0a66e58791143a09d429e71d1d0d949
+	seq = 1
+	cseq = 1
+	insideRepSeed = True
+	milestoneId = Mun/Flyby
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+}
+GAME_ACTION
+{
+	ut = 1038447.4203925536
+	type = 43
+	actionId = act_9a5d37c436634275b907522424b42fe5
+	seq = 2
+	cseq = 2
+	milestoneId = Mun/Flyby
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 1038447.4203925536
+	type = 43
+	actionId = act_3420ed468ac14493ad4b4bf38c597d21
+	seq = 3
+	cseq = 3
+	milestoneId = Kerbin/Escape
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 1044445.1729041014
+	type = 4
+	actionId = act_bbed9d286f9845cc858f54c5c6ce7c1c
+	seq = 4
+	cseq = 4
+	insideRepSeed = True
+	milestoneId = Mun/Escape
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+}
+GAME_ACTION
+{
+	ut = 1044445.1729041014
+	type = 43
+	actionId = act_3d9611c5bb8b49b5845b40919ea1e5a7
+	seq = 5
+	cseq = 5
+	milestoneId = Mun/Escape
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 5287994.1113711447
+	type = 4
+	actionId = act_9123256f10e149b98e9006403ff69e59
+	recordingId = 49f4edd3d185452aaf942f60f03e133e
+	seq = 1
+	cseq = 6
+	insideRepSeed = True
+	milestoneId = Minmus/Escape
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+}
+GAME_ACTION
+{
+	ut = 5287994.1113711447
+	type = 43
+	actionId = act_ce423ff3b3cb482387b406a3d383ab3c
+	recordingId = 49f4edd3d185452aaf942f60f03e133e
+	seq = 2
+	cseq = 7
+	milestoneId = Minmus/Escape
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 5287994.1113711447
+	type = 4
+	actionId = act_f3da4fd9c0df4ff5b1927e83557d7fde
+	recordingId = 49f4edd3d185452aaf942f60f03e133e
+	seq = 3
+	cseq = 8
+	insideRepSeed = True
+	milestoneId = RecordsAltitude
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 3
+	milestoneRecordBand = 3:0:0:0,4:0:0:0,5:0:0:0
+}
+GAME_ACTION
+{
+	ut = 5287994.1113711447
+	type = 4
+	actionId = act_91780bb27f8d45bf97b2dbead902a50d
+	recordingId = 49f4edd3d185452aaf942f60f03e133e
+	seq = 4
+	cseq = 9
+	insideRepSeed = True
+	milestoneId = RecordsAltitude
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 0
+}
+GAME_ACTION
+{
+	ut = 5403269.6410659179
+	type = 4
+	actionId = act_997543d391984d20bf800a7bc3879e3f
+	recordingId = 49f4edd3d185452aaf942f60f03e133e
+	seq = 5
+	cseq = 10
+	insideRepSeed = True
+	milestoneId = RecordsSpeed
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 3
+	milestoneRecordBand = 3:0:0:0,4:0:0:0,5:0:0:0
+}
+GAME_ACTION
+{
+	ut = 5471964.4543276364
+	type = 4
+	actionId = act_e9a7b1015c954ea2b902c9f518f933eb
+	recordingId = 49f4edd3d185452aaf942f60f03e133e
+	seq = 6
+	cseq = 11
+	insideRepSeed = True
+	milestoneId = RecordsSpeed
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 0
+}
+GAME_ACTION
+{
+	ut = 5472294.5385828661
+	type = 4
+	actionId = act_06e7921aaa2c4bee823a636a4bbe3406
+	recordingId = 49f4edd3d185452aaf942f60f03e133e
+	seq = 7
+	cseq = 12
+	insideRepSeed = True
+	milestoneId = RecordsDistance
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 3
+	milestoneRecordBand = 3:0:0:0,4:0:0:0,5:0:0:0
+}
+GAME_ACTION
+{
+	ut = 5472294.5385828661
+	type = 4
+	actionId = act_05c50238373e4213a564ca051feabf15
+	recordingId = 49f4edd3d185452aaf942f60f03e133e
+	seq = 8
+	cseq = 13
+	insideRepSeed = True
+	milestoneId = RecordsDistance
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 0
+}
+GAME_ACTION
+{
+	ut = 5275600.1199999973
+	type = 11
+	actionId = act_73f69c901c0041009143b37eced4af3c
+	recordingId = 49f4edd3d185452aaf942f60f03e133e
+	seq = 1
+	cseq = 24
+	kerbalName = Jebediah Kerman
+	kerbalRole = Pilot
+	startUT = 5275600
+	endUT = 5472371
+	endState = 2
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 5652514.0319189122
+	type = 4
+	actionId = act_c98839683e0b4ba48c27d3243f8a04cd
+	recordingId = 3d61fdbdb78140ce80763c38041cc229
+	seq = 1
+	cseq = 14
+	insideRepSeed = True
+	milestoneId = Sun/Flyby
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+}
+GAME_ACTION
+{
+	ut = 5652514.0319189122
+	type = 43
+	actionId = act_a036407d50324a58828968f542244bc1
+	recordingId = 3d61fdbdb78140ce80763c38041cc229
+	seq = 2
+	cseq = 15
+	milestoneId = Sun/Flyby
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 5652514.0319189122
+	type = 4
+	actionId = act_93b480787fee4f3f8bf3b4c8fa2b6770
+	recordingId = 3d61fdbdb78140ce80763c38041cc229
+	seq = 3
+	cseq = 16
+	insideRepSeed = True
+	milestoneId = Sun/Orbit
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+	milestoneVesselName = #autoLOC_501232
+	milestoneVesselFlag = Squad/Flags/default
+	milestoneCrew = Jebediah Kerman
+}
+GAME_ACTION
+{
+	ut = 5652514.0319189122
+	type = 43
+	actionId = act_bbff35aaecdc49fbb5ba897cc7acc5fd
+	recordingId = 3d61fdbdb78140ce80763c38041cc229
+	seq = 4
+	cseq = 17
+	milestoneId = Sun/Orbit
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 11671599.242750572
+	type = 4
+	actionId = act_b89ce9fc42004f44983d51563e4e5583
+	recordingId = 3d61fdbdb78140ce80763c38041cc229
+	seq = 5
+	cseq = 18
+	insideRepSeed = True
+	milestoneId = Duna/Flyby
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+}
+GAME_ACTION
+{
+	ut = 11671599.242750572
+	type = 43
+	actionId = act_4fc2d41169e14fdcaaeb69b5ab3ae95a
+	recordingId = 3d61fdbdb78140ce80763c38041cc229
+	seq = 6
+	cseq = 19
+	milestoneId = Duna/Flyby
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 11671599.242750572
+	type = 4
+	actionId = act_87b1b2efcf074523aff48294b0764836
+	recordingId = 3d61fdbdb78140ce80763c38041cc229
+	seq = 7
+	cseq = 20
+	insideRepSeed = True
+	milestoneId = Sun/Escape
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+}
+GAME_ACTION
+{
+	ut = 11671599.242750572
+	type = 43
+	actionId = act_29d71fb76d394daba76b8a3020ae3a19
+	recordingId = 3d61fdbdb78140ce80763c38041cc229
+	seq = 8
+	cseq = 21
+	milestoneId = Sun/Escape
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 11719739.787659394
+	type = 4
+	actionId = act_86aa8acdd45b4f51be198e83bad6d861
+	recordingId = 3d61fdbdb78140ce80763c38041cc229
+	seq = 9
+	cseq = 22
+	insideRepSeed = True
+	milestoneId = Duna/Orbit
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+	milestoneVesselName = #autoLOC_501232
+	milestoneVesselFlag = Squad/Flags/default
+	milestoneCrew = Jebediah Kerman
+}
+GAME_ACTION
+{
+	ut = 11719739.787659394
+	type = 43
+	actionId = act_4826a4aee0e64179b00a5acb36000c57
+	recordingId = 3d61fdbdb78140ce80763c38041cc229
+	seq = 10
+	cseq = 23
+	milestoneId = Duna/Orbit
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 5472370.9388582651
+	type = 11
+	actionId = act_c32d8138be494ef1a435735835d30b42
+	recordingId = 3d61fdbdb78140ce80763c38041cc229
+	seq = 1
+	cseq = 25
+	kerbalName = Jebediah Kerman
+	kerbalRole = Pilot
+	startUT = 5472371
+	endUT = 11719814
+	endState = 0
+	xpGained = 0
+}
+PROGRESS_SEED
+{
+	captured = True
+	node = FirstLaunch
+	node = Kerbin/Escape
+	node = Kerbin/Landing
+	node = Kerbin/Orbit
+	node = Minmus/Flyby
+	node = Minmus/Orbit
+	node = ReachedSpace
+	RECORD
+	{
+		id = RecordsAltitude
+		paidCount = 2
+	}
+	RECORD
+	{
+		id = RecordsDistance
+		paidCount = 2
+	}
+	RECORD
+	{
+		id = RecordsSpeed
+		paidCount = 2
+	}
+}

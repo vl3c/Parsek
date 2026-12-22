@@ -924,6 +924,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         "rover-crash-watched": True,
         "fresh-career": False,
         "fresh-sandbox": False,
+        # `fresh-sandbox` plus KSC Switcher's scenario node naming the moved test space center
+        # (harness/tools/build_sandbox_ksc_moved.py, the KSW-1 host).
+        "sandbox-ksc-moved": False,
         # `fresh-sandbox` plus the HH1 Hitchhiker Drop craft in the VAB (CX-2).
         "hitchhiker-pad": False,
         # `fresh-sandbox` plus the SEAT1 Seat Pod craft in the VAB (SEAT-1).
@@ -1249,6 +1252,53 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "969581eb797845a59f7daca9f32900c4",
                              "b0fe960c660a485e81984b3f6b243b43",
                              "e2dc8fe2a5954d3c80293443e14f137e"],
+            "schemaGeneration": 4,
+        },
+        # --- THE FLIGHTS THAT START AT A MOON (REAIM-MOON-LAUNCH) --------
+        # PROVENANCE, all three 2026-12-22, PASS attempt 1, head d308345606,
+        # automation DLL sha256 prefix 7ba650a3de9f4147, harvested with the command
+        # in B49's header (--keep-parsek --expect-situation ORBITING)
+        # from each run's own `_save` snapshot:
+        #   minmus-duna-recorded        <- B49-minmus-duna-transfer, _1806
+        #   minmus-kpark-duna-recorded  <- B49K-minmus-kerbin-park-duna-transfer, _1828
+        #   mun-duna-recorded           <- B50-mun-duna-transfer, _1904
+        # A crewed Kerbal X upper stage already in orbit of the moon falls to a low
+        # Kerbin periapsis, burns there for Duna and is captured at Duna. No pad, no
+        # staging, so `branchPoints` is empty. The first and third are ONE row
+        # moon > Kerbin > Sun > Duna, the shape the loop planner refuses; the second
+        # brakes into a Kerbin orbit for three revolutions, so split rule 4 cuts it
+        # once and its transfer row starts at Kerbin. Each save writes its tree a
+        # second time as `isActive = True` (the ship flew on after the commit), which
+        # saveparse dedupes.
+        "minmus-duna-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 1,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 4,
+            "recordingIds": ["7ae45eb766c840029ca328a7c8e71238"],
+            "schemaGeneration": 4,
+        },
+        "minmus-kpark-duna-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 2,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 7,
+            "recordingIds": ["49f4edd3d185452aaf942f60f03e133e",
+                             "3d61fdbdb78140ce80763c38041cc229"],
+            "schemaGeneration": 4,
+        },
+        "mun-duna-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 1,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 4,
+            "recordingIds": ["8b69e55795574189baf7b11636cbf412"],
             "schemaGeneration": 4,
         },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: DUNA + IKE IN ONE TREE --

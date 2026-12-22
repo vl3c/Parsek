@@ -360,8 +360,8 @@ Deleting the folder lets them go.
 
 ## 8. HEAD-KEEPS-SWITCH-LINK-OF-LATER-PIECE (rows before version 4)
 
-Rev 2: NOT DECIDED. Q5 was not asked on the 2026-12-18 card; step 3 is not built and the todo stays
-open.
+CLOSED 2026-12-22 (todo close-out): step 3 is not built. The save was flown before the 1.0 save
+format, whose repair is out, and no other fixture shows the shape.
 
 On `interbody-route-recorded` (committed 2026-09-02, split rules 1 to 3) a switch continuation names
 the chain head ffffab0a; `RepairStaleParents` re-points it to the tail cc8ec5e4 on load, but the

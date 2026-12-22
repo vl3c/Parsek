@@ -347,7 +347,7 @@ namespace Parsek.Tests
             Assert.Equal(2708531065u, pid);
             Assert.Equal(4.5, dist);
             Assert.Null(err);
-            Assert.True(TestCommandEvaGroundScience.TryParseStepArgs("1", "30", out _, out dist, out _));
+            Assert.True(TestCommandEvaGroundScience.TryParseStepArgs("1", "100", out _, out dist, out _));
             Assert.Equal(TestCommandEvaGroundScience.MaxStepDistanceMeters, dist);
 
             foreach (string badAnchor in new[] { null, "", "0", "-5", "abc", "2708531065.0", "99999999999" })
@@ -355,7 +355,7 @@ namespace Parsek.Tests
                 Assert.False(TestCommandEvaGroundScience.TryParseStepArgs(badAnchor, "4", out _, out _, out err));
                 Assert.Equal("step-anchor-invalid", err);
             }
-            foreach (string badDistance in new[] { null, "", "0", "-1", "30.01", "4,5", "NaN", "1e2" })
+            foreach (string badDistance in new[] { null, "", "0", "-1", "100.01", "4,5", "NaN", "1e2" })
             {
                 Assert.False(TestCommandEvaGroundScience.TryParseStepArgs("7", badDistance, out _, out dist, out err));
                 Assert.Equal("step-distance-invalid", err);

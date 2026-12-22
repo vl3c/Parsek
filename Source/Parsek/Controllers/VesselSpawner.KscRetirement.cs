@@ -14,7 +14,7 @@ namespace Parsek
         internal struct KscRetirementDecision
         {
             public KscExclusionZone Zone;
-            /// <summary>Stock site name of the circle hit ("KSC" for the KSC pair).</summary>
+            /// <summary>Site name of the circle hit ("KSC" for the KSC pair).</summary>
             public string SiteName;
             public bool IsKsc;
             public double Latitude;
@@ -119,15 +119,15 @@ namespace Parsek
                     || !LiveVesselSnapshot.TryResolveBodyByName(bodyName, out CelestialBody body)
                     || object.ReferenceEquals(body, null))
                     return decision;
-                if (!body.isHomeWorld)
+                IList<LaunchSiteCircle> altCircles = LaunchSiteExclusionZones.GetAltSiteCircles();
+                if (!LaunchSiteExclusionZones.HasSiteOnBody(altCircles, bodyName, body.isHomeWorld))
                     return decision;
 
                 // A known endpoint outside every launch-site circle settles it: whatever the
                 // snapshot says, the flight did not END on launch-site infrastructure.
-                IList<LaunchSiteCircle> altCircles = LaunchSiteExclusionZones.GetAltSiteCircles();
                 if (haveEndpoint
-                    && !LaunchSiteExclusionZones.Classify(
-                        endpointLat, endpointLon, body.Radius,
+                    && !LaunchSiteExclusionZones.ClassifyOnBody(
+                        bodyName, body.isHomeWorld, endpointLat, endpointLon, body.Radius,
                         SpawnCollisionDetector.DefaultKscExclusionRadiusMeters, altCircles).IsHit)
                     return decision;
 
@@ -154,7 +154,8 @@ namespace Parsek
                     terminal, isEva, body.isHomeWorld, lat, lon, body.Radius, altCircles,
                     positionIsSnapshot: source == SpawnCoordinateSource.Snapshot,
                     endpointLatitude: haveEndpoint ? endpointLat : double.NaN,
-                    endpointLongitude: haveEndpoint ? endpointLon : double.NaN);
+                    endpointLongitude: haveEndpoint ? endpointLon : double.NaN,
+                    bodyName: bodyName);
                 decision.Zone = hit.Kind;
                 decision.SiteName = hit.SiteName;
                 decision.IsKsc = hit.IsKsc;
@@ -190,7 +191,7 @@ namespace Parsek
         /// </summary>
         /// <summary>
         /// Zone phrase of the retirement log line. The KSC wording is unchanged
-        /// ("KSC exclusion zone (pad)", pinned by EX-1); another stock site reads
+        /// ("KSC exclusion zone (pad)", pinned by EX-1); another site reads
         /// "launch-site exclusion zone (Desert Launch Site pad)".
         /// </summary>
         internal static string FormatRetirementZone(KscRetirementDecision decision)

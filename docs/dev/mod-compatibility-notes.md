@@ -53,6 +53,33 @@ audit 2026-11-04, tensions T3-T5, `docs/dev/research/replay-theory-audit-2026-11
   `vessel.situation` still sees the ghost as FLYING / SUB_ORBITAL / ORBITING / ESCAPING (never
   LANDED, SPLASHED or PRELAUNCH), so a poll that counts Owned vessels can still include it (T3).
 
+## Kerbal Konstructs and KSC Switcher (launch sites)
+Supported from 1.0.6 (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, tested with Kerbal Konstructs 1.12.3.0
+and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1). The player rules are in
+`docs/parsek-flight-recorder-design.md` 13.1 "Which launch sites" and the supply routes design,
+"Launch sites".
+
+- **Where the sites are.** Kerbal Konstructs registers each site as a `PSystemSetup.SpaceCenterFacility`
+  (not in `PSystemSetup.LaunchSites`, where the Making History sites are), on any body, with one spawn
+  point; the editor's launch-site list is built from both. It replaces the array when a site is
+  added, so Parsek compares the array itself to notice a change (`LaunchSiteRegistry.ListVersion`).
+- **Never use the position a spawn point stores.** Stock reads it off the world position, which is a
+  float from the floating origin: at Duna's distance one step is 1 to 2 km. The mod registers its sites at
+  the main menu, with the origin at the KSC, so a site on another planet is stored tens to hundreds of metres off
+  (62 m and 138 m for the test pad on Duna in two runs, past the 50 m circle; the Mun's 0.1 m).
+  Parsek adds up the transforms on the planet instead (`LiveHomeSpaceCenter.TryReadSpawnPoint`).
+- **Stock's last site name is not cleared.** `FlightDriver.LaunchSiteName` keeps the last launch's site,
+  so Parsek records a site's name only for a ship standing on that site's body.
+- **KSC Switcher moves the scenery**, not the names: "LaunchPad" and "Runway" stay, their spawn points
+  move. Parsek reads the spawn points (`LiveHomeSpaceCenter`).
+- **Opening a site is paid as a cheat.** Kerbal Konstructs charges `OpenCost` with
+  `Funding.AddFunds(-cost, TransactionReasons.Cheating)`. Parsek files that as a pink Cheat row, which
+  a rewind keeps, while the mod's own record of the open site rolls back with the save: after a rewind
+  to before the purchase the site is closed and opening it again is paid a second time (todo
+  KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND). Sandbox games and sites with cost 0 are not affected.
+- **Hangars are not supported** (owner ruling 2026-12-16): a stored ship leaves the world without an
+  event Parsek could record.
+
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods to support next (paused 2026-12-16) and the per-mod
 gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).
