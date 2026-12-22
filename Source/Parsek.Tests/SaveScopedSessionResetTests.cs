@@ -55,6 +55,8 @@ namespace Parsek.Tests
             typeof(WarpToTimeRequest),
             // CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY: the claimed-vessel leave's queued message.
             typeof(ClaimedPlayerVesselLeave),
+            // SCN-1: the rewind-save copies the held vessels' stand-in ghosts draw.
+            typeof(ClaimedVesselHoldGhost),
         };
 
         private readonly List<string> logLines = new List<string>();
@@ -942,12 +944,12 @@ namespace Parsek.Tests
         public void DiscardIntent_ConsumeAndClear_DropTheTarget()
         {
             DiscardReFlyLoadIntent.Arm(RevertTarget.Prelaunch, "sess-a");
-            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.EDITOR, "test", out RevertTarget consumed));
+            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.EDITOR, "test", out RevertTarget consumed, out _));
             Assert.Equal(RevertTarget.Prelaunch, consumed);
             Assert.Equal(RevertTarget.Launch, DiscardReFlyLoadIntent.ArmedTarget);
 
             DiscardReFlyLoadIntent.Arm(RevertTarget.Prelaunch, "sess-b");
-            Assert.False(DiscardReFlyLoadIntent.TryConsume(GameScenes.FLIGHT, "test", out _));
+            Assert.False(DiscardReFlyLoadIntent.TryConsume(GameScenes.FLIGHT, "test", out _, out _));
             Assert.Equal(RevertTarget.Launch, DiscardReFlyLoadIntent.ArmedTarget);
 
             DiscardReFlyLoadIntent.Arm(RevertTarget.Prelaunch, "sess-c");
@@ -1008,7 +1010,7 @@ namespace Parsek.Tests
             ParsekScenario.ResetSaveScopedSessionState("main-menu");
 
             Assert.Contains(logLines, l => l.Contains("[Scenario]")
-                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=17"));
+                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=18"));
             Assert.Equal(1, ParsekScenario.ColdLoadsThisProcessForTesting);
         }
 

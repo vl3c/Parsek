@@ -3556,6 +3556,17 @@ Log line: `trackingStationIntroDone patched tsComplete <old>->True[; ScenarioNew
 removed ...]`. Contract: `savepatch.apply_ts_intro_done`; cells `test_savepatch_ts_intro.py`
 and `test_run_smoke.TrackingStationIntroStageTests`.
 
+### A rewind point's clock (`[fixture.rewindPointClock]`)
+
+`{ rp = "rp_...", laterSeconds = 1.25 }` moves the FLIGHTSTATE `UT` of the staged
+`Parsek/RewindPoints/<rp>.sfs` later (above 0, at most 5 s). A Re-Fly of that point then starts
+later than the point's own time, as after a slower load, which no step can produce: how long the
+load takes is a few tenths of a second and differs per run. Only that line moves; the point's `ut`
+in `persistent.sfs` stays. A missing or compressed point, or a save without one readable
+FLIGHTSTATE `UT`, aborts pre-boot `INVALID(staging)`. Log line: `rewindPointClock patched rp=<id>
+UT <old>-><new>`. Contract: `savepatch.apply_rewind_point_clock`; cells
+`test_savepatch_rp_clock.py`; lane RF-23.
+
 ### Recording sidecars: what is committed and what is derived
 
 A fixture's `Parsek/Recordings/` carries the AUTHORITATIVE sidecars - `<id>.prec`

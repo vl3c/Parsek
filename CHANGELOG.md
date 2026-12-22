@@ -74,6 +74,9 @@ Not released yet.
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
 - **A ship you undocked next to yours no longer jumps about near sea level in the replay** after
   both enter the atmosphere, or its engine stops. (BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE)
+- **Tiny crash fragments of a nearby ship you are not flying are no longer recorded,** the same
+  limit as for your own ship. (REC2-5)
+- **A nearby ship you undocked something from no longer replays as a plain sphere.** (REC2-6)
 - **Your recording no longer ends when two other ships dock near you:** it goes on as the ship
   or kerbal you fly. (TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING)
 - **Grabbing a bigger ship with the claw is now recorded as a docking,** like any other grab.
@@ -87,6 +90,11 @@ Not released yet.
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
 - **Esc now closes the ghost popup in the Tracking Station,** which came straight back.
 - **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
+- **A part a kerbal held before an F5 still shows in the replay after an F9.** (FLT-2)
+- **A part a kerbal took off the ship no longer comes back on its ghost** later in the same flight.
+  (CUT-BRINGS-BACK-REMOVED-PARTS)
+- **A ghost's map icon no longer sweeps round the planet** when its path crosses longitude 180.
+  (DATE-LINE-LONGITUDE-AVERAGED)
 
 ### Mission Rewatch
 
@@ -119,6 +127,8 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **The Mission Profile counts a burn that runs across two recorded parts of a flight** as one burn.
+  (GAP3-1)
 - **Long missions now count years and days** (`T+2y 371d 1:51:18`) in the Mission Log, the
   Mission Profile and the rewatch box, not thousands of hours or days. (MISSION-CLOCK-YEARS-DAYS)
 - **Switching away from a probe of your mission no longer swaps it for a copy on another path,**
@@ -153,8 +163,8 @@ Not released yet.
   transfer meets the recorded arrival at the planet's edge. (REAIM-SOI-EDGE-ARRIVAL-JUMP)
 - **A looped landing on another planet no longer starts down before its ship arrives,** also after
   a park around the Sun; a docking after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
-- **More looped landings flown straight to another planet now wait at its edge and land on their
-  spot;** a docking after a long parking orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
+- **More looped landings on another planet wait at its edge and land on their spot,** also after a
+  park around the Sun; a docking after a long orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
 - **A looped landing with no time to wait for its spot in every window now flies every second one**
   and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
 - **A looped mission that starts in orbit and docks with one station now launches on a schedule of
@@ -173,6 +183,10 @@ Not released yet.
   discarded flight.** (VESSEL-NAME-STALE-COVERED-IDS)
 - **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
   to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
+- **Flying an Unfinished Flight a second time no longer shows your first attempt's ghost** beside
+  your ship. (SECOND-REFLY-SHOWS-FIRST-ATTEMPT)
+- **A Re-Fly that cannot start after loading now says so** and puts your career right; slow PCs
+  get at least 10 s to load the flight. (REWIND-FAILURE-LEFTOVERS)
 - **Esc on a Re-Fly's revert question, or on the Seal question, no longer locks every control,**
   and Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
 - **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**
@@ -195,6 +209,10 @@ Not released yet.
 
 ### Space Center and career
 
+- **Kerbals still out on a mission when you rewind keep the experience they had earned on it** once
+  their ship is back and you recover it. (REWIND-LOSES-OPEN-CREW-XP)
+- **Experience a kerbal banked in a lab is no longer lost by a later rewind** once he is recovered.
+  (GAP4-3)
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
   a reserved kerbal is also freed on time while you are in flight.
 - **No more "Kept your earned reputation" message for a tiny rounding difference** when a
@@ -217,6 +235,10 @@ Not released yet.
   contract,** as in stock, instead of staying free to use. (CONTRACT-CLOSE-SKIPS-CLEANUP)
 - **Two contracts that run out in the same moment of a fast time warp now both charge their
   penalty,** as in stock. Before, only the first did. (WARP-LOSES-DEADLINE-PENALTY)
+- **A contract that comes back after a rewind or Re-Fly no longer gets the progress of a flight
+  you discarded.** (CONTRACT-SNAPSHOTS-LEFT-BEHIND)
+- **A one-time strategy, such as Bail-Out Grant, no longer blocks an Administration slot** after
+  a rewind.
 - **Parsek's dates, durations, route intervals and Warp to time now follow a modded calendar,**
   such as Kronometer's, instead of stock's days and years. (PLANET-MOD-SUPPORT-PRIORITY)
 
@@ -238,6 +260,10 @@ Not released yet.
   saves where it was already missing. (DOCK-MARK-SURVIVES-UNDONE-DOCK)
 - **A nearby ship you only switched to for a look goes on being recorded** after a quickload or a
   scene change, so its later landing is in the replay. (LOOK-AT-SHIP-STOPS-ITS-RECORDING)
+- **A rewind stops with a message when another program is using your save file,** and your game
+  stays as it is, though a Re-Fly under way may end. (REWIND-FAILURE-LEFTOVERS)
+- **A station held back by a rewind no longer shows its ghost in the shape of an earlier rewind**
+  when you then start a Re-Fly.
 - **Flying a ship from the Tracking Station or Space Center now keeps the timeline's rules:** a
   ship a later mission needs no longer turns real too early. (TS-FLY-SKIPS-SCENE-SETUP)
 
@@ -279,6 +305,16 @@ Not released yet.
 - **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
 - **A route whose ship refines cargo on the way now takes the ore it used from its depot.** Only
   flights recorded from 1.0.6 on are charged, and a fuel cell powering a drill never is.
+- **After a revert or a rewind a supply route is on or off as it was in that save,** and serves the
+  same depots, not a craft that had stood in for a lost one. (ROUTE-STATE-KEPT-WHEN-GOING-BACK)
+- **A sent supply run can no longer be cancelled once it has left with its cargo,** so the cargo is
+  not lost between two stops. (ROUTE-SEND-CANCELLED-MID-RUN)
+- **A route with several stops no longer skips its last stop after a long stay docked there.**
+  Delete an affected route and create it again. (ROUTE-LONG-LAST-STAY-CUTS-HOP)
+- **A flight with an EVA while docked at an earlier stop no longer makes a route with free cargo;**
+  it is refused until Parsek can record such a stop whole. (ROUTE-SPLIT-STAY-FREE-CARGO)
+- **A flight that drops cargo at two bases in turn is no longer refused as over-delivered.**
+  (ROUTE-TWO-DROPS-REFUSED)
 - **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**
   (LOGISTICS-LOCKS-CAMERA)
 

@@ -131,9 +131,8 @@ namespace Parsek
         {
             if (host.recorder != null && host.recorder.IsRecording && host.recorder.RecordingVesselId == pickerPid)
             {
-                // Straight onto the active tree recording when it exists: the mid-flight
-                // serialization flush (FlushRecorderIntoActiveTreeForSerialization) does not move
-                // recorder.SegmentEvents, so an event left there would miss an F5 and be lost on F9.
+                // Straight onto the active tree recording when it exists, else the recorder's
+                // buffer, which the next save flush or the stop moves there.
                 string activeRecId = host.activeTree?.ActiveRecordingId;
                 if (activeRecId != null
                     && host.activeTree.Recordings.TryGetValue(activeRecId, out Recording activeRec)

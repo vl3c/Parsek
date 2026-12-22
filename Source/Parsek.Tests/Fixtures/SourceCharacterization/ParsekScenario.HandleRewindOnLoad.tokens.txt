@@ -83,6 +83,9 @@ S:"R"
 S:") for the baseline prune and the career walk"
 C:GameStateStore.PruneBaselinesAfterUT
 C:LedgerOrchestrator.RecalculateAndPatch
+C:ParsekLog.Error
+S:"Rewind"
+S:$"OnLoad: career recalculation threw {ex.GetType().Name}: {ex.Message}; the rewind load goes on"
 C:ParsekLog.Info
 S:"Rewind"
 S:$"OnLoad: rewind complete at UT {RewindContext.RewindUT}. "

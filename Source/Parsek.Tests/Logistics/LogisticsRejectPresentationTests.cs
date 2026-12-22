@@ -12,7 +12,7 @@ namespace Parsek.Tests.Logistics
     /// (the 5 <see cref="RouteAnalysisStatus"/> reject strings delegated to
     /// <see cref="RouteCreationFormatters.FormatRejectMessage"/> plus the one new
     /// not-fully-sealed string) and the
-    /// <see cref="RouteCandidateFinder.DeriveNearMisses"/> collector (a committed
+    /// <see cref="RouteCandidateFinder"/> collector (a committed
     /// tree that is unsealed or sealed-but-ineligible is a near-miss; an eligible
     /// tree, promoted or not, is not). Runs Sequential because DeriveNearMisses logs
     /// through the global static sink.
@@ -213,7 +213,7 @@ namespace Parsek.Tests.Logistics
             RecordingTree tree = BuildEligibleTree("t-unsealed");
             tree.Recordings["mid"].MergeState = MergeState.CommittedProvisional;
 
-            var nearMisses = RouteCandidateFinder.DeriveNearMisses(
+            var nearMisses = NearMissDerivation.Derive(
                 new List<RecordingTree> { tree });
 
             Assert.Single(nearMisses);
@@ -232,7 +232,7 @@ namespace Parsek.Tests.Logistics
             tree.Recordings["root"].MergeState = MergeState.NotCommitted;
             tree.Recordings["mid"].MergeState = MergeState.CommittedProvisional;
 
-            var nearMisses = RouteCandidateFinder.DeriveNearMisses(
+            var nearMisses = NearMissDerivation.Derive(
                 new List<RecordingTree> { tree });
 
             Assert.Single(nearMisses);
@@ -249,7 +249,7 @@ namespace Parsek.Tests.Logistics
             var tree = new RecordingTree { Id = "t-empty", RootRecordingId = "root" };
             tree.AddOrReplaceRecording(new Recording { RecordingId = "root", TreeId = "t-empty" });
 
-            var nearMisses = RouteCandidateFinder.DeriveNearMisses(
+            var nearMisses = NearMissDerivation.Derive(
                 new List<RecordingTree> { tree });
 
             Assert.Single(nearMisses);
@@ -264,7 +264,7 @@ namespace Parsek.Tests.Logistics
         {
             RecordingTree tree = BuildEligibleTree("t-eligible");
 
-            var nearMisses = RouteCandidateFinder.DeriveNearMisses(
+            var nearMisses = NearMissDerivation.Derive(
                 new List<RecordingTree> { tree });
 
             Assert.Empty(nearMisses);
@@ -273,8 +273,8 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void DeriveNearMisses_NoTrees_ReturnsEmpty()
         {
-            Assert.Empty(RouteCandidateFinder.DeriveNearMisses(null));
-            Assert.Empty(RouteCandidateFinder.DeriveNearMisses(
+            Assert.Empty(NearMissDerivation.Derive(null));
+            Assert.Empty(NearMissDerivation.Derive(
                 new List<RecordingTree>()));
         }
 
@@ -286,7 +286,7 @@ namespace Parsek.Tests.Logistics
         {
             var emptyTree = new RecordingTree { Id = "t-empty", RootRecordingId = "root" };
 
-            var nearMisses = RouteCandidateFinder.DeriveNearMisses(
+            var nearMisses = NearMissDerivation.Derive(
                 new List<RecordingTree> { emptyTree });
 
             Assert.Empty(nearMisses);
@@ -300,7 +300,7 @@ namespace Parsek.Tests.Logistics
             RecordingTree tree = BuildEligibleTree("t-render");
             tree.Recordings["mid"].MergeState = MergeState.CommittedProvisional;
 
-            var nearMisses = RouteCandidateFinder.DeriveNearMisses(
+            var nearMisses = NearMissDerivation.Derive(
                 new List<RecordingTree> { tree });
 
             RouteNearMiss nm = Assert.Single(nearMisses);
@@ -322,7 +322,7 @@ namespace Parsek.Tests.Logistics
         {
             RecordingTree tree = BuildOverDeliveryTree("t-flow");
 
-            var nearMisses = RouteCandidateFinder.DeriveNearMisses(
+            var nearMisses = NearMissDerivation.Derive(
                 new List<RecordingTree> { tree });
 
             RouteNearMiss nm = Assert.Single(nearMisses);
