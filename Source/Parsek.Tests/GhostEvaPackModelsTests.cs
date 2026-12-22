@@ -78,7 +78,7 @@ namespace Parsek.Tests
 
         /// <summary>
         /// The packs are cloned before the flags (stock looks a flag quad up under "model", where
-        /// the packs hang) and before the parachute, whose canopy joins the same "model" node.
+        /// the packs hang, then on the body) and before the parachute, whose canopy joins the same "model" node.
         /// </summary>
         [Fact]
         public void PartBuild_ClonesThePacksBeforeFlagsAndParachute()
@@ -86,7 +86,7 @@ namespace Parsek.Tests
             string source = SourceTextCache.ReadAllText(Path.Combine(FixtureCorpus.RepoRoot(),
                 "Source", "Parsek", "Ghost", "GhostVisualBuilder.cs"));
             int packs = source.IndexOf("AddEvaPackModels(prefab, partNode", StringComparison.Ordinal);
-            int flags = source.IndexOf("ApplyFlagDecals(partConfig, partNode, prefab.transform.Find(\"model\") ?? modelRoot", StringComparison.Ordinal);
+            int flags = source.IndexOf("ApplyFlagDecals(partConfig, partNode, prefab.transform.Find(\"model\"), modelRoot", StringComparison.Ordinal);
             int chute = source.IndexOf("TryBuildParachuteInfo(prefab, partName, persistentId", StringComparison.Ordinal);
             Assert.True(packs > 0 && packs < flags && flags < chute,
                 $"packs={packs} flags={flags} chute={chute}");

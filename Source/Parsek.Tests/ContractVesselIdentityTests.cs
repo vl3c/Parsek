@@ -314,5 +314,67 @@ namespace Parsek.Tests
                 Target, new[] { Chain(900, terminated: true) }, null, null, 600, null));
             Assert.Null(ContractTargetHold.Decide(Target, new[] { Chain(900) }, null, null, 950, null));
         }
+
+        // The live answer for one ended recording, with the decision the spawning scenes make.
+        private static string DecideAtEnd(Recording rec, bool sameCraftInWorld, params GhostChain[] chains)
+        {
+            var byPid = new Dictionary<uint, GhostChain>();
+            foreach (GhostChain c in chains) byPid[c.OriginalVesselPid] = c;
+            return ContractTargetHold.Decide(Target, chains, null, new[] { rec }, 950,
+                r => ContractTargetHold.StillOwesItsVessel(r, byPid, x => sameCraftInWorld));
+        }
+
+        private static Recording OrbitingStation()
+        {
+            Recording rec = Rec(Recorded, 500);
+            rec.VesselName = "Station";
+            rec.VesselPersistentId = 500u;
+            rec.TerminalStateValue = TerminalState.Orbiting;
+            rec.VesselSnapshot = new ConfigNode("VESSEL");
+            rec.VesselSnapshot.AddValue("sit", "ORBITING");
+            rec.VesselSnapshot.AddNode("PART").AddValue("name", "probeCoreOcto");
+            return rec;
+        }
+
+        [Fact]
+        public void Hold_WhileARewoundLaunchIsNotReflown()
+        {
+            Recording rec = OrbitingStation();
+            Assert.Equal("not-spawned-yet:station-rec", DecideAtEnd(rec, false));
+
+            rec.SpawnSuppressedByRewind = true;
+            rec.SpawnSuppressedByRewindReason = ParsekScenario.RewindSpawnSuppressionReasonSameRecording;
+            Assert.Equal("not-spawned-yet:station-rec", DecideAtEnd(rec, false));
+            Assert.Null(DecideAtEnd(rec, true));
+        }
+
+        [Fact]
+        public void NoHold_ForASpawnGivenUpForGood()
+        {
+            Recording rec = OrbitingStation();
+            rec.TerminalSpawnCannotSpawnSafely = true;
+            Assert.Null(DecideAtEnd(rec, false));
+        }
+
+        [Fact]
+        public void AVesselALaterFlightContinues_IsHeldForThatFlightsTipOnly()
+        {
+            Recording station = OrbitingStation();
+            GhostChain chain = Chain(900);
+            chain.Links.Add(new ChainLink { recordingId = station.RecordingId, treeId = "t", ut = 400 });
+            // Its tip has spawned (or was lost): the station's own recording owes nothing.
+            Assert.Null(DecideAtEnd(station, false, chain));
+            chain.IsTerminated = true;
+            Assert.Null(DecideAtEnd(station, false, chain));
+
+            // The tip is due and in orbit, which the Space Center does not spawn.
+            chain.IsTerminated = false;
+            Recording tip = OrbitingStation();
+            tip.RecordingId = "tip-rec";
+            tip.RecordedVesselGuid = FirstSpawn;
+            Assert.Equal("claimed-by-tip:tip-rec", DecideAtEnd(tip, false, chain));
+            tip.SpawnedVesselPersistentId = 7u;
+            Assert.Null(DecideAtEnd(tip, false, chain));
+        }
     }
 }

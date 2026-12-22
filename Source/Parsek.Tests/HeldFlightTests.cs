@@ -124,6 +124,31 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[HeldFlight]") && l.Contains("Flight returned as its own mission"));
         }
 
+        // Some row keys name the recording, so a row filed for no flight has another key than the
+        // returning flight's row of the same capture.
+        [Theory]
+        [InlineData(GameActionType.ScienceLabEarning)]
+        [InlineData(GameActionType.StrategyScienceDebit)]
+        [InlineData(GameActionType.ContractComplete)]
+        public void ARowOfNoFlight_IsTheSameCaptureAsTheReturningFlightsRow(GameActionType type)
+        {
+            GameAction Row(string rec, long capture, float amount) => new GameAction
+            {
+                Type = type, UT = 20.0, RecordingId = rec, ContractId = "c", ScienceAwarded = amount, Cost = amount,
+                CaptureSequence = capture, HasEventCaptureIdentity = true,
+            };
+            Ledger.AddAction(Row(null, 5, 12f));
+
+            Assert.Empty(LedgerOrchestrator.DeduplicateAgainstLedger(new List<GameAction> { Row("rec_rocket", 5, 12f) }));
+            Assert.Single(LedgerOrchestrator.DeduplicateAgainstLedger(new List<GameAction> { Row("rec_rocket", 6, 12f) }));
+
+            // Two flights' own rows of one capture number stay apart where the key names the flight.
+            if (type == GameActionType.ContractComplete) return;
+            Ledger.ResetForTesting();
+            Ledger.AddAction(Row("rec_other", 5, 12f));
+            Assert.Single(LedgerOrchestrator.DeduplicateAgainstLedger(new List<GameAction> { Row("rec_rocket", 5, 12f) }));
+        }
+
         [Fact]
         public void IsRootUnreadable_Table()
         {

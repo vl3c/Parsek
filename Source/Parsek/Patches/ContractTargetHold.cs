@@ -12,8 +12,8 @@ namespace Parsek.Patches
     /// ended, its end is reached but no scene that spawns it has been loaded (an orbiting vessel
     /// is not spawned at the Space Center), or a later committed flight claims it and only that
     /// flight's tip brings it back. Stock would fail the contract in each case.
-    /// A vessel the player really lost is no hold: its recording has spawned, or ended destroyed
-    /// or recovered, and no committed flight claims it.
+    /// A vessel the player really lost is no hold: its recording (or the tip that claims it) has
+    /// spawned, ended destroyed or recovered, or will never be spawned again.
     /// </summary>
     internal static class ContractTargetHold
     {
@@ -33,8 +33,15 @@ namespace Parsek.Patches
                 return "claimed-by-tip:" + tip;
             if (recordings == null)
                 return null;
+            // A claim whose spawn time is past still holds until its tip has spawned: a tip in
+            // orbit waits for a scene that can spawn it.
+            var dueTips = new HashSet<string>(StringComparer.Ordinal);
+            CollectDueTips(chains, identity, nowUT, dueTips);
             foreach (Recording rec in recordings)
             {
+                if (rec != null && rec.RecordingId != null && dueTips.Contains(rec.RecordingId)
+                    && stillSpawns != null && stillSpawns(rec))
+                    return "claimed-by-tip:" + rec.RecordingId;
                 string guid = rec == null ? null : VesselLaunchIdentity.KnownGuidOrNull(rec.RecordedVesselGuid);
                 if (guid == null || !identity.Contains(guid))
                     continue;
@@ -44,6 +51,37 @@ namespace Parsek.Patches
                     return "not-spawned-yet:" + rec.RecordingId;
             }
             return null;
+        }
+
+        private static void CollectDueTips(IEnumerable<GhostChain> chains, ICollection<string> identity,
+            double nowUT, HashSet<string> tips)
+        {
+            if (chains == null)
+                return;
+            foreach (GhostChain chain in chains)
+            {
+                if (chain != null && chain.TipRecordingId != null
+                    && Claims(new[] { chain }, identity, c => nowUT >= c.SpawnUT, out _))
+                    tips.Add(chain.TipRecordingId);
+            }
+        }
+
+        /// <summary>
+        /// Whether a recording whose end is past still owes its vessel to the world: the spawn
+        /// decision of the spawning scenes (the rewind lift and the chain hold-back included),
+        /// without their "not in this scene" deferrals. A spawn given up for good
+        /// (<see cref="Recording.TerminalSpawnCannotSpawnSafely"/>, which the death of a spawned
+        /// vessel also sets) owes nothing.
+        /// </summary>
+        internal static bool StillOwesItsVessel(Recording rec, Dictionary<uint, GhostChain> chains,
+            Func<Recording, bool> liveLaunchPresent)
+        {
+            if (rec == null || rec.TerminalSpawnCannotSpawnSafely
+                || RecordingChainQueries.IsChainMidSegment(rec))
+                return false;
+            return GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(rec, isActiveChainMember: false,
+                    treeContext: null, liveLaunchPresent(rec)).needsSpawn
+                && !GhostPlaybackLogic.ShouldSuppressSpawnForChain(chains, rec).suppressed;
         }
 
         private static bool Claims(IEnumerable<GhostChain> chains, ICollection<string> identity,
@@ -84,7 +122,8 @@ namespace Parsek.Patches
                     ? null : GhostChainWalker.ComputeAllGhostChains(trees, 0.0);
                 return Decide(identity, chains?.Values, ParsekFlight.Instance?.ActiveGhostChains?.Values,
                     EffectiveState.ComputeERS(), Planetarium.GetUniversalTime(),
-                    rec => GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(rec, isActiveChainMember: false).needsSpawn);
+                    rec => StillOwesItsVessel(rec, chains,
+                        GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence));
             }
             catch (Exception ex)
             {

@@ -538,7 +538,8 @@ unreadable and loads it once it is not). While held it is treated as every inert
 known to the ledger reconcile, sweeps, reaper and collector, nothing played, no crew held, no
 notice. The career rows are filed with
 `LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard`, the path of a flight discarded
-without a rewind, before the load's ledger walk; the commit at the return finds those rows and
+without a rewind, before the load's ledger walk; the commit at the return finds those rows by
+their capture number, also where a row's key names the recording (`IsUntaggedRowOfSameCapture`), and
 files nothing twice.
 
 The return (`OnLoad` phase `held-flight-return`, `ReturnHeldFlights`) runs in a cold load only, after

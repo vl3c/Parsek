@@ -379,7 +379,7 @@ namespace Parsek
                 if (candidateHasEventCapture && e.CaptureSequence > 0)
                 {
                     if (e.CaptureSequence == c.CaptureSequence
-                        && GetActionKey(e) == GetActionKey(c))
+                        && (GetActionKey(e) == GetActionKey(c) || IsUntaggedRowOfSameCapture(e, c)))
                     {
                         isDuplicate = true;
                         eventCaptureMatches++;
@@ -414,6 +414,22 @@ namespace Parsek
                         $"but capture cseq={keptAgainst.CaptureSequence.ToString(CultureInfo.InvariantCulture)}");
                 }
             }
+        }
+
+        /// <summary>
+        /// A row filed for no flight (a held or discarded flight's award, a Space Center row)
+        /// and a candidate that names the flight, for one capture: some keys carry the recording
+        /// id, so the two are compared without it. Pure; the candidate is left as it was.
+        /// </summary>
+        internal static bool IsUntaggedRowOfSameCapture(GameAction existing, GameAction candidate)
+        {
+            if (!string.IsNullOrEmpty(existing.RecordingId) || string.IsNullOrEmpty(candidate.RecordingId))
+                return false;
+            string id = candidate.RecordingId;
+            candidate.RecordingId = null;
+            string untagged = GetActionKey(candidate);
+            candidate.RecordingId = id;
+            return GetActionKey(existing) == untagged;
         }
 
         /// <summary>
