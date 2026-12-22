@@ -1,7 +1,8 @@
 # Race mode, mark and setup - implementation plan
 
 Status: IN PROGRESS (resumed 2026-12-21; reviewed against today's main 2026-12-22). R1-02, R1-07
-and R1-16 are merged; R1-03, R1-05 and R1-06 have draft pull requests. Task status is in
+and R1-16 are merged; R1-03 (#2697), R1-05 (#2699), R1-06 (#2701) and R1-04 with R1-24 (#3411) are
+open pull requests. Task status is in
 `task-index.md`. Design sections covered: 6.1, 6.2, 7.1, 7.2, 7.3
 (slot assignment only), 7.4 (look assignment only), 7.12 (the progression settings and the
 launch warning, R1-21 and R1-22), 15.1 to 15.4, 15.7, 15.8, 15.12, 15.14, addition A7, and
@@ -65,11 +66,11 @@ Built here:
   15.14; verb names and argument names are the test-and-harness ones, OV-01).
 - The Start New window (`ParsekRaceMenu`): stock's Start New opens a small window that asks
   Singleplayer or Multiplayer before the stock window that picks the game type (owner,
-  2026-12-21; it replaces the separate main menu entry of the first plan). Always there on the
+  2026-12-22; it replaces the separate main menu entry of the first plan). Always there on the
   `multiplayer` branch, with nothing that hides it (question 1, owner, 2026-11-15; no player sees
   the branch before the final merge). Then the setup dialog `RaceSetupDialog`, and the
   Multiplayer section of the Settings window (design 7.1, 7.2, 15.14). All of it looks like
-  stock KSP's own windows (owner, 2026-12-21 and 2026-12-22); the pages and how they are built are
+  stock KSP's own windows (owner, 2026-12-22); the pages and how they are built are
   in R1-14.
 - Addition A7 (design 15.11): the shared "find a scenario node" helper, the log bundle and
   the test-batch reconcile leaving `Parsek/Race/` alone.
@@ -314,7 +315,8 @@ The scenario name literal is repeated at `SaveReferenceScanner.cs:84` and
     `RESUME_SAVED_CACHE` and asks for the scene (FlightDriver.cs:1107-1118, 1151-1155), and
     `CurrentGame` changes only in `FlightStateCache.Load()` in the next scene
     (FlightDriver.cs:343). Also the old one when a Space Center save is loaded in game: stock
-    writes `persistent.sfs`, then asks for the scene (QuickSaveLoad.cs:893). All of these load
+    writes `persistent.sfs`, then asks for the scene (QuickSaveLoad.cs:893). And when a flight is
+    reverted to the editor (`FlightDriver.RevertToPrelaunch` does the same). All of these load
     from the same save folder, so the mark is normally the same; the exceptions are a save copied
     in by hand and a move on or off the timeline.
 - Stock's Start New button is `MainMenu.newGameBtn` (public `TextProButton3D`); `MainMenu` sets
@@ -463,6 +465,12 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     children in their loaded order, the first child of a handler's name written by that handler
     in place, and a handler whose child the save lacks appending its own. When the mark is held
     (inert, or it does not read) no handler runs and the whole node is written back.
+  - Open point for the first task that adds a handler (R3E-15 in this plan; review, 2026-12-22):
+    `ParsekRaceScenario.OnLoad` clears `held` BEFORE it runs the children's load handlers. A handler
+    that throws leaves the scenario not held, and the next save lets the half-loaded handler write
+    its child in place, so the child could be lost. No handler exists yet, so nothing can fail
+    today. That task clears `held` only after every handler has loaded (or holds the node again when
+    one throws) and adds the cell with a throwing handler.
   - Log lines: `[Race] Mark loaded: raceId=.. playerId=.. slot=.. format=.. children=..
     handled=..` (Info), `[Race] Mark held verbatim: reason=.. values=.. nodes=..` (Info) and a
     Verbose `[Race] Mark saved: ..` per save.
@@ -555,6 +563,23 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   second decision corrects the gate within that scene, and the in-game tests on each path (Resume,
   quickload, revert) show it. What moves the world (R2-01, R2-02) still waits for S4a, because a
   late correction is too late for terrain.
+- **As built (2026-12-22, #3411, open; carries R1-24):**
+  - `RaceGate.Decide` is pure. `Apply(next, out previous)` and `Clear(out previous)` are the only
+    writers and return a `RaceGateTransition`: `None`, `Entered`, `Left` or `Switched`. There is one
+    `Switched`: a race save followed by a race save whose mark differs in ANY of its fields (the
+    race, the player, the site slot, the difficulty digest and the rest), so another race and
+    another seat of the same race read alike. R1-27's move of the site slot reads as `Switched` too.
+  - The after-load decision runs one frame after `onLevelWasLoaded`, when the scene's `Start` methods
+    have run: a load that turns Parsek off may do so after the race scenario loaded. It is dropped
+    when a newer scene request overtook it. `[Race] Gate: corrected after load` is logged only when
+    the two answers differ.
+  - A revert to the editor shows the old game at the request too (section 3.8); it loads from the
+    same save folder, so the mark is normally the same.
+  - The predicates are `HasRaceMark` and `IsRaceActive`; design 15.8 says the same and there is no
+    `IsRaceSave`. `GrepAuditTests.RaceGateReaders` is the table of every reader with its reason.
+  - Tests: `RaceGateTests`, `RaceInertTests`; in-game category `RaceMode` (SPACECENTER)
+    `GateIsTrueInARaceSave`, `InertKeepsTheMark` and `GateReadsTheGameBeingEntered`. The category
+    is owed on the PC.
 
 ### R1-05 The race mark's row in `LoadReconcilePolicy`
 
@@ -1085,7 +1110,7 @@ Singleplayer / Multiplayer before the career type selection".
     Two pages for Create and for Join, because one of about 650 would leave a 1080p screen at 200%
     UI scale. A popup shows no Parsek hover text, so everything a player needs is on the page.
   - `Source/Parsek/Controllers/ParsekRaceMenu.cs` (Controllers): `[KSPAddon(Startup.MainMenu,
-    false)]`; implements `IRaceSetupHost`. It adds no menu entry (owner, 2026-12-21). Pressing
+    false)]`; implements `IRaceSetupHost`. It adds no menu entry (owner, 2026-12-22). Pressing
     stock's Start New opens a new window with two choices, Singleplayer and Multiplayer, and a way
     back. Singleplayer opens stock's own window that picks the game type, unchanged. Multiplayer
     opens the setup dialog. How: after `MainMenu` has set `newGameBtn.onTap`, keep that callback
@@ -1098,7 +1123,7 @@ Singleplayer / Multiplayer before the career type selection".
   - The window's look: a stock `PopupDialog` in the skin of stock's own new-game window, the same
     width and buttons, and it works with the arrow keys and Enter as stock's does
     (`MenuNavigation.SpawnMenuNavigation`). The ruling is "visually similar to stock KSP UI"
-    (owner, 2026-12-21), and it binds the setup dialog's pages too (R1-15, R1-17).
+    (owner, 2026-12-22), and it binds the setup dialog's pages too (R1-15, R1-17).
   - `UI/RaceSetupDialog.cs`: page 2 and the frame every page uses (open, close, next, back, the kept
     values). `IRaceSetupHost` is declared in the same file (the `IMergeFlowHost` precedent) so UI
     never names Controllers. Its members land with their first callers (A1): `Create` with R1-15's
@@ -1106,7 +1131,7 @@ Singleplayer / Multiplayer before the career type selection".
     R1-18's Change button. A button of page 2 whose page has not landed is greyed.
   - `.claude/CLAUDE.md` "Hard rules": new entries in the list "The other owner-ruled
     exceptions", touching no existing line (README rule 10), one per firm exception: the Start New
-    window, the race setup dialog, the Space Race window (owner, 2026-11-14 and 2026-12-21,
+    window, the race setup dialog, the Space Race window (owner, 2026-11-14 and 2026-12-22,
     design section 0). The full ruling of each goes into `docs/dev/design-gui-inventory.md`
     section 8, as that list says. The fourth, the conditional plaque popup, joins only through
     R3W-25 (README rule 8). Then `cp
@@ -1555,10 +1580,20 @@ end (section 3.1). A share sent in between would exist in the shared folder and 
   holds while Parsek is off.
 - **Change:**
   - `RaceCore/RaceFreeze.cs` (pure): `WritesAllowed(out string reason)`, reasons `rewatch`,
-    `inert`, `none`, over one probe the host sets. `Controllers/ParsekRaceBoot.cs` sets it from
-    `RewatchHooks.CallIsRunning()` and `RaceGate.IsRaceActive` (`RaceCore` and `RaceWorld` may name
-    neither Missions nor Patches). `CallIsRunning` is true from the first step of the entry, before
-    the folder is copied, until the return is finished.
+    `inert`, `none`. `rewatch` comes from one probe the host sets: `Controllers/ParsekRaceBoot.cs`
+    sets it from `RewatchHooks.CallIsRunning()` (`RaceCore` and `RaceWorld` may name neither Missions
+    nor Patches). `CallIsRunning` is true from the first step of the entry, before the folder is
+    copied, until the return is finished. `inert` means `RaceGate.HasRaceMark` and not
+    `RaceGate.IsRaceActive`: a race save whose Parsek is off. Never read plain `!IsRaceActive`: it
+    is true at the main menu and in single player, where Create (R1-10) and Join (R1-11) write
+    their first files. There the answer is `none`.
+  - `Parsek/Race/` IS in the rewatch copy, both ways, and stays there (traced 2026-12-22).
+    `RewatchReturnPoint.ListFolder` lists every file of the save folder for the copy at the entry,
+    for the return and for the recovery after a crash, and the return copies back what changed,
+    deletes what the visit added and leaves the rest alone. With the freeze nothing under the race
+    folder changes during a visit, so the return finds it unchanged and touches nothing. Leaving it
+    out would need the same exclusion in all three places, and one missed place would delete race
+    files; the only gain is a smaller copy.
   - Who asks: every writer under `Parsek/Race/` (`IRaceFolder`'s write members), every write to the
     shared folder, the sync tick, export and import (R3E-17), the disclosure facts and tool marks
     (R3E-06), the dressing pass (R5-11). None of them keeps a queue: the first tick after the
@@ -1573,7 +1608,7 @@ end (section 3.1). A share sent in between would exist in the shared folder and 
     replayed date are drawn; `[` and `]` never land on a rival; Watch and Focus on one are refused
     with the existing text.
 - **Proof:** xUnit `RaceFreezeTests` (each reason; allowed again after it; `none` in a
-  single-player save). A source gate in `GrepAuditTests.Race.cs` on R1-06's scanner: a race file
+  single-player save and at the main menu with no game). A source gate in `GrepAuditTests.Race.cs` on R1-06's scanner: a race file
   that calls a write member of `IRaceFolder`, of the shared-folder port or of `FileIOUtils` also
   asks `RaceFreeze`, with an anti-vacuity and a planted-red cell. In-game
   `RaceModeTests.FrozenWhileRewatching` (SPACECENTER, RACE-9; the first caller, A1): with the
@@ -1634,7 +1669,7 @@ stock Resume Saved AND from Start New, Multiplayer).
 
 ### R1-27 The later of two same-moment joiners moves
 
-New 2026-12-22. ASSUMED until the owner answers (section 10, question 4). Two players who join at the
+New 2026-12-22; the owner decided it that day ("the later one moves before first launch"). Two players who join at the
 same moment, before either's file has reached the other, can both be given the same space center.
 
 - **Rule for the player:** the earlier of the two keeps it. The later one, by the order everyone
@@ -1658,7 +1693,7 @@ same moment, before either's file has reached the other, can both be given the s
 - **Registers:** README's race screen message row; `design-gui-inventory.md` (the message under the
   driver's one site); log tags.
 - **Size:** S. **Depends on:** R1-09, R2-04, R3E-18, T-18. **PC:** yes, in-game.
-- **Risk:** low; if the owner decides otherwise the task is dropped and both keep the site.
+- **Risk:** low; the move changes the mark, so the gate reports it as `Switched` (R1-04).
 
 ## 5. Parallel tracks
 
@@ -1946,7 +1981,7 @@ holds), R1-22 (its two handlers on `ParsekRaceBoot`). A
    no player creates a race that shows nothing yet.
    Answered (owner, 2026-11-15): (b). The entry is always visible on the `multiplayer`
    branch, which no player sees before the final merge; the hiding and the later change
-   that would show it are dropped. R1-14 adds it with no switch. Since 2026-12-21 it is a choice
+   that would show it are dropped. R1-14 adds it with no switch. Since 2026-12-22 it is a choice
    in the window that opens from Start New, not an entry of its own.
 2. **If the stock difficulty panel cannot be opened from the Multiplayer dialog** (S6),
    what does the creator get? Options: (a) the four stock presets (Easy, Normal, Moderate,
@@ -1963,8 +1998,8 @@ holds), R1-22 (its two handlers on `ParsekRaceBoot`). A
 4. **Two friends join at the same moment and both get the same space center.** Options: (a) the one
    who joined second moves to the next free space center, but only if they have not launched
    anything yet; (b) both keep the shared one. Recommendation: (a); four players then have four
-   places, and nobody's flown history moves. ASSUMED (a) until the owner answers (2026-12-22,
-   R1-27).
+   places, and nobody's flown history moves. Answered (owner, 2026-12-22): (a), the later one moves
+   before the first launch (R1-27).
 5. **Where does a player reopen a saved multiplayer game?** Answered (owner, 2026-12-22): from stock's
    Resume Saved and also from Start New, Multiplayer (R1-26).
 6. **Which part sets are ticked when a game is created?** Answered (owner, 2026-12-22): the ones the

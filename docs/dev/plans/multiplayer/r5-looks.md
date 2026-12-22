@@ -1,7 +1,7 @@
 # Looks: suits, ghost kerbals and player colors - implementation plan
 
 Status line: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). Done: R5-01 (#2712).
-R5-02 lands before R5-03 (both edit the build options' path). Design sections covered: 7.4 in full;
+In open pull requests: R5-02 (#3405), R5-03 (#3414). Design sections covered: 7.4 in full;
 7.2 and 7.3 where a look is picked, changed or moved by the clash rule; edge cases 4, 6, 7a and 29
 of section 8; the look rows of section 12; additions A4 and the style half of A5 (15.11); spike S3.
 Phase R5 (with the A4 and A5 seams landing earlier, see section 5).
@@ -223,8 +223,9 @@ Not built here:
   and `KerbalType` are, `facts.toml:27`). So a style value with a `Color` may sit on the
   floor, and RaceCore cannot name the stock suit enum.
 - In-game category `GhostVisuals` is pinned by `harness/scenarios/H15-corpus-ghost-visuals.toml:90`
-  (`total=4`); a test added there reds `CommittedBatchTallySourceSyncTests`, so the R5 cells
-  moved into it (R5-01, R5-02, R5-08) re-pin H15 in their own change. This plan adds two new
+  (`total=4` when this was written, 7 with R5-01 and R5-02); a test added there reds
+  `CommittedBatchTallySourceSyncTests`, so the R5 cells moved into it (R5-01, R5-02, R5-08) re-pin
+  H15 in their own change. This plan adds two new
   categories, one scene each (OV-09), for cells that need a race save: `RaceLooksFlight`
   (FLIGHT) and `RaceLooks` (SPACECENTER).
 
@@ -313,6 +314,16 @@ change it.
   - A material made for this ghost is made with `owner.Copy(material)`: a new one per renderer,
     destroyed with the ghost. Any other material the dresser returns is neither registered nor
     freed. A replacement keeps the source material's name, which later stages match on.
+  - Flown on the owner's PC on 2026-12-22: H15 `total=7 passed=7`, this task's cell included.
+  - Notes of its review; none blocks the merge, R5-08 must know them:
+    - A part held by a kerbal that has a variant loses the dresser's copy: the variant stage puts its
+      own copy on the renderer, and the hand-over moves only the materials still drawn under the
+      part, so the dresser's `owner.Copy` stays with the kerbal's ghost until that ghost is
+      destroyed (one per hold, freed late, never leaked past the ghost).
+    - A fairing's base ring builds its own material and takes only the main and the bump texture from
+      the dressed one: a tint or a shader set by the dresser does not reach the ring.
+    - A shroud lent by another part passes the RECORDED part name to the dresser, not the name of the
+      prefab it was lent from.
 
 ### R5-03 Engine: per-trajectory build options and style (A4 wiring, A5 type)
 
@@ -328,9 +339,9 @@ change it.
   if the arguments go on a new overload, the old constructor chains to it with nulls, and no
   test-only overload is added, as P2c-04 and P2a-02 do). A ghost build spans frames on main now
   (`TryBeginTimelineGhostBuild`, `AdvanceTimelineGhostBuild`, `CompleteTimelineGhostBuild` in
-  `GhostPlaybackEngine.GhostVisuals.cs`) and a pending build can restart, so the engine asks the
-  source once at the begin and stores the options on `PendingGhostVisualBuild`: every later frame
-  and a restart use the same ones. The one-frame path (`GhostVisualBuilder.
+  `GhostPlaybackEngine.GhostVisuals.cs`), so the engine asks the source once at the begin and stores
+  the options on `PendingGhostVisualBuild`: every later frame of that build uses the same ones. A
+  build that is dropped is not resumed; the next one begins again and asks again. The one-frame path (`GhostVisualBuilder.
   BuildTimelineGhostFromSnapshot`) takes them too. It colors the fallback
   sphere from the style when one is set (`:84`, `:163-167`). This task owns the type
   `PlaybackTrajectoryStyle` (a sealed class; null means no style) and the engine arguments;
@@ -338,8 +349,8 @@ change it.
   this type, with a neutral placeholder color until R5-07 (OV-43). `LabelPrefix` has one
   format, `"<display name> - "` (OV-45); the type stores the string and does not build it.
 - **Proof:** xUnit `PlaybackTrajectoryStyleTests` (immutability, null style resolves to the
-  existing `ghostColor`, through an `internal static ResolveSphereColor`); a build restarted
-  half-way keeps the options it began with; the engine suites
+  existing `ghostColor`, through an `internal static ResolveSphereColor`); a build under way
+  keeps the options it began with, and one begun after a dropped build asks again; the engine suites
   unchanged with null sources. In-game: none needed (the sphere color is covered by R5-09's
   rival test).
 - **Uncalled-method check (A1):** reached by an existing production path. The own engine's
@@ -356,6 +367,13 @@ change it.
   Constructor order P2c-02, P2c-04, P2a-02, R5-03, R3W-09, R3W-14 (A3); R5-03 lands before
   R3W-15 (OV-43) and before P2b-02 opens its window. **PC:** no. **S3:** none.
 - **Risk:** low; null sources reproduce today's engine.
+- **As built (2026-12-22, #3414, open):**
+  - The engine's optional constructor arguments are, in order, the catalog (P2a-02),
+    `buildOptionsSource`, `styleSource`; R3W-14's budget comes after them.
+  - The options are asked for once per build, when it begins. A build under way keeps them; a dropped
+    or unloaded build is never resumed, so the next one asks again. A ghost handed over at a chain
+    seam is not rebuilt and keeps the options it was first built with. The style is asked for only
+    when the fallback sphere is built. Neither is asked per frame.
 
 ### R5-04 Ghost map vessels carry the style (A5)
 
@@ -393,7 +411,7 @@ change it.
   `GhostMap` cell; `CommittedBatchTallySourceSyncTests`);
   `LineBlinkWindowExitExemptionTests` stays untouched (no new stamp site).
 - **Size:** S. **Depends on:** P3-04, R5-03; the helper half lands in R3W-18. Order in
-  `GhostMapVessels.cs`: P3-02 to P3-05, R3W-17, R5-04, R3W-19 (OV-48). **PC:** yes.
+  `GhostMapVessels.cs`: P3-02 to P3-05, R3W-17, R3W-33, R5-04, R3W-19 (OV-48). **PC:** yes.
   **S3:** S3a (colors only).
 - **Risk:** medium; stock may reassign the color in a path this plan has not read (scene
   switch to map, target selection); the in-game test watches three frames and a map toggle.
@@ -709,7 +727,8 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
   flight); `GhostPlaybackEngine.cs` constructor, edited in the order P2c-02, P2c-04, P2a-02,
   R5-03, R3W-09, R3W-14 (ruling A3; R3W-14 updates both construction sites): R5-03 lands
   after P2a-02 and before R3W-15 (OV-43), or folds the constructor arguments into one
-  options object; `GhostMapVessels.cs` in the order P3-02 to P3-05, R3W-17, R5-04, R3W-19 (OV-48);
+  options object; `GhostMapVessels.cs` in the order P3-02 to P3-05, R3W-17, R3W-33, R5-04,
+  R3W-19 (OV-48);
   `test_archview.py`'s Core count and kernel list (R5-03, then R3W-14, after P7-01, P1-01 and
   P1-02: one file each, rebase-trivial; no R5 task edits `modules.toml`);
   R3W-09's `ParsekFlightRivalLane.cs` (R3W-09 onward, R5-09: R5-09 after R3W-18);

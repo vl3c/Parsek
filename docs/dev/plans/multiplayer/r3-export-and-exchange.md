@@ -953,7 +953,10 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   so the fact holds across scene changes; its row in `LoadReconcilePolicy` lands here (2026-12-22):
   on a plain rewind, a Re-Fly start and a Discard Re-Fly the facts are the union of memory and the
   loaded save, because the player's state of the race goes on through them; a cold load and a
-  quickload take the loaded save's own copy (section 9 item 8). Codec `DISCLOSURE { modDigest
+  quickload take the loaded save's own copy (section 9 item 8). This is the first `IRaceScenarioChild` handler, so
+  it first closes R1-03's open point: `ParsekRaceScenario.OnLoad` clears `held` before the handlers
+  run, and a handler that throws would let the next save overwrite its child with half-loaded facts.
+  Codec `DISCLOSURE { modDigest
   difficultyDigest testTooling MOD { name version } DIFFICULTY { <the keys of RaceDifficulty.Keys,
   in order, and their values> } }`; the `DIFFICULTY` child is additive (an older standing without
   it reads as digest only). Showing it is R6.
@@ -963,7 +966,8 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   both; export block test, the `DIFFICULTY` child
   included, exactly the keys of `RaceDifficulty.Keys` in order, and read back key for key;
   a standing without the child reads; the facts child round trips
-  through the hooks; `LoadReconcilePolicyTests` cover the new row (union for the three in-session
+  through the hooks; a handler that throws in `Load` leaves the child as it was in the next save;
+  `LoadReconcilePolicyTests` cover the new row (union for the three in-session
   loads, the save's own copy for the other two).
 - **Registers:** `LoadReconcilePolicy` row. **Size:** S. **Depends on:** R3E-04, R3E-06,
   R1-03, R1-10. **PC:** no. **Risk:** low.
@@ -1790,8 +1794,9 @@ Changed by the review of 2026-12-22 (the merged main read against this plan):
     does not apply to a carried tree.
 26. **A Mission Rewatch puts the whole save folder back** (`RewatchReturnPoint.ListFolder` lists
     every file, `Parsek/Race/` too), so a standing shared during one would be lost from the own
-    mirror and read as a second computer's. R1-25 freezes the race for the visit and leaves
-    `Parsek/Race/` out of the copy; R3E-17 asks it.
+    mirror and read as a second computer's. R1-25 freezes the race for the visit, and R3E-17 asks
+    it. `Parsek/Race/` stays in the rewatch copy: nothing changes there during the visit, so the
+    return finds it unchanged and leaves it alone (R1-25 has the trace).
 27. **A half-arrived standing parsed as a whole one.** R3E-28.
 28. **The standing grew with the career.** The two long proofs of each recording moved into its tree
     file; the rows themselves stay in the standing (R3E-01), so the board needs one file. A first

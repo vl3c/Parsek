@@ -1,7 +1,7 @@
 # Race test and harness machinery - implementation plan
 
 Status: PLAN (2026-11-14, reviewed 2026-12-22). Merged: T-01 to T-07, T-38, T-45, T-49, T-54, T-59
-(pull requests in `task-index.md` section A). New: T-60. Design sections covered: 11 (in full), the
+(pull requests in `task-index.md` section A). In an open pull request: T-60 (#3402). Design sections covered: 11 (in full), the
 gates of 6.4, 10 (log tags as test anchors), 15.8, 15.10 (harness-made opponents, the seed only),
 15.14. Phases: R0b (the day-one tasks), then alongside R1 to R6; one optional task (T-34) on the
 parallel runner, which is on main.
@@ -273,7 +273,7 @@ with play without scoring off). RACE-0 (T-07, a stock baseline) and RACE-20 (T-4
 single-player save) load no race save and stay on `stock-minimal`.
 
 Tier and tag (2026-11-15): every race lane (RACE, SITES, RCA, RCB, RCI) is `tier = "operator"`, as
-every `stock-tree` lane is today (40 of 40 specs), whatever its profile, and carries the tag
+every `stock-tree` lane is today (64 of 64 specs on 2026-12-22), whatever its profile, and carries the tag
 `race`; nothing joins the nightly tier. The race lanes are flown on request on a leased copy when a
 milestone's exit proof is due (README rule 11): `ksp_lease.py claim --owner <task> --profile
 stock-tree`, `provision.py --profile stock-tree --lease`, then `run.py --lease --tag race` (or
@@ -1574,6 +1574,21 @@ now, so the scripted careers would rarely start.
 - **Size:** S-M. **Depends on:** T-49, T-54 (both merged). **PC:** yes, one short range.
 - **Risk:** medium; `run.py`, the lease library and the runner meet here, and a sibling session
   must never lose its copy to a campaign.
+- **As built (2026-12-22, #3402, open):** `run --lease` and `resume --lease` as above. The runner
+  keeps the lease alive between and during lanes; one leased campaign per worktree, by
+  `results/campaign/.lease-runner.lock`. A lease that ends, or a copy whose DLL is not the lease's,
+  stops the ladder after the lane in hand with exit code 3, and `resume` goes on. Tests:
+  `harness/lib/test_campaign_lease.py`. Flown on the owner's PC on 2026-12-22: run `cs-lease-1`,
+  CS-4 to CS-4b on a leased copy, PASS.
+- **Follow-ups from its review** (small, none blocks the merge):
+  - A second leased campaign started in the same worktree writes its run folder and plan before it
+    refuses; it should refuse first.
+  - When a lane is retried after the lease was lost, the retry is recorded as INVALID, which reads as
+    a bad flight; it should read as "stopped, lease lost".
+  - `resume --lease` marks the run's plan as leased and the mark stays, so a later plain `resume` of
+    that run is a leased one too.
+  - A campaign can span two DLLs: provisioning the copy again between `run` and `resume` is accepted,
+    and the run's result does not say so. It should name both hashes or refuse.
 
 ## 4b. The two scripted players
 
