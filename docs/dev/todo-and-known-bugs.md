@@ -303,9 +303,10 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ## SPAWN-BOX-IGNORES-ROTATION: a plane or rover can come back inside a craft parked in front of or behind it [FILED 2026-12-22 from the project review, finding CRW-2; vessel spawn, low-medium]
 
-- Cause: `SpawnCollisionDetector.ResolveSpawnOverlapBox` (about 1243) turns the test box along local up and ignores the recorded rotation. The 5 m padding covers rovers; two Mallards nose to tail are missed at about 21.5 to 27 m.
-- Proof: by reading. Flight: a second Mallard parked 24 m behind a recorded landing.
-- Fix (S-M): use the spawn's world rotation for the box, and a cube when it is unknown.
+- Cause: `SpawnCollisionDetector.ResolveSpawnOverlapBox` (about 1243) turns the test box along local up and ignores the recorded rotation. The 5 m padding covers rovers.
+- Wider than filed (geometry read 2026-12-22): the snapshot's position is the root part's, for a plane its cockpit at the nose, and the box's centre offset along the plane's length goes down instead of back. Around the Mallard's cockpit the box reaches about 8 m along one horizontal axis and 19 m along the other, on any heading, while the plane reaches 24 m behind its cockpit. So a craft standing under the rear fuselage is missed from 8 m behind the cockpit on one heading and from about 20 m on all; a craft in front is seen.
+- Proof: by reading. Flight: lane `SB-2-spawn-behind-parked-plane` (two Mallards in line, cockpits 16 m apart), authored, never flown. Expected red on 7f21d8fad: `SpawnBehindPlane fixture: ... endpointCheckBlocked=False`, `placed: penetratingPairs=<over 0>`, the cell FAILED with `the recorded plane appeared inside the plane parked behind it`.
+- Fix (S-M): use the spawn's world rotation for the box and its centre, and a cube when it is unknown.
 
 ---
 
