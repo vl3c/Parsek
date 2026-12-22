@@ -28,9 +28,15 @@ for _p in (HARNESS_ROOT, HERE, os.path.join(HARNESS_ROOT, "provision")):
 
 import hlib  # noqa: E402
 import run  # noqa: E402
+import _fixture_corpus as corpus  # noqa: E402
 import slotrun  # noqa: E402
 import slots  # noqa: E402
 from test_run_smoke import FakeRuntime, _make_spec, _write_manifest  # noqa: E402
+
+
+def setUpModule():
+    corpus.share_toml(run)
+
 
 SLOT = "stock-minimal-2"
 TOKEN = "runner-token-123"
@@ -278,7 +284,7 @@ class SlotCliTests(_SlotBox):
         for spec in run.load_all_specs():
             if spec.get("instanceProfile") == "stock-minimal":
                 return spec["id"]
-        self.skipTest("no stock-minimal spec")
+        self.fail("no committed stock-minimal spec")
 
     def test_a_slot_child_without_a_runner_token_writes_refusals_and_the_report(self):
         sid = self._real_id()
@@ -689,7 +695,7 @@ class LeaseRunTests(_SlotBox):
             if spec.get("instanceProfile") == "stock-minimal" and not \
                     __import__("parallel").exclusive_reason(spec):
                 return spec["id"]
-        self.skipTest("no stock-minimal spec")
+        self.fail("no committed stock-minimal spec")
 
     def test_a_serial_run_is_refused_while_a_lease_is_live(self):
         os.remove(run.run_lock_path(self.box))

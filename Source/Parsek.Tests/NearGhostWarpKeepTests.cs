@@ -247,9 +247,9 @@ namespace Parsek.Tests
         [Fact]
         public void TheFrameAsksTheRule_BeforeItsLoop_AndTheHideHonoursIt()
         {
-            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
-                "Source", "Parsek", "Ghost", "GhostPlaybackEngine.cs"));
+                "Source", "Parsek", "Ghost", "GhostPlaybackEngine.cs")));
             int pass = src.IndexOf("UpdateNearWarpKeep(trajectories, flags, ctx);", StringComparison.Ordinal);
             int loop = src.IndexOf("UpdatePlaybackEntry(\n", StringComparison.Ordinal);
             if (loop < 0) loop = src.IndexOf("UpdatePlaybackEntry(\r\n", StringComparison.Ordinal);

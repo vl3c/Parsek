@@ -718,6 +718,8 @@ namespace Parsek.Tests
         private const string StayEllipseDecision = "DecideStayEllipse";
         private const string StayEllipseEnqueue = "EnqueueStayEllipse";
         private const string ArcDrawStart = "DecideForwardArcDrawStart";
+        private const string LinePieces = "TakeLinePieces";
+        private const string LegInSpace = "DecideLegInSpace";
 
         // Every read of the run's group in the forward pass but its declaration and the log
         // tail (step 7): the context each starts and how often. The leg-less return and its
@@ -732,6 +734,8 @@ namespace Parsek.Tests
             new KeyValuePair<string, int>("mapGroup.Group, windowSegs, headUT, stayRead, stayBodyFacts,\n                        stayInitialRotation);", 1),
             new KeyValuePair<string, int>("mapGroup.Group, windowSegs, headUT, chainDataEndUT, surface,", 1),
             new KeyValuePair<string, int>("mapGroup.Group != null, fset.arcs[a].sampleUTs, headUT);", 1),
+            // The line's pieces ahead (2.6), taken before the stay test and the window decision.
+            new KeyValuePair<string, int>("mapGroup, headUT, currentUT, committed, loopUnits,\n                        ref windowSegs, ref window, ref chainDataEndUT))", 1),
             new KeyValuePair<string, int>("mapGroup.Group, stayPlan);", 2),
         };
 
@@ -781,6 +785,7 @@ namespace Parsek.Tests
             "if (window.Reason == ForwardRenderWindow.ForwardStopReason.BeforeDataStart)",
             "MapGroupAnswer mapGroup = ResolveMapGroupForDraw(",
             "if (leglessEntry && mapGroup.Group == null)",
+            "if (!TakeLinePieces(rec, mapGroup, headUT, currentUT, committed, loopUnits,",
             "bool stockLineFull = StockLineFullAtHead(mapGroup.Group, headUT, drawFrame,\n                    leglessEntry ? int.MaxValue : recordingIndex, out StayStockRead stayRead);",
             "StayEllipsePlan stayPlan = boundaryOverlapSecondary",
             "ForwardRunWindow runWindow = DecideForwardRunWindow(",
@@ -824,6 +829,25 @@ namespace Parsek.Tests
             }
         }
 
+        // The stripped form of a file's LF text. A second copy of the tree whose file reads back
+        // as the same text (the CRLF copy below) gets the first copy's stripped instance: the
+        // strip is a function of the text, and the per-text results below are kept by instance.
+        private static readonly Dictionary<string, KeyValuePair<string, string>> StrippedByFile =
+            new Dictionary<string, KeyValuePair<string, string>>(StringComparer.Ordinal);
+
+        private static string StrippedOf(string rel, string text)
+        {
+            lock (StrippedByFile)
+            {
+                if (StrippedByFile.TryGetValue(rel, out KeyValuePair<string, string> known)
+                    && string.Equals(known.Key, text, StringComparison.Ordinal))
+                    return known.Value;
+                string stripped = SourceScanText.StripCSharpComments(text);
+                if (known.Key == null) StrippedByFile[rel] = new KeyValuePair<string, string>(text, stripped);
+                return stripped;
+            }
+        }
+
         /// <summary>Every .cs file under <paramref name="dir"/> (bin/ and obj/ left out), read as
         /// the gate reads a checkout (LF text, comment-stripped), keyed by its relative path.</summary>
         private static Dictionary<string, string> ProductionSources(string dir)
@@ -834,7 +858,7 @@ namespace Parsek.Tests
                 string rel = path.Substring(dir.Length + 1).Replace(Path.DirectorySeparatorChar, '/');
                 if (rel.StartsWith("bin/", StringComparison.Ordinal) || rel.StartsWith("obj/", StringComparison.Ordinal))
                     continue;
-                files[rel] = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(path));
+                files[rel] = StrippedOf(rel, SourceScanText.ReadSourceText(path));
             }
             Assert.True(files.ContainsKey(RendererMain), "renderer not found");
             Assert.True(files.ContainsKey(ForwardArcsFile), "forward arcs partial not found");
@@ -1032,8 +1056,8 @@ namespace Parsek.Tests
             // leg-less return, the stay test, the stay ellipse and the window decision before the
             // no-draw return; after it the forward arcs' head clip and the stay ellipse's key and
             // refusal log; the log tail's two reads.
-            if (Words(maskedClass, "mapGroup") != 11)
-                bad.Add("mapGroup: expected the declaration, the leg-less return and its log, the stay test, the stay ellipse, the window decision, the arcs' head clip, the stay ellipse's key and refusal log and two log reads, got "
+            if (Words(maskedClass, "mapGroup") != 12)
+                bad.Add("mapGroup: expected the declaration, the leg-less return and its log, the line's pieces ahead, the stay test, the stay ellipse, the window decision, the arcs' head clip, the stay ellipse's key and refusal log and two log reads, got "
                     + Words(maskedClass, "mapGroup"));
             foreach (KeyValuePair<string, int> read in MapGroupReads)
                 if (Count(maskedBody, read.Key) != read.Value)
@@ -1081,7 +1105,8 @@ namespace Parsek.Tests
                     || rest.StartsWith(MapGroupReads[3].Key, StringComparison.Ordinal)
                     || rest.StartsWith(MapGroupReads[4].Key, StringComparison.Ordinal)
                     || rest.StartsWith(MapGroupReads[0].Key, StringComparison.Ordinal)
-                    || rest.StartsWith(MapGroupReads[1].Key, StringComparison.Ordinal);
+                    || rest.StartsWith(MapGroupReads[1].Key, StringComparison.Ordinal)
+                    || rest.StartsWith(MapGroupReads[6].Key, StringComparison.Ordinal);
                 bool logTail = gateAt >= 0 && m.Index > gateAt;
                 if (!declaration && !named && !logTail)
                     bad.Add("mapGroup read outside the named decisions and the log tail at forward-body offset " + m.Index);
@@ -1090,7 +1115,8 @@ namespace Parsek.Tests
             }
             // The head leg's bridge candidate is built in AddHeadLegBridgeCandidate, which
             // takes the run answer as a parameter: one pass-through argument and one parameter.
-            if (Words(maskedClass, "runWindow") != 10
+            if (Words(maskedClass, "runWindow") != 11
+                || Count(maskedClass, "DecideLegInSpace(\n                                runWindow, member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);") != 1
                 || Count(maskedClass, "headUT, loopUnits, runWindow,") != 1
                 || Count(maskedClass, "GhostPlaybackLogic.LoopUnitSet loopUnits, ForwardRunWindow runWindow,") != 1
                 || Count(maskedClass, "runWindow.Draw") != 1 || Count(maskedClass, "runWindow.From") != 1
@@ -1099,7 +1125,7 @@ namespace Parsek.Tests
                 || Count(maskedClass, RunLegClip + "(runWindow, true, hl.startUT, hl.endUT, headUT)") != 1
                 || Count(maskedClass, "Window = runWindow,") != 1
                 || Count(maskedClass, "runWindow.StayEllipse") != 1)
-                bad.Add("runWindow: expected the declaration, one read each of Draw, From, Stop and StayEllipse (the arc selection), the forward legs' clip, the head leg's bridge clip (passed once to AddHeadLegBridgeCandidate) and the stored run answer");
+                bad.Add("runWindow: expected the declaration, one read each of Draw, From, Stop and StayEllipse (the arc selection), the forward legs' clip, the head leg's bridge clip (passed once to AddHeadLegBridgeCandidate), the forward legs' in-space test and the stored run answer");
 
             // 3. The window is assigned once, from the decision; only the C4 clamp narrows it.
             int winStartWrites = Regex.Matches(maskedClass, @"(?<![A-Za-z0-9_])winStart\s*=(?!=)").Count;
@@ -1149,8 +1175,22 @@ namespace Parsek.Tests
                 bad.Add(RunLegClip + " must read the run answer's group once");
             if (MemberReads(arcAnswer, "Group") != 1)
                 bad.Add(ArcAnswerRead + " must read the stored answer's group once");
+            // The line's pieces ahead (2.6): asked once, on a group only, up to the group's end; and the
+            // in-space test (3.8) reads the run answer's group in its one definition.
+            string linePieces = MethodBody(maskedClass, LinePieces) ?? "";
+            string legInSpace = MethodBody(maskedClass, LegInSpace) ?? "";
+            if (Count(maskedClass, LinePieces + "(") != 2 || MemberReads(linePieces, "Group") != 3
+                || Count(linePieces, "if (answer.Group == null || answer.Group.Rule == MapGroupRule.SurfaceOrAir) return true;") != 1
+                || Count(linePieces, "pieces, headPiece, answer.Group.EndUT, committed, loopUnits, chainRunMemberScratch);") != 1)
+                bad.Add(LinePieces + ": expected one definition and one call, taking the line's pieces up to the group's end and nothing with no group or on the ground");
+            if (Count(maskedClass, LegInSpace + "(") != 4 || MemberReads(legInSpace, "Group") != 2
+                || Count(legInSpace, "MapLineGroups.IsCoastOnOneOrbit(") != 1)
+                bad.Add(LegInSpace + ": expected one definition and three calls (the forward legs, the head leg on its own answer, a kerbal's on the ship's)");
+            CheckHelperWritesNoDrawState(maskedClass, LegInSpace, bad);
+            // Two more: the line log's group end, and the kerbal's test for no group of its own.
             if (MemberReads(maskedClass, "Group") - MemberReads(drawHelper, "Group") - MemberReads(pieceHelper, "Group")
-                    - MemberReads(runLegClip, "Group") - MemberReads(arcAnswer, "Group") != 8
+                    - MemberReads(runLegClip, "Group") - MemberReads(arcAnswer, "Group")
+                    - MemberReads(linePieces, "Group") - MemberReads(legInSpace, "Group") != 10
                 || Count(rendererClass, "FormatRenderRunTokens(") != 1
                 || !rendererClass.Contains("FormatRenderRunTokens(s.Group, s.Piece)")
                 || MemberReads(maskedClass, "Piece") != 1)
@@ -1238,19 +1278,23 @@ namespace Parsek.Tests
             if (head == null) { bad.Add(HeadLegClips + " not found"); return; }
             if (Count(head, "runLegClips.TryGetValue(p.recordingId, out RunLegClipEntry entry)") != 1
                 || Count(head, RunLegClip + "(entry.Window, true,") != 1
-                || Count(head, "entry.HeadUT != p.clipHeadUT") != 1)
+                || Count(head, "&& entry.HeadUT == p.clipHeadUT;") != 1
+                || Count(head, "if (!answered) continue;") != 1)
                 bad.Add(HeadLegClips + " must clip the head leg from the stored run answer at the same head");
             foreach (string n in new[] { DrawHelper, LoopFacts, Decision, "frameMapGroupLookup", "MapLineGroups." })
                 if (head.Contains(n)) bad.Add(HeadLegClips + " reads the group outside the stored run answer: " + n);
-            if (Words(maskedClass, "runLegClips") != 5 || Count(maskedClass, "runLegClips.Clear();") != 1
+            // A kerbal with no group of its own reads the ship's answer at the same head (3.8).
+            if (Count(head, "runLegClips.TryGetValue(p.rec.ParentRecordingId, out RunLegClipEntry ship)\n                        && ship.HeadUT == p.clipHeadUT") != 1)
+                bad.Add(HeadLegClips + " must read the ship's stored answer for a kerbal at the same head");
+            if (Words(maskedClass, "runLegClips") != 6 || Count(maskedClass, "runLegClips.Clear();") != 1
                 || Count(maskedClass, "runLegClips[") != 1
                 || Count(MethodBody(maskedClass, ArcAnswer) ?? "", "d.runLegClips.TryGetValue(recordingId, out entry)") != 1)
-                bad.Add("runLegClips: expected the field, one clear, one write (the forward pass) and two reads (the head legs, the arc answer)");
+                bad.Add("runLegClips: expected the field, one clear, one write (the forward pass) and three reads (the head legs, a kerbal's ship, the arc answer)");
             int store = body.IndexOf("runLegClips[", StringComparison.Ordinal);
             string beforeStore = store >= 0 ? body.Substring(0, store).TrimEnd() : "";
             if (store < 0 || !Regex.IsMatch(beforeStore,
-                    @"if \(!boundaryOverlapSecondary\)\s*for \(int mi = 0; mi < chainRunMemberScratch\.Count; mi\+\+\)$"))
-                bad.Add("runLegClips: the forward pass stores the run answer for every member, never for the boundary-overlap secondary");
+                    @"if \(!boundaryOverlapSecondary\)\s*for \(int mi = 0; mi < chainRunMemberScratch\.Count; mi\+\+\)\s*if \(IsOwnRunMember\(chainRunMemberScratch\[mi\]\.rec, rec\)\)$"))
+                bad.Add("runLegClips: the forward pass stores the run answer for every member of its own, never for a piece further along the line nor for the boundary-overlap secondary");
             int walkEnd = masked.LastIndexOf("boundaryOverlapSecondary: true);", StringComparison.Ordinal);
             int apply = masked.IndexOf(HeadLegClips + "();", StringComparison.Ordinal);
             int stamp = masked.IndexOf("pendingDrawsFrame = drawFrame;", StringComparison.Ordinal);
@@ -2094,8 +2138,16 @@ namespace Parsek.Tests
                 LoopFacts + ": expected one definition and one call");
 
             // 19. The boundary-overlap secondary overwriting the primary's stored answer.
-            AssertReds(real, RendererMain, r.Replace("if (!boundaryOverlapSecondary)\n                    for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)\n                        runLegClips[",
-                "for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)\n                        runLegClips["), "never for the boundary-overlap secondary");
+            AssertReds(real, RendererMain, r.Replace("if (!boundaryOverlapSecondary)\n                    for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)\n                        if (IsOwnRunMember(chainRunMemberScratch[mi].rec, rec))\n                            runLegClips[",
+                "for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)\n                        if (IsOwnRunMember(chainRunMemberScratch[mi].rec, rec))\n                            runLegClips["), "nor for the boundary-overlap secondary");
+
+            // 19b. The answer stored for a piece further along the line; the line's pieces taken past
+            // the group's end, or with no group.
+            AssertReds(real, RendererMain, r.Replace("if (IsOwnRunMember(chainRunMemberScratch[mi].rec, rec))\n", "\n"),
+                "stores the run answer for every member of its own");
+            AssertReds(real, RendererMain, r.Replace("pieces, headPiece, answer.Group.EndUT, committed,",
+                "pieces, headPiece, double.PositiveInfinity, committed,"), "TakeLinePieces: expected");
+            AssertReds(real, RendererMain, r.Replace("if (answer.Group == null || answer.Group.Rule == MapGroupRule.SurfaceOrAir) return true;", ""), "TakeLinePieces: expected");
 
             // 20. The head clips applied before the walk ends.
             AssertReds(real, RendererMain, r.Replace("                ApplyHeadLegClips();\n", "")

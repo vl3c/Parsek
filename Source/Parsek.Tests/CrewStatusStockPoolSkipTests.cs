@@ -105,9 +105,35 @@ namespace Parsek.Tests
             Assert.Equal(1, CrewStatusEventCount());
             var e = GameStateStore.Events.Single(x => x.eventType == GameStateEventType.CrewStatusChanged);
             Assert.Equal("Jebediah Kerman", e.key);
+            Assert.Equal(500.0, e.ut);
             Assert.Equal("from=Assigned;to=Dead", e.detail);
             // The harness crew-loss lanes (CL-2, KD-1) anchor on this line.
             Assert.Contains(logLines, l => l.Contains("Game state: CrewStatusChanged 'Jebediah Kerman' Assigned"));
+        }
+
+        // catches: a status that flips and flips back within 0.1 s of game time leaving either
+        // event behind, or the debounce swallowing a real later change or an unrelated kerbal.
+        [Theory]
+        [InlineData(500.05, "Jebediah Kerman", ProtoCrewMember.RosterStatus.Available, 0)]
+        [InlineData(500.2, "Jebediah Kerman", ProtoCrewMember.RosterStatus.Available, 2)]
+        [InlineData(500.05, "Bill Kerman", ProtoCrewMember.RosterStatus.Available, 2)]
+        [InlineData(500.05, "Jebediah Kerman", ProtoCrewMember.RosterStatus.Dead, 2)]
+        public void StatusBounceWithinTheDebounceWindow_RemovesBothEvents(
+            double secondUt, string secondName, ProtoCrewMember.RosterStatus secondTo, int eventsLeft)
+        {
+            var recorder = new GameStateRecorder();
+            Assert.True(recorder.RecordCrewStatusChange(
+                "Jebediah Kerman", ProtoCrewMember.KerbalType.Crew,
+                ProtoCrewMember.RosterStatus.Available, ProtoCrewMember.RosterStatus.Assigned,
+                () => 500.0));
+            Assert.Equal(1, CrewStatusEventCount());
+
+            bool stored = recorder.RecordCrewStatusChange(
+                secondName, ProtoCrewMember.KerbalType.Crew,
+                ProtoCrewMember.RosterStatus.Assigned, secondTo, () => secondUt);
+
+            Assert.Equal(eventsLeft > 0, stored);
+            Assert.Equal(eventsLeft, CrewStatusEventCount());
         }
 
         [Theory]

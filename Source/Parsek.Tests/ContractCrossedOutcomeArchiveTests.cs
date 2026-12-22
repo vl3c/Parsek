@@ -152,13 +152,25 @@ namespace Parsek.Tests
         [Fact]
         public void LedgerActiveContract_StaysActive_NoMove()
         {
+            // g also has an outcome and another contract does leave the list, so only the
+            // active set keeps g where it is.
             var g = Guid.NewGuid();
-            var current = new List<KspStatePatcher.ContractFilterEntry> { Entry(g, Contract.State.Active) };
+            var crossed = Guid.NewGuid();
+            var current = new List<KspStatePatcher.ContractFilterEntry>
+            {
+                Entry(g, Contract.State.Active),
+                Entry(crossed, Contract.State.Active),
+            };
             var moves = Plan(current, new List<KspStatePatcher.ContractFilterEntry>(),
-                new HashSet<Guid> { g }, new Dictionary<Guid, ContractTerminalOutcome>(),
+                new HashSet<Guid> { g },
+                new Dictionary<Guid, ContractTerminalOutcome>
+                {
+                    { g, ContractTerminalOutcome.Completed },
+                    { crossed, ContractTerminalOutcome.Completed },
+                },
                 null, out _, out _);
 
-            Assert.Empty(moves);
+            Assert.Equal(crossed, Assert.Single(moves).Key);
         }
 
         [Fact]

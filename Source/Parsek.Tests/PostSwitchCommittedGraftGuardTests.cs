@@ -83,8 +83,8 @@ namespace Parsek.Tests
         public void TryStartPostSwitchAutoRecord_RunsTheGuardBeforeTheGraft()
         {
             string root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-            string src = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers",
-                "ParsekFlightPostSwitchAutoRecord.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(root, "Source", "Parsek", "Controllers",
+                "ParsekFlightPostSwitchAutoRecord.cs")));
             int start = src.IndexOf("private bool TryStartPostSwitchAutoRecord(", StringComparison.Ordinal);
             Assert.True(start >= 0);
             int end = src.IndexOf("internal void OnPostSwitchAutoRecordPhysicsFrame(", start, StringComparison.Ordinal);

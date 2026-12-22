@@ -375,9 +375,12 @@ class RfoPitchProgramTests(unittest.TestCase):
         st, _ = raising()
         st, _ = mlib.rfo_decide(st, snap(available_thrust=250000.0, apoapsis=60000.0))
         st, _ = mlib.rfo_decide(st, snap(available_thrust=0.0, apoapsis=61000.0))
+        self.assertIn("propellant exhausted raising the apoapsis", st.loss_reason)
+        rows = mlib.evaluate_rfo_assertions([], st.params, st)
         import json
-        for row in mlib.evaluate_rfo_assertions([], st.params, st):
+        for row in rows:
             json.dumps(row.to_dict(), allow_nan=False)
+        self.assertEqual(3, len(rows))
 
 
 class RfoGiveUpSerializesTests(unittest.TestCase):

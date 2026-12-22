@@ -703,11 +703,10 @@ namespace Parsek.Tests
 
         private static string Source(params string[] path)
         {
-            string[] lines = File.ReadAllLines(Path.Combine(new[]
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(new[]
             {
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek",
-            }.Concat(path).ToArray()));
-            return string.Join("\n", lines.Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+            }.Concat(path).ToArray())));
         }
 
         private static int Count(string text, string token)
@@ -745,7 +744,7 @@ namespace Parsek.Tests
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Recording");
             string[] files = Directory.GetFiles(recording, "*Recorder*.cs");
             Assert.True(files.Length > 10);
-            Assert.All(files, f => Assert.DoesNotContain("oastArc", File.ReadAllText(f)));
+            Assert.All(files, f => Assert.DoesNotContain("oastArc", SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(f))));
         }
     }
 }

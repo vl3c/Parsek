@@ -156,28 +156,49 @@ namespace Parsek
         /// </summary>
         internal bool IsSameApproach(LoopStationApproachPlan other)
         {
-            if (other == null)
-                return false;
-            if (ReferenceEquals(this, other))
-                return true;
-            return Mode == other.Mode
-                && StationPid == other.StationPid
-                && string.Equals(StationGuid, other.StationGuid, StringComparison.Ordinal)
-                && string.Equals(CarrierRecordingId, other.CarrierRecordingId, StringComparison.Ordinal)
-                && string.Equals(DockBranchPointId, other.DockBranchPointId, StringComparison.Ordinal)
-                && SectionIndex == other.SectionIndex
-                && RunLastSectionIndex == other.RunLastSectionIndex
-                && SameInstant(RampStartUT, other.RampStartUT)
-                && SameInstant(MeetingUT, other.MeetingUT)
-                && SameInstant(HandOverEndUT, other.HandOverEndUT)
-                && SameInstant(DockUT, other.DockUT)
-                && SameInstant(SectionStartUT, other.SectionStartUT)
-                && SameInstant(SectionEndUT, other.SectionEndUT)
-                && IsReanchored == other.IsReanchored
-                && (!IsReanchored
-                    || (ReanchoredFrames.Count == other.ReanchoredFrames.Count
-                        && string.Equals(ReanchoredFrom, other.ReanchoredFrom, StringComparison.Ordinal)));
+            return FirstDifference(other) == null;
         }
+
+        /// <summary>The first thing <paramref name="other"/> draws differently, named with both
+        /// values for the log; null when it draws the same approach. Pure.</summary>
+        internal string FirstDifference(LoopStationApproachPlan other)
+        {
+            if (other == null)
+                return "no plan";
+            if (ReferenceEquals(this, other))
+                return null;
+            var ic = CultureInfo.InvariantCulture;
+            return Differ("mode", Mode == other.Mode, Mode, other.Mode)
+                ?? Differ("station", StationPid == other.StationPid, StationPid, other.StationPid)
+                ?? DifferText("guid", StationGuid, other.StationGuid)
+                ?? DifferText("carrierId", CarrierRecordingId, other.CarrierRecordingId)
+                ?? DifferText("dockBp", DockBranchPointId, other.DockBranchPointId)
+                ?? Differ("section", SectionIndex == other.SectionIndex, SectionIndex, other.SectionIndex)
+                ?? Differ("runLastSection", RunLastSectionIndex == other.RunLastSectionIndex,
+                    RunLastSectionIndex, other.RunLastSectionIndex)
+                ?? DifferInstant("rampStart", RampStartUT, other.RampStartUT)
+                ?? DifferInstant("meeting", MeetingUT, other.MeetingUT)
+                ?? DifferInstant("handOverEnd", HandOverEndUT, other.HandOverEndUT)
+                ?? DifferInstant("dock", DockUT, other.DockUT)
+                ?? DifferInstant("sectionStart", SectionStartUT, other.SectionStartUT)
+                ?? DifferInstant("sectionEnd", SectionEndUT, other.SectionEndUT)
+                ?? Differ("reanchored", IsReanchored == other.IsReanchored, IsReanchored, other.IsReanchored)
+                ?? (!IsReanchored ? null
+                    : Differ("reanchoredFrames", ReanchoredFrames.Count == other.ReanchoredFrames.Count,
+                        ReanchoredFrames.Count.ToString(ic), other.ReanchoredFrames.Count.ToString(ic))
+                    ?? DifferText("reanchoredFrom", ReanchoredFrom, other.ReanchoredFrom));
+        }
+
+        private static string Differ<T>(string name, bool same, T before, T after)
+            => same ? null : name + " " + before + " -> " + after;
+
+        private static string DifferText(string name, string before, string after)
+            => Differ(name, string.Equals(before, after, StringComparison.Ordinal), before ?? "-", after ?? "-");
+
+        private static string DifferInstant(string name, double before, double after)
+            => SameInstant(before, after) ? null
+                : name + " " + before.ToString("R", CultureInfo.InvariantCulture)
+                    + " -> " + after.ToString("R", CultureInfo.InvariantCulture);
 
         private const double SameInstantSeconds = 1e-6;
 

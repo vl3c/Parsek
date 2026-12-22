@@ -270,8 +270,8 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", "Parsek"));
 
             // EndDebrisRecording lives in the split-detection partial.
-            string bgRecSrc = System.IO.File.ReadAllText(
-                System.IO.Path.Combine(srcRoot, "Recording/BackgroundRecorder.SplitDetection.cs"));
+            string bgRecSrc = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(
+                System.IO.Path.Combine(srcRoot, "Recording/BackgroundRecorder.SplitDetection.cs")));
 
             // The exact call site format. Must match the string asserted by
             // EndDebrisRecording_PersistContextString_AppearsInFailureLog.

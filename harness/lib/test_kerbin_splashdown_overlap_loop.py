@@ -14,8 +14,9 @@ Stdlib only; ASCII only; no em dashes.
 import importlib.util
 import os
 import re
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 HARNESS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILDER = os.path.join(HARNESS_ROOT, "tools", "build_kerbin_splashdown_overlap_loop.py")
@@ -107,8 +108,8 @@ class OverlapLoopFixtureTests(unittest.TestCase):
         self.assertLess(END_UT, launch(6) + 20)
 
     def test_no_mission_is_looped(self):
-        for _indent, body in re.findall(r"\n(\t+)MISSION\n\1\{\n(.*?)\n\1\}", self.derived, re.S):
-            self.assertNotEqual("True", _value(body, "loopPlayback"))
+        # The fixture holds no MISSION row at all, so nothing but the recording loops.
+        self.assertNotRegex(self.derived, r"(?m)^\t*MISSION\r?$")
 
     def test_the_ship_is_the_pad_debris(self):
         # Every FLIGHTSTATE vessel: a pattern that consumed the closing newline skipped every
@@ -123,8 +124,7 @@ class OverlapLoopFixtureTests(unittest.TestCase):
         self.assertEqual("Ship", re.search(r"(?:^|\n)\t\t\ttype = ([^\n]*)", ship).group(1))
 
     def test_fw30_flies_this_fixture_on_the_recording(self):
-        with open(FW30, "rb") as fh:
-            spec = tomllib.load(fh)
+        spec = load_toml(FW30)
         self.assertEqual("fixtures/saves/" + self.builder.TARGET, spec["fixture"]["saveTemplate"])
         steps = spec["driver"]["steps"]
         starts = [s for s in steps if s["cmd"] == "FarWatch" and s.get("args", {}).get("op") == "start"]
