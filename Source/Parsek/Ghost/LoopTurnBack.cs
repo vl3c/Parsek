@@ -41,7 +41,8 @@ namespace Parsek
         // Recording id -> the turn-back bodies that recording is drawn with: every member of this
         // set maps to this set; every anchor a member's Relative section names (and the members of
         // that anchor's own set) maps to the set it replays in, or to null when it is not drawn on
-        // a loop clock. Filled once by GhostPlaybackLogic.ResolveLoopTurnBackBodies after the build.
+        // a loop clock; and a live station the loop is timed to meet (LoopTurnBack.LiveAnchorKey)
+        // maps to this set. Filled once by GhostPlaybackLogic.ResolveLoopTurnBackBodies after the build.
         private Dictionary<string, LoopTurnBackBodies> drawnWith;
 
         /// <summary>Installs the recording id -> drawn-with map (build time only).</summary>
@@ -151,6 +152,20 @@ namespace Parsek
             Bodies = bodies;
         }
 
+        // Composed once per pid: the positioner asks every frame.
+        private static readonly Dictionary<uint, string> liveAnchorKeys = new Dictionary<uint, string>();
+
+        /// <summary>The drawn-with map key of a live anchor vessel that has no recording.</summary>
+        internal static string LiveAnchorKey(uint vesselPid)
+        {
+            if (!liveAnchorKeys.TryGetValue(vesselPid, out string key))
+            {
+                key = "pid:" + vesselPid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                liveAnchorKeys[vesselPid] = key;
+            }
+            return key;
+        }
+
         /// <summary>Below this replay offset no turn-back applies (float dust).</summary>
         internal const double MinSeconds = 1e-3;
 
@@ -200,8 +215,10 @@ namespace Parsek
         /// reads): the whole replay offset when that recording is drawn turned (it replays on a loop
         /// clock and <paramref name="bodyName"/> is orbit-only for ITS replay set), otherwise
         /// <paramref name="knobShiftSeconds"/>. A placement follows the anchor as drawn: an anchor on
-        /// the live clock, a live loop anchor (no recording id) or an unknown id is never turned.
-        /// Pure.
+        /// the live clock, a live loop anchor (no recording id) or an unknown id is never turned,
+        /// except the live station the loop is timed to meet: it stands where the recording had it
+        /// in space, so the stretch beside it turns with the ship's own orbit
+        /// (GhostPlaybackLogic.TurnBackAnchorKey). Pure.
         /// </summary>
         internal static double ResolveAnchoredShiftSeconds(
             string anchorRecordingId, string bodyName, double knobShiftSeconds,

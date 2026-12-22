@@ -246,6 +246,24 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// The seconds from the next launch to its dock: the route's recorded transit plus the
+        /// extra (or minus the dropped) coast laps the station ladder announced for that launch.
+        /// The plain transit for every other route and before a launch is scheduled. Read-only.
+        /// </summary>
+        internal static double NextRunTransitSeconds(Route route, double nowUT)
+        {
+            if (route == null)
+                return 0.0;
+            if (!RouteStatusPolicy.GhostDriving(route.Status))
+                return route.TransitDuration;
+            MissionRelaunchSchedule schedule = ResolveLoopUnit(route, nowUT)?.RelaunchSchedule;
+            return schedule != null && schedule.IsStationLadder
+                && schedule.TryGetLadderLaunchAfter(nowUT, out LadderLaunch next)
+                ? route.TransitDuration + schedule.LadderExtraSeconds(next.Cycle)
+                : route.TransitDuration;
+        }
+
+        /// <summary>
         /// Why <see cref="ResolveLoopUnit"/> rebuilds a route's cached loop unit, or null for a
         /// cache hit: <c>first-build</c> (never primed), <c>builder-inputs-changed</c>,
         /// <c>tree-topology-changed</c>, or <c>station-readings-reset</c> (a load cleared the

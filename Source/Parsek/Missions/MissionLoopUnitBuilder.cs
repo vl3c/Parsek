@@ -530,8 +530,10 @@ namespace Parsek
                 // Solve may collapse two stations on equal laps into one constraint, which the
                 // ladder never does. Any other shape keeps the paths below.
                 phaseLocked = TryApplyStationLadder(
-                    routeFocus.IsSet, originRead, mission, tree, extraction, originLock, referenceUT,
-                    bodyInfo, cadence, span, transitedBodyRotationMode, ref relaunchSchedule,
+                    routeFocus.IsSet, originRead, mission, tree, extraction, originLock,
+                    stationLock.HaveDock ? stationLock.Dock.Carrier : null,
+                    memberWindowByIndex, committed, memberIndices, spanStartUT, spanEndUT,
+                    referenceUT, bodyInfo, cadence, span, transitedBodyRotationMode, ref relaunchSchedule,
                     ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence);
                 if (!phaseLocked && SolveLocksPhase(solution))
                 {
@@ -1256,7 +1258,10 @@ namespace Parsek
         /// </summary>
         private static bool TryApplyStationLadder(
             bool destinationLocked, bool originRead, Mission mission, RecordingTree tree, ConstraintExtraction extraction,
-            in StationLockResult originLock, double referenceUT, IBodyInfo bodyInfo,
+            in StationLockResult originLock, Recording dockCarrier,
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices,
+            double spanStartUT, double spanEndUT, double referenceUT, IBodyInfo bodyInfo,
             double cadence, double span, TransitedBodyRotationMode transitedBodyRotationMode,
             ref MissionRelaunchSchedule relaunchSchedule, ref double phaseAnchorUT,
             ref double effectiveCadence, ref double effectiveOverlapCadence)
@@ -1277,6 +1282,21 @@ namespace Parsek
                     : null;
                 if (StationLadder.TryApplyLadderRoles(ref ladderExtraction, originLock, out reason))
                 {
+                    // A round trip: the start station is strict at the return dock too (R-3).
+                    StationLockResult returnLock = StationOriginLock.ReadReturn(
+                        mission, tree, ComputeTimingMemberWindows(memberWindowByIndex, committed),
+                        committed, bodyInfo as IStationGeometrySource);
+                    bool returnStrict = StationLadder.TryAppendReturnConstraint(ref ladderExtraction, returnLock);
+                    // The coast rung 2 changes the laps of: the ship's last whole-lap coast before
+                    // the destination dock. Read on the docking ship's own line (the unit's owner can
+                    // be the start station's piece the undock left behind) and with the
+                    // destination-only extraction (the start station's undock would close the guard
+                    // at once).
+                    StationLadderCoast coast = StationLadderCoast.From(
+                        BuildPhasingKnobInput(
+                            committed, memberIndices, FindMemberIndex(committed, memberIndices, dockCarrier),
+                            extraction, spanStartUT, spanEndUT, bodyInfo, mission.Name),
+                        originLock.Candidate.UT);
                     double minSpacing = cadence;
                     IReadOnlyList<StationCommittedLaunch> pins = StationLaunchCommitment.For(mission.Id, minSpacing);
                     string pinSource = pins != null ? "session" : "none";
@@ -1289,7 +1309,7 @@ namespace Parsek
                             ladderExtraction.Constraints, ladderExtraction.Support, ladderExtraction.UT0,
                             referenceUT, bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
                             ladderExtraction.LaunchBodyName, transitedBodyRotationMode, null, pins, false,
-                            mission.RouteLadderBase, mission.Id)
+                            mission.RouteLadderBase, mission.Id, coast)
                         && sched.IsStationLadder)
                     {
                         StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
@@ -1307,7 +1327,9 @@ namespace Parsek
                                 $"firstLaunch={sched.FirstLaunchUT.ToString("F2", ic)} " +
                                 $"spacing={sched.MinSpacingSeconds.ToString("F2", ic)}s " +
                                 $"cadence={effectiveCadence.ToString("F2", ic)}s " +
-                                $"kept={sched.CommittedLaunchesKept.ToString(ic)}",
+                                $"kept={sched.CommittedLaunchesKept.ToString(ic)} " +
+                                $"coast=[{(coast != null ? coast.ToString() : "none")}] " +
+                                $"return={(returnStrict ? "strict" : returnLock.State == StationLockState.NotEvaluated ? "none" : returnLock.State + " (" + returnLock.Reason + ")")}",
                                 60.0);
                         return true;
                     }
@@ -1319,6 +1341,21 @@ namespace Parsek
                     $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} no station ladder: {reason}",
                     10.0);
             return false;
+        }
+
+        // The committed index of `rec` when it is a unit member, else -1.
+        private static int FindMemberIndex(
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, Recording rec)
+        {
+            if (rec == null || committed == null || memberIndices == null)
+                return -1;
+            for (int m = 0; m < memberIndices.Count; m++)
+            {
+                int idx = memberIndices[m];
+                if (idx >= 0 && idx < committed.Count && ReferenceEquals(committed[idx], rec))
+                    return idx;
+            }
+            return -1;
         }
 
         /// <summary>
@@ -2995,6 +3032,10 @@ namespace Parsek
                             // 4096 cycles, re-based near now.
                             if (routeFocus.IsSet && StationOriginLock.HasOriginStation(m))
                                 sb.Append("LB:").Append(LadderBaseSignatureToken(m)).Append('@');
+                            // A round trip's return dock: a route that starts or stops coming
+                            // back to its start station rebuilds.
+                            if (!double.IsNaN(m.RouteReturnDockUT))
+                                sb.Append("RR:").Append(m.RouteReturnDockUT.ToString("R", ic)).Append('@');
                         }
                     }
                 }

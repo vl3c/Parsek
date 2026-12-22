@@ -1462,9 +1462,9 @@ namespace Parsek
         /// positioning derotates by this value via
         /// <see cref="TrajectoryMath.FrameTransform.ShiftLongitudeDegrees"/>. Exact in EVERY clock
         /// phase including the extension wrap's sawtooth passes (the formula compares live phase to
-        /// recorded offset directly); identically 0 for a knob-less schedule (where
+        /// recorded offset directly); identically 0 for a launch flown as recorded (where
         /// <c>loopUT = spanStart + phase</c> by construction) - callers gate on
-        /// <see cref="MissionRelaunchSchedule.HasPhasingKnob"/> to keep that exactness free of
+        /// <see cref="MissionRelaunchSchedule.LaunchRetimesCoast"/> to keep that exactness free of
         /// float dust. Pure.
         /// </summary>
         internal static double ComputeScheduledBodyFixedShiftSeconds(
@@ -1487,9 +1487,10 @@ namespace Parsek
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit))
                 return 0.0;
             MissionRelaunchSchedule sched = unit.RelaunchSchedule;
-            if (sched == null || !sched.HasPhasingKnob)
+            if (sched == null)
                 return 0.0;
-            if (!sched.TryResolveActiveLaunch(currentUT, out double launchUT, out _))
+            if (!sched.TryResolveActiveLaunch(currentUT, out double launchUT, out long launchCycle)
+                || !sched.LaunchRetimesCoast(launchCycle))
                 return 0.0;
             return ComputeScheduledBodyFixedShiftSeconds(
                 currentUT, launchUT, loopUT, unit.SpanStartUT);
@@ -2206,7 +2207,11 @@ namespace Parsek
                     : double.NaN;
                 double wrapped = ApplyLoiterExtensionToPhase(
                     clamped, insertPos, timing.ExtensionSeconds, timing.ExtensionWrapPeriod);
-                loopUT = DecompressSpanUT(spanStartUT + wrapped, timing.Cuts);
+                // The tail parks at the span end itself: (span + extension) - extension can round one
+                // step below it, and a route whose recorded dock IS the span end would never dock.
+                loopUT = isInInterCycleTail
+                    ? spanStartUT + span
+                    : DecompressSpanUT(spanStartUT + wrapped, timing.Cuts);
                 return new SpanLoopFrame(true, loopUT, cycleIndex, isInInterCycleTail, false, secondaryLoopUT, secondaryCycleIndex);
             }
 

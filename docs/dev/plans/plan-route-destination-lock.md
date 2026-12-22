@@ -17,6 +17,10 @@ Rev 4 (2026-12-19), after the Fable review of rev 3 (SOUND WITH CHANGES; project
 - Step 2 split into 2a (rung 4 alone, Q6) and 2b (the ladder for routes, after #3336); T5.0f is
   recorded before step 4; new cells and lanes (section 8, 9).
 
+Status 2026-12-21: step 4 (rung 2 on recorded whole-lap coasts, and the return dock of a round
+trip, R-3) is BUILT on branch `claude/project-thread-3n1blr`, lane `LSD-11-route-extra-laps`.
+Steps 5, 6 and 7 are open.
+
 Status 2026-12-20: Q1 is RULED (owner card 2026-12-20 14:43Z, "Wait docked at B", section 2),
 and the owner put every remaining step of this plan in 1.0.6, steps 6 and 7 included (2026-12-20
 14:45Z: "these all look like things we can work during the next few days and integrate in this
@@ -672,7 +676,7 @@ For 1.0.6 (rungs 1, 2, 4):
   2026-12-20 (`2026-12-20_1335`, attempt 1) and harvested into `station-phasing-recorded`: the
   coast is one on-rails orbit segment of 4721.26 s at SMA 692185.95 (2.45 laps, wholeRevs 2), A
   on SMA 699745.83 and B on 684611.9, one committed unsealed tree of seven recordings.
-- Step 4 (rung 2 on recorded whole-lap coasts): gap 8; the A to B to A return constraint (5.4).
+- Step 4 (rung 2 on recorded whole-lap coasts), BUILT 2026-12-21: gap 8; the A to B to A return constraint (5.4).
   xUnit: the knob engages with S as anchor; extra laps chosen inside the cap; negative n (fewer
   laps than recorded, at least one kept); the earlier of a rung-1 and a rung-2 launch taken, and
   rung 1 on a tie at the same launch (R-2); a round trip whose rung-2 shift would miss A at the
@@ -714,7 +718,7 @@ build; the Mission fields are runtime only. Step 7's per-run charge is the next 
 | LSD-10 (LSD-6's timing half + B6) | 3 | same | rung 1, approach plan on B's dock, cargo at the visible dock; D moved mid-wait; load mid-wait | green `2026-12-20_1047` |
 | LSD-7 | 3 | same | out of step: rung 4, no hold | green `2026-12-20_1124` |
 | LSD-8 | 3 | `bdock-redock-transfer-recorded` (`station-pair-lko` has no route flight) | warp across three runs = one jump of three start laps: same cycles, rungs, cargo | green `2026-12-20_1035` |
-| rung 2 lane | 4, 5 | new fixture (T5.0f `station-phasing-recorded`, from lane PHC-0) | free laps on a different-orbit pair | fixture committed (PHC-0 `2026-12-20_1335`), lane not written |
+| rung 2 lane | 4, 5 | new fixture (T5.0f `station-phasing-recorded`, from lane PHC-0) | free laps on a different-orbit pair | fixture committed (PHC-0 `2026-12-20_1335`); step 4 lane `LSD-11-route-extra-laps` live-proven `2026-12-22_0045`; step 5 needs the direct-hop flight |
 | three-station lane | 6 | T5.0b fixture | per-leg ladder, docked wait at B | in 1.0.6 (owner 2026-12-20), not started |
 
 ## 10. Risks and unverified points
