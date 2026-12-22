@@ -397,6 +397,221 @@ namespace Parsek.Tests
             Assert.Equal("CAREER", R(Path.Combine(Assert.Single(Kept()), "copy", "persistent.sfs")));
         }
 
+        // ------------------------------------------------------------------ a give-up is always recorded (6.4)
+
+        private string MarkerOf(string name) => Path.Combine(PointDir(name), RewatchReturnPoint.MarkerFileName);
+        private string UndatedNote(string name) => Path.Combine(SaveDir(name), "Parsek", "rewatch-skipped.txt");
+        // A file under the kept folder's name refuses every move; a folder under the marker's temp
+        // name refuses every write of it.
+        private void RefuseTheMove() => W(Path.Combine(tempDir, RewatchReturnPoint.KeptDirName), "");
+        private void AllowTheMove() => File.Delete(Path.Combine(tempDir, RewatchReturnPoint.KeptDirName));
+        private void RefuseTheMarkerWrite(string name) => Directory.CreateDirectory(MarkerOf(name) + ".tmp");
+
+        // catches: the give-up of a marker that cannot be read recorded nowhere when the copy could
+        // not be moved either, so the next start read the marker and put the old career over the evening.
+        [Fact]
+        public void AnUnreadableMarkerGivenUp_WithTheMoveRefused_LaterPlayStays()
+        {
+            string s = CrashedVisit("nm1");
+            string marker = R(MarkerOf("nm1"));
+            File.WriteAllText(MarkerOf("nm1"), "");
+            RefuseTheMove();
+            Recover();
+            for (int i = 0; i < 4; i++)
+                Assert.False(ClickLoad("nm1", 10f + 30f * i));
+            Assert.True(ClickLoad("nm1", 101f));
+            PlayAnEvening("nm1");
+            File.WriteAllText(MarkerOf("nm1"), marker);
+            Assert.Equal(0, Recover("p4"));
+            Assert.Equal("EVENING", InSave("nm1", "persistent.sfs"));
+            AllowTheMove();
+            Assert.Equal(0, Recover("p5"));
+            Assert.Equal("EVENING", InSave("nm1", "persistent.sfs"));
+            Assert.Equal("CAREER", R(Path.Combine(Assert.Single(Kept()), "copy", "persistent.sfs")));
+            // The note never speaks for a later visit of the same save.
+            var again = new RewatchMarker { SaveFolder = "nm1", ProcessSessionId = "p5", StartedUtcTicks = DateTime.UtcNow.Ticks };
+            Assert.Null(RewatchReturnPoint.Prepare(s, PointDir("nm1"), again, null));
+            Assert.False(File.Exists(UndatedNote("nm1")));
+            W(Path.Combine(s, "persistent.sfs"), "REWOUND AGAIN");
+            Assert.Equal(1, Recover("p6"));
+            Assert.Equal("EVENING", InSave("nm1", "persistent.sfs"));
+        }
+
+        // Given up once is enough: a marker that stays unreadable does not hold the save again.
+        [Fact]
+        public void AnUnreadableMarkerGivenUpHoldsTheSaveOnlyOnce()
+        {
+            CrashedVisit("nm4");
+            File.WriteAllText(MarkerOf("nm4"), "");
+            RefuseTheMove();
+            Recover();
+            for (int i = 0; i < 4; i++)
+                Assert.False(ClickLoad("nm4", 10f + 30f * i));
+            PlayAnEvening("nm4");
+            Assert.Equal(0, Recover("p3"));
+            Assert.True(ClickLoad("nm4", 200f));
+            AllowTheMove();
+            Assert.Equal(0, Recover("p4"));
+            Assert.Single(Kept());
+            Assert.Equal("EVENING", InSave("nm4", "persistent.sfs"));
+        }
+
+        // The folder is gone as well: no note makes it anew, and the copy stays.
+        [Fact]
+        public void AnUnreadableMarkerOfAnAbsentFolder_MakesNoFolder()
+        {
+            string s = CrashedVisit("nm5");
+            File.WriteAllText(MarkerOf("nm5"), "");
+            Directory.Move(s, s + ".away");
+            RefuseTheMove();
+            Recover();
+            for (int i = 0; i < 5; i++)
+                Assert.False(ClickLoad("nm5", 10f + 30f * i));
+            Assert.False(Directory.Exists(s));
+            Assert.Equal("CAREER", R(CopyOf("nm5", "persistent.sfs")));
+        }
+
+        // Nothing at all can record the give-up: the save stays closed until something can.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AGiveUpThatCannotBeRecordedKeepsTheSaveClosed(bool markerReadable)
+        {
+            string s = CrashedVisit("nm2");
+            string marker = R(MarkerOf("nm2"));
+            RefuseTheMove();
+            string note = UndatedNote("nm2");
+            if (markerReadable)
+            {
+                note = RewatchReturnPoint.SkipNotePath(s, RewatchReturnPoint.ReadMarker(PointDir("nm2")).StartedUtcTicks);
+                RefuseTheMarkerWrite("nm2");
+            }
+            else
+                File.WriteAllText(MarkerOf("nm2"), "");
+            Directory.CreateDirectory(note);
+            Recover();
+            for (int i = 0; i < 6; i++)
+                Assert.False(ClickLoad("nm2", 10f + 30f * i));
+            Assert.Empty(Kept());
+            Directory.Delete(note);
+            if (markerReadable)
+                Directory.Delete(MarkerOf("nm2") + ".tmp");
+            else
+                File.WriteAllText(MarkerOf("nm2"), marker);
+            Assert.True(ClickLoad("nm2", 300f));
+            AssertCareerBack("nm2");
+        }
+
+        // catches: a marker another program has open for a moment read as a broken one.
+        [Fact]
+        public void AHeldMarkerIsReadOnceItIsFree()
+        {
+            CrashedVisit("nm3");
+            var held = new FileStream(MarkerOf("nm3"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            var release = new System.Threading.Thread(() => { System.Threading.Thread.Sleep(60); held.Dispose(); });
+            release.Start();
+            RewatchMarker m = RewatchReturnPoint.ReadMarker(PointDir("nm3"));
+            release.Join();
+            Assert.NotNull(m);
+            Assert.Equal(RewatchMarkerPhase.Ready, m.Phase);
+        }
+
+        // catches: the only copy of the career deleted because the player renamed the save folder
+        // after the crash (or the drive of `saves` was not there at that start).
+        [Fact]
+        public void ARenamedSaveFolder_TheCopyIsKept()
+        {
+            string s = CrashedVisit("ren1");
+            Directory.Move(s, SaveDir("ren1 mine"));
+            var kept = new List<KeyValuePair<string, string>>();
+            Assert.Equal(0, RewatchRecoveryAddon.RunRecovery(root, "p2", false, SaveDir, null, kept));
+            string dir = Assert.Single(Kept());
+            Assert.Equal("CAREER", R(Path.Combine(dir, "copy", "persistent.sfs")));
+            Assert.False(Directory.Exists(s));
+            Assert.Equal("REWOUND", InSave("ren1 mine", "persistent.sfs"));
+            // Renamed back and played on: the kept copy is never put over it.
+            Directory.Move(SaveDir("ren1 mine"), s);
+            PlayAnEvening("ren1");
+            Assert.Equal(0, Recover("p3"));
+            Assert.Equal("EVENING", InSave("ren1", "persistent.sfs"));
+            Assert.Equal("The save folder 'ren1' is gone. Your save from before its rewatch is in GameData/Parsek/PluginData/RewatchKept/"
+                + Path.GetFileName(dir) + ".", Assert.Single(kept).Value);
+        }
+
+        // The folder is away and nothing can be written: no folder is made in its place, and when it
+        // comes back the save waits for its put-back.
+        [Fact]
+        public void AnAbsentSaveFolder_WithEveryWriteRefused_IsPutBackWhenItReturns()
+        {
+            string s = CrashedVisit("away1");
+            Directory.Move(s, s + ".away");
+            RefuseTheMove();
+            RefuseTheMarkerWrite("away1");
+            Recover();
+            Assert.False(Directory.Exists(s));
+            Directory.Move(s + ".away", s);
+            Assert.False(ClickLoad("away1", 10f));
+            Directory.Delete(MarkerOf("away1") + ".tmp");
+            Assert.True(ClickLoad("away1", 20f));
+            AssertCareerBack("away1");
+        }
+
+        // ------------------------------------------------------------------ what decides the put-back (6.4)
+
+        // A power loss leaves a file with its recorded size and date but other bytes, in the save or
+        // in the copy: a damaged file, not the player's change, so it does not give the career up.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AFileOfTheRecordedDateWithOtherBytesDoesNotStopThePutBack(bool inTheCopy)
+        {
+            string s = CrashedVisit("power1");
+            string f = inTheCopy ? CopyOf("power1", Craft) : Path.Combine(s, Craft);
+            DateTime t = File.GetLastWriteTimeUtc(f);
+            File.WriteAllBytes(f, new byte["craftA".Length]);
+            File.SetLastWriteTimeUtc(f, t);
+            Assert.Equal(1, Recover());
+            AssertCareerBack("power1");
+            if (inTheCopy)
+                Assert.Equal("craftA", InSave("power1", Craft));
+            Assert.Contains(logLines, l => l.Contains("recovery: compared folder=power1") && l.Contains(" damagedCopies=1"));
+        }
+
+        // catches: 1.0.5 left its marker Restoring after a refused put-back and let the save load, so
+        // the evening played since was still overwritten by the first start of this build.
+        [Theory]
+        [InlineData(2, false)]
+        [InlineData(RewatchMarker.CurrentRecoveryRule, true)]
+        public void A105MarkerWithPlaySinceIsNotPutBack(int rule, bool putBack)
+        {
+            CrashedVisit("r105");
+            RewatchMarker m = RewatchReturnPoint.ReadMarker(PointDir("r105"));
+            m.RecoveryRule = rule;
+            m.Phase = RewatchMarkerPhase.Restoring;
+            RewatchReturnPoint.WriteMarker(PointDir("r105"), m);
+            PlayAnEvening("r105");
+            Assert.Equal(putBack ? 1 : 0, Recover());
+            Assert.Equal(putBack ? "CAREER" : "EVENING", InSave("r105", "persistent.sfs"));
+        }
+
+        // A disk too full for the marker (the marker's drive, not the save's): one that already says
+        // Restoring needs no write, and a finished put-back that cannot say so drops its marker.
+        [Fact]
+        public void ARestoringMarkerThatCannotBeWrittenDoesNotStopThePutBack()
+        {
+            CrashedVisit("full1");
+            RewatchMarker m = RewatchReturnPoint.ReadMarker(PointDir("full1"));
+            m.Phase = RewatchMarkerPhase.Restoring;
+            RewatchReturnPoint.WriteMarker(PointDir("full1"), m);
+            RefuseTheMarkerWrite("full1");
+            Assert.Equal(1, Recover());
+            AssertCareerBack("full1");
+            PlayAnEvening("full1");
+            Assert.Equal(0, Recover("p3"));
+            Assert.Equal("EVENING", InSave("full1", "persistent.sfs"));
+            Assert.False(Directory.Exists(PointDir("full1")));
+        }
+
         // P1 on the real files: cut before each step of the put-back, the career file is whole at every
         // cut and is the player's own only when everything else is; the next start finishes.
         [Fact]
@@ -477,7 +692,11 @@ namespace Parsek.Tests
             Assert.Equal("'My Career' is still being put back after a rewatch: persistent.sfs is in use by another program. Try again in a moment.",
                 RewatchPutBackGate.MessageFor("My Career", f));
             f.ProblemHeld = false;
-            Assert.Equal("'My Career' is still being put back after a rewatch: persistent.sfs could not be written (is the disk full?). Try again in a moment.",
+            Assert.Equal("'My Career' is still being put back after a rewatch: persistent.sfs could not be read or written (is the disk full?). Try again in a moment.",
+                RewatchPutBackGate.MessageFor("My Career", f));
+            // Another program is named only when one really holds a file.
+            f.ProblemPath = null;
+            Assert.Equal("'My Career' is still being put back after a rewatch: a file could not be read or written (is the disk full?). Try again in a moment.",
                 RewatchPutBackGate.MessageFor("My Career", f));
             Assert.Null(RewatchPutBackGate.MessageFor("My Career", RewatchFinish.Of(RewatchFinishResult.Nothing)));
         }

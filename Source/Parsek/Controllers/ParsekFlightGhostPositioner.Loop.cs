@@ -71,7 +71,7 @@ namespace Parsek
                             + " body=" + (seg.bodyName ?? "<none>")
                             + " jump=" + jump.ToString("F0", ic) + "m"
                             + " soi=" + soi.ToString("F0", ic) + "m"
-                            + " reaim=" + (traj is Parsek.Reaim.ReaimedTrajectory ? "true" : "false")
+                            + " reaim=" + (Parsek.Reaim.ReaimedTrajectory.IsReaimWindow(traj) ? "true" : "false")
                             + RotatingFrameCompensation.FormatFrameTurnSuffix(framePair, frameTurnDeg));
                     }
                 }

@@ -598,7 +598,7 @@ namespace Parsek.Tests
         // A marker this process wrote is never restored at its own main menu, session running or not.
         [InlineData(true, (int)RewatchMarkerPhase.Ready, "p", false, true, true, (int)RewatchRecoveryAction.LeaveToSession)]
         [InlineData(true, (int)RewatchMarkerPhase.Restoring, "p", false, true, true, (int)RewatchRecoveryAction.LeaveToSession)]
-        [InlineData(true, (int)RewatchMarkerPhase.Ready, "old", false, false, true, (int)RewatchRecoveryAction.SweepNoFolder)]
+        [InlineData(true, (int)RewatchMarkerPhase.Ready, "old", false, false, true, (int)RewatchRecoveryAction.KeepNoFolder)]
         [InlineData(true, (int)RewatchMarkerPhase.Ready, "old", false, true, false, (int)RewatchRecoveryAction.SkipFolderChanged)]
         [InlineData(true, (int)RewatchMarkerPhase.Unknown, "old", false, true, true, (int)RewatchRecoveryAction.KeepUnreadable)]
         // A skip is final: not restored and not swept, whatever the folder looks like.
@@ -656,16 +656,17 @@ namespace Parsek.Tests
             Assert.Equal(stillVisits, RewatchRecovery.IsFolderStillTheVisits(plan, current, 100, RewatchMarker.CurrentRecoveryRule));
         }
 
-        // The table's last row by the marker's rule (6.4): only a marker of this build's rule may
-        // ignore an old file that is not in the return point. 0 is a marker with no key (1.0.4),
-        // the others are numbers this build does not know.
+        // The table's last row by the marker's rule (6.4): a marker of 1.0.5 (2) or of this build
+        // may ignore an old file that is not in the return point. 0 is a marker with no key
+        // (1.0.4), the others are numbers this build does not know.
         [Theory]
         [InlineData(RewatchMarker.CurrentRecoveryRule, 99L, true)]
         [InlineData(RewatchMarker.CurrentRecoveryRule, 100L, true)]
         [InlineData(0, 99L, false)]
         [InlineData(0, 100L, true)]
         [InlineData(1, 99L, false)]
-        [InlineData(3, 99L, false)]
+        [InlineData(2, 99L, true)]
+        [InlineData(4, 99L, false)]
         [InlineData(-1, 99L, false)]
         public void Recovery_AnOldExtraCountsByTheMarkersRule(int rule, long extraTime, bool stillVisits)
         {

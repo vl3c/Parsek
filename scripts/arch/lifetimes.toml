@@ -585,6 +585,12 @@ ShipHeldRule = "process: dependency-inversion rule installed once by ClaimedVess
 ShipLostNote = "process: dependency-inversion note installed once by ClaimedVesselJumpHoldInstaller.Install"
 
 [[type]]
+name = "Parsek.WarpToTimeController"
+reason = "the save Warp to Time makes before it leaves a flight"
+[type.fields]
+SaveBeforeLeaving = "process: dependency-inversion rule installed once by ClaimedVesselJumpHoldInstaller.Install"
+
+[[type]]
 name = "Parsek.GhostAudioCensus"
 default = "scene"
 reason = "the running audio census sequence and its per-scene count, dropped by ResetForScene from ParsekFlight.Start"

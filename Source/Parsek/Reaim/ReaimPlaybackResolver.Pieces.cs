@@ -120,8 +120,26 @@ namespace Parsek.Reaim
                 return false;
             }
 
+            if (!OrbitArrivalTurn.PieceTurnHasRotationPeriod(set.Use, set.TargetRotationPeriodSeconds))
+            {
+                // Fail closed: a landing piece with no known target day is played faithful, never
+                // turned with a zero wait (which would move its touchdown by psi).
+                failedBuilds.Add(key);
+                string skip =
+                    $"later piece not turned: piece={pieceId} use={OrbitArrivalTurn.PieceUseToken(set.Use)} " +
+                    $"window={window.ToString(CultureInfo.InvariantCulture)} reason=rotation-period-unknown " +
+                    $"period={set.TargetRotationPeriodSeconds.ToString("R", CultureInfo.InvariantCulture)}";
+                if (ParsekLog.SuppressLogging)
+                    HoldBackLogLines(new List<ParsekLog.CapturedLine>
+                    {
+                        new ParsekLog.CapturedLine("INFO", "Reaim", skip)
+                    });
+                else
+                    ParsekLog.Info("Reaim", skip);
+                entry = default(CacheEntry);
+                return false;
+            }
             double holdDeltaSeconds = set.Use == LaterPieceUse.Landing
-                && !(double.IsNaN(set.TargetRotationPeriodSeconds) || set.TargetRotationPeriodSeconds <= 0.0)
                 ? psi / 360.0 * set.TargetRotationPeriodSeconds
                 : 0.0;
             double bodyFixedTurn;

@@ -81,7 +81,9 @@ Source/Parsek/TestCommands/ParsekTestCommandAddon.NewGame.cs 4
 # so the collector's rule has nothing left to protect there.
 # The marker itself is written by FileIOUtils.SafeWriteConfigNode; the one File.Move here puts
 # back a marker an interrupted write left under its temp name.
-Source/Parsek/Controllers/RewatchReturnPoint.cs 4
+# And two small ones: an older give-up's note (Parsek/rewatch-skipped.txt) when a new visit starts,
+# and the marker of a finished put-back whose own rewrite a full disk refused.
+Source/Parsek/Controllers/RewatchReturnPoint.cs 6
 # Part parity sweep (automation / in-game test only): op=reset removes its own label directory
 # under <KSP root>/parsek-partparity/<label>/, and the sweep deletes its own inflight.txt there
 # (once when a stale one is resolved at step start, once after each case) and its own
