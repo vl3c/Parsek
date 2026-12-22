@@ -1193,11 +1193,13 @@ namespace Parsek
         /// actual-draw set, falling back to the legacy autonomous-Driver set when the
         /// gate is off - see <c>GhostTrajectoryPolylineRenderer.IsRenderingNonOrbitalLeg</c>).
         /// No-op when nothing draws (the sets are empty), so stock orbit behaviour is unchanged.
+        /// The set is per recording; an overlap copy adds its own clock (<see cref="DrawnLegHidesGhost"/>).
         /// </summary>
         internal static bool IsPolylineOwningGhostPhase(uint pid)
         {
             return vesselPidToRecordingId.TryGetValue(pid, out string recId)
-                && Parsek.Display.GhostTrajectoryPolylineRenderer.IsRenderingNonOrbitalLeg(recId);
+                && Parsek.Display.GhostTrajectoryPolylineRenderer.IsRenderingNonOrbitalLeg(recId)
+                && DrawnLegHidesGhost(pid);
         }
 
         internal const string EnsureOrbitRenderersSkipApplicationQuitting = "application-quitting";

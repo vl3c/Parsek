@@ -183,6 +183,19 @@ namespace Parsek
                 destroyed++;
             }
 
+            // Every surviving copy flies on: keep each on the segment covering its own instant.
+            for (int i = 0; i < existing.Count; i++)
+            {
+                long live = existing[i];
+                if (live < firstCycle || live > lastCycle)
+                    continue;
+                double liveEffUT = GhostPlaybackLogic.ComputeOverlapCyclePlaybackUT(
+                    currentUT, scheduleStartUT, playbackStartUT, duration, cycleDuration, live);
+                RefreshOverlapCopyOrbit(
+                    recIdx, rec, live, liveEffUT, currentUT - liveEffUT,
+                    liveLaunchMatchedAnchorOfActiveMember);
+            }
+
             int created = 0;
             for (int i = 0; i < toCreate.Count; i++)
             {
@@ -392,9 +405,15 @@ namespace Parsek
             ReapBoundaryOverlapSecondaryInstances(recIdx, secondaryCycle,
                 reason: "boundary-overlap-secondary-cycle-advanced");
 
-            // Already live for this cycle: nothing to create, but report the live secondary so the reaper spares it.
+            // Already live for this cycle: nothing to create (only its orbit follows its own clock), but report
+            // the live secondary so the reaper spares it.
             if (overlapInstanceVessels.ContainsKey((recIdx, secondaryCycle)))
+            {
+                RefreshOverlapCopyOrbit(
+                    recIdx, rec, secondaryCycle, secondaryUT, currentUT - secondaryUT,
+                    liveLaunchMatchedAnchorOfActiveMember: false);
                 return true;
+            }
 
             // Respect the shared per-frame spawn throttle exactly like EnsureOverlapInstances.
             if (GhostPlaybackLogic.ShouldThrottleSpawn(frameSpawnCount, GhostPlayback.MaxSpawnsPerFrame))
@@ -1022,14 +1041,14 @@ namespace Parsek
         /// Read-only reverse of <see cref="TryGetOverlapInstancePidForCycle"/>: the overlap
         /// (recIdx, cycle) a live per-instance ProtoVessel pid belongs to, or false when the pid
         /// is not an overlap instance (a primary ghost). A linear walk of the instance map,
-        /// which holds a handful of entries; read by the automation-only map-geometry dump for
-        /// a ghost's loop cycle, never on a per-frame path.
+        /// which holds a handful of entries; read once per ghost per frame by the map spine for
+        /// a copy's own clock, and by the automation-only map-geometry dump.
         /// </summary>
         internal static bool TryGetOverlapCycleForPid(uint pid, out int recIdx, out long cycle)
         {
             recIdx = -1;
             cycle = 0;
-            if (pid == 0u)
+            if (pid == 0u || overlapInstanceVessels.Count == 0)
                 return false;
             foreach (var kv in overlapInstanceVessels)
             {

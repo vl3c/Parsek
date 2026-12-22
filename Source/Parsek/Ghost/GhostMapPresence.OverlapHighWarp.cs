@@ -186,6 +186,15 @@ namespace Parsek
                 currentUT, scheduleStartUT, playbackStartUT, duration, cycleDuration, lastCycle);
             double newestShift = currentUT - newestEffUT;
 
+            if (keepCycle != NoOverlapCycle)
+            {
+                double keptEffUT = GhostPlaybackLogic.ComputeOverlapCyclePlaybackUT(
+                    currentUT, scheduleStartUT, playbackStartUT, duration, cycleDuration, keepCycle);
+                RefreshOverlapCopyOrbit(
+                    recIdx, rec, keepCycle, keptEffUT, currentUT - keptEffUT,
+                    liveLaunchMatchedAnchorOfActiveMember);
+            }
+
             int repointed = 0;
             int rebuilt = 0;
             if (repointFromCycle != NoOverlapCycle)

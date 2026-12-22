@@ -16349,7 +16349,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # the contract - the membership is.
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:577"),
-             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:840"),
+             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:849"),
              ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2855")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "

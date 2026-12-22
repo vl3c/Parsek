@@ -11,9 +11,10 @@ namespace Parsek.InGameTests
     // the OverlapUnit fixture verbatim from Source/Parsek.Tests/MapRender/ChainSamplerTests.cs:72.
     //
     // THE CONTRACT (the live, valuable assertions): a self-overlap member (OverlapCadenceSeconds < span, so
-    // UnitMemberOverlaps is true) replays ONE span instance per overlap cycle. The map shows ONE ghost on the
-    // span-clock head-UT (the selected cycle), never enumerating N instances. Sampling across a span of liveUTs
-    // that crosses >= 2 overlap cycles, the spine must:
+    // UnitMemberOverlaps is true) has one span-clock head-UT (the selected cycle), the clock the shared polyline
+    // and any ghost without a cycle of its own follow. The live per-cycle map copies are NOT sampled here: each
+    // has its own clock (ChainSampler.SampleAtOwnClock, OverlapCopySampleClockTests). Sampling the span clock
+    // across a span of liveUTs that crosses >= 2 overlap cycles, the spine must:
     //   - resolve a DISTINCT selected-cycle head-UT for each cycle (the head advances as the cycle advances -
     //     a regression that froze the head on one cycle, or enumerated all N at once, would fail here);
     //   - stay InSegment (visible) at every liveUT across the span head (the one-segment chain covers the whole
