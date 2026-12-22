@@ -81,6 +81,8 @@ Not released yet.
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
 - **A big ship's ghost no longer vanishes as a load or staging finishes,** and its undocks show as
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
+- **A looping ghost starts each run with its cabin lights out and a clean heat shield** again.
+  (LOOP-RESET-KEEPS-OLD-COLOURS)
 - **A looping ghost's old crash no longer explodes when you leave time warp,** in flight and at the
   Space Center.
 - **Watching an older copy of a loop, the camera stays on it when your ship changes,** and the

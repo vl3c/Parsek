@@ -483,10 +483,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## LOOP-RESET-KEEPS-OLD-COLOURS: a looping ghost starts its next run with lit cabin lights and a charred heat shield [FILED 2026-12-22 from the project review, findings GPE2-1 and GPE2-2; ghosts, medium]
+## ~~LOOP-RESET-KEEPS-OLD-COLOURS: a looping ghost starts its next run with lit cabin lights and a charred heat shield~~ DONE 2026-12-22 (branch `claude/review-small-b`, a flight owed) [FILED 2026-12-22 from the project review, findings GPE2-1 and GPE2-2; ghosts, medium]
 
-- Cause: `ResetForLoopCycle` clears the state but writes no material. GPE2-2 (ReStock's scanner screen): `CollectGhostOwnedMaterials` misses deploy-driven colours, so the reentry build disconnects them.
-- Proof: tests `GPE2-1`, `GPE2-2` (apply one; they share a helper). Fix (S): call `ResetColorChangersToBuild` in the baseline reapply before the snapshot baselines and drop the seam's own call (`GhostSeamHandoverTests` pins the order); list those materials too.
+- GPE2-1: `ResetForLoopCycle` cleared the state but wrote no material. `ReapplySpawnTimeModuleBaselinesForLoopCycle` now calls `ResetColorChangersToBuild` before the snapshot baselines, which light a lamp that was on at the start again; the seam handover's own call is gone, it runs the same reset.
+- GPE2-2 (ReStock's scanner screen): `CollectGhostOwnedMaterials` lists the colours a deployable's clip drives, so the reentry build no longer disconnects them.
+- Tests: `LoopCycleColourResetTests`. Owed, a flight: one look at a looped capsule with cabin lights and a heat shield at the start of its second run.
 
 ---
 
