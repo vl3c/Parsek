@@ -761,7 +761,7 @@ class TreeValueTests(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_the_committed_stock_copies_classify_as_they_are(self):
-        for name in ("eve3-landing-stock", "duna3-landing-stock"):
+        for name in ("eve3-landing-stock", "duna3-landing-stock", "moho2-landing-stock"):
             files = tool.read_dir(os.path.join(SAVES, name))
             self.assertEqual([], slc.verify_copy(files, STOCK_PARTS), name)
             self.assertEqual(0, _quiet(tool.main, ["--as", name, "--check"]), name)
@@ -927,6 +927,9 @@ class EnumSourceSyncTests(unittest.TestCase):
                           _cs("Recording/LiveVesselSnapshot.cs"), re.S).group(0)
         self.assertEqual(slc.SITUATION_WORDS - {"EVA"},
                          frozenset(re.findall(r'return "([^"]+)"', human)))
+        self.assertEqual(slc.REWIND_SUPPRESSION_REASONS, frozenset(re.findall(
+            r'const string RewindSpawnSuppressionReason\w+ = "([^"]+)"',
+            _cs("Controllers/ParsekScenario.cs"))))
         returns = re.findall(r"return ([^;]*);", _cs("Recording/ControllerInfo.cs"))
         self.assertEqual(slc.CONTROLLER_TYPES,
                          frozenset(t for r in returns for t in re.findall(r'"(\w+)"', r)))
