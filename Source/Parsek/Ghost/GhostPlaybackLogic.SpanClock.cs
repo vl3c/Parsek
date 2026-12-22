@@ -2918,7 +2918,7 @@ namespace Parsek
                 }
 
                 bool renderDescent = Parsek.Reaim.DescentTrigger.TryResolveDescentMemberHead(
-                    liveUT, unitCycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
+                    liveUT, unitCycle, unit.PhaseAnchorForCycle(unitCycle), unit.CadenceSeconds, unit.SpanStartUT,
                     unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
                     unit.LoiterPeriodSeconds, ResolveDescentCaptureShiftSeconds(unit, unitCycle), unit.LoiterCuts,
                     memberStartUT, memberEndUT, out double descentHead,
@@ -2940,7 +2940,7 @@ namespace Parsek
                 // (warp stepped over its window), and the window bounds - the decision-side evidence the truth-side
                 // MapRenderProbe cannot give (the descent member is never created until it actually renders).
                 Parsek.Reaim.DescentTrigger.ComputeDescentTiming(
-                    unitCycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT, unit.RecordedDeorbitUT,
+                    unitCycle, unit.PhaseAnchorForCycle(unitCycle), unit.CadenceSeconds, unit.SpanStartUT, unit.RecordedDeorbitUT,
                     unit.DestinationBodyRotationPeriodSeconds, ResolveDescentCaptureShiftSeconds(unit, unitCycle), unit.LoiterCuts,
                     out _, out double dscEntryUT, out double dscTriggerUT,
                 ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle));
@@ -3120,7 +3120,7 @@ namespace Parsek
             double memberStartUT, double memberEndUT)
         {
             bool renderDescent = Parsek.Reaim.DescentTrigger.TryResolveDescentMemberHead(
-                liveUT, unitCycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
+                liveUT, unitCycle, unit.PhaseAnchorForCycle(unitCycle), unit.CadenceSeconds, unit.SpanStartUT,
                 unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
                 unit.LoiterPeriodSeconds, ResolveDescentCaptureShiftSeconds(unit, unitCycle), unit.LoiterCuts,
                 memberStartUT, memberEndUT, out double descentHead,
@@ -3167,7 +3167,7 @@ namespace Parsek
             if (!unit.HasDescentTrigger || unit.IsDescentMember(i))
                 return false;
             unitDescentPhase = Parsek.Reaim.DescentTrigger.ComputeDescentMemberHead(
-                liveUT, unitCycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
+                liveUT, unitCycle, unit.PhaseAnchorForCycle(unitCycle), unit.CadenceSeconds, unit.SpanStartUT,
                 unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
                 unit.LoiterPeriodSeconds, ResolveDescentCaptureShiftSeconds(unit, unitCycle), unit.LoiterCuts, out _,
                 ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle));
@@ -3248,7 +3248,7 @@ namespace Parsek
             conicEndUT = unit.RecordedDeorbitUT + ResolveDescentCaptureShiftSeconds(unit, unitCycle);
 
             return Parsek.Reaim.DescentTrigger.TryComputeTransferDeorbitHead(
-                liveUT, unitCycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
+                liveUT, unitCycle, unit.PhaseAnchorForCycle(unitCycle), unit.CadenceSeconds, unit.SpanStartUT,
                 unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
                 unit.LoiterPeriodSeconds, ResolveDescentCaptureShiftSeconds(unit, unitCycle), unit.LoiterCuts, out deorbitHead,
                 ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle));
@@ -3293,7 +3293,7 @@ namespace Parsek
 
             Parsek.Reaim.DescentTrigger.DescentHeadPhase phase =
                 Parsek.Reaim.DescentTrigger.ComputeDescentMemberHead(
-                    liveUT, unitCycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
+                    liveUT, unitCycle, unit.PhaseAnchorForCycle(unitCycle), unit.CadenceSeconds, unit.SpanStartUT,
                     unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
                     unit.LoiterPeriodSeconds, ResolveDescentCaptureShiftSeconds(unit, unitCycle), unit.LoiterCuts, out _,
                 ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle));
@@ -3313,7 +3313,7 @@ namespace Parsek
             // (byte-identical-off). FirstDeorbitLegStartUT is computed in the builder by calling the SAME leg
             // builder the Driver calls, so this engage UT coincides with the leg-draw frame to the UT.
             Parsek.Reaim.DescentTrigger.ComputeDescentTiming(
-                unitCycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT, unit.RecordedDeorbitUT,
+                unitCycle, unit.PhaseAnchorForCycle(unitCycle), unit.CadenceSeconds, unit.SpanStartUT, unit.RecordedDeorbitUT,
                 unit.DestinationBodyRotationPeriodSeconds, ResolveDescentCaptureShiftSeconds(unit, unitCycle), unit.LoiterCuts,
                 out _, out _, out double triggerUT,
                 ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle));
@@ -3340,7 +3340,7 @@ namespace Parsek
                 return false; // not yet at the deorbit-arc leg start — keep circling the parking conic
 
             return Parsek.Reaim.DescentTrigger.TryComputeTransferDeorbitHead(
-                liveUT, unitCycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
+                liveUT, unitCycle, unit.PhaseAnchorForCycle(unitCycle), unit.CadenceSeconds, unit.SpanStartUT,
                 unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
                 unit.LoiterPeriodSeconds, ResolveDescentCaptureShiftSeconds(unit, unitCycle), unit.LoiterCuts, out iconHead,
                 ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle));
@@ -3415,7 +3415,7 @@ namespace Parsek
 
             Parsek.Reaim.DescentTrigger.DescentHeadPhase phase =
                 Parsek.Reaim.DescentTrigger.ComputeDescentMemberHead(
-                    liveUT, unitCycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
+                    liveUT, unitCycle, unit.PhaseAnchorForCycle(unitCycle), unit.CadenceSeconds, unit.SpanStartUT,
                     unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
                     unit.LoiterPeriodSeconds, ResolveDescentCaptureShiftSeconds(unit, unitCycle), unit.LoiterCuts, out _,
                 ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle));
@@ -3640,7 +3640,7 @@ namespace Parsek
                 return false;
 
             Parsek.Reaim.DescentTrigger.ComputeDescentTiming(
-                unitCycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT, unit.RecordedDeorbitUT,
+                unitCycle, unit.PhaseAnchorForCycle(unitCycle), unit.CadenceSeconds, unit.SpanStartUT, unit.RecordedDeorbitUT,
                 unit.DestinationBodyRotationPeriodSeconds, ResolveDescentCaptureShiftSeconds(unit, unitCycle), unit.LoiterCuts,
                 out _, out _, out triggerUT,
                 ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle));
@@ -3679,7 +3679,7 @@ namespace Parsek
                 return false;
 
             phase = Parsek.Reaim.DescentTrigger.ComputeDescentMemberHead(
-                liveUT, unitCycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
+                liveUT, unitCycle, unit.PhaseAnchorForCycle(unitCycle), unit.CadenceSeconds, unit.SpanStartUT,
                 unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
                 unit.LoiterPeriodSeconds, ResolveDescentCaptureShiftSeconds(unit, unitCycle), unit.LoiterCuts, out _,
                 ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle));
@@ -3768,7 +3768,7 @@ namespace Parsek
                 return false;
 
             return Parsek.Reaim.DescentTrigger.TryResolveDescentMemberHead(
-                liveUT, unitCycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
+                liveUT, unitCycle, unit.PhaseAnchorForCycle(unitCycle), unit.CadenceSeconds, unit.SpanStartUT,
                 unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
                 unit.LoiterPeriodSeconds, ResolveDescentCaptureShiftSeconds(unit, unitCycle), unit.LoiterCuts,
                 memberStartUT, memberEndUT, out _, out _,

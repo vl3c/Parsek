@@ -66,10 +66,11 @@ namespace Parsek.Tests
 
         /// <summary>The flight committed through the real commit and split pass, then built into its
         /// loop unit by the real builder.</summary>
-        private Built CommitAndBuild(MoonLaunchFixture.Options opt)
+        private Built CommitAndBuild(MoonLaunchFixture.Options opt) => CommitAndBuild(ChainOf(opt));
+
+        private Built CommitAndBuild(MoonLaunchFixture.Chain c)
         {
             OptimizerRepeatPassSweepTests.Reset();
-            MoonLaunchFixture.Chain c = ChainOf(opt);
             Recording rec = MoonLaunchFixture.BuildRecording(c, "moonlaunch");
             var tree = new RecordingTree
             { Id = "t-moonlaunch", TreeName = "Moon Launch", RootRecordingId = rec.RecordingId, ActiveRecordingId = rec.RecordingId };
@@ -260,6 +261,102 @@ namespace Parsek.Tests
             output.WriteLine(moon + " fromOrbit=" + fromOrbit + " " + r20);
             Assert.True(r20.PhaseSoi > worstSoi, "worst moon displacement " + r20.PhaseSoi.ToString("F1", IC) + " SOI");
             Assert.True(r20.PadDeg > 90.0);
+        }
+
+        // ------------------------------------------------------------------ a piece timed to the target's day
+
+        // The ship leaves the target's orbit again, so its last piece is timed to the target's day by the
+        // descent trigger. The trigger counts from each window's own launch: on the even steps the piece
+        // came up to half a moon orbit early, while the ship was still round the Sun, and hid its row.
+        [Theory]
+        [InlineData("Minmus")]
+        [InlineData("Mun")]
+        public void APieceTimedToTheTargetsDay_FollowsEachWindowsOwnLaunch(string moon)
+        {
+            const double later = 1500000.0;
+            MoonLaunchFixture.Chain c = MoonLaunchFixture.BuildChain(Opt(moon, MoonLaunchFixture.Start.MoonOrbit, 0.0));
+            int n = c.Segments.Count;
+            OrbitSegment sun = c.Segments[n - 3], hyp = c.Segments[n - 2], park = c.Segments[n - 1];
+            Assert.Equal("Sun", sun.bodyName);
+            sun.endUT += later; hyp.startUT += later; hyp.endUT += later; hyp.epoch += later;
+            park.startUT += later; park.epoch += later; park.endUT = park.startUT + 40000.0;
+            OrbitSegment away = hyp;
+            away.startUT = away.epoch = park.endUT; away.meanAnomalyAtEpoch = 0.0; away.endUT = park.endUT + 20000.0;
+            c.Segments[n - 3] = sun; c.Segments[n - 2] = hyp; c.Segments[n - 1] = park; c.Segments.Add(away);
+            c.ArrivalUT += later; c.EndUT = away.endUT;
+
+            Built b = CommitAndBuild(c);
+            GhostPlaybackLogic.LoopUnit u = b.Unit;
+            Assert.NotNull(u.MoonLaunch);
+            Assert.True(u.HasDescentTrigger);
+            List<Recording> committed = RecordingStore.CommittedRecordings.ToList();
+            var set = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [u.OwnerIndex] = u }, u.MemberIndices.ToDictionary(i => i, i => u.OwnerIndex));
+            int d = u.MemberIndices.First(u.IsDescentMember), t = u.TransferMemberIndex;
+            Recording last = committed[d], transfer = committed[t];
+            double day = Bodies.RotationPeriod("Duna");
+            double At(long k, double recordedUT) => u.PhaseAnchorForCycle(k) + k * u.CadenceSeconds
+                + GhostPlaybackLogic.CompressSpanUT(recordedUT, u.LoiterCuts) - u.SpanStartUT;
+            bool Hidden(int i, double ut)
+            {
+                GhostPlaybackLogic.ResolveTrackingStationSampleUT(i, committed[i].StartUT, committed[i].EndUT, ut, set, out bool hidden);
+                return hidden;
+            }
+            double lead0 = double.NaN, worstOffset = 0.0;
+            for (long k = 0; k < 6; k++)
+            {
+                double due = At(k, last.StartUT), entry = At(k, c.ArrivalUT), first = double.NaN;
+                for (double ut = At(k, u.SpanStartUT) + 1.0; ut < due + day; ut += 500.0)
+                    if (!Hidden(d, ut)) { first = ut; break; }
+                Assert.False(double.IsNaN(first), "window " + k + ": the last piece is never drawn");
+                double lead = due - first;
+                if (k == 0) lead0 = lead;
+                worstOffset = Math.Max(worstOffset, Math.Abs(u.MoonLaunch.LaunchOffsetSeconds(k)));
+                output.WriteLine(string.Format(IC, "{0} window {1}: offset {2:F0} s, last piece drawn {3:F0} s before its recorded place, {4:F0} s after the Duna edge",
+                    moon, k, u.MoonLaunch.LaunchOffsetSeconds(k), lead, first - entry));
+                // One day of the target is the whole freedom the trigger has.
+                Assert.True(Math.Abs(lead - lead0) <= day + 1000.0, "window " + k + " lead " + lead.ToString("F0", IC) + " against " + lead0.ToString("F0", IC));
+                // Until then the ship itself is drawn, and it hands over only once.
+                foreach (double ut in new[] { At(k, u.ReaimPlan.Value.RecordedDepartureUT) + 1000.0, entry - 1000.0, first - 600.0 })
+                    Assert.False(Hidden(t, ut), "window " + k + ": the ship is hidden at " + ut.ToString("F0", IC));
+                Assert.True(Hidden(t, first + 1.0));
+            }
+            // The windows read here are moved by more than the trigger's freedom, or this proves nothing.
+            Assert.True(worstOffset > day);
+        }
+
+        // Another moon on the way out is refused by the classifier of the whole flight, so no transfer row
+        // exists to hang the reason on. It is still named, once.
+        [Fact]
+        public void AnotherMoonOnTheWay_KeepsTodaysLook_AndSaysWhyOnce()
+        {
+            MoonLaunchFixture.Chain c = MoonLaunchFixture.BuildChain(Opt("Minmus", MoonLaunchFixture.Start.MoonOrbit));
+            int i = c.Segments.FindIndex(s => s.bodyName == "Kerbin");
+            OrbitSegment before = c.Segments[i], pass = before, after = before;
+            double mid = 0.5 * (before.startUT + before.endUT);
+            before.endUT = pass.startUT = mid - 2000.0;
+            pass.endUT = after.startUT = mid + 2000.0;
+            pass.bodyName = "Mun"; pass.semiMajorAxis = -100000.0; pass.eccentricity = 5.0;
+            c.Segments[i] = before;
+            c.Segments.InsertRange(i + 1, new[] { pass, after });
+            Built b = CommitAndBuild(c);
+            Assert.False(b.Unit.IsReaim);
+            Assert.Null(b.Unit.MoonLaunch);
+            Assert.Equal(b.Unit.SpanEndUT - b.Unit.SpanStartUT, b.Unit.CadenceSeconds, 3);
+            Assert.Single(logLines, l => l.Contains("[Reaim]") && l.Contains(
+                "moon launch Minmus->Kerbin->Duna keeps today's look: reason=passes Mun before leaving the planet"));
+        }
+
+        // An ordinary trip home from a moon is no moon launch and says nothing.
+        [Fact]
+        public void AFlightThatStaysRoundThePlanet_LogsNoMoonLaunch()
+        {
+            MoonLaunchFixture.Chain c = MoonLaunchFixture.BuildChain(Opt("Mun", MoonLaunchFixture.Start.MoonOrbit));
+            c.Segments = c.Segments.TakeWhile(s => s.bodyName != "Sun").ToList();
+            c.EndUT = c.Segments.Last().endUT;
+            Built b = CommitAndBuild(c);
+            Assert.Null(b.Unit.MoonLaunch);
+            Assert.DoesNotContain(logLines, l => l.Contains("moon launch"));
         }
 
         // ------------------------------------------------------------------ arrivals with no captured orbit (W3g)

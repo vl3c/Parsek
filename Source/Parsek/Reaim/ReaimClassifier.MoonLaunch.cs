@@ -32,6 +32,17 @@ namespace Parsek.Reaim
             if (string.IsNullOrEmpty(planet) || string.IsNullOrEmpty(star))
                 return shape; // starts at a planet (or the star): not a moon launch
             shape.LaunchMoon = moon;
+            shape.Planet = planet;
+            // The first other body the ship reaches after its leg round the star: where it flew to.
+            bool sunSeen = false;
+            for (int i = 0; i < segs.Count; i++)
+            {
+                string b = segs[i].bodyName;
+                if (b == star)
+                    sunSeen = true;
+                else if (sunSeen && b != planet && b != moon && shape.FlownTo == null)
+                    shape.FlownTo = b;
+            }
             if (!string.IsNullOrEmpty(bodyInfo.ReferenceBodyName(star)))
             {
                 shape.Reason = "starts at a moon of a moon";
@@ -46,7 +57,7 @@ namespace Parsek.Reaim
                 shape.Reason = "never leaves the moon for its planet";
                 return shape;
             }
-            bool sunSeen = false;
+            sunSeen = false;
             for (int i = first; i < segs.Count; i++)
             {
                 string b = segs[i].bodyName;

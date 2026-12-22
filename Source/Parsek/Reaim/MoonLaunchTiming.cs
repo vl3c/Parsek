@@ -111,6 +111,11 @@ namespace Parsek.Reaim
         /// <summary>Why not, or null: also null when the flight does not start at a moon at all.</summary>
         public string Reason;
         public string LaunchMoon;
+        /// <summary>The body the launch moon goes round; null when the flight does not start at a moon.</summary>
+        public string Planet;
+        /// <summary>The first other body the ship reaches after its leg round the star; null when it
+        /// never flies to one. Set whether or not the shape is Found, so a refusal can be named.</summary>
+        public string FlownTo;
         /// <summary>The recorded instant the ship is first in the planet's SOI.</summary>
         public double MoonExitUT;
         /// <summary>The re-aim plan read from the planet on (LaunchBody = the planet).</summary>

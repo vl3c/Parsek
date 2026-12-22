@@ -16,7 +16,8 @@ namespace Parsek
         /// moon, or the one it refused when the whole flight is a single recording, in which case the
         /// transfer member is handed back too. <paramref name="cuts"/> are the loiter cuts the schedule
         /// counts, for the unit to run with. One log line whenever the ship starts at a moon and
-        /// flies on to another planet.
+        /// reaches another planet, a flight the classifier refuses for its own reason (another moon on
+        /// the way) included; a flight that stays round the moon's planet logs nothing here.
         /// </summary>
         private static ReaimWindowPlanner.ReaimWindowSchedule? ResolveMoonLaunch(
             Mission mission,
@@ -36,6 +37,8 @@ namespace Parsek
             int memberIndex = -1;
             MoonLaunchShape shape = default(MoonLaunchShape);
             double lineStartUT = double.NaN;
+            int refusedIndex = -1;
+            MoonLaunchShape refused = default(MoonLaunchShape);
             if (plan.Supported)
             {
                 memberIndex = transferMemberIndex;
@@ -47,13 +50,28 @@ namespace Parsek
                 for (int m = 0; m < memberIndices.Count && !shape.Found; m++)
                 {
                     int idx = memberIndices[m];
-                    if (idx < 0 || idx >= committed.Count || committed[idx]?.OrbitSegments == null
-                        || !ReaimClassifier.ClassifyMoonLaunch(committed[idx].OrbitSegments, bodyInfo).Found)
+                    if (idx < 0 || idx >= committed.Count || committed[idx]?.OrbitSegments == null)
                         continue;
+                    if (!ReaimClassifier.ClassifyMoonLaunch(committed[idx].OrbitSegments, bodyInfo).Found)
+                    {
+                        if (refusedIndex < 0)
+                        {
+                            refused = ReaimClassifier.ClassifyMoonLaunch(
+                                LineSegmentsUpTo(committed, memberIndices, idx, out _), bodyInfo);
+                            if (!refused.Found && !string.IsNullOrEmpty(refused.FlownTo))
+                                refusedIndex = idx;
+                        }
+                        continue;
+                    }
                     memberIndex = idx;
                     shape = ReaimClassifier.ClassifyMoonLaunch(
                         LineSegmentsUpTo(committed, memberIndices, idx, out lineStartUT), bodyInfo);
                 }
+            }
+            if (memberIndex < 0 && refusedIndex >= 0)
+            {
+                memberIndex = refusedIndex;
+                shape = refused;
             }
             if (memberIndex < 0 || string.IsNullOrEmpty(shape.LaunchMoon))
                 return null;
@@ -101,7 +119,8 @@ namespace Parsek
             if (!SuppressLogging)
             {
                 ParsekLog.Info("Reaim", MoonLaunchPlanner.FormatDecision(
-                    mission.Name, shape.LaunchMoon, moonPlan.LaunchBody, moonPlan.TargetBody,
+                    mission.Name, shape.LaunchMoon, moonPlan.LaunchBody ?? shape.Planet,
+                    moonPlan.TargetBody ?? shape.FlownTo,
                     shape.MoonExitUT, decline, sched.MoonLaunch));
             }
             if (decline != null)
