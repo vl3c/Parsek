@@ -175,8 +175,8 @@ Not released yet.
   transfer meets the recorded arrival at the planet's edge. (REAIM-SOI-EDGE-ARRIVAL-JUMP)
 - **A looped landing on another planet no longer starts down before its ship arrives,** also after
   a park around the Sun; a docking after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
-- **More looped landings flown straight to another planet now wait at its edge and land on their
-  spot;** a docking after a long parking orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
+- **More looped landings on another planet wait at its edge and land on their spot,** also after a
+  park around the Sun; a docking after a long orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
 - **A looped landing with no time to wait for its spot in every window now flies every second one**
   and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
 - **A looped mission that starts in orbit and docks with one station now launches on a schedule of
@@ -317,6 +317,16 @@ Not released yet.
 - **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
 - **A route whose ship refines cargo on the way now takes the ore it used from its depot.** Only
   flights recorded from 1.0.6 on are charged, and a fuel cell powering a drill never is.
+- **After a revert or a rewind a supply route is on or off as it was in that save,** and serves the
+  same depots, not a craft that had stood in for a lost one. (ROUTE-STATE-KEPT-WHEN-GOING-BACK)
+- **A sent supply run can no longer be cancelled once it has left with its cargo,** so the cargo is
+  not lost between two stops. (ROUTE-SEND-CANCELLED-MID-RUN)
+- **A route with several stops no longer skips its last stop after a long stay docked there.**
+  Delete an affected route and create it again. (ROUTE-LONG-LAST-STAY-CUTS-HOP)
+- **A flight with an EVA while docked at an earlier stop no longer makes a route with free cargo;**
+  it is refused until Parsek can record such a stop whole. (ROUTE-SPLIT-STAY-FREE-CARGO)
+- **A flight that drops cargo at two bases in turn is no longer refused as over-delivered.**
+  (ROUTE-TWO-DROPS-REFUSED)
 - **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**
   (LOGISTICS-LOCKS-CAMERA)
 

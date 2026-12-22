@@ -280,13 +280,13 @@ namespace Parsek.Logistics
             // M6 hold reasons: activation resets loop observation, so a
             // prior-session hold must not present as current. (Pause keeps the
             // hold - it answers "why wasn't this delivering".)
-            route.ClearHold("player-activate");
+            route.ClearHold(PlayerActivateReason);
 
-            route.TransitionTo(RouteStatus.Active, "player-activate");
+            route.TransitionTo(RouteStatus.Active, PlayerActivateReason);
             // Route-timeline events: the durable resume marker. Recorded explicitly
             // because the next RouteDispatched row can be arbitrarily far away (or
             // never come, on a route that blocks on eligibility after resume).
-            EmitRouteLifecycleMarker(route, currentUT, RouteEventType.RouteResumed, "player-activate");
+            EmitRouteLifecycleMarker(route, currentUT, RouteEventType.RouteResumed, PlayerActivateReason);
             ParsekLog.Info(Tag,
                 $"TryActivate: route={ShortIdForLog(route)} now Active " +
                 $"nextDispatchUT={route.NextDispatchUT.ToString("R", IC)} " +
@@ -308,7 +308,7 @@ namespace Parsek.Logistics
         /// it was stopped are rebased away rather than fired as a backlog. No-op for a
         /// non-loop route.
         /// </summary>
-        private static void RestartLoopObservation(Route route, double currentUT)
+        internal static void RestartLoopObservation(Route route, double currentUT)
         {
             if (!route.IsLoopRoute)
                 return;
@@ -535,15 +535,34 @@ namespace Parsek.Logistics
                 ParsekLog.Info(Tag,
                     $"TryPause: route={ShortIdForLog(route)} cleared pending Send Once arm");
             }
-            route.TransitionTo(RouteStatus.Paused, "player-pause");
+            route.TransitionTo(RouteStatus.Paused, PlayerPauseReason);
             // Route-timeline events: record the pause point so the route event timeline
             // carries the player's pause history (retired at rewind past it).
-            EmitRouteLifecycleMarker(route, currentUT, RouteEventType.RoutePaused, "player-pause");
+            EmitRouteLifecycleMarker(route, currentUT, RouteEventType.RoutePaused, PlayerPauseReason);
             return true;
         }
 
+        /// <summary>Reason of a pause the player pressed, on the transition and its history row.</summary>
+        internal const string PlayerPauseReason = "player-pause";
+
+        /// <summary>Reason of an activation the player pressed, on the transition and its history row.</summary>
+        internal const string PlayerActivateReason = "player-activate";
+
         /// <summary>Transition reason of a Send arm taken back before its run launched.</summary>
         internal const string SendOnceCancelledReason = "send-once-cancelled";
+
+        /// <summary>
+        /// True when the run a Send armed has left: some of its cargo is taken and still to be
+        /// delivered (<see cref="IsRunUnderWay"/>, which a multi-stop loop run is with status
+        /// Active). Cancel and the button that offers it both read this. A hard-broken route
+        /// (<see cref="RouteStatusPolicy.Broken"/>) is flying nothing, so its arm can still be
+        /// taken back; otherwise a run stopped by a lost stop would leave the player no way to
+        /// disarm the route. Pure.
+        /// </summary>
+        internal static bool IsSendRunLaunched(Route route)
+        {
+            return IsRunUnderWay(route) && !RouteStatusPolicy.Broken(route.Status);
+        }
 
         /// <summary>
         /// Player "Cancel" on a Send-armed route whose run has not launched: undoes the
@@ -553,8 +572,8 @@ namespace Parsek.Logistics
         /// Route History built from it, exactly as before the arm. The Logistics window
         /// offers Send only on a Paused route, so Paused is the state the arm left.
         /// Refuses (false, Info-logged) a null route, a route with no pending Send arm,
-        /// and a route whose run is in flight (InTransit: a launched run cannot be
-        /// called back) or already Paused. Drops any escrow the arm could have reserved
+        /// a route whose run has left (<see cref="IsSendRunLaunched"/>: a launched run cannot
+        /// be called back) and one already Paused. Drops any escrow the arm could have reserved
         /// (idempotent no-op when none is held).
         /// </summary>
         internal static bool TryCancelSendOnce(Route route)
@@ -570,10 +589,11 @@ namespace Parsek.Logistics
                     $"TryCancelSendOnce: route={ShortIdForLog(route)} status={route.Status} has no pending Send arm");
                 return false;
             }
-            if (route.Status == RouteStatus.InTransit || route.Status == RouteStatus.Paused)
+            if (IsSendRunLaunched(route) || route.Status == RouteStatus.Paused)
             {
                 ParsekLog.Info(Tag,
-                    $"TryCancelSendOnce: route={ShortIdForLog(route)} status={route.Status} - not cancellable " +
+                    $"TryCancelSendOnce: route={ShortIdForLog(route)} status={route.Status} " +
+                    $"runUnderWay={(IsRunUnderWay(route) ? "1" : "0")} - not cancellable " +
                     "(only an armed run that has not launched can be taken back)");
                 return false;
             }

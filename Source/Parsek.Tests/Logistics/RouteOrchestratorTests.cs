@@ -1124,6 +1124,51 @@ namespace Parsek.Tests.Logistics
             Assert.Empty(RouteEventLog.Events);
         }
 
+        // catches: Cancel accepted between the first and the last stop of a loop run, whose
+        // status stays Active: its cargo has left the depot, and a later Activate restarts the
+        // stop cursors, so that cargo would never arrive.
+        [Fact]
+        public void TryCancelSendOnce_RunBetweenItsStops_IsRefused()
+        {
+            Route route = BuildSendRunBetweenItsStops();
+            RouteStore.ReserveCargo(route.Id, 42u, "LiquidFuel", 50.0);
+
+            Assert.False(RouteOrchestrator.TryCancelSendOnce(route));
+
+            Assert.Equal(RouteStatus.Active, route.Status);
+            Assert.True(route.SendOnceArmed && route.PauseAfterCurrentCycle);
+            Assert.True(RouteStore.HasEscrow(route.Id));
+            Assert.Contains(logLines, l => l.Contains("TryCancelSendOnce")
+                && l.Contains("runUnderWay=1") && l.Contains("not cancellable"));
+        }
+
+        // The mirror: once a lost stop broke the route nothing is flying, and Cancel stays the
+        // way to disarm it.
+        [Fact]
+        public void TryCancelSendOnce_RunStoppedByALostStop_IsStillTakenBack()
+        {
+            Route route = BuildSendRunBetweenItsStops();
+            route.Status = RouteStatus.EndpointLost;
+
+            Assert.True(RouteOrchestrator.TryCancelSendOnce(route));
+
+            Assert.Equal(RouteStatus.Paused, route.Status);
+            Assert.False(route.SendOnceArmed || route.PauseAfterCurrentCycle);
+        }
+
+        private static Route BuildSendRunBetweenItsStops()
+        {
+            Route route = BuildActiveDueKscRoute();
+            route.SendOnceArmed = true;
+            route.PauseAfterCurrentCycle = true;
+            route.Stops = new List<RouteStop>
+            {
+                new RouteStop { LastFiredCycleIndex = 0 },
+                new RouteStop { LastFiredCycleIndex = -1 },
+            };
+            return route;
+        }
+
         // The mirror: an explicit Pause of a genuinely Active scheduled route still writes
         // its RoutePaused row, and the Route History reads it as "Paused".
         [Fact]

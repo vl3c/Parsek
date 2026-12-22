@@ -939,8 +939,8 @@ namespace Parsek
             /// <summary>Not armed: Activate / Pause.</summary>
             None = 0,
 
-            /// <summary>Send-armed, countdown phase: a live Cancel (routes to TryPause, which
-            /// clears the pending arm with nothing dispatched).</summary>
+            /// <summary>Send-armed, countdown phase: a live Cancel
+            /// (<see cref="RouteOrchestrator.TryCancelSendOnce"/>, with nothing dispatched).</summary>
             Cancel = 1,
 
             /// <summary>Send-armed, run in flight: a greyed Delivering... (a launched run is
@@ -953,12 +953,13 @@ namespace Parsek
 
         /// <summary>
         /// Picks an armed route's Interact line 1. A Send arm is in its countdown phase
-        /// until the run launches (status InTransit), then in flight.
+        /// until the run launches (<see cref="RouteOrchestrator.IsSendRunLaunched"/>, the same
+        /// check that refuses the Cancel), then in flight.
         /// </summary>
-        internal static ArmedLine1 ResolveArmedLine1(bool sendingOnce, bool pausingAfterRun, RouteStatus status)
+        internal static ArmedLine1 ResolveArmedLine1(bool sendingOnce, bool pausingAfterRun, bool sendRunLaunched)
         {
             if (sendingOnce)
-                return status == RouteStatus.InTransit ? ArmedLine1.Delivering : ArmedLine1.Cancel;
+                return sendRunLaunched ? ArmedLine1.Delivering : ArmedLine1.Cancel;
             return pausingAfterRun ? ArmedLine1.Pausing : ArmedLine1.None;
         }
 

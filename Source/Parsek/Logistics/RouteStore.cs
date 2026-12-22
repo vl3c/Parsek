@@ -29,6 +29,14 @@ namespace Parsek.Logistics
         private const string StateFloorValueName = "routeStateFloorUT";
 
         /// <summary>
+        /// The <see cref="CopySavedRouteState"/> copy, also as Discard Re-fly writes it into the
+        /// Parsek node of persistent.sfs: the file holds the rewind point's world around the
+        /// abandoned session's routes, and a cold load of it (a crash before the next save, which
+        /// drops the node) needs the rewind point's to reconcile them.
+        /// </summary>
+        internal const string SavedRouteStateNodeName = "SAVED_ROUTE_STATE";
+
+        /// <summary>
         /// The UT the route state (this store's loop positions, and the route
         /// event log up to it) is settled through when that UT lies ahead of the clock; NaN
         /// otherwise. Only the go-back rewind creates one: its route reconcile keys on the rewind
@@ -74,9 +82,8 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Tree ids the player dismissed as route candidates (M6 candidate
-        /// intent helper). A dismissed tree is skipped by BOTH
-        /// <see cref="RouteCandidateFinder.DeriveCandidates()"/> and
-        /// <see cref="RouteCandidateFinder.DeriveNearMisses()"/> - the tree
+        /// intent helper). A dismissed tree is skipped by both
+        /// lists of <see cref="RouteCandidateFinder.DeriveCandidatesAndNearMisses(out List{RouteCandidate}, out List{RouteNearMiss})"/> - the tree
         /// disappears from the whole Candidates section - until restored from
         /// the Logistics window's Dismissed subsection. UI-intent state only:
         /// dismissing has no route / ledger effect and is always reversible.
@@ -1286,6 +1293,29 @@ namespace Parsek.Logistics
                 }
             }
             return double.NaN;
+        }
+
+        /// <summary>
+        /// A detached copy of the route state a saved <c>ParsekScenario</c> node carries, in the
+        /// shape the in-session reconcile reads it from a load's own node: the <c>ROUTES</c> and
+        /// <c>ROUTE_EVENT_LOG</c> children and the route state floor. Null for a null parent. For
+        /// a load whose file carries another save's routes (Discard Re-fly).
+        /// </summary>
+        internal static ConfigNode CopySavedRouteState(ConfigNode parent)
+        {
+            if (parent == null)
+                return null;
+            var copy = new ConfigNode(SavedRouteStateNodeName);
+            ConfigNode routes = parent.GetNode(RoutesParentNodeName);
+            if (routes != null)
+                copy.AddNode(routes.CreateCopy());
+            ConfigNode events = parent.GetNode(RouteEventLog.NodeName);
+            if (events != null)
+                copy.AddNode(events.CreateCopy());
+            string floor = parent.GetValue(StateFloorValueName);
+            if (floor != null)
+                copy.AddValue(StateFloorValueName, floor);
+            return copy;
         }
 
         /// <summary>
