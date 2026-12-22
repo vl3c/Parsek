@@ -388,11 +388,17 @@ namespace Parsek.Tests.Logistics
         // stop); depot D receives the Ore 30. Over the visits the depot pays
         // Ore 100 (all it loaded, all delivered) and LiquidFuel 50; over the raw
         // docks it paid Ore 60 against the 100 the stations gain. The docked
-        // recordings keep the ship's identity or the depot's.
+        // recordings keep the ship's identity or the depot's. With flippedRedocks the player
+        // flew both re-docks from the station's half (owner ruling 2026-12-20 "Same station
+        // stop"): the same stops, and the depot pays the same in both directions (the origin's
+        // load and the stop's take-back).
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void Default_MidTreeDepotOrigin_RepeatedDocks_DrawReadsVisits(bool dockedKeepsDepotIdentity)
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        public void Default_MidTreeDepotOrigin_RepeatedDocks_DrawReadsVisits(
+            bool dockedKeepsDepotIdentity, bool flippedRedocks)
         {
             const uint depotDPid = 9200;
             RouteConnectionWindow b1 = At(Window("w-b", 1000.0, 1500.0, F.DepotBPid,
@@ -408,11 +414,19 @@ namespace Parsek.Tests.Logistics
             RouteConnectionWindow d = At(Window("w-d", 4000.0, 4100.0, depotDPid,
                 (30.0, 30.0), (0.0, 30.0), 0.0, 30.0), 9201, 9202);
 
+            if (flippedRedocks)
+            {
+                F.FlownFromTheStation(b2, 7770, 5000);
+                F.FlownFromTheStation(a2, 7770, 5000);
+            }
+
             RecordingTree tree = BuildRepeatedDockTree(b1, b2, a1, a2, c, d);
             RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
 
             Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail}");
             Assert.True(analysis.IsMidTreeDockedOrigin);
+            Assert.Equal(F.DepotBPid, analysis.OriginConnectionWindow.TransferTargetVesselPid);
+            Assert.Equal(2, analysis.OriginVisitWindows.Count);
             Assert.Equal(2, analysis.Stops.Count);
             Assert.Equal("w-a", analysis.Stops[0].ConnectionWindow.WindowId);
             Assert.Equal("w-d", analysis.Stops[1].ConnectionWindow.WindowId);
@@ -455,14 +469,25 @@ namespace Parsek.Tests.Logistics
                 tree.Recordings[id].VesselPersistentId = dockedKeepsDepotIdentity ? F.DepotAPid : 7770u;
             foreach (BranchPoint bp in tree.BranchPoints)
             {
-                if (bp.Id == "dockB2-bp") bp.TargetVesselPersistentId = F.DepotBPid;
-                if (bp.Id == "dockA2-bp") bp.TargetVesselPersistentId = F.DepotAPid;
+                if (bp.Id == "dockB2-bp") bp.TargetVesselPersistentId = flippedRedocks ? 7770u : F.DepotBPid;
+                if (bp.Id == "dockA2-bp") bp.TargetVesselPersistentId = flippedRedocks ? 7770u : F.DepotAPid;
             }
             RouteBuilder.RouteBuildOutcome outcome = RouteBuilder.BuildRoute(
                 analysis, tree, F.Inputs(5000.0), Game.Modes.SANDBOX);
             Assert.True(outcome.Route != null, $"rejected {outcome.RejectReason}");
             Route route = outcome.Route;
             Assert.Equal(100.0, route.CostManifest["Ore"], 6);
+
+            // Catches the origin recording's window naming the ship as its target read as "this
+            // recording is a depot's leg", which would let the endpoint search pick the ship.
+            foreach (string id in new[] { "root", "transit1", "transit2", "transit3", "transit4", "transit5" })
+                tree.Recordings[id].RecordedVesselGuid = "11111111111111111111111111111111";
+            if (!dockedKeepsDepotIdentity)
+                foreach (string id in new[] { "dockedB1", "dockedB2", "dockedA1", "dockedA2" })
+                    tree.Recordings[id].RecordedVesselGuid = "11111111111111111111111111111111";
+            Assert.Contains(RouteEndpointTransfer.CollectTransportIdentities(route,
+                id => tree.Recordings.TryGetValue(id, out Recording r) ? r : null, out _,
+                RouteAnalysisEngine.CollectFlippedWindowIds(tree)), t => t.Pid == 7770u);
             Assert.True(RouteBackingMission.TryComputeSelectionSpan(
                 tree, route.ExcludedIntervalKeys, out double startUT, out double endUT));
             Assert.Equal(1900.0, startUT, 3);

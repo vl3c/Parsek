@@ -107,7 +107,7 @@ Plans:
 | `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in), PAUSED until the warp catch-up's steps 1 and 2 land (owner card 2026-12-19: built in this project after A1, with C5's waiting cuts). Step 1a code is on branch `claude/project-thread-y3qgsm`, unmerged, unreviewed, 77 commits behind main on 2026-12-19 (a merge conflicts in the plan, add / add, and the todo only). Owed: a Fable review and a clean review of 3fdfcaa, then a PR from the PC (todo D2). Section "A1 x A4". Todo `ROUTE-DOCKED-TIME-IN-RUN`, A4. |
 | `docs/dev/plans/plan-route-destination-lock.md` | rev 3 (2026-12-19), the owner's station timing rulings recorded: a per-run fallback ladder (rung 1 as recorded, rung 2 free laps, rung 3 a solver near-copy, rung 4 timed to the destination past about 2 Kd); Q1, Q3, Q5, Q6, R-1, R-2 ruled (Q1 2026-12-20: wait docked at B). Steps 0 to 3 merged (#3317, #3319, #3323, #3349, #3351, #3353, #3356); steps 4 to 7 all in 1.0.6 (owner, 2026-12-20). Todo C3, A3. |
 | `docs/dev/plans/plan-route-loop-start-choice.md` | rev 3, every step merged (trim). Leftovers: `ROUTES-FINISH-1-0-6` B1, B4, B11, the final review (D1) and two open points (section 3). Since 2026-12-18 a trim names whole stops (#3297) and the clamp's origin draw also pays a Default depot origin (#3296). |
-| `docs/dev/plans/plan-route-repeated-docking.md` | rev 1 (2026-12-17), the owner's four answers in its section 7. PRs 0 to 4 MERGED (#3297), PR 5 DONE and flown green (#3311), PR 6 (depot debit) #3296 with its lane owed (B12). D6 is an open decision (the trace exists). Todo A7. |
+| `docs/dev/plans/plan-route-repeated-docking.md` | rev 1 (2026-12-17), the owner's four answers in its section 7. PRs 0 to 4 MERGED (#3297), PR 5 DONE and flown green (#3311), PR 6 (depot debit) #3296 with its lane owed (B12). D6 ruled 2026-12-20 and built 2026-12-22. Todo A7. |
 | none yet | C5; the section B lanes. |
 
 Done plans and research (history only): `docs/dev/done/plans/*logistics*.md`,
@@ -283,8 +283,8 @@ Repeated docking at one stop (plan `plan-route-repeated-docking.md` section 7, 2
 - Routes created before this is built stay as they are; creating again or trimming gives the
   single stop.
 - Built as decided (#3297). Engineering fallbacks, not owner rulings: a port dock and a claw grab at
-  one vessel, a re-dock flown from the other half, a vessel somewhere else at the second dock stay
-  two stops; a re-dock at a start-docked (M1) depot is not folded into the origin.
+  one vessel and a vessel somewhere else at the second dock stay two stops (a re-dock flown from the
+  other half is the same stop, owner card of 2026-12-20, built 2026-12-22); a re-dock at a start-docked (M1) depot is not folded into the origin.
 
 Owner cards of 2026-12-19 (route plans audit, PR #3313 and its follow-up):
 

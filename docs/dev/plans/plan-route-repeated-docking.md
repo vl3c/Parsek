@@ -12,7 +12,7 @@ delivering stations). PR 5 DONE as PR #3311, flown green on the PC on 2026-12-18
 route; fixed 2026-12-21) and ROUTE-VISIT-EARLY-DOCK-RENDER (a skipped dock before the first stop may not render like a
 middle stop).
 Not built from this plan: the fold of a re-dock into a START-DOCKED (M1) origin (it stays a stop at
-the depot, as before), and D6 (traced, the decision is open: see PR 5 and later below). Written as analysis and plan, rev 1, 2026-12-17. The four owner questions were answered on
+the depot, as before). D6 was ruled 2026-12-20 and built 2026-12-22 (end of section 6). Written as analysis and plan, rev 1, 2026-12-17. The four owner questions were answered on
 2026-12-17 (section 7). The analysis was read on main `b7fad44`; nothing in it was run (see the
 evidence tags). A line number below is that commit's.
 
@@ -445,8 +445,8 @@ identity):
 
 - kind: a port dock and a claw grab at the same vessel (the claw has its own rules: never an
   origin or a start, an empty grab is dropped);
-- transport: the second dock was flown from the other half (D6, undecided until its
-  characterization test);
+- transport: another craft docked there (a second dock flown from the other half is the same
+  stop since 2026-12-22, D6);
 - place: the vessel docked to is somewhere else at the second dock (a base that drove away, a
   station on another orbit), where one delivery spot for both docks would be wrong;
 - identity: an old window without a root part id whose vessel pid changed across the re-dock.
@@ -601,11 +601,11 @@ that the mid-tree origin exemption still holds (a parked empty ORIGIN window is 
 dropped visit), and that an empty visit BETWEEN two visits at one vessel does not let those two
 fold (another vessel's dock lies between; the fold rule reads the windows before the drop).
 
-Later: D6, as a decision. The trace exists: `RouteAnalysisEngineTests.RepeatedDocks.cs`
-`RD_RoleFlippedRedock_StaysASecondStop` pins that a re-dock flown from the station half is eligible
-and becomes a second stop whose endpoint is the transport ship's own pid. RULED 2026-12-20 14:57Z (owner card "Same station stop"): the
+D6, BUILT 2026-12-22 (`RouteAnalysisEngineTests.RepeatedDocks.cs`
+`RD_RoleFlippedRedock_IsThatStationsStop`): a re-dock flown from the station half became a second
+stop whose endpoint was the transport ship's own pid. RULED 2026-12-20 14:57Z (owner card "Same station stop"): the
 flipped window maps into its station's visit by part set (a stop at the transport ship itself is
-wrong); to build, plan `plan-routes-1-0-6.md` T6.6.
+wrong); plan `plan-routes-1-0-6.md` T6.6.
 
 Coordination: the instant-docks step 1a reader lives on an unmerged branch
 (`claude/project-thread-y3qgsm`); whoever resumes it reads visits, not windows, as stays. The warp
@@ -656,7 +656,7 @@ owner.
 
 Not asked, engineering: the three rare shapes where two docks at one vessel stay two stops as
 today (section 5.1, the fallback clauses: a port dock and a claw grab, a re-dock flown from the
-other half, a vessel that is somewhere else at the second dock).
+other half (ruled the same stop 2026-12-20), a vessel that is somewhere else at the second dock).
 
 Taken from the owner's note, not asked: "unified transfer inventory" is the NET total. Put 100 in,
 undock, dock again and take 40 back: each run delivers 60 and the station needs room for 60. Said

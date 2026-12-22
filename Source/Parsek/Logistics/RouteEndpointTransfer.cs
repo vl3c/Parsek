@@ -341,7 +341,8 @@ namespace Parsek.Logistics
         /// recorded depot evidence of a start-docked origin, after such a rebind.
         /// </summary>
         internal static List<EndpointIdentity> CollectRecordedEndpointIdentities(
-            Route route, Func<string, Recording> recordingById)
+            Route route, Func<string, Recording> recordingById,
+            ICollection<string> stationFlownWindowIds = null)
         {
             var endpoints = new List<EndpointIdentity>();
             if (route == null) return endpoints;
@@ -358,8 +359,8 @@ namespace Parsek.Logistics
 
             if (route.SourceRefs == null || recordingById == null) return endpoints;
 
-            // Pass 1: the cargo windows. A window's endpoint is by definition the vessel on
-            // the other side of the dock from the transport.
+            // Pass 1: the cargo windows. A window's endpoint is the vessel on the other side of
+            // the dock from the transport, except at a dock flown from the station's half.
             var proofs = new List<RouteOriginProof>();
             for (int i = 0; i < route.SourceRefs.Count; i++)
             {
@@ -368,7 +369,7 @@ namespace Parsek.Logistics
                 Recording rec = recordingById(sref.RecordingId);
                 if (rec == null) continue;
                 if (rec.RouteOriginProof != null) proofs.Add(rec.RouteOriginProof);
-                if (IsOwnDockTarget(rec))
+                if (IsOwnDockTarget(rec, stationFlownWindowIds))
                 {
                     AddIdentity(endpoints, new EndpointIdentity
                     {
@@ -380,7 +381,7 @@ namespace Parsek.Logistics
                 for (int w = 0; w < rec.RouteConnectionWindows.Count; w++)
                 {
                     RouteConnectionWindow window = rec.RouteConnectionWindows[w];
-                    if (window == null) continue;
+                    if (window == null || IsStationFlown(window, stationFlownWindowIds)) continue;
                     if (window.EndpointAtDock.HasValue)
                     {
                         AddIdentity(endpoints, IdentityOf(window.EndpointAtDock.Value));
@@ -473,20 +474,27 @@ namespace Parsek.Logistics
         /// with. A transport can never do that: at the dock both vessels are live, and KSP
         /// never lets two live vessels share a pid, so the transport's window always names
         /// another pid. No guid is needed, which covers windows recorded before the endpoint
-        /// carried one.
+        /// carried one. A window in <paramref name="stationFlownWindowIds"/>
+        /// (<see cref="RouteAnalysisEngine.CollectFlippedWindowIds"/>) names the transport as
+        /// its target and proves nothing here.
         /// </summary>
-        internal static bool IsOwnDockTarget(Recording rec)
+        internal static bool IsOwnDockTarget(Recording rec, ICollection<string> stationFlownWindowIds = null)
         {
             if (rec == null || rec.VesselPersistentId == 0u || rec.RouteConnectionWindows == null)
                 return false;
             for (int w = 0; w < rec.RouteConnectionWindows.Count; w++)
             {
                 RouteConnectionWindow window = rec.RouteConnectionWindows[w];
-                if (window != null && window.TransferTargetVesselPid == rec.VesselPersistentId)
+                if (window != null && window.TransferTargetVesselPid == rec.VesselPersistentId
+                    && !IsStationFlown(window, stationFlownWindowIds))
                     return true;
             }
             return false;
         }
+
+        private static bool IsStationFlown(RouteConnectionWindow window, ICollection<string> stationFlownWindowIds)
+            => stationFlownWindowIds != null && !string.IsNullOrEmpty(window.WindowId)
+                && stationFlownWindowIds.Contains(window.WindowId);
 
         /// <summary>
         /// Pure: is this source recording an ENDPOINT's own leg rather than the transport?
@@ -506,11 +514,12 @@ namespace Parsek.Logistics
         /// dropped on missing evidence.
         /// </summary>
         internal static bool IsEndpointLeg(
-            Recording rec, IReadOnlyList<EndpointIdentity> endpoints, out string reason)
+            Recording rec, IReadOnlyList<EndpointIdentity> endpoints, out string reason,
+            ICollection<string> stationFlownWindowIds = null)
         {
             reason = string.Empty;
             if (rec == null) return false;
-            if (IsOwnDockTarget(rec))
+            if (IsOwnDockTarget(rec, stationFlownWindowIds))
             {
                 reason = "endpoint-dock-target";
                 return true;
@@ -552,14 +561,16 @@ namespace Parsek.Logistics
         /// the endpoint legs left out.
         /// </summary>
         internal static List<VesselIdentity> CollectTransportIdentities(
-            Route route, Func<string, Recording> recordingById, out int endpointLegsSkipped)
+            Route route, Func<string, Recording> recordingById, out int endpointLegsSkipped,
+            ICollection<string> stationFlownWindowIds = null)
         {
             endpointLegsSkipped = 0;
             var transports = new List<VesselIdentity>();
             if (route == null || route.SourceRefs == null || recordingById == null)
                 return transports;
 
-            List<EndpointIdentity> endpoints = CollectRecordedEndpointIdentities(route, recordingById);
+            List<EndpointIdentity> endpoints =
+                CollectRecordedEndpointIdentities(route, recordingById, stationFlownWindowIds);
 
             for (int i = 0; i < route.SourceRefs.Count; i++)
             {
@@ -567,7 +578,7 @@ namespace Parsek.Logistics
                 if (sref == null || string.IsNullOrEmpty(sref.RecordingId)) continue;
                 Recording rec = recordingById(sref.RecordingId);
                 if (rec == null || rec.VesselPersistentId == 0u) continue;
-                if (IsEndpointLeg(rec, endpoints, out _))
+                if (IsEndpointLeg(rec, endpoints, out _, stationFlownWindowIds))
                 {
                     endpointLegsSkipped++;
                     continue;
@@ -808,7 +819,9 @@ namespace Parsek.Logistics
             for (int i = 0; i < owners.Count; i++)
             {
                 List<VesselIdentity> routeTransports =
-                    CollectTransportIdentities(owners[i].Route, lookup, out int endpointLegs);
+                    CollectTransportIdentities(owners[i].Route, lookup, out int endpointLegs,
+                        RouteAnalysisEngine.CollectFlippedWindowIds(
+                            RouteTreeGuard.FindCommittedTree(owners[i].Route?.BackingMissionTreeId)));
                 if (endpointLegs > 0 && owners[i].Route != null)
                 {
                     // Polled with the proximity step (every second a lost endpoint is drawn),
