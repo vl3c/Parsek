@@ -1,0 +1,61 @@
+schema = 1
+id = "SPIKE-S5-HEIGHTS-MINIMAL"
+# R0 spike lane, branch mp/spike-s4-s5 only, never merged. Run sheet: spikes/r0/S4-S5-RUN.md.
+# S5: the height probe again in another install. Its digest must equal
+# SPIKE-S5-COPIES's (summarize_checks.py compares the files).
+# Needs PARSEK_SPIKE=S5 in the environment run.py is started from (spikes/r0/S4/run_s4_s5.py
+# sets it). Green means every question was MEASURED; the answers are the CHECK lines.
+tier = "operator"
+description = "Spike S5: builds the three copies again and writes the 150 ground heights, to compare bit for bit with another process"
+instanceProfile = "stock-minimal"
+tags = ["SPIKE-S5-HEIGHTS-MINIMAL", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "SpikeS5Clone" }, expect = "OK", budget = 240 },
+  { cmd = "RunTests", args = { category = "SpikeS5Heights" }, expect = "OK", budget = 240 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[Spike\\] armed: [^\\r\\n]*S5",
+  "\\[Spike\\] patch summary: applied=1 failed=0 ",
+  "CHECK s5\\.height-digest INFO ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS5Clone ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS5Heights ",
+]
+# A spike asks many questions of one process, so it drives one batch per step; every category
+# below is pinned by its own tally.
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "R0 spike: one process must see the stock state, the move and the restore; each category has its own BATCH_COMPLETE pin"
+forbidden = [
+  "checks\\.csv write failed",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

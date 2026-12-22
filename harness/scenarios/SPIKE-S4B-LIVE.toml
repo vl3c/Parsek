@@ -1,0 +1,76 @@
+schema = 1
+id = "SPIKE-S4B-LIVE"
+# R0 spike lane, branch mp/spike-s4-s5 only, never merged. Run sheet: spikes/r0/S4-S5-RUN.md.
+# S4b, second hook: the move and the restore inside a loaded Space Center, with a terrain
+# restart. Only needed by R2 if the scene request hook fails, or for a move without a reload.
+# Needs PARSEK_SPIKE=S4b in the environment run.py is started from (spikes/r0/S4/run_s4_s5.py
+# sets it). Green means every question was MEASURED; the answers are the CHECK lines.
+tier = "operator"
+description = "Spike S4b: moves the working KSC to site 1 and back inside the loaded Space Center, with one pad launch between"
+instanceProfile = "stock-tree"
+tags = ["SPIKE-S4B-LIVE", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-contracts"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "SpikeS4bBaseline" }, expect = "OK", budget = 240 },
+  { cmd = "CaptureScreenshot", args = { label = "s4b-stock-ksc" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "SpikeS4bLiveSite1" }, expect = "OK", budget = 240 },
+  { cmd = "RunTests", args = { category = "SpikeS4bCheck" }, expect = "OK", budget = 240 },
+  { cmd = "CaptureScreenshot", args = { label = "s4b-live-site1" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "la", expect = "OK", budget = 180 },
+  { cmd = "RunTests", args = { category = "SpikeS4bFlight10" }, expect = "OK", budget = 300 },
+  { cmd = "CaptureScreenshot", args = { label = "s4b-live-pad" }, expect = "OK" },
+  { cmd = "Recover", args = { pid = "${la.pid}" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "SpikeS4bCheck" }, expect = "OK", budget = 240 },
+  { cmd = "RunTests", args = { category = "SpikeS4bLiveStock" }, expect = "OK", budget = 240 },
+  { cmd = "RunTests", args = { category = "SpikeS4bCheck" }, expect = "OK", budget = 240 },
+  { cmd = "CaptureScreenshot", args = { label = "s4b-live-restored" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Spike\\] armed: [^\\r\\n]*S4b",
+  "\\[Spike\\] patch summary: applied=1 failed=0 ",
+  "CHECK s4b\\.restore-heights ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS4bBaseline ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS4bLiveSite1 ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS4bCheck ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS4bFlight10 ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS4bLiveStock ",
+]
+# A spike asks many questions of one process, so it drives one batch per step; every category
+# below is pinned by its own tally.
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "R0 spike: one process must see the stock state, the move and the restore; each category has its own BATCH_COMPLETE pin"
+forbidden = [
+  "checks\\.csv write failed",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -1,0 +1,76 @@
+schema = 1
+id = "SPIKE-S5-COPIES"
+# R0 spike lane, branch mp/spike-s4-s5 only, never merged. Run sheet: spikes/r0/S4-S5-RUN.md.
+# S5: three KSC copies, their cost, and proof that stock does not see them.
+# Needs PARSEK_SPIKE=S5 in the environment run.py is started from (spikes/r0/S4/run_s4_s5.py
+# sets it). Green means every question was MEASURED; the answers are the CHECK lines.
+tier = "operator"
+description = "Spike S5: builds three inert KSC copies on their own ground, measures build time, memory and frame time, stands a vessel on a copy pad, drops one on a copy building and one on the real building, and removes the copies"
+instanceProfile = "stock-tree"
+tags = ["SPIKE-S5-COPIES", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "SpikeS5Clone" }, expect = "OK", budget = 240 },
+  # The stock list must still read count=11: a copy adds no launch site.
+  { cmd = "ListHandles", args = { kind = "sites" }, label = "sites", expect = "OK" },
+  { cmd = "RunTests", args = { category = "SpikeS5Heights" }, expect = "OK", budget = 240 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "a", expect = "OK", budget = 180 },
+  { cmd = "RunTests", args = { category = "SpikeS5Land" }, expect = "OK", budget = 300 },
+  { cmd = "RunTests", args = { category = "SpikeS5Frame" }, expect = "OK", budget = 420 },
+  { cmd = "RunTests", args = { category = "SpikeS5Crash" }, expect = "OK", budget = 300 },
+  { cmd = "RunTests", args = { category = "SpikeS5CrashControl" }, expect = "OK", budget = 300 },
+  { cmd = "Recover", args = { pid = "${a.pid}" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "SpikeS5Remove" }, expect = "OK", budget = 240 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-ksc", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[Spike\\] armed: [^\\r\\n]*S5",
+  "\\[Spike\\] patch summary: applied=1 failed=0 ",
+  "listhandles sites [^\\r\\n]*count=11 ",
+  "CHECK s5\\.height-digest INFO ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS5Clone ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS5Heights ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS5Land ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS5Frame ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS5Crash ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS5CrashControl ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS5Remove ",
+]
+# A spike asks many questions of one process, so it drives one batch per step; every category
+# below is pinned by its own tally.
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "R0 spike: one process must see the stock state, the move and the restore; each category has its own BATCH_COMPLETE pin"
+forbidden = [
+  "checks\\.csv write failed",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
