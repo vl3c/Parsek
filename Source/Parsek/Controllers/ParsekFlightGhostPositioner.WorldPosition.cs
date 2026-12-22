@@ -191,7 +191,7 @@ namespace Parsek
                         {
                             LogCheckpointPointPlayback(traj, sectionIdx, section, playbackUT, worldPos);
                             worldPos = TurnLoopWorldPositionBack(state, playbackUT, section.frames[0].bodyName,
-                                worldPos, 0.0);
+                                worldPos, state != null ? state.bodyFixedShiftSeconds : 0.0);
                             return true;
                         }
                     }
@@ -316,8 +316,7 @@ namespace Parsek
         /// The world position of a body-fixed sample on an orbit-only body of a looping ghost,
         /// turned back about the body's spin axis by the replay offset, as the positioner draws
         /// it (the loop turn-back); on any other body by <paramref name="knobShiftSeconds"/>, the
-        /// phasing knob's shift the sample is drawn with (0 for checkpoint frames, which are drawn
-        /// without it). Identity for a null state and a state the engine did not stamp as looping.
+        /// phasing knob's shift the sample is drawn with. Identity for a null state and a state the engine did not stamp as looping.
         /// </summary>
         private static Vector3d TurnLoopWorldPositionBack(GhostPlaybackState state, double playbackUT,
             string bodyName, Vector3d worldPos, double knobShiftSeconds)

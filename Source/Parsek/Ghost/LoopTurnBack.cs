@@ -256,16 +256,6 @@ namespace Parsek
         /// own <see cref="KnobShiftSeconds"/>. Pure.</summary>
         internal double AnchoredBodyFixedShiftFor(string anchorRecordingId, string bodyName)
             => AnchoredShiftFor(anchorRecordingId, bodyName, KnobShiftSeconds);
-
-        /// <summary>
-        /// The turn-back alone (no knob): the replay offset for an orbit-only body, else 0.
-        /// For the one placement drawn without the phasing knob, a checkpoint section's (todo
-        /// LOOP-KNOB-CHECKPOINT-CONIC-UNSHIFTED). Pure.
-        /// </summary>
-        internal double TurnBackOnlyFor(string bodyName)
-        {
-            return ResolveShiftSeconds(bodyName, 0.0, ReplayOffsetSeconds, Bodies);
-        }
     }
 
     /// <summary>
