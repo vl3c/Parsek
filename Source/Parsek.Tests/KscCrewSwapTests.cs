@@ -1,17 +1,27 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.Serialization;
 using Xunit;
 
 namespace Parsek.Tests
 {
     /// <summary>
-    /// Tests for bug #167: crew swap not executed for KSC-spawned vessels.
-    /// SwapReservedCrewInSnapshot is the pure method that replaces reserved
-    /// crew names in a vessel snapshot ConfigNode before spawning at KSC.
+    /// Who sits in a ship the Space Center brings back at a recording's end
+    /// (<see cref="ParsekKSC.SeatRecordedCrew"/>, todo REWIND-CREW-XP-LOST-TO-STAND-IN): the
+    /// kerbals who flew it. The Space Center used to seat the stand-in of every held kerbal
+    /// (v1 todo 167), which no other scene does. Also the in-flight swap's stand-in roster gate.
     /// </summary>
     [Collection("Sequential")]
     public class KscCrewSwapTests : IDisposable
     {
+        private const string Jeb = "Jebediah Kerman";
+        private const string Bill = "Bill Kerman";
+        private const string Val = "Valentina Kerman";
+        private const string Mitcal = "Mitcal Kerman";
+        private const string Dudrey = "Dudrey Kerman";
+
         private readonly List<string> logLines = new List<string>();
 
         public KscCrewSwapTests()
@@ -21,6 +31,7 @@ namespace Parsek.Tests
             CrewReservationManager.ResetReplacementsForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = false;
+            ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
         }
 
@@ -33,249 +44,207 @@ namespace Parsek.Tests
             CrewReservationManager.ResetReplacementsForTesting();
         }
 
-        #region SwapReservedCrewInSnapshot — basic cases
+        #region Who sits in a ship the Space Center brings back
 
-        [Fact]
-        public void SwapReservedCrewInSnapshot_NullSnapshot_ReturnsZero()
+        /// <summary>A vessel snapshot with one PART per crew list.</summary>
+        private static ConfigNode Ship(params string[][] partCrews)
         {
-            var replacements = new Dictionary<string, string> { { "Jeb", "Kirrim" } };
+            var snapshot = new ConfigNode("VESSEL");
+            foreach (string[] crew in partCrews)
+            {
+                ConfigNode part = snapshot.AddNode("PART");
+                part.AddValue("name", "mk1-3pod");
+                foreach (string name in crew)
+                    part.AddValue("crew", name);
+                part.AddValue("mass", "2");
+            }
+            return snapshot;
+        }
 
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(null, replacements);
+        /// <summary>The snapshot the recorder writes: stand-ins aboard are renamed to their
+        /// owners and named in the seat record.</summary>
+        private static ConfigNode AsRecorded(ConfigNode live, params string[] ownerThenStandIn)
+        {
+            var map = new Dictionary<string, string>();
+            for (int i = 0; i < ownerThenStandIn.Length; i += 2)
+                map[ownerThenStandIn[i]] = ownerThenStandIn[i + 1];
+            KerbalsModule.ReverseMapCrewNamesInSnapshot(live, map, "test");
+            return live;
+        }
 
-            Assert.Equal(0, result);
+        private static List<string> SeatAtKsc(ConfigNode snapshot)
+        {
+            ParsekKSC.SeatRecordedCrew(snapshot, new Recording { VesselName = "Mun Lander" }, 7);
+            return CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
+        }
+
+        // catches: the ship coming back with the stand-in in the seat of the kerbal who flew it.
+        [Fact]
+        public void AHeldKerbal_ComesBackInHisOwnSeat()
+        {
+            CrewReservationManager.SetReplacement(Jeb, Mitcal);
+
+            Assert.Equal(new[] { Jeb, Bill }, SeatAtKsc(Ship(new[] { Jeb, Bill })));
+            Assert.Contains(logLines, l => l.Contains("[KSCSpawn]")
+                && l.Contains("Crew seats for #7 \"Mun Lander\": the crew who flew it: "
+                    + "Jebediah Kerman, Bill Kerman (standIns=0)"));
         }
 
         [Fact]
-        public void SwapReservedCrewInSnapshot_NullReplacements_ReturnsZero()
+        public void EveryHeldKerbalOfACrew_ComesBackInHisOwnSeat()
         {
-            var snapshot = new ConfigNode("VESSEL");
-            var part = snapshot.AddNode("PART");
-            part.AddValue("crew", "Jeb");
+            CrewReservationManager.SetReplacement(Jeb, Mitcal);
+            CrewReservationManager.SetReplacement(Val, Dudrey);
 
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(snapshot, null);
+            Assert.Equal(new[] { Jeb, Bill, Val }, SeatAtKsc(Ship(new[] { Jeb }, new[] { Bill, Val })));
+        }
 
-            Assert.Equal(0, result);
+        // The todo's symptom end to end, over the crew passes that decide it: the seat, then the
+        // open deeds the spawn gives back by name.
+        // catches: `[CrewFlightLog] Restore: 'Jebediah Kerman' outcome=NotAboard`.
+        [Fact]
+        public void AHeldKerbal_GetsHisOpenDeedsBack()
+        {
+            CrewReservationManager.SetReplacement(Jeb, Mitcal);
+            ConfigNode snapshot = Ship(new[] { Jeb });
+            CrewFlightLogSnapshot.WriteKerbal(snapshot, Jeb,
+                new List<KerbalCareerLogEntry> { new KerbalCareerLogEntry(0, "PlantFlag", "Kerbin") });
+            var jeb = (ProtoCrewMember)FormatterServices.GetUninitializedObject(typeof(ProtoCrewMember));
+            jeb.careerLog = new FlightLog();
+            jeb.flightLog = new FlightLog();
+
+            SeatAtKsc(snapshot);
+            CrewFlightLogSnapshot.RestoreForSpawnCore(snapshot, name => name == Jeb ? jeb : null, "RespawnVessel");
+
+            Assert.Equal("PlantFlag", Assert.Single(jeb.flightLog.Entries).type);
+            Assert.Contains(logLines, l => l.Contains("Restore: 'Jebediah Kerman' outcome=Added recorded=1 open=1"));
+        }
+
+        // Jeb's own flight can still be ahead when a flight his stand-in flew ends (two rewinds in
+        // a row). catches: Jeb put in a ship he never flew, and so in two places later.
+        [Fact]
+        public void ASeatAStandInFlew_GoesToThatStandIn()
+        {
+            // The slot's stand-in of today is not the one who flew.
+            CrewReservationManager.SetReplacement(Jeb, Dudrey);
+            ConfigNode snapshot = AsRecorded(Ship(new[] { Bill, Mitcal }), Jeb, Mitcal);
+            Assert.Equal(new[] { Bill, Jeb }, CrewReservationManager.ExtractCrewFromSnapshot(snapshot));
+
+            Assert.Equal(new[] { Bill, Mitcal }, SeatAtKsc(snapshot));
+            Assert.Contains(logLines, l => l.Contains("[KSCSpawn]")
+                && l.Contains("the crew who flew it: Bill Kerman, Mitcal Kerman (standIns=1)"));
+        }
+
+        // An EVA is the kerbal himself. Lane EVA-21: the stand-in is flying another ship.
+        [Fact]
+        public void AHeldKerbalOnEva_ComesBackHimself()
+        {
+            CrewReservationManager.SetReplacement(Jeb, Mitcal);
+            ConfigNode eva = Ship(new[] { Jeb });
+            eva.GetNode("PART").SetValue("name", "kerbalEVA");
+
+            Assert.Equal(new[] { Jeb }, SeatAtKsc(eva));
         }
 
         [Fact]
-        public void SwapReservedCrewInSnapshot_EmptyReplacements_ReturnsZero()
+        public void ACrewlessShip_IsLeftAlone()
         {
-            var snapshot = new ConfigNode("VESSEL");
-            var part = snapshot.AddNode("PART");
-            part.AddValue("crew", "Jeb");
-            var replacements = new Dictionary<string, string>();
-
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(snapshot, replacements);
-
-            Assert.Equal(0, result);
+            CrewReservationManager.SetReplacement(Jeb, Mitcal);
+            Assert.Empty(SeatAtKsc(Ship(new string[0])));
+            Assert.DoesNotContain(logLines, l => l.Contains("Crew seats for"));
         }
 
+        // catches: the Space Center deciding its seats from today's reservations again.
         [Fact]
-        public void SwapReservedCrewInSnapshot_NoPartsWithCrew_ReturnsZero()
+        public void Wiring_TheSpaceCenterSpawn_ReadsNoStandInMap()
         {
-            var snapshot = new ConfigNode("VESSEL");
-            snapshot.AddNode("PART"); // part with no crew
-            var replacements = new Dictionary<string, string> { { "Jeb", "Kirrim" } };
-
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(snapshot, replacements);
-
-            Assert.Equal(0, result);
+            string source = SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", "Controllers", "ParsekKSC.cs"))).Replace("\r", "");
+            int body = source.IndexOf("private static void SpawnAtKscEnd(", StringComparison.Ordinal);
+            int seats = source.IndexOf("SeatRecordedCrew(spawnSnapshot, rec, recIdx);", body, StringComparison.Ordinal);
+            int spawn = source.IndexOf("VesselSpawner.SpawnAtPosition(", body, StringComparison.Ordinal);
+            Assert.True(body > 0 && seats > body && spawn > seats, $"body={body} seats={seats} spawn={spawn}");
+            Assert.DoesNotContain("CrewReplacements", source);
         }
 
         #endregion
 
-        #region SwapReservedCrewInSnapshot — single crew swap
+        #region SeatStandInsWhoFlew: the inverse of the recorder's reverse map
+
+        private static string SeatsText(ConfigNode snapshot) => string.Join("|",
+            snapshot.GetNodes("PART").Select(p => string.Join(";", p.GetValues("crew"))));
 
         [Fact]
-        public void SwapReservedCrewInSnapshot_SingleCrewMatch_SwapsAndReturnsOne()
+        public void SeatStandInsWhoFlew_UndoesTheReverseMap_SeatForSeat()
         {
-            var snapshot = new ConfigNode("VESSEL");
-            var part = snapshot.AddNode("PART");
-            part.AddValue("crew", "Jebediah Kerman");
-            var replacements = new Dictionary<string, string>
-            {
-                { "Jebediah Kerman", "Kirrim Kerman" }
-            };
+            string[][] crews = { new[] { Bill, Mitcal, Val }, new string[0], new[] { Dudrey } };
+            string live = SeatsText(Ship(crews));
+            ConfigNode snapshot = AsRecorded(Ship(crews), Jeb, Mitcal, "Bob Kerman", Dudrey);
+            Assert.NotEqual(live, SeatsText(snapshot));
 
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(snapshot, replacements);
+            Assert.Equal(2, KerbalsModule.SeatStandInsWhoFlew(snapshot, "test"));
 
-            Assert.Equal(1, result);
-            var crew = CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
-            Assert.Single(crew);
-            Assert.Equal("Kirrim Kerman", crew[0]);
-            Assert.Contains(logLines, l => l.Contains("[CrewReservation]") && l.Contains("Snapshot swap: 'Jebediah Kerman' -> 'Kirrim Kerman'"));
-            Assert.Contains(logLines, l => l.Contains("[CrewReservation]") && l.Contains("Snapshot crew swap complete: 1 name(s) replaced"));
+            Assert.Equal(live, SeatsText(snapshot));
+        }
+
+        // A stand-in who rescues the kerbal he stands in for: both are aboard, and the recorder
+        // writes the owner's name twice. catches: the stand-in seated twice in one ship.
+        [Fact]
+        public void SeatStandInsWhoFlew_OwnerAboardToo_EachSitsOnce()
+        {
+            ConfigNode snapshot = AsRecorded(Ship(new[] { Mitcal }, new[] { Jeb }), Jeb, Mitcal);
+            Assert.Equal(new[] { Jeb, Jeb }, CrewReservationManager.ExtractCrewFromSnapshot(snapshot));
+
+            Assert.Equal(1, KerbalsModule.SeatStandInsWhoFlew(snapshot, "test"));
+
+            Assert.Equal(new[] { Mitcal, Jeb }, CrewReservationManager.ExtractCrewFromSnapshot(snapshot));
         }
 
         [Fact]
-        public void SwapReservedCrewInSnapshot_NoMatch_LeavesCrewUnchanged()
+        public void SeatStandInsWhoFlew_TwoStandInsOfOneOwner_EachSitsOnce()
         {
-            var snapshot = new ConfigNode("VESSEL");
-            var part = snapshot.AddNode("PART");
-            part.AddValue("crew", "Bob Kerman");
-            var replacements = new Dictionary<string, string>
-            {
-                { "Jebediah Kerman", "Kirrim Kerman" }
-            };
+            ConfigNode snapshot = Ship(new[] { Jeb, Jeb });
+            ConfigNode record = snapshot.AddNode(KerbalsModule.SeatedStandInNodeName);
+            record.AddValue("seat", Jeb + "|" + Mitcal);
+            record.AddValue("seat", Jeb + "|" + Dudrey);
 
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(snapshot, replacements);
+            Assert.Equal(2, KerbalsModule.SeatStandInsWhoFlew(snapshot, "test"));
 
-            Assert.Equal(0, result);
-            var crew = CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
-            Assert.Single(crew);
-            Assert.Equal("Bob Kerman", crew[0]);
+            Assert.Equal(new[] { Mitcal, Dudrey }, CrewReservationManager.ExtractCrewFromSnapshot(snapshot));
         }
 
-        #endregion
-
-        #region SwapReservedCrewInSnapshot — multi-crew scenarios
-
+        // Mitcal owns a slot too, and his own stand-in is aboard as well.
         [Fact]
-        public void SwapReservedCrewInSnapshot_MultipleCrewInSamePart_SwapsOnlyMatches()
+        public void SeatStandInsWhoFlew_AStandInWhoOwnsASlot_IsNotRenamedAgain()
         {
-            var snapshot = new ConfigNode("VESSEL");
-            var part = snapshot.AddNode("PART");
-            part.AddValue("crew", "Jebediah Kerman");
-            part.AddValue("crew", "Bill Kerman");
-            part.AddValue("crew", "Bob Kerman");
-            var replacements = new Dictionary<string, string>
-            {
-                { "Jebediah Kerman", "Kirrim Kerman" },
-                { "Bob Kerman", "Agasel Kerman" }
-            };
+            ConfigNode snapshot = AsRecorded(Ship(new[] { Mitcal, Dudrey }), Jeb, Mitcal, Mitcal, Dudrey);
+            Assert.Equal(new[] { Jeb, Mitcal }, CrewReservationManager.ExtractCrewFromSnapshot(snapshot));
 
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(snapshot, replacements);
+            Assert.Equal(2, KerbalsModule.SeatStandInsWhoFlew(snapshot, "test"));
 
-            Assert.Equal(2, result);
-            var crew = CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
-            Assert.Equal(3, crew.Count);
-            Assert.Equal("Kirrim Kerman", crew[0]);
-            Assert.Equal("Bill Kerman", crew[1]);
-            Assert.Equal("Agasel Kerman", crew[2]);
+            Assert.Equal(new[] { Mitcal, Dudrey }, CrewReservationManager.ExtractCrewFromSnapshot(snapshot));
         }
 
-        [Fact]
-        public void SwapReservedCrewInSnapshot_MultiplePartsWithCrew_SwapsAcrossParts()
+        [Theory]
+        [InlineData(null)]
+        [InlineData("Jebediah Kerman")]
+        [InlineData("|Mitcal Kerman")]
+        [InlineData("Jebediah Kerman|")]
+        public void SeatStandInsWhoFlew_NoUsableRecord_ChangesNothing(string seat)
         {
-            var snapshot = new ConfigNode("VESSEL");
-            var pod = snapshot.AddNode("PART");
-            pod.AddValue("crew", "Jebediah Kerman");
-            var lab = snapshot.AddNode("PART");
-            lab.AddValue("crew", "Valentina Kerman");
-            lab.AddValue("crew", "Bill Kerman");
-            var replacements = new Dictionary<string, string>
-            {
-                { "Jebediah Kerman", "Kirrim Kerman" },
-                { "Valentina Kerman", "Agasel Kerman" }
-            };
+            Assert.Equal(0, KerbalsModule.SeatStandInsWhoFlew(null, "test"));
+            ConfigNode snapshot = Ship(new[] { Jeb });
+            if (seat != null)
+                snapshot.AddNode(KerbalsModule.SeatedStandInNodeName).AddValue("seat", seat);
 
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(snapshot, replacements);
-
-            Assert.Equal(2, result);
-            var crew = CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
-            Assert.Equal(3, crew.Count);
-            Assert.Equal("Kirrim Kerman", crew[0]);
-            Assert.Equal("Agasel Kerman", crew[1]);
-            Assert.Equal("Bill Kerman", crew[2]);
-            Assert.Contains(logLines, l => l.Contains("Snapshot swap:") && l.Contains("PART[0]"));
-            Assert.Contains(logLines, l => l.Contains("Snapshot swap:") && l.Contains("PART[1]"));
-            Assert.Contains(logLines, l => l.Contains("Snapshot crew swap complete: 2 name(s) replaced"));
-        }
-
-        [Fact]
-        public void SwapReservedCrewInSnapshot_AllCrewSwapped_ReturnsCorrectCount()
-        {
-            var snapshot = new ConfigNode("VESSEL");
-            var part = snapshot.AddNode("PART");
-            part.AddValue("crew", "Jebediah Kerman");
-            part.AddValue("crew", "Valentina Kerman");
-            var replacements = new Dictionary<string, string>
-            {
-                { "Jebediah Kerman", "Kirrim Kerman" },
-                { "Valentina Kerman", "Agasel Kerman" }
-            };
-
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(snapshot, replacements);
-
-            Assert.Equal(2, result);
-            var crew = CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
-            Assert.Equal(2, crew.Count);
-            Assert.Equal("Kirrim Kerman", crew[0]);
-            Assert.Equal("Agasel Kerman", crew[1]);
+            Assert.Equal(0, KerbalsModule.SeatStandInsWhoFlew(snapshot, "test"));
+            Assert.Equal(new[] { Jeb }, CrewReservationManager.ExtractCrewFromSnapshot(snapshot));
         }
 
         #endregion
 
-        #region SwapReservedCrewInSnapshot — order preservation
-
-        [Fact]
-        public void SwapReservedCrewInSnapshot_PreservesCrewOrder()
-        {
-            // Verify that non-swapped crew retain their original order
-            var snapshot = new ConfigNode("VESSEL");
-            var part = snapshot.AddNode("PART");
-            part.AddValue("crew", "Alice");
-            part.AddValue("crew", "Bob");
-            part.AddValue("crew", "Charlie");
-            part.AddValue("crew", "Dave");
-            var replacements = new Dictionary<string, string>
-            {
-                { "Bob", "Xavier" },
-                { "Dave", "Zara" }
-            };
-
-            CrewReservationManager.SwapReservedCrewInSnapshot(snapshot, replacements);
-
-            var crew = CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
-            Assert.Equal(4, crew.Count);
-            Assert.Equal("Alice", crew[0]);
-            Assert.Equal("Xavier", crew[1]);
-            Assert.Equal("Charlie", crew[2]);
-            Assert.Equal("Zara", crew[3]);
-        }
-
-        #endregion
-
-        #region SwapReservedCrewInSnapshot — empty snapshot edge case
-
-        [Fact]
-        public void SwapReservedCrewInSnapshot_EmptySnapshot_ReturnsZero()
-        {
-            var snapshot = new ConfigNode("VESSEL");
-            var replacements = new Dictionary<string, string>
-            {
-                { "Jebediah Kerman", "Kirrim Kerman" }
-            };
-
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(snapshot, replacements);
-
-            Assert.Equal(0, result);
-        }
-
-        [Fact]
-        public void SwapReservedCrewInSnapshot_MixedPartsCrewAndNoCrew_OnlySwapsCrewedParts()
-        {
-            var snapshot = new ConfigNode("VESSEL");
-            snapshot.AddNode("PART"); // engine — no crew
-            var pod = snapshot.AddNode("PART");
-            pod.AddValue("crew", "Jebediah Kerman");
-            snapshot.AddNode("PART"); // tank — no crew
-            var replacements = new Dictionary<string, string>
-            {
-                { "Jebediah Kerman", "Kirrim Kerman" }
-            };
-
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(snapshot, replacements);
-
-            Assert.Equal(1, result);
-            var crew = CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
-            Assert.Single(crew);
-            Assert.Equal("Kirrim Kerman", crew[0]);
-        }
-
-        #endregion
-
-        #region IsStandInPlaceable — roster status gate
+        #region IsStandInPlaceable - roster status gate
 
         [Theory]
         [InlineData(ProtoCrewMember.RosterStatus.Available, true)]
@@ -317,260 +286,6 @@ namespace Parsek.Tests
             Assert.Equal(CrewReservationManager.StandInPlacementCheck.SkipNotInRoster,
                 CrewReservationManager.ClassifyStandInForPlacement(
                     false, ProtoCrewMember.RosterStatus.Assigned));
-        }
-
-        #endregion
-
-        #region SwapReservedCrewInSnapshot — stand-in roster-status resolver (duplication guard)
-
-        [Fact]
-        public void SwapReservedCrewInSnapshot_AssignedStandIn_LeavesSeatEmpty()
-        {
-            // The Barton Kerman bug: the stand-in is already Assigned aboard a
-            // live vessel from an earlier launch. Writing them into the spawn
-            // snapshot would seat the same kerbal on two vessels at once —
-            // the seat must be left empty instead.
-            var snapshot = new ConfigNode("VESSEL");
-            var part = snapshot.AddNode("PART");
-            part.AddValue("crew", "Jebediah Kerman");
-            var replacements = new Dictionary<string, string>
-            {
-                { "Jebediah Kerman", "Barton Kerman" }
-            };
-
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(
-                snapshot, replacements,
-                name => ProtoCrewMember.RosterStatus.Assigned);
-
-            Assert.Equal(0, result);
-            var crew = CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
-            Assert.Empty(crew);
-            Assert.Contains(logLines, l => l.Contains("[CrewReservation]")
-                && l.Contains("stand-in 'Barton Kerman' for reserved 'Jebediah Kerman' is Assigned")
-                && l.Contains("seat left empty"));
-            Assert.Contains(logLines, l => l.Contains("[CrewReservation]")
-                && l.Contains("Snapshot crew swap complete: 0 name(s) replaced, 1 seat(s) left empty"));
-        }
-
-        [Fact]
-        public void SwapReservedCrewInSnapshot_AvailableStandIn_SwapsNormally()
-        {
-            var snapshot = new ConfigNode("VESSEL");
-            var part = snapshot.AddNode("PART");
-            part.AddValue("crew", "Jebediah Kerman");
-            var replacements = new Dictionary<string, string>
-            {
-                { "Jebediah Kerman", "Barton Kerman" }
-            };
-
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(
-                snapshot, replacements,
-                name => ProtoCrewMember.RosterStatus.Available);
-
-            Assert.Equal(1, result);
-            var crew = CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
-            Assert.Single(crew);
-            Assert.Equal("Barton Kerman", crew[0]);
-        }
-
-        private static ConfigNode EvaSnapshot(string kerbal)
-        {
-            var snapshot = new ConfigNode("VESSEL");
-            snapshot.AddValue("type", "EVA");
-            ConfigNode part = snapshot.AddNode("PART");
-            part.AddValue("name", "kerbalEVA");
-            part.AddValue("crew", kerbal);
-            return snapshot;
-        }
-
-        // catches: the one seat of an EVA kerbal emptied because his stand-in is flying another
-        // ship, which left an EVA with nobody in it to load (CREWLESS-EVA-SPAWN). The rule reads
-        // the snapshot alone: lane EVA-21's recording has no EvaCrewName.
-        [Theory]
-        [InlineData(ProtoCrewMember.RosterStatus.Assigned)]
-        [InlineData(ProtoCrewMember.RosterStatus.Dead)]
-        [InlineData(null)]
-        public void SwapReservedCrewInSnapshot_EvaKerbal_KeepsHisSeatWhenTheStandInIsAway(
-            ProtoCrewMember.RosterStatus? standIn)
-        {
-            ConfigNode snapshot = EvaSnapshot("Jebediah Kerman");
-            var replacements = new Dictionary<string, string> { { "Jebediah Kerman", "Barton Kerman" } };
-
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(
-                snapshot, replacements, name => standIn, out int cleared);
-
-            Assert.Equal(0, result);
-            Assert.Equal(0, cleared);
-            Assert.Equal("Jebediah Kerman", Assert.Single(CrewReservationManager.ExtractCrewFromSnapshot(snapshot)));
-            Assert.Contains(logLines, l => l.Contains("[CrewReservation]")
-                && l.Contains("stand-in 'Barton Kerman' for reserved 'Jebediah Kerman' is")
-                && l.Contains("'Jebediah Kerman' keeps his own seat"));
-        }
-
-        // Mirror: a stand-in at home still goes, on an EVA as on a ship.
-        [Fact]
-        public void SwapReservedCrewInSnapshot_EvaKerbal_AvailableStandInStillSwaps()
-        {
-            ConfigNode snapshot = EvaSnapshot("Jebediah Kerman");
-            var replacements = new Dictionary<string, string> { { "Jebediah Kerman", "Barton Kerman" } };
-
-            Assert.Equal(1, CrewReservationManager.SwapReservedCrewInSnapshot(
-                snapshot, replacements, name => ProtoCrewMember.RosterStatus.Available,
-                out int cleared));
-            Assert.Equal(0, cleared);
-            Assert.Equal("Barton Kerman", Assert.Single(CrewReservationManager.ExtractCrewFromSnapshot(snapshot)));
-        }
-
-        // Mirror: a kerbal in an external seat of a ship is ship crew; his seat is still emptied.
-        [Fact]
-        public void SwapReservedCrewInSnapshot_KerbalInAShipsExternalSeat_IsStillLeftEmpty()
-        {
-            ConfigNode snapshot = EvaSnapshot("Jebediah Kerman");
-            snapshot.AddNode("PART").AddValue("name", "roverBody.v2");
-            var replacements = new Dictionary<string, string> { { "Jebediah Kerman", "Barton Kerman" } };
-
-            CrewReservationManager.SwapReservedCrewInSnapshot(snapshot, replacements,
-                name => ProtoCrewMember.RosterStatus.Assigned, out int cleared);
-
-            Assert.Equal(1, cleared);
-            Assert.Empty(CrewReservationManager.ExtractCrewFromSnapshot(snapshot));
-        }
-
-        [Fact]
-        public void SwapReservedCrewInSnapshot_StandInNotInRoster_LeavesSeatEmpty()
-        {
-            var snapshot = new ConfigNode("VESSEL");
-            var part = snapshot.AddNode("PART");
-            part.AddValue("crew", "Jebediah Kerman");
-            var replacements = new Dictionary<string, string>
-            {
-                { "Jebediah Kerman", "Barton Kerman" }
-            };
-
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(
-                snapshot, replacements,
-                name => null);
-
-            Assert.Equal(0, result);
-            Assert.Empty(CrewReservationManager.ExtractCrewFromSnapshot(snapshot));
-            Assert.Contains(logLines, l => l.Contains("[CrewReservation]")
-                && l.Contains("is not in roster") && l.Contains("seat left empty"));
-        }
-
-        [Fact]
-        public void SwapReservedCrewInSnapshot_MixedStatuses_ClearsOnlyBusyStandIn()
-        {
-            // Jeb's stand-in is busy (Assigned elsewhere); Val's is Available.
-            // Bill is not reserved. Only Val's seat is swapped, Jeb's seat is
-            // emptied, Bill keeps his seat, and order is preserved.
-            var snapshot = new ConfigNode("VESSEL");
-            var part = snapshot.AddNode("PART");
-            part.AddValue("crew", "Jebediah Kerman");
-            part.AddValue("crew", "Bill Kerman");
-            part.AddValue("crew", "Valentina Kerman");
-            var replacements = new Dictionary<string, string>
-            {
-                { "Jebediah Kerman", "Barton Kerman" },
-                { "Valentina Kerman", "Ludgee Kerman" }
-            };
-            var statuses = new Dictionary<string, ProtoCrewMember.RosterStatus>
-            {
-                { "Barton Kerman", ProtoCrewMember.RosterStatus.Assigned },
-                { "Ludgee Kerman", ProtoCrewMember.RosterStatus.Available }
-            };
-
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(
-                snapshot, replacements,
-                name => statuses.TryGetValue(name, out var s)
-                    ? (ProtoCrewMember.RosterStatus?)s : null);
-
-            Assert.Equal(1, result);
-            var crew = CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
-            Assert.Equal(2, crew.Count);
-            Assert.Equal("Bill Kerman", crew[0]);
-            Assert.Equal("Ludgee Kerman", crew[1]);
-            Assert.Contains(logLines, l => l.Contains("[CrewReservation]")
-                && l.Contains("Snapshot crew swap complete: 1 name(s) replaced, 1 seat(s) left empty"));
-        }
-
-        [Fact]
-        public void SwapReservedCrewInSnapshot_MissingStandIn_WrittenThroughForDownstreamRescue()
-        {
-            // A Missing stand-in is alive but orphaned from a removed vessel.
-            // Both spawn routes run RescueReservedMissingCrewInSnapshot after
-            // this swap (the agreed Missing-rescue path), so the name is
-            // written through rather than the seat emptied.
-            var snapshot = new ConfigNode("VESSEL");
-            var part = snapshot.AddNode("PART");
-            part.AddValue("crew", "Jebediah Kerman");
-            var replacements = new Dictionary<string, string>
-            {
-                { "Jebediah Kerman", "Barton Kerman" }
-            };
-
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(
-                snapshot, replacements,
-                name => ProtoCrewMember.RosterStatus.Missing);
-
-            Assert.Equal(1, result);
-            var crew = CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
-            Assert.Single(crew);
-            Assert.Equal("Barton Kerman", crew[0]);
-            Assert.Contains(logLines, l => l.Contains("[CrewReservation]")
-                && l.Contains("'Barton Kerman' is Missing")
-                && l.Contains("written through for the downstream spawn-route Missing rescue"));
-        }
-
-        [Fact]
-        public void SwapReservedCrewInSnapshot_OutOverload_ReportsClearedSeatsDistinctly()
-        {
-            // The KSC spawn log distinguishes swapped vs cleared: one busy
-            // stand-in and one available stand-in must report 1 swap + 1 clear.
-            var snapshot = new ConfigNode("VESSEL");
-            var part = snapshot.AddNode("PART");
-            part.AddValue("crew", "Jebediah Kerman");
-            part.AddValue("crew", "Valentina Kerman");
-            var replacements = new Dictionary<string, string>
-            {
-                { "Jebediah Kerman", "Barton Kerman" },
-                { "Valentina Kerman", "Ludgee Kerman" }
-            };
-            var statuses = new Dictionary<string, ProtoCrewMember.RosterStatus>
-            {
-                { "Barton Kerman", ProtoCrewMember.RosterStatus.Assigned },
-                { "Ludgee Kerman", ProtoCrewMember.RosterStatus.Available }
-            };
-
-            int swapped = CrewReservationManager.SwapReservedCrewInSnapshot(
-                snapshot, replacements,
-                name => statuses.TryGetValue(name, out var s)
-                    ? (ProtoCrewMember.RosterStatus?)s : null,
-                out int seatsCleared);
-
-            Assert.Equal(1, swapped);
-            Assert.Equal(1, seatsCleared);
-        }
-
-        [Fact]
-        public void SwapReservedCrewInSnapshot_NullResolver_KeepsLegacyBlindSwap()
-        {
-            // Pure-test compatibility contract: with no resolver the method
-            // cannot know roster status and performs the legacy blind swap.
-            var snapshot = new ConfigNode("VESSEL");
-            var part = snapshot.AddNode("PART");
-            part.AddValue("crew", "Jebediah Kerman");
-            var replacements = new Dictionary<string, string>
-            {
-                { "Jebediah Kerman", "Barton Kerman" }
-            };
-
-            int result = CrewReservationManager.SwapReservedCrewInSnapshot(
-                snapshot, replacements);
-
-            Assert.Equal(1, result);
-            var crew = CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
-            Assert.Single(crew);
-            Assert.Equal("Barton Kerman", crew[0]);
         }
 
         #endregion

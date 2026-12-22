@@ -223,6 +223,8 @@ Not released yet.
 
 - **Kerbals still out on a mission when you rewind keep the experience they had earned on it** once
   their ship is back and you recover it. (REWIND-LOSES-OPEN-CREW-XP)
+- **A ship that comes back while you are at the Space Center now has its own crew aboard,**
+  not their stand-ins or an empty seat. (REWIND-CREW-XP-LOST-TO-STAND-IN)
 - **Experience a kerbal banked in a lab is no longer lost by a later rewind** once he is recovered.
   (GAP4-3)
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;

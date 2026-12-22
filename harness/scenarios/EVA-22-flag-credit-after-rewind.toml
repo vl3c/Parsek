@@ -20,10 +20,10 @@ id = "EVA-22-flag-credit-after-rewind"
 #   ACT 3  back at the Space Center he is recovered through the Tracking Station, and the
 #          recovery's own line names the entries his career log took.
 #
-# WHY THE TRACKING STATION AND NOT THE SPACE CENTER: the Space Center's spawn seats his stand-in
-# instead (EVA-7: `Snapshot swap: 'Jebediah Kerman' -> 'Mitcal Kerman'`), and a deed is never
-# credited to another kerbal, so there the line reads `outcome=NotAboard` and Jeb gets nothing
-# (todo REWIND-CREW-XP-LOST-TO-STAND-IN). The Tracking Station and the flight spawn seat him.
+# WHY THE TRACKING STATION AND NOT THE SPACE CENTER: when this lane was written the Space Center
+# seated his stand-in instead, and a deed is never credited to another kerbal, so there the line
+# read `outcome=NotAboard`. EVA-23 is the same flight at the Space Center (todo
+# REWIND-CREW-XP-LOST-TO-STAND-IN).
 #
 # RED ON THE OLD CODE: 0336111a2 (the commit before the fix, 5b5b17e29) prints no
 # `[CrewFlightLog]` line, so the ACT 2 token below (`outcome=Added`) is the expected red. The
