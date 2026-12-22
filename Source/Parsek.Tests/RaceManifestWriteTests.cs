@@ -40,6 +40,8 @@ namespace Parsek.Tests
                 EndRealTime = RaceCreatePlanTests.Now.AddHours(1),
                 NoRetakes = true,
                 SiteTableId = RaceFormat.SiteTableKerbinEquator1,
+                ContentTableId = "race-content-1",
+                AllowUnscoredPlay = false,
                 PartSets = new[] { "breaking-ground" },
                 ParsekVersion = "1.0.3",
                 ModList = mods,
@@ -65,6 +67,8 @@ namespace Parsek.Tests
                 "endRealTime = 2026-12-22T19:30:05Z",
                 "noRetakes = True",
                 "siteTableId = " + RaceFormat.SiteTableKerbinEquator1,
+                "contentTableId = race-content-1",
+                "allowUnscoredPlay = False",
                 "parsekVersion = 1.0.3",
                 "DIFFICULTY", "{", "\tCanQuickLoad = False", "}",
                 "PART_SETS", "{", "\tSET = breaking-ground", "}",
@@ -89,6 +93,8 @@ namespace Parsek.Tests
             Assert.Equal(race.EndRealTime, back.EndRealTime);
             Assert.True(back.NoRetakes && back.AlternateSites);
             Assert.Equal(race.PartSets, back.PartSets);
+            Assert.Equal("race-content-1", back.ContentTableId);
+            Assert.False(back.AllowUnscoredPlay);
             Assert.Equal("False", back.Difficulty.GetValue("CanQuickLoad"));
             Assert.Equal("Parsek", back.ModList.GetNode("MOD").GetValue("id"));
 
@@ -97,6 +103,10 @@ namespace Parsek.Tests
             Assert.True(RaceManifestCodec.TryReadRace(ThroughText(RaceManifestCodec.WriteRace(race)), out back, out reason), reason);
             Assert.Null(back.EndRealTime);
             Assert.Empty(back.PartSets);
+
+            // No table in this build: the key is left out, not written empty.
+            race.ContentTableId = null;
+            Assert.False(RaceManifestCodec.WriteRace(race).HasValue("contentTableId"));
         }
 
         [Fact]
@@ -150,7 +160,8 @@ namespace Parsek.Tests
         {
             string[] partSets = sets.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
             var link = new RaceLink(RaceFormat.LinkCurrent, InMemoryRaceFolder.RaceId, InMemoryRaceFolder.LocalPlayerId, 0,
-                RaceFormat.SiteTableKerbinEquator1, RaceFormat.LadderStandard1, "SECOND", "KERBIN", false, "CAREER", "abc", partSets);
+                RaceFormat.SiteTableKerbinEquator1, RaceFormat.LadderStandard1, "SECOND", "KERBIN", false, "CAREER", "abc", partSets,
+                partSets.Length > 0 ? "race-content-1" : null, partSets.Length == 0);
             var root = new ConfigNode();
             ConfigNode node = root.AddNode("GAME").AddNode("SCENARIO");
             node.AddValue("name", RaceFormat.ScenarioModuleName);

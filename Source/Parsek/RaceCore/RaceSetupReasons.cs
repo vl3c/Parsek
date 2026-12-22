@@ -56,6 +56,7 @@ namespace Parsek
         // Of a race this build has no table for.
         internal const string LadderUnknown = "ladder-unknown";
         internal const string SiteTableUnknown = "site-table-unknown";
+        internal const string ContentTableUnknown = "content-table-unknown";
 
         /// <summary>What this install has could not be read.</summary>
         internal const string InstallUnreadable = "install-unreadable";
@@ -94,7 +95,7 @@ namespace Parsek
             FolderPathUnsafe, FolderCharacters, FolderPathTooLong, FolderMissing, FolderNotWritable, FolderUnreadable,
             FolderHasRace, FolderHasPlayers, FolderNoRace, RaceUnreadable, RaceFormatNewer, DifficultyUnreadable,
             PlayersArriving, RaceFull, DisplayNameTaken, LookTaken, PlayerUnknown, PlayerUnreadable,
-            LadderUnknown, SiteTableUnknown, InstallUnreadable,
+            LadderUnknown, SiteTableUnknown, ContentTableUnknown, InstallUnreadable,
             SavePathTooLong, SaveNameUnusable, SaveExists, Frozen,
             SaveNotCreated, SaveNotWritten, FolderNotWritten, SeatTaken, StartFailed,
         };

@@ -27,6 +27,10 @@ namespace Parsek
         internal string SiteTableId;
         /// <summary>The counted part sets beside the base one (<see cref="RacePartSets"/>), as read: a newer build may know more.</summary>
         internal string[] PartSets;
+        /// <summary>The race content table the parts and the tech tree are compared with (<see cref="RaceContentTables"/>); null: with none.</summary>
+        internal string ContentTableId;
+        /// <summary>A game whose tree or counted parts differ from the table may play, without scoring.</summary>
+        internal bool AllowUnscoredPlay = true;
         /// <summary>Informational; may be null.</summary>
         internal string ParsekVersion;
         /// <summary>The <c>MOD_LIST</c> node as read, informational; null when absent.</summary>
@@ -183,6 +187,8 @@ namespace Parsek
                 return false;
             }
             m.PartSets = sets.GetValues(KeySet);
+            if (!RaceLinkCodec.TryReadContent(node, out m.ContentTableId, out m.AllowUnscoredPlay, out reason))
+                return false;
             m.ParsekVersion = node.GetValue(KeyParsekVersion);
             m.ModList = node.GetNode(NodeModList);
             manifest = m;
@@ -275,6 +281,7 @@ namespace Parsek
                 node.AddValue(KeyEndRealTime, RaceTimestamp.Format(race.EndRealTime.Value));
             node.AddValue(KeyNoRetakes, Text(race.NoRetakes));
             node.AddValue(RaceLinkCodec.KeySiteTableId, race.SiteTableId);
+            RaceLinkCodec.WriteContent(node, race.ContentTableId, race.AllowUnscoredPlay);
             node.AddValue(KeyParsekVersion, race.ParsekVersion);
             race.Difficulty.CopyTo(node.AddNode(NodeDifficulty));
             ConfigNode sets = node.AddNode(NodePartSets);

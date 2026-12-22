@@ -1958,7 +1958,7 @@ No task relies on a manual check where a headless test, an in-game test or a lan
 |---|---|---|---|
 | P2b-07 | two categories run by hand | LT-5, which already hosts both | - |
 | R1-14, R1-15, R1-17, R1-18, R1-26 | the Start New window, pages and Settings section checked by hand | T-43 (RACE-19) | keyboard feel, legibility |
-| R1-19 | the content dump checked by hand | `ContentProbeMatchesRnD` on RACE-9 (wave 3) | - |
+| R1-19 | the content dump checked by hand | lane RACE-22 writes it; `ContentProbeMatchesRnD` on RACE-9 (wave 3) | - |
 | R1-22 | the launch warning checked by hand | T-41 (RACE-15) | - |
 | R2-02 | a refused load checked by hand | T-42 (RACE-16) | - |
 | R3E-23 | S8's sync clients rerun through the worker | xUnit over an injected slow file layer | the rerun on real sync clients |

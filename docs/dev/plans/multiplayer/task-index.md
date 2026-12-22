@@ -966,7 +966,7 @@ A fifth round took in the Start New spike and the merges of that evening (r0 S6 
   window; a game can be created from it; the skin copy works. Nothing waits for S6 any more, so
   R1-14, R1-19, R1-20 and R4-09 hang on code alone.
 - **New question.** Q-27: may players in one game mix ReStock and stock? ReStock moves attach points
-  and changes a few modules. R1-19 freezes its value list after the answer; nothing else waits for it.
+  and changes a few modules. Answered the same day: yes, both versions count (R1-19).
 - **Own pull request.** R1-23: R1-12 was built without its key. R1-12 itself shares R1-11's branch.
 - **Waves.** 13 instead of 14.
 

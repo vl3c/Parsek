@@ -14,11 +14,14 @@ namespace Parsek
             string[] sets;
             if (!RaceCalendar.TryAcceptDateRule(race.DateUnit, out reason))
                 return reason;
-            // A newer Parsek's race: this build has no such ladder, site table or part set to play it by.
+            // A newer Parsek's race: this build has no such ladder, site table, content table or part set to play it by.
             if (race.LadderId != RaceFormat.LadderStandard1)
                 return RaceSetupReasons.LadderUnknown;
             if (race.SiteTableId != RaceFormat.SiteTableKerbinEquator1)
                 return RaceSetupReasons.SiteTableUnknown;
+            // A race made before the first table names none.
+            if (race.ContentTableId != null && !RaceContentTables.IsKnown(race.ContentTableId))
+                return RaceSetupReasons.ContentTableUnknown;
             if (!RacePartSets.TryOrder(race.PartSets, out sets))
                 return RaceSetupReasons.PartSetUnknown;
             return race.AlternateSites && !hasMakingHistory ? RaceSetupReasons.MakingHistoryMissing : null;

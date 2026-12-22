@@ -34,3 +34,7 @@ Source/Parsek.Tests/Fixtures/**  -text
 # whose long string literals break across lines with a raw CRLF. A CRLF or LF
 # conversion would make it no longer the format the parser must read.
 scripts/arch/fixtures/**  -text
+
+# A race content table is embedded in the DLL and compared with its generator's output
+# (scripts/race/build_content_table.py), so its bytes are the committed ones everywhere.
+Source/Parsek/RaceCore/ContentTables/**  -text

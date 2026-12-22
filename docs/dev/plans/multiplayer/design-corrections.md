@@ -901,7 +901,7 @@ Ordered by class: NOW, BEFORE-PHASE, AFTER-SPIKE, DESIGNER, ANSWERED. "Waits" na
 that need the answer. A question answered or re-timed after this list was written keeps its
 place and its number; its Class line says what changed (Q-03, Q-04, Q-05, Q-07, and the
 answers of 2026-11-15: Q-08 to Q-12, Q-14 to Q-17, Q-21, Q-22, Q-24; the answers of
-2026-11-16: Q-01, Q-02, Q-13; settled 2026-12-22: Q-23). Q-27 was added on 2026-12-22 and is open.
+2026-11-16: Q-01, Q-02, Q-13; settled 2026-12-22: Q-23). Q-27 was added and answered on 2026-12-22.
 
 ### NOW
 
@@ -1094,7 +1094,10 @@ cost and fuel among them.
   game. For (2): nobody has to install or remove a mod to join, and a ReStock player gains little.
 - Source: r0-spikes.md S6 ("As flown"); r1-mode-and-setup.md R1-19. Waits: R1-19 (before its value list
   is frozen), and through it R1-20. Spike first: S6, done.
-- Class: OPEN.
+- Class: ANSWERED 2026-12-22 by the owner (card "Both versions count"): (2). Anyone joins, with or
+  without ReStock; ReStock's and ReStock+'s versions of stock parts score like stock's own; small
+  differences such as side-mounted engines or moved attach points are accepted. The table keeps every
+  known version of a part (R1-19).
 
 **Q-18 May the race copy files on one background worker?** Shared folders on cloud drives can
 freeze the game for seconds when a file is opened the first time. The worker would be the one

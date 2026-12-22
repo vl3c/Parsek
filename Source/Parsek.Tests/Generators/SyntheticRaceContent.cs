@@ -1,0 +1,120 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Parsek.InGameTests;
+
+namespace Parsek.Tests.Generators
+{
+    /// <summary>
+    /// A made-up game of thirteen parts in the three installs a race content table is built from,
+    /// run through the dump tool's own code. Its parts change from install to install the way spike
+    /// S6 measured the real ones to; the numbers are invented and no text is stock's. The dumps
+    /// and the table the script makes of them are committed under
+    /// <c>Fixtures/RaceContent/synthetic/</c>; <c>PARSEK_WRITE_RACE_CONTENT=1</c> writes the dumps anew.
+    /// </summary>
+    internal static class SyntheticRaceContent
+    {
+        internal const string TableId = "race-content-999";
+        internal static readonly string[] Sources = { "stock", "restock", "restock-plus" };
+
+        internal static string Folder => Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+            "..", "..", "..", "Fixtures", "RaceContent"));
+
+        internal static string DumpPath(string folder, string source)
+        {
+            return Path.Combine(Folder, folder, source + ".dump.cfg");
+        }
+
+        internal sealed class Part
+        {
+            internal string Name, Url, Node;
+            internal int EntryCost;
+            internal float Cost;
+            internal ConfigNode Config;
+
+            /// <summary>As the dump reads it: the made-up modules of mods are ModSomething, never ModuleSomething.</summary>
+            internal GameplayValues Values => RaceContentDump.ReadStock(Config, Cost,
+                name => !name.StartsWith("Mod", StringComparison.Ordinal) || name.StartsWith("Module", StringComparison.Ordinal));
+        }
+
+        internal static ConfigNode Cfg(string text)
+        {
+            return ConfigNode.Parse(text.Replace("{", "\n{\n").Replace("}", "\n}\n").Replace(";", "\n"));
+        }
+
+        internal static List<Part> Parts(string source)
+        {
+            bool restock = source != "stock", plus = source == "restock-plus";
+            var parts = new List<Part>
+            {
+                // ReStock+ makes the small tank cheaper, lighter and smaller.
+                New("miniFuelTank", "Squad/Parts/FuelTank/a", "general", 900, plus ? 20 : 75,
+                    "mass = " + (plus ? "0.01" : "0.025") + "; crashTolerance = 6; RESOURCE { name = Oxidizer; maxAmount = "
+                    + (plus ? "8" : "22") + " } RESOURCE { name = LiquidFuel; maxAmount = " + (plus ? "6" : "18") + " }"),
+                // Its gimbal range is no value of the list, so the engine is one version in all three.
+                New("liquidEngineT91", "SquadExpansion/MakingHistory/Parts/Engine/b", "general", 5000, 1100,
+                    Engine("ModuleEnginesFX", "210") + " MODULE { name = ModuleGimbal; gimbalRange = " + (plus ? "2" : "4") + " }"),
+                New("InflatableAirlock", "Squad/Parts/Utility/c", "general", 4000, 700,
+                    "mass = 0.2; MODULE { name = ModuleInflatableDoor } " + (restock ? "MODULE { name = ModuleDecouple }" : "")),
+                New("Clydesdale", "SquadExpansion/MakingHistory/Parts/Engine/d", "heavy", 15000, 18500,
+                    Engine("ModuleEnginesFX", "3300") + " MODULE { name = ModuleGimbal } "
+                    + (restock ? "MODULE { name = ModuleGimbal } MODULE { name = ModRestockGlow }" : "MODULE { name = FXModuleAnimateThrottle }")),
+                New("LaunchEscapeSystem", "Squad/Parts/Engine/e", "general", 2000, 1000,
+                    Engine("ModuleEngines", "750") + (plus ? " MODULE { name = ModuleDecouple }" : "")),
+                New("probeCore", "Squad/Parts/Command/f", "start", 0, 300,
+                    "mass = 0.05; skinMaxTemp = 1200; MODULE { name = ModuleCommand } MODULE { name = ModuleReactionWheel; PitchTorque = 0.3; YawTorque = 0.3; RollTorque = 0.3 }"
+                    + " MODULE { name = ModuleDataTransmitter; antennaType = INTERNAL; antennaPower = 5000 } MODULE { name = ModKrpcHook }"),
+                // Two paint jobs, and one that is heavier; ReStock+ adds a third shape.
+                New("adapter", "Squad/Parts/Structural/g", "general", 100, 50,
+                    "mass = 0.1; MODULE { name = ModulePartVariants; VARIANT { name = White; mass = 0.0; cost = 0 } VARIANT { name = Orange } VARIANT { name = Solid; mass = 0.05; cost = 25 } "
+                    + (plus ? "VARIANT { name = Truss; mass = -0.02 }" : "") + " }"),
+                New("rotor", "SquadExpansion/Serenity/Parts/Rotor/h", "heavy", 8000, 900,
+                    "mass = 0.4; MODULE { name = ModuleRoboticServoRotor }"),
+                New("rtg", "Squad/Parts/Electrical/i", "heavy", 12000, 23300,
+                    "mass = 0.08; MODULE { name = ModuleGenerator; isAlwaysActive = True; OUTPUT_RESOURCE { name = ElectricCharge; rate = 0.8 } }"),
+                New("kerbalEVA", "Squad/Parts/Prebuilt/j", "", 0, 0, "mass = 0.045; MODULE { name = KerbalEVA }"),
+                New("kerbalEVAVintage", "SquadExpansion/MakingHistory/Parts/Prebuilt/k", "", 0, 0, "mass = 0.045; MODULE { name = KerbalEVA }"),
+                New("mumech.box", "MechJeb2/Parts/l", "general", 1, 1, "mass = 0.001; MODULE { name = ModMechJeb }"),
+            };
+            if (plus)
+                parts.Add(New("restock.tank", "ReStockPlus/Parts/FuelTank/m", "general", 700, 40,
+                    "mass = 0.03; RESOURCE { name = LiquidFuel; maxAmount = 40 }"));
+            return parts;
+        }
+
+        internal static string Dump(string source)
+        {
+            var dump = new RaceContentDump();
+            string[] added = source == "stock" ? new string[0] : source == "restock" ? new[] { "ReStock" } : new[] { "ReStock", "ReStockPlus" };
+            foreach (string folder in new[] { "000_Harmony", "MechJeb2", "Parsek", "Squad", "SquadExpansion" }.Concat(added))
+                dump.Add("folder", folder);
+            dump.Add("trees", "1");
+            foreach (string key in new[] { "node", "stockNode" })
+                dump.AddTree(key, new[]
+                {
+                    Cfg("id = start; cost = 0; hideEmpty = False; anyToUnlock = False"),
+                    Cfg("id = general; cost = 20.0; hideEmpty = false; anyToUnlock = False; Parent { parentID = start; lineFrom = RIGHT }"),
+                    Cfg("id = heavy; cost = 90; hideEmpty = True; anyToUnlock = True; Parent { parentID = start } Parent { parentID = general }"),
+                });
+            dump.AddUpgrade(Cfg("name = moreThrust; techRequired = heavy; entryCost = 500"));
+            dump.AddExperiment(Cfg("id = look; baseValue = 3; scienceCap = 6; dataScale = 1; situationMask = 7"));
+            dump.AddBody("Kerbin", 0.3f, 0.4f, 0.7f, 0.9f, 1f, 1.5f, 1f);
+            dump.AddBody("Mun", 4f, 1f, 1f, 1f, 3f, 2f, 2f);
+            foreach (Part part in Parts(source))
+                dump.AddPart(part.Name, part.Url, part.Node, part.EntryCost, part.Values);
+            return string.Join("\n", dump.Lines) + "\n";
+        }
+
+        internal static string Engine(string module, string thrust)
+        {
+            return "mass = 1.5; maxTemp = 2000; maximum_drag = 0.2; MODULE { name = " + module + "; minThrust = 0; maxThrust = " + thrust
+                + "; fxOffset = 0, 0, 0.1; atmosphereCurve { key = 0 310; key = 1 270.50; key = 6 0.001 } }";
+        }
+
+        private static Part New(string name, string url, string node, int entryCost, float cost, string config)
+        {
+            return new Part { Name = name, Url = url, Node = node, EntryCost = entryCost, Cost = cost, Config = Cfg(config) };
+        }
+    }
+}

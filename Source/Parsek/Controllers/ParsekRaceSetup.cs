@@ -218,10 +218,10 @@ namespace Parsek
             }
 
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                "{0}: raceId={1} playerId={2} save={3} slot={4} look={5} mode={6} partSets={7}{8}",
+                "{0}: raceId={1} playerId={2} save={3} slot={4} look={5} mode={6} partSets={7} contentTable={8} unscored={9}{10}",
                 plan.Action, plan.Link.RaceId, plan.Link.PlayerId, plan.SaveName, plan.Link.SiteSlot, plan.Look,
                 plan.Link.GameMode, plan.Link.PartSets.Length > 0 ? string.Join(",", plan.Link.PartSets) : "none",
-                plan.LogTail));
+                plan.Link.ContentTableId ?? "none", plan.Link.AllowUnscoredPlay ? "on" : "off", plan.LogTail));
             try
             {
                 save.Start();

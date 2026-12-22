@@ -5039,6 +5039,30 @@ Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `Ra
 `RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
 `RaceCommandSourceSyncTests`. The in-game proof rides on lane RACE-1 (T-13).
 
+## MP-RACE-CONTENT-TABLE: what counts as a stock part in a race [BUILT 2026-12-22 but for the table itself, branch `mp/r1-19-content-table`; multiplayer R1-19, design 6.1, 7.2, 7.15; no player-visible change; OWED: the three dumps on the PC]
+
+What: a race can name a table of the stock tech tree and of every countable part with its gameplay
+values. `RaceCore/GameplayFingerprint.cs` reads the values, `RaceContentTable` / `RaceContentTables`
+hold the tables embedded in the DLL, the in-game `RaceDevTests.DumpRaceContent` (lane RACE-22) dumps an
+install and `scripts/race/build_content_table.py` makes the table from three dumps.
+
+Decided in it:
+
+- **Every known version of a part counts** (owner, 2026-12-22, Q-27): stock's, ReStock's, ReStock+'s,
+  each taken whole. A module missing from a part is a change, a module more is only named.
+- **A build without a table names none.** Create leaves `contentTableId` out, and such a race is
+  compared with nothing for good. Nothing can name an id before its file is frozen.
+- **Dumps hold numbers and hashes, no config text:** they are committed and the repository is public.
+- **Only KSP's own modules are in a table,** or the tools of the dumped install would be asked of
+  every player.
+
+Owed: fly RACE-22 on stock-tree without ReStock, with it, and with ReStock+, run the script and commit
+the four files (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19 "Making the table"). Before
+that, the owner or the supervisor may still add a gimbal's range or an engine's propellants to the list;
+after it the list is frozen with the table. The comparison at Create, Join and load is R1-20.
+
+Gates: `GameplayFingerprintTests`, `RaceContentTableTests`, `scripts/race/test_build_content_table.py`.
+
 ## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, design 7.1, 7.2; in-game proof owed, lane RACE-21]
 
 What: `Controllers/ParsekRaceMenu.cs` puts `UI/RaceSetupDialog.cs` behind the main menu's Start New.

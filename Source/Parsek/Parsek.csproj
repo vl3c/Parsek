@@ -96,6 +96,12 @@
     </Reference>
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The race content tables (RaceContentTables.cs): written by scripts/race/build_content_table.py,
+         never by hand. With no file here the build ships no table. -->
+    <EmbeddedResource Include="RaceCore\ContentTables\race-content-*.cfg" LogicalName="RaceContent.%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <!-- Post-build: Copy to local KSP GameData.
        Deploys ONLY when the build was started from this project directory
        (cd Source/Parsek && dotnet build) or with -p:ForceKspDeploy=true.

@@ -1431,90 +1431,117 @@ Singleplayer / Multiplayer before the career type selection".
 
 Owner rulings of 2026-11-15 (design 7.2): one versioned reference table shipped with Parsek,
 the stock tree only in the first build, one checkbox per part set, and the creator setting
-"allow play without scoring", ticked by default.
+"allow play without scoring", ticked by default. Owner, 2026-12-22 (Q-27, card "Both versions
+count"): anyone joins, with or without ReStock; ReStock's and ReStock+'s versions of stock parts
+score like stock's own, and small differences such as side-mounted engines and moved attach points
+are accepted. So the value list has no attach point, and the table keeps every known version.
 
-- **Change:**
-  - `RaceCore/GameplayFingerprint.cs` (pure, over `ConfigNode`): the fixed list of gameplay
-    values of design 7.2 read from a part's config as ModuleManager left it (mass, cost,
-    crew capacity, each `RESOURCE` capacity, the engine modules' thrust and Isp curves, the
-    reaction wheel torques, antenna power, generator and converter rates, heat limits, crash
-    tolerance, the drag fields, and the sorted module names), written invariant ("R") and
-    hashed with SHA-256; one fingerprint per variant whose values differ (stock
-    `ModulePartVariants` and the B9PartSwitch subtypes ReStock+ uses, as S6 step (f) lists
-    them). Cosmetic keys are never read. A module another mod adds is not read either: the
-    module list is matched against the table's, so an added module is reported by name and
-    does not change the fingerprint (design 7.15 known limit).
-  - `RaceCore/RaceContentTables.cs` and the generated `RaceCore/RaceContentTable1.g.cs` (id
-    `race-content-1`): the stock nodes (id, cost, `anyToUnlock`, `hideEmpty`, parents), the parts of
-    the base set, `making-history`, `breaking-ground` and `restock-plus` (name in dot form, set,
-    node, entry cost, fingerprints), the stock `PARTUPGRADE` nodes a part names, the
-    `EXPERIMENT_DEFINITION` values and each body's science multipliers.
-    `RaceContentTables.IsKnown(id)` and `TryGet(id)`. The base set also lists the kerbal EVA parts
-    in every suit, `flag` and the stock asteroid and comet parts. A table, once a committed game can
-    name it, is never edited: a change is a new id (design 7.2 and 15.10, "tables are data with
-    ids"; the site table follows the same rule, r2 section 7).
-  - The dev tool. In-game test `RaceDevTests.DumpRaceContent` (category `RaceDev`, `Scene =
-    MAINMENU`, `AllowBatchExecution = false`, so no lane runs it) writes `<KSP
-    root>/race-content-dump.cfg`: the database `TechTree` nodes, every `PartLoader.LoadedPartsList`
-    entry with `name`, `partUrl`, `TechRequired`, entry cost and `partConfig`, every `PARTUPGRADE`
-    and `EXPERIMENT_DEFINITION` node and each body's `scienceValues` (the same read as spike S6 step
-    (f), now production code), plus the list of top-level folders under `GameData` and the nodes of
-    the stock tree file read raw from disk (`GameData/Squad/Resources/TechTree.cfg`, the default of
-    `CareerParams.TechTreeUrl`, GameParameters.cs:230). `scripts/race/build_content_table.py <dump>
-    --id race-content-1` (stdlib only) sorts the parts into sets by `partUrl` prefix (`Squad/`,
-    `SquadExpansion/MakingHistory/`, `SquadExpansion/Serenity/`, `ReStockPlus/`), computes nothing
-    itself (the fingerprints are in the dump, computed by the C# above) and writes the generated C#
-    file. It refuses a dump whose loaded tree is not the stock one: a `GameData` folder
-    `CommunityTechTree` or `ProbesBeforeCrew`, a top-level folder outside its allow list (the stock
-    folders, ReStock, ReStock+ and their dependencies, the harness stack), or a database tree that
-    differs from the raw stock file's nodes, each named in the refusal. The dump of the clean
-    install is committed as `Source/Parsek.Tests/Fixtures/RaceContent/race-content-1.dump.cfg`.
-  - The manifest and link keys `contentTableId` and `allowUnscoredPlay` (default true; design 6.1;
-    `PART_SETS` and `partSets` are R1-10's, built), as edits to R1-08's
-    read codecs, R1-10's writers and R1-03's link codec; `RaceInstallCheck` refuses an unknown
-    table (`content-table-unknown`, through `RaceContentTables.IsKnown`, the way R4-02 refuses an
-    unknown ladder). Create writes `race-content-1` and the request's setting. Seam verb
-    `RaceSetup action=create` gains `unscored=on|off` (on by default), in R1-10's files (`parts=` is
-    there: `mh`, `bg`, `rsp` or `installed`; left out means none).
-- **Proof:** xUnit `GameplayFingerprintTests` (a cosmetic key changes nothing; each listed
-  value changes the hash; an added module is named and leaves the hash; a variant with other
-  values gets its own fingerprint; `de-DE` gives the same hash), `RaceContentTableTests`
-  (the generator's output from the committed dump equals the committed C# byte for byte;
-  every name is in dot form; every part's node is in the table's tree; the fingerprints
-  recomputed from the dump's part configs equal the table's; ids are unique),
-  `RaceInstallCheckTests` gains `content-table-unknown`, `RaceManifestWriteTests` and
-  `RaceLinkCodecTests` the new keys and their defaults, `TestCommandRaceSetupTests` the
-  new arg. Harness: `test_build_content_table.py` beside the script. Logs: `[Race]
-  Content table: id=.. parts=.. nodes=..` once per process.
-- **Registers:** `headless_pins.toml` (`GameplayFingerprint`, `RaceContentTables`); the seam
-  contract's `RaceSetup` rows; `harness/README.md` names the new script test; the lane
-  catalog's category list gains `RaceDev` (no spec pins it); `log_tags.json`.
-- **Decided by S6, and one question** (flown 2026-12-22):
-  - The tree read at the main menu equals the R&D building's (63 nodes), and the read caught both planted
-    changes and nothing else, so the dump and the check may run there.
-  - **ReStock changes more than looks.** Cost, mass and thrust stay stock's. But four stock parts have
-    an attach point moved by 4 to 16 cm (`mk1-3pod`, `HeatShield2`, `LiquidEngineLV-T91`,
-    `liquidEngine`), 11 engines can also be surface attached, one adapter has switchable nodes, a few parts
-    gain a node, and two gain a module (a decoupler on `InflatableAirlock`, a second gimbal on the
-    Clydesdale); 16 engines swivel with a delay. The full list is in `r0-spikes.md` S6.
-  - The value list above reads no attach point, so it does not see most of that: a ReStock player and a
-    stock player would pass as equal, and their craft would fit together a little differently.
-  - **Open for the owner (Q-27), recommendation pending:** may players in one game mix ReStock and stock?
-    Freeze the value list after the answer. (1) The same for everyone: the attach points join the list,
-    or the race notes at Create whether ReStock is there and Join asks for the same. (2) Mixing allowed:
-    the list stays, and the differences above are accepted and written into the design.
-  - ReStock+ also changes STOCK parts: `miniFuelTank` (cost 70 to 18, less fuel and mass),
-    `LiquidEngineLV-T91` (gimbal range 4 to 2) and a decoupler on `LaunchEscapeSystem`. With one stock
-    value in the table, everyone who has ReStock+ would read as "changed". The table therefore needs a
-    second accepted value for a stock part a ticked set changes, or R1-20 names those parts.
-  - 36 parts have variants that change cost, mass, nodes or modules in stock, 61 with ReStock+.
-- **Size:** M. **Depends on:** R1-10; the owner's answer to Q-27 before the value list is frozen.
-  **PC:** yes (the dev tool runs once, on S6 step
-  (f)'s content instance: provisioned from the `stock-tree` profile, so CommunityTechTree and
-  ProbesBeforeCrew are absent and `Squad` and `SquadExpansion` (both expansions) are
-  junctioned from the dev install, then ReStock and ReStock+ copied into its `GameData` by
-  hand; never on a `stock-minimal` install, which loads CommunityTechTree and
-  ProbesBeforeCrew and so a different tree).
+**As built, 2026-12-22** (branch `mp/r1-19-content-table`). Everything but the table itself, whose
+three dumps need the owner's PC ("Making the table" below).
+
+- **What is compared:** `RaceCore/GameplayFingerprint.cs` (pure, over `ConfigNode`) reads the fixed
+  list from a part's config as ModuleManager left it, as `key=value` lines in invariant numbers, and
+  makes a hash of them (the first 16 hex digits of a SHA-256).
+  - Of the part: cost, mass, crew capacity, each `RESOURCE`'s `maxAmount`, `maxTemp` and
+    `skinMaxTemp`, `crashTolerance`, and the drag fields. The cost is `AvailablePart.cost`: stock
+    takes the key out of the config it keeps (decompiled `PartLoader.ParsePart`).
+  - Of a module: thrust and Isp curves (engines and RCS), wheel torques, antenna type and power,
+    generator, converter, drill, solar panel and science lab rates. Any other module is its name
+    alone. Modules that only draw, only work in the editor or only serve contracts are not read at
+    all (`NotCounted`): a visual mod such as Waterfall removes them.
+  - Of a variant: only one that changes a value is listed, by name (`ModulePartVariants` mass and
+    cost; the subtypes of `ModuleB9PartSwitch`).
+  - NOT read: attach points (the owner's answer), a gimbal's range, an engine's propellants. The last
+    two can still join the list before the first table is made, never after.
+- **One part, several versions.** A part of the table has one version for each of the three installs
+  (stock, with ReStock, with ReStock and ReStock+) that differs, tagged with the installs it was found
+  in. `RaceContentPart.Match(values, node, entryCost)` finds the closest one. The rule:
+  - Any known version counts, whatever sets the race ticked and whatever is installed beside it.
+  - A version is taken whole: the values of one with the modules of another are changed values.
+  - **A module the version has and the part lacks is a change** (`missing:<module>`): the part no
+    longer does for its player what it does for everyone else. Other values in it are one too
+    (`changed:<module>`).
+  - **A module more is named and is no change,** whatever it does (design 7.15, known limit).
+  - A variant is judged alone: with values the version does not know it makes the part "changed" only
+    for a flight that flew that variant. A missing variant is less choice and no change.
+  - So `InflatableAirlock` with ReStock's decoupler and the Clydesdale with its second gimbal are
+    ReStock's version, and stock's where ReStock is not; ReStock+'s `miniFuelTank` and
+    `LaunchEscapeSystem` are its own version; its `LiquidEngineLV-T91` is known either way (the gimbal
+    range is not on the list).
+  - Only KSP's own modules are in a table. The tools of the install a dump is made on (MechJeb), or a
+    module of ReStock's plugin, would otherwise be asked of every player.
+- **The table is a file inside the DLL,** `RaceCore/ContentTables/<id>.cfg`, embedded by a wildcard in
+  `Parsek.csproj`; not generated C#, as planned first. `RaceContentTable` reads it: the stock nodes
+  (id, cost, `anyToUnlock`, `hideEmpty`, parents), `PARTUPGRADE` nodes, experiments, the bodies'
+  science multipliers, and the parts of the base set, `making-history`, `breaking-ground` and
+  `restock-plus` (name in dot form, set, and per version the node, entry cost, hashes and module
+  names). The base set also has the kerbal EVA parts in every suit, `flag` and the asteroid and comet
+  parts. `RaceContentTables` answers `IsKnown(id)`, `TryGet(id)` and `CurrentId`, the highest number.
+  A table is never edited once a committed game can name it: a change is a new id (design 7.2, 15.10).
+- **Until the first table is committed no id exists to name.** `CurrentId` is null and Create writes
+  no `contentTableId`; a race without the key is compared with nothing, for good. The day the file
+  lands, new games name it, with no code change. A race made before keeps loading.
+- **The dump:** in-game test `RaceDevTests.DumpRaceContent` (category `RaceDev`, MAINMENU) writes
+  `<KSP root>/race-content-dump.cfg` through `RaceContentDump`: the `GameData` folders, the database
+  `TechTree` nodes and the stock tree file read raw, upgrades, experiments, bodies, and of every loaded
+  part its name, `partUrl`, node, entry cost, listed values and hashes. No config text of the game is
+  in it, because dumps are committed and the repository is public. It also logs how the install stands
+  against the newest table in the build. Lane RACE-22-content-dump runs it, so nobody has to click.
+- **The script:** `scripts/race/build_content_table.py --id <id> --stock A --restock B --restock-plus C`
+  (stdlib only) sorts the parts into sets by `partUrl`, merges equal versions and writes the table and
+  the three dumps (`Source/Parsek.Tests/Fixtures/RaceContent/<id>/`). It computes no value. It writes
+  nothing and names every cause for: a tree mod, a `GameData` folder it does not know, a dump given as
+  another install's, more than one tree, a tree that is not the raw stock file's, three dumps that
+  disagree about the tree, upgrades, experiments or bodies, a part of no set, a set with no part, names
+  twice or with an underscore, and an id whose table exists.
+- **The keys** `contentTableId` and `allowUnscoredPlay` (design 6.1) in `race.cfg` and the race mark,
+  both optional: absent reads as null and as allowed, so games made before load as they did.
+  `RaceInstallCheck` refuses a table this build does not ship (`content-table-unknown`). The seam's
+  `RaceSetup action=create` gains `unscored=on|off` (on), and both actions answer `contentTable=` and
+  `unscored=`.
+- **Proof:** xUnit `GameplayFingerprintTests` (each listed value changes the hash, nothing else does,
+  the hash is pinned, `de-DE`), `RaceContentTableTests` (the dump tool's text of a made-up game in the
+  three installs, `Fixtures/RaceContent/synthetic/`; every part of every install known; the module and
+  variant rules; damaged tables refused; and for the synthetic and every shipped table: the hashes
+  recomputed from the dump's listed values, every dumped part known, names in dot form),
+  `RaceInstallCheckTests`, `RaceCreatePlanTests`, `RaceManifestWriteTests`, `RaceManifestCodecTests`,
+  `RaceLinkCodecTests`, `RaceGateTests`, `FormatGoldenRaceTests`, `TestCommandRaceSetupTests`. Script:
+  `scripts/race/test_build_content_table.py` (each refusal; every shipped table is byte for byte what
+  its dumps give), a step of CI's `tests (arch map)` job. Log: `[Race] Content table: id=.. parts=..
+  nodes=..` once per process.
+- **Size:** M. **Depends on:** R1-10. **PC:** the dumps, once, on the `stock-tree` profile; never on
+  `stock-minimal`, which loads CommunityTechTree and ProbesBeforeCrew and so another tree.
+
+#### Making the table (on the owner's PC, about 20 minutes)
+
+Commands are for Windows, from the worktree root unless a line says otherwise. `<copy>` is the folder
+the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
+
+1. `dotnet build Source\Parsek\Parsek.csproj -p:SkipKspDeploy=true`
+2. In `harness`: `python tools\ksp_lease.py claim --owner r1-19 --profile stock-tree`, then
+   `python provision\provision.py --profile stock-tree --lease`.
+3. Stock: in `harness`, `python run.py --lease --id RACE-22-content-dump`. PASS leaves
+   `<copy>\race-content-dump.cfg`. Copy it to `<umbrella>\logs\race-content\stock.cfg`.
+4. ReStock: copy the folder `ReStock` from `<umbrella>\automation\modded-restock\GameData` into
+   `<copy>\GameData`, fly the lane again, copy the file to `...\restock.cfg`.
+5. ReStock+: copy `ReStockPlus` from the same place as well, fly again, copy to `...\restock-plus.cfg`.
+   Copy nothing else: the script refuses a folder it does not know, B9PartSwitch and Waterfall
+   included. First run `Get-ChildItem <copy>\GameData\ReStockPlus -Recurse -Filter *.cfg |
+   Select-String B9PartSwitch`. A hit in a part's patch other than plumes (a tank switch) would be
+   missing from the table: stop and report it.
+6. Delete `ReStock` and `ReStockPlus` from `<copy>\GameData`, then
+   `python tools\ksp_lease.py release` in `harness`.
+7. `python scripts\race\build_content_table.py --id race-content-1 --stock <stock.cfg> --restock
+   <restock.cfg> --restock-plus <restock-plus.cfg>`. Read its summary and the table: 63 nodes; two or
+   more `values` lines for `InflatableAirlock`, `Clydesdale`, `miniFuelTank` and `LaunchEscapeSystem`;
+   parts without a node only among the EVA, flag, asteroid, comet and test parts. A long list of
+   ReStock versions that S6 did not measure means the value list reads something it should not: stop.
+8. `python -m unittest discover -s scripts/race -q`, and in `Source\Parsek.Tests`
+   `dotnet test --filter "FullyQualifiedName~RaceContentTableTests"`.
+9. Commit the four new files. From then on new games name `race-content-1` and it is frozen.
+10. Optional: build and provision again and fly the lane once more. It must log
+    `Race content compare: table=race-content-1 changedParts=0 treeLines=0`.
+
 - **Risk:** medium; the value list decides what "changed values" means.
 
 ### R1-20 The tree and part-value check at create, join and load
@@ -1522,9 +1549,9 @@ the stock tree only in the first build, one checkbox per part set, and the creat
 - **Change:**
   - `RaceCore/RaceContentCheck.cs` (pure): `Compare(table, observed, mode, bypassOff,
     partSets) -> RaceContentDiff`: node ids, costs, parents, `anyToUnlock`, `hideEmpty`;
-    each counted part's node, entry cost (Career with the race's entry purchase bypass off
-    only) and fingerprint for the variant set it has; upgrades; experiments; body
-    multipliers. Not a difference (design 7.2): an extra node holding no counted part and no
+    each counted part through R1-19's `RaceContentPart.Match` (the node left out in Sandbox, the entry
+    cost outside Career or with the race's entry purchase bypass on), whose `ExtraModules` are never a
+    difference; upgrades; experiments; body multipliers. A race that names no table is not compared. Not a difference (design 7.2): an extra node holding no counted part and no
     upgrade of one that no table node needs; a counted part not installed. Sandbox compares
     parts only. `Describe(diff)`: the first three differences and a count, invariant.
     `Decide(diff, allowUnscoredPlay) -> Pass | Refuse | Warn`.
@@ -1870,7 +1897,7 @@ the same space center.
 | D, rules and setup | R1-08 with R1-09, R1-10, R1-11, R1-12, R1-23 | `RaceCore/RaceManifest.cs`, `RacePorts.cs`, `RaceTimestamp.cs`, `RaceIds.cs`, `RaceSlots.cs`, `RaceFolderCheck.cs`, `RaceCalendar.cs`, `RaceInstallCheck.cs`, `RaceWorld/*`, `ParsekRaceSetup.cs`, the `RaceCommand` and `RaceSetup` seam files, `InMemoryRaceFolder.cs`, `SaveFormat.cs`, the golden race folder (expected `v4`) |
 | E, load route | R1-16 (any time after P10-01) | P10-01's file, `ParsekTestCommandAddon.cs`, `LoadReconcilePolicy.cs` (initiators) |
 | F, UI | R1-14, then R1-15, R1-17, R1-18 and R1-26 in parallel, all right after MS-1d (milestone MS-1e); R1-27 with the sites | `ParsekRaceMenu.cs`, `UI/RaceSetupDialog.cs`, `SettingsWindowUI.cs`, `CLAUDE.md`, `AGENTS.md`, `design-gui-inventory.md` |
-| G, content | R1-19 (after R1-10), then R1-20 and R1-21 in parallel, then R1-22 | `RaceCore/GameplayFingerprint.cs`, `RaceContentTables.cs`, `RaceContentTable1.g.cs`, `RaceContentCheck.cs`, `RaceDifficultyHold.cs`, `UncountedParts.cs`, `RaceWorld/ContentProbe.cs`, `UncountedPartsWarning.cs`, `scripts/race/build_content_table.py`, `Fixtures/RaceContent/`; edits to R1-08, R1-10 and R1-03's codecs, `RaceInstallCheck.cs`, R2-02's `Patches/RaceLoadGatePatch.cs` and R2-08's hold files |
+| G, content | R1-19 (after R1-10), then R1-20 and R1-21 in parallel, then R1-22 | `RaceCore/GameplayFingerprint.cs`, `RaceContentTable.cs`, `RaceContentTables.cs`, `ContentTables/`, `RaceContentCheck.cs`, `RaceDifficultyHold.cs`, `UncountedParts.cs`, `RaceWorld/ContentProbe.cs`, `UncountedPartsWarning.cs`, `scripts/race/build_content_table.py`, `Fixtures/RaceContent/`; edits to R1-08, R1-10 and R1-03's codecs, `RaceInstallCheck.cs`, R2-02's `Patches/RaceLoadGatePatch.cs` and R2-08's hold files |
 
 Hot files that force an order:
 
@@ -1933,7 +1960,7 @@ Unit (xUnit, headless, `Source/Parsek.Tests/`):
 | `TestCommandRaceCommandTests`, `TestCommandRaceSetupTests` | the `status`, `create` and `join` actions parse with T-11 / T-12's argument names; every refusal |
 | `RaceSaveListingTests`, `RaceSetupDialogModelTests`, `RaceSetupFormTests`, `RaceJoinFormTests`, `RacePlayerSettingsTests` | the dialog and Settings logic without drawing |
 | `SaveFormatTests`, `SaveFormatGoldenGateTests`, `FormatGoldenRaceTests`, `RaceFormatPinTests` (R1-12's cells) | the two rows at 1, pinned to `RaceFormat.LinkCurrent` and `RaceFormat.Current`, and the frozen race folder |
-| `GameplayFingerprintTests`, `RaceContentTableTests` | R1-19: a cosmetic key changes nothing, each listed value changes the hash, an added module is named; the generated table equals the committed dump's output byte for byte |
+| `GameplayFingerprintTests`, `RaceContentTableTests` | R1-19: a cosmetic key changes nothing, each listed value changes the hash, nothing else does; an added module is named, a missing one is a change; the hashes are recomputed from each dump's listed values (that a table is what its dumps give byte for byte is the script's own test) |
 | `RaceContentCheckTests` | R1-20: every difference kind; what is not a difference; Sandbox parts only; `Describe` invariant; `Decide` for the setting on and off |
 | `RaceDifficultyHoldTests` | R1-21: the nine keys held, the other thirty-four free, the sites key only when blocked |
 | `UncountedPartsTests`, `UncountedPartsWarningTests` | R1-22: the counted sets, clamps never reported, changed parts, one warning per new name |
@@ -1957,9 +1984,9 @@ green):
   is driven through the seam by T-43 (RACE-19), since no race category runs at the main menu
   (A2). The one other R1
   in-game test is R1-19's dev tool `RaceDevTests.DumpRaceContent` (category `RaceDev`,
-  MAINMENU, single run only), which no lane runs.
+  MAINMENU), run by lane RACE-22-content-dump when a table is made.
 
-Harness lanes (owner's PC): R1 owns none. T-13's RACE-1 (folder `${raceShared}` =
+Harness lanes (owner's PC): R1 owns none but R1-19's tool lane RACE-22 and R1-14's RACE-21. T-13's RACE-1 (folder `${raceShared}` =
 `<instance>/rs/<n>`, T-03) carries the dropped R1-13's assertions (OV-02): create, gate on in
 the new save's Space Center, gate cleared at the main menu, a single-player fixture reads no
 race mark (`reason=no-mark`), reloading the race save keeps the race (same `raceId`), and a
@@ -2170,8 +2197,7 @@ holds), R1-22 (its two handlers on `ParsekRaceBoot`). A
    Resume Saved and also from Start New, Multiplayer (R1-26).
 6. **Which part sets are ticked when a game is created?** Answered (owner, 2026-12-22): the ones the
    creator has installed (R1-15).
-7. **May players in one multiplayer game mix ReStock and stock?** OPEN (Q-27, asked after spike S6,
-   2026-12-22). ReStock moves attach points on four parts by 4 to 16 cm and changes a few modules; cost,
-   mass and thrust stay. Options: (1) everyone in a game has the same ReStock setup; (2) mixing is
-   allowed and the differences are accepted. Recommendation: pending. R1-19 waits for it before
-   its value list is frozen.
+7. **May players in one multiplayer game mix ReStock and stock?** Answered (owner, 2026-12-22, card
+   "Both versions count"): yes. ReStock's and ReStock+'s versions of stock parts score like stock's
+   own, and small differences such as side-mounted engines and moved attach points are accepted (Q-27,
+   R1-19).
