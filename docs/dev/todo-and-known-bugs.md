@@ -445,7 +445,7 @@ Small items, listed only here ("once" = read once, not checked again):
 ## ~~SECOND-REFLY-SHOWS-FIRST-ATTEMPT: flying an Unfinished Flight a second time can show the first attempt's ghost beside the live ship~~ DONE 2026-12-22 (project review RWD2-4; Re-Fly; xUnit `SecondReFlyClosureTests`; OWES a flight)
 
 - Built: `EffectiveState.ResolvePidPeerMinStartUT` compares with the rewind point's time, not the clock after a wait of varying length. When the clock is the earlier of the two (only the `refly-midsession-saved` fixture, 21.2 against 81.2) the clock still counts.
-- Owed: the first flight of lane `RF-23-second-refly-hides-first-attempt`, red on 1130ec69b and green here. It re-flies a slot whose crashed first attempt is already merged, from a quicksave whose clock is 1.25 s later, and expects the first attempt on the session's hidden list and no ghost of it.
+- Flown 2026-12-22: lane `RF-23-second-refly-hides-first-attempt`, red on 1130ec69b (the hidden list has 8 ids, without the first attempt) and green on 925430b8e (9, with it). It proves the list, not a drawn ghost: that fixture's first attempt holds only a predicted tail and drew nothing on the old code either.
 
 ---
 

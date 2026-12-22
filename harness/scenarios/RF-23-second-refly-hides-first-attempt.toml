@@ -2,7 +2,7 @@ schema = 1
 id = "RF-23-second-refly-hides-first-attempt"
 # =====================================================================================
 # A SECOND RE-FLY OF A SLOT DRAWS NO GHOST OF THE FIRST ATTEMPT (todo
-# SECOND-REFLY-SHOWS-FIRST-ATTEMPT, project review RWD2-4). AUTHORED 2026-12-22, NEVER FLOWN.
+# SECOND-REFLY-SHOWS-FIRST-ATTEMPT, project review RWD2-4). LIVE-PROVEN 2026-12-22 on its first flight.
 #
 # THE DEFECT. A Re-Fly hides what it replaces. A first attempt at the same slot is found
 # only by "same vessel, starts at or after the rewind", and before commit 7475f3196 that
@@ -36,7 +36,7 @@ tier = "operator"
 description = "Second Re-Fly of a slot (todo SECOND-REFLY-SHOWS-FIRST-ATTEMPT): on refly-autopilot-recorded, whose slot 0 was already re-flown, crashed and merged, re-fly slot 0 again from a rewind point quicksave whose clock is 1.25 s later (a slower load). The session must hide the first attempt and draw no ghost of it."
 instanceProfile = "stock-minimal"
 tags = ["RF-23", "rewind", "refly", "second-attempt", "ghost", "render-tracing",
-        "runtime-handles", "kerbin", "sandbox", "pending-flight"]
+        "runtime-handles", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/refly-autopilot-recorded"
