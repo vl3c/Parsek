@@ -3863,6 +3863,21 @@ refreshes. That is the ballistic extrapolator's FORECAST of where an unpowered p
 if the recording stopped at that moment, not the recording's terminal: the committed recording
 finalized `terminal=Splashed`, and the produced save holds `Splashed 1`, `Destroyed 0`.
 
+## MP-HOST-FILTERED-SKIP: a neutral skip reason for an entry its host leaves out, `HostFiltered` [BUILT 2026-12-22, branch `mp/r3w-01-host-filtered-skip`; multiplayer R3W-01; no player-visible change, no host sets it until R3W-09]
+
+`GhostPlaybackSkipReason.HostFiltered = 20` (token `host-filtered`): the engine counts the skip and
+destroys a live ghost in the slot, and reports nothing about the flight. `PlaybackDisabled` could not
+serve: it is the player hiding a ghost and still reports the hidden past-end completion. The enum is
+never saved; 20 was free on main (d3bea0520) and on `multiplayer` (9f2caeade).
+
+The frame summary line prints `hostFiltered=N` only when N is not 0, so the committed-recording host's
+line keeps its exact text. There is no per-entry cause in the flags: `skipReasonDetail`, which the plan
+names, was removed with PLAYBACK-ZERO-GHOST-SPIKES-1207 because nothing read it. The filtering lane logs
+its own cause when its decision changes (R3W-07).
+
+Gate: `GhostPlaybackSkipReasonTests` (its `EveryReason_HasADistinctValueAndToken` also reds when a merge
+of main puts a second member on 20).
+
 ## MP-R0B-P2C: the playback engine writes its diagnostics through a sink and reads a shareable spawn budget [FILED 2026-11-16 by the multiplayer plan `docs/dev/plans/multiplayer/r0b-prep-playback.md`, prerefactor P2c (tasks P2c-01 to P2c-04); single-player behavior unchanged; architecture work, no defect]
 
 So a second `GhostPlaybackEngine` can later run beside the player's own, the engine stops

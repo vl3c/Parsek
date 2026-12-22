@@ -266,6 +266,9 @@ namespace Parsek
                 case GhostPlaybackSkipReason.MissionLoopUnitInactive:
                     frameSkipMissionLoopUnitInactive++;
                     break;
+                case GhostPlaybackSkipReason.HostFiltered:
+                    frameSkipHostFiltered++;
+                    break;
             }
         }
 
@@ -291,7 +294,8 @@ namespace Parsek
                 || counters.anchorReFlyUnstable > 0
                 || counters.chainShadowed > 0
                 || counters.chainBridgeHeld > 0
-                || counters.missionLoopUnitInactive > 0;
+                || counters.missionLoopUnitInactive > 0
+                || counters.hostFiltered > 0;
         }
 
         internal static string BuildFrameSummaryMessage(GhostPlaybackFrameCounters counters)
@@ -304,7 +308,7 @@ namespace Parsek
                 "sessionSuppressed={12} supersededByRelation={13} rewindRetired={14} " +
                 "spawnSuppressedDeadOnArrival={15} anchorRotationUnreliable={16} " +
                 "anchorReFlyUnstable={17} chainShadowed={18} chainBridgeHeld={19} " +
-                "missionLoopUnitInactive={20}] " +
+                "missionLoopUnitInactive={20}{22}] " +
                 "active={21}",
                 counters.spawned,
                 counters.destroyed,
@@ -327,7 +331,11 @@ namespace Parsek
                 counters.chainShadowed,
                 counters.chainBridgeHeld,
                 counters.missionLoopUnitInactive,
-                counters.active);
+                counters.active,
+                // Only a host that filters prints this key, so every other host's line keeps its text.
+                counters.hostFiltered > 0
+                    ? " hostFiltered=" + counters.hostFiltered.ToString(CultureInfo.InvariantCulture)
+                    : string.Empty);
         }
 
         private GhostPlaybackFrameCounters BuildCurrentFrameCounters()
@@ -355,6 +363,7 @@ namespace Parsek
                 chainShadowed = frameSkipChainShadowed,
                 chainBridgeHeld = frameSkipChainBridgeHeld,
                 missionLoopUnitInactive = frameSkipMissionLoopUnitInactive,
+                hostFiltered = frameSkipHostFiltered,
                 active = ghostStates.Count
             };
         }
