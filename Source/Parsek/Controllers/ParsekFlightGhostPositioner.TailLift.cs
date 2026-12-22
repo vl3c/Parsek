@@ -124,6 +124,8 @@ namespace Parsek
                 lastPt.ut,
                 TerrainCorrector.DefaultTailLiftRampSeconds,
                 TerrainCorrector.TailLiftMinAbsDeltaMeters);
+            if (plan.Active && TailLiftStoredHeightIsAboveGround(rec, currentTerrain))
+                plan = TerrainCorrector.TailLiftPlan.Inactive;
 
             if (plan.Active)
             {
@@ -221,9 +223,24 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: true when the recording's stored terrain height is really its height above
+        /// ground (<see cref="TerrainCorrector.StoredTerrainIsHeightAboveGround"/>), read
+        /// against the altitude of the terminal pose stored with it, else of the last point.
+        /// </summary>
+        internal static bool TailLiftStoredHeightIsAboveGround(Recording rec, double currentTerrain)
+        {
+            double endAltitude = rec.TerminalPosition.HasValue
+                ? rec.TerminalPosition.Value.altitude
+                : rec.Points[rec.Points.Count - 1].altitude;
+            return TerrainCorrector.StoredTerrainIsHeightAboveGround(
+                rec.TerrainHeightAtEnd, endAltitude, currentTerrain);
+        }
+
+        /// <summary>
         /// Names why a recording's tail lift is inactive, checked in order: the recording, its
         /// points, the body, the terminal state (only a surface terminal lifts), the recorded and
-        /// current terrain heights, then the minimum delta.
+        /// current terrain heights, the minimum delta, then a stored height that is no terrain
+        /// height (<see cref="TailLiftStoredHeightIsAboveGround"/>).
         /// </summary>
         internal static string ResolveTailLiftInactiveReasonCore(
             Recording rec, bool hasBody, double currentTerrain)
@@ -250,6 +267,8 @@ namespace Parsek
             double delta = currentTerrain - rec.TerrainHeightAtEnd;
             if (System.Math.Abs(delta) < TerrainCorrector.TailLiftMinAbsDeltaMeters)
                 return "delta-below-threshold";
+            if (TailLiftStoredHeightIsAboveGround(rec, currentTerrain))
+                return "stored-height-above-ground";
             return "inactive";
         }
 

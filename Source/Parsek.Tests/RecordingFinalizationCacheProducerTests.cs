@@ -375,7 +375,8 @@ namespace Parsek.Tests
                 LatitudeValue = 1.25,
                 LongitudeValue = -74.5,
                 AltitudeValue = 12.0,
-                HeightFromTerrainValue = 8.5,
+                HeightFromTerrainValue = 3.5,
+                GroundAltitudeValue = 8.5,
                 SurfaceRelativeRotationValue = Quaternion.identity
             };
             var recording = new Recording
@@ -405,6 +406,49 @@ namespace Parsek.Tests
                 line.Contains("Refresh accepted") &&
                 line.Contains("rec=rec-live-landed") &&
                 line.Contains("terminal=Landed"));
+        }
+
+        /// <summary>
+        /// A surface end caches the ground's height above sea level, never the vessel's height
+        /// above the ground (todo TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND). The rows: a
+        /// booster on the pad grounds, which stand about 3 m above the bare ground
+        /// (mun-orbit-recorded 998cc41e); a booster on the Mun's high ground; a splashed one,
+        /// where stock's heightFromTerrain is the height above the sea floor, or the altitude
+        /// itself when its ray finds no floor (Vessel.UpdatePosVel); and an unknown ground.
+        /// </summary>
+        [Theory]
+        [InlineData(Vessel.Situations.LANDED, 67.99, 0.215, 64.5, 64.5)]
+        [InlineData(Vessel.Situations.LANDED, 4196.77, 4.72, 4192.04, 4192.04)]
+        [InlineData(Vessel.Situations.LANDED, 1.2, -1.0, 0.4, 0.4)]
+        [InlineData(Vessel.Situations.SPLASHED, 0.3, 500.3, -500.0, -500.0)]
+        [InlineData(Vessel.Situations.SPLASHED, 0.3, 0.3, -898.9, -898.9)]
+        [InlineData(Vessel.Situations.LANDED, 67.99, 0.215, double.NaN, null)]
+        public void TryBuildFromLiveVessel_SurfaceTerminal_CachesTheGroundHeightAboveSeaLevel(
+            Vessel.Situations situation, double altitude, double heightFromTerrain, double ground,
+            double? expected)
+        {
+            var vessel = new FakeVesselView
+            {
+                PersistentIdValue = 102u,
+                SituationValue = situation,
+                BodyNameValue = "Kerbin",
+                AltitudeValue = altitude,
+                HeightFromTerrainValue = heightFromTerrain,
+                GroundAltitudeValue = ground,
+                SurfaceRelativeRotationValue = Quaternion.identity
+            };
+
+            bool built = RecordingFinalizationCacheProducer.TryBuildFromLiveVessel(
+                new Recording { RecordingId = "rec-ground", VesselPersistentId = 102u },
+                vessel,
+                125.0,
+                FinalizationCacheOwner.BackgroundLoaded,
+                "background_debris_end",
+                hasMeaningfulThrust: false,
+                out RecordingFinalizationCache cache);
+
+            Assert.True(built);
+            Assert.Equal(expected, cache.TerrainHeightAtEnd);
         }
 
         [Fact]
@@ -2208,6 +2252,7 @@ namespace Parsek.Tests
             public double LongitudeValue;
             public double AltitudeValue;
             public double HeightFromTerrainValue;
+            public double GroundAltitudeValue = double.NaN;
             public bool IsEvaValue;
             public Quaternion SurfaceRelativeRotationValue;
             public RecordingFinalizationOrbitView? OrbitValue;
@@ -2225,6 +2270,7 @@ namespace Parsek.Tests
             public double Longitude => LongitudeValue;
             public double Altitude => AltitudeValue;
             public double HeightFromTerrain => HeightFromTerrainValue;
+            public double GroundAltitude => GroundAltitudeValue;
             public bool IsEva => IsEvaValue;
             public Quaternion SurfaceRelativeRotation => SurfaceRelativeRotationValue;
             public Vessel RawVessel => null;
