@@ -162,6 +162,9 @@ An older build opening a save from a newer one keeps what it cannot read and wri
   Warn) and writes it back, and every consumer reads it as a final, non-spawnable ending (no end
   spawn, no tail trim, no overwrite by a later recovery). Builds before that fix dropped it to
   null on load, so the ending was lost once they saved and the tail trim could cut the trajectory.
+  A branch point's type number and the enum numbers of a ledger row are held the same way
+  (`BranchPoint.UnknownTypeNumber`, `GameAction.AddEnum`): they read as the default (Undock, member 0)
+  with one Warn, and the save writes the original number back.
 
 ### 4.1 Damaged data is held too (crash safety, owner ruling 2026-12-05)
 

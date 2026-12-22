@@ -29,6 +29,11 @@ namespace Parsek.Tests.SaveRoundTrip
             RecordingStore.ResetForTesting();
         }
 
+        // A known type and a held unknown number never stand on one branch point: the reader sets
+        // the number only for a type it does not define (BranchPointExtensionTests holds that case).
+        private static FieldSpec BranchPointSpec()
+            => new FieldSpec(typeof(BranchPoint)).Fill("UnknownTypeNumber", () => null);
+
         private static FieldRoundTrip NewRoundTrip()
         {
             FieldRoundTrip rt = null;
@@ -48,7 +53,7 @@ namespace Parsek.Tests.SaveRoundTrip
                     }
                     return d;
                 });
-            var specs = new List<FieldSpec>(RecordingMetadataSpecs.All()) { tree };
+            var specs = new List<FieldSpec>(RecordingMetadataSpecs.All()) { tree, BranchPointSpec() };
             rt = new FieldRoundTrip(specs);
             return rt;
         }
@@ -81,7 +86,7 @@ namespace Parsek.Tests.SaveRoundTrip
         {
             FieldRoundTrip.UnderCommaCulture(() =>
             {
-                var rt = new FieldRoundTrip(new FieldSpec[0]);
+                var rt = new FieldRoundTrip(new[] { BranchPointSpec() });
                 var written = rt.Build<BranchPoint>();
                 var node = new ConfigNode("BRANCH_POINT");
                 RecordingTree.SaveBranchPointInto(node, written);
