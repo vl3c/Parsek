@@ -3,11 +3,18 @@ id = "V49K-minmus-kerbin-park-duna-player-loop"
 # =====================================================================================
 # A LOOPED FLIGHT FROM MINMUS TO DUNA LEAVES WHEN MINMUS IS BACK IN PLACE, ONCE PER WINDOW.
 #
-# AUTHORED 2026-12-22, NEVER FLOWN. Track S step S5, `docs/dev/plans/plan-reaim-moon-launch.md`
+# AUTHORED 2026-12-22. Track S step S5, `docs/dev/plans/plan-reaim-moon-launch.md`
 # sections 11 and 12, todo REAIM-MOON-LAUNCH, owner ruling 2026-12-22.
+#
+# FIRST FLIGHT `2026-12-22_2059_V49K-minmus-kerbin-park-duna-player-loop`: PARSEK-FAIL, 180 s, not re-run:
+# the build said `keeps today's look: reason=starts at a moon of a moon`. The live game names the
+# Sun as its own parent, so Minmus and the Mun read as moons of a moon; fixed in
+# `FlightGlobalsBodyInfo.ReferenceBodyName`. The green flight is owed.
 #
 # HOST: B49K's `minmus-kpark-duna-recorded`: with a kept Kerbin parking orbit, two recordings;
 # the classifier alone aims it as a Kerbin launch with Minmus out of place.
+#
+# ROW IDS: none is pinned, a row split on load gets a fresh one.
 #
 # STOPS: seconds after the first launch (`${mc.phaseAnchorUt}`), from the unit the real builder makes
 # of this fixture. `MoonLaunchLaneSpecTests` recomputes each one, checks the ghost is on the body named
@@ -35,7 +42,7 @@ id = "V49K-minmus-kerbin-park-duna-player-loop"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Loops B49K's recorded flight from Minmus to Duna (minmus-kpark-duna-recorded) and stops at every sphere change of launch 0 and at the Minmus exit of launch 1: each launch leaves when Minmus is back in its recorded place, so the drawn path joins there, and it meets Duna. Authored 2026-12-22, never flown."
+description = "Loops B49K's recorded flight from Minmus to Duna (minmus-kpark-duna-recorded) and stops at every sphere change of launch 0 and at the Minmus exit of launch 1: each launch leaves when Minmus is back in its recorded place, so the drawn path joins there, and it meets Duna. First flown 2026-12-22 (red, the live Sun names itself as its parent); the green flight on the fix is owed."
 instanceProfile = "stock-minimal"
 tags = ["V49K", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "minmus", "kerbin", "duna", "map-render", "pending-flight"]
 
@@ -101,9 +108,9 @@ required = [
   "ENGAGED re-aim Kerbin->Duna via Sun; [^\\r\\n]*moon launch: moon=Minmus moonOrbit=",
   "re-aimed transfer ready: departUT=[^\\r\\n]* arriveAnchor=shell",
   # The moon is in place on both launches, and Duna is met.
-  "seam-crossing pid=\\d+ recId=49f4edd3d185452aaf942f60f03e133e cycle=u0 from=Minmus to=Kerbin verdict=clean ",
-  "seam-crossing pid=\\d+ recId=3d61fdbdb78140ce80763c38041cc229 cycle=u0 from=Sun to=Duna verdict=clean ",
-  "seam-crossing pid=\\d+ recId=49f4edd3d185452aaf942f60f03e133e cycle=u1 from=Minmus to=Kerbin verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Minmus to=Kerbin verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Sun to=Duna verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u1 from=Minmus to=Kerbin verdict=clean ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

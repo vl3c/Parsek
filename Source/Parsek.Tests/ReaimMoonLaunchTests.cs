@@ -409,6 +409,95 @@ namespace Parsek.Tests
 
         private const int Windows = 20;
 
+        // ------------------------------------------------------------------ the root body
+
+        [Theory]
+        [InlineData("Sun", "Sun", null)] // stock 1.12.5: CelestialBody.referenceBody is `this` with no OrbitDriver
+        [InlineData("Kerbin", "Sun", "Sun")]
+        [InlineData("Minmus", "Kerbin", "Kerbin")]
+        [InlineData("Sun", null, null)]
+        [InlineData("Sun", "", null)]
+        public void TheLiveReader_AnswersNoParentForTheRootBody(string body, string stockReference, string want)
+            => Assert.Equal(want, FlightGlobalsBodyInfo.ParentNameOrNull(body, stockReference));
+
+        /// <summary>The stock table answering parents as the game does, the root as itself, with or
+        /// without the live reader's rule.</summary>
+        private sealed class GameBodies : IBodyInfo
+        {
+            private readonly MoonLaunchBodies table = new MoonLaunchBodies();
+            private readonly bool raw;
+            internal GameBodies(bool raw) { this.raw = raw; }
+            public string ReferenceBodyName(string b)
+            {
+                string stock = table.ReferenceBodyName(b) ?? b;
+                return raw ? stock : FlightGlobalsBodyInfo.ParentNameOrNull(b, stock);
+            }
+            public double RotationPeriod(string b) => table.RotationPeriod(b);
+            public double OrbitPeriod(string b) => table.OrbitPeriod(b);
+            public double SoiRadius(string b) => table.SoiRadius(b);
+            public double OrbitalVelocity(string b) => table.OrbitalVelocity(b);
+            public double GravParameter(string b) => table.GravParameter(b);
+            public double Radius(string b) => table.Radius(b);
+            public bool TryGetVesselOrbit(uint pid, string guid, out double periodSeconds, out string orbitBodyName)
+                => table.TryGetVesselOrbit(pid, guid, out periodSeconds, out orbitBodyName);
+        }
+
+        // The legs LoneMoonHoldInGameTest reads against the live bodies.
+        private static List<OrbitSegment> FourLegs(string moon, string target)
+        {
+            OrbitSegment Leg(string b, double from, double sma) => new OrbitSegment
+            { bodyName = b, startUT = from, endUT = from + 1000.0, semiMajorAxis = sma, eccentricity = 0.1 };
+            return new List<OrbitSegment>
+            { Leg(moon, 0.0, 1.0e6), Leg("Kerbin", 1000.0, 1.0e7), Leg("Sun", 2000.0, 1.5e10), Leg(target, 3000.0, 1.0e7) };
+        }
+
+        [Theory]
+        [InlineData("Minmus", "Duna")]
+        [InlineData("Mun", "Duna")]
+        [InlineData("Minmus", "Jool")]
+        public void WithTheGamesOwnParents_AMoonLaunchIsRead(string moon, string target)
+        {
+            MoonLaunchShape shape = ReaimClassifier.ClassifyMoonLaunch(FourLegs(moon, target), new GameBodies(raw: false));
+            Assert.True(shape.Found, shape.Reason);
+            Assert.Equal(moon, shape.LaunchMoon);
+            Assert.Equal(target, shape.Plan.TargetBody);
+
+            // What the first flights hit (V49K 2026-12-22_2059): the star's own name read as its parent.
+            MoonLaunchShape first = ReaimClassifier.ClassifyMoonLaunch(FourLegs(moon, target), new GameBodies(raw: true));
+            Assert.False(first.Found);
+            Assert.Equal("starts at a moon of a moon", first.Reason);
+        }
+
+        /// <summary>The stock tables the re-aim tests share answer every body the live reader answers,
+        /// and leave open only what it leaves open: the root has no parent, orbit or orbital speed.</summary>
+        [Fact]
+        public void TheSharedStockTables_AnswerWhatTheLiveReaderDoes()
+        {
+            string[] all = { "Moho", "Eve", "Gilly", "Kerbin", "Mun", "Minmus", "Duna", "Ike", "Dres",
+                "Jool", "Laythe", "Vall", "Tylo", "Bop", "Pol", "Eeloo" };
+            foreach (IBodyInfo t in new IBodyInfo[] { new MoonLaunchBodies(),
+                new OptimizerBurnCutsPhase0Tests.StockBodies(), new OrbitArrivalTurnFixtureTests.RotatingStockBodies() })
+            {
+                string who = t.GetType().Name;
+                Assert.Null(t.ReferenceBodyName("Sun"));
+                Assert.True(double.IsNaN(t.OrbitPeriod("Sun")) && double.IsNaN(t.OrbitalVelocity("Sun")), who);
+                foreach (string b in all)
+                {
+                    Assert.Equal(Bodies.ReferenceBodyName(b), t.ReferenceBodyName(b));
+                    Near(Bodies.OrbitPeriod(b), t.OrbitPeriod(b), who + " period " + b);
+                    Near(Bodies.RotationPeriod(b), t.RotationPeriod(b), who + " rotation " + b);
+                    Near(Bodies.SoiRadius(b), t.SoiRadius(b), who + " SOI " + b);
+                    Near(Bodies.GravParameter(b), t.GravParameter(b), who + " GM " + b);
+                    Near(Bodies.Radius(b), t.Radius(b), who + " radius " + b);
+                    Near(Bodies.OrbitalVelocity(b), t.OrbitalVelocity(b), who + " speed " + b);
+                }
+            }
+
+            void Near(double want, double got, string what)
+                => Assert.True(want > 0.0 && Math.Abs(got - want) <= 1e-3 * want,
+                    what + ": " + got.ToString("R", IC) + " vs " + want.ToString("R", IC));
+        }
+
         /// <summary>One planner's worst reading over windows 1..20.</summary>
         private sealed class Reading
         {

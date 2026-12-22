@@ -3,10 +3,17 @@ id = "V50M-mun-duna-player-loop"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE MUN TO DUNA LEAVES WHEN THE MUN IS BACK IN PLACE, ONCE PER WINDOW.
 #
-# AUTHORED 2026-12-22, NEVER FLOWN. Track S step S5, `docs/dev/plans/plan-reaim-moon-launch.md`
+# AUTHORED 2026-12-22. Track S step S5, `docs/dev/plans/plan-reaim-moon-launch.md`
 # sections 11 and 12, todo REAIM-MOON-LAUNCH, owner ruling 2026-12-22.
 #
+# FIRST FLIGHT `2026-12-22_2103_V50M-mun-duna-player-loop`: PARSEK-FAIL, 175 s, not re-run:
+# the game wrote no moon launch line (`target 'Sun' is not a direct child`). The live game names the
+# Sun as its own parent, so Minmus and the Mun read as moons of a moon; fixed in
+# `FlightGlobalsBodyInfo.ReferenceBodyName`. The green flight is owed.
+#
 # HOST: B50's `mun-duna-recorded`: straight from the Mun, one recording.
+#
+# ROW IDS: none is pinned, a row split on load gets a fresh one.
 #
 # STOPS: seconds after the first launch (`${mc.phaseAnchorUt}`), from the unit the real builder makes
 # of this fixture. `MoonLaunchLaneSpecTests` recomputes each one, checks the ghost is on the body named
@@ -19,7 +26,7 @@ id = "V50M-mun-duna-player-loop"
 # WHAT IT PROVES:
 #   1. The build says so: `moon launch Mun->Kerbin->Duna TIMED to the moon`, and the engaged line
 #      carries the moon schedule. No PAD-ALIGN to Kerbin's day.
-#   2. The path joins where the ship leaves Mun, on launch 0 and on launch 1 (crossing census
+#   2. The path joins where the ship leaves the Mun, on launch 0 and on launch 1 (crossing census
 #      `from=Mun to=Kerbin verdict=clean cycle=u0 / u1`).
 #   3. It meets Duna: the transfer ends at the turned recorded arrival (`arriveAnchor=shell`) and the
 #      crossing Sun to Duna is clean.
@@ -34,7 +41,7 @@ id = "V50M-mun-duna-player-loop"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Loops B50's recorded flight from Mun to Duna (mun-duna-recorded) and stops at every sphere change of launch 0 and at the Mun exit of launch 1: each launch leaves when Mun is back in its recorded place, so the drawn path joins there, and it meets Duna. Authored 2026-12-22, never flown."
+description = "Loops B50's recorded flight from the Mun to Duna (mun-duna-recorded) and stops at every sphere change of launch 0 and at the Mun exit of launch 1: each launch leaves when the Mun is back in its recorded place, so the drawn path joins there, and it meets Duna. First flown 2026-12-22 (red, the live Sun names itself as its parent); the green flight on the fix is owed."
 instanceProfile = "stock-minimal"
 tags = ["V50M", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "mun", "kerbin", "duna", "map-render", "pending-flight"]
 
@@ -54,10 +61,10 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "EnterMapView",                                                    expect = "OK", budget = 60 },
   { cmd = "MissionConfig", args = { tree = "8ce4f418306543638858667768b89d6e", loop = "true" }, label = "mc", expect = "OK" },
-  # Just after launch 0, around Mun.
+  # Just after launch 0, around the Mun.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+60}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+72}", maxRate = "1" }, expect = "OK", budget = 120 },
-  # Launch 0, 60 s before leaving Mun.
+  # Launch 0, 60 s before leaving the Mun.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+9167}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+9179}", maxRate = "1" }, expect = "OK", budget = 120 },
   # And 60 s after, around Kerbin.
@@ -75,7 +82,7 @@ steps = [
   # 180 s after it, around Duna.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+5801197}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+5801209}", maxRate = "1" }, expect = "OK", budget = 120 },
-  # Launch 1, 60 s before leaving Mun.
+  # Launch 1, 60 s before leaving the Mun.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19744949}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19744961}", maxRate = "1" }, expect = "OK", budget = 120 },
   # And 60 s after, around Kerbin.
@@ -100,9 +107,9 @@ required = [
   "ENGAGED re-aim Kerbin->Duna via Sun; [^\\r\\n]*moon launch: moon=Mun moonOrbit=",
   "re-aimed transfer ready: departUT=[^\\r\\n]* arriveAnchor=shell",
   # The moon is in place on both launches, and Duna is met.
-  "seam-crossing pid=\\d+ recId=8b69e55795574189baf7b11636cbf412 cycle=u0 from=Mun to=Kerbin verdict=clean ",
-  "seam-crossing pid=\\d+ recId=8b69e55795574189baf7b11636cbf412 cycle=u0 from=Sun to=Duna verdict=clean ",
-  "seam-crossing pid=\\d+ recId=8b69e55795574189baf7b11636cbf412 cycle=u1 from=Mun to=Kerbin verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Mun to=Kerbin verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Sun to=Duna verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u1 from=Mun to=Kerbin verdict=clean ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -129,11 +129,32 @@ namespace Parsek.Tests
             foreach (string p in forbidden)
                 Assert.False(good.Any(l => Regex.IsMatch(l, p)), "a good run writes " + p);
 
+            // A row split on load gets a fresh id: none is pinned, and both ways of writing one are read.
+            Assert.DoesNotMatch("rec(Id|ordingId)?=[0-9a-f]{32}", spec);
+            foreach (string p in required.Where(p => p.Contains("recId=")))
+                Assert.True(new[] { Guid.NewGuid().ToString("N"), Guid.NewGuid().ToString("D") }.All(rec =>
+                    new[] { (moon, "Kerbin", "u0"), ("Sun", "Duna", "u0"), (moon, "Kerbin", "u1") }
+                        .Any(c => Regex.IsMatch(Crossing(rec, c.Item3, c.Item1, c.Item2, "clean"), p))), p);
+
             // A moon or a target out of place is caught.
             Assert.Contains(forbidden, p => Regex.IsMatch(Crossing(moonRec, "u1", moon, "Kerbin", "jump"), p));
             Assert.Contains(forbidden, p => Regex.IsMatch(Crossing(targetRec, "u0", "Sun", "Duna", "jump"), p));
             Assert.Contains(forbidden, p => Regex.IsMatch(Reaim.MoonLaunchPlanner.FormatDecision(
                 "m", moon, "Kerbin", "Duna", moonExitUT, Reaim.MoonLaunchPlanner.DeclineStation, null), p));
+        }
+
+        /// <summary>The cold load runs the organizing pass before anything is read: the row count the
+        /// lane pins is the count after it.</summary>
+        [Theory]
+        [InlineData("V49M-minmus-duna-player-loop", "minmus-duna-recorded")]
+        [InlineData("V49K-minmus-kerbin-park-duna-player-loop", "minmus-kpark-duna-recorded")]
+        [InlineData("V50M-mun-duna-player-loop", "mun-duna-recorded")]
+        public void TheRowCountHolds_AfterTheColdLoadPass(string id, string fixture)
+        {
+            OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
+            CommittedListOptimizer.RunOptimizationPass();
+            int rows = RecordingStore.CommittedRecordings.Count;
+            Assert.Contains("count = { min = " + rows.ToString(IC) + ", max = " + rows.ToString(IC) + " }", Spec(id));
         }
     }
 }

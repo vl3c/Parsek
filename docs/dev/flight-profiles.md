@@ -2780,10 +2780,10 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V44M-laythe-tylo-player-loop | operator | laythe-tylo-recorded | seam | Jool, Laythe, Tylo | - | - | LIVE-PROVEN 2026-11-16 |
 | V45M-tylo-bop-player-loop | operator | tylo-bop-recorded | seam | Jool, Tylo, Bop | - | - | LIVE-PROVEN 2026-11-16 |
 | V46M-minmus-mun-player-loop | operator | minmus-mun-recorded | seam | Kerbin, Mun, Minmus | - | - | LIVE-PROVEN 2026-11-16 |
-| V49K-minmus-kerbin-park-duna-player-loop | operator | minmus-kpark-duna-recorded | seam | Kerbin, Minmus, Duna | warp, time-jump | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| V49M-minmus-duna-player-loop | operator | minmus-duna-recorded | seam | Kerbin, Minmus, Duna | warp, time-jump | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| V49K-minmus-kerbin-park-duna-player-loop | operator | minmus-kpark-duna-recorded | seam | Kerbin, Minmus, Duna | warp, time-jump | - | FIRST FLIGHT 2026-12-22_2059 PARSEK-FAIL... |
+| V49M-minmus-duna-player-loop | operator | minmus-duna-recorded | seam | Kerbin, Minmus, Duna | warp, time-jump | - | FIRST FLIGHT 2026-12-22_2056 PARSEK-FAIL... |
 | V5-ts-loop-arrival | operator | duna-direct-recorded | seam | Duna | reload, save, time-jump, scene-change | - | CRITERION (b) RENDER-TOKEN CONTROL FLOWN... |
-| V50M-mun-duna-player-loop | operator | mun-duna-recorded | seam | Kerbin, Mun, Duna | warp, time-jump | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| V50M-mun-duna-player-loop | operator | mun-duna-recorded | seam | Kerbin, Mun, Duna | warp, time-jump | - | FIRST FLIGHT 2026-12-22_2103 PARSEK-FAIL... |
 | V6M-mun-player-loop | operator | mun-orbit-recorded | seam | Mun | time-jump | - | RE-FLOWN GREEN 2026-11-22 ON THE FAITHFUL... |
 | V6T-mun-ts-arrival | operator | mun-orbit-recorded | seam | Mun | reload, save, time-jump, scene-change | - | CRITERION (b) RENDER-TOKEN CONTROL FLOWN... |
 | V7M-minmus-player-loop | operator | minmus-orbit-recorded | seam | Minmus | time-jump | - | RE-FLOWN 2026-11-30 ON THE 200 km NEAR RA... |

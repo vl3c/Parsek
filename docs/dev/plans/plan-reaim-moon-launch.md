@@ -1,8 +1,8 @@
 # Plan: looped missions that leave a moon for another planet (track S, step S5, first shape)
 
 Status 2026-12-22: steps 1 to 4 are BUILT for a flight that starts in orbit round the Mun or Minmus
-(and from the ground of the Mun), section 12; the loop lanes are authored, not flown. Steps 5 to 7 are
-open. Sections 1 to 7 are the design as measured before that, on a synthetic flight; section 12 says
+(and from the ground of the Mun), section 12; the loop lanes flew red once on a live-only defect, fixed
+since, and their green flights are owed. Steps 5 to 7 are open. Sections 1 to 7 are the design as measured before that, on a synthetic flight; section 12 says
 what the recorded flights corrected.
 
 **Owner ruling 2026-12-22** (18:04Z): a looped ship from Minmus leaves "when Minmus is back in place".
@@ -195,7 +195,7 @@ was left out for four reasons:
 1. **Fixture and lanes** (section 11), with the refusal pinned as flown. DONE 2026-12-22 for the
    recording lanes: B49 (`2026-12-22_1806`), B49K (`_1828`) and B50 (`_1904`) flew green and gave
    `minmus-duna-recorded`, `minmus-kpark-duna-recorded` and `mun-duna-recorded`. The loop lanes V49M,
-   V49K and V50M are authored, not flown.
+   V49K and V50M: first flights 2026-12-22 red, see section 12; green flights owed.
 2. **Classifier.** DONE 2026-12-22 (section 12). `LaunchMoon` and the refusals of section 2, reported but not acted on: the builder
    keeps today's unit and logs `[Reaim] ... moon launch recognized moon=Minmus planet=Kerbin
    target=Duna`. Every existing fixture's plan must be bit-identical.
@@ -353,6 +353,13 @@ to 20).
 - The loop turn-back (PR 3098) already covers the Mun, Minmus, Kerbin and Duna on all three flights,
   so the burns drawn from recorded points need no turn of their own.
 
+- The first flights of the loop lanes (V49M `2026-12-22_2056`, V49K `_2059`, V50M `_2103`) were all red:
+  no moon launch was read. Stock's `CelestialBody.get_referenceBody` (1.12.5 IL) returns `this` when the
+  body has no OrbitDriver, so the live Sun is its own parent and the test "the star has a parent" took
+  Minmus and the Mun for moons of a moon. Every headless table answers null there, so no test showed it.
+  `FlightGlobalsBodyInfo.ReferenceBodyName` now answers null for the root. V49M and V50M logged no moon
+  line at all, because a refused reading was only logged for a flight the classifier had aimed.
+
 **What is built.**
 
 | Piece | Where |
@@ -360,7 +367,7 @@ to 20).
 | Read the vessel's whole line as moon, planet, Sun, target | `Reaim/ReaimClassifier.MoonLaunch.cs` |
 | The declines, the per-window offsets and the schedule | `Reaim/MoonLaunchTiming.cs` |
 | The builder's half, one log line per build | `Missions/MissionLoopUnitBuilder.MoonLaunch.cs` |
-| Launch and departure of window k: `k * cadence` plus an offset that lands on a whole moon orbit; window 0 has offset 0 | `ReaimWindowPlanner.ReaimWindowSchedule.MoonLaunch`, read by the resolver, the window digest, the span clock (`LoopUnit.MoonLaunch`, `PhaseAnchorForCycle`), the falls and the Missions countdown |
+| Launch and departure of window k: `k * cadence` plus an offset that lands on a whole moon orbit; window 0 has offset 0 | `ReaimWindowPlanner.ReaimWindowSchedule.MoonLaunch`, read by the resolver, the window digest, the span clock (`LoopUnit.MoonLaunch`, `PhaseAnchorForCycle`), the descent trigger, the falls and the Missions countdown |
 
 **Measured.**
 
@@ -377,8 +384,10 @@ Every other committed fixture's unit is unchanged to the bit (the digest over al
 behind a supply route (section 10), another flight that starts first, a station visit, a launch from the
 ground of Minmus (it turns under the ship), any part in air, near the ground or on it after the moon exit
 (a landing or an aerocapture at the target, an aerobrake at Kerbin), a moon at the target that has to be
-in place, another moon on the way out, a return to the launch moon. Forced faithful playback is not
-touched.
+in place, another moon on the way out, a return to the launch moon. A refused flight that did go round the
+Sun to another body writes one line per build, `moon launch <moon>-><planet>-><target> keeps today's
+look: reason=...`; a flight that stays round the planet is no moon launch and writes none. Forced
+faithful playback is not touched.
 
 **Where it meets S3 and S8.** S3 (`claude/s3-p5-turn-on-1797963144`) edits the same places of
 `ReaimWindowDigest`, `MissionLoopUnitBuilder.ApplyReaim`, the span clock's arguments and the loop
