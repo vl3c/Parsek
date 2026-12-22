@@ -866,6 +866,20 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The save of a flight that is left for the Space Center without stock's pause menu
+        /// (<c>WarpToTimeController.LeaveFlightForWarp</c>): whether persistent.sfs now holds it.
+        /// When not, the caller stays in flight, so KSP's id tables, emptied for the save, are
+        /// filled again.
+        /// </summary>
+        internal static bool TryWritePersistentToLeaveFlight()
+        {
+            SafeWritePersistent(GameScenes.SPACECENTER, out bool written);
+            if (!written)
+                RefillVesselIdTables("save-failed");
+            return written;
+        }
+
         // INTERNAL, not private, for exactly one automation reader: `UiAction op=raise
         // popup=savefailed` calls it so the GUI census has a picture of this dialog. The
         // alternative was reflection from the seam, which would have made the method

@@ -157,6 +157,17 @@ namespace Parsek
                 ReadClearToSaveStatus(), () => HighLogic.LoadScene(GameScenes.SPACECENTER)));
         }
 
+        /// <summary>
+        /// Writes persistent.sfs for the Space Center and answers whether it did. Installed once
+        /// at startup by <see cref="Patches.ClaimedVesselJumpHoldInstaller"/>
+        /// (<c>SceneExitInterceptor.TryWritePersistentToLeaveFlight</c>): the scene-exit code
+        /// reaches the flight scene and the merge flow, which this class must not depend on. Not
+        /// installed = not saved, so the flight is not left.
+        /// </summary>
+        internal static Func<bool> SaveBeforeLeaving;
+
+        internal static void InstallSaveBeforeLeaving(Func<bool> save) => SaveBeforeLeaving = save;
+
         internal const string LeaveNotSavedMessage =
             "Warp to Time cancelled: the flight could not be saved";
 
@@ -172,18 +183,16 @@ namespace Parsek
         /// every other Parsek exit saves. The saved state is the one the dialog was built
         /// from.</para>
         /// <para>A write that failed keeps the player in flight and drops the warp. Leaving would
-        /// load the old file, and <see cref="NoSaveSceneExit"/> would read the exit as "quit
-        /// without saving" and drop the recording. Returns whether the load was requested.</para>
+        /// load the old file, and the scene-exit code would read the exit as "quit without
+        /// saving" and drop the recording. Returns whether the load was requested.</para>
         /// </summary>
         internal static bool LeaveFlightForWarp(string clearToSave, Action loadSpaceCenter)
         {
-            SceneExitInterceptor.SafeWritePersistent(GameScenes.SPACECENTER, out bool written);
-            if (!written)
+            if (SaveBeforeLeaving == null || !SaveBeforeLeaving())
             {
                 ParsekLog.Warn(Tag, "Flight warp cancelled: persistent.sfs was not written, " +
-                    $"staying in flight clearToSave={clearToSave}");
+                    $"staying in flight clearToSave={clearToSave} saveInstalled={SaveBeforeLeaving != null}");
                 WarpToTimeRequest.ClearDeferredKscWarp();
-                SceneExitInterceptor.RefillVesselIdTables("save-failed");
                 ParsekLog.ScreenMessage(LeaveNotSavedMessage, 5f);
                 return false;
             }

@@ -19,6 +19,7 @@ namespace Parsek.Tests
     public class WarpToTimeRequestTests : IDisposable
     {
         private readonly List<string> logLines = new List<string>();
+        private readonly Func<bool> savedLeaveSave = WarpToTimeController.SaveBeforeLeaving;
 
         public WarpToTimeRequestTests()
         {
@@ -27,10 +28,12 @@ namespace Parsek.Tests
             ParsekLog.VerboseOverrideForTesting = true;
             WarpToTimeRequest.ResetForTesting();
             SceneExitInterceptor.ResetTestOverrides();
+            WarpToTimeController.SaveBeforeLeaving = SceneExitInterceptor.TryWritePersistentToLeaveFlight;
         }
 
         public void Dispose()
         {
+            WarpToTimeController.SaveBeforeLeaving = savedLeaveSave;
             SceneExitInterceptor.ResetTestOverrides();
             WarpToTimeRequest.ResetForTesting();
             ParsekLog.ResetTestOverrides();
@@ -164,6 +167,29 @@ namespace Parsek.Tests
                 && l.Contains("Flight warp cancelled: persistent.sfs was not written"));
         }
 
+        // Nobody installed the save: not saved, so the flight is not left either.
+        [Fact]
+        public void LeaveFlight_NoSaveInstalled_StaysInFlight()
+        {
+            bool loaded = false;
+            ParsekLog.ScreenMessageSinkForTesting = (m, seconds) => { };
+            WarpToTimeController.SaveBeforeLeaving = null;
+
+            Assert.False(WarpToTimeController.LeaveFlightForWarp("CLEAR", () => loaded = true));
+
+            Assert.False(loaded);
+            Assert.Contains(logLines, l => l.Contains("saveInstalled=False"));
+        }
+
+        [Fact]
+        public void TheStartupAddonInstallsTheSceneExitSave()
+        {
+            string install = Body(Prepared("Patches/ClaimedVesselJumpHoldInstaller.cs"),
+                "internal static void Install()");
+            Assert.Equal(1, Occurrences(install,
+                "WarpToTimeController.InstallSaveBeforeLeaving(SceneExitInterceptor.TryWritePersistentToLeaveFlight);"));
+        }
+
         // The one scene load of the controller is the one handed to LeaveFlightForWarp, whose
         // body writes before it calls it.
         [Fact]
@@ -177,11 +203,10 @@ namespace Parsek.Tests
                 "() => HighLogic.LoadScene(GameScenes.SPACECENTER)));", defer);
 
             string leave = Body(src, "internal static bool LeaveFlightForWarp(");
-            int write = IndexOrFail(leave,
-                "SceneExitInterceptor.SafeWritePersistent(GameScenes.SPACECENTER, out bool written)");
-            int refuse = IndexOrFail(leave, "if (!written)");
+            int refuse = IndexOrFail(leave, "if (SaveBeforeLeaving == null || !SaveBeforeLeaving())");
+            int stay = IndexOrFail(leave, "return false;");
             int load = IndexOrFail(leave, "loadSpaceCenter();");
-            Assert.True(write < refuse && refuse < load);
+            Assert.True(refuse < stay && stay < load);
         }
 
         // ---------- the consumer ----------
