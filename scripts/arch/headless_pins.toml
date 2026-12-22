@@ -33,7 +33,7 @@ modules = [
     { name = "RaceWorld", headless = false, methods = 175, reachMethods = 9, directMethods = 5, instructions = 8257, reachInstructions = 465, directInstructions = 310 },
     { name = "Core", headless = true, methods = 313, reachMethods = 16, directMethods = 6, instructions = 15711, reachInstructions = 911, directInstructions = 264, leaks = 14 },
     { name = "LogIO", headless = false, methods = 311, reachMethods = 27, directMethods = 17, instructions = 12552, reachInstructions = 1528, directInstructions = 981 },
-    { name = "RaceExport", headless = false, methods = 89, reachMethods = 5, directMethods = 0, instructions = 5429, reachInstructions = 954, directInstructions = 0 },
+    { name = "RaceExport", headless = false, methods = 91, reachMethods = 7, directMethods = 1, instructions = 5632, reachInstructions = 987, directInstructions = 8 },
     { name = "Trajectory", headless = true, methods = 372, reachMethods = 62, directMethods = 50, instructions = 26860, reachInstructions = 5114, directInstructions = 2247, leaks = 80 },
     { name = "Missions", headless = true, methods = 1371, reachMethods = 135, directMethods = 58, instructions = 123664, reachInstructions = 25010, directInstructions = 4870, leaks = 174 },
     { name = "Timeline", headless = true, methods = 121, reachMethods = 11, directMethods = 0, instructions = 9286, reachInstructions = 2418, directInstructions = 0, leaks = 5 },
