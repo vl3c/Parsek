@@ -197,11 +197,13 @@ namespace Parsek
                     case PartEventType.DeployableExtended:
                         // value: a control surface's recorded signed deflection (0 for every other part).
                         deployableStates[key] = BuildTransientState(
-                            evt, active: true, value: evt.value, seedEventType: PartEventType.DeployableExtended);
+                            evt, active: true, value: evt.value, seedEventType: PartEventType.DeployableExtended,
+                            eventOrder: i);
                         break;
                     case PartEventType.DeployableRetracted:
                         deployableStates[key] = BuildTransientState(
-                            evt, active: false, value: 0f, seedEventType: PartEventType.DeployableRetracted);
+                            evt, active: false, value: 0f, seedEventType: PartEventType.DeployableRetracted,
+                            eventOrder: i);
                         break;
                     // S6: the PARACHUTE-TRIO pattern. Retracted and Broken are both "panel not
                     // extended", but they are NOT interchangeable poses — retracted renders a
@@ -211,7 +213,7 @@ namespace Parsek
                     // emits it, because DeployableBroken is not an IsPermanentVisualStateEvent.
                     case PartEventType.DeployableBroken:
                         deployableStates[key] = BuildTransientState(
-                            evt, active: false, value: 0f, seedEventType: evt.eventType);
+                            evt, active: false, value: 0f, seedEventType: evt.eventType, eventOrder: i);
                         break;
                     case PartEventType.GearDeployed:
                         gearStates[key] = BuildTransientState(
@@ -887,7 +889,7 @@ namespace Parsek
                 {
                     TransientPartState x = states[a], y = states[b];
                     int order = x.PartPersistentId.CompareTo(y.PartPersistentId);
-                    if (order == 0) order = x.LastEventUT.CompareTo(y.LastEventUT);
+                    if (order == 0) order = x.EventOrder.CompareTo(y.EventOrder);
                     return order != 0 ? order : a.CompareTo(b);
                 });
             for (int i = 0; i < keys.Count; i++)
@@ -959,7 +961,8 @@ namespace Parsek
             bool active,
             float value,
             PartEventType? seedEventType = null,
-            bool stateKnown = true)
+            bool stateKnown = true,
+            int eventOrder = 0)
         {
             return new TransientPartState
             {
@@ -969,7 +972,7 @@ namespace Parsek
                 Value = value,
                 Active = active,
                 StateKnown = stateKnown,
-                LastEventUT = evt.ut,
+                EventOrder = eventOrder,
                 SeedEventType = seedEventType.HasValue ? seedEventType.Value : evt.eventType
             };
         }
@@ -997,7 +1000,11 @@ namespace Parsek
             /// </summary>
             public bool StateKnown;
             public PartEventType SeedEventType;
-            public double LastEventUT;
+            /// <summary>
+            /// The place of the state's last event in the replay order; set for the deployables. Not
+            /// its UT: the seeds an earlier split wrote all stand at one UT.
+            /// </summary>
+            public int EventOrder;
         }
     }
 }

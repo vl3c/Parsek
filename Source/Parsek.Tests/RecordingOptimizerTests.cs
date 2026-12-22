@@ -1710,6 +1710,29 @@ namespace Parsek.Tests
                 second.PartEvents.ConvertAll(e => (e.eventType, e.moduleIndex)));
         }
 
+        // The tail of an earlier split opens with both seeds at one UT.
+        [Fact]
+        public void SplitAtSection_DeployableSeedsOfAnEarlierSplit_KeepTheirOrder()
+        {
+            var rec = MakeRecordingWithSections(17000, 17030, 17060,
+                SegmentEnvironment.Atmospheric, SegmentEnvironment.ExoBallistic);
+            rec.PartEvents.Add(new PartEvent
+            {
+                ut = 17000, partPersistentId = 300u, eventType = PartEventType.DeployableExtended,
+                partName = "multiDeployable", moduleIndex = 1
+            });
+            rec.PartEvents.Add(new PartEvent
+            {
+                ut = 17000, partPersistentId = 300u, eventType = PartEventType.DeployableRetracted,
+                partName = "multiDeployable", moduleIndex = 0
+            });
+
+            var second = RecordingOptimizer.SplitAtSection(rec, 1);
+
+            Assert.Equal(new[] { (PartEventType.DeployableExtended, 1), (PartEventType.DeployableRetracted, 0) },
+                second.PartEvents.ConvertAll(e => (e.eventType, e.moduleIndex)));
+        }
+
         [Fact]
         public void SplitAtSection_ReversibleVisualStatesBeforeSplit_SeedsActiveStatesIntoSecondHalf()
         {

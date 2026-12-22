@@ -328,6 +328,43 @@ namespace Parsek.Tests
             Assert.True(double.IsNaN(tube.poseReleasedUT));
         }
 
+        private static void Replay(GhostPlaybackState state, DeployableGhostInfo clip, double ut, bool deployed)
+            => GhostPlaybackLogic.ApplyEndMarkedDeployEvent(state, clip,
+                new PartEvent { ut = ut, partPersistentId = clip.partPersistentId, moduleIndex = clip.moduleIndex },
+                deployed);
+
+        // Entering watch walks the events again over a ghost that already has their end poses.
+        [Fact]
+        public void ARestartedWalk_OverPosesAlreadyReached_ReleasesTheClipsAgain()
+        {
+            GhostPlaybackState state = Tube(out DeployableGhostInfo arm, out DeployableGhostInfo tube);
+            Move(state, arm, 10.0, true);
+            Move(state, tube, 30.0, true);
+            Assert.Equal(0.089f, BoxScale(arm), 0.0001f);
+            GhostPlaybackLogic.RestoreDeployClipHolds(state);
+            Replay(state, arm, 10.0, true);
+            Replay(state, tube, 30.0, true);
+            Assert.Equal(10.0, arm.poseReleasedUT);
+            Assert.Equal(30.0, tube.poseReleasedUT);
+            Move(state, tube, 50.0, false);
+            Assert.Equal(1f, BoxScale(arm), 0.0001f);
+        }
+
+        // The look-ahead arms the first event's motion before the walk that starts over at it.
+        [Fact]
+        public void AMotionArmedAheadOfTheFirstEvent_KeepsTheOtherClipOfItsLayerReleased()
+        {
+            GhostPlaybackState state = Tube(out DeployableGhostInfo arm, out DeployableGhostInfo tube, armLayer: 1);
+            arm.transitionActive = true;
+            arm.transitionTargetFraction = 1f;
+            arm.transitionStartUT = 99.67;
+            arm.transitionEventUT = 100.0;
+            GhostPlaybackLogic.ReleaseSameLayerClips(state, arm, 99.67, 100.0);
+            GhostPlaybackLogic.RestoreDeployClipHolds(state);
+            Replay(state, arm, 100.0, true);
+            Assert.Equal(99.67, tube.poseReleasedUT);
+        }
+
         // A seed at the recording's start says how the craft stood; nothing moved then.
         [Fact]
         public void AStartSeed_ReleasesNothing_AndARestartedWalkHoldsAgain()

@@ -221,12 +221,24 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Called when a walk that started over consumes the event of a motion whose end pose the
+        /// clip still has: nothing is armed, so the releases of that motion are taken here.
+        /// </summary>
+        internal static void ReplayEndedDeployClipMotion(GhostPlaybackState state, DeployableGhostInfo info, double eventUT)
+        {
+            if (info.sharedPoses == null || IsStartSeedUT(state, eventUT)) return;
+            ReleaseSameLayerClips(state, info, eventUT, eventUT);
+            info.poseReleasedUT = eventUT;
+        }
+
         // The trajectory's start, set by ApplyPartEvents before its walk.
         private static bool IsStartSeedUT(GhostPlaybackState state, double ut)
             => state != null && ut <= state.parachuteGrowthFloorUT;
 
         /// <summary>
-        /// A walk from the first event starts over from a loaded craft: every clip holds its pose.
+        /// A walk from the first event starts over from a loaded craft: every clip holds its pose
+        /// until the replayed events release it again.
         /// </summary>
         internal static void RestoreDeployClipHolds(GhostPlaybackState state)
         {

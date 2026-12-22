@@ -361,6 +361,8 @@ namespace Parsek
                 && Math.Abs(info.transitionTargetFraction - target) <= 1e-4f)
             {
                 info.currentDeployed = deployed;
+                if (info.clips != null)
+                    ReleaseSameLayerClips(state, info, info.transitionStartUT, evt.ut);
                 return HasDeployablePose(info) ? GhostPartEventOutcome.Applied : GhostPartEventOutcome.NoResolvedVisual;
             }
 
@@ -372,7 +374,10 @@ namespace Parsek
             if (plan.alreadyThere)
             {
                 if (!info.transitionActive)
+                {
                     info.currentDeployed = deployed;
+                    ReplayEndedDeployClipMotion(state, info, evt.ut);
+                }
                 return HasDeployablePose(info) ? GhostPartEventOutcome.Applied : GhostPartEventOutcome.NoResolvedVisual;
             }
 
