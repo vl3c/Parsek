@@ -28,6 +28,7 @@ namespace Parsek
         private const string NameKey = "name";
         private const string EntriesKey = "entries";
         private const string Tag = "CrewFlightLog";
+        private const int MaxFlightNumberRaise = 1000;
 
         internal enum RestoreOutcome
         {
@@ -117,12 +118,12 @@ namespace Parsek
             if (outcome != RestoreOutcome.Added)
                 return outcome;
 
-            if (KerbalsModule.DecideFlightCounterAdvance(
-                    pcm.careerLog.Flight, pcm.flightLog.Flight, pcm.flightLog.Count, toAdd[0].Flight,
-                    out int careerSteps, out int flightLogSteps) == KerbalsModule.FlightCounterAdvance.Advanced)
+            // AddFlight is stock's only writer of the number; a target past the bound is a corrupt entry.
+            int target = toAdd[0].Flight;
+            if (pcm.flightLog.Count == 0 && target - (long)pcm.flightLog.Flight <= MaxFlightNumberRaise)
             {
-                for (int i = 0; i < careerSteps; i++) pcm.careerLog.AddFlight();
-                for (int i = 0; i < flightLogSteps; i++) pcm.flightLog.AddFlight();
+                while (pcm.flightLog.Flight < target) pcm.flightLog.AddFlight();
+                while (pcm.careerLog.Flight < pcm.flightLog.Flight) pcm.careerLog.AddFlight();
             }
             for (int i = 0; i < toAdd.Count; i++)
                 pcm.flightLog.AddEntry(toAdd[i].Type, toAdd[i].Target);

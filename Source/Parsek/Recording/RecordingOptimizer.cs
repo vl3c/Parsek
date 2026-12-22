@@ -1654,13 +1654,7 @@ namespace Parsek
                 target.TransferTargetVesselPid = absorbed.TransferTargetVesselPid;
                 target.TransferKind = absorbed.TransferKind;
             }
-            int windows = absorbed.RouteConnectionWindows?.Count ?? 0;
-            if (windows > 0)
-            {
-                if (target.RouteConnectionWindows == null)
-                    target.RouteConnectionWindows = new List<RouteConnectionWindow>();
-                target.RouteConnectionWindows.AddRange(absorbed.RouteConnectionWindows);
-            }
+            int windows = target.AppendRouteConnectionWindowsFrom(absorbed);
             ParsekLog.Verbose("Optimizer",
                 $"MergeInto: end fields carried target={target.RecordingId} absorbed={absorbed.RecordingId} " +
                 $"endBiome='{target.EndBiome ?? "<none>"}' situation='{target.VesselSituation ?? "<none>"}' " +
