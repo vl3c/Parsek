@@ -137,9 +137,9 @@ required = [
   # In order, inside the second jump.
   "(?s)\\[Rewatch\\] Jump follow start row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:.*?to=Free class=(?:Unknown|Surface)>Orbital [^\\n]*body=Mun.*?far watch camera SOI turn: from=Mun to=Kerbin.*?to=HorizonLocked class=(?:Unknown|Orbital)>Surface [^\\n]*body=Kerbin.*?\\[Rewatch\\] Jump arrived row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:",
   # 7. A placed science part that turns real before its station shows no map node on screen
-  # (todo REWATCH-MARKER-OVER-KERBAL). The probe has to have run for the forbidden line to count.
+  # (todo REWATCH-MARKER-OVER-KERBAL). The probe has to run after that for the forbidden line to count.
   "\\[MapNodes\\] Map nodes made in the flight view hidden: [^\\n]* type=DeployedScienceController hidden=[1-9]",
-  "\\[CameraFollow\\] Screen marker probe: watched=#[0-9]+ [^\\n]*near=0 ",
+  "(?s)\\[MapNodes\\] Map nodes made in the flight view hidden: .*?\\[CameraFollow\\] Screen marker probe: watched=#[0-9]+ [^\\n]*near=0 ",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
