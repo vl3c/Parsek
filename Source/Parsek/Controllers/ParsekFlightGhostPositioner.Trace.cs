@@ -129,7 +129,7 @@ namespace Parsek
                 && !string.IsNullOrWhiteSpace(traj.ParentAnchorRecordingId))
             {
                 CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, beforeFrame.Value.bodyName);
-                catalog.TryFindRecording(
+                lane.Catalog.TryFindRecording(
                     traj.ParentAnchorRecordingId,
                     CatalogRecordingScope.CommittedListOnly,
                     out Recording parentRec);
