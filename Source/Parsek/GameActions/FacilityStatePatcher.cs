@@ -82,6 +82,7 @@ namespace Parsek
             int skippedCount = 0;
             int notFoundCount = 0;
             int buildingEntryCount = 0;
+            int otherLevelCount = 0;
             // LedgerTrace: facilities have NO #1098 changed-set, so we accumulate the
             // changed ids locally (id:old->new) for Tier-B change lines + Tier-C
             // read-back below. Only populated when tracing is on. (This is the ONLY new
@@ -144,7 +145,18 @@ namespace Parsek
 
                 int currentLevel = facility.FacilityLevel;
 
-                FacilityLevelDecision decision = ResolveFacilityLevelPatch(currentLevel, targetLedgerLevel);
+                FacilityLevelDecision decision = ResolveFacilityLevelPatch(
+                    currentLevel, targetLedgerLevel, facility.MaxLevel);
+                if (decision.OtherLevelCount)
+                {
+                    otherLevelCount++;
+                    skippedCount++;
+                    ParsekLog.VerboseRateLimited(Tag, "patch-facilities-level-count|" + facilityId,
+                        $"PatchFacilities: '{facilityId}' has {(facility.MaxLevel + 1).ToString(IC)} levels, " +
+                        $"not {StockFacilityLevels.StockLevelCount.ToString(IC)}; its level stays " +
+                        $"{currentLevel.ToString(IC)} (ledgerLevel={targetLedgerLevel.ToString(IC)} names no level of it)");
+                    continue;
+                }
                 if (!decision.ShouldWrite)
                 {
                     skippedCount++;
@@ -198,6 +210,10 @@ namespace Parsek
             // empty-totals case both route through `VerboseRateLimited` so the
             // diagnostic stays available when investigating without flooding
             // INFO.
+            if (otherLevelCount > 0)
+                ParsekLog.VerboseRateLimited(Tag, "patch-facilities-level-count",
+                    $"PatchFacilities: {otherLevelCount.ToString(IC)} facility level(s) left as they are " +
+                    "(a mod changed the number of levels)");
             int materialWork = patchedCount + notFoundCount;
             if (materialWork > 0)
             {
@@ -541,11 +557,15 @@ namespace Parsek
             internal readonly bool ShouldWrite;
             /// <summary>The zero-based KSP level passed to UpgradeableFacility.SetLevel.</summary>
             internal readonly int TargetKspLevel;
+            /// <summary>True when the live building has another number of levels than stock's, so
+            /// the ledger tier names none of its levels and nothing is written.</summary>
+            internal readonly bool OtherLevelCount;
 
-            internal FacilityLevelDecision(bool shouldWrite, int targetKspLevel)
+            internal FacilityLevelDecision(bool shouldWrite, int targetKspLevel, bool otherLevelCount = false)
             {
                 ShouldWrite = shouldWrite;
                 TargetKspLevel = targetKspLevel;
+                OtherLevelCount = otherLevelCount;
             }
         }
 
@@ -558,6 +578,21 @@ namespace Parsek
         {
             int targetKspLevel = ToKspFacilityLevel(ledgerLevel);
             return new FacilityLevelDecision(currentKspLevel != targetKspLevel, targetKspLevel);
+        }
+
+        /// <summary>
+        /// <see cref="ResolveFacilityLevelPatch(int, int)"/> for a live building whose top level is
+        /// <paramref name="liveMaxLevel"/> (stock's <c>UpgradeableObject.MaxLevel</c>, zero-based:
+        /// 2). A ledger row stores one of stock's three tiers, so on a building a mod gave
+        /// another number of levels (CustomBarnKit) several levels share a tier: writing the
+        /// tier's level back took a paid upgrade away. Such a building keeps the level it has.
+        /// </summary>
+        internal static FacilityLevelDecision ResolveFacilityLevelPatch(
+            int currentKspLevel, int ledgerLevel, int liveMaxLevel)
+        {
+            if (liveMaxLevel + 1 != StockFacilityLevels.StockLevelCount)
+                return new FacilityLevelDecision(false, currentKspLevel, otherLevelCount: true);
+            return ResolveFacilityLevelPatch(currentKspLevel, ledgerLevel);
         }
 
         /// <summary>
