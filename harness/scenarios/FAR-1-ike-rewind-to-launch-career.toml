@@ -26,14 +26,17 @@ id = "FAR-1-ike-rewind-to-launch-career"
 #   boot     LoadGame (FLIGHT on DD1; the recorder promotes the committed tip), stop and
 #            discard that promotion (V31M's boot), settings.
 #   R        StartRecording on DD1 at Ike (a non-launch start: `Captured rewind save at
-#            UT ...`), WarpToUT 9181700 (rails, ~190 s of Ike orbit), stop, CommitTree
+#            UT ...`), WarpToUT 9181540 (rails, ~30 s of Ike orbit), stop, CommitTree
 #            (a second tree), stop.
 #   rewind   InvokeRewindToLaunch tree=latest: the Space Center at R's start - 15 s.
-#   TS       SaveGame, LoadGame scene=trackstation, WarpToUT 9181600 maxRate=1 (inside R,
-#            ~105 s of 1x: the Tracking Station's intro_TS lock refuses any faster warp,
-#            first flight): R's ghost must be created at Ike in the Tracking Station.
-#   KSC      SaveGame, LoadGame scene=spacecenter, WarpToUT 9181800 (past R's end): the
-#            leaf spawn runs, then LeafVesselPlacement in SPACECENTER reads every live
+#   TS       SaveGame, LoadGame scene=trackstation, WarpToUT 9181555 maxRate=1 (past R's
+#            end, ~60 s of 1x: the Tracking Station's intro_TS lock refuses any faster warp,
+#            first flight): R's ghost must be created at Ike in the Tracking Station, and
+#            DD1 comes back there at R's end. The end is crossed here, not at the Space
+#            Center, which leaves an orbiting ship to the flight scene (`2026-12-22_1111`:
+#            since PR 3020 a recording the player flies on from keeps its quiet end, so R
+#            ran to 9181700, past the wait, and no lane step spawned DD1).
+#   KSC      SaveGame, LoadGame scene=spacecenter, WarpToUT 9181800: LeafVesselPlacement in SPACECENTER reads every live
 #            spawned leaf against its recording's terminal orbit (elements and phase).
 #   save     SaveGame (the ledger oracle's save point), FlushAndQuit.
 #
@@ -56,11 +59,11 @@ id = "FAR-1-ike-rewind-to-launch-career"
 # FAST-LANE CHECKLIST: (1) reuse: V31M's boot and H79's career RTL shape, no new flight;
 # (2) explicit-UT warps only, no TimeJump (a TimeJump epoch-shifts DD1 off its recorded
 # phase by design, which the placement cell would read as a red); (3)-(5) no dwell, burn
-# or coast beyond the ~190 s Ike segment; (6) retry `once`; (7) recordings pinned 5,
+# or coast beyond the ~30 s Ike segment; (6) retry `once`; (7) recordings pinned 5,
 # the first green flight's reading; (8) operator, ~4 min expected; (9) flight_efficiency.py after the
 # first green flight.
 tier = "operator"
-description = "Far-body Rewind-to-Launch in a career: on duna-ike-recorded-career a ~190 s segment of the DD1 probe's Ike orbit is recorded and committed, then rewound to; the rewound timeline must show the segment's ghost at Ike in the Tracking Station, spawn the leaf at the Space Center past the segment's end on its recorded Ike orbit and phase (LeafVesselPlacement), keep no spawn pid on two vessels, and leave the ledger equal to the template plus the rewind-aware walk."
+description = "Far-body Rewind-to-Launch in a career: on duna-ike-recorded-career a ~30 s segment of the DD1 probe's Ike orbit is recorded and committed, then rewound to; the rewound timeline must show the segment's ghost at Ike in the Tracking Station, spawn the leaf at the Space Center past the segment's end on its recorded Ike orbit and phase (LeafVesselPlacement), keep no spawn pid on two vessels, and leave the ledger equal to the template plus the rewind-aware walk."
 instanceProfile = "stock-minimal"
 tags = ["FAR-1", "far-body", "ike", "duna", "career", "ledger", "rewind", "rewind-to-launch",
         "leaf-placement", "tracking-station", "ingame-batch", "timeline-ops",
@@ -88,7 +91,7 @@ steps = [
 
   # ---- R: a recorded segment of DD1's Ike orbit, committed ----
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
-  { cmd = "WarpToUT",       args = { ut = "9181700" },                                     expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "9181540" },                                     expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                 expect = "OK" },
@@ -100,15 +103,15 @@ steps = [
   { cmd = "MissionMark",    args = { label = "far1-rewound" },                             expect = "OK" },
   { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
 
-  # ---- the Tracking Station inside R's window: R's ghost at Ike ----
+  # ---- the Tracking Station across R's end: R's ghost at Ike, then DD1 back ----
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT",       args = { ut = "9181600", maxRate = "1" },                      expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "9181555", maxRate = "1" },                      expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                                expect = "OK" },
   { cmd = "RecordingState",                                                                expect = "OK" },
   { cmd = "MissionMark",    args = { label = "far1-ts" },                                  expect = "OK" },
   { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
 
-  # ---- the Space Center past R's end: the leaf spawn, read by position ----
+  # ---- the Space Center past R's end: the respawned leaf, read by position ----
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT",       args = { ut = "9181800" },                                     expect = "OK", budget = 300 },
   { cmd = "MissionMark",    args = { label = "far1-past-end" },                            expect = "OK" },
@@ -130,7 +133,9 @@ allowedAnomalies = []
 count = { min = 4, max = 4 }
 
 [expectations.recordings.structure]
-# Report-only (no `gating`): the reading run measures these.
+# Report-only until 2026-12-22: the reading run measures these.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-01_2001`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 2, max = 2 }
 vesselNames = { "DD1 Duna Direct Probe" = 1 }
 

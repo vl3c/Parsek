@@ -4305,6 +4305,11 @@ class RealTreeSmokeTests(unittest.TestCase):
         # catch-up, so all four join: 495.
         # MissionMemberWindows (the loop span rule the route's stop render asks without naming
         # the loop builder) reads the ghost logic's member window, so it joins: 496.
+        # The re-aim resolver is asked by window, not by live time
+        # (REAIM-WINDOW-PICK-IGNORES-EARLY-LAUNCH), so it calls no span clock and leaves: 495.
+        # The offer of a flight that is a route only in part (T4.2): the Logistics window
+        # owns RouteTrimService.TrimOfferCache, which holds one TrimOfferSearch per flight,
+        # and both read the recording tree and the route candidate, so both join: 497.
         # The playback lane (ParsekFlightPlaybackLane, P2b-02 to P2b-06) names LoopUnitSet through
         # GhostPlaybackLogic, and its entry names two types nested in ParsekFlight, so both join:
         # two more, 501. It must not call the positioner: that reference takes the semantic residue to 124.
@@ -4592,6 +4597,10 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The folded catch-up runs' four types (see above) sit on the uncut side of all four
         # cuts (495 -> 459, 459 -> 430, 430 -> 408, 408 -> 387); MissionMemberWindows goes with
         # the ghost playback cut (496 -> 460, 460 -> 430).
+        # The re-aim resolver's leaving (see above) goes with the ghost playback cut
+        # (495 -> 459, 459 -> 430).
+        # The trim offer's search and cache sit on the uncut side of all four (497 -> 461,
+        # 461 -> 432).
         # The playback lane and its entry sit on the knot side of the first cut only, so it
         # drops both (501 -> 462).
         first, second, third = self.model["knots"][0]["cuts"][:3]

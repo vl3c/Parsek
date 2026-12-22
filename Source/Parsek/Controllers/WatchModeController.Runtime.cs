@@ -11,6 +11,39 @@ namespace Parsek
         internal static Func<double> CurrentUTNow = GetCurrentUTSafe;
         internal static Func<float> CurrentWarpRateNow = GetCurrentWarpRateSafe;
 
+        /// <summary>
+        /// Pure: a control lock a watch still counts on is gone from KSP's lock list. Stock
+        /// empties the whole list when docking mode is picked on the map.
+        /// </summary>
+        internal static bool ShouldReassertControlLock(bool watchHoldsIt, bool inLockList)
+            => watchHoldsIt && !inLockList;
+
+        // Called each frame of a watch, past the exits: the lock set at entry and at a transfer
+        // is put back when something else emptied KSP's lock list.
+        internal static void ReassertWatchModeControlLock()
+        {
+            try
+            {
+                if (!ShouldReassertControlLock(true, InputLockManager.lockStack.ContainsKey(WatchModeLockId)))
+                    return;
+                InputLockManager.SetControlLock(WatchModeLockMask, WatchModeLockId);
+                ParsekLog.InfoRateLimited("CameraFollow", "watch-lock-reasserted",
+                    $"InputLockManager control lock \"{WatchModeLockId}\" was cleared by something else during the watch: set again");
+            }
+            catch (System.Security.SecurityException)
+            {
+                // Unit-test host does not provide the real KSP input manager.
+            }
+            catch (MethodAccessException)
+            {
+                // Same fallback for non-Unity unit-test environments.
+            }
+            catch (MissingMethodException)
+            {
+                // Same fallback for non-Unity unit-test environments.
+            }
+        }
+
         private static void RemoveWatchModeControlLockSafe()
         {
             try

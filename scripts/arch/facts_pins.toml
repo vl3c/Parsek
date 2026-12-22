@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 397
+bound = 399
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -90,7 +90,6 @@ keys = [
     "Parsek.CareerLedgerClockCursor::get_LastCutoffUT()",
     "Parsek.ChainTipStaleVessel::ShouldReplaceStaleLiveVessel(Parsek.Recording,System.Collections.Generic.Dictionary`2<uint32,Parsek.GhostChain>,Parsek.StaleVesselEvidence,string&)",
     "Parsek.ChainTipStaleVessel::ShouldReplaceStaleLiveVessels(Parsek.Recording,System.Collections.Generic.Dictionary`2<uint32,Parsek.GhostChain>,System.Collections.Generic.IList`1<Parsek.StaleVesselEvidence>,string&)",
-    "Parsek.ClaimedVesselHoldGhost::get_RewindSaveVesselCount()",
     "Parsek.CoexistingTreeSiblingSpawn::Evaluate(System.Collections.Generic.IEnumerable`1<Parsek.Recording>,Parsek.Recording,uint32,string,string,float64,float64,float64,Parsek.Recording&,float64&,float64)",
     "Parsek.CoexistingTreeSiblingSpawn::IsKerbalOrPlacedPartMember(Parsek.RecordingTree,Parsek.Recording)",
     "Parsek.CommittedFutureIndex::FutureKeys(Parsek.CommittedFutureKind,float64)",
@@ -109,7 +108,6 @@ keys = [
     "Parsek.ConverterJumpPolicy::get_JumpedSpanCount()",
     "Parsek.CrewInventorySnapshot::HasCapture(ConfigNode)",
     "Parsek.CrewInventorySnapshot::RestoreForSpawn(ConfigNode,System.Func`3<string,ConfigNode,bool>,string)",
-    "Parsek.CrewReservationManager::SwapReservedCrewInSnapshot(ConfigNode,System.Collections.Generic.IReadOnlyDictionary`2<string,string>,System.Func`2<string,System.Nullable`1<ProtoCrewMember/RosterStatus>>)",
     "Parsek.CrewReservationManager::TryResolveActiveVesselPartForSeat(uint32,string,System.Collections.Generic.IList`1<Parsek.CrewReservationManager/ActivePartSeat>,Parsek.CrewReservationManager/SeatMatchKind&)",
     "Parsek.CrewReservationManager::get_RescuePlacedKerbals()",
     "Parsek.DiscardReFlyLoadIntent::get_ArmedTarget()",
@@ -346,8 +344,11 @@ keys = [
     "Parsek.ReFlyAutoSealPreviewResult::FormatHumanReadable()",
     "Parsek.ReFlyInvokeHold::Classify(System.Collections.Generic.IReadOnlyList`1<System.ValueTuple`2<uint32,string>>,System.Collections.Generic.ICollection`1<uint32>,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyList`1<Parsek.GameAction>,float64,int32&)",
     "Parsek.ReFlyRevertDialog::Show(Parsek.ReFlySessionMarker,System.Action,System.Action,System.Action)",
+    "Parsek.Reaim.OrbitDepartureTurn::AngleDeg(Vector3d,Vector3d)",
+    "Parsek.Reaim.OrbitDepartureTurn::Solve(Parsek.Reaim.OrbitDepartureTurn/Inputs&)",
+    "Parsek.Reaim.OrbitDepartureTurn::SolveLeg(Parsek.Reaim.OrbitDepartureTurn/Inputs&,Vector3d,Vector3d,Vector3d&,Vector3d&,Parsek.BallisticExtrapolator/TwoBodyOrbit&,string&)",
+    "Parsek.Reaim.OrbitDepartureTurn::TurnedLaunchAdvanceSeconds(float64,float64,float64)",
     "Parsek.Reaim.ReaimTransferSynthesizer::ProjectOntoPlane(Vector3d,Vector3d)",
-    "Parsek.Reaim.ReaimedPieceTrajectory::get_Inner()",
     "Parsek.Reaim.ReaimedPieceTrajectory::get_TurnDeg()",
     "Parsek.Recording::ApplyParentAnchorContract(Parsek.Recording,Parsek.Recording)",
     "Parsek.Recording::CapturePreReFlyAnchorTrajectory(string)",
@@ -381,6 +382,7 @@ keys = [
     "Parsek.ReputationModule::GetOutstandingDebt()",
     "Parsek.ResurrectionRetirementEligibility::IsPositivelySameLaunch(Parsek.Recording,uint32,string)",
     "Parsek.RewatchJumpFollow::Resolve(System.Collections.Generic.IList`1<Parsek.RewatchMemberLine>,string,float64)",
+    "Parsek.RewatchOwnSave::NameFor(string,System.DateTime)",
     "Parsek.RewindCarry::get_HasRewindCarriedRewindPoints()",
     "Parsek.RewindCarry::get_HasRewindCarriedStagedLists()",
     "Parsek.RewindContext::SetRewindSaveRoutes(System.Collections.Generic.IReadOnlyList`1<Parsek.Logistics.Route>,float64)",
@@ -524,6 +526,7 @@ keys = [
     "Parsek.ParsekKSC::SpawnAtKscEnd",
     "Parsek.ParsekPlaybackPolicy::FlushDeferredSpawns",
     "Parsek.ParsekPlaybackPolicy::HandlePlaybackCompleted",
+    "Parsek.ParsekScenario::EnsureRecordingFilesCurrentForSaveCore",
     "Parsek.ParsekScenario::OnLoadFlowInSession",
     "Parsek.ParsekTrackingStation::DrawAtmosphericMarkers",
     "Parsek.PartStateSeeder::TryParseSnapshotPartBaseline",
@@ -537,6 +540,8 @@ keys = [
     "Parsek.RecordingsTableUI::DrawRecordingBlock",
     "Parsek.RecordingsTableUI::DrawRecordingsTableHeader",
     "Parsek.Rendering.RenderSessionState::RebuildFromMarker",
+    "Parsek.RevertInterceptor::DiscardReFlyHandler",
+    "Parsek.RewatchReturnPoint::Restore",
     "Parsek.RouteProofCapture::TryBindStartDockedOriginAtUndock",
     "Parsek.ScienceHoldings::Diff",
     "Parsek.SplitRuleV4::AddFences",

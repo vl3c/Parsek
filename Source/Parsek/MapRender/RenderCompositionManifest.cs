@@ -858,13 +858,16 @@ namespace Parsek.MapRender
         ///
         /// <para><paramref name="hasDetailE"/> gates the OPTIONAL fifth numeric slot the same way.
         /// <c>descent-phase</c> uses it for the capture shift the window's trigger and entry were
-        /// timed off. Neither optional slot is part of the debounce key.</para>
+        /// timed off. <paramref name="hasDetailF"/> gates the OPTIONAL sixth slot: <c>descent-phase</c>
+        /// uses it for the S4 site-align offset in that trigger. No optional slot is part of the
+        /// debounce key.</para>
         /// </summary>
         internal bool AppendClockEventIfChanged(
             string kind, int ownerIndex, long cycleIndex, double ut,
             double detailA, double detailB, double detailC, string detailS,
             bool hasDetailD = false, double detailD = 0.0,
-            bool hasDetailE = false, double detailE = 0.0)
+            bool hasDetailE = false, double detailE = 0.0,
+            bool hasDetailF = false, double detailF = 0.0)
         {
             string key = BuildClockEventKey(kind, ownerIndex, cycleIndex, detailA, detailS);
             if (clockEventSeen.ContainsKey(key))
@@ -897,6 +900,8 @@ namespace Parsek.MapRender
                 DetailD = detailD,
                 HasDetailE = hasDetailE,
                 DetailE = detailE,
+                HasDetailF = hasDetailF,
+                DetailF = detailF,
             });
             return true;
         }
@@ -1389,6 +1394,8 @@ namespace Parsek.MapRender
                     n.AddValue("detailD", D(c.DetailD));
                 if (c.HasDetailE)
                     n.AddValue("detailE", D(c.DetailE));
+                if (c.HasDetailF)
+                    n.AddValue("detailF", D(c.DetailF));
             }
 
             for (int i = 0; i < lineBranches.Count; i++)
@@ -1788,6 +1795,10 @@ namespace Parsek.MapRender
             /// <c>descent-phase</c>: the window's applied capture shift).</summary>
             internal bool HasDetailE;
             internal double DetailE;
+            /// <summary>True when <see cref="DetailF"/> was measured (optional sixth slot;
+            /// <c>descent-phase</c>: the window's S4 site-align offset).</summary>
+            internal bool HasDetailF;
+            internal double DetailF;
         }
 
         internal sealed class LineBranchRecord

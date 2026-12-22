@@ -137,7 +137,7 @@ steps = [
   { cmd = "MissionMark", args = { label = "ga1-ids-a-${ca.rec0}-b-${cb.rec1}-end" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "ga1-near-reloaded-count-${c1.count}-a-${c1.rec0}-${c1.rec0spawned}-${c1.rec0spawnedPid}-b-${c1.rec1}-${c1.rec1spawned}-${c1.rec1spawnedPid}-end" }, expect = "OK" },
   # The rewind lands 15 s before A starts (adjustedUT 408.8): wait for A's ghost.
-  { cmd = "WarpToUT",   args = { ut = "428", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "428", maxRate = "5" },                 expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "${ca.rec0tree}" },              expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ga1-near-start" },                expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "1215", maxRate = "50" },                expect = "OK", budget = 300 },
@@ -155,7 +155,8 @@ allowedAnomalies = []
 count = { min = 2, max = 2 }
 
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-19_2316`; every bound inverted reds.
+gating         = true
 trees          = { min = 2, max = 2 }
 committedTrees = { min = 2, max = 2 }
 recordings     = { min = 2, max = 2 }
@@ -201,7 +202,7 @@ forbidden = [
   "fallback to the end hold",
   "watch transfer refused",
   "Coasting ghost could not be placed on its orbit",
-  "No continuation coast for #[0-9]+ \"Kerbal X\" id=[0-9a-f]+ watched=True",
+  "No continuation coast for #[0-9]+ \"Kerbal X\" id=[0-9a-f-]+ watched=True",
   "Watch hold expired for #",
   # No watch exit between the coast start and its hand-over.
   "Watch hold extended: the watched ghost coasts(?:(?!Continuation coast HandOver)[\\s\\S])*?Exiting watch mode for recording",

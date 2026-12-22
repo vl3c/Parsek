@@ -16,8 +16,8 @@ namespace Parsek.Patches
     /// which saves the "persistent" SFS and transitions to FLIGHT. The Prefix arms
     /// BEFORE the save+scene-transition so the serialized marker survives into
     /// FLIGHT. The method is <c>void</c>, so there is no synchronous early-return
-    /// signal a Postfix could read for refusal cleanup; cross-run-orphan + TTL handle
-    /// the leak case where the scene transition never completes.
+    /// signal a Postfix could read for refusal cleanup; <see cref="StockActionIntentLoadTie"/>
+    /// keeps the marker to the load this click starts.
     /// </summary>
     // FlyVessel is non-public on KSCVesselMarkers, so we use the string-based
     // HarmonyPatch attribute. The argument type is captured to disambiguate from

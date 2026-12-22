@@ -1908,7 +1908,7 @@ namespace Parsek
             if (Situation != null) n.AddValue("situation", Situation);
             if (Biome != null) n.AddValue("biome", Biome);
             n.AddValue("scienceAwarded", ScienceAwarded.ToString("R", IC));
-            n.AddValue("method", ((int)Method).ToString(IC));
+            AddEnum(n, "method", (int)Method);
             n.AddValue("transmitScalar", TransmitScalar.ToString("R", IC));
             n.AddValue("subjectMaxValue", SubjectMaxValue.ToString("R", IC));
             // Sparse: an x1 career writes the same bytes it always did.
@@ -1942,7 +1942,7 @@ namespace Parsek
             a.Situation = n.GetValue("situation");
             a.Biome = n.GetValue("biome");
             TryParseFloat(n, "scienceAwarded", out a.ScienceAwarded);
-            TryParseEnum(n, "method", out a.Method);
+            TryParseEnum(n, a, "method", out a.Method);
             TryParseFloat(n, "transmitScalar", out a.TransmitScalar);
             TryParseFloat(n, "subjectMaxValue", out a.SubjectMaxValue);
             float gainMultiplier;
@@ -2014,13 +2014,13 @@ namespace Parsek
         private void SerializeStrategyScienceDebit(ConfigNode n)
         {
             n.AddValue("cost", Cost.ToString("R", IC));
-            n.AddValue("conversionSource", ((int)ConversionSource).ToString(IC));
+            AddEnum(n, "conversionSource", (int)ConversionSource);
         }
 
         private static void DeserializeStrategyScienceDebit(ConfigNode n, GameAction a)
         {
             TryParseFloat(n, "cost", out a.Cost);
-            TryParseEnum(n, "conversionSource", out a.ConversionSource);
+            TryParseEnum(n, a, "conversionSource", out a.ConversionSource);
         }
 
         // StrategyScienceCredit carries the positive magnitude in scienceAwarded (NOT
@@ -2040,7 +2040,7 @@ namespace Parsek
         private void SerializeFundsEarning(ConfigNode n)
         {
             n.AddValue("fundsAwarded", FundsAwarded.ToString("R", IC));
-            n.AddValue("fundsSource", ((int)FundsSource).ToString(IC));
+            AddEnum(n, "fundsSource", (int)FundsSource);
             if (!string.IsNullOrEmpty(DedupKey))
                 n.AddValue("dedupKey", DedupKey);
         }
@@ -2048,14 +2048,14 @@ namespace Parsek
         private static void DeserializeFundsEarning(ConfigNode n, GameAction a)
         {
             TryParseFloat(n, "fundsAwarded", out a.FundsAwarded);
-            TryParseEnum(n, "fundsSource", out a.FundsSource);
+            TryParseEnum(n, a, "fundsSource", out a.FundsSource);
             a.DedupKey = n.GetValue("dedupKey");
         }
 
         private void SerializeFundsSpending(ConfigNode n)
         {
             n.AddValue("fundsSpent", FundsSpent.ToString("R", IC));
-            n.AddValue("fundsSpendingSource", ((int)FundsSpendingSource).ToString(IC));
+            AddEnum(n, "fundsSpendingSource", (int)FundsSpendingSource);
             // DedupKey disambiguates same-UT KSC spendings (e.g. multiple part purchases
             // with recordingId=null) — must round-trip so reload doesn't re-collapse them.
             if (!string.IsNullOrEmpty(DedupKey))
@@ -2065,7 +2065,7 @@ namespace Parsek
         private static void DeserializeFundsSpending(ConfigNode n, GameAction a)
         {
             TryParseFloat(n, "fundsSpent", out a.FundsSpent);
-            TryParseEnum(n, "fundsSpendingSource", out a.FundsSpendingSource);
+            TryParseEnum(n, a, "fundsSpendingSource", out a.FundsSpendingSource);
             a.DedupKey = n.GetValue("dedupKey");
         }
 
@@ -2262,25 +2262,25 @@ namespace Parsek
         private void SerializeRepEarning(ConfigNode n)
         {
             n.AddValue("nominalRep", NominalRep.ToString("R", IC));
-            n.AddValue("repSource", ((int)RepSource).ToString(IC));
+            AddEnum(n, "repSource", (int)RepSource);
         }
 
         private static void DeserializeRepEarning(ConfigNode n, GameAction a)
         {
             TryParseFloat(n, "nominalRep", out a.NominalRep);
-            TryParseEnum(n, "repSource", out a.RepSource);
+            TryParseEnum(n, a, "repSource", out a.RepSource);
         }
 
         private void SerializeRepPenalty(ConfigNode n)
         {
             n.AddValue("nominalPenalty", NominalPenalty.ToString("R", IC));
-            n.AddValue("repPenaltySource", ((int)RepPenaltySource).ToString(IC));
+            AddEnum(n, "repPenaltySource", (int)RepPenaltySource);
         }
 
         private static void DeserializeRepPenalty(ConfigNode n, GameAction a)
         {
             TryParseFloat(n, "nominalPenalty", out a.NominalPenalty);
-            TryParseEnum(n, "repPenaltySource", out a.RepPenaltySource);
+            TryParseEnum(n, a, "repPenaltySource", out a.RepPenaltySource);
         }
 
         private void SerializeKerbalAssignment(ConfigNode n)
@@ -2290,7 +2290,7 @@ namespace Parsek
             n.AddValue("startUT", StartUT.ToString("R", IC));
             if (!float.IsNaN(EndUT))
                 n.AddValue("endUT", EndUT.ToString("R", IC));
-            n.AddValue("endState", ((int)KerbalEndStateField).ToString(IC));
+            AddEnum(n, "endState", (int)KerbalEndStateField);
             n.AddValue("xpGained", XpGained.ToString("R", IC));
         }
 
@@ -2301,7 +2301,7 @@ namespace Parsek
             TryParseFloat(n, "startUT", out a.StartUT);
             if (!TryParseFloat(n, "endUT", out a.EndUT))
                 a.EndUT = float.NaN;
-            TryParseEnum(n, "endState", out a.KerbalEndStateField);
+            TryParseEnum(n, a, "endState", out a.KerbalEndStateField);
             TryParseFloat(n, "xpGained", out a.XpGained);
         }
 
@@ -2457,14 +2457,14 @@ namespace Parsek
         private void SerializeScienceLabEarning(ConfigNode n)
         {
             n.AddValue("scienceAwarded", ScienceAwarded.ToString("R", IC));
-            n.AddValue("method", ((int)Method).ToString(IC));
+            AddEnum(n, "method", (int)Method);
             if (!string.IsNullOrEmpty(ScanBodyName)) n.AddValue("scanBody", ScanBodyName);
         }
 
         private static void DeserializeScienceLabEarning(ConfigNode n, GameAction a)
         {
             TryParseFloat(n, "scienceAwarded", out a.ScienceAwarded);
-            TryParseEnum(n, "method", out a.Method);
+            TryParseEnum(n, a, "method", out a.Method);
             string body = n.GetValue("scanBody");
             a.ScanBodyName = string.IsNullOrEmpty(body) ? null : body;
         }
@@ -2472,7 +2472,7 @@ namespace Parsek
         // StockPoolAdjustment: the pool and the signed amount.
         private void SerializeStockPoolAdjustment(ConfigNode n)
         {
-            n.AddValue("adjustPool", ((int)AdjustmentPool).ToString(IC));
+            AddEnum(n, "adjustPool", (int)AdjustmentPool);
             n.AddValue("adjustAmount", AdjustmentAmount.ToString("R", IC));
             if (AdjustmentCarriedFrom == null)
                 return;
@@ -2485,7 +2485,7 @@ namespace Parsek
 
         private static void DeserializeStockPoolAdjustment(ConfigNode n, GameAction a)
         {
-            TryParseEnum(n, "adjustPool", out a.AdjustmentPool);
+            TryParseEnum(n, a, "adjustPool", out a.AdjustmentPool);
             string amount = n.GetValue("adjustAmount");
             double parsed;
             if (amount != null && double.TryParse(amount, NS, IC, out parsed)
@@ -2543,8 +2543,8 @@ namespace Parsek
         private void SerializeStrategyActivate(ConfigNode n)
         {
             if (StrategyId != null) n.AddValue("strategyId", StrategyId);
-            n.AddValue("sourceResource", ((int)SourceResource).ToString(IC));
-            n.AddValue("targetResource", ((int)TargetResource).ToString(IC));
+            AddEnum(n, "sourceResource", (int)SourceResource);
+            AddEnum(n, "targetResource", (int)TargetResource);
             n.AddValue("commitment", Commitment.ToString("R", IC));
             n.AddValue("setupCost", SetupCost.ToString("R", IC));
             n.AddValue("setupSci", SetupScienceCost.ToString("R", IC));
@@ -2554,8 +2554,8 @@ namespace Parsek
         private static void DeserializeStrategyActivate(ConfigNode n, GameAction a)
         {
             a.StrategyId = n.GetValue("strategyId");
-            TryParseEnum(n, "sourceResource", out a.SourceResource);
-            TryParseEnum(n, "targetResource", out a.TargetResource);
+            TryParseEnum(n, a, "sourceResource", out a.SourceResource);
+            TryParseEnum(n, a, "targetResource", out a.TargetResource);
             TryParseFloat(n, "commitment", out a.Commitment);
             TryParseFloat(n, "setupCost", out a.SetupCost);
             TryParseFloat(n, "setupSci", out a.SetupScienceCost);
@@ -2681,7 +2681,24 @@ namespace Parsek
             return int.TryParse(val, NumberStyles.Integer, IC, out result);
         }
 
-        private static bool TryParseEnum<T>(ConfigNode n, string key, out T result) where T : struct
+        /// <summary>
+        /// Numbers a newer build wrote under this row's enum keys that this build does not define
+        /// (key to number, null when none). The field reads as its default; the save writes the
+        /// number back (save-format policy section 4).
+        /// </summary>
+        private Dictionary<string, int> unknownEnumNumbers;
+
+        /// <summary>Writes an enum field, or the newer build's number read for it when the field
+        /// still holds the default that number was read as.</summary>
+        private void AddEnum(ConfigNode n, string key, int value)
+        {
+            if (value == 0 && unknownEnumNumbers != null
+                && unknownEnumNumbers.TryGetValue(key, out int held))
+                value = held;
+            n.AddValue(key, value.ToString(IC));
+        }
+
+        private static bool TryParseEnum<T>(ConfigNode n, GameAction a, string key, out T result) where T : struct
         {
             result = default(T);
             string val = n.GetValue(key);
@@ -2693,14 +2710,17 @@ namespace Parsek
                 // A value this build's enum does not define - almost always a save
                 // written by a NEWER build (every enum here is extended by appending).
                 // The field keeps default(T), which for a source enum is member 0, so the
-                // row silently changes meaning: a rolled-back reader would read a
+                // row reads as another kind here: a rolled-back reader would read a
                 // FundsSpendingSource.StrategyConverter debit as an untagged VesselBuild
-                // one. Say so once per occurrence rather than letting the downgrade be
-                // invisible - it is the only signal that distinguishes "this build is
-                // older than the save" from a genuine data defect.
+                // one. Say so once per occurrence - it is the only signal that distinguishes
+                // "this build is older than the save" from a genuine data defect - and keep
+                // the number, so the save writes it back for the newer build.
+                if (a.unknownEnumNumbers == null)
+                    a.unknownEnumNumbers = new Dictionary<string, int>(StringComparer.Ordinal);
+                a.unknownEnumNumbers[key] = intVal;
                 ParsekLog.Warn("GameAction",
                     $"Enum value {intVal.ToString(IC)} is not defined on {typeof(T).Name} " +
-                    $"(key '{key}') - keeping the default; this save was probably written " +
+                    $"(key '{key}') - read as the default, written back unchanged; this save was probably written " +
                     "by a newer build");
                 return false;
             }

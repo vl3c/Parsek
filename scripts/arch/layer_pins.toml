@@ -15,7 +15,7 @@
 [[backward]]
 edge = "Rewind -> Controllers"
 layers = "features -> entry"
-count = 49
+count = 50
 pairs = [
     "EffectiveState -> ParsekScenario",
     "HighLogic_LoadScene_Patch -> ParsekFlight",
@@ -41,6 +41,7 @@ pairs = [
     "RevertInterceptor -> ParsekFlight",
     "RevertInterceptor -> ParsekScenario",
     "RewindCarry -> ParsekScenario",
+    "RewindInvoker -> ClaimedVesselHoldGhost",
     "RewindInvoker -> ParsekFlight",
     "RewindInvoker -> ParsekFlightPlaybackHost",
     "RewindInvoker -> ParsekScenario",
@@ -122,6 +123,54 @@ pairs = [
 ]
 
 [[backward]]
+edge = "Recording -> Controllers"
+layers = "model -> entry"
+count = 41
+pairs = [
+    "BackgroundRecorder -> ParsekFlight",
+    "BackgroundRecorder -> ParsekFlightPlaybackHost",
+    "BackgroundRecorder -> ParsekScenario",
+    "BackgroundRecorder -> PostPhysicsPoseCache",
+    "BackgroundRecorder -> VesselSpawner",
+    "ChainTipStaleVessel -> ClaimedVesselRemoval",
+    "ChainTipStaleVessel -> KscRetirementDecision",
+    "ChainTipStaleVessel -> LiveClaimedVesselRemovalTarget",
+    "ChainTipStaleVessel -> ParsekFlight",
+    "ChainTipStaleVessel -> TerminalOrbitSpawnSafety",
+    "ChainTipStaleVessel -> VesselSpawner",
+    "CommittedListOptimizer -> InFlightRecoveryRequest",
+    "CommittedListOptimizer -> ParsekScenario",
+    "CommittedTreeRestoreAttempt -> ParsekFlight",
+    "CommittedTreeRestoreAttempt -> ParsekScenario",
+    "FlightRecorder -> LaunchSiteExclusionZones",
+    "FlightRecorder -> LoadKind",
+    "FlightRecorder -> ParsekFlight",
+    "FlightRecorder -> ParsekFlightPlaybackHost",
+    "FlightRecorder -> ParsekScenario",
+    "FlightRecorder -> PhysicsSampleSource",
+    "FlightRecorder -> PostPhysicsPose",
+    "FlightRecorder -> PostPhysicsPoseCache",
+    "FlightRecorder -> QuickloadTrimScope",
+    "FlightRecorder -> QuicksaveTreeFacts",
+    "FlightRecorder -> TimeJumpPlacement",
+    "FlightRecorder -> VesselSpawner",
+    "IdentityLossClassifier -> ParsekFlight",
+    "ParsekFileCollector -> EarlyLoadKind",
+    "ParsekFileCollector -> ParsekFlight",
+    "ParsekFileCollector -> ParsekScenario",
+    "RecordingOptimizer -> ParsekScenario",
+    "RecordingSidecarStore -> ParsekFlight",
+    "RecordingSidecarStore -> ParsekScenario",
+    "RecordingStore -> InSessionStagedStateHandoff",
+    "RecordingStore -> ParsekFlight",
+    "RecordingTreeRecordCodec -> TerminalOrbitSpawnSafety",
+    "SegmentBoundaryLogic -> ParsekFlight",
+    "TreeCommitService -> ParsekScenario",
+    "TreeDiscardPurge -> ParsekScenario",
+    "TreeDiscardService -> ParsekScenario",
+]
+
+[[backward]]
 edge = "Ghost -> Controllers"
 layers = "features -> entry"
 count = 40
@@ -169,56 +218,9 @@ pairs = [
 ]
 
 [[backward]]
-edge = "Recording -> Controllers"
-layers = "model -> entry"
-count = 40
-pairs = [
-    "BackgroundRecorder -> ParsekFlight",
-    "BackgroundRecorder -> ParsekFlightPlaybackHost",
-    "BackgroundRecorder -> ParsekScenario",
-    "BackgroundRecorder -> PostPhysicsPoseCache",
-    "BackgroundRecorder -> VesselSpawner",
-    "ChainTipStaleVessel -> ClaimedVesselRemoval",
-    "ChainTipStaleVessel -> KscRetirementDecision",
-    "ChainTipStaleVessel -> LiveClaimedVesselRemovalTarget",
-    "ChainTipStaleVessel -> ParsekFlight",
-    "ChainTipStaleVessel -> TerminalOrbitSpawnSafety",
-    "ChainTipStaleVessel -> VesselSpawner",
-    "CommittedListOptimizer -> InFlightRecoveryRequest",
-    "CommittedListOptimizer -> ParsekScenario",
-    "CommittedTreeRestoreAttempt -> ParsekFlight",
-    "CommittedTreeRestoreAttempt -> ParsekScenario",
-    "FlightRecorder -> LaunchSiteExclusionZones",
-    "FlightRecorder -> LoadKind",
-    "FlightRecorder -> ParsekFlight",
-    "FlightRecorder -> ParsekFlightPlaybackHost",
-    "FlightRecorder -> ParsekScenario",
-    "FlightRecorder -> PhysicsSampleSource",
-    "FlightRecorder -> PostPhysicsPose",
-    "FlightRecorder -> PostPhysicsPoseCache",
-    "FlightRecorder -> QuickloadTrimScope",
-    "FlightRecorder -> QuicksaveTreeFacts",
-    "FlightRecorder -> TimeJumpPlacement",
-    "FlightRecorder -> VesselSpawner",
-    "IdentityLossClassifier -> ParsekFlight",
-    "ParsekFileCollector -> EarlyLoadKind",
-    "ParsekFileCollector -> ParsekFlight",
-    "ParsekFileCollector -> ParsekScenario",
-    "RecordingOptimizer -> ParsekScenario",
-    "RecordingSidecarStore -> ParsekFlight",
-    "RecordingStore -> InSessionStagedStateHandoff",
-    "RecordingStore -> ParsekFlight",
-    "RecordingTreeRecordCodec -> TerminalOrbitSpawnSafety",
-    "SegmentBoundaryLogic -> ParsekFlight",
-    "TreeCommitService -> ParsekScenario",
-    "TreeDiscardPurge -> ParsekScenario",
-    "TreeDiscardService -> ParsekScenario",
-]
-
-[[backward]]
 edge = "Recording -> Rewind"
 layers = "model -> features"
-count = 38
+count = 39
 pairs = [
     "BackgroundRecorder -> ChildSlot",
     "BackgroundRecorder -> ReFlyAnchorSelection",
@@ -257,6 +259,7 @@ pairs = [
     "TreeDiscardPurge -> ReFlyRevertButtonGate",
     "TreeDiscardPurge -> ReFlySessionMarker",
     "TreeDiscardPurge -> RewindPoint",
+    "TreeDiscardPurge -> RewindPointReaper",
     "TreeDiscardPurge -> SupersedeCommit",
 ]
 
@@ -446,20 +449,6 @@ pairs = [
 ]
 
 [[backward]]
-edge = "Rewind -> UI"
-layers = "features -> presentation"
-count = 7
-pairs = [
-    "LoadTimeSweep -> RecordingsTableUI",
-    "MergeDialog -> ParsekTimeFormat",
-    "MergeDialog -> RecordingsTableUI",
-    "RewindContext -> BudgetSummary",
-    "RewindLauncher -> BudgetSummary",
-    "RewindPointAuthor -> RecordingsTableUI",
-    "RewindPointReaper -> RecordingsTableUI",
-]
-
-[[backward]]
 edge = "Core -> Rewind"
 layers = "floor -> features"
 count = 6
@@ -579,6 +568,17 @@ pairs = [
 ]
 
 [[backward]]
+edge = "Rewind -> UI"
+layers = "features -> presentation"
+count = 4
+pairs = [
+    "MergeDialog -> ParsekTimeFormat",
+    "RewindContext -> BudgetSummary",
+    "RewindLauncher -> BudgetSummary",
+    "RewindPointReaper -> RecordingsTableUI",
+]
+
+[[backward]]
 edge = "Crew -> Controllers"
 layers = "model -> entry"
 count = 3
@@ -606,6 +606,16 @@ pairs = [
     "AnchorPropagator -> SessionSuppressionState",
     "ProductionAnchorWorldFrameResolver -> ParsekFlight",
     "ProductionAnchorWorldFrameResolver -> ParsekScenario",
+]
+
+[[backward]]
+edge = "Rewind -> Patches"
+layers = "features -> entry"
+count = 3
+pairs = [
+    "HighLogic_LoadScene_Outcome_Patch -> ParsekGameModeGate",
+    "HighLogic_LoadScene_Patch -> ParsekGameModeGate",
+    "RevertInterceptor -> ParsekGameModeGate",
 ]
 
 [[backward]]
@@ -669,15 +679,6 @@ count = 2
 pairs = [
     "CommittedTreeRestoreAttempt -> SwitchSegmentAttempts",
     "CommittedTreeRestoreAttempt -> SwitchSegmentSession",
-]
-
-[[backward]]
-edge = "Rewind -> Patches"
-layers = "features -> entry"
-count = 2
-pairs = [
-    "HighLogic_LoadScene_Patch -> ParsekGameModeGate",
-    "RevertInterceptor -> ParsekGameModeGate",
 ]
 
 [[backward]]
@@ -800,14 +801,6 @@ layers = "model -> entry"
 count = 1
 pairs = [
     "FlightRecorder -> PhysicsFramePatch",
-]
-
-[[backward]]
-edge = "Recording -> UI"
-layers = "model -> presentation"
-count = 1
-pairs = [
-    "TreeDiscardPurge -> RecordingsTableUI",
 ]
 
 [[backward]]

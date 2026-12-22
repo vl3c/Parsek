@@ -22,6 +22,7 @@ namespace Parsek.Tests.Logistics
         private const double RedockUT = 3100.0;
         private const double SecondUndockUT = 3200.0;
         private const uint TransportPid = 4242;
+        private const uint TransportRoot = 5000;
         private const uint TransportPart = 5001;
         private const uint DepotARoot = 9002;
         private const uint DepotAPart = 9003;
@@ -54,8 +55,9 @@ namespace Parsek.Tests.Logistics
         // RouteTrimTests' KSC shuttle with a third stop, the survivor leg docking back into
         // depot A at 3100 (window w-a2, Ore 5 more) and undocking at 3200 into "back" (the
         // transport, which docks at C at 3500) and "depotA2" (the depot's own leg).
-        // withPids stamps the vessel pids and the re-dock's target as CreateMergeBranch does.
-        private static RecordingTree BuildRedockAtMiddleStopTree(bool withPids)
+        // withPids stamps the vessel pids and the re-dock's target as CreateMergeBranch does;
+        // flippedRedock: the re-dock was flown from depot A's half.
+        private static RecordingTree BuildRedockAtMiddleStopTree(bool withPids, bool flippedRedock = false)
         {
             RecordingTree tree = RouteTrimTests.BuildKscShuttleTree(
                 withStages: false,
@@ -69,6 +71,8 @@ namespace Parsek.Tests.Logistics
             a2.UndockTransportResources = RouteTrimTests.R(("Ore", 5.0), ("LiquidFuel", 30.0));
             a2.DockEndpointResources = RouteTrimTests.R(("Ore", 30.0), ("LiquidFuel", 50.0));
             a2.UndockEndpointResources = RouteTrimTests.R(("Ore", 35.0), ("LiquidFuel", 50.0));
+            if (flippedRedock)
+                RouteTrimTests.FlownFromTheStation(a2, TransportPid, TransportRoot);
             Recording dockedA2 = RouteTrimTests.Leg("dockedA2", 12, "C0", 5, RedockUT, SecondUndockUT);
             dockedA2.RouteConnectionWindows = new List<RouteConnectionWindow> { a2 };
             tree.AddOrReplaceRecording(dockedA2);
@@ -108,7 +112,7 @@ namespace Parsek.Tests.Logistics
                     tree.Recordings[id].VesselPersistentId = TransportPid;
                 tree.Recordings["depotA"].VesselPersistentId = RouteTrimTests.DepotAPid;
                 tree.Recordings["depotA2"].VesselPersistentId = RouteTrimTests.DepotAPid;
-                redock.TargetVesselPersistentId = RouteTrimTests.DepotAPid;
+                redock.TargetVesselPersistentId = flippedRedock ? TransportPid : RouteTrimTests.DepotAPid;
             }
             return tree;
         }
@@ -127,15 +131,18 @@ namespace Parsek.Tests.Logistics
 
         // The analysis reads the two docks at depot A as one stop, so the built route has
         // two stops (A at its first dock, C) and the re-dock is a non-stop dock between them.
-        [Fact]
-        public void Build_TwoDocksAtTheMiddleDepot_TwoStopsAndOneRedockBetween()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Build_TwoDocksAtTheMiddleDepot_TwoStopsAndOneRedockBetween(bool flippedRedock)
         {
-            RecordingTree tree = BuildRedockAtMiddleStopTree(withPids: true);
+            RecordingTree tree = BuildRedockAtMiddleStopTree(withPids: true, flippedRedock);
             RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
             Assert.True(analysis.IsEligible, analysis.Status.ToString());
             Assert.Equal(3, analysis.Stops.Count);
             Assert.Equal("w-a", analysis.Stops[1].ConnectionWindow.WindowId);
             Assert.Equal(2, analysis.Stops[1].MemberWindows.Count);
+            Assert.Equal(35.0, analysis.Stops[1].ResourceDeliveryManifest["Ore"], 6);
 
             RouteBuilder.RouteBuildOutcome outcome = RouteBuilder.BuildRoute(
                 analysis, tree, RouteTrimTests.Inputs(100000.0), Game.Modes.SANDBOX);
@@ -150,11 +157,15 @@ namespace Parsek.Tests.Logistics
         // catches: the transporter's line following both parents of the re-dock (D3), so
         // depot A's leg between the undock and the re-dock reads as the transport's and is
         // drawn on top of the real depot; and the re-dock's own docked stretch and the
-        // depot's second leg not rendered as a middle stop.
-        [Fact]
-        public void Render_RedockAtAMiddleStop_DepotLegsAreTheStations()
+        // depot's second leg not rendered as a middle stop. The same for a re-dock flown from
+        // the depot's half, whose dock and window name the transport as their target: read as
+        // recorded, the transport's parts would be hidden and its legs cut.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Render_RedockAtAMiddleStop_DepotLegsAreTheStations(bool flippedRedock)
         {
-            RecordingTree tree = BuildRedockAtMiddleStopTree(withPids: true);
+            RecordingTree tree = BuildRedockAtMiddleStopTree(withPids: true, flippedRedock);
             List<RouteStop> stops = StopsAtAAndC();
 
             List<double> redocks = RouteBackingMission.CollectVisitRedockUTs(tree, stops, RouteTrimTests.StartUndockUT);
@@ -176,6 +187,67 @@ namespace Parsek.Tests.Logistics
             Assert.Contains(logLines, l => l.Contains("IntermediateStopRender: route=r-visit")
                 && l.Contains("unresolvedMerges=0"));
         }
+
+        // Mining between the two docks makes two visits only when it is the ship's (owner decision
+        // 2). catches: the carrier read off a last dock flown from the depot's half as recorded,
+        // which walks the depot's line, so the depot's drill split the stop and the ship's did not.
+        [Theory]
+        [InlineData("depotA", false, 1)]
+        [InlineData("survivor", false, 2)]
+        [InlineData("depotA", true, 1)]
+        [InlineData("survivor", true, 2)]
+        public void Visits_LastDockFlownFromTheStation_ReadTheShipsMining(
+            string minedBy, bool flippedRedock, int visitsAtA)
+        {
+            RecordingTree tree = BuildLastDockIsTheRedockTree(flippedRedock);
+            tree.Recordings[minedBy].RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                new RouteHarvestWindow
+                {
+                    WindowId = "h-between",
+                    StartUT = 3020.0,
+                    EndUT = 3060.0,
+                    StartTransportResources = RouteTrimTests.R(("Ore", 0.0)),
+                    EndTransportResources = RouteTrimTests.R(("Ore", 5.0)),
+                    BodyName = "Mun"
+                }
+            };
+
+            RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
+
+            Assert.Equal(visitsAtA == 1, logLines.Any(l => l.Contains("Route visits: one stop for windows=w-a,w-a2 ")));
+            Assert.Equal(visitsAtA == 2, logLines.Any(l =>
+                l.Contains("Route visits: not folded window=w-a2 after=w-a reason=mining")));
+        }
+
+        // catches: the same misread in the line a mining start's cut keeps.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void HarvestCarrierLine_LastDockFlownFromTheStation_IsTheShips(bool flippedRedock)
+        {
+            HashSet<string> line = RouteBackingMission.CollectHarvestCarrierLine(
+                BuildLastDockIsTheRedockTree(flippedRedock), new List<string> { "dockedA2" }, RedockUT);
+            Assert.Contains("survivor", line);
+            Assert.DoesNotContain("depotA", line);
+        }
+
+        // The flight whose last cargo dock is the re-dock at depot A, each leg naming its craft.
+        private static RecordingTree BuildLastDockIsTheRedockTree(bool flippedRedock)
+        {
+            RecordingTree tree = BuildRedockAtMiddleStopTree(withPids: true, flippedRedock);
+            tree.Recordings["dockedC"].RouteConnectionWindows = null;
+            // As a recorded dock: the merged recording names its dock, so the walk picks a parent.
+            tree.Recordings["dockedA2"].ParentBranchPointId = "redockA-bp";
+            foreach (string id in new[] { "root", "transit", "survivor", "back" })
+                tree.Recordings[id].RouteRunManifest = Scope(TransportPart);
+            foreach (string id in new[] { "depotA", "depotA2" })
+                tree.Recordings[id].RouteRunManifest = Scope(DepotAPart);
+            return tree;
+        }
+
+        private static RouteRunCargoManifest Scope(uint part) =>
+            new RouteRunCargoManifest { TransportPartPersistentIds = new List<uint> { part } };
 
         // Without the re-dock's target pid the transport's parent cannot be told apart: both
         // parents stay on the line (counted), the depot's first leg is left as drawn before,

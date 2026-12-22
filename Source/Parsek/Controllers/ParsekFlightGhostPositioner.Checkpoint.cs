@@ -76,11 +76,17 @@ namespace Parsek
         /// section drawn from its orbit takes, so it sits where its correct body-fixed frames would:
         /// in a loop a frame is drawn turned with the planet by the replay offset, less the
         /// turn-back an orbit-only body takes (<see cref="LoopTurnBack.TurnBackOnlyFor"/>). 0 outside
-        /// a loop and on an orbit-only body; minus the replay offset on a surface-coupled body. Pure.
+        /// a loop and on an orbit-only body; minus the replay offset on a surface-coupled body. Also 0
+        /// on the body whose conics the trajectory already hands out turned with the arrival (a
+        /// turned later piece, <see cref="LoopTurnBack.TurnedConicBody"/>): that turn IS the planet's
+        /// over the held clock, so the loop turn on top would place the ghost at twice it. Pure.
         /// </summary>
         internal static double ResolveCheckpointOrbitTurnSeconds(LoopTurnBack turnBack, string bodyName)
         {
             if (!turnBack.IsActive)
+                return 0.0;
+            if (turnBack.TurnedConicBody != null
+                && string.Equals(turnBack.TurnedConicBody, bodyName, StringComparison.Ordinal))
                 return 0.0;
             return turnBack.TurnBackOnlyFor(bodyName) - turnBack.ReplayOffsetSeconds;
         }

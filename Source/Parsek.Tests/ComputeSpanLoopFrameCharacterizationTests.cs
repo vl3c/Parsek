@@ -187,7 +187,7 @@ namespace Parsek.Tests
             {
                 Anchor = 300, S0 = 0, S1 = 1000, Cadence = 2000,
                 RotationPeriod = 700, LaunchHold = true, SoiExit = 600,
-            }, "E02C359A5F4304A0", 1577, 0, 1577);
+            }, "38F2B8E291BE65B1", 1577, 0, 1577);
         }
 
         [Fact]
@@ -197,7 +197,7 @@ namespace Parsek.Tests
             {
                 Anchor = 300, S0 = 0, S1 = 1000, Cadence = 1000,
                 RotationPeriod = 700, LaunchHold = true, SoiExit = 600,
-            }, "696F49BC01AE3179", 1577, 432, 4018);
+            }, "C8E6EE6FF3FEECED", 1577, 480, 4114);
         }
 
         [Fact]
@@ -208,7 +208,7 @@ namespace Parsek.Tests
             {
                 Anchor = 300, S0 = 0, S1 = 1000, Cadence = 1300,
                 RotationPeriod = 700, LaunchHold = true, SoiExit = 600,
-            }, "78F680AF5B762B58", 1577, 144, 2697);
+            }, "AF23BFF7DC7A15DA", 1577, 240, 2889);
         }
 
         [Fact]
@@ -219,7 +219,7 @@ namespace Parsek.Tests
                 Anchor = 300, S0 = 0, S1 = 1000, Cadence = 1500,
                 RotationPeriod = 700, LaunchHold = true, SoiExit = 450,
                 Cuts = Cuts(150, 100), HoldSeconds = 60, HoldAtUT = 800, HoldAlign = 100,
-            }, "E65780B4F717BFBB", 1577, 96, 3826);
+            }, "52D0C3944348815D", 1577, 96, 3826);
         }
 
         [Fact]

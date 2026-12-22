@@ -73,11 +73,14 @@ namespace Parsek
         /// OnLoad read before this write, so Parsek's own state is unchanged and a crash before
         /// the next save cannot cold-load the rewind save's older Parsek node; the rewind saves
         /// again once its OnLoad and pool patch are done
-        /// (<see cref="WritePersistentAfterRewindAdjustment"/>). Returns false (and
-        /// logs) when nothing was written; the rewind goes on and lands on the old world.
+        /// (<see cref="WritePersistentAfterRewindAdjustment"/>). A file another program holds is
+        /// tried again for a moment; held to the end it sets <paramref name="saveFileInUse"/> and
+        /// the rewind stops. Returns false (and logs) when nothing was written; after any other
+        /// failure the rewind goes on and lands on the old world.
         /// </summary>
-        internal static bool WriteRewindGameAsPersistent(Game game, string messageLabel)
+        internal static bool WriteRewindGameAsPersistent(Game game, string messageLabel, out bool saveFileInUse)
         {
+            saveFileInUse = false;
             var seam = RewindWritePersistentForTesting;
             if (seam != null)
             {
@@ -97,6 +100,13 @@ namespace Parsek
 
             try
             {
+                // The live node is read from the same file, and a held file would read as one
+                // without a Parsek node.
+                if (!FileIOUtils.WaitUntilWritable(ResolvePersistentSavePath(), "Rewind"))
+                {
+                    saveFileInUse = true;
+                    return false;
+                }
                 ConfigNode liveParsekNode = ParsekScenario.TryLoadCarryForwardSourceParsekNode(out string persistentPath);
                 ConfigNode targetParsekNode = ScenarioNodeLookup.FindInProtoList(
                     game?.scenarios, ScenarioNodeLookup.ParsekScenarioName);
@@ -118,8 +128,18 @@ namespace Parsek
                 // Same for the replay-scope latch: memory's, with the rewind save's copy already
                 // added (ExecuteRewindSaveLoad), not the carried node's older one.
                 PlaybackScopeTracker.SaveInto(targetParsekNode);
-                string result = GamePersistence.SaveGame(
-                    game, "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
+                // A Mission Rewatch's rewound world says so from its first file on, with the clock
+                // it is written at: the pair tells the visit's leftover from later play after a
+                // crash (RewatchRecovery.ClassifyCareerFile). A plain rewind carries no stamp.
+                long rewatchVisit = RewatchHooks.CallVisitStampTicks();
+                RewatchVisitStamp.Write(targetParsekNode, rewatchVisit);
+                if (rewatchVisit != 0 && game.flightState != null)
+                    SavedAtUTStamp.Write(targetParsekNode, game.flightState.universalTime);
+                string result = null;
+                FileIOUtils.RetryWhileHeld(
+                    last => result = GamePersistence.SaveGame(
+                        game, "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE),
+                    new FileIOUtils.HeldFileBudget());
                 if (string.IsNullOrEmpty(result))
                 {
                     ParsekLog.Warn("Rewind",
@@ -137,10 +157,27 @@ namespace Parsek
             }
             catch (Exception ex)
             {
+                saveFileInUse = FileIOUtils.IsHeldFile(ex);
                 ParsekLog.Warn("Rewind",
                     $"{messageLabel}: writing the rewind game to persistent.sfs threw {ex.GetType().Name}: {ex.Message} " +
-                    "- the Space Center will reload the old persistent.sfs");
+                    (saveFileInUse ? "- the rewind stops" : "- the Space Center will reload the old persistent.sfs"));
                 return false;
+            }
+        }
+
+        /// <summary>The loaded save's persistent.sfs; null when it cannot be resolved (no game loaded).</summary>
+        private static string ResolvePersistentSavePath()
+        {
+            try
+            {
+                return ParsekScenario.PersistentSavePathOverrideForTesting
+                    ?? RecordingPaths.ResolveSaveScopedPath(ParsekScenario.PersistentSaveFileName);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("Rewind",
+                    $"persistent.sfs path did not resolve: {ex.GetType().Name}: {ex.Message}");
+                return null;
             }
         }
     }

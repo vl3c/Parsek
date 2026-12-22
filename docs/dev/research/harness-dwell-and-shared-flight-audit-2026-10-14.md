@@ -230,6 +230,8 @@ tens of samples at the 0.5 s poll. ~25 s per lane. SAFE\*, low value.
 - **B13 / B14 `landedDwellSeconds = 120`** (`B13...toml:412`): the spec says the dwell "IS
   the recorded landed-on-another-body coverage the whole lane exists for", and it was
   closed from measurement. LANDED-SETTLE measured 120.5 / 120.8 s. NO.
+  (Superseded 2026-12-22: 30 s on both. The surface transitions the lanes require land within
+  about 9 s of touchdown and the rest repeated one section.)
 - **GS-7 PLAYBACK-WAIT (349 s)**: the lane exists to watch the replay into the impact, the
   explosion and the 5 s watch hold. NO. Warping any kx replay would be a machine change
   that alters watch-mode behaviour; not proposed.

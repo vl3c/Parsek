@@ -990,7 +990,7 @@ required  = [
   "SOI change boundary suppressed in tree mode: Mun to Kerbin",
   "SOI change boundary suppressed in tree mode: Kerbin to Minmus",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Minmus",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Minmus",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

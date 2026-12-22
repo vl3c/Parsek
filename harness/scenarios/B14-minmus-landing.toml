@@ -202,9 +202,9 @@ mission = "b14_minmus_landing"
 #                           is set (the runner sets it explicitly), but under the
 #                           installed 2.15.1 pin they never did on this profile,
 #                           so the warped branch is FICTION here.
-#   LANDED-SETTLE          ~120 wall (landedDwellSeconds of GAME time at 1x -
+#   LANDED-SETTLE          ~30 wall (landedDwellSeconds of GAME time at 1x -
 #                           this dwell IS the recorded surface coverage).
-#                           MEASURED 120.5.
+#                           MEASURED 120.5 when it was 120.
 #   SURFACE-COMMIT         <1 wall typical, 120 wall worst. MEASURED 0.6.
 # => ~2,700 wall for the (only observed) unwarped descent; MEASURED 2,083.9 on
 # flight 1. WORST case additionally inherits B12's own bounded stale-node re-plan
@@ -345,13 +345,12 @@ landedMaxVerticalSpeedMps  = 1.0
 landedMaxHorizontalSpeedMps = 0.5
 # GAME seconds the settled landing is HELD before the commit. This dwell IS the
 # recorded landed-on-another-body coverage the whole lane exists for.
-# CLOSED FROM MEASUREMENT on flight 1 (2026-07-25): the dwell ran ut 278,581.7 ->
-# 278,702.2 = 120.5 game seconds (B13: 120.1), the committed recording carries
-# the Approach -> SurfaceMobile transition, and the surface coverage was
-# sufficient. Left at 120.
-landedDwellSeconds         = 120
+# 30 and not 120 (2026-12-22): on 2026-12-13_1012 Approach -> SurfaceMobile was written
+# before this phase began and SurfaceMobile -> SurfaceStationary 9 s into it; the
+# remaining 111 s repeated one stationary section. See B13-mun-landing.toml.
+landedDwellSeconds         = 30
 landedDebounceFrames       = 3
-# LANDED-SETTLE budget (GAME seconds) = the dwell + 480 s of settle slack, so
+# LANDED-SETTLE budget (GAME seconds) = the dwell + 570 s of settle slack, so
 # the NAMED landed-never-stable give-up always fires before the 4200 s mission
 # wall budget could reap the run generically.
 landedTimeoutSeconds       = 600
@@ -497,7 +496,7 @@ required = [
   "SOI change boundary suppressed in tree mode: Kerbin to Minmus",
   "CommitTreeFlight: starting tree commit at UT=",
   "committree committed=true",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Landed terminalOrbitBody=Minmus",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Landed terminalOrbitBody=Minmus",
   "Environment transition: (Approach|ExoBallistic|ExoPropulsive) -> Surface(Stationary|Mobile) at UT=",
   "Environment transition: \\w+ -> SurfaceMobile at UT=",
 ]

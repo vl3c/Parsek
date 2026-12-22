@@ -111,6 +111,175 @@ namespace Parsek.Tests
                     externalVesselSuppressed: true, predictedTailLiveVessel: true));
         }
 
+        // Todo PER-FRAME-COSTS-2026-12-22: a map pass asks which chains loop once, up front. The set
+        // equals the per-chain walk for every chain and shape (a loop on a dock branch does not
+        // loop the chain, a chain-less loop is no chain, null rows are skipped).
+        [Fact]
+        public void CollectLoopingChainIds_EqualsTheWalkPerChain()
+        {
+            var rows = new List<Recording>
+            {
+                new Recording { ChainId = "head", ChainIndex = 0, LoopPlayback = true },
+                new Recording { ChainId = "head", ChainIndex = 1 },
+                new Recording { ChainId = "last", ChainIndex = 0 },
+                new Recording { ChainId = "last", ChainIndex = 1, LoopPlayback = true },
+                new Recording { ChainId = "branch", ChainIndex = 0 },
+                new Recording { ChainId = "branch", ChainIndex = 0, ChainBranch = 1, LoopPlayback = true },
+                new Recording { ChainId = "still", ChainIndex = 0 },
+                new Recording { LoopPlayback = true },
+            };
+            var looping = new HashSet<string>(StringComparer.Ordinal) { "left over" };
+            GhostPlaybackLogic.CollectLoopingChainIds(rows, looping);
+            foreach (string chain in new[] { "head", "last", "branch", "still", "left over", "" })
+                Assert.Equal(RecordingChainQueries.IsChainLoopingWalk(chain, rows), looping.Contains(chain));
+            Assert.Equal(2, looping.Count);
+
+            rows.Insert(0, null);
+            GhostPlaybackLogic.CollectLoopingChainIds(rows, looping);
+            Assert.Equal(2, looping.Count);
+            GhostPlaybackLogic.CollectLoopingChainIds(null, looping);
+            Assert.Empty(looping);
+        }
+
+        // A career of a real one's shape: every recording's answer with the pass's set equals the
+        // answer without it, and a loop toggled between two passes is in the next pass's answer.
+        [Fact]
+        public void HideReason_WithThePassSet_EqualsTheSingleAnswer_AndSeesALoopToggle()
+        {
+            RealCareerShape.Install(1);
+            try
+            {
+                IReadOnlyList<Recording> rows = RecordingStore.CommittedRecordings;
+                var looping = new HashSet<string>(StringComparer.Ordinal);
+                Dictionary<MapLineGhostHideReason, int> idle = ComparePass(rows, looping);
+                Assert.True(idle[MapLineGhostHideReason.HistoricalNotReplayed] > 0);
+
+                Recording head = null;
+                foreach (Recording rec in rows)
+                    if (rec.IsChainRecording && rec.ChainBranch == 0) { head = rec; break; }
+                head.LoopPlayback = true;
+                Dictionary<MapLineGhostHideReason, int> after = ComparePass(rows, looping);
+                Assert.True(after[MapLineGhostHideReason.None]
+                    > (idle.TryGetValue(MapLineGhostHideReason.None, out int shown) ? shown : 0) + 1);
+            }
+            finally { ParsekScenario.ResetInstanceForTesting(); }
+        }
+
+        // Todo PER-FRAME-COSTS-2026-12-22 (MAP2-4): the walk asks "has this run started" before it
+        // hashes the recording and collects its chain. On a career of a real one's shape, at heads
+        // before, inside and after it, the early answer is the one the forward pass reaches.
+        [Fact]
+        public void IsRunNotStarted_EqualsTheForwardPass_ForEveryRecordingAndHead()
+        {
+            RealCareerShape.Install(1);
+            try
+            {
+                IReadOnlyList<Recording> rows = RecordingStore.CommittedRecordings;
+                var starts = new Dictionary<string, GhostTrajectoryPolylineRenderer.ChainDataStart>(
+                    StringComparer.Ordinal);
+                GhostTrajectoryPolylineRenderer.CollectChainDataStarts(rows, starts);
+                var heads = new List<double> { -10.0, RealCareerShape.NowUT };
+                for (int i = 0; i < rows.Count; i += 9)
+                    heads.AddRange(new[] { rows[i].StartUT - 1.5, rows[i].StartUT - 0.5, rows[i].EndUT });
+                var run = new List<(int index, Recording rec)>();
+                int notStarted = 0, laterPieceOfAStartedChain = 0;
+                foreach (double head in heads)
+                    for (int i = 0; i < rows.Count; i++)
+                    {
+                        GhostTrajectoryPolylineRenderer.CollectChainRunMembers(rows, rows[i], i, run);
+                        double dataStart = double.PositiveInfinity;
+                        foreach (var m in run) dataStart = Math.Min(dataStart, m.rec.StartUT);
+                        bool pass = ForwardRenderWindow.ComputeForwardWindow(null, head, body => double.NaN,
+                                double.NegativeInfinity, dataStart).Reason
+                            == ForwardRenderWindow.ForwardStopReason.BeforeDataStart;
+                        Assert.Equal(pass, GhostTrajectoryPolylineRenderer.IsRunNotStarted(
+                            rows[i], head, starts, out GhostTrajectoryPolylineRenderer.ChainDataStart answer));
+                        Assert.Equal(dataStart, answer.StartUT);
+                        Assert.Equal(run.Count, answer.Members);
+                        if (pass) notStarted++;
+                        else if (head < rows[i].StartUT - 1.0) laterPieceOfAStartedChain++;
+                    }
+                Assert.True(notStarted > rows.Count);
+                Assert.True(laterPieceOfAStartedChain > 0);
+            }
+            finally { ParsekScenario.ResetInstanceForTesting(); }
+        }
+
+        // The walk itself needs Unity. catches: the early test moved behind the hash it saves, or
+        // asked before the legs were built once, for a loop's member or for a second head.
+        [Fact]
+        public void Walk_AsksForANotStartedRun_BeforeTheHash_OnlyOnceItsLegsAreBuilt()
+        {
+            string walk = GhostTrajectoryPolylineRendererSourceFiles.ReadAll(System.IO.Path.GetFullPath(
+                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                    "..", "..", "..", "..", "Parsek", "Display"))).Replace("\r\n", "\n");
+            int gate = walk.IndexOf(
+                "if (!hasSecondaryHead && polylineCache.ContainsKey(rec.RecordingId)\n"
+                + "                        && (loopUnits == null || !loopUnits.IsMember(recordingIndex)))",
+                StringComparison.Ordinal);
+            int ask = walk.IndexOf("if (IsRunNotStarted(rec, headUT, chainDataStarts,", StringComparison.Ordinal);
+            int hash = walk.IndexOf("RefreshForRecording(rec, surface, liveGapSampler);", StringComparison.Ordinal);
+            Assert.True(gate > 0 && ask > gate && hash > ask, $"gate={gate} ask={ask} hash={hash}");
+        }
+
+        private static Dictionary<MapLineGhostHideReason, int> ComparePass(
+            IReadOnlyList<Recording> rows, HashSet<string> looping)
+        {
+            var counts = new Dictionary<MapLineGhostHideReason, int>();
+            GhostPlaybackLogic.CollectLoopingChainIds(rows, looping);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                MapLineGhostHideReason single = GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording(
+                    rows[i], i, rows, GhostPlaybackLogic.LoopUnitSet.Empty, RealCareerShape.NowUT, null, r => false);
+                Assert.Equal(single, GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording(
+                    rows[i], i, rows, GhostPlaybackLogic.LoopUnitSet.Empty, RealCareerShape.NowUT, null, r => false,
+                    looping));
+                counts[single] = counts.TryGetValue(single, out int n) ? n + 1 : 1;
+            }
+            return counts;
+        }
+
+        // The recording's remembered tree position is only a first guess: after trees are removed,
+        // reordered, replaced or added the answer equals the scan by id.
+        [Fact]
+        public void FindCommittedTreeOf_EqualsTheScan_AfterEveryListChange()
+        {
+            for (int t = 0; t < 6; t++)
+            {
+                RecordingStore.AddCommittedTreeForTesting(new RecordingTree { Id = "tree_" + t });
+                RecordingStore.AddCommittedInternal(
+                    new Recording { RecordingId = "rec_" + t, TreeId = "tree_" + t });
+            }
+            var rows = new List<Recording>(RecordingStore.CommittedRecordings);
+            rows.Add(new Recording { RecordingId = "gone", TreeId = "tree_none" });
+            rows.Add(new Recording { RecordingId = "standalone" });
+            List<RecordingTree> trees = RecordingStore.CommittedTrees;
+
+            AssertTreesEqualTheScan(rows);
+            RecordingTree first = trees[0];
+            trees.RemoveAt(0);
+            AssertTreesEqualTheScan(rows);
+            Assert.Null(RecordingStore.FindCommittedTreeOf(rows[0]));
+            trees.Reverse();
+            AssertTreesEqualTheScan(rows);
+            trees[2] = new RecordingTree { Id = trees[2].Id };
+            AssertTreesEqualTheScan(rows);
+            trees.Add(first);
+            AssertTreesEqualTheScan(rows);
+            Assert.Same(first, RecordingStore.FindCommittedTreeOf(rows[0]));
+            trees.Clear();
+            AssertTreesEqualTheScan(rows);
+            Assert.Null(RecordingStore.FindCommittedTreeOf(null));
+        }
+
+        private static void AssertTreesEqualTheScan(List<Recording> rows)
+        {
+            for (int pass = 0; pass < 2; pass++)
+                foreach (Recording rec in rows)
+                    Assert.Same(RecordingStore.FindCommittedTreeById(rec.TreeId),
+                        RecordingStore.FindCommittedTreeOf(rec));
+        }
+
         // The active Re-Fly session's own tree is exempt from the historical gate, as in the engine.
         [Fact]
         public void ReFlySessionTree_IsNotHistorical()

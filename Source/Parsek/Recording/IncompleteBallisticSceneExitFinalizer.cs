@@ -714,18 +714,6 @@ namespace Parsek
                     appendedSegments[appendedSegments.Count - 1].endUT));
             }
 
-            if (TryShortCircuitSolverPredictedImpact(
-                recordingId,
-                appendedSegments,
-                bodies,
-                out double impactTerminalUT))
-            {
-                result.appendedOrbitSegments = appendedSegments;
-                result.terminalState = TerminalState.Destroyed;
-                result.terminalUT = impactTerminalUT;
-                return true;
-            }
-
             BallisticStateVector startState;
             // Set only on the live-vessel-orbit fallback branch below (no predicted tail to
             // propagate from). It is one half of the no-solver destroyed fingerprint - see
@@ -735,53 +723,56 @@ namespace Parsek
             // conic, so a final-conic ending there can be moved back to the patch start.
             bool startedAtLastPatchEnd = false;
             if (appendedSegments.Count > 0
-                && BallisticExtrapolator.TryFindAtmosphericReentryClip(
+                && BallisticExtrapolator.TryFindFallToBodyClip(
                     (IReadOnlyList<OrbitSegment>)appendedSegments,
                     bodies,
-                    out int reentryClipIndex,
-                    out double atmosphereEntryUT))
+                    out int fallClipIndex,
+                    out double fallClipUT))
             {
-                // The captured patched-conic tail re-enters an atmospheric body:
-                // its periapsis is below the periapsis floor (deletion altitude or
-                // highest terrain), so KSP's transition-less closed ellipse would run
-                // underground or through stock's deletion zone on playback. Clip the
-                // predicted segments at the descending atmosphere-entry crossing and
-                // hand the atmospheric descent to the ballistic extrapolator, which
-                // terminates at the ground impact (or at the first low point under the
-                // deletion altitude) instead of looping the ellipse.
-                OrbitSegment clipSegment = appendedSegments[reentryClipIndex];
-                for (int i = appendedSegments.Count - 1; i > reentryClipIndex; i--)
+                // The captured patched-conic tail falls to a body: a patch's periapsis is
+                // below the periapsis floor (deletion altitude or highest terrain), so
+                // KSP's transition-less conic would run underground or through stock's
+                // deletion zone on playback. Clip the predicted segments at the descending
+                // crossing of the atmosphere top (of the highest terrain on a body without
+                // air) and hand the descent to the ballistic extrapolator, which terminates
+                // at the ground impact (or at the first low point under the deletion
+                // altitude) instead of looping the ellipse. A patch's end is never the
+                // crash: a closed stock patch ends one period after its start.
+                OrbitSegment clipSegment = appendedSegments[fallClipIndex];
+                for (int i = appendedSegments.Count - 1; i > fallClipIndex; i--)
                     appendedSegments.RemoveAt(i);
-                if (atmosphereEntryUT > clipSegment.startUT + 1e-6)
+                if (fallClipUT > clipSegment.startUT + 1e-6)
                 {
-                    // Segment has an above-atmosphere arc before re-entry: keep it,
-                    // truncated to the atmosphere-entry crossing.
-                    clipSegment.endUT = atmosphereEntryUT;
-                    appendedSegments[reentryClipIndex] = clipSegment;
+                    // Segment has an arc above the clip boundary: keep it, truncated to
+                    // the crossing.
+                    clipSegment.endUT = fallClipUT;
+                    appendedSegments[fallClipIndex] = clipSegment;
                 }
                 else
                 {
-                    // Segment is entirely a re-entry (started at/below the boundary):
+                    // Segment is entirely the fall (started at/below the boundary):
                     // drop it so no zero-length predicted segment is left behind; the
                     // ballistic descent below covers it from its start.
-                    appendedSegments.RemoveAt(reentryClipIndex);
+                    appendedSegments.RemoveAt(fallClipIndex);
                 }
                 result.patchedSegmentCount = appendedSegments.Count;
 
                 ParsekLog.Info("Extrapolator",
                     string.Format(
                         CultureInfo.InvariantCulture,
-                        "TryFinalizeRecording: clipped re-entering predicted orbit for '{0}' at atmosphere-entry " +
-                        "UT={1:F1} (kept {2} predicted segment(s)); handing atmospheric descent to ballistic extrapolator",
+                        "TryFinalizeRecording: clipped re-entering predicted orbit for '{0}' at {1} " +
+                        "UT={2:F1} body={3} (kept {4} predicted segment(s)); handing the descent to ballistic extrapolator",
                         recordingId ?? "(null)",
-                        atmosphereEntryUT,
+                        bodies[clipSegment.bodyName].HasAtmosphere ? "atmosphere-entry" : "highest-terrain",
+                        fallClipUT,
+                        clipSegment.bodyName,
                         appendedSegments.Count));
 
-                if (!TryBuildStartStateFromSegment(clipSegment, bodies, atmosphereEntryUT, out startState))
+                if (!TryBuildStartStateFromSegment(clipSegment, bodies, fallClipUT, out startState))
                 {
                     ParsekLog.Warn("Extrapolator",
                         $"TryFinalizeRecording: failed to propagate clipped re-entry segment for '{recordingId}' " +
-                        $"(body={clipSegment.bodyName ?? "(null)"}, atmosphereEntryUT={atmosphereEntryUT:F1})");
+                        $"(body={clipSegment.bodyName ?? "(null)"}, fallClipUT={fallClipUT:F1})");
                     return false;
                 }
             }
@@ -2783,7 +2774,7 @@ namespace Parsek
                     {
                         try
                         {
-                            altitude = body.TerrainAltitude(latitude, longitude);
+                            altitude = LiveGround.ReadAltitude(body, latitude, longitude);
                             return !double.IsNaN(altitude) && !double.IsInfinity(altitude);
                         }
                         catch
@@ -2863,49 +2854,6 @@ namespace Parsek
             {
                 return false;
             }
-        }
-
-        internal static bool TryShortCircuitSolverPredictedImpact(
-            string recordingId,
-            IList<OrbitSegment> appendedSegments,
-            IReadOnlyDictionary<string, ExtrapolationBody> bodies,
-            out double terminalUT)
-        {
-            terminalUT = double.NaN;
-
-            if (appendedSegments == null || appendedSegments.Count == 0 || bodies == null)
-                return false;
-
-            OrbitSegment lastSegment = appendedSegments[appendedSegments.Count - 1];
-            if (string.IsNullOrEmpty(lastSegment.bodyName)
-                || !bodies.TryGetValue(lastSegment.bodyName, out ExtrapolationBody body)
-                || body == null
-                || body.HasAtmosphere)
-            {
-                return false;
-            }
-
-            double periapsisRadius = lastSegment.semiMajorAxis * (1.0 - lastSegment.eccentricity);
-            if (double.IsNaN(periapsisRadius) || double.IsInfinity(periapsisRadius) || periapsisRadius <= 0.0)
-                return false;
-
-            double cutoffAltitude = 0.0;
-            double closestApproachAltitude = periapsisRadius - body.Radius;
-            if (closestApproachAltitude > cutoffAltitude)
-                return false;
-
-            terminalUT = lastSegment.endUT;
-            ParsekLog.Info("PatchedSnapshot",
-                string.Format(
-                    CultureInfo.InvariantCulture,
-                    "TryFinalizeRecording: solver-predicted impact short-circuit for '{0}' body={1} " +
-                    "closestApproachAlt={2:F1} cutoffAlt={3:F1} terminalUT={4:F1}",
-                    recordingId ?? "(null)",
-                    body.Name ?? lastSegment.bodyName ?? "(null)",
-                    closestApproachAltitude,
-                    cutoffAltitude,
-                    terminalUT));
-            return true;
         }
 
         // THE ZUP -> WORLD AXIS MAP MOVED. It is now

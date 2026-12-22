@@ -130,13 +130,16 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # RF-1's / VN-2's window: pod and booster legs, touchdown debris, optimizer splits.
-count = { min = 2, max = 14 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 14}: the last archived PASS
+# `2026-12-13_1009` read 2; this window holds on its last 6 PASS runs.
+count = { min = 2, max = 3 }
 
-# REPORT-ONLY until a reading run. The committed legs after the exit: the booster on its
+# Report-only until 2026-12-22. The committed legs after the exit: the booster on its
 # Parsek name, the pod on the Parsek name made inside the cancelled attempt, nothing on the
 # cancelled stock name or a replaced name.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_1009`; every bound inverted reds.
+gating         = true
 recordingNames = { "VN9 Booster" = { min = 1 }, "VN9 Pod" = { min = 1 }, "VN9 Booster Stock" = { max = 0 }, "GS1 Auto-Chute Booster Probe" = { max = 0 }, "GS1 Auto-Chute Booster" = { max = 0 } }
 
 [expectations.logContracts]

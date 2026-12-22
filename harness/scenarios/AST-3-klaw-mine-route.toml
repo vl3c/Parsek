@@ -150,6 +150,7 @@ armSeconds             = 5
 targetTimeoutSeconds   = 30
 standoffMeters         = 2
 approachTimeoutSeconds = 300
+missDistanceMeters     = 3.2  # a missed grab fails at once (AST-1's comment)
 holdSeconds            = 15
 drillSeconds           = 30
 drillPart              = "MiniDrill"
@@ -166,6 +167,10 @@ dockSpeedMetersPerSec  = 0.5
 dockTimeoutSeconds     = 900
 dockNoProgressSeconds  = 120
 settleSeconds          = 5
+# The later warp needs the docked pair above the atmosphere. On `2026-12-22_1623` the dock took
+# 457 s, pushed the periapsis from 85 km to 11 km, and both ships broke up in the warp: a
+# flight that did not go right, not a Parsek result, so the mission ends as a flake there.
+minPeriapsisMeters     = 70000
 
 [dimensionsCovered]
 # claw-producer       <- `OnPartCouple producer classified: kind=Grapple`
@@ -185,11 +190,12 @@ allowedAnomalies = []
 count = { min = 7, max = 7 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY. The reading run of 2026-11-15 (`2026-11-15_2130_AST-3-klaw-mine-route`) matched
-# every window below; arming is the operator's call. Two docks (the grab, the depot), two
+# Report-only until 2026-12-22. The reading run of 2026-11-15 (`2026-11-15_2130_AST-3-klaw-mine-route`) matched
+# every window below. Two docks (the grab, the depot), two
 # undocks (the release, the depot), the rock a recording of its own, three spawned tips (the
 # depot, the miner, the rock), one rock part in the produced save.
-gating            = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0259`; every bound inverted reds.
+gating            = true
 trees             = { min = 1, max = 1 }
 committedTrees    = { min = 1, max = 1 }
 branchPoints      = { Dock = { min = 2, max = 2 }, Undock = { min = 2, max = 2 } }
@@ -199,22 +205,24 @@ vesselNames       = { "AST Depot" = { min = 1, max = 1 }, "AST Miner" = { min = 
 recordingNames    = { "AST Depot" = { min = 2, max = 2 }, "AST Miner" = { min = 4, max = 4 }, "Ast. VPA-167" = { min = 1, max = 1 } }
 
 [expectations.rewind]
-# REPORT-ONLY. The release authors no point (the rock is not controllable). The depot undock
+# Report-only until 2026-12-22. The release authors no point (the rock is not controllable). The depot undock
 # authors one (`RewindPoint begin: rp=... slots=2`, UT 928.83), but the produced save is read
 # after the SealSlot step the route needs: sealing the last open slot makes both Immutable and
 # the reaper takes the point (`Sealed slot=1 ... reaperImpact=willReap reaped=1`, `Reaped rp=...
 # slots=2`). The reading run of 2026-11-15 (`2026-11-15_2130_AST-3-klaw-mine-route`) read 0
 # points (the authored guess, 1, did not see the reap), no supersede row and no tombstone.
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0259`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.routes]
-# REPORT-ONLY. The reading run of 2026-11-15 (`2026-11-15_2130_AST-3-klaw-mine-route`) matched:
+# Report-only until 2026-12-22. The reading run of 2026-11-15 (`2026-11-15_2130_AST-3-klaw-mine-route`) matched:
 # one route of one DockingPort stop at the depot, one completed cycle, none skipped, paused
 # after it.
-gating                = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0259`; every bound inverted reds.
+gating                = true
 count                 = { min = 1, max = 1 }
 dormant               = { max = 0 }
 stops                 = { min = 1, max = 1 }

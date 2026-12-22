@@ -24,10 +24,10 @@ SAVES = os.path.join(HARNESS_ROOT, "fixtures", "saves")
 FW30 = os.path.join(HARNESS_ROOT, "scenarios", "FW-30-far-watch-w-overlap-copies.toml")
 SHIP_PID = "1013365558"
 # FW-30's timeline: the far start, the far-case W and the near-case W.
-FAR_START_UT = 1535.0
-FAR_W_UT = 1815.0
-NEAR_W_UT = 2017.0
-END_UT = 2027.0
+FAR_START_UT = 1340.0
+FAR_W_UT = 1632.0
+NEAR_W_UT = 1800.0
+END_UT = 1810.0
 # The cold load's optimizer splits the looped recording at these UTs (FW-30 `2026-12-01_2317`:
 # `Split candidate (PersistedPhaseChange): ... splitUT=212.20`, the descent row from 853.7);
 # FW-30 watches the coast row between them, each row keeping the loop values.
@@ -96,16 +96,16 @@ class OverlapLoopFixtureTests(unittest.TestCase):
         duration = COAST_END_UT - COAST_START_UT
         self.assertLess(period, duration)
         launch = lambda k: COAST_START_UT + k * period
-        # The far start: copy 4 past 100 s old (about 300 km), copy 5 not launched yet.
-        self.assertTrue(launch(4) + 100 < FAR_START_UT < launch(5))
-        # The far-case W: copy 5 past 100 s old (about 300 km), copy 4 still flying.
-        self.assertTrue(launch(5) + 100 < FAR_W_UT < launch(4) + duration)
-        self.assertLess(FAR_W_UT, launch(6))
-        # The near-case W: copy 6 under 15 s old (under 200 km), copy 5 still flying.
-        self.assertTrue(launch(6) < NEAR_W_UT < launch(6) + 15)
-        self.assertLess(NEAR_W_UT, launch(5) + duration)
-        # The lane ends before copy 6 is 20 s old (past 200 km a takeover would follow).
-        self.assertLess(END_UT, launch(6) + 20)
+        # The far start: copy 3 past 200 s old (about 386 km), copy 4 not launched yet.
+        self.assertTrue(launch(3) + 200 < FAR_START_UT < launch(4))
+        # The far-case W: copy 4 past 200 s old (about 319 km), copy 3 still flying.
+        self.assertTrue(launch(4) + 200 < FAR_W_UT < launch(3) + duration)
+        self.assertLess(FAR_W_UT, launch(5))
+        # The near-case W: copy 5 passing over the pad (about 80 km), copy 4 still flying.
+        self.assertTrue(launch(5) + 60 < NEAR_W_UT < launch(5) + 110)
+        self.assertLess(NEAR_W_UT, launch(4) + duration)
+        # The lane ends before copy 5 is 150 s old (past 190 km a takeover would follow).
+        self.assertLess(END_UT, launch(5) + 150)
 
     def test_no_mission_is_looped(self):
         # The fixture holds no MISSION row at all, so nothing but the recording loops.

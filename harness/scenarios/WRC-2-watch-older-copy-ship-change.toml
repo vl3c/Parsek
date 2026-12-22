@@ -1,0 +1,100 @@
+schema = 1
+id = "WRC-2-watch-older-copy-ship-change"
+# =====================================================================================
+# WHAT THIS LANE SHOWS (todo WATCH-CAMERA-ON-NEWEST-COPY). The player watches an older launch
+# of a mission loop whose launches overlap, and his own ship changes under the watch (a kerbal
+# climbs out). The camera must stay on the launch he watches, not jump to the newest one.
+#
+# HOST AND CLOCK: WRC-1's (its header is the authority): `air-circuit-recorded`, the Mallard's
+# circuit looped every 120 s. Launch 0 rolls out at UT 440.74 and is watched from 460; at the
+# ship change, UT 700, launches 1 (560.74) and 2 (680.74) fly the same first row too, so the
+# row's newest copy is launch 2 and the watched one is an older copy.
+# THE SHIP CHANGE: Bill or Bob leaves the real Mallard, which floats 9 to 11 km from the circuit.
+#
+# RED ON 46ac55fb6^ (the commit before the fix): the handler took the row's newest copy, so
+# the line reads `Watch focus (vessel-switch): ... source=primary cycle=0`, and the next frame
+# warns `Watch target mismatch: ... cycle=0`. The fixed line reads `source=overlap cycle=0`.
+#
+# FIRST-FLIGHT READINGS: `evaexit refused reason=eva-refused` means the floating cockpit's
+# hatch is under water: name the other kerbal, or take the change from another ship. The
+# watched cycle was 0 on WRC-1's flights.
+# FAST-LANE CHECKLIST: WRC-1's load and loop, cut before its row change; one 5 s dwell at 1x
+# before the EVA and 10 s after it.
+# =====================================================================================
+tier = "operator"
+description = "WRC-2: on air-circuit-recorded the Mallard's circuit loops every 120 s, launch 0 is watched, and at UT 700, with launches 1 and 2 in the air, a kerbal leaves the player's floating Mallard; the watch camera must stay on launch 0's copy."
+instanceProfile = "stock-minimal"
+tags = ["WRC", "WRC-2", "loop-playback", "mission-loop", "self-overlap", "watch-mode", "eva",
+        "kerbin", "sandbox", "recorded-fixture"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/air-circuit-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", focusPid = "601857151" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                               expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },         expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" },            expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },              expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" },          expect = "OK" },
+
+  # ---- the loop: 120 s launches over a 396 s span ----
+  { cmd = "WarpToUT",      args = { ut = "438", maxRate = "10" },                        expect = "OK", budget = 120 },
+  { cmd = "MissionConfig", args = { tree = "d07b9a6f945d418fa80b4268dc1aa3fc", loop = "true", unit = "sec", intervalSeconds = "120" }, expect = "OK" },
+
+  # ---- launch 0 watched from its roll-out ----
+  { cmd = "WarpToUT",      args = { ut = "460", maxRate = "10" },                        expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "d07b9a6f945d418fa80b4268dc1aa3fc" },        expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                              expect = "OK" },
+  { cmd = "MissionMark",   args = { label = "wrc2-watching" },                           expect = "OK" },
+
+  # ---- launches 1 and 2 are flying: the ship changes under the watch ----
+  { cmd = "WarpToUT",      args = { ut = "695", maxRate = "10" },                        expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",      args = { ut = "700", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",   args = { label = "wrc2-ship-change" },                        expect = "OK" },
+  { cmd = "EvaExit",                                                                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",      args = { ut = "715", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                              expect = "OK" },
+  { cmd = "MissionMark",   args = { label = "wrc2-done" },                               expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                expect = "OK" },
+]
+
+[dimensionsCovered]
+D6  = ["self-overlap"]
+D11 = ["whole-mission-loop", "self-overlap"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "MissionLoopUnit: mission='[^'\\r\\n]*' tree=d07b9a6f945d418fa80b4268dc1aa3fc members=2 [^\\r\\n]*overlaps=yes ",
+  "enterwatchmode complete: index=[0-9]+ recId=d563455e5c8942079f50b6caecffee70",
+  "evaexit complete kerbal=",
+  "(?s)MISSIONMARK label=wrc2-ship-change (?:(?!MISSIONMARK label=wrc2-done ).)*Watch focus \\(vessel-switch\\): watch=active rec=#[0-9]+ id=d563455e5c8942079f50b6caecffee70 [^\\r\\n]*source=overlap cycle=0 [^\\r\\n]*targetMatches=True",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The camera went to the row's newest launch.
+  "Watch focus \\(vessel-switch\\): [^\\r\\n]*source=primary ",
+  "(?s)MISSIONMARK label=wrc2-ship-change (?:(?!MISSIONMARK label=wrc2-done ).)*Watch target mismatch: ",
+  "(?s)MISSIONMARK label=wrc2-watching (?:(?!MISSIONMARK label=wrc2-done ).)*(?:Exiting watch mode for recording|Watch mode exited|auto-exiting watch mode)",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

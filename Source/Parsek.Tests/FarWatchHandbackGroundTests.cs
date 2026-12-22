@@ -214,12 +214,12 @@ namespace Parsek.Tests
             string finish = FarWatchSource.Body(Main(), "private void FinishTeardown()");
             int released = At(finish, "hold released after {0} ticks");
             int line = At(finish, "LogHoldReleaseGround();");
-            int place = At(finish, "PlaceShipForRelease();");
+            int place = At(finish, "PlaceShipForRelease(ship, shipRestHeight);");
             int guard = At(finish, "EndPrelaunchGuard(!endSpawnSwitched, \"hold-released\");");
-            int arm = At(finish, "ArmShipSettle();");
+            int arm = At(finish, "ArmShipSettle(ship);");
             int refs = At(finish, "ClearRefs();");
             Assert.True(released < line && line < place && place < guard && guard < arm && arm < refs, finish);
-            int gate = finish.LastIndexOf("if (!endSpawnSwitched)", place, StringComparison.Ordinal);
+            int gate = finish.LastIndexOf("if (!endSpawnSwitched && !held)", place, StringComparison.Ordinal);
             Assert.True(gate > line, "the placement sits behind the end-spawn gate");
         }
 
@@ -235,6 +235,13 @@ namespace Parsek.Tests
             int arm = At(back, "ArmPrelaunchGuard();");
             int place = At(back, "PlaceBesideShip(CameraDrone.HandbackOffsetMeters);");
             Assert.True(spawn < arm && arm < place, back);
+            // Todo FAR-WATCH-PULLS-A-CLAMPED-SHIP: a still loaded landed ship unloads first, whatever
+            // sends the drone back to it (the watch's end or a refused end spawn).
+            Assert.True(At(back, "if (!BeginShipUnloadFirst())") < place, back);
+            string spawnBack = FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.Gaps.cs")),
+                "private void UpdateEndSpawnSwitch()");
+            Assert.True(At(spawnBack, "if (!BeginShipUnloadFirst())")
+                < At(spawnBack, "PlaceBesideShip(CameraDrone.HandbackOffsetMeters);"), spawnBack);
             Assert.Contains("EndPrelaunchGuard(false, \"watch-ended\");", FarWatchSource.Body(main, "private void ClearRefs()"));
             Assert.Contains("CaptureShipRestHeight();", FarWatchSource.Body(main, "private void CaptureShipSpot()"));
         }
@@ -269,7 +276,7 @@ namespace Parsek.Tests
         public void Placement_WritesTheAltitudeStocksRailsPlacementReads_AndTheGuardOnlyTheSpawnFlag()
         {
             string ground = Ground();
-            string place = FarWatchSource.Body(ground, "private void PlaceShipForRelease()");
+            string place = FarWatchSource.Body(ground, "private void PlaceShipForRelease(");
             Assert.Contains("FarWatchHandbackGround.DecidePlacement(", place);
             int decide = At(place, "FarWatchHandbackGround.DecidePlacement(");
             int write = At(place, "s.altitude += d.DeltaMeters;");
@@ -291,6 +298,143 @@ namespace Parsek.Tests
             Assert.Contains("s.vesselSpawning = true;", FarWatchSource.Body(ground, "private void SetPrelaunchGuard("));
             string end = FarWatchSource.Body(ground, "private void EndPrelaunchGuard(");
             Assert.True(At(end, "FarWatchHandbackGround.ShouldRestoreSpawnFlag(") < At(end, "g.vesselSpawning = prelaunchGuardPrior;"), end);
+        }
+    }
+
+    /// <summary>
+    /// Todo FAR-WATCH-PULLS-A-CLAMPED-SHIP: a landed ship that is still loaded when the hand-back
+    /// starts unloads first (launch clamps stay pinned to the old world point otherwise), and a
+    /// ship whose ground never answers is kept on rails instead of being released.
+    /// </summary>
+    public class FarWatchClampedShipTests
+    {
+        private const int Needed = FarWatchController.HoldTicksAfterTerrain;
+        private const int Max = FarWatchController.TerrainWaitMaxTicks;
+
+        // catches: a rocket on its clamps handed back while it is still loaded (FW-30: 299 m up).
+        [Theory]
+        [InlineData(true, true, false, 3000.0, 84159286.0, true)]
+        [InlineData(false, true, false, 3000.0, 84159286.0, false)] // unloaded during the watch: rebuilt anyway
+        [InlineData(true, false, false, 3000.0, 84159286.0, false)] // in flight or orbit: nothing pins it
+        [InlineData(false, false, false, 3000.0, 84159286.0, false)]
+        [InlineData(true, true, true, 3000.0, 84159286.0, false)] // stock removes it as soon as it is unloaded
+        [InlineData(true, true, false, 63000.0, 126123.27, true)] // Gilly, just inside half its sphere
+        [InlineData(true, true, false, 100500.0, 126123.27, false)] // a mod's range: the drone would leave Gilly
+        [InlineData(true, true, false, 3000.0, double.PositiveInfinity, true)]
+        public void OnlyALoadedShipOnTheGround_UnloadsFirst(bool loaded, bool landedOrSplashed, bool autoClean,
+            double placementMeters, double soiMeters, bool expected)
+        {
+            Assert.Equal(expected, FarWatchHandbackGround.ShouldUnloadBeforeHandback(loaded, landedOrSplashed, autoClean,
+                placementMeters, soiMeters));
+        }
+
+        // catches: the drone parked inside a range a mod widened, where stock never unloads the ship.
+        [Theory]
+        [InlineData(2500.0, 3000.0)]
+        [InlineData(100000.0, 100500.0)]
+        [InlineData(200.0, 3000.0)]
+        [InlineData(0.0, 3000.0)]
+        [InlineData(double.NaN, 3000.0)]
+        [InlineData(double.PositiveInfinity, 3000.0)]
+        public void TheDroneGoesPastTheShipsOwnUnloadRange(double range, double expected)
+        {
+            Assert.Equal(expected, FarWatchHandbackGround.UnloadPlacementMeters(range), 3);
+        }
+
+        [Fact]
+        public void TheUnloadWait_NeedsTwoUpdates_AndGivesUp()
+        {
+            int max = FarWatchHandbackGround.UnloadMaxFrames;
+            Assert.Equal(FarWatchUnloadStep.Wait, FarWatchHandbackGround.DecideUnloadStep(0, 1));
+            // One Update is the ship's own; a kerbal or a base beside it may still be loaded.
+            Assert.Equal(FarWatchUnloadStep.Wait, FarWatchHandbackGround.DecideUnloadStep(1, 2));
+            Assert.Equal(FarWatchUnloadStep.PlaceBeside, FarWatchHandbackGround.DecideUnloadStep(2, 3));
+            Assert.Equal(FarWatchUnloadStep.Wait, FarWatchHandbackGround.DecideUnloadStep(0, max));
+            Assert.Equal(FarWatchUnloadStep.GiveUp, FarWatchHandbackGround.DecideUnloadStep(0, max + 1));
+        }
+
+        // catches: the release of a ship whose ground was never found (FW-30: moved 29.6 km).
+        [Fact]
+        public void NoGround_KeepsTheShipOnRails_NeverReleasesIt()
+        {
+            Assert.Equal(FarWatchTerrainStep.Wait, FarWatchHandbackGround.DecideTerrainWait(0, Needed, 1, Max));
+            Assert.Equal(FarWatchTerrainStep.Wait, FarWatchHandbackGround.DecideTerrainWait(Needed - 1, Needed, Max - 1, Max));
+            Assert.Equal(FarWatchTerrainStep.Release, FarWatchHandbackGround.DecideTerrainWait(Needed, Needed, Needed, Max));
+            Assert.Equal(FarWatchTerrainStep.Release, FarWatchHandbackGround.DecideTerrainWait(Needed, Needed, Max, Max));
+            Assert.Equal(FarWatchTerrainStep.KeepOnRails, FarWatchHandbackGround.DecideTerrainWait(0, Needed, Max, Max));
+            Assert.Equal(FarWatchTerrainStep.KeepOnRails, FarWatchHandbackGround.DecideTerrainWait(Needed - 1, Needed, Max, Max));
+        }
+
+        // catches: a ray shorter than the height the ship rested at (FW-30: 299.5 m, ray 180 m).
+        [Theory]
+        [InlineData(1.5, 681.5)]
+        [InlineData(299.531, 979.531)]
+        [InlineData(double.NaN, 680.0)]
+        [InlineData(-1.0, 680.0)]
+        public void TheGroundRay_ReachesPastTheRestHeight(double rest, double expected)
+        {
+            // Stock's own ground check casts from at least 500 m up: a sunken ship is found too.
+            Assert.Equal(500.0, FarWatchHandbackGround.GroundRayStartMeters);
+            Assert.Equal(expected, FarWatchHandbackGround.GroundRayLengthMeters(rest), 3);
+        }
+
+        [Fact]
+        public void TheGroundHold_LastsOnlyForTheActiveShipOnRails()
+        {
+            Assert.Equal(FarWatchGroundHoldStep.Keep, FarWatchHandbackGround.DecideGroundHold(true, true, true, true, 0, Needed));
+            Assert.Equal(FarWatchGroundHoldStep.Release, FarWatchHandbackGround.DecideGroundHold(true, true, true, true, Needed, Needed));
+            Assert.Equal(FarWatchGroundHoldStep.Drop, FarWatchHandbackGround.DecideGroundHold(false, true, true, true, 0, Needed));
+            Assert.Equal(FarWatchGroundHoldStep.Drop, FarWatchHandbackGround.DecideGroundHold(true, false, true, true, 0, Needed));
+            Assert.Equal(FarWatchGroundHoldStep.Drop, FarWatchHandbackGround.DecideGroundHold(true, true, false, true, 0, Needed));
+            Assert.Equal(FarWatchGroundHoldStep.Drop, FarWatchHandbackGround.DecideGroundHold(true, true, true, false, Needed, Needed));
+        }
+
+        // catches: a ship on the ground hold that can still be staged (stock stages a packed vessel).
+        [Fact]
+        public void TheGroundHoldLock_IsStocksOwnPhysicsHold()
+        {
+            const ControlTypes free = ControlTypes.UI | ControlTypes.MAP | ControlTypes.PAUSE
+                | ControlTypes.CAMERACONTROLS | ControlTypes.QUICKLOAD | ControlTypes.GUI;
+            Assert.Equal(ControlTypes.None, FarWatchController.GroundHoldLockMask & free);
+            foreach (ControlTypes t in new[] { ControlTypes.STAGING, ControlTypes.THROTTLE, ControlTypes.GROUPS_ALL,
+                ControlTypes.TIMEWARP, ControlTypes.QUICKSAVE, ControlTypes.EVA_INPUT })
+                Assert.Equal(t, FarWatchController.GroundHoldLockMask & t);
+            Assert.NotEqual(FarWatchController.InputLockId, FarWatchController.GroundHoldLockId);
+        }
+
+        // catches: the hold armed but never ticked, ticked only while a watch runs, or left on
+        // across a new watch or a scene change.
+        [Fact]
+        public void TheWaits_AreWired()
+        {
+            string main = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.cs"));
+            string tick = FarWatchSource.Body(main, "internal void Tick()");
+            Assert.True(tick.IndexOf("TickGroundHold();", StringComparison.Ordinal) > tick.IndexOf("if (!IsRunning)", StringComparison.Ordinal)
+                && tick.IndexOf("TickGroundHold();", StringComparison.Ordinal) < tick.IndexOf("winTicks++;", StringComparison.Ordinal)
+                && tick.Contains("TickGroundHold();"), tick);
+            string teardown = FarWatchSource.Body(main, "private void TickTeardown()");
+            Assert.Contains("FarWatchHandbackGround.DecideTerrainWait(", teardown);
+            Assert.Contains("BeginGroundHold(tv, endSpawnSwitched);", teardown);
+            string back = FarWatchSource.Body(main, "private void UpdateHandoverBack()");
+            int unload = back.IndexOf("if (StepShipUnloadFirst())", StringComparison.Ordinal);
+            Assert.True(unload > 0 && unload < back.IndexOf("if (!ship.loaded)", StringComparison.Ordinal), back);
+            Assert.Contains("DropGroundHold(", FarWatchSource.Body(main, "private void ResetPerWatchState()"));
+            Assert.Contains("DropGroundHold(", FarWatchSource.Body(main, "internal void OnSceneExit()"));
+            Assert.Contains("DropGroundHold(", FarWatchSource.Body(main, "internal void Dispose()"));
+
+            string ground = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.HandbackGround.cs"));
+            string begin = FarWatchSource.Body(ground, "private bool BeginShipUnloadFirst()");
+            Assert.Matches(@"awaitingShipUnload = true;[\s\S]*PlaceBesideShip\(offset\);\s*return true;", begin);
+            string hold = FarWatchSource.Body(ground, "private void TickGroundHold()");
+            Assert.Matches(@"case FarWatchGroundHoldStep\.Keep:\s*OrbitPhysicsManager\.HoldVesselUnpack\(2\);"
+                + @"[\s\S]*SetControlLock\(GroundHoldLockMask, GroundHoldLockId\);[\s\S]*case FarWatchGroundHoldStep\.Release:"
+                + @"[\s\S]*EndGroundHold\(\);[\s\S]*default:\s*DropGroundHold\(", hold);
+            Assert.Contains("InputLockManager.SetControlLock(GroundHoldLockMask, GroundHoldLockId);",
+                FarWatchSource.Body(ground, "private void BeginGroundHold("));
+            Assert.Contains("EndGroundHold();", FarWatchSource.Body(ground, "private void DropGroundHold("));
+            string end = FarWatchSource.Body(ground, "private void EndGroundHold()");
+            Assert.Contains("groundHoldVessel = null;", end);
+            Assert.Contains("InputLockManager.RemoveControlLock(GroundHoldLockId);", end);
         }
     }
 

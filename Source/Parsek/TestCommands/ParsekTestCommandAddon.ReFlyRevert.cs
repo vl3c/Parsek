@@ -26,7 +26,7 @@ namespace Parsek.TestCommands
     /// on a Re-Fly revert dialog still up, then <c>PauseMenu.Close</c> (the Esc key's
     /// second press) on a menu this command opened, so the next step never inherits a
     /// paused flight or a held input lock. Cancel ("Continue Flying") runs it right after
-    /// its answer, because stock leaves the game paused behind a dismissed pause popup.</para>
+    /// its answer as well, which finds nothing to close while the product closes the menu.</para>
     /// </summary>
     public partial class ParsekTestCommandAddon
     {
@@ -266,9 +266,8 @@ namespace Parsek.TestCommands
                             + "scene dispatch; its own [ReFlySession] End line says why)", elapsed);
                         return;
                     }
-                    // Cancel leaves the flight paused behind the dismissed pause popup (stock);
-                    // close it now, as the player's second Esc would, so the Settling poll
-                    // and the next step see a running flight.
+                    // Cancel closes the pause menu itself (RevertInterceptor.CancelHandler); this
+                    // is the belt, so the Settling poll and the next step see a running flight.
                     if (reFlyRevertChoice == ReFlyRevertChoice.Cancel)
                         CleanUpReFlyRevertUi("cancel answered");
                     return;

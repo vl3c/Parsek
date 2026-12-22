@@ -105,8 +105,8 @@ namespace Parsek.Tests
             Assert.Matches(
                 new Regex(
                     @"if\s*\(\s*!UiSurfaceVisibility\.IsVisible\(\s*UiSurface\.SettingsSectionLooping\s*,"
-                    + @"\s*complexity\s*\)\s*\)(?<drop>.*?)else if\s*\(\s*Event\.current\.type"
-                    + @"\s*==\s*EventType\.MouseDown\s*\)",
+                    + @"\s*complexity\s*\)\s*\)(?<drop>.*?)else if\s*\(\s*settingsAutoLoopEditing"
+                    + @"\s*&&\s*EditFieldClickAway\.IsPressOutside\(\s*settingsAutoLoopEditRect\s*\)\s*\)",
                     RegexOptions.Singleline),
                 src);
 
