@@ -148,8 +148,9 @@ ascentTimeoutSeconds      = 420
 circularizeTimeoutSeconds = 300
 deorbitPeriapsisMeters    = 25000
 retroSettleSeconds        = 10
-# B4's faster retrograde slew (B4-reentry-splashdown.toml has the measurement).
-retroStoppingTimeSeconds  = 3
+# Not B4's faster retrograde slew: it leaves 93 s of orbit above the air instead of 356 s, about
+# 1 s at the jump's 100x, and the camera waits 2.5 s of real time before it switches to the orbit
+# view (WarpHoldSeconds), which this lane checks (`2026-12-22_1415`).
 warpAboveAltMeters        = 70000
 warpHopSeconds            = 120
 chuteDeployAltMeters      = 12000

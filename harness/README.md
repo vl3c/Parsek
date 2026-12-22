@@ -649,7 +649,7 @@ ruling's coasts and node waits; rails freezes rotation). Turn it faster instead:
 kRPC's AutoPilot caps the turn rate at the available angular acceleration times
 its `stopping_time`, whose 0.5 s default turned the Kerbal X orbiter at 0.49 deg/s
 (350 s for the half turn), and `retroStoppingTimeSeconds` raises it (3 on B4,
-MAPBR-1 and MRW-5; the attitude gate still decides when the burn starts). Also not
+MAPBR-1; the attitude gate still decides when the burn starts). Also not
 warped: the ascent's circularization align-and-settle (MechJeb-internal), the landed
 settle.
 Never warped: a commanded burn, the inside of an atmosphere outside the 2x canopy

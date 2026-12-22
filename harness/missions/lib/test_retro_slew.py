@@ -107,8 +107,7 @@ class RetroSlewTests(unittest.TestCase):
                     mp = tomllib.load(fh).get("driver", {}).get("missionParams", {})
                 if "retroStoppingTimeSeconds" in mp:
                     armed[name[:-5]] = mp["retroStoppingTimeSeconds"]
-        self.assertEqual({B4: 3, "MAPBR-1-rewatch-seam-bridge-later-piece": 3,
-                          "MRW-5-rewatch-jump": 3}, armed)
+        self.assertEqual({B4: 3, "MAPBR-1-rewatch-seam-bridge-later-piece": 3}, armed)
 
 
 if __name__ == "__main__":
