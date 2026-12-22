@@ -230,7 +230,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## ~~CREWLESS-EVA-SPAWN: a kerbal's EVA whose kerbal is dead or aboard another ship at its end is spawned empty and broken [FILED 2026-12-22 from the project review, area CRW; vessel spawn, medium-low]~~ DONE 2026-12-22 (branch `claude/review-endings`; xUnit; lane EVA-21 red on the old code and on the first fix, re-flight owed on the second)
+## ~~CREWLESS-EVA-SPAWN: a kerbal's EVA whose kerbal is dead or aboard another ship at its end is spawned empty and broken [FILED 2026-12-22 from the project review, area CRW; vessel spawn, medium-low]~~ DONE 2026-12-22 (branch `claude/review-endings`; xUnit; lane EVA-21 red on the old code and on the first fix, green on the second)
 
 - Until now only a "still open" line inside the closed GC5-ORBITING-EVA-SPAWN-USES-STALE-SURFACE-POINT (done v10).
 - Cause: `VesselSpawner.cs` (about 415-422) and `VesselSpawner.Respawn.cs` (101-115) strip the kerbal, and an EVA is exempt from the no-crew-left guard. Stock `KerbalEVA.OnStart` then reads crew 0 of an empty list.
@@ -239,7 +239,7 @@ Small items, listed only here ("once" = read once, not checked again):
 - Also found, and the likely road in play: after a Rewind-to-Launch the kerbal's stand-in flies another ship, and `ParsekKSC.SpawnAtKscEnd` emptied the EVA's one seat to avoid seating the stand-in twice. In flight the kerbal spawns as himself.
 - Flown 2026-12-22, EVA-21. Old code (b4815247f): `stand-in 'Mitcal Kerman' for reserved 'Jebediah Kerman' is Assigned`, seat left empty in PART[0], then `Vessel spawned for #9 "Jebediah Kerman"`; the save holds a spacewalk vessel with nobody in it, Jeb Available. First fix (1e6a1877c): still red, the seat emptied by the same line, then `Spawn ABANDONED (RespawnVessel) for EVA rec=... no kerbal left in the snapshot`. It read `Recording.EvaCrewName`, which is set only when a kerbal leaves a ship already being recorded; EVA-21 starts recording with Jeb outside. EVA-7 passed on that fix (a stand-in at home still takes the seat).
 - Built: at the Space Center an EVA's kerbal keeps his own seat when his stand-in is away. `SwapReservedCrewInSnapshot` decides it from the snapshot itself (every part a kerbalEVA, `VesselSnapshotOps.IsEvaVesselSnapshot`). It is the only spawn path that swaps crew in a snapshot; flight, Tracking Station and chain tips seat the recorded kerbal. A kerbal in a ship's external seat is ship crew as before. An EVA left with nobody (he is dead or aboard another live ship) is refused by both spawn paths after their last crew pass and settled as abandoned (`VesselSpawner.TryRefuseCrewlessEvaSpawn`); a later load asks again.
-- Flight owed: `EVA-21-eva-spawn-standin-away` on the second fix, line `Snapshot swap: stand-in ... is Assigned - 'Jebediah Kerman' keeps his own seat`.
+- Second fix flown green 2026-12-22 (EVA-21, build 1130ec69b): `'Jebediah Kerman' keeps his own seat in PART[0]`, then `Vessel respawned (sit=LANDED`; the save holds Jeb outside on his own.
 
 ---
 
