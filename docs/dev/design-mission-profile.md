@@ -1597,7 +1597,9 @@ section 10): every flight flown after it ships carries real figures.
 - `[Profile]` Verbose, one summary per build: `lines=N phases=N events=N burns=N dvEstimated=a/b
   inferred=N orbitUnknown=N unclassified=N reflown=N clippedByInclude=N` (batch counters), and since
   4.8.6 the maneuver and measured-orbit counts (10.3, 10.4), `mergedPiecesLeft=N` (section 5), and
-  `quietParts=N lonePhasesDropped=N evaFolded=N` (section 3, R1, R3 and R4).
+  `quietParts=N lonePhasesDropped=N evaFolded=N` (section 3, R1, R3 and R4), and
+  `measureBurnPoints=N` (4.8.1: points left out of a measured coast only because they lie in a
+  firing span).
 - `[Profile]` Verbose per merged piece a line leaves to the run that reached it first (section 5):
   `Profile line stops at a merge: line= owner= piece= origin= pieceStart= rowEnd=`.
 - `[Profile]` Verbose per line (bounded by the line count, under 20 in practice): line id, pieces,

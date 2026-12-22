@@ -158,6 +158,9 @@ namespace Parsek
             public string LastRefusal;
             public bool TwoPairs;
             public int UsablePoints;
+            /// <summary>Points inside the coast dropped only because they lie in a firing span
+            /// (clear of every event, so without the spans they would be measured).</summary>
+            public int BurnPoints;
         }
 
         /// <summary>A three-way reading of a measured value against a threshold with the
@@ -190,7 +193,8 @@ namespace Parsek
                 return false;
             }
 
-            List<Sample> usable = SelectUsable(points, coastStartUT, coastEndUT, eventUTs, firingSpans);
+            List<Sample> usable = SelectUsable(points, coastStartUT, coastEndUT, eventUTs, firingSpans,
+                out result.BurnPoints);
             result.UsablePoints = usable.Count;
             if (usable.Count < 2)
             {
@@ -235,7 +239,13 @@ namespace Parsek
         internal static List<Sample> SelectUsable(
             IList<Sample> points, double coastStartUT, double coastEndUT, IList<double> eventUTs,
             IList<FiringSpan> firingSpans = null)
+            => SelectUsable(points, coastStartUT, coastEndUT, eventUTs, firingSpans, out _);
+
+        private static List<Sample> SelectUsable(
+            IList<Sample> points, double coastStartUT, double coastEndUT, IList<double> eventUTs,
+            IList<FiringSpan> firingSpans, out int burnPoints)
         {
+            burnPoints = 0;
             if (points == null) return new List<Sample>();
             double[] events = SortedEvents(eventUTs);
             FiringSpan[] spans = MergedSpans(firingSpans);
@@ -251,7 +261,11 @@ namespace Parsek
                 if (s.UT < coastStartUT + EdgeClearanceSeconds || s.UT > coastEndUT - EdgeClearanceSeconds)
                     continue;
                 if (NearEvent(s.UT, events)) continue;
-                if (InsideSpan(s.UT, spans)) continue;
+                if (InsideSpan(s.UT, spans))
+                {
+                    burnPoints++;
+                    continue;
+                }
                 if (kept.Count > 0)
                 {
                     double prev = kept[kept.Count - 1].UT;

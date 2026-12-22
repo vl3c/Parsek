@@ -876,6 +876,10 @@ namespace Parsek.Tests
             Assert.Equal(1, plan.MeasureAttempts);
             Assert.Equal(1, plan.Measured);
             Assert.Empty(plan.MeasureRefusals);
+            // The points at 110 to 190 s: inside the firing and clear of its two events.
+            Assert.Equal(9, plan.MeasureBurnPoints);
+            BuildProfile(r);
+            Assert.Contains(logLines, l => l.Contains("Profile build: mission=m") && l.Contains(" measureBurnPoints=9"));
         }
 
         // catches: the coasts after a stage dropped while still burning lost to its firing span.

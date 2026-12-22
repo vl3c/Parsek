@@ -804,6 +804,7 @@ namespace Parsek
             ctx.Plan.MeasureAttempts++;
             MeasuredOrbit.TryMeasureCoast(points, c.Start, c.End, ThrustEventsNear(ctx, c.Start, c.End),
                 body, out MeasuredOrbit.CoastMeasurement m, FiringSpans(ctx));
+            ctx.Plan.MeasureBurnPoints += m.BurnPoints;
             if (!m.HasFirst && !m.HasLast)
             {
                 string reason = m.LastRefusal ?? m.FirstRefusal ?? "unknown";

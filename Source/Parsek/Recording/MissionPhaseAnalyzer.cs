@@ -270,6 +270,8 @@ namespace Parsek
         // coasts it measured, and the refusals of the rest by reason.
         public int MeasureAttempts;
         public int Measured;
+        // Points left out of those coasts only because an engine or RCS module was firing.
+        public int MeasureBurnPoints;
         public readonly SortedDictionary<string, int> MeasureRefusals =
             new SortedDictionary<string, int>(StringComparer.Ordinal);
         public int OrbitUnknown;
