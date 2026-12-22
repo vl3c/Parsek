@@ -5039,8 +5039,11 @@ reach it. The install check refuses a race with another ladder (`ladder-unknown`
 Every row can be judged from the ledger. Read in the decompiled stock code and in
 `GameStateRecorder.OnProgressComplete`, and every step has been booked in a flown lane or fixture
 (Landing, SurfaceEVA, FlagPlant and ReturnFromSurface on the Mun by lane CS-7; a splashdown on Kerbin
-only). In the committed fixtures all 145 ladder rows that name a flight fall inside the trajectory of a
-flight of its tree. What a player may not expect, and what R3E-11 has to handle:
+only). The ledgers of the committed fixtures hold 29 of the 89 rows: most flybys and orbits, a landing on
+the Mun and on Duna, the return from Mun orbit. The other 60 use the same stock nodes at another body and
+have never been booked in one: every kerbal on the surface, every return but the Mun's from orbit, and
+all of Minmus, Moho, Eve, Dres, Jool and Eeloo past the flyby. What a player may not expect, and what
+R3E-11 has to handle:
 
 - **A crew that changes ships in orbit does not earn "return from the surface".** Stock reads the log of
   the parts that touch down on Kerbin, and the lander that holds the landing stayed behind.
