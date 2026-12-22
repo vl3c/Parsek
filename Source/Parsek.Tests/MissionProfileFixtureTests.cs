@@ -98,6 +98,21 @@ namespace Parsek.Tests
                 MissionCompositionBuilder.Build(structure), structure, view, names, partners);
         }
 
+        // catches: the live profile path building no firing spans on a recorded flight (todo
+        // MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN). Lane RDK-1 pins the same counts from the
+        // in-game build line of this fixture's mission.
+        [Fact]
+        public void RedockTransfer_LeavesTheBurnPointsOutOfItsMeasuredCoasts()
+        {
+            MissionProfile p = Load("bdock-redock-transfer-recorded", "78573ea3346d4deea0750c6db983ed67").Profile;
+            output.WriteLine("measured=" + p.Measured + "/" + p.MeasureAttempts + " refused="
+                + MissionProfileBuilder.FormatRefusals(p.MeasureRefusals) + " burnPoints=" + p.MeasureBurnPoints
+                + " rows=" + p.Rows.Count + " lines=" + p.LineCount);
+            Assert.Equal(1, p.MeasureAttempts);
+            Assert.Equal(1, p.Measured);
+            Assert.Equal(2, p.MeasureBurnPoints);
+        }
+
         // One row's identity and every cell the tab draws from it, so a profile built from
         // rows with another resolver, name map or partner set reads as different.
         internal static string RowSignature(MissionVesselRow r, int depth, string parentId)
