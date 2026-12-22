@@ -40,9 +40,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Tests: `StructureListFormatterTests`, `MissionRewatchFinishTests` (clock, three-line title, box height), `MissionPhaseAnalyzerTests` (durations), `MissionProfileFixtureTests` (re-pinned cells, the Earth calendar), `MissionProfileWindowTests` (signature).
 - Pictures: GUI-4 `2026-12-22_0214` and GUI-1 `_0218`, no Time cell clipped; none of them holds a time of a year or more, so the longest form is only measured by the column width. To undo it, revert its one commit.
 
-## SPLIT-RULE-V4-ENCOUNTER-COST: the version 4 encounter test costs about 32 ms per orbit line at commit [FILED 2026-12-22 from the test suite profile; low; recorder, commit time; OPEN]
+## ~~SPLIT-RULE-V4-ENCOUNTER-COST~~: the version 4 encounter test costs about 32 ms per orbit line at commit [FILED and FIXED 2026-12-22 from the test suite profile, PR 3416; xUnit; low; recorder, commit time]
 
-`SplitRuleV4.TryEncounter` (`Source/Parsek/Recording/SplitRuleV4.Facts.cs`) walks one period in fixed steps and at every step rebuilds each child body's conic and its orientation terms, although they do not change inside the call. Measured on mono in the test process, not in the game. Fix: compute each child's constant terms once before the step loop, keeping the arithmetic order so every result stays bit-identical; the version 4 oracle tables (`SplitRuleV4Phase0Tests`) are the check.
+- Cause: `SplitRuleV4.TryEncounter` walks one period in 4,001 steps and rebuilt each child body's conic and orientation terms at every one, although they do not change inside the call.
+- Fix: those terms are computed once per call (`ConicMotion`), and a child is propagated only at a step where the ship is within its reach (`EncounterChild.Near` / `Far`: the child's distance range widened by its SOI); a closed coast that never comes within any child's reach skips the walk. The arithmetic order is unchanged, so every answer is the same to the last bit.
+- Check: `SplitRuleV4EncounterReferenceTests` compares the answers bit for bit with the plain form, coasts that only just meet a child included, and the version 4 tables of `SplitRuleV4Phase0Tests` are unchanged.
+- The rest of those tests' time was copying ship snapshots; the sweeps now load them without their parts.
 
 ## STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD: a loop rebuild 5 s before a looped dock drops the approach's memory although the approach reads the same [FILED 2026-12-22 from lane LSD-11 `2026-12-22_0045`; low; looped replays; OPEN]
 

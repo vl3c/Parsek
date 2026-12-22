@@ -17,16 +17,12 @@
 # hide a real slowdown).
 # 2026-12-22: the split rule and fixture sweeps, the career comparison, the
 # recalculation fuzzer and the map gate checker got cheaper (steps 7 and 8 of the
-# same todo) and lost their pins; the three left were lowered to one serial run
-# of their classes on the cloud box.
-Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_EdgeTable_ProfileEdgesAgainstRowBoundaries	11.69
-Parsek.Tests.SplitRuleV4FixtureAlignmentTests.R8_PassTime_ForcedVersion3AgainstVersion4AndASecondPass	10.39
-Parsek.Tests.SplitRuleV4FixtureAlignmentTests.RowCounts_ForcedVersion3AgainstVersion4_EveryFixtureWithItsSnapshots	10.39
+# same todo) and lost their pins.
 #
 # The eleven grep-audit gates that run pwsh where it is on PATH were pinned here
 # (10 to 45 s on GitHub's hosted runners) until 2026-12-22: their scripts now skip
 # a file whose whole text holds no hit (scripts/grep-audit-lib.ps1), 1 to 3 s each on
 # the 4-core cloud box.
-# Pinned again 2026-12-22: 11.6 s in the suite and 10.9 s on its own on a GitHub hosted
-# runner (PR 3399), 11.4 s and 11.0 s on another branch.
-Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_R9_NoRowBoundaryInsideAPredictedTail	11.59
+# The last four pins (split rule version 4 sweeps, one pinned again on 2026-12-22 at 11 s on
+# a GitHub hosted runner) went the same day: the encounter test and the snapshot copies
+# got cheaper (todo SPLIT-RULE-V4-ENCOUNTER-COST).
