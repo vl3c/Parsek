@@ -1542,12 +1542,12 @@ and revert machinery to Rewind, sidecar I/O and recorder policy to Recording,
 playback and spawn support to Ghost, scene-level control including the
 `WarpToTime` family to Controllers, dialogs and Unity-instantiated overlays to
 UI, and in-game test support to a new `Harness` module in `[tooling]`. R0
-rules sit above R1 and win on first match. The 15 files that stay in `Core`
+rules sit above R1 and win on first match. The 16 files that stay in `Core`
 are the kernel vocabulary (`BranchPoint`, `IPlaybackTrajectory`, `PlaybackTrajectoryStyle`,
 `VesselLaunchIdentity`, `VesselSnapshotOps`, `MilestoneStore`,
 `GroupHierarchyStore`, `InventoryManifest`, `PlaybackTrajectoryBoundsResolver`,
 the far-watch camera drone's plain ids `CameraDroneIdentity`, `Crc32`,
-`LiveStationIdentity`, `SafeFileId`, `HomeSpaceCenter` and `LaunchArea`):
+`LiveStationIdentity`, `GameCalendar`, `SafeFileId`, `HomeSpaceCenter` and `LaunchArea`):
 used across many modules, so no owner has a majority, and that is the intended
 meaning of Core from here on.
 

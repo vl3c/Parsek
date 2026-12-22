@@ -4310,6 +4310,9 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The offer of a flight that is a route only in part (T4.2): the Logistics window
         # owns RouteTrimService.TrimOfferCache, which holds one TrimOfferSearch per flight,
         # and both read the recording tree and the route candidate, so both join: 497.
+        # The attached meshes (GhostAttachedMeshes, KPBS-BASE-MODULES), which read the ghost
+        # state and the visual builder's snapshot helpers and which the ghost logic's strut
+        # check asks, join: 498.
         # The playback lane (ParsekFlightPlaybackLane, P2b-02 to P2b-06) names LoopUnitSet through
         # GhostPlaybackLogic, and its entry names two types nested in ParsekFlight, so both join:
         # two more, 501. It must not call the positioner: that reference takes the semantic residue to 124.
@@ -4602,6 +4605,7 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (495 -> 459, 459 -> 430).
         # The trim offer's search and cache sit on the uncut side of all four (497 -> 461,
         # 461 -> 432).
+        # The attached meshes (see above) sit there too.
         # The playback lane and its entry sit on the knot side of the first cut only, so it
         # drops both (501 -> 462).
         # Main at 4f3faca0b in this tree: the resolver leaves and the trim offer's two join

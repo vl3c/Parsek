@@ -155,8 +155,10 @@ D14 = ["career", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The host's five (tree A 1, tree B 4); the loop, the watch and the loads record nothing.
-count = { min = 5, max = 5 }
+# The host's five (tree A 1, tree B 4), plus one: loading into Flight on a ship long after its
+# recording ended starts a new recording of it (`entryReason=ResumedSpawnedVessel`, fe8ffd6ed7,
+# 2026-12-01). The loop and the watch record nothing.
+count = { min = 6, max = 6 }
 
 [expectations.logContracts]
 required = [

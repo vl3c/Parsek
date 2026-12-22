@@ -275,7 +275,7 @@ namespace Parsek.Tests
             double lat, double lon, double bodyRadius, double radius, IList<LaunchSiteCircle> alt)
         {
             LaunchSiteZoneHit before = FrozenClassify(lat, lon, bodyRadius, radius, alt);
-            LaunchSiteZoneHit now = LaunchSiteExclusionZones.Classify(lat, lon, bodyRadius, radius, alt);
+            LaunchSiteZoneHit now = LaunchSiteExclusionZones.ClassifyOnBody("Kerbin", true, lat, lon, bodyRadius, radius, alt);
             if (before.Kind != now.Kind || before.SiteName != now.SiteName || before.IsKsc != now.IsKsc)
                 Assert.Fail("answer moved at lat=" + lat.ToString("R") + " lon=" + lon.ToString("R")
                     + " body=" + bodyRadius.ToString("R") + " radius=" + radius.ToString("R")
