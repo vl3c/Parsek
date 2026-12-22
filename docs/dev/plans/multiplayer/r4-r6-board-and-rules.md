@@ -956,7 +956,7 @@ from the Join button.
   site may be destroyed" (README rule 10).
 - **Size:** S. **Depends on:** R3E-17, S8a, S8b. **PC:** yes, for the numbers.
   **Risk:** low.
-- **When:** last, after S8a and S8b (wave 19), which run after the end-to-end race (T-28).
+- **When:** last, after S8a and S8b (wave 12), which run after the end-to-end race (T-28).
   Until then R3E-17 polls at its 60 s constant.
 
 ### R6-11 No retakes and the end date on generator-built rival folders

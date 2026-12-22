@@ -732,7 +732,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   reads empty) runs on T-44's RACE-20, which runs a `RaceFacts` step in a single-player save.
 - **Registers:** a new in-game category (regenerate the lane catalog,
   `python harness/tools/lane_catalog.py`), hosted by T-35's FLIGHT host lane RACE-10
-  (OV-09) in a race save and by T-44's RACE-20 in a single-player save; RACE-20 (wave 4) is
+  (OV-09) in a race save and by T-44's RACE-20 in a single-player save; RACE-20 (in review) is
   committed before this task, so this pull request adds its `RaceFacts` step (or re-pins it
   if R3E-13 added it first); once a host's spec is committed, each later test in it re-pins
   that spec's `total=` (RACE-10's and RACE-20's both) in the same pull request
@@ -915,10 +915,10 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   RACE-20, which runs a `RaceFacts` step in FLIGHT and a `RaceFactsTrackingStation` step in
   TRACKSTATION in a single-player save).
 - **Registers:** the lane catalog for the new `RaceFactsTrackingStation` category
-  (`python harness/tools/lane_catalog.py`); on T-44's RACE-20 (wave 4, committed before this
-  task) a `RaceFactsTrackingStation` step added and the `RaceFacts` step added or re-pinned
+  (`python harness/tools/lane_catalog.py`); on T-44's RACE-20 (in review, committed before
+  this task) a `RaceFactsTrackingStation` step added and the `RaceFacts` step added or re-pinned
   (R3E-08 lands in the same wave); RACE-10 and RACE-11 pin both from their own first flights
-  (wave 9); `StartupNotices.cs` patch list; `ParsekHarmony`
+  (wave 5); `StartupNotices.cs` patch list; `ParsekHarmony`
   patch registration;
   `docs/dev/todo-and-known-bugs.md` entry for any destruction path the VERIFY finds
   unobservable.
@@ -1403,7 +1403,7 @@ Lands in R3E-18's pull request.
   `.claude/CLAUDE.md` InvariantCulture paragraph names the one thread (then
   `cp .claude/CLAUDE.md AGENTS.md`); lifetimes (instance state only).
 - **Size:** M. **Depends on:** R3E-16, S8a, S8b, owner's yes (question 2, Q-18). **PC:** yes.
-- **When:** last, after S8a and S8b (wave 19), which run after the end-to-end race (T-28).
+- **When:** last, after S8a and S8b (wave 12), which run after the end-to-end race (T-28).
 - **Risk:** high; a thread in a mod that has none.
 
 ### R3E-24 In-game exchange check

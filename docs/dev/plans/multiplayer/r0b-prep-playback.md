@@ -801,7 +801,7 @@ tasks meet:
   comments that no spec pins them are rewritten), an `INTERIM_PIN_IDS` entry until the step's
   first flight, and the H15 row in `autotest-status.md`.
 - **Size:** S. **Depends on:** P2b-06.
-- **PC:** yes, once for P2b-07 and P2b-08 together: the eight lanes of section 6.4, on a leased
+- **PC:** yes, once for P2b-07 and P2b-08 together: the eleven lanes of section 6.4, on a leased
   copy.
 - **Risk:** medium; this is the per-frame re-apply path, and a wrong lane argument would only show
   in a flight.

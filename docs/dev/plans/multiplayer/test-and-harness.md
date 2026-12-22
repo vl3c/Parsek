@@ -948,8 +948,8 @@ Lands in R4-04's pull request (2026-12-22): the read lands with the board it rea
 Carries T-52 (2026-12-22), so the pull request waits for R3E-11 too.
 
 Split on 2026-11-15: this task keeps the base property on {T-16, T-18, R4-04}, so the
-headless skeleton (MS-1c) closes at wave 14; the changed-file scenario and the keep rule
-after the end date are T-37 (wave 18).
+headless skeleton (MS-1c) closes at wave 9; the changed-file scenario and the keep rule
+after the end date are T-37 (wave 13).
 
 - **Change:** `Source/Parsek.Tests/Race/SameFilesSameBoardPropertyTests.cs`: a seeded
   hand-rolled generator (no new NuGet package) builds about 200 races with T-16, split over
@@ -1727,16 +1727,16 @@ RCB-5 (the last sync and the board oracle).
 
 | Stage | What it proves | Tasks | Wave | Joins the exit proof of |
 |---|---|---|---|---|
-| S0 | a campaign fixture loads as a race save at slot 0 and slot 1 (gate on, `RaceCommand status`, `testGame=True`); the chain runner replays CS-3 to CS-4b | T-48; T-49 | 8 (headless: T-48's hlib validator and `test_run_smoke` staging cells; first flown in T-53's lanes, wave 16); 0 | MS-1b (overlay), MS-1a (runner) |
-| S1 | one first changes hands, no ghosts (RCA-1, RCB-1, RCA-2 to its sync head) | T-53 (T-50, T-59) | 16 | MS-1d |
-| S2 | each player sees the other's ghost (`kind=rivals` in flight) | T-53 with T-20 | 16 | MS-1d |
-| S3 | B flies from another site (slot 2) | R2-12's schedule row in T-50 | 16 (with or after T-53) | MS-2 |
-| S4 | retake by rewind, no retakes, Re-Fly against a rival | T-56 | 17 | MS-8 |
-| S5 | both careers to the Mun, the board oracle armed | T-57 (T-49, T-50, T-51) | 18 | MS-10 |
+| S0 | a campaign fixture loads as a race save at slot 0 and slot 1 (gate on, `RaceCommand status`, `testGame=True`); the chain runner replays CS-3 to CS-4b | T-48; T-49 | 4 (headless: T-48's hlib validator and `test_run_smoke` staging cells; first flown in T-53's lanes, wave 10); merged | MS-1b (overlay), MS-1a (runner) |
+| S1 | one first changes hands, no ghosts (RCA-1, RCB-1, RCA-2 to its sync head) | T-53 (T-50, T-59) | 10 | MS-1d |
+| S2 | each player sees the other's ghost (`kind=rivals` in flight) | T-53 with T-20 | 10 | MS-1d |
+| S3 | B flies from another site (slot 2) | R2-12's schedule row in T-50 | 10 (with or after T-53) | MS-2 |
+| S4 | retake by rewind, no retakes, Re-Fly against a rival | T-56 | 12 | MS-8 |
+| S5 | both careers to the Mun, the board oracle armed | T-57 (T-49, T-50, T-51) | 13 | MS-10 |
 
 S3 has no task of its own; it flies the change-of-hands lanes again from slot 2, with or after
-T-53 (wave 16) with MS-1d's proof, and is signed off with MS-2 (milestones are signed off in
-ladder order). T-52, the headless real-ledger board, lands at wave 14, two waves before S1, so
+T-53 (wave 10) with MS-1d's proof, and is signed off with MS-2 (milestones are signed off in
+ladder order). T-52, the headless real-ledger board, lands at wave 9, one wave before S1, so
 the first live change of hands has a headless twin.
 
 ### The integration suite
@@ -1958,7 +1958,7 @@ No task relies on a manual check where a headless test, an in-game test or a lan
 |---|---|---|---|
 | P2b-07 | two categories run by hand | host steps on H15 (GS-8 as the fallback) | - |
 | R1-14, R1-15, R1-17, R1-18, R1-26 | the Start New window, pages and Settings section checked by hand | T-43 (RACE-19) | keyboard feel, legibility |
-| R1-19 | the content dump checked by hand | `ContentProbeMatchesRnD` on RACE-9 (wave 8) | - |
+| R1-19 | the content dump checked by hand | `ContentProbeMatchesRnD` on RACE-9 (wave 4) | - |
 | R1-22 | the launch warning checked by hand | T-41 (RACE-15) | - |
 | R2-02 | a refused load checked by hand | T-42 (RACE-16) | - |
 | R3E-23 | S8's sync clients rerun through the worker | xUnit over an injected slow file layer | the rerun on real sync clients |

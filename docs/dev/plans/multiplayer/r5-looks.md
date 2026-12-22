@@ -690,7 +690,7 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
   change) and `SuitChoiceFreeInSinglePlayer` (skips with a stated reason in a race save; it
   runs on T-44's RACE-20, the single-player host of `RaceLooks`; this pull request re-pins
   RACE-20's tally, which counts every `RaceLooks` cell; RACE-9 pins the category from its own
-  first flight, wave 8, after this task).
+  first flight, and this pull request re-pins it too when that has landed first).
   The editor crew dialog opens the same window through the same opener, so it needs no cell
   of its own.
 - **Uncalled-method check (A1):** the patch's prefixes are Harmony roots; the predicate is
