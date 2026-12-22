@@ -401,6 +401,9 @@ namespace Parsek
         public string secondClip;
         public DeployClipSpan firstClipSpan;
         public DeployClipSpan secondClipSpan;
+        /// <summary>A start-marked mod deploy: an extend at the trajectory's start is its seed, a
+        /// state, and shows the open pose at once (<see cref="GhostPlaybackLogic.IsDeployStartSeed"/>).</summary>
+        public bool startSeedSnaps;
         /// <summary>Where the transforms are RIGHT NOW along stowed(0) -&gt; deployed(1).</summary>
         public float deployFraction;
         /// <summary>True once the family has reached / is heading to the deployed end. The sun-tracking gate reads this.</summary>

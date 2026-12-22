@@ -519,6 +519,36 @@ namespace Parsek.Tests
             Assert.Null(baseline?.deployModuleStates);
         }
 
+        [Theory]
+        [InlineData(100.0, true, false, false)]  // the start seed: the bay stands open
+        [InlineData(105.0, true, false, true)]   // a deploy in the recording: the bay opens
+        [InlineData(100.0, false, false, true)]  // any other deployable keeps its motion
+        [InlineData(100.0, true, true, true)]    // a motion already running goes on
+        public void ABayTheSnapshotCannotPlace_StandsOpenAtTheStart_AndOpensOnlyLater(
+            double eventUT, bool startSeedSnaps, bool running, bool expectMotion)
+        {
+            var bay = new DeployableGhostInfo
+            {
+                partPersistentId = Pid, transforms = new List<DeployableTransformState>(), clipLengthSeconds = 10f,
+                startSeedSnaps = startSeedSnaps, transitionActive = running, transitionStartUT = 99.0,
+                transitionTargetFraction = 1f,
+            };
+            var state = new GhostPlaybackState
+            {
+                ghost = PartEventApplyCharacterizationTests.FakeLiveGhost(),
+                deployableInfos = new Dictionary<uint, DeployableGhostInfo> { { Pid, bay } },
+            };
+            var rec = new MockTrajectory
+            {
+                StartUTOverride = 100.0,
+                PartEvents = new List<PartEvent> { Evt(eventUT, PartEventType.DeployableExtended) },
+            };
+            GhostPlaybackLogic.ApplyPartEvents(0, rec, eventUT + 0.02, state);
+            Assert.True(bay.currentDeployed);
+            // A motion is stamped with its event; without a pose to write it ends in the same walk.
+            Assert.Equal(expectMotion, bay.transitionStartUT == eventUT);
+        }
+
         private sealed class AsertBay { public string USBayAnimation; public bool USScience; }
 
         internal sealed class BayStub : ScienceStub

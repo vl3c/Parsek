@@ -221,6 +221,17 @@ namespace Parsek
             => !double.IsNaN(trajectoryStartUT) && evt.ut <= trajectoryStartUT;
 
         /// <summary>
+        /// The start seed of a start-marked mod deploy the start snapshot could not place (two
+        /// sensors on one bay that disagree): the bay stands open, it does not open now. A motion
+        /// already running on the ghost is left alone.
+        /// </summary>
+        internal static bool IsDeployStartSeed(GhostPlaybackState state, PartEvent evt, double trajectoryStartUT)
+            => IsAtTrajectoryStart(evt, trajectoryStartUT)
+                && state?.deployableInfos != null
+                && state.deployableInfos.TryGetValue(evt.partPersistentId, out DeployableGhostInfo info)
+                && info != null && info.startSeedSnaps && !info.transitionActive;
+
+        /// <summary>
         /// What follows a mod part's deploy without an event of its own: the loops, the clips shown
         /// only while deployed, and the objects a stowed dish does not show.
         /// </summary>
