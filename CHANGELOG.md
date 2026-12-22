@@ -190,6 +190,10 @@ Not released yet.
   route from it is no longer refused for cargo with no recorded source.
 - **The Trim window can start a route at a stop when the flight's last stop only loads cargo:**
   tick the legs up to a stop that receives cargo and the route ends there.
+- **The Trim window no longer offers a cut whose ghost would stop just short of a stop's dock,** so
+  a trimmed route can no longer run without ever delivering. (ROUTES-FINISH-1-0-6)
+- **A route's ghost no longer draws the depot at a dock where nothing was moved** before the
+  route's first stop. (ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST)
 - **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
 - **A route whose ship refines cargo on the way now takes the ore it used from its depot.** Only
   flights recorded from 1.0.6 on are charged, and a fuel cell powering a drill never is.

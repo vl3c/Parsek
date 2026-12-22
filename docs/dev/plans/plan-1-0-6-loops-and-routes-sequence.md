@@ -73,8 +73,8 @@ a refinery's input charged (#3331); the forward jump no longer turns orbits (#33
 | R7 | T5.0d, T3.4 | instant docks step 4: one up-front schedule over every wait place; one design pass shared with track S step S6 | R6 |
 | R8 | T5.0b, T2.6 | lock step 6: A to B to C, waiting docked at B (Q1) | R4, R7 |
 | R9 | T2.7 | lock step 7, rung 3: a solver near-copy of the transfer within +10% delta-v, extra fuel charged to the source; rung 3b (catch-up hop) first, then rung 3a (a new transfer round one planet, F3 ruled yes) | R4 |
-| R10 | T4.1d, T4.2 | trim: a loop unit that cannot be built is refused in the preview; flights that qualify only once trimmed are offered | nothing |
-| R11 | `ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST`, T6.1, T6.2, T6.4, T6.5, T6.6, T6.7 | route bugs; T6.6 a re-dock flown from the station is that station's stop (ruled 2026-12-20) | nothing |
+| R10 | ~~T4.1d~~ (built 2026-12-21), T4.2 | trim: a loop unit that cannot be built is refused in the preview; flights that qualify only once trimmed are offered | nothing |
+| R11 | ~~`ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST`~~ (fixed 2026-12-21), T6.1, ~~T6.2~~ (same fix), T6.4, T6.5, T6.6, T6.7 | route bugs; T6.6 a re-dock flown from the station is that station's stop (ruled 2026-12-20) | nothing |
 | R12 | T5.0a, T5.0e, T2.0c, T5.3, T5.4, T5.5, T5.7a to T5.7d, T5.8 to T5.15 | the proving lanes for every route feature; each lane right after the step it proves where it has one | the step it proves |
 | R13 | T7.1 to T7.3 | docs, PDFs, the owner's career play (A6) | the rest |
 
@@ -114,7 +114,7 @@ catch-up, R5.
 
 | Step | Work | What the player gets | Waits on |
 |---|---|---|---|
-| L1 | `WATCH-HOLD-FAMILY-LEFTOVERS`, `LOOP-WATCH-HOLD-HAS-NO-LIMIT`, `FAR-WATCH-OLDER-COPY-EXTRA-TICKS-FALL` | a watched loop never pins a ship to the ground or holds forever | BUILT 2026-12-21 (branch `claude/loop-watch-hold-l1`), not flown; lane FW-37 authored 2026-12-22 for the end-orbit coast and the 45 s limit, the third fix has unit tests only (the todo entries) |
+| L1 | `WATCH-HOLD-FAMILY-LEFTOVERS`, `LOOP-WATCH-HOLD-HAS-NO-LIMIT`, `FAR-WATCH-OLDER-COPY-EXTRA-TICKS-FALL` | a watched loop never pins a ship to the ground or holds forever | BUILT 2026-12-21 (branch `claude/project-thread-3n1blr`), not flown; lane FW-37 authored 2026-12-22 for the end-orbit coast and the 45 s limit, the third fix has unit tests only (the todo entries) |
 | L2 | `LOOP-MAP-POLYLINE-PHASING-KNOB`, `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED` | with a phasing knob, the map path and an anchored section sit where the ghost flies | nothing |
 | L3 | `NEAR-WARP-ANCHORED-WATCH-LAG` | no flicker beside a live station at 50x to 100x (prove it first: read from code only) | nothing |
 | L4 | `LOOPED-DOCK-LIVE-STATION` leftovers | a looped dock with an outside station meets it where it is | nothing |

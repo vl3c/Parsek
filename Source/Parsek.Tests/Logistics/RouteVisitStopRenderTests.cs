@@ -25,6 +25,7 @@ namespace Parsek.Tests.Logistics
         private const uint TransportPart = 5001;
         private const uint DepotARoot = 9002;
         private const uint DepotAPart = 9003;
+        private const uint DepotBPart = 9004;
 
         private readonly List<string> logLines = new List<string>();
 
@@ -142,7 +143,7 @@ namespace Parsek.Tests.Logistics
             List<double> stopDocks = outcome.Route.Stops.Select(s => s.RecordedDockUT).ToList();
             Assert.DoesNotContain(RedockUT, stopDocks);
 
-            List<double> redocks = RouteBackingMission.CollectVisitRedockUTs(tree, outcome.Route.Stops);
+            List<double> redocks = RouteBackingMission.CollectVisitRedockUTs(tree, outcome.Route.Stops, 0.0);
             Assert.Equal(new List<double> { RedockUT }, redocks);
         }
 
@@ -156,7 +157,7 @@ namespace Parsek.Tests.Logistics
             RecordingTree tree = BuildRedockAtMiddleStopTree(withPids: true);
             List<RouteStop> stops = StopsAtAAndC();
 
-            List<double> redocks = RouteBackingMission.CollectVisitRedockUTs(tree, stops);
+            List<double> redocks = RouteBackingMission.CollectVisitRedockUTs(tree, stops, RouteTrimTests.StartUndockUT);
             Assert.Equal(new List<double> { RedockUT }, redocks);
             RouteIntermediateStopRender render =
                 RouteBackingMission.ComputeIntermediateStopRender(tree, stops, "r-visit", redocks);
@@ -171,7 +172,7 @@ namespace Parsek.Tests.Logistics
             Assert.DoesNotContain(TransportPart, render.HiddenPartPidsByRecordingId["dockedA2"]);
 
             Assert.Contains(logLines, l => l.Contains("[Route]")
-                && l.Contains("non-stop docks between the stops count=1 dockUTs=[3100]"));
+                && l.Contains("non-stop docks in the loop count=1 dockUTs=[3100]"));
             Assert.Contains(logLines, l => l.Contains("IntermediateStopRender: route=r-visit")
                 && l.Contains("unresolvedMerges=0"));
         }
@@ -186,7 +187,7 @@ namespace Parsek.Tests.Logistics
             List<RouteStop> stops = StopsAtAAndC();
 
             RouteIntermediateStopRender render = RouteBackingMission.ComputeIntermediateStopRender(
-                tree, stops, "r-visit", RouteBackingMission.CollectVisitRedockUTs(tree, stops));
+                tree, stops, "r-visit", RouteBackingMission.CollectVisitRedockUTs(tree, stops, RouteTrimTests.StartUndockUT));
 
             foreach (string id in TransportLegs)
                 Assert.DoesNotContain(id, render.StationLegRecordingIds);
@@ -208,22 +209,148 @@ namespace Parsek.Tests.Logistics
                 new RouteStop { RecordedDockUT = RedockUT },
                 new RouteStop { RecordedDockUT = RouteTrimTests.ThirdDockUT }
             };
-            Assert.Empty(RouteBackingMission.CollectVisitRedockUTs(tree, stops));
-            Assert.DoesNotContain(logLines, l => l.Contains("non-stop docks between the stops"));
+            Assert.Empty(RouteBackingMission.CollectVisitRedockUTs(tree, stops, RouteTrimTests.StartUndockUT));
+            Assert.DoesNotContain(logLines, l => l.Contains("non-stop docks in the loop"));
         }
 
+        // The docks before a route's first stop count too, from the loop start on; a dock at or
+        // before that start (a docked origin's own) never does.
         [Fact]
-        public void CollectVisitRedockUTs_OneStopOrNoDockUT_IsEmpty()
+        public void CollectVisitRedockUTs_ReadsFromTheLoopStart()
         {
             RecordingTree tree = BuildRedockAtMiddleStopTree(withPids: true);
-            Assert.Empty(RouteBackingMission.CollectVisitRedockUTs(tree,
-                new List<RouteStop> { new RouteStop { RecordedDockUT = RouteTrimTests.ThirdDockUT } }));
+            var lastOnly = new List<RouteStop> { new RouteStop { RecordedDockUT = RouteTrimTests.ThirdDockUT } };
+            Assert.Equal(new List<double> { 1000.0, RouteTrimTests.DeliveryDockUT, RedockUT },
+                RouteBackingMission.CollectVisitRedockUTs(tree, lastOnly, 0.0));
+            Assert.Equal(new List<double> { RouteTrimTests.DeliveryDockUT, RedockUT },
+                RouteBackingMission.CollectVisitRedockUTs(tree, lastOnly, RouteTrimTests.StartUndockUT));
             Assert.Empty(RouteBackingMission.CollectVisitRedockUTs(tree, new List<RouteStop>
             {
                 new RouteStop { RecordedDockUT = -1.0 },
                 new RouteStop { RecordedDockUT = RouteTrimTests.ThirdDockUT }
-            }));
-            Assert.Empty(RouteBackingMission.CollectVisitRedockUTs(tree, null));
+            }, 0.0));
+            Assert.Empty(RouteBackingMission.CollectVisitRedockUTs(tree, null, 0.0));
+        }
+
+        // ---- A skipped dock before the first stop ------------------------------------------
+
+        private const string BFirstStack = "191b0849fc54442691d5d79e13b1d535";  // 633.95 .. 640.41, tug + Station B
+        private const string BLegBetween = "1533a138346e44d7b71a15a7277efb82";  // 640.41 .. 958.55, Station B alone
+        private const string TugBetween = "7377d37224ef4c5c8e2ccf53568d9649";   // 640.41 .. 958.55, the tug
+        private const double SecondBDockUT = 958.55153320249622;
+
+        // The committed flight bdock-redock-transfer-recorded (the tug loads at Station A, docks
+        // at Station B at 633.95 and again at 958.55) with its cargo moved to the second B dock:
+        // the first visit moves nothing, a converter on the tug runs between the two (so they are
+        // two visits, and the empty one is no stop), and the second takes the 75 Ore.
+        private static RecordingTree FixtureDeliveringAtTheSecondVisit()
+        {
+            RecordingTree tree = Assert.Single(
+                StructureListBdockFixtureTests.LoadFixtureTrees("bdock-redock-transfer-recorded", -1));
+            RouteConnectionWindow first = tree.Recordings[BFirstStack].RouteConnectionWindows.Single();
+            first.UndockTransportResources = first.DockTransportResources;
+            first.UndockEndpointResources = first.DockEndpointResources;
+            RouteConnectionWindow second = tree.Recordings.Values
+                .SelectMany(r => r.RouteConnectionWindows ?? new List<RouteConnectionWindow>())
+                .Single(w => Math.Abs(w.DockUT - SecondBDockUT) < 1e-3);
+            second.DockTransportResources = RouteTrimTests.R(("Ore", 75.0));
+            second.UndockTransportResources = RouteTrimTests.R(("Ore", 0.0));
+            second.DockEndpointResources = RouteTrimTests.R(("Ore", 0.0));
+            second.UndockEndpointResources = RouteTrimTests.R(("Ore", 75.0));
+            // The converter's leg is read as the tug's past the two-parent re-dock by its run
+            // manifest, which the fixture's leg does not carry.
+            tree.Recordings[TugBetween].RouteRunManifest = new RouteRunCargoManifest
+            {
+                TransportPartPersistentIds = new List<uint>(second.TransportPartPersistentIds)
+            };
+            tree.Recordings[TugBetween].RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                new RouteHarvestWindow
+                {
+                    WindowId = "h-convert",
+                    StartUT = 700.0,
+                    EndUT = 750.0,
+                    StartTransportResources = RouteTrimTests.R(("LiquidFuel", 0.0)),
+                    EndTransportResources = RouteTrimTests.R(("LiquidFuel", 5.0)),
+                    BodyName = "Kerbin"
+                }
+            };
+            return tree;
+        }
+
+        // catches (todo ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST): a route timed to the
+        // second visit at a station, whose skipped first visit was not rendered like a middle
+        // stop, so the ghost of the first docked stretch drew the station's parts beside the real
+        // station. The tug itself stays drawn between the visits, so hiding every member between
+        // the two docks would be wrong. The station's own leg between them is cut on this
+        // depot-start route by the start trim already.
+        [Fact]
+        public void Unit_DestinationIsTheSecondVisit_FirstVisitDrawsNoStation()
+        {
+            RecordingTree tree = FixtureDeliveringAtTheSecondVisit();
+            Mission mission = BuildCommittedMission(tree, out Route route, out List<string> members);
+            Assert.Single(route.Stops);
+            RouteBackingMission.RouteDestinationStation destination =
+                RouteBackingMission.ResolveDestinationStation(route);
+            Assert.True(destination.Found);
+            Assert.Equal(SecondBDockUT, destination.DockUT, 6);
+
+            Assert.Contains(BFirstStack, members);
+            Assert.Contains(TugBetween, members);
+            Assert.DoesNotContain(BLegBetween, members);
+            Assert.NotNull(mission.RouteHiddenPartPidsByRecordingId);
+            HashSet<uint> hidden = mission.RouteHiddenPartPidsByRecordingId[BFirstStack];
+            RouteConnectionWindow firstVisit = tree.Recordings[BFirstStack].RouteConnectionWindows.Single();
+            Assert.Equal(firstVisit.EndpointPartPersistentIds.OrderBy(x => x), hidden.OrderBy(x => x));
+            Assert.Empty(hidden.Intersect(firstVisit.TransportPartPersistentIds));
+        }
+
+        // catches (todo ROUTE-VISIT-EARLY-DOCK-RENDER): a launched route whose first dock moved
+        // nothing at depot B before its only stop at A, with B's parts drawn in the docked
+        // stretch and B's own leg after the undock drawn over the real depot.
+        [Fact]
+        public void Unit_EmptyDockBeforeTheOnlyStop_DrawsNoDepot()
+        {
+            RouteConnectionWindow empty = RouteTrimTests.LoadAtB();
+            empty.UndockTransportResources = empty.DockTransportResources;
+            empty.UndockEndpointResources = empty.DockEndpointResources;
+            empty.TransportPartPersistentIds = new List<uint> { TransportPart };
+            empty.EndpointPartPersistentIds = new List<uint> { DepotBPart };
+            RouteConnectionWindow delivery = RouteTrimTests.DeliverAtA();
+            delivery.DockTransportResources = RouteTrimTests.R(("LiquidFuel", 80.0));
+            delivery.UndockTransportResources = RouteTrimTests.R(("LiquidFuel", 30.0));
+            delivery.DockEndpointResources = RouteTrimTests.R(("LiquidFuel", 0.0));
+            delivery.UndockEndpointResources = RouteTrimTests.R(("LiquidFuel", 50.0));
+            RecordingTree tree = RouteTrimTests.BuildKscShuttleTree(
+                withStages: false, startWindow: empty, deliveryWindow: delivery);
+            Mission mission = BuildCommittedMission(tree, out Route route, out List<string> members);
+
+            Assert.Single(route.Stops);
+            Assert.Equal(RouteTrimTests.DeliveryDockUT, route.RecordedDockUT, 6);
+            Assert.Contains("dockedB", members);
+            Assert.Contains("transit", members);
+            Assert.DoesNotContain("depotB", members);
+            Assert.NotNull(mission.RouteHiddenPartPidsByRecordingId);
+            Assert.Equal(new[] { DepotBPart }, mission.RouteHiddenPartPidsByRecordingId["dockedB"].ToArray());
+        }
+
+        // The untrimmed route of a committed tree, its backing mission and its loop's members.
+        private static Mission BuildCommittedMission(RecordingTree tree, out Route route, out List<string> members)
+        {
+            RecordingStore.AddCommittedTreeForTesting(tree);
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
+            Assert.True(analysis.IsEligible, analysis.Status.ToString());
+            RouteBuilder.RouteBuildOutcome built = RouteBuilder.BuildRoute(
+                analysis, tree, RouteTrimTests.Inputs(100000.0), Game.Modes.SANDBOX);
+            route = built.Route;
+            Assert.True(route != null, "reject " + built.RejectReason);
+            Mission mission = RouteBackingMission.BuildMission(route, 0.0);
+            var committed = tree.Recordings.Values.ToList();
+            Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
+                mission, new List<RecordingTree> { tree }, committed, 30.0, null,
+                ParsekSettings.LandingBodyAlignmentMode, false, out GhostPlaybackLogic.LoopUnit unit));
+            members = unit.MemberIndices.Select(i => committed[i].RecordingId).ToList();
+            return mission;
         }
     }
 }

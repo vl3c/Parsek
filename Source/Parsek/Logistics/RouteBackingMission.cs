@@ -2174,24 +2174,31 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Derives the <see cref="RouteIntermediateStopRender"/> of a route over its backing
-        /// tree. Pure. Only a route with two or more stops has middle stops; every stop but
-        /// the last is one. For each middle stop: the Dock / Board branch point at its
+        /// tree. Pure. The middle docks are every stop but the last, plus
+        /// <paramref name="droppedStopDockUTs"/>, so a one-stop route has them only through
+        /// that list. For each middle dock: the Dock / Board branch point at its
         /// recorded dock UT starts the docked stretch, followed through chain segments to
         /// the Undock branch point that ends it. The undock child that is not on the
         /// transporter's line (the recordings leading to the LAST stop's dock) is the
-        /// station's leg: it and everything descending from it are excluded. The docked
-        /// stretch's recordings hide the station parts named by the stop's route connection
-        /// window (its endpoint part set, less any transport part). A stop whose shape does
-        /// not resolve is left as drawn today and logged.
-        /// <paramref name="droppedStopDockUTs"/> are the docks of a trimmed route's stops the
-        /// provenance clamp dropped (<see cref="CollectDroppedStopDockUTs"/>): the transport
-        /// still docks there in the recording, so each is rendered like a middle stop, and a
-        /// trimmed route with one kept stop can have such middle docks. Null or empty (every
-        /// Default route) keeps the result and the log lines of the kept stops alone.
+        /// station's leg: it and everything descending from it are excluded, except where the
+        /// station's line carries the transport again before the last dock (it docked back
+        /// into the station, whose identity the merged stack keeps): a vessel is drawn over one
+        /// unbroken window, so that leg stays drawn until the next undock rather than the
+        /// transport missing from the second docked stretch. Nor is a leg excluded when that
+        /// would end the loop before the last dock (<paramref name="routeExcludedKeys"/> are
+        /// the keys the route excludes anyway). The docked
+        /// stretch's recordings hide the station parts named by the dock's route connection
+        /// window (its endpoint part set, less any transport part). A dock whose shape does
+        /// not resolve is left as recorded and logged.
+        /// <paramref name="droppedStopDockUTs"/> are the docks inside the loop that are not
+        /// stops: on a trimmed start the stops the provenance clamp dropped
+        /// (<see cref="CollectDroppedStopDockUTs"/>), on an untrimmed route a later dock of a
+        /// stop and a dock that moved nothing (<see cref="CollectVisitRedockUTs"/>). The
+        /// transport still docks there in the recording. Null or empty adds nothing.
         /// </summary>
         internal static RouteIntermediateStopRender ComputeIntermediateStopRender(
             RecordingTree tree, IList<RouteStop> stops, string routeIdForLog = null,
-            IList<double> droppedStopDockUTs = null)
+            IList<double> droppedStopDockUTs = null, ICollection<string> routeExcludedKeys = null)
         {
             var result = new RouteIntermediateStopRender();
             int droppedCount = droppedStopDockUTs?.Count ?? 0;
@@ -2268,9 +2275,34 @@ namespace Parsek.Logistics
                                 }
                             }
                         }
-                        double fromUT = stationLegsByUndock[k].Key - BoundaryEpsilonSeconds;
+                        double undockUT = stationLegsByUndock[k].Key;
+                        double fromUT = undockUT - BoundaryEpsilonSeconds;
+                        // A vessel is drawn over one unbroken window, so a line that carries the
+                        // transport again after this undock (it docked back into the station and
+                        // the merged stack is on the station's line) cannot be cut here at all:
+                        // the station's leg stays drawn rather than the transport disappearing.
+                        int linesKept = RemoveLinesCarryingTransport(
+                            tree, roots, stationHeads, transporterLine, fromUT, last.RecordedDockUT);
+                        if (linesKept > 0)
+                            ParsekLog.Verbose(Tag,
+                                $"IntermediateStopRender: route={rid} station line carries the transport again after " +
+                                $"the undock at {undockUT.ToString("R", ic)} -> not cut there, lines={linesKept.ToString(ic)}");
+                        var keys = new HashSet<string>(StringComparer.Ordinal);
                         for (int r = 0; r < roots.Count; r++)
-                            CollectStationLineKeys(roots[r], stationHeads, fromUT, result.ExcludedIntervalKeys);
+                            CollectStationLineKeys(roots[r], stationHeads, fromUT, keys);
+                        keys.ExceptWith(result.ExcludedIntervalKeys);
+                        if (keys.Count == 0)
+                            continue;
+                        if (CutTakesDockOutOfLoop(tree, view, roots, result.ExcludedIntervalKeys, keys,
+                                routeExcludedKeys, last.RecordedDockUT))
+                        {
+                            ParsekLog.Verbose(Tag,
+                                $"IntermediateStopRender: route={rid} cutting the station's leg after the undock at " +
+                                $"{undockUT.ToString("R", ic)} would take the last dock out of the loop " +
+                                $"(dockUT={last.RecordedDockUT.ToString("R", ic)}) -> not cut");
+                            continue;
+                        }
+                        result.ExcludedIntervalKeys.UnionWith(keys);
                     }
                 }
             }
@@ -2284,6 +2316,69 @@ namespace Parsek.Logistics
                 $"hiddenPartRecordings={result.HiddenPartPidsByRecordingId.Count.ToString(ic)} " +
                 $"unresolvedMerges={unresolvedMerges.ToString(ic)}");
             return result;
+        }
+
+        // Drops from lineHeads every line whose run holds a recording of the transporter that
+        // starts at or after fromUT and before the last dock. Returns how many were dropped.
+        private static int RemoveLinesCarryingTransport(
+            RecordingTree tree, List<MissionCompositionNode> roots, HashSet<string> lineHeads,
+            HashSet<string> transporterLine, double fromUT, double lastDockUT)
+        {
+            var carrying = new HashSet<string>(StringComparer.Ordinal);
+            var pending = new Stack<MissionCompositionNode>(roots);
+            while (pending.Count > 0)
+            {
+                MissionCompositionNode node = pending.Pop();
+                if (node == null)
+                    continue;
+                for (int i = 0; i < node.Children.Count; i++)
+                    pending.Push(node.Children[i]);
+                if (node.RunLegIds == null || string.IsNullOrEmpty(node.OwnerHeadId)
+                    || !lineHeads.Contains(node.OwnerHeadId) || carrying.Contains(node.OwnerHeadId))
+                    continue;
+                for (int i = 0; i < node.RunLegIds.Count; i++)
+                {
+                    string id = node.RunLegIds[i];
+                    Recording rec = transporterLine.Contains(id ?? "") ? FindRecording(tree, id) : null;
+                    if (rec != null && rec.StartUT >= fromUT && rec.StartUT < lastDockUT - BoundaryEpsilonSeconds)
+                    {
+                        carrying.Add(node.OwnerHeadId);
+                        break;
+                    }
+                }
+            }
+            lineHeads.ExceptWith(carrying);
+            return carrying.Count;
+        }
+
+        // True when the route's loop reaches the last dock without newKeys and ends before it
+        // with them: a route whose loop does not hold its last dock never delivers there.
+        private static bool CutTakesDockOutOfLoop(
+            RecordingTree tree, MissionThroughLineView view, List<MissionCompositionNode> roots,
+            HashSet<string> keysSoFar, HashSet<string> newKeys, ICollection<string> routeExcludedKeys,
+            double lastDockUT)
+        {
+            var recordings = new List<Recording>(tree.Recordings.Values);
+            var excluded = new HashSet<string>(keysSoFar, StringComparer.Ordinal);
+            if (routeExcludedKeys != null)
+                excluded.UnionWith(routeExcludedKeys);
+            if (LoopSpanEndUT(view, roots, recordings, excluded) < lastDockUT)
+                return false;
+            excluded.UnionWith(newKeys);
+            return LoopSpanEndUT(view, roots, recordings, excluded) < lastDockUT;
+        }
+
+        // The loop unit's span end for a set of excluded keys, by the unit builder's own rule.
+        private static double LoopSpanEndUT(
+            MissionThroughLineView view, List<MissionCompositionNode> roots, List<Recording> recordings,
+            HashSet<string> excludedKeys)
+        {
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows =
+                MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+                    view, roots, recordings, excludedKeys, null, out _, out _);
+            return windows.Count == 0
+                ? double.NegativeInfinity
+                : MissionLoopUnitBuilder.ComputeTimingSpanEndUT(windows, recordings, out _);
         }
 
         // One middle dock of ComputeIntermediateStopRender (a kept middle stop or a dropped
@@ -2442,22 +2537,27 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// The docks of an untrimmed route that are not its stops but lie between its first
-        /// and its last stop on the transporter's line (todo ROUTES-FINISH-1-0-6 A7): the
+        /// The docks of an untrimmed route that are not its stops but lie between its loop
+        /// start and its last stop on the transporter's line (todo ROUTES-FINISH-1-0-6 A7): the
         /// later docks of a middle stop made of several docks at one vessel, and a dock that
-        /// moved nothing at another vessel. The transport still docks there in the recording,
-        /// so each is rendered like a middle stop (its station parts hidden, the station's
-        /// leg after its undock not drawn). A route stored before A7 has every such dock as
-        /// a stop, so this is empty for it. Empty when the first stop has no dock UT. Pure.
+        /// moved nothing, before the first stop (an empty first visit at the destination
+        /// included, todo ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST) or after it. The
+        /// transport still docks there in the recording, so each is rendered like a middle stop
+        /// (its station parts hidden, the station's leg after its undock not drawn). A route
+        /// stored before A7 has every such dock as a stop, so this is empty for it.
+        /// <paramref name="loopStartUT"/> is the undock a docked origin leaves at, which keeps
+        /// the origin's own docks out; any smaller value than the first dock otherwise. Empty
+        /// when the first stop has no dock UT. Pure.
         /// </summary>
-        internal static List<double> CollectVisitRedockUTs(RecordingTree tree, IList<RouteStop> stops)
+        internal static List<double> CollectVisitRedockUTs(
+            RecordingTree tree, IList<RouteStop> stops, double loopStartUT)
         {
-            if (stops == null || stops.Count < 2)
+            if (stops == null || stops.Count == 0)
                 return new List<double>();
             double firstDockUT = stops[0]?.RecordedDockUT ?? -1.0;
             if (!(firstDockUT >= 0.0) || double.IsInfinity(firstDockUT))
                 return new List<double>();
-            List<double> dockUTs = CollectDroppedStopDockUTs(tree, stops, firstDockUT);
+            List<double> dockUTs = CollectDroppedStopDockUTs(tree, stops, loopStartUT);
             if (dockUTs.Count > 0)
             {
                 var ic = CultureInfo.InvariantCulture;
@@ -2465,7 +2565,7 @@ namespace Parsek.Logistics
                 for (int i = 0; i < dockUTs.Count; i++)
                     sb.Append(i == 0 ? "" : ",").Append(dockUTs[i].ToString("R", ic));
                 ParsekLog.Verbose(Tag,
-                    $"IntermediateStopRender: tree={tree?.Id ?? "<null>"} non-stop docks between the stops " +
+                    $"IntermediateStopRender: tree={tree?.Id ?? "<null>"} non-stop docks in the loop " +
                     $"count={dockUTs.Count.ToString(ic)} dockUTs=[{sb}] -> rendered like middle stops");
             }
             return dockUTs;
@@ -2684,42 +2784,41 @@ namespace Parsek.Logistics
         }
 
         // Signature-gated cache of ComputeIntermediateStopRender on the route: the backing
-        // tree's topology signature plus the stops' recorded dock UTs, and on a trimmed start
-        // the loop start (the dropped stops are read after it). Null for an untrimmed route
-        // with fewer than two stops, a route with no stop or no backing tree.
+        // tree's topology signature plus the stops' recorded dock UTs, the loop start (the
+        // non-stop docks are read after it) and the loop end (a one-stop route's dock). Null
+        // for a route with no stop or no backing tree.
         private static RouteIntermediateStopRender ResolveIntermediateStopRender(Route route)
         {
             double loopStartUT = TrimmedLoopStartUT(route);
             bool trimmedStart = !double.IsNaN(loopStartUT);
-            if (route.Stops == null || route.Stops.Count < (trimmedStart ? 1 : 2)
+            if (!trimmedStart)
+                loopStartUT = Math.Max(route.RecordedOriginUndockUT, 0.0);
+            if (route.Stops == null || route.Stops.Count == 0
                 || string.IsNullOrEmpty(route.BackingMissionTreeId))
                 return null;
             RecordingTree tree = RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId);
             var sb = new System.Text.StringBuilder(ComputeTopologySignature(tree));
             for (int i = 0; i < route.Stops.Count; i++)
                 sb.Append('|').Append((route.Stops[i]?.RecordedDockUT ?? -1.0).ToString("R", CultureInfo.InvariantCulture));
-            if (trimmedStart)
-            {
-                sb.Append("|start=").Append(loopStartUT.ToString("R", CultureInfo.InvariantCulture))
-                  .Append("|end=").Append(route.RecordedDockUT.ToString("R", CultureInfo.InvariantCulture));
-            }
+            sb.Append("|start=").Append(loopStartUT.ToString("R", CultureInfo.InvariantCulture))
+              .Append("|end=").Append(route.RecordedDockUT.ToString("R", CultureInfo.InvariantCulture));
             string signature = sb.ToString();
             if (route.IntermediateStopRenderCache != null
                 && string.Equals(signature, route.IntermediateStopRenderSignature, StringComparison.Ordinal))
                 return route.IntermediateStopRenderCache;
-            IList<RouteStop> renderStops = route.Stops;
-            List<double> droppedStopDockUTs = null;
-            if (trimmedStart)
-            {
-                renderStops = WithLastDockUT(route.Stops, route.RecordedDockUT);
-                droppedStopDockUTs = CollectDroppedStopDockUTs(tree, renderStops, loopStartUT);
-            }
-            else
-            {
-                droppedStopDockUTs = CollectVisitRedockUTs(tree, renderStops);
-            }
+            IList<RouteStop> renderStops = trimmedStart || route.Stops.Count == 1
+                ? WithLastDockUT(route.Stops, route.RecordedDockUT)
+                : route.Stops;
+            List<double> droppedStopDockUTs = trimmedStart
+                ? CollectDroppedStopDockUTs(tree, renderStops, loopStartUT)
+                : CollectVisitRedockUTs(tree, renderStops, loopStartUT);
+            var routeExcludedKeys = new HashSet<string>(StringComparer.Ordinal);
+            if (route.ExcludedIntervalKeys != null)
+                routeExcludedKeys.UnionWith(route.ExcludedIntervalKeys);
+            if (route.AutoExcludedNewIntervalKeys != null)
+                routeExcludedKeys.UnionWith(route.AutoExcludedNewIntervalKeys);
             RouteIntermediateStopRender derived =
-                ComputeIntermediateStopRender(tree, renderStops, route.Id, droppedStopDockUTs);
+                ComputeIntermediateStopRender(tree, renderStops, route.Id, droppedStopDockUTs, routeExcludedKeys);
             route.IntermediateStopRenderCache = derived;
             route.IntermediateStopRenderSignature = signature;
             return derived;
