@@ -2,6 +2,8 @@ using Xunit;
 
 namespace Parsek.Tests
 {
+    // Sequential: LaunchSiteWrapAndCacheTests replaces Current while it runs.
+    [Collection("Sequential")]
     public class HomeSpaceCenterTests
     {
         [Fact]

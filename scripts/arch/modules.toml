@@ -123,6 +123,10 @@ folder = "Trajectory"
 name = "UI"
 folder = "UI"
 
+[[module]]
+name = "RaceWorld"
+folder = "RaceWorld"
+
 # Core, the kernel, stays last: archview.py --place scores the module the last rule
 # names (the old catch-all), which is the kernel list now.
 [[module]]
@@ -165,7 +169,7 @@ order = ["floor", "model", "features", "presentation", "entry"]
 [layers.modules]
 floor = ["LogIO", "Config", "Core", "Trajectory"]
 model = ["Recording", "GameActions", "Crew"]
-features = ["Ghost", "Rewind", "Missions", "Logistics", "MapRender", "SwitchIntent", "Reaim", "Rendering", "Display"]
+features = ["Ghost", "Rewind", "Missions", "Logistics", "MapRender", "SwitchIntent", "Reaim", "Rendering", "Display", "RaceWorld"]
 presentation = ["UI", "Timeline"]
 entry = ["Controllers", "Patches"]
 
@@ -213,12 +217,29 @@ Reaim = "re-aiming a recorded mission: descent triggers, loiter compression and 
 # way. Size THRESHOLDS are not here: they are named constants in archview.py.
 
 [size]
-runtimeCoupled = ["Controllers", "Display", "Ghost", "MapRender", "Patches", "Rendering", "UI"]
+runtimeCoupled = ["Controllers", "Display", "Ghost", "MapRender", "Patches", "RaceWorld", "Rendering", "UI"]
 
 [forbidden]
 edges = [
   "Missions -> Logistics",
   "Ghost -> GameActions",
+  # Multiplayer design 15.4, the RaceWorld edges whose two ends exist. Nothing below the
+  # entry layer and the UI may name the race:
+  "Recording -> RaceWorld",
+  "GameActions -> RaceWorld",
+  "Crew -> RaceWorld",
+  "Rewind -> RaceWorld",
+  "Missions -> RaceWorld",
+  "Logistics -> RaceWorld",
+  "SwitchIntent -> RaceWorld",
+  "Reaim -> RaceWorld",
+  "Timeline -> RaceWorld",
+  "Ghost -> RaceWorld",
+  "MapRender -> RaceWorld",
+  "Display -> RaceWorld",
+  "Rendering -> RaceWorld",
+  # and the half that draws rivals cannot reach the player's own model:
+  "RaceWorld -> GameActions | Crew | Rewind | Missions | Logistics | SwitchIntent | Reaim | Timeline",
 ]
 
 [allowed]
