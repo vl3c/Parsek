@@ -643,7 +643,8 @@ namespace Parsek.Tests
 
             for (int i = 0; i < sections.Length; i++)
                 sections[i].referenceFrame = ReferenceFrame.Relative;
-            rec.TrackSections = sections.ToList();
+            // Few enough that only the walks through the flat list pass the budget.
+            rec.TrackSections = sections.Take(100).ToList();
             Write(rec);
             Assert.False(Load(FlightFor(rec, parentAnchored: true), out reason));
             Assert.Equal(RivalFlightLoader.ReasonTooMuchWork, reason);
@@ -1065,7 +1066,16 @@ namespace Parsek.Tests
             Assert.Equal("Infinity", flight.GhostVisualSnapshot.GetNode("DISCOVERY").GetValue("lifetime"));
             string line = Assert.Single(logLines, l => l.Contains("Payload loaded:"));
             Assert.Contains("parts=3 missingParts=1", line);
-            Assert.EndsWith("missing=modded.tank", line);
+            Assert.Equal(new[] { "modded.tank" }, flight.MissingParts);
+            line = Assert.Single(logLines, l => l.Contains("[RivalLane]") && l.Contains("Missing parts:"));
+            Assert.EndsWith("rec=" + RecId + " count=1 names=modded.tank", line);
+
+            // A craft this install has every part of has no such line.
+            logLines.Clear();
+            flight = FlightFor(rec);
+            Assert.True(Load(flight, out reason), reason);
+            Assert.Empty(flight.MissingParts);
+            Assert.DoesNotContain(logLines, l => l.Contains("Missing parts:"));
 
             Write(rec, Craft("modded.tank"));
             Assert.Equal(RivalFlightLoader.ReasonNoParts, RefusalOf(rec, name => false));

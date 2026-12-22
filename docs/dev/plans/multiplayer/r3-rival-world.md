@@ -1125,12 +1125,12 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
 
 - **Change:** the strip itself is built (R3W-04, 2026-12-22): a part this install lacks keeps its
   place and loses its name and modules, and a kerbal on EVA stays, so R5's dresser sees a DLC suit's
-  kerbal (OV-56, DC-048). What is left here: record
-  `MissingParts` (distinct names, which the loader already collects for its log) on the flight; one
-  summary line per flight (`[RivalStore] missing parts rec=... count=N names=...`). The ghost builder
-  therefore never warns per part for a rival. Small enough to ride with R3W-10 or R3W-11.
+  kerbal (OV-56, DC-048). `RivalFlight.MissingParts` holds the distinct names (2026-12-22), and the
+  loader writes one line for a flight that has any
+  (`[RivalLane] Missing parts: player=... rec=... count=N names=...`, ten names at most). The ghost
+  builder therefore never warns per part for a rival.
 - **Proof:** xUnit: the names reach the flight; live,
-  RACE-10's `logContract` pins the `[RivalStore] missing parts` line and the absence of a
+  RACE-10's `logContract` pins the `[RivalLane] Missing parts:` line and the absence of a
   `ResolveAvailablePart failed` WRN against T-47's unknown-part rival (each literal with a
   source-sync cell).
 - **Registers:** none (the R4 / R6 note reads `MissingParts` later; the summary line above
