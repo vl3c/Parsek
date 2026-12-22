@@ -77,9 +77,6 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData("action", null, "missing-arg action")]
-        [InlineData("action", "join", "unknown-action")]
-        [InlineData("action", "Create", "unknown-action")]
         [InlineData("race", null, "missing-arg race")]
         [InlineData("name", null, "missing-arg name")]
         [InlineData("folder", null, "missing-arg folder")]
@@ -102,6 +99,68 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Actions()
+        {
+            Assert.Null(TestCommandRaceSetup.ParseAction("create"));
+            Assert.Null(TestCommandRaceSetup.ParseAction("join"));
+            Assert.Equal("missing-arg action", TestCommandRaceSetup.ParseAction(null));
+            Assert.Equal("missing-arg action", TestCommandRaceSetup.ParseAction(""));
+            Assert.Equal("unknown-action", TestCommandRaceSetup.ParseAction("Create"));
+            Assert.Equal("unknown-action", TestCommandRaceSetup.ParseAction("startover"));
+        }
+
+        private static string ParseJoin(out RaceJoinRequest request, params string[] args)
+        {
+            var given = new Dictionary<string, string> { ["action"] = "join" };
+            for (int i = 0; i < args.Length; i += 2)
+                given[args[i]] = args[i + 1];
+            string reject;
+            bool ok = TestCommandRaceSetup.TryParseJoin(key => given.TryGetValue(key, out string value) ? value : null,
+                out request, out reject);
+            Assert.Equal(ok, reject == null);
+            Assert.Equal(ok, request != null);
+            return reject;
+        }
+
+        [Fact]
+        public void Join_Arguments()
+        {
+            RaceJoinRequest request;
+            Assert.Null(ParseJoin(out request, "folder", "C:\\rs\\0", "name", "Bob"));
+            Assert.Equal("C:\\rs\\0", request.SharedFolderPath);
+            Assert.Equal("Bob", request.DisplayName);
+            Assert.Null(request.Look);
+            Assert.Null(request.StartOverPlayerId);
+            Assert.Null(request.SaveName);
+            Assert.False(request.JoinAnyway);
+
+            Assert.Null(ParseJoin(out request, "folder", "f", "name", "Bob", "look", "2", "anyway", "on", "as", "camp-j"));
+            Assert.Equal(2, request.Look);
+            Assert.True(request.JoinAnyway);
+            Assert.Equal("camp-j", request.SaveName);
+
+            Assert.Null(ParseJoin(out request, "folder", "f", "startOverPlayerId", "p_x"));
+            Assert.Equal("p_x", request.StartOverPlayerId);
+            Assert.Null(request.DisplayName);
+        }
+
+        [Fact]
+        public void Join_Refusals()
+        {
+            RaceJoinRequest request;
+            Assert.Equal("missing-arg folder", ParseJoin(out request, "name", "Bob"));
+            Assert.Equal("missing-arg name", ParseJoin(out request, "folder", "f"));
+            Assert.Equal("racesetup-arg-invalid look=two", ParseJoin(out request, "folder", "f", "name", "Bob", "look", "two"));
+            Assert.Equal("racesetup-arg-invalid anyway=yes", ParseJoin(out request, "folder", "f", "name", "Bob", "anyway", "yes"));
+            Assert.Equal("racesetup-arg-invalid as=../x", ParseJoin(out request, "folder", "f", "name", "Bob", "as", "../x"));
+            // The seat keeps its name and look.
+            Assert.Equal("racesetup-arg-invalid name=Bob",
+                ParseJoin(out request, "folder", "f", "startOverPlayerId", "p_x", "name", "Bob"));
+            Assert.Equal("racesetup-arg-invalid look=1",
+                ParseJoin(out request, "folder", "f", "startOverPlayerId", "p_x", "look", "1"));
+        }
+
+        [Fact]
         public void TheTables()
         {
             Assert.Equal(RacePartSets.All.Length, TestCommandRaceSetup.PartTokens.Length);
@@ -112,12 +171,26 @@ namespace Parsek.Tests
         [Fact]
         public void ThePayload_NamesTheRaceThenTheSave()
         {
-            RaceLink link = RaceCreatePlanTests.Plan().Link;
+            RaceCreatePlan plan = RaceCreatePlanTests.Plan();
+            RaceLink link = plan.Link;
             var save = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("mode", "CAREER") };
-            string line = string.Join(" ", TestCommandRaceSetup.BuildCompletePayload(link, save)
+            string line = string.Join(" ", TestCommandRaceSetup.BuildCompletePayload(plan, save)
                 .Select(f => f.Key + "=" + f.Value));
             Assert.Equal("action=create raceId=" + link.RaceId + " playerId=" + link.PlayerId
                 + " slot=0 sites=off partSets=making-history,restock-plus mode=CAREER", line);
+        }
+
+        [Fact]
+        public void TheJoinPayload_NamesTheDifferences()
+        {
+            RaceJoinPlan plan = RaceJoinPlanTests.Plan(RaceJoinPlanTests.Request(),
+                RaceJoinPlanTests.Shared(noRetakes: true).With("players/" + RaceJoinPlanTests.CreatorId + "/standings/00001.pstd", "x"));
+            string line = string.Join(" ", TestCommandRaceSetup.BuildCompletePayload(plan, new List<KeyValuePair<string, string>>())
+                .Select(f => f.Key + "=" + f.Value));
+            Assert.Equal("action=join raceId=" + plan.Link.RaceId + " playerId=" + plan.Link.PlayerId
+                + " slot=1 sites=off partSets=making-history,restock-plus look=0 startedOver=false late=true"
+                + " onlyUntouchedFirsts=true setsMissing=making-history modsMissing=Mech modsExtra=Kopernicus"
+                + " modsChanged=Parsek 1.0.3.0 (here 1.0.4.0)", line);
         }
     }
 }

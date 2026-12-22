@@ -1,4 +1,3 @@
-using System;
 using Object = UnityEngine.Object;
 
 namespace Parsek.TestCommands
@@ -10,22 +9,22 @@ namespace Parsek.TestCommands
     /// </summary>
     public partial class ParsekTestCommandAddon
     {
+        /// <summary>Makes and starts the race save at the main menu; false with a reason.</summary>
+        private delegate bool RaceSetupStep(string flagUrl, out RaceSavePlan plan, out string reason);
+
         private void RaceSetupImpl(ParsedCommand cmd)
         {
             if (RefuseNewGameInGuiMock())
                 return;
-            RaceCreateRequest request;
-            NewGameMode mode;
-            NewGamePreset preset;
-            string reject;
-            RaceCreatePlan plan = null;
-            if (TestCommandRaceSetup.TryParse(key => ArgOrNull(cmd, key), out request, out mode, out preset, out reject))
+            NewGamePending pending = null;
+            string reject = TestCommandRaceSetup.ParseAction(ArgOrNull(cmd, TestCommandRaceSetup.ActionKey));
+            if (reject == null)
             {
-                // Asked while the loaded game is still there, so a refusal costs the lane nothing. The
-                // create asks all of it again at the main menu.
-                Game.Modes stockMode = ToStockMode(mode);
-                ParsekRaceSetup.TryPrepare(request, stockMode,
-                    GameParameters.GetDefaultParameters(stockMode, ToStockPreset(preset)), out plan, out _, out reject);
+                // Each asks the race's checks while the loaded game is still there, so a refusal costs
+                // the lane nothing; the setup asks all of them again at the main menu.
+                pending = ArgOrNull(cmd, TestCommandRaceSetup.ActionKey) == TestCommandRaceSetup.ActionJoin
+                    ? PrepareRaceJoin(cmd, out reject)
+                    : PrepareRaceCreate(cmd, out reject);
             }
             if (reject != null)
             {
@@ -33,36 +32,78 @@ namespace Parsek.TestCommands
                 SetExecResult("REJECTED", null, reject);
                 return;
             }
-            LeaveForNewGame(new NewGamePending
+            LeaveForNewGame(pending, HighLogic.SaveFolder);
+        }
+
+        private static NewGamePending PrepareRaceCreate(ParsedCommand cmd, out string reject)
+        {
+            RaceCreateRequest request;
+            NewGameMode mode;
+            NewGamePreset preset;
+            RaceCreatePlan prepared;
+            if (!TestCommandRaceSetup.TryParse(key => ArgOrNull(cmd, key), out request, out mode, out preset, out reject))
+                return null;
+            Game.Modes stockMode = ToStockMode(mode);
+            GameParameters.Preset stockPreset = ToStockPreset(preset);
+            if (!ParsekRaceSetup.TryPrepare(request, stockMode,
+                    GameParameters.GetDefaultParameters(stockMode, stockPreset), out prepared, out _, out reject))
+                return null;
+            return new NewGamePending
             {
                 Mode = mode,
                 Preset = preset,
-                Save = plan.SaveName,
+                Save = prepared.SaveName,
                 Phase = NewGamePhase.Exiting,
-                Race = request,
-            }, HighLogic.SaveFolder);
+                Race = (string flagUrl, out RaceSavePlan plan, out string reason) =>
+                {
+                    RaceCreatePlan created;
+                    bool ok = ParsekRaceSetup.Create(request, stockMode,
+                        GameParameters.GetDefaultParameters(stockMode, stockPreset), flagUrl, out created, out reason);
+                    plan = created;
+                    return ok;
+                },
+            };
+        }
+
+        // No preset: the race's own difficulty is what stock calls Custom.
+        private static NewGamePending PrepareRaceJoin(ParsedCommand cmd, out string reject)
+        {
+            RaceJoinRequest request;
+            RaceJoinPlan prepared;
+            if (!TestCommandRaceSetup.TryParseJoin(key => ArgOrNull(cmd, key), out request, out reject)
+                || !ParsekRaceSetup.TryPrepareJoin(request, out prepared, out reject))
+                return null;
+            return new NewGamePending
+            {
+                Mode = TestCommandNewGame.ModeFromStockName(prepared.Link.GameMode),
+                Preset = NewGamePreset.None,
+                Save = prepared.SaveName,
+                Phase = NewGamePhase.Exiting,
+                Race = (string flagUrl, out RaceSavePlan plan, out string reason) =>
+                {
+                    RaceJoinPlan joined;
+                    bool ok = ParsekRaceSetup.Join(request, flagUrl, out joined, out reason);
+                    plan = joined;
+                    return ok;
+                },
+            };
         }
 
         // At the settled main menu, in CreateAndStartNewGame's place.
-        private void CreateRaceGame(NewGamePending p, double elapsed)
+        private void StartRaceGame(NewGamePending p, double elapsed)
         {
             MainMenu menu = Object.FindObjectOfType<MainMenu>();
-            Game.Modes mode = ToStockMode(p.Mode);
-            RaceCreatePlan plan;
             string reason;
             // Before the call: it starts the game itself, and the next poll must read as that phase.
             p.Phase = NewGamePhase.Starting;
             p.ReadyPolls = 0;
-            if (!ParsekRaceSetup.Create(p.Race, mode,
-                    GameParameters.GetDefaultParameters(mode, ToStockPreset(p.Preset)),
-                    TestCommandNewGame.ResolveFlagUrl(menu != null ? menu.DefaultFlagURL : null),
-                    out plan, out reason))
+            if (!p.Race(TestCommandNewGame.ResolveFlagUrl(menu != null ? menu.DefaultFlagURL : null),
+                    out p.RacePlan, out reason))
             {
                 FinishNewGame("ERROR", p, reason, elapsed);
                 return;
             }
-            p.Save = plan.SaveName;
-            p.RaceLink = plan.Link;
+            p.Save = p.RacePlan.SaveName;
         }
 
         /// <summary>Null when the new save's race is the one running, else the ERROR message.</summary>

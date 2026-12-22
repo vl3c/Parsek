@@ -371,8 +371,8 @@ namespace Parsek.Tests
             // The reasons are RewindLauncher.CanRewind's own strings.
             Assert.Equal("rewind-gate Rewind save file missing",
                 TestCommandRewindToLaunch.GateRefusalMsg("Rewind save file missing"));
-            Assert.Equal("rewind-gate Merge or discard pending tree first",
-                TestCommandRewindToLaunch.GateRefusalMsg("Merge or discard pending tree first"));
+            Assert.Equal("rewind-gate Merge or discard your last flight first",
+                TestCommandRewindToLaunch.GateRefusalMsg("Merge or discard your last flight first"));
             Assert.Equal("rewind-gate ", TestCommandRewindToLaunch.GateRefusalMsg(null));
         }
 

@@ -361,6 +361,15 @@ soiLeadSeconds             = 100000
 # which the re-sized mission budget absorbs.
 approachWindowSeconds      = 200000
 approachMaxWarpFactor      = 5
+# (3) COAST NATIVE LEAD, re-armed 2026-12-22: the native warp runs to the boundary minus
+# 4,200 s (floor 120 + 4 x RAILS_WARP_RATES[5] = 4,120) and the x1,000 cap flies only that
+# last stretch, on the Kerbin escape and on the Dres approach. Flown once, 2026-10-13_2351:
+# 110 s faster, second correction 15.97 m/s against 14.03 / 14.26. It was dropped then
+# because its park, 943 km, sat 108 km below two plain flights 29 m apart (1,051 km). The
+# lane without the lead has since parked at 984 km (2026-11-23_0926, after its corrections
+# went to full throttle), so its park moves with any timing change, and every one of these
+# parks is far inside this lane's gates (50 km to 20,000 km, ecc 0.25).
+soiNativeLeadSeconds       = 4200
 flipPhysicsWarpFactor      = 1
 # Dres has NO atmosphere; its peaks reach ~5.7 km. 50 km is ~9x the highest
 # terrain and asserts the whole in-SOI stay (arrival AND park) stayed in clean
@@ -514,7 +523,7 @@ required = [
   "SOI change boundary suppressed in tree mode: Sun to Dres",
   "CommitTreeFlight: starting tree commit at UT=",
   "committree committed=true",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Dres",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Dres",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 

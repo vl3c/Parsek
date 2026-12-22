@@ -310,14 +310,14 @@ namespace Parsek.Tests
             e.ghostStates[0] = LoadedState(0);
             Run("cycle-loaded-retired", e, 0, LoopTraj("c"), Ctx(650, 1f), false, false);
 
-            // A destroyed vessel: the endpoint explosion check.
+            // A destroyed vessel whose end is 450 s past: the endpoint goes by with no explosion.
             e = NewEngine(true);
             var destroyed = LoopTraj("x");
             destroyed.TerminalStateValue = TerminalState.Destroyed;
             e.ghostStates[0] = LoadedState(0);
             Run("cycle-loaded-destroyed", e, 0, destroyed, Ctx(650, 1f), false, false);
 
-            AssertGolden("8B1A159181A113B6", 24);
+            AssertGolden("194DDBD8BD236792", 25);
         }
 
         [UnityEntryFact]

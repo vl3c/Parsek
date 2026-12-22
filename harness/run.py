@@ -191,7 +191,7 @@ RP_SIDECAR_BY_PRESET = {
     "overlap-cap": None,
     # SLM-1's standalone non-overlap orbital loop: one committed tree, no RP.
     "standalone-loop-map": None,
-    # RB-1 / RB-2's resurrection RP: the two-slot tree under rp_rb_root, whose
+    # RB-1 / RB-3's resurrection RP: the two-slot tree under rp_rb_root, whose
     # quicksave re-admits the host's own Jumping Flea.
     "rewind-readback": "rp_rb_root",
     # VB-1's eight in-window probe ghosts: eight committed trees, no RP.
@@ -2723,7 +2723,8 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
     # A NewGame `as=<runSave>-<suffix>` step (the main-menu save switch) creates a second
     # Parsek-less save; should a backup be written for it, it lands as
     # "<runSave>-<suffix> (pre-Parsek <ts>)" and is reaped
-    # by the same rule (hlib.is_run_save_backup_entry). The second save itself is left for
+    # by the same rule (hlib.is_run_save_backup_entry), and so is the save a rewatch's return
+    # point became, "<runSave> (before rewatch <ts>)" (lane MRW-20). The second save itself is left for
     # the next run's NewGame to overwrite, like stock's New Game.
     if os.path.isdir(saves_dir):
         for entry in os.listdir(saves_dir):
@@ -2731,7 +2732,7 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
                 backup_dir = os.path.join(saves_dir, entry)
                 if os.path.isdir(backup_dir) and _is_strictly_inside(backup_dir, saves_dir):
                     shutil.rmtree(backup_dir, ignore_errors=True)
-                    logger.verbose("Stage", "reaped prior pre-Parsek backup: %s" % entry)
+                    logger.verbose("Stage", "reaped a save Parsek made in a prior run: %s" % entry)
     # (1c) multiplayer T-04: remove every `snapshotSaves` save a prior run left, so a
     # folder present after this flight is this run's and an absent one reads as absent.
     # Fail closed: a stale folder that cannot be removed would be snapshotted as ours.
@@ -2910,6 +2911,28 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
             logger.info("Stage", "partInventory patched %s" % note)
         for note in intro_notes:
             logger.info("Stage", "trackingStationIntroDone patched %s" % note)
+
+    # `[fixture.rewindPointClock]`: a file of its own, the staged rewind point quicksave.
+    rp_clock = savepatch.declared_rewind_point_clock(fixture)
+    if rp_clock is not None:
+        rp_id, later_seconds = rp_clock
+        rp_path = os.path.join(target_save, "Parsek", "RewindPoints", rp_id + ".sfs")
+        if not _is_strictly_inside(rp_path, saves_dir) or not os.path.isfile(rp_path):
+            logger.error("Stage", "rewindPointClock: staged save %s has no plain %s.sfs; "
+                                  "aborting pre-boot (INVALID staging)"
+                         % (run_save_name, rp_id))
+            return False, run_save_name, "staging"
+        try:
+            with open(rp_path, "rb") as fh:
+                rp_text = fh.read().decode("utf-8")
+            rp_text, clock_note = savepatch.apply_rewind_point_clock(rp_text, later_seconds)
+            with open(rp_path, "wb") as fh:
+                fh.write(rp_text.encode("utf-8"))
+        except (savepatch.LiveStatePatchError, OSError, UnicodeDecodeError) as ex:
+            logger.error("Stage", "rewindPointClock: %s; aborting pre-boot (INVALID "
+                                  "staging) save=%s" % (ex, run_save_name))
+            return False, run_save_name, "staging"
+        logger.info("Stage", "rewindPointClock patched rp=%s %s" % (rp_id, clock_note))
 
     # (4) stage craft files.
     craft = fixture.get("craft", []) or []
@@ -3261,6 +3284,8 @@ class DriveResult:
         self.pending_step_id: Optional[str] = None
         self.exit_code: Optional[int] = None
         self.killed_pids: List[int] = []
+        # The open handle of a relaunch step's `relaunchHoldFile` (hold_file), or None.
+        self.held_file = None
         # M-B1: the one mission-kind step's outcome row (design "Mission result"
         # driver.steps row), or None for a seam-only driver.
         self.mission_step: Optional[Dict] = None
@@ -3708,6 +3733,82 @@ def plant_old_file(save_dir: str, rel_path: str,
     return True
 
 
+def raise_clock(save_dir: str, seconds: float, logger: "HarnessLogger") -> bool:
+    """The `relaunchAddSeconds` of a relaunch step (hlib.RELAUNCH_ADD_SECONDS_KEY): only the
+    clock of persistent.sfs moves, every other byte stays. False when it has none."""
+    path = os.path.join(save_dir, "persistent.sfs")
+    try:
+        with open(path, "r", encoding="utf-8", newline="") as fh:
+            raised = hlib.raise_save_clock(fh.read(), seconds)
+        if raised is not None:
+            with open(path, "w", encoding="utf-8", newline="") as fh:
+                fh.write(raised[0])
+    except OSError as ex:
+        logger.warn("Relaunch", "clock NOT raised path=%s (%s)" % (path, ex))
+        return False
+    if raised is None:
+        logger.warn("Relaunch", "clock NOT raised path=%s (no FLIGHTSTATE UT)" % path)
+        return False
+    logger.info("Relaunch", "raised the save's clock between the boots path=%s ut=%r -> %r"
+                % (path, raised[1], raised[2]))
+    return True
+
+
+def _open_exclusive(path: str):
+    """Open ``path`` so no other program can open, replace or delete it, and return an object
+    with ``close()``. Windows: CreateFileW with share mode 0. Elsewhere there is no such
+    lock: a plain handle, enough for the fake game."""
+    if os.name != "nt":
+        return open(path, "rb")
+    import ctypes
+    from ctypes import wintypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                     ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD,
+                                     wintypes.HANDLE]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    # GENERIC_READ, share nothing, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL.
+    handle = kernel32.CreateFileW(path, 0x80000000, 0, None, 3, 0x80, None)
+    if handle is None or handle == wintypes.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+
+    class _Handle:
+        closed = False
+
+        def close(self):
+            if not self.closed:
+                self.closed = True
+                kernel32.CloseHandle(handle)
+
+        __del__ = close
+    return _Handle()
+
+
+def hold_file(result: "DriveResult", save_dir: str, rel_path: str,
+              logger: "HarnessLogger", tag: str = "Relaunch",
+              when: str = "between the boots") -> bool:
+    """Take the `relaunchHoldFile` of a relaunch step (hlib.RELAUNCH_HOLD_FILE_KEY) or the
+    `holdFile` of a step (hlib.HOLD_FILE_KEY). The drive lets it go once the next step it
+    drives answered, and on every way out of the drive."""
+    path = os.path.join(save_dir, *rel_path.split("/"))
+    try:
+        result.held_file = _open_exclusive(path)
+    except OSError as ex:
+        logger.warn(tag, "file NOT held path=%s (%s)" % (path, ex))
+        return False
+    logger.info(tag, "holding a file %s path=%s" % (when, path))
+    return True
+
+
+def release_held_file(result: "DriveResult", logger: "HarnessLogger", why: str) -> None:
+    if result.held_file is None:
+        return
+    result.held_file.close()
+    result.held_file = None
+    logger.info("Relaunch", "released the held file (%s)" % why)
+
+
 def _relaunch_between_boots(result: "DriveResult", step: Dict, step_id: str, verb: str,
                             proc, instance_dir: str, runtime: "Runtime",
                             logger: "HarnessLogger", run_start: float, run_budget: float,
@@ -3771,6 +3872,12 @@ def _relaunch_between_boots(result: "DriveResult", step: Dict, step_id: str, ver
     old_file = step.get(hlib.RELAUNCH_OLD_FILE_KEY)
     if old_file:
         plant_old_file(save_dir, old_file, logger)
+    add_seconds = step.get(hlib.RELAUNCH_ADD_SECONDS_KEY)
+    if add_seconds:
+        raise_clock(save_dir, add_seconds, logger)
+    held_file = step.get(hlib.RELAUNCH_HOLD_FILE_KEY)
+    if held_file:
+        hold_file(result, save_dir, held_file, logger)
     new_proc, new_watch = relaunch_fn()
     result.boots = boot + 1
     result.proc = new_proc
@@ -3937,7 +4044,11 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
         # only dot-less form, so the two can never contend for the same token). A
         # substituted value is re-encoded by format_command_line below, so a captured
         # id round-trips byte-exact and a value with spaces stays one wire token.
+        # A `holdFile` path rides the same substitution, under its own key, off the wire.
+        if hlib.HOLD_FILE_KEY in step:
+            args[hlib.HOLD_FILE_KEY] = step[hlib.HOLD_FILE_KEY]
         args, substitutions, unresolved = hlib.substitute_step_args(args, capture_store)
+        held_rel = args.pop(hlib.HOLD_FILE_KEY, None)
         for sub in substitutions:
             logger.info("Drive", "substituted id=%s arg=%s ref=%s value=%s"
                         % (step_id, sub["arg"], sub["ref"], sub["value"]))
@@ -3975,6 +4086,9 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
             logger.info("Drive", "kill complete pids=%s" % result.killed_pids)
             return result
 
+        if held_rel:
+            hold_file(result, os.path.join(instance_dir, "saves", run_save_name), held_rel,
+                      logger, tag="Drive", when="for step id=%s" % step_id)
         line = format_command_line(step_id, verb, args)
         with open(commands_path, "a", encoding="utf-8") as fh:
             fh.write(line + "\n")
@@ -4140,6 +4254,9 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
             # Fast right after the write (the addon answers a synchronous verb within a
             # frame or two), the old cadence once the step has been pending a while.
             runtime.sleep(hlib.seam_poll_interval(now - step_start))
+
+        # The next boot's LoadGame answered (met or not): the file it met held is free again.
+        release_held_file(result, logger, "step id=%s answered" % step_id)
 
         # Two-boot lanes: a met `relaunchAfter` step ends this boot.
         if (hlib.step_relaunch_mode(step) is not None and verdict == record_step["expect"]
@@ -6447,6 +6564,7 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
                            hold_plan=hold.plan if hold is not None else None,
                            relaunch_fn=_relaunch,
                            stay_after_flush=shared is not None and shared.stay)
+        release_held_file(drive, logger, "the drive ended")
         if drive.proc is not None:
             proc = drive.proc
         # A multi-boot drive whose KSP is down: stitch the boots' logs into one now, so

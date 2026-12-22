@@ -985,7 +985,10 @@ tool readability.
   whose rewind fails this way shows only the R9 message: `InitiateRewind(rec, out
   damagedSaveAnnounced)` tells `RewatchSession.TryStart` the message was posted, and it skips
   its own `Rewatch could not start: the launch save did not load` (kept for every other
-  refused rewind; `RewatchSession.ShouldPostRewindRefusedMessage`). The GUI inventory
+  refused rewind; `RewatchSession.ShouldPostRewindRefusedMessage`). Since 2026-12-22 the out
+  parameter is `refusalAnnounced`: a rewind stopped by a save file in use also posts its own
+  message (`RewindLauncher.SaveFileInUseMessage`, or `SaveFileInUseReFlyEndedMessage` when the click had
+  already ended a live Re-Fly, todo REWIND-FAILURE-LEFTOVERS). The GUI inventory
   (`docs/dev/design-gui-inventory.md`) counts the new message in the same PR (90 -> 91 when this
   was written; 99 -> 100 at the build, 2026-12-09).
 - **Disk full on write:** `SafeWriteBytes` leaves the destination untouched and throws; the
@@ -1130,8 +1133,8 @@ these corrections and additions:
   system temp folder (never the save folder: neither the Load menu nor the collector sees it),
   runs the same `ConfigNode.Load` and deletes it: `RewindPointQuicksaveReader.LoadStoredQuicksaveNode`, used by
   the gate, the hold reload and the in-game tests. The gate marks the point corrupted only for
-  damage (`RewindFileDamagedException`, a null parse, missing parts, anything else the parse
-  throws). An `IOException` or `UnauthorizedAccessException`
+  damage (`RewindFileDamagedException`, a null parse, anything else the parse throws); missing
+  parts are refused without the mark (todo MISSING-MOD-DISABLES-REWIND-POINT). An `IOException` or `UnauthorizedAccessException`
   (`RewindPointQuicksaveReader.IsReadEnvironmentFailure`: the stored file unreadable, or the
   expanded copy not written because the temp folder is full or read-only) fails the check with
   `Quicksave file could not be read (<message>)` and one Warn `Precondition failed: rp=<id>

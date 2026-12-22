@@ -197,7 +197,8 @@ namespace Parsek.InGameTests
 
         [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
             Description = "A request for a flight resumed from FlightDriver.FlightStateCache reads that "
-                + "game's race mark; every other request, and an empty cache, reads HighLogic.CurrentGame.")]
+                + "game's race mark, a game stock announced in the same frame is read before HighLogic.CurrentGame, "
+                + "and every other request, and an empty cache, reads HighLogic.CurrentGame.")]
         public void GateReadsTheGameBeingEntered()
         {
             string saveFolder = HighLogic.SaveFolder;
@@ -216,6 +217,12 @@ namespace Parsek.InGameTests
             var cached = new Game(root);
             ProtoScenarioModule own = FindRaceProto(HighLogic.CurrentGame);
             string ownNode = own != null ? own.GetData().ToString() : null;
+
+            // F9 onto a Space Center save: stock announces the new game while CurrentGame is the old one.
+            RaceGateDecision announced = ParsekRaceBoot.DecideFor(ParsekRaceBoot.Entered(GameScenes.SPACECENTER,
+                ParsekRaceBoot.ReadAnnouncedGame(root), true, ParsekRaceBoot.ReadEnteredGame(GameScenes.SPACECENTER)));
+            InGameAssert.IsTrue(announced.HasRaceMark && announced.Link.RaceId == ProbeRaceId,
+                "a game announced in the request's frame must be the one entered: " + announced);
 
             FlightDriver.StartupBehaviours startup = FlightDriver.StartupBehaviour;
             Game cache = FlightDriver.FlightStateCache;

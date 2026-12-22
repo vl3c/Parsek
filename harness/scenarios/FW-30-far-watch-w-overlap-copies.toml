@@ -57,22 +57,29 @@ id = "FW-30-far-watch-w-overlap-copies"
 # copies fly at once. No mission is looped (the save has no MISSION node). The ship is the
 # active vessel, the Kerbal X debris LANDED on the pad (pid 1013365558). The save loads at UT
 # 1276.6.
-# GEOMETRY (the recording's body-fixed points against the pad, by the recording's age): 182 km
-# at 190 s, 235 km at 232 s, 300 km at 275 s, about 1,200 km at its end. The coast row starts at
-# age 177.7 s, about 170 km out, so a coast copy is under 200 km for about its first 20 s and
-# about 300 km at 100 s.
+# GEOMETRY, RE-TIMED 2026-12-22. Since PR 3098 (bcb152ae2a) a loop turns the recording's
+# body-fixed points back with Kerbin's rotation, 360 deg x (launch time minus 212.2) / 21549.4 s
+# (`GhostPlaybackLogic.LoopTurnBack`), so every copy starts further west than the one before
+# and flies over the pad. The flight at 7f21d8fad6 (2026-12-22, INVALID) read the old far-case copy
+# at 84.4 km, under the 200 km near range, where the 2026-12-02 flights read 313.5 and 313.6.
+# The times below are computed from the coast row's recorded points with that turn; the same
+# computation gives 84.8 km at the old far W, and 313.8 km without the turn. The turn grows by
+# 5 deg with every copy, so the lane uses the first copies after the load (UT 1276.6).
+# Distances from the pad ship by a copy's age: copy 3 (launched 1112.2) 386 km at 228 s and
+# 861 km at 520 s; copy 4 (1412.2) 99 km at its launch, 80 km at 60 s, 319 km at 220 s, 617 km at
+# 388 s; copy 5 (1712.2) 144 km at its launch, 80 km at 88 s, 101 km at 120 s.
 # TIMELINE:
-#   UT 1535   a direct far start on the coast row: the slot's copy, copy 4 (launched 1412.2),
-#             123 s old, over 300 km out (copy 3, 423 s old, flies too).
-#   UT 1712.2 copy 5 launches; copy 4 (watched) moves to the overlap list.
-#   UT 1815   W: the newer copy is copy 5, 103 s old, about 300 km from the ship: the W
-#             buttons' decision reads FollowInFarWatch, the watch moves to copy 5 and the
-#             drone re-keys (the far case).
-#   UT 2012.2 copy 6 launches about 170 km from the ship.
-#   UT 2017   W: the newer copy is copy 6, 5 s old, about 175 km from the ship: the decision
+#   UT 1340   a direct far start on the coast row: the slot's copy, copy 3, about 386 km out.
+#   UT 1412.2 copy 4 launches 99 km from the ship, inside the far watch's 150 km rule; the
+#             watch must stay on copy 3 (todo FAR-WATCH-DROPS-COPY-AT-A-LAUNCH).
+#   UT 1632   W: the newer copy is copy 4, 220 s old, about 319 km from the ship: the W
+#             buttons' decision reads FollowInFarWatch, the watch moves to copy 4 and the
+#             drone re-keys (the far case). Copy 3 is 861 km out and still flies.
+#   UT 1712.2 copy 5 launches 144 km from the ship.
+#   UT 1800   W: the newer copy is copy 5, 88 s old, about 80 km from the ship: the decision
 #             reads HandBackThenNearWatch, the far watch hands back (WatchNearGhost) and the
-#             near watch resumes on the row's slot copy, copy 6 (the near case). The lane ends
-#             at UT 2027, before copy 6 passes 200 km (about UT 2035), so no takeover follows.
+#             near watch resumes on the row's slot copy, copy 5 (the near case). The lane ends
+#             at UT 1810 with copy 5 still near; the takeover at 190 km is a minute away.
 # WHAT IT PROVES (13 #30):
 #   1. W in a far watch offers a copy of a plain overlap loop launched after the watched one
 #      (`W in far watch: newer copy of the overlap loop ...`), before today's list (no
@@ -81,12 +88,13 @@ id = "FW-30-far-watch-w-overlap-copies"
 #      the far watch's `follow re-keyed to another loop copy`.
 #   3. A newer copy beside the ship: `decision=HandBackThenNearWatch step=HandBack`, the
 #      hand-back with reason WatchNearGhost, the near watch resumed on the row with a copy
-#      under 200 km (`overlap=T ... farWatch=F phaseDist=1NN.Nkm`).
+#      under 150 km (`overlap=T ... farWatch=F phaseDist=NN.Nkm`).
 #   4. The watch on a recording that loops on its own stays (PLAIN-LOOP-WATCH-ENDS-AT-ONCE):
 #      `left the loop unit` and `left its mission loop unit` are forbidden.
 #   5. ghostDevM under 10 km over the far watch (FW-13's bound).
-# GUESSED (the next flight confirms): the cycle numbers (not pinned), `liveCopies`, the copies'
-# distances (computed, pinned only as near / far).
+# TO MEASURE (the next flight): the copies' two distances at W, `distToShipKm=` (computed 319 and
+# 80 km; pinned only as 200 to 999 and under 150), and the wall time. Not pinned: the cycle
+# numbers.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FW-2's host (W1's recording) on a derived fixture (FW-2 needs the loop off).
@@ -96,12 +104,12 @@ id = "FW-30-far-watch-w-overlap-copies"
 #   4/5 not applicable.
 #   6 fail fast: retry "none".
 #   7 tight windows: the cycles and the decisions pinned.
-#   8 tier: operator until measured. Estimated wall about 5 min (a load, 1,220 s of game time,
-#     mostly at 10x).
+#   8 tier: operator until measured. Measured 198 s on 2026-12-02 over 750 s of game time;
+#     534 s now.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch W on a plain one-recording overlap loop on the derived host kerbin-splashdown-overlap-loop (kerbin-splashdown-recorded with W1's Kerbal X looping alone every 300 s; the load splits it and its coast row overlaps; the ship is the pad debris): during a far watch on coast copy 4, W offers copy 5 about 300 km from the ship and the drone re-keys to it; during the far watch on copy 5, W offers copy 6 launched about 175 km from the ship and the far watch hands back to the near watch on it. The first flight (2026-12-01_2108, on a looped pod tip the load sweep un-looped) was INVALID."
+description = "Far watch W on a plain one-recording overlap loop on the derived host kerbin-splashdown-overlap-loop (kerbin-splashdown-recorded with W1's Kerbal X looping alone every 300 s; the load splits it and its coast row overlaps; the ship is the pad debris): during a far watch on coast copy 3, W offers copy 4 about 319 km from the ship and the drone re-keys to it; during the far watch on copy 4, W offers copy 5 about 80 km from the ship and the far watch hands back to the near watch on it. Green 2026-12-02 (2026-12-02_1627); re-timed 2026-12-22 for the loop turn-back of PR 3098, not flown since."
 instanceProfile = "stock-minimal"
 tags = ["FW-30", "far-watch", "loop-playback", "watch-mode", "kerbin", "pending-flight"]
 
@@ -123,24 +131,24 @@ steps = [
   # load, so it is started by index: ListHandles sorts a tree's rows by id, not by index).
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c0", expect = "OK" },
   { cmd = "MissionMark", args = { label = "fw30-coast-count-${c0.count}-end" }, expect = "OK" },
-  # Copy 4 of the coast row (launched 1412.2) past 300 km; the ship unpacks at 1x first.
-  { cmd = "WarpToUT", args = { ut = "1525", maxRate = "10" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "1535", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Copy 3 of the coast row (launched 1112.2) about 386 km out; the ship unpacks at 1x first.
+  { cmd = "WarpToUT", args = { ut = "1330", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1340", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "start", index = "1", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
-  # The far case: copy 5 (launched 1712.2) about 300 km from the ship at 1815.
-  { cmd = "WarpToUT", args = { ut = "1805", maxRate = "10" }, expect = "OK", budget = 240 },
-  { cmd = "WarpToUT", args = { ut = "1815", maxRate = "1" }, expect = "OK", budget = 120 },
+  # The far case: copy 4 (launched 1412.2) about 319 km from the ship at 1632.
+  { cmd = "WarpToUT", args = { ut = "1622", maxRate = "10" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "1632", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "fw30-far-w" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "cycle" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "1830", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1647", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
-  # The near case: copy 6 (launched 2012.2) about 175 km from the ship at 2017.
-  { cmd = "WarpToUT", args = { ut = "2007", maxRate = "10" }, expect = "OK", budget = 240 },
-  { cmd = "WarpToUT", args = { ut = "2017", maxRate = "1" }, expect = "OK", budget = 120 },
+  # The near case: copy 5 (launched 1712.2) about 80 km from the ship at 1800.
+  { cmd = "WarpToUT", args = { ut = "1790", maxRate = "10" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "1800", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "fw30-near-w" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "cycle" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "2027", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1810", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
@@ -160,7 +168,7 @@ required = [
   "(?s)MISSIONMARK label=fw30-far-w .*?\\[CameraFollow\\] W in far watch: newer copy of the overlap loop rec=#1 id=[0-9a-f]{32} watchedCycle=[0-9]+ newerCycle=[0-9]+ liveCopies=[23] distToShipKm=[2-9][0-9]{2}\\.[0-9] onShipBody=True decision=FollowInFarWatch step=Follow.*?\\[CameraFollow\\] W in far watch: followed the newer copy of the overlap loop rec=#1 fromCycle=[0-9]+ toCycle=[0-9]+ moved=True.*?\\[FarWatch\\] follow re-keyed to another loop copy rec=#1 fromCycle=[0-9]+ toCycle=[0-9]+; velocity sample restarts.*?MISSIONMARK label=fw30-near-w ",
   "farwatch cycle state=Following watched=[0-9]+->[0-9]+ advanced=False",
   # The near case: the copy beside the ship hands back to the near watch on it.
-  "(?s)MISSIONMARK label=fw30-near-w .*?\\[CameraFollow\\] W in far watch: newer copy of the overlap loop rec=#1 id=[0-9a-f]{32} watchedCycle=[0-9]+ newerCycle=[0-9]+ liveCopies=[23] distToShipKm=1[0-9]{2}\\.[0-9] onShipBody=True decision=HandBackThenNearWatch step=HandBack.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchNearGhost .*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchNearGhost .*?\\[FarWatch\\] near watch resumes after the hand-back id=[0-9a-f]{32} rec=#1.*?Watch loop-phase decision: rec=#1 id=[0-9a-f]{32} reset=F zone=[A-Za-z]+ loops=T overlap=T phaseSameBody=T farWatch=F phaseDist=1[0-9]{2}\\.[0-9]km",
+  "(?s)MISSIONMARK label=fw30-near-w .*?\\[CameraFollow\\] W in far watch: newer copy of the overlap loop rec=#1 id=[0-9a-f]{32} watchedCycle=[0-9]+ newerCycle=[0-9]+ liveCopies=[23] distToShipKm=(?:[0-9]{2}|1[0-4][0-9])\\.[0-9] onShipBody=True decision=HandBackThenNearWatch step=HandBack.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchNearGhost .*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchNearGhost .*?\\[FarWatch\\] near watch resumes after the hand-back id=[0-9a-f]{32} rec=#1.*?Watch loop-phase decision: rec=#1 id=[0-9a-f]{32} reset=F zone=[A-Za-z]+ loops=T overlap=T phaseSameBody=T farWatch=F phaseDist=(?:[0-9]{2}|1[0-4][0-9])\\.[0-9]km",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
   "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
   "farwatch status state=Idle ",

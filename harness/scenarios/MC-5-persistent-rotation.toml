@@ -1,6 +1,7 @@
 schema = 1
 id = "MC-5-persistent-rotation"
-tier = "operator"
+# NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
+tier = "nightly"
 # =====================================================================================
 # MC-5: THE PERSISTENTROTATION INTERACTION, RECORDED AND REPLAYED ON THE MODDED-COMPAT
 # INSTANCE. READ 2026-09-26 (`2026-09-26_1849`), ARMED FROM ITS BYTES, ARMED RE-FLIGHT
@@ -106,7 +107,7 @@ tier = "operator"
 # folder (the pinned extract). Recorded here so the next reader does not chase it.
 #
 # NOT H-SERIES, same reason as MC-1: the H7+ wiring group pins a stock-fixture skip
-# floor this instance does not share. THE TIER IS operator until armed.
+# floor this instance does not share.
 description = "D17 persistent-rotation: on the modded-compat instance (PersistentRotationUpgraded 1.9.2.1 pinned), seam StartRecording on the Parsek-stripped Mun-orbit Kerbal X, spin it at 0.8 rad/s with the automation-only SpinVessel verb, warp on rails (the recorder's spin capture), commit, then loop-replay the tree and gate the ghost's spin-forward orbit-segment attitude. Reading 2026-09-26_1849, armed re-flight 2026-09-26_1853 PASS, offline negative control red on every seeded fault; claims D17 persistent-rotation."
 instanceProfile = "modded-compat"
 tags = ["modded-compat", "persistent-rotation", "live-recording", "loop-playback", "render-trace", "MC-5"]

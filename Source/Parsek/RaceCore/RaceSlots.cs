@@ -10,6 +10,8 @@ namespace Parsek
         internal string SameSiteAs;
         /// <summary>This player is the later joiner of the two at that site.</summary>
         internal bool LaterAtSite;
+        /// <summary>The site this player moves to, as the later joiner who has not launched yet; -1 when he stays.</summary>
+        internal int MoveToSlot = -1;
         /// <summary>The look this player has once every look clash is settled.</summary>
         internal int Look;
         /// <summary><see cref="Look"/> is not the one the player chose.</summary>
@@ -19,7 +21,8 @@ namespace Parsek
     /// <summary>
     /// Seats, sites, looks and names (design 7.3, 7.4). A race always has four seats and nobody is
     /// ever taken out of one. Every PC runs these rules over the same player records and has to
-    /// reach the same answer, so nothing here depends on the order the records arrive in.
+    /// reach the same answer, so nothing here depends on the order the records arrive in, and what
+    /// only one PC knows (its player has launched and not shared yet) decides about his own move alone.
     ///
     /// <para>The records are the players as they are NOW: a caller that has a player's newest
     /// standing puts its name, look and site in the record first, because <c>player.cfg</c> keeps
@@ -29,6 +32,9 @@ namespace Parsek
     {
         internal const int SeatCount = RaceLinkCodec.MaxSiteSlot + 1;
         internal const int LookCount = 4;
+
+        /// <summary>The site of the race's creator, the stock space center. No rule here gives it to anybody else.</summary>
+        internal const int CreatorSlot = 0;
 
         /// <summary>
         /// Whether a record in the race's folder is of this race. One that names another race has no
@@ -52,21 +58,32 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The race's players, the first four in order. Whoever comes after them joined a full race
-        /// at the same moment as others and goes to <paramref name="ignored"/>.
+        /// The race's players, at most four, in order. The player at <see cref="CreatorSlot"/> always has
+        /// a seat, whatever his clock said, and it is kept for him while his record is not there. The
+        /// other three go first to those who have shared, then by join time: a record that arrives late
+        /// with an early join time never pushes out somebody whose flights are on the board. Whoever is
+        /// left over joined a full race at the same moment as others and goes to <paramref name="ignored"/>.
         /// </summary>
         internal static List<PlayerManifest> RacePlayers(IEnumerable<PlayerManifest> players, out List<PlayerManifest> ignored)
         {
             List<PlayerManifest> ordered = OrderPlayers(players);
-            int seated = Math.Min(SeatCount, ordered.Count);
-            ignored = ordered.GetRange(seated, ordered.Count - seated);
-            return ordered.GetRange(0, seated);
+            List<PlayerManifest> seated = ordered.FindAll(p => p.HasShared);
+            seated.AddRange(ordered.FindAll(p => !p.HasShared));
+            PlayerManifest creator = seated.Find(p => p.SiteSlot == CreatorSlot);
+            seated.Remove(creator);
+            if (seated.Count > SeatCount - 1)
+                seated.RemoveRange(SeatCount - 1, seated.Count - (SeatCount - 1));
+            if (creator != null)
+                seated.Add(creator);
+            ignored = ordered.FindAll(p => !seated.Contains(p));
+            return ordered.FindAll(seated.Contains);
         }
 
-        /// <summary>The lowest site nobody has; -1 when all four are taken.</summary>
+        /// <summary>The lowest site nobody has, the creator's left out; -1 when there is none.</summary>
         internal static int FirstFreeSlot(IList<PlayerManifest> racePlayers)
         {
             List<int> free = FreeOf(racePlayers, SeatCount, p => p.SiteSlot);
+            free.Remove(CreatorSlot);
             return free.Count > 0 ? free[0] : -1;
         }
 
@@ -84,57 +101,61 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The clashes of <paramref name="localPlayerId"/> with the other race players, or null when
-        /// that player is not one of them. Two players on one site is only reported: neither moves.
-        /// On one look the later joiner gets the first free one. Later joiners are settled in
-        /// order and a look somebody chose is never handed out, so a mover takes nobody else's look.
+        /// The race players in order, with every clash settled. On one site the later joiner moves to
+        /// the first free one, unless he has shared: then both stay (owner, 2026-12-22). On one look
+        /// the later joiner gets the first free one. Later joiners are settled in order, and a site or
+        /// look somebody chose is never handed out, so a mover takes nobody else's.
         /// </summary>
-        internal static RaceClash ResolveClashes(IEnumerable<PlayerManifest> racePlayers, string localPlayerId)
+        internal static List<PlayerManifest> Settle(IEnumerable<PlayerManifest> racePlayers)
         {
             List<PlayerManifest> settled = OrderPlayers(racePlayers);
-            RaceClash clash = null;
             for (int i = 0; i < settled.Count; i++)
             {
                 PlayerManifest player = settled[i];
-                int look = player.Look;
-                if (settled.FindIndex(p => p.Look == look) < i)
-                {
-                    int free = FirstFreeLook(settled);
-                    if (free >= 0)
-                    {
-                        look = free;
-                        settled[i] = new PlayerManifest(player.PlayerId, player.DisplayName, look,
-                            player.SiteSlot, player.JoinedRealTime, player.RaceId);
-                    }
-                }
-                if (player.PlayerId != localPlayerId)
-                    continue;
-                int other = settled.FindIndex(p => p.SiteSlot == player.SiteSlot && p.PlayerId != localPlayerId);
-                clash = new RaceClash
-                {
-                    SameSiteAs = other >= 0 ? settled[other].PlayerId : null,
-                    LaterAtSite = other >= 0 && other < i,
-                    Look = look,
-                    LookChanged = look != player.Look,
-                };
+                int look = player.Look, slot = player.SiteSlot;
+                if (settled.FindIndex(p => p.Look == player.Look) < i)
+                    look = FirstFreeLook(settled);
+                if (!player.HasShared && settled.FindIndex(p => p.SiteSlot == player.SiteSlot) < i)
+                    slot = FirstFreeSlot(settled);
+                settled[i] = player.AsNow(player.DisplayName, look >= 0 ? look : player.Look,
+                    slot >= 0 ? slot : player.SiteSlot, player.HasShared);
             }
-            return clash;
+            return settled;
         }
 
         /// <summary>
-        /// Whether a player other than <paramref name="exceptPlayerId"/> has this display name:
-        /// trimmed, upper and lower case the same, in every culture.
+        /// What <see cref="Settle"/> means for <paramref name="localPlayerId"/>, or null when that
+        /// player is not one of the race players.
         /// </summary>
-        internal static bool IsNameTaken(IEnumerable<PlayerManifest> racePlayers, string name, string exceptPlayerId)
+        /// <param name="hasLaunched">He has launched in his own save, shared or not, so he stays where he is.</param>
+        internal static RaceClash ResolveClashes(IEnumerable<PlayerManifest> racePlayers, string localPlayerId, bool hasLaunched)
         {
-            string wanted = (name ?? "").Trim();
-            foreach (PlayerManifest player in racePlayers)
+            List<PlayerManifest> chosen = OrderPlayers(racePlayers);
+            int own = chosen.FindIndex(p => p.PlayerId == localPlayerId);
+            if (own < 0)
+                return null;
+            PlayerManifest settled = Settle(chosen)[own];
+            int other = chosen.FindIndex(p => p.SiteSlot == chosen[own].SiteSlot && p.PlayerId != localPlayerId);
+            return new RaceClash
             {
-                if (player.PlayerId != exceptPlayerId
-                    && string.Equals(player.DisplayName.Trim(), wanted, StringComparison.OrdinalIgnoreCase))
-                    return true;
-            }
-            return false;
+                SameSiteAs = other >= 0 ? chosen[other].PlayerId : null,
+                LaterAtSite = other >= 0 && other < own,
+                MoveToSlot = !hasLaunched && settled.SiteSlot != chosen[own].SiteSlot ? settled.SiteSlot : -1,
+                Look = settled.Look,
+                LookChanged = settled.Look != chosen[own].Look,
+            };
+        }
+
+        /// <summary>
+        /// The player other than <paramref name="exceptPlayerId"/> who has this display name, or null:
+        /// compared as names are shown (<see cref="RaceText"/>), upper and lower case the same, in
+        /// every culture.
+        /// </summary>
+        internal static PlayerManifest WhoHasName(List<PlayerManifest> players, string name, string exceptPlayerId)
+        {
+            string wanted = RaceText.CleanName(name);
+            return players.Find(p => p.PlayerId != exceptPlayerId
+                && string.Equals(RaceText.CleanName(p.DisplayName), wanted, StringComparison.OrdinalIgnoreCase));
         }
 
         private static List<int> FreeOf(IList<PlayerManifest> players, int count, Func<PlayerManifest, int> value)

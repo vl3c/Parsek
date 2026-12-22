@@ -21,9 +21,9 @@ tier = "nightly"
 # keeps the tree's own 162.74 s span, no phase lock on the landed relay, RVR-7's cMin
 # note), so instance 0 launches at the press P and its docked stretch at B runs
 # P + 44.34 .. P + 101.06 (155.82 - 111.48 .. 212.54 - 111.48). The press lands a few
-# seconds after the 410.40 load, so a 1x WarpToUT to 500 ends inside the docked stretch
-# for any P in 399 .. 455 and the stretch's first frame (where the mask is applied) falls
-# before 500 for any P below 455.
+# seconds after the 410.40 load, so a 1x WarpToUT to 475 ends inside the docked stretch
+# for any P in 374 .. 430 (P about 413 measured) and the stretch's first frame (where the mask is applied) falls
+# before 475 for any P below 430.
 #
 # WHAT IT PINS: the route build resolves the middle stop (`IntermediateStopRender:` stop 0,
 # 16 station parts, one station leg), the backing Mission carries the extra station-leg
@@ -87,7 +87,7 @@ steps = [
   { cmd = "RouteCommand", args = { action = "activate", route = "relay-c" },   expect = "OK", budget = 120 },
   { cmd = "MissionMark",  args = { label = "rvr22-active" }, label = "act",    expect = "OK" },
   # Inside the docked stretch at B (header): P + 44.34 .. P + 101.06.
-  { cmd = "WarpToUT",     args = { ut = "500", maxRate = "1" },               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",     args = { ut = "475", maxRate = "1" },               expect = "OK", budget = 180 },
   # The second half (header): four windows, then short of run 3's first dock.
   { cmd = "MissionMark",  args = { label = "rvr22-warp" },                    expect = "OK" },
   { cmd = "WarpToUT",     args = { ut = "${act.ut+345}", maxRate = "50" },    expect = "OK", budget = 300 },
@@ -139,7 +139,9 @@ forbidden = [
 ]
 
 [expectations.routes]
-# Report-only (no `gating` key) until a reading run matches every window.
+# Report-only until 2026-12-22.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0549`; every bound inverted reds.
+gating   = true
 count    = { min = 1, max = 1 }
 dormant  = { min = 0, max = 0 }
 stops    = { min = 2, max = 2 }

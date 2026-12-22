@@ -142,6 +142,12 @@ planTimeoutSeconds         = 300
 planRetrySeconds           = 10
 planWarpFactor             = 2
 transferBurnTimeoutSeconds = 1200000
+# TRANSFER NODE WAIT (owner ruling 2026-11-06, rails only): the transfer hand-off is held and
+# the machine rails-warps to node UT - half burn - 120 s before engaging MechJeb's executor,
+# which otherwise idles ~600 s at 1x per burn waiting for this craft to settle (the transfer
+# burn, 604 s in its last archived PASS).
+# ARMED 2026-12-21, kept only while the check flight's arrival stays inside this lane's gates.
+transferNodeWaitWarp       = true
 coastTimeoutSeconds        = 600000
 flybyTimeoutSeconds        = 60000
 coastWarpFactor            = 5
@@ -186,7 +192,9 @@ D14 = ["vall", "tylo", "jool", "warp-rails", "scene-flight", "sandbox"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 1, max = 4 }
+# RE-PINNED 2026-12-22 (lane review) from {1, 4}: the last archived PASS
+# `2026-11-24_0035` read 3; this window holds on its last 2 PASS runs.
+count = { min = 3, max = 4 }
 
 [expectations.logContracts]
 required  = [
@@ -195,7 +203,7 @@ required  = [
   "SOI change boundary suppressed in tree mode: Vall to Jool",
   "SOI change boundary suppressed in tree mode: Jool to Tylo",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Tylo",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Tylo",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -206,11 +214,15 @@ forbidden = [
 ]
 
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0035`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0035`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 
 [runtime]

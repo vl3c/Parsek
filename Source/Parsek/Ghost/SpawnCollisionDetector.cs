@@ -887,22 +887,6 @@ namespace Parsek
                 Func<double, double, double, Vector3d> latLonAltToWorldPos,
                 Func<Vector3d, bool> isOverlapping)
         {
-            return WalkbackAlongTrajectorySubdivided(points, bodyRadius, stepMeters,
-                latLonAltToWorldPos, (worldPos, ut) => isOverlapping(worldPos));
-        }
-
-        /// <summary>
-        /// Subdivided walkback whose overlap predicate also receives the candidate's recorded UT
-        /// (linearly interpolated between the segment's points like its position).
-        /// </summary>
-        internal static (bool found, double lat, double lon, double alt, Vector3d worldPos)
-            WalkbackAlongTrajectorySubdivided(
-                List<TrajectoryPoint> points,
-                double bodyRadius,
-                float stepMeters,
-                Func<double, double, double, Vector3d> latLonAltToWorldPos,
-                Func<Vector3d, double, bool> isOverlapping)
-        {
             var result = WalkbackAlongTrajectorySubdividedDetailed(
                 points,
                 bodyRadius,
@@ -924,14 +908,18 @@ namespace Parsek
                 Func<Vector3d, bool> isOverlapping)
         {
             return WalkbackAlongTrajectorySubdividedDetailed(points, bodyRadius, stepMeters,
-                latLonAltToWorldPos, (worldPos, ut) => isOverlapping(worldPos));
+                latLonAltToWorldPos, (worldPos, ut, rotation) => isOverlapping(worldPos));
         }
 
         /// <summary>
         /// Subdivided walkback whose overlap predicate also receives the candidate's recorded UT
         /// (linearly interpolated between the segment's points like its position), so a
         /// time-dependent exemption (<see cref="CoexistingTreeSiblingSpawn"/>) is judged at the
-        /// moment the spawning vessel stood at the candidate.
+        /// moment the spawning vessel stood at the candidate, and its rotation (the rotation of
+        /// the point it returns), for a spawn that takes the attitude recorded at the point it
+        /// walked back to. <paramref name="spawnAltitude"/>
+        /// (lat, lon, recorded altitude, rotation) gives the altitude the spawn is put at there:
+        /// the spot is tested, and returned, at that altitude. Null keeps the recorded one.
         /// </summary>
         internal static (bool found, TrajectoryPoint point, Vector3d worldPos)
             WalkbackAlongTrajectorySubdividedDetailed(
@@ -939,7 +927,8 @@ namespace Parsek
                 double bodyRadius,
                 float stepMeters,
                 Func<double, double, double, Vector3d> latLonAltToWorldPos,
-                Func<Vector3d, double, bool> isOverlapping)
+                Func<Vector3d, double, Quaternion, bool> isOverlapping,
+                Func<double, double, double, Quaternion, double> spawnAltitude = null)
         {
             if (points == null || points.Count == 0)
             {
@@ -960,8 +949,10 @@ namespace Parsek
             // last point, so this is a safe base case.
             int last = points.Count - 1;
             var lastPt = points[last];
+            if (spawnAltitude != null)
+                lastPt.altitude = spawnAltitude(lastPt.latitude, lastPt.longitude, lastPt.altitude, lastPt.rotation);
             Vector3d lastWorldPos = latLonAltToWorldPos(lastPt.latitude, lastPt.longitude, lastPt.altitude);
-            if (!isOverlapping(lastWorldPos, lastPt.ut))
+            if (!isOverlapping(lastWorldPos, lastPt.ut, lastPt.rotation))
             {
                 ParsekLog.Info(Tag,
                     string.Format(IC,
@@ -1006,16 +997,21 @@ namespace Parsek
                 {
                     double t = (double)k / (double)n;
                     double lat = segEnd.latitude + (segStart.latitude - segEnd.latitude) * t;
-                    double lon = segEnd.longitude + (segStart.longitude - segEnd.longitude) * t;
+                    double lon = TrajectoryMath.LerpLongitudeDegrees(segEnd.longitude, segStart.longitude, t);
                     double alt = segEnd.altitude + (segStart.altitude - segEnd.altitude) * t;
                     double ut = segEnd.ut + (segStart.ut - segEnd.ut) * t;
+                    Quaternion rotation = SlerpQuaternionManaged(segEnd.rotation, segStart.rotation, (float)t);
+                    if (spawnAltitude != null)
+                        alt = spawnAltitude(lat, lon, alt, rotation);
                     Vector3d worldPos = latLonAltToWorldPos(lat, lon, alt);
                     totalSubStepsChecked++;
-                    bool overlaps = isOverlapping(worldPos, ut);
+                    bool overlaps = isOverlapping(worldPos, ut, rotation);
 
                     if (!overlaps)
                     {
                         TrajectoryPoint interpolatedPoint = InterpolateTrajectoryPoint(segEnd, segStart, (float)t);
+                        if (spawnAltitude != null)
+                            interpolatedPoint.altitude = alt;
                         ParsekLog.Info(Tag,
                             string.Format(IC,
                                 "WalkbackSubdivided: cleared at segment [{0}↔{1}] step {2}/{3} lat={4} lon={5} alt={6} (total sub-steps checked={7})",
@@ -1081,7 +1077,7 @@ namespace Parsek
             {
                 ut = later.ut + (earlier.ut - later.ut) * t,
                 latitude = later.latitude + (earlier.latitude - later.latitude) * t,
-                longitude = later.longitude + (earlier.longitude - later.longitude) * t,
+                longitude = TrajectoryMath.LerpLongitudeDegrees(later.longitude, earlier.longitude, t),
                 altitude = later.altitude + (earlier.altitude - later.altitude) * t,
                 rotation = SlerpQuaternionManaged(later.rotation, earlier.rotation, t),
                 velocity = new Vector3(
@@ -1199,47 +1195,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The world box a spawn's bounds occupy at <paramref name="spawnWorldPos"/>: the
-        /// bounds centre and extents (plus <paramref name="padding"/> on every side), turned
-        /// so the vessel-local up axis follows the nearest body's local up.
-        /// </summary>
-        private static void ResolveSpawnOverlapBox(
-            Vector3d spawnWorldPos, Bounds spawnBounds, float padding,
-            out Vector3 worldCenter, out Vector3 halfExtents, out Quaternion surfaceRot)
-        {
-            // Compute the surface-aligned rotation for the spawn box. spawnBounds is in
-            // vessel-local space, where the vessel's local Y axis points along the surface
-            // normal (a landed vessel sits "up" from the body). On a curved body that Y
-            // axis is tilted relative to world-Y. FromToRotation maps Vector3.up to the
-            // actual local up at the spawn position, so the OverlapBox's extents are
-            // oriented correctly. For the previous Quaternion.identity the error was small
-            // for vessels near KSC (world-Y is nearly parallel to Kerbin-up there), but
-            // grew for spawns on the far side of a body. Review finding from PR #225.
-            Vector3 upAxis = Vector3.up;
-            for (int bi = 0; FlightGlobals.Bodies != null && bi < FlightGlobals.Bodies.Count; bi++)
-            {
-                CelestialBody b = FlightGlobals.Bodies[bi];
-                if (b == null) continue;
-                double distSq = (spawnWorldPos - b.position).sqrMagnitude;
-                double r = b.Radius;
-                // The closest body whose center-to-spawn distance is within its
-                // sphere of influence radius is "the body we're spawning near".
-                // For our use case - landed/splashed spawns near the surface -
-                // testing against 1.5x body radius is enough to pick the correct one.
-                if (distSq < (r * 1.5) * (r * 1.5))
-                {
-                    upAxis = (Vector3)FlightGlobals.getUpAxis(b, (Vector3d)spawnWorldPos);
-                    break;
-                }
-            }
-            surfaceRot = Quaternion.FromToRotation(Vector3.up, upAxis);
-            worldCenter = (Vector3)spawnWorldPos + surfaceRot * spawnBounds.center;
-            halfExtents = spawnBounds.extents + Vector3.one * padding;
-        }
-
-        /// <summary>
         /// Checks whether a vessel spawned at <paramref name="spawnWorldPos"/> with
-        /// the given local <paramref name="spawnBounds"/> would overlap any real
+        /// the given <paramref name="spawnBox"/> (its bounds turned to the attitude it appears
+        /// with, <see cref="ResolveSpawnOverlapBox"/>) would overlap any real
         /// part collider of a loaded vessel. Uses <see cref="Physics.OverlapBox"/>
         /// so the other vessel's actual part geometry is considered — no more
         /// 2 m-cube approximation.
@@ -1261,12 +1219,12 @@ namespace Parsek
         /// spot at that UT; NaN means the end-of-recording position.</para>
         /// </summary>
         internal static (bool overlap, float closestDistance, string blockerName, Vessel blockerVessel) CheckOverlapAgainstLoadedVessels(
-            Vector3d spawnWorldPos, Bounds spawnBounds, float padding,
+            Vector3d spawnWorldPos, SpawnBox spawnBox, float padding,
             uint exemptVesselPid = 0, Recording spawningRecording = null, string site = null,
             double candidateUT = double.NaN, Part ignorePart = null)
         {
-            ResolveSpawnOverlapBox(spawnWorldPos, spawnBounds, padding,
-                out Vector3 worldCenter, out Vector3 halfExtents, out Quaternion surfaceRot);
+            ResolveSpawnOverlapBox(spawnWorldPos, spawnBox, padding,
+                out Vector3 worldCenter, out Vector3 halfExtents, out Quaternion worldRotation);
 
             // Rate-limited: walkback calls this once per sub-step (potentially hundreds of
             // calls per spawn attempt). A single diagnostic line per second is enough to
@@ -1275,10 +1233,11 @@ namespace Parsek
                 $"CheckOverlapAgainstLoadedVessels: Physics.OverlapBox at " +
                 $"({worldCenter.x.ToString("F0", IC)},{worldCenter.y.ToString("F0", IC)},{worldCenter.z.ToString("F0", IC)}) " +
                 $"halfExtents=({halfExtents.x.ToString("F1", IC)},{halfExtents.y.ToString("F1", IC)},{halfExtents.z.ToString("F1", IC)}) " +
-                $"padding={padding.ToString("F1", IC)}m" +
+                $"padding={padding.ToString("F1", IC)}m " +
+                $"attitude={(spawnBox.WorldRotation.HasValue ? "recorded" : "unknown (enclosing cube)")}" +
                 (exemptVesselPid != 0 ? $", exemptPid={exemptVesselPid} (T57)" : ""));
 
-            Collider[] hits = Physics.OverlapBox(worldCenter, halfExtents, surfaceRot,
+            Collider[] hits = Physics.OverlapBox(worldCenter, halfExtents, worldRotation,
                 PartOverlapLayerMask, QueryTriggerInteraction.Ignore);
 
             if (hits == null || hits.Length == 0)

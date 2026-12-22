@@ -103,7 +103,9 @@ class SpecParamTests(unittest.TestCase):
             "transferMinApoapsisMeters", "courseCorrectPeriapsisMeters",
             "correctionTriggerTimeToSoiSeconds", "coastTimeoutSeconds",
             "targetPeriapsisFloorMeters", "captureEllipticalApoapsisMeters",
-            "parkMinPeriapsisMeters", "parkMaxApoapsisMeters", "parkMaxEccentricity"},
+            "parkMinPeriapsisMeters", "parkMaxApoapsisMeters", "parkMaxEccentricity",
+            # Only this leg's two burns idle ~600 s for the executor (2026-12-21).
+            "transferNodeWaitWarp"},
             moved)
 
     def test_every_leg_hands_off_cleanly(self):

@@ -67,7 +67,8 @@ namespace Parsek
     /// model: start from the strategies active in stock now plus S (a fresh activation has
     /// no committed deactivation, so it counts throughout), apply the committed future
     /// activations and deactivations of every strategy in UT order (deactivations before
-    /// activations at the same UT, since stock checks the slot at activation time), raise
+    /// activations at the same UT, since stock checks the slot at activation time; a one-shot
+    /// strategy's on-then-off at one UT keeps its own order), raise
     /// the limit at each committed Administration upgrade (a committed Rebuild lowers it to
     /// the lower level's limit), and refuse when the count
     /// exceeds the limit at any committed activation. Nothing after the last committed
@@ -153,13 +154,8 @@ namespace Parsek
             AddAdministrationUpgrades(index, AdministrationFacilityId, currentUT, lastActivationUT, events);
             AddAdministrationUpgrades(index, KspFacilityIds.ToDisplayFacilityId(AdministrationFacilityId),
                 currentUT, lastActivationUT, events);
-            events.Sort((a, b) =>
-            {
-                int c = a.Entry.UT.CompareTo(b.Entry.UT);
-                if (c != 0) return c;
-                c = a.Rank.CompareTo(b.Rank);
-                return c != 0 ? c : string.CompareOrdinal(a.Entry.Key, b.Entry.Key);
-            });
+            MarkOneShotPairs(events);
+            events.Sort(CompareSlotEvents);
 
             Func<int, int> slots = slotsForLevel ?? LedgerOrchestrator.GetStrategySlots;
             var active = new HashSet<string>(StringComparer.Ordinal);
@@ -318,12 +314,75 @@ namespace Parsek
             internal readonly CommittedFutureEntry Entry;
             /// <summary>0 = Administration level change, 1 = deactivation, 2 = activation.</summary>
             internal readonly int Rank;
+            /// <summary>Part of a strategy's same-UT on-then-off pair (<see cref="MarkOneShotPairs"/>).</summary>
+            internal readonly bool OneShot;
 
-            internal SlotEvent(CommittedFutureEntry entry, int rank)
+            internal SlotEvent(CommittedFutureEntry entry, int rank, bool oneShot = false)
             {
                 Entry = entry;
                 Rank = rank;
+                OneShot = oneShot;
             }
+        }
+
+        /// <summary>
+        /// Marks the rows of a strategy that is switched on and then off at one UT (a one-shot
+        /// strategy such as the Bail-Out Grant switches itself off a frame after it pays): read in
+        /// the walk's order (<see cref="StrategyCommittedRows.CompareWalkOrder"/>) the state after
+        /// the tie is off. Without the mark the deactivation sorted first and the strategy counted
+        /// as active for good. An off-then-on tie, or one with no capture order, stays unmarked.
+        /// </summary>
+        private static void MarkOneShotPairs(List<SlotEvent> events)
+        {
+            for (int i = 0; i < events.Count; i++)
+            {
+                if (events[i].Rank == 0) continue;
+                CommittedFutureEntry entry = events[i].Entry;
+                bool hasOn = false;
+                bool hasLast = false;
+                var last = default(StrategyCommittedRows.Row);
+                for (int j = 0; j < events.Count; j++)
+                {
+                    CommittedFutureEntry other = events[j].Entry;
+                    if (events[j].Rank == 0 || other.UT != entry.UT
+                        || !string.Equals(other.Key, entry.Key, StringComparison.Ordinal))
+                        continue;
+                    StrategyCommittedRows.Row row = ToRow(events[j]);
+                    hasOn |= row.IsActivation;
+                    if (!hasLast || StrategyCommittedRows.CompareWalkOrder(row, last) > 0)
+                    {
+                        last = row;
+                        hasLast = true;
+                    }
+                }
+                if (hasOn && !last.IsActivation)
+                    events[i] = new SlotEvent(entry, events[i].Rank, oneShot: true);
+            }
+        }
+
+        private static StrategyCommittedRows.Row ToRow(SlotEvent e)
+        {
+            return new StrategyCommittedRows.Row(e.Entry.UT, e.Rank == 2, e.Entry.CaptureSequence, e.Entry.Sequence);
+        }
+
+        /// <summary>
+        /// UT first; at one UT the building's level change, then the deactivations, then the
+        /// one-shot pairs (each strategy's rows together, in the walk's order), then the
+        /// activations. Stock checks the slot at an activation, so what leaves goes first.
+        /// </summary>
+        private static int CompareSlotEvents(SlotEvent a, SlotEvent b)
+        {
+            int c = a.Entry.UT.CompareTo(b.Entry.UT);
+            if (c != 0) return c;
+            c = SlotPhase(a).CompareTo(SlotPhase(b));
+            if (c != 0) return c;
+            c = string.CompareOrdinal(a.Entry.Key, b.Entry.Key);
+            return c != 0 || !a.OneShot ? c : StrategyCommittedRows.CompareWalkOrder(ToRow(a), ToRow(b));
+        }
+
+        private static int SlotPhase(SlotEvent e)
+        {
+            return e.Rank == 0 ? 0 : e.OneShot ? 2 : e.Rank == 1 ? 1 : 3;
         }
 
         /// <summary>The earliest committed StrategyActivate or StrategyDeactivate row for this

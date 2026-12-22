@@ -203,22 +203,8 @@ namespace Parsek
                 }
             });
 
-            DialogGUIButton cancelButton = new DialogGUIButton(ContinueButtonText, () =>
-            {
-                DialogVisible = false;
-                ClearLock();
-                if (onCancel == null)
-                {
-                    ParsekLog.Warn(UiTag, $"ReFlyRevertDialog: Cancel button had null callback sess={sessionId}");
-                    return;
-                }
-                try { onCancel(); }
-                catch (Exception ex)
-                {
-                    ParsekLog.Error(UiTag,
-                        $"ReFlyRevertDialog Cancel callback threw: {ex.GetType().Name}: {ex.Message}");
-                }
-            });
+            DialogGUIButton cancelButton = new DialogGUIButton(ContinueButtonText,
+                () => ContinueFlying(sessionId, onCancel, "button"));
 
             PopupDialog.DismissPopup(DialogName);
 
@@ -239,12 +225,47 @@ namespace Parsek
                     discardButton,
                     cancelButton);
 
-            PopupDialog.SpawnPopupDialog(
+            PopupDialog popup = PopupDialog.SpawnPopupDialog(
                 new Vector2(0.5f, 0.5f),
                 new Vector2(0.5f, 0.5f),
                 dialog,
                 false,
                 HighLogic.UISkin);
+            if (popup != null)
+            {
+                // Stock closes a popup on Esc whatever controls are locked, and runs no button:
+                // OnDismiss is the only call it makes. A button's own dismiss does not make it.
+                popup.OnDismiss += () => ContinueFlying(sessionId, onCancel, "escape");
+            }
+            else
+            {
+                DialogVisible = false;
+                ClearLock();
+                ParsekLog.Warn(UiTag,
+                    $"ReFlyRevertDialog.Show: SpawnPopupDialog returned null sess={sessionId} - input lock cleared");
+            }
+        }
+
+        /// <summary>
+        /// The player backs out of the dialog, by its Continue Flying button or with Esc: the
+        /// input lock goes, then the cancel callback runs.
+        /// </summary>
+        internal static void ContinueFlying(string sessionId, Action onCancel, string via)
+        {
+            DialogVisible = false;
+            ClearLock();
+            ParsekLog.Info(SessionTag, $"Revert dialog closed via={via} sess={sessionId} - flying on");
+            if (onCancel == null)
+            {
+                ParsekLog.Warn(UiTag, $"ReFlyRevertDialog: Cancel button had null callback sess={sessionId}");
+                return;
+            }
+            try { onCancel(); }
+            catch (Exception ex)
+            {
+                ParsekLog.Error(UiTag,
+                    $"ReFlyRevertDialog Cancel callback threw: {ex.GetType().Name}: {ex.Message}");
+            }
         }
 
         /// <summary>

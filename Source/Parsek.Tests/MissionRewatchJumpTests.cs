@@ -453,7 +453,7 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ the ladder
 
-        // catches: the shared ladder losing the harness verb's answers (2.5 s a rung, 0.5 s at 5x).
+        // catches: the shared ladder losing the harness verb's answers (2.5 s to enter a rung, 0.5 s at 5x).
         [Theory]
         [InlineData(0.0, 0)]
         [InlineData(2.0, 0)]
@@ -465,8 +465,9 @@ namespace Parsek.Tests
         public void SharedLadder_KeepsTheHarnessVerbsMargins(double remaining, int expected)
         {
             Assert.Equal(expected, TestCommandWarpToUT.SelectRateIndex(remaining, Rails, 7, 0.0));
-            Assert.Equal(expected, WarpLadder.SelectRateIndex(remaining, Rails, 7, 0.0,
-                TestCommandWarpToUT.MinRealSecondsAtRate, TestCommandWarpToUT.BottomRungMinRealSeconds));
+            Assert.Equal(expected, WarpLadder.SelectRateIndex(remaining, Rails, 7, 0.0, 0,
+                TestCommandWarpToUT.MinRealSecondsAtRate, TestCommandWarpToUT.HoldMinRealSeconds,
+                TestCommandWarpToUT.BottomRungMinRealSeconds));
         }
 
         // catches: the jump stepping down as slowly as the lane verb (22 s a tenfold step), or not

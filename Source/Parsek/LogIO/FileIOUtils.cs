@@ -473,6 +473,92 @@ namespace Parsek
         }
 
         /// <summary>
+        /// One pass's budget for waiting out files another program holds: every step gets up to
+        /// <see cref="InPlaceSaveMaxAttempts"/> tries, <see cref="InPlaceSaveRetryMs"/> ms apart, and
+        /// the whole pass at most <see cref="MaxWaits"/> waits (about 2 s), so a folder full of held
+        /// files cannot freeze the game.
+        /// </summary>
+        internal sealed class HeldFileBudget
+        {
+            internal const int MaxWaits = 80;
+            internal int WaitsLeft = MaxWaits;
+        }
+
+        /// <summary>
+        /// Runs one file step again while another program holds the file (<see cref="IsHeldFile"/>);
+        /// every other exception, and a hold that outlives the tries or the budget, is thrown
+        /// unchanged. The step is told whether this is its last try. Blocks the calling thread.
+        /// </summary>
+        internal static void RetryWhileHeld(Action<bool> step, HeldFileBudget budget)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                bool last = attempt >= InPlaceSaveMaxAttempts || budget.WaitsLeft <= 0;
+                try
+                {
+                    step(last);
+                    return;
+                }
+                catch (Exception ex) when (!last && IsHeldFile(ex))
+                {
+                    budget.WaitsLeft--;
+                    System.Threading.Thread.Sleep(InPlaceSaveRetryMs);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Whether a file can be overwritten in place, waiting out another program's short hold
+        /// (<see cref="RetryWhileHeld"/>, at most about a quarter of a second). Opens it with the
+        /// access and sharing <c>ConfigNode.Save</c> uses, but writes nothing and does not
+        /// truncate it. False only while the file is held to the end (<see cref="IsHeldFile"/>);
+        /// a missing file, or one that fails for another reason, is left to the write to judge.
+        /// </summary>
+        internal static bool WaitUntilWritable(string path, string tag)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return true;
+            int tries = 0;
+            try
+            {
+                RetryWhileHeld(last =>
+                {
+                    tries++;
+                    using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+                }, new HeldFileBudget());
+            }
+            catch (Exception ex)
+            {
+                bool held = IsHeldFile(ex);
+                ParsekLog.Warn(tag,
+                    $"Save file cannot be opened for writing after {tries} tries (held={held}): " +
+                    $"'{path}' {ex.GetType().Name}: {ex.Message}");
+                return !held;
+            }
+            if (tries > 1)
+                ParsekLog.Info(tag, $"Save file was locked by another program, free on attempt {tries}: '{path}'");
+            return true;
+        }
+
+        /// <summary>A sharing or lock violation, or a refused access (what a file being deleted by
+        /// another program, or a read-only one, gives).</summary>
+        internal static bool IsHeldFile(Exception ex)
+        {
+            return ex is UnauthorizedAccessException || IsSharingViolation(ex as IOException);
+        }
+
+        /// <summary>Clears a file's read-only attribute, as stock does before it deletes a save's
+        /// files (<c>MainMenu.DeleteDirectory</c>). A missing file is a no-op.</summary>
+        internal static void ClearReadOnly(string path)
+        {
+            if (!File.Exists(path))
+                return;
+            FileAttributes attributes = File.GetAttributes(path);
+            if ((attributes & FileAttributes.ReadOnly) != 0)
+                File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+        }
+
+        /// <summary>
         /// TEST SEAM ONLY - null in the game. Called with the path after each successful
         /// <see cref="TryFlushFileToDisk"/>, so a test can see which files were made durable and
         /// in what order relative to the swap. Tests must reset it in their Dispose.

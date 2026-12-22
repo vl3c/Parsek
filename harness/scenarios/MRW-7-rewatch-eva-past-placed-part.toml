@@ -148,8 +148,9 @@ pairs = [ { reference = "mrw7-ref", candidate = "mrw7-after" } ]
 minCompared = { kerbals = 1, vessels = 1 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY: the rewatch adds, removes and splits nothing: the EVA flight's one committed tree.
-gating         = false
+# Report-only until 2026-12-22: the rewatch adds, removes and splits nothing: the EVA flight's one committed tree.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-20_1514`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 
 [expectations.logContracts]
@@ -195,14 +196,14 @@ forbidden = [
   "Ground part placement dropped",
   # The old code's reading of the kerbal's line: the placed part's Landed end, a two-digit UT
   # on this host (`End approach: watched=<kerbal> ... endUT=47.2 (ends-landed)`).
-  "Ground part placement detected: part='DeployedSeismicSensor' vesselPid=[0-9]+ kerbalRec=([0-9a-f]+) [\\s\\S]*\\[Rewatch\\] End approach: watched=\\1 [^\\n]*endUT=[0-9]{1,2}\\.[0-9] ",
+  "Ground part placement detected: part='DeployedSeismicSensor' vesselPid=[0-9]+ kerbalRec=([0-9a-f-]+) [\\s\\S]*\\[Rewatch\\] End approach: watched=\\1 [^\\n]*endUT=[0-9]{1,2}\\.[0-9] ",
   "\\[Rewatch\\] Cycle key [^\\n]*: no other vessel of the mission is flying",
   # The mark stays on the camera's vessel (owner 2026-12-13): once the window is open the watch
   # is on the kerbal, so no current-row line names another line (the pod's EVA row is earlier,
   # the placed part's own rows sit on the part's line; a part that only stayed where it was
   # put draws no row of its own line at all, its one Part placed row is the kerbal's, Profile
   # rule R1).
-  "Ground part placement detected: part='DeployedSeismicSensor' vesselPid=[0-9]+ kerbalRec=([0-9a-f]+) [\\s\\S]*\\[UI\\] Profile window current row: [^\\n]* line=(?!\\1 |<none> )[^ \\n]+ ",
+  "Ground part placement detected: part='DeployedSeismicSensor' vesselPid=[0-9]+ kerbalRec=([0-9a-f-]+) [\\s\\S]*\\[UI\\] Profile window current row: [^\\n]* line=(?!\\1 |<none> )[^ \\n]+ ",
   "\\[Rewatch\\] Entry refused",
   "\\[Rewatch\\] Aborted phase=",
   "\\[Rewatch\\] Return restore [^\\n]*verified=False",

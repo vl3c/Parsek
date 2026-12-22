@@ -216,15 +216,16 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Reasons_AreDistinct_AndLeftBehindIsOnlyEverAdded()
+        public void Reasons_AreDistinct_AndSomeAreOnlyEverAdded()
         {
             Assert.Equal(RaceSetupReasons.All.Length, RaceSetupReasons.All.Distinct().Count());
-            Assert.DoesNotContain(RaceSetupReasons.LeftBehind, RaceSetupReasons.All);
+            string[] added = { RaceSetupReasons.LeftBehind, RaceSetupReasons.NothingShared };
+            Assert.Empty(RaceSetupReasons.All.Intersect(added));
             foreach (System.Reflection.FieldInfo field in typeof(RaceSetupReasons).GetFields(
                 System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic))
             {
-                if (field.IsLiteral && !field.Name.EndsWith("Prefix") && field.Name != nameof(RaceSetupReasons.LeftBehind))
-                    Assert.Contains((string)field.GetRawConstantValue(), RaceSetupReasons.All);
+                if (field.IsLiteral && !field.Name.EndsWith("Prefix"))
+                    Assert.Contains((string)field.GetRawConstantValue(), RaceSetupReasons.All.Concat(added));
             }
         }
     }
@@ -246,7 +247,7 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
-        private sealed class FakeSave : IRaceNewSave
+        internal sealed class FakeSave : IRaceNewSave
         {
             internal readonly List<string> Steps = new List<string>();
             internal readonly InMemoryRaceFolder Folder = new InMemoryRaceFolder();
@@ -470,11 +471,20 @@ namespace Parsek.Tests
         [Fact]
         public void DateRuleAndMakingHistory()
         {
-            var race = new RaceManifest { DateUnit = "SECOND" };
+            var race = new RaceManifest
+            {
+                DateUnit = "SECOND", LadderId = "standard-1", SiteTableId = "kerbin-equator-1", PartSets = new[] { "restock-plus" },
+            };
             Assert.Null(RaceInstallCheck.Check(race, false));
             race.AlternateSites = true;
             Assert.Equal("making-history-missing", RaceInstallCheck.Check(race, false));
             Assert.Null(RaceInstallCheck.Check(race, true));
+            race.PartSets = new[] { "restock-plus", "near-future" };
+            Assert.Equal("part-set-unknown", RaceInstallCheck.Check(race, true));
+            race.SiteTableId = "kerbin-equator-2";
+            Assert.Equal("site-table-unknown", RaceInstallCheck.Check(race, true));
+            race.LadderId = "standard-2";
+            Assert.Equal("ladder-unknown", RaceInstallCheck.Check(race, true));
             race.DateUnit = "DAY";
             Assert.Equal("date-unit-not-second", RaceInstallCheck.Check(race, true));
             string reason;

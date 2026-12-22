@@ -9,7 +9,7 @@ namespace Parsek.Tests.Generators
     /// BEFORE <c>career-science-pad</c>'s clock and whose RP quicksave carries the host's own
     /// Jumping Flea VERBATIM (same <c>persistentId</c>, same launch guid). Consumers: the
     /// <c>RB-1-rewind-readback-divergence</c> lane (the guard must flag) and
-    /// <c>RB-2-rewind-readback-within-range</c> (the same shape where it must not).
+    /// <c>RB-3-refly-hold-redrawn-after-reload</c> (the same shape where it must not).
     ///
     /// <para><b>What the preset is for.</b> The rewind read-back guard
     /// (<c>KspStatePatcher.RunRewindReadbackGuard</c>) flags a Re-Fly recalc target below

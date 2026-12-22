@@ -338,6 +338,49 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: a background ship's debris piece that gets no recording, the focused breakup's
+        /// size limit (<see cref="ParsekFlight.ShouldRecordDebris(int, float, int, bool)"/>, owner
+        /// ruling 2026-12-12). Only a proven crash fragment is dropped: the parent recording holds
+        /// a joint break of one of the piece's parts inside the window that no decoupler fired. A
+        /// piece with crew, one separated on purpose and one the events do not decide are kept.
+        /// </summary>
+        internal static bool IsSmallCrashFragment(
+            int partCount, float mass, int crewCount, BranchPoint bp,
+            IReadOnlyList<PartEvent> parentEvents, ICollection<uint> piecePartPids)
+        {
+            double endUT = bp.UT + bp.BreakupDuration;
+            if (ParsekFlight.ShouldRecordDebris(partCount, mass, crewCount, ParsekFlight.IsSeparatedOnPurpose(
+                    bp.Type, bp.SplitCause, parentEvents, piecePartPids, bp.UT, endUT)))
+                return false;
+            double slack = ParsekFlight.SeparatedOnPurposeUtSlackSeconds;
+            for (int i = 0; parentEvents != null && piecePartPids != null && i < parentEvents.Count; i++)
+            {
+                PartEvent evt = parentEvents[i];
+                if (evt.ut >= bp.UT - slack && evt.ut <= endUT + slack
+                    && piecePartPids.Contains(evt.partPersistentId)
+                    && DecoupleFire.Read(evt) == DecoupleFireState.NotFired)
+                    return true;
+            }
+            return false;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool SkipSmallCrashFragment(BranchPoint bp, Recording parentRec, Vessel piece)
+        {
+            var pids = new HashSet<uint>();
+            int parts = piece.parts?.Count ?? 0;
+            for (int i = 0; i < parts; i++)
+                if (piece.parts[i] != null) pids.Add(piece.parts[i].persistentId);
+            float mass = (float)piece.totalMass;
+            if (!IsSmallCrashFragment(parts, mass, piece.GetCrewCount(), bp, parentRec.PartEvents, pids))
+                return false;
+            ParsekLog.Info("BgRecorder",
+                $"Background separation: small crash fragment not recorded: pid={piece.persistentId} " +
+                $"parts={parts} mass={mass.ToString("F3", CultureInfo.InvariantCulture)}t bp={bp.Id}");
+            return true;
+        }
+
+        /// <summary>
         /// Creates the child recordings of one emitted separation for the given vessel pids
         /// (all controlled or all debris), registers the live ones with this recorder and,
         /// for controllable vessels, adds their (vessel, recording) pair to the rewind-point
@@ -370,6 +413,9 @@ namespace Parsek
                         $"no recording: pid={pid} bp={bp.Id} preCapturedSnapshot={(preSnapshot != null ? "true" : "false")}");
                     continue;
                 }
+
+                if (!controlled && childVessel != null && SkipSmallCrashFragment(bp, parentRec, childVessel))
+                    continue;
 
                 TrajectoryPoint? seedPoint = ParsekFlight.ApplyStructuralEventFlagToChildSeed(
                     coalescer.GetPreCapturedTrajectoryPoint(pid), bp.UT);

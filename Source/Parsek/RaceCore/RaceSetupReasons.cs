@@ -1,7 +1,7 @@
 namespace Parsek
 {
     /// <summary>
-    /// Why a race was not created: one plain token each, in <see cref="All"/>, with a detail after a
+    /// Why a race was not created or joined: one plain token each, in <see cref="All"/>, with a detail after a
     /// space where a cause is known (<c>folder-not-writable io:IOException</c>). The setup dialog and
     /// the automation seam give the same ones. The names' own reasons are
     /// <see cref="RaceNames"/> suffixes on <see cref="RaceNamePrefix"/> and <see cref="DisplayNamePrefix"/>.
@@ -30,6 +30,33 @@ namespace Parsek
         /// <summary>No race file, but players: the folder of a race whose race file is gone or late.</summary>
         internal const string FolderHasPlayers = "folder-has-players";
 
+        // Of a join only.
+        internal const string FolderNoRace = "folder-no-race";
+        /// <summary>The race file does not read: still arriving, or damaged.</summary>
+        internal const string RaceUnreadable = "race-unreadable";
+        internal const string RaceFormatNewer = "race-format-newer";
+        /// <summary>The race's difficulty is not what its digest says, or holds a value that does not read.</summary>
+        internal const string DifficultyUnreadable = "difficulty-unreadable";
+        /// <summary>
+        /// A player folder does not read yet, or the creator's is not there, so no seat, site or look is
+        /// known to be free. The player may join anyway. Followed by the first such folder and its reason.
+        /// </summary>
+        internal const string PlayersArriving = "players-arriving";
+        internal const string RaceFull = "race-full";
+        /// <summary>
+        /// Followed by that player's id and, when he has shared nothing yet, <see cref="NothingShared"/>:
+        /// starting over as him then loses nothing.
+        /// </summary>
+        internal const string DisplayNameTaken = "display-name-taken";
+        internal const string LookTaken = "look-taken";
+        /// <summary>Starting over as a player whose record is not in the folder.</summary>
+        internal const string PlayerUnknown = "player-unknown";
+        internal const string PlayerUnreadable = "player-unreadable";
+
+        // Of a race this build has no table for.
+        internal const string LadderUnknown = "ladder-unknown";
+        internal const string SiteTableUnknown = "site-table-unknown";
+
         /// <summary>What this install has could not be read.</summary>
         internal const string InstallUnreadable = "install-unreadable";
 
@@ -40,10 +67,13 @@ namespace Parsek
         /// <summary><see cref="RaceFreeze"/> allows no race write now.</summary>
         internal const string Frozen = "race-frozen";
 
-        // These come after the first write; the create has been undone when they are given.
+        // These come after the first write; what was written has been undone when they are given.
         internal const string SaveNotCreated = "save-not-created";
         internal const string SaveNotWritten = "save-not-written";
         internal const string FolderNotWritten = "folder-not-written";
+
+        /// <summary>Somebody who joined at the same moment has the seat.</summary>
+        internal const string SeatTaken = "seat-taken";
 
         /// <summary>The race and its save are complete, but the game did not start.</summary>
         internal const string StartFailed = "start-failed";
@@ -51,7 +81,10 @@ namespace Parsek
         /// <summary>Added to a reason when what had been written could not all be removed.</summary>
         internal const string LeftBehind = "left-behind";
 
-        /// <summary>Every token, mirrored by <c>hlib.RACESETUP_CREATE_REASONS</c>.</summary>
+        /// <summary>Added to <see cref="DisplayNameTaken"/>.</summary>
+        internal const string NothingShared = "nothing-shared";
+
+        /// <summary>Every token, mirrored by <c>hlib.RACESETUP_REASONS</c>.</summary>
         internal static readonly string[] All =
         {
             "race-name-empty", "race-name-too-long", "race-name-characters", "race-name-invisible",
@@ -59,9 +92,11 @@ namespace Parsek
             LookInvalid, ModeUnsupported, EndDatePast, PartSetUnknown, MakingHistoryMissing,
             DateUnitNotSecond, FileNotReadable,
             FolderPathUnsafe, FolderCharacters, FolderPathTooLong, FolderMissing, FolderNotWritable, FolderUnreadable,
-            FolderHasRace, FolderHasPlayers, InstallUnreadable,
+            FolderHasRace, FolderHasPlayers, FolderNoRace, RaceUnreadable, RaceFormatNewer, DifficultyUnreadable,
+            PlayersArriving, RaceFull, DisplayNameTaken, LookTaken, PlayerUnknown, PlayerUnreadable,
+            LadderUnknown, SiteTableUnknown, InstallUnreadable,
             SavePathTooLong, SaveNameUnusable, SaveExists, Frozen,
-            SaveNotCreated, SaveNotWritten, FolderNotWritten, StartFailed,
+            SaveNotCreated, SaveNotWritten, FolderNotWritten, SeatTaken, StartFailed,
         };
 
         internal static string With(string token, string detail)

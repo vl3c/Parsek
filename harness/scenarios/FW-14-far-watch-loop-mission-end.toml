@@ -20,7 +20,7 @@ id = "FW-14-far-watch-loop-mission-end"
 #
 # HOST AND GEOMETRY: FW-9's prefix on `refly-a-recorded` (FW-13's header). The far watch
 # follows the pod tip 8da7c2c2 (mission UT [191.04, 2348.55], Destroyed) from the takeover
-# at relaunchUt+212. Computed from its predicted segments: it enters the atmosphere at
+# at relaunchUt+165. Computed from its predicted segments: it enters the atmosphere at
 # mission UT 2186.6 (relaunchUt+2153.7) and hits the ground at 2348.55 (relaunchUt+2315.6),
 # about 1,400 km from the pad, so it never comes within 150 km of the ship. The loop runs
 # one copy per Kerbin day (21549.4 s: the faithful launch period quantizes the cadence,
@@ -69,7 +69,7 @@ id = "FW-14-far-watch-loop-mission-end"
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FW-9's prefix verbatim.
 #   2 no idle waits: explicit-UT WarpToUT legs.
-#   3 minimal dwells: the last 1x leg is 20 s past the leg that crosses the end (the 3 s
+#   3 minimal dwells: the last 1x leg is 5 s past the leg that crosses the end (the 3 s
 #     hold, three frames, the hand-back on the pad and its terrain wait).
 #   4/5 not applicable.
 #   6 fail fast: retry "none".
@@ -99,20 +99,21 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+140}", maxRate = "10" }, expect = "OK", budget = 300 },
-  # 1x across the 190 km crossing: the takeover happens inside this leg (computed from
-  # the recordings' points at mission UT 197.7, about relaunchUt+165; the 190 km takeover
-  # before V's 2026-11-30 200 km near range was measured at relaunchUt+212).
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+158}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # 1x across the 190 km crossing: the takeover happens inside this leg (measured at
+  # relaunchUt+165.0). The climb after it at 10x: the 100x coast asks for the ghost to be
+  # above 120 km, which it is by relaunchUt+260.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+185}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "10" }, expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   # The coast at 100x (the ghost far above 120 km), to before the atmosphere entry.
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+2000}", maxRate = "100" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   # The descent under the ghost's own limit, across the impact at relaunchUt+2315.6.
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+2340}" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+2360}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+2345}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "RecordingState", expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },

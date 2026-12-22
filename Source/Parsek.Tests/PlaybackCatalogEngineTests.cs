@@ -84,7 +84,7 @@ namespace Parsek.Tests
             });
         }
 
-        // An instance method reaches the owner's catalog field, a static one only a catalog it is
+        // An instance method reaches the owner's catalog (the engine's field, the positioner's lane), a static one only a catalog it is
         // handed. A static without one (a caller of the player's own timeline) is not held to it.
         private static IEnumerable<MethodBase> MethodsHoldingACatalog(Type owner)
         {

@@ -814,7 +814,7 @@ namespace Parsek.Display
             {
                 (int index, Recording rec) member = members[mi];
                 if (member.rec == null || !member.rec.LoopPlayback) continue;
-                if (GhostMapPresence.IsStandaloneOverlapRecording(member.rec, member.index, committed))
+                if (GhostMapPresence.IsStandaloneOverlapRecording(member.rec, member.index, committed, loopUnits))
                     facts.Overlap = true;
             }
             return facts;
@@ -845,6 +845,49 @@ namespace Parsek.Display
             if (parent == null) return false;
             return GhostPlaybackEngine.ShouldLoopPlayback(parent)
                 || (loopUnits != null && loopUnits.IsMember(parentIdx));
+        }
+
+        /// <summary>Where a chain's recorded data starts and how many pieces it has.</summary>
+        internal struct ChainDataStart
+        {
+            public double StartUT;
+            public int Members;
+        }
+
+        /// <summary>
+        /// Every chain's data start over <paramref name="committed"/>, into <paramref name="into"/>
+        /// (cleared first): one walk for a whole map pass instead of one per chain
+        /// (todo PER-FRAME-COSTS-2026-12-22). Pure.
+        /// </summary>
+        internal static void CollectChainDataStarts(
+            IReadOnlyList<Recording> committed, Dictionary<string, ChainDataStart> into)
+        {
+            into.Clear();
+            if (committed == null) return;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording m = committed[i];
+                if (m == null || string.IsNullOrEmpty(m.RecordingId) || !m.IsChainRecording) continue;
+                double startUT = m.StartUT;
+                if (into.TryGetValue(m.ChainId, out ChainDataStart known) && known.StartUT < startUT)
+                    startUT = known.StartUT;
+                into[m.ChainId] = new ChainDataStart { StartUT = startUT, Members = known.Members + 1 };
+            }
+        }
+
+        /// <summary>
+        /// The head has not reached <paramref name="rec"/>'s run (its own data, or its chain's): the
+        /// answer the forward pass reaches after collecting the run
+        /// (<see cref="ForwardRenderWindow.ForwardStopReason.BeforeDataStart"/>). A chain start
+        /// taken over pieces the run leaves out is only earlier, so this never says so too soon.
+        /// Pure.
+        /// </summary>
+        internal static bool IsRunNotStarted(
+            Recording rec, double headUT, Dictionary<string, ChainDataStart> chainStarts, out ChainDataStart run)
+        {
+            if (!rec.IsChainRecording || !chainStarts.TryGetValue(rec.ChainId, out run))
+                run = new ChainDataStart { StartUT = rec.StartUT, Members = 1 };
+            return ForwardRenderWindow.IsBeforeDataStart(headUT, run.StartUT);
         }
 
         /// <summary>
@@ -981,18 +1024,24 @@ namespace Parsek.Display
         /// static, but a re-aim window rollover swaps the EFFECTIVE geometry without changing the recorded
         /// segment count, so <paramref name="reaimWindowIndex"/> (the <c>ResolveEffectiveMapOrbitSegments</c>
         /// out window index, also the <c>ShadowRenderDriver.BuildChainSignature</c> discriminator) MUST be
-        /// part of the key or a stale wrong-aimed arc would survive the rollover. The selected indices are
+        /// part of the key or a stale wrong-aimed arc would survive the rollover. A window number names a
+        /// window of one schedule only (a loop started again counts from 0), so
+        /// <paramref name="reaimWindowDigest"/> (<see cref="GhostMapPresence.ResolveReaimWindowDigest"/>,
+        /// 0 outside a re-aimed window) is part of it too. The selected indices are
         /// emitted in ascending order (the selector scans ascending), so the key is order-stable. Pure;
         /// xUnit-testable.
         /// </summary>
         internal static string BuildForwardArcKey(
-            List<int> selectedSegmentIndices, long reaimWindowIndex)
+            List<int> selectedSegmentIndices, long reaimWindowIndex, ulong reaimWindowDigest = 0UL)
         {
             string indices = selectedSegmentIndices == null || selectedSegmentIndices.Count == 0
                 ? "-"
                 : string.Join(",", selectedSegmentIndices);
-            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "{0}|{1}", indices, reaimWindowIndex);
+            return reaimWindowDigest == 0UL
+                ? string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "{0}|{1}", indices, reaimWindowIndex)
+                : string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "{0}|{1}:{2:x}", indices, reaimWindowIndex, reaimWindowDigest);
         }
 
         /// <summary>

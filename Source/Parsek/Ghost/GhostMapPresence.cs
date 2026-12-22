@@ -599,6 +599,18 @@ namespace Parsek
             return ghostOrbitEpochShift.TryGetValue(vesselPid, out double shift) ? shift : 0.0;
         }
 
+        // The loop units of the scene's latest map lifecycle pass, the ones the epoch shifts above
+        // were resolved with: a conic seed reads its member's phasing knob from them
+        // (ResolveMapConicTurnBack), the per-tick drive included, which has no units of its own.
+        private static GhostPlaybackLogic.LoopUnitSet mapLoopUnits;
+
+        /// <summary>Every map lifecycle entry hands its loop units over here before it seeds a
+        /// conic (<see cref="mapLoopUnits"/>).</summary>
+        internal static void NoteMapLoopUnits(GhostPlaybackLogic.LoopUnitSet loopUnits)
+        {
+            mapLoopUnits = loopUnits;
+        }
+
         /// <summary>The exact UT a ghost's OrbitDriver was propagated at by the icon-drive Prefix,
         /// plus the frame it was recorded on. See <see cref="ghostIconDrivePropagation"/>.</summary>
         internal struct IconDrivePropagation
@@ -806,18 +818,27 @@ namespace Parsek
         /// </summary>
         internal const string GhostVesselNamePrefix = "Ghost: ";
 
-        /// <summary>The map / Tracking Station name of a ghost proto for a recording's display name.</summary>
-        internal static string BuildGhostProtoVesselName(string displayName)
-            => GhostVesselNamePrefix + (displayName ?? "Unknown");
+        /// <summary>
+        /// The map / Tracking Station name of a ghost: <see cref="GhostVesselNamePrefix"/>, then
+        /// the style's label prefix, then the flight's display name. Null style (every own ghost)
+        /// adds nothing. The ghost prefix stays first with a style too: the readers that tell a
+        /// ghost by its name (<c>UnrecordedWorldVessels</c>, the chain head repair, the harness
+        /// save check) look for it at the start.
+        /// </summary>
+        internal static string ComposeGhostVesselName(string name, PlaybackTrajectoryStyle style)
+            => style == null
+                ? GhostVesselNamePrefix + (name ?? "Unknown")
+                : GhostVesselNamePrefix + style.LabelPrefix + (name ?? "Unknown");
 
         /// <summary>
         /// The new name for a ghost proto currently named <paramref name="currentName"/>
         /// whose recording now displays <paramref name="displayName"/>, or null when nothing
-        /// changes. Pure.
+        /// changes. Own ghosts only, so without a style: a foreign lane's map vessel is in none of
+        /// the collections the refresh walks, and must stay out of them to keep its prefix. Pure.
         /// </summary>
         internal static string ResolveGhostProtoRename(string currentName, string displayName)
         {
-            string desired = BuildGhostProtoVesselName(displayName);
+            string desired = ComposeGhostVesselName(displayName, null);
             return string.Equals(currentName, desired, StringComparison.Ordinal) ? null : desired;
         }
 
@@ -1178,11 +1199,13 @@ namespace Parsek
         /// actual-draw set, falling back to the legacy autonomous-Driver set when the
         /// gate is off - see <c>GhostTrajectoryPolylineRenderer.IsRenderingNonOrbitalLeg</c>).
         /// No-op when nothing draws (the sets are empty), so stock orbit behaviour is unchanged.
+        /// The set is per recording; an overlap copy adds its own clock (<see cref="DrawnLegHidesGhost"/>).
         /// </summary>
         internal static bool IsPolylineOwningGhostPhase(uint pid)
         {
             return vesselPidToRecordingId.TryGetValue(pid, out string recId)
-                && Parsek.Display.GhostTrajectoryPolylineRenderer.IsRenderingNonOrbitalLeg(recId);
+                && Parsek.Display.GhostTrajectoryPolylineRenderer.IsRenderingNonOrbitalLeg(recId)
+                && DrawnLegHidesGhost(pid);
         }
 
         internal const string EnsureOrbitRenderersSkipApplicationQuitting = "application-quitting";
@@ -1245,10 +1268,33 @@ namespace Parsek
         {
             if (!LoopTurnBack.IsUsableOffset(loopEpochShiftSeconds))
                 return segment;
-            if (!TryGetCommittedTrajectoryForPid(vesselPid, out IPlaybackTrajectory traj, out _))
+            if (!TryGetCommittedTrajectoryForPid(vesselPid, out IPlaybackTrajectory traj, out int index))
                 return segment;
             return GhostPlaybackLogic.TurnMapTailSegment(
-                traj, segment, loopEpochShiftSeconds, body, site);
+                traj, segment, loopEpochShiftSeconds, body, site,
+                ResolveMapConicTurnBack(index, segment, loopEpochShiftSeconds));
+        }
+
+        /// <summary>
+        /// The turn-back inputs of one map conic of committed recording <paramref name="index"/>
+        /// drawn <paramref name="loopEpochShiftSeconds"/> behind the live clock: the phasing knob's
+        /// shift alone, because a conic turns only on the body it ends on the ground of, which is
+        /// never orbit-only for its replay set. Default for a recorded segment (never turned) and
+        /// outside a loop. The turn it gives a conic (the knob less the epoch shift) is one value
+        /// for a whole launch, so a drive between two reseeds reads the same one.
+        /// </summary>
+        internal static LoopTurnBack ResolveMapConicTurnBack(
+            int index, OrbitSegment segment, double loopEpochShiftSeconds)
+        {
+            if (!segment.isPredicted || !LoopTurnBack.IsUsableOffset(loopEpochShiftSeconds)
+                || mapLoopUnits == null || !mapLoopUnits.IsMember(index))
+                return default(LoopTurnBack);
+            double liveUT = CurrentUTNow();
+            return new LoopTurnBack
+            {
+                KnobShiftSeconds = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
+                    index, liveUT, liveUT - loopEpochShiftSeconds, mapLoopUnits),
+            };
         }
 
         /// <summary>
@@ -1502,12 +1548,14 @@ namespace Parsek
             ghostLastAppliedOrbitElements.Clear();
             ghostOrbitLoopShiftedPids.Clear();
             ghostOrbitEpochShift.Clear();
+            mapLoopUnits = null;
             ghostIconDrivePropagation.Clear();
             ClearPolylineOwningStampsForTesting();
             vesselsByChainPid.Clear();
             vesselsByRecordingIndex.Clear();
-            overlapInstanceVessels.Clear();
+            ClearOverlapCopies();
             lastOverlapSweepUT = double.NaN;
+            lastOverlapSweepGameSeconds = 0.0;
             boundaryOverlapSecondaryPids.Clear(); // M1
             vesselPidToRecordingIndex.Clear();
             vesselPidToRecordingId.Clear();
@@ -1814,8 +1862,9 @@ namespace Parsek
             ghostIconDrivePropagation.Clear();
             vesselsByChainPid.Clear();
             vesselsByRecordingIndex.Clear();
-            overlapInstanceVessels.Clear();
+            ClearOverlapCopies();
             lastOverlapSweepUT = double.NaN;
+            lastOverlapSweepGameSeconds = 0.0;
             boundaryOverlapSecondaryPids.Clear(); // M1
             vesselPidToRecordingIndex.Clear();
             vesselPidToRecordingId.Clear();
@@ -1911,6 +1960,9 @@ namespace Parsek
         /// </summary>
         internal static void HandleCommittedRecordingRemoving(int index)
         {
+            // The copies of an overlapping loop live in a store of their own, which the reindex drops
+            // the removed row from: a copy still flying then could never be removed.
+            DestroyAllOverlapInstancesForRecording(index, "committed-removed");
             bool hadProto = vesselsByRecordingIndex.ContainsKey(index);
             bool hadFlightEntries = flightPendingMapVessels.ContainsKey(index)
                 || flightPlacedMapVessels.ContainsKey(index)
@@ -1985,29 +2037,18 @@ namespace Parsek
             }
 
             // Overlap instances key on (recIdx, cycle); rebuild the tuple keys.
-            if (overlapInstanceVessels.Count > 0)
-            {
-                var shifted = new Dictionary<(int recIdx, long cycle), Vessel>(overlapInstanceVessels.Count);
-                foreach (var kv in overlapInstanceVessels)
-                {
-                    int recIdx = kv.Key.recIdx;
-                    if (insert)
-                        recIdx = IndexShift.AfterInsert(recIdx, pivot);
-                    else if (recIdx == pivot)
-                        continue;
-                    else
-                        recIdx = IndexShift.AfterDelete(recIdx, pivot);
-                    shifted[(recIdx, kv.Key.cycle)] = kv.Value;
-                }
-                overlapInstanceVessels.Clear();
-                foreach (var kv in shifted) overlapInstanceVessels[kv.Key] = kv.Value;
-            }
+            ShiftOverlapCopies(pivot, insert);
 
             vesselPidToRecordingIndex.Clear();
             foreach (var kv in vesselsByRecordingIndex)
             {
                 if (kv.Value != null)
                     vesselPidToRecordingIndex[kv.Value.persistentId] = kv.Key;
+            }
+            foreach (var kv in overlapInstanceVessels)
+            {
+                if (kv.Value != null)
+                    vesselPidToRecordingIndex[kv.Value.persistentId] = kv.Key.recIdx;
             }
 
             if (flightChainMapOwner.Count > 0)

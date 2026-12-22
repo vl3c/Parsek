@@ -15,6 +15,8 @@ S:"an inert load makes no backup attempt"
 C:InSessionStagedStateHandoff.Drop
 C:SaveFileLoadIntent.Clear
 S:"inert-game-mode"
+C:DiscardReFlyLoadIntent.Clear
+S:"inert-game-mode"
 C:RescueAcceptDeferrals.Clear
 S:"inert-game-mode"
 A:inertGameModePassthroughNode
@@ -55,12 +57,16 @@ A:ctx.Status
 S:"running"
 A:onLoadInProgress
 C:ClearFlightSceneReadyForVesselSwitchFlag
+C:SidecarLockRetry.BeginScope
+S:"load"
 A:node
 A:ctx.Phase
 S:"reset-dialog"
 A:mergeDialogPending
 C:InputLockManager.RemoveControlLock
 S:"ParsekMergeDialog"
+C:InputLockManager.RemoveControlLock
+C:InputLockManager.RemoveControlLock
 C:ParsekLog.Warn
 S:"Scenario"
 S:"GuiMock session found LIVE at OnLoad: state="
@@ -416,6 +422,7 @@ C:int.TryParse
 A:LastAppliedResourceIndex
 C:RestorePersistedTerminalAbandon
 C:RestorePersistedSpawnedDebrisGone
+C:ClearDockMarksUndoneByLoad
 A:flightStateForReconcile
 C:ReconcileSpawnStateAfterStrip
 C:CollectSurvivingVesselIdentities
@@ -506,6 +513,7 @@ A:loadedSaveUTForRoutes
 C:KerbalsModule.ReadLoadedSaveUT
 C:Logistics.RouteLoadReconcile.ReconcileAtInSessionLoad
 C:Logistics.RouteLoadReconcile.ResolveCutoffUT
+C:Logistics.RouteLoadReconcile.ResolveSavedRouteNode
 C:ParsekLog.Error
 S:$"Route reconcile at in-session load threw {ex.GetType().Name}: {ex.Message}; "
 S:$"routes left as they were (kind={refinedLoadKind})"
@@ -753,6 +761,7 @@ C:TakeLoadDroppedRecordingIds
 A:ctx.Phase
 S:"routes"
 C:RouteStore.LoadRoutesFrom
+C:RouteLoadReconcile.ReconcileColdLoadAfterDiscard
 C:RouteStore.RevalidateSources
 S:"OnLoad"
 A:ctx.SaveScopedStoresLoaded
@@ -911,6 +920,8 @@ C:LogScenarioLifecycleException
 S:"OnLoad"
 C:HoldSaveAfterColdLoadFault
 A:onLoadInProgress
+C:LogSidecarLockSummary
+C:SidecarLockRetry.EndScope
 C:SidecarVersionResolution.End
 S:"cold-onload"
 C:KerbalLoadRepairDiagnostics.Reset

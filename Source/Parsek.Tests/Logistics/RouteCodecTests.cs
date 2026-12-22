@@ -170,9 +170,6 @@ namespace Parsek.Tests.Logistics
                 .WithExcludedIntervalKey("leg-post-undock-survivor")
                 .WithExcludedIntervalKey("leg-post-undock-survivor/seg1")
                 .WithExcludedIntervalKey("leg-offshoot")
-                .WithCreationTreeRecordingId("rec-1")
-                .WithCreationTreeRecordingId("rec-2")
-                .WithCreationTreeRecordingId("rec-post-undock-survivor")
                 .WithDockBinding(255600.0, "rec-2")
                 .WithLoopAnchorUT(255000.0)
                 .WithLastObservedLoopCycleIndex(7)
@@ -295,11 +292,31 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(
                 new SortedSet<string>(original.ExcludedIntervalKeys),
                 new SortedSet<string>(roundTripped.ExcludedIntervalKeys));
+        }
 
-            // Creation-time tree snapshot (M-MIS-9-R1)
-            Assert.Equal(
-                new SortedSet<string>(original.CreationTreeRecordingIds),
-                new SortedSet<string>(roundTripped.CreationTreeRecordingIds));
+        // catches: the retired creation-time tree snapshot read or written again, or its node
+        // in an old save disturbing the ids next to it. A 1.0 to 1.0.5 save carries it.
+        [Fact]
+        public void RetiredCreationTreeNode_LoadsIgnored_AndIsNotWrittenBack()
+        {
+            string Resave(ConfigNode node)
+            {
+                Route loaded = Route.DeserializeFrom(node);
+                Assert.NotNull(loaded);
+                var resaved = new ConfigNode("ROUTE");
+                loaded.SerializeInto(resaved);
+                return resaved.ToString();
+            }
+
+            var saved = new ConfigNode("ROUTE");
+            BuildFullyPopulatedRoute().SerializeInto(saved);
+            Assert.False(saved.HasNode("CREATION_TREE_RECORDINGS"));
+            string withoutNode = Resave(saved);
+
+            ConfigNode retired = saved.AddNode("CREATION_TREE_RECORDINGS");
+            retired.AddValue("id", "rec-1");
+            retired.AddValue("id", "rec-post-undock-survivor");
+            Assert.Equal(withoutNode, Resave(saved));
         }
 
         // catches: EXCLUDED_INTERVALS node written for an empty set (save bloat)
@@ -333,10 +350,6 @@ namespace Parsek.Tests.Logistics
             // Empty set writes NO EXCLUDED_INTERVALS node.
             Assert.False(node.HasNode(RouteCodec.ExcludedIntervalsNode),
                 "EXCLUDED_INTERVALS must be omitted when the set is empty");
-            // Empty creation snapshot writes NO CREATION_TREE_RECORDINGS node
-            // (M-MIS-9-R1; the run-cost resolver fails open on the empty set).
-            Assert.False(node.HasNode(RouteCodec.CreationTreeRecordingsNode),
-                "CREATION_TREE_RECORDINGS must be omitted when the snapshot is empty");
             // No backing-mission scalars that are themselves optional / sparse.
             Assert.False(node.HasValue("backingMissionTreeId"),
                 "backingMissionTreeId must be omitted when null");
@@ -349,7 +362,6 @@ namespace Parsek.Tests.Logistics
             Route roundTripped = Route.DeserializeFrom(node);
             Assert.NotNull(roundTripped);
             Assert.Empty(roundTripped.ExcludedIntervalKeys);
-            Assert.Empty(roundTripped.CreationTreeRecordingIds);
             Assert.Null(roundTripped.BackingMissionTreeId);
             Assert.Null(roundTripped.DockMemberRecordingId);
             Assert.Equal(-1.0, roundTripped.RecordedDockUT);

@@ -405,7 +405,7 @@ steps = [
 throttle                 = 1.0
 apoapsisWindowMeters     = { min = 6000, max = 30000 }
 chuteArmMaxRateMps       = 30
-chuteFullDeployAltMeters = 2500
+chuteFullDeployAltMeters = 1400
 landedSituations         = ["LANDED", "SPLASHED"]
 ascentTimeoutSeconds     = 90
 coastTimeoutSeconds      = 180
@@ -421,30 +421,36 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The Flea's recording; the ceiling absorbs an optimizer split at either commit.
-count = { min = 1, max = 3 }
+# RE-PINNED 2026-12-22 (lane review) from {1, 3}: the last archived PASS
+# `2026-12-13_0643` read 2; this window holds on its last 6 PASS runs.
+count = { min = 2, max = 3 }
 
-# REPORT-ONLY until a reading run. Predicted: one tree, committed once (the F9 detached the
+# Report-only until 2026-12-22. Predicted: one tree, committed once (the F9 detached the
 # recovery's commit and the final exit re-committed it), the Flea not Recovered, no rewind
 # bookkeeping (a single-stage hop authors no rewind point).
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0643`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 recordings     = { min = 1, max = 3 }
 terminalStates = { Recovered = { max = 0 } }
 
 [expectations.rewind]
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0643`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.logContracts]
 required = [
-  # QUICKLOAD-REPUTATION-WALK-TWICE-LIVE (2026-10-23): the reputation seed is first read
-  # off the live pool while the flight is still uncommitted (its two +1 record milestones already
-  # in), so the commit stamps those rows inside the seed instead of counting them twice.
-  "Reputation seed stamp: [1-9][0-9]* row\\(s\\) stamped insideRepSeed=True for recording=[0-9a-f]{32} - recorded before the live-pool seed was read",
+  # REPUTATION-START-OF-ZERO-NOT-STORED: the career's 0 is stored once Reputation has loaded,
+  # before the flight. It used to wait for a non-zero pool, so the F9's walk stored what the
+  # uncommitted flight had earned and the commit had to leave those rows out of the walk
+  # (QUICKLOAD-REPUTATION-WALK-TWICE-LIVE; ReputationSeedUncommittedRecordingTests keeps that
+  # case, still reachable when the first read of a loaded career is not about zero).
+  "\\[Ledger\\] Seeded initial reputation: amount=0, total=3, parsekStartUT=",
   # GROUP 1 - THE FLIGHT AND THE F5.
   "Recording started",
   "savegame name=quicksave folder=.+ saved=true",
@@ -484,6 +490,7 @@ required = [
   "loadgame start save=\\S+ name=quicksave [\\s\\S]*Silent full-fidelity auto-commit \\(scene-exit\\): tree='Jumping Flea' recordings=[1-9][0-9]*",
 ]
 forbidden = [
+  "Seeded initial reputation: amount=(?!0,)",
   # The doubled walk this lane measured before the fix (walk twice the live pool, the gap
   # filed as an adjustment row).
   "PatchReputation: filed StockPoolAdjustment amount=\\S+ reason=adopted-gap",

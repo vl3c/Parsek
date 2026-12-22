@@ -53,7 +53,8 @@ namespace Parsek.Logistics
         /// candidates. The caller passes every cargo window of the flight, not
         /// only the stops still kept: a stop that drops out because T moved past
         /// it is still a dock, and what the tanks gained while docked there is a
-        /// transfer, never mining, so T can only move later. Pure.
+        /// transfer, never mining, so T can only move later. It adds the docks
+        /// whose undock was never recorded (<see cref="OpenDockStays"/>). Pure.
         /// </summary>
         internal static HarvestStartClosure ComputeHarvestStartClosure(
             IList<RouteHarvestWindow> windows,
@@ -140,6 +141,139 @@ namespace Parsek.Logistics
             return false;
         }
 
+        /// <summary>
+        /// The docked stays of the transport's line whose window has no undock (a stay
+        /// another event split, see <see cref="CheckUnclosedWindows"/>), as windows closed at
+        /// the undock the tree holds: the first one after which the transport's vessel is no
+        /// longer docked to the other one (<see cref="ReadStayAfterUndock"/>), so a rover that
+        /// leaves the ship or the depot neither ends the stay early nor stretches it. An undock
+        /// whose parts were not recorded cannot be judged, so the stay then ends at the last
+        /// such undock before the next completed dock; no undock on the line reads as docked to
+        /// the end. Left out: a dock whose two vessels never parted
+        /// (<see cref="CameFromOpenDock"/>: the payload is part of the ship) and a grabbed rock
+        /// with no tanks, which is what the drill mines.
+        /// </summary>
+        private static List<RouteConnectionWindow> OpenDockStays(
+            RecordingTree tree, HashSet<string> carrierLine, List<WindowOnRecording> ordered)
+        {
+            var stays = new List<RouteConnectionWindow>();
+            var undocks = new List<BranchPoint>();
+            for (int i = 0; tree.BranchPoints != null && i < tree.BranchPoints.Count; i++)
+            {
+                BranchPoint bp = tree.BranchPoints[i];
+                if (IsUndock(bp)
+                    && bp.ParentRecordingIds != null && carrierLine.Overlaps(bp.ParentRecordingIds))
+                    undocks.Add(bp);
+            }
+            undocks.Sort((a, b) => a.UT.CompareTo(b.UT));
+            foreach (string id in carrierLine)
+            {
+                if (!tree.Recordings.TryGetValue(id, out Recording rec) || rec?.RouteConnectionWindows == null)
+                    continue;
+                for (int i = 0; i < rec.RouteConnectionWindows.Count; i++)
+                {
+                    RouteConnectionWindow open = rec.RouteConnectionWindows[i];
+                    if (open == null || open.IsComplete || double.IsNaN(open.DockUT))
+                        continue;
+                    RouteConnectionWindow later = ordered.Find(
+                        w => w.Window.DockUT > open.DockUT && CameFromOpenDock(open, w.Window)).Window;
+                    if (later == null
+                        || (open.TransferKind == RouteConnectionKind.Grapple
+                            && !RouteHarvestAnalysis.HasResourceStorage(open.DockEndpointResources)))
+                        continue;
+                    double end = double.PositiveInfinity;
+                    double nextDockUT = double.PositiveInfinity;
+                    StayAfterUndock state = StayAfterUndock.StillDocked;
+                    for (int u = 0; u < undocks.Count && undocks[u].UT <= nextDockUT
+                        && state != StayAfterUndock.Parted; u++)
+                    {
+                        double ut = undocks[u].UT;
+                        if (!(ut > open.DockUT))
+                            continue;
+                        state = ReadStayAfterUndock(open, later.TransportPartPersistentIds,
+                            PartsOfLineAfter(tree, carrierLine, undocks[u]));
+                        if (state == StayAfterUndock.StillDocked)
+                        {
+                            end = nextDockUT = double.PositiveInfinity;
+                            continue;
+                        }
+                        if (double.IsPositiveInfinity(end))
+                        {
+                            for (int w = ordered.Count - 1; w >= 0 && ordered[w].Window.DockUT >= ut; w--)
+                                nextDockUT = ordered[w].Window.DockUT;
+                        }
+                        end = ut;
+                    }
+                    stays.Add(new RouteConnectionWindow { WindowId = open.WindowId, DockUT = open.DockUT, UndockUT = end });
+                }
+            }
+            return stays;
+        }
+
+        /// <summary>
+        /// True for a docking-port undock in either stored form: an Undock branch point (the
+        /// flown ship), or a joint break with the split cause UNDOCK (a ship in the background,
+        /// <c>BackgroundRecorder.HandleBackgroundVesselSplit</c>, or a port built attached). Pure.
+        /// </summary>
+        internal static bool IsUndock(BranchPoint bp)
+            => bp != null && (bp.Type == BranchPointType.Undock
+                || (bp.Type == BranchPointType.JointBreak
+                    && string.Equals(bp.SplitCause, "UNDOCK", StringComparison.Ordinal)));
+
+        /// <summary>What an undock on the transport's line did to an open dock (<see cref="ReadStayAfterUndock"/>).</summary>
+        internal enum StayAfterUndock
+        {
+            Unknown = 0,
+            StillDocked = 1,
+            Parted = 2,
+        }
+
+        /// <summary>
+        /// Whether the two vessels of the open dock <paramref name="open"/> are apart after an
+        /// undock, read from <paramref name="lineParts"/>, the part ids of the transport's
+        /// vessel after it. Parts of one of the two only: they parted (the other side is on the
+        /// vessel that left). Parts of both: something else left the stack, unless the later
+        /// dock's transport (<paramref name="laterCarrier"/>) still holds every one of those
+        /// parts, which is a ship that left with a piece of the other vessel. A missing part
+        /// list, or one that names neither vessel, reads unknown. Pure.
+        /// </summary>
+        internal static StayAfterUndock ReadStayAfterUndock(
+            RouteConnectionWindow open, List<uint> laterCarrier, List<uint> lineParts)
+        {
+            List<uint> ship = open?.TransportPartPersistentIds;
+            List<uint> far = open?.EndpointPartPersistentIds;
+            if (ship == null || ship.Count == 0 || far == null || far.Count == 0
+                || lineParts == null || lineParts.Count == 0)
+                return StayAfterUndock.Unknown;
+            var parts = new HashSet<uint>(lineParts);
+            bool holdsShip = parts.Overlaps(ship);
+            bool holdsFar = parts.Overlaps(far);
+            if (!holdsShip && !holdsFar)
+                return StayAfterUndock.Unknown;
+            return holdsShip && holdsFar && (laterCarrier == null || !parts.IsSubsetOf(laterCarrier))
+                ? StayAfterUndock.StillDocked
+                : StayAfterUndock.Parted;
+        }
+
+        // The parts of the transport's vessel right after an undock: the start scope of the
+        // child on its line, else that child's start snapshot (a background child carries no run
+        // manifest). Null when no child is on the line.
+        private static List<uint> PartsOfLineAfter(RecordingTree tree, HashSet<string> carrierLine, BranchPoint undock)
+        {
+            for (int i = 0; undock.ChildRecordingIds != null && i < undock.ChildRecordingIds.Count; i++)
+            {
+                string id = undock.ChildRecordingIds[i];
+                if (id == null || !carrierLine.Contains(id)
+                    || !tree.Recordings.TryGetValue(id, out Recording child) || child == null)
+                    continue;
+                List<uint> scope = child.RouteRunManifest?.TransportPartPersistentIds;
+                return scope != null && scope.Count > 0
+                    ? scope
+                    : VesselSnapshotOps.CollectPartPersistentIds(child.GhostVisualSnapshot);
+            }
+            return null;
+        }
+
         private static bool GainsNeededResource(RouteHarvestWindow w, HashSet<string> needed)
         {
             foreach (KeyValuePair<string, double> kvp in RouteHarvestCapture.ComputeWindowPlausibleHarvest(w))
@@ -178,6 +312,7 @@ namespace Parsek.Logistics
         private static RouteAnalysisResult AnalyzeHarvestStart(
             List<WindowOnRecording> ordered,
             RecordingTree tree,
+            HashSet<string> sourcePathIds,
             RouteTrimChoice trim,
             RouteAnalysisLogMode logMode)
         {
@@ -195,6 +330,8 @@ namespace Parsek.Logistics
             HashSet<string> carrierLine = CarrierLineOf(tree, built, logMode);
             List<HarvestOnRecording> harvests = CollectHarvestWindows(tree, carrierLine);
             List<RouteConnectionWindow> cargoWindows = ConnectionWindowsOf(built);
+            List<RouteConnectionWindow> openStays = OpenDockStays(tree, carrierLine, ordered);
+            cargoWindows.AddRange(openStays);
             // Stops are visits (todo A7); mining between two docks at one vessel already
             // splits them, so a start at T never falls inside a visit.
             List<PerWindowManifests> visitList = MergeVisits(
@@ -239,6 +376,9 @@ namespace Parsek.Logistics
                 return StampTrim(reject, trim);
 
             double startUT = closure.StartUT;
+            reject = CheckUnclosedWindows(tree, sourcePathIds, ordered, startUT, logMode);
+            if (reject != null)
+                return StampTrim(reject, trim);
             List<Dictionary<string, double>> rawBefore = HarvestBeforeEachStop(
                 tree, harvests, carrierLine, kept, cargoWindows, startUT, plausible: false, out int bridges,
                 out List<Dictionary<string, double>> rawConverted);
@@ -323,6 +463,7 @@ namespace Parsek.Logistics
                 $"needed=[{FormatNames(closure.Needed)}] " +
                 $"cheatSkipped={closure.FreeInputsCheatSkipped.ToString(CultureInfo.InvariantCulture)} " +
                 $"dockedSkipped={closure.OpenedWhileDockedSkipped.ToString(CultureInfo.InvariantCulture)} " +
+                $"openStays={openStays.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"bridges={bridges.ToString(CultureInfo.InvariantCulture)} " +
                 $"carrierLine={carrierLine.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"windowsBeforeStart={(visitList.Count - keptVisits.Count).ToString(CultureInfo.InvariantCulture)} " +

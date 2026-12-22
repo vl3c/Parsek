@@ -413,7 +413,7 @@ attach a zero-drift or station-locked schedule, and the basis is then `ZeroDrift
 
 Places step 2 must change (a unit with cuts read as interplanetary, or `TransitDuration` read as
 the uncut span; lines re-derived 2026-12-19 on the merge with main 49f9dd825, where only
-`RouteBuilder.cs` `ResolveRunSpanSeconds` and `RouteTrimService.cs` `DockedSecondsInsideSpan`
+`RouteAnalysisEngine.RecordedRun.cs` `ResolveRunSpanSeconds` and `RouteTrimService.cs` `DockedSecondsInsideSpan`
 moved):
 - `Logistics/RouteLoopClock.cs:634`: `TryComputeSecondsToNextDockCrossing` returns false for any
   unit with `LoiterCuts` ("a future inter-body / re-aim loop", doc at 596-601); `:646` and `:659`
