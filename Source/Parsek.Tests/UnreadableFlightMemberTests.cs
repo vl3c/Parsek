@@ -48,6 +48,8 @@ namespace Parsek.Tests
         {
             HighLogic.LoadedScene = originalScene;
             SidecarLockRetry.ResetForTesting();
+            SidecarFileCommitBatch.BeforeFileOperationForTesting = null;
+            ParsekScenario.PersistentSavePathOverrideForTesting = null;
             RecordingPaths.SaveRootOverrideForTesting = null;
             try { Directory.Delete(saveRoot, true); } catch { }
             ParsekLog.ResetTestOverrides();
@@ -772,6 +774,164 @@ namespace Parsek.Tests
                 ? attempt.Recordings["rec_fairing"].Points.Select(p => p.ut).Concat(new[] { 300.0, 310.0, 320.0 }).ToArray()
                 : new[] { 100.0, 110.0, 120.0, 130.0, 300.0, 310.0, 320.0 };
             Assert.Equal(expected, uts);
+        }
+
+        private RecordingTree ResumeWithATornFile(int splitRules, out string path)
+        {
+            RecordingTree first = UnwritableFlightMemberTests.Flight();
+            Assert.True(TreeCommitService.CommitTree(first));
+            foreach (Recording r in first.Recordings.Values)
+                r.SplitRuleVersion = splitRules;
+            ConfigNode save = Save();
+            RecordingTree attempt = RecordingTree.DeepClone(first);
+            CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(first, "test");
+            UnwritableFlightMemberTests.AddPoints(attempt.Recordings["rec_fairing"], 3);
+            attempt.Recordings["rec_fairing"].MarkFilesDirty();
+            UnwritableFlightMemberTests.WriteActiveTreeNode(save, attempt);
+            WritePersistentSfs(save);
+            FreshStore();
+            path = TrajectoryPath("rec_fairing");
+            File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
+            SidecarVersionResolution.BeginColdLoad(save);
+            ParsekScenario.LoadRecordingTrees(save, RecordingStore.CommittedRecordings);
+            RecordingTree committed = Assert.Single(RecordingStore.CommittedTrees);
+            CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(committed, "test");
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(save));
+            SidecarVersionResolution.End("test");
+            RecordingTree live = PendingTreeSlot.PendingTree;
+            Assert.True(live.Recordings["rec_fairing"].SidecarUnreadableKept);
+            PendingTreeSlot.PopPendingTree();
+            FlyOn(live, 300.0);
+            return live;
+        }
+
+        private static void FlyOn(RecordingTree live, double from)
+        {
+            foreach (string id in new[] { "rec_fairing", "rec_rocket" })
+            {
+                for (int i = 0; i < 3; i++)
+                    live.Recordings[id].Points.Add(new TrajectoryPoint
+                    {
+                        ut = from + 10 * i, bodyName = "Kerbin", rotation = new UnityEngine.Quaternion(0, 0, 0, 1),
+                    });
+                live.Recordings[id].MarkFilesDirty();
+            }
+        }
+
+        private void WritePersistentSfs(ConfigNode parsek)
+        {
+            ConfigNode scenario = parsek.CreateCopy();
+            scenario.name = "SCENARIO";
+            scenario.AddValue("name", "ParsekScenario");
+            var game = new ConfigNode("GAME");
+            game.AddNode(scenario);
+            var root = new ConfigNode();
+            root.AddNode(game);
+            string p = Path.Combine(saveRoot, "persistent.sfs");
+            root.Save(p);
+            ParsekScenario.PersistentSavePathOverrideForTesting = p;
+        }
+
+        private double[] FairingUtsAfterAColdLoadOf(ConfigNode node)
+        {
+            FreshStore();
+            SidecarVersionResolution.BeginColdLoad(node);
+            ParsekScenario.LoadRecordingTrees(node, RecordingStore.CommittedRecordings);
+            SidecarVersionResolution.End("test");
+            return RecordingStore.CommittedTrees.SelectMany(t => t.Recordings.Values)
+                .Where(r => r.VesselPersistentId == 13u).SelectMany(r => r.Points).Select(q => q.ut)
+                .OrderBy(ut => ut).ToArray();
+        }
+
+        // The torn file was given up and the committed data put under the new flying, then another
+        // program holds the file when that is written: the save names the committed bytes, never the
+        // lost ones, which would set the whole mission aside on every later start.
+        [Theory]
+        [InlineData(1, false)]
+        [InlineData(1, true)]
+        [InlineData(4, true)]
+        public void TornFileSettled_ThenHeldAtTheWrite_TheCommittedDataStillLoads(int rules, bool heldAtMerge)
+        {
+            RecordingTree live = ResumeWithATornFile(rules, out string path);
+            SidecarLockRetry.WaitForTesting = ms => { };
+            bool held = heldAtMerge;
+            SidecarLockRetry.HeldByAnotherProgramForTesting = p => held && p == path;
+            void HoldFromTheNextWrite()
+            {
+                held = false;
+                SidecarFileCommitBatch.BeforeFileOperationForTesting = (op, src, dst, bak) =>
+                {
+                    if (src != path && dst != path) return;
+                    held = true;
+                    throw new IOException("Sharing violation", unchecked((int)0x80070020));
+                };
+            }
+            if (!heldAtMerge) HoldFromTheNextWrite();
+            Assert.True(TreeCommitService.CommitTree(live));
+            if (heldAtMerge) HoldFromTheNextWrite();
+            ConfigNode merged = Save();
+            Assert.True(held);
+            SidecarFileCommitBatch.BeforeFileOperationForTesting = null;
+            SidecarLockRetry.HeldByAnotherProgramForTesting = null;
+            double[] uts = FairingUtsAfterAColdLoadOf(merged);
+            Assert.Equal(new[] { 100.0, 110.0, 120.0, 130.0 }, uts.Where(u => u < 200).ToArray());
+        }
+
+        // Split rules 4 cut the later flight off the live copy at the committed end; a copy that
+        // still waits for its file holds no committed part, so the cut took the new flight's start.
+        [Theory]
+        [InlineData(1)]
+        [InlineData(4)]
+        public void TornFile_HeldAtTheMerge_TwoSectionsFlown_BothStay(int rules)
+        {
+            RecordingTree live = ResumeWithATornFile(rules, out string path);
+            Recording f = live.Recordings["rec_fairing"];
+            f.Points.Clear();
+            var q = new UnityEngine.Quaternion(0, 0, 0, 1);
+            for (int s = 0; s < 2; s++)
+            {
+                var fr = new List<TrajectoryPoint>();
+                for (int i = 0; i < 2; i++)
+                    fr.Add(new TrajectoryPoint { ut = 300.0 + 20 * s + 10 * i, bodyName = "Kerbin", rotation = q });
+                f.Points.AddRange(fr);
+                f.TrackSections.Add(new TrackSection { startUT = fr[0].ut, endUT = fr[1].ut, frames = fr,
+                    environment = s == 0 ? SegmentEnvironment.Atmospheric : SegmentEnvironment.ExoBallistic,
+                    referenceFrame = ReferenceFrame.Absolute, checkpoints = new List<OrbitSegment>() });
+            }
+            SidecarLockRetry.WaitForTesting = ms => { };
+            SidecarLockRetry.HeldByAnotherProgramForTesting = p => p == path;
+            Assert.True(TreeCommitService.CommitTree(live));
+            SidecarLockRetry.HeldByAnotherProgramForTesting = null;
+            double[] uts = FairingUtsAfterAColdLoadOf(Save());
+            Assert.Equal(new[] { 100.0, 110.0, 120.0, 130.0, 300, 310, 320, 330 }, uts.Distinct().ToArray());
+        }
+
+        // Held at one or two merges in a row, and found torn by the save after them.
+        [Theory]
+        [InlineData(1, 1)]
+        [InlineData(4, 1)]
+        [InlineData(1, 2)]
+        [InlineData(4, 2)]
+        public void HeldAtEveryMerge_ThenFoundTorn_NothingIsLost(int rules, int merges)
+        {
+            RecordingTree live = ResumeWithATornFile(rules, out string path);
+            SidecarLockRetry.WaitForTesting = ms => { };
+            SidecarLockRetry.HeldByAnotherProgramForTesting = p => p == path;
+            Assert.True(TreeCommitService.CommitTree(live));
+            if (merges == 2)
+            {
+                Save();
+                RecordingTree committed = Assert.Single(RecordingStore.CommittedTrees);
+                RecordingTree again = RecordingTree.DeepClone(committed);
+                CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(committed, "test");
+                FlyOn(again, 400.0);
+                Assert.True(TreeCommitService.CommitTree(again));
+            }
+            SidecarLockRetry.HeldByAnotherProgramForTesting = null;
+            ConfigNode merged = Save();
+            double[] uts = FairingUtsAfterAColdLoadOf(merged);
+            Assert.Equal(new[] { 100.0, 110.0, 120.0, 130.0, 300.0, 310.0, 320.0 }
+                .Concat(merges == 2 ? new[] { 400.0, 410.0, 420.0 } : new double[0]).ToArray(), uts.Distinct().ToArray());
         }
 
         // A file that exists but cannot be opened for another reason than a hold (access denied, a

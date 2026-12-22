@@ -494,7 +494,9 @@ held: it stays marked. Its bytes gone for good: when the flight continues a comm
 committed copy's trajectory goes back into it, under what was recorded since (the merge replaces
 the committed row, so it must never be shorter); a save before the merge does the same, and a file
 still held at the commit is settled that way by a later save, from the committed copy the commit
-set aside. Else it keeps only what was recorded since, else (nothing
+set aside. Each part taken from the committed copy brings its hash, so a save whose write then fails
+names bytes that exist. A copy still held at the commit holds only the new flying, so the version-4
+append does not cut it: it replaces the row until it is settled. Else it keeps only what was recorded since, else (nothing
 recorded since, not the root) leaves the tree, which is what every load did with it before. Not kept, as before: the tree's root
 (still drops the whole tree, an open owner decision) and active recording, a never-committed
 Re-Fly provisional, and a schema or format mismatch.

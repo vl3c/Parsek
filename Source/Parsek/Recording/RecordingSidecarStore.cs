@@ -259,7 +259,6 @@ namespace Parsek
             reasonNow = null;
             itemsFromFiles = 0;
             snapshotLost = false;
-            string reason = rec.SidecarLoadFailureReason;
             var scratch = new Recording
             {
                 RecordingId = rec.RecordingId,
@@ -326,8 +325,7 @@ namespace Parsek
             if (snapshotUnreadable && !settleLosses)
                 return UnreadableKeepOutcome.Held;
 
-            bool snapshotKeep = reason != null && reason.StartsWith("snapshot-", StringComparison.Ordinal);
-            if (!snapshotKeep)
+            if (!IsSnapshotKeep(rec))
             {
                 // Memory holds only what was recorded since the keep. Whatever the files hold
                 // from where that starts on (a predicted ending a takeover would have dropped,
@@ -386,11 +384,78 @@ namespace Parsek
                     || !trees[i].Recordings.TryGetValue(rec.RecordingId, out Recording copy)
                     || copy == null || ReferenceEquals(copy, rec))
                     continue;
-                if (HoldsItsTrajectory(copy))
-                    return copy;
+                Recording whole = WholeCopyOf(copy);
+                if (whole != null)
+                    return whole;
             }
-            Recording setAside = rec.SidecarUnreadableKeptCommittedCopy;
-            return setAside != null && HoldsItsTrajectory(setAside) ? setAside : null;
+            return rec.SidecarUnreadableKeptCommittedCopy != null
+                ? WholeCopyOf(rec.SidecarUnreadableKeptCommittedCopy)
+                : null;
+        }
+
+        /// <summary>
+        /// The commit is about to replace <paramref name="committedCopy"/> with
+        /// <paramref name="rec"/>, whose files are still held: a copy of it is set aside on
+        /// <paramref name="rec"/> for the save that finds those files damaged.
+        /// </summary>
+        internal static void SetCommittedCopyAside(Recording rec, Recording committedCopy)
+        {
+            rec.SidecarUnreadableKeptCommittedCopy =
+                Recording.DeepClone(WholeCopyOf(committedCopy) ?? committedCopy);
+        }
+
+        /// <summary>
+        /// <paramref name="copy"/> when it holds its trajectory. A row that an earlier merge
+        /// committed while its files were held holds only what was flown for that merge: then a new
+        /// copy with the data that merge set aside under it. Null when neither is whole.
+        /// </summary>
+        private static Recording WholeCopyOf(Recording copy)
+        {
+            if (HoldsItsTrajectory(copy))
+                return copy;
+            Recording earlier = copy.SidecarUnreadableKeptCommittedCopy;
+            if (earlier == null || !HoldsItsTrajectory(earlier))
+                return null;
+            Recording joined = Recording.DeepClone(copy);
+            TakeCommittedDataUnder(joined, earlier, null, null);
+            ClearSidecarLoadFailure(joined);
+            return joined;
+        }
+
+        /// <summary>
+        /// Puts the trajectory of <paramref name="committedCopy"/> under what <paramref name="rec"/>
+        /// holds, and gives it the snapshots it lacks. Each part taken brings its hash: the bytes
+        /// <paramref name="rec"/> named are gone, so until its next write lands a save has to name
+        /// the committed ones.
+        /// </summary>
+        private static void TakeCommittedDataUnder(
+            Recording rec, Recording committedCopy, string vesselPath, string ghostPath)
+        {
+            Recording data = Recording.DeepClone(committedCopy);
+            PutTrajectoryUnder(rec, data);
+            rec.PrecHash = committedCopy.PrecHash;
+            bool lacksVessel = rec.VesselSnapshot == null;
+            bool lacksGhost = rec.GhostVisualSnapshot == null;
+            TakeSnapshotsOrRetire(rec, data, vesselPath, ghostPath, retireUnreadable: false);
+            if (lacksVessel && rec.VesselSnapshot != null)
+                rec.VesselSnapshotHash = committedCopy.VesselSnapshotHash;
+            if (lacksGhost && rec.GhostVisualSnapshot != null)
+                rec.GhostSnapshotHash = committedCopy.GhostSnapshotHash;
+        }
+
+        /// <summary>
+        /// True when what <paramref name="rec"/> recorded before the keep is only in its files:
+        /// memory holds nothing but what was recorded since.
+        /// </summary>
+        internal static bool TrajectoryIsOnlyInItsFiles(Recording rec)
+        {
+            return rec != null && rec.SidecarUnreadableKept && !IsSnapshotKeep(rec);
+        }
+
+        private static bool IsSnapshotKeep(Recording rec)
+        {
+            return rec.SidecarLoadFailureReason != null
+                && rec.SidecarLoadFailureReason.StartsWith("snapshot-", StringComparison.Ordinal);
         }
 
         private static bool HoldsItsTrajectory(Recording copy)
@@ -423,9 +488,7 @@ namespace Parsek
         internal static bool GiveUpLostTrajectoryOfUnreadableKeep(Recording rec, string vesselPath, string ghostPath)
         {
             Recording committedCopy = FindWholeCommittedCopy(rec);
-            Recording committedData = committedCopy != null ? Recording.DeepClone(committedCopy) : null;
-            if (committedData != null)
-                PutTrajectoryUnder(rec, committedData);
+            rec.PrecHash = null;
             var scratch = new Recording { RecordingId = rec.RecordingId, GhostSnapshotMode = rec.GhostSnapshotMode };
             try
             {
@@ -440,11 +503,11 @@ namespace Parsek
                     ParsekLog.Warn("RecordingStore",
                         $"Snapshots of kept recording {rec.RecordingId} not read: ex={FormatExceptionForSidecarLog(ex)}");
             }
-            if (committedData != null)
-                TakeSnapshotsOrRetire(rec, committedData, vesselPath, ghostPath, retireUnreadable: false);
+            if (committedCopy != null)
+                TakeCommittedDataUnder(rec, committedCopy, vesselPath, ghostPath);
             ClearSidecarLoadFailure(rec);
             rec.MarkFilesDirty();
-            return committedData != null;
+            return committedCopy != null;
         }
 
         private static void TakeSnapshotsOrRetire(

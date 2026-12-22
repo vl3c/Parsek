@@ -701,7 +701,7 @@ namespace Parsek
             {
                 // The commit replaces the committed row with this one before its files answer.
                 if (settleLosses && committedCopy != null)
-                    rec.SidecarUnreadableKeptCommittedCopy = Recording.DeepClone(committedCopy);
+                    RecordingSidecarStore.SetCommittedCopyAside(rec, committedCopy);
                 return "still-unreadable";
             }
             bool noVisual = rec.VesselSnapshot == null && rec.GhostVisualSnapshot == null;

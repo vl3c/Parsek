@@ -926,12 +926,16 @@ namespace Parsek
                 rec.PartEvents = source.PartEvents ?? new List<PartEvent>();
                 rec.FlagEvents = source.FlagEvents ?? new List<FlagEvent>();
                 rec.SegmentEvents = source.SegmentEvents ?? new List<SegmentEvent>();
+                // The lost bytes stay unnamed: a save before the next write lands names these.
+                rec.PrecHash = source.PrecHash;
             }
             if (takeSnapshots)
             {
                 rec.VesselSnapshot = source.VesselSnapshot;
                 rec.GhostVisualSnapshot = source.GhostVisualSnapshot;
                 rec.GhostSnapshotMode = source.GhostSnapshotMode;
+                rec.VesselSnapshotHash = source.VesselSnapshotHash;
+                rec.GhostSnapshotHash = source.GhostSnapshotHash;
             }
             RecordingSidecarStore.ClearSidecarLoadFailure(rec);
             rec.MarkFilesDirty();
