@@ -694,16 +694,22 @@ namespace Parsek.Tests
         // A committed flight resumed in place, its save torn by a crash: the committed copy reads
         // its bytes from the retained version, the resumed one waits for its torn file and is flown
         // on. The merge replaces the committed row, so the committed trajectory goes under the new
-        // flying, whether or not a save comes before the merge.
+        // flying, whether or not a save comes before the merge, and also when the file is held at
+        // the merge and only the next save finds it torn ("torn") or whole after all ("whole": then
+        // the resumed flight's own points come back too).
         [Theory]
-        [InlineData(1, false, false)]
-        [InlineData(4, false, false)]
-        [InlineData(1, true, false)]
-        [InlineData(4, true, false)]
-        [InlineData(1, false, true)]
-        [InlineData(4, true, true)]
+        [InlineData(1, false, false, null)]
+        [InlineData(4, false, false, null)]
+        [InlineData(1, true, false, null)]
+        [InlineData(4, true, false, null)]
+        [InlineData(1, false, true, null)]
+        [InlineData(4, true, true, null)]
+        [InlineData(1, false, false, "torn")]
+        [InlineData(4, true, false, "torn")]
+        [InlineData(1, false, false, "whole")]
+        [InlineData(4, true, false, "whole")]
         public void ResumedCommittedFlight_TornFileFlownOnAndMerged_KeepsTheCommittedData(
-            int splitRules, bool snapshots, bool saveBeforeMerge)
+            int splitRules, bool snapshots, bool saveBeforeMerge, string heldAtTheMergeThen)
         {
             RecordingTree first = UnwritableFlightMemberTests.Flight();
             if (snapshots)
@@ -721,7 +727,9 @@ namespace Parsek.Tests
             attempt.Recordings["rec_fairing"].MarkFilesDirty();
             UnwritableFlightMemberTests.WriteActiveTreeNode(save, attempt);
             FreshStore();
-            File.WriteAllBytes(TrajectoryPath("rec_fairing"), new byte[] { 1, 2, 3 });
+            string path = TrajectoryPath("rec_fairing");
+            byte[] whole = File.ReadAllBytes(path);
+            File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
 
             SidecarVersionResolution.BeginColdLoad(save);
             ParsekScenario.LoadRecordingTrees(save, RecordingStore.CommittedRecordings);
@@ -745,7 +753,12 @@ namespace Parsek.Tests
             if (saveBeforeMerge)
                 UnwritableFlightMemberTests.WriteActiveTreeNode(new ConfigNode("PARSEK"), live);
 
+            if (heldAtTheMergeThen == "whole")
+                File.WriteAllBytes(path, whole);
+            if (heldAtTheMergeThen != null)
+                SidecarLockRetry.HeldByAnotherProgramForTesting = p => p == path;
             Assert.True(TreeCommitService.CommitTree(live));
+            SidecarLockRetry.HeldByAnotherProgramForTesting = null;
             ConfigNode merged = Save();
             FreshStore();
             SidecarVersionResolution.BeginColdLoad(merged);
@@ -755,7 +768,10 @@ namespace Parsek.Tests
             double[] uts = Assert.Single(RecordingStore.CommittedTrees).Recordings.Values
                 .Where(r => r.VesselPersistentId == 13u).SelectMany(r => r.Points).Select(p => p.ut)
                 .Distinct().OrderBy(ut => ut).ToArray();
-            Assert.Equal(new[] { 100.0, 110.0, 120.0, 130.0, 300.0, 310.0, 320.0 }, uts);
+            double[] expected = heldAtTheMergeThen == "whole"
+                ? attempt.Recordings["rec_fairing"].Points.Select(p => p.ut).Concat(new[] { 300.0, 310.0, 320.0 }).ToArray()
+                : new[] { 100.0, 110.0, 120.0, 130.0, 300.0, 310.0, 320.0 };
+            Assert.Equal(expected, uts);
         }
 
         // A file that exists but cannot be opened for another reason than a hold (access denied, a

@@ -113,6 +113,7 @@ namespace Parsek
             rec.SidecarLoadFailureReason = null;
             rec.SidecarUnreadableKept = false;
             rec.SidecarUnreadableKeptPayloadSize = 0;
+            rec.SidecarUnreadableKeptCommittedCopy = null;
             rec.LoadedTrajectorySchemaGeneration = 0;
             rec.LoadedTrajectoryMagicTag = null;
             rec.LoadedTrajectorySchemaCompatible = false;
@@ -369,7 +370,9 @@ namespace Parsek
         /// <summary>
         /// The committed recording <paramref name="rec"/> is a copy of (a committed flight resumed
         /// in place), when it holds its trajectory; else null. One that itself waits for its files
-        /// reads them again first.
+        /// reads them again first. After the merge the committed row is <paramref name="rec"/>
+        /// itself, so the copy the commit set aside answers
+        /// (<see cref="Recording.SidecarUnreadableKeptCommittedCopy"/>).
         /// </summary>
         internal static Recording FindWholeCommittedCopy(Recording rec)
         {
@@ -383,12 +386,18 @@ namespace Parsek
                     || !trees[i].Recordings.TryGetValue(rec.RecordingId, out Recording copy)
                     || copy == null || ReferenceEquals(copy, rec))
                     continue;
-                if (copy.SidecarUnreadableKept)
-                    ReadUnreadableKeepAgain(copy, settleLosses: false, out _, out _);
-                if (!copy.SidecarLoadFailed && !double.IsNaN(EarliestPayloadUT(copy)))
+                if (HoldsItsTrajectory(copy))
                     return copy;
             }
-            return null;
+            Recording setAside = rec.SidecarUnreadableKeptCommittedCopy;
+            return setAside != null && HoldsItsTrajectory(setAside) ? setAside : null;
+        }
+
+        private static bool HoldsItsTrajectory(Recording copy)
+        {
+            if (copy.SidecarUnreadableKept)
+                ReadUnreadableKeepAgain(copy, settleLosses: false, out _, out _);
+            return !copy.SidecarLoadFailed && !double.IsNaN(EarliestPayloadUT(copy));
         }
 
         /// <summary><see cref="ReadUnreadableKeepAgain(Recording, string, string, string, bool, out string, out int, out bool)"/>
@@ -1620,6 +1629,32 @@ namespace Parsek
 
             return AreRecordingFilesCurrentAtPaths(
                 rec, prec.ReadPath, vessel.ReadPath, ghost.ReadPath, out reason);
+        }
+
+        /// <summary>
+        /// True when the files memory names for <paramref name="rec"/> are still on disk, as heads or
+        /// retained versions; a head that cannot be opened right now counts as there. False without
+        /// a named trajectory, and for a recording kept because the bytes it names did not read.
+        /// </summary>
+        internal static bool NamesFilesStillOnDisk(Recording rec)
+        {
+            if (rec == null || rec.SidecarUnreadableKept || string.IsNullOrEmpty(rec.PrecHash)
+                || !RecordingPaths.ValidateRecordingId(rec.RecordingId))
+                return false;
+            string id = rec.RecordingId;
+            return NamedBytesStillOnDisk(id, SidecarKind.Prec, rec.PrecHash,
+                    RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildTrajectoryRelativePath(id)))
+                && NamedBytesStillOnDisk(id, SidecarKind.Vessel, rec.VesselSnapshotHash,
+                    RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildVesselSnapshotRelativePath(id)))
+                && NamedBytesStillOnDisk(id, SidecarKind.Ghost, rec.GhostSnapshotHash,
+                    RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildGhostSnapshotRelativePath(id)));
+        }
+
+        private static bool NamedBytesStillOnDisk(string id, SidecarKind kind, string namedHash, string headPath)
+        {
+            return SidecarVersionResolution.Resolve(headPath, id, kind, namedHash).Source
+                    != SidecarResolveSource.Unresolved
+                || SidecarLockRetry.ExistsButCannotBeOpened(headPath);
         }
 
         /// <summary>The currency check's reason for a file still held by another program at the

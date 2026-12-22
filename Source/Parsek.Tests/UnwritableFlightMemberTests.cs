@@ -46,6 +46,7 @@ namespace Parsek.Tests
             HighLogic.LoadedScene = originalScene;
             SidecarFileCommitBatch.BeforeFileOperationForTesting = null;
             SidecarLockRetry.ResetForTesting();
+            ParsekScenario.PersistentSavePathOverrideForTesting = null;
             RecordingPaths.SaveRootOverrideForTesting = null;
             try { Directory.Delete(saveRoot, true); } catch { }
             ParsekLog.ResetTestOverrides();
@@ -271,6 +272,82 @@ namespace Parsek.Tests
             ConfigNode free = Write();
             Assert.Equal(recordedMore, SavedRecording(free, "rec_fairing").GetValue("precHash") != firstHash);
             Assert.False(fairing.FilesDirty);
+        }
+
+        // A committed flight flown again and merged: persistent.sfs still names its files from
+        // before the merge. A save that cannot check or write the merged recording's file names the
+        // merged bytes on disk, not the older ones, or the merged flying would be out of the save.
+        // "saved": a quicksave wrote the merged bytes before. "merged": only the commit did.
+        // "after": the hold starts right after this save wrote them.
+        [Theory]
+        [InlineData("saved")]
+        [InlineData("merged")]
+        [InlineData("after")]
+        public void MergedFlight_FileHeldAtTheNextSave_TheSaveNamesTheMergedData(string mode)
+        {
+            RecordingTree first = Flight();
+            Assert.True(TreeCommitService.CommitTree(first));
+            WritePersistentSfs(Save());
+            RecordingTree again = RecordingTree.DeepClone(first);
+            CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(first, "test");
+            foreach (string id in new[] { "rec_fairing", "rec_rocket" })
+            {
+                AddPoints(again.Recordings[id], 3);
+                again.Recordings[id].MarkFilesDirty();
+            }
+            Assert.True(TreeCommitService.CommitTree(again));
+            if (mode == "saved")
+                Save();
+            SidecarVerifiedStamps.ResetForTesting();
+            SidecarLockRetry.WaitForTesting = ms => { };
+
+            string heldPath = TrajectoryPath("rec_fairing");
+            ConfigNode held;
+            if (mode == "after")
+            {
+                bool written = false;
+                SidecarFileCommitBatch.BeforeFileOperationForTesting =
+                    (op, source, destination, backup) => written |= destination == heldPath;
+                SidecarLockRetry.HeldByAnotherProgramForTesting = p => written && p == heldPath;
+                held = Save();
+                Assert.True(written);
+            }
+            else
+            {
+                SidecarFileCommitBatch.BeforeFileOperationForTesting = (op, source, destination, backup) =>
+                {
+                    if (source == heldPath || destination == heldPath)
+                        throw new IOException("Sharing violation", unchecked((int)0x80070020));
+                };
+                using (new FileStream(heldPath, FileMode.Open, FileAccess.Read, FileShare.None))
+                    held = Save();
+            }
+            SidecarFileCommitBatch.BeforeFileOperationForTesting = null;
+            SidecarLockRetry.HeldByAnotherProgramForTesting = null;
+            Assert.Contains(logLines, l => l.Contains("unwritable recording(s) [rec_fairing]")
+                && l.Contains("splicedFromDisk=0") && l.Contains("namedByMemory=1"));
+
+            RecordingStore.ResetForTesting();
+            RecordingPaths.SaveRootOverrideForTesting = saveRoot;
+            SidecarVersionResolution.BeginColdLoad(held);
+            ParsekScenario.LoadRecordingTrees(held, RecordingStore.CommittedRecordings);
+            SidecarVersionResolution.End("test");
+            Assert.Equal(7, Assert.Single(RecordingStore.CommittedTrees).Recordings.Values
+                .Where(r => r.VesselPersistentId == 13u).SelectMany(r => r.Points).Select(p => p.ut).Distinct().Count());
+        }
+
+        private void WritePersistentSfs(ConfigNode parsek)
+        {
+            ConfigNode scenario = parsek.CreateCopy();
+            scenario.name = "SCENARIO";
+            scenario.AddValue("name", "ParsekScenario");
+            var game = new ConfigNode("GAME");
+            game.AddNode(scenario);
+            var root = new ConfigNode();
+            root.AddNode(game);
+            string path = Path.Combine(saveRoot, "persistent.sfs");
+            root.Save(path);
+            ParsekScenario.PersistentSavePathOverrideForTesting = path;
         }
 
         // A hold that ends within the wait: the check goes on as if nothing had happened, and a

@@ -698,7 +698,12 @@ namespace Parsek
             RecordingSidecarStore.UnreadableKeepOutcome outcome = RecordingSidecarStore.ReadUnreadableKeepAgain(
                 rec, settleLosses, out string reasonNow, out bool snapshotLost);
             if (outcome == RecordingSidecarStore.UnreadableKeepOutcome.Held)
+            {
+                // The commit replaces the committed row with this one before its files answer.
+                if (settleLosses && committedCopy != null)
+                    rec.SidecarUnreadableKeptCommittedCopy = Recording.DeepClone(committedCopy);
                 return "still-unreadable";
+            }
             bool noVisual = rec.VesselSnapshot == null && rec.GhostVisualSnapshot == null;
             if (outcome == RecordingSidecarStore.UnreadableKeepOutcome.Read && !(snapshotLost && noVisual))
                 return snapshotLost ? "read-without-a-snapshot" : "read";

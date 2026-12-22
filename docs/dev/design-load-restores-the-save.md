@@ -492,7 +492,9 @@ recording from it, or in the hydration repair when both name the same trajectory
 aside whole on every cold load. It reads the files again. Read: the recording is whole. Still
 held: it stays marked. Its bytes gone for good: when the flight continues a committed one, the
 committed copy's trajectory goes back into it, under what was recorded since (the merge replaces
-the committed row, so it must never be shorter); a save before the merge does the same. Else it keeps only what was recorded since, else (nothing
+the committed row, so it must never be shorter); a save before the merge does the same, and a file
+still held at the commit is settled that way by a later save, from the committed copy the commit
+set aside. Else it keeps only what was recorded since, else (nothing
 recorded since, not the root) leaves the tree, which is what every load did with it before. Not kept, as before: the tree's root
 (still drops the whole tree, an open owner decision) and active recording, a never-committed
 Re-Fly provisional, and a schema or format mismatch.
@@ -510,7 +512,10 @@ SAVE-LOCKED-FILE-DROPS-FLIGHT). The active and pending tree writers write the tr
 memory even when a recording's files could not be written, as the committed writer does. A failed
 write restores the epoch and assigns no hash, so memory still names the last files that reached
 the disk, and the recording stays dirty for the next save. One exception keeps the whole pending
-node out: a dirty pending recording that shares its id with a committed one (merge consent).
+node out: a dirty pending recording that shares its id with a committed one (merge consent). A
+committed recording that could not be checked or written keeps the names memory has while those
+files are still on disk (`NamesFilesStillOnDisk`), and takes the names in `persistent.sfs`, which
+can be older than a merge, only when they are not.
 
 **Writes retain what they replace.** Every sidecar write goes through
 `SidecarFileCommitBatch.ApplyStagedSidecarChanges`, which today moves the replaced head to a

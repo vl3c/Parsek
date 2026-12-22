@@ -119,13 +119,19 @@ namespace Parsek
                 treeTotalBranchPoints += tree.BranchPoints.Count;
 
                 List<string> unwritableIds = null;
+                List<string> carryIds = null;
                 foreach (var rec in tree.Recordings.Values)
                 {
                     if (!EnsureRecordingFilesCurrentForSave(rec, CommittedTreeKind))
                     {
                         if (unwritableIds == null)
+                        {
                             unwritableIds = new List<string>();
+                            carryIds = new List<string>();
+                        }
                         unwritableIds.Add(rec?.RecordingId);
+                        if (!RecordingSidecarStore.NamesFilesStillOnDisk(rec))
+                            carryIds.Add(rec?.RecordingId);
                     }
                     treeRecCount++;
                     treeTotalPoints += rec.Points.Count;
@@ -148,7 +154,10 @@ namespace Parsek
                 // disk save), and each unwritable member takes only the keys that name its
                 // sidecar files from its last-known-good node in the on-disk save (the files
                 // the failed write left untouched). An unwritable member the disk save does
-                // not hold keeps memory's node (it loads as trajectory-missing).
+                // not hold keeps memory's node (it loads as trajectory-missing). So does one
+                // whose files as memory names them are still there: the on-disk save can be
+                // older than they are (a flight merged since), and naming its version would
+                // take the merged flying out of this save.
                 // One ConfigNode.Load per OnSave at most, shared across every failing tree.
                 if (!carrySourceLoaded)
                 {
@@ -156,7 +165,7 @@ namespace Parsek
                     carrySourceParsekNode = TryLoadCarryForwardSourceParsekNode(out carrySourcePath);
                 }
                 ConfigNode diskTree = FindCommittedTreeNodeById(carrySourceParsekNode, tree.Id);
-                int spliced = SpliceLastKnownGoodRecordingNodes(treeNode, diskTree, unwritableIds);
+                int spliced = SpliceLastKnownGoodRecordingNodes(treeNode, diskTree, carryIds);
                 treesWithUnwritable++;
                 unwritableTotal += unwritableIds.Count;
                 splicedTotal += spliced;
@@ -166,7 +175,8 @@ namespace Parsek
                     $"[{FormatUnwritableIds(unwritableIds)}]: " +
                     $"recordings={tree.Recordings.Count.ToString(CultureInfo.InvariantCulture)} " +
                     $"splicedFromDisk={spliced.ToString(CultureInfo.InvariantCulture)} " +
-                    $"unwritableWithoutDiskNode={(unwritableIds.Count - spliced).ToString(CultureInfo.InvariantCulture)} " +
+                    $"namedByMemory={(unwritableIds.Count - carryIds.Count).ToString(CultureInfo.InvariantCulture)} " +
+                    $"unwritableWithoutDiskNode={(carryIds.Count - spliced).ToString(CultureInfo.InvariantCulture)} " +
                     $"source='{carrySourcePath ?? "<none>"}' diskTreeNode={(diskTree != null)}. " +
                     "Each spliced recording keeps the sidecar epoch and hashes of its on-disk node; " +
                     "investigate the sidecar fault above");
@@ -281,6 +291,22 @@ namespace Parsek
             return current;
         }
 
+        /// <summary>
+        /// Nothing new to write and a file another program holds: its bytes are most likely the
+        /// ones memory names, so nothing is rewritten and the save names those files.
+        /// </summary>
+        private static bool LeaveHeldFilesUnchecked(Recording rec, string treeKind, string currentReason)
+        {
+            if (rec.FilesDirty || rec.SidecarEpochAdvancePending
+                || !string.Equals(currentReason, RecordingSidecarStore.HeldByAnotherProgramReason, StringComparison.Ordinal))
+                return false;
+            ParsekLog.Warn("Scenario",
+                $"OnSave: recording '{rec.VesselName ?? "<unnamed>"}' id={rec.RecordingId ?? "<none>"} " +
+                $"treeKind={treeKind} not checked: its file is still held by another program at the wait cap; " +
+                "not rewritten");
+            return true;
+        }
+
         private static bool EnsureRecordingFilesCurrentForSaveCore(Recording rec, string treeKind)
         {
             if (rec == null)
@@ -317,17 +343,8 @@ namespace Parsek
                     $"is current through its named sidecar version(s) (head: {currentReason ?? "<none>"}); not rewritten");
                 return true;
             }
-            // Nothing new to write and a file another program holds: its bytes are most likely
-            // the ones memory names, so nothing is rewritten; the caller names the last good files.
-            if (!filesCurrent && !rec.FilesDirty && !rec.SidecarEpochAdvancePending
-                && string.Equals(currentReason, RecordingSidecarStore.HeldByAnotherProgramReason, StringComparison.Ordinal))
-            {
-                ParsekLog.Warn("Scenario",
-                    $"OnSave: recording '{rec.VesselName ?? "<unnamed>"}' id={rec.RecordingId ?? "<none>"} " +
-                    $"treeKind={treeKind} not checked: its file is still held by another program at the wait cap; " +
-                    "not rewritten");
+            if (!filesCurrent && LeaveHeldFilesUnchecked(rec, treeKind, currentReason))
                 return false;
-            }
             // SidecarEpochAdvancePending: an out-of-band flush rewrote the content under a
             // preserved epoch; the skip-when-current fast path would keep that epoch
             // forever, so this save rewrites with the epoch advanced (the .sfs written

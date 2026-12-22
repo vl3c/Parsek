@@ -868,6 +868,7 @@ namespace Parsek
                 loadedRec.SidecarLoadFailureReason = sourceClone.SidecarLoadFailureReason;
                 loadedRec.SidecarUnreadableKept = true;
                 loadedRec.SidecarUnreadableKeptPayloadSize = sourceClone.SidecarUnreadableKeptPayloadSize;
+                loadedRec.SidecarUnreadableKeptCommittedCopy = sourceClone.SidecarUnreadableKeptCommittedCopy;
             }
             // Mark dirty so the next OnSave rewrites the .sfs with the refreshed
             // shape + advances the .prec sidecar epoch in lockstep (same

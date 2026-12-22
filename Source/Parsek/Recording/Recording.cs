@@ -136,9 +136,13 @@ namespace Parsek
         // size at the keep (RecordingSidecarStore.PayloadSizeForUnreadableKeep): once something
         // is recorded into it, its next write first reads the named bytes again and keeps them
         // under the new data (RecordingSidecarStore.ResolveUnreadableKeepBeforeWrite).
-        // Both cleared with the hydration failure (RecordingSidecarStore.ClearSidecarLoadFailure).
+        // SidecarUnreadableKeptCommittedCopy is a copy of the committed recording a merge replaced
+        // with this one while its files were still held: the only holder of the committed data if
+        // those files turn out to be torn.
+        // All cleared with the hydration failure (RecordingSidecarStore.ClearSidecarLoadFailure).
         [NonSerialized] internal bool SidecarUnreadableKept;
         [NonSerialized] internal int SidecarUnreadableKeptPayloadSize;
+        [NonSerialized] internal Recording SidecarUnreadableKeptCommittedCopy;
 
         // Playback-only conics over the recording's unrecorded coast holes (UnrecordedCoastBridge,
         // todo REWATCH-COAST-THROUGH-BODY). Never written: a bridge put in OrbitSegments or
@@ -1703,6 +1707,7 @@ namespace Parsek
             clone.SidecarLoadFailureReason = source.SidecarLoadFailureReason;
             clone.SidecarUnreadableKept = source.SidecarUnreadableKept;
             clone.SidecarUnreadableKeptPayloadSize = source.SidecarUnreadableKeptPayloadSize;
+            clone.SidecarUnreadableKeptCommittedCopy = source.SidecarUnreadableKeptCommittedCopy;
             clone.LoopSyncParentIdx = source.LoopSyncParentIdx;
             clone.CachedStats = source.CachedStats;
             clone.CachedStatsPointCount = source.CachedStatsPointCount;
