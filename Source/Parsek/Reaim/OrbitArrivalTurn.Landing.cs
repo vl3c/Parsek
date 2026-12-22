@@ -709,6 +709,7 @@ namespace Parsek.Reaim
         /// <summary>True when <paramref name="rec"/> holds INERTIAL data in the destination system
         /// after <paramref name="arrivalUT"/>: an orbit segment (predicted included), a section
         /// checkpoint or OrbitalCheckpoint section, a Relative section (drawn against its anchor),
+        /// an unrecorded coast (playback bridges it with a conic, <see cref="HasUnrecordedCoastAfter"/>)
         /// or a terminal orbit the recording ends flying. Body-fixed points and frames are not
         /// inertial: they turn with the planet. Pure.</summary>
         internal static bool HoldsInertialDataAfter(
@@ -754,7 +755,7 @@ namespace Parsek.Reaim
                 && InDestinationSystem(rec.TerminalOrbitBody, target, referenceBodyOf)
                 && LastDataUT(rec) > arrivalUT)
                 return true;
-            return false;
+            return HasUnrecordedCoastAfter(rec, target, arrivalUT, referenceBodyOf);
         }
     }
 }

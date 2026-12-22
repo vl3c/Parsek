@@ -238,7 +238,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Identify_CoastHole_DeclinesOnlyWhereTheTurnWouldLoseTheBridge()
+        public void Identify_CoastHole_DeclinesEveryPieceThatPlaybackBridges()
         {
             // A recorded conic across the hole: nothing to bridge, the piece turns.
             List<Recording> line = LandingLine(out Recording tm);
@@ -246,15 +246,24 @@ namespace Parsek.Tests
             line[1].TrackSections.Add(Frames(ReferenceFrame.Absolute, "Duna", 1520.0, 1540.0));
             line[1].TrackSections.Add(Frames(ReferenceFrame.Absolute, "Duna", 1580.0, 1600.0));
             Assert.Null(Identify(line, tm).Decline);
-            // A body-fixed piece is not substituted, so it keeps its bridge and does not decline.
+            // A checkpoint section across it: the same.
+            line = LandingLine(out tm);
+            line[1].TrackSections.Add(Frames(ReferenceFrame.Absolute, "Duna", 1500.0, 1520.0));
+            line[1].TrackSections.Add(Frames(ReferenceFrame.OrbitalCheckpoint, "Duna", 1520.0, 1580.0));
+            line[1].TrackSections.Add(Frames(ReferenceFrame.Absolute, "Duna", 1580.0, 1600.0));
+            Assert.Null(Identify(line, tm).Decline);
+            // A body-fixed piece keeps its bridge, but the bridge is a conic: the held clock moves the
+            // samples at both ends by psi and not the bridge, so the piece holds inertial data.
             line = LandingLine(out tm);
             line[2].TrackSections.Insert(0, Frames(ReferenceFrame.Absolute, "Duna", 1600.0, 1620.0));
             line[2].TrackSections[1] = Frames(ReferenceFrame.Absolute, "Duna", 1700.0, 2000.0);
-            Assert.True(OrbitArrivalTurn.HasUnrecordedCoastAfter(line[2], Arr));
-            Assert.Null(Identify(line, tm).Decline);
-            // A hole wholly before the arrival is not the turn's business.
-            Assert.False(OrbitArrivalTurn.HasUnrecordedCoastAfter(line[2], 1700.0));
-            Assert.False(OrbitArrivalTurn.HasUnrecordedCoastAfter(null, Arr));
+            Assert.Equal(OrbitArrivalTurn.ReasonPieceCoastHole, Identify(line, tm).Decline);
+            Assert.True(OrbitArrivalTurn.HoldsInertialDataAfter(line[2], "Duna", Arr, RefOf));
+            // A hole that ends by the arrival, or at a body outside the target's system, is not the
+            // turn's business.
+            Assert.False(OrbitArrivalTurn.HoldsInertialDataAfter(line[2], "Duna", 1700.0, RefOf));
+            Assert.False(OrbitArrivalTurn.HoldsInertialDataAfter(line[2], "Eve", Arr, RefOf));
+            Assert.False(OrbitArrivalTurn.HasUnrecordedCoastAfter(null, "Duna", Arr, RefOf));
         }
 
         [Fact]
