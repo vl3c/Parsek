@@ -770,6 +770,9 @@ namespace Parsek.Tests.MapRender
             Assert.True(iconCheck >= 0 && place > iconCheck);
             Assert.Contains("GhostMapPresence.MayMarkOverlapCopyOffLine(", body);
             Assert.DoesNotContain("TryAnchorMarkerToPolyline(", body);
+            // The Tracking Station camera on a clicked copy goes where that copy is drawn, line or not.
+            if (method.Contains("Ts"))
+                Assert.Contains("FollowDrawnMarker(markerKey, markerPos);", body);
         }
 
         // ------------------------------------------------------------------ the log FW-31 reads

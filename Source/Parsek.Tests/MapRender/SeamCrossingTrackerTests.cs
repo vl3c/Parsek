@@ -28,20 +28,30 @@ namespace Parsek.Tests.MapRender
             internal double Allowance;
             internal bool Fails;
             internal readonly List<(double Old, double New)> ReadAt = new List<(double, double)>();
-            internal readonly HashSet<string> Next = new HashSet<string>();
+            internal readonly HashSet<string> Next = new HashSet<string>(); // "a>b"
+            internal readonly Dictionary<string, List<OrbitSegment>> Legs =
+                new Dictionary<string, List<OrbitSegment>>();
             internal double Speed; // how far a conic has moved a second away from its epoch
+            internal readonly Dictionary<string, double> Rates = new Dictionary<string, double>(); // or per body
+            private double X(OrbitSegment o, double ut) => o.semiMajorAxis
+                + (Rates.TryGetValue(o.bodyName, out double r) ? r : Speed) * (ut - o.epoch);
             internal double BodiesAt;
             public bool TryGapMeters(
                 OrbitSegment a, double oldUT, OrbitSegment b, double newUT, double liveUT, out double m)
             {
                 ReadAt.Add((oldUT, newUT));
                 BodiesAt = liveUT;
-                m = Math.Abs(a.semiMajorAxis + Speed * (oldUT - a.epoch) - b.semiMajorAxis - Speed * (newUT - b.epoch));
+                m = Math.Abs(X(a, oldUT) - X(b, newUT));
                 return !Fails;
             }
             public double SoiRadius(string body) => Soi.TryGetValue(body, out double r) ? r : double.NaN;
             public double PhaseLockAllowance(string body, double shift) => Allowance;
-            public bool ContinuesInto(string a, string b) => Next.Contains(a + ">" + b);
+            public bool TryNextRecording(string rec, out string next, out IReadOnlyList<OrbitSegment> legs)
+            {
+                next = Next.FirstOrDefault(n => n.StartsWith(rec + ">", StringComparison.Ordinal))?.Substring(rec.Length + 1);
+                legs = next != null && Legs.TryGetValue(next, out List<OrbitSegment> l) ? l : null;
+                return next != null;
+            }
         }
 
         private readonly LineGeometry geometry = new LineGeometry();
@@ -311,18 +321,19 @@ namespace Parsek.Tests.MapRender
         // ------------------------------------------------------------ the next recording
 
         [Theory]
-        [InlineData(true, 1000, 1)]
-        [InlineData(false, 1000, 0)]  // another vessel
-        [InlineData(true, 3000, 0)]   // another launch
+        [InlineData(true, 1000, "o0", "o0", 1)]
+        [InlineData(false, 1000, "o0", "o0", 0)]  // another vessel
+        [InlineData(true, 3000, "o0", "o1", 0)]   // another launch
+        [InlineData(true, 3000, "r0", "r0", 0)]   // so is this: r counts restarts per map vessel
         public void AChangeAtAHandOver_IsMeasuredAgainstThePreviousRecording(
-            bool sameVessel, double nextShift, int expected)
+            bool sameVessel, double nextShift, string cycle, string nextCycle, int expected)
         {
             if (sameVessel) geometry.Next.Add("a>b");
             var first = new List<OrbitSegment> { Leg(100, 200, "Kerbin", 5e6) };
             var second = new List<OrbitSegment> { Leg(201, 400, "Sun", 5.1e6) };
-            See(At(195, first[0], first, pid: 1, rec: "a"));
+            See(At(195, first[0], first, pid: 1, rec: "a", cycle: cycle));
             tracker.BeginFrame(new HashSet<uint>(), found);
-            See(At(205, second[0], second, pid: 2, rec: "b", shift: nextShift));
+            See(At(205, second[0], second, pid: 2, rec: "b", shift: nextShift, cycle: nextCycle));
 
             Assert.Equal(expected, found.Count);
             if (expected == 1)
@@ -508,7 +519,7 @@ namespace Parsek.Tests.MapRender
         }
 
         [Fact]
-        public void AStepOverAHandOverAndMore_CountsEveryChange()
+        public void AStepOverAHandOverAndAChangeOnEachSide_CountsAllThree()
         {
             geometry.Next.Add("a>b");
             var first = new List<OrbitSegment> { Leg(50, 100, "Mun", 5e6), Leg(100, 200, "Kerbin", 5e6) };
@@ -530,6 +541,361 @@ namespace Parsek.Tests.MapRender
             tracker.BeginFrame(new HashSet<uint> { 2 }, found);
             See(At(205, legs[1], legs, pid: 2));
             OneVerdict(SeamCrossingTracker.VerdictClean);
+        }
+
+        // ------------------------------------------------------------ one list over the recordings
+
+        // The next recording's ghost: on the same map vessel, or on a new one after the old one went.
+        private void SeeNext(bool sameVessel, double head, OrbitSegment drawn, List<OrbitSegment> legs, double shift)
+        {
+            if (!sameVessel) tracker.BeginFrame(new HashSet<uint> { 2 }, found);
+            See(At(head, drawn, legs, pid: sameVessel ? 1u : 2u, rec: "b", shift: shift));
+        }
+
+        public static IEnumerable<object[]> VesselsAndShifts() =>
+            from vessel in new[] { true, false } from shift in new[] { 0.0, 1000.0 }
+            select new object[] { vessel, shift };
+
+        [Theory]
+        [MemberData(nameof(VesselsAndShifts))]
+        public void AStepOverTheOldRecordingsLastChange_IntoTheNextOne_CountsIt(bool sameVessel, double shift)
+        {
+            geometry.Next.Add("a>b");
+            var a = new List<OrbitSegment> { Leg(100, 200, "Kerbin", 5e6), Leg(200, 300, "Mun", 5e6) };
+            var b = new List<OrbitSegment> { Leg(300, 400, "Mun", 5e6) };
+            See(At(190, a[0], a, shift: shift));
+            SeeNext(sameVessel, 310, b[0], b, shift);
+            Crossing c = OneVerdict(SeamCrossingTracker.VerdictClean); // one coast in two pieces
+            Assert.Equal((200.0, "a", "b"), (c.RecordedUT, c.FromRecId, c.RecId));
+        }
+
+        [Theory]
+        [MemberData(nameof(VesselsAndShifts))]
+        public void AStepOverTheNextRecordingsFirstChange_CountsIt(bool sameVessel, double shift)
+        {
+            geometry.Next.Add("a>b");
+            var a = new List<OrbitSegment> { Leg(100, 200, "Kerbin", 5e6) };
+            var b = new List<OrbitSegment> { Leg(200, 300, "Kerbin", 6e6), Leg(300, 400, "Mun", 6e6) };
+            See(At(190, a[0], a, shift: shift));
+            SeeNext(sameVessel, 350, b[1], b, shift);
+            // The leg before the change is not the one last drawn.
+            Assert.Equal(SeamCrossingTracker.WhyOldLeg, OneVerdict(SeamCrossingTracker.VerdictUnmeasured).Why);
+        }
+
+        [Theory]
+        [MemberData(nameof(VesselsAndShifts))]
+        public void AChangeInAHoleBetweenTwoRecordings_IsCounted(bool sameVessel, double shift)
+        {
+            geometry.Next.Add("a>b");
+            var a = new List<OrbitSegment> { Leg(100, 200, "Kerbin", 5e6) };
+            var b = new List<OrbitSegment> { Leg(900, 1900, "Sun", 5e6) };
+            See(At(199, a[0], a, shift: shift));
+            SeeNext(sameVessel, 901, b[0], b, shift);
+            Assert.Equal(SeamCrossingTracker.WhyRecordedGap, OneVerdict(SeamCrossingTracker.VerdictUnmeasured).Why);
+        }
+
+        [Theory]
+        [InlineData(true, 0, 5e6)]
+        [InlineData(true, 1000, 5e6)]
+        [InlineData(false, 0, 5e6)]
+        [InlineData(false, 1000, 5e6)]
+        [InlineData(true, 1000, 6e6)]
+        [InlineData(false, 1000, 6e6)]
+        public void AnOrbitStillOnTheLegBeforeTheChange_IsNeverTheOldSideWhereItIsDrawn(
+            bool sameVessel, double shift, double nextOrbit)
+        {
+            // Both conics move, at their own speeds, and meet at 200 alone: read anywhere else they are far apart.
+            geometry.Next.Add("a>b");
+            geometry.Rates["Kerbin"] = 10;
+            geometry.Rates["Mun"] = 40;
+            var a = new List<OrbitSegment> { Leg(100, 200, "Kerbin", 5e6), Leg(200, 3000, "Mun", 5e6 + 1000) };
+            var b = new List<OrbitSegment> { Leg(3000, 9000, "Mun", nextOrbit) };
+            if (nextOrbit == 5e6) b[0] = new OrbitSegment // the same coast, stored again
+            { startUT = 3000, endUT = 9000, epoch = 200, bodyName = "Mun", semiMajorAxis = 5e6 + 1000 };
+            See(At(190, a[0], a, shift: shift));
+            Sample stale = At(4000, a[0], b, pid: sameVessel ? 1u : 2u, rec: "b", shift: shift);
+            stale.Seed = a[0];
+            if (!sameVessel) tracker.BeginFrame(new HashSet<uint> { 2 }, found);
+            See(stale);
+            Assert.Empty(found);
+            See(At(4001, b[0], b, pid: sameVessel ? 1u : 2u, rec: "b", shift: shift));
+            See(At(4002, b[0], b, pid: sameVessel ? 1u : 2u, rec: "b", shift: shift));
+            if (nextOrbit == 5e6)
+                Assert.Equal(0.0, OneVerdict(SeamCrossingTracker.VerdictClean).Ratio);
+            else
+                Assert.Equal(SeamCrossingTracker.WhyNewLeg, OneVerdict(SeamCrossingTracker.VerdictUnmeasured).Why);
+        }
+
+        [Theory]
+        [InlineData("u3", "o3", "a")]
+        [InlineData("o3", "u3", "a")]
+        [InlineData("r0", "o3", "a")]
+        [InlineData("u3", "o3", "b")]
+        public void ALaunchTokenThatChangesOnTheFrameOfAChange_KeepsTheChange(string before, string after, string rec)
+        {
+            geometry.Next.Add("a>b");
+            See(At(199, First[0], rec == "a" ? FlyBy() : First, cycle: before));
+            See(At(201, Second[0], rec == "a" ? FlyBy() : Second, cycle: after, rec: rec));
+            OneVerdict(SeamCrossingTracker.VerdictClean);
+        }
+
+        [Fact]
+        public void AHoldAcrossAHandOver_KeepsTheChange()
+        {
+            geometry.Next.Add("a>b");
+            See(At(199, First[0], First, cycle: "u3", shift: 1000));
+            tracker.BeginFrame(new HashSet<uint> { 2 }, found);
+            See(At(201, Second[0], Second, pid: 2, rec: "b", cycle: "u3", shift: 5000));
+            OneVerdict(SeamCrossingTracker.VerdictClean);
+            Assert.Equal((1200.0, 5200.0), Assert.Single(geometry.ReadAt));
+        }
+
+        [Fact]
+        public void ARecordingNoGhostWasSeenIn_IsWalkedToo()
+        {
+            geometry.Next.UnionWith(new[] { "a>b", "b>c" });
+            geometry.Legs["b"] = Second;
+            var third = new List<OrbitSegment> { Leg(400, 500, "Dres", 5e6) };
+            See(At(199, First[0], First));
+            tracker.BeginFrame(new HashSet<uint> { 2 }, found);
+            See(At(450, third[0], third, pid: 2, rec: "c"));
+            Assert.Equal(new[] { "Kerbin>Sun", "Sun>Dres" }, found.Select(c => c.FromBody + ">" + c.ToBody));
+            AssertNotMeasured(SeamCrossingTracker.WhySeveralSeams, SeamCrossingTracker.WhySeveralSeams);
+        }
+
+        [Fact]
+        public void OfTwoFlightsThatMergeIntoARecording_TheOneLastDrawnGoesOn()
+        {
+            geometry.Next.UnionWith(new[] { "a>b", "c>b" });
+            var docked = new List<OrbitSegment> { Leg(100, 200, "Mun", 5e6) };
+            See(At(150, docked[0], docked, pid: 3, rec: "c"));
+            tracker.BeginFrame(new HashSet<uint> { 1 }, found);
+            See(At(199, First[0], First));
+            tracker.BeginFrame(new HashSet<uint> { 2 }, found);
+            See(At(201, Second[0], Second, pid: 2, rec: "b"));
+            Assert.Equal("a", OneVerdict(SeamCrossingTracker.VerdictClean).FromRecId);
+        }
+
+        [Fact]
+        public void AnOrbitDrawnLongPastItsLeg_IsNotThatLegs()
+        {
+            var legs = new List<OrbitSegment> { Leg(100, 200, "Kerbin", 5e6), Leg(200, 210, "Mun", 5e6) };
+            See(At(190, legs[0], legs));
+            for (int i = 0; i < 40; i++) See(At(900 + i, legs[1], legs));
+            AssertNotMeasured(SeamCrossingTracker.WhyNewLeg);
+        }
+
+        [Fact]
+        public void ANextRecordingNeverDrawnOnItsOrbit_StillCountsTheChangeIntoIt()
+        {
+            geometry.Next.Add("a>b");
+            See(At(199, First[0], First));
+            Sample off = At(210, Second[0], Second, rec: "b");
+            off.OnConic = false;
+            See(off);
+            tracker.BeginFrame(new HashSet<uint>(), found);
+            AssertNotMeasured(SeamCrossingTracker.WhyNotDrawnAfter);
+        }
+
+        [Fact]
+        public void APredictedTailTheNextRecordingReplaced_IsNoChange()
+        {
+            geometry.Next.Add("a>b");
+            var a = new List<OrbitSegment> { Leg(100, 200, "Kerbin", 5e6), Leg(260, 900, "Mun", 5e6) };
+            var b = new List<OrbitSegment> { Leg(200, 300, "Kerbin", 6e6), Leg(300, 400, "Sun", 6e6) };
+            See(At(190, a[0], a));
+            See(At(290, b[0], b, rec: "b"));
+            See(At(310, b[1], b, rec: "b"));
+            Assert.Equal("Kerbin", OneVerdict(SeamCrossingTracker.VerdictClean).FromBody);
+        }
+
+        [Fact]
+        public void TheOldMapVesselStillThere_CountsNothingMore_AndIsNotGoneOnWithAgain()
+        {
+            geometry.Next.Add("a>b");
+            List<OrbitSegment> next = FlyBy().Skip(1).ToList();
+            See(At(199, First[0], First));
+            See(At(201, next[0], next, pid: 2, rec: "b"));
+            See(At(448, next[0], next, pid: 2, rec: "b"));
+            See(At(449, First[0], First));
+            Assert.Single(found);
+            tracker.BeginFrame(new HashSet<uint> { 1, 3 }, found);
+            See(At(451, next[1], next, pid: 3, rec: "b"));
+            tracker.BeginFrame(new HashSet<uint> { 3 }, found);
+            Assert.Equal(new[] { "Kerbin>Sun", "Sun>Dres" }, found.Select(c => c.FromBody + ">" + c.ToBody));
+            Assert.Equal(2, tracker.Clean);
+        }
+
+        [Fact]
+        public void AnOrbitThatIsNotItsLegs_IsNoChangeByItself()
+        {
+            List<OrbitSegment> legs = FlyBy();
+            // A new launch's first frame still shows the last one's orbit; a turn a frame early.
+            See(At(150, legs[2], legs));
+            See(At(151, legs[0], legs));
+            See(At(199.9, legs[1], legs));
+            Assert.Empty(found);
+            See(At(200.1, legs[1], legs));
+            Assert.True(OneVerdict(SeamCrossingTracker.VerdictClean).AtRecordedSeam);
+            Assert.Equal((1200.0, 1200.0), Assert.Single(geometry.ReadAt));
+        }
+
+        [Fact]
+        public void AReaimedFlight_CountsEachRecordedChangeOnce_AsItIsDrawn()
+        {
+            geometry.Next.Add("a>b");
+            Sample Aimed(double head, OrbitSegment drawn, List<OrbitSegment> legs, string rec)
+            {
+                Sample s = At(head, drawn, legs, rec: rec);
+                s.Reaimed = true;
+                s.Seed = drawn;
+                return s;
+            }
+            var a = new List<OrbitSegment> { Leg(100, 200, "Kerbin", 5e6), Leg(200, 450, "Sun", 5e6) };
+            var b = new List<OrbitSegment> { Leg(450, 600, "Dres", 5e6), Leg(600, 700, "Sun", 5e6), Leg(700, 800, "Kerbin", 5e6) };
+            See(Aimed(210, a[0], a, "a")); // past the recorded instant, not yet drawn
+            See(Aimed(220, a[1], a, "a"));
+            See(Aimed(460, a[1], b, "b")); // the next recording, still on the way
+            See(Aimed(470, b[0], b, "b"));
+            See(Aimed(480, b[0], b, "b"));
+            See(Aimed(590, b[2], b, "b")); // early, over the Sun
+            Assert.Equal(new[] { "Kerbin>Sun", "Sun>Dres", "Dres>Sun", "Sun>Kerbin" },
+                found.Select(c => c.FromBody + ">" + c.ToBody));
+            Assert.Equal(new[] { 220.0, 470.0 }, found.Take(2).Select(c => c.RecordedUT));
+            Assert.Equal((2, 2), (tracker.Clean, tracker.Unmeasured));
+            See(Aimed(790, b[2], b, "b")); // the recorded instants are not new changes
+            tracker.BeginFrame(new HashSet<uint>(), found);
+            Assert.Equal(4, tracker.Crossings);
+        }
+
+        [Fact]
+        public void AReaimedFlightThatGoesBeforeItTurns_CountsTheChangeItsClockPassed()
+        {
+            List<OrbitSegment> legs = FlyBy();
+            Sample s = At(210, legs[0], legs);
+            s.Reaimed = true;
+            See(s);
+            tracker.BeginFrame(new HashSet<uint>(), found);
+            AssertNotMeasured(SeamCrossingTracker.WhyNotDrawnAfter);
+        }
+
+        [Fact]
+        public void AReaimedChangeAfterOneThatCouldNotBeRead_HasNoOldSide()
+        {
+            List<OrbitSegment> legs = FlyBy();
+            OrbitSegment odd = legs[1];
+            odd.epoch = 77777;
+            void SeeAimed(double head, OrbitSegment drawn)
+            {
+                Sample s = At(head, drawn, legs);
+                s.Reaimed = true;
+                See(s);
+            }
+            SeeAimed(199, legs[0]);
+            for (int i = 0; i < 40; i++) SeeAimed(201 + i, odd);
+            SeeAimed(451, legs[2]);
+            AssertNotMeasured(SeamCrossingTracker.WhyOrbitClock, SeamCrossingTracker.WhyOldLeg);
+        }
+
+        // Conics on a line, each at its own speed (eccentricity), so a chain of legs meets at its
+        // recorded instants and nowhere else.
+        private sealed class RailGeometry : SeamCrossingTracker.IGeometry
+        {
+            internal List<OrbitSegment> Next;
+            public bool TryGapMeters(
+                OrbitSegment a, double oldUT, OrbitSegment b, double newUT, double liveUT, out double m)
+            {
+                m = Math.Abs(a.semiMajorAxis + a.eccentricity * (oldUT - a.epoch)
+                    - b.semiMajorAxis - b.eccentricity * (newUT - b.epoch));
+                return true;
+            }
+            public double SoiRadius(string body) => 1000.0;
+            public double PhaseLockAllowance(string body, double shift) => 0.0;
+            public bool TryNextRecording(string rec, out string next, out IReadOnlyList<OrbitSegment> legs)
+            {
+                next = rec == "a" && Next != null ? "b" : null;
+                legs = Next;
+                return next != null;
+            }
+        }
+
+        [Fact]
+        public void AnyFlight_CountsEveryRecordedChangeItsGhostPassed_ExactlyOnce()
+        {
+            string[] bodies = { "Kerbin", "Mun", "Sun", "Dres" };
+            int measured = 0;
+            var whys = new HashSet<string>();
+            for (int seed = 0; seed < 3000; seed++)
+            {
+                var random = new Random(seed);
+                bool Chance(double p) => random.NextDouble() < p;
+
+                // One flight: up to seven legs, some around the same body, some after a hole, some
+                // stored in two pieces; the second recording starts at any of them, or there is none.
+                var flight = new List<OrbitSegment>();
+                double ut = 1000, x = 0;
+                for (int legs = random.Next(1, 8); legs > 0; legs--)
+                {
+                    var leg = new OrbitSegment
+                    {
+                        startUT = ut, endUT = ut + random.Next(20, 400), epoch = ut, semiMajorAxis = x,
+                        bodyName = bodies[random.Next(4)], eccentricity = 100 + random.Next(1000),
+                    };
+                    double end = leg.endUT;
+                    if (Chance(0.3))
+                    {
+                        leg.endUT = ut + 10;
+                        flight.Add(leg);
+                        leg.startUT = leg.endUT;
+                        leg.endUT = end;
+                    }
+                    flight.Add(leg);
+                    ut = end + (Chance(0.1) ? random.Next(1, 900) : 0);
+                    x += leg.eccentricity * (ut - leg.epoch);
+                }
+                int cut = Chance(0.7) ? random.Next(1, flight.Count + 1) : flight.Count;
+                List<OrbitSegment> first = flight.Take(cut).ToList(), second = flight.Skip(cut).ToList();
+
+                double shift = Chance(0.3) ? 0.0 : 1e6 + 0.25;
+                bool coarse = Chance(0.4);
+                var census = new SeamCrossingTracker(new RailGeometry { Next = second.Count > 0 ? second : null });
+                var seen = new List<Crossing>();
+                uint pid = 1;
+                double from = double.NaN, head = 1000 + random.Next(0, 300), last = head;
+                OrbitSegment drawn = flight[0];
+                for (; head < ut + 100; head += random.NextDouble() * (coarse ? 500 : 15))
+                {
+                    if (Chance(0.1)) pid++;
+                    census.BeginFrame(new HashSet<uint> { pid }, seen);
+                    OrbitSegment own = flight.Last(l => l.startUT <= head);
+                    if (!Chance(0.4)) drawn = own; // else a frame or more behind
+                    bool next = second.Count > 0 && head >= second[0].startUT;
+                    Sample s = At(head, drawn, next ? second : first, pid, "u1", shift, next ? "b" : "a");
+                    if (Chance(0.2)) s.Conic = drawn; // before its first drive
+                    s.OnConic = !Chance(0.1);
+                    if (s.OnConic && double.IsNaN(from)) from = head;
+                    census.Observe(s, seen);
+                    last = head;
+                }
+                census.BeginFrame(new HashSet<uint>(), seen);
+
+                var expected = new List<(double, string, string)>();
+                for (int i = 1; i < flight.Count; i++)
+                    if (flight[i].bodyName != flight[i - 1].bodyName
+                        && flight[i].startUT > from && flight[i].startUT <= last)
+                        expected.Add((flight[i].startUT, flight[i - 1].bodyName, flight[i].bodyName));
+                Assert.True(expected.SequenceEqual(seen.Select(c => (c.RecordedUT, c.FromBody, c.ToBody))),
+                    "seed " + seed + ": " + census.FormatCensus());
+                Assert.Equal(census.Crossings, census.Measured + census.Unmeasured);
+                Assert.Equal(expected.Count, census.Crossings);
+                Assert.True(census.Clean == census.Measured, "seed " + seed + ": " + census.FormatCensus());
+                measured += census.Measured;
+                whys.UnionWith(seen.Where(c => c.Why != null).Select(c => c.Why));
+            }
+            Assert.True(measured > 1000);
+            Assert.Superset(new HashSet<string>
+            { SeamCrossingTracker.WhySeveralSeams, SeamCrossingTracker.WhyRecordedGap, SeamCrossingTracker.WhyNotDrawnAfter,
+              SeamCrossingTracker.WhyOldLeg, SeamCrossingTracker.WhyNewLeg }, whys);
         }
 
         [Fact]
@@ -675,7 +1041,12 @@ namespace Parsek.Tests.MapRender
             }
             public double SoiRadius(string b) => Bodies.TryGetValue(b, out var x) ? x.Soi : double.PositiveInfinity;
             public double PhaseLockAllowance(string b, double shift) => 0.0;
-            public bool ContinuesInto(string a, string b) => false;
+            public bool TryNextRecording(string rec, out string next, out IReadOnlyList<OrbitSegment> legs)
+            {
+                next = null;
+                legs = null;
+                return false;
+            }
         }
 
         private static GhostPlaybackLogic.LoopUnit ReturnFromJool(double interval, out Recording rec)

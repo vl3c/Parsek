@@ -972,33 +972,53 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     `cycle=o<copy>|u<unit cycle>|r<restarts>` and that token is in its once-only signature, so a hold
     does not repeat it and the next loop does.
   - AT THE CHANGE, `seam-crossing` (`SeamCrossingTracker`, pure; live half
-    `MapRenderProbe.SeamCrossing.cs`): when the drawn orbit changes its body, both orbits are read at
-    the recorded instant of the change (`readAt=seam`; `readAt=frame` when the recording has none) and
-    the distance between them is taken over the smaller finite sphere of the two bodies. One rule
-    covers an arrival, a departure, a change between moons and a hand-over to the next recording.
-    `seam-crossing pid= recId= cycle= from= to= verdict= [why=] ratio= tol= gap= soi= soiBody=
+    `MapRenderProbe.SeamCrossing.cs`): both orbits are read at the recorded instant of the change
+    (`readAt=seam`) and the distance between them is taken over the smaller finite sphere of the two
+    bodies. `seam-crossing pid= recId= cycle= from= to= verdict= [why=] ratio= tol= gap= soi= soiBody=
     recordedUT= liveUT= readAt= reaimed= [fromRecId=]`, then `seam-crossing census crossings=
     measured= jumps= phaseLocked= clean= unmeasured= [unmeasured.<why>=]`, running totals since the
     scene opened. Clean is at most 0.005 of the sphere; `phase-locked` is a larger gap inside the
-    loop's own PhaseLock allowance. A change seen but not measured, or a recorded change the map drew
-    no orbit for, is `unmeasured` with a reason, never clean: read `jumps=0` together with
-    `unmeasured=0` and `crossings=` at least 1.
-  - The clock an orbit is read on is told from its epoch, against the recorded legs around its body
-    and the ghost's fresh seed: moved by the shift, it is read at the live instant; still the recorded
-    one (a map vessel's first frame, before the icon drive), at the recorded instant. The bodies always
-    stand where they are at the live instant. An epoch that is neither is never guessed. A change is
-    judged on the first frame that shows the new body on a clock it can be read on, up to 30 drawn
-    frames after the recorded instant, and gets one verdict: past that it is `body-not-changed` or
-    `orbit-clock-unknown`, and a later turn is not another change. This covers the hand-over on a
-    re-pointed chain vessel, whose orbit is the previous recording's for a frame or two. Ghosts that
-    left the map are settled before the frame's ghosts are read, so a vessel replaced within one frame
-    keeps its crossing.
+    loop's own PhaseLock allowance. Read `jumps=0` together with `unmeasured=0` and `crossings=` at
+    least 1. `fromRecId` is the recording the ghost was last drawn in on its own leg, when it is
+    another one.
+  - THE RULE. A ghost's flight is one ordered list of recorded legs: its recording's, then those of
+    the vessel's next recordings (`TryResolveNextRecordingOfVessel`, one no ghost was seen in
+    included) as the ghost enters them, each from its own first leg on, so a predicted tail the next
+    recording replaced is not in it. From the first frame the ghost is drawn on an orbit, every body
+    change its clock passes in that list is counted exactly once, wherever the recordings and map
+    vessels meet: `crossings` = `measured` + `unmeasured` = the changes passed. The drawn orbit's body
+    alone never makes a change (a new launch's first frame still shows the last one's orbit).
+  - One change in the step is measured when both sides were drawn on their own legs: an orbit belongs
+    to a leg by body and epoch, stored pieces of one coast count as one leg, and the leg must cover the
+    ghost's clock (600 s past its end at most). Until the new leg's orbit is there the change waits, up
+    to 30 drawn frames (the orbit and its seed can be the previous leg's for a frame or two), then it is
+    `body-not-changed`, `new-leg-not-drawn` or `orbit-clock-unknown`. The other reasons:
+    `several-seams-in-step`; `old-leg-not-drawn`, last drawn on an earlier orbit of that body;
+    `recorded-gap`, a hole over 600 s before the change, between recordings too; `not-drawn-after-seam`,
+    the ghost left first; `no-geometry`.
+  - The clock an orbit is read on is told from its epoch: moved by the shift, it is read at the live
+    instant; still the recorded one (a map vessel's first frame, before the icon drive), at the
+    recorded instant. The bodies always stand where they are at the live instant. An epoch that is
+    neither is never guessed.
+  - A flight goes on when the recorded clock has not run back and either its offset from the live clock
+    is the same, whatever the launch token, or the loop's own token is (a hold moves the offset). An
+    `r` token counts restarts per map vessel, so it names no launch on another one. Ghosts that left the
+    map are settled before the frame's ghosts are read, so a vessel replaced within one frame keeps its
+    change.
+  - A RE-AIMED loop's legs do not meet at the recorded instants, so its drawn body, not its clock, says
+    which leg it is on. The changes up to the first leg ahead around that body are counted when it is
+    drawn, read on that frame (`readAt=frame`) against the ghost's fresh seed; a step over 600 s is
+    `reaimed-seam-instant-unknown`. When the ghost goes, the ones its clock had passed undrawn are
+    `not-drawn-after-seam`, and the same change drawn later on another map vessel is not measured.
   - KNOWN LIMITS. A ghost placed from its recorded points, or on an orbit built from them, has no
     registered loop shift: its last one stands in, for how far it has come only, and that orbit is not
     measured. A hold inside such a stretch makes it look further on, so a ghost that is gone before its
     next recorded orbit can count a change it had not reached (`not-drawn-after-seam`, so toward
     `unmeasured`). A loop ghost BORN on such a stretch has no earlier shift: until its first recorded
-    orbit, which starts it afresh, live time is taken for recorded time.
+    orbit, live time is taken for recorded time, so it does not go on with an earlier flight before
+    that. A recording with no recorded orbit has no legs, so nothing in it is counted; an orbit no leg
+    has the epoch of (a terminal coast) is on no leg. A flight reads its recordings' legs once, when it
+    enters them.
   - REPORT-ONLY: the crossing lines are plain Verbose lines under `mapRenderTracing`, not
     `phase=Anomaly`, so the harness `anomalySweep` does not see them; a lane gates on them only
     through its own `logContracts`. `seam-endpoint-outside-soi` stays in

@@ -162,8 +162,8 @@ namespace Parsek
             ParsekLog.Verbose(MapRenderTrace.Tag, SeamCrossings.FormatCensus());
         }
 
-        // The next recording of the vessel, or null; asked once per ghost per frame, resolved once
-        // per committed-list state.
+        // The next recording of the vessel, or null; asked several times per ghost per frame, resolved
+        // once per committed-list state.
         private Recording NextRecordingOf(string recId)
         {
             if (nextRecordingStateVersion != RecordingStore.StateVersion)
@@ -228,11 +228,13 @@ namespace Parsek
                 : 0.0;
         }
 
-        bool SeamCrossingTracker.IGeometry.ContinuesInto(string oldRecId, string newRecId)
+        bool SeamCrossingTracker.IGeometry.TryNextRecording(
+            string recId, out string nextRecId, out IReadOnlyList<OrbitSegment> legs)
         {
-            return GhostMapPresence.TryGetCommittedRecordingById(oldRecId, out int _, out Recording old)
-                && GhostMapPresence.TryResolveNextRecordingOfVessel(old, out Recording next)
-                && next.RecordingId == newRecId;
+            Recording next = NextRecordingOf(recId);
+            nextRecId = next?.RecordingId;
+            legs = next?.OrbitSegments;
+            return !string.IsNullOrEmpty(nextRecId);
         }
     }
 }
