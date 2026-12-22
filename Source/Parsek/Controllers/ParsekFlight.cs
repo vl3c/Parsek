@@ -942,7 +942,8 @@ namespace Parsek
         // The playback state of this scene's own engine (ParsekFlightPlaybackLane): what the
         // positioner and the playback host share per engine. Created on first use.
         private ParsekFlightPlaybackLane lane;
-        internal ParsekFlightPlaybackLane Lane => lane ?? (lane = new ParsekFlightPlaybackLane());
+        internal ParsekFlightPlaybackLane Lane =>
+            lane ?? (lane = new ParsekFlightPlaybackLane(this, this));
 
         // The IGhostPositioner the engine is built with: ghost placement and the positioning caches
         // only it reads (ParsekFlightGhostPositioner). Created on first use; holds this host and its lane.
@@ -1474,9 +1475,9 @@ namespace Parsek
             // Flight map ghost marker menu: map closed, Escape, pause, ghost gone, outside press.
             mapMarkers?.TickGhostMarkerMenu();
 
-            PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.LateUpdate);
+            PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.LateUpdate, Lane, Positioner);
 
-            PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.LateUpdate);
+            PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.LateUpdate, Lane);
             Lane.ghostLateUpdateReapplyFrame = Time.frameCount;
             // After the ghosts are placed for this frame: the far watch's drone-to-ghost check.
             farWatch?.SampleGhostDeviation();
@@ -1524,8 +1525,8 @@ namespace Parsek
                 return;
 
             Lane.ghostPreCullReapplyFrame = frame;
-            PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.CameraPreCull);
-            PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.CameraPreCull);
+            PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.CameraPreCull, Lane, Positioner);
+            PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.CameraPreCull, Lane);
             Lane.ghostPosEntries.Clear();
         }
 

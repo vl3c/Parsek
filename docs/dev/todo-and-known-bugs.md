@@ -4694,7 +4694,7 @@ fake-catalog cells in `ProductionAnchorWorldFrameResolverTests` (a tree only the
 resolves; a tree only the store holds fails `focus-tree-missing`). Owed on the PC: in-game
 `MapRender` and `GhostMap`, lanes S1.6, S1.7 and H44.
 
-## MP-P2B-PLAYBACK-LANE: the per-engine ghost playback state moves off `ParsekFlight`, so a second engine for rivals can run beside the player's own [FILED 2026-12-22 for the multiplayer prerefactor P2b (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2b-01 to P2b-10). IN PROGRESS on branch `mp/p2b-02-playback-lane`: P2b-02 to P2b-06 done; P2b-07 to P2b-10 open; refactor, no product change]
+## MP-P2B-PLAYBACK-LANE: the per-engine ghost playback state moves off `ParsekFlight`, so a second engine for rivals can run beside the player's own [FILED 2026-12-22 for the multiplayer prerefactor P2b (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2b-01 to P2b-10). IN PROGRESS: P2b-02 to P2b-06 done on branch `mp/p2b-02-playback-lane`, P2b-07 and P2b-08 on `mp/p2b-07-lane-late-update`; P2b-09 and P2b-10 open; refactor, no product change]
 
 `ParsekFlightPlaybackLane` (`Source/Parsek/Controllers/`, reached as `ParsekFlight.Lane`) holds what
 one playback engine positions its ghosts with:
@@ -4713,9 +4713,21 @@ one playback engine positions its ghosts with:
 - P2b-06: `ParsekFlightGhostPositioner(host, lane, catalog)` holds its lane as a field, and every
   `host.Lane.` read in it became `lane.`; the proof adds
   `--alias-field Parsek.ParsekFlightGhostPositioner::lane=host`.
+- P2b-07: the late-update re-apply and the terrain clamp take the lane, and the re-apply also the
+  positioner built on that lane (its attitude seams, catalog and log-once sets decide the pose, so
+  another engine's entries must not go through `ParsekFlight.Positioner`). The attitude seam ease
+  (`AttitudeSeams`, was on the playback host) moves to the lane: it follows one watched ghost and
+  caches coast plans by recording id. The two late-update in-game categories (`GhostReapplyFrame`,
+  `ChainTipBlockedGhost`) already fly in LT-5.
+- P2b-08: the positioner's watch and ghost reads go through the lane: `Watch` (`IGhostLaneWatch`: the
+  watched ghost's anchor for the render distance, the watched ghost object for the attitude hand-off,
+  and the zone rendering with its watch cutoff and protection) and `GhostWorlds`
+  (`IGhostWorldLookup`: a ghost's position by recording id, for the trace). `ParsekFlight` implements
+  both for its own lane. The positioner now reads nothing but `Log` from its host.
 
 Proof per step: `scripts/refactor/il_compare.py --fold Parsek.ParsekFlight=Parsek.ParsekFlightPlaybackLane`
-reports no moved-body difference. The clears stay where they were until P2b-10. Lanes are owed after
+reports no moved-body difference; P2b-07 replaces field reads with parameters, which no fold covers,
+so its bodies are compared with those reads normalized to one token. The clears stay where they were until P2b-10. Lanes are owed after
 P2b-07 with P2b-08 and after P2b-10 (section 6.4 of the plan), none before.
 
 ## MP-P2A-PLAYBACK-CATALOG: playback looks recordings up by id through one port, so a second playback lane can answer from its own data [FILED 2026-11-16 for the multiplayer prerefactor P2a (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2a-01 to P2a-07). DONE 2026-12-22, all six tasks built: P2a-05 (branch `mp/p2a-05-anchor-resolver-catalog`), P2a-03 done (branch `mp/p2a-03-positioner-catalog`), P2a-04 done (branch `mp/p2a-04-tail-lift-catalog`), P2a-06 done (branch `mp/p2a-06-anchor-world-frame-catalog`), P2a-07 done (branch `mp/p2a-07-map-state-vectors-catalog`), P2a-02 done (branch `mp/p2a-02-engine-catalog`); refactor, no product change]
@@ -4908,6 +4920,43 @@ Gates: `RivalFlightTests`; `TrajectoryRecordingCastGateTests` lists every produc
 `Recording` with what a rival gets there (accepted losses: a part held in hand, nozzle glow carried
 over from an earlier piece of the flight, a placed ground part before its first sample). In-game
 cell `RaceRivalLane.RivalFlightFromOwnRecording`, never flown.
+
+## MP-RIVAL-POLICY: what happens when a rival's flight is over, `RivalPlaybackPolicy` [BUILT 2026-12-22, branch `mp/r3w-06-rival-policy-and-frame`; multiplayer R3W-06, design 7.7; no player-visible change, nothing constructs it in play until R3W-09]
+
+`RaceWorld/RivalPlaybackPolicy.cs` listens to its engine's created, destroyed and completed events. A
+completion destroys the ghost; nothing is spawned, held, handed to a next piece or looped, so
+`IsGhostHeld` and `ResolveChainNextIndex` are null, which the engine reads as "nothing" and "none".
+Each of the three events writes one `[RivalLane]` Verbose line with the player and the recording.
+
+There is no watch query: rival ghosts cannot be watched in the first build. R3W-26 adds the query
+together with the exit from the watch, which has to come before the destroy.
+
+Gate: `RivalPlaybackPolicyTests`. In-game cell `RaceRivalLane.RivalPolicyOnTestEngine`, never flown.
+
+## MP-RIVAL-LANE-FRAME: which rival flights a frame plays, leaves out and opens, `RivalLaneFrame` [BUILT 2026-12-22, branch `mp/r3w-06-rival-policy-and-frame`; multiplayer R3W-07; no player-visible change, nothing calls it in play until R3W-09]
+
+`RaceWorld/RivalLaneFrame.cs`, pure. One verdict per flight: play, unplayable, hidden, window, pending or
+not-drawn (`RivalFlight.IsNotDrawnAt`). Every verdict but play is `HostFiltered` for the engine; the cause
+is logged by this file, one line when a flight's verdict changes and one summary for flights judged the
+first time. `SelectOpens` picks the pending ones, flights under way first, then the soonest to start.
+
+An opened flight past its end is NOT skipped. A `HostFiltered` skip destroys the ghost with no ending and
+no completion, so a rival that crashed would vanish without its explosion and the policy would never run.
+
+A flight the rival flew on from keeps its predicted crash in the tree file. `RivalFlightHeader.EndIsLinkedOldTip`
+carries that to the engine (`endIsLinkedOldTip`), which then plays no explosion there. The reason for every
+other flag of the own lane that stays at its default is in `ComputeFlags`. Two of them are losses: at a cut
+between two pieces of one flight, and where a kerbal leaves a seat, the next rival ghost appears after a
+short blank, because the header names no previous piece.
+
+Owed: R3W-03 must fill `EndIsLinkedOldTip` from the loaded tree with `LinkedOldTip.Is(row, the tree's rows)`;
+left false, a rival blows up in mid-flight where a flight was flown on.
+
+Owed: a payload that fails to load must make its flight unplayable (R3W-04, R3W-10). `RivalFlight`'s
+header is fixed at construction today, so a failed flight would stay pending and, at one open a frame,
+keep every flight behind it closed.
+
+Gate: `RivalLaneFrameTests`. In-game cell `RaceRivalLane.RivalFrameFlagsAndOpens`, never flown.
 
 ## MP-RACE-READ-SIDE: Parsek reads a race's files and its four seats [BUILT 2026-12-22, branch `mp/r1-08-race-read-side`; multiplayer R1-08 and R1-09, design 6.1, 7.3, 7.4, 15.3, 15.7; no player-visible change]
 

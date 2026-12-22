@@ -55,8 +55,8 @@ as before, and never ease.
   register a SinglePoint entry marked with the tail's source).
 - **Seam ease, one place.** The final writer `ParsekFlightPlaybackHost.ApplyGhostReapplyTransform`
   asks `ParsekFlightGhostPositioner.ResolveFinalAttitude` for the rotation to write; that reads the
-  entry's body, UT and `attitudeAligned` and hands them to `GhostAttitudeSeams.ResolveLive` (an
-  instance owned by the playback host, `AttitudeSeams`). The seams class names no flight
+  entry's body, UT and `attitudeAligned` and hands them to `GhostAttitudeSeams.ResolveLive` (one
+  instance per playback engine, `ParsekFlightPlaybackLane.AttitudeSeams`). The seams class names no flight
   controller type, so it stays out of the Controllers dependency knot. For a controllable ghost it keeps, per ghost
   instance, the last applied attitude (stored body-fixed, so the planet frame cannot drift it)
   and the last source; a source change whose jump is at least 0.5 deg starts a 1.5 s smoothstep
@@ -65,8 +65,8 @@ as before, and never ease.
   on a ghost's first frame, or after a ghost was not written for over 1 s. Tracks are pruned
   5 s after their last write.
 - **Watch hand-off.** At LateUpdate start `ParsekFlightGhostPositioner.BeginAttitudeFrame` reads
-  the watched ghost through `WatchModeController.WatchedRecordingIndex` and the engine's ghost
-  state (primary copy) and passes it to `GhostAttitudeSeams.BeginLiveFrame`. A change from A notes a pending hand-off; the next watched ghost's first frame
+  the watched ghost through its lane's `Watch.WatchedGhostObject` (for the own lane
+  `WatchModeController.WatchedRecordingIndex` and the engine's ghost state, primary copy) and passes it to `GhostAttitudeSeams.BeginLiveFrame`. A change from A notes a pending hand-off; the next watched ghost's first frame
   accepts it within the time and distance limits and same body, else logs the refusal.
 - **What is not touched.** `ComputeOrbitalRotation` itself, `TryComputeOrbitalCheckpointAnchorPose`
   and `Rendering/ProductionAnchorWorldFrameResolver.cs` produce the ANCHOR poses Relative
