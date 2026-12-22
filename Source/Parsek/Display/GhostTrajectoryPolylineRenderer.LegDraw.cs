@@ -156,10 +156,11 @@ namespace Parsek.Display
         /// <summary>
         /// The longitude a leg point is drawn at: the recorded body-fixed longitude, turned back by
         /// <paramref name="turnBackSeconds"/> of the body's spin when the leg is an off-rails stretch
-        /// near an orbit-only body in a looped replay (todo LOOP-BODY-FIXED-PHASE-MISMATCH; the
-        /// seconds come from <see cref="LoopTurnBack.TurnBackOnlyFor"/>, 0 for
-        /// every other leg, so a non-loop or landing-body leg draws byte-identically). The conic
-        /// anchor re-captures from the raw longitudes, so an anchored leg ignores this.
+        /// near an orbit-only body in a looped replay (todo LOOP-BODY-FIXED-PHASE-MISMATCH), or any
+        /// body-fixed leg of a loop whose coast was retimed (the phasing knob). The seconds come from
+        /// <see cref="LoopTurnBack.BodyFixedShiftFor"/>, 0 for every other leg, which draws
+        /// byte-identically. The conic anchor re-captures from the raw longitudes, so an anchored
+        /// leg ignores this.
         /// </summary>
         internal static double LegDrawLongitude(
             double lonDeg, string[] relativeShadowAnchor, int i, double turnBackSeconds,
@@ -181,8 +182,8 @@ namespace Parsek.Display
         /// <summary>
         /// The turn-back one leg sample takes: the leg's own <paramref name="turnBackSeconds"/>,
         /// or, for a Relative-section shadow sample, the turn of that section's anchor as drawn
-        /// (<see cref="LoopTurnBack.AnchoredTurnBackFor"/>: the replay offset when the anchor is
-        /// drawn turned on the leg's body, else 0). Pure.
+        /// (<see cref="LoopTurnBack.AnchoredBodyFixedShiftFor"/>: the replay offset when the anchor is
+        /// drawn turned on the leg's body, else the phasing knob's shift). Pure.
         /// </summary>
         internal static double LegPointTurnBackSeconds(
             string[] relativeShadowAnchor, int i, double turnBackSeconds, LoopTurnBack turnBack, string bodyName)
@@ -190,7 +191,7 @@ namespace Parsek.Display
             string anchor = relativeShadowAnchor != null && i >= 0 && i < relativeShadowAnchor.Length
                 ? relativeShadowAnchor[i]
                 : null;
-            return anchor == null ? turnBackSeconds : turnBack.AnchoredTurnBackFor(anchor, bodyName);
+            return anchor == null ? turnBackSeconds : turnBack.AnchoredBodyFixedShiftFor(anchor, bodyName);
         }
 
         /// <summary>

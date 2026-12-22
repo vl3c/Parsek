@@ -282,7 +282,7 @@ namespace Parsek.Tests
             string body = MethodBody(Controller(), "private void FinishTeardown()");
             int check = body.IndexOf("CameraDrone.LogDronesLeft(FarWatchReturnChecks.DroneCheckTeardown, CameraDroneIdentity.DronePid)", StringComparison.Ordinal);
             int clear = body.IndexOf("CameraDroneIdentity.Clear(\"teardown\")", StringComparison.Ordinal);
-            int arm = body.IndexOf("ArmShipSettle();", StringComparison.Ordinal);
+            int arm = body.IndexOf("ArmShipSettle(ship);", StringComparison.Ordinal);
             int refs = body.IndexOf("ClearRefs();", StringComparison.Ordinal);
             Assert.True(check >= 0 && clear > check, "the drone check reads the pid before the identity clears");
             Assert.True(arm >= 0 && refs > arm, "the settle check takes the ship before the refs clear");

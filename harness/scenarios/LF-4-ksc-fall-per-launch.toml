@@ -175,14 +175,18 @@ forbidden = [
   "MISSIONMARK label=lf4-stage-a[\\s\\S]*Mission-loop unit member #[0-9]+ \"GS1 Auto-Chute Booster[^\"]*\" destroyed \\(outside its window / tail this frame\\)",
 ]
 
-# REPORT-ONLY (gating absent): nothing spawns, and no Re-Fly machinery runs.
+# Report-only until 2026-12-22: nothing spawns, and no Re-Fly machinery runs.
 [expectations.recordings.structure]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-09_2151`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 terminalStates = { Destroyed = { min = 2 } }
 spawnedVessels = { max = 0 }
 
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-09_2151`; every bound inverted reds.
+gating        = true
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 

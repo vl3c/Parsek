@@ -806,6 +806,11 @@ the updates below record how each verb arrived.
 > save, and the seats of its shared folder (multiplayer R1-08, R1-09). Full contract below
 > (`#### RaceCommand`).
 
+> Update (RaceSetup, 2026-12-22): one ADDITIVE verb, `RaceSetup action=create`, taking the table
+> to **78 implemented / 4 reserved**: a multiplayer race made in a shared folder, with the save it
+> is played in (multiplayer R1-10). R1-11 adds `action=join`, no verb. Full contract below
+> (`#### RaceSetup`).
+
 > Update (MenusKey, 2026-12-14): one ADDITIVE verb, `MenusKey op=press|bind|status`, taking the
 > table to **75 implemented / 4 reserved** (CheatTeleport took it to 74). The Parsek menus key
 > pressed as a real key (a posted WM_KEYDOWN / WM_KEYUP read back through Unity's input),
@@ -1426,6 +1431,13 @@ not reachable from either site, because a fresh FLIGHT load has no live tree. Pu
 `ParsekTestCommandAddon.SimulateSwitchClickFly.cs`, mirrored by
 `SwitchClickFlySourceSyncTests` (`hlib.SWITCHCLICK_FLY_*`).
 
+**`loadStallSeconds=<1..60>`** (both Fly sites, lane FLY-7, todo FLY-INTENT-EXPIRES-ON-SLOW-LOAD)
+plays a slow PC: the verb sleeps the main thread that many whole seconds inside its own
+`onGameSceneLoadRequested` listener, after stock saved the armed intent and before the flight
+loads. Real time passes, game time does not. It logs `switchclick fly load stalled site=
+seconds= heldS=`. Absent = no stall. Any other value, or the argument on the map site, is
+REJECTED `load-stall-arg-invalid`.
+
 Three of the map site's refusals deserve their reasons stated:
 
 - **The dialog cases are refusals, never driven dialogs.** The real Prefix has three dialog
@@ -1696,6 +1708,13 @@ and answers OK with `applied`, `statusBefore`, `midCycle` (the route had an open
 `remaining` (stored routes left). Today a mid-cycle delete loses the cargo already taken
 (nothing returns it and the undelivered windows never fire); the store logs
 `RemoveRoute: route <id> removed mid-cycle: cycle=... pickups=N deliveries=M` naming it.
+
+**A flight only a part of which can be a route** (since 2026-12-22) is created with `start=` / `end=`
+naming that part: when the whole flight is refused and either arg is given, the gate analyses the
+asked-for part instead, and refuses `trim-not-eligible <reason>` when that is refused too. Without
+the args it is `candidate-ineligible <RouteAnalysisStatus>` as before. The gate line ends with
+`trimEligible=true|false|<not-asked>`. The Logistics window finds the part by itself (`UiAction
+op=target window=routetrim mission=`); the seam never picks one.
 
 **The create refusals are walked in `RouteCandidateFinder.DeriveCandidates`' OWN gate
 order** (dismissed -> sealed -> eligible -> already-promoted) so the token names the FIRST
@@ -2086,7 +2105,7 @@ un-audited tree surface SealSlot already walks, never the audited flat lists.
 changes nothing, safe on an unmet tail). `SEAM_VERB_POST_MISSION_ROLE`: `recording` (its
 OK is a read-back of Parsek's own store).
 
-**First consumer.** `RH-1-live-rp-handle-rewind`: `bdock-recorded` (three harvested
+**First consumer.** `RH-1-live-rp-handle-rewind` (absorbed 2026-12-22 into `CI-2-refly-claim-tip-pid`, the same handle read and invoke): `bdock-recorded` (three harvested
 RewindPoints with real `Guid` ids and their quicksaves on disk, three
 `CommittedProvisional` slot tips), `ListHandles kind=rewindpoints` labelled `handles`,
 then `InvokeRewind rp=${handles.rp0} slot=<the open slot>` - the first driven rewind
@@ -2220,10 +2239,21 @@ rails array, so it is not the physics ceiling).
 **The ladder is advisory; the read-back is truth.** Stock owns the real clamps - a body's
 rails altitude limit, a vessel under acceleration, an SOI-transition guard - and applies
 them inside `TimeWarp.SetRate`. The pure `TestCommandWarpToUT.SelectRateIndex` picks the
-highest rung whose rate is within the optional cap AND can still run for
-`MinRealSecondsAtRate` (2.5 s, stock's own `WarpTo` default `minTimeWarping`) before the
-target arrives, bounded by the ceiling stock publishes
+highest rung whose rate is within the optional cap AND can still run for its margin before
+the target arrives, bounded by the ceiling stock publishes
 (`TimeWarp.GetMaxRateForAltitude`, lifted for a landed vessel and for no active vessel).
+The margin depends on the direction (`MinRealSecondsForRung`, against the live rung the applier
+reads back): `MinRealSecondsAtRate` (2.5 s, stock's own `WarpTo` default `minTimeWarping`) to go
+UP to a rung, `HoldMinRealSeconds` (0.5 s since 2026-12-22, 2.5 before) to STAY on one or step
+down to one. The entry margin decides which rungs a span reaches, so every warp keeps the peak
+rate it always had; the hold margin decides only how early the way down starts. At 2.5 s a
+tenfold step held the lower rung 22.5 real seconds (now 4.5) and the way down from 1000x took
+42 s (now 10). It cannot overshoot, by the bottom rung's argument below: a frame at rung R would
+have to advance 0.5 - 0.25 / R real seconds (0.475 s at 10x, 0.417 s at the physics 3x) to reach
+the arrival latch, and the longest advance in 1,835 step-downs of the archived flights is 0.040 s
+on rails, 0.060 s in physics warp. The way down still spends about 5.5 real seconds at or under
+50x (50x from 50 game-s out, 10x from 25, 5x from 5, 1x from 2.5), which is where ghosts are drawn
+and the warp-deferred work runs; that, and an eighth of the gain, is why it is not lower.
 The BOTTOM rung alone (`BottomRungIndex`: the lowest rate above 1x on the ladder handed in,
 rails 5x, physics 2x) uses `BottomRungMinRealSeconds` (0.5 s) instead, so the 1x tail of a
 warp is 2.5 game-s on rails and 1.0 on the physics ladder (it was 12.5 and 5.0, measured
@@ -2455,6 +2485,20 @@ after the `playerLoad=` term and before the recorder and load-in-flight terms.
 reason byte-equal to the C#. `TestCommandLoadGameTests` pins the parse,
 `TestCommandDispatchTests` the refusal. The only spec that passes it is
 `PPB-3-backup-failure-hold`. Automation-only: nothing in a player build arms the fault.
+
+#### LoadGame of a save waiting for its rewatch put-back
+
+A save that a crashed Mission Rewatch left and that is not put back yet
+(`RewatchPutBackGate.IsWaiting`, `design-mission-rewatch.md` 6.4) does not load. The verb's own
+`GamePersistence.LoadGame` would walk past the gate a player meets, so at MAINMENU, for
+`name=persistent` of such a save, the applier presses stock's own Load callback instead
+(`MainMenu.OnLoadDialogFinished(save)` by reflection, `TryPressStockLoadOfAWaitingSave`), where
+`MainMenuLoadRewatchGatePatch` sits. Refused: `REJECTED msg=rewatch-put-back-waiting`
+(`TestCommandLoadGame.RewatchPutBackWaitingReason`; deterministic for a held file, so a spec
+expects it) and `loadgame stock-load press refused save=<s> stillWaiting=<bool>`. Put back on that
+press: stock reads the save, `loadgame stock-load press accepted save=<s> startScene=<scene>`, and
+the step completes when that scene is loaded (the save's own start scene; `scene=` and the fault
+arguments are not used). Every other LoadGame is unchanged. Lane MRW-19.
 
 #### LoadGame loadFault=<phase>
 
@@ -6221,10 +6265,11 @@ OK payload, in this order; a field with nothing to say reads `none`:
 | `seats` | folder | how many of the four seats are taken |
 | `seat1` .. `seat4` | one per taken seat, in join order | `<player id>,<site>,<look>,<name>`; the name is last and may hold a comma |
 | `ignored` | folder | ids of players who joined a full race at the same moment |
+| `otherRace` | folder | ids of players whose record names another race, made in this folder at the same moment; they take no seat |
 | `refused` `firstRefused` | folder | player folders whose record does not read, and the first one's `<player id>:<why>` |
-| `freeSlot` `freeLooks` | folder | the site and looks a joiner would get (-1, `none`: all taken) |
+| `freeSlot` `freeLooks` | folder | the site (1 to 3; 0 is the creator's) and the looks a joiner would get (-1, `none`: the race is full, refused folders counted) |
 | `seated` | folder | whether this player has a seat |
-| `sameSiteAs` `laterAtSite` | seated | the player on the same site, and whether this one joined later |
+| `sameSiteAs` `laterAtSite` `moveToSlot` | seated | the player on the same site, whether this one joined later, and the site he moves to before his first launch (-1: he stays) |
 | `settledLook` `lookChanged` | seated | this player's look once clashes are settled, and whether it is not the chosen one |
 | `nameTaken` | folder | whether another seat has this display name |
 
@@ -6233,6 +6278,77 @@ his join record. The log line is `racecommand status:` and the same fields as `k
 half `TestCommandRaceCommand`, applier `ParsekTestCommandAddon.RaceCommand.cs`, xUnit
 `TestCommandRaceCommandTests` and `RaceSessionTests`, mirrored by `RaceCommandSourceSyncTests`
 (`RACECOMMAND_ACTIONS`, `validate_race_command_step`).
+
+#### RaceSetup (additive; a multiplayer race created or joined with its save)
+
+**Why.** A race lane has to make a race the way the setup dialog does, and to drive each refusal the
+dialog can show. The verb and the dialog share one core (`ParsekRaceSetup`) and its words.
+
+**Grammar, create.** `cmd=RaceSetup action=create race=<name> name=<display name> folder=<absolute path>
+mode=<M> preset=<P>`, all required (`missing-arg <key>`; another action is `unknown-action`), with
+`NewGame`'s mode and preset tokens. Optional: `look=0..3` (0), `sites=on|off` (alternate launch
+sites, off), `noRetakes=on|off` (off), `parts=` (a comma list of `mh`, `bg`, `rsp`, or `installed`
+for the sets this install has, the dialog's first offer; left out means none, so a lane never
+depends on the install by accident), `endDate=yyyy-MM-ddTHH:mm:ssZ` (never ends), `as=<save
+folder>` (`<race> - <name>`). A bad value is `racesetup-arg-invalid <key>=<value>`.
+
+**Grammar, join.** `cmd=RaceSetup action=join folder=<absolute path> name=<display name>`, both
+required. Optional: `look=0..3` (the first free one), `anyway=on|off` (off: `players-arriving`
+refuses while a player's record has not arrived), `as=` as above. To start over in a player's seat,
+`startOverPlayerId=<player id>` takes the place of `name=` and `look=`: the seat keeps its own, so
+either beside it is `racesetup-arg-invalid`. The race file gives the mode, the difficulty, the part
+sets and the sites, and the site is the first free one of 1 to 3 (0 is the creator's).
+
+**Behavior.** TWO-PHASE on `NewGame`'s machinery, `RequiresGameLoaded`, 300 s. At the Space Center
+it asks the race's own checks first, so a refusal leaves the loaded game alone, and then `NewGame`'s
+gate (its `newgame-*` reasons, verbatim). It quits to the main menu, runs `ParsekRaceSetup.Create`
+there (the checks again, the new save with the race mark and its `Parsek/Race/` files, then the
+shared folder, `race.cfg` last) and answers once the Space Center has settled on the new save and
+the race gate says that very race is active. It never overwrites: a save or a race that is there is
+a refusal. A step that fails removes what the create had written.
+
+A join does the same with `ParsekRaceSetup.Join`: the new save is whole (the race's copy of
+`race.cfg` byte for byte, `own/player.cfg`, `local.cfg` with `firstImportDone = False`) before
+`players/<player id>/player.cfg` takes the seat, its one shared write. It then reads the players
+again: when somebody who joined at the same moment has that seat, everything is undone and the join
+is tried again with what is free now, three times at most (`seat-taken` after the third). Starting
+over writes nothing to the shared folder and always makes a new save (`<race> - <name> 2` and up
+when the name is taken).
+
+**Reasons.** `RaceSetupReasons.All`, one token, a cause after a space where one is known:
+
+- REJECTED, nothing happened: `race-name-empty|too-long|characters|invisible`,
+  `display-name-empty|too-long|characters|invisible`, `look-invalid`, `mode-unsupported`, `end-date-past`,
+  `part-set-unknown`, `making-history-missing`, `date-unit-not-second`, `file-not-readable`,
+  `folder-path-unsafe`, `folder-characters`, `folder-path-too-long`, `folder-missing`,
+  `folder-not-writable`, `folder-unreadable`, `folder-has-race`, `folder-has-players`,
+  `install-unreadable`, `save-path-too-long`, `save-name-unusable`, `save-exists`, `race-frozen`.
+- REJECTED, of a join: `folder-no-race`, `race-unreadable <why>` (still arriving, or damaged),
+  `race-format-newer`, `difficulty-unreadable <key or digest>`, `ladder-unknown`,
+  `site-table-unknown`, `players-arriving [<player id>:<why>]` (a player folder that does not read,
+  or the creator's not there), `race-full`, `display-name-taken <player id> [nothing-shared]` (that
+  player's seat can be started over; the suffix when he has shared no flight yet), `look-taken`,
+  `player-unknown`, `player-unreadable <player id>:<why>`. A folder that does not read counts as a
+  seat, so `anyway=on` can still answer `race-full`.
+- The same words are an ERROR when the check at the main menu gives them.
+- ERROR: `save-not-created`, `save-not-written`, `folder-not-written`, `seat-taken` (all undone;
+  `left-behind` is added when something could not be removed), `start-failed` (the race and its save are whole),
+  `racesetup-not-active gate=<reason>`, and `NewGame`'s waits (`newgame-exit-timeout`,
+  `newgame-returned-to-menu`, `newgame-mismatch`, `newgame-start-timeout`).
+
+OK payload: `action raceId playerId slot sites partSets`, then of a join `look startedOver late`
+(somebody has shared a flight) `onlyUntouchedFirsts` (late in a race without retakes: only
+milestones nobody has count) `setsMissing modsMissing modsExtra modsChanged` (the installs'
+differences by name, at most 20 each and `+<n>`, `none` when there is none; a changed one reads
+`<mod> <creator's version> (here <own>)`), then `NewGame`'s (`mode preset save scene seed` and the
+mode's pools). No path is printed: a path holds the player's PC user name.
+
+**In a spec.** `folder` takes `${raceShared}` only; `as` is required, `<runSaveName>-<suffix>`, and
+listed in `[fixture] snapshotSaves`, which removes the save an earlier flight left. World-mutating
+tail role, `recording` post-mission role. Pure half `TestCommandRaceSetup`, applier
+`ParsekTestCommandAddon.RaceSetup.cs`, xUnit `TestCommandRaceSetupTests`, `RaceCreatePlanTests`,
+`RaceSetupRunTests`, `RaceJoinPlanTests` and `RaceJoinRunTests`, mirrored by `RaceSetupSourceSyncTests` (`RACESETUP_*`,
+`validate_race_setup_step`).
 
 #### EvaSeatBoard / EvaSeatLeave (additive; the external command seat, a dismount is an EVA)
 
@@ -6992,6 +7108,7 @@ wall-clock. Some verbs need a different bound and override the default:
 | `SimulateStockSwitchClick` | 300 s | the LoadGame size, for its TWO-PHASE `site=ts` / `site=ksc`: stock's Fly saves `persistent` and loads FLIGHT from it, then the completion waits for the consume to spend the intent; the single-phase map site only spends it on a `not-in-flight` defer |
 | `EvaSeatBoard` / `EvaSeatLeave` | (default) 60 s | TWO-PHASE: stock's board and leave land within a frame and the completion holds 10 polls past Parsek's dock merge; each ends ERROR `-timeout` rather than letting the pump convert it |
 | `NewGame` | 300 s | TWO-PHASE, the `ReFlyRevert` size: the pause menu's save and the main menu load, a 5-poll menu settle, the delete and stock's create, then the Space Center load from the new `persistent.sfs`; a `DEFERRED_SEAM_VERB` |
+| `RaceSetup` | 300 s | TWO-PHASE: `NewGame`'s path and size, plus the race's few small files and a second save write; a `DEFERRED_SEAM_VERB` |
 | `LaunchSiteProbe` | (default) 60 s | TWO-PHASE: no scene load on the designed path; the picker list wait, the dialog wait (each up to 10 s) and a 1 s settle; a settle that never ends is ERROR `-not-settled` |
 | `PartParitySweep` | 540 s | TWO-PHASE, the `WarpToUT` size: the engine time-boxes a step to `maxSeconds` (at most 480 s) and starts a wave only when it expects to finish inside the box, so the 60 s over the box covers the last wave's teardown and the case files' write; a `DEFERRED_SEAM_VERB` |
 | `ReFlyRevert` | 300 s | TWO-PHASE, the `InvokeRewind` / `InvokeRewindToLaunch` size: the resume settle (up to 30 s) and the stock menus, then Discard's quicksave `LoadGame` plus the Space Center / editor load or Retry's flight reload; a `DEFERRED_SEAM_VERB` |

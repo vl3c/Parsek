@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -11,11 +12,13 @@ namespace Parsek
     /// Backward warps rewind to the nearest reachable point at/before the target then
     /// fast-forward to the exact target via the deferred <see cref="WarpToTimeConsumer"/>.
     ///
-    /// <para>In flight the warp is NOT executed in place and the recording is NOT auto-saved:
-    /// the whole warp is deferred to the next Space Center arrival via a plain
-    /// <c>LoadScene(SPACECENTER)</c>, so the existing <see cref="SceneExitInterceptor"/> shows
-    /// its Merge / Discard dialog for the active recording first. On arrival the warp is
-    /// re-resolved and executed KSC-side (<see cref="ExecuteAtKsc"/>) with no further prompt.</para>
+    /// <para>In flight the warp is NOT executed in place and the recording is NOT committed here:
+    /// the whole warp is deferred to the next Space Center arrival. The flight is left as stock's
+    /// Esc > Space Center leaves it, persistent.sfs first and then
+    /// <c>LoadScene(SPACECENTER)</c> (<see cref="LeaveFlightForWarp"/>), so the existing
+    /// <see cref="SceneExitInterceptor"/> shows its Merge / Discard dialog for the active
+    /// recording. On arrival the warp is re-resolved and executed KSC-side
+    /// (<see cref="ExecuteAtKsc"/>) with no further prompt.</para>
     /// </summary>
     internal static class WarpToTimeController
     {
@@ -97,7 +100,7 @@ namespace Parsek
                     // Confirm dialog uses the same simple text in flight and at KSC. On confirm:
                     //  - KSC: execute now.
                     //  - flight: defer the whole warp to the Space Center (the scene-exit
-                    //    Merge / Discard dialog handles the active recording; no auto-save).
+                    //    Merge / Discard dialog handles the active recording; no auto-commit).
                     Action onConfirm = inFlight
                         ? (Action)(() => DeferWarpToSpaceCenter(year, day, hour, minute))
                         : () => Execute(plan, targetUT, target);
@@ -145,12 +148,65 @@ namespace Parsek
         {
             WarpToTimeRequest.SetDeferredKscWarp(year, day, hour, minute);
             ParsekLog.Info(Tag,
-                "Flight warp confirmed: returning to the Space Center; the scene-exit " +
+                "Flight warp confirmed: saving and returning to the Space Center; the scene-exit " +
                 "Merge / Discard dialog will handle the active recording, then the warp runs.");
             // Defer one frame so we are not spawning the scene-exit dialog from inside the warp
             // dialog's button handler. The SceneExitInterceptor prefix on LoadScene shows the
             // Merge / Discard dialog when an active recording exists.
-            WarpToTimeConsumer.RunNextFrame(() => HighLogic.LoadScene(GameScenes.SPACECENTER));
+            WarpToTimeConsumer.RunNextFrame(() => LeaveFlightForWarp(
+                ReadClearToSaveStatus(), () => HighLogic.LoadScene(GameScenes.SPACECENTER)));
+        }
+
+        /// <summary>
+        /// Writes persistent.sfs for the Space Center and answers whether it did. Installed once
+        /// at startup by <see cref="Patches.ClaimedVesselJumpHoldInstaller"/>
+        /// (<c>SceneExitInterceptor.TryWritePersistentToLeaveFlight</c>): the scene-exit code
+        /// reaches the flight scene and the merge flow, which this class must not depend on. Not
+        /// installed = not saved, so the flight is not left.
+        /// </summary>
+        internal static Func<bool> SaveBeforeLeaving;
+
+        internal static void InstallSaveBeforeLeaving(Func<bool> save) => SaveBeforeLeaving = save;
+
+        internal const string LeaveNotSavedMessage =
+            "Warp to Time cancelled: the flight could not be saved";
+
+        /// <summary>
+        /// Leaves the flight for a confirmed warp: writes persistent.sfs, then loads the Space
+        /// Center. The write must come first. Stock's <c>HighLogic.LoadScene</c> saves nothing and
+        /// <c>SpaceCenterMain.Start</c> reads the file from disk, so without it every ship and the
+        /// clock go back to the last autosave: the player loses his latest course, and the jump
+        /// judges orbits the confirm dialog never saw.
+        /// <para>The save is made whatever stock's <c>FlightGlobals.ClearToSave</c> says
+        /// (<paramref name="clearToSave"/> is only logged). Stock's pause menu saves in that state
+        /// too unless it can offer to leave WITHOUT saving, which is the loss to avoid here, and
+        /// every other Parsek exit saves. The saved state is the one the dialog was built
+        /// from.</para>
+        /// <para>A write that failed keeps the player in flight and drops the warp. Leaving would
+        /// load the old file, and the scene-exit code would read the exit as "quit without
+        /// saving" and drop the recording. Returns whether the load was requested.</para>
+        /// </summary>
+        internal static bool LeaveFlightForWarp(string clearToSave, Action loadSpaceCenter)
+        {
+            if (SaveBeforeLeaving == null || !SaveBeforeLeaving())
+            {
+                ParsekLog.Warn(Tag, "Flight warp cancelled: persistent.sfs was not written, " +
+                    $"staying in flight clearToSave={clearToSave} saveInstalled={SaveBeforeLeaving != null}");
+                WarpToTimeRequest.ClearDeferredKscWarp();
+                ParsekLog.ScreenMessage(LeaveNotSavedMessage, 5f);
+                return false;
+            }
+            ParsekLog.Info(Tag, "Flight warp: persistent.sfs written, loading the Space Center " +
+                $"clearToSave={clearToSave}");
+            loadSpaceCenter();
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string ReadClearToSaveStatus()
+        {
+            try { return FlightGlobals.ClearToSave(false).ToString(); }
+            catch (Exception ex) { return "unknown(" + ex.GetType().Name + ")"; }
         }
 
         /// <summary>
@@ -247,6 +303,10 @@ namespace Parsek
             RewindTarget target, Action onConfirm)
         {
             string message = BuildConfirmMessage(plan, targetUT, currentUT, target);
+            // A forward warp always jumps at the Space Center. After a rewind the world is another
+            // one, so nothing can be said about it here.
+            if (plan.Kind == WarpToTimeMath.WarpPlanKind.ForwardOnly)
+                message = TimeJumpManager.LossWarningBeforeJump(targetUT, runsAtSpaceCenter: true) + message;
 
             PopupDialog.SpawnPopupDialog(
                 new Vector2(0.5f, 0.5f),

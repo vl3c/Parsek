@@ -14,20 +14,15 @@ namespace Parsek
     {
         private readonly ParsekFlight host;
 
-        // The engine this positioner places ghosts for: its caches, entries and log-once sets.
+        // The engine this positioner places ghosts for: its caches, entries, log-once sets and the
+        // catalog it resolves recordings by id through.
         // Held as a field, so a second positioner on the same host reads its own lane.
         private readonly ParsekFlightPlaybackLane lane;
 
-        // The recordings this positioner resolves by id (focus tree, diagnostic parent lookup,
-        // the pending tree of the anchor resolver context). Never null.
-        private readonly IPlaybackCatalog catalog;
-
-        internal ParsekFlightGhostPositioner(
-            ParsekFlight host, ParsekFlightPlaybackLane lane, IPlaybackCatalog catalog = null)
+        internal ParsekFlightGhostPositioner(ParsekFlight host, ParsekFlightPlaybackLane lane)
         {
             this.host = host;
             this.lane = lane;
-            this.catalog = catalog ?? RecordingPlaybackCatalog.Own;
         }
 
         // M4b phasing-knob body-fixed derotation: the time shift (seconds) of the positioning call
@@ -246,17 +241,17 @@ namespace Parsek
         /// <summary>
         /// Turns a recorded anchor pose back with its body's spin by the replay offset when the
         /// recording whose body-fixed samples built it is drawn turned (todo
-        /// LOOP-BODY-FIXED-PHASE-MISMATCH: a placement tied to a turned trajectory turns with it).
+        /// LOOP-BODY-FIXED-PHASE-MISMATCH: a placement tied to a turned trajectory turns with it),
+        /// else by the phasing knob's shift, as that recording's own ghost is
+        /// (LoopTurnBack.AnchoredBodyFixedShiftFor, the rule of the section's body-fixed primary).
         /// A rigid turn about the body's spin axis, the same as shifting the samples' longitudes
-        /// and surface attitudes. Identity outside a loop, for an inertial or live pose, and for
-        /// an anchor drawn on the live clock.
+        /// and surface attitudes. Identity outside a loop, for an inertial or live pose, and,
+        /// without a retimed coast, for an anchor drawn on the live clock.
         /// </summary>
         private void TurnRecordedAnchorPoseBack(LoopTurnBack turnBack, AnchorPose source,
             string recordingId, ref Vector3d worldPos, ref Quaternion worldRotation)
         {
-            if (!turnBack.IsActive || string.IsNullOrEmpty(source.BodyFixedRecordingId))
-                return;
-            double seconds = turnBack.AnchoredTurnBackFor(source.BodyFixedRecordingId, source.BodyFixedBodyName);
+            double seconds = RecordedAnchorTurnSeconds(turnBack, source);
             if (seconds == 0.0)
                 return;
             CelestialBody body = ParsekFlight.FindBodyForAnchorResolver(source.BodyFixedBodyName);
@@ -268,6 +263,15 @@ namespace Parsek
             if (ParsekLog.IsVerboseEnabled)
                 GhostPlaybackLogic.LogLoopTurnBackApplied(turnBack.Bodies, "flight-anchor",
                     recordingId, body.bodyName, seconds, turn.AngleRad * (180.0 / System.Math.PI));
+        }
+
+        /// <summary>The seconds of spin <see cref="TurnRecordedAnchorPoseBack"/> turns a recorded
+        /// anchor pose back by; 0 for a pose no body-fixed sample built. Pure.</summary>
+        internal static double RecordedAnchorTurnSeconds(LoopTurnBack turnBack, AnchorPose source)
+        {
+            return string.IsNullOrEmpty(source.BodyFixedRecordingId)
+                ? 0.0
+                : turnBack.AnchoredBodyFixedShiftFor(source.BodyFixedRecordingId, source.BodyFixedBodyName);
         }
 
         /// <summary>
@@ -285,21 +289,6 @@ namespace Parsek
                 return knob;
             double shift = activeLoopTurnBack.ShiftFor(body.bodyName, knob);
             if (shift != knob)
-                LogLoopTurnBack(body, shift);
-            return shift;
-        }
-
-        /// <summary>
-        /// The turn-back alone (no knob shift) for a body-fixed placement the knob never shifted
-        /// (checkpoint frames, a predicted tail's continuity anchor): the loop's replay offset for
-        /// an orbit-only body, else 0.
-        /// </summary>
-        private double ResolveBodyFixedTurnBackOnlySeconds(CelestialBody body)
-        {
-            if (!activeLoopTurnBack.IsActive || body == null)
-                return 0.0;
-            double shift = activeLoopTurnBack.TurnBackOnlyFor(body.bodyName);
-            if (shift != 0.0)
                 LogLoopTurnBack(body, shift);
             return shift;
         }

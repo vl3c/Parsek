@@ -6,8 +6,8 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// The race mark's read codec (multiplayer R1-03, design 6.1): every required key, every
-    /// refusal reason, the format classes and the invariant parse. The writer lands with R1-10,
-    /// so the nodes here are built by hand in the shape it will write.
+    /// refusal reason, the format classes and the invariant parse. The nodes here are
+    /// built by hand; <see cref="RaceManifestWriteTests"/> has the writer's round trip.
     /// </summary>
     public class RaceLinkCodecTests
     {

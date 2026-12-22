@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 
 namespace Parsek
@@ -22,10 +23,12 @@ namespace Parsek
         internal readonly bool AlternateSites;
         internal readonly string GameMode;
         internal readonly string DifficultyDigest;
+        /// <summary>The counted part sets beside the base one, as the race file lists them.</summary>
+        internal readonly string[] PartSets;
 
         internal RaceLink(int raceLinkFormat, string raceId, string playerId, int siteSlot,
             string siteTableId, string ladderId, string dateUnit, string calendar,
-            bool alternateSites, string gameMode, string difficultyDigest)
+            bool alternateSites, string gameMode, string difficultyDigest, string[] partSets)
         {
             RaceLinkFormat = raceLinkFormat;
             RaceId = raceId;
@@ -38,14 +41,14 @@ namespace Parsek
             AlternateSites = alternateSites;
             GameMode = gameMode;
             DifficultyDigest = difficultyDigest;
+            PartSets = partSets;
         }
     }
 
     /// <summary>
-    /// Reads the race mark from its scenario node. Numbers and bools parse invariantly; keys this
-    /// build does not know are ignored on read (the scenario keeps the whole node verbatim, so
-    /// they survive a save). The writer lands with its first production caller (R1-10's
-    /// before-start step).
+    /// Reads the race mark from its scenario node and writes a new one. Numbers and bools parse
+    /// invariantly; keys this build does not know are ignored on read (the scenario keeps the whole
+    /// node verbatim, so they survive a save, and a loaded mark is never written again).
     /// </summary>
     internal static class RaceLinkCodec
     {
@@ -60,6 +63,9 @@ namespace Parsek
         internal const string KeyAlternateSites = "alternateSites";
         internal const string KeyGameMode = "gameMode";
         internal const string KeyDifficultyDigest = "difficultyDigest";
+        /// <summary>Optional: absent or blank counts the base game's parts only.</summary>
+        internal const string KeyPartSets = "partSets";
+        private const char PartSetSeparator = ',';
 
         /// <summary>Seats are always four (design 7.3): slots 0 to 3.</summary>
         internal const int MaxSiteSlot = 3;
@@ -125,9 +131,27 @@ namespace Parsek
             }
 
             link = new RaceLink(format, raceId, playerId, siteSlot, siteTableId, ladderId,
-                dateUnit, calendar, alternateSites, gameMode, digest);
+                dateUnit, calendar, alternateSites, gameMode, digest,
+                (node.GetValue(KeyPartSets) ?? "").Split(new[] { PartSetSeparator, ' ' }, StringSplitOptions.RemoveEmptyEntries));
             reason = null;
             return true;
+        }
+
+        /// <summary>Adds the mark's keys to the node of a new race scenario.</summary>
+        internal static void Write(ConfigNode node, RaceLink link)
+        {
+            node.AddValue(KeyRaceLinkFormat, link.RaceLinkFormat.ToString(CultureInfo.InvariantCulture));
+            node.AddValue(KeyRaceId, link.RaceId);
+            node.AddValue(KeyPlayerId, link.PlayerId);
+            node.AddValue(KeySiteSlot, link.SiteSlot.ToString(CultureInfo.InvariantCulture));
+            node.AddValue(KeySiteTableId, link.SiteTableId);
+            node.AddValue(KeyLadderId, link.LadderId);
+            node.AddValue(KeyDateUnit, link.DateUnit);
+            node.AddValue(KeyCalendar, link.Calendar);
+            node.AddValue(KeyAlternateSites, link.AlternateSites ? "True" : "False");
+            node.AddValue(KeyPartSets, string.Join(PartSetSeparator.ToString(), link.PartSets));
+            node.AddValue(KeyGameMode, link.GameMode);
+            node.AddValue(KeyDifficultyDigest, link.DifficultyDigest);
         }
 
         /// <summary>A required key: false with <c>missing:&lt;key&gt;</c> when absent or blank. The race's other codecs read through these three too.</summary>

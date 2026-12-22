@@ -94,7 +94,7 @@ required = [
   # C#-DEPENDENT (owner ruling Q8): the probe's tail is followed out of Kerbin's SOI into a
   # bound solar orbit, a stable final conic.
   "\\[Extrapolator\\] Terminal reason=stable-conic: body=Sun enteredUT=[0-9.]+ ",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Sun",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Sun",
   # C#-DEPENDENT (todo MILESTONE-WATERMARK-AT-PREDICTED-TAIL-END): the commit's milestone
   # ends at the tree's last RECORDED instant (the commit at UT ~430), never at the probe's
   # predicted tail (the solar entry plus its settle span, UT ~2277), which as the event
@@ -105,10 +105,10 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   # C#-DEPENDENT: an escape the finalizer did not close on a stable solar conic.
   "Terminal reason=(?:final-escape|horizon-cap|soi-transition-cap): body=Sun ",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=(?:Destroyed|SubOrbital) terminalOrbitBody=Sun",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=(?:Destroyed|SubOrbital) terminalOrbitBody=Sun",
 ]
 
-# REPORT-ONLY (gating absent). C#-dependent; arm after the first reading run.
+# C#-dependent; report-only until the arming of 2026-12-22 below.
 [expectations.recordings.endings.vessels."Kerbal X Probe"]
 ended               = { min = 1, max = 1 }
 terminalStates      = ["Orbiting"]
@@ -119,10 +119,14 @@ terminalOrbitBodies = ["Sun"]
 ended = { min = 1, max = 1 }
 
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-21_1356`; every bound inverted reds.
+gating        = true
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-21_1356`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 terminalStates = { Orbiting = { min = 1 }, Destroyed = { max = 0 } }

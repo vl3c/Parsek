@@ -269,6 +269,27 @@ namespace Parsek.Tests
             AssertSide(late, ledger, expectTip: true);
         }
 
+        // Two kerbals of one recording died seconds apart and the cut falls between them. Both
+        // death rows are stamped at the recording's end, so the last penalty follows them and
+        // the earlier one, which the cut's quicksave already holds, keeps its own side.
+        [Fact]
+        public void DeathPenalties_SeveralOnOneRecording_OnlyTheLastFollowsTheDeath()
+        {
+            var bill = Crew(29.94, 413.53f, KerbalEndState.Dead);
+            var bob = Crew(29.94, 413.53f, KerbalEndState.Dead);
+            bob.KerbalName = "Bob Kerman";
+            var first = Penalty(RewindUT - 5.0, ReputationPenaltySource.KerbalDeath);
+            var last = Penalty(RewindUT - 0.001, ReputationPenaltySource.KerbalDeath);
+            var ledger = new List<GameAction> { bill, bob, last, first };
+            Assert.Equal(RewindUT - 5.0, TombstoneAttributionHelper.ComputeAttributionUT(first, ledger));
+            AssertSide(first, ledger, expectTip: false);
+            AssertSide(last, ledger, expectTip: true);
+
+            // Another recording's later penalty does not demote this one.
+            last.RecordingId = "rec_other";
+            AssertSide(first, ledger, expectTip: true);
+        }
+
         [Fact]
         public void DeathPenalty_DeathWithUnknownEnd_FollowsTheDeathStartUT()
         {

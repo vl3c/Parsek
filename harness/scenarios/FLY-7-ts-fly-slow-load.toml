@@ -1,0 +1,86 @@
+schema = 1
+id = "FLY-7-ts-fly-slow-load"
+# =====================================================================================
+# WHAT THIS LANE SHOWS (todo FLY-INTENT-EXPIRES-ON-SLOW-LOAD). FLY-3's Tracking Station Fly
+# on the orbiting Kerbal X Probe, a ship no mission owns, on a PC whose flight load takes
+# more than 10 seconds. The click must still start the recording.
+#
+# THE SLOW PC. `loadStallSeconds = 15` holds the main thread inside stock's own request for
+# the FLIGHT scene: stock has already saved the armed intent into persistent.sfs and nothing
+# of the flight has loaded yet. Real time passes, game time does not, as with a slow disk.
+# Neither the intent nor its limit is touched.
+#
+# THE RULE. A Fly click is tied to the FLIGHT load it starts (StockActionIntentLoadTie) and
+# that load has no limit; the 10 s limit runs from the flight's onFlightReady.
+#
+# FLOWN RED ON 6889e9293e (2026-12-22): the limit ran from the click, and ParsekScenario.OnLoad
+# checked it before the flight existed:
+#   [SwitchIntent] cleared: ... action=TrackingStationFly ... reason=stale-intent ageS=16.2
+# No other rule records a ship that is already in orbit (the launch and staging triggers want
+# a ship on the ground, the after-switch watch wants a switch inside the flight), so
+# `recordingstate recording=false` and the save held 0 recordings.
+#
+# FAST-LANE CHECKLIST: FLY-3's flight plus the 15 s stall; no other wait, no burn, no warp.
+# =====================================================================================
+tier = "operator"
+description = "FLY-7: FLY-3's Tracking Station Fly on the orbiting Kerbal X Probe, a vessel in no Parsek tree, with the FLIGHT load held for 15 s of real time as on a slow PC; the click must still open a standalone segment."
+instanceProfile = "stock-minimal"
+tags = ["FLY-7", "switch-segment", "stock-click", "tracking-station-fly", "slow-load", "D1"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",                 args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",               args = { name = "verboseLogging", value = "true" },       expect = "OK" },
+  { cmd = "SetSetting",               args = { name = "autoRecordOnLaunch", value = "true" },   expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", vessel = "Kerbal X Probe", loadStallSeconds = "15" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                                     expect = "OK" },
+  # Answers OK with nothing recording too, so a red run ends as a Parsek failure.
+  { cmd = "StopRecording",                                                                      expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                       expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["switch-segment"]
+D14 = ["kerbin", "sandbox", "scene-ts", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[SwitchIntentPatch\\] TS Fly intent armed: intentId=\\S+ action=TrackingStationFly targetPid=2614652043 sourceScene=TrackingStation",
+  "switchclick fly observed FLIGHT load request site=ts targetPid=2614652043 intentArmed=true",
+  # The premise: the load really was held for longer than the limit.
+  "switchclick fly load stalled site=ts seconds=15 heldS=1[5-9]\\.",
+  # The claim: the click outlives the slow load. Its age is real time since the press.
+  "\\[SwitchIntent\\] intent kept-armed on OnLoad: intentId=\\S+ action=TrackingStationFly targetPid=2614652043 ageS=(?:1[5-9]|[2-9]\\d|\\d{3,})\\.\\d loadStage=Loaded",
+  "\\[SwitchSegment\\] created intentId=\\S+ .*focusedPid=2614652043 focusedName='Kerbal X Probe' reason=TrackingStationFly",
+  "\\[SwitchIntent\\] cleared: intentId=\\S+ action=TrackingStationFly targetPid=2614652043 reason=consumed-into-segment ageS=(?:1[5-9]|[2-9]\\d|\\d{3,})\\.\\d",
+  "switchclick complete site=ts targetPid=2614652043 .*activeVesselPid=2614652043 switched=true",
+  "recordingstate recording=true",
+  "stoprecording stopped=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "switchclick refused",
+  "switchclick failed",
+  "\\[SwitchIntent\\] cleared: .*action=TrackingStationFly .*reason=stale-intent",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -88,6 +88,15 @@ namespace Parsek.Tests
             RecordingStore.AddRecordingWithTreeForTesting(tip);
             RecordingStore.AddRecordingWithTreeForTesting(docker);
             RecordingStore.AddRecordingWithTreeForTesting(debris);
+            // A ship the tip's flight docked to: its dock mark names the absorbed recording.
+            var docked = new Recording
+            {
+                RecordingId = "rec-docked", VesselName = "Docked",
+                TerminalSpawnSupersededByRecordingId = "rec-tip",
+            };
+            docked.Points.Add(new TrajectoryPoint { ut = 16000 });
+            docked.Points.Add(new TrajectoryPoint { ut = 16100 });
+            RecordingStore.AddRecordingWithTreeForTesting(docked);
 
             CommittedListOptimizer.RunOptimizationPass();
 
@@ -95,9 +104,10 @@ namespace Parsek.Tests
             Assert.Equal("rec-head", docker.TrackSections[0].anchorRecordingId);
             Assert.Equal("rec-head", debris.ParentAnchorRecordingId);
             Assert.True(docker.FilesDirty);
+            Assert.Equal("rec-head", docked.TerminalSpawnSupersededByRecordingId);
             Assert.Contains(logLines, l => l.Contains("[RecordingStore]")
                 && l.Contains("anchors re-pointed rec-tip -> rec-head")
-                && l.Contains("sections=1") && l.Contains("parentAnchors=1"));
+                && l.Contains("sections=1") && l.Contains("parentAnchors=1") && l.Contains("spawnMarks=1"));
         }
     }
 }

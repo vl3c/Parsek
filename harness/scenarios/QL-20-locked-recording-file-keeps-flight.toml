@@ -1,0 +1,141 @@
+schema = 1
+id = "QL-20-locked-recording-file-keeps-flight"
+tier = "nightly"
+# =====================================================================================
+# QL-20 (todo SAVE-LOCKED-FILE-DROPS-FLIGHT and LOAD-UNREADABLE-FILE-DROPS-RECORDING, PR 3409,
+# branch flight-file-loss). Another program (a virus scanner, a sync tool) holds one recording's
+# file while the game saves, and while it loads.
+#
+# THE BUGS. A save that could not write one recording's file left the whole flight in progress
+# out of the save. A load that could not read one recording's file dropped that recording, and
+# the next save no longer named it.
+#
+# THE FLIGHT (gs2-orbital-stack, QL-19's host and decouple: Kerbal X recorded in LKO, the
+# controllable Kerbal X Probe recorded in the background a few metres away). The held file is
+# the probe's `.prec`, named by its live id (`holdFile`, harness/README.md).
+#   1. SaveGame with every file free: the probe's file on disk holds the flight up to UT 440.
+#   2. SaveGame at UT 446 with the probe's file held for the whole save. The save waits to its
+#      cap, then writes the flight from memory, the probe named by its files from step 1.
+#   3. The recorder is freed (QL-18's pattern) and that save is loaded: the same two recordings
+#      come back.
+#   4. SaveGame `persistent` at UT 456 and a crash. The next boot loads it with the probe's
+#      file held: the probe's recording is kept, not dropped.
+#   5. The file is free again and the probe flies on, recorded into the kept recording. The next
+#      save reads the file and puts its data under the new flying, and the commit holds both.
+# A load right after an in-session flight cannot show 4: memory still holds the data and gives
+# it back, so the load is the first of a new boot.
+#
+# FAST-LANE CHECKLIST (harness/README.md). 1 reuse: QL-19's host, decouple and recorder-freeing
+# pattern; QL-19 itself pins a save with every file free. 2 no idle waits: every wait is a 1x
+# WarpToUT with an explicit UT. 3 dwell minimum: 6 to 20 s of loaded sampling per leg. 4 no
+# burns. 5 no SOI coast. 6 deterministic: retry none. 7 count window pinned to 2 recordings.
+# 8 tier nightly; two boots because the unreadable load needs a game with nothing in memory.
+# =====================================================================================
+description = "QL-20 (SAVE-LOCKED-FILE-DROPS-FLIGHT, LOAD-UNREADABLE-FILE-DROPS-RECORDING): record Kerbal X in LKO, decouple Kerbal X Probe, save while another program holds the probe's recording file and load that save: both recordings come back. Save, crash, and load at the next start with the same file held: the probe's recording is kept, flown on, and the next save joins its file with the new flying."
+instanceProfile = "stock-minimal"
+tags = ["QL-20", "quickload", "sidecar-lock", "background-recorder", "controlled-child",
+        "two-boot", "kerbin", "sandbox", "ingame-batch"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gs2-orbital-stack"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # Past the LoadGame race (fixture UT 416.91) at 1x, so recording starts unpacked.
+  { cmd = "WarpToUT",       args = { ut = "420", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                          expect = "OK" },
+  { cmd = "PartAction",     args = { button = "decouple", part = "Decoupler.2", partPid = "2923926328" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "440", maxRate = "1" },                    expect = "OK", budget = 120 },
+
+  # ---- 1. every file free ----
+  { cmd = "SaveGame",       args = { name = "quicksave" },                           expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "a0",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ql20-probe-${a0.bg0rec}" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "446", maxRate = "1" },                    expect = "OK", budget = 120 },
+
+  # ---- 2. the probe's file held during the save ----
+  { cmd = "SaveGame",       args = { name = "quicksave" },                           expect = "OK", budget = 120, holdFile = "Parsek/Recordings/${a0.bg0rec}.prec" },
+  { cmd = "MissionMark",    args = { label = "ql20-held-save-done" },                expect = "OK" },
+
+  # ---- 3. load that save ----
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "quicksave", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "a1",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ql20-loaded-bg${a1.bg}-${a1.bg0rec}" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "456", maxRate = "1" },                    expect = "OK", budget = 120 },
+
+  # ---- 4. save, crash, and the next start's load with the probe's file held ----
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120, relaunchAfter = "kill" },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300, holdFile = "Parsek/Recordings/${a0.bg0rec}.prec" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "a2",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ql20-kept-bg${a2.bg}-${a2.bg0rec}" },  expect = "OK" },
+
+  # ---- 5. fly on, save, commit ----
+  { cmd = "WarpToUT",       args = { ut = "468", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "quicksave" },                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ql20-joined" },                        expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "RecordingInvariants" },             expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D14 = ["kerbin", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "Controllable split children: \\[[0-9]+,[0-9]+\\]",
+  # 2. The held save: the wait ran to its cap on the probe's file, and the flight was written
+  # anyway with the probe alone named by its last good files.
+  "MISSIONMARK label=ql20-probe-([0-9a-f]{32}) (?:(?!MISSIONMARK label=ql20-held-save-done)[\\s\\S])*SaveActiveTreeIfAny: active tree '[^']*' id=[0-9a-f]{32} written from memory with 1 recording\\(s\\) whose files could not be written \\[\\1\\] \\(recordings=2\\)",
+  "Sidecar lock wait summary: scope=save waits=[0-9]+ waitedMs=[0-9]+ capMs=250 capReached=true(?:(?!Sidecar lock wait summary)[\\s\\S])*MISSIONMARK label=ql20-held-save-done",
+  # 3. The load of that save brings the same probe recording back.
+  "MISSIONMARK label=ql20-probe-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ql20-loaded-bg1-\\1 ",
+  # 4. The next start's load keeps the probe's recording although its file is held.
+  "MISSIONMARK label=ql20-probe-([0-9a-f]{32}) [\\s\\S]*\\[harness\\] ---- relaunch: boot 2 [\\s\\S]*LoadRecordingFiles: sidecar still held by another program at the wait cap [^\\r\\n]*\\1[\\s\\S]*kept 1 recording\\(s\\) whose files could not be read in tree '[^']*' id=[0-9a-f]{32} \\[\\1:[\\s\\S]*MISSIONMARK label=ql20-kept-bg1-\\1 ",
+  # 5. The next save reads the file and puts its data under the new flying.
+  "MISSIONMARK label=ql20-kept-bg1-([0-9a-f]{32}) (?:(?!MISSIONMARK label=ql20-joined)[\\s\\S])*SaveRecordingFiles: recording \\1 kept although its files could not be read \\(reason='[^']+'\\) was recorded into since; its files read now and their [1-9][0-9]+ item\\(s\\) go under the [1-9][0-9]* recorded since \\(snapshotLost=False\\)",
+  "MISSIONMARK label=ql20-joined [\\s\\S]*committree committed=true",
+  "RecordingInvariants summary: fails=0 warns=[0-9]+ over recordings=[1-9][0-9]*",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RecordingInvariants scene=FLIGHT",
+]
+forbidden = [
+  # The held save's own error line for the one file it could not write is the designed one.
+  "\\[Parsek\\]\\[ERROR\\]\\[(?!RecordingStore\\] SaveRecordingFiles failed: )",
+  "dropped entire tree",
+  "dropped [0-9]+ recording\\(s\\) with incompatible sidecars",
+  "RecordingInvariants FAIL ",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

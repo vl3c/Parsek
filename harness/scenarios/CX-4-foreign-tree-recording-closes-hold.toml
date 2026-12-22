@@ -175,7 +175,9 @@ allowedAnomalies = []
 count = { min = 12, max = 13 }
 
 [expectations.recordings.structure]
-# Report-only: tree A plus tree B, both committed.
+# Report-only until 2026-12-22: tree A plus tree B, both committed.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0323`; every bound inverted reds.
+gating         = true
 trees          = { min = 2, max = 2 }
 committedTrees = { min = 2, max = 2 }
 recordings     = { min = 12, max = 13 }

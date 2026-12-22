@@ -10,6 +10,8 @@ namespace Parsek.MapRender
     /// and the relaunch schedule). That function is pure and scene-agnostic, so the same mapping
     /// serves flight-map and the Tracking Station. For a non-looped member (not in any unit) it
     /// returns liveUT unchanged — the identity mapping the design requires for exact recordings.
+    /// A per-instance overlap copy is the one exception: it is sampled at its own launch cycle's
+    /// instant, resolved by the caller (<see cref="SampleAtOwnClock(PhaseChain, double)"/>).
     ///
     /// The sampler stays Unity-world-free: it resolves the assembled-chain UT, classifies coverage,
     /// and hands the segment + DriveUT downstream; world projection is the scene/treatment's job.
@@ -35,6 +37,33 @@ namespace Parsek.MapRender
             if (renderHidden)
                 return GhostSample.Outside();
 
+            return ClassifyAt(chain, sampleUT);
+        }
+
+        /// <summary>
+        /// Sample at a recorded instant the caller already resolved, with no span clock and no
+        /// descent stitch: the per-instance overlap copy, which replays its own launch cycle
+        /// (<see cref="GhostMapPresence.TryResolveOverlapCopySampleUT"/>). The span clock gives one
+        /// head per recording and the stitch is keyed to it, so neither can place a copy. A
+        /// non-finite instant (the copy's own clock did not resolve) renders nothing.
+        /// </summary>
+        internal static GhostSample SampleAtOwnClock(GhostRenderChain chain, double sampleUT)
+        {
+            return chain == null || double.IsNaN(sampleUT) || double.IsInfinity(sampleUT)
+                ? GhostSample.Outside()
+                : ClassifyAt(chain, sampleUT);
+        }
+
+        /// <summary>The <see cref="PhaseChain"/> twin of
+        /// <see cref="SampleAtOwnClock(GhostRenderChain, double)"/>; <see cref="PhaseChain.ClassifyCoverage"/>
+        /// already places a non-finite instant outside.</summary>
+        internal static GhostSample SampleAtOwnClock(PhaseChain chain, double sampleUT)
+        {
+            return chain == null ? GhostSample.Outside() : ClassifyAt(chain, sampleUT);
+        }
+
+        private static GhostSample ClassifyAt(GhostRenderChain chain, double sampleUT)
+        {
             Coverage coverage = chain.ClassifyCoverage(sampleUT, out RenderSegment seg, out int index);
             switch (coverage)
             {
@@ -102,6 +131,11 @@ namespace Parsek.MapRender
             if (CrossMemberSeamStitcher.TryStitchDescentSeam(chain, liveUT, units, out GhostSample stitched))
                 return stitched;
 
+            return ClassifyAt(chain, sampleUT);
+        }
+
+        private static GhostSample ClassifyAt(PhaseChain chain, double sampleUT)
+        {
             Coverage coverage = chain.ClassifyCoverage(sampleUT, out TrajectoryPhase phase, out int index);
             switch (coverage)
             {

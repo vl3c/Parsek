@@ -827,6 +827,51 @@ namespace Parsek.Tests
                 retirements: retirements));
         }
 
+        // Todo PER-FRAME-COSTS-2026-12-22: the Space Center pass reads the cached inactive map
+        // instead of asking per recording. Same recordings hidden, and a row added by a merge (count)
+        // or a bumped version is seen on the next frame.
+        [Fact]
+        public void TimelineInactiveMap_HidesWhatThePerRecordingAnswerHides_AndSeesNewRows()
+        {
+            ParsekScenario scenario = RealCareerShape.Install(1);
+            try
+            {
+                IReadOnlyList<Recording> rows = RecordingStore.CommittedRecordings;
+                Assert.Equal(0, AssertInactiveMapMatches(scenario, rows));
+
+                List<RecordingSupersedeRelation> merged = RealCareerShape.SupersedeRows(rows, 3);
+                scenario.RecordingSupersedes.Add(merged[0]);
+                Assert.Equal(1, AssertInactiveMapMatches(scenario, rows));
+                scenario.RecordingSupersedes[0] = merged[1];
+                scenario.BumpSupersedeStateVersion();
+                Assert.Equal(1, AssertInactiveMapMatches(scenario, rows));
+
+                scenario.RecordingRewindRetirements.Add(new RecordingRewindRetirement
+                {
+                    RetirementId = "rrt_1", RecordingId = merged[2].OldRecordingId,
+                });
+                scenario.BumpSupersedeStateVersion();
+                Assert.True(AssertInactiveMapMatches(scenario, rows) >= 2);
+            }
+            finally
+            {
+                ParsekScenario.ResetInstanceForTesting();
+                RecordingStore.ResetForTesting();
+            }
+        }
+
+        private static int AssertInactiveMapMatches(ParsekScenario scenario, IReadOnlyList<Recording> rows)
+        {
+            Dictionary<string, TimelineInactiveReason> map = EffectiveState.ComputeTimelineInactiveRecordingIds(
+                rows, scenario.RecordingSupersedes, scenario.RecordingRewindRetirements);
+            foreach (Recording rec in rows)
+                Assert.Equal(
+                    EffectiveState.IsSupersededByRelation(rec, scenario.RecordingSupersedes)
+                        || EffectiveState.IsRewindRetired(rec, rows, scenario.RecordingRewindRetirements),
+                    map.ContainsKey(rec.RecordingId));
+            return map.Count;
+        }
+
         [Fact]
         public void ShouldShowInKSC_DisabledRecording_ReturnsFalse()
         {

@@ -4,7 +4,7 @@ id = "VN-6-ts-rename-then-decouple"
 # VN-6: A TRACKING STATION RENAME OF AN UNLOADED VESSEL SURVIVES FLYING IT AND A PART EVENT
 # (design docs/dev/design-vessel-and-mission-names.md 5.1, 7.1, 7.3 and 15.3, todo GC-7).
 # AUTHORED 2026-10-12 on branch `vessel-names-proof`, LIVE-PROVEN 2026-10-12: result `2026-10-12_1421` PASS attempt 1 (first flight) on automation DLL 67e2036bd368d2a0. saveParse
-# stays REPORT-ONLY until an operator arms it.
+# was REPORT-ONLY until 2026-12-22 (armed below).
 #
 # THE TRAP UNDER TEST (design 5.1). Stock's dialog accept updates the vessel's naming part
 # only through `vesselNamedBy`, which is null for an unloaded vessel and after every load.
@@ -97,10 +97,11 @@ allowedAnomalies = []
 # none.
 count = { min = 22, max = 22 }
 
-# REPORT-ONLY until a reading run. The Depot's identity legs carry the last name; the live
+# Report-only until 2026-12-22. The Depot's identity legs carry the last name; the live
 # Depot carries it and nothing carries an earlier one.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0613`; every bound inverted reds.
+gating         = true
 recordingNames = { "VN6 Depot Final" = { min = 1 }, "VN6 Depot" = { max = 0 } }
 vesselNames    = { "VN6 Depot Final" = { min = 1, max = 1 }, "VN6 Depot" = { max = 0 }, "Depot" = { max = 0 } }
 

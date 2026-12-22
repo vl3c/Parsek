@@ -94,11 +94,11 @@ namespace Parsek
             double effectiveAltBefore = ParsekFlight.ResolveEffectiveAltitudeWithTailLift(
                 bodyBefore, before.latitude, before.longitude, before.altitude,
                 before.recordedGroundClearance, ReferenceFrame.Absolute,
-                before.ut, recordingId, catalog);
+                before.ut, recordingId, lane.Catalog);
             double effectiveAltAfter = ParsekFlight.ResolveEffectiveAltitudeWithTailLift(
                 bodyAfter, after.latitude, after.longitude, after.altitude,
                 after.recordedGroundClearance, ReferenceFrame.Absolute,
-                after.ut, recordingId, catalog);
+                after.ut, recordingId, lane.Catalog);
 
             // M4b body-fixed derotation (identity when activeBodyFixedShiftSeconds == 0, every
             // non-knob path): resolve at the shifted longitude so a vacuum point replayed off the
@@ -565,7 +565,7 @@ namespace Parsek
                 : ParsekFlight.ResolveEffectiveAltitudeWithTailLift(
                     body, point.latitude, point.longitude, point.altitude,
                     point.recordedGroundClearance, ReferenceFrame.Absolute,
-                    point.ut, recordingId, catalog);
+                    point.ut, recordingId, lane.Catalog);
 
             // M4b body-fixed derotation and the loop turn-back (identity at shift 0): see
             // InterpolateAndPosition.

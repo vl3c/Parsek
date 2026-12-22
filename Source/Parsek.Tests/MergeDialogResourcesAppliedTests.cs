@@ -811,7 +811,7 @@ namespace Parsek.Tests
             // M13: a duplicate-commit skip toasted "Merged" although nothing reached the
             // timeline. Keeping the skipped tree pending instead would hold every later route
             // (each skips it again) and the rewind / fast-forward gates
-            // (RewindLauncher: "Merge or discard pending tree first") for good, so the skip
+            // (RewindLauncher: "Merge or discard your last flight first") for good, so the skip
             // drops it, honestly.
             var cloneTree = CommitTreeThenStashUnchangedClone();
             var screenMessages = new List<string>();

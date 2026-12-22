@@ -353,16 +353,11 @@ namespace Parsek.Tests
             Assert.NotNull(capture);
 
             System.Collections.Generic.List<string> literals = LoadedStringLiterals(capture);
-            // The method also inlines its three seam-seed KIND constants, the baked clock name (the
-            // faithful-seed tolerance gate) and the raw clock name (the destination-instant gate),
-            // which are emit-line vocabulary rather than skip reasons; they are excluded BY THE
-            // PRODUCTION CONSTANT, so a renamed constant does not quietly turn into a phantom reason.
+            // The method also inlines the raw clock name (the destination-instant gate), which is
+            // emit-line vocabulary rather than a skip reason; it is excluded BY THE PRODUCTION
+            // CONSTANT, so a renamed constant does not quietly turn into a phantom reason.
             var seedKinds = new System.Collections.Generic.List<string>
             {
-                MapRenderProbe.SeamSeedKindNone,
-                MapRenderProbe.SeamSeedKindFaithful,
-                MapRenderProbe.SeamSeedKindReaimed,
-                MapRenderProbe.SeamClockBaked,
                 MapRenderProbe.SeamClockRaw,
             };
             var reasons = new System.Collections.Generic.List<string>();
@@ -371,10 +366,15 @@ namespace Parsek.Tests
                     reasons.Add(literal);
             foreach (string seedKind in seedKinds)
                 Assert.Contains(seedKind, literals);
-            Assert.Equal(12, reasons.Count);
+            Assert.Equal(13, reasons.Count);
             Assert.Contains("no-rendered-orbit", reasons);
             Assert.Contains("propagation-threw", reasons);
             reasons.Add("no-usable-ratio");
+            // A leg with no later body change in its recording is answered by the next recording.
+            reasons.AddRange(LoadedStringLiterals(typeof(MapRenderProbe).GetMethod(
+                "ResolveNextRecordingSeam",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)));
+            Assert.Equal(18, reasons.Count);
 
             var tally = new System.Collections.Generic.List<
                 System.Collections.Generic.KeyValuePair<string, int>>();
@@ -437,6 +437,83 @@ namespace Parsek.Tests
             Assert.Equal(-1, Parsek.MapRenderProbe.FindCoveringOrbitSegmentIndex(null, 5.0));
             Assert.Equal(-1, Parsek.MapRenderProbe.FindCoveringOrbitSegmentIndex(
                 new System.Collections.Generic.List<OrbitSegment>(), 5.0));
+        }
+
+        [Theory]
+        [InlineData(true, false, "icon-lift-frame")]
+        [InlineData(true, true, "icon-hidden")]
+        [InlineData(false, true, "no-orbit")]
+        public void AGhostTheLensIsNotAskedAbout_IsCountedWithItsReason(
+            bool hasOrbit, bool hidden, string expected)
+        {
+            Assert.Equal(expected, SeamEndpointOracle.ResolveNotOfferedReason(hasOrbit, hidden));
+        }
+
+        [Theory]
+        // measured, skipped in all, turned away before the lens
+        [InlineData(1, 16, 16, SeamEndpointOracle.PassSummaryRateKeyMeasured)]
+        [InlineData(0, 17, 16, SeamEndpointOracle.PassSummaryRateKeySkipOnly)]
+        [InlineData(0, 16, 16, SeamEndpointOracle.PassSummaryRateKeyNotOffered)]
+        [InlineData(0, 1, 0, SeamEndpointOracle.PassSummaryRateKeySkipOnly)]
+        public void APassOfHiddenGhosts_DoesNotShadowTheFirstPassTheLensLookedAt(
+            int evaluated, int skipped, int notOffered, string expected)
+        {
+            Assert.Equal(expected, SeamEndpointOracle.ResolvePassSummaryRateKey(evaluated, skipped, notOffered));
+        }
+
+        [Fact]
+        public void OnlyAReaimedUnitsSeedIsCalledReaimed()
+        {
+            var segs = new System.Collections.Generic.List<OrbitSegment>
+            {
+                Seg("Sun", 0.0, 10.0, epoch: 0.0), Seg("Sun", 10.0, 20.0, epoch: 10.0), Seg("Duna", 20.0, 30.0),
+            };
+            OrbitSegment turned = segs[1];
+            turned.longitudeOfAscendingNode = 40.0;
+            string Kind(OrbitSegment? seed, bool reaimed) =>
+                MapRenderProbe.ResolveSeamSeedKind(seed, segs[1], segs, reaimed);
+
+            Assert.Equal(MapRenderProbe.SeamSeedKindNone, Kind(null, true));
+            Assert.Equal(MapRenderProbe.SeamSeedKindFaithful, Kind(segs[1], false));
+            Assert.Equal(MapRenderProbe.SeamSeedKindReaimed, Kind(turned, true));
+            Assert.Equal(MapRenderProbe.SeamSeedKindAdjusted, Kind(turned, false));
+            // Another recorded leg is a late orbit, not an arc to measure.
+            Assert.Null(Kind(segs[0], false));
+            // Neither is refused for a re-timed arrival, which only a re-aimed arc has.
+            Assert.True(MapRenderProbe.IsRecordedSeamInstantUsable(
+                MapRenderProbe.SeamSeedKindAdjusted, 999.0, 20.0));
+        }
+
+        [Theory]
+        [InlineData("Sun", 21.0, null)]
+        [InlineData("Kerbin", 21.0, "next-recording-same-body")]
+        [InlineData("Sun", 5000.0, "next-recording-gap")]
+        [InlineData(null, 0.0, "next-recording-no-orbit")]
+        public void ALegThatEndsItsRecording_LooksAtTheVesselsNextOne(
+            string nextBody, double nextStart, string expected)
+        {
+            var rec = new Recording
+            {
+                RecordingId = "a", ChainId = "c", ChainIndex = 0, ExplicitStartUT = 0.0, ExplicitEndUT = 20.0,
+                OrbitSegments = new System.Collections.Generic.List<OrbitSegment> { Seg("Kerbin", 0.0, 20.0) },
+            };
+            var next = new Recording
+            {
+                RecordingId = "b", ChainId = "c", ChainIndex = 1,
+                ExplicitStartUT = nextStart, ExplicitEndUT = 9000.0,
+                OrbitSegments = new System.Collections.Generic.List<OrbitSegment>(),
+            };
+            if (nextBody != null)
+                next.OrbitSegments.Add(Seg(nextBody, nextStart, 9000.0));
+
+            Assert.True(GhostMapPresence.TryResolveStructuralSuccessor(
+                rec, new[] { rec, next }, out Recording found, out double _));
+            Assert.Equal(expected, MapRenderProbe.ResolveNextRecordingSeam(
+                rec, "Kerbin", found, out OrbitSegment seg));
+            if (expected == null)
+                Assert.Equal(nextStart, seg.startUT);
+            Assert.Equal("no-cross-body-successor",
+                MapRenderProbe.ResolveNextRecordingSeam(rec, "Kerbin", null, out _));
         }
 
         [Fact]
@@ -741,6 +818,24 @@ namespace Parsek.Tests
             Assert.Equal(SeamEndpointOracle.ToleranceSourceFaithfulUnshiftedClock, d.Source);
             Assert.Equal(SeamEndpointOracle.DefaultRatioTolerance, d.Tolerance);
             Assert.True(SeamEndpointOracle.Evaluate(Gs13Ratio * MunSoi, MunSoi, d.Tolerance).OutsideSoi);
+        }
+
+        [Theory]
+        // A leg cut or turned for display flies the recorded trajectory at the loop's shift too.
+        [InlineData(MapRenderProbe.SeamSeedKindFaithful, MapRenderProbe.SeamClockBaked, SeamEndpointOracle.ToleranceSourcePhaseLock)]
+        [InlineData(MapRenderProbe.SeamSeedKindAdjusted, MapRenderProbe.SeamClockBaked, SeamEndpointOracle.ToleranceSourcePhaseLock)]
+        [InlineData(MapRenderProbe.SeamSeedKindAdjusted, MapRenderProbe.SeamClockRaw, SeamEndpointOracle.ToleranceSourceFaithfulUnshiftedClock)]
+        [InlineData(MapRenderProbe.SeamSeedKindReaimed, MapRenderProbe.SeamClockBaked, SeamEndpointOracle.ToleranceSourceDefault)]
+        [InlineData(MapRenderProbe.SeamSeedKindNone, MapRenderProbe.SeamClockBaked, SeamEndpointOracle.ToleranceSourceDefault)]
+        public void ThePhaseLockAllowance_GoesToEverySeedThatReplaysTheRecordedLeg(
+            string seedKind, string clock, string expectedSource)
+        {
+            var d = MapRenderProbe.ResolveSeamRatioTolerance(
+                seedKind, clock, Gs13LoopShift, "Mun", new MunBodyInfo());
+
+            Assert.Equal(expectedSource, d.Source);
+            Assert.Equal(expectedSource != SeamEndpointOracle.ToleranceSourcePhaseLock,
+                SeamEndpointOracle.Evaluate(Gs13Ratio * MunSoi, MunSoi, d.Tolerance).OutsideSoi);
         }
 
         [Fact]

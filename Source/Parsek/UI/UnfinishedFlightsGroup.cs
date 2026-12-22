@@ -20,11 +20,11 @@ namespace Parsek
     /// </para>
     ///
     /// <para>
-    /// Membership compute is cheap — linear over ERS with an <c>O(RP)</c>
-    /// check per recording inside <c>IsUnfinishedFlight</c>. The UI draw
-    /// pass invokes this once per frame at most, so no dedicated version
-    /// counter is plumbed in Phase 5; recomputation simply piggybacks on
-    /// the existing ERS cache via <see cref="EffectiveState.ComputeERS"/>.
+    /// The compute walks ERS once and each rewind point slot once
+    /// (<see cref="EffectiveState.RewindSlotClaims"/>). It is still work for the whole career, so a
+    /// drawing window computes the list once per draw and hands it down (todo
+    /// RECORDINGS-WINDOW-SLOW-REFLY); it is not cached across draws, because membership
+    /// reads merge states, terminal states, slots and the ledger, which no one version covers.
     /// </para>
     /// </summary>
     internal static class UnfinishedFlightsGroup
@@ -79,11 +79,12 @@ namespace Parsek
                 return members;
             }
 
+            var claims = new EffectiveState.RewindSlotClaims();
             for (int i = 0; i < ers.Count; i++)
             {
                 var rec = ers[i];
                 if (rec == null) continue;
-                if (EffectiveState.IsUnfinishedFlight(rec))
+                if (EffectiveState.IsUnfinishedFlight(rec, claims))
                     members.Add(rec);
             }
 

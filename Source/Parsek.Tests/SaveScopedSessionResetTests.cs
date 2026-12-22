@@ -55,6 +55,8 @@ namespace Parsek.Tests
             typeof(WarpToTimeRequest),
             // CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY: the claimed-vessel leave's queued message.
             typeof(ClaimedPlayerVesselLeave),
+            // SCN-1: the rewind-save copies the held vessels' stand-in ghosts draw.
+            typeof(ClaimedVesselHoldGhost),
             // Multiplayer R3E-06: the race-only fact switch, armed by the race host after the load.
             typeof(FactCapture),
         };
@@ -501,6 +503,9 @@ namespace Parsek.Tests
             // ParsekScenario.OnLoad (every load, Cold included): the looped station dock's launch
             // commitment is dropped, so the first build after the load derives its schedule afresh.
             [typeof(StationLaunchCommitment)] = () => StationLaunchCommitment.ResetForLoad(),
+            // LoadRewindStagingState (every load, Cold included): a scenario load outside the FLIGHT
+            // load a Fly click started drops the click.
+            [typeof(StockActionIntentLoadTie)] = () => StockActionIntentLoadTie.NoteScenarioLoaded(),
             // ParsekScenario.OnLoad cold branch: VesselNameStore.Load(node).
             [typeof(VesselNameStore)] = () => VesselNameStore.Load(EmptyScenarioNode()),
             // ParsekScenario.OnLoad cold branch: MissionStore.Load(node).
@@ -944,12 +949,12 @@ namespace Parsek.Tests
         public void DiscardIntent_ConsumeAndClear_DropTheTarget()
         {
             DiscardReFlyLoadIntent.Arm(RevertTarget.Prelaunch, "sess-a");
-            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.EDITOR, "test", out RevertTarget consumed));
+            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.EDITOR, "test", out RevertTarget consumed, out _));
             Assert.Equal(RevertTarget.Prelaunch, consumed);
             Assert.Equal(RevertTarget.Launch, DiscardReFlyLoadIntent.ArmedTarget);
 
             DiscardReFlyLoadIntent.Arm(RevertTarget.Prelaunch, "sess-b");
-            Assert.False(DiscardReFlyLoadIntent.TryConsume(GameScenes.FLIGHT, "test", out _));
+            Assert.False(DiscardReFlyLoadIntent.TryConsume(GameScenes.FLIGHT, "test", out _, out _));
             Assert.Equal(RevertTarget.Launch, DiscardReFlyLoadIntent.ArmedTarget);
 
             DiscardReFlyLoadIntent.Arm(RevertTarget.Prelaunch, "sess-c");

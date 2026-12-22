@@ -346,7 +346,8 @@ id = "V8-eve-player-loop"
 #   skip.body-mismatch=1`. The edit was made by exact element equality; the two broader
 #   census elements beside it were untouched.
 #
-tier = "operator"
+# NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
+tier = "nightly"
 instanceProfile = "stock-minimal"
 tags = ["V8", "player-loop", "loop-playback", "reaim", "interplanetary",
         "eve", "inward-transfer", "reading-iteration"]

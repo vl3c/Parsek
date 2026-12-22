@@ -509,7 +509,8 @@ namespace Parsek.TestCommands
             // is a physics rung; the mode is then re-asserted below before the request.
             int ceiling = physicsRequested ? SafePhysicsCeilingIndex() : SafeMaxRateIndexForActiveVessel();
             int desired = TestCommandWarpToUT.SelectRateIndex(
-                remaining, physicsRequested ? SafePhysicsWarpRates() : SafeWarpRates(), ceiling, warpMaxRateCap);
+                remaining, physicsRequested ? SafePhysicsWarpRates() : SafeWarpRates(), ceiling, warpMaxRateCap,
+                SafeCurrentWarpRateIndex());
 
             bool assertMode = TestCommandWarpToUT.ShouldAssertPhysicsMode(
                 warpRequestedMode, SafeStockInPhysicsWarp(), desired);

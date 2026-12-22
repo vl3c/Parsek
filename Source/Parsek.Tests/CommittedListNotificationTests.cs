@@ -434,8 +434,7 @@ namespace Parsek.Tests
                 "Positioner.ClearOrbitPlaybackCaches();",
                 "Positioner.ShiftLoopSeamTracesAfterDelete(index);",
                 "mapMarkers?.ClearMapMarkerCache();",
-                "loggedOrbitSegments.Clear();",
-                "loggedOrbitRotationSegments.Clear();",
+                "Lane.ClearIndexKeyedState(\"committed-recording-removed\", index);",
                 "policy.RemovePendingSpawn(removed.RecordingId);");
             AssertCallOrder(host, "private void OnCommittedRecordingInserted(int index)",
                 "engine.ReindexAfterInsert(index);",
@@ -445,8 +444,7 @@ namespace Parsek.Tests
                 "Positioner.ClearOrbitPlaybackCaches();",
                 "Positioner.ShiftLoopSeamTracesAfterInsert(index);",
                 "mapMarkers?.ClearMapMarkerCache();",
-                "loggedOrbitSegments.Clear();",
-                "loggedOrbitRotationSegments.Clear();");
+                "Lane.ClearIndexKeyedState(\"committed-recording-inserted\", index);");
 
             var listens = new Regex(@"CommittedRecording(Removing|Removed|Inserted)\s*[+-]=");
             var writes = new Regex(@"CommittedRecordings\s*\.\s*(RemoveAt|RemoveAll|Remove|Insert|Add|AddRange|Clear|Sort|Reverse)\s*\(");

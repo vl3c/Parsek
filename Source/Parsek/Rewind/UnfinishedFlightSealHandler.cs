@@ -245,7 +245,7 @@ namespace Parsek
 
             PopupDialog.DismissPopup(DialogName);
             LockInput();
-            PopupDialog.SpawnPopupDialog(
+            PopupDialog popup = PopupDialog.SpawnPopupDialog(
                 new Vector2(0.5f, 0.5f),
                 new Vector2(0.5f, 0.5f),
                 new MultiOptionDialog(
@@ -264,15 +264,30 @@ namespace Parsek
                             ClearLock();
                         }
                     }),
-                    new DialogGUIButton("Cancel", () =>
-                    {
-                        ParsekLog.Info("UnfinishedFlights",
-                            $"Seal cancelled rec={captured.RecordingId ?? "<no-id>"}");
-                        ClearLock();
-                    })
+                    new DialogGUIButton("Cancel", () => CancelConfirmation(captured, "button"))
                 ),
                 false,
                 HighLogic.UISkin);
+            if (popup != null)
+            {
+                // Stock closes a popup on Esc whatever controls are locked, and runs no button:
+                // OnDismiss is the only call it makes. A button's own dismiss does not make it.
+                popup.OnDismiss += () => CancelConfirmation(captured, "escape");
+            }
+            else
+            {
+                ClearLock();
+                ParsekLog.Warn("UnfinishedFlights",
+                    $"Seal confirmation did not open rec={captured.RecordingId ?? "<no-id>"} - input lock cleared");
+            }
+        }
+
+        /// <summary>The player backs out of the confirmation (Cancel or Esc): nothing is sealed.</summary>
+        internal static void CancelConfirmation(Recording rec, string via)
+        {
+            ParsekLog.Info("UnfinishedFlights",
+                $"Seal cancelled rec={rec?.RecordingId ?? "<no-id>"} via={via}");
+            ClearLock();
         }
 
         internal static void LockInput()

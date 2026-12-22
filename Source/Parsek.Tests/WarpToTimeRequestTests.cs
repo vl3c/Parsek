@@ -19,6 +19,7 @@ namespace Parsek.Tests
     public class WarpToTimeRequestTests : IDisposable
     {
         private readonly List<string> logLines = new List<string>();
+        private readonly Func<bool> savedLeaveSave = WarpToTimeController.SaveBeforeLeaving;
 
         public WarpToTimeRequestTests()
         {
@@ -26,10 +27,14 @@ namespace Parsek.Tests
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekLog.VerboseOverrideForTesting = true;
             WarpToTimeRequest.ResetForTesting();
+            SceneExitInterceptor.ResetTestOverrides();
+            WarpToTimeController.SaveBeforeLeaving = SceneExitInterceptor.TryWritePersistentToLeaveFlight;
         }
 
         public void Dispose()
         {
+            WarpToTimeController.SaveBeforeLeaving = savedLeaveSave;
+            SceneExitInterceptor.ResetTestOverrides();
             WarpToTimeRequest.ResetForTesting();
             ParsekLog.ResetTestOverrides();
         }
@@ -104,6 +109,104 @@ namespace Parsek.Tests
 
             Assert.False(WarpToTimeRequest.HasPending);
             Assert.Contains(logLines, l => l.Contains("Pending warp dropped: targetUT=5000.0 reason=rewind-not-launched"));
+        }
+
+        // ---------- leaving the flight ----------
+
+        // Stock's LoadScene saves nothing and the Space Center reads persistent.sfs from disk, so
+        // the write has to be there first: the confirm dialog judged the live orbits.
+        [Fact]
+        public void LeaveFlight_WritesPersistentBeforeTheLoad()
+        {
+            var order = new List<string>();
+            SceneExitInterceptor.PersistentSaveStepForTesting = dest => order.Add("save:" + dest);
+            WarpToTimeRequest.SetDeferredKscWarp(2, 30, 4, 5);
+
+            bool left = WarpToTimeController.LeaveFlightForWarp("CLEAR", () => order.Add("load"));
+
+            Assert.True(left);
+            Assert.Equal(new[] { "save:SPACECENTER", "load" }, order);
+            Assert.True(WarpToTimeRequest.HasDeferredKscWarp);
+            Assert.Contains(logLines, l => l.Contains("[INFO][WarpTime]")
+                && l.Contains("persistent.sfs written, loading the Space Center clearToSave=CLEAR"));
+        }
+
+        // Stock's own exit saves in this state as well when it cannot offer a loss-free quit.
+        [Fact]
+        public void LeaveFlight_WhileThrottledUp_StillSavesFirst()
+        {
+            int saves = 0, savesAtLoad = -1;
+            SceneExitInterceptor.PersistentSaveStepForTesting = _ => saves++;
+
+            Assert.True(WarpToTimeController.LeaveFlightForWarp(
+                "NOT_WHILE_THROTTLED_UP", () => savesAtLoad = saves));
+
+            Assert.Equal(1, savesAtLoad);
+        }
+
+        [Fact]
+        public void LeaveFlight_SaveFails_StaysInFlightDropsTheWarpAndSaysSo()
+        {
+            var refills = new List<string>();
+            var messages = new List<string>();
+            SceneExitInterceptor.PersistentSaveStepForTesting =
+                _ => throw new IOException("save volume is full");
+            VesselIdTables.RefillForTesting = why => refills.Add(why);
+            ParsekLog.ScreenMessageSinkForTesting = (m, seconds) => messages.Add(m);
+            WarpToTimeRequest.SetDeferredKscWarp(2, 30, 4, 5);
+            bool loaded = false;
+
+            bool left = WarpToTimeController.LeaveFlightForWarp("CLEAR", () => loaded = true);
+
+            Assert.False(left);
+            Assert.False(loaded);
+            Assert.False(WarpToTimeRequest.HasDeferredKscWarp);
+            Assert.Equal(new[] { "save-failed" }, refills);
+            Assert.Equal(WarpToTimeController.LeaveNotSavedMessage, Assert.Single(messages));
+            Assert.Contains(logLines, l => l.Contains("[WARN][WarpTime]")
+                && l.Contains("Flight warp cancelled: persistent.sfs was not written"));
+        }
+
+        // Nobody installed the save: not saved, so the flight is not left either.
+        [Fact]
+        public void LeaveFlight_NoSaveInstalled_StaysInFlight()
+        {
+            bool loaded = false;
+            ParsekLog.ScreenMessageSinkForTesting = (m, seconds) => { };
+            WarpToTimeController.SaveBeforeLeaving = null;
+
+            Assert.False(WarpToTimeController.LeaveFlightForWarp("CLEAR", () => loaded = true));
+
+            Assert.False(loaded);
+            Assert.Contains(logLines, l => l.Contains("saveInstalled=False"));
+        }
+
+        [Fact]
+        public void TheStartupAddonInstallsTheSceneExitSave()
+        {
+            string install = Body(Prepared("Patches/ClaimedVesselJumpHoldInstaller.cs"),
+                "internal static void Install()");
+            Assert.Equal(1, Occurrences(install,
+                "WarpToTimeController.InstallSaveBeforeLeaving(SceneExitInterceptor.TryWritePersistentToLeaveFlight);"));
+        }
+
+        // The one scene load of the controller is the one handed to LeaveFlightForWarp, whose
+        // body writes before it calls it.
+        [Fact]
+        public void LeaveFlight_IsTheOnlyWayTheControllerLoadsAScene()
+        {
+            string src = Prepared("Controllers/WarpToTimeController.cs");
+            Assert.Equal(1, Occurrences(src, ".LoadScene("));
+            string defer = Collapse(Body(src,
+                "private static void DeferWarpToSpaceCenter(int year, int day, int hour, int minute)"));
+            Assert.Contains("RunNextFrame(() => LeaveFlightForWarp( ReadClearToSaveStatus(), " +
+                "() => HighLogic.LoadScene(GameScenes.SPACECENTER)));", defer);
+
+            string leave = Body(src, "internal static bool LeaveFlightForWarp(");
+            int refuse = IndexOrFail(leave, "if (SaveBeforeLeaving == null || !SaveBeforeLeaving())");
+            int stay = IndexOrFail(leave, "return false;");
+            int load = IndexOrFail(leave, "loadSpaceCenter();");
+            Assert.True(refuse < stay && stay < load);
         }
 
         // ---------- the consumer ----------

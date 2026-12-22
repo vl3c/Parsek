@@ -113,6 +113,8 @@ namespace Parsek
 
                 // Remove crew that already exist on a loaded vessel (prevents duplication)
                 RemoveDuplicateCrewFromSnapshot(spawnNode);
+                if (TryRefuseCrewlessEvaSpawn(spawnNode, nameSource, "RespawnVessel"))
+                    return 0;
 
                 if (!preserveIdentity)
                 {
@@ -172,6 +174,9 @@ namespace Parsek
                 ApplyPostSpawnStabilization(pv.vesselRef, spawnNode.GetValue("sit"));
                 if (HighLogic.LoadedSceneIsFlight)
                     SpawnedHarvesterRestore.Arm(pv.vesselRef, runningHarvesters, "RespawnVessel");
+
+                AssignSpawnedCrew(spawnNode, "RespawnVessel");
+                CrewFlightLogSnapshot.RestoreForSpawnLive(spawnNode, "RespawnVessel");
 
                 GameEvents.onNewVesselCreated.Fire(pv.vesselRef);
 

@@ -563,6 +563,29 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "handoff UnitHandoffRetarget #1 cycle=0" }, events);
         }
 
+        // Every overlapping copy plays the trajectory of its own cycle (on a re-aimed unit each copy flies its
+        // own window), and the host is asked with the slot's trajectory, never with another copy's answer.
+        [Fact]
+        public void OverlapCopies_EachAskForTheirOwnCyclesTrajectory()
+        {
+            GhostPlaybackLogic.LoopUnit unit = TwoRows(period: 30);
+            var probe = new ZoneProbe { HideByZone = true };
+            GhostPlaybackEngine engine = WatchEngine(unit, probe);
+            List<IPlaybackTrajectory> all = TwoRowTrajectories();
+            engine.overlapGhosts[0] = new List<GhostPlaybackState>
+                { new GhostPlaybackState { vesselName = "Ship", loopCycleIndex = 0, fallClockOffsetUT = 200 - SpanStart } };
+            Seed(engine, 1, 0);
+            var asked = new HashSet<string>();
+            engine.ResolveCopyTrajectory = (index, slot, cycle) =>
+            {
+                Assert.Same(all[0], slot);
+                asked.Add("#" + index + " cycle=" + cycle);
+                return slot;
+            };
+            SelfOverlapFrame(engine, probe, unit, 0, all, Watching(249, 0, 0));
+            Assert.Equal(new[] { "#0 cycle=0", "#0 cycle=1" }, asked.OrderBy(x => x));
+        }
+
         // The next launch is already flying: the older watched copy holds beside the slot and the handoff
         // still names its own launch, never the newer one.
         [Fact]

@@ -93,6 +93,43 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The world attitude a spawn of <paramref name="rec"/> on <paramref name="body"/> appears
+        /// with right now: the rotation the spawn paths write
+        /// (<see cref="TryGetPreferredSpawnRotationFrame"/>), else the snapshot's own. Null, so
+        /// the collision check takes the enclosing cube, when neither or no body is known.
+        /// </summary>
+        internal static Quaternion? ResolveSpawnWorldRotation(
+            Recording rec, ConfigNode vesselSnapshot, TrajectoryPoint? rotationPoint, CelestialBody body)
+        {
+            Quaternion? surfaceRelative = TryGetPreferredSpawnRotationFrame(
+                rec, rotationPoint, out _, out Quaternion preferred, out _)
+                ? (Quaternion?)preferred
+                : null;
+            return SpawnCollisionDetector.ResolveSpawnWorldRotation(
+                vesselSnapshot, surfaceRelative, ReadBodyRotation(body));
+        }
+
+        /// <summary>The box every spawn collision check of <paramref name="rec"/> tests
+        /// (<see cref="SpawnCollisionDetector.BuildSpawnBox"/>).</summary>
+        internal static SpawnBox ResolveSpawnBox(
+            Recording rec, ConfigNode vesselSnapshot, TrajectoryPoint? rotationPoint, CelestialBody body,
+            bool placedByOrbit)
+        {
+            return SpawnCollisionDetector.BuildSpawnBox(
+                vesselSnapshot,
+                ResolveSpawnWorldRotation(rec, vesselSnapshot, rotationPoint, body),
+                placedByOrbit);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static Quaternion? ReadBodyRotation(CelestialBody body)
+        {
+            return body != null && body.bodyTransform != null
+                ? (Quaternion?)body.bodyTransform.rotation
+                : null;
+        }
+
+        /// <summary>
         /// The body name a spawn of <paramref name="rec"/> places the vessel in. A spawn on
         /// the recorded terminal orbit (<see cref="ShouldUseRecordedTerminalOrbitSpawnState"/>)
         /// reads the recording's preferred endpoint body first, as the end-of-recording spawn

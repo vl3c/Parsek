@@ -13,7 +13,7 @@ Parsek.Tests.LedgerStateFuzzerTests	8.857
 Parsek.Tests.SplitRuleFrozenProofTests	8.434
 Parsek.Tests.MissionProfileFixtureTests	8.346
 Parsek.Tests.MissionProfileSectionsMapTests	7.704
-Parsek.Tests.RecordingLayoutFixtureSweepTests	7.688
+Parsek.Tests.RecordingLayoutFixtureSweepTests	15.0
 Parsek.Tests.CrewRowCrossingTests	7.061
 Parsek.Tests.MapGroupDrawGateTests	6.917
 Parsek.Tests.OptimizerTransferCohesionTests	6.512

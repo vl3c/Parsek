@@ -13,7 +13,14 @@ namespace Parsek.Logistics
     internal sealed class RouteCandidate
     {
         internal RecordingTree Tree;
+
+        /// <summary>The eligible analysis: of the whole flight, or of
+        /// <see cref="OfferedTrim"/>'s part when that is set.</summary>
         internal RouteAnalysisResult Analysis;
+
+        /// <summary>Set when the whole flight cannot be a route but this part of it can: the
+        /// legs the Create Route window opens with ticked. Null for a whole flight.</summary>
+        internal RouteTrimChoice OfferedTrim;
     }
 
     /// <summary>
@@ -32,7 +39,7 @@ namespace Parsek.Logistics
     ///   status.</item>
     /// </list>
     /// Eligible trees (whether already promoted or still an open candidate) are NOT
-    /// near-misses and are excluded by <see cref="RouteCandidateFinder.DeriveNearMisses"/>.
+    /// near-misses and are excluded by <see cref="RouteCandidateFinder.DeriveCandidatesAndNearMisses(out List{RouteCandidate}, out List{RouteNearMiss})"/>.
     /// </summary>
     internal sealed class RouteNearMiss
     {
@@ -129,15 +136,46 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// Production entry point: derive candidates from the live stores,
-        /// skipping trees the player dismissed as route candidates (M6
-        /// candidate intent helper, <see cref="RouteStore.DismissedCandidateTreeIds"/>).
+        /// Production entry point of the Logistics window, which draws both lists and
+        /// re-derives them about once a second: one sweep over the live stores, so each
+        /// sealed tree is analysed once. Skips the trees the player dismissed as route
+        /// candidates (<see cref="RouteStore.DismissedCandidateTreeIds"/>) from both lists.
         /// </summary>
-        internal static List<RouteCandidate> DeriveCandidates()
+        internal static void DeriveCandidatesAndNearMisses(
+            out List<RouteCandidate> candidates, out List<RouteNearMiss> nearMisses,
+            Func<RecordingTree, RouteAnalysisResult, RouteCandidate> trimOffer = null)
         {
-            return DeriveCandidates(
+            DeriveCandidatesAndNearMisses(
                 RecordingStore.CommittedTrees, RouteStore.CommittedRoutes,
-                RouteStore.DismissedCandidateTreeIds);
+                RouteStore.DismissedCandidateTreeIds, out candidates, out nearMisses, trimOffer);
+        }
+
+        /// <summary>
+        /// Pure form over the supplied trees and routes. The candidates are those of
+        /// <see cref="DeriveCandidates"/>. The near misses are the same walk's other half:
+        /// a not-fully-sealed tree yields a <see cref="RouteNearMiss"/> with
+        /// <see cref="RouteNearMiss.NotSealed"/> set and a re-flyable count; a
+        /// sealed-but-ineligible tree yields one carrying its
+        /// <see cref="RouteAnalysisStatus"/>; an eligible tree (already promoted to a route or
+        /// still an open candidate) is neither. Gate-safe: reads the members' MergeState
+        /// through <see cref="EffectiveState.ResolveMemberSealState"/> (which owns its own
+        /// store lookup) and the <see cref="RouteAnalysisEngine"/>, never a raw ledger /
+        /// committed read here.
+        /// <para><paramref name="trimOffer"/> is asked about each sealed flight that is refused
+        /// whole and backs no route: a candidate it returns (a part of the flight that can be a
+        /// route) replaces the near miss. Null, as the "This flight qualifies" prompt leaves it,
+        /// offers whole flights only.</para>
+        /// </summary>
+        internal static void DeriveCandidatesAndNearMisses(
+            IReadOnlyList<RecordingTree> committedTrees,
+            IReadOnlyList<Route> existingRoutes,
+            ICollection<string> dismissedTreeIds,
+            out List<RouteCandidate> candidates, out List<RouteNearMiss> nearMisses,
+            Func<RecordingTree, RouteAnalysisResult, RouteCandidate> trimOffer = null)
+        {
+            candidates = new List<RouteCandidate>();
+            nearMisses = new List<RouteNearMiss>();
+            Sweep(committedTrees, existingRoutes, dismissedTreeIds, candidates, nearMisses, trimOffer);
         }
 
         /// <summary>
@@ -153,25 +191,42 @@ namespace Parsek.Logistics
             ICollection<string> dismissedTreeIds = null)
         {
             var result = new List<RouteCandidate>();
+            Sweep(committedTrees, existingRoutes, dismissedTreeIds, result, null);
+            return result;
+        }
+
+        // The one walk behind both lists: fills whichever of the two lists is given
+        // and logs one summary per list. The engine runs in Quiet mode (the window polls
+        // this about once a second), so the per-reason breakdown in the summary is the only
+        // diagnostic of a refused tree here; the detailed reason is logged on the one-shot
+        // Create Route path (Diagnostic mode).
+        private static void Sweep(
+            IReadOnlyList<RecordingTree> committedTrees,
+            IReadOnlyList<Route> existingRoutes,
+            ICollection<string> dismissedTreeIds,
+            List<RouteCandidate> candidates,
+            List<RouteNearMiss> nearMisses,
+            Func<RecordingTree, RouteAnalysisResult, RouteCandidate> trimOffer = null)
+        {
             if (committedTrees == null || committedTrees.Count == 0)
             {
-                ParsekLog.Verbose(Tag, "DeriveCandidates: no committed trees");
-                return result;
+                if (candidates != null)
+                    ParsekLog.VerboseRateLimited(Tag, "DeriveCandidates|none", "DeriveCandidates: no committed trees");
+                if (nearMisses != null)
+                    ParsekLog.VerboseRateLimited(Tag, "DeriveNearMisses|none", "DeriveNearMisses: no committed trees");
+                return;
             }
 
             HashSet<string> promotedRecIds = BuildPromotedRecordingIdSet(existingRoutes);
             IReadOnlyList<RecordingSupersedeRelation> supersedes =
                 EffectiveState.CurrentSupersedesOrEmpty();
 
+            int empty = 0;
             int notSealed = 0;
             int ineligible = 0;
             int alreadyPromoted = 0;
             int dismissed = 0;
-            // Per-reason breakdown of the ineligible count, so the single batch
-            // summary preserves the diagnosability the per-tree engine logs used
-            // to give. The engine runs in Quiet mode here (this sweep polls ~1/s),
-            // so it emits no per-tree INFO; the detailed per-tree reason is still
-            // logged at INFO on the one-shot Create Route path (Diagnostic mode).
+            int trimmedOnly = 0;
             // M4a (plan D1): MultipleConnectionWindows is re-purposed to the
             // genuinely-UNORDERABLE case (duplicate / NaN DockUT), not "multi-stop
             // not yet supported" - multi-stop windows are now accepted + ordered.
@@ -196,132 +251,18 @@ namespace Parsek.Logistics
                     continue;
                 }
 
-                if (!IsTreeFullySealed(tree, supersedes))
+                // An empty tree is not a meaningful near-miss: "not fully sealed (0
+                // recordings still re-flyable)" contradicts itself.
+                if (tree.Recordings == null || tree.Recordings.Count == 0)
                 {
-                    notSealed++;
-                    continue;
-                }
-
-                RouteAnalysisResult analysis =
-                    RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
-                if (analysis == null || !analysis.IsEligible)
-                {
-                    ineligible++;
-                    switch (analysis?.Status)
-                    {
-                        case RouteAnalysisStatus.MissingRouteProof: missingProof++; break;
-                        case RouteAnalysisStatus.MultipleConnectionWindows: unorderableWindows++; break;
-                        case RouteAnalysisStatus.MissingEndpointProof: missingEndpoint++; break;
-                        case RouteAnalysisStatus.MixedPickupDelivery: mixedPickup++; break;
-                        case RouteAnalysisStatus.NoDeliveryManifest: noManifest++; break;
-                        case RouteAnalysisStatus.UndockedStartOrigin: undockedStart++; break;
-                        case RouteAnalysisStatus.UntrackedCargoGain: untrackedGain++; break;
-                        case RouteAnalysisStatus.FlowDoesNotClose: flowNotClosed++; break;
-                        case RouteAnalysisStatus.MidRecordingStartTrimUnsupported: startTrimUnsupported++; break;
-                        case RouteAnalysisStatus.UnsupportedConnectionKind: unsupportedKind++; break;
-                    }
-                    continue;
-                }
-
-                string sourceId = analysis.SourceRecording?.RecordingId;
-                if (!string.IsNullOrEmpty(sourceId) && promotedRecIds.Contains(sourceId))
-                {
-                    alreadyPromoted++;
-                    continue;
-                }
-
-                result.Add(new RouteCandidate { Tree = tree, Analysis = analysis });
-            }
-
-            // The Logistics window re-derives every second it is open: rate limited on
-            // the summary text itself, so a changed count prints at once.
-            string deriveCandidatesSummary =
-                $"DeriveCandidates: trees={committedTrees.Count} candidates={result.Count} " +
-                $"notSealed={notSealed} ineligible={ineligible} alreadyPromoted={alreadyPromoted} dismissed={dismissed} " +
-                $"[missingProof={missingProof} unorderableWindows={unorderableWindows} " +
-                $"missingEndpoint={missingEndpoint} mixedPickup={mixedPickup} " +
-                $"noManifest={noManifest} undockedStart={undockedStart} " +
-                $"untrackedGain={untrackedGain} flowNotClosed={flowNotClosed} " +
-                $"startTrimUnsupported={startTrimUnsupported} " +
-                $"unsupportedKind={unsupportedKind}]";
-            ParsekLog.VerboseRateLimited(Tag, "DeriveCandidates|" + deriveCandidatesSummary, deriveCandidatesSummary);
-            return result;
-        }
-
-        /// <summary>
-        /// Production entry point: derive near-misses from the live stores,
-        /// skipping trees the player dismissed as route candidates (M6
-        /// candidate intent helper - a dismissed tree disappears from the
-        /// near-miss list too, not just the candidates).
-        /// </summary>
-        internal static List<RouteNearMiss> DeriveNearMisses()
-        {
-            return DeriveNearMisses(
-                RecordingStore.CommittedTrees, RouteStore.DismissedCandidateTreeIds);
-        }
-
-        /// <summary>
-        /// Pure derivation of the "recently committed trees not yet eligible"
-        /// near-miss list. Walks the same committed trees in the same order as
-        /// <see cref="DeriveCandidates"/>; for each tree: a not-fully-sealed tree
-        /// yields a <see cref="RouteNearMiss"/> with <see cref="RouteNearMiss.NotSealed"/>
-        /// set and a re-flyable count; a sealed-but-ineligible tree yields a
-        /// near-miss carrying its <see cref="RouteAnalysisStatus"/>; an eligible
-        /// tree (whether already promoted to a route or still an open candidate) is
-        /// NOT a near-miss and is skipped. Exposed for direct xUnit testing without
-        /// touching the static stores. Gate-safe: reads the members' MergeState through
-        /// <see cref="EffectiveState.ResolveMemberSealState"/> (which owns its own
-        /// store lookup) and the <see cref="RouteAnalysisEngine"/>, never a raw ledger /
-        /// committed read here.
-        /// </summary>
-        internal static List<RouteNearMiss> DeriveNearMisses(
-            IReadOnlyList<RecordingTree> committedTrees,
-            ICollection<string> dismissedTreeIds = null)
-        {
-            var result = new List<RouteNearMiss>();
-            if (committedTrees == null || committedTrees.Count == 0)
-            {
-                ParsekLog.Verbose(Tag, "DeriveNearMisses: no committed trees");
-                return result;
-            }
-
-            IReadOnlyList<RecordingSupersedeRelation> supersedes =
-                EffectiveState.CurrentSupersedesOrEmpty();
-
-            int notSealed = 0;
-            int ineligible = 0;
-            int dismissed = 0;
-            // Per-reason breakdown of the ineligible count, mirroring DeriveCandidates'
-            // batch-summary convention (one Verbose line after the loop, never per item).
-            // M4a (plan D1): MultipleConnectionWindows is re-purposed to the
-            // genuinely-UNORDERABLE case (duplicate / NaN DockUT).
-            int missingProof = 0, unorderableWindows = 0, missingEndpoint = 0,
-                mixedPickup = 0, noManifest = 0, undockedStart = 0, untrackedGain = 0,
-                flowNotClosed = 0, startTrimUnsupported = 0,
-                unsupportedKind = 0;
-            for (int i = 0; i < committedTrees.Count; i++)
-            {
-                RecordingTree tree = committedTrees[i];
-                // Skip null and empty trees: an empty tree (no recordings) is not a
-                // meaningful near-miss, and reporting it as "not fully sealed
-                // (0 recordings still re-flyable)" is self-contradictory.
-                if (tree?.Recordings == null || tree.Recordings.Count == 0)
-                    continue;
-
-                // M6 candidate intent helper: a player-dismissed tree disappears
-                // from the near-miss list too (the whole Candidates section),
-                // mirroring the DeriveCandidates skip.
-                if (dismissedTreeIds != null && !string.IsNullOrEmpty(tree.Id)
-                    && dismissedTreeIds.Contains(tree.Id))
-                {
-                    dismissed++;
+                    empty++;
                     continue;
                 }
 
                 if (!IsTreeFullySealed(tree, supersedes))
                 {
                     notSealed++;
-                    result.Add(new RouteNearMiss
+                    nearMisses?.Add(new RouteNearMiss
                     {
                         Tree = tree,
                         NotSealed = true,
@@ -334,6 +275,22 @@ namespace Parsek.Logistics
                     RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
                 if (analysis == null || !analysis.IsEligible)
                 {
+                    if (trimOffer != null && analysis != null)
+                    {
+                        // One flight backs one route, whatever part of it that route repeats.
+                        if (TreeBacksRoute(tree.Id, existingRoutes))
+                        {
+                            alreadyPromoted++;
+                            continue;
+                        }
+                        RouteCandidate offered = trimOffer(tree, analysis);
+                        if (offered != null)
+                        {
+                            trimmedOnly++;
+                            candidates?.Add(offered);
+                            continue;
+                        }
+                    }
                     ineligible++;
                     RouteAnalysisStatus status =
                         analysis?.Status ?? RouteAnalysisStatus.MissingRouteProof;
@@ -350,7 +307,7 @@ namespace Parsek.Logistics
                         case RouteAnalysisStatus.MidRecordingStartTrimUnsupported: startTrimUnsupported++; break;
                         case RouteAnalysisStatus.UnsupportedConnectionKind: unsupportedKind++; break;
                     }
-                    result.Add(new RouteNearMiss
+                    nearMisses?.Add(new RouteNearMiss
                     {
                         Tree = tree,
                         Status = status,
@@ -362,22 +319,41 @@ namespace Parsek.Logistics
                     continue;
                 }
 
-                // Eligible (candidate or already promoted): not a near-miss, skip.
+                // Eligible from here on: never a near-miss, and a candidate unless a
+                // route already runs it.
+                string sourceId = analysis.SourceRecording?.RecordingId;
+                if (!string.IsNullOrEmpty(sourceId) && promotedRecIds.Contains(sourceId))
+                {
+                    alreadyPromoted++;
+                    continue;
+                }
+
+                candidates?.Add(new RouteCandidate { Tree = tree, Analysis = analysis });
             }
 
-            // The Logistics window re-derives every second it is open: rate limited on
-            // the summary text itself, so a changed count prints at once.
-            string deriveNearMissesSummary =
-                $"DeriveNearMisses: trees={committedTrees.Count} nearMisses={result.Count} " +
-                $"notSealed={notSealed} ineligible={ineligible} dismissed={dismissed} " +
+            string reasons =
                 $"[missingProof={missingProof} unorderableWindows={unorderableWindows} " +
                 $"missingEndpoint={missingEndpoint} mixedPickup={mixedPickup} " +
                 $"noManifest={noManifest} undockedStart={undockedStart} " +
                 $"untrackedGain={untrackedGain} flowNotClosed={flowNotClosed} " +
                 $"startTrimUnsupported={startTrimUnsupported} " +
                 $"unsupportedKind={unsupportedKind}]";
-            ParsekLog.VerboseRateLimited(Tag, "DeriveNearMisses|" + deriveNearMissesSummary, deriveNearMissesSummary);
-            return result;
+            // Rate limited on the summary text itself, so a changed count prints at once.
+            if (candidates != null)
+            {
+                string summary =
+                    $"DeriveCandidates: trees={committedTrees.Count} candidates={candidates.Count} " +
+                    $"notSealed={notSealed + empty} ineligible={ineligible} alreadyPromoted={alreadyPromoted} " +
+                    $"dismissed={dismissed} trimmedOnly={trimmedOnly} {reasons}";
+                ParsekLog.VerboseRateLimited(Tag, "DeriveCandidates|" + summary, summary);
+            }
+            if (nearMisses != null)
+            {
+                string summary =
+                    $"DeriveNearMisses: trees={committedTrees.Count} nearMisses={nearMisses.Count} " +
+                    $"notSealed={notSealed} ineligible={ineligible} dismissed={dismissed} {reasons}";
+                ParsekLog.VerboseRateLimited(Tag, "DeriveNearMisses|" + summary, summary);
+            }
         }
 
         // Number of distinct open flights in the tree: the recordings whose state decides
@@ -414,6 +390,26 @@ namespace Parsek.Logistics
                 openFlights.Add(decidingId);
             }
             return (openFlights?.Count ?? 0) + unnamed;
+        }
+
+        /// <summary>True when a stored route repeats the flight <paramref name="treeId"/> or a
+        /// part of it. Pure.</summary>
+        internal static bool TreeBacksRoute(string treeId, IReadOnlyList<Route> existingRoutes)
+        {
+            if (string.IsNullOrEmpty(treeId) || existingRoutes == null)
+                return false;
+            for (int i = 0; i < existingRoutes.Count; i++)
+            {
+                Route route = existingRoutes[i];
+                if (route == null)
+                    continue;
+                if (string.Equals(route.BackingMissionTreeId, treeId, StringComparison.Ordinal))
+                    return true;
+                for (int s = 0; route.SourceRefs != null && s < route.SourceRefs.Count; s++)
+                    if (string.Equals(route.SourceRefs[s]?.TreeId, treeId, StringComparison.Ordinal))
+                        return true;
+            }
+            return false;
         }
 
         // Set of recording ids already referenced by a stored route's SourceRefs,

@@ -213,7 +213,7 @@ Ownership:
 - `VesselPersistentId = 0` means unknown legacy/test identity. Cache application still requires `RecordingId` to match, and when both sides have a nonzero vessel PID, those PIDs must match too.
 - The cache payload is copied into the target `Recording` only when a consumer finalizes that recording.
 
-No `Recording` field is needed for the cache itself. Applying a cache reuses existing persisted fields: `OrbitSegments`, `ExplicitEndUT`, `TerminalStateValue`, terminal orbit fields, `TerminalPosition`, and `TerrainHeightAtEnd`. A chute descent also carries its points in the cache (`PredictedDescentPoints`), copied by both background cache copies.
+No `Recording` field is needed for the cache itself. Applying a cache reuses existing persisted fields: `OrbitSegments`, `ExplicitEndUT`, `TerminalStateValue`, terminal orbit fields, `TerminalPosition`, and `TerrainHeightAtEnd` (the bare ground's height above sea level; builds up to 1.0.5 cached the vessel's height above the ground instead, which `TerrainCorrector.StoredTerrainIsHeightAboveGround` detects at playback). A chute descent also carries its points in the cache (`PredictedDescentPoints`), copied by both background cache copies.
 
 ### Persisted markers of a predicted ending
 
@@ -257,6 +257,10 @@ Finalization must ignore KSP maneuver nodes. A maneuver node is an editor/planni
 
 Landed behavior detects maneuver-node boundaries in `PatchedConicSnapshot` with `EncounteredManeuverNode`. When a stock patched-conic tail is node-contaminated, `IncompleteBallisticSceneExitFinalizer` discards that tail and falls back to current-state propagation through Parsek's conic/ballistic path. The old `StoppedBeforeManeuver` terminal behavior is retired because it turned a hypothetical UI node into a real terminal boundary.
 
+The snapshot also ends at the first patch whose end transition is `Final`. Stock reuses its patch objects between solver passes and links a patch to the next one before it knows whether there is one, so behind a Final patch hangs whatever an earlier prediction left there (an escape to Kerbin from before a capture burn). The summary line says `endedAtFinalPatch=`.
+
+A captured patch whose low point is under the periapsis floor is a fall: stock's patches carry no ground or atmosphere event (a closed one simply ends one period later). `BallisticExtrapolator.TryFindFallToBodyClip` cuts the chain at the first such patch, on its way down through the atmosphere top or, on a body without air, through the height of the highest terrain, and the extrapolator takes the descent from there. The end of a stock patch is never read as the crash.
+
 ### Active Recorder Refresh
 
 The active recorder attempts the highest-fidelity cache:
@@ -281,7 +285,7 @@ This does not create a cross-scene background recorder. The cache only protects 
 
 `BallisticExtrapolator.ShouldExtrapolate` follows a FLYING, SUB_ORBITAL or ORBITING coast that is unbound, under the periapsis floor or unknown, and always an ESCAPING one; a bound coast clear of the floor is a stable orbit and is not extrapolated. The propagation stays a plain drag-free Kepler arc (owner ruling Q5) and ends on the first of:
 
-- **Ground or water impact** (`reason=surface-impact`): `Destroyed` with the explosion there (Q2). There is no atmosphere-top stop. Water counts on an ocean body; on a body without an ocean the fall ends at the real ground below the datum (`ExtrapolationBody.TerrainBelowDatum`). A closed conic whose low point is among the peaks scans later periapsis passes for an impact, with the body turning under it.
+- **Ground or water impact** (`reason=surface-impact`): `Destroyed` with the explosion there (Q2). There is no atmosphere-top stop. Water counts on an ocean body; on a body without an ocean the fall ends at the real ground below the datum (`ExtrapolationBody.TerrainBelowDatum`, read through `LiveGround.ReadAltitude`). A closed conic whose low point is among the peaks scans later periapsis passes for an impact, with the body turning under it; a conic with only one pass (open, or left at the sphere exit) is scanned past its low point until it climbs above the peaks.
 - **Deletion periapsis** (`reason=deletion-periapsis`): a low point above the ground but below the deletion line ends `Destroyed` at the first periapsis pass (Q3).
 - **Final conic** (`reason=stable-conic`, owner ruling Q8): a conic that is bound, has its periapsis strictly above the floor, stays inside the SOI and has no surface event or sphere change within one period is final; the tail ends `Orbiting` after `FinalConicSettleSeconds` (60 s, at most a quarter period) on it, and the vessel spawns there with its crew when the replay reaches it. An open conic around a body with no parent (the Sun) with no child sphere ahead ends `SubOrbital` the same way (`reason=final-escape`) and spawns on its path (ruling Q10). Encounters after the first period are not predicted; the spawned vessel meets them in stock.
 - **Ground scan end** (`reason=ground-scan-end`, owner ruling Q15): a closed conic whose low point is among the peaks and whose later-pass scan found no impact ends `Orbiting` where the scan stopped checking (edge case 39).
@@ -304,7 +308,7 @@ A predicted ending is a guess about a vessel KSP may still hold. Four paths squa
 - **Crash reconciler** (P-STOCK, P-LEAVE): stock kept the vessel alive past its predicted crash (edge case 34).
 - **Stock-fate pass** (P-STOCK, Q4d, Q8): stock deleted a craft Parsek predicted would land or settle in orbit, or kept a touchdown flying (edge case 37); a scene exit decides a chuted craft still in the air (Q14, edge case 38).
 
-The crash reconciler and the stock-fate pass run in FLIGHT only (`PredictedCrashReconcilerHost`): stock's `Vessel.CheckKill` runs only with an active vessel, so nothing is deleted in the Tracking Station or at the Space Center, and the end-spawn gate holds a stamped prediction there until the next flight. A surviving breakup remnant (`terminalRemnantSurvives`) is a confirmed outcome, never a prediction to any of the four paths.
+The crash reconciler and the stock-fate pass run in FLIGHT only (`PredictedCrashReconcilerHost`): the host gates on `FlightGlobals.ready`, which stock sets only with an active vessel. By stock's code (decompiled `Vessel.CheckKill`) the half that deletes a ship in air over 1 kPa needs `ready` too, so it never runs in the Tracking Station or at the Space Center, but the terrain half runs in every scene with vessels: a ship that goes under the ground is deleted there as well (flown 2026-12-22 at the Space Center, lane SOI-4 `cell=impact`: `crashed through terrain on Mun`). In those two scenes the end-spawn gate holds a stamped prediction until the next flight. A surviving breakup remnant (`terminalRemnantSurvives`) is a confirmed outcome, never a prediction to any of the four paths.
 
 ### Background Close
 

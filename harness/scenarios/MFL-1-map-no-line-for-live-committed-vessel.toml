@@ -99,7 +99,7 @@ count = { min = 2, max = 3 }
 required = [
   "Recording started",
   "committree committed=true",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Destroyed ",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Destroyed ",
   # THE FLIGHT MAP: the walk hides the committed recordings of the live vessels.
   # Read on `2026-12-21_1454` (per-recording lines then): both HistoricalNotReplayed.
   "Polyline ghost lines at scene entry: scene=FLIGHT [^\\n]*hidden=2 historical=[0-9]+ external=[0-9]+ predictedTail=[0-9]+ hiddenRecs=\\w+,\\w+",
@@ -118,13 +118,17 @@ forbidden = [
   "MISSIONMARK label=mfl1-ts(?:(?!MISSIONMARK label=mfl1-ts-end)[\\s\\S])*?Atmospheric marker summary: [^\\n]*drawn=[1-9]",
 ]
 
-# REPORT-ONLY (gating absent): ASR-4's structure, nothing spawns, no Re-Fly machinery runs.
+# Report-only until 2026-12-22: ASR-4's structure, nothing spawns, no Re-Fly machinery runs.
 [expectations.recordings.structure]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-21_1621`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 terminalStates = { Destroyed = { min = 1, max = 1 }, SubOrbital = { min = 1, max = 1 } }
 
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-21_1621`; every bound inverted reds.
+gating        = true
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 

@@ -13,9 +13,11 @@ namespace Parsek
             GhostPlaybackState state, double ut)
         {
             if (state?.ghost == null || traj?.OrbitSegments == null) return;
-            // The conic itself is never turned; the turn-back ambient serves the body-fixed reads
-            // inside (the tail slide's last point, a checkpoint section's frames, the pre-turn
-            // attitude target).
+            // The conic itself is never turned; the turn-back and knob ambients serve the
+            // body-fixed reads inside (the tail slide's last point, a tail's continuity anchor, a
+            // checkpoint section's frames, the pre-turn attitude target).
+            double savedBodyFixedShiftSeconds = activeBodyFixedShiftSeconds;
+            activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
             BeginLoopTurnBack(state, ut, traj.RecordingId);
             try
             {
@@ -24,6 +26,7 @@ namespace Parsek
             finally
             {
                 EndLoopTurnBack();
+                activeBodyFixedShiftSeconds = savedBodyFixedShiftSeconds;
             }
         }
 
@@ -97,7 +100,7 @@ namespace Parsek
                 {
                     // The transform read stays inside the gated arms so a
                     // tracing-off faithful ghost costs zero extra ECalls.
-                    bool isReaim = traj is Parsek.Reaim.ReaimedTrajectory;
+                    bool isReaim = Parsek.Reaim.ReaimedTrajectory.IsReaimWindow(traj);
                     bool seamTracing = ParsekSettings.Current != null
                         && ParsekSettings.Current.ghostRenderTracing;
                     if (isReaim || seamTracing)
@@ -129,7 +132,9 @@ namespace Parsek
         /// the loop turn-back opened by the caller). No extra turn: after the held clock the recorded
         /// samples at today's rotation are the turned path. The point write stamps the positioned
         /// frame through the caller's <c>positioningState</c>. False, placing nothing, for every other
-        /// trajectory and UT.
+        /// trajectory and UT. A turned later piece (<see cref="Parsek.Reaim.ReaimedPieceTrajectory"/>)
+        /// is not handled here on purpose: it presents its own recorded points and sections, so the
+        /// engine already places it through the ordinary section path.
         /// </summary>
         private bool TryPositionLandingTurnSection(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut)
@@ -404,8 +409,7 @@ namespace Parsek
 
         internal void ClearOrbitPlaybackCaches()
         {
-            lane.orbitCache?.Clear();
-            lane.orbitCacheSources?.Clear();
+            lane.ClearOrbitCache();
             predictedOrbitTailContinuityCache?.Clear();
         }
 

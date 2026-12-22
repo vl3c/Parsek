@@ -22,12 +22,14 @@ namespace Parsek.Tests
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekGameModeGate.ResetForTesting();
             RaceGate.Clear(out _);
+            RaceSites.Reconcile(SitesState.Stock, "test");
         }
 
         public void Dispose()
         {
             RaceSession.Current?.Detach();
             RaceGate.Clear(out _);
+            RaceSites.Reconcile(SitesState.Stock, "test");
             ParsekGameModeGate.ResetForTesting();
             ParsekLog.ResetTestOverrides();
         }
@@ -123,6 +125,44 @@ namespace Parsek.Tests
                         ParsekRaceBoot.EntersFlightCache(scene, startup));
         }
 
+        [Fact]
+        public void Entered_TheGameAnnouncedInTheSameFrame_ExceptForAFlight()
+        {
+            ParsekRaceBoot.GameFacts read = Facts(Mark("race_a"));
+            var announced = new ParsekRaceBoot.AnnouncedGame
+                { HasGame = true, RaceNode = Mark("race_b"), Mode = Game.Modes.CAREER };
+            foreach (GameScenes scene in Enum.GetValues(typeof(GameScenes)))
+            {
+                Assert.Same(scene == GameScenes.FLIGHT ? read.RaceNode : announced.RaceNode,
+                    ParsekRaceBoot.Entered(scene, announced, true, read).RaceNode);
+                Assert.Same(read.RaceNode, ParsekRaceBoot.Entered(scene, announced, false, read).RaceNode);
+                Assert.Same(read.RaceNode,
+                    ParsekRaceBoot.Entered(scene, default(ParsekRaceBoot.AnnouncedGame), true, read).RaceNode);
+            }
+        }
+
+        [Fact]
+        public void ReadAnnouncedGame_TakesTheGameNodeOrARootThatHoldsIt()
+        {
+            ConfigNode mark = Mark("race_a");
+            var root = new ConfigNode("root");
+            ConfigNode game = root.AddNode("GAME");
+            game.AddValue("Mode", "CAREER");
+            game.AddNode(mark);
+            foreach (ConfigNode node in new[] { root, game })
+            {
+                ParsekRaceBoot.AnnouncedGame said = ParsekRaceBoot.ReadAnnouncedGame(node);
+                Assert.True(said.HasGame);
+                Assert.Equal(Game.Modes.CAREER, said.Mode);
+                Assert.Equal(mark.ToString(), said.RaceNode.ToString());
+            }
+            game.SetValue("Mode", "MISSION");
+            Assert.Equal(Game.Modes.MISSION, ParsekRaceBoot.ReadAnnouncedGame(root).Mode);
+
+            Assert.False(ParsekRaceBoot.ReadAnnouncedGame(null).HasGame);
+            Assert.False(ParsekRaceBoot.ReadAnnouncedGame(new ConfigNode("root")).HasGame);
+        }
+
         // ------------------------------------------------------------------ apply and clear
 
         [Fact]
@@ -178,6 +218,13 @@ namespace Parsek.Tests
                 Assert.False(RaceGate.SameLink(link, changed), key + " is not compared");
                 compared++;
             }
+            // The one optional key: a mark without it counts no part set.
+            ConfigNode withSets = Mark();
+            withSets.SetValue(RaceLinkCodec.KeyPartSets, "breaking-ground", true);
+            RaceLink changedSets = RaceGate.Decide(withSets, true, false).Link;
+            Assert.False(RaceGate.SameLink(link, changedSets));
+            Assert.True(RaceGate.SameLink(changedSets, RaceGate.Decide(withSets, true, false).Link));
+            compared++;
             Assert.Equal(typeof(RaceLink).GetFields(System.Reflection.BindingFlags.Instance
                 | System.Reflection.BindingFlags.NonPublic).Length - 1, compared);
         }

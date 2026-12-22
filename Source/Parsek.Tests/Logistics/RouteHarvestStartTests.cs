@@ -136,6 +136,11 @@ namespace Parsek.Tests.Logistics
             return Delivery(new[] { ("Ore", 60.0, 30.0), ("LiquidFuel", 80.0, 30.0) });
         }
 
+        /// <summary>The mining tree of a drill that made 60 Ore, delivering 30 of it and 50 of
+        /// the launch LiquidFuel at depot A.</summary>
+        internal static RecordingTree BuildMinedDeliveryTree()
+            => BuildMiningTree(OreAndFuel(), new List<RouteHarvestWindow> { Drill() });
+
         /// <summary>
         /// Builds the mining tree. <paramref name="cutAtUT"/> &gt; 0 cuts the mine leg
         /// into two chain pieces there (the optimizer shape: no run manifest on

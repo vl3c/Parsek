@@ -74,13 +74,14 @@ namespace Parsek
         internal static TrackingStationGhostSource ResolveFlightPlacedSource(
             int idx, PendingMapVessel pending, IPlaybackTrajectory traj, double effUT,
             IReadOnlyList<Recording> committed, double loopEpochShiftSeconds,
-            out OrbitSegment segment, out TrajectoryPoint point, out string skipReason)
+            out OrbitSegment segment, out TrajectoryPoint point, out string skipReason,
+            GhostPlaybackLogic.LoopUnitSet loopUnits = null)
         {
             bool isLoopMemberInWindow = loopEpochShiftSeconds != 0.0;
             return ResolvePendingMapCreateSource(
                 idx, pending, traj, effUT, committed,
                 acceptTerminalOrbitForLoopSynthesis: isLoopMemberInWindow
-                    && IsTerminalOrbitSynthesisSafeForLoopMember(traj),
+                    && IsTerminalOrbitSynthesisSafeForLoopMember(idx, traj, loopUnits),
                 isLoopMemberInWindow: isLoopMemberInWindow,
                 allowPlacedSource: true,
                 operationName: "map-presence-placed-mode",
@@ -95,7 +96,8 @@ namespace Parsek
         /// </summary>
         internal static bool TrySwitchFlightGhostToPlaced(
             int idx, IPlaybackTrajectory traj, double effUT, double loopEpochShiftSeconds,
-            string fromReason, bool allowSoiGapStateVectorFallback, string expectedSoiGapBody)
+            string fromReason, bool allowSoiGapStateVectorFallback, string expectedSoiGapBody,
+            GhostPlaybackLogic.LoopUnitSet loopUnits = null)
         {
             if (traj == null || !IsWithinLifeChurnRemovalReason(fromReason))
                 return false;
@@ -104,7 +106,7 @@ namespace Parsek
             var pending = new PendingMapVessel(traj, allowSoiGapStateVectorFallback, expectedSoiGapBody);
             TrackingStationGhostSource source = ResolveFlightPlacedSource(
                 idx, pending, traj, effUT, RecordingStore.CommittedRecordings, loopEpochShiftSeconds,
-                out _, out _, out string skipReason);
+                out _, out _, out string skipReason, loopUnits);
             if (source != TrackingStationGhostSource.Placed)
             {
                 ParsekLog.VerboseRateLimited("Policy", "placed-switch-declined-" + idx.ToString(CultureInfo.InvariantCulture),
@@ -186,7 +188,7 @@ namespace Parsek
 
                 TrackingStationGhostSource source = ResolveFlightPlacedSource(
                     idx, pending, traj, effUT, committed, loopEpochShiftSeconds,
-                    out OrbitSegment segment, out TrajectoryPoint point, out string skipReason);
+                    out OrbitSegment segment, out TrajectoryPoint point, out string skipReason, loopUnits);
                 if (source == TrackingStationGhostSource.Segment
                     && !TryResolveReaimedCoveringSegment(
                         idx, traj.RecordingId, traj.OrbitSegments, currentUT, effUT, loopUnits,

@@ -34,8 +34,13 @@ namespace Parsek
         private readonly List<OrbitSegment> orbitSegments;
         private readonly List<PartEvent> partEvents;
         private readonly List<FlagEvent> flagEvents;
+        private readonly List<SegmentEvent> segmentEvents;
         private readonly List<TrackSection> trackSections;
         private readonly double explicitEndUT;
+        // A target that waited for its files when the overlay went on (Recording.SidecarUnreadableKept).
+        private readonly bool unreadableKept;
+        private readonly string unreadableKeptReason;
+        private readonly int unreadableKeptPayloadSize;
         private bool restored;
 
         internal int AddedPoints { get; private set; }
@@ -49,8 +54,12 @@ namespace Parsek
             orbitSegments = new List<OrbitSegment>(target.OrbitSegments);
             partEvents = new List<PartEvent>(target.PartEvents);
             flagEvents = new List<FlagEvent>(target.FlagEvents);
+            segmentEvents = new List<SegmentEvent>(target.SegmentEvents);
             trackSections = new List<TrackSection>(target.TrackSections);
             explicitEndUT = target.ExplicitEndUT;
+            unreadableKept = target.SidecarUnreadableKept;
+            unreadableKeptReason = target.SidecarLoadFailureReason;
+            unreadableKeptPayloadSize = target.SidecarUnreadableKeptPayloadSize;
         }
 
         /// <summary>
@@ -102,6 +111,7 @@ namespace Parsek
             IList<OrbitSegment> parkedOrbitSegments,
             IList<PartEvent> parkedPartEvents,
             IList<FlagEvent> parkedFlagEvents,
+            IList<SegmentEvent> parkedSegmentEvents,
             IList<TrackSection> parkedTrackSections,
             List<PartEvent> terminalEvents)
         {
@@ -112,7 +122,7 @@ namespace Parsek
             try
             {
                 overlay.ApplyCore(parkedPoints, parkedOrbitSegments, parkedPartEvents,
-                    parkedFlagEvents, parkedTrackSections, terminalEvents);
+                    parkedFlagEvents, parkedSegmentEvents, parkedTrackSections, terminalEvents);
             }
             catch
             {
@@ -129,6 +139,7 @@ namespace Parsek
             IList<OrbitSegment> parkedOrbitSegments,
             IList<PartEvent> parkedPartEvents,
             IList<FlagEvent> parkedFlagEvents,
+            IList<SegmentEvent> parkedSegmentEvents,
             IList<TrackSection> parkedTrackSections,
             List<PartEvent> terminalEvents)
         {
@@ -156,6 +167,13 @@ namespace Parsek
             var sortedFlagEvents = FlightRecorder.StableSortByUT(target.FlagEvents, e => e.ut);
             target.FlagEvents.Clear();
             target.FlagEvents.AddRange(sortedFlagEvents);
+            if (parkedSegmentEvents != null && parkedSegmentEvents.Count > 0)
+            {
+                target.SegmentEvents.AddRange(parkedSegmentEvents);
+                var sortedSegmentEvents = FlightRecorder.StableSortByUT(target.SegmentEvents, e => e.ut);
+                target.SegmentEvents.Clear();
+                target.SegmentEvents.AddRange(sortedSegmentEvents);
+            }
 
             AddedPoints = parkedPoints != null ? parkedPoints.Count : 0;
             AddedPartEvents = parkedEvents.Count;
@@ -175,8 +193,22 @@ namespace Parsek
             ReplaceContents(target.OrbitSegments, orbitSegments);
             ReplaceContents(target.PartEvents, partEvents);
             ReplaceContents(target.FlagEvents, flagEvents);
+            ReplaceContents(target.SegmentEvents, segmentEvents);
             ReplaceContents(target.TrackSections, trackSections);
             target.ExplicitEndUT = explicitEndUT;
+            // The save in between may have joined the target's files with its new data and written
+            // both; the lists above are without them again, so the target waits for its files again
+            // and its next write reads them back from what that save wrote.
+            if (unreadableKept && !target.SidecarUnreadableKept)
+            {
+                target.SidecarLoadFailed = true;
+                target.SidecarLoadFailureReason = unreadableKeptReason;
+                target.SidecarUnreadableKept = true;
+                target.SidecarUnreadableKeptPayloadSize = unreadableKeptPayloadSize;
+                ParsekLog.Info(Tag,
+                    $"Parked split overlay removed: rec={target.RecordingId ?? "<null>"} waits for its files again " +
+                    "(the save in between joined them with its new data)");
+            }
             target.MarkFilesDirty();
         }
 

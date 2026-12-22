@@ -931,6 +931,13 @@ namespace Parsek
         internal const string CandidateTransitTooltip =
             "How long one run takes, from launch to undock.";
 
+        /// <summary>The Would deliver hover of a candidate only a part of which can be a route.</summary>
+        internal const string PartOfFlightTooltip =
+            "Only part of this flight can be a route. Create route opens with that part ticked.";
+
+        /// <summary>The Transit hover of such a candidate.</summary>
+        internal const string PartOfFlightTransitTooltip = "How long one run of that part of the flight takes.";
+
         /// <summary>What an armed route's Interact line 1 draws. All three are ONE 100 px
         /// button in the same control slot, so a phase change never changes the control
         /// count.</summary>
@@ -939,8 +946,8 @@ namespace Parsek
             /// <summary>Not armed: Activate / Pause.</summary>
             None = 0,
 
-            /// <summary>Send-armed, countdown phase: a live Cancel (routes to TryPause, which
-            /// clears the pending arm with nothing dispatched).</summary>
+            /// <summary>Send-armed, countdown phase: a live Cancel
+            /// (<see cref="RouteOrchestrator.TryCancelSendOnce"/>, with nothing dispatched).</summary>
             Cancel = 1,
 
             /// <summary>Send-armed, run in flight: a greyed Delivering... (a launched run is
@@ -953,12 +960,13 @@ namespace Parsek
 
         /// <summary>
         /// Picks an armed route's Interact line 1. A Send arm is in its countdown phase
-        /// until the run launches (status InTransit), then in flight.
+        /// until the run launches (<see cref="RouteOrchestrator.IsSendRunLaunched"/>, the same
+        /// check that refuses the Cancel), then in flight.
         /// </summary>
-        internal static ArmedLine1 ResolveArmedLine1(bool sendingOnce, bool pausingAfterRun, RouteStatus status)
+        internal static ArmedLine1 ResolveArmedLine1(bool sendingOnce, bool pausingAfterRun, bool sendRunLaunched)
         {
             if (sendingOnce)
-                return status == RouteStatus.InTransit ? ArmedLine1.Delivering : ArmedLine1.Cancel;
+                return sendRunLaunched ? ArmedLine1.Delivering : ArmedLine1.Cancel;
             return pausingAfterRun ? ArmedLine1.Pausing : ArmedLine1.None;
         }
 

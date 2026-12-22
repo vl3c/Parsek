@@ -209,7 +209,9 @@ allowedAnomalies = []
 # WIDE, and the reason is the isolation revert: the produced save is the pre-batch world,
 # so this window describes the fixture rather than the run. The floor is the only part
 # that asserts anything (a save that lost its corpus).
-count = { min = 2, max = 30 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 30}: the last archived PASS
+# `2026-12-02_2052` read 22; this window holds on its last 6 PASS runs.
+count = { min = 22, max = 30 }
 
 [expectations.logContracts]
 # THE PIN MOVED 38 -> 39 ON 2026-09-09, mechanically rather than by choice: PR #1662 added
