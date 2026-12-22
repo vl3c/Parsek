@@ -42,7 +42,7 @@ namespace Parsek
         public List<GameAction> Actions;
 
         /// <summary>
-        /// Snapshot of <see cref="Logistics.RouteEventLog.Events"/>, in order. The route event
+        /// Snapshot of <see cref="Logistics.RouteEventLog.StoredRows"/>, in order. The route event
         /// log stays in memory across an in-session load like the route store, so the rewind
         /// seam restores it itself: <c>Restore(cutoff)</c> keeps the events at or before the
         /// cutoff (the Rec-1 retire), the rollback overload restores it whole.
@@ -183,8 +183,8 @@ namespace Parsek
                     bundle.Actions.Add(actions[i]);
             }
 
-            // Route event log snapshot.
-            var routeEvents = Logistics.RouteEventLog.Events;
+            // Route event log snapshot, as it is stored (folded catch-up runs stay folded).
+            var routeEvents = Logistics.RouteEventLog.StoredRows;
             for (int i = 0; i < routeEvents.Count; i++)
                 bundle.RouteEvents.Add(routeEvents[i]);
 
@@ -335,10 +335,11 @@ namespace Parsek
                 dropRouteRowsAfterUT, loadedSaveRoutes, loadedSaveUT);
             // Kept (post-retire) events, reused below by the route seam's
             // status-derivation + counter-reconstruction pass over kept routes.
-            List<Logistics.RouteEvent> keptRouteEvents = Logistics.RouteEventRetire.RetireFutureEvents(
+            List<Logistics.RouteEvent> keptStoredEvents = Logistics.RouteEventRetire.RetireFutureEvents(
                 bundle.RouteEvents, routeCutoffUT, out int routeRowsRetired,
                 out List<Logistics.RouteEvent> retiredRouteRows);
-            Logistics.RouteEventLog.ReplaceAll(keptRouteEvents, "re-fly restore");
+            Logistics.RouteEventLog.ReplaceAll(keptStoredEvents, "re-fly restore");
+            IReadOnlyList<Logistics.RouteEvent> keptRouteEvents = Logistics.RouteEventRows.Of(keptStoredEvents);
             if (routeRowsRetired > 0)
                 ParsekLog.Info("ReconciliationBundle",
                     "Restore: retired " + routeRowsRetired.ToString(System.Globalization.CultureInfo.InvariantCulture) +

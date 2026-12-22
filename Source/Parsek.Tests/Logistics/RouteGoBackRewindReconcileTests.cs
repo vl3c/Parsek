@@ -132,7 +132,7 @@ namespace Parsek.Tests.Logistics
             int ledgerVersionBefore = Ledger.StateVersion;
 
             int retired = RouteEventLog.RetireFutureRouteActionsAtRewind(
-                500.0, out List<RouteEvent> kept);
+                500.0, out IReadOnlyList<RouteEvent> kept);
 
             Assert.Equal(2, retired);
             Assert.Single(RouteEventLog.Events);
@@ -158,7 +158,7 @@ namespace Parsek.Tests.Logistics
             int versionBefore = RouteEventLog.StateVersion;
 
             int retired = RouteEventLog.RetireFutureRouteActionsAtRewind(
-                500.0, out List<RouteEvent> kept);
+                500.0, out IReadOnlyList<RouteEvent> kept);
 
             Assert.Equal(0, retired);
             Assert.Single(RouteEventLog.Events);

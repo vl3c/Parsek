@@ -24,6 +24,8 @@ Not released yet.
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
 - **Watching a recorded flight no longer stutters where one part of it ends and the next starts:**
   the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
+- **A watched loop that ends in orbit keeps flying at its end,** and a watch left with no ghost of
+  the mission to follow ends by itself after 45 s. (LOOP-WATCH-HOLD-HAS-NO-LIMIT)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
 - **Parts you drop on purpose are now recorded whatever their size:** a heat shield or the small
@@ -99,6 +101,8 @@ Not released yet.
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
 - **The Mission Profile shows each EVA and each placed ground part as one row,** instead of
   repeating the kerbal's name or the part two or three times. (PROFILE-EVA-ONE-ROW)
+- **The Mission Profile reads an orbit flown by hand better when RCS thrusters fire for a long
+  time,** instead of counting that burn as coasting. (MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN)
 - **A looped trip to Moho or Eeloo now draws its transfer ending on the planet** in every window,
   instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 - **A looped trip that ends in orbit at another planet no longer jumps where it arrives:** its
@@ -167,15 +171,17 @@ Not released yet.
 ### Supply routes
 
 - **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,
-  each delivering or held as it would have been at its own time, not only the last one.
+  each delivering or held at its own time; a long warp is one Route History row per stop.
 - **A depot route with several stops now takes from the depot what every stop gets from it.** A
   route made before 1.0.6 keeps its old charge: create it again. (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY)
 - **Docking several times at one station in a flight now makes one route stop** with the net cargo;
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
-- **A supply route between orbiting stations launches when both line up as flown within 2 days,**
-  else at once timed to its first stop, and pauses while that stop is moved. (ROUTES-FINISH-1-0-6)
+- **A supply route between orbiting stations launches when both line up within 2 days,** as flown or
+  with extra laps of a coast it flew, else at once for its first stop. (ROUTES-FINISH-1-0-6)
 - **A route ship flying from one station to another now docks at the destination's port,** not
   a few hundred metres away. (ROUTE-APPROACH-ANCHORED-TO-START-STATION)
+- **A looped ship on its way to dock at a real station no longer jumps far away for 20 seconds**
+  minutes before the dock. (LOOPED-DOCK-APPROACH-BODY-FIXED-JUMP)
 - **A route from the pad to a station that waits for its station to line up now shows when it looks
   again** in its Next column, instead of "No run scheduled".
 - **A looped landing route to another planet delivers when its ship lands,** no longer up to a
@@ -184,6 +190,10 @@ Not released yet.
   route from it is no longer refused for cargo with no recorded source.
 - **The Trim window can start a route at a stop when the flight's last stop only loads cargo:**
   tick the legs up to a stop that receives cargo and the route ends there.
+- **The Trim window no longer offers a cut whose ghost would stop just short of a stop's dock,** so
+  a trimmed route can no longer run without ever delivering. (ROUTES-FINISH-1-0-6)
+- **A route's ghost no longer draws the depot at a dock where nothing was moved** before the
+  route's first stop. (ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST)
 - **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
 - **A route whose ship refines cargo on the way now takes the ore it used from its depot.** Only
   flights recorded from 1.0.6 on are charged, and a fuel cell powering a drill never is.

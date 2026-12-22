@@ -479,6 +479,46 @@ namespace Parsek.Tests
                 FarWatchGapDecisions.SecondsToFall(clearanceM, vUp, g), tickS));
         }
 
+        // catches: FAR-WATCH-OLDER-COPY-EXTRA-TICKS-FALL, the later ticks of a frame leaving the drone to
+        // sink beside a landed older copy, or a flying one stopped in the air for a tick by the wider
+        // 30 s rule of an unwritten follow.
+        [Theory]
+        // Landed on Kerbin, 20 m up: 100x falls 20 m a tick, 1x two millimetres.
+        [InlineData(-599000.0, 20.0, 0.0, 9.81, 2.0, true)]
+        [InlineData(-599000.0, 20.0, 0.0, 9.81, 0.02, false)]
+        [InlineData(-599000.0, -5.0, 0.0, 9.81, 0.02, true)]
+        // A plane at 1 km, and a drone in orbit at any warp.
+        [InlineData(-599000.0, 1000.0, -5.0, 9.81, 0.02, false)]
+        [InlineData(80000.0, 80000.0, 0.0, 9.0, 2000.0, false)]
+        public void LaterTickOfADrawnFrame_RepeatsTheLastPointOnlyWhenTheFallReachesTheGround(double periapsisM,
+            double clearanceM, double vUp, double g, double tickS, bool expected)
+        {
+            Assert.Equal(expected, FarWatchGapDecisions.DecideRepeatDrawnPoint(periapsisM,
+                FarWatchGapDecisions.SecondsToFall(clearanceM, vUp, g), tickS));
+        }
+
+        // catches: the later tick writing nothing, writing a point of another copy, or setting the hold
+        // that the next frame's write would release and log.
+        [Fact]
+        public void LaterTickOfADrawnFrame_IsWired_WithNoHoldAndNoLog()
+        {
+            string gaps = Read("Controllers/FarWatchController.Gaps.cs");
+            string resolve = Body(gaps, "private bool TryResolveFollowTarget(");
+            int sample = resolve.IndexOf("FarWatchGapDecisions.TakeDrawnSample(lastDrawnSampleFrame, frame)", StringComparison.Ordinal);
+            int repeat = resolve.IndexOf("RepeatDrawnPointNearGround();", StringComparison.Ordinal);
+            Assert.True(sample >= 0 && sample < repeat && repeat < resolve.IndexOf("return false;", sample, StringComparison.Ordinal));
+            int rekey = resolve.IndexOf("FarWatchGapDecisions.FollowCycleChanged(", StringComparison.Ordinal);
+            int drop = resolve.IndexOf("drawnPointBody = null;", StringComparison.Ordinal);
+            Assert.True(rekey >= 0 && rekey < drop && drop < sample);
+            string body = Body(gaps, "private void RepeatDrawnPointNearGround(");
+            int decide = body.IndexOf("FarWatchGapDecisions.DecideRepeatDrawnPoint(", StringComparison.Ordinal);
+            Assert.True(decide >= 0 && decide < body.IndexOf("CameraDrone.WriteState(", StringComparison.Ordinal));
+            Assert.DoesNotContain("SetHoldPoint(", body);
+            Assert.DoesNotContain("ParsekLog.", body);
+            Assert.Contains("NoteDrawnPointWritten(lastFollowSource == FarWatchFollowSource.DrawnCopy, body, world);",
+                Body(Read("Controllers/FarWatchController.cs"), "private void TickFollow()"));
+        }
+
         // catches: the drone held where stock has already carried it this tick, which beside a landed
         // ghost at a high warp is far under the ground.
         [Theory]

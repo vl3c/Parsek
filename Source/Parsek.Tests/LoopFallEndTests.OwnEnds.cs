@@ -831,9 +831,71 @@ namespace Parsek.Tests
             }
         }
 
-        // The hold ends with nothing to follow: it goes on, and the session never ends there.
+        // The hold ends with nothing to follow: it goes on for the wait's length, then the watch ends.
+        // catches: LOOP-WATCH-HOLD-HAS-NO-LIMIT, a camera held until the mission's next launch, however far
+        // away that is; and a wait counted from an earlier hold.
         [Fact]
-        public void Watch_HoldWithNoCopyToFollow_GoesOn()
+        public void Watch_HoldWithNoCopyToFollow_EndsTheWatchAfterItsLimit()
+        {
+            CommitTwoRows();
+            Func<double> ut = WatchModeController.CurrentUTNow;
+            Func<float> frame = WatchModeController.UnpausedFrameSecondsNow;
+            try
+            {
+                float seconds = 0f;
+                WatchModeController.CurrentUTNow = () => 400;
+                WatchModeController.UnpausedFrameSecondsNow = () => seconds;
+                GhostPlaybackEngine engine = Engine(TwoRows(), new ZoneProbe());
+                WatchModeController controller = Controller(engine, 0, GhostPlaybackEngine.WatchHoldCycleIndex);
+                SetField(controller, "overlapRetargetAfterUT", 253.0);
+                MethodInfo tick = typeof(WatchModeController).GetMethod(
+                    "TryResolveOverlapRetarget", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.True((bool)tick.Invoke(controller, null));
+                seconds = WatchMode.MaxPendingHoldSeconds - 1f;
+                Assert.True((bool)tick.Invoke(controller, null));
+                Assert.Equal(0, controller.WatchedRecordingIndex);
+
+                // A frame with no hold: the next hold has its whole wait.
+                SetField(controller, "watchedOverlapCycleIndex", 0L);
+                Assert.False((bool)tick.Invoke(controller, null));
+                SetField(controller, "watchedOverlapCycleIndex", GhostPlaybackEngine.WatchHoldCycleIndex);
+                seconds = 2f;
+                Assert.True((bool)tick.Invoke(controller, null));
+                Assert.Equal(0, controller.WatchedRecordingIndex);
+
+                // The exit gives the camera back to the active vessel, which this host cannot read
+                // (FlightGlobals' initializer fails): it is reached, or it ran to its end.
+                seconds = WatchMode.MaxPendingHoldSeconds - 2f;
+                Exception exit = Record.Exception(() => tick.Invoke(controller, null));
+                if (exit == null)
+                    Assert.Equal(-1, controller.WatchedRecordingIndex);
+                else
+                    Assert.Contains("ExitWatchMode", exit.InnerException.StackTrace);
+                Assert.Contains(logLines, l => l.Contains("[CameraFollow]")
+                    && l.Contains("Overlap: hold of #0 ended after 45 s with no copy of the mission to follow, exiting watch"));
+            }
+            finally
+            {
+                WatchModeController.CurrentUTNow = ut;
+                WatchModeController.UnpausedFrameSecondsNow = frame;
+                RecordingStore.ResetForTesting();
+            }
+        }
+
+        // catches: the 45 s run out four times as fast under 4x physics warp, or run on in the pause menu,
+        // or used up at once by a game that stood still in the background.
+        [Theory]
+        [InlineData(1f, 0.02f, 0.02f)]
+        [InlineData(4f, 0.02f, 0.02f)]
+        [InlineData(0f, 0.02f, 0f)]
+        [InlineData(1f, 90f, 1f)]
+        public void Watch_HoldWait_CountsTheSecondsThePlayerSees(float timeScale, float unscaledFrame, float expected)
+        {
+            Assert.Equal(expected, WatchModeController.UnpausedFrameSeconds(timeScale, unscaledFrame));
+        }
+
+        [Fact]
+        public void Watch_HoldWithNoCopyToFollow_GoesOnUntilItsLimit()
         {
             CommitTwoRows();
             Func<double> now = WatchModeController.CurrentUTNow;

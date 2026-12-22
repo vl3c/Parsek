@@ -579,6 +579,24 @@ namespace Parsek.Logistics
             return changed;
         }
 
+        // One walk over the kept rows for all routes: a long warp's folded runs are built row by
+        // row as they are read, so a walk per route would build them all again for each.
+        private static Dictionary<string, List<RouteEvent>> GroupByRoute(IReadOnlyList<RouteEvent> rows)
+        {
+            var byRoute = new Dictionary<string, List<RouteEvent>>(StringComparer.Ordinal);
+            if (rows == null)
+                return byRoute;
+            foreach (RouteEvent e in rows)
+            {
+                if (e?.RouteId == null)
+                    continue;
+                if (!byRoute.TryGetValue(e.RouteId, out List<RouteEvent> own))
+                    byRoute[e.RouteId] = own = new List<RouteEvent>();
+                own.Add(e);
+            }
+            return byRoute;
+        }
+
         /// <summary>
         /// True when a dormant route's creation point has been reached by the
         /// (re-flown) timeline: <c>currentUT &gt;= CreatedUT</c>. A route with
@@ -785,8 +803,7 @@ namespace Parsek.Logistics
             // flags (they cannot be timestamped, so they never survive
             // time travel), and reconstruct the cycle counters from the
             // kept dispatch/delivery rows.
-            IReadOnlyList<RouteEvent> keptRows =
-                keptActions ?? (IReadOnlyList<RouteEvent>)Array.Empty<RouteEvent>();
+            Dictionary<string, List<RouteEvent>> keptRowsByRoute = GroupByRoute(keptActions);
             int derivedPaused = 0;
             int derivedActive = 0;
             int oneShotFlagsCleared = 0;
@@ -796,6 +813,9 @@ namespace Parsek.Logistics
                 Route kept = keptRoutes[i];
                 if (ResetCycleStateForRewind(kept, cutoffUT))
                     reconciled++;
+                List<RouteEvent> keptRows = null;
+                if (!string.IsNullOrEmpty(kept.Id))
+                    keptRowsByRoute.TryGetValue(kept.Id, out keptRows);
                 RouteTimelineStatus derived = DeriveTimelineStatus(kept.Id, keptRows);
                 if (ApplyDerivedTimelineStatus(kept, derived))
                 {
