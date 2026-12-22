@@ -709,7 +709,9 @@ namespace Parsek.Logistics
         /// eligible and builds: <paramref name="probe"/> is built dry into a scratch route
         /// that is never stored, so a start or end the builder would refuse (a span the
         /// excluded intervals cannot match, the <c>origin-span-mismatch</c> family) is
-        /// refused on the row too. Otherwise the analysis token or the builder's reason.
+        /// refused on the row too, and so is a trimmed one whose loop unit cannot be built
+        /// (<see cref="LoopUnitRefusal"/>). Otherwise the analysis token or the
+        /// builder's reason.
         /// </summary>
         internal static string ProbeRefusal(RecordingTree tree, RouteAnalysisResult probe, RouteTrimChoice choice)
         {
@@ -718,9 +720,17 @@ namespace Parsek.Logistics
             RouteTrimChoice trim = RouteTrimChoice.IsDefaultChoice(choice) ? null : choice;
             RouteBuilder.RouteBuildOutcome built = BuildScratch(
                 probe, tree, trim, 1, RouteAnalysisLogMode.Quiet, Game.Modes.SANDBOX);
+            string reason;
             if (built.Route != null)
-                return null;
-            string reason = string.IsNullOrEmpty(built.RejectReason) ? RouteTrimRefusals.NotEligible : built.RejectReason;
+            {
+                reason = trim == null ? null : LoopUnitRefusal(tree, built.Route, trim);
+                if (reason == null)
+                    return null;
+            }
+            else
+            {
+                reason = string.IsNullOrEmpty(built.RejectReason) ? RouteTrimRefusals.NotEligible : built.RejectReason;
+            }
             ParsekLog.Verbose(Tag, $"Trim sections: tree={RouteIds.Short(tree?.Id)} probe eligible but build refused " +
                 $"start={trim?.Start?.Kind.ToString() ?? "Default"} startWindow={trim?.Start?.WindowId ?? "<none>"} " +
                 $"end={trim?.EndWindowId ?? "<none>"} reason={reason}");

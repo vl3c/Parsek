@@ -955,7 +955,7 @@ namespace Parsek.Tests
             RouteEventLog.Add(DispatchedAction("route-a", "cycle-3", 1300));
             RouteEventLog.Add(DeliveredAction("route-a", "cycle-3", 1300, "LiquidFuel", 100));
 
-            RouteEventLog.RetireFutureRouteActionsAtRewind(CutoffUT, out List<RouteEvent> kept);
+            RouteEventLog.RetireFutureRouteActionsAtRewind(CutoffUT, out IReadOnlyList<RouteEvent> kept);
             RouteRewindClassifier.ReconcileStoreAtRewind(
                 new List<Route>(RouteStore.CommittedRoutes), new List<Route>(RouteStore.DormantRoutes),
                 CutoffUT, kept, logTag: "Rewind", logPrefix: "test go-back");

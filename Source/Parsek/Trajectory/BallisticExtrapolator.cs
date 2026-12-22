@@ -772,7 +772,9 @@ namespace Parsek
         /// the parent exit or the horizon), then, on a closed conic that missed, the later passes
         /// up to the parent exit or the horizon. A closed conic repeats, but the body turns under
         /// it: a low point among the peaks that missed the ground on the first pass can meet a
-        /// mountain on a later one.
+        /// mountain on a later one. A conic that has only the one pass (open, or left at the
+        /// parent exit) is read once more over its whole stretch under the peaks, because the
+        /// first scan stops at the low point.
         /// </summary>
         private static EventCandidate? FindLocalCutoffWithLaterPasses(
             TwoBodyOrbit orbit,
@@ -804,6 +806,15 @@ namespace Parsek
                     searchLimitUT,
                     ref failureReason,
                     out groundScanEndUT);
+            }
+            else if (!localCutoff.HasValue)
+            {
+                localCutoff = FindSinglePassTerrainImpact(
+                    orbit,
+                    currentBody,
+                    startUT,
+                    searchLimitUT,
+                    ref failureReason);
             }
             return localCutoff;
         }
@@ -1217,33 +1228,32 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Detects a captured patched-conic tail that re-enters an atmospheric
-        /// body. KSP's patched-conic chain for an off-scene / on-rails vessel
-        /// carries no atmosphere or IMPACT transition, so a sub-orbital arc whose
-        /// periapsis sits below the surface is snapshotted as a CLOSED ellipse that
-        /// runs underground. This finds the first segment whose periapsis is below
+        /// Detects a captured patched-conic tail that falls to a body. KSP's
+        /// patched-conic chain for an off-scene / on-rails vessel carries no
+        /// atmosphere or ground event (stock never assigns the IMPACT transition), so
+        /// a sub-orbital arc is snapshotted as a CLOSED ellipse that runs underground
+        /// and ends one period later, and a hyperbola into a moon runs on to the
+        /// patches behind it. This finds the first segment whose periapsis is below
         /// the body's periapsis floor (<see cref="ExtrapolationBody.PeriapsisFloorAltitude"/>:
         /// the deletion altitude or the highest terrain) and returns the UT of its
-        /// descending crossing of the atmosphere boundary (or the segment start,
-        /// when the segment already begins inside the atmosphere), so the caller
-        /// can clip the predicted segments there and hand the atmospheric descent
-        /// to the ballistic extrapolator (which terminates at the ground impact or,
-        /// above the ground, at the first low point under the deletion altitude).
+        /// descending crossing of the clip boundary: the atmosphere top, or the
+        /// highest terrain on a body without air (the segment start, when the segment
+        /// already begins at or below it). The caller clips the predicted segments
+        /// there and hands the descent to the ballistic extrapolator (which
+        /// terminates at the ground impact, at the first low point under the deletion
+        /// altitude, or goes on past peaks it does not hit).
         /// A segment whose periapsis lies between the floor and the atmosphere top
         /// is a stock orbit and is not clipped (owner ruling Q3).
-        /// Airless bodies are intentionally skipped: their patched-conic chain
-        /// ends at an IMPACT patch and is handled by the solver-impact
-        /// short-circuit, so they never leak a closed sub-surface ellipse here.
         /// Genuine coasts (periapsis above the floor) return false.
         /// </summary>
-        internal static bool TryFindAtmosphericReentryClip(
+        internal static bool TryFindFallToBodyClip(
             IReadOnlyList<OrbitSegment> segments,
             IReadOnlyDictionary<string, ExtrapolationBody> bodies,
             out int clipSegmentIndex,
-            out double atmosphereEntryUT)
+            out double clipUT)
         {
             clipSegmentIndex = -1;
-            atmosphereEntryUT = double.NaN;
+            clipUT = double.NaN;
             if (segments == null || segments.Count == 0 || bodies == null)
                 return false;
 
@@ -1252,12 +1262,13 @@ namespace Parsek
                 OrbitSegment segment = segments[i];
                 if (string.IsNullOrEmpty(segment.bodyName)
                     || !bodies.TryGetValue(segment.bodyName, out ExtrapolationBody body)
-                    || body == null
-                    || !body.HasAtmosphere)
+                    || body == null)
                     continue;
 
-                double boundaryRadius = body.Radius + body.AtmosphereDepth;
                 double floorRadius = body.Radius + body.PeriapsisFloorAltitude;
+                double boundaryRadius = body.HasAtmosphere
+                    ? body.Radius + body.AtmosphereDepth
+                    : floorRadius;
                 double periapsisRadius = segment.semiMajorAxis * (1.0 - segment.eccentricity);
                 // Owner ruling Q3: a conic whose low point stays above the periapsis floor
                 // (deletion altitude / highest terrain) keeps orbiting like a stock unloaded
@@ -1270,16 +1281,16 @@ namespace Parsek
                 if (!TwoBodyOrbit.TryCreateFromSegment(segment, body.GravitationalParameter, out TwoBodyOrbit orbit))
                     continue;
 
-                // The segment may already begin at or below the atmosphere boundary
+                // The segment may already begin at or below the clip boundary
                 // (KSP can capture a patch that starts on the descending arc rather
-                // than at apoapsis). The whole segment is then a re-entry: clip at
+                // than at apoapsis). The whole segment is then the fall: clip at
                 // its start so the ballistic extrapolator takes the descent from
                 // there. Otherwise clip at the in-segment descending crossing.
                 double startRadius = Magnitude(orbit.GetPositionAtUT(segment.startUT));
                 if (startRadius <= boundaryRadius + OrbitEpsilon)
                 {
                     clipSegmentIndex = i;
-                    atmosphereEntryUT = segment.startUT;
+                    clipUT = segment.startUT;
                     return true;
                 }
 
@@ -1287,7 +1298,7 @@ namespace Parsek
                         orbit, segment.startUT, segment.endUT, boundaryRadius, out double crossingUT))
                 {
                     clipSegmentIndex = i;
-                    atmosphereEntryUT = crossingUT;
+                    clipUT = crossingUT;
                     return true;
                 }
             }
@@ -1455,6 +1466,11 @@ namespace Parsek
             };
         }
 
+        /// <summary>
+        /// Ground impact on the first pass, read from the start to the low point; the climb out
+        /// of it is read by <see cref="FindSinglePassTerrainImpact"/> or
+        /// <see cref="FindLaterPassTerrainImpact"/>.
+        /// </summary>
         private static EventCandidate? FindSurfaceImpact(
             TwoBodyOrbit orbit,
             ExtrapolationBody body,
@@ -1585,19 +1601,7 @@ namespace Parsek
             if (!(meanMotion > 0.0) || double.IsInfinity(orbit.Period) || !(orbit.Period > 0.0))
                 return null;
 
-            // Half-width of the below-the-peaks stretch around periapsis, in mean anomaly.
-            double halfWindowMeanAnomaly;
-            if (orbit.ApoapsisRadius <= peakRadius || orbit.Eccentricity <= OrbitEpsilon)
-            {
-                halfWindowMeanAnomaly = Math.PI;
-            }
-            else
-            {
-                double cosE = Clamp((1.0 - peakRadius / orbit.SemiMajorAxis) / orbit.Eccentricity, -1.0, 1.0);
-                double e = AcosClamped(cosE);
-                halfWindowMeanAnomaly = e - orbit.Eccentricity * Math.Sin(e);
-            }
-            double halfWindowSeconds = halfWindowMeanAnomaly / meanMotion;
+            double halfWindowSeconds = ResolveHalfStretchUnderRadiusSeconds(orbit, peakRadius, meanMotion);
 
             // From the first pass on: the first-orbit scan stops at its low point, so the
             // climb out of the first pass is read here too.
@@ -1671,6 +1675,84 @@ namespace Parsek
 
             scannedUntilUT = endUT;
             return null;
+        }
+
+        /// <summary>
+        /// Half the time a pass spends below <paramref name="radius"/>, which must be above the
+        /// conic's periapsis: from the low point to the climb through it.
+        /// </summary>
+        private static double ResolveHalfStretchUnderRadiusSeconds(
+            TwoBodyOrbit orbit, double radius, double meanMotion)
+        {
+            if (!orbit.IsElliptic)
+            {
+                double h = Acosh(Math.Max(1.0, (1.0 - radius / orbit.SemiMajorAxis) / orbit.Eccentricity));
+                return (orbit.Eccentricity * Math.Sinh(h) - h) / meanMotion;
+            }
+            if (orbit.ApoapsisRadius <= radius || orbit.Eccentricity <= OrbitEpsilon)
+                return Math.PI / meanMotion;
+            double e = AcosClamped((1.0 - radius / orbit.SemiMajorAxis) / orbit.Eccentricity);
+            return (e - orbit.Eccentricity * Math.Sin(e)) / meanMotion;
+        }
+
+        /// <summary>
+        /// Ground impact on the one pass of a conic that does not come round again before
+        /// <paramref name="endUT"/>: an open one, or a closed one that leaves the sphere first.
+        /// Called after the first scan and the deletion check found nothing, so it adds the climb
+        /// out of the low point, up to where the conic clears the body's highest terrain, and
+        /// reads the way down under the peaks again in finer steps. At most
+        /// <see cref="LaterPassSamplesPerWindow"/> steps, or one per
+        /// <see cref="DefaultCutoffSampleStep"/> on a longer stretch.
+        /// </summary>
+        private static EventCandidate? FindSinglePassTerrainImpact(
+            TwoBodyOrbit orbit,
+            ExtrapolationBody body,
+            double startUT,
+            double endUT,
+            ref ExtrapolationFailureReason failureReason)
+        {
+            if (body == null || body.TerrainAltitude == null || endUT <= startUT)
+                return null;
+            double peakAltitude = body.MaxTerrainAltitude;
+            if (!(peakAltitude > 0.0) || double.IsInfinity(peakAltitude))
+                return null;
+            double peakRadius = body.Radius + peakAltitude;
+            double meanMotion = orbit.GetMeanMotion();
+            if (!(orbit.PeriapsisRadius < peakRadius) || !(meanMotion > 0.0))
+                return null;
+
+            double halfWindowSeconds = ResolveHalfStretchUnderRadiusSeconds(orbit, peakRadius, meanMotion);
+            // The low point behind the start on an open conic already climbing, or on a closed
+            // one still inside that pass's stretch; else the one ahead.
+            double periapsisUT = startUT - orbit.GetMeanAnomalyAtUT(startUT) / meanMotion;
+            if (orbit.IsElliptic && periapsisUT + halfWindowSeconds <= startUT)
+                periapsisUT += orbit.Period;
+
+            double windowStart = Math.Max(startUT, periapsisUT - halfWindowSeconds);
+            double windowEnd = Math.Min(endUT, periapsisUT + halfWindowSeconds);
+            if (!(windowEnd > windowStart))
+                return null;
+
+            List<StateSample> samples = SampleOrbitWindow(
+                orbit,
+                windowStart,
+                windowEnd,
+                Math.Min(DefaultCutoffSampleStep, (windowEnd - windowStart) / LaterPassSamplesPerWindow),
+                MaxLocalCutoffSamples);
+            EventCandidate? hit = FindSurfaceCrossing(orbit, body, samples, ref failureReason);
+            ParsekLog.Verbose(LogTag, string.Format(
+                CultureInfo.InvariantCulture,
+                "Single-pass terrain scan: body={0} impactUT={1:F3} periapsisUT={2:F3} scanStartUT={3:F3} " +
+                "scanEndUT={4:F3} samples={5} periapsisAlt={6:F1} peakAlt={7:F1}",
+                body.Name,
+                hit.HasValue ? hit.Value.UT : double.NaN,
+                periapsisUT,
+                windowStart,
+                windowEnd,
+                samples.Count,
+                orbit.PeriapsisRadius - body.Radius,
+                peakAltitude));
+            return hit;
         }
 
         /// <summary>
