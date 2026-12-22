@@ -1095,7 +1095,8 @@ namespace Parsek
             Vector3d spawnVelocity,
             TrajectoryPoint? rotationPoint,
             CelestialBody body,
-            Orbit orbitOverride = null)
+            Orbit orbitOverride = null,
+            bool walkedBack = false)
         {
             if (tipRecording == null || vesselSnapshot == null)
                 return 0;
@@ -1129,7 +1130,9 @@ namespace Parsek
                 -1,
                 logContext);
 
-            if (TerrainCorrector.ShouldCorrectTerrain(
+            // The correction reads the ground under the recorded END. A tip that walked back is
+            // not there, and the walkback already chose the height its spot was tested at.
+            if (!walkedBack && TerrainCorrector.ShouldCorrectTerrain(
                     tipRecording.TerminalStateValue, tipRecording.TerrainHeightAtEnd))
             {
                 ApplyTerrainCorrection(tipRecording, spawnSnapshot);
@@ -1423,7 +1426,8 @@ namespace Parsek
                 walkPt.altitude,
                 spawnVelocity,
                 walkPt,
-                walkbackSpawnBody);
+                walkbackSpawnBody,
+                walkedBack: true);
             if (walkbackPid != 0)
             {
                 MarkChainTipRecordingSpawned(
