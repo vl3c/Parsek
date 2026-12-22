@@ -39,7 +39,7 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "c1-career": 50080,
     "steam-mirror": 50100,
     "modded-realchute": 50120,
-    # 50140 is left free for the part-mod profile authored beside this one.
+    "modded-parts": 50140,
     "modded-planets": 50160,
 }
 

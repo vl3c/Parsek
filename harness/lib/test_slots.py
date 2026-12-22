@@ -40,12 +40,16 @@ class PortTests(unittest.TestCase):
         # blocks are pinned value for value (modded-restock: design-part-ghost-parity.md
         # E.6, the next free 20-port block after modded-compat; c1-career the block
         # after that; steam-mirror the next; modded-realchute the one after;
-        # modded-planets leaves the 50140 block free for a part-mod profile).
+        # then modded-parts and modded-planets).
         self.assertEqual(slots.PROFILE_PORT_BASE,
                          {"stock-minimal": 50000, "stock-tree": 50020,
                           "modded-compat": 50040, "modded-restock": 50060,
                           "c1-career": 50080, "steam-mirror": 50100,
-                          "modded-realchute": 50120, "modded-planets": 50160})
+                          "modded-realchute": 50120, "modded-parts": 50140,
+                          "modded-planets": 50160})
+        self.assertEqual(slots.krpc_ports("modded-parts", 1), (50140, 50141))
+        self.assertEqual(slots.krpc_ports("modded-parts", 2), (50142, 50143))
+        self.assertEqual(slots.parse_slot_name("modded-parts-2"), ("modded-parts", 2))
         self.assertEqual(slots.krpc_ports("modded-planets", 1), (50160, 50161))
         self.assertEqual(slots.parse_slot_name("modded-planets-2"), ("modded-planets", 2))
         self.assertEqual(slots.krpc_ports("modded-restock", 1), (50060, 50061))

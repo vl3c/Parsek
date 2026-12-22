@@ -121,10 +121,13 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-realchute is modded-restock plus RealChute with its patches, the host of
 # the RealChute part ghost parity lane PP-16 (todo REALCHUTE-SUPPORT);
 # modded-planets is modded-compat plus Outer Planets Mod, the host of the planet
-# pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY).
+# pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
+# modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
+# Redux, SystemHeat and the Near Future packs, the host of the mod part parity
+# lanes PP-20 to PP-25 (todo PART-MOD-SUPPORT-PRIORITY).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
-                                      "modded-realchute", "modded-planets")
+                                      "modded-realchute", "modded-parts", "modded-planets")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture

@@ -1,0 +1,191 @@
+schema = 1
+name = "modded-parts"
+baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
+instanceDir = "automation/modded-parts"   # created by CLONE
+
+# modded-parts = modded-restock PLUS the part mods the owner asked Parsek to support
+# (2026-12-21, todo PART-MOD-SUPPORT-PRIORITY), all PINNED in pins.toml: TweakScale
+# Rescaled, Station Parts Expansion Redux, SystemHeat and the eight Near Future packs.
+# The part ghost parity lanes PP-20 to PP-25 photograph their parts beside their ghosts.
+#
+# WHY modded-restock AND NOT modded-compat. Both carry what these mods need from the dev
+# install (B9PartSwitch, ModuleManager, KSPCommunityFixes, Harmony). modded-compat adds
+# Waterfall and three Waterfall config packs. There a real engine draws Waterfall plumes
+# while a ghost engine keeps the particle plume, so an engine picture reads `reference` and
+# is never judged (docs/dev/design-part-ghost-parity.md, Appendix E, E.6); the new packs
+# only recommend Waterfall. Without it their engines keep their own particle effects on
+# the real part, an effects lane here can be judged, and the install is smaller.
+# What this profile therefore does NOT show: these mods' Waterfall plumes, and TweakScale's
+# scaling of a Waterfall plume.
+#
+# ONE TWEAKSCALE. TweakScale Rescaled and TweakScale by Lisias install the same folder and
+# module and cannot be installed together; this profile plays Rescaled.
+#
+# EVERY other key is modded-restock's, byte for byte in meaning: the same devSourcedMods in
+# the same order, the same stack components, the same pinned optional mods ahead of the new
+# entries, the same [settings]. test_provlib.ModdedPartsProfileTests asserts it key for key.
+# The D17 registry dimension stays modded-compat's. It is a profile of its own because
+# SystemHeat patches the stock radiators and TweakScale puts a module on most parts, which
+# would change what the modded-restock lanes photograph.
+#
+# DISK. The pinned zips are about 0.9 GB in the shared artifact cache and unpack to more in
+# the instance; `provision.py --profile modded-parts --dry-run` prints the unpacked size
+# once the zips are cached. NEVER PROVISIONED yet.
+#
+# Squad + SquadExpansion are junctioned stock payloads (see stock-minimal note),
+# not listed here. PersistentRotation + SpaceTuxLibrary are PINNED optional mods
+# exactly as on modded-compat (see that profile's note).
+devSourcedMods = [
+  # --- shared with stock-minimal ---
+  "000_Harmony", "ModuleManager.4.2.3.dll",
+  "000_ClickThroughBlocker", "001_ToolbarControl",
+  "CommunityDeltaVMaps", "CommunityTechTree", "ProbesBeforeCrew",
+  # --- modded-compat additions, the four Waterfall folders left out ---
+  "ReStock", "ReStockPlus", "BetterTimeWarp",
+  "Kopernicus", "ModularFlightIntegrator", "B9PartSwitch", "KSPCommunityFixes",
+  "DistantObject", "KSPTextureLoader", "HideEmptyTechTreeNodes",
+]
+
+# Stack components installed by the script (not from dev GameData): kRPC,
+# TestingTools.dll, MechJeb2, KRPC.MechJeb, Parsek.
+#
+# MUST stay ABOVE the [[optionalMods]] array-of-tables below: TOML assigns every
+# bare key that follows a [[table]] header to THAT table entry, so a
+# stackComponents defined after [[optionalMods]] would silently become a key of
+# the PersistentRotation entry and leave the profile with NO stack components
+# (a live run would install nothing while writing a manifest).
+# Guarded by test_provlib.RealProfileFileTests.
+stackComponents = ["krpc", "testingtools", "mechjeb2", "krpc_mechjeb", "parsek"]
+
+# Optional mods that are not in the dev-sourced list (GT-8 / EC-12). Two sources:
+# - `pin = "<pins.toml table>"`: a PINNED mod. The dev GameData is never consulted;
+#   DOWNLOAD fetches the release zip through the shared artifact cache (content
+#   addressed by the committed sha256, re-hashed on every use) and INSTALL extracts the
+#   pin's `gamedataFolders` into the instance GameData, recorded under the manifest's
+#   `pinnedMods` and re-hashed by VERIFY.
+# - no `pin`: copied from the dev GameData when present. required=false => absent is a
+#   WARN + `absent-source` manifest record, not an abort; required=true => aborts.
+[[optionalMods]]
+name = "PersistentRotation"
+required = true
+pin = "persistentrotation"
+reason = "GT-8 closed 2026-09-26: PersistentRotationUpgraded 1.9.2.1, the only KSP 1.12 build, pinned in pins.toml; hosts D17 persistent-rotation."
+
+[[optionalMods]]
+name = "SpaceTuxLibrary"
+required = true
+pin = "spacetuxlibrary"
+reason = "PersistentRotationUpgraded's CKAN-declared dependency, pinned in pins.toml."
+
+[[optionalMods]]
+name = "UtilityWeight"
+required = true
+pin = "utilityweight"
+reason = "Owner request 2026-11-26: Utility Weight 2.0.0 parts, pinned in pins.toml; its B9 size subtypes are the ghost B9 TRANSFORM proof (lane PP-11)."
+
+[[optionalMods]]
+name = "PicoPort"
+required = true
+pin = "picoport"
+reason = "Owner request 2026-11-26: PicoPort 0.1.6.4 docking ports (GameData/SHED/PicoPort), pinned in pins.toml; lane PP-11."
+
+[[optionalMods]]
+name = "TweakScaleRescaled"
+required = true
+pin = "tweakscale_rescaled"
+reason = "Owner request 2026-12-21: TweakScale Rescaled 3.3.2.1 (cannot share an install with TweakScale by Lisias)."
+
+[[optionalMods]]
+name = "StationPartsExpansionRedux"
+required = true
+pin = "stationpartsexpansionredux"
+reason = "Owner request 2026-12-21: Station Parts Expansion Redux 2.0.11; lanes PP-20 / PP-23."
+
+[[optionalMods]]
+name = "SystemHeat"
+required = true
+pin = "systemheat"
+reason = "Owner request 2026-12-21: SystemHeat 0.9.1, required by Near Future Electrical; lanes PP-22 / PP-25."
+
+[[optionalMods]]
+name = "NearFutureElectrical"
+required = true
+pin = "nearfutureelectrical"
+reason = "Owner request 2026-12-21: Near Future Electrical 2.0.1 with CommunityResourcePack and DynamicBatteryStorage; lanes PP-22 / PP-25."
+
+[[optionalMods]]
+name = "NearFutureSolar"
+required = true
+pin = "nearfuturesolar"
+reason = "Owner request 2026-12-21: Near Future Solar 1.3.3; lanes PP-22 / PP-25."
+
+[[optionalMods]]
+name = "NearFuturePropulsion"
+required = true
+pin = "nearfuturepropulsion"
+reason = "Owner request 2026-12-21: Near Future Propulsion 1.3.6; lanes PP-22 / PP-25."
+
+[[optionalMods]]
+name = "NearFutureSpacecraft"
+required = true
+pin = "nearfuturespacecraft"
+reason = "Owner request 2026-12-21: Near Future Spacecraft 1.4.6 with NearFutureProps; lanes PP-21 / PP-24."
+
+[[optionalMods]]
+name = "NearFutureConstruction"
+required = true
+pin = "nearfutureconstruction"
+reason = "Owner request 2026-12-21: Near Future Construction 1.3.3; lanes PP-21 / PP-24."
+
+[[optionalMods]]
+name = "NearFutureLaunchVehicles"
+required = true
+pin = "nearfuturelaunchvehicles"
+reason = "Owner request 2026-12-21: Near Future Launch Vehicles 2.2.2 with DeployableEngines; lanes PP-21 / PP-24."
+
+[[optionalMods]]
+name = "NearFutureAeronautics"
+required = true
+pin = "nearfutureaeronautics"
+reason = "Owner request 2026-12-21: Near Future Aeronautics 2.1.2 with WildBlueIndustries (KerbalActuators); lanes PP-22 / PP-25."
+
+[[optionalMods]]
+name = "NearFutureExploration"
+required = true
+pin = "nearfutureexploration"
+reason = "Owner request 2026-12-21: Near Future Exploration 1.1.3; lanes PP-22 / PP-25."
+
+# Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
+[settings]
+PHYSICS_FRAME_DT_LIMIT = "0.03"
+FRAMERATE_LIMIT = "60"
+QUALITY_PRESET = "0"
+TEXTURE_QUALITY = "3"
+SHADOWS_QUALITY = "0"
+AERO_FX_QUALITY = "0"
+TERRAIN_SHADER_QUALITY = "0"
+UI_SCALE = "1.0"
+FULLSCREEN = "False"
+SCREEN_RESOLUTION_WIDTH = "1280"
+SCREEN_RESOLUTION_HEIGHT = "720"
+SIMULATE_IN_BACKGROUND = "True"
+AUTOSTRUT_SYMMETRY = "False"
+CONIC_PATCH_DRAW_MODE = "3"
+CHECK_FOR_UPDATES = "False"
+# Volumes: unattended automation instance, no background audio - same
+# rationale as stock-minimal (operator request 2026-07-19). MASTER_VOLUME alone
+# silences everything; the other per-channel keys are zeroed too so a later
+# master tweak stays silent. SHIP_VOLUME = "1" is the same deliberate exception
+# stock-minimal carries (W2-SHIP-VOLUME-ZERO, 2026-08-05): a zero SHIP_VOLUME
+# makes Parsek's ghost-audio start path structurally unreachable, and the
+# UNATTENDED_SETTINGS contract pins these keys identically across profiles.
+MASTER_VOLUME = "0"
+SHIP_VOLUME = "1"
+AMBIENCE_VOLUME = "0"
+MUSIC_VOLUME = "0"
+UI_VOLUME = "0"
+VOICE_VOLUME = "0"
+# Player-default vessel budget and KSC declutter - same ruling and rationale as
+# stock-minimal (S6 / Q4, 2026-09-26).
+MAX_VESSELS_BUDGET = "250"
+DECLUTTER_KSC = "True"

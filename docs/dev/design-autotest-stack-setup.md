@@ -240,9 +240,9 @@ on drift or partial failure.
   `Code\Parsek\Kerbal Space Program`. Never modified by this script (read-only
   source for cloning and for mod payloads).
 - **Automation instance**: a cloned KSP directory the harness launches.
-  Eight profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
+  Nine profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
   `c1-career`, `steam-mirror` (cloned from the owner's Steam install instead of
-  the dev install, below), `modded-realchute` and `modded-planets`.
+  the dev install, below), `modded-realchute`, `modded-parts` and `modded-planets`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -443,6 +443,24 @@ profile of its own because the patch removes stock `ModuleParachute` from those 
 which would change what the modded-restock lanes photograph. kRPC port base 50120. The D17
 registry dimension stays `modded-compat`'s.
 
+`modded-parts.toml` (2026-12-21, todo PART-MOD-SUPPORT-PRIORITY) is `modded-restock` plus eleven
+pinned optional mods: TweakScale Rescaled, Station Parts Expansion Redux, SystemHeat and the eight
+Near Future packs, appended after modded-restock's own, and its own `instanceDir`
+(`automation/modded-parts`); every other key is modded-restock's, which
+`test_provlib.ModdedPartsProfileTests` asserts key for key. The base is modded-restock rather than
+modded-compat because both carry B9PartSwitch and KSPCommunityFixes and the only difference is
+Waterfall: with it a real engine draws Waterfall plumes that a ghost never does, so an engine
+picture is reference and never judged (part ghost parity Appendix E, E.6). The two TweakScale
+versions install the same folder and module, so the profile plays one, Rescaled. The packs bundle
+each other's shared folders; one pin owns each (Near Future Electrical: `CommunityResourcePack` and
+`DynamicBatteryStorage`; Near Future Launch Vehicles: `DeployableEngines`; Near Future Spacecraft:
+`NearFutureProps`; Near Future Aeronautics: `WildBlueIndustries`; the 0.9.1 pin: `SystemHeat`), and
+the bundled B9PartSwitch and ModuleManager copies stay in the zips. NEVER PROVISIONED yet. It is a
+profile of its own because SystemHeat patches the stock radiators and TweakScale adds a module to
+most parts, which would change what the modded-restock lanes photograph. The pinned zips are about
+0.9 GB in the artifact cache. kRPC port base 50140. The D17 registry dimension stays
+`modded-compat`'s.
+
 `modded-planets.toml` (2026-12-21, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-compat` plus
 one pinned optional mod, Outer Planets Mod 2.2.12 (pin `outerplanetsmod`, whose zip installs three
 GameData folders: `OPM`, the terrain texture pack `CTTP` and `Nereid`), and its own `instanceDir`
@@ -549,15 +567,22 @@ no cadence tier; no lane selects it yet.
 **Pinned optional mods.** An `[[optionalMods]]` entry carrying `pin = "<pins.toml
 table>"` is never looked up in the dev GameData. Its pins table is `kind =
 "gamedata-mod"` with `downloadUrl`, `sha256`, `version` and `gamedataFolders` (the
-GameData folders the zip installs). DOWNLOAD fetches it through the shared artifact
+GameData entries the zip installs: folders, and a bare `.dll` that sits directly in GameData, such as
+`999_Scale_Redist.dll`; everything else in the zip, a bundled copy of another mod included, stays out).
+Every GameData entry has one owner: `provlib.pinned_mod_conflicts` aborts EC-13 before any download when
+two of a profile's pins declare the same name, or a pin declares one that the profile copies from the
+dev install or that the stack or the stock payload owns (case-insensitive). DOWNLOAD fetches it through the shared artifact
 cache exactly like the stack zips (`provlib.pinned_mod_artifacts`, only for a
 profile that names it). INSTALL (`provision._install_pinned_mods`) reads the cache entry
-once and re-hashes it in memory, scoped-deletes each declared folder and extracts it
+once and re-hashes it in memory, aborts EC-3 when the zip carries nothing for a declared name,
+scoped-deletes each declared folder and extracts it
 (`provlib.plan_pinned_mod_install`: an entry with a `..`, `.` or empty segment, or one that leaves its declared folder, is dropped by `pinned_mod_entry_stays_in_folder`, and `gamedata_dest_escapes` still guards every destination). The result is recorded under the
 manifest's top-level `pinnedMods` (folder -> pin, version, zip sha256, tree-hash; not an
 admission key), which VERIFY re-hashes. A drift there has no targeted `--repair`; a plain
 re-provision re-extracts it. The cache seeder (`plan_cache_seed`) accepts pinned-mod zips
-too.
+too. A pinned mod's zip is kept in the shared cache only, never in the worktree's own `.cache`, and the
+EC-6 free-space check counts the bytes the pinned mods unpack to (read from the cached zips); a dry run
+logs the same number per mod.
 
 ### Version manifest: `<instanceDir>/GameData/Parsek/provision-manifest.json`
 
@@ -852,9 +877,8 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
 - **kRPC ports.** The SETTINGS phase stamps the golden kRPC settings with the
   slot's ports: profile base (stock-minimal 50000, stock-tree 50020,
   modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror 50100,
-  modded-realchute 50120, modded-planets 50160; 50140 is left for a sibling
-  part-mod profile) + `2*(K-1)` for RPC and the next
-  port for the stream.
+  modded-realchute 50120, modded-parts 50140, modded-planets 50160) + `2*(K-1)`
+  for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision
