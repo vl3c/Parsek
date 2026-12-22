@@ -1,11 +1,12 @@
 # Plan: the transfer plane of looped interplanetary missions (track S, step S8)
 
-Status 2026-12-22: DESIGN, measured headless and committed as uncalled maths
-(`Source/Parsek/Reaim/BrokenPlaneTransfer.cs`, `BrokenPlaneTransferTests`). Nothing in playback uses
-it and nothing was flown. One owner question is open (section 7). Todo REAIM-TRANSFER-PLANE-KINK;
-weaknesses W7 and W6 of `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`. It builds on
-the arrival turn (`OrbitArrivalTurn`, in the tree) and the departure turn
-(`plan-reaim-departure-restitch.md`, step S3, on its own branch).
+Status 2026-12-22: steps T1 to T4 BUILT, not flown. A looped flight whose arrival stays in orbit
+folds its Sun leg where that makes the largest corner smaller; landings keep one arc until step T5,
+which waits for step S3's P2 / P3. The owner ruled on the mid-course corner (section 7). Todo
+REAIM-TRANSFER-PLANE-KINK; weaknesses W7 and W6 of
+`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`. It builds on the arrival turn
+(`OrbitArrivalTurn`, in the tree) and the departure turn (`plan-reaim-departure-restitch.md`, step
+S3, on its own branch).
 
 ## 1. The fault and the answer
 
@@ -181,7 +182,7 @@ inside the entry or exit radius) never fire on a folded window.
 
 ## 6. Who assumes exactly one Sun segment
 
-Read in code on `4075d61db9`.
+Read in code on `4075d61db9`, and again after the build on main of 2026-12-22.
 
 | Reader | Assumes one? | What to do |
 |---|---|---|
@@ -189,15 +190,21 @@ Read in code on `4075d61db9`.
 | `ReaimSegmentAssembler.ReplaceHeliocentricLeg` (`:371`) | YES: one `transferSegment`, every Sun coast in the window collapses into it | overload with a second arc; first arc ends and second starts at the fold; no second arc = today's path untouched |
 | Coalescing, `TrajectoryMath.CoalesceSameOrbitFragments` (called by the assembler, `ChainAssembler`, `PhaseFactory` and the polyline) | merges neighbours whose angles differ by 0.01 degree or less; both arcs share size and shape, so only the angles keep them apart | a pair it would merge is refused as `fold-too-small` before it is stored (only a target in almost the same plane, Duna, can come near) |
 | `GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic` | YES, a trap: it hides a recorded correction-burn leg only when ONE Sun segment spans it. A fold inside the burn would leave the old leg drawn, far off the path | test the union of touching Sun segments |
-| `ReaimEndToEndInGameTest` (`AssertSaneWindowSegments`) | YES: 3 segments and a tilt bound on `segs[1]` | count two Sun arcs; bound each arc by its own plane |
-| `ReaimWindowDigest` | hashes inputs only | nothing, unless a plan flag is added: then mix it in |
-| Seam census, `MapRenderProbe.ComputeSeamEndpointGeometry` | no: `FindCrossBodySuccessorIndex` steps over a same-body split. On the first arc it answers `reaimed-seam-instant-unknown`, so the arrival seam is judged only from the second arc | pick a lane dwell after the fold, or carry the seam instant |
+| `GhostMapPresence.ExpandStoredBoundsAcrossEquivalentSegments` (the clip of the drawn line and the icon's window) | YES, a second trap, found in the build: it widens the applied window over the recorded coast's equal fragments. The recorded coast starts with the first arc and runs past the fold, so the first arc was drawn on past it (9 of 20 folded Eve windows, 4 of 20 Moho, 14 of 15 Eeloo, 14 of 19 Jool, 15 of 19 Dres) | not widened when the window ends where a built window changes orbit around the same body (`ReaimPlaybackResolver.IsBuiltOrbitChange`) |
+| `ReaimEndToEndInGameTest` (`AssertSaneWindowSegments`) | 3 segments, but its hand-built plans are not turn-eligible, so they never fold | nothing |
+| `ReaimWindowDigest` | hashes inputs only | nothing: no plan flag was added. The switch is a constant, and the turn flags, the parking orbit and the exit instant it reads are hashed already |
+| Seam census, `MapRenderProbe.ComputeSeamEndpointGeometry` | no: `FindCrossBodySuccessorIndex` steps over a same-body split. On the first arc it answers `reaimed-seam-instant-unknown`, so the arrival seam is judged only from the second arc | nothing; the lanes dwell after the fold |
 | `SeamCrossingTracker` | no: counts body changes | nothing |
 | `ForwardRenderWindow`, `SelectForwardArcSegmentIndices` | no: runs to the next body change, any number of arcs | nothing; the arc ahead of the fold is drawn by the forward pass |
 | `ChainAssembler`, `ShadowRenderDriver` | no: marks generated segments by body | nothing |
 | Flight ghost, map ghost, Tracking Station | no: they pick the segment under the clock | the icon must not jump at the fold: position is continuous, the orbit reseeds |
 | Route clock, `RouteLoopClock` | no: reads recorded instants and the arrival turn | nothing; no edit under `Logistics/` |
 | S4 landing restitch (parking departure) | reads `transferOrbit` at the SOI entry | parking departures stay one arc at first |
+
+Also read, nothing to do: the far camera (follows the ghost's position; its orbit maths use the
+segment under the clock or the recorded predicted tail), ghost CommNet (positions only), the
+faithful-parity lens (skips a re-aimed seed), `TryResolveReaimedCoveringSegment` (finds the segment
+under the clock).
 
 Two things to check when building: an arc in Kerbin's plane has zero inclination, so its LAN is
 arbitrary and `ReaimOrbitSegmentConverter.ToSegment` must round-trip it; and the engine plume of a
@@ -214,9 +221,10 @@ corner at all).
 - Duna loops look as they do now, except windows where the line stood steeply.
 - Launch, arrival, landing and delivery times do not change. No recording changes. No new UI.
 
-Owner question: may a looped flight to a tilted planet show this small corner in mid-course?
+OWNER RULING 2026-12-22 (18:05Z): option A. A looped flight to a tilted planet may bend slightly in
+mid-course where that makes the path smoother. The options he chose from:
 
-- A (recommended): yes, wherever it makes the largest corner smaller. 168 of 168 measured windows then
+- A (chosen): yes, wherever it makes the largest corner smaller. 168 of 168 measured windows then
   stay under 30 degrees, and no arrival jumps.
 - B: only where the ship would otherwise jump at the arrival (32 of 168 windows). Fewer changed lines,
   but steep kinks stay at most departures.
@@ -232,26 +240,34 @@ largest corner left after S3 and the last 32 arrival jumps of missions whose arr
 
 | PR | Work | Tests | Lane |
 |---|---|---|---|
-| T1 | Two-arc overload of `ReplaceHeliocentricLeg` with the `fold-too-small` test; `IsLegSupersededByReaimedConic` over the union. No caller passes a second arc | assembler cells: gap 0 at the fold, one-arc output bit-identical; a burn leg across the fold is hidden | none |
-| T2 | The folded solve inside `OrbitArrivalTurn` and the rule of section 4, behind a switch that ships off; the 60 / 80 comment | fixture windows through the product's own solve, same counts as section 5 | none |
-| T3 | Resolver: second stock orbit, endpoint accept on the SECOND arc's end, one log line per window (below), digest flag | resolver cells, zero-inclination round trip | M2 with the in-game cells updated |
-| T4 | Switch on for orbit arrivals | re-derived window pins | V11A, V10, V12A, V13A, V8 |
+| T1 (built) | Two-arc overload of `ReplaceHeliocentricLeg` with the `fold-too-small` test; `IsLegSupersededByReaimedConic` over the union. No caller passes a second arc | assembler cells: gap 0 at the fold, one-arc output bit-identical; a burn leg across the fold is hidden | none |
+| T2 (built) | The folded solve inside `OrbitArrivalTurn` and the rule of section 4, behind a switch that ships off; the 60 / 80 comment | fixture windows through the product's own solve, same counts as section 5 | none |
+| T3 (built) | Resolver: second stock orbit, endpoint accept on the fold and on the SECOND arc's end (a miss is solved again as one arc, `reason=fold-<which>`), one log line per window (below) | `ReaimResolverStockOrbitTests`: the real build headless on stock `Orbit` objects, zero-inclination round trip; worst gap 0.0 m at the fold, 13 m at the arrival | M2: the Moho cell folds its first window |
+| T4 (built, not flown) | Switch on for orbit arrivals (`OrbitArrivalTurn.ShippedFoldPolicy`; landings `ShippedLandingFoldPolicy = Never`); the drawn line of the first arc ends at the fold | the shipped policy per fixture, the line bound over 21 windows, each new lane pin against the line the code writes | V11A, V10, V12A, V13A, V8 |
 | T5 | The same solve in `OrbitDepartureTurn`, and landings | S3's fixture cells, `LandingTurnTests` | S3's lanes, V3L2, one Eve 3 landing lane |
 
 T1 to T4 do not wait for S3. T5 waits for S3's P2 / P3. Until then a folded window changes the
 arrival only, and the departure still jumps as today.
 
 Log line for T3, so a lane can prove it: `transfer plane: member=<id> window=<k> legs=two|one
-reason=<..> foldUT=<ut> mid=<deg> arrive=<deg> depart=<deg>`.
+reason=<..> foldUT=<ut> mid=<deg> arrive=<deg> depart=<deg>` (Info, tag `Reaim`). `reason` is
+`fold-turns-arrival`, `fold-smaller`, `corners-small`, `fold-off` (landings), the fold's refusal, or why
+no turn applies.
+
+Folded windows of the six orbit fixtures as shipped, of windows 0 to 20: Eve 20, Moho 20, Dres 19, Jool
+19, Eeloo 15, Duna 0 (bit-identical to the build without the fold). Missions with a moon part, a Sun
+park or a landing keep one arc.
 
 What each lane must prove:
 
 - V11A (Moho window 0, today `centre(vinf-latitude)`): `legs=two`, `arriveAnchor=shell`, the arrival seam
-  census `outsideSoi=0` read on the second arc, no `icon-jump` and no `line-blink` across the fold.
+  census `outsideSoi=0` read on the second arc, no `icon-jump` and no `line-blink` across the fold. Its
+  mid-transfer jump (4,584,797) is on the first arc, so the lane now also plays the fold (5,497,171)
+  with the clock running and stops once on the second arc, where the census can read.
 - V10, V12A, V13A (window 0 folds in the model): `legs=two` and the same census and trace rows. Their
   `tilt-correction` and `departUT=` tokens should stand, because the centre solve still runs.
 - V8 (Eve): `arriveAnchor=shell` on a window that declines today.
-- V3L2 (Duna): `legs=one` and every pinned token unchanged.
+- V3L2 (Duna) and V3L (Eve 3): `legs=one reason=fold-off` and every pinned token unchanged.
 
 ## 10. Not covered
 

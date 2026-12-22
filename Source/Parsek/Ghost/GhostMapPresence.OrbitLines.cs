@@ -227,7 +227,7 @@ namespace Parsek
 
         // Diagnostic: log whether the map got the RE-AIMED or RECORDED segments, plus the heliocentric
         // (common-ancestor) leg's sma + count, so a map line still on the recorded transfer (wrong place in
-        // the target's orbit) is caught. The re-aimed list has ONE synthesized common-ancestor segment; the
+        // the target's orbit) is caught. The re-aimed list has one synthesized common-ancestor segment (two when folded); the
         // recorded list has the original (typically several). Verbose, rate-limited per member.
         private static void LogMapEffectiveSegments(int idx, string kind, List<OrbitSegment> segs, string ancestor)
         {
