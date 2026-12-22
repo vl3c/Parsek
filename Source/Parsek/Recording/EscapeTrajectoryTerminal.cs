@@ -28,6 +28,14 @@ namespace Parsek
 
         /// <summary>The UT the path ended at when refused (NaN when resolved).</summary>
         internal double RefusalUT;
+
+        /// <summary>The conic the vessel is on after each sphere-of-influence change before the
+        /// target UT, in order; its <c>startUT</c> is the UT of the change. Null when there is
+        /// none, or the path was refused.</summary>
+        internal List<OrbitSegment> SphereChanges;
+
+        /// <summary>Encounter-search samples this call spent (0 for a path read from the cache).</summary>
+        internal int SamplesSpent;
     }
 
     /// <summary>
@@ -148,12 +156,15 @@ namespace Parsek
         /// boundary and the extrapolator's immediate exit / entry tests are numerical noise; a
         /// start still at that epoch does not take an immediate crossing of the boundary it
         /// sits on.</para>
+        /// <para><paramref name="maxChildEntrySamples"/> bounds the encounter searches of this one
+        /// carry (a caller that carries many ships in one frame).</para>
         /// </summary>
         internal static EscapeSpawnConicResolution ResolveAtUT(
             OrbitSegment terminal,
             IReadOnlyDictionary<string, ExtrapolationBody> bodies,
             double spawnUT,
-            double captureUT = double.NaN)
+            double captureUT = double.NaN,
+            int maxChildEntrySamples = SpawnCarryMaxChildEntrySamples)
         {
             var resolution = new EscapeSpawnConicResolution
             {
@@ -214,7 +225,8 @@ namespace Parsek
             }
 
             ExtrapolationResult extrapolated = ExtrapolateCarryPath(
-                terminal, startState, bodies, spawnUT, suppressedParentExit, suppressedChildEntry);
+                terminal, startState, bodies, spawnUT, suppressedParentExit, suppressedChildEntry,
+                maxChildEntrySamples, out resolution.SamplesSpent);
 
             // PqsUnavailable is a soft fallback (the surface scan used sea level), not a
             // broken chain; every other reason means the path could not be followed.
@@ -257,6 +269,7 @@ namespace Parsek
 
             List<OrbitSegment> segments = extrapolated.segments;
             int transitions = 0;
+            List<OrbitSegment> sphereChanges = null;
             OrbitSegment chosen = terminal;
             if (segments != null)
             {
@@ -265,14 +278,24 @@ namespace Parsek
                     OrbitSegment seg = segments[i];
                     if (seg.startUT > spawnUT)
                         break;
-                    if (i > 0 && !string.Equals(seg.bodyName, segments[i - 1].bodyName, StringComparison.Ordinal))
-                        transitions++;
+                    // The first conic can already be past a change: a start on a boundary leaves
+                    // no zero-length conic before it.
+                    string previousBody = i > 0 ? segments[i - 1].bodyName : terminal.bodyName;
+                    if (!string.Equals(seg.bodyName, previousBody, StringComparison.Ordinal))
+                    {
+                        if (i > 0)
+                            transitions++;
+                        if (sphereChanges == null)
+                            sphereChanges = new List<OrbitSegment>();
+                        sphereChanges.Add(seg);
+                    }
                     chosen = seg;
                 }
             }
 
             resolution.Resolved = true;
             resolution.SoiTransitions = transitions;
+            resolution.SphereChanges = sphereChanges;
             if (transitions == 0
                 && string.Equals(chosen.bodyName, terminal.bodyName, StringComparison.Ordinal))
             {
@@ -306,9 +329,15 @@ namespace Parsek
             IReadOnlyDictionary<string, ExtrapolationBody> bodies,
             double spawnUT,
             string suppressedParentExit,
-            string suppressedChildEntry)
+            string suppressedChildEntry,
+            int maxChildEntrySamples,
+            out int samplesSpent)
         {
+            samplesSpent = 0;
             string key = BuildCarryPathKey(terminal, startState.ut, bodies, suppressedParentExit, suppressedChildEntry);
+            // A path cut short by a smaller budget must not answer a caller with the full one.
+            if (maxChildEntrySamples != SpawnCarryMaxChildEntrySamples)
+                key += "||samples=" + maxChildEntrySamples.ToString(CultureInfo.InvariantCulture);
             if (carryPathCache.TryGetValue(key, out CarryPath cached)
                 && CarryPathAnswers(cached.Result, cached.HorizonUT, spawnUT))
             {
@@ -337,8 +366,8 @@ namespace Parsek
             // meet it many times over years) and searches each conic for encounters over the
             // whole gap; both bounds only stop a runaway carry.
             limits.maxSoiTransitions = SpawnCarryMaxSoiTransitions;
-            limits.maxChildEntrySamples = SpawnCarryMaxChildEntrySamples;
-            limits.maxTotalChildEntrySamples = SpawnCarryMaxChildEntrySamples;
+            limits.maxChildEntrySamples = maxChildEntrySamples;
+            limits.maxTotalChildEntrySamples = maxChildEntrySamples;
             // The carry follows the path all the way: a stable conic reached on the way is not
             // an ending here, an encounter beyond its first period still counts.
             ExtrapolationResult result = BallisticExtrapolator.Extrapolate(
@@ -347,6 +376,7 @@ namespace Parsek
                 initialSuppressedChildEntryBodyName: suppressedChildEntry,
                 stopOnFinalConic: false);
 
+            samplesSpent = result.childEntrySamplesSpent;
             StoreCarryPath(key, new CarryPath { Result = result, HorizonUT = horizonUT });
             ParsekLog.Verbose(LogTag, string.Format(
                 CultureInfo.InvariantCulture,

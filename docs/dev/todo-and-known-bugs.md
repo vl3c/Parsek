@@ -65,12 +65,12 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI: a clock jump makes every other ship miss a planet or moon on its way [FILED 2026-12-22 from the project review, finding WAT-1; time jump, high]
+## ~~CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI: a clock jump makes every other ship miss a planet or moon on its way~~ DONE 2026-12-22 (branch `claude/review-clock-jump`, flights owed)
 
-- What: Warp to time, Fast-Forward or a mission's Warp to past a ship's next sphere change leaves it on its old orbit. An encounter is missed, an escape comes too late, and the wrong orbit is saved.
-- Cause: `TimeJumpManager.ExecuteForwardJump` (about 476), `ExecuteJump` (about 299) and `TimeJumpManager.Placement.cs` (about 903) handle `VesselsLoaded` only. Stock looks only inside the last physics tick.
-- Proof: by reading. Flight: fixture `mun-escape-probe-stack` unloaded during a Space Center jump past its exit (about UT 1317), against a rails warp.
-- Fix (M): before the clock moves, carry each unloaded UPDATE-mode ship that fails the existing hold gate through its patches with `EscapeTrajectoryTerminal.ResolveAtUT`, set the final orbit and fire `onVesselSOIChanged`. A path that hits ground or thick air keeps today's behaviour with a log line until the owner rules (recommended: lost as under warp, with one message).
+- Confirmed in decompiled stock: `Planetarium.SetUniversalTime` moves no ship, `OrbitDriver.updateFromParameters` puts an unloaded ship on its current conic at the new time, and `OnRailsSOITransition` searches only the last fixed step. Computed for the lane's ships: 490 to 22,000 km off.
+- Built: all three jumps (`ExecuteForwardJump`, `ExecuteJump`, the placement) call `TimeJumpManager.CarryUnloadedShipsAcrossJump` right before the clock set. It follows each unloaded ship that fails the hold gate through its patches (`EscapeTrajectoryTerminal.ResolveAtUT`, which now lists the sphere changes) and applies every change in time order at its own UT: orbit, `OnReferenceBodyChange`, `onVesselSOIChanged`, the crew log's fly-by. Loaded ships are untouched. Found by the unit tests on the way and fixed: an orbit whose epoch is ahead of the clock (stock writes asteroids so) is walked from the clock, and `TwoBodyOrbit.TryCreate` mirrored an orbit exactly in the reference plane with inclination 180.
+- Open, owner: a ship whose corrected path hits ground or thick air keeps today's behaviour with a log line (`left on its old orbit verdict=EndsInAirOrGround`). Recommended: lost as under warp, with one message; the place is `HandleShipPathEnd`.
+- Flights owed: `SOI-4-clock-jump-other-ships` on the commit BEFORE the fix (expected 0 / 3; a green run there means the defect does not exist and the fix must not merge), then on the fix (3 / 0). The placement jump is source-gated only.
 
 ---
 

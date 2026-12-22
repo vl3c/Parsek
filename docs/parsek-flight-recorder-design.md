@@ -2117,6 +2117,8 @@ The time jump is a specialized mechanism for a specific scenario: **the player h
 
 **Interaction with active recording:** If the player is recording during a time jump, a TIME_JUMP SegmentEvent is stored and the recorder treats the placement like an on-rails same-body teleport (the existing cheat-teleport bookkeeping): the orbit segment opened at go-on-rails closes at T1, so the skipped span replays as a natural coast on the vessel's own orbit, and a fresh segment opens on the placed orbit. A background-recorded group vessel gets the same re-capture.
 
+**Ships that are not loaded (every clock jump: this one, Fast-Forward and warp to a time):** they go where a rails warp takes them. Stock's on-rails sphere of influence search covers only the last physics tick, so right before the clock is set `TimeJumpManager.CarryUnloadedShipsAcrossJump` follows each unloaded ship whose orbit does not provably hold (`DecideForwardJumpPlacement`) through its patched conics and applies every sphere change in time order at its own UT, with stock's own events (fly-by and escape records, crew log). A ship whose path reaches the ground or thick air is only logged and stays on its old orbit (open owner question, todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI).
+
 **Automation seam:** the automation-only `TimeJump` verb has no chosen ghost and keeps the plain epoch-shift freeze.
 
 ### 14.6 Selective Spawning UI (Real Spawn Control)
