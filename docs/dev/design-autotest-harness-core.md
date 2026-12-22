@@ -1201,7 +1201,8 @@ predecessor stay COARSE in a serial run (any `KSP_x64.exe` refuses
 directory equals the child's instance dir counts (`slotrun.blocking_ksp_pid`,
 KSP pids taken by name from a process snapshot, exe paths from
 `QueryFullProcessImageNameW`; a KSP whose path cannot be read stays listed and
-counts as busy). Reference-DLL admission is keyed on the instance DIR (only the
+counts as busy, after up to 10 s of further probes, because a sibling's KSP that is
+starting or exiting hides its path for a moment: `run._reprobe_unreadable_blocker`). Reference-DLL admission is keyed on the instance DIR (only the
 reference dir itself is skipped), so copies admit against copy 1 of
 stock-minimal exactly like the other profiles.
 

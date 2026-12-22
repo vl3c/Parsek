@@ -270,6 +270,10 @@ KILL_EXIT_WAIT_SECONDS = 30.0
 # down) before refusing instance-busy. The serial path's verifier chain used to
 # cover this window.
 PIPELINED_PRIOR_KSP_EXIT_WAIT_SECONDS = 180.0
+# Slot and lease runs only: how long the zombie preflight probes again while every
+# KSP that blocks it has an unreadable exe path. A sibling copy's KSP that is starting
+# or exiting hides its path for a moment (todo PARALLEL-RUNNER-INSTANCE-BUSY).
+UNREADABLE_KSP_REPROBE_SECONDS = 10.0
 
 
 # ---------------------------------------------------------------------------
@@ -424,8 +428,13 @@ class Runtime:
         Serial runs: any KSP on the machine. Slot children
         (``scope_ksp_to_instance``): only a KSP whose exe lives in this instance,
         or whose path cannot be read (slotrun.blocking_ksp_pid)."""
-        procs = self.list_ksp_processes()
-        return slotrun.blocking_ksp_pid(procs, instance_dir, bool(self.scope_ksp_to_instance))
+        blocker = self.ksp_blocker(instance_dir)
+        return None if blocker is None else blocker.pid
+
+    def ksp_blocker(self, instance_dir: str) -> Optional["slotrun.KspBlocker"]:
+        """``ksp_running`` with whether the blocker's exe path was readable."""
+        return slotrun.find_ksp_blocker(self.list_ksp_processes(), instance_dir,
+                                        bool(self.scope_ksp_to_instance))
 
     def list_ksp_processes(self) -> List[Tuple[int, Optional[str]]]:
         """Every live KSP_x64.exe as (pid, exe path or None). Windows: pids by
@@ -2623,6 +2632,36 @@ def _wait_for_prior_ksp_exit(runtime: "Runtime", instance_dir: str, pid,
     else:
         logger.warn("Preflight", "KSP pid=%s still running after %.0fs" % (pid, bound))
     return pid
+
+
+def _reprobe_unreadable_blocker(runtime: "Runtime", instance_dir: str,
+                                blocker: Optional["slotrun.KspBlocker"],
+                                logger: "HarnessLogger",
+                                bound: Optional[float] = None
+                                ) -> Optional["slotrun.KspBlocker"]:
+    """Probe again while the only thing blocking this copy is a KSP whose exe path
+    cannot be read, up to ``bound`` seconds: it exits (clear), or its path reads and
+    says whose it is. Still unreadable at the bound stays busy (fail closed). A KSP
+    known to be this copy's returns at once."""
+    if blocker is None or not blocker.path_unreadable:
+        return blocker
+    if bound is None:
+        bound = UNREADABLE_KSP_REPROBE_SECONDS
+    start = runtime.now()
+    first = blocker.pid
+    probes = 0
+    logger.info("Preflight", "KSP pid=%s has an unreadable exe path (a sibling copy starting or "
+                             "exiting?); probing again for up to %.0fs" % (first, bound))
+    while blocker is not None and blocker.path_unreadable and runtime.now() - start < bound:
+        runtime.sleep(POLL_INTERVAL_SECONDS)
+        blocker = runtime.ksp_blocker(instance_dir)
+        probes += 1
+    logger.info("Preflight", "KSP pid=%s re-probed %d time(s) in %.1fs: %s" % (
+        first, probes, runtime.now() - start,
+        "no longer blocks this copy" if blocker is None
+        else "path still unreadable" if blocker.path_unreadable
+        else "pid=%s runs from this copy" % blocker.pid))
+    return blocker
 
 
 def _ksp_log_identity(path: str) -> Optional[Tuple[int, int]]:
@@ -5652,11 +5691,18 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
             # after a lane whose KSP the harness killed: any other live KSP is
             # foreign and refuses at once, as on the serial path.
             zombie_pid = _wait_for_prior_ksp_exit(runtime, instance_dir, zombie_pid, logger)
+        whose = "is running on this machine; a serial run needs the only KSP"
+        if zombie_pid is not None and runtime.scope_ksp_to_instance:
+            blocker = _reprobe_unreadable_blocker(
+                runtime, instance_dir, runtime.ksp_blocker(instance_dir), logger)
+            zombie_pid = None if blocker is None else blocker.pid
+            if blocker is not None:
+                whose = ("may run from this instance: its exe path is unreadable"
+                         if blocker.path_unreadable else "runs from this instance")
         if zombie_pid is not None:
-            logger.warn("Preflight", "instance-busy: a live KSP_x64.exe (pid=%s) is running on this machine; "
-                        "the probe cannot tell which install it belongs to, so refusing before %s "
-                        "(INVALID instance-busy). Close KSP, or check for an orphan from a killed run."
-                        % (zombie_pid, instance_dir))
+            logger.warn("Preflight", "instance-busy: a live KSP_x64.exe (pid=%s) %s, so refusing "
+                        "before %s (INVALID instance-busy). Close KSP, or check for an orphan "
+                        "from a killed run." % (zombie_pid, whose, instance_dir))
             return _refuse(hlib.Verdict(hlib.VERDICT_INVALID, "instance-busy", False,
                                         "a live KSP is bound to the instance"),
                            admission_rec)
