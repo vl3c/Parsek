@@ -2140,6 +2140,7 @@ namespace Parsek
             var partContainer = GhostVisualBuilder.GetGhostPartContainer(ghostTransform);
             if (partContainer == null)
             {
+                state.cameraPivotCentre = Vector3.zero;
                 state.cameraPivot.localPosition = Vector3.zero;
                 return;
             }
@@ -2155,7 +2156,9 @@ namespace Parsek
                 else { min = Vector3.Min(min, pos); max = Vector3.Max(max, pos); }
                 count++;
             }
-            state.cameraPivot.localPosition = count > 0 ? (min + max) * 0.5f : Vector3.zero;
+            state.cameraPivotCentre = count > 0 ? (min + max) * 0.5f : Vector3.zero;
+            // The watch camera eases the pivot of the ghost on screen to it (WatchPivotEase).
+            state.cameraPivot.localPosition = state.cameraPivotCentre;
             ParsekLog.VerboseRateLimited("CameraFollow", $"pivot-{state.ghost.name}",
                 $"Camera pivot recalculated: localPos=({state.cameraPivot.localPosition.x:F2},{state.cameraPivot.localPosition.y:F2},{state.cameraPivot.localPosition.z:F2})" +
                 $" activeParts={count}", 1.0);

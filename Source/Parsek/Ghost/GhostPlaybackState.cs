@@ -271,6 +271,9 @@ namespace Parsek
         /// warp (GhostPlaybackLogic.ShouldKeepWarpExemptGhostLoaded).</summary>
         internal float warpZoneExemptLastRealtime = float.NaN;
         public Transform cameraPivot; // child of ghost; centroid of active parts — camera targets this
+        /// <summary>The middle of the parts shown, ghost-local: where the camera pivot belongs. The
+        /// pivot itself runs behind it for half a second on the watched ghost (WatchPivotEase).</summary>
+        internal Vector3 cameraPivotCentre;
         public Transform horizonProxy; // child of cameraPivot; horizon-aligned rotation for locked camera mode
         /// <summary>The successor state that took this state's ghost at a chain seam (todo
         /// SEAM-HANDOVER-NEAR-WATCH). Read only while this state holds no ghost, so the watch, which
