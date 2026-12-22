@@ -28454,7 +28454,7 @@ class LogContractPatternCompilabilityTests(unittest.TestCase):
         # The gate must not punish CORRECT escaping. These are committed,
         # load-bearing and deliberately full of metacharacters.
         spec = self._spec_with_patterns("required", [
-            r"CommitTreeFlight terminal: rec=\w+ terminalState=Destroyed terminalOrbitBody=\(null\)",
+            r"CommitTreeFlight terminal: rec=[\w-]+ terminalState=Destroyed terminalOrbitBody=\(null\)",
             r"Environment transition: (Approach|ExoBallistic|ExoPropulsive) -> Surface(Stationary|Mobile) at UT=",
             r"Materialize: 1 dormant route\(s\) materialized",
         ])

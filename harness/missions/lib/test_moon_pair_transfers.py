@@ -242,7 +242,7 @@ class ForgeShapeTests(unittest.TestCase):
                               % (home, parent), req)
                 self.assertIn("SOI change boundary suppressed in tree mode: %s to %s"
                               % (parent, target), req)
-                self.assertIn("CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting "
+                self.assertIn("CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting "
                               "terminalOrbitBody=%s" % target, req)
 
     def test_every_forge_forbids_leaving_the_planet_system(self):
