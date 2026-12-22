@@ -24,8 +24,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 184 |
 | seam-only lanes | 722 |
-| LIVE-PROVEN date in status row | 782 |
-| no LIVE-PROVEN date | 124 |
+| LIVE-PROVEN date in status row | 785 |
+| no LIVE-PROVEN date | 121 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -180,7 +180,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | SH | 1 | - | - | 1 | - | - | 1 |
 | SLM | 3 | - | - | 3 | - | - | 3 |
 | SN | 1 | - | 1 | - | - | - | 1 |
-| SOI | 5 | - | - | 5 | - | 2 | 3 |
+| SOI | 5 | - | - | 5 | - | 2 | 5 |
 | SPL | 1 | - | - | 1 | - | - | 1 |
 | SPW | 11 | - | - | 11 | - | - | 11 |
 | SR | 1 | - | 1 | - | - | - | 1 |
@@ -210,7 +210,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | WL | 3 | - | - | 3 | - | - | 3 |
 | WR | 1 | - | - | 1 | - | 1 | 1 |
 | WRC | 1 | - | - | 1 | - | - | 1 |
-| WTT | 3 | - | - | 3 | - | - | 2 |
+| WTT | 3 | - | - | 3 | - | - | 3 |
 | ZF | 1 | - | 1 | - | - | - | 1 |
 
 ## Lanes per host save
@@ -451,8 +451,8 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 614 | 152 | 539 | RF 30, FW 28, RW 28, V 28, B 25, PP 25, QL 25, EVA 21 +133 |
-| Mun | 100 | 15 | 88 | RW 24, V 8, FW 7, B 5, CS 5, MRW 5, RSQ 5, SOI 5, CT 4 +25 |
+| Kerbin | 614 | 152 | 542 | RF 30, FW 28, RW 28, V 28, B 25, PP 25, QL 25, EVA 21 +133 |
+| Mun | 100 | 15 | 90 | RW 24, V 8, FW 7, B 5, CS 5, MRW 5, RSQ 5, SOI 5, CT 4 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 13 | 4 | 7 | V 8, B 4, FAR 1 |
@@ -2539,8 +2539,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | SOI-1-mun-exit-physics-burn | operator | mun-park-kerbalx | soi1_mun_exit_burn | Kerbin, Mun | - | - | LIVE-PROVEN 2026-11-04 |
 | SOI-2-mun-exit-formation-wingman | operator | mun-park-kerbalx | soi1_mun_exit_burn | Kerbin, Mun | - | - | LIVE-PROVEN 2026-11-17 |
 | SOI-3-bg-probe-mun-exit-on-rails | operator | mun-escape-probe-stack | seam | Kerbin, Mun | save, warp | BgSoiCrossingPlayback | LIVE-PROVEN 2026-11-21 |
-| SOI-4-clock-jump-other-ships | operator | mun-escape-probe-stack | seam | Kerbin, Mun | scene-change | ClockJumpOtherShips, ClockJumpCrewLoss | FLOWN 2026-12-22 (build 1130ec69b): Clock... |
-| SOI-5-clock-jump-crew-loss-career | operator | fresh-career | seam | Kerbin, Mun | - | ClockJumpCrewLoss | FLOWN 2026-12-22 (build 1130ec69b): 2 dea... |
+| SOI-4-clock-jump-other-ships | operator | mun-escape-probe-stack | seam | Kerbin, Mun | scene-change | ClockJumpOtherShips, ClockJumpCrewLoss | LIVE-PROVEN 2026-12-22 |
+| SOI-5-clock-jump-crew-loss-career | operator | fresh-career | seam | Kerbin, Mun | - | ClockJumpCrewLoss | LIVE-PROVEN 2026-12-22 |
 
 ### SPL (1)
 
@@ -2843,7 +2843,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 |---|---|---|---|---|---|---|---|
 | WTT-1-timeline-warp-across-committed-rows | operator | cs-career-mun4 | seam | Kerbin, Mun | save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-11-20 |
 | WTT-2-timeline-warp-to-career-start | operator | cs-career-new | seam | Kerbin | save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-11-20 |
-| WTT-3-timeline-warp-from-flight-keeps-course | operator | fresh-sandbox | seam | Kerbin | save, warp, scene-change | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| WTT-3-timeline-warp-from-flight-keeps-course | operator | fresh-sandbox | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-22 |
 
 ### ZF (1)
 

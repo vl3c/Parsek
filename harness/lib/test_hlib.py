@@ -8217,8 +8217,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # 2026-11-16_2036 (LT-5) and 2026-11-16_2038 (AH-1), both PASS attempt 1, ran
     # every appended cell with zero skips and both specs pinned every line whole.
     # SOI-4 ENTERED on 2026-12-22 (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI; flown that day, red
-    # on its crew cell's expectation alone). It leaves on its first green flight.
-    INTERIM_PIN_IDS: set = {"SOI-4-clock-jump-other-ships"}
+    # on its crew cell's expectation alone) and LEFT the same day on its green flight, pinned whole.
+    INTERIM_PIN_IDS: set = set()
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
