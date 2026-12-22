@@ -404,8 +404,7 @@ namespace Parsek
 
         internal void ClearOrbitPlaybackCaches()
         {
-            lane.orbitCache?.Clear();
-            lane.orbitCacheSources?.Clear();
+            lane.ClearOrbitCache();
             predictedOrbitTailContinuityCache?.Clear();
         }
 

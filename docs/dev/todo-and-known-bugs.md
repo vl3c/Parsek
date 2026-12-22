@@ -4694,7 +4694,7 @@ fake-catalog cells in `ProductionAnchorWorldFrameResolverTests` (a tree only the
 resolves; a tree only the store holds fails `focus-tree-missing`). Owed on the PC: in-game
 `MapRender` and `GhostMap`, lanes S1.6, S1.7 and H44.
 
-## MP-P2B-PLAYBACK-LANE: the per-engine ghost playback state moves off `ParsekFlight`, so a second engine for rivals can run beside the player's own [FILED 2026-12-22 for the multiplayer prerefactor P2b (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2b-01 to P2b-10). IN PROGRESS: P2b-02 to P2b-06 done on branch `mp/p2b-02-playback-lane`, P2b-07 and P2b-08 on `mp/p2b-07-lane-late-update`, P2b-09 on `mp/p2b-09-lane-resets`; P2b-10 open; refactor, no product change]
+## MP-P2B-PLAYBACK-LANE: the per-engine ghost playback state moves off `ParsekFlight`, so a second engine for rivals can run beside the player's own [FILED 2026-12-22 for the multiplayer prerefactor P2b (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2b-01 to P2b-10). DONE 2026-12-22, lanes owed: P2b-02 to P2b-06 on branch `mp/p2b-02-playback-lane`, P2b-07 and P2b-08 on `mp/p2b-07-lane-late-update`, P2b-09 and P2b-10 on `mp/p2b-09-lane-resets`; refactor, no product change]
 
 `ParsekFlightPlaybackLane` (`Source/Parsek/Controllers/`, reached as `ParsekFlight.Lane`) holds what
 one playback engine positions its ghosts with:
@@ -4728,11 +4728,22 @@ one playback engine positions its ghosts with:
   `RecordingPlaybackCatalog.Own`, the positioner reads `lane.Catalog` and takes no catalog of its own,
   and the playback host's Re-Fly anchor candidates read `host.Lane.Catalog`. A lane has no default
   catalog, so a second engine cannot fall back to the player's timeline by leaving it out.
+- P2b-10: the lane owns its resets. `ClearForTeardown(reason)` (scene teardown,
+  `DestroyAllTimelineGhosts`) drops the orbit cache and the seven log-once sets,
+  `ClearIndexKeyedState(reason, index)` (a committed recording removed or inserted, the manual
+  preview's stop) the orbit cache and the two orbit sets, `ClearOrbitCache()` is the lane half of
+  `Positioner.ClearOrbitPlaybackCaches()`. The first two log one line. No reset touches the position
+  entries, the loop units or the attitude seams, as before: the first two are renewed every frame and
+  the seams prune themselves. Kept as it was: `loggedRelativeStart` and `loggedAnchorNotFound` are
+  built from a recording index too but are not dropped when the list shifts, so one diagnostic line can
+  be missing or repeated after an optimizer cut. `ParsekFlightPlaybackLaneTests` holds each reset to its members, a
+  second lane to keeping everything, and a new lane member to being in a reset or named as kept.
 
 Proof per step: `scripts/refactor/il_compare.py --fold Parsek.ParsekFlight=Parsek.ParsekFlightPlaybackLane`
 reports no moved-body difference; P2b-07 replaces field reads with parameters, which no fold covers,
-so its bodies are compared with those reads normalized to one token. The clears stay where they were until P2b-10. Lanes are owed after
-P2b-07 with P2b-08 and after P2b-10 (section 6.4 of the plan), none before.
+so its bodies are compared with those reads normalized to one token, and so are P2b-09's; P2b-10
+changes only the bodies at the clear sites. Lanes are owed once for the whole series, after P2b-10
+(section 6.4 of the plan).
 
 ## MP-P2A-PLAYBACK-CATALOG: playback looks recordings up by id through one port, so a second playback lane can answer from its own data [FILED 2026-11-16 for the multiplayer prerefactor P2a (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2a-01 to P2a-07). DONE 2026-12-22, all six tasks built: P2a-05 (branch `mp/p2a-05-anchor-resolver-catalog`), P2a-03 done (branch `mp/p2a-03-positioner-catalog`), P2a-04 done (branch `mp/p2a-04-tail-lift-catalog`), P2a-06 done (branch `mp/p2a-06-anchor-world-frame-catalog`), P2a-07 done (branch `mp/p2a-07-map-state-vectors-catalog`), P2a-02 done (branch `mp/p2a-02-engine-catalog`); refactor, no product change]
 

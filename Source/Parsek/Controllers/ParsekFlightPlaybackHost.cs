@@ -854,8 +854,7 @@ namespace Parsek
             }
 
             host.Positioner.ClearOrbitPlaybackCaches();
-            host.Lane.loggedOrbitSegments.Clear();
-            host.Lane.loggedOrbitRotationSegments.Clear();
+            host.Lane.ClearIndexKeyedState("preview-stop", -1);
         }
 
         internal void UpdatePlayback()
@@ -3061,16 +3060,10 @@ namespace Parsek
 
             // Clear ParsekFlight-local state (positioning, proximity, diagnostics)
             host.Positioner.ClearOrbitPlaybackCaches();
-            host.Lane.loggedOrbitSegments.Clear();
-            host.Lane.loggedOrbitRotationSegments.Clear();
+            host.Lane.ClearForTeardown(reason);
             host.nearbySpawnCandidates.Clear();
             host.proximityVelocitySamples.Clear();
             host.notifiedSpawnRecordingIds.Clear();
-            host.Lane.loggedRelativeStart.Clear();
-            host.Lane.loggedRecordedRelativeStart.Clear();
-            host.Lane.loggedRelativeBodyFixedPrimaryStart?.Clear();
-            host.Lane.loggedAnchorNotFound.Clear();
-            host.Lane.unknownFrameTagWarned.Clear();
             ClearGhostSkipReasonLogState();
         }
 
