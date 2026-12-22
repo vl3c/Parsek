@@ -1916,7 +1916,7 @@ namespace Parsek
                 || atmosphericFocusRecordingId != selection.RecordingId)
             {
                 DestroyAtmosphericFocusTarget("new-atmospheric-focus");
-                string targetName = "Ghost: " + (selection.VesselName ?? "Ghost");
+                string targetName = GhostMapPresence.ComposeGhostVesselName(selection.VesselName ?? "Ghost", null);
                 atmosphericFocusTarget = MapObject.Create(
                     targetName,
                     targetName,
@@ -1958,7 +1958,7 @@ namespace Parsek
                 // A rename moved the recording's display name: rename the target in place
                 // (recreating it would drop the camera's focus).
                 atmosphericFocusNameVersion = DisplayNames.Version;
-                string targetName = GhostMapPresence.BuildGhostProtoVesselName(recording.VesselName);
+                string targetName = GhostMapPresence.ComposeGhostVesselName(recording.VesselName, null);
                 if (!string.Equals(atmosphericFocusTarget.DisplayName, targetName, System.StringComparison.Ordinal))
                 {
                     atmosphericFocusTarget.DisplayName = targetName;

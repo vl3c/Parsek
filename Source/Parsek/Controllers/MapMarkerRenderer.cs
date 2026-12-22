@@ -223,13 +223,31 @@ namespace Parsek
             => GetColorForType(VesselType.Ship);
 
         /// <summary>
+        /// The color of one part of a marker (icon, fallback diamond, label): the style's, else
+        /// <paramref name="unstyled"/>. Pure.
+        /// </summary>
+        internal static Color ResolveMarkerColor(PlaybackTrajectoryStyle style, Color unstyled)
+            => style == null ? unstyled : style.Color;
+
+        /// <summary>
+        /// A marker's label, worded like the name of a ghost map vessel, so a ghost reads the same
+        /// whether its icon is the vessel's own or this one. Its own copy of the words, pinned to
+        /// that name by a test: a reference would tie this file into the large dependency knot. Pure.
+        /// </summary>
+        internal static string ResolveLabelText(string label, PlaybackTrajectoryStyle style)
+            => style == null
+                ? "Ghost: " + (label ?? "(unknown)")
+                : "Ghost: " + style.LabelPrefix + (label ?? "(unknown)");
+
+        /// <summary>
         /// Draw a marker for a world-space position (tracking station path).
         /// Projects through <see cref="PlanetariumCamera"/> — map-only.
         /// </summary>
         internal static void DrawMarker(
             Vector3d worldPos, string markerKey, string label, Color color,
             VesselType vtype = VesselType.Ship,
-            MarkerClickHandler onClick = null)
+            MarkerClickHandler onClick = null,
+            PlaybackTrajectoryStyle style = null)
         {
             if (PlanetariumCamera.Camera == null) return;
 
@@ -246,7 +264,8 @@ namespace Parsek
                 label,
                 color,
                 vtype,
-                onClick);
+                onClick,
+                style);
         }
 
         /// <summary>
@@ -257,10 +276,13 @@ namespace Parsek
         /// <param name="screenPos">Unity screen-space coordinates (origin bottom-left,
         /// as returned by Camera.WorldToScreenPoint). Caller must have already handled
         /// the z &lt; 0 behind-camera case.</param>
+        /// <param name="style">Null for an own ghost. The label style is shared by every marker, so
+        /// its color is set for each label drawn; nothing here keeps a color between two draws.</param>
         internal static void DrawMarkerAtScreen(
             Vector2 screenPos, string markerKey, string label, Color color,
             VesselType vtype = VesselType.Ship,
-            MarkerClickHandler onClick = null)
+            MarkerClickHandler onClick = null,
+            PlaybackTrajectoryStyle style = null)
         {
             EnsureResources();
 
@@ -347,22 +369,23 @@ namespace Parsek
                 && vesselIconEntries.TryGetValue(vtype, out entry)
                 && entry.Atlas != null)
             {
-                GUI.color = StockVesselIconColor;
+                GUI.color = ResolveMarkerColor(style, StockVesselIconColor);
                 GUI.DrawTextureWithTexCoords(iconRect, entry.Atlas, entry.UV);
             }
             else if (fallbackDiamond != null)
             {
-                GUI.color = WithMarkerOpacity(color, sticky);
+                GUI.color = WithMarkerOpacity(ResolveMarkerColor(style, color), sticky);
                 GUI.DrawTexture(iconRect, fallbackDiamond);
             }
             GUI.color = prevColor;
 
             if (ShouldDrawLabel(sticky, mouseOver))
             {
-                labelStyle.normal.textColor = WithMarkerOpacity(GetLabelColor(), sticky);
+                labelStyle.normal.textColor = WithMarkerOpacity(
+                    ResolveMarkerColor(style, GetLabelColor()), sticky);
                 GUI.Label(
                     new Rect(x - 75, y + IconSize / 2 + 2, 150, 20),
-                    "Ghost: " + (label ?? "(unknown)"),
+                    ResolveLabelText(label, style),
                     labelStyle);
             }
         }
