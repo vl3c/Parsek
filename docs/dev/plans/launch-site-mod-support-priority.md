@@ -1,6 +1,8 @@
 # Plan: launch sites, bases and colonies mods to support (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 
-Status: list settled by the owner 2026-12-16 ("we will see later what we build"). Nothing built.
+Status: list settled by the owner 2026-12-16 ("we will see later what we build"). Ranks 1 and 2 were
+started on the owner's word 2026-12-22 ("ok, start work on them") and are built: section 9. Ranks 3 to 7
+are not started. Sections 2 to 7 are the analysis as it stood before that work.
 The gaps are read from Parsek's code on main a101804 and from the mods' public pages and source
 where it was readable; nothing is flown. Working copy of the same list:
 https://claude.ai/artifact/UvpiDA1bUaLGDj7rZ81aG9
@@ -174,3 +176,19 @@ Extraplanetary Launchpads source (https://github.com/taniwha/Extraplanetary-Laun
 `Source/BuildControl.cs`), Simple Construction (https://spacedock.info/mod/59), Kerbal Colonies
 (https://spacedock.info/mod/3896), Ground Construction (https://spacedock.info/mod/1123), KSC
 Switcher (https://github.com/KSP-RO/KSCSwitcher), and the Kerbal Konstructs and MKS forum threads.
+
+## 9. Ranks 1 and 2 as built (2026-12-22)
+
+Rules in the design docs: `docs/parsek-flight-recorder-design.md` 13.1 "Which launch sites" and
+`docs/parsek-logistics-supply-routes-design.md` "Launch sites". Corrections to the analysis above:
+
+- Kerbal Konstructs registers its sites as `PSystemSetup.SpaceCenterFacilities`, not in
+  `PSystemSetup.LaunchSites`; both lists are read.
+- A ship that launched straight from a mod site already kept the name. The new part is the other
+  direction: a name whose site stands on another body is refused, because stock never clears the last one.
+- KerbinSide Remastered is not on the test install: two small test pads (Kerbin and the Mun) in
+  `harness/provision/gamedata/ParsekTestLaunchSites` show the same registration without its models.
+- Opening costs: they are booked, as a Cheat row, because the mod charges them under stock's Cheating
+  reason. The limit after a rewind is todo KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND.
+- The put-away rule now holds on every body (a ship parked on a Mun pad is put away when its replay
+  ends), which is this list's "on every body a site sits on".

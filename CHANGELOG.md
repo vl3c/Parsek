@@ -371,6 +371,13 @@ Not released yet.
 - **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**
   (LOGISTICS-LOCKS-CAMERA)
 
+### Launch sites from other mods
+
+- **Launch sites added by Kerbal Konstructs, on any world, now work like the stock ones:**
+  parked ships are put away and routes load there for free. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
+- **A space center moved with KSC Switcher is now found where it stands,** so ships left on its
+  pad are put away there. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
+
 ### Performance
 
 - **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for

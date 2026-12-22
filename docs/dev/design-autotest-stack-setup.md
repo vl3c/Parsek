@@ -240,9 +240,10 @@ on drift or partial failure.
   `Code\Parsek\Kerbal Space Program`. Never modified by this script (read-only
   source for cloning and for mod payloads).
 - **Automation instance**: a cloned KSP directory the harness launches.
-  Nine profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
+  Ten profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
   `c1-career`, `steam-mirror` (cloned from the owner's Steam install instead of
-  the dev install, below), `modded-realchute`, `modded-parts` and `modded-planets`.
+  the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets` and
+  `modded-sites`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -472,6 +473,21 @@ settings keep stock's lengths), and its own `instanceDir`
 `test_provlib.ModdedPlanetsProfileTests` asserts key for key. First provisioned 2026-12-22. It is a
 profile of its own because the pack moves Eeloo and adds bodies to every save flown on it. kRPC port base
 50160. The D17 registry dimension stays `modded-compat`'s.
+
+`modded-sites.toml` (2026-12-22, todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY) is `stock-minimal` plus three
+pinned optional mods, Kerbal Konstructs 1.12.3.0, the CustomPreLaunchChecks library it needs and KSC
+Switcher 2.2.0.0, and one folder of this repository, `ParsekTestLaunchSites`: two Kerbal Konstructs
+pads (one near the KSC, one on the Mun) and a second space center site for KSC Switcher, all small
+configs with no models of their own. KSC Switcher moves nothing until a save names another site, so
+one install serves both lanes. `test_provlib.ModdedSitesProfileTests` asserts every other key equal to
+stock-minimal's. kRPC port base 50180.
+
+**An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
+`repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder
+is copied fresh into the instance's GameData on every provision, after the pinned mods, and its content
+hash is recorded beside theirs in the manifest, so an edited config reads as drift. Any path outside
+`gamedata/` is refused (`provlib.validate_repo_mod`). It exists for configs the lanes themselves need
+and that no download holds; a real mod always comes from a pin.
 
 `c1-career.toml` (2026-11-30) is `modded-compat` with `ProbesBeforeCrew` removed from
 `devSourcedMods` and its own `instanceDir` (`automation/c1-career`); every other key is
@@ -881,7 +897,8 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
 - **kRPC ports.** The SETTINGS phase stamps the golden kRPC settings with the
   slot's ports: profile base (stock-minimal 50000, stock-tree 50020,
   modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror 50100,
-  modded-realchute 50120, modded-parts 50140, modded-planets 50160) + `2*(K-1)`
+  modded-realchute 50120, modded-parts 50140, modded-planets 50160,
+  modded-sites 50180) + `2*(K-1)`
   for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to

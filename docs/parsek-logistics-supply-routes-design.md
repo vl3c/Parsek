@@ -745,7 +745,7 @@ Walk the committed tree's source path chronologically:
                                      transport loss and endpoint gain by identityHash
     stop.deliveryOffsetSeconds = delivery boundary UT - first source recording StartUT
 
-  origin = KSC launch site, or non-KSC origin depot proven by a start-docked origin vessel
+  origin = launch site (KSC, or any site on any body), or non-KSC origin depot proven by a start-docked origin vessel
   orderedRecordingIds = route playback path through the tree
   sourceRefs = immutable source version/fingerprint refs for every recording used by the route
   totalTransit = last source recording EndUT - first source recording StartUT
@@ -754,15 +754,17 @@ Walk the committed tree's source path chronologically:
 ```
 
 **Derived values:**
-- **Origin** = KSC launch site, or a non-KSC origin depot vessel if the Supply Run starts docked to that depot and records its PID
+- **Origin** = a launch site (see "Launch sites" below), or a non-KSC origin depot vessel if the Supply Run starts docked to that depot and records its PID
 - **Stops** = the one complete dock-transfer-undock delivery window accepted by v1; multiple delivery windows make the candidate ineligible
 - **Origin vessel PID** = `0` for KSC routes; and for a start-docked origin it is `0` at capture and stamped at the UNDOCK bind only when the launch-guid gate clears it, AS BUILT 2026-09-02 (P12) - so the origin is identified by `StartDockedOriginRootPartUId` and resolved through the root-part step, with the M1 endpoint descriptor behind it. A MID-TREE docked origin still carries a real pid from its dock-time endpoint
 - **Stop vessel PID** = `TransferTargetVesselPid` from the stock connection boundary
-- **IsKscOrigin** = true if origin body is Kerbin and coordinates are near a launch site
+- **IsKscOrigin** = true if the run launched from a launch site the game lists, on the body that site stands on
 - **DeliveryManifest** = matched resource amount that both left the transport part set and appeared on the endpoint part set across the dock/undock window
 - **InventoryDeliveryManifest** = exact stored-part payload snapshots that both left the transport part set and appeared on the endpoint part set across the same window
 - **CostManifest** = source resource quantities used or delivered over the full Supply Run
 - **InventoryCostManifest** = exact stored-part payload snapshots used or delivered over the full Supply Run
+
+**Launch sites** (owner ruling 2026-12-16, built 2026-12-22, todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY). As a player rule: a run launched from any launch site the game offers is a free source of cargo, like the KSC, on whatever world the site stands (a Kerbal Konstructs pad on the Mun counts). `LaunchSiteRegistry.IsLaunchSiteStart` is the one predicate: a named site on the home world always counts, as before, and on another world the name must be a site the game lists on that body, so a stale site name on a ship that started from the ground there does not. A route from such a site shows the site's name where a KSC route says KSC; `Route.OriginSiteName` (sparse key `originSiteName`, written only off the home world) keeps the name with the route, so it still reads right after the mod is removed.
 - ~~**KscDispatchFundsCost**~~ REMOVED 0.10.6 (todo LOGISTICS-WITHOUT-MONEY): was the dry stock part cost plus stock resource/inventory cost on Career KSC-origin routes
 - **TransitDuration** = total source path duration (last source recording EndUT minus first source recording StartUT)
 - **DeliveryOffsetSeconds** = per-stop serialized scheduler offset from cycle start to the delivery boundary; live recording duration changes never move this boundary
