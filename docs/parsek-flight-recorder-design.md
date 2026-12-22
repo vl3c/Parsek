@@ -811,7 +811,15 @@ an F9 or a stock revert, dropped by another save or a restored-world load). A re
 whose kerbal the restored save never offered recreates him from the pre-rewind roster. A vessel
 Parsek removes for the timeline (a claimed-vessel hold, the Re-Fly strip) is kept away from stock's
 vessel-loss contract handlers (`ParsekRemovalContractGuard`, keyed by the dying Vessel instance, so a
-respawn that keeps the guid still fails a contract when it is really lost). One audit Warns per kerbal on two
+respawn that keeps the guid still fails a contract when it is really lost). A stock contract keeps
+its vessel and its parts by id, and an end spawn regenerates every id, so each spawn keeps an
+old -> new id row (`SpawnIdentityMap`, saved as `VESSEL_NAMES/SPAWN_IDS`) and
+`ContractVesselIdentity` puts the ids of the vessel that is in the world into every contract node
+`Contract.Load` reads (stock's load and the ledger's restore) and into the loaded contracts at each
+spawn; an id that is in the world is never moved. While the target of a station, base or satellite
+contract is only away (its flight still replays, has not spawned it yet, or a later flight claims
+it: `ContractTargetHold`), stock's target search is skipped, so the contract is not failed; a vessel
+really lost still fails it (todo CONTRACT-TARGET-SHIP-LOST-AFTER-REWIND). One audit Warns per kerbal on two
 vessels after a restored-world load.
 
 Vessels no recording covers (todo REWIND-RESTORED-WORLD-PHASE-3 part B, owner ruling 2026-12-11:
