@@ -260,7 +260,9 @@ allowedAnomalies = []
 # flight: exactly 7 sidecars), the injected corpus adds its own, and the merge adds
 # the fork - a count the headless path does not pin. B2 pins {1,8} because its save
 # starts EMPTY; this one does not.
-count = { min = 1 }
+# RE-PINNED 2026-12-22 (lane review) from {1, none}: the last archived PASS
+# `2026-11-24_0437` read 12; this window holds on its last 6 PASS runs.
+count = { min = 12 }
 
 [expectations.logContracts]
 # Both halves must show. The recorder markers prove the flown leg recorded; the two

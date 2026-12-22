@@ -264,6 +264,8 @@ Not released yet.
   lost funds on the way, for example to a contract penalty. (SPLIT-FILES-FALSE-VESSEL-BUILD)
 - **When several kerbals die at different moments of a flight, each loss of reputation is kept,**
   and a Re-Fly that saves them all gives all of it back. (ONE-DEATH-PENALTY-PER-FLIGHT)
+- **Reputation lost when a kerbal dies on another ship of your flight now belongs to that ship,**
+  so a Re-Fly that saves him gives it back. (BACKGROUND-DEATH-NO-PENALTY-ROW)
 - **An experiment you had already cashed in before installing Parsek no longer pays a little extra**
   when you repeat it after a rewind. (PRE-PARSEK-SCIENCE-FORGOTTEN)
 - **A part lent to you for a test contract is taken back when a rewound timeline ends that
@@ -279,6 +281,8 @@ Not released yet.
 
 ### Rewind
 
+- **Rewinding to a career's first launch no longer keeps the reputation that flight earned.**
+  (REPUTATION-START-OF-ZERO-NOT-STORED)
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
   even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
 - **A ship you switched back to and flew on now ends its old recording where you took over,**
@@ -287,6 +291,10 @@ Not released yet.
   ground,** not an orbit later or as a ship around Kerbin. (LEFT-SHIP-CRASH-PREDICTED-LATE)
 - **A lander left in a deep basin of the Mun, Vall or Eeloo comes back on the ground,** not in the
   air above it. (SPAWN-BELOW-ZERO-ALTITUDE)
+- **A plane no longer comes back inside a craft parked behind it;** it appears a little back along
+  its own path instead. (SPAWN-BOX-IGNORES-ROTATION)
+- **A ship moved back from a blocked landing spot no longer comes back partly in the ground.**
+  (WALKBACK-SNAPS-TALL-SHIP-DOWN)
 - **A kerbal left on EVA comes back even if his stand-in is flying another ship by then,** and an
   EVA with nobody in it is never put in the world. (CREWLESS-EVA-SPAWN)
 - **A missing part mod no longer closes a Re-Fly point for good:** install the mod again and it

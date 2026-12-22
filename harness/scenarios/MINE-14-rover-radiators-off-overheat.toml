@@ -80,8 +80,12 @@ steps = [
   { cmd = "PartAction",          args = { button = "inspect", part = "radPanelSm", all = "true" }, expect = "OK" },
   { cmd = "WarpToUT",            args = { ut = "75", maxRate = "1" },                     expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "mine14-radiators-off" },               expect = "OK" },
-  # An hour on rails at 1000x (MINE-2 flight 1 lost ten parts around UT 1763..1814).
-  { cmd = "WarpToUT",            args = { ut = "3660", maxRate = "1000" },                expect = "OK", budget = 300 },
+  # An hour on rails (MINE-2 flight 1 lost ten parts around UT 1763..1814).
+  # Only the first 1100 s run at 1000x: above 100x stock estimates part heat instead of stepping it
+  # (Physics.cfg thermalMaxIntegrationWarp = 100), and since the warp verb stays at its rate until
+  # 0.5 s before the target nothing overheated on `2026-12-22_1222`. Earlier flights left 1000x at 1170.
+  { cmd = "WarpToUT",            args = { ut = "1170", maxRate = "1000" },                expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "3660", maxRate = "100" },                 expect = "OK", budget = 300 },
   # 10 s of 1x: the rover unpacks without whatever died (wheels included) and settles, so the
   # part count read next is the one the stop snapshot captures.
   { cmd = "WarpToUT",            args = { ut = "3670", maxRate = "1" },                   expect = "OK", budget = 120 },
@@ -103,15 +107,15 @@ steps = [
   { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
   { cmd = "MissionMark",         args = { label = "mine14-rewound-reloaded" },            expect = "OK" },
-  # The recording starts near UT 31; at UT 60 its ghost stands 120 m from the watcher.
-  { cmd = "WarpToUT",            args = { ut = "60", maxRate = "1" },                     expect = "OK", budget = 120 },
+  # The recording starts near UT 31 (the proximity notice prints there); at UT 42 its ghost stands 120 m from the watcher.
+  { cmd = "WarpToUT",            args = { ut = "42", maxRate = "1" },                     expect = "OK", budget = 120 },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c1",             expect = "OK" },
   { cmd = "MissionMark",         args = { label = "mine14-ghost-live-spawned-${c1.rec0spawned}" }, expect = "OK" },
   # The replay through the overheat, at V's 100x cap, to just before the end ...
   { cmd = "WarpToUT",            args = { ut = "3660", maxRate = "100" },                 expect = "OK", budget = 300 },
   { cmd = "MissionMark",         args = { label = "mine14-replay-before-end" },           expect = "OK" },
   # ... then 1x across the end: the rover spawns beside the watcher.
-  { cmd = "WarpToUT",            args = { ut = "3690", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "3678", maxRate = "1" },                   expect = "OK", budget = 120 },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c2",             expect = "OK" },
   { cmd = "MissionMark",         args = { label = "mine14-spawned-${c2.rec0spawned}-${c2.rec0spawnedPid}" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore,LiquidFuel,Oxidizer,MonoPropellant", expectSnapshot = "true", tolerance = "0.01" }, label = "rs", expect = "OK" },
@@ -173,7 +177,7 @@ forbidden = [
 ]
 
 [runtime]
-# Two LoadGame steps and the rewind (up to 300 s each), an hour at 1000x (~4 s wall), 10 s
+# Two LoadGame steps and the rewind (up to 300 s each), an hour at 1000x then 100x (~30 s wall), 10 s
 # of 1x, the replay at 100x (~36 s), 30 s of 1x across the end, a commit and two saves.
 budgetSeconds = 1500
 

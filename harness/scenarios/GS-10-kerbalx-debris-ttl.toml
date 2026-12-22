@@ -160,7 +160,9 @@ allowedAnomalies = []
 # MEASURED 8 on both stability flights (parent + six boosters + the crash's one pruned
 # stub, whose sidecars stay on disk until the next cold load - GS-7's count note). A
 # floor, for GS-7's reason: the crash's stub count is its part count.
-count = { min = 7 }
+# RE-PINNED 2026-12-22 (lane review) from {7, none}: the last archived PASS
+# `2026-11-24_0412` read 8; this window holds on its last 6 PASS runs.
+count = { min = 8 }
 
 [expectations.logContracts]
 # Every literal below was checked against its C# producer and against the four

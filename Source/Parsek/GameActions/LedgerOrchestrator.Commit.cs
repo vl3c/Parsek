@@ -285,7 +285,7 @@ namespace Parsek
             // VesselLoss event - never synthesized). Separate producer: see the method's
             // docstring for why it must not ride inside CreateKerbalAssignmentActions.
             var deathRepActions = BuildKerbalDeathRepPenaltyActions(
-                crewSource, recordingId, startUT, endUT, repSeedOrigin);
+                crewSource, recordingId, startUT, endUT, repSeedOrigin, events);
             actions.AddRange(deathRepActions);
 
             // 3e. THE INSIDE-SEED STAMP, for every OTHER reputation-changing row this
@@ -349,7 +349,7 @@ namespace Parsek
                     new List<PendingScienceSubject>(GameStateRecorder.PendingScienceSubjects);
             var pendingByRecording = BuildTreePendingScienceRouting(tree, chainEndUTs, pendingSnapshot);
             ReputationSeedOrigin repSeedOrigin = PeekReputationSeedOriginForPreview();
-            var events = GameStateStore.Events;
+            IReadOnlyList<GameStateEvent> events = WithDeathLossesOnTheirShips(tree, GameStateStore.Events);
             var ledger = Ledger.Actions;
             var seen = new List<GameAction>(ledger.Count + 16);
             seen.AddRange(ledger);
@@ -494,6 +494,7 @@ namespace Parsek
             // because a recording filed earlier in this same loop can make the next
             // recording's ensure create the seed. See the repSeedOriginOverride docstring.
             ReputationSeedOrigin repSeedOrigin = EnsureReputationSeedForCommit();
+            MoveDeathLossesToTheirShips(tree);
 
             int gapsClosed = 0;
             int reFlyWindowsExtended = 0;
@@ -563,6 +564,107 @@ namespace Parsek
                 $"recordings={tree.Recordings.Count}, chainSegments={chainEndUTs.Count}, " +
                 $"gapsClosed={gapsClosed}, reFlyWindowsExtended={reFlyWindowsExtended}, " +
                 $"retiredProvisionalRows={retiredProvisionalRows}");
+        }
+
+        /// <summary>
+        /// The captured kerbal-death losses of <paramref name="tree"/> whose kerbal died on
+        /// another ship of the flight than the one flown at that moment, which is the one the
+        /// capture tags (todo BACKGROUND-DEATH-NO-PENALTY-ROW): index into
+        /// <paramref name="events"/> and the recording that lost him. Only a recording new in this
+        /// commit takes a loss: one with crew rows in the ledger (tombstoned ones included) was
+        /// filed by an earlier commit. Reads crew end states the recordings do not carry yet on a
+        /// copy; writes nothing.
+        /// </summary>
+        internal static List<KeyValuePair<int, string>> FindDeathLossesOfOtherShips(
+            RecordingTree tree, IReadOnlyList<GameStateEvent> events)
+        {
+            var moves = new List<KeyValuePair<int, string>>();
+            if (tree?.Recordings == null || events == null) return moves;
+            List<KerbalDeathRepPenalty.ShipCrewDeaths> ships = null;
+            for (int i = 0; i < events.Count; i++)
+            {
+                GameStateEvent evt = events[i];
+                if (!KerbalDeathRepPenalty.IsVesselLoss(evt)
+                    || string.IsNullOrEmpty(evt.recordingId)
+                    || !tree.Recordings.ContainsKey(evt.recordingId)
+                    || KerbalDeathRepPenalty.KilledCrew(evt).Length == 0)
+                    continue;
+                if (ships == null) ships = CollectShipCrewDeaths(tree);
+                string owner = KerbalDeathRepPenalty.FindShipOfTheDead(evt, ships);
+                if (owner != null)
+                    moves.Add(new KeyValuePair<int, string>(i, owner));
+            }
+            return moves;
+        }
+
+        private static List<KerbalDeathRepPenalty.ShipCrewDeaths> CollectShipCrewDeaths(RecordingTree tree)
+        {
+            var filedBefore = new HashSet<string>(StringComparer.Ordinal);
+            IReadOnlyList<GameAction> ledger = Ledger.Actions;
+            for (int i = 0; i < ledger.Count; i++)
+            {
+                if (ledger[i] != null && ledger[i].Type == GameActionType.KerbalAssignment
+                    && !string.IsNullOrEmpty(ledger[i].RecordingId))
+                    filedBefore.Add(ledger[i].RecordingId);
+            }
+            var ships = new List<KerbalDeathRepPenalty.ShipCrewDeaths>(tree.Recordings.Count);
+            foreach (Recording rec in tree.Recordings.Values)
+            {
+                if (rec == null) continue;
+                Recording source = rec;
+                if (NeedsCrewEndStatePopulation(rec))
+                {
+                    source = Recording.DeepClone(rec);
+                    KerbalsModule.PopulateCrewEndStates(source, tree);
+                }
+                var dead = new HashSet<string>(StringComparer.Ordinal);
+                List<CrewInfo> crew = ExtractCrewFromRecording(source);
+                for (int c = 0; crew != null && c < crew.Count; c++)
+                {
+                    if (crew[c].EndState == KerbalEndState.Dead) dead.Add(crew[c].Name);
+                }
+                if (dead.Count > 0)
+                    ships.Add(new KerbalDeathRepPenalty.ShipCrewDeaths
+                    {
+                        RecordingId = rec.RecordingId, StartUT = rec.StartUT,
+                        RecordedEndUT = PredictedEndingTakeover.ResolveRecordedEndUT(rec),
+                        DeadCrew = dead, FiledBefore = filedBefore.Contains(rec.RecordingId)
+                    });
+            }
+            return ships;
+        }
+
+        /// <summary>Retags the losses <see cref="FindDeathLossesOfOtherShips"/> names, before
+        /// any row of the tree is filed: the row, its pairing with the death and a Re-Fly's
+        /// tombstone all read the event's tag.</summary>
+        private static void MoveDeathLossesToTheirShips(RecordingTree tree)
+        {
+            IReadOnlyList<GameStateEvent> events = GameStateStore.Events;
+            foreach (KeyValuePair<int, string> move in FindDeathLossesOfOtherShips(tree, events))
+            {
+                GameStateEvent evt = events[move.Key];
+                GameStateStore.UpdateEventRecordingId(evt, move.Value);
+                ParsekLog.Info(Tag,
+                    $"KerbalDeath rep loss moved to the ship he died on: crew='{string.Join(",", KerbalDeathRepPenalty.KilledCrew(evt))}' " +
+                    $"ut={evt.ut.ToString("R", CultureInfo.InvariantCulture)} flown='{evt.recordingId}' ship='{move.Value}'");
+            }
+        }
+
+        /// <summary>The merge preview's half of <see cref="MoveDeathLossesToTheirShips"/>:
+        /// <paramref name="events"/> with the same tags, the store untouched.</summary>
+        private static IReadOnlyList<GameStateEvent> WithDeathLossesOnTheirShips(
+            RecordingTree tree, IReadOnlyList<GameStateEvent> events)
+        {
+            List<KeyValuePair<int, string>> moves = FindDeathLossesOfOtherShips(tree, events);
+            if (moves.Count == 0) return events;
+            var moved = new List<GameStateEvent>(events);
+            foreach (KeyValuePair<int, string> move in moves)
+            {
+                GameStateEvent evt = moved[move.Key];
+                evt.recordingId = move.Value;
+                moved[move.Key] = evt;
+            }
+            return moved;
         }
 
         /// <summary>

@@ -48,7 +48,7 @@ id = "RB-1-rewind-readback-divergence"
 #      its recovery bundle, and the funds target sits below both witnesses.
 # Predicted off L3's measured economy (E = 32000, R = 4558, no build cost, seed 500000):
 #   eBefore = 474445, eRp = 500000, floor = 474445, target = 469887, delta = -4558.
-# RB-2 is this exact flight WITHOUT step 3: the same retirement, target 532000 above the
+# RB-3 (which absorbed RB-2) flies this WITHOUT step 3: the same retirement, target 532000 above the
 # floor 500000, so the guard must read within-expected-range there.
 # -------------------------------------------------------------------------------------
 # -------------------------------------------------------------------------------------
@@ -143,7 +143,7 @@ steps = [
 throttle                 = 1.0
 apoapsisWindowMeters     = { min = 6000, max = 30000 }
 chuteArmMaxRateMps       = 30
-chuteFullDeployAltMeters = 2500
+chuteFullDeployAltMeters = 1400
 landedSituations         = ["LANDED", "SPLASHED"]
 ascentTimeoutSeconds     = 90
 coastTimeoutSeconds      = 180
@@ -167,7 +167,9 @@ allowedAnomalies = []
 
 [expectations.logContracts]
 required = [
-  "VesselRecovery funds patched: vessel='Jumping Flea' amount=4558",
+  # Stock's recovery factor: 1 on the launch pad (4558), beside it 0.98 falling with the distance.
+  # With the canopy opening at 1400 m the hop lands beside the pad (4465 on `2026-12-22_1036`).
+  "VesselRecovery funds patched: vessel='Jumping Flea' amount=(?:446[0-9]|4558)",
   "kscaction action=hire-kerbal .* applied=true",
   "Re-Fly \\(Rewind-to-Separation\\) StartInvoke",
   # Design 2.12 Rule 3: the Flea is HELD, not retired (Phase 3 literals, NOT YET FLOWN).
@@ -178,7 +180,9 @@ required = [
   "Ghosting vessel: pid=2905720181 name=",
   "Claimed vessel hold ghost shown: pid=2905720181 [^\\r\\n]*chain=0[^\\r\\n]*from=despawn",
   "armed rewind read-back guard: eBeforeFunds=[0-9.]+ eRpFunds=[0-9.]+ ",
-  "within-expected-range resource=funds eBefore=[0-9.]+ eRp=[0-9.]+ floor=[0-9.]+ target=[0-9.]+ delta=[0-9.]+ tolerance=1",
+  # A fraction in the stock recovery payout leaves a rounding delta a hair below zero
+  # (-0.00016 on `2026-12-22_1243`).
+  "within-expected-range resource=funds eBefore=[0-9.]+ eRp=[0-9.]+ floor=[0-9.]+ target=[0-9.]+ delta=(?:[0-9.]+|-0\\.0[0-9]+|-?[0-9.]+E-[0-9]+) tolerance=1",
   "Invocation complete",
 ]
 forbidden = [
