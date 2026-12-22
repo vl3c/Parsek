@@ -21,6 +21,15 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## HARNESS-LANE-BOOT-COST: every lane pays about 60 s outside its own work [FILED 2026-12-21; three parts built on branch `ts-lane-boot`, flights on the PC owed; test harness, medium]
+
+- Measured (December 2026 runs): KSP boot 31 s, each verifier `dotnet test` 18 s, an injected or ledger-seeded lane 15 to 19 s more before launch.
+- Built: kRPC's documentation XML hidden for the boot (`harness/lib/krpcdocs.py`, expected 4 s a boot); the three `dotnet test` scripts discover only the class they run (`PARSEK_TEST_ONLY_CLASS`); several lanes in one KSP process behind `run.py --shared-boot`, default off (`harness/lib/sharedboot.py`).
+- Also fixed there: a verifier script whose test filter matched nothing exited 0 and read as a pass; the scripts now fail on it.
+- Owed: time the boot and the verifiers on the PC, then the five checks in `docs/dev/plans/plan-harness-shared-boot.md` section 8 before a tier uses the flag.
+
+---
+
 ## SPLIT-RULE-V4-ENCOUNTER-COST: the version 4 encounter test costs about 32 ms per orbit line at commit [FILED 2026-12-22 from the test suite profile; low; recorder, commit time; OPEN]
 
 `SplitRuleV4.TryEncounter` (`Source/Parsek/Recording/SplitRuleV4.Facts.cs`) walks one period in fixed steps and at every step rebuilds each child body's conic and its orientation terms, although they do not change inside the call. Measured on mono in the test process, not in the game. Fix: compute each child's constant terms once before the step loop, keeping the arithmetic order so every result stays bit-identical; the version 4 oracle tables (`SplitRuleV4Phase0Tests`) are the check.
