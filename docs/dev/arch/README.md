@@ -859,12 +859,11 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 100 | 3% | 0% | 3% | 3,865 | 4% | 0% | 0 |
+| RaceCore * | 105 | 3% | 0% | 3% | 3,932 | 6% | 0% | 0 |
 | Core * | 314 | 5% | 2% | 3% | 15,720 | 6% | 2% | 14 |
 | LogIO | 294 | 9% | 6% | 3% | 10,759 | 14% | 9% |  |
 | Trajectory * | 370 | 17% | 14% | 3% | 26,716 | 19% | 8% | 80 |
 | Missions * | 1,371 | 10% | 4% | 6% | 123,664 | 20% | 4% | 174 |
-| RaceWorld | 99 | 14% | 8% | 6% | 3,364 | 25% | 14% |  |
 | Timeline * | 121 | 9% | 0% | 9% | 9,286 | 26% | 0% | 5 |
 | GameActions | 2,726 | 19% | 9% | 10% | 193,931 | 30% | 16% |  |
 | Recording | 4,495 | 21% | 14% | 7% | 354,095 | 31% | 19% |  |
@@ -874,14 +873,15 @@ for instructions, and the leaks of the headless ones (`*`):
 | Rewind | 1,343 | 19% | 8% | 11% | 119,412 | 34% | 11% |  |
 | Reaim * | 374 | 10% | 4% | 6% | 24,996 | 35% | 16% | 42 |
 | Crew | 358 | 22% | 15% | 6% | 29,117 | 36% | 19% |  |
+| RaceWorld | 111 | 23% | 15% | 7% | 4,075 | 38% | 27% |  |
 | Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
 | Display | 373 | 24% | 19% | 5% | 33,235 | 48% | 42% |  |
 | Ghost | 4,295 | 33% | 25% | 9% | 331,804 | 56% | 46% |  |
 | UI | 2,430 | 35% | 23% | 13% | 136,258 | 56% | 41% |  |
-| Controllers | 5,052 | 42% | 29% | 13% | 374,627 | 64% | 48% |  |
+| Controllers | 5,053 | 42% | 29% | 13% | 374,785 | 64% | 48% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,254 | 66% | 49% | 17% | 56,455 | 80% | 65% |  |
-At the pin: 315 leaks in 141 methods, 38 seam calls.
+At the pin: 315 leaks in 141 methods, 40 seam calls.
 The live things leaked to most: `UnityEngine.Object` 52, `CelestialBody` 50, `Orbit` 43, `Vessel` 23, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
 **What is declared, and why.** The choice reads each module's description
