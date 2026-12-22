@@ -34,6 +34,8 @@ namespace Parsek
         public string Src;
         /// <summary>Null when <see cref="Src"/> is <c>profile</c>.</summary>
         public string Reason;
+        /// <summary>Every recording of the group's line in flight order (2.6); null on a fallback.</summary>
+        public IReadOnlyList<MapLinePiece> Pieces;
 
         public bool FromProfile => Group != null;
     }
@@ -75,6 +77,8 @@ namespace Parsek
             /// <summary>Per group: the rule name and the change key of the <c>Map group:</c> line.</summary>
             public string[] Kinds;
             public string[] StateKeys;
+            /// <summary>The line's recordings in flight order (2.6).</summary>
+            public List<MapLinePiece> Pieces;
         }
 
         private sealed class RecordingLogState
@@ -231,6 +235,7 @@ namespace Parsek
                 answer.GroupCount = entry.Groups.Length;
                 answer.Kind = entry.Kinds[index];
                 answer.Src = ProfileSrc;
+                answer.Pieces = entry.Pieces;
             }
             else
             {
@@ -294,7 +299,11 @@ namespace Parsek
             {
                 if (slice == null || slice.NoneReason != null || slice.Line == null) continue;
                 recordings++;
-                if (lines.ContainsKey(slice.Line)) continue;
+                if (lines.TryGetValue(slice.Line, out LineEntry held))
+                {
+                    held.Pieces.Add(PieceOf(slice));
+                    continue;
+                }
                 MapLineGroup[] built;
                 string why;
                 try
@@ -318,6 +327,7 @@ namespace Parsek
                     Reason = why,
                     Kinds = new string[built.Length],
                     StateKeys = new string[built.Length],
+                    Pieces = new List<MapLinePiece> { PieceOf(slice) },
                 };
                 string lineKey = treeId + "/" + (slice.Line.LineId ?? "-");
                 for (int i = 0; i < built.Length; i++)
@@ -330,6 +340,10 @@ namespace Parsek
                 groups += built.Length;
                 if (why != null) fallbackLines++;
             }
+            foreach (RecordingSectionSlice slice in treeScratch)
+                if (slice != null && slice.NoneReason == null && slice.Line != null
+                    && lines.TryGetValue(slice.Line, out LineEntry e))
+                    e.Pieces.Sort(MapLinePieces.Compare);
             treeScratch.Clear();
             watch.Stop();
             if (ParsekLog.IsVerboseEnabled)
@@ -337,6 +351,9 @@ namespace Parsek
                     "Map groups built: tree={0} lines={1} recordings={2} groups={3} fallbackLines={4} ms={5:F2}",
                     treeId, lineCount, recordings, groups, fallbackLines, watch.Elapsed.TotalMilliseconds));
         }
+
+        private static MapLinePiece PieceOf(RecordingSectionSlice slice)
+            => new MapLinePiece { RecordingId = slice.RecordingId, StartUT = slice.StartUT, EndUT = slice.EndUT };
 
         // The none answer's fallback reason (none:<reason>), cached per reason.
         private string SliceReason(RecordingSectionSlice slice)

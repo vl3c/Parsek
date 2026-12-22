@@ -232,6 +232,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A pitch held to stock's own range (<c>FlightCamera.minPitch</c> / <c>maxPitch</c>, -54.4
+        /// to 88.8 degrees): a view seen from below in one frame can lie outside it in another.
+        /// </summary>
+        internal static float ClampPitchRad(float pitchRad, float minPitchRad, float maxPitchRad)
+        {
+            if (pitchRad < minPitchRad) return minPitchRad;
+            return pitchRad > maxPitchRad ? maxPitchRad : pitchRad;
+        }
+
+        /// <summary>
+        /// The world direction from the pivot to the camera a mode change starts from. With the map
+        /// open the camera is parked by stock and its offset is an old one, so the angles it holds
+        /// in the frame of the mode it leaves give the view.
+        /// </summary>
+        internal static Vector3 ViewBeforeModeChange(bool mapOpen, Vector3 lastOffset, Quaternion heldFrame,
+            float heldPitchRad, float heldHdgRad)
+        {
+            return mapOpen ? ComposeDirection(heldFrame, heldPitchRad, heldHdgRad) : lastOffset;
+        }
+
+        /// <summary>
         /// Degrees the held camera may turn from its last set point before the still check logs
         /// it (7.7): stock's own frame-to-frame float noise stays far under it.
         /// </summary>

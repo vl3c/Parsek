@@ -732,7 +732,8 @@ namespace Parsek
                 // stood: inside the bubble it sits at the live terrain under it plus its
                 // recorded clearance (a standing EVA kerbal, a part on the ground, a
                 // rover; up to GroundedGhostMaxSnapClearanceMeters), set both ways, so
-                // neither the floor nor the bucketed terrain cache leaves it off the ground.
+                // neither the floor nor the straight line between two recorded points
+                // leaves it off the ground.
                 double snapAlt = e.hasRecordedGroundClearance
                     ? ParsekFlight.ResolveGroundedGhostSnapAltitude(
                         terrainHeight, floorClearance, e.recordedGroundClearance)
