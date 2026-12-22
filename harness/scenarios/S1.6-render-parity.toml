@@ -74,10 +74,11 @@ tier = "daily"
 #
 # THE PINNED TALLY (measured, then re-flown UNDER the pin)
 # --------------------------------------------------------
-#   BATCH_COMPLETE v1 total=28 passed=16 failed=0 skipped=12 category=GhostMap scene=FLIGHT
+#   BATCH_COMPLETE v1 total=29 passed=17 failed=0 skipped=12 category=GhostMap scene=FLIGHT
 #
-# DERIVED at the merge of main into `multiplayer` (2026-12-22), not yet flown at 28. Two
-# separate additions over the 25 / 14 / 11 pin whose provenance is below:
+# DERIVED on 2026-12-22 (the merge of main into `multiplayer`, then multiplayer R3W-33), not
+# yet flown at 29. Three separate additions over the 25 / 14 / 11 pin whose provenance is below:
+#  - 2026-12-22, R3W-33: ForeignPoseIsDrawnInGameTest, one synchronous FLIGHT pass.
 #  - 2026-12-04, main: ProbeLensSamplesLiveGhostTest, one FLIGHT pass (26 / 15 / 11).
 #  - 2026-11-16, P3-01: the two GhostMapPrimitiveRuntimeTest cells. The TRACKSTATION one is
 #    a tenth scene skip here; the FLIGHT one is synchronous and one more pass. Run
@@ -335,7 +336,7 @@ count = { min = 274, max = 274 }
 #    depend on the save's verboseLogging.
 required = [
   "BATCH_COMPLETE v1 .* failed=0\\b",
-  "BATCH_COMPLETE v1 total=28 passed=16 failed=0 skipped=12 category=GhostMap scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=29 passed=17 failed=0 skipped=12 category=GhostMap scene=FLIGHT",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] ParitySampler_CapturesHandComputedOrbitGeometry: pid=\\d+ .* refDelta=[0-9.]+m",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] SynthesizedParity_LoopShiftedGhost_PhaseMatched_ZeroDrift: pid=\\d+ loopShift=[0-9.]+ matchedDev=[0-9]+m mismatchedDev=[0-9]+m",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] ProbeLens_SamplesLiveFaithfulGhostAcrossFrames: pid=\\d+ frames=\\d+ ghosts=1 summaries=\\d+ sampled=[1-9][0-9]* overTolerance=0\\b",
@@ -359,7 +360,7 @@ forbidden = [
 
 [runtime]
 # Budget arithmetic (M-A5 S8): 720 >= 300 (LoadGame) + 300 (RunTests) + boot and
-# settle headroom. 17 of the 18 FLIGHT-eligible GhostMap tests are SYNCHRONOUS; the
+# settle headroom. 18 of the 19 FLIGHT-eligible GhostMap tests are SYNCHRONOUS; the
 # probe-lens test waits up to 20 s wall for the probe's summary, so the batch is still
 # well inside the 300 s RunTests budget and the 540 s deferred cap.
 budgetSeconds = 720
