@@ -345,7 +345,7 @@ namespace Parsek.Reaim
             return false;
         }
 
-        private static bool RidesUnitClock(Recording rider, IReadOnlyCollection<int> memberIndices)
+        internal static bool RidesUnitClock(Recording rider, IReadOnlyCollection<int> memberIndices)
         {
             if (memberIndices == null || rider.LoopSyncParentIdx < 0)
                 return false;
@@ -399,14 +399,21 @@ namespace Parsek.Reaim
                 TrackSection sec = rider.TrackSections[t];
                 if (sec.endUT <= arr || sec.referenceFrame != ReferenceFrame.Relative)
                     continue;
-                if (BodyFixedFramesCoverSection(sec))
-                    continue;
-                Recording anchor = FindRecordingById(sec.anchorRecordingId, members, riders);
-                if (anchor == null || ReferenceEquals(anchor, rider)
-                    || !IsBodyFixedOver(anchor, sec.startUT, sec.endUT))
+                if (!RelativeSectionIsBodyFixed(sec, rider, members, riders))
                     return false;
             }
             return true;
+        }
+
+        /// <summary>One Relative section of <see cref="RelativeSectionsAreBodyFixed"/>. Pure.</summary>
+        internal static bool RelativeSectionIsBodyFixed(TrackSection sec, Recording owner,
+            IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders)
+        {
+            if (BodyFixedFramesCoverSection(sec))
+                return true;
+            Recording anchor = FindRecordingById(sec.anchorRecordingId, members, riders);
+            return anchor != null && !ReferenceEquals(anchor, owner)
+                && IsBodyFixedOver(anchor, sec.startUT, sec.endUT);
         }
 
         private static bool BodyFixedFramesCoverSection(TrackSection sec)
@@ -418,7 +425,7 @@ namespace Parsek.Reaim
                 && bff[bff.Count - 1].ut >= sec.endUT - RiderBodyFixedCoverSlackSeconds;
         }
 
-        private static Recording FindRecordingById(
+        internal static Recording FindRecordingById(
             string id, IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders)
         {
             if (string.IsNullOrWhiteSpace(id))
@@ -499,8 +506,9 @@ namespace Parsek.Reaim
         }
 
         /// <summary>The members other than <paramref name="tm"/> that continue its vessel line past
-        /// the arrival: the same recorded vessel guid (or, with no guid, the same chain), with data
-        /// after <paramref name="arrivalUT"/>. Pure.</summary>
+        /// the arrival: the same vessel line as later-piece identification reads it
+        /// (<see cref="IsSameVesselLine"/>, the one definition both use), with data after
+        /// <paramref name="arrivalUT"/>. Pure.</summary>
         internal static List<Recording> LaterLinePieces(
             Recording tm, IReadOnlyList<Recording> members, double arrivalUT)
         {
@@ -510,21 +518,12 @@ namespace Parsek.Reaim
             for (int m = 0; m < members.Count; m++)
             {
                 Recording r = members[m];
-                if (r == null || ReferenceEquals(r, tm) || !SameVesselLine(tm, r))
+                if (r == null || ReferenceEquals(r, tm) || !IsSameVesselLine(tm, r))
                     continue;
                 if (LastDataUT(r) > arrivalUT)
                     pieces.Add(r);
             }
             return pieces;
-        }
-
-        private static bool SameVesselLine(Recording a, Recording b)
-        {
-            if (!string.IsNullOrEmpty(a.RecordedVesselGuid) || !string.IsNullOrEmpty(b.RecordedVesselGuid))
-                return string.Equals(a.RecordedVesselGuid, b.RecordedVesselGuid, StringComparison.Ordinal);
-            return !string.IsNullOrEmpty(a.ChainId)
-                && string.Equals(a.ChainId, b.ChainId, StringComparison.Ordinal)
-                && a.ChainBranch == b.ChainBranch;
         }
 
         private static bool ContainsReference(List<Recording> list, Recording r)
@@ -615,7 +614,7 @@ namespace Parsek.Reaim
             return i.CompressedSpanSeconds + i.TargetRotationPeriodSeconds + tLaunch <= i.CadenceSeconds;
         }
 
-        private static bool IsMoonOf(string body, string target, Func<string, string> referenceBodyOf)
+        internal static bool IsMoonOf(string body, string target, Func<string, string> referenceBodyOf)
         {
             if (string.IsNullOrEmpty(body) || string.Equals(body, target, StringComparison.Ordinal))
                 return false;
@@ -651,7 +650,7 @@ namespace Parsek.Reaim
         // segments (predicted included; for the transfer member the segment must START after the
         // arrival less the slack, so the heliocentric leg that ends at the arrival does not count),
         // points, section frames and checkpoints, and a terminal orbit.
-        private static bool AnyBodyAfter(Recording rec, double arrivalUT, Func<string, bool> accept,
+        internal static bool AnyBodyAfter(Recording rec, double arrivalUT, Func<string, bool> accept,
             double segmentStartSlack = double.NaN)
         {
             if (rec == null)
@@ -696,7 +695,7 @@ namespace Parsek.Reaim
             return false;
         }
 
-        private static bool AnyPointAfter(List<TrajectoryPoint> pts, double arrivalUT, Func<string, bool> accept)
+        internal static bool AnyPointAfter(List<TrajectoryPoint> pts, double arrivalUT, Func<string, bool> accept)
         {
             if (pts == null)
                 return false;
@@ -717,6 +716,7 @@ namespace Parsek.Reaim
         /// <summary>True when <paramref name="rec"/> holds INERTIAL data in the destination system
         /// after <paramref name="arrivalUT"/>: an orbit segment (predicted included), a section
         /// checkpoint or OrbitalCheckpoint section, a Relative section (drawn against its anchor),
+        /// an unrecorded coast (playback bridges it with a conic, <see cref="HasUnrecordedCoastAfter"/>)
         /// or a terminal orbit the recording ends flying. Body-fixed points and frames are not
         /// inertial: they turn with the planet. Pure.</summary>
         internal static bool HoldsInertialDataAfter(
@@ -762,7 +762,7 @@ namespace Parsek.Reaim
                 && InDestinationSystem(rec.TerminalOrbitBody, target, referenceBodyOf)
                 && LastDataUT(rec) > arrivalUT)
                 return true;
-            return false;
+            return HasUnrecordedCoastAfter(rec, target, arrivalUT, referenceBodyOf);
         }
     }
 }

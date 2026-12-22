@@ -155,20 +155,12 @@ namespace Parsek
                 else
                     fileReleaseFail++;
 
-                // 2. Remove scenario entry.
-                rps.RemoveAt(idx);
-                RecordingsTableUI.ClearRewindSlotCanInvokeLogState(rp?.RewindPointId);
+                // 2. Remove the scenario entry, with the contract states stored for it.
+                contractSnapshotsPurged += RemoveRewindPointAt(rps, idx);
 
                 // 3. Clear BranchPoint back-reference (if any).
                 if (ClearBranchPointBackref(rp))
                     bpBackrefCleared++;
-
-                // 4. Drop the RP's contract re-snapshots. They exist only to reinstate a
-                // tombstoned contract at THIS rewind point's state; once the RP is gone
-                // nothing can select them, and leaving them would grow snapshot storage
-                // without bound across a long career.
-                contractSnapshotsPurged +=
-                    GameStateStore.PurgeContractSnapshotsForRewindPoint(rp?.RewindPointId);
 
                 ParsekLog.Info(Tag,
                     $"Reaped rp={rp.RewindPointId ?? "<no-id>"} " +
@@ -184,6 +176,23 @@ namespace Parsek
                 $"contractSnapshotsPurged={contractSnapshotsPurged.ToString(CultureInfo.InvariantCulture)}");
 
             return toReap.Count;
+        }
+
+        /// <summary>
+        /// The one way a rewind point leaves the scenario's list. Its contract snapshots go with
+        /// it: they hold each contract's state at that point, and the snapshot selection
+        /// (<see cref="GameStateStore.SelectContractSnapshotIndexForPatch"/>) does not ask whether
+        /// the point still exists, so one left behind can rebuild a contract with the progress of
+        /// a discarded flight, and it stays in every later save (todo
+        /// CONTRACT-SNAPSHOTS-LEFT-BEHIND). Returns the number of snapshots dropped. The caller
+        /// releases the quicksave file and clears the branch point's back-reference.
+        /// </summary>
+        internal static int RemoveRewindPointAt(List<RewindPoint> points, int index)
+        {
+            string rpId = points[index]?.RewindPointId;
+            points.RemoveAt(index);
+            RecordingsTableUI.ClearRewindSlotCanInvokeLogState(rpId);
+            return GameStateStore.PurgeContractSnapshotsForRewindPoint(rpId);
         }
 
         /// <summary>

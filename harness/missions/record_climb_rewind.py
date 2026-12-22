@@ -111,8 +111,11 @@ SPEC = mission_runner.MissionSpec(
     decide=decide,
     evaluate=evaluate,
     make_control=make_control,
-    # NO WARP anywhere, which is what science_bench_recover permits: both hops are
-    # 1x by construction, and the hold must run at 1x (a fresh launch holds the
+    # 1x throughout, except 2x PHYSICS warp under the settled canopy
+    # (mlib "PARACHUTE DESCENT WARP"); any other warp stays a flake.
+    max_physics_warp=mlib.chute_descent_max_physics_warp,
+    # No warp anywhere else, which is what science_bench_recover permits: the climbs
+    # are 1x by construction, and the hold must run at 1x (a fresh launch holds the
     # TIMEWARP lock under physicsHold, which WF-1 measured).
     # settle_frames=0 (the KXRW / R1 precedent): every assertion is machine-carried
     # evidence, the run straddles scene reloads, and DONE follows a recovery that

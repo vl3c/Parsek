@@ -161,6 +161,7 @@ namespace Parsek
             // here means the same thing as at the playback event sites.
             var partContainer = GhostVisualBuilder.GetGhostPartContainer(state.ghost.transform);
             if (partContainer == null) return 0;
+            state.loopPartMaskHiddenPids = null;
             int reactivated = 0;
             for (int c = 0; c < partContainer.childCount; c++)
             {
@@ -411,6 +412,10 @@ namespace Parsek
                     ApplyHeatState(state, coldEvt, HeatLevel.Cold);
                 }
             }
+
+            // 1a. Colour changers: cabin lights out, heat shield char off. The snapshot baselines
+            //     below light a lamp again that was on when the recording began.
+            ResetColorChangersToBuild(state);
 
             // 1b. Nozzle glow: back to the recording start, written over the cold heat write.
             RestartNozzleGlows(state);

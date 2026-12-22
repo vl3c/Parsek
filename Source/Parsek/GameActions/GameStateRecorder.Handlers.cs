@@ -1180,6 +1180,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The kerbal the next VesselLoss reputation hit is for. Stock's
+        /// <c>ProtoCrewMember.Die</c> (decompiled KSP 1.12.5) sets the roster status, which
+        /// fires <c>onKerbalStatusChange</c>, and then fires <c>onCrewKilled</c>, on which
+        /// <c>Reputation.OnCrewKilled</c> charges the loss: one call, one kerbal, in that order.
+        /// </summary>
+        private string lastKilledKerbal;
+        private double lastKilledKerbalUT = double.NaN;
+
+        /// <summary>The detail a captured reputation change carries: for a VesselLoss hit the
+        /// kerbal killed at <paramref name="ut"/> (consumed), else null.</summary>
+        internal string TakeReputationEventDetail(string reasonKey, double ut)
+        {
+            if (!string.Equals(reasonKey, KerbalDeathRepPenalty.VesselLossEventKey, StringComparison.Ordinal))
+                return null;
+            string name = lastKilledKerbalUT == ut ? lastKilledKerbal : null;
+            lastKilledKerbal = null;
+            lastKilledKerbalUT = double.NaN;
+            return KerbalDeathRepPenalty.DetailForKilledKerbal(name);
+        }
+
+        /// <summary>
         /// The <c>onKerbalStatusChange</c> decision and capture for one kerbal, with the
         /// clock passed in so a test drives it without KSP. Returns true when an event was
         /// stored.
@@ -1188,6 +1209,14 @@ namespace Parsek
             ProtoCrewMember.RosterStatus oldStatus, ProtoCrewMember.RosterStatus newStatus,
             Func<double> utNow)
         {
+            // Ahead of every filter below: a managed kerbal's status is not recorded, his
+            // reputation loss is, and stock reports a kerbal it kills twice as Dead -> Dead.
+            if (newStatus == ProtoCrewMember.RosterStatus.Dead)
+            {
+                lastKilledKerbal = crewName;
+                lastKilledKerbalUT = utNow();
+            }
+
             if (IsStockRandomPoolKerbal(kerbalType))
             {
                 // One shared key: a cycle's batch of offer kerbals folds into one line with a
@@ -2845,11 +2874,13 @@ namespace Parsek
                     ut = ut,
                     eventType = GameStateEventType.ExperienceGained,
                     key = member.name,
-                    detail = $"flight={archived[0].Flight.ToString(CultureInfo.InvariantCulture)}" +
+                    detail = $"flight={archived[archived.Count - 1].Flight.ToString(CultureInfo.InvariantCulture)}" +
                              $";entries={encoded}" +
                              (trait.Length > 0 ? $";trait={trait}" : string.Empty)
                 };
                 Emit(ref evt, "ExperienceGained");
+                ParsekLog.Verbose("GameStateRecorder",
+                    $"ExperienceGained: '{member.name}' career log took entries={encoded}");
                 emitted++;
 
                 // A TAGGED event needs nothing here: a live recorder owns it and the
@@ -2900,14 +2931,22 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The entries <c>ArchiveFlightLog</c> just appended to <paramref name="member"/>'s
-        /// career log: the run sharing the LAST entry's flight number.
+        /// The career-log entries of the flight <paramref name="member"/> just finished: the run
+        /// sharing the LAST entry's flight number, plus the runs right before it that no
+        /// recovery or death closed.
         ///
         /// <para>
         /// <c>FlightLog.AddEntry(Entry)</c> copies the source entry's own <c>flight</c>, and a
         /// mission's flight-log entries all share one flight number (only <c>AddFlight()</c>,
         /// called at archive time, advances it). So the last entry's flight number IS the
         /// flight that just archived, and the entries carrying it are exactly what was added.
+        /// </para>
+        /// <para>
+        /// A level-up in a lab archives the open log in mid flight and advances the number
+        /// (<c>ModuleExperienceManagement.FinalizeExperience</c>), with no event at a recovery's
+        /// seam (GAP4-3). Those runs carry neither the <c>Recover</c> nor the <c>Die</c> entry
+        /// stock logs before every other archive, so they are taken here. A bought training level
+        /// (<c>Training1..5</c>) is no flight and ends the walk like a finished one.
         /// </para>
         /// </summary>
         internal static List<KerbalCareerLogEntry> ExtractJustArchivedCareerEntries(
@@ -2920,10 +2959,23 @@ namespace Parsek
             if (careerLog == null || careerLog.Count == 0) return result;
 
             int archivedFlight = careerLog[careerLog.Count - 1].flight;
+            var finishedFlights = new HashSet<int>();
+            for (int i = 0; i < careerLog.Count; i++)
+            {
+                string type = careerLog[i]?.type;
+                if (type == "Recover" || type == "Die"
+                    || (type != null && type.StartsWith("Training", StringComparison.Ordinal)))
+                    finishedFlights.Add(careerLog[i].flight);
+            }
+            int first = careerLog.Count;
+            while (first > 0 && (careerLog[first - 1] == null
+                    || careerLog[first - 1].flight == archivedFlight
+                    || !finishedFlights.Contains(careerLog[first - 1].flight)))
+                first--;
             for (int i = 0; i < careerLog.Count; i++)
             {
                 var entry = careerLog[i];
-                if (entry == null || entry.flight != archivedFlight) continue;
+                if (entry == null || (entry.flight != archivedFlight && i < first)) continue;
                 if (string.IsNullOrEmpty(entry.type)) continue;
                 result.Add(new KerbalCareerLogEntry(entry.flight, entry.type, entry.target));
             }

@@ -158,17 +158,13 @@ namespace Parsek
             // (Do NOT reuse IsGhostingSegmentEvent here — it returns false for
             // CrewTransfer and the crew/controller types, which this gate keeps.)
             //
-            // NOTE: this gate is a forward-looking / defensive surface, not a
-            // live keep-path today. The scene-exit and re-switch flush
-            // (FlushRecorderIntoActiveTreeForSerialization) does NOT move
-            // recorder.SegmentEvents into the tree recording, so at the live
-            // decision point this list is empty. In practice nothing is missed:
-            // breakage / part-destruction segment events are accompanied by a
-            // flushed Decoupled / Destroyed PartEvent (caught above), and a pure
-            // intra-vessel crew transfer is not recorded at all (no
-            // onCrewTransferred surface) — documented as a known limitation
-            // alongside fuel transfer, same as any internal-state change with no
-            // visual ghost representation.
+            // NOTE: mostly redundant. The scene-exit and re-switch flush
+            // (FlushRecorderIntoActiveTreeForSerialization) moves the recorder's
+            // segment events here, and a breakage or part destruction also has a
+            // Decoupled / Destroyed PartEvent (caught above). A pure intra-vessel
+            // crew transfer is not recorded at all (no onCrewTransferred surface):
+            // a known limitation alongside fuel transfer, same as any
+            // internal-state change with no visual ghost representation.
             if (segment.SegmentEvents != null)
             {
                 for (int i = 0; i < segment.SegmentEvents.Count; i++)

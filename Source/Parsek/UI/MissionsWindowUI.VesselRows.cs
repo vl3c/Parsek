@@ -706,7 +706,7 @@ namespace Parsek
 
             GUI.SetNextControlName("MissionShipRename");
             renamingVesselText = GUILayout.TextField(renamingVesselText, GUILayout.ExpandWidth(true));
-            activeVesselRenameRect = GUILayoutUtility.GetLastRect();
+            EditFieldClickAway.CaptureLastControl(ref activeVesselRenameRect);
             if (!renamingVesselFocused)
             {
                 GUI.FocusControl("MissionShipRename");

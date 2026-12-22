@@ -601,6 +601,89 @@ namespace Parsek.Tests.Logistics
         }
 
         // ==================================================================
+        // LOOP-SCHEDULE-STOPS-AT-8192
+        // ==================================================================
+
+        // catches: a route saved while its loop stood at the old last launch (cursor 8191) owing
+        // every launch since then once the schedule runs on, which the warp catch-up delivers in
+        // one burst. Only the current run is owed, and only the first look at a loaded route may
+        // clamp: a route that reaches launch 8191 by flying keeps the runs it owes.
+        [Theory]
+        [InlineData(8191L, false, true)]
+        [InlineData(8191L, true, false)]
+        [InlineData(8190L, false, false)]
+        [InlineData(9000L, false, false)]
+        public void ScheduledUnit_CursorParkedAtTheOldCap_OwesOnlyTheCurrentRun(
+            long cursor, bool alreadyChecked, bool clamps)
+        {
+            Assert.Equal(8192, (int)RouteOrchestrator.OldLaunchCapLastIndex + 1);
+            Assert.True(MissionPeriodicity.MaxScheduleSteps > 8192);
+            GhostPlaybackLogic.LoopUnit unit = RouteDockInstantTests.NonUniformScheduledUnit();
+            double ut = 0.0;
+            long dock = -1;
+            for (double t = 1.0e6; dock < 12000; t *= 1.5)
+            {
+                ut = t;
+                dock = RouteLoopClock.DockCycleIndexAt(unit, 25.0, ut);
+                Assert.True(t < 1.0e12);
+            }
+            Route route = LadderRoute(cursor: cursor);
+            route.RecordedDockUT = 25.0;
+            route.LoopAnchorUT = 0.0;
+            route.OldLaunchCapChecked = alreadyChecked;
+
+            // Before the first launch the look waits.
+            if (!alreadyChecked)
+            {
+                RouteOrchestrator.ReconcileCursorClock(route, unit, 100.0);
+                Assert.False(route.OldLaunchCapChecked);
+            }
+            RouteOrchestrator.ReconcileCursorClock(route, unit, ut);
+            Assert.True(route.OldLaunchCapChecked);
+            if (clamps)
+            {
+                Assert.InRange(route.LastObservedLoopCycleIndex, dock - 1, dock);
+                Assert.InRange(route.Stops[0].LastFiredCycleIndex, dock - 1, dock);
+            }
+            else
+            {
+                Assert.Equal(cursor, route.LastObservedLoopCycleIndex);
+                Assert.Equal(cursor, route.Stops[0].LastFiredCycleIndex);
+            }
+            Assert.Equal(clamps, logLines.Any(l => l.Contains("[INFO][Route]")
+                && l.Contains("was parked at the old last launch") && l.Contains("lastObserved 8191->")));
+        }
+
+        // catches: a rewind to a save the old build wrote while the loop was parked. It copies the
+        // save's cursors into the route already in memory, whose first look is long done, so the
+        // parked cursor came back and the whole burst was owed again.
+        [Fact]
+        public void RewindToASaveParkedAtTheOldCap_OwesOnlyTheCurrentRun()
+        {
+            GhostPlaybackLogic.LoopUnit unit = RouteDockInstantTests.NonUniformScheduledUnit();
+            double ut = 1.0e6;
+            while (RouteLoopClock.DockCycleIndexAt(unit, 25.0, ut) < 12000)
+                ut *= 1.5;
+            long dock = RouteLoopClock.DockCycleIndexAt(unit, 25.0, ut);
+            Route saved = LadderRoute(cursor: 8191);
+            Route kept = LadderRoute(cursor: 8191);
+            foreach (Route r in new[] { saved, kept })
+            {
+                r.RecordedDockUT = 25.0;
+                r.LoopAnchorUT = 0.0;
+            }
+            RouteOrchestrator.ReconcileCursorClock(kept, unit, ut);
+            Assert.InRange(kept.LastObservedLoopCycleIndex, dock - 1, dock);
+
+            Assert.Equal(1, RouteLoadReconcile.RestoreLoopPositionFromSave(
+                new[] { kept }, new[] { saved }, ut, ut - 100.0, out _, out _));
+            Assert.Equal(8191L, kept.LastObservedLoopCycleIndex);
+            RouteOrchestrator.ReconcileCursorClock(kept, unit, ut);
+            Assert.InRange(kept.LastObservedLoopCycleIndex, dock - 1, dock);
+            Assert.InRange(kept.Stops[0].LastFiredCycleIndex, dock - 1, dock);
+        }
+
+        // ==================================================================
         // Codec and load reconcile
         // ==================================================================
 

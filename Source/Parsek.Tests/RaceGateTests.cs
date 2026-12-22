@@ -218,6 +218,13 @@ namespace Parsek.Tests
                 Assert.False(RaceGate.SameLink(link, changed), key + " is not compared");
                 compared++;
             }
+            // The one optional key: a mark without it counts no part set.
+            ConfigNode withSets = Mark();
+            withSets.SetValue(RaceLinkCodec.KeyPartSets, "breaking-ground", true);
+            RaceLink changedSets = RaceGate.Decide(withSets, true, false).Link;
+            Assert.False(RaceGate.SameLink(link, changedSets));
+            Assert.True(RaceGate.SameLink(changedSets, RaceGate.Decide(withSets, true, false).Link));
+            compared++;
             Assert.Equal(typeof(RaceLink).GetFields(System.Reflection.BindingFlags.Instance
                 | System.Reflection.BindingFlags.NonPublic).Length - 1, compared);
         }

@@ -18,7 +18,7 @@ tier = "operator"
 #
 # THE FLIGHT, every step a player's:
 #   (a) a 1x wait to UT 21,750 (past the load's unpack, EVA-15 / CI-1's LoadGame-race
-#       wait), recording starts in Mun orbit, a 1x coast to UT 21,815, stop and commit.
+#       wait), recording starts in Mun orbit, a 1x coast to UT 21,795 (over the 30 s a trim needs), stop and commit.
 #       The leaf ends Orbiting with a recorded terminal orbit. The commit's optimizer trims
 #       the all-ExoBallistic coast to 10 s past its second point
 #       (RecordingOptimizer.TailTrim.cs), so EndUT is ~21,761.
@@ -39,7 +39,7 @@ tier = "operator"
 # deferred (KSS-2's subject), which would leave this lane without its subject; the
 # deferral line is forbidden here so that timing slip reds by name.
 #
-# FIRST-FLIGHT RISKS: whether the trim applies as derived (an untrimmed end at ~21,815
+# FIRST-FLIGHT RISKS: whether the trim applies as derived (an untrimmed end at ~21,795
 # changes nothing below); whether the Space Center dwell stays under the ~25 s margin
 # (LAY-1 measured the Tracking Station opening at the rewind clock); the optimizer's count
 # (window 1-2).
@@ -97,7 +97,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },                    expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "21750", maxRate = "1" },                                expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                                    expect = "OK", budget = 180 },
-  { cmd = "WarpToUT",   args = { ut = "21815", maxRate = "1" },                                expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "21795", maxRate = "1" },                                expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                     expect = "OK" },
   { cmd = "CommitTree",                                                                        expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                     expect = "OK" },
@@ -133,15 +133,18 @@ allowedAnomalies = []
 # Exact 1 since the first flight (`MISSIONMARK label=tss2-committed-1`).
 count = { min = 1, max = 1 }
 
-# REPORT-ONLY until a reading run: one committed tree, the leaf Orbiting, one spawned
+# Report-only until 2026-12-22: one committed tree, the leaf Orbiting, one spawned
 # vessel in the final save.
+# CORRECTED 2026-12-22 (lane review): the produced save names the spawned vessel `Kerbal X`,
+# not the `#autoLOC_501232` key this block expected (report-only, so no run went red).
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0509`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 terminalStates = { Orbiting = { min = 1, max = 2 } }
 spawnedVessels = { min = 1, max = 1 }
-vesselNames    = { "#autoLOC_501232" = 1 }
+vesselNames    = { "Kerbal X" = 1 }
 
 [expectations.logContracts]
 required = [
@@ -186,6 +189,8 @@ forbidden = [
 ]
 
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0509`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

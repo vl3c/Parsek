@@ -61,7 +61,7 @@ steps = [
   { cmd = "Rewatch",    args = { op = "jump", row = "event:beeaaeebf04449a0935f2cf2ed1aa4eb:Burn:3399373.12" }, label = "j1", expect = "OK", budget = 300 },
   # The player's warp at the cap's rung (125x on this copy's ladder) over the landing and the dock,
   # then on over the recordings of 60, 15 and 30 s and the undock at 3402957. The far target keeps
-  # the rung (the verb steps down 2.5 real s before its target): the 15 s one passes in 0.12 real
+  # the rung (the verb steps down 0.5 real s before its target): the 15 s one passes in 0.12 real
   # s and the 30 s one in 0.24, before a ghost of 70 parts is built.
   { cmd = "WarpToUT",   args = { ut = "3402860", maxRate = "125" },                   label = "w1",  expect = "OK", budget = 300 },
   { cmd = "WarpToUT",   args = { ut = "3406000", maxRate = "125" },                  label = "w2",  expect = "OK", budget = 300 },

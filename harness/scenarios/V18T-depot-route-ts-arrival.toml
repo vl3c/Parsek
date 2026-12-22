@@ -649,7 +649,9 @@ allowedAnomalies = []
 # landing on any of the four ROUTE SOURCE recordings moves a `startUT` / `endUT` and flips
 # the route to `SourceChanged` (header section 3), which is the one failure mode that
 # would make this lane green and empty at the same time.
-count = { min = 20, max = 30 }
+# RE-PINNED 2026-12-22 (lane review) from {20, 30}: the last archived PASS
+# `2026-12-19_2239` read 22; this window holds on its last 6 PASS runs.
+count = { min = 22, max = 22 }
 
 [expectations.logContracts]
 # THE ROUTE FRONT-DOOR CHAIN, in order, and every one of these is an ANTI-VACUITY gate

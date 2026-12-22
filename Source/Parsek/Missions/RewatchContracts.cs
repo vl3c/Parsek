@@ -95,6 +95,14 @@ namespace Parsek
         /// </summary>
         internal static Func<bool> BlocksVesselInteraction;
 
+        /// <summary>Whether the main menu may load a save folder: false while a crashed rewatch's put-back is unfinished (6.4).</summary>
+        internal static Func<string, bool> AllowMenuLoad;
+        /// <summary>
+        /// The visit's start (UTC ticks) while a save written now is the visit's rewound world, else 0:
+        /// the value of <see cref="RewatchVisitStamp"/>.
+        /// </summary>
+        internal static Func<long> VisitStampTicks;
+
         /// <summary>
         /// The rewatched mission's tree id while the visit is in its flight (Entering, Watching,
         /// Ending), else null: the mission-only rule (design 2) reads it at every watch, map
@@ -219,6 +227,13 @@ namespace Parsek
             BlocksVesselInteraction = blocksVesselInteraction;
         }
 
+        /// <summary>The session installs the gate that keeps a save closed until it is put back, and the stamp that says whose a save is (6.4).</summary>
+        internal static void InstallPutBackGate(Func<string, bool> allowMenuLoad, Func<long> visitStampTicks)
+        {
+            AllowMenuLoad = allowMenuLoad;
+            VisitStampTicks = visitStampTicks;
+        }
+
         /// <summary>The session installs the jump's entry points (design 13).</summary>
         internal static void InstallJump(Func<string, RewatchJumpFacts> jumpFacts,
             Func<RewatchJumpRequest, string> requestJump, Action<string> requestCancelJump)
@@ -335,6 +350,18 @@ namespace Parsek
         internal static bool CallAllowSceneLoad(string destination)
         {
             return AllowSceneLoad == null || AllowSceneLoad(destination);
+        }
+
+        /// <summary>True (let the load through) until the session installs its gate.</summary>
+        internal static bool CallAllowMenuLoad(string saveFolder)
+        {
+            return AllowMenuLoad == null || AllowMenuLoad(saveFolder);
+        }
+
+        /// <summary>0 (no visit) until the session installs the read.</summary>
+        internal static long CallVisitStampTicks()
+        {
+            return VisitStampTicks != null ? VisitStampTicks() : 0L;
         }
 
         internal static bool CallIsRunning()

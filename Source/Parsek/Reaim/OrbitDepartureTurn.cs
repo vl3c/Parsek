@@ -1,0 +1,278 @@
+using System;
+using System.Globalization;
+
+namespace Parsek.Reaim
+{
+    /// <summary>
+    /// PURE maths of the departure turn of a looped re-aimed interplanetary mission (plan
+    /// docs/dev/plans/plan-reaim-departure-restitch.md, todo REAIM-SOI-EDGE-DEPARTURE-JUMP), the
+    /// launch-side mirror of <see cref="OrbitArrivalTurn"/>. NOTHING IN PLAYBACK CALLS IT YET.
+    ///
+    /// <para>Each window's leg is solved between two points instead of two body centres:
+    /// <c>r1 = rLaunch(dep) + R(psiD) * rExit</c>, the recorded SOI-exit point turned about the
+    /// launch body's spin axis, and <c>r2</c>, either the target's centre or the turned entry point
+    /// <c>rTarget(arr) + R(psiA) * rEntry</c>. psiD turns the recorded exit velocity's bearing onto
+    /// the window's departure v-infinity, psiA is the arrival turn's own angle. Both are read from
+    /// ONE solve per pass, a FIXED number of passes, and the leg is drawn with the angles that
+    /// built its endpoints, so both position gaps are zero by construction.</para>
+    ///
+    /// <para>Frame and signs as <see cref="OrbitArrivalTurn"/>: .xzy-unswizzled vectors, pole on
+    /// +Y, a LAN advance of +D on a launch-bodied segment is
+    /// <see cref="OrbitArrivalTurn.RotateAboutPole"/> by +D. Launch-side conics turn by +psiD; the
+    /// launch body must therefore stand psiD further round when the body-fixed ascent replays
+    /// (<see cref="TurnedLaunchAdvanceSeconds"/>).</para>
+    /// </summary>
+    internal static partial class OrbitDepartureTurn
+    {
+        internal const int Passes = 3;
+
+        /// <summary>Above this latitude (from the launch body's equator) a departure v-infinity has
+        /// no usable bearing: the solve would chase it from pass to pass. It is a conditioning
+        /// limit only. The part of the direction a turn about the pole cannot give is reported as
+        /// <see cref="Result.ResidualDeg"/> and declines nothing (plan section 5).</summary>
+        internal const double MaxVinfLatitudeDeg = 80.0;
+
+        /// <summary>How far inside the recorded exit radius (as a fraction) the arc may read after
+        /// the seam before the window declines: rounding only.</summary>
+        internal const double OutsideRadiusMargin = 1e-6;
+
+        internal const double OutsideRadiusSampleFraction = 0.2;
+        internal const int OutsideRadiusSamples = 192;
+
+        internal const string ReasonExitState = "exit-state";
+        internal const string ReasonVinfLatitude = "departure-vinf-latitude";
+        internal const string ReasonSolver = "departure-solver";
+        internal const string ReasonNotOutbound = "not-outbound";
+        internal const string ReasonInsideExitRadius = "inside-exit-radius";
+        internal const string ReasonEndpoint = "departure-endpoint";
+
+        internal struct Inputs
+        {
+            public double Mu;
+            /// <summary>Launch body centre state at departure (parent-relative).</summary>
+            public Vector3d LaunchPos;
+            public Vector3d LaunchVel;
+            public double DepartureUT;
+            public double TofSeconds;
+            public bool Prograde;
+            /// <summary>Target centre state at the arrival.</summary>
+            public Vector3d TargetPos;
+            public Vector3d TargetVel;
+            /// <summary>The target's SOI radius, for the endpoint gate.</summary>
+            public double TargetSoi;
+            /// <summary>The recorded escape's launch-body-relative state at the recorded SOI exit.</summary>
+            public Vector3d ExitPos;
+            public Vector3d ExitVel;
+            /// <summary>Turn the arrival too (the unit's arrival turn is eligible).</summary>
+            public bool TurnArrival;
+            public Vector3d EntryPos;
+            public Vector3d EntryVel;
+            /// <summary>The centre synthesis drew this window re-pinned to the target's orbit plane.
+            /// The drawn leg is then re-pinned through r1 the same way, and the arrival is not
+            /// turned (today's arrival look on such a window).</summary>
+            public bool CentreTiltRepinned;
+            /// <summary>Launch body centre position at any UT, for the outside-radius gate.</summary>
+            public Func<double, Vector3d> LaunchPositionAtUT;
+            public ITransferSolver Solver;
+        }
+
+        internal struct Result
+        {
+            public bool Turned;
+            public string Reason;
+            public string Detail;
+            /// <summary>The turns (degrees, (-180, 180]) that BUILT the drawn endpoints.</summary>
+            public double DepartPsiDeg;
+            public double ArrivePsiDeg;
+            /// <summary>How far one more pass would move each angle (diagnostic).</summary>
+            public double DepartStepDeg;
+            public double ArriveStepDeg;
+            public Vector3d R1, V1, R2, V2;
+            public double CentreVinfLatitudeDeg;
+            /// <summary>Angle between the recorded (unturned) exit velocity and the centre
+            /// solution's departure v-infinity: today's mismatch.</summary>
+            public double TodayMismatchDeg;
+            /// <summary>The same angle after the turn, against the drawn leg.</summary>
+            public double ResidualDeg;
+            public double MinExitRadiusRatio;
+            /// <summary>Distance from the drawn leg's end to the target's centre, over its SOI
+            /// radius (1 on a turned arrival, 0 on a centre one, between on a re-pinned leg).</summary>
+            public double EndMissSoi;
+        }
+
+        internal static double AngleDeg(Vector3d a, Vector3d b)
+        {
+            double am = a.magnitude, bm = b.magnitude;
+            if (!(am > 0.0) || !(bm > 0.0))
+                return double.NaN;
+            double c = Vector3d.Dot(a, b) / (am * bm);
+            return Math.Acos(Math.Max(-1.0, Math.Min(1.0, c))) * 180.0 / Math.PI;
+        }
+
+        private static Result Decline(Result r, string reason, string detail)
+        {
+            r.Turned = false;
+            r.Reason = reason;
+            r.Detail = detail;
+            return r;
+        }
+
+        // One leg r1 -> r2 with the synthesizer's sanity and direction guards. On a re-pinned
+        // window the solver's plane is replaced by the target's orbit plane through r1, as the
+        // centre synthesis does.
+        private static bool SolveLeg(in Inputs i, Vector3d r1, Vector3d r2, out Vector3d v1, out Vector3d v2,
+            out BallisticExtrapolator.TwoBodyOrbit conic, out string detail)
+        {
+            conic = default(BallisticExtrapolator.TwoBodyOrbit);
+            Vector3d normal = Vector3d.Cross(i.LaunchPos, i.LaunchVel);
+            if (!i.Solver.Solve(i.Mu, r1, r2, i.TofSeconds, i.Prograde, normal, out v1, out v2))
+            {
+                detail = "lambert";
+                return false;
+            }
+            if (i.CentreTiltRepinned)
+            {
+                Vector3d nTarget = ReaimTransferSynthesizer.ComputeIntendedPlaneNormal(i.TargetPos, i.TargetVel);
+                if (nTarget == Vector3d.zero
+                    || !ReaimTransferSynthesizer.ConstrainTransferPlane(r1, v1, nTarget, out Vector3d v1Flat))
+                {
+                    detail = "repin";
+                    return false;
+                }
+                v1 = v1Flat;
+            }
+            if (!BallisticExtrapolator.TwoBodyOrbit.TryCreate(r1.xzy, v1.xzy, i.Mu, i.DepartureUT, out conic)
+                || !ReaimTransferSynthesizer.IsSaneTransferConic(conic.Eccentricity, conic.SemiMajorAxis))
+            {
+                detail = "sane";
+                return false;
+            }
+            if (ReaimTransferSynthesizer.IsRetrogradeTransfer(conic.Inclination * 180.0 / Math.PI) != !i.Prograde)
+            {
+                detail = "direction";
+                return false;
+            }
+            detail = null;
+            return true;
+        }
+
+        /// <summary>
+        /// Solves one window with both ends on their SOI shells. Pure and deterministic: the centre
+        /// solution gives the first psiD (and psiA), then <see cref="Passes"/> solves each build
+        /// both endpoints from the previous solve's v-infinities. Gates, in order: recorded exit
+        /// state, centre v-infinity latitude, solver, outbound at r1, the arc outside the recorded
+        /// exit radius after the seam, the leg's end in the target's SOI.
+        /// </summary>
+        internal static Result Solve(in Inputs i)
+        {
+            var r = new Result
+            {
+                DepartPsiDeg = double.NaN, ArrivePsiDeg = double.NaN,
+                DepartStepDeg = double.NaN, ArriveStepDeg = double.NaN,
+                CentreVinfLatitudeDeg = double.NaN, TodayMismatchDeg = double.NaN,
+                ResidualDeg = double.NaN, MinExitRadiusRatio = double.NaN, EndMissSoi = double.NaN,
+            };
+            double exitRadius = i.ExitPos.magnitude;
+            if (i.Solver == null || !(i.TofSeconds > 0.0) || !(i.Mu > 0.0))
+                return Decline(r, ReasonSolver, "inputs");
+            if (!OrbitArrivalTurn.TryBearing(i.ExitVel, out double exitBearing, out _)
+                || !(exitRadius > 0.0) || double.IsInfinity(exitRadius)
+                || !(Vector3d.Dot(i.ExitPos, i.ExitVel) > 0.0))
+                return Decline(r, ReasonExitState, "recorded exit degenerate or not outbound");
+
+            bool turnArrival = i.TurnArrival && !i.CentreTiltRepinned;
+            double entryBearing = 0.0;
+            if (turnArrival && !OrbitArrivalTurn.TryBearing(i.EntryVel, out entryBearing, out _))
+                return Decline(r, ReasonSolver, "entry bearing");
+
+            if (!SolveLeg(i, i.LaunchPos, i.TargetPos, out Vector3d v1, out Vector3d v2, out _, out string d0))
+                return Decline(r, ReasonSolver, "centre " + d0);
+            Vector3d vInf = v1 - i.LaunchVel;
+            r.TodayMismatchDeg = AngleDeg(i.ExitVel, vInf);
+            if (!OrbitArrivalTurn.TryBearing(vInf, out double bearing, out double lat)
+                || Math.Abs(lat) > MaxVinfLatitudeDeg)
+                return Decline(r, ReasonVinfLatitude, "lat=" + lat.ToString("F1", CultureInfo.InvariantCulture));
+            r.CentreVinfLatitudeDeg = lat;
+            double psiD = OrbitArrivalTurn.Wrap180(bearing - exitBearing);
+            double psiA = 0.0;
+            if (turnArrival)
+            {
+                if (!OrbitArrivalTurn.TryBearing(v2 - i.TargetVel, out double arriveBearing, out _))
+                    return Decline(r, ReasonSolver, "arrival bearing");
+                psiA = OrbitArrivalTurn.Wrap180(arriveBearing - entryBearing);
+            }
+
+            BallisticExtrapolator.TwoBodyOrbit conic = default(BallisticExtrapolator.TwoBodyOrbit);
+            for (int pass = 0; pass < Passes; pass++)
+            {
+                r.DepartPsiDeg = psiD;
+                r.ArrivePsiDeg = psiA;
+                r.R1 = i.LaunchPos + OrbitArrivalTurn.RotateAboutPole(i.ExitPos, psiD);
+                r.R2 = turnArrival
+                    ? i.TargetPos + OrbitArrivalTurn.RotateAboutPole(i.EntryPos, psiA)
+                    : i.TargetPos;
+                if (!SolveLeg(i, r.R1, r.R2, out v1, out v2, out conic, out string dp))
+                    return Decline(r, ReasonSolver, "pass " + pass.ToString(CultureInfo.InvariantCulture) + " " + dp);
+                vInf = v1 - i.LaunchVel;
+                if (!OrbitArrivalTurn.TryBearing(vInf, out bearing, out _))
+                    return Decline(r, ReasonVinfLatitude, "polar");
+                psiD = OrbitArrivalTurn.Wrap180(bearing - exitBearing);
+                if (turnArrival)
+                {
+                    if (!OrbitArrivalTurn.TryBearing(v2 - i.TargetVel, out double ab, out _))
+                        return Decline(r, ReasonSolver, "arrival bearing");
+                    psiA = OrbitArrivalTurn.Wrap180(ab - entryBearing);
+                }
+            }
+            r.V1 = v1;
+            r.V2 = v2;
+            r.DepartStepDeg = Math.Abs(OrbitArrivalTurn.Wrap180(psiD - r.DepartPsiDeg));
+            r.ArriveStepDeg = turnArrival ? Math.Abs(OrbitArrivalTurn.Wrap180(psiA - r.ArrivePsiDeg)) : 0.0;
+            r.ResidualDeg = AngleDeg(OrbitArrivalTurn.RotateAboutPole(i.ExitVel, r.DepartPsiDeg), vInf);
+
+            double outbound = Vector3d.Dot(r.R1 - i.LaunchPos, vInf);
+            if (!(outbound > 0.0))
+                return Decline(r, ReasonNotOutbound, "residual=" + r.ResidualDeg.ToString("F1", CultureInfo.InvariantCulture));
+            double minRatio = double.PositiveInfinity;
+            if (i.LaunchPositionAtUT != null)
+            {
+                double span = OutsideRadiusSampleFraction * i.TofSeconds;
+                for (int k = 1; k <= OutsideRadiusSamples; k++)
+                {
+                    double t = i.DepartureUT + span * k / OutsideRadiusSamples;
+                    minRatio = Math.Min(minRatio,
+                        (conic.GetPositionAtUT(t).xzy - i.LaunchPositionAtUT(t)).magnitude / exitRadius);
+                }
+            }
+            r.MinExitRadiusRatio = minRatio;
+            if (minRatio < 1.0 - OutsideRadiusMargin)
+                return Decline(r, ReasonInsideExitRadius, "minRatio=" + minRatio.ToString("F4", CultureInfo.InvariantCulture));
+            double endMiss = (conic.GetPositionAtUT(i.DepartureUT + i.TofSeconds).xzy - i.TargetPos).magnitude;
+            double shell = Math.Max(i.TargetSoi, turnArrival ? i.EntryPos.magnitude : 0.0);
+            r.EndMissSoi = endMiss / i.TargetSoi;
+            if (!(endMiss <= shell * (1.0 + OrbitArrivalTurn.EndpointToleranceSoiFraction)))
+                return Decline(r, ReasonEndpoint, "endMissSoi=" + r.EndMissSoi.ToString("F4", CultureInfo.InvariantCulture));
+            r.Turned = true;
+            return r;
+        }
+
+        /// <summary>
+        /// The seconds the launch moves EARLIER than its nominal instant, repaid at the SOI exit:
+        /// <c>(rawAdvance - psiD / 360 * T) mod T</c> in [0, T), T the launch body's day
+        /// (|rotation period|, a retrograde body turning the other way). <paramref
+        /// name="rawAdvanceSeconds"/> is today's advance (0 on a pad-aligned unit). Returns it
+        /// bit-equal for a zero turn or a degenerate day, so a declined window keeps its clock.
+        /// </summary>
+        internal static double TurnedLaunchAdvanceSeconds(
+            double rawAdvanceSeconds, double departPsiDeg, double launchBodyRotationPeriodSeconds)
+        {
+            double day = Math.Abs(launchBodyRotationPeriodSeconds);
+            if (departPsiDeg == 0.0 || double.IsNaN(departPsiDeg) || double.IsInfinity(departPsiDeg)
+                || !(day > 0.0) || double.IsInfinity(day))
+                return rawAdvanceSeconds;
+            double late = departPsiDeg / 360.0 * launchBodyRotationPeriodSeconds;
+            double inner = (rawAdvanceSeconds - late) % day;
+            return (inner + day) % day;
+        }
+    }
+}

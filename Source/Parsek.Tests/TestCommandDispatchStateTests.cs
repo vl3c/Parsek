@@ -92,6 +92,7 @@ namespace Parsek.Tests
             public void MenusKey(ParsedCommand cmd) => Calls.Add("MenusKey");
             public void SetVesselOrbit(ParsedCommand cmd) => Calls.Add("SetVesselOrbit");
             public void RaceCommand(ParsedCommand cmd) => Calls.Add("RaceCommand");
+            public void RaceSetup(ParsedCommand cmd) => Calls.Add("RaceSetup");
             public void DumpMapGeometry(ParsedCommand cmd) => Calls.Add("DumpMapGeometry");
             public void MapCamera(ParsedCommand cmd) => Calls.Add("MapCamera");
             public void PartParitySweep(ParsedCommand cmd) => Calls.Add("PartParitySweep");
@@ -268,6 +269,8 @@ namespace Parsek.Tests
         [InlineData("SetVesselOrbit", "RequiresFlight")]
         // RaceCommand action=status: any loaded game.
         [InlineData("RaceCommand", "RequiresGameLoaded")]
+        // RaceSetup: NewGame's row.
+        [InlineData("RaceSetup", "RequiresGameLoaded")]
         // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); FLIGHT with
         // the map closed is the executor's typed REJECTED (map-view-closed).
         [InlineData("DumpMapGeometry", "RequiresMapScene")]
@@ -361,6 +364,7 @@ namespace Parsek.Tests
             fake.MenusKey(cmd);
             fake.SetVesselOrbit(cmd);
             fake.RaceCommand(cmd);
+            fake.RaceSetup(cmd);
 
             // One interface method per implemented v1 verb, no more, no less.
             var interfaceMethods = typeof(ITestCommandExecutor).GetMethods();

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
+using System.Threading;
 using KSP.UI.Screens;
 using UnityEngine;
 using UnityEngine.UI;
@@ -36,12 +37,14 @@ namespace Parsek.TestCommands
         private bool flyClickIntentArmed;
         private Guid flyClickIntentId;
         private bool flyClickListenerAdded;
+        private int flyClickLoadStallSeconds;
 
         private static readonly FieldInfo KscMarkerFlyButtonField =
             typeof(KSCVesselMarker).GetField("FlyButton", KscMarkerFieldFlags);
 
         // Called by SimulateStockSwitchClickImpl once the site and the selector parsed.
-        private void StartSwitchClickFly(SwitchClickSite site, SwitchClickTargetDecision selector)
+        private void StartSwitchClickFly(SwitchClickSite site, SwitchClickTargetDecision selector,
+            int loadStallSeconds)
         {
             Vessel target = ResolveSwitchClickTarget(selector, out int liveMatches, out int ghostMatches);
             SwitchClickTargetResolution resolution =
@@ -107,6 +110,7 @@ namespace Parsek.TestCommands
             flyClickIntentArmed = false;
             flyClickIntentId = Guid.Empty;
             flyClickSettledSinceFrame = -1;
+            flyClickLoadStallSeconds = loadStallSeconds;
             SetFlyClickPhase(SwitchClickFlyPhase.AwaitingControl);
             AddFlyClickListener();
             ParsekLog.Info(Tag,
@@ -423,6 +427,25 @@ namespace Parsek.TestCommands
                 $"intentId={(armed != null ? armed.IntentId.ToString("D") : "none")} " +
                 $"action={(armed != null ? armed.Action.ToString() : "none")} " +
                 $"markerTargetPid={(armed != null ? armed.TargetVesselPersistentId : 0u)}");
+            StallFlyClickLoad();
+        }
+
+        // loadStallSeconds: what a slow PC does between the click and the new flight. The main
+        // thread is held inside stock's load request, after stock saved the armed intent and
+        // before the scene loads, so real time passes and no game time does.
+        private void StallFlyClickLoad()
+        {
+            int seconds = flyClickLoadStallSeconds;
+            if (seconds <= 0)
+                return;
+            flyClickLoadStallSeconds = 0;
+            float before = Time.realtimeSinceStartup;
+            Thread.Sleep(seconds * 1000);
+            ParsekLog.Info(Tag,
+                $"switchclick fly load stalled site={TestCommandSimulateSwitchClick.SiteToken(flyClickSite)} " +
+                $"seconds={Int(seconds)} heldS=" +
+                (Time.realtimeSinceStartup - before).ToString("F1", CultureInfo.InvariantCulture) +
+                " - the FLIGHT load goes on now");
         }
 
         private static bool ReadCanFlyVessel()

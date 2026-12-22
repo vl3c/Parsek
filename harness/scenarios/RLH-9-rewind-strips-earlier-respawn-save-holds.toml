@@ -214,8 +214,10 @@ allowedAnomalies = []
 count = { min = 2, max = 2 }
 
 [expectations.recordings.structure]
-# Report-only (no `gating`): two trees; one Flea (R's single end spawn after press 3), no
+# Report-only until 2026-12-22: two trees; one Flea (R's single end spawn after press 3), no
 # Kerbal X (B recovered, its rewind strips its own launch copy). See SEAM GAP.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-16_1925`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 2, max = 2 }
 vesselNames    = { "Jumping Flea" = 1, "Kerbal X" = 0 }
 

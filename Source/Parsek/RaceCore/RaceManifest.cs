@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace Parsek
 {
@@ -24,6 +25,8 @@ namespace Parsek
         internal DateTime? EndRealTime;
         internal bool NoRetakes;
         internal string SiteTableId;
+        /// <summary>The counted part sets beside the base one (<see cref="RacePartSets"/>), as read: a newer build may know more.</summary>
+        internal string[] PartSets;
         /// <summary>Informational; may be null.</summary>
         internal string ParsekVersion;
         /// <summary>The <c>MOD_LIST</c> node as read, informational; null when absent.</summary>
@@ -43,13 +46,36 @@ namespace Parsek
         internal readonly int SiteSlot;
         internal readonly DateTime JoinedRealTime;
 
-        internal PlayerManifest(string playerId, string displayName, int look, int siteSlot, DateTime joinedRealTime)
+        /// <summary>
+        /// Not in the file: the player has shared a standing (<see cref="RacePlayerFolders"/>). It is
+        /// read from the shared folder for every player, this PC's own too, because the seats go by it
+        /// and every PC has to give the same ones. That somebody launched and has not shared is known
+        /// to his own PC only and never belongs here.
+        /// </summary>
+        internal readonly bool HasShared;
+
+        /// <summary>
+        /// The race the record was written for; null when the file does not say. Two races made in one
+        /// synced folder at the same moment leave both their creators' records in it.
+        /// </summary>
+        internal readonly string RaceId;
+
+        internal PlayerManifest(string playerId, string displayName, int look, int siteSlot, DateTime joinedRealTime,
+            string raceId = null, bool hasShared = false)
         {
+            HasShared = hasShared;
+            RaceId = raceId;
             PlayerId = playerId;
             DisplayName = displayName;
             Look = look;
             SiteSlot = siteSlot;
             JoinedRealTime = joinedRealTime;
+        }
+
+        /// <summary>The same join brought up to date.</summary>
+        internal PlayerManifest AsNow(string displayName, int look, int siteSlot, bool hasShared)
+        {
+            return new PlayerManifest(PlayerId, displayName, look, siteSlot, JoinedRealTime, RaceId, hasShared);
         }
     }
 
@@ -73,11 +99,11 @@ namespace Parsek
     }
 
     /// <summary>
-    /// The READ codecs of <c>race.cfg</c>, <c>player.cfg</c> and <c>local.cfg</c>. Each returns
+    /// The codecs of <c>race.cfg</c>, <c>player.cfg</c> and <c>local.cfg</c>. Each read returns
     /// false with a reason and no value when a required key is missing (<c>missing:&lt;key&gt;</c>)
     /// or any known key does not parse (<c>bad-value:&lt;key&gt;</c>), never throws, and ignores
     /// keys and nodes it does not know. The race's format number is read first, so a file of a newer
-    /// Parsek reads <c>format-newer</c> whatever else it holds. The writers land with R1-10.
+    /// Parsek reads <c>format-newer</c> whatever else it holds.
     /// </summary>
     internal static class RaceManifestCodec
     {
@@ -92,7 +118,13 @@ namespace Parsek
         internal const string KeyNoRetakes = "noRetakes";
         internal const string KeyParsekVersion = "parsekVersion";
         internal const string NodeDifficulty = "DIFFICULTY";
+        /// <summary>One <see cref="KeySet"/> per counted part set; absent counts the base game's parts only.</summary>
+        internal const string NodePartSets = "PART_SETS";
+        internal const string KeySet = "SET";
         internal const string NodeModList = "MOD_LIST";
+        internal const string NodeMod = "MOD";
+        internal const string KeyModId = "id";
+        internal const string KeyModVersion = "version";
 
         internal const string KeyDisplayName = "displayName";
         internal const string KeyKind = "kind";
@@ -109,7 +141,7 @@ namespace Parsek
         internal const string ReasonKindUnsupported = "kind-unsupported";
 
         /// <summary>The longest race name or display name; a longer one is a damaged or made-up file.</summary>
-        internal const int MaxNameLength = 64;
+        internal const int MaxNameLength = RaceText.MaxNameLength;
 
         internal static bool TryReadRace(ConfigNode node, out RaceManifest manifest, out string reason)
         {
@@ -143,6 +175,14 @@ namespace Parsek
                 reason = RaceLinkCodec.MissingPrefix + NodeDifficulty;
                 return false;
             }
+            // Without it a race with extra parts would read as one with none.
+            ConfigNode sets = node.GetNode(NodePartSets);
+            if (sets == null)
+            {
+                reason = RaceLinkCodec.MissingPrefix + NodePartSets;
+                return false;
+            }
+            m.PartSets = sets.GetValues(KeySet);
             m.ParsekVersion = node.GetValue(KeyParsekVersion);
             m.ModList = node.GetNode(NodeModList);
             manifest = m;
@@ -153,7 +193,7 @@ namespace Parsek
         {
             player = null;
             int format, look, slot;
-            string id, name;
+            string id, name, raceId = null;
             DateTime joined;
             if (!TryReadFormat(node, out format, out reason))
                 return false;
@@ -163,13 +203,16 @@ namespace Parsek
                 reason = ReasonKindUnsupported;
                 return false;
             }
+            if (HasValue(node, RaceLinkCodec.KeyRaceId)
+                && !TryReadId(node, RaceLinkCodec.KeyRaceId, RaceIds.IsRaceId, out raceId, out reason))
+                return false;
             if (!TryReadId(node, RaceLinkCodec.KeyPlayerId, RaceIds.IsPlayerId, out id, out reason)
                 || !TryReadName(node, KeyDisplayName, out name, out reason)
                 || !TryReadIndex(node, KeyLook, RaceSlots.LookCount, out look, out reason)
                 || !TryReadIndex(node, RaceLinkCodec.KeySiteSlot, RaceSlots.SeatCount, out slot, out reason)
                 || !TryReadStamp(node, KeyJoinedRealTime, out joined, out reason))
                 return false;
-            player = new PlayerManifest(id, name, look, slot, joined);
+            player = new PlayerManifest(id, name, look, slot, joined, raceId);
             return true;
         }
 
@@ -213,6 +256,78 @@ namespace Parsek
             l.Show = node.GetNode(NodeShow);
             local = l;
             return true;
+        }
+
+        internal static ConfigNode WriteRace(RaceManifest race)
+        {
+            var node = new ConfigNode();
+            node.AddValue(KeyRaceFormat, Text(race.RaceFormat));
+            node.AddValue(RaceLinkCodec.KeyRaceId, race.RaceId);
+            node.AddValue(KeyName, race.Name);
+            node.AddValue(KeyCreatedRealTime, RaceTimestamp.Format(race.CreatedRealTime));
+            node.AddValue(RaceLinkCodec.KeyGameMode, race.GameMode);
+            node.AddValue(RaceLinkCodec.KeyDifficultyDigest, race.DifficultyDigest);
+            node.AddValue(RaceLinkCodec.KeyLadderId, race.LadderId);
+            node.AddValue(RaceLinkCodec.KeyDateUnit, race.DateUnit);
+            node.AddValue(RaceLinkCodec.KeyCalendar, race.Calendar);
+            node.AddValue(RaceLinkCodec.KeyAlternateSites, Text(race.AlternateSites));
+            if (race.EndRealTime.HasValue)
+                node.AddValue(KeyEndRealTime, RaceTimestamp.Format(race.EndRealTime.Value));
+            node.AddValue(KeyNoRetakes, Text(race.NoRetakes));
+            node.AddValue(RaceLinkCodec.KeySiteTableId, race.SiteTableId);
+            node.AddValue(KeyParsekVersion, race.ParsekVersion);
+            race.Difficulty.CopyTo(node.AddNode(NodeDifficulty));
+            ConfigNode sets = node.AddNode(NodePartSets);
+            foreach (string set in race.PartSets)
+                sets.AddValue(KeySet, set);
+            race.ModList.CopyTo(node.AddNode(NodeModList));
+            return node;
+        }
+
+        internal static ConfigNode WritePlayer(PlayerManifest player)
+        {
+            var node = new ConfigNode();
+            node.AddValue(KeyRaceFormat, Text(RaceFormat.Current));
+            AddIfSet(node, RaceLinkCodec.KeyRaceId, player.RaceId);
+            node.AddValue(RaceLinkCodec.KeyPlayerId, player.PlayerId);
+            node.AddValue(KeyDisplayName, player.DisplayName);
+            node.AddValue(KeyKind, KindHuman);
+            node.AddValue(KeyLook, Text(player.Look));
+            node.AddValue(RaceLinkCodec.KeySiteSlot, Text(player.SiteSlot));
+            node.AddValue(KeyJoinedRealTime, RaceTimestamp.Format(player.JoinedRealTime));
+            return node;
+        }
+
+        /// <summary>Everything a <see cref="RaceLocal"/> holds: a rewrite must not drop what another writer put there.</summary>
+        internal static ConfigNode WriteLocal(RaceLocal local)
+        {
+            var node = new ConfigNode();
+            AddIfSet(node, KeySharedFolderPath, local.SharedFolderPath);
+            node.AddValue(KeyDisplayName, local.DisplayName);
+            node.AddValue(KeyLook, Text(local.Look));
+            AddIfSet(node, KeyLastSyncRealTime, local.LastSyncRealTime);
+            AddIfSet(node, KeyLastStandingDigest, local.LastStandingDigest);
+            if (local.FirstImportDone.HasValue)
+                node.AddValue(KeyFirstImportDone, Text(local.FirstImportDone.Value));
+            if (local.Show != null)
+                local.Show.CopyTo(node.AddNode(NodeShow));
+            return node;
+        }
+
+        private static void AddIfSet(ConfigNode node, string key, string value)
+        {
+            if (value != null)
+                node.AddValue(key, value);
+        }
+
+        private static string Text(int value)
+        {
+            return value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static string Text(bool value)
+        {
+            return value ? "True" : "False";
         }
 
         private static bool TryReadFormat(ConfigNode node, out int format, out string reason)

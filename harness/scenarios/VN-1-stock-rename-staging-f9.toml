@@ -17,8 +17,7 @@ id = "VN-1-stock-rename-staging-f9"
 # branch `vessel-names-links`. LIVE-PROVEN on its third flight: result `2026-10-12_0458` PASS
 # attempt 1 (automation DLL sha256 prefix 62700230107ab2b4), `BATCH_COMPLETE v1 total=3
 # passed=3 failed=0 skipped=0`, now pinned WHOLE. The two flights before it were red on SPEC
-# defects only, every final name right both times. saveParse stays REPORT-ONLY until an
-# operator arms it.
+# defects only, every final name right both times. saveParse was REPORT-ONLY until 2026-12-22 (armed below).
 #   - result `2026-10-11_1649` (logs `2026-10-11_1953`): PARSEK-FAIL(expectations) on the
 #     recordings count alone (min 3, read 2: pod and booster, no optimizer split, no
 #     debris). Floor now 2.
@@ -167,14 +166,17 @@ allowedAnomalies = []
 # exactly 2 (`Committed tree 'GS1 Auto-Chute Booster' (2 recordings)`): no optimizer split,
 # no touchdown debris, and the committed-restore resumes the same recording. The ceiling
 # absorbs debris and optimizer splits on another flight.
-count = { min = 2, max = 14 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 14}: the last archived PASS
+# `2026-12-13_0558` read 2; this window holds on its last 6 PASS runs.
+count = { min = 2, max = 4 }
 
-# REPORT-ONLY until a reading run. The committed legs: the pod's identity (its recording and
+# Report-only until 2026-12-22. The committed legs: the pod's identity (its recording and
 # any commit-time optimizer split of it) all "VN1 Charlie", the booster's legs on the automatic "VN1 Alpha Probe",
 # no leg left on an earlier name. The save's live vessels: the pod "VN1 Charlie", the
 # booster "VN1 Alpha Probe".
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0558`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 recordingNames = { "VN1 Charlie" = { min = 1 }, "VN1 Alpha Probe" = { min = 1 }, "VN1 Bravo" = { max = 0 }, "VN1 Alpha" = { max = 0 }, "GS1 Auto-Chute Booster" = { max = 0 } }
 vesselNames    = { "VN1 Charlie" = { min = 1, max = 1 }, "VN1 Alpha Probe" = { min = 1, max = 1 }, "VN1 Bravo" = { max = 0 }, "VN1 Alpha" = { max = 0 }, "GS1 Auto-Chute Booster" = { max = 0 } }
