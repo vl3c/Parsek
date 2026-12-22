@@ -645,6 +645,40 @@ namespace Parsek.Tests
             Assert.Empty(StagedCopies());
         }
 
+        public static void DiskFullHalfWay(string plainTarget)
+        {
+            File.WriteAllText(plainTarget, "GAME {");
+            throw new IOException("There is not enough space on the disk.");
+        }
+
+        public static void SessionEndThrows() => throw new InvalidOperationException("test");
+
+        // No way out of a Discard leaves its copy in the save folder, where the Load menu lists it.
+        [Fact]
+        public void DiscardReFly_WhoseCopyFailsHalfWay_LeavesNoCopy()
+        {
+            ParsekScenario scenario = LiveReFlyWithStockFileAccess();
+            Prefix(typeof(RewindFileContainer).GetMethod("ExpandTo", S), nameof(DiskFullHalfWay));
+
+            RevertInterceptor.DiscardReFlyHandler(scenario.ActiveReFlySessionMarker);
+
+            Assert.Null(scenario.ActiveReFlySessionMarker);
+            Assert.Equal("Discard Re-fly failed: could not stage rewind point", Assert.Single(Messages));
+            Assert.Empty(StagedCopies());
+        }
+
+        [Fact]
+        public void DiscardReFly_ThatThrowsWhileItEndsTheSession_LeavesNoCopy()
+        {
+            ParsekScenario scenario = LiveReFlyWithStockFileAccess();
+            Prefix(typeof(MergeDialog).GetMethod("EndDiscardedReFlySession", S), nameof(SessionEndThrows));
+
+            Assert.Throws<InvalidOperationException>(
+                () => RevertInterceptor.DiscardReFlyHandler(scenario.ActiveReFlySessionMarker));
+
+            Assert.Empty(StagedCopies());
+        }
+
         public static void TriesToTakeTheStagedCopy()
         {
             string staged = Assert.Single(Directory.GetFiles(staticSaveDir, "Parsek_Rewind_*.sfs"));

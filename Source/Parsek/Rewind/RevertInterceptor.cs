@@ -469,14 +469,12 @@ namespace Parsek
             var loadGameHook = DiscardReFlyLoadGameForTesting;
             bool quicksaveExists = QuicksaveExists(originRp);
             string discardSessionId = "discard_" + Guid.NewGuid().ToString("N");
-            string tempPath = null;
-            string tempLoadName = null;
-            FileStream stagedHold = null;
+            // Closed and deleted on every way out of this method, an exception included.
+            using var staged = new StagedRewindPoint();
             Exception stageFailure = null;
             if (loadGameHook == null && quicksaveExists)
             {
-                stageFailure = TryStageRewindPoint(
-                    originRp, discardSessionId, out tempPath, out tempLoadName, out stagedHold);
+                stageFailure = TryStageRewindPoint(originRp, discardSessionId, staged);
                 if (FileIOUtils.IsSharingViolation(stageFailure as IOException))
                 {
                     ParsekLog.Warn(RewindSaveTag,
@@ -592,7 +590,7 @@ namespace Parsek
                     return;
                 }
 
-                if (string.IsNullOrEmpty(tempPath) || string.IsNullOrEmpty(tempLoadName))
+                if (string.IsNullOrEmpty(staged.Path) || string.IsNullOrEmpty(staged.LoadName))
                 {
                     ParsekLog.Error(RewindSaveTag,
                         $"DiscardReFly: staging returned empty path rp={rpId} sess={sessionId}");
@@ -605,7 +603,7 @@ namespace Parsek
                     return;
                 }
 
-                loadSucceeded = TryLoadGameAndAssign(tempPath, tempLoadName, rpId, sessionId, stagedHold);
+                loadSucceeded = TryLoadGameAndAssign(staged, rpId, sessionId);
             }
 
             if (!loadSucceeded)
@@ -797,8 +795,8 @@ namespace Parsek
 
         /// <summary>
         /// Discard Re-fly step 8: the origin point's stored quicksave exists under either name
-        /// (<c>&lt;rpId&gt;.sfs.gz</c> or <c>&lt;rpId&gt;.sfs</c>). Steps 3-7 have already ended
-        /// the session, so a reader blind to the compressed name would end every Discard
+        /// (<c>&lt;rpId&gt;.sfs.gz</c> or <c>&lt;rpId&gt;.sfs</c>). A missing file still ends the
+        /// session (steps 3-7), so a reader blind to the compressed name would end every Discard
         /// Re-fly of a compressed point and then refuse the load.
         /// </summary>
         internal static bool QuicksaveExists(RewindPoint rp)
@@ -879,55 +877,69 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The copy of the rewind point's quicksave in the save root, open for reading until the
+        /// load. <see cref="Dispose"/> closes it, then deletes it (Windows does not delete a file
+        /// a handle still holds); a second call does nothing.
+        /// </summary>
+        private sealed class StagedRewindPoint : IDisposable
+        {
+            internal string Path;
+            internal string LoadName;
+            internal FileStream Hold;
+
+            public void Dispose()
+            {
+                Hold?.Dispose();
+                Hold = null;
+                TryDeleteTemp(Path);
+                Path = null;
+            }
+        }
+
+        /// <summary>
         /// Copies the rewind point's quicksave to the save root and keeps the copy open for
         /// reading, which stock's own read of it shares, so no other program can take it before the
         /// load. Waits out another program's short hold on either file
         /// (<see cref="FileIOUtils.RetryWhileHeld"/>). Returns null when it worked (the paths are
-        /// empty when there was nothing to copy), else the exception, with no copy left behind.
+        /// empty when there was nothing to copy), else the exception, with no copy left behind, a
+        /// half written one included.
         /// </summary>
-        private static Exception TryStageRewindPoint(
-            RewindPoint rp, string stagingId, out string tempPath, out string tempLoadName, out FileStream hold)
+        private static Exception TryStageRewindPoint(RewindPoint rp, string stagingId, StagedRewindPoint staged)
         {
-            string path = null;
-            string loadName = null;
-            FileStream stream = null;
-            Exception failure = null;
             int tries = 0;
             try
             {
                 FileIOUtils.RetryWhileHeld(last =>
                 {
                     tries++;
-                    if (string.IsNullOrEmpty(path))
-                        RewindInvoker.CopyQuicksaveToSaveRoot(rp, stagingId, out path, out loadName);
-                    if (!string.IsNullOrEmpty(path))
-                        stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    if (string.IsNullOrEmpty(staged.Path))
+                        RewindInvoker.CopyQuicksaveToSaveRoot(rp, stagingId, out staged.Path, out staged.LoadName);
+                    if (!string.IsNullOrEmpty(staged.Path))
+                        staged.Hold = new FileStream(staged.Path, FileMode.Open, FileAccess.Read, FileShare.Read);
                 }, new FileIOUtils.HeldFileBudget());
                 if (tries > 1)
                     ParsekLog.Info(RewindSaveTag,
                         $"DiscardReFly: rewind point save was locked by another program, staged on attempt {tries} " +
                         $"rp={rp?.RewindPointId ?? "<none>"}");
+                return null;
             }
             catch (Exception ex)
             {
-                failure = ex;
-                TryDeleteTemp(path);
-                path = null;
-                loadName = null;
+                staged.Dispose();
+                // A copy that failed half way never handed its path over.
+                string saveRoot = RewindInvoker.ResolveStagingSaveRoot(out _, out _);
+                if (!string.IsNullOrEmpty(saveRoot))
+                    TryDeleteTemp(Path.Combine(saveRoot, "Parsek_Rewind_" + stagingId + ".sfs"));
+                return ex;
             }
-            tempPath = path;
-            tempLoadName = loadName;
-            hold = stream;
-            return failure;
         }
 
-        private static bool TryLoadGameAndAssign(
-            string tempPath, string tempLoadName, string rpId, string sessionId, FileStream stagedHold)
+        private static bool TryLoadGameAndAssign(StagedRewindPoint staged, string rpId, string sessionId)
         {
             try
             {
                 ParsekLog.Info(RewindSaveTag,
-                    $"DiscardReFly: loading temp tempPath='{tempPath}' loadName='{tempLoadName}' " +
+                    $"DiscardReFly: loading temp tempPath='{staged.Path}' loadName='{staged.LoadName}' " +
                     $"saveFolder='{HighLogic.SaveFolder ?? "<none>"}'");
                 // Parsek's time travel keeps the current difficulty settings (owner ruling Q1);
                 // the rewind-point game is written to persistent.sfs from CurrentGame next.
@@ -937,7 +949,7 @@ namespace Parsek
                 PreRewindWorldCapture.CaptureLiveVessels("DiscardReFly", GhostMapPresence.IsGhostOrDroneVessel,
                     RewindLauncher.ReadPreRewindParsekSpawnPids());
                 Game game = GamePersistence.LoadGame(
-                    tempLoadName, HighLogic.SaveFolder, true, false);
+                    staged.LoadName, HighLogic.SaveFolder, true, false);
                 if (game == null)
                 {
                     PreRewindWorldCapture.Drop("Discard Re-fly load failed");
@@ -959,9 +971,7 @@ namespace Parsek
             }
             finally
             {
-                // Windows does not delete a file this handle still holds.
-                stagedHold?.Dispose();
-                TryDeleteTemp(tempPath);
+                staged.Dispose();
             }
         }
 
