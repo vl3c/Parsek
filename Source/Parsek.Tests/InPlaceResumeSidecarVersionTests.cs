@@ -340,7 +340,7 @@ namespace Parsek.Tests
             ParsekScenario.SaveTreeRecordings(node);
 
             ParsekScenario.ActiveTreeSidecarSavePlan plan = ParsekScenario.PlanActiveTreeSidecarSaves(activeTree);
-            Assert.True(plan.AllRecordingsWritable);
+            Assert.Empty(plan.SkippedIds);
             Assert.Equal(expectedOverlap, plan.CommittedRestoreOverlapCount);
             Assert.Single(plan.WriteCandidates);
             foreach (Recording candidate in plan.WriteCandidates)

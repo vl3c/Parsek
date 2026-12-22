@@ -21,6 +21,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -211,6 +212,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -317,6 +319,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -489,6 +492,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -666,6 +670,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -855,6 +860,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -1028,6 +1034,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode

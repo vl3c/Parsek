@@ -464,6 +464,31 @@ session, whose clone restores against the committed original (the attempt re-arm
 Re-Fly keep-beside), and an inert node would be skipped on save once the clone commits under
 the same id. That tree keeps the per-recording drop (an unreadable root drops the whole tree).
 
+**An unreadable file never drops a recording of a flight in progress** (todo
+LOAD-UNREADABLE-FILE-DROPS-RECORDING). The active and pending tree restores
+(`TryRestoreActiveTreeNode`, `TryRestorePendingTreeNode`) keep a recording whose hydration failed
+on a problem with the file itself (`RecordingSidecarStore.IsUnreadableSidecarFailureReason`: a
+read exception, bytes the reader rejects, a missing trajectory magic, `stale-sidecar-epoch`, a
+snapshot that does not decode) instead of dropping it. It stays in the tree with only what did
+load and the epoch and hashes the save named, marked `Recording.SidecarUnreadableKept`: no sidecar
+write replaces its files and the optimizer holds it whole while the mark is set, so the next save
+names the same files and a later load reads them again. Not kept, as before: the tree's root
+(still drops the whole tree, an open owner decision) and active recording, a never-committed
+Re-Fly provisional, and a schema or format mismatch.
+
+**A file another program holds is waited for** (`SidecarLockRetry`). A load reads a recording
+again when its read failed on such a file problem and one of its files is held (an open with the
+readers' share mode fails with a sharing or lock violation); a write retries a rename that failed
+that way (4.4's batch, below). Each wait is 25 ms and all the waits of one `OnLoad` or one
+`SaveTreeRecordings` share a 250 ms cap, since both run on the game's main thread.
+
+**An unwritable file never drops a flight in progress from the save** (todo
+SAVE-LOCKED-FILE-DROPS-FLIGHT). The active and pending tree writers write the tree node from
+memory even when a recording's files could not be written, as the committed writer does. A failed
+write restores the epoch and assigns no hash, so memory still names the last files that reached
+the disk, and the recording stays dirty for the next save. One exception keeps the whole pending
+node out: a dirty pending recording that shares its id with a committed one (merge consent).
+
 **Writes retain what they replace.** Every sidecar write goes through
 `SidecarFileCommitBatch.ApplyStagedSidecarChanges`, which today moves the replaced head to a
 `.bak.<guid>` backup (the `File.Replace` backup argument, or `File.Move` for a delete) and deletes
@@ -479,6 +504,12 @@ the backup after a successful batch (`CleanupCommittedBackups`). For the three h
    the backup is deleted too.
 4. A failure in steps 2-3 leaves the `.incoming.` file in place, logged; the next collection
    hashes and files it (4.5). Nothing is deleted on an error path.
+
+A rename of the batch that fails with a sharing or lock violation, or a `File.Replace` that fails
+with ReplaceFile's 1175 or 1176 (Microsoft's `ReplaceFile` documentation: both files keep their
+names), is retried within the shared wait cap above when every file still has its name. A
+replace that fails after moving the head to the backup name (1177, or any failure leaving that
+state) is rolled back like a committed change, so the head goes back under its own name.
 
 **Staged bytes are durable before they become a head** (todo SAFE-WRITE-NO-FLUSH-BEFORE-SWAP). A
 rename can reach the disk before the data it names, which after a power loss leaves a head

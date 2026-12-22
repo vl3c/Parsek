@@ -1227,6 +1227,9 @@ namespace Parsek
             // A new game state is loading: the scene-entry initial focus that follows
             // must not arm the vessel-switch flag (FRESH-LAUNCH-JOINS-RESTORED-COMMITTED-TREE).
             ClearFlightSceneReadyForVesselSwitchFlag();
+            // Every sidecar read and write of this load shares one wait budget for a file
+            // another program holds for a moment (SidecarLockRetry); closed in finally.
+            IDisposable sidecarLockScope = SidecarLockRetry.BeginScope("load", LogSidecarLockSummary);
             try
             {
                 OnLoadFlowPrologue(ctx);
@@ -1262,6 +1265,7 @@ namespace Parsek
             finally
             {
                 onLoadInProgress = false;
+                sidecarLockScope.Dispose();
                 SidecarVersionResolution.End("cold-onload");
                 KerbalLoadRepairDiagnostics.Reset();
                 // Always capture timing exactly once, even on exception.

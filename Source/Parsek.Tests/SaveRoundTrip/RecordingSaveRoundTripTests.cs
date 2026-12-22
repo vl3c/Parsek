@@ -47,7 +47,7 @@ namespace Parsek.Tests.SaveRoundTrip
             .NotPersisted("process-lifetime flag, see its declaration: lost on quit by design",
                 "SidecarEpochAdvancePending")
             .NotPersisted(HydrationState,
-                "SidecarVersionsResolved", "SidecarLoadFailed", "SidecarLoadFailureReason",
+                "SidecarVersionsResolved", "SidecarLoadFailed", "SidecarLoadFailureReason", "SidecarUnreadableKept",
                 "LoadedTrajectorySchemaGeneration", "LoadedTrajectoryMagicTag",
                 "LoadedTrajectorySchemaCompatible", "LoadedTrajectorySchemaFailureReason",
                 "VesselSnapshotHydrationFailed")

@@ -450,13 +450,47 @@ namespace Parsek
             return cleared;
         }
 
-        internal static int DropFailedSidecarHydrationRecordings(RecordingTree tree, string context)
+        /// <summary>
+        /// Pure: whether an active or pending tree restore keeps <paramref name="rec"/>, which
+        /// failed to hydrate, instead of dropping it (todo LOAD-UNREADABLE-FILE-DROPS-RECORDING):
+        /// only for a problem with the file itself
+        /// (<see cref="RecordingSidecarStore.IsUnreadableSidecarFailureReason"/>), and never for
+        /// the tree's root or active recording or a never-committed Re-Fly provisional, which
+        /// keep the drop.
+        /// </summary>
+        internal static bool ShouldKeepUnreadableRecordingOnRestore(RecordingTree tree, Recording rec)
+        {
+            if (tree == null || rec == null || !rec.SidecarLoadFailed)
+                return false;
+            if (!RecordingSidecarStore.IsUnreadableSidecarFailureReason(rec.SidecarLoadFailureReason))
+                return false;
+            if (rec.MergeState == MergeState.NotCommitted)
+                return false;
+            if (string.Equals(rec.RecordingId, tree.RootRecordingId, StringComparison.Ordinal))
+                return false;
+            if (string.Equals(rec.RecordingId, tree.ActiveRecordingId, StringComparison.Ordinal))
+                return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Drops the recordings of <paramref name="tree"/> whose sidecars failed to hydrate (the
+        /// whole tree when the root failed). With <paramref name="keepUnreadableMembers"/> (the
+        /// active and pending tree restores), a recording whose files could not be read
+        /// (<see cref="ShouldKeepUnreadableRecordingOnRestore"/>) is kept instead, marked
+        /// <see cref="Recording.SidecarUnreadableKept"/>, holding only what did load and the
+        /// epoch and hashes its save named, so the next save names the same files and a later
+        /// load can read them. Returns the number of recordings dropped.
+        /// </summary>
+        internal static int DropFailedSidecarHydrationRecordings(
+            RecordingTree tree, string context, bool keepUnreadableMembers = false)
         {
             if (tree == null || tree.Recordings == null || tree.Recordings.Count == 0)
                 return 0;
 
             HashSet<string> rejectedIds = null;
             var examples = new List<string>();
+            List<Recording> keptCandidates = null;
             foreach (KeyValuePair<string, Recording> kvp in tree.Recordings)
             {
                 Recording rec = kvp.Value;
@@ -464,6 +498,13 @@ namespace Parsek
                     continue;
                 if (IsSyntheticFixtureSidecarMarker(rec))
                     continue;
+                if (keepUnreadableMembers && ShouldKeepUnreadableRecordingOnRestore(tree, rec))
+                {
+                    if (keptCandidates == null)
+                        keptCandidates = new List<Recording>();
+                    keptCandidates.Add(rec);
+                    continue;
+                }
 
                 if (rejectedIds == null)
                     rejectedIds = new HashSet<string>(StringComparer.Ordinal);
@@ -480,11 +521,16 @@ namespace Parsek
                 }
             }
 
+            bool rootRejected = rejectedIds != null
+                && !string.IsNullOrEmpty(tree.RootRecordingId)
+                && rejectedIds.Contains(tree.RootRecordingId);
+            if (keptCandidates != null && !rootRejected)
+                KeepUnreadableRecordings(tree, context, keptCandidates);
+
             if (rejectedIds == null || rejectedIds.Count == 0)
                 return 0;
 
-            if (!string.IsNullOrEmpty(tree.RootRecordingId)
-                && rejectedIds.Contains(tree.RootRecordingId))
+            if (rootRejected)
             {
                 int removedRecordings = tree.Recordings.Count;
                 int rootRemovedBranchPoints = tree.BranchPoints != null ? tree.BranchPoints.Count : 0;
@@ -532,6 +578,29 @@ namespace Parsek
                 $"from tree '{tree.TreeName}' id={tree.Id ?? "<none>"} " +
                 $"removedBranchPoints={removedBranchPoints} examples=[{string.Join(", ", examples.ToArray())}]");
             return removed;
+        }
+
+        /// <summary>
+        /// Marks each kept recording <see cref="Recording.SidecarUnreadableKept"/> and logs one
+        /// line for the tree listing them.
+        /// </summary>
+        private static void KeepUnreadableRecordings(RecordingTree tree, string context, List<Recording> kept)
+        {
+            var listed = new List<string>();
+            for (int i = 0; i < kept.Count; i++)
+            {
+                Recording rec = kept[i];
+                rec.SidecarUnreadableKept = true;
+                if (listed.Count < 10)
+                    listed.Add((rec.RecordingId ?? "<no-id>") + ":" + (rec.SidecarLoadFailureReason ?? "<unknown>"));
+            }
+            if (kept.Count > listed.Count)
+                listed.Add("+" + (kept.Count - listed.Count).ToString(CultureInfo.InvariantCulture) + " more");
+            ParsekLog.Warn("Scenario",
+                $"{context}: kept {kept.Count.ToString(CultureInfo.InvariantCulture)} recording(s) whose files " +
+                $"could not be read in tree '{tree.TreeName}' id={tree.Id ?? "<none>"} [{string.Join(", ", listed.ToArray())}]: " +
+                "each stays in the flight with only what did load, named by the epoch and hashes the save named, " +
+                "and is not written until a later load reads its files");
         }
 
         /// <summary>

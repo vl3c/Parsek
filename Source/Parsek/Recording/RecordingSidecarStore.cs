@@ -111,6 +111,7 @@ namespace Parsek
 
             rec.SidecarLoadFailed = false;
             rec.SidecarLoadFailureReason = null;
+            rec.SidecarUnreadableKept = false;
             rec.LoadedTrajectorySchemaGeneration = 0;
             rec.LoadedTrajectoryMagicTag = null;
             rec.LoadedTrajectorySchemaCompatible = false;
@@ -139,10 +140,77 @@ namespace Parsek
                 return false;
             }
 
+            // A file another program holds for a moment is read again within the load's shared
+            // wait budget (SidecarLockRetry). Some readers turn the refused open into an
+            // "invalid" or unresolved result, so the hold is confirmed on the files themselves.
+            int lockWaitedMs = 0;
+            for (int attempt = 1; ; attempt++)
+            {
+                bool ok = LoadRecordingFilesOnce(
+                    rec, out string precPath, out string vesselPath, out string ghostPath, out bool sawSharingViolation);
+                if (ok)
+                {
+                    if (attempt > 1 && !RecordingStore.SuppressLogging)
+                    {
+                        ParsekLog.Info("RecordingStore",
+                            $"LoadRecordingFiles: sidecar was held by another program; read on attempt " +
+                            $"{attempt.ToString(CultureInfo.InvariantCulture)} {FormatSidecarContext(rec)}");
+                    }
+                    return true;
+                }
+                if (!IsUnreadableSidecarFailureReason(rec.SidecarLoadFailureReason)
+                    || !(sawSharingViolation
+                        || SidecarLockRetry.IsHeldByAnotherProgram(precPath)
+                        || SidecarLockRetry.IsHeldByAnotherProgram(vesselPath)
+                        || SidecarLockRetry.IsHeldByAnotherProgram(ghostPath)))
+                {
+                    return false;
+                }
+                if (!SidecarLockRetry.TryWait(ref lockWaitedMs))
+                {
+                    if (!RecordingStore.SuppressLogging)
+                    {
+                        ParsekLog.Warn("RecordingStore",
+                            $"LoadRecordingFiles: sidecar still held by another program at the wait cap " +
+                            $"{FormatSidecarContext(rec)} reason={rec.SidecarLoadFailureReason} " +
+                            $"attempts={attempt.ToString(CultureInfo.InvariantCulture)} " +
+                            $"capMs={SidecarLockRetry.BudgetMs.ToString(CultureInfo.InvariantCulture)}");
+                    }
+                    return false;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Pure: a hydration failure that is a problem with the file itself (a read exception,
+        /// bytes the reader rejects, among them a file that does not even start with the
+        /// trajectory magic, which is what a zero-filled or torn head reads as; a named hash no
+        /// file on disk holds; a snapshot that does not decode), as opposed to a missing
+        /// trajectory, an id that names another recording, or a schema or format version
+        /// mismatch. A wait may cure one of these when another program held the file, and an
+        /// active or pending tree restore keeps such a recording rather than dropping it.
+        /// </summary>
+        internal static bool IsUnreadableSidecarFailureReason(string reason)
+        {
+            if (string.IsNullOrEmpty(reason))
+                return false;
+            return reason.StartsWith("exception:", StringComparison.Ordinal)
+                || string.Equals(reason, "trajectory-invalid", StringComparison.Ordinal)
+                || string.Equals(reason, "magic-mismatch", StringComparison.Ordinal)
+                || string.Equals(reason, "stale-sidecar-epoch", StringComparison.Ordinal)
+                || string.Equals(reason, "snapshot-vessel-invalid", StringComparison.Ordinal)
+                || string.Equals(reason, "snapshot-ghost-invalid", StringComparison.Ordinal);
+        }
+
+        private static bool LoadRecordingFilesOnce(
+            Recording rec, out string precPath, out string vesselPath, out string ghostPath,
+            out bool sawSharingViolation)
+        {
             ClearSidecarLoadFailure(rec);
-            string precPath = null;
-            string vesselPath = null;
-            string ghostPath = null;
+            precPath = null;
+            vesselPath = null;
+            ghostPath = null;
+            sawSharingViolation = false;
             try
             {
                 precPath = RecordingPaths.ResolveSaveScopedPath(
@@ -155,6 +223,7 @@ namespace Parsek
             }
             catch (Exception ex)
             {
+                sawSharingViolation = ex is IOException io && FileIOUtils.IsSharingViolation(io);
                 MarkSidecarLoadFailure(rec, "exception:" + ex.GetType().Name);
                 if (!RecordingStore.SuppressLogging)
                 {
@@ -1590,6 +1659,22 @@ namespace Parsek
             // SidecarEpoch — they remain authoritative until either the recorder
             // rebinds (TryRestoreActiveTreeNode salvage path clears the flag) or
             // the user invokes a destructive recording-deletion path.
+            // A recording a restore kept although its files could not be read
+            // (Recording.SidecarUnreadableKept): its files are the only copy of its data, so no
+            // write replaces them, whatever memory holds now. It stays dirty; its save node keeps
+            // naming the epoch and hashes of those files.
+            if (rec.SidecarUnreadableKept)
+            {
+                if (!RecordingStore.SuppressLogging)
+                {
+                    ParsekLog.WarnRateLimited("RecordingStore", "unreadable-kept-write|" + rec.RecordingId,
+                        $"SaveRecordingFiles: skipping write for {rec.RecordingId} " +
+                        $"(kept although its files could not be read, reason='{rec.SidecarLoadFailureReason ?? "<none>"}') " +
+                        "- its files stay as they are for a later load to read");
+                }
+                return true;
+            }
+
             if (ShouldSkipSaveToPreserveStaleSidecar(rec))
             {
                 if (!RecordingStore.SuppressLogging)
