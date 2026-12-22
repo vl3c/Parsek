@@ -591,6 +591,17 @@ namespace Parsek
             {
                 Recording rec = kept[i];
                 rec.SidecarUnreadableKept = true;
+                // A trajectory that failed partway is not data: the keep holds none of it, so
+                // a later read of the files can put them back under what is recorded since.
+                if (!IsSnapshotHydrationFailure(rec.SidecarLoadFailureReason))
+                {
+                    rec.Points?.Clear();
+                    rec.OrbitSegments?.Clear();
+                    rec.TrackSections?.Clear();
+                    rec.PartEvents?.Clear();
+                    rec.FlagEvents?.Clear();
+                    rec.SegmentEvents?.Clear();
+                }
                 rec.SidecarUnreadableKeptPayloadSize = RecordingSidecarStore.PayloadSizeForUnreadableKeep(rec);
                 if (listed.Count < 10)
                     listed.Add((rec.RecordingId ?? "<no-id>") + ":" + (rec.SidecarLoadFailureReason ?? "<unknown>"));

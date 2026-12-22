@@ -133,8 +133,9 @@ namespace Parsek
         // epoch and hashes its save named and holds only what did load. No sidecar write and
         // no optimizer pass touches it while set and nothing new was recorded into it, so a
         // later load reads those files again. SidecarUnreadableKeptPayloadSize is its payload
-        // size at the keep (RecordingSidecarStore.PayloadSizeForUnreadableKeep): once flight
-        // data is recorded into it, the next write drops the mark and writes what memory holds.
+        // size at the keep (RecordingSidecarStore.PayloadSizeForUnreadableKeep): once something
+        // is recorded into it, its next write first reads the named bytes again and keeps them
+        // under the new data (RecordingSidecarStore.ResolveUnreadableKeepBeforeWrite).
         // Both cleared with the hydration failure (RecordingSidecarStore.ClearSidecarLoadFailure).
         [NonSerialized] internal bool SidecarUnreadableKept;
         [NonSerialized] internal int SidecarUnreadableKeptPayloadSize;

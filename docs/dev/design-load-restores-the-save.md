@@ -469,13 +469,16 @@ LOAD-UNREADABLE-FILE-DROPS-RECORDING). The active and pending tree restores
 (`TryRestoreActiveTreeNode`, `TryRestorePendingTreeNode`) keep a recording whose hydration failed
 on a problem with the file itself (`RecordingSidecarStore.IsUnreadableSidecarFailureReason`: a
 read exception, bytes the reader rejects, a missing trajectory magic, `stale-sidecar-epoch`, a
-snapshot that does not decode) instead of dropping it. It stays in the tree with only what did
-load and the epoch and hashes the save named, marked `Recording.SidecarUnreadableKept`: no sidecar
-write replaces its files and the optimizer holds it whole while the mark is set, so the next save
-names the same files and a later load reads them again. Once flight data is recorded into it (the
-player flies that vessel, the background recorder samples it), the next write drops the mark and
-writes what memory holds, the replaced head kept as its hashed version, so new flying is never
-lost for the old bytes. Not kept, as before: the tree's root
+snapshot that does not decode) instead of dropping it. It stays in the tree with the epoch and
+hashes the save named (holding its trajectory after a snapshot failure, nothing after a
+trajectory failure), marked `Recording.SidecarUnreadableKept`: while nothing is recorded into it
+no sidecar write replaces its files and the optimizer holds it whole, so the next save names the
+same files and a later load reads them again. Its first write after something was recorded into
+it (the player flies that vessel, the background recorder samples it, a finalize appends a tail)
+reads the named bytes again, from the head or the retained version that holds them: read, they go
+under what memory gathered and both are written; still held, the write waits for a later save;
+gone (no file holds them readably), what memory holds is written and the unreadable head is kept
+as a retained version. Not kept, as before: the tree's root
 (still drops the whole tree, an open owner decision) and active recording, a never-committed
 Re-Fly provisional, and a schema or format mismatch.
 
