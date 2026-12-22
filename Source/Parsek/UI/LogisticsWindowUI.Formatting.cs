@@ -26,7 +26,11 @@ namespace Parsek
             // M2 harvest origin (plan D7): no origin vessel, nothing debited.
             if (route.IsHarvestOrigin) return "harvested en route";
             if (route.Origin.VesselPersistentId != 0u || !string.IsNullOrEmpty(route.Origin.BodyName))
-                return FormatEndpointShort(route.Origin);
+            {
+                string depot = RouteCreationFormatters.EndpointVesselName(route.Origin);
+                string place = FormatEndpointShort(route.Origin);
+                return depot != null ? depot + " (" + place + ")" : place;
+            }
             return "-";
         }
 
@@ -126,8 +130,8 @@ namespace Parsek
 
         // The place each stop names in the cargo cell and line: a single stop reads the
         // destination the from/to line uses; a multi-stop route each stop's resolved
-        // vessel name, or its place ("Kerbin (surface)") when the stop did not resolve,
-        // never raw coordinates.
+        // vessel name, or its recorded name, else its place ("Kerbin (surface)"), when the
+        // stop did not resolve, never raw coordinates.
         private static string[] ResolveStopNames(Route route, string singleStopName,
             Vessel[] stopVessels, string[] stopTexts)
         {
@@ -145,7 +149,7 @@ namespace Parsek
                 bool resolved = stopVessels != null && i < stopVessels.Length && stopVessels[i] != null;
                 names[i] = resolved && stopTexts != null && i < stopTexts.Length
                     ? stopTexts[i]
-                    : FormatEndpointPlace(stop.Endpoint);
+                    : RouteCreationFormatters.EndpointNameOrPlace(stop.Endpoint);
             }
             return names;
         }

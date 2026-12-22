@@ -494,7 +494,7 @@ namespace Parsek.TestCommands
 
             Game.Modes mode = HighLogic.CurrentGame != null ? HighLogic.CurrentGame.Mode : Game.Modes.SANDBOX;
             RouteTrimApplyOutcome outcome = RouteTrimService.Apply(
-                route, choice, TryGetRouteCommandUT(), mode, RouteCommandEndpointName);
+                route, choice, TryGetRouteCommandUT(), mode, RouteCreationFormatters.EndpointNameOrPlace);
 
             if (!outcome.Applied)
             {
@@ -570,23 +570,6 @@ namespace Parsek.TestCommands
                 Kv("cargoWindows", Int(set.CargoWindowIds.Count)));
             payload.AddRange(TestCommandRouteCommand.BuildSectionsPayloadBody(set.Rows));
             SetExecResult("OK", payload, null);
-        }
-
-        /// <summary>An endpoint's live vessel name for the Trimmed history row, else its place.</summary>
-        private static string RouteCommandEndpointName(RouteEndpoint endpoint)
-        {
-            try
-            {
-                if (endpoint.VesselPersistentId != 0u && FlightGlobals.fetch != null
-                    && FlightGlobals.FindVessel(endpoint.VesselPersistentId, out Vessel found)
-                    && found != null && !string.IsNullOrEmpty(found.vesselName))
-                    return found.vesselName;
-            }
-            catch (Exception ex)
-            {
-                ParsekLog.Verbose(Tag, $"routecommand endpoint name lookup threw {ex.GetType().Name}; using the place");
-            }
-            return RouteCreationFormatters.FormatEndpointPlace(endpoint);
         }
 
         // ----- action=rescan -----
