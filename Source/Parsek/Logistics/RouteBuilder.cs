@@ -349,6 +349,9 @@ namespace Parsek.Logistics
                     return RejectStartTrimUnresolved(source, committedTree,
                         isStopStart ? "stop" : "origin-peeled-transport", startUnresolved,
                         excludedIntervalKeys.Count);
+                if (!isStopStart)
+                    excludedIntervalKeys.UnionWith(RouteBackingMission.ComputeDepotLegExcludedIntervalKeys(
+                        committedTree, recordedDockUT, excludedIntervalKeys));
                 bool spanResolved = RouteBackingMission.TryComputeSelectionSpan(
                     committedTree, excludedIntervalKeys,
                     out double selectionStartUT, out double selectionEndUT);
@@ -366,6 +369,16 @@ namespace Parsek.Logistics
                         $"peeledTransport={(peeledTransport ? "1" : "0")}");
                     return new RouteBuildOutcome { RejectReason = "origin-span-mismatch" };
                 }
+            }
+
+            else if (!isHarvestStart && committedTree != null
+                && !RouteAnalysisEngine.IsKscOriginRecording(originRec)
+                && RouteAnalysisEngine.HasDockedOriginProof(originRec))
+            {
+                // The flight starts docked at its depot, and nothing below holds a one-stop
+                // run's loop to its dock: the depot's own leg goes here.
+                excludedIntervalKeys.UnionWith(RouteBackingMission.ComputeDepotLegExcludedIntervalKeys(
+                    committedTree, recordedDockUT, excludedIntervalKeys));
             }
 
             if (isHarvestStart)

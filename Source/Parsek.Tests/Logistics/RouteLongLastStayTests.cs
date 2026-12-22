@@ -90,6 +90,133 @@ namespace Parsek.Tests.Logistics
                 + $"the last dock is at 2500; excluded={string.Join(",", excluded.OrderBy(k => k))}");
         }
 
+        // The same cut on a tree whose recorded stack kept the STATION's identity: the hop is
+        // the leg peeled at stop B's undock (todo ROUTE-LAST-LEG-CUT-BY-NEAREST-UNDOCK, merged
+        // into this one). With no undock recorded after the last dock the previous one was
+        // always the nearest.
+        [Theory]
+        [InlineData(1600.0)]        // a stay longer than the hop
+        [InlineData(double.NaN)]    // no undock after the last dock
+        public void StationDominant_ThePeeledHopIsKept(double lastUndockUT)
+        {
+            RecordingTree tree = RouteIntermediateStopRenderTests.BuildTwoDocksAtBThenCTree("t-long-stay");
+            BranchPoint last = tree.BranchPoints.Single(b => b.Id == "bp-undockC");
+            if (double.IsNaN(lastUndockUT))
+            {
+                tree.BranchPoints.Remove(last);
+                tree.Recordings.Remove("tugC");
+                tree.Recordings.Remove("stationC");
+                tree.Recordings["stackC"].ChildBranchPointId = null;
+            }
+            else
+            {
+                last.UT = lastUndockUT;
+                tree.Recordings["stackC"].ExplicitEndUT = lastUndockUT;
+                foreach (string child in last.ChildRecordingIds)
+                {
+                    tree.Recordings[child].ExplicitStartUT = lastUndockUT;
+                    tree.Recordings[child].ExplicitEndUT = lastUndockUT + 50.0;
+                }
+            }
+
+            HashSet<string> keys = RouteBackingMission.ComputeExcludedIntervalKeys(tree, 800.0, 100.0);
+
+            Assert.DoesNotContain("tug2", keys);
+            Assert.True(RouteBackingMission.TryComputeSelectionSpan(tree, keys, out _, out double end));
+            Assert.Equal(800.0, end);
+        }
+
+        // Starts loose, loads at B (the origin), drops at A, drops at C (dock 3500). Depot A
+        // stays recorded for 700 s after the undock at 3000, past the last dock.
+        private static RecordingTree DepotLeftBehindOutlivesTheLoop(double lastUndockUT)
+        {
+            RecordingTree tree = RouteTrimTests.BuildKscShuttleTree(kscRoot: false, withStages: false, thirdStop: true);
+            Restretch(tree, "depotA", "C2", 0, 3000.0, 3700.0);
+            Restretch(tree, "dockedC", "C0", 5, 3500.0, lastUndockUT);
+            Restretch(tree, "final", "C0", 6, lastUndockUT, lastUndockUT + 400.0);
+            Restretch(tree, "depotC", "C5", 0, lastUndockUT, lastUndockUT + 200.0);
+            tree.Recordings["dockedC"].RouteConnectionWindows[0].UndockUT = lastUndockUT;
+            tree.BranchPoints.Single(b => b.Id == "undockC-bp").UT = lastUndockUT;
+            return tree;
+        }
+
+        // catches: a depot left at a middle stop and recorded past the last dock stretching the
+        // loop over it, which refused the build (derivedEnd=3700). At 4200 the old nearest-undock
+        // pick cut that depot by luck; at 3800 the route never built.
+        [Theory]
+        [InlineData(3800.0)]
+        [InlineData(4200.0)]
+        public void MidFlightStart_DepotLeftAtAMiddleStop_DoesNotStretchTheLoop(double lastUndockUT)
+        {
+            RecordingTree tree = DepotLeftBehindOutlivesTheLoop(lastUndockUT);
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
+            Assert.True(analysis.IsEligible, "analysis " + analysis.Status);
+
+            RouteBuilder.RouteBuildOutcome outcome = Build(tree, analysis);
+
+            Assert.True(outcome.RejectReason == null, "Create refused: " + outcome.RejectReason);
+            Assert.True(RouteBackingMission.TryComputeSelectionSpan(
+                tree, outcome.Route.ExcludedIntervalKeys, out double start, out double end));
+            Assert.Equal(1500.0, start);
+            Assert.Equal(3500.0, end);
+            Assert.Contains("depotA", outcome.Route.ExcludedIntervalKeys);
+        }
+
+        // The flight starts docked at its depot, undocks at 200, docks at the only stop at 300 and
+        // undocks at lastUndockUT; the depot's own leg is recorded to 900. stationDominant: the
+        // docked recording's line follows the depot, and the hop is the peeled leg.
+        private static RecordingTree StartDockedAtItsDepot(bool stationDominant, double lastUndockUT)
+        {
+            Recording root = RouteTrimTests.Leg("root", 0, "C0", 0, 0.0, 200.0);
+            root.RouteOriginProof = RouteBuilderTests.BoundDockedOriginProof(7001u);
+            Recording hop = RouteTrimTests.Leg("hop", 1, stationDominant ? "C1" : "C0", stationDominant ? 0 : 1, 200.0, 300.0);
+            Recording depot = RouteTrimTests.Leg("depot", 2, stationDominant ? "C0" : "C1", stationDominant ? 1 : 0, 200.0, 900.0);
+            Recording dockedA = RouteTrimTests.Leg("dockedA", 3, hop.ChainId, hop.ChainIndex + 1, 300.0, lastUndockUT);
+            dockedA.RouteConnectionWindows = new List<RouteConnectionWindow>
+                { RouteTrimTests.DeliverAtA(dockUT: 300.0, undockUT: lastUndockUT) };
+            Recording away = RouteTrimTests.Leg("away", 4, hop.ChainId, hop.ChainIndex + 2, lastUndockUT, lastUndockUT + 50.0);
+            Recording depotA = RouteTrimTests.Leg("depotA", 5, "C2", 0, lastUndockUT, lastUndockUT + 50.0);
+            var tree = new RecordingTree { Id = "tree-trim", RootRecordingId = "root" };
+            foreach (Recording r in new[] { root, hop, depot, dockedA, away, depotA })
+                tree.AddOrReplaceRecording(r);
+            BranchPoint Bp(string id, BranchPointType type, double ut, string parent, params string[] children)
+                => new BranchPoint
+                {
+                    Id = id, Type = type, UT = ut,
+                    ParentRecordingIds = new List<string> { parent },
+                    ChildRecordingIds = new List<string>(children)
+                };
+            tree.BranchPoints.Add(stationDominant
+                ? Bp("undock-start", BranchPointType.Undock, 200.0, "root", "depot", "hop")
+                : Bp("undock-start", BranchPointType.Undock, 200.0, "root", "hop", "depot"));
+            tree.BranchPoints.Add(Bp("dock-a", BranchPointType.Dock, 300.0, "hop", "dockedA"));
+            tree.BranchPoints.Add(Bp("undock-a", BranchPointType.Undock, lastUndockUT, "dockedA", "away", "depotA"));
+            return tree;
+        }
+
+        // catches: the start depot's own leg drawn over the live depot, and the loop running on
+        // to that leg's end (900) instead of the dock, on a one-stop route.
+        [Theory]
+        [InlineData(false, 360.0)]
+        [InlineData(false, 600.0)]
+        [InlineData(true, 360.0)]
+        [InlineData(true, 600.0)]
+        public void StartDockedAtADepot_TheDepotsOwnLegIsCut(bool stationDominant, double lastUndockUT)
+        {
+            RecordingTree tree = StartDockedAtItsDepot(stationDominant, lastUndockUT);
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
+            Assert.True(analysis.IsEligible, "analysis " + analysis.Status);
+            Assert.Single(analysis.Stops);
+
+            RouteBuilder.RouteBuildOutcome outcome = Build(tree, analysis);
+
+            Assert.True(outcome.RejectReason == null, "Create refused: " + outcome.RejectReason);
+            HashSet<string> excluded = outcome.Route.ExcludedIntervalKeys;
+            Assert.True(RouteBackingMission.TryComputeSelectionSpan(tree, excluded, out double start, out double end));
+            Assert.True(start == 0.0 && end == 300.0,
+                $"loop {start:R}..{end:R}, expected 0..300; excluded={string.Join(",", excluded.OrderBy(k => k))}");
+        }
+
         // catches: the same on the owner's recorded rover relay (hop 61.64 s, last stay 61.14 s), with the last undock
         // moved later by extraStay seconds and nothing else changed. 0 is the control.
         [Theory]

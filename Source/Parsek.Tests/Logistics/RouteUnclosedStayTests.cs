@@ -165,6 +165,149 @@ namespace Parsek.Tests.Logistics
                 && l.Contains("window=w-a") && l.Contains("laterWindow=w-b"));
         }
 
+        // catches: the open dock missed because the hop after it was cut in two by the optimizer.
+        // The second half names no parent branch point; the walk from the last dock must step
+        // back to the first half through the chain, or everything before the hop is unseen.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]   // the mirror: with a whole stay, stop A must not drop out either
+        public void HopSplitByTheOptimizer_EarlierDockIsStillRead(bool evaDuringStay)
+        {
+            RecordingTree tree = Flight(evaDuringStay);
+            Recording first = Rec("hop", 200.0, 250.0, "bp-undockA");
+            Recording second = Rec("hop2", 250.0, 300.0);
+            first.ChainId = second.ChainId = "h";
+            first.ChainIndex = 0;
+            second.ChainIndex = 1;
+            tree.AddOrReplaceRecording(first);
+            tree.AddOrReplaceRecording(second);
+            tree.BranchPoints.Single(b => b.Id == "bp-dockB").ParentRecordingIds = new List<string> { "hop2" };
+
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
+
+            if (evaDuringStay)
+            {
+                Assert.Equal(RouteAnalysisStatus.UntrackedCargoGain, r.Status);
+                Assert.Equal("w-a", r.ConnectionWindow.WindowId);
+                return;
+            }
+            Assert.True(r.IsEligible, "analysis " + r.Status);
+            Assert.Equal(new[] { 9001u, 9002u }, r.Stops.Select(s => s.EndpointAtDock.VesselPersistentId));
+        }
+
+        // catches: a dock before the loop's start refusing the route. The flight starts loose,
+        // its stay at B was split, and it loads nothing the route owes: the loop starts at the
+        // undock from A, and depot A pays for what is delivered at C.
+        [Fact]
+        public void OpenDockBeforeTheResolvedOrigin_StaysLegal()
+        {
+            RecordingTree tree = RouteTrimTests.BuildKscShuttleTree(kscRoot: false, withStages: false,
+                thirdStop: true, startWindow: RouteTrimTests.LoadAtB(undockUT: double.NaN));
+
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
+
+            Assert.True(r.IsEligible, $"analysis {r.Status} {r.RejectDetail}");
+            Assert.True(r.IsMidTreeDockedOrigin);
+            Assert.Equal("w-a", r.OriginConnectionWindow.WindowId);
+        }
+
+        // Stops B, A, C from the pad; every dock is a whole one but the named one, which has no
+        // undock. All of them carry no part lists, so every later ship reads as having left it.
+        private static RecordingTree ThreeStops(string openId)
+        {
+            RouteConnectionWindow b = RouteTrimTests.DeliverAtA("w-b", 1000.0, 1500.0, RouteTrimTests.DepotBPid);
+            RouteConnectionWindow a = RouteTrimTests.LoadAtB(RouteTrimTests.DeliveryDockUT, 3000.0);
+            a.WindowId = "w-a";
+            a.TransferTargetVesselPid = RouteTrimTests.DepotAPid;
+            a.EndpointAtDock = RouteTrimTests.Depot(RouteTrimTests.DepotAPid);
+            if (openId == "w-b")
+                b.UndockUT = double.NaN;
+            if (openId == "w-a")
+                a.UndockUT = double.NaN;
+            return RouteTrimTests.BuildKscShuttleTree(withStages: false, startWindow: b, deliveryWindow: a, thirdStop: true);
+        }
+
+        // catches: a trimmed loop refused for a split stay it does not hold. The untrimmed loop
+        // holds it and is refused.
+        [Fact]
+        public void OpenDockOutsideTheTrimmedLoop_StaysLegal()
+        {
+            RecordingTree openB = ThreeStops("w-b");
+            RecordingTree openA = ThreeStops("w-a");
+            Assert.Equal(RouteAnalysisStatus.UntrackedCargoGain,
+                RouteAnalysisEngine.AnalyzeTree(openB, RouteAnalysisLogMode.Quiet).Status);
+            Assert.Equal(RouteAnalysisStatus.UntrackedCargoGain,
+                RouteAnalysisEngine.AnalyzeTree(openA, RouteAnalysisLogMode.Quiet).Status);
+
+            RouteAnalysisResult start = RouteAnalysisEngine.AnalyzeTree(
+                openB, RouteAnalysisLogMode.Quiet, RouteTrimTests.StopAt("w-a"));
+            RouteAnalysisResult end = RouteAnalysisEngine.AnalyzeTree(
+                openA, RouteAnalysisLogMode.Quiet, new RouteTrimChoice { EndWindowId = "w-b" });
+
+            Assert.True(start.IsEligible, $"start after the open dock: {start.Status} {start.TrimRefusalReason}");
+            Assert.True(end.IsEligible, $"end before the open dock: {end.Status} {end.TrimRefusalReason}");
+        }
+
+        // The mirror: the open dock inside the trimmed loop, between the start and the end.
+        [Theory]
+        [InlineData(null)]
+        [InlineData("w-c")]
+        public void OpenDockInsideTheTrimmedLoop_IsRefused(string endWindowId)
+        {
+            RecordingTree tree = RouteTrimTests.BuildKscShuttleTree(withStages: false, thirdStop: true,
+                deliveryWindow: RouteTrimTests.DeliverAtA(undockUT: double.NaN));
+            RouteTrimChoice trim = RouteTrimTests.StopAt("w-b");
+            trim.EndWindowId = endWindowId;
+
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, trim);
+
+            Assert.Equal(RouteAnalysisStatus.UntrackedCargoGain, r.Status);
+            Assert.Equal("w-a", r.ConnectionWindow.WindowId);
+            Assert.Equal("w-b", r.StartWindowId);
+        }
+
+        // A mining start: the open dock at A is before the drill (legal) or after it (refused).
+        [Theory]
+        [InlineData("survivor", 3100.0, 3400.0, true)]
+        [InlineData("transit", 1600.0, 2000.0, false)]
+        public void MiningStart_OnlyAnOpenDockAfterTheDrillIsRefused(
+            string leg, double from, double to, bool legal)
+        {
+            RecordingTree tree = RouteTrimTests.BuildKscShuttleTree(withStages: false, thirdStop: true,
+                deliveryWindow: RouteTrimTests.DeliverAtA(undockUT: double.NaN));
+            tree.Recordings[leg].RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                new RouteHarvestWindow
+                {
+                    WindowId = "h-drill", StartUT = from, EndUT = to, BodyName = "Mun", SituationAtOpen = 1,
+                    StartTransportResources = Ore(0.0), EndTransportResources = Ore(10.0),
+                },
+            };
+            var trim = new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } };
+
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, trim);
+
+            RouteAnalysisStatus expected = legal ? RouteAnalysisStatus.Eligible : RouteAnalysisStatus.UntrackedCargoGain;
+            Assert.True(expected == r.Status, $"{r.Status} {r.TrimRefusalReason} {r.RejectDetail}");
+            Assert.Equal(RouteStartKind.Harvest, r.StartKind);
+        }
+
+        // catches: a dock with no undock and no time passing without a word (it cannot be
+        // placed before or after the loop).
+        [Fact]
+        public void OpenDockWithNoTime_IsLogged()
+        {
+            RecordingTree tree = Flight(true);
+            tree.Recordings["dockedA"].RouteConnectionWindows[0].DockUT = double.NaN;
+            var log = new List<string>();
+            ParsekLog.TestSinkForTesting = l => log.Add(l);
+
+            RouteAnalysisEngine.AnalyzeTree(tree);
+
+            Assert.Contains(log, l => l.Contains("[Route]") && l.Contains("dock with no recorded undock and no time")
+                && l.Contains("window=w-a"));
+        }
+
         // catches: the refusal reaching the LAST dock, where an open window only means the ship
         // is still docked at the end of the flight.
         [Fact]

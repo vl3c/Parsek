@@ -445,10 +445,6 @@ namespace Parsek.Logistics
                     out List<WindowOnRecording> ordered, out RouteAnalysisResult unorderable))
                 return unorderable;
 
-            RouteAnalysisResult unclosed = CheckUnclosedWindows(tree, sourcePathIds, ordered, logMode);
-            if (unclosed != null)
-                return unclosed;
-
             // Resolve the ORIGIN recording for the workflow gate: the tree ROOT
             // (the launch carries LaunchSiteName / StartBodyName / the
             // RouteOriginProof) when it resolves, else the anchor source (the
@@ -478,14 +474,21 @@ namespace Parsek.Logistics
         /// station) leaves it open, and the stop would silently drop out of the route: cargo
         /// taken on there would read as aboard from the start and cost nothing. Reads
         /// <see cref="RouteAnalysisStatus.UntrackedCargoGain"/> with its own detail.
-        /// <para>An open window stays legal when no completed dock follows it (the ship is
-        /// still docked at the end of the flight), and when no later transport is a ship that
-        /// left it (<see cref="CameFromOpenDock"/>).</para>
+        /// <para>An open window stays legal when no completed dock of the loop follows it (the
+        /// ship is still docked at the end of the flight, or the loop ends earlier;
+        /// <paramref name="ordered"/> holds no dock after the chosen end), when no later
+        /// transport is a ship that left it (<see cref="CameFromOpenDock"/>), and when it was
+        /// docked before <paramref name="loopStartUT"/>, the dock of the depot the loop starts at
+        /// (that depot pays for what is delivered) or the mining start: the loop does not hold
+        /// it. Negative infinity for a loop that starts with the flight. A window with no dock
+        /// time cannot be placed, so it is only logged.</para>
         /// </summary>
         private static RouteAnalysisResult CheckUnclosedWindows(
             RecordingTree tree, HashSet<string> sourcePathIds,
-            List<WindowOnRecording> ordered, RouteAnalysisLogMode logMode)
+            List<WindowOnRecording> ordered, double loopStartUT, RouteAnalysisLogMode logMode)
         {
+            if (tree?.Recordings == null || sourcePathIds == null)
+                return null;
             foreach (string recordingId in sourcePathIds)
             {
                 if (!tree.Recordings.TryGetValue(recordingId, out Recording rec)
@@ -494,8 +497,15 @@ namespace Parsek.Logistics
                 for (int i = 0; i < rec.RouteConnectionWindows.Count; i++)
                 {
                     RouteConnectionWindow open = rec.RouteConnectionWindows[i];
-                    if (open == null || open.IsComplete)
+                    if (open == null || open.IsComplete || open.DockUT < loopStartUT)
                         continue;
+                    if (double.IsNaN(open.DockUT))
+                    {
+                        Diag(logMode,
+                            $"RouteAnalysis: dock with no recorded undock and no time, not checked tree={tree.Id ?? "<none>"} " +
+                            $"source={rec.RecordingId ?? "<none>"} window={open.WindowId ?? "<none>"}");
+                        continue;
+                    }
                     for (int w = 0; w < ordered.Count; w++)
                     {
                         RouteConnectionWindow later = ordered[w].Window;
@@ -760,6 +770,11 @@ namespace Parsek.Logistics
             List<PerWindowManifests> allVisits = MergeVisits(built, visitGroups, logMode);
 
             bool midTreeDockedOrigin = ResolveMidTreeDockedOrigin(allVisits, originRec, tree, logMode);
+            reject = CheckUnclosedWindows(tree, sourcePathIds, ordered,
+                midTreeDockedOrigin ? VisitLastWindow(allVisits[0]).DockUT : double.NegativeInfinity, logMode);
+            if (reject != null)
+                return reject;
+
             int stopStartIndex = midTreeDockedOrigin ? 1 : 0;
             List<PerWindowManifests> visits = DropEmptyVisits(allVisits, stopStartIndex, logMode);
 
@@ -2801,7 +2816,14 @@ namespace Parsek.Logistics
                     continue;
 
                 if (string.IsNullOrEmpty(rec.ParentBranchPointId))
+                {
+                    // A later segment of a recording split names no branch point: the way
+                    // back is the previous segment of its chain.
+                    Recording predecessor = RouteHarvestAnalysis.FindChainPredecessor(tree, rec);
+                    if (predecessor != null)
+                        pending.Push(predecessor.RecordingId);
                     continue;
+                }
 
                 if (!branchPointsById.TryGetValue(rec.ParentBranchPointId, out BranchPoint bp) ||
                     bp.ParentRecordingIds == null)
