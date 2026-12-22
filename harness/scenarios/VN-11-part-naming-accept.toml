@@ -89,11 +89,14 @@ allowedAnomalies = []
 [expectations.recordings]
 # VN-8's window: the pod's recording(s) and the booster's, plus a split of the pod's leg at
 # the decouple and an optimizer split.
-count = { min = 2, max = 6 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 6}: the last archived PASS
+# `2026-12-13_0603` read 2; this window holds on its last 6 PASS runs.
+count = { min = 2, max = 3 }
 
-# REPORT-ONLY until a reading run.
+# Report-only until 2026-12-22.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0603`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 recordingNames = { "VN11 Capsule" = { min = 1 }, "VN11 Lower" = { min = 1 }, "GS1 Auto-Chute Booster" = { max = 0 } }
 vesselNames    = { "VN11 Capsule" = { min = 1, max = 1 }, "VN11 Lower" = { min = 1, max = 1 }, "GS1 Auto-Chute Booster" = { max = 0 } }

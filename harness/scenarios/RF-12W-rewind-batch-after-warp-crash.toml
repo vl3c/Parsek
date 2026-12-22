@@ -209,7 +209,9 @@ allowedAnomalies = []
 # RF-10 pins this fixture's cold-boot census at exactly 11; the re-fly adds its own
 # provisional. The ceiling has headroom for whatever the restored stack sheds on the way
 # down (a re-entry breakup produces debris recordings).
-count = { min = 11, max = 30 }
+# RE-PINNED 2026-12-22 (lane review) from {11, 30}: the last archived PASS
+# `2026-11-24_0514` read 14; this window holds on its last 6 PASS runs.
+count = { min = 14, max = 30 }
 
 [expectations.logContracts]
 # THE TALLY IS RF-6's AND RF-12's, VERBATIM AND FOR THEIR REASONS: `total=39` exact and

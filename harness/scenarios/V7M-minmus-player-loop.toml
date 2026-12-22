@@ -904,7 +904,7 @@ required  = [
   "PhaseLock APPLIED: mission=",
   "zeroDrift=yes",
   "scheduleWithinTol=yes",
-  "factory chain rec=\\w+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
+  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   # ANTI-VACUITY / ARRIVAL: a map-render truth line showing a ghost proto surface framed
   # on MINMUS. A run that never gets the ghost to Minmus has measured nothing about a
   # Minmus arrival. A zero here is a FINDING, never a token to relax.

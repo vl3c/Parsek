@@ -275,7 +275,7 @@ namespace Parsek.Reaim
             return string.IsNullOrEmpty(parent) || string.Equals(parent, body, StringComparison.Ordinal);
         }
 
-        private static bool InDestinationSystem(string body, string target, Func<string, string> referenceBodyOf)
+        internal static bool InDestinationSystem(string body, string target, Func<string, string> referenceBodyOf)
         {
             if (string.IsNullOrEmpty(body))
                 return false;

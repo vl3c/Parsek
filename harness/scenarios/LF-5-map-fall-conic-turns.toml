@@ -127,7 +127,7 @@ count = { min = 2, max = 3 }
 required = [
   "Recording started",
   "committree committed=true",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Destroyed ",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Destroyed ",
   "MissionLoopUnit: [^\\r\\n]*unit=Sec cadence=60 ",
   # THE FLIGHT MAP: a loop copy's conic is seeded turned with the planet.
   "MISSIONMARK label=lf5-map(?:(?!MISSIONMARK label=lf5-map-end)[\\s\\S])*?\\[GhostMap\\] Map conic turned with the planet \\(R4b loop tail\\): site=(?:apply-orbit|creation-orbit|director-drive|forward-arc) rec=\\S+ body=Kerbin (?:(?!MISSIONMARK label=lf5-map-end)[\\s\\S])*?MISSIONMARK label=lf5-map-end",
@@ -139,13 +139,17 @@ forbidden = [
   "missionconfig error",
 ]
 
-# REPORT-ONLY (gating absent): ASR-4's structure, nothing spawns, no Re-Fly machinery runs.
+# Report-only until 2026-12-22: ASR-4's structure, nothing spawns, no Re-Fly machinery runs.
 [expectations.recordings.structure]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-21_1510`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 terminalStates = { Destroyed = { min = 1, max = 1 }, SubOrbital = { min = 1, max = 1 } }
 
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-21_1510`; every bound inverted reds.
+gating        = true
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 

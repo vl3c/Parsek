@@ -480,6 +480,19 @@ type = "int"
 min = 0
 max = 7
 
+# soiNativeLeadSeconds (wall time; optional, 0 / omitted = off): the coast's SOI native
+# warp stops this many GAME s short of the boundary instead of soiLeadSeconds, and the
+# approach clamp limits native targets with it. While an arrival re-correction can still
+# fire, the warp first stops at soiLeadSeconds and holds 1x until the arrival periapsis
+# has read good on three frames (mlib "THE ARRIVAL LOOK"). mlib rejects a value under
+# 120 + 4 x RAILS_WARP_RATES[ceiling] (ceiling = approachMaxWarpFactor, else
+# coastWarpFactor). The flyby EXIT warp keeps soiLeadSeconds.
+[params.soiNativeLeadSeconds]
+required = false
+type = "number"
+min = 0.0
+max = 3600.0
+
 # =============================================================================
 # ORBIT-START (the b23/b24 block, LIVE-PROVEN on B23 flight 2). With
 # startInOrbit false or absent every one of these is inert and PRELAUNCH is the

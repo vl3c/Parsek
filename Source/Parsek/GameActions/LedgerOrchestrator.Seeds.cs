@@ -264,7 +264,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Live currency-pool read the funds / science seeds consult: presence, the
+        /// Live currency-pool read the funds / science / reputation seeds consult: presence, the
         /// positive OnLoad-done signal (<see cref="CurrencyScenarioReadiness.IsScenarioModuleLoaded"/>)
         /// and the value. A LOADED zero is a real zero; an unloaded or absent one is not.
         /// </summary>
@@ -276,9 +276,8 @@ namespace Parsek
             public bool ScienceSingletonPresent;
             public bool ScienceSingletonLoaded;
             public float Science;
-            // The reputation seed's live read (presence + value only: its zero pool defers
-            // rather than trusting a loaded zero, see EnsureInitialReputationSeed).
             public bool ReputationSingletonPresent;
+            public bool ReputationSingletonLoaded;
             public float ReputationValue;
         }
 
@@ -309,6 +308,7 @@ namespace Parsek
             if (reputation != null)
             {
                 probe.ReputationSingletonPresent = true;
+                probe.ReputationSingletonLoaded = CurrencyScenarioReadiness.IsScenarioModuleLoaded(reputation);
                 probe.ReputationValue = reputation.reputation;
             }
 
@@ -558,8 +558,14 @@ namespace Parsek
 
             var repProbe = ReadCurrencyPoolProbe();
             bool noReputationInstance = !repProbe.ReputationSingletonPresent;
+            // A pool about zero is a reading only once Reputation's OnLoad has provably run.
+            // Then it IS the career's start and is seeded now: left deferred, the next recalc
+            // with a non-zero pool (a warp step in the first flight) would seed what that
+            // flight earned, and a rewind to its launch would keep it
+            // (REPUTATION-START-OF-ZERO-NOT-STORED).
             if (noReputationInstance
-                || Math.Abs(repProbe.ReputationValue) <= 0.01f)
+                || (!repProbe.ReputationSingletonLoaded
+                    && Math.Abs(repProbe.ReputationValue) <= 0.01f))
             {
                 // Still deferred: the seed is EXPECTED to be captured off a LATER live
                 // pool, one that has already taken any death this commit is filing. If
@@ -569,8 +575,7 @@ namespace Parsek
                 // The reason matters when reading a flight back: a null singleton is a
                 // scene/load-order fact (the scene-exit commit runs during OnLoad, before
                 // the destination scene's career ScenarioModules have awoken), while a
-                // ~0 pool is a genuinely fresh career. CL-2-pod-impact-ledger's deferral
-                // looked like the second and was the first.
+                // ~0 pool is a value whose module has not loaded yet.
                 origin = ReputationSeedOrigin.NotYetCaptured;
                 LogReputationSeedPoolDeferral(noReputationInstance, repProbe);
                 return false;
@@ -598,7 +603,7 @@ namespace Parsek
 
         /// <summary>
         /// <see cref="EnsureInitialReputationSeed"/>'s line for a seed deferred because the
-        /// live reputation pool is absent or about zero.
+        /// live reputation pool is absent, or about zero and not loaded yet.
         /// </summary>
         internal static void LogReputationSeedPoolDeferral(
             bool noReputationInstance, CurrencyPoolProbe repProbe)
@@ -607,7 +612,7 @@ namespace Parsek
                 "EnsureInitialReputationSeed: deferring the reputation seed - " +
                 (noReputationInstance
                     ? "Reputation.Instance null"
-                    : "pool ~0, deferring (reputation="
+                    : "pool ~0 and its OnLoad has not run (reputation="
                         + repProbe.ReputationValue.ToString("R", CultureInfo.InvariantCulture)
                         + ")"));
         }

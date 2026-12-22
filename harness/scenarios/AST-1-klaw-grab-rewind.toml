@@ -112,6 +112,9 @@ targetTimeoutSeconds   = 30
 # floor, under stock's 0.3 m/s capture limit.
 standoffMeters         = 2
 approachTimeoutSeconds = 300
+# Every archived grab captured at 3.76-4.41 m and every miss went on to 2.72-2.77 m, so the
+# miss is called at contact instead of riding out the give-up above.
+missDistanceMeters     = 3.2
 holdSeconds            = 15
 settleSeconds          = 5
 
@@ -134,10 +137,11 @@ allowedAnomalies = []
 count = { min = 2, max = 2 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY. The reading run of 2026-11-15 (`2026-11-15_1932_AST-1-klaw-grab-rewind`)
-# matched every window below; arming is the operator's call. One rock part in the produced
+# Report-only until 2026-12-22. The reading run of 2026-11-15 (`2026-11-15_1932_AST-1-klaw-grab-rewind`)
+# matched every window below. One rock part in the produced
 # save (no second copy), held by the one spawned probe; the rock never a recording of its own.
-gating            = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0254`; every bound inverted reds.
+gating            = true
 trees             = { min = 1, max = 1 }
 committedTrees    = { min = 1, max = 1 }
 branchPoints      = { Dock = { min = 1, max = 1 } }

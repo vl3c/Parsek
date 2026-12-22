@@ -130,13 +130,14 @@ steps = [
   { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2" },   expect = "OK" },
   { cmd = "WarpToUT",       args = { ut = "185860", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },         expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "186000", maxRate = "1" },                       expect = "OK", budget = 240 },
+  # Landed on grass about 90 s after the chute (UT 185949.4 measured), at rest 4 s later.
+  { cmd = "WarpToUT",       args = { ut = "185962", maxRate = "1" },                       expect = "OK", budget = 240 },
   { cmd = "RecordingState",                                                                expect = "OK" },
   { cmd = "PartAction",     args = { button = "inspect", part = "mk1pod.v2" },             expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rw11-landed" },                              expect = "OK" },
   # Landed on grass: the booster destroyed, its fins drop a few centimetres onto terrain.
   { cmd = "PartAction",     args = { button = "explode", part = "solidBooster.sm.v2" }, label = "ex", expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "186015", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "185977", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "RecordingState",                                                                expect = "OK" },
   { cmd = "PartAction",     args = { button = "inspect", part = "mk1pod.v2" },             expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rw11-exploded" },                            expect = "OK" },
