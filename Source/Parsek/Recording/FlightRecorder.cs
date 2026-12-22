@@ -464,6 +464,16 @@ namespace Parsek
             bool treeTrimmed = ParsekScenario.TrimForQuickloadResume(
                 ActiveTree, activeRec, resumeUT, trimScope, quicksaveFacts);
             quickloadResumeCutUT = resumeUT;
+            // Stock never saves the placement a kerbal had open, so a hold the save carries as
+            // still open ended at the load. Without this the ghost holds the part to its end.
+            if (HeldPartTrack.CloseOpenHoldAtResume(activeRec.SegmentEvents, resumeUT, out string heldPart))
+            {
+                activeRec.MarkFilesDirty();
+                ParsekLog.Info("Recorder",
+                    $"Held part: released part='{heldPart}' reason=quickload-resume " +
+                    $"rec='{activeRec.RecordingId}' " +
+                    $"ut={resumeUT.ToString("F2", CultureInfo.InvariantCulture)}");
+            }
 
             bool hasTailEnv = TryGetTailTrackSectionEnvironment(activeRec, out SegmentEnvironment tailEnv);
             if (hasTailEnv)
@@ -1837,9 +1847,7 @@ namespace Parsek
             // Layer 1: Surface vessels (LANDED/SPLASHED/PRELAUNCH) stay in place on rails —
             // their Keplerian orbit is a sub-surface path through the planet, not a valid trajectory.
             // Skip orbit segment creation and keep the current Absolute track section.
-            if (v.situation == Vessel.Situations.LANDED ||
-                v.situation == Vessel.Situations.SPLASHED ||
-                v.situation == Vessel.Situations.PRELAUNCH)
+            if (RecordingFinalizationCacheProducer.IsSurfaceTerminalSituation(v.situation))
             {
                 ParsekLog.Info("Recorder",
                     $"Vessel went on rails (surface, sit={v.situation}) — skipping orbit segment, position unchanged");
@@ -2299,10 +2307,7 @@ namespace Parsek
 
             // Start a new orbit segment for the background phase.
             // Layer 1: Skip for surface vessels — their Keplerian orbit is sub-surface.
-            bool isSurfaceVessel = v != null &&
-                (v.situation == Vessel.Situations.LANDED ||
-                 v.situation == Vessel.Situations.SPLASHED ||
-                 v.situation == Vessel.Situations.PRELAUNCH);
+            bool isSurfaceVessel = v != null && RecordingFinalizationCacheProducer.IsSurfaceTerminalSituation(v.situation);
             if (v != null && v.orbit != null && !isSurfaceVessel)
             {
                 double backgroundUT = Planetarium.GetUniversalTime();

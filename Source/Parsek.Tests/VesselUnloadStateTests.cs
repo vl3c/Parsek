@@ -129,6 +129,40 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ReadCrew_MidUnload_TakesTheCrewFromTheProtoVessel()
+        {
+            Vessel v = Build(unloading: true, loaded: true, parts: 0, protoParts: 3);
+            var aboard = new List<ProtoCrewMember>
+                { (ProtoCrewMember)FormatterServices.GetUninitializedObject(typeof(ProtoCrewMember)) };
+            SetCrew(typeof(Vessel), v, new List<ProtoCrewMember>());
+            SetCrew(typeof(ProtoVessel), v.protoVessel, aboard);
+
+            // Stock's own reader answers from the emptied part list.
+            Assert.Empty(v.GetVesselCrew());
+            Assert.Equal(aboard, VesselUnloadState.ReadCrew(v));
+        }
+
+        [Theory]
+        [InlineData("CrewFlightLogSnapshot.cs")]
+        [InlineData("CrewInventorySnapshot.cs")]
+        public void TheCrewCaptures_ReadTheCrewThroughTheUnload(string file)
+        {
+            string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(
+                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                    "Source", "Parsek", "Crew", file)));
+            Assert.Contains("VesselUnloadState.ReadCrew(vessel)", source);
+            Assert.DoesNotContain("vessel.GetVesselCrew()", source);
+        }
+
+        private static void SetCrew(Type type, object target, List<ProtoCrewMember> crew)
+        {
+            FieldInfo field = type.GetField(
+                "crew", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            Assert.NotNull(field);
+            field.SetValue(target, crew);
+        }
+
+        [Fact]
         public void TryBackupSnapshot_AsksForTheUnloadBeforeItCallsBackupVessel()
         {
             // BackupVessel() on a vessel that still reads loaded rebuilds its protoVessel from

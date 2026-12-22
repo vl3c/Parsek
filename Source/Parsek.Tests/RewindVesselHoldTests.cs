@@ -598,7 +598,7 @@ namespace Parsek.Tests
             int saves = 0;
             SceneExitInterceptor.PersistentSaveStepForTesting = _ => saves++;
 
-            Assert.True(RewindLauncher.WriteRewindGameAsPersistent(null, "Rewind"));
+            Assert.True(RewindLauncher.WriteRewindGameAsPersistent(null, "Rewind", out _));
             Assert.True(RewindContext.RewindGameWrittenToPersistent);
 
             Assert.True(SceneExitInterceptor.SafeWritePersistent(GameScenes.SPACECENTER));
@@ -621,7 +621,7 @@ namespace Parsek.Tests
             int saves = 0;
             SceneExitInterceptor.PersistentSaveStepForTesting = _ => saves++;
 
-            Assert.False(RewindLauncher.WriteRewindGameAsPersistent(null, "Rewind"));
+            Assert.False(RewindLauncher.WriteRewindGameAsPersistent(null, "Rewind", out _));
             Assert.False(RewindContext.RewindGameWrittenToPersistent);
             Assert.True(SceneExitInterceptor.SafeWritePersistent(GameScenes.SPACECENTER));
             Assert.Equal(1, saves);
@@ -631,7 +631,7 @@ namespace Parsek.Tests
         public void WriteRewindGame_NoGame_Refuses()
         {
             RewindContext.BeginRewind(500.0, default(BudgetSummary), 0, 0, 0f);
-            Assert.False(RewindLauncher.WriteRewindGameAsPersistent(null, "Rewind"));
+            Assert.False(RewindLauncher.WriteRewindGameAsPersistent(null, "Rewind", out _));
             Assert.False(RewindContext.RewindGameWrittenToPersistent);
             Assert.Contains(logLines, l => l.Contains("[Rewind]")
                 && l.Contains("Rewind: no rewind game to write to persistent.sfs"));

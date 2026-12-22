@@ -372,7 +372,7 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static int CaptureFromLiveVesselCore(Vessel vessel, ConfigNode snapshot)
         {
-            List<ProtoCrewMember> crew = vessel.GetVesselCrew();
+            List<ProtoCrewMember> crew = VesselUnloadState.ReadCrew(vessel);
             var entries = new List<KeyValuePair<string, ConfigNode>>();
             int fromLiveModule = 0;
             if (crew != null)

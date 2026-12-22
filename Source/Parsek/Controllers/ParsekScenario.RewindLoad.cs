@@ -625,9 +625,20 @@ namespace Parsek
                 " rewindSaveUT=" + RewindContext.RewindSaveOwnClockUT.ToString("R", CultureInfo.InvariantCulture) +
                 ") for the baseline prune and the career walk");
             GameStateStore.PruneBaselinesAfterUT(rewindCareerCutoffUT);
-            LedgerOrchestrator.RecalculateAndPatch(
-                rewindCareerCutoffUT,
-                suppressSuspiciousDrawdownWarnings: true);
+            // Guarded like the Re-Fly start's: a throw here used to skip EndRewind below, so the
+            // next load ran the whole rewind again (todo REWIND-FAILURE-LEFTOVERS). The deferred
+            // adjustment runs the same walk once more.
+            try
+            {
+                LedgerOrchestrator.RecalculateAndPatch(
+                    rewindCareerCutoffUT,
+                    suppressSuspiciousDrawdownWarnings: true);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Error("Rewind",
+                    $"OnLoad: career recalculation threw {ex.GetType().Name}: {ex.Message}; the rewind load goes on");
+            }
 
             // Clear rewind flags — rewind loads into SpaceCenter, not Flight
             ParsekLog.Info("Rewind",

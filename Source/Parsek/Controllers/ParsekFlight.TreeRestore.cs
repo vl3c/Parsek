@@ -626,18 +626,13 @@ namespace Parsek
             // marker before AtomicMarkerWrite completes we see it as null,
             // fall through to no-swap, and the wait loop targets the stale
             // pre-rewind ActiveRecordingId -- exactly the bug #585 race.
-            // Yield until the pending invocation context clears (or a bounded
-            // timeout) so the marker write is guaranteed to have completed.
+            // Yield until the pending invocation context clears, for as long as the
+            // invocation itself waits, so the marker write has completed.
             if (RewindInvokeContext.Pending)
             {
-                int markerWaitFrame = 0;
-                const int MaxMarkerWaitFrames = 300;
-                while (RewindInvokeContext.Pending && markerWaitFrame < MaxMarkerWaitFrames)
-                {
-                    markerWaitFrame++;
+                IEnumerator wait = WaitForRewindInvokeContext();
+                while (wait.MoveNext())
                     yield return null;
-                }
-                LogRewindInvokeContextWaitOutcome(markerWaitFrame, MaxMarkerWaitFrames);
             }
 
             activeRecId = ApplyInPlaceContinuationMarkerSwap(tree, activeRecId);
@@ -874,19 +869,35 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Logs how the restore coroutine's wait for <see cref="RewindInvokeContext"/> to clear
-        /// ended: a warn when it is still pending after the frame budget, otherwise the number
-        /// of frames waited.
+        /// Yields one frame at a time until <see cref="RewindInvokeContext"/> clears, or until the
+        /// limit the invocation's own wait has (<see cref="RewindInvoker.IsFlightReadyWaitOver"/>):
+        /// giving up earlier would bind the recorder to the pre-rewind recording while the
+        /// invocation is still about to write the marker.
         /// </summary>
-        internal static void LogRewindInvokeContextWaitOutcome(
-            int markerWaitFrame,
-            int maxMarkerWaitFrames)
+        internal static IEnumerator WaitForRewindInvokeContext()
+        {
+            int frames = 0;
+            double start = RewindInvoker.RealtimeSeconds();
+            while (RewindInvokeContext.Pending
+                && !RewindInvoker.IsFlightReadyWaitOver(frames, RewindInvoker.RealtimeSeconds() - start))
+            {
+                frames++;
+                yield return null;
+            }
+            LogRewindInvokeContextWaitOutcome(frames);
+        }
+
+        /// <summary>
+        /// Logs how the restore coroutine's wait for <see cref="RewindInvokeContext"/> to clear
+        /// ended: a warn when it is still pending, with the number of frames waited either way.
+        /// </summary>
+        internal static void LogRewindInvokeContextWaitOutcome(int markerWaitFrame)
         {
             if (RewindInvokeContext.Pending)
             {
                 ParsekLog.Warn("Flight",
                     $"RestoreActiveTreeFromPending: timed out waiting for RewindInvokeContext " +
-                    $"to clear after {maxMarkerWaitFrames} frame(s); proceeding without marker swap " +
+                    $"to clear after {markerWaitFrame} frame(s); proceeding without marker swap " +
                     $"(bug #585 follow-up: marker write race)");
             }
             else
