@@ -85,7 +85,13 @@ namespace Parsek.Tests.Logistics
         {
             public bool TryResolveEndpoint(RouteEndpoint endpoint, out string reason) { reason = ""; return true; }
             public bool TryResolveEndpointVessel(RouteEndpoint endpoint, out Vessel vessel, out string reason) { vessel = null; reason = ""; return true; }
-            public bool OriginHasCargo(Route route, out string lacking, out double shortfall) { lacking = ""; shortfall = 0.0; return true; }
+            public bool CargoAtOrigin = true;
+            public bool OriginHasCargo(Route route, out string lacking, out double shortfall)
+            {
+                lacking = CargoAtOrigin ? "" : "LiquidFuel";
+                shortfall = CargoAtOrigin ? 0.0 : 100.0;
+                return CargoAtOrigin;
+            }
             public bool DestinationHasCapacity(Route route, out string full) { full = ""; return true; }
             public bool RouteHasValidSourcesInErs(Route route) => true;
         }
@@ -239,6 +245,35 @@ namespace Parsek.Tests.Logistics
             Assert.True(cut && route.HasCutRun);
         }
 
+        // catches: a switch in the middle of a run that holds nothing up. A run held at its first
+        // dock is not under way, but its ghost is docked there: the shorter run would put it past
+        // the time left out at once.
+        [Fact]
+        public void RunHeldAtItsFirstDock_KeepsItsTimingToItsEnd()
+        {
+            Route route = StoreRelay(RouteStatus.Active);
+            var empty = new OpenEnv { CargoAtOrigin = false };
+            RouteOrchestrator.Tick(Anchor + 10.0, empty);
+            // 60 s into the second run: docked at B since 44.38, in the stretch left out later.
+            double ut = Anchor + Recorded + 60.0;
+            RouteOrchestrator.Tick(ut, empty);
+            Assert.False(RouteOrchestrator.IsRunUnderWay(route));
+            Assert.False(route.HasCutRun);
+            LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, ut).Value;
+            Assert.True(RouteLoopClock.TryGetRouteLoopState(unit, ut, out double loopUT, out _, out _));
+            Assert.Equal(unit.SpanStartUT + 60.0, loopUT, 2);
+
+            for (ut += 1.0; ut < Anchor + 2 * Recorded; ut += 1.0)
+            {
+                RouteOrchestrator.Tick(ut, empty);
+                Assert.False(route.HasCutRun, "switched at " + ut);
+            }
+            RouteOrchestrator.Tick(ut, empty);
+            Assert.True(route.HasCutRun);
+            Assert.Equal(Anchor + 2 * Recorded, route.LoopAnchorUT, 2);
+            Assert.Equal("", Flown());
+        }
+
         // catches: a longer interval lost (ruling O8: the same multiple), or the wait between runs
         // not shortened with the run.
         [Fact]
@@ -373,21 +408,7 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void DockedPairThatDrives_KeepsItsStay()
         {
-            Route route = StoreRelay(RouteStatus.Active, change: tree =>
-            {
-                Recording docked = tree.Recordings[RoverRelayCOracleTests.PickupRecordingId];
-                foreach (TrackSection s in docked.TrackSections)
-                {
-                    for (int i = 0; i < s.frames.Count; i++)
-                    {
-                        TrajectoryPoint p = s.frames[i];
-                        // 5 m north and back around the middle of the stay.
-                        if (p.ut > 175.0 && p.ut < 190.0)
-                            p.latitude += 5.0 / (600000.0 * Math.PI / 180.0);
-                        s.frames[i] = p;
-                    }
-                }
-            });
+            Route route = StoreRelay(RouteStatus.Active, change: DriveWhileDocked);
             Tick(Anchor + 10.0, Anchor + 700.0);
             Assert.False(route.HasCutRun);
             Assert.Equal(Recorded, route.DispatchInterval, 3);
@@ -395,6 +416,110 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(RouteStayCuts.KeptMoved, kept.Reason);
             Assert.InRange(kept.Stay.MovedMeters, 4.4, 5.6);
             Assert.Single(logLines, l => l.Contains("Docked stay cuts: id=relay-c") && l.Contains("moved-while-docked moved="));
+        }
+
+        private static void DriveWhileDocked(RecordingTree tree)
+        {
+            Recording docked = tree.Recordings[RoverRelayCOracleTests.PickupRecordingId];
+            foreach (TrackSection s in docked.TrackSections)
+            {
+                for (int i = 0; i < s.frames.Count; i++)
+                {
+                    TrajectoryPoint p = s.frames[i];
+                    // 5 m north and back around the middle of the stay.
+                    if (p.ut > 175.0 && p.ut < 190.0)
+                        p.latitude += 5.0 / (600000.0 * Math.PI / 180.0);
+                    s.frames[i] = p;
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // The Trim window
+        // ------------------------------------------------------------------
+
+        // The window's lines and its docked row for the untrimmed relay route: every leg ticked.
+        private static RouteTrimPreview Window(Route route, out string line, out string warning, out RouteTrimRowView docked)
+        {
+            RecordingTree tree = RecordingStore.CommittedTrees.Single();
+            string Name(RouteEndpoint e) => "Depot " + (e.VesselPersistentId == 90564594 ? "B" : "A");
+            RouteTrimPreview preview = RouteTrimService.Preview(
+                tree, RouteTrimService.CurrentChoice(route), route.CadenceMultiplier, Name);
+            Assert.True(preview.Eligible, preview.Sentence);
+            List<RouteTrimSection> rows = RouteTrimService.BuildSections(route).Rows;
+            line = RouteTrimPresentation.SummaryLine(RouteTrimPresentation.NowPrefix, preview, null,
+                RouteTrimPresentation.DockedClause(rows, preview, Name));
+            warning = RouteTrimPresentation.KeptStayLine(rows, preview, Name);
+            bool[] ticks = rows.Select(r => r.Kind == RouteTrimSectionKind.LaunchLeg
+                || r.Kind == RouteTrimSectionKind.Flight).ToArray();
+            docked = RouteTrimPresentation.BuildRows(rows, ticks, Name, null, null, preview)
+                .Single(v => v.Label == "Docked at Depot B");
+            return preview;
+        }
+
+        // catches: the window showing the recorded run, or the left-out wait as docked time, for a
+        // route whose runs are shorter.
+        [Fact]
+        public void TrimWindow_ShowsTheRunAsItIsFlown()
+        {
+            Route route = StoreRelay(RouteStatus.Paused);
+            RouteTrimPreview preview = Window(route, out string line, out string warning, out RouteTrimRowView docked);
+            Tick(9000.0, 9000.0);
+            Assert.Equal(route.RunSeconds, preview.TransitSeconds);
+            Assert.Equal(Cut, preview.TransitSeconds, 3);
+            Assert.EndsWith("One run takes 1m 56s.", line);
+            Assert.Null(warning);
+            Assert.Equal(RouteTrimPresentation.DockedCargo, docked.Cargo);
+            Assert.EndsWith(" The route waits 10s here.", docked.Hover);
+
+            // The same answer from the route that already runs it.
+            Assert.Equal(Cut, Window(route, out string after, out _, out _).TransitSeconds, 3);
+            Assert.Equal(line, after);
+        }
+
+        // catches (ruling O9): a wait the route has to keep shown like one it leaves out.
+        [Fact]
+        public void TrimWindow_SaysWhichWaitIsKept()
+        {
+            Route route = StoreRelay(RouteStatus.Paused, change: DriveWhileDocked);
+            RouteTrimPreview preview = Window(route, out string line, out string warning, out RouteTrimRowView docked);
+            Assert.Equal(Recorded, preview.TransitSeconds, 3);
+            Assert.EndsWith("One run takes 2m 42s, 56s of it docked at Depot B.", line);
+            Assert.Equal("The route keeps the recorded wait at Depot B (56s).", warning);
+            Assert.Equal(RouteTrimPresentation.DockedCargoKept, docked.Cargo);
+            Assert.EndsWith(" " + RouteTrimPresentation.DockedHoverKept, docked.Hover);
+        }
+
+        // catches: a loop that refuses the cuts previewed as the short run.
+        [Fact]
+        public void TrimWindow_WaitWhoseLoopRefusesTheCut_IsKept()
+        {
+            Route route = StoreRelay(RouteStatus.Paused);
+            GhostPlaybackLogic.LoopUnit? whole = RouteOrchestrator.ResolveLoopUnit(route, 9000.0);
+            Assert.True(whole.HasValue);
+            RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) =>
+            {
+                RouteBackingMission.BuildMission(r, 0.0);
+                return whole;
+            };
+            RouteTrimPreview preview = Window(route, out _, out string warning, out RouteTrimRowView docked);
+            Assert.Equal(Recorded, preview.TransitSeconds, 3);
+            Assert.Equal("The route keeps the recorded wait at Depot B (56s).", warning);
+            Assert.Equal(RouteTrimPresentation.DockedCargoKept, docked.Cargo);
+        }
+
+        // catches: a wait called kept, or left out, while the body is not loaded.
+        [Fact]
+        public void TrimWindow_WhileNothingIsKnown_ReadsTheRecordedRun()
+        {
+            Route route = StoreRelay(RouteStatus.Paused);
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = new Bodies { KerbinRadius = double.NaN };
+            RouteTrimPreview preview = Window(route, out string line, out string warning, out RouteTrimRowView docked);
+            Assert.Null(preview.KeptStays);
+            Assert.Null(preview.LeftOut);
+            Assert.EndsWith("One run takes 2m 42s, 56s of it docked at Depot B.", line);
+            Assert.Null(warning);
+            Assert.EndsWith(" " + RouteTrimPresentation.DockedHoverStillWaits, docked.Hover);
         }
 
         // ------------------------------------------------------------------

@@ -588,6 +588,14 @@ the `Docked stay cuts:` line. A stay whose places were not recorded over the gro
 own run ended. Not handled: a stage dropped before a stop and still falling DURING the time left out jumps
 ahead in its fall by that time (rover flights drop nothing; a hop between ground stops could).
 
+**The Trim window (O9).** `RouteTrimService.Preview` reads the run length and the stays from its scratch
+route by the same plan and dry loop build. A stop whose wait is left out keeps its grey line, whose hover
+says how long the route waits there, and leaves the "of it docked" clause; a wait the loop plays as
+recorded (a stop in orbit, a pair that drove, a loop that refuses the cuts) reads `waiting time, kept`,
+stays in the clause and gets the amber line, unless a cargo warning is shown. A route that touches a stop
+in orbit is not built dry: its stays are all kept, and the build would leave the scratch route's station
+reading in the session. While a body is not loaded the window reads as before.
+
 **Numbers.** `rover-relay-c-recorded`: 162.74 -> 116.02 s, docks at launch + 44.38 and + 116.02.
 `rover-relay-recorded`: 151.44 -> 103.66 s. No other committed route fixture holds a middle stop on the
 ground.

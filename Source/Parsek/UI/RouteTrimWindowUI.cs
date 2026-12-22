@@ -354,7 +354,8 @@ namespace Parsek
                 StructureListWindowUI.ResolvePartTitle, out resultRefused,
                 RouteTrimPresentation.DockedClause(sections.Rows, preview, EndpointName));
             warningLine = resultRefused ? null : RouteTrimPresentation.WarningLine(selection.Choice, preview,
-                MiningBodyName(), StructureListWindowUI.ResolvePartTitle);
+                MiningBodyName(), StructureListWindowUI.ResolvePartTitle)
+                ?? RouteTrimPresentation.KeptStayLine(sections.Rows, preview, EndpointName);
             confirmReason = RouteTrimPresentation.ConfirmDisabledReason(mode, selection, preview, currentChoice);
             // After the preview: the start depot row reads what the previewed route takes.
             rowViews = RouteTrimPresentation.BuildRows(sections.Rows, ticks, EndpointName,

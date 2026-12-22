@@ -30,6 +30,9 @@ namespace Parsek.Logistics
         /// <summary>Sorted by start, never overlapping, all inside the run.</summary>
         public readonly List<RouteStayCut> Cuts = new List<RouteStayCut>();
 
+        /// <summary>The stay each cut is taken from, in step with <see cref="Cuts"/>.</summary>
+        public readonly List<RouteDockedStay> CutStays = new List<RouteDockedStay>();
+
         public readonly List<RouteKeptStay> Kept = new List<RouteKeptStay>();
 
         public double CutSeconds
@@ -101,6 +104,7 @@ namespace Parsek.Logistics
                 if (kept == null)
                 {
                     plan.Cuts.Add(cut);
+                    plan.CutStays.Add(stay);
                     freeFromUT = stay.UndockUT;
                 }
                 else

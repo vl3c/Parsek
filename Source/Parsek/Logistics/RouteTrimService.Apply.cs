@@ -33,9 +33,19 @@ namespace Parsek.Logistics
         public string OriginName;
         public string DestinationName;
         public List<RouteTrimPreviewStop> Stops = new List<RouteTrimPreviewStop>();
+        /// <summary>How long one run plays: the recorded run less the docked time its loop
+        /// leaves out.</summary>
         public double TransitSeconds;
         public double SpanStartUT;
         public double SpanEndUT;
+
+        /// <summary>The docked time the loop leaves out. Null when it is not known what the loop
+        /// does with the docked time.</summary>
+        public List<RouteStayCut> LeftOut;
+
+        /// <summary>The docked stays longer than the pause that the loop plays as recorded,
+        /// because it cannot leave them out. Null with <see cref="LeftOut"/>.</summary>
+        public List<RouteDockedStay> KeptStays;
 
         /// <summary>Per resource, what the Default run delivers that this one does not.</summary>
         public Dictionary<string, double> NoLongerDelivered = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -133,7 +143,7 @@ namespace Parsek.Logistics
             preview.Eligible = true;
             preview.Scratch = scratch;
             preview.Analysis = analysis;
-            preview.TransitSeconds = scratch.TransitDuration;
+            FillDockedStays(preview, scratch);
             preview.SpanStartUT = scratch.DispatchWindowEpochUT;
             preview.SpanEndUT = scratch.RecordedDockUT;
             preview.OriginName = OriginName(analysis, tree, name);
@@ -156,6 +166,62 @@ namespace Parsek.Logistics
             if (defaultAnalysis != null && defaultAnalysis.IsEligible)
                 FillNoLongerDelivered(preview, RouteBuilder.ResolveAnalysisStops(defaultAnalysis), scratch.Stops);
             return preview;
+        }
+
+        /// <summary>
+        /// The run length of <paramref name="preview"/> and what its loop does with each docked
+        /// stay, by the same plan and the same dry loop build the stored route switches on
+        /// (<see cref="RouteStaySwitch.TryResolveRunLength"/>). A run that touches an orbiting
+        /// station or depot is timed to it and takes no cuts, so its stays are kept without a dry
+        /// build, which would leave this scratch route's station reading in the session.
+        /// </summary>
+        private static void FillDockedStays(RouteTrimPreview preview, Route scratch)
+        {
+            preview.TransitSeconds = scratch.TransitDuration;
+            double runLength;
+            bool known;
+            using (ParsekLog.SuppressScope())
+            {
+                if (TouchesOrbit(scratch))
+                {
+                    RouteBackingMission.BuildMission(scratch, 0.0);
+                    runLength = double.NaN;
+                    known = scratch.StayCutPlan != null;
+                }
+                else
+                {
+                    known = RouteStaySwitch.TryResolveRunLength(scratch, 0.0, out runLength);
+                }
+            }
+            RouteStayCutPlan plan = scratch.StayCutPlan;
+            if (!known || plan == null)
+                return;
+            bool cut = !double.IsNaN(runLength);
+            if (cut)
+                preview.TransitSeconds = runLength;
+            preview.LeftOut = new List<RouteStayCut>();
+            preview.KeptStays = new List<RouteDockedStay>();
+            if (cut)
+                preview.LeftOut.AddRange(plan.Cuts);
+            else
+                preview.KeptStays.AddRange(plan.CutStays);
+            for (int i = 0; i < plan.Kept.Count; i++)
+            {
+                RouteKeptStay kept = plan.Kept[i];
+                if (kept.Stay.StaySeconds > RouteStayCuts.GroundPauseSecondsPerDock
+                    && !string.Equals(kept.Reason, RouteStayCuts.KeptShort, StringComparison.Ordinal))
+                    preview.KeptStays.Add(kept.Stay);
+            }
+        }
+
+        private static bool TouchesOrbit(Route route)
+        {
+            if (!route.IsKscOrigin && !route.IsHarvestOrigin && !route.Origin.IsSurface)
+                return true;
+            for (int i = 0; route.Stops != null && i < route.Stops.Count; i++)
+                if (route.Stops[i] != null && !route.Stops[i].Endpoint.IsSurface)
+                    return true;
+            return false;
         }
 
         private static RouteBuilder.RouteBuildOutcome BuildScratch(
