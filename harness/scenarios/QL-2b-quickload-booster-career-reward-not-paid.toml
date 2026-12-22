@@ -105,7 +105,7 @@ id = "QL-2b-quickload-booster-career-reward-not-paid"
 #   EVA       EvaExit: Valentina leaves the landed pod; SurfaceEVA pays (THE REWARD).
 #   commit    StopRecording, CommitTree, StopRecording (CA-1's in-flight Merge order).
 #   F9        LoadGame quicksave in FLIGHT: restore, splice, detach, resume, trim, reconcile.
-#   UT 400    WarpToUT 400: the booster lands in the replay (QL-4: UT ~247).
+#   UT 255    WarpToUT 255: the booster lands in the replay (UT 232; QL-4 once UT ~247).
 #   exit      ExitToSpaceCenter: the scene-exit auto-merge commits the resumed tree.
 #
 # BEFORE-FIX CONVENTION: the fixes are merged (PR #2025 + the committed-copy restore), so
@@ -216,8 +216,10 @@ steps = [
   { cmd = "ListHandles",    args = { kind = "active" },                                expect = "OK" },
   # No settle pad before the warp (dropped 2026-10-08): stock's post-load physics hold is
   # WarpToUT's own bounded defer since TC-1 (`warp-physics-hold`, PR #2051), as on QL-4.
-  # The replay: the booster lands (CA-1's verb, target and cap).
-  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "2", ladder = "phys" },     expect = "OK", budget = 540 },
+  # The replay: the booster lands (CA-1's verb and cap). It touched down at UT 232.0 on
+  # `2026-12-21_1432` and nothing read below happens later, so the wait ends at 255 (was 400).
+  # 255 also clears the latest touchdown ever read on this profile (QL-4, about UT 247).
+  { cmd = "WarpToUT",       args = { ut = "255", maxRate = "2", ladder = "phys" },     expect = "OK", budget = 540 },
   # THE COMMIT: the scene-exit auto-merge of the resumed tree.
   { cmd = "ExitToSpaceCenter",                                                         expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                              expect = "OK" },

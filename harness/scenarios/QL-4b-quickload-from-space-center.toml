@@ -99,7 +99,7 @@ id = "QL-4b-quickload-from-space-center"
 #   UT 150  WarpToUT: about 30 s of abandoned future, the booster still airborne.
 #   ~UT 150 ExitToSpaceCenter: the exit save advances the epochs; auto-merge at the KSC.
 #   F9      LoadGame quicksave at the KSC -> FLIGHT at ~UT 120: salvage, detach, resume, trim.
-#   UT 400  WarpToUT: the booster lands in the replay.
+#   UT 255  WarpToUT: the booster lands in the replay.
 #   exit    ExitToSpaceCenter: the scene-exit auto-merge commits the resumed tree.
 #
 # BEFORE-FIX CONVENTION: PLAIN. This lane lands in the same PR as the fix, so it carries no
@@ -212,8 +212,10 @@ steps = [
   # sent 0.2 s after OnFlightReady it read `warp-locked holders=physicsHold`; the unpack
   # lands 1.0-1.2 s after it) is WarpToUT's own bounded defer since TC-1
   # (`warp-physics-hold`), which replaced the 150-step pad here.
-  # The replay: the booster lands (CA-1's verb, target and cap).
-  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "2", ladder = "phys" },     expect = "OK", budget = 540 },
+  # The replay: the booster lands (CA-1's verb and cap). It touched down at UT 230.6 on
+  # `2026-12-13_0620` and nothing read below happens later, so the wait ends at 255 (was 400).
+  # 255 also clears the latest touchdown ever read on this profile (QL-4, about UT 247).
+  { cmd = "WarpToUT",       args = { ut = "255", maxRate = "2", ladder = "phys" },     expect = "OK", budget = 540 },
   # THE COMMIT: the scene-exit auto-merge of the resumed tree.
   { cmd = "ExitToSpaceCenter",                                                         expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                              expect = "OK" },

@@ -78,7 +78,7 @@ id = "QL-4c-quickload-after-in-flight-save"
 # SubOrbital forbidden token, which matched it before, no longer does: the bg=0 lines carry it).
 # Owner ruling Q14 (2026-11-21) does not move this lane: its commit is a plain in-flight
 # CommitTree, which keeps the predicted touchdown; the final exit comes after the booster
-# has landed for real (WarpToUT 400).
+# has landed for real (WarpToUT 255).
 #
 # READING-RUN NOTES:
 #   - `route=space-center` on the decision line means the clone was not the live tree at the
@@ -157,8 +157,10 @@ steps = [
   # sent 0.2 s after OnFlightReady it read `warp-locked holders=physicsHold`; the unpack
   # lands 1.0-1.2 s after it) is WarpToUT's own bounded defer since TC-1
   # (`warp-physics-hold`), which replaced the 150-step pad here.
-  # The replay: the booster lands (CA-1's verb, target and cap).
-  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "2", ladder = "phys" },     expect = "OK", budget = 540 },
+  # The replay: the booster lands (CA-1's verb and cap). It touched down at UT 234.4 on
+  # `2026-12-13_0618` and nothing read below happens later, so the wait ends at 255 (was 400).
+  # 255 also clears the latest touchdown ever read on this profile (QL-4, about UT 247).
+  { cmd = "WarpToUT",       args = { ut = "255", maxRate = "2", ladder = "phys" },     expect = "OK", budget = 540 },
   # THE COMMIT: the scene-exit auto-merge of the resumed tree.
   { cmd = "ExitToSpaceCenter",                                                         expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                              expect = "OK" },

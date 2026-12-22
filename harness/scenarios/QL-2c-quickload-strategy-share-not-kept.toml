@@ -143,8 +143,10 @@ steps = [
   { cmd = "ListHandles",    args = { kind = "active" },                                expect = "OK" },
   # No settle pad before the warp (dropped 2026-10-08): stock's post-load physics hold is
   # WarpToUT's own bounded defer since TC-1 (`warp-physics-hold`, PR #2051), as on QL-4.
-  # The replay: the booster lands (CA-1's verb, target and cap).
-  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "2", ladder = "phys" },     expect = "OK", budget = 540 },
+  # The replay: the booster lands (CA-1's verb and cap). It touched down at UT 229.6 on
+  # `2026-12-13_1006` and nothing read below happens later, so the wait ends at 255 (was 400).
+  # 255 also clears the latest touchdown ever read on this profile (QL-4, about UT 247).
+  { cmd = "WarpToUT",       args = { ut = "255", maxRate = "2", ladder = "phys" },     expect = "OK", budget = 540 },
   # THE COMMIT: the scene-exit auto-merge of the resumed tree.
   { cmd = "ExitToSpaceCenter",                                                         expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                              expect = "OK" },
