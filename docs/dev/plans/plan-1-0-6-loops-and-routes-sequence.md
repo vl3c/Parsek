@@ -105,7 +105,7 @@ landings (#3357).
 | S9 | W8 moon tours | moon systems loop aimed | the moon-mission gate of S5 |
 | S10 | W11, W12 (fixed search horizons, slow drift), MEASURED 2026-12-22. W11 done: loops no longer stop at launch 8192 (`LOOP-SCHEDULE-STOPS-AT-8192`), a longer or exact search closed as not worth it (`LOOP-LAUNCH-SEARCH-HORIZON`). W12 designed, not built (`REAIM-PAD-ALIGNED-WINDOWS-DRIFT`) | long careers keep their windows | W12: an owner choice (a wait of up to a day at the planet's edge, new loops only) |
 | S11 | W13 (what is proven only in a model) | lanes for the model-only proofs | each step it covers |
-| S12 | `MAP-LINE-BLINK-CHAIN-HANDOFF-PREVIOUS-ORBIT`, `V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP` (in flight) | no blink or icon jump on looped interplanetary ghosts | nothing |
+| S12 | `MAP-LINE-BLINK-CHAIN-HANDOFF-PREVIOUS-ORBIT`, `V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP`: closed 2026-12-22 (V8F green; one dark frame at 24,572x warp accepted) | no blink or icon jump on looped interplanetary ghosts | nothing |
 
 W5 is done (#3308); W9 (stations) is the routes ladder of track R; W10 (route counting) is warp
 catch-up, R5.
@@ -114,7 +114,7 @@ catch-up, R5.
 
 | Step | Work | What the player gets | Waits on |
 |---|---|---|---|
-| L1 | `WATCH-HOLD-FAMILY-LEFTOVERS`, `LOOP-WATCH-HOLD-HAS-NO-LIMIT`, `FAR-WATCH-OLDER-COPY-EXTRA-TICKS-FALL` | a watched loop never pins a ship to the ground or holds forever | BUILT 2026-12-21 (branch `claude/project-thread-3n1blr`), lane FW-37 (2026-12-22) proves the end-orbit coast; its 45 s limit owes a re-flight, the third fix has unit tests only (the todo entries) |
+| L1 | `WATCH-HOLD-FAMILY-LEFTOVERS`, `LOOP-WATCH-HOLD-HAS-NO-LIMIT`, `FAR-WATCH-OLDER-COPY-EXTRA-TICKS-FALL` | a watched loop never pins a ship to the ground or holds forever | BUILT 2026-12-21 (branch `claude/project-thread-3n1blr`), lane FW-37 (2026-12-22) proves the end-orbit coast; and its 45 s limit (`2026-12-22_0512`), the third fix has unit tests only (the todo entries) |
 | L2 | `LOOP-MAP-POLYLINE-PHASING-KNOB`, `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED` | with a phasing knob, the map path and an anchored section sit where the ghost flies | BUILT 2026-12-22 (branch `claude/loop-map-knob-local`), unit tests only; a lane that loops a pad-launched station mission past added laps is owed. New entry `LOOP-KNOB-CHECKPOINT-CONIC-UNSHIFTED` |
 | ~~L3~~ | `NEAR-WARP-ANCHORED-WATCH-LAG` | no flicker beside a live station at 50x to 100x (prove it first: read from code only) | CLOSED 2026-12-22 without a build: only an old save's `loopAnchorPid` reaches it |
 | L4 | `LOOPED-DOCK-LIVE-STATION` leftovers | a looped dock with an outside station meets it where it is | nothing |
