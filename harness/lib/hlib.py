@@ -539,6 +539,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # No RP. Consumer:
                                         # FRM-4-measured-stay-ellipse.
                                         "measured-stay-map",
+                                        # eva-coast-map: ONE committed,
+                                        # NON-looped tree of four recordings
+                                        # opening 60 s after the save's
+                                        # clock: profile-sections-map's Mun
+                                        # flight with a kerbal out and back
+                                        # in during the Kerbin transfer (the
+                                        # ship before, during and after the
+                                        # EVA, and the kerbal).
+                                        # `--filter InjectEvaCoastMap`.
+                                        # No RP. Consumer:
+                                        # FRM-5-map-line-across-eva.
+                                        "eva-coast-map",
                                         # placed-part-hold: ONE committed
                                         # tree, an EVA kerbal and the
                                         # DeployedSeismicSensor he places
@@ -5637,7 +5649,8 @@ REWATCH_VESSEL_AMBIGUOUS_REASON = "vessel-ambiguous"
 REWATCH_PROBE_OP = "probe"
 REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab",
                                           "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel",
-                                          "leaveconfirm", "part-menu-blocked", "vkey", "mod-notice")
+                                          "leaveconfirm", "part-menu-blocked", "vkey", "mod-notice",
+                                          "science-notice")
 REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch")
 # op=abandon (test-only) answers OK and then quits the game without leaving the rewatch.
 REWATCH_ABANDON_OP = "abandon"

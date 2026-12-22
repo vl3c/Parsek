@@ -34,6 +34,10 @@ Not released yet.
   markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
 - **The map line ahead of a landing ghost now meets the end of its incoming orbit,** with no bend
   or break between them. (MAP-FORWARD-ONESIDED-LEG-ROTATED)
+- **The map line ahead of a ghost no longer disappears while a kerbal is outside,** and no longer
+  stops at an EVA, a staging or an undock ahead. (MAP-LINE-ENDS-AT-EVA)
+- **A ghost ship no longer vanishes from the Tracking Station while its kerbal is outside,** icon
+  and line both. (TS-EVA-HIDES-SHIP)
 - **Map view no longer draws ghost lines or markers beside your own flying ships** after a
   merge, or for a past flight that is not replaying. (MAP-FORWARD-LINE-OF-LIVE-VESSEL)
 - **Fewer hitches when time warp starts with far-away ghosts in orbit:** their models are no
@@ -76,19 +80,29 @@ Not released yet.
   (30 s before a touchdown or dock); only your own warp keys or clicks stop it. (REWATCH-JUMP-WARP)
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
+- **A rewatch no longer shows KSP's messages about science sent, contracts or world firsts,** also
+  not in the mailbox; that progress is undone when you leave. (REWATCH-SCIENCE-NOTICES)
+- **With Parallax, no more freeze near the ground when a watched ship returns to a planet,** as at
+  Kerbin's parachutes after a trip to Duna. (REWATCH-RETURN-TERRAIN-REBUILD)
 - **No short hitch in flight when the clock passes the deadline of a contract done long ago,**
   as at a rewatch's reentry; a rewatch's career updates cost less. (REWATCH-ATMO-ENTRY-RECALC)
 - **Science parts a kerbal placed now stand on the ground when they turn real** in a rewatch,
   instead of floating up to half a metre above it. (PLACED-PART-SPAWN-HOVERS)
-- **A ghost kerbal on a slope near your ship keeps its recorded height above the exact ground,**
-  not a nearby spot's height, so it drifts less above or into the ground. (REWATCH-EVA-GHOST-HOVER)
+- **Ghost kerbals and landed ghost ships on hills and slopes stand where they stood,** instead of
+  floating up to two metres above the ground. (REWATCH-EVA-GHOST-HOVER)
 - **Real ships can no longer be targeted or lit up under the mouse in a rewatch,** like their part
   menus, which were already locked. (REWATCH-REAL-VESSEL-TARGETABLE)
+- **The watch camera keeps your view when it switches between Free and Horizon by itself;** V still
+  goes to the view you last had in the other mode. (WATCH-AUTO-MODE-SWITCH-TURNS-VIEW)
+- **The watch camera no longer turns away when a kerbal leaves the ship you are watching,** also in
+  a rewatch under time warp. (WATCH-LOST-IN-ROW-END-HOLE)
 - **The watch camera now stays with the ship when it undocks a piece without controls,** even
   when KSP keeps that piece as the original vessel.
 
 ### Missions and Re-Fly
 
+- **Long missions now count years and days** (`T+2y 371d 1:51:18`) in the Mission Log, the
+  Mission Profile and the rewatch box, not thousands of hours or days. (MISSION-CLOCK-YEARS-DAYS)
 - **Switching away from a probe of your mission no longer swaps it for a copy on another path,**
   so its correction burns stay done. (TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT)
 - **A looped mission to another planet no longer jumps millions of km at each planet after its
@@ -105,6 +119,8 @@ Not released yet.
   small to be recorded. (QUICKLOAD-TRIM-DROPS-CHILDLESS-BRANCH-POINT)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
+- **The Mission Profile no longer has the Orbit / result column:** hover a row to read its orbit
+  or landing, and long names get more room. (PROFILE-RESULT-COLUMN)
 - **The Mission Profile shows each EVA and each placed ground part as one row,** instead of
   repeating the kerbal's name or the part two or three times. (PROFILE-EVA-ONE-ROW)
 - **The Mission Profile reads an orbit flown by hand better when RCS thrusters fire for a long

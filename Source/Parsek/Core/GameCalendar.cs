@@ -55,6 +55,9 @@ namespace Parsek
             return usable;
         }
 
+        /// <summary>This calendar, or stock's Kerbin one for a <c>default</c> nobody set.</summary>
+        internal GameCalendar OrKerbin => Day > 0 ? this : StockKerbin;
+
         /// <summary>Whole seconds into calendar units, each remainder passed down to the next.</summary>
         internal void Split(long totalSeconds,
             out long years, out long days, out long hours, out long minutes, out long secs)

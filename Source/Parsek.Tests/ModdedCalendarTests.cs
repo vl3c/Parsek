@@ -122,17 +122,17 @@ namespace Parsek.Tests
             }
         }
 
-        // catches: the Mission Profile's stock Earth reading moving (design 2.3: 6-hour days).
+        // catches: the Mission Profile's durations off the calendar its Time column counts in.
         [Fact]
-        public void Profile_KeepsSixHourDaysOnBothStockSettings_AndFollowsAMod()
+        public void Profile_FollowsTheGamesCalendar_StockOrMod()
         {
             double span = 4 * 86400 + 7200 + 5;
             Assert.Equal("16d 2h", ProfileLabels.Duration(span));
             ParsekTimeFormat.KerbinTimeOverrideForTesting = false;
-            Assert.Equal("16d 2h", ProfileLabels.Duration(span));
+            Assert.Equal("4d 2h", ProfileLabels.Duration(span));
             Install24hPack();
             Assert.Equal("4d 2h", ProfileLabels.Duration(span));
-            Assert.Equal("801d 0h", ProfileLabels.Duration(801.0 * 86400));
+            Assert.Equal("2y 1d", ProfileLabels.Duration(801.0 * 86400));
         }
 
         // ---- a 24 h day pack ----
@@ -199,7 +199,7 @@ namespace Parsek.Tests
             Assert.Equal("1h 2m 3s", ParsekTimeFormat.FormatDurationFull(4203));
             Assert.Equal("1 hour and 2 minutes", ParsekTimeFormat.FormatSpanWords(4203));
             Assert.Equal("1h 2m", ProfileLabels.Duration(4203));
-            Assert.Equal("T+1:02:03", StructureTimeFormatter.FormatElapsed(4203));
+            Assert.Equal("T+1:02:03", StructureTimeFormatter.FormatElapsed(4203, ParsekTimeFormat.Calendar));
             Assert.Equal("1:02:03", FarWatchDecisions.FormatMinutesSeconds(4203));
             Assert.Equal("~1.5h", MissionsWindowUI.FormatPeriodCompact(6000));
             Assert.Equal(1.5, ParsekUI.ConvertFromSeconds(6000, LoopTimeUnit.Hour));

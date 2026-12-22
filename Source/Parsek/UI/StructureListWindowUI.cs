@@ -128,7 +128,7 @@ namespace Parsek
         /// </summary>
         internal const string WindowIdKey = "ParsekStructureList";
 
-        private const float ColW_Time = 110f;    // first row: date; later rows: "T+h:mm:ss"
+        private const float ColW_Time = 130f;    // first row: date; later rows: "T+2y 371d 1:51:18"
         private const float ColW_Event = 0f;     // expand
         private const float ColW_Location = 185f; // "Kerbin, Launch Pad" / "Kerbin orbit"
         private const float ColW_Vessel = 160f;
@@ -356,12 +356,13 @@ namespace Parsek
         private void SetSteps(List<StructureStep> newSteps)
         {
             steps = newSteps ?? new List<StructureStep>();
+            GameCalendar calendar = ParsekTimeFormat.Calendar;
             // The Mission Log dates its first row and counts "T+" from it; a route's runs
             // are days to years apart, so the Route History dates every row.
             timeCells = mode == TargetMode.Route
                 ? RouteHistoryBuilder.FormatRowTimes(steps, FormatDate)
-                : StructureTimeFormatter.FormatStepTimes(steps, FormatDate);
-            subTimeCells = StructureTimeFormatter.FormatSubStepTimes(steps);
+                : StructureTimeFormatter.FormatStepTimes(steps, FormatDate, calendar);
+            subTimeCells = StructureTimeFormatter.FormatSubStepTimes(steps, calendar);
             hoverTexts = new string[steps.Count];
             for (int i = 0; i < steps.Count; i++)
             {
@@ -415,7 +416,7 @@ namespace Parsek
                 Mission mission = FindMission(missionId);
                 changeSignature = ComputeChangeSignature(
                     LogInputsVersion(), mission != null, mission?.Name,
-                    mission?.ExcludedIntervalKeys, DisplayNames.Version);
+                    mission?.ExcludedIntervalKeys, DisplayNames.Version, ParsekTimeFormat.Calendar);
                 RecordingTree tree = FindTree(targetId);
                 if (tree != null)
                 {
@@ -481,7 +482,7 @@ namespace Parsek
             Mission mission = FindMission(missionId);
             int signature = ComputeChangeSignature(
                 LogInputsVersion(), mission != null, mission?.Name,
-                mission?.ExcludedIntervalKeys, DisplayNames.Version);
+                mission?.ExcludedIntervalKeys, DisplayNames.Version, ParsekTimeFormat.Calendar);
             if (signature == changeSignature)
                 return;
             int before = steps.Count;
@@ -521,15 +522,15 @@ namespace Parsek
         /// <summary>
         /// The mission-Log change signature: the committed-recordings version, whether the
         /// mission still resolves, its name, its excluded interval keys as an
-        /// order-independent set hash, and <see cref="DisplayNames.Version"/> (a vessel rename
-        /// moves no StateVersion). Pure; an in-memory compare value, never persisted.
+        /// order-independent set hash, <see cref="DisplayNames.Version"/> (a vessel rename
+        /// moves no StateVersion) and the calendar's day length. Pure; an in-memory compare value, never persisted.
         /// </summary>
         internal static int ComputeChangeSignature(
             int stateVersion, bool missionFound, string missionName,
-            ICollection<string> excludedIntervalKeys, int displayNamesVersion = 0)
+            ICollection<string> excludedIntervalKeys, int displayNamesVersion = 0, GameCalendar calendar = default(GameCalendar))
         {
             return LogTableWindowFrame.ComputeChangeSignature(stateVersion, missionFound,
-                missionName, excludedIntervalKeys, displayNamesVersion);
+                missionName, excludedIntervalKeys, displayNamesVersion, calendar);
         }
 
         private static Mission FindMission(string id)
@@ -635,6 +636,7 @@ namespace Parsek
                 BodyFacts = RecordingOptimizer.ResolveBodyFacts,
                 DateFormatter = MissionProfileWindowUI.FormatDate,
                 GameTimeFormatter = FormatGameTime,
+                Calendar = ParsekTimeFormat.Calendar,
                 PartTitleResolver = ResolvePartTitle,
                 CommittedTrees = RecordingStore.CommittedTrees,
                 TreeMissionName = otherTreeId => MissionsWindowUI.ResolvePartnerMissionName(otherTreeId, null),
