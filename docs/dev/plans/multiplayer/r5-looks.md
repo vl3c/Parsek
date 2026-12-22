@@ -272,7 +272,7 @@ change it.
 - **Size:** S. **Depends on:** none. **PC:** yes, one in-game run; the xUnit cells prove
   the null path. **S3:** none.
 - **Status:** BUILT 2026-11-16, branch `mp/r5-01-ghost-part-substitute`; xUnit green; H15
-  flight at `total=5` owed.
+  passed on the PC on 2026-12-22 (7 of 7, with R5-02's cell).
 - **Risk:** low; an optional parameter that defaults to today's path.
 
 ### R5-02 Ghost build: a material override at the clone sites (A4, second half)

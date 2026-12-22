@@ -3908,8 +3908,8 @@ can share. Close this entry when P2c-01 and P2c-04 have both landed.
   `ResetPerFramePlaybackCounters` as before, while a budget passed in is never reset by an engine
   (its owner, R3W-09, resets it once per frame). `frameSpawnCount` stays the engine's own count for
   its frame log lines; the throttle line prints the budget's numbers with unchanged text. Tests:
-  `GhostSpawnFrameBudgetTests`. Owed: in-game `GhostPlayback` (lane S1.4) and `GhostLifecycle`
-  (LT-5).
+  `GhostSpawnFrameBudgetTests`. In-game `GhostPlayback` (lane S1.4) passed on 2026-12-22; owed:
+  `GhostLifecycle` (LT-5).
 
 ## ~~RACE-0-ALT-PIN-FROM-ONE-FLIGHT~~: RACE-0's confirming flight read PARSEK-FAIL on a launch-site altitude window sized from one flight [FILED 2026-11-17 from run `2026-11-17_0317` (PC, scratch build ca454c963, PARSEK-FAIL(expectation)). FIXED 2026-11-17, branch `mp/t-07c-race-0-widen-alt-windows`; harness spec only, not a Parsek defect; third flight `2026-11-17_0340` PASS; low]
 
@@ -3954,7 +3954,7 @@ builder takes the focus tree from `catalog.TryFindFocusTree(rec.RecordingId, rec
 `catalog.PendingTree`; the private `TryFindFocusTree(Recording)` copy is deleted. Proof: two
 fake-catalog cells in `ProductionAnchorWorldFrameResolverTests` (a tree only the catalog holds
 resolves; a tree only the store holds fails `focus-tree-missing`). Owed on the PC: in-game
-`MapRender` and `GhostMap`, lanes S1.6, S1.7 and H44.
+`MapRender`, lane S1.7 (`GhostMap`, S1.6 and H44, passed on 2026-12-22).
 
 ## MP-P2A-PLAYBACK-CATALOG: playback looks recordings up by id through one port, so a second playback lane can answer from its own data [FILED 2026-11-16 for the multiplayer prerefactor P2a (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2a-01 to P2a-07). DONE 2026-12-22, all six tasks built: P2a-05 (branch `mp/p2a-05-anchor-resolver-catalog`), P2a-03 done (branch `mp/p2a-03-positioner-catalog`), P2a-04 done (branch `mp/p2a-04-tail-lift-catalog`), P2a-06 done (branch `mp/p2a-06-anchor-world-frame-catalog`), P2a-07 done (branch `mp/p2a-07-map-state-vectors-catalog`), P2a-02 done (branch `mp/p2a-02-engine-catalog`); refactor, no product change]
 
@@ -3965,8 +3965,8 @@ trees-then-pending-then-list recording lookup, and routed `RecordedRelativeAncho
 through them (trailing optional catalog; null reads `Own`). Proof: `RecordingPlaybackCatalogTests`
 (truth table, plus a sweep that drives verbatim copies of the deleted resolver lookups and the
 catalog over the same 14 fixtures), fake-catalog cells in
-`RecordedRelativeAnchorPoseResolverTests`. Owed on the PC: in-game
-`GhostMap`, lane H44 (`Pipeline-Anchor`, H11, passed on 2026-12-22). P2a-03 added the committed-first containment tree lookup
+`RecordedRelativeAnchorPoseResolverTests`. In-game `GhostMap` (lane H44)
+and `Pipeline-Anchor` (H11) passed on 2026-12-22. P2a-03 added the committed-first containment tree lookup
 (`TryFindTreeHolding`, `CatalogTreeOrder.CommittedFirstContainsKey`) and the committed-list
 recording scope (`CatalogRecordingScope.CommittedListOnly`), and routed the flight positioner
 through them: a `catalog` field from a trailing optional constructor parameter (null reads `Own`),
@@ -4022,6 +4022,8 @@ it), so the next one begins anew and asks again; a ghost handed over at a chain 
 options it was built with. The style is asked only when the fallback sphere is made. Neither is
 asked per frame (`PlaybackTrajectoryStyleTests` gates it over the IL). Nothing implements the two
 sources yet: the rival lane does (plan R3W-15, R5-09), and R5-04 is the style's next reader.
+S1.4 (42/40/0/2), S1.6 (29/17/0/12), H15 (7/7) and H44 (29/10/0/19) passed on the PC on 2026-12-22 on
+this branch's build.
 
 ## MP-P2A-PLAYBACK-CATALOG, P2a-07 as built: the map's body-fixed anchor pid lookup reads the catalog [DONE 2026-11-16, branch `mp/p2a-07-map-state-vectors-catalog`; refactor, no product change; part of MP-P2A-PLAYBACK-CATALOG above]
 
@@ -4033,10 +4035,10 @@ that walk is deleted. The file stays in `scripts/ers-els-audit-allowlist.txt`: t
 active Re-Fly suppression reads (create time and `TrySuppressStateVectorUpdateForActiveReFly`)
 of `CommittedTrees`, the pending tree and `CommittedRecordings`, which the plan leaves for P3,
 remain. Proof: three cells in
-`GhostMapPresenceTests` pinning the order through `ResolveBodyFixedPrimaryAnchorPid`. Owed on
-the PC: in-game `GhostMap`, lanes H44 and S1.6.
+`GhostMapPresenceTests` pinning the order through `ResolveBodyFixedPrimaryAnchorPid`. In-game
+`GhostMap`, lanes H44 and S1.6, passed on the PC on 2026-12-22.
 
-## MP-FOREIGN-MAP-POSE: a foreign lane's ghost shows its map icon where its lane says it is [DONE 2026-12-22, multiplayer R3W-33, branch `mp/r3w-33-foreign-map-pose`; no change in single player; the PC runs below are owed]
+## MP-FOREIGN-MAP-POSE: a foreign lane's ghost shows its map icon where its lane says it is [DONE 2026-12-22, multiplayer R3W-33, branch `mp/r3w-33-foreign-map-pose`; no change in single player; flown green on the PC the same day]
 
 The icon placement pass finds a ghost's pose through its committed recording, and a rival's ghost has
 none, so off a drawable orbit (pad, ascent, below the atmosphere top, landed) it was always refused
@@ -4056,9 +4058,9 @@ its orbit driver in IDLE, so the icon drive that re-applies the pose never runs,
 `TryLoadGhostProtoVessel` on a carrier orbit, as the own whole-life ghosts are built. The unused
 builder was reachable from one in-game test only.
 
-Proof: `ForeignGhostPoseTests`. Owed on the PC: the new GhostMap cell `ForeignPoseIsDrawn` (S1.6,
-H44's scene skip) and `RaceRivalLane.LandedMapVesselIsInert`, rebuilt on the orbit build (its first
-form, on `BuildLanded`, passed on 2026-12-22; that says nothing about the rebuilt one).
+Proof: `ForeignGhostPoseTests`. Passed on the PC on 2026-12-22: the new GhostMap cell
+`ForeignPoseIsDrawn` (S1.6 at 29/17/0/12, with H44's scene skip at 29/10/0/19) and
+`RaceRivalLane.LandedMapVesselIsInert`, rebuilt on the orbit build.
 
 ## MP-P3-GHOST-MAP-VESSELS, P3-04 as built: the ghost ProtoVessel mechanics live in `GhostMapVessels` [DONE 2026-11-17, branch `mp/p3-04-proto-mechanics-to-service`; refactor, no product change; part of the P3 track of `docs/dev/plans/multiplayer/r0b-prep-map-watch-codec.md`]
 
@@ -4087,7 +4089,7 @@ through `UnregisterAllOwnTimeline` (both `Pids.Clear()` mutants red it) and cell
 headless members. Pins unchanged (uncalled 374, cross-type static writes 55, no lifetime or layer
 change); `lifetimes.toml` notes for `Pids` / `foreignOwners` now say the own teardown keeps foreign
 pids. Owed on the PC: in-game `GhostMap`, `MapPresence`, `MapRender`, `MapView`, `GhostMapOrbits`
-in FLIGHT and TRACKSTATION; lanes H44, S1.6, GC-4, GUI-9, CN-5, RF-7M, RF-8, FAR-1, V14T, V21T,
+in FLIGHT and TRACKSTATION; lanes H44 and S1.6 (both passed on 2026-12-22), GC-4, GUI-9, CN-5, RF-7M, RF-8, FAR-1, V14T, V21T,
 V23T. Plan note: P3-04 says the positioner calls `GhostMapPresence.FindBodyByName`; it has its own
 `FindBodyByName(List<CelestialBody>, string)`, and the forwarder stays for the presence partials.
 
@@ -4118,7 +4120,9 @@ for the map.
 Gates: `RivalFlightTests`; `TrajectoryRecordingCastGateTests` lists every production cast back to a
 `Recording` with what a rival gets there (accepted losses: a part held in hand, nozzle glow carried
 over from an earlier piece of the flight, a placed ground part before its first sample). In-game
-cell `RaceRivalLane.RivalFlightFromOwnRecording`, passed on the PC on 2026-12-22.
+cell `RaceRivalLane.RivalFlightFromOwnRecording`, passed on the PC on 2026-12-22 in two builds. Its
+recording had no orbit segments in either, so a coast bridge on a rival's flight is still unproven in
+the game; multiplayer T-47 brings a flown flight with one.
 
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 

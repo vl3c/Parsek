@@ -578,7 +578,7 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     `IsRaceSave`. `GrepAuditTests.RaceGateReaders` is the table of every reader with its reason.
   - Tests: `RaceGateTests`, `RaceInertTests`; in-game category `RaceMode` (SPACECENTER)
     `GateIsTrueInARaceSave`, `InertKeepsTheMark` and `GateReadsTheGameBeingEntered`. The category
-    is owed on the PC.
+    passed on the PC on 2026-12-22, 4 of 4 in a save with a mark written by hand.
 
 ### R1-05 The race mark's row in `LoadReconcilePolicy`
 

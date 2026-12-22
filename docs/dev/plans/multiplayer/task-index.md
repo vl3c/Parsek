@@ -838,7 +838,7 @@ both copies on one folder.
 
 | When | Run | Hours | Source |
 |---|---|---|---|
-| after P2a-02 (P2c and P2a done; S1.4 and H11 passed on 2026-12-22) | S1.4, S1.6, S1.7, H11, H27, H36, LT-5 | about 0.12 (442 s of p50) | playback 6.4 |
+| after P2a-02 (P2c and P2a done; S1.4, S1.6 and H11 passed on 2026-12-22, S1.7, H27, H36 and LT-5 are left) | S1.4, S1.6, S1.7, H11, H27, H36, LT-5 | about 0.12 (442 s of p50) for all seven | playback 6.4 |
 | after P2b-07 with P2b-08 | S1.4, H11, H15, H36, S1.7, LT-1, LT-5, W1, FW-1, FW-22, MRW-1 | about 0.50 (1797 s of p50) | playback 6.4 |
 | after P2b-09 with P2b-10 | the representative set (18 lanes) and H15 | about 0.45 (two lanes not measured) | playback 6.4, Q-05 |
 | at release, outside this plan | the full tier, every lane on every install | about 21.5 p50 one lane at a time, measured 2026-10-31 over the 523 lanes of then | owner's answer to Q-05 |

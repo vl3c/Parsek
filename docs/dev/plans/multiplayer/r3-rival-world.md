@@ -921,7 +921,7 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
   `Unregister`) and the slot; it skips without a landed active vessel or under warp. New category,
   no committed spec pins it: no tally moves; `flight-profiles.md` regenerated and the
   `autotest-ingame-category-inventory.md` row added (bucket B). Pins unchanged: 374 unreached, no
-  headless, layer or lifetime re-pin. PC: the cell is owed on the owner's PC.
+  headless, layer or lifetime re-pin. PC: passed on 2026-12-22, rebuilt by R3W-33.
   Review note for R3W-18: if anything after `Load` throws, `BuildLandedCore` unregisters the pid and
   drops the ProtoVessel but leaves the live Vessel without `Die()` (P3-04's orbit builder behaves the
   same; no post-load call can realistically throw today). The cell's cleanup deletes the scratch
