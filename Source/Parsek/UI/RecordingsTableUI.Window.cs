@@ -617,7 +617,7 @@ namespace Parsek
                     {
                         case RootItemType.Group:
                             deleted = DrawGroupTree(item.GroupName, 0, committed, now,
-                                grpToRecs, chainToRecs, grpChildren, supersedes);
+                                grpToRecs, chainToRecs, grpChildren, unfinishedMembers, supersedes);
                             break;
                         case RootItemType.Chain:
                             deleted = DrawChainBlock(item.ChainId,

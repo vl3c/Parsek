@@ -312,6 +312,8 @@ namespace Parsek
             int uncontrollableSpawns = 0;
             var seenFlags = new HashSet<string>(StringComparer.Ordinal);
 
+            // One set of rewind point slot walks for the whole build, not one per recording.
+            var rewindSlotClaims = new EffectiveState.RewindSlotClaims();
             for (int i = 0; i < recordings.Count; i++)
             {
                 var rec = recordings[i];
@@ -403,7 +405,7 @@ namespace Parsek
                     : null;
                 bool separatedHere = IsSeparationParent(isTreeChild, parentType);
                 if (isTreeChild && !separatedHere) notSplitSeparationSkipped++;
-                if (TryAddSeparationEntry(rec, i, separatedHere, entries))
+                if (TryAddSeparationEntry(rec, i, separatedHere, rewindSlotClaims, entries))
                     count++;
 
                 // VesselSpawn at EndUT — vessel materializes after ghost playback.
@@ -569,13 +571,14 @@ namespace Parsek
             Recording rec,
             int recordingIndex,
             bool separatedHere,
+            EffectiveState.RewindSlotClaims rewindSlotClaims,
             List<TimelineEntry> entries)
         {
             if (rec.IsDebris)
                 return false;
 
             RewindPoint ufRewindPoint;
-            bool isUf = EffectiveState.TryResolveUnfinishedFlight(rec, out ufRewindPoint, out _);
+            bool isUf = EffectiveState.TryResolveUnfinishedFlight(rec, out ufRewindPoint, out _, rewindSlotClaims);
             if (!separatedHere && !isUf)
                 return false;
 

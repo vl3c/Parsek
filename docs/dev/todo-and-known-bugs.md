@@ -298,10 +298,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## REWIND-SAVES-REREAD-EACH-MINUTE: with the Recordings or Timeline window open rewind saves are read again each minute [FILED 2026-12-22 from the project review, finding RWD1-2; performance, low-medium]
+## ~~REWIND-SAVES-REREAD-EACH-MINUTE: with the Recordings or Timeline window open rewind saves are read again each minute~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, finding RWD1-2; performance, low-medium]
 
-- Measured: 104 to 211 ms per 1.7 MB save (mono, cloud).
-- Proof: test `RWD1-2`. Fix (S): keep a passed result until the scene unloads or the file changes; keep 60 s for failures.
+- Was 104 to 211 ms per 1.7 MB save (mono, cloud), once a minute per point asked about.
+- Built: `RewindInvoker.PreconditionCache.IsValid` keeps a passed check while the stored file's path, length and write time are the ones that were read; a failed one still expires after 60 s and a scene unload drops all (`RewindPointContainerTests`).
+- Owed: a flight log with a window open for over a minute showing `Precondition kept without a read: rp=`.
 
 ---
 
@@ -436,11 +437,11 @@ Median ms at 500 / 1000 recordings (mono, cloud box; the owner's PC may differ 1
 
 ---
 
-## RECORDINGS-WINDOW-SLOW-REFLY: with an Unfinished Flight open, the Recordings window can take seconds per frame in a large career [FILED 2026-12-22 from the project review, finding RWD2-3; performance, high, size is an estimate]
+## ~~RECORDINGS-WINDOW-SLOW-REFLY: with a Re-Fly point in the save, the Recordings window can take seconds per frame in a large career~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, finding RWD2-3; performance, high]
 
-- Synthetic measure: one `ComputeMembers` takes 67 / 221 ms at 500 / 1000 recordings with one rewind point; `DrawGroupTree` runs it per folder: about 7 s a frame at 500 (derived). Check a real save first.
-- Cause: `UnfinishedFlightsGroup.ComputeMembers` is not cached and rebuilds an index of all recordings per recording and rewind point.
-- Fix (S): compute the members once per draw, grouped by tree, and build the index once per call.
+- Checked on a played career (the C1Career fixture, 110 recordings, one rewind point, no unfinished flight listed): 67 ms and 23 MB per window event before, 0.2 ms and 15 KB after. The same career at 550 recordings: 516 ms per member list and one list per drawn folder before, 2.4 ms for the whole window after.
+- Built: the window computes the members once per draw and hands them to every folder; a pass shares one `RewindSlotClaims` (each slot's walks run once, also in the timeline build); a single question no longer builds an index of all recordings. Nothing is kept between draws. `UnfinishedFlightsSlotClaimsTests` compares pass and single answers over every fixture save with a rewind point.
+- Owed: the owner's look at the window in his large career.
 
 ---
 

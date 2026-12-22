@@ -224,6 +224,109 @@ namespace Parsek.Tests
             Assert.False(rp.Corrupted);
         }
 
+        // ------------------------------------------------- the check an open window repeats
+
+        private const string OnePartBody =
+            "GAME\n{\n\tFLIGHTSTATE\n\t{\n\t\tVESSEL\n\t\t{\n\t\t\tPART\n\t\t\t{\n\t\t\t\tname = modPart\n\t\t\t}\n\t\t}\n\t}\n}\n";
+
+        private int partLookups;
+        private bool partExists = true;
+
+        private RewindPoint StoreOnePartPoint()
+        {
+            RewindPoint rp = Rp();
+            InstallScenario(rp);
+            StoreCompressed(OnePartBody);
+            RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting = _ => { partLookups++; return partExists; };
+            return rp;
+        }
+
+        private static void AgeCheckBySeconds(RewindPoint rp, double seconds)
+        {
+            RewindInvoker.PreconditionResult aged = RewindInvoker.PreconditionCache.Get(rp).Value;
+            aged.CheckedAtUtc = DateTime.UtcNow.AddSeconds(-seconds);
+            RewindInvoker.PreconditionCache.Store(rp, aged);
+        }
+
+        // Todo REWIND-SAVES-REREAD-EACH-MINUTE. catches: a window left open re-parsing every
+        // unchanged point each minute.
+        [Fact]
+        public void CanInvoke_UnchangedPointThatPassed_IsNotReadAgainAMinuteLater()
+        {
+            RewindPoint rp = StoreOnePartPoint();
+            Assert.True(RewindInvoker.CanInvoke(rp, out string reason), reason);
+            Assert.Equal(1, partLookups);
+
+            AgeCheckBySeconds(rp, 61);
+            Assert.True(RewindInvoker.CanInvoke(rp, out reason), reason);
+            Assert.True(RewindInvoker.CanInvoke(rp, out reason), reason);
+            Assert.Equal(1, partLookups);
+            Assert.Contains(logLines, l => l.Contains("[Rewind]")
+                && l.Contains("Precondition kept without a read: rp=rp_gz file unchanged"));
+        }
+
+        // The other direction: length, write time and which file is stored each bring a fresh read.
+        [Theory]
+        [InlineData("length")]
+        [InlineData("time")]
+        [InlineData("plain")]
+        public void CanInvoke_PointFileChanged_IsReadAgainAMinuteLater(string change)
+        {
+            RewindPoint rp = StoreOnePartPoint();
+            Assert.True(RewindInvoker.CanInvoke(rp, out string reason), reason);
+            DateTime written = File.GetLastWriteTimeUtc(CompressedPath);
+            if (change == "length")
+            {
+                File.Delete(CompressedPath);
+                StoreCompressed(OnePartBody.Replace("modPart", "modPartOfAnotherAndLongerName.v2"));
+                File.SetLastWriteTimeUtc(CompressedPath, written);
+            }
+            else if (change == "time")
+                File.SetLastWriteTimeUtc(CompressedPath, written.AddSeconds(5));
+            else
+            {
+                File.WriteAllText(PlainPath, OnePartBody);
+                File.Delete(CompressedPath);
+            }
+            partExists = false;
+
+            AgeCheckBySeconds(rp, 61);
+            Assert.False(RewindInvoker.CanInvoke(rp, out reason));
+            Assert.Equal(2, partLookups);
+        }
+
+        // A refusal is asked again after its minute although the file is the same.
+        [Fact]
+        public void CanInvoke_PointThatFailed_IsReadAgainAMinuteLater()
+        {
+            RewindPoint rp = StoreOnePartPoint();
+            int reads = 0;
+            RewindPointQuicksaveReader.WriteExpandedCopyForTesting = (path, bytes) =>
+            {
+                reads++;
+                throw new IOException("disk full");
+            };
+            Assert.False(RewindInvoker.CanInvoke(rp, out _));
+            Assert.False(RewindInvoker.CanInvoke(rp, out _));
+            Assert.Equal(1, reads);
+
+            RewindPointQuicksaveReader.WriteExpandedCopyForTesting = null;
+            AgeCheckBySeconds(rp, 61);
+            Assert.True(RewindInvoker.CanInvoke(rp, out string reason), reason);
+            Assert.Equal(1, partLookups);
+        }
+
+        // A scene unload drops the answer; the next scene reads the file.
+        [Fact]
+        public void CanInvoke_AfterTheCacheIsCleared_ReadsAgain()
+        {
+            RewindPoint rp = StoreOnePartPoint();
+            Assert.True(RewindInvoker.CanInvoke(rp, out _));
+            RewindInvoker.PreconditionCache.ClearAll();
+            Assert.True(RewindInvoker.CanInvoke(rp, out _));
+            Assert.Equal(2, partLookups);
+        }
+
         [Fact]
         public void IsReadEnvironmentFailure_IoAndAccessOnly()
         {

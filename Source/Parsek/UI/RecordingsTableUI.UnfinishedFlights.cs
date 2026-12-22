@@ -17,11 +17,15 @@ namespace Parsek
         /// Used by <see cref="DrawGroupTree"/> to decide where to nest the
         /// virtual Unfinished Flights subgroup. Returns an empty list (not
         /// null) if the group isn't any tree's root, or if no tree has
-        /// unfinished members right now.
+        /// unfinished members right now. <paramref name="allMembers"/> is this draw's
+        /// <see cref="UnfinishedFlightsGroup.ComputeMembers"/>: computed once per draw,
+        /// never per folder.
         /// </summary>
-        private static IReadOnlyList<Recording> CollectUnfinishedFlightsForTreeGroup(string groupName)
+        internal static IReadOnlyList<Recording> CollectUnfinishedFlightsForTreeGroup(
+            string groupName, IReadOnlyList<Recording> allMembers)
         {
             if (string.IsNullOrEmpty(groupName)) return null;
+            if (allMembers == null || allMembers.Count == 0) return null;
 
             var trees = RecordingStore.CommittedTrees;
             if (trees == null) return null;
@@ -38,9 +42,6 @@ namespace Parsek
                 }
             }
             if (string.IsNullOrEmpty(treeId)) return null;
-
-            var allMembers = UnfinishedFlightsGroup.ComputeMembers();
-            if (allMembers == null || allMembers.Count == 0) return null;
 
             var filtered = new List<Recording>();
             for (int i = 0; i < allMembers.Count; i++)

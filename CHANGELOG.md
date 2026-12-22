@@ -87,6 +87,10 @@ Not released yet.
   first loop:** every loop draws its own transfer. (REAIM-STALE-ORBIT-CACHE-SEAM-JUMP)
 - **Fewer hitches with the Missions window open:** a mission is worked out again only when
   something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
+- **The Recordings window no longer slows a large career to a crawl** once a flight has left a
+  Re-Fly point. (RECORDINGS-WINDOW-SLOW-REFLY)
+- **No more hitch every minute with the Recordings or Timeline window open** in a save that has
+  Re-Fly points. (REWIND-SAVES-REREAD-EACH-MINUTE)
 - **A ship flown on from a saved mission** shows its whole flight in Missions again, and a probe
   you land that way leaves the Re-Fly list. (SWITCH-LINK-LOST-AT-COMMIT)
 - **Games saved by 1.0.5** get back a ship's link to the flight that flew it on where no kerbal

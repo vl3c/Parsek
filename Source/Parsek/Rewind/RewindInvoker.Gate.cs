@@ -19,9 +19,9 @@ namespace Parsek
         ///   <item><description>No other re-fly session is active (§7.5)</description></item>
         ///   <item><description>Deep-parse precondition passes — every PART node in the quicksave resolves via <see cref="PartLoader.getPartInfoByName"/> (§7.29)</description></item>
         /// </list>
-        /// The result + reason are cached per RP for 60s via
-        /// <see cref="PreconditionCache"/> so repeated UI draws do not re-parse
-        /// the .sfs every frame.
+        /// The deep-parse result is cached per RP in <see cref="PreconditionCache"/>
+        /// (a pass until the file changes or the scene unloads, a failure for 60 s)
+        /// so repeated UI draws do not re-parse the .sfs.
         /// </summary>
         internal static bool CanInvoke(RewindPoint rp, out string reason)
             => CanInvoke(rp, null, out reason);
@@ -143,9 +143,12 @@ namespace Parsek
                 return false;
 
             // Deep-parse PartLoader precondition (cached per RP).
-            if (!PreconditionCache.IsValid(rp))
+            if (!PreconditionCache.IsValid(rp, abs))
             {
+                // Stamped before the read, so a file that changes while it is read is read again.
+                QuicksaveFileStamp stamp = QuicksaveFileStamp.Read(abs);
                 var result = PartLoaderPrecondition.Check(rp, abs);
+                result.File = stamp;
                 PreconditionCache.Store(rp, result);
             }
 
@@ -425,7 +428,8 @@ namespace Parsek
         }
 
         // ----------------------------------------------------------------
-        // Per-RP precondition cache (60s TTL). Populated by CanInvoke.
+        // Per-RP precondition cache. Populated by CanInvoke. A failed check is asked again
+        // after 60 s; a passed one is kept while the stored file is the one that was read.
         // ----------------------------------------------------------------
 
         internal struct PreconditionResult
@@ -433,6 +437,46 @@ namespace Parsek
             public bool Passed;
             public string Reason;
             public DateTime CheckedAtUtc;
+            public QuicksaveFileStamp File;
+        }
+
+        /// <summary>Which stored file a precondition check read: its path, length and last
+        /// write time. Unknown (never equal to anything) when the file cannot be read.</summary>
+        internal struct QuicksaveFileStamp
+        {
+            private string path;
+            private long length;
+            private long writeTicksUtc;
+
+            internal static QuicksaveFileStamp Read(string absolutePath)
+            {
+                var stamp = new QuicksaveFileStamp();
+                if (string.IsNullOrEmpty(absolutePath))
+                    return stamp;
+                try
+                {
+                    var info = new FileInfo(absolutePath);
+                    if (!info.Exists)
+                        return stamp;
+                    stamp.length = info.Length;
+                    stamp.writeTicksUtc = info.LastWriteTimeUtc.Ticks;
+                    stamp.path = absolutePath;
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    ParsekLog.VerboseRateLimited(InvokeTag, "quicksave-stamp-unreadable",
+                        $"Rewind point file stamp unreadable: {ex.GetType().Name}: {ex.Message}");
+                }
+                return stamp;
+            }
+
+            internal bool IsSameFile(QuicksaveFileStamp other)
+            {
+                return path != null
+                    && string.Equals(path, other.path, StringComparison.Ordinal)
+                    && length == other.length
+                    && writeTicksUtc == other.writeTicksUtc;
+            }
         }
 
         internal static class PreconditionCache
@@ -446,12 +490,28 @@ namespace Parsek
                 cache.Clear();
             }
 
-            internal static bool IsValid(RewindPoint rp)
+            /// <summary>
+            /// True when the cached answer still stands. Every 60 s a passed answer is held
+            /// against the file at <paramref name="absolutePath"/> and kept, without a read, while
+            /// path, length and write time are unchanged (todo REWIND-SAVES-REREAD-EACH-MINUTE:
+            /// an open window asks per draw). The check's other input, the loaded parts, changes
+            /// only with a debug database reload. A failed answer always expires, and a scene
+            /// unload drops every answer (<see cref="ClearAll"/>).
+            /// </summary>
+            internal static bool IsValid(RewindPoint rp, string absolutePath)
             {
                 if (rp == null || string.IsNullOrEmpty(rp.RewindPointId)) return false;
                 PreconditionResult result;
                 if (!cache.TryGetValue(rp.RewindPointId, out result)) return false;
-                return DateTime.UtcNow - result.CheckedAtUtc < Ttl;
+                DateTime now = DateTime.UtcNow;
+                if (now - result.CheckedAtUtc < Ttl) return true;
+                if (!result.Passed || !result.File.IsSameFile(QuicksaveFileStamp.Read(absolutePath)))
+                    return false;
+                result.CheckedAtUtc = now;
+                cache[rp.RewindPointId] = result;
+                ParsekLog.VerboseRateLimited(InvokeTag, "precondition-kept-" + rp.RewindPointId,
+                    $"Precondition kept without a read: rp={rp.RewindPointId} file unchanged", 600.0);
+                return true;
             }
 
             internal static PreconditionResult? Get(RewindPoint rp)
