@@ -774,6 +774,55 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void FundsInitial_LargeDoubleSeed_RoundTripsExactly()
+        {
+            // A float seed rounded a 1.5M pool to its float step (0.125 there); the double
+            // keeps the pool's own value.
+            var original = new GameAction
+            {
+                UT = 0.0,
+                Type = GameActionType.FundsInitial,
+                InitialFunds = 1523456.1
+            };
+
+            var parent = new ConfigNode("ROOT");
+            original.SerializeInto(parent);
+            Assert.Equal("1523456.1", parent.GetNode("GAME_ACTION").GetValue("initialFunds"));
+
+            var result = RoundTrip(original);
+            Assert.Equal(1523456.1, result.InitialFunds);
+        }
+
+        [Theory]
+        [InlineData("FundsInitial", "initialFunds")]
+        [InlineData("ScienceInitial", "initialScience")]
+        [InlineData("ReputationInitial", "initialReputation")]
+        public void SeedAmount_WrittenAsAFloatByAnOlderBuild_ParsesToTheWrittenDecimal(
+            string typeName, string key)
+        {
+            // An older build wrote the seed as float.ToString("R"). The same key now parses
+            // to a double: the decimal it wrote, within half a float step of the float the
+            // older build held (never a key rename, never a format bump).
+            float olderFloat = 1523456.1f;
+            string written = olderFloat.ToString("R", CultureInfo.InvariantCulture);
+            var node = new ConfigNode("GAME_ACTION");
+            node.AddValue("ut", "0");
+            node.AddValue("type", ((int)Enum.Parse(typeof(GameActionType), typeName))
+                .ToString(CultureInfo.InvariantCulture));
+            node.AddValue(key, written);
+
+            GameAction result = GameAction.DeserializeFrom(node);
+
+            double parsed = typeName == "FundsInitial" ? result.InitialFunds
+                : typeName == "ScienceInitial" ? result.InitialScience
+                : result.InitialReputation;
+            Assert.Equal(double.Parse(written, CultureInfo.InvariantCulture), parsed);
+            Assert.True(Math.Abs(parsed - olderFloat) <= 0.0625,
+                "parsed=" + parsed.ToString("R", CultureInfo.InvariantCulture));
+            Assert.Equal(olderFloat, (float)parsed);
+        }
+
+        [Fact]
         public void ScienceInitial_RoundTrips()
         {
             var action = new GameAction

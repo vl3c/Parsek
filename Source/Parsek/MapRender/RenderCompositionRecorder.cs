@@ -111,6 +111,28 @@ namespace Parsek.MapRender
             // re-sample at dwell close) is installed from here as a delegate. A headless manifest
             // built directly in a test leaves it null and closes dwells with the stamped triple.
             manifest.MarkerResampler = ResampleMarkerAtDwellClose;
+            manifest.IconModeResampler = ReadFreshIconModeToken;
+        }
+
+        /// <summary>
+        /// The ghost's placement mode token (map icons step 6b): its latest
+        /// <see cref="GhostIconPlacement"/> when that is of this frame or the one before
+        /// (<see cref="GhostIconPlacement.IsFreshForDrive"/>), else <c>none</c>. ECall-isolated:
+        /// null when the frame clock cannot be read.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string ReadFreshIconModeToken(uint pid)
+        {
+            try
+            {
+                bool fresh = GhostIconPlacement.TryGetLatest(pid, out GhostIconPlacement placement)
+                    && GhostIconPlacement.IsFreshForDrive(placement.Frame, Time.frameCount);
+                return GhostIconPlacement.ModeToken(fresh, placement.Mode);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         /// <summary>
@@ -449,18 +471,30 @@ namespace Parsek.MapRender
                 foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit> kv in units.UnitsByOwner)
                 {
                     GhostPlaybackLogic.LoopUnit unit = kv.Value;
-                    GhostPlaybackLogic.SpanLoopFrame frame = GhostPlaybackLogic.ComputeSpanLoopFrame(
-                        ut, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                        unit.RelaunchSchedule, unit.LoiterCuts,
-                        unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                        unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                        unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                        unit.ArrivalJointMaxWholeHoldPeriods);
+                    GhostPlaybackLogic.SpanLoopFrame frame = ComputeUnitClockFrame(in unit, ut);
                     if (!frame.Resolved)
                         continue;
                     ObserveUnitFrame(unit.OwnerIndex, ut, in frame);
                 }
             }
+        }
+
+        /// <summary>
+        /// The span-loop frame the manifest samples for <paramref name="unit"/> at
+        /// <paramref name="ut"/>: the production clock with every optional argument off the unit,
+        /// the arrival turn source included, so the manifest records the clock the ghost is drawn
+        /// on. Pure.
+        /// </summary>
+        internal static GhostPlaybackLogic.SpanLoopFrame ComputeUnitClockFrame(
+            in GhostPlaybackLogic.LoopUnit unit, double ut)
+        {
+            return GhostPlaybackLogic.ComputeSpanLoopFrame(
+                ut, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
+                unit.RelaunchSchedule, unit.LoiterCuts,
+                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
+                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
+                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
+                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
         }
 
         /// <summary>
@@ -1021,6 +1055,7 @@ namespace Parsek.MapRender
                     BackingMissionTreeId = route.BackingMissionTreeId,
                     RecordedDockUT = route.RecordedDockUT,
                     RecordedOriginUndockUT = route.RecordedOriginUndockUT,
+                    SpanStartFloorUT = route.SpanStartFloorUT,
                     DispatchWindowPeriod = route.DispatchWindowPeriod,
                     ExcludedIntervalKeys = JoinSorted(route.ExcludedIntervalKeys),
                 };
@@ -1144,14 +1179,35 @@ namespace Parsek.MapRender
             string key = recId + "|" + windowIndex.ToString(CultureInfo.InvariantCulture);
             if (reaimWindowSeen.ContainsKey(key))
                 return;
-            if (!Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetWindowRetimedArrivalUT(
-                    recId, windowIndex, out double retimedArrivalUT, out double captureShiftSeconds))
+            if (!TryResolveReaimMemberKey(ownerIndex, recId, out Parsek.Reaim.ReaimMemberKey member)
+                || !Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetWindowRetimedArrivalUT(
+                    member, windowIndex, out double retimedArrivalUT, out double captureShiftSeconds))
                 return;   // window not resolved yet - retried on a later frame, never recorded blank
             reaimWindowSeen[key] = true;
             manifest.AppendClockEventIfChanged(
                 RenderCompositionManifest.ClockReaimWindow,
                 ownerIndex, windowIndex, currentUT,
                 windowIndex, retimedArrivalUT, captureShiftSeconds, recId);
+        }
+
+        // The re-aim token the live unit holding committed member <paramref name="committedIndex"/>
+        // carries for <paramref name="recId"/> (the token every reader of that unit resolves the
+        // window with). False when no host's unit carries one: the window is then not recorded yet.
+        private static bool TryResolveReaimMemberKey(
+            int committedIndex, string recId, out Parsek.Reaim.ReaimMemberKey member)
+        {
+            member = default(Parsek.Reaim.ReaimMemberKey);
+            foreach (KeyValuePair<string, GhostPlaybackLogic.LoopUnitSet> hostEntry in unitsByHost)
+            {
+                GhostPlaybackLogic.LoopUnitSet units = hostEntry.Value;
+                if (units == null
+                    || !units.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
+                    || !unit.HasReaimMemberKey(recId))
+                    continue;
+                member = unit.ResolveReaimMemberKey(recId, null);
+                return true;
+            }
+            return false;
         }
 
         // =====================================================================================
@@ -1192,6 +1248,7 @@ namespace Parsek.MapRender
             sample.MarkerTracedPath = markerTracedPath;
             sample.MarkerPolyline = markerPolyline;
             sample.MarkerIconSuppressed = markerIconSuppressed;
+            sample.IconMode = ReadFreshIconModeToken(pid);
             // Owner index + the RECORDED clock this frame rendered (schema v1.1, decisions 4 + 5).
             // Both are OMITTED when the member index maps to no live unit; the latest per-unit
             // SpanLoopFrame sample is this frame's (or, if the recorder's Update trails this render
@@ -1467,7 +1524,8 @@ namespace Parsek.MapRender
         /// </summary>
         internal static void NoteDescentPhaseEvent(
             int memberIndex, long cycleIndex, double currentUT, string phaseToken,
-            double triggerUT, double entryUT, double rotResidualDeg, double headUT)
+            double triggerUT, double entryUT, double rotResidualDeg, double headUT,
+            double captureShiftSeconds = double.NaN)
         {
             if (!IsEnabled)
                 return;
@@ -1475,11 +1533,15 @@ namespace Parsek.MapRender
             // trigger (the descent is still hidden and there IS no head), and a NaN is not written:
             // the key is omitted so the verifier reads "not measured" rather than a NaN literal.
             bool hasHead = !double.IsNaN(headUT) && !double.IsInfinity(headUT);
+            // detailE = the capture shift this window's triggerUT / entryUT were timed off (the
+            // window's applied shift on a parking-path unit, the build value elsewhere). Omitted when
+            // the caller passed none, so the verifier falls back to the plan unit's build shift.
+            bool hasShift = !double.IsNaN(captureShiftSeconds) && !double.IsInfinity(captureShiftSeconds);
             manifest.AppendClockEventIfChanged(
                 RenderCompositionManifest.ClockDescentPhase,
                 memberIndex, cycleIndex, currentUT,
                 triggerUT, entryUT, rotResidualDeg, phaseToken,
-                hasHead, headUT);
+                hasHead, headUT, hasShift, captureShiftSeconds);
         }
 
         /// <summary>

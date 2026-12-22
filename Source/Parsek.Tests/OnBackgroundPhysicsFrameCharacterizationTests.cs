@@ -10,16 +10,16 @@ using static Parsek.Tests.BackgroundRecorderCharacterizationSupport;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// Golden characterization of <see cref="BackgroundRecorder.OnBackgroundPhysicsFrame(Vessel)"/>,
+    /// Golden characterization of <see cref="BackgroundRecorder.OnBackgroundPhysicsFrame(Vessel, bool)"/>,
     /// recorded against the method before its blocks were extracted (wave 2, W9b-3).
     ///
     /// Headless reach: every early exit (no vessel, a dead vessel, no map entry, a missing or
     /// destroyed recording, packed with and without on-rails state, loaded without loaded state),
     /// the part poll, the finalization-cache refresh, the environment transition, the debris tier,
-    /// the anchor detection, the proximity interval and its change line, the out-of-range skip with
-    /// its silence window, the in-range silence close and the high-fidelity override. The sampling
-    /// tail starts with <c>Krakensbane.GetFrameVelocity()</c> and <c>bgVessel.transform</c>, which
-    /// mono cannot run headless, so an in-range tick records the exception type there; the units
+    /// the anchor detection, the proximity interval and its change line in and past the sampling
+    /// range, and the high-fidelity override. The sampling tail (with the rest-past-the-range
+    /// silence behind it) starts with <c>Krakensbane.GetFrameVelocity()</c> and <c>bgVessel.transform</c>, which
+    /// mono cannot run headless, so every sampling tick records the exception type there; the units
     /// extracted from that tail carry their own direct tests.
     ///
     /// Each case dumps every log line, the exception type (if any), the recorder's whole per-pid
@@ -52,6 +52,11 @@ namespace Parsek.Tests
             ParsekLog.ClockOverrideForTesting = () => 1000.0;
             RecordingStore.ResetForTesting();
             savedPlanetarium = InstallPlanetarium(200.0);
+            // The live finalization refresh reads the body's deletion altitude, which
+            // OrbitClearance resolves and logs once per process per body name. Resolve the stub
+            // Kerbin here (every stub body gives the same 0 m line) so whether an earlier test
+            // class already did cannot change the transcript.
+            OrbitClearance.ResolveDeletionAltitude(Body("Kerbin", true, 70000.0));
         }
 
         public void Dispose()

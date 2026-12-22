@@ -165,20 +165,24 @@ namespace Parsek.Tests
                     typeof(VesselGhoster), "MarkSpawnBlocked"));
         }
 
+        /// <summary>
+        /// The clear a blocked tip's successful spawn applies. The spawn itself needs live
+        /// KSP, so the field stores are read from IL: TrySpawnBlockedChain hands a spawned
+        /// pid to CompleteBlockedChainSpawn, which marks the tip spawned and clears
+        /// SpawnBlocked; neither writes BlockedSinceUT, so the block's duration stays
+        /// readable for the log line.
+        /// </summary>
         [Fact]
         public void SpawnBlocked_ClearedOnSuccessfulSpawn()
         {
-            // When spawn succeeds after being blocked, SpawnBlocked must be cleared.
-            var chain = MakeChain(100, "tip-rec");
-            chain.SpawnBlocked = true;
-            chain.BlockedSinceUT = 17100.0;
+            var retry = ILCallSet.Method(typeof(VesselGhoster), "TrySpawnBlockedChain");
+            var complete = ILCallSet.Method(typeof(VesselGhoster), "CompleteBlockedChainSpawn");
 
-            // Simulate successful spawn clearing the block
-            chain.SpawnBlocked = false;
-
-            Assert.False(chain.SpawnBlocked);
-            // BlockedSinceUT retains its value (for logging the duration of the block)
-            Assert.Equal(17100.0, chain.BlockedSinceUT);
+            Assert.True(ILCallSet.Calls(retry, typeof(VesselGhoster), "CompleteBlockedChainSpawn"));
+            Assert.True(ILCallSet.Calls(complete, typeof(VesselGhoster), "MarkChainTipRecordingSpawned"));
+            Assert.True(ILCallSet.WritesField(complete, typeof(GhostChain), "SpawnBlocked"));
+            Assert.False(ILCallSet.WritesField(complete, typeof(GhostChain), "BlockedSinceUT"));
+            Assert.False(ILCallSet.WritesField(retry, typeof(GhostChain), "BlockedSinceUT"));
         }
 
         [Fact]
@@ -300,13 +304,14 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TerrainCorrection_SplashedAlsoApplies()
+        public void TerrainCorrection_SkippedForSplashed()
         {
-            // Splashed is a surface state -> should correct.
+            // A Splashed end keeps its recorded depth (owner ruling 2026-11-17): the
+            // underground correction never lifts it.
             bool shouldCorrect = TerrainCorrector.ShouldCorrectTerrain(
                 TerminalState.Splashed, 0.0);
 
-            Assert.True(shouldCorrect);
+            Assert.False(shouldCorrect);
         }
 
         #endregion

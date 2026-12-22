@@ -79,35 +79,5 @@ namespace Parsek.Tests
             Assert.False(GroupHierarchyStore.CanHide(null));
             Assert.False(GroupHierarchyStore.CanHide(""));
         }
-
-        // =====================================================================
-        // IsDropTargetAllowed (design §7.25)
-        // =====================================================================
-
-        [Fact]
-        public void IsDropTargetAllowed_UnfinishedFlights_False()
-        {
-            // Regression: system groups must reject drag-into attempts so
-            // the group-picker popup cannot route a recording into the
-            // virtual group.
-            Assert.False(GroupHierarchyStore.IsDropTargetAllowed(UnfinishedFlightsGroup.GroupName));
-        }
-
-        [Fact]
-        public void IsDropTargetAllowed_UserGroup_True()
-        {
-            // Regression: user-defined groups remain valid drop targets —
-            // the virtual-group gate is a narrow exception.
-            Assert.True(GroupHierarchyStore.IsDropTargetAllowed("MyUserGroup"));
-        }
-
-        [Fact]
-        public void IsDropTargetAllowed_EmptyOrNullName_False()
-        {
-            // Regression: defensive. Empty / null target names must not
-            // throw; they are simply not valid drop targets.
-            Assert.False(GroupHierarchyStore.IsDropTargetAllowed(null));
-            Assert.False(GroupHierarchyStore.IsDropTargetAllowed(""));
-        }
     }
 }

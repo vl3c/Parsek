@@ -27,12 +27,13 @@ namespace Parsek.Tests
         internal const string Builder = "GhostTrajectoryPolylineRenderer.Builder.cs";
         internal const string Diagnostics = "GhostTrajectoryPolylineRenderer.Diagnostics.cs";
         internal const string ForwardArcs = "GhostTrajectoryPolylineRenderer.ForwardArcs.cs";
+        internal const string HeadPublish = "GhostTrajectoryPolylineRenderer.HeadPublish.cs";
         internal const string LegDraw = "GhostTrajectoryPolylineRenderer.LegDraw.cs";
         internal const string SeamBridges = "GhostTrajectoryPolylineRenderer.SeamBridges.cs";
 
         internal static readonly string[] SplitFileNames =
         {
-            Anchoring, Builder, Diagnostics, ForwardArcs, LegDraw, SeamBridges,
+            Anchoring, Builder, Diagnostics, ForwardArcs, HeadPublish, LegDraw, SeamBridges,
         };
 
         /// <summary>
@@ -56,7 +57,7 @@ namespace Parsek.Tests
         /// <summary>The whole class as one text (see the type summary for the order).</summary>
         internal static string ReadAll(string displayDir)
         {
-            return string.Join("\n", Paths(displayDir).Select(File.ReadAllText));
+            return SourceTextCache.ReadJoined(Paths(displayDir), "\n");
         }
     }
 }

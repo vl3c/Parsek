@@ -45,10 +45,16 @@ namespace Parsek.Tests.Generators
         private float rewindReservedRep;
         private int? terminalState;
         private bool? crewDeathRespawns;
+        private bool terminalPredicted;
+        private bool terminalRemnantSurvives;
+        private bool quietDestroyedEnd;
         private double crewDeathRespawnSeconds = double.NaN;
         private MergeState? mergeState;
         private double terrainHeightAtEnd = double.NaN;
         private OrbitSegment? terminalOrbit;
+        private SurfacePosition? terminalPosition;
+        private double explicitStartUTOverride = double.NaN;
+        private int splitRuleVersion;
         private Dictionary<string, ResourceAmount> startResources;
         private Dictionary<string, ResourceAmount> endResources;
         private RouteRunCargoManifest routeRunManifest;
@@ -56,6 +62,9 @@ namespace Parsek.Tests.Generators
         private List<RouteConnectionWindow> routeConnectionWindows;
         private RouteOriginProof routeOriginProof;
         private List<ToolUse> toolUses;
+        private List<DeltaVSnapshot> deltaVSnapshots;
+        private List<ScienceDataMove> scienceDataMoves;
+        private List<ForeignAnchorRecord> foreignAnchors;
 
         // Default rotation for points that don't specify one explicitly
         private float defaultRotX, defaultRotY, defaultRotZ;
@@ -274,6 +283,18 @@ namespace Parsek.Tests.Generators
             return this;
         }
 
+        /// <summary>
+        /// A Decoupled event with the recorder's decoupler fire state in its value
+        /// (<c>DecoupleFireState</c>): null = unrecorded (older recordings), true = stock fired a
+        /// decoupler on the joint, false = the joint broke with no fire (torn off).
+        /// </summary>
+        public RecordingBuilder AddDecoupledEvent(double ut, uint pid, string partName, bool? fired)
+        {
+            float value = fired == null ? 0f
+                : fired.Value ? DecoupleFire.FiredValue : DecoupleFire.NotFiredValue;
+            return AddPartEvent(ut, pid, (int)PartEventType.Decoupled, partName, value);
+        }
+
         public RecordingBuilder AddFlagEvent(double ut, string name, string placedBy,
             string plaqueText, string flagURL, double lat, double lon, double alt,
             float rotX = 0f, float rotY = 0f, float rotZ = 0f, float rotW = 1f,
@@ -440,6 +461,42 @@ namespace Parsek.Tests.Generators
         }
 
         /// <summary>
+        /// A Destroyed ending Parsek only predicted (Recording.TerminalPredicted; key
+        /// terminalPredicted): its crew die with it like a confirmed crash (owner ruling Q6c).
+        /// </summary>
+        public RecordingBuilder WithPredictedDestroyedTerminal()
+        {
+            terminalState = (int)TerminalState.Destroyed;
+            terminalPredicted = true;
+            return this;
+        }
+
+        /// <summary>
+        /// A Destroyed ending sealed over a remnant KSP still keeps (an identity loss;
+        /// Recording.TerminalRemnantSurvives, key terminalRemnantSurvives): its crew are decided
+        /// per part (owner ruling Q6b).
+        /// </summary>
+        public RecordingBuilder WithRemnantSurvivesDestroyedTerminal()
+        {
+            terminalState = (int)TerminalState.Destroyed;
+            terminalPredicted = true;
+            terminalRemnantSurvives = true;
+            return this;
+        }
+
+        /// <summary>
+        /// A Destroyed ending stock decided for a chuted craft it deleted out of range
+        /// (Recording.QuietDestroyedEnd; key quietEnd): the ghost comes down under its chutes
+        /// and ends with no explosion.
+        /// </summary>
+        public RecordingBuilder WithQuietDestroyedEnd()
+        {
+            terminalState = (int)TerminalState.Destroyed;
+            quietDestroyedEnd = true;
+            return this;
+        }
+
+        /// <summary>
         /// Stamps the crew death respawn policy (Recording.CrewDeathRespawns /
         /// CrewDeathRespawnSeconds; keys crewDeathRespawn / crewDeathRespawnSec) the way
         /// KerbalsModule.PopulateCrewEndStates stamps it at a recorded death.
@@ -454,6 +511,28 @@ namespace Parsek.Tests.Generators
         public RecordingBuilder WithTerrainHeightAtEnd(double height)
         {
             terrainHeightAtEnd = height;
+            return this;
+        }
+
+        /// <summary>
+        /// Stamps the recorded terminal surface position (<c>Recording.TerminalPosition</c>,
+        /// the <c>TERMINAL_POSITION</c> node a live Landed / Splashed commit writes), which the
+        /// <c>LeafVesselPlacement</c> in-game cell compares a spawned vessel against. Carried by
+        /// the tree path only (<c>ScenarioWriter.BuildRecording</c>). The rotation is left
+        /// unrecorded (<c>rotationRecorded = False</c>).
+        /// </summary>
+        public RecordingBuilder WithTerminalPosition(string body, double lat, double lon,
+            double alt, bool splashed = false)
+        {
+            terminalPosition = new SurfacePosition
+            {
+                body = body,
+                latitude = lat,
+                longitude = lon,
+                altitude = alt,
+                rotationRecorded = false,
+                situation = splashed ? SurfaceSituation.Splashed : SurfaceSituation.Landed,
+            };
             return this;
         }
 
@@ -661,6 +740,76 @@ namespace Parsek.Tests.Generators
 
         /// <summary>Returns the tool uses (may be null).</summary>
         internal List<ToolUse> GetToolUses() => toolUses;
+
+        /// <summary>
+        /// Adds one delta-v snapshot (design-mission-profile.md section 8.1), kept in UT
+        /// order. Written through the production <c>DeltaVSnapshotCodec</c> by
+        /// <see cref="Build"/> and <see cref="BuildV3Metadata"/>; a builder with none writes
+        /// no <c>DELTAV</c> node.
+        /// </summary>
+        internal RecordingBuilder AddDeltaVSnapshot(DeltaVSnapshot snapshot)
+        {
+            DeltaVSnapshotList.TryInsertByUT(ref deltaVSnapshots, snapshot, int.MaxValue);
+            return this;
+        }
+
+        /// <summary>
+        /// Adds an Ok snapshot with one stage holding the whole vacuum total.
+        /// </summary>
+        internal RecordingBuilder AddDeltaVSnapshot(
+            double ut, DeltaVTrigger trigger, double vacuum, double seaLevel = double.NaN,
+            double actual = double.NaN, int stage = 0, double burnTimeSeconds = 0.0)
+        {
+            return AddDeltaVSnapshot(new DeltaVSnapshot(
+                ut, trigger, DeltaVSnapshotStatus.Ok, vacuum,
+                double.IsNaN(seaLevel) ? vacuum : seaLevel,
+                double.IsNaN(actual) ? vacuum : actual,
+                new[] { new DeltaVStageReading(stage, vacuum, burnTimeSeconds) }));
+        }
+
+        /// <summary>Returns the delta-v snapshots (may be null).</summary>
+        internal List<DeltaVSnapshot> GetDeltaVSnapshots() => deltaVSnapshots;
+
+        /// <summary>
+        /// Adds one science data move (one end of a move, the science data tracker), kept in
+        /// UT order. Written through the production <c>ScienceDataMoveCodec</c> by
+        /// <see cref="Build"/> and <see cref="BuildV3Metadata"/>; a builder with none writes no
+        /// <c>SCIENCE_DATA</c> node.
+        /// </summary>
+        internal RecordingBuilder AddScienceDataMove(ScienceDataMove move)
+        {
+            ScienceDataMoveList.TryInsertByUT(ref scienceDataMoves, move, int.MaxValue);
+            return this;
+        }
+
+        /// <summary>Adds one move of a part-held subject.</summary>
+        internal RecordingBuilder AddScienceDataMove(double ut, ScienceDataMoveSide side,
+            ScienceDataMoveCause cause, string subjectId, string partName, uint partPid = 100000,
+            string counterpartPartName = null, string holderKerbal = null, string counterpartKerbal = null)
+        {
+            return AddScienceDataMove(new ScienceDataMove
+            {
+                UT = ut, Side = side, Cause = cause, SubjectId = subjectId, PartName = partName,
+                PartPersistentId = partPid, ModuleIndex = 0, HolderKerbal = holderKerbal,
+                CounterpartPartName = counterpartPartName, CounterpartKerbal = counterpartKerbal,
+            });
+        }
+
+        /// <summary>Returns the science data moves (may be null).</summary>
+        internal List<ScienceDataMove> GetScienceDataMoves() => scienceDataMoves;
+
+        /// <summary>
+        /// Adds a FOREIGN_ANCHOR entry (a live vessel outside the tree the recorder anchored a
+        /// pid-only Relative section to), written through the production codec.
+        /// </summary>
+        internal RecordingBuilder WithForeignAnchor(uint pid, string guid, string name, double firstUT)
+        {
+            ForeignAnchorList.AddOrKeep(ref foreignAnchors, pid, guid, name, firstUT);
+            return this;
+        }
+
+        /// <summary>Returns the foreign anchors (may be null).</summary>
+        internal List<ForeignAnchorRecord> GetForeignAnchors() => foreignAnchors;
 
         /// <summary>Returns the connection window list (may be null).</summary>
         internal List<RouteConnectionWindow> GetRouteConnectionWindows() => routeConnectionWindows;
@@ -989,6 +1138,12 @@ namespace Parsek.Tests.Generators
 
             if (terminalState.HasValue)
                 node.AddValue("terminalState", terminalState.Value.ToString(CultureInfo.InvariantCulture));
+            if (terminalPredicted)
+                node.AddValue("terminalPredicted", "True");
+            if (terminalRemnantSurvives)
+                node.AddValue("terminalRemnantSurvives", "True");
+            if (quietDestroyedEnd)
+                node.AddValue("quietEnd", "True");
             if (crewDeathRespawns.HasValue)
             {
                 node.AddValue("crewDeathRespawn", crewDeathRespawns.Value.ToString());
@@ -1032,6 +1187,15 @@ namespace Parsek.Tests.Generators
 
             // A3 tool uses (sparse, production codec)
             SerializeToolUsesInto(node);
+
+            // Delta-v snapshots (sparse, through the production codec)
+            DeltaVSnapshotCodec.Serialize(node, deltaVSnapshots);
+
+            // Science data moves (sparse, through the production codec)
+            ScienceDataMoveCodec.Serialize(node, scienceDataMoves);
+
+            // Foreign anchors (sparse, through the production codec)
+            ForeignAnchorList.Serialize(node, foreignAnchors);
 
             return node;
         }
@@ -1084,7 +1248,40 @@ namespace Parsek.Tests.Generators
         /// <summary>Returns the vessel name.</summary>
         public string GetVesselName() => vesselName;
 
+        /// <summary>Returns the number of flat points the builder holds.</summary>
+        public int GetPointCount() => points.Count;
+
         /// <summary>Returns the UT of the first point, or 0 if no points.</summary>
+        /// <summary>
+        /// Sets the recording's <c>ExplicitStartUT</c> to <paramref name="ut"/> instead of its
+        /// first point's UT. A placed ground part keeps its start at the placement while its
+        /// first sample can come later (todo PLACED-PART-GHOST-LATE-START): the recording then
+        /// starts before its first playable sample. Only an EARLIER value widens the start
+        /// (<see cref="Recording.StartUT"/>).
+        /// </summary>
+        public RecordingBuilder WithExplicitStartUT(double ut)
+        {
+            explicitStartUTOverride = ut;
+            return this;
+        }
+
+        /// <summary>The <see cref="WithExplicitStartUT"/> override, NaN when unset.</summary>
+        public double GetExplicitStartUTOverride() => explicitStartUTOverride;
+
+        /// <summary>
+        /// Stamps <see cref="Recording.SplitRuleVersion"/> as a commit does. A version-4 row
+        /// (not split-pending) is organized: the load pass never merges, cuts or trims it.
+        /// 0 (the default) writes no key, so the row loads as version 1.
+        /// </summary>
+        public RecordingBuilder WithSplitRuleVersion(int version)
+        {
+            splitRuleVersion = version;
+            return this;
+        }
+
+        /// <summary>The <see cref="WithSplitRuleVersion"/> stamp, 0 when unset.</summary>
+        public int GetSplitRuleVersion() => splitRuleVersion;
+
         public double GetStartUT()
         {
             if (points.Count == 0) return 0;
@@ -1169,6 +1366,12 @@ namespace Parsek.Tests.Generators
 
             if (terminalState.HasValue)
                 node.AddValue("terminalState", terminalState.Value.ToString(CultureInfo.InvariantCulture));
+            if (terminalPredicted)
+                node.AddValue("terminalPredicted", "True");
+            if (terminalRemnantSurvives)
+                node.AddValue("terminalRemnantSurvives", "True");
+            if (quietDestroyedEnd)
+                node.AddValue("quietEnd", "True");
             if (crewDeathRespawns.HasValue)
             {
                 node.AddValue("crewDeathRespawn", crewDeathRespawns.Value.ToString());
@@ -1216,6 +1419,15 @@ namespace Parsek.Tests.Generators
 
             // A3 tool uses (sparse, same chokepoint as BuildV3Metadata)
             SerializeToolUsesInto(node);
+
+            // Delta-v snapshots (sparse, through the production codec)
+            DeltaVSnapshotCodec.Serialize(node, deltaVSnapshots);
+
+            // Science data moves (sparse, through the production codec)
+            ScienceDataMoveCodec.Serialize(node, scienceDataMoves);
+
+            // Foreign anchors (sparse, through the production codec)
+            ForeignAnchorList.Serialize(node, foreignAnchors);
 
             return node;
         }
@@ -1323,6 +1535,9 @@ namespace Parsek.Tests.Generators
 
         /// <summary>Returns the recorded terminal orbit (null if not set).</summary>
         public OrbitSegment? GetTerminalOrbit() => terminalOrbit;
+
+        /// <summary>Returns the recorded terminal surface position (null if not set).</summary>
+        public SurfacePosition? GetTerminalPosition() => terminalPosition;
 
         /// <summary>Returns the recording groups list.</summary>
         public List<string> GetRecordingGroups() => recordingGroups;

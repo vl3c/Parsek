@@ -203,6 +203,93 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(LogisticsCountdownPresentation.CountdownBranch.NextDelivery, d.Branch);
         }
 
+        // catches: an active pad + station route whose station-locked schedule has found no
+        // launch yet reading "No run scheduled" (lock plan gap 7). The accessor still returns
+        // false (no window), but hands back when the schedule scans again, and the Next cell
+        // shows that on the existing recheck branch.
+        [Fact]
+        public void CountdownAccessor_PendingStationSchedule_ReportsTheRecheck()
+        {
+            // Anchor 100 s, station 1000 s, 1 s tolerance, look-ahead 8: the window [1, 9)
+            // holds no admissible k (the first is k = 10), so the schedule is pending and scans
+            // again at UT 200 (StationPhaseBiasTests.StrictSchedule's shape).
+            var input = new StationLockScheduleInput
+            {
+                AnchorBiasSeconds = 0.0,
+                StationPeriodSeconds = 1000.0,
+                StationRelativeBiasSeconds = 0.0,
+                StationGroup = StationScheduleGroup.Other,
+                StationIndex = 0,
+            };
+            var sched = new MissionRelaunchSchedule(
+                0.0, 100.0, new[] { 1000.0 }, new[] { 1.0 }, 0.0, 8, 0.0, null, input);
+            Assert.True(sched.IsPendingNoLaunch);
+            var unit = new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: 0, memberIndices: new[] { 0 },
+                spanStartUT: 0.0, spanEndUT: 50.0,
+                cadenceSeconds: 100.0, phaseAnchorUT: 0.0,
+                overlapCadenceSeconds: 100.0, memberWindows: null,
+                relaunchSchedule: sched);
+            RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => unit;
+            var route = BuildRoute();
+            RouteStore.AddRoute(route);
+
+            bool ok = RouteOrchestrator.TryComputeSecondsToNextDispatchWindow(
+                route, 0.0, out double seconds, out RouteWindowBasis basis, out _,
+                out double secondsToRecheck);
+            Assert.False(ok);
+            Assert.Equal(RouteWindowBasis.ZeroDriftSchedule, basis);
+            Assert.Equal(0.0, seconds, 9);
+            Assert.Equal(200.0, secondsToRecheck, 9);
+            Assert.Contains(logLines, l => l.Contains("NextDispatchWindow")
+                && l.Contains("no launch scheduled yet") && l.Contains("rechecks at 200"));
+
+            var d = LogisticsCountdownPresentation.ResolveDetailCountdown(
+                route.Status, route.NextEligibilityCheckUT, false, 0.0,
+                ok, seconds, secondsToRecheck, 0.0);
+            Assert.Equal(LogisticsCountdownPresentation.CountdownBranch.RechecksIn, d.Branch);
+            Assert.Equal(200.0, d.Seconds, 9);
+            Assert.Equal("Tries the held run again on Y1, D1, 00:03:20.",
+                LogisticsRoutePresentation.FormatNextTooltip(
+                    d.Branch, 0.0 + d.Seconds, true, false, ut => "Y1, D1, 00:03:20"));
+
+            // Characterization: without the recheck the same route reads "No run scheduled".
+            var before = LogisticsCountdownPresentation.ResolveDetailCountdown(
+                route.Status, route.NextEligibilityCheckUT, false, 0.0, ok, seconds, 0.0);
+            Assert.Equal(LogisticsCountdownPresentation.CountdownBranch.None, before.Branch);
+            Assert.StartsWith("No run scheduled.",
+                LogisticsRoutePresentation.FormatNextTooltip(
+                    before.Branch, double.NaN, true, false, ut => "x"));
+
+            // The window found: the accessor counts down to it and reports no recheck.
+            ok = RouteOrchestrator.TryComputeSecondsToNextDispatchWindow(
+                route, 500.0, out seconds, out basis, out _, out secondsToRecheck);
+            Assert.True(ok);
+            Assert.Equal(500.0, seconds, 9);
+            Assert.Equal(0.0, secondsToRecheck, 9);
+        }
+
+        // The recheck branch ranks after the wait-state retry and the window, before the
+        // flat dock crossing; 0 leaves every other branch as the seven-argument overload.
+        [Fact]
+        public void ResolveDetailCountdown_ScheduleRecheck_Precedence()
+        {
+            var d = LogisticsCountdownPresentation.ResolveDetailCountdown(
+                RouteStatus.WaitingForResources, 50.0, false, 0.0, false, 0.0, 300.0, 0.0);
+            Assert.Equal(LogisticsCountdownPresentation.CountdownBranch.RechecksIn, d.Branch);
+            Assert.Equal(50.0, d.Seconds, 9);
+            d = LogisticsCountdownPresentation.ResolveDetailCountdown(
+                RouteStatus.Active, null, false, 0.0, true, 5000.0, 300.0, 0.0);
+            Assert.Equal(LogisticsCountdownPresentation.CountdownBranch.NextWindow, d.Branch);
+            d = LogisticsCountdownPresentation.ResolveDetailCountdown(
+                RouteStatus.Active, null, true, 100.0, false, 0.0, 300.0, 0.0);
+            Assert.Equal(LogisticsCountdownPresentation.CountdownBranch.RechecksIn, d.Branch);
+            Assert.Equal(300.0, d.Seconds, 9);
+            d = LogisticsCountdownPresentation.ResolveDetailCountdown(
+                RouteStatus.Active, null, true, 100.0, false, 0.0, 0.0, 0.0);
+            Assert.Equal(LogisticsCountdownPresentation.CountdownBranch.NextDelivery, d.Branch);
+        }
+
         [Fact]
         public void FormatCountdownSurfaces_NextWindow()
         {

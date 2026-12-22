@@ -56,9 +56,24 @@ namespace Parsek.Tests
                 // A real vessel's crew recovery and the vessel recovery's funds: stock paid them.
                 ["GameActions/LedgerOrchestrator.Recovery.cs::OnRealVesselCrewRecovered"] = new[] { Stock },
                 ["GameActions/LedgerOrchestrator.Recovery.cs::OnRealVesselRecovered"] = new[] { Stock },
+                // A player termination: the row moves no pool; it records an action stock already
+                // carried out (the vessel is gone), like the recovery row beside it.
+                ["GameActions/LedgerOrchestrator.Recovery.cs::OnRealVesselTerminated"] = new[] { Stock },
+                // A recovery stock carried out during a Re-Fly that then merged: the row the live
+                // recovery would have written (moves no pool; stock already removed the vessel).
+                ["GameActions/LedgerOrchestrator.Recovery.cs::RecordMergedSessionRecovery"] = new[] { Stock },
                 // A retired Re-Fly provisional's awards: "the walk would patch the career below
                 // what KSP already paid".
                 ["GameActions/LedgerOrchestrator.Commit.cs::FileRetiredReFlyProvisionalRows"] = new[] { Stock },
+                // The contracts Active at install: stock accepted them and paid the advance before
+                // Parsek existed; the adopted rows carry no advance.
+                ["GameActions/LedgerOrchestrator.ContractAdoption.cs::EnsurePreLedgerContractAdoption"] = new[] { Stock },
+                // The uninstall gap takeover's rows: stock applied what the gap did (the rows
+                // carry no pool value except subject science, which stock credited in the gap).
+                ["GameActions/LedgerOrchestrator.UninstallGapTakeover.cs::FileGapRows"] = new[] { Stock },
+                // Ruling 8's removal of a reward stock paid in the gap for a result the timeline
+                // pays: Parsek authors it, so the pool reference never steps it as a stock payment.
+                ["GameActions/LedgerOrchestrator.UninstallGapTakeover.cs::FileGapDuplicateRemovals"] = new[] { Parsek },
                 // The measured stock pool leak: a change stock already made to the pool.
                 ["GameActions/KspStatePatcher.PoolGuards.cs::FileStockPoolAdjustment"] = new[] { Stock },
                 // The rollout charge stock made at launch.
@@ -73,7 +88,7 @@ namespace Parsek.Tests
                 ["InGameTests/RuntimeTests.cs::AddTopBarProbeActions"] = new[] { Stock, Stock, Stock, Stock },
                 ["InGameTests/RuntimeTests.cs::AddCommittedOverlayFixture"] = new[] { Stock },
                 ["InGameTests/IncompleteBallisticRuntimeTests.cs::ReFlyFromSpannedRecording_PreservesLaunchRowAndTombstonesPostRewindCrew"] = new[] { Stock },
-                ["InGameTests/StockUiFacilityMenuTests.cs::AddCommittedFacilityUpgradeFixture"] = new[] { Stock },
+                ["InGameTests/StockUiFacilityMenuTests.cs::AddCommittedFacilityUpgradeRow"] = new[] { Stock },
                 ["InGameTests/ReFlyRecoveryBundleRuntimeTest.cs::ReFlyMergeRetiresRecoveryBundleAndStopsCareerLogReassert"] = new[] { Stock, Stock, Stock, Stock, Stock },
                 ["InGameTests/DiscardEconomyPreservationInGameTest.cs::RunSeededDiscardScenario"] = new[] { Stock },
                 ["InGameTests/ContractReachedOutcomeInGameTest.cs::ReachedCommittedOutcomeBlocksDeadlineExpiryAndFail"] = new[] { Stock },

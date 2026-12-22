@@ -281,13 +281,18 @@ steps = [
   # mapped through the replay clock (43,162,644.6) and the census answered
   # `evaluated=0 skip.no-usable-ratio=1` -- it was being asked about a seam the
   # re-aimed arc does not have, 18,067 s away. Offsets -190 / -60 / +180.
-  { cmd = "TimeJump", args = { ut = "43144388" }, expect = "OK", budget = 300 },
+  # RE-DERIVED 2026-12-19, NOT YET FLOWN (todo REAIM-SOI-EDGE-ARRIVAL-JUMP): window 0 is an
+  # orbit arrival the orbit-arrival turn now re-solves to Dres's SOI shell at departUT + tof,
+  # so the re-aimed arc's own seam IS the recorded arrival again: soiEntryUT =
+  # 31,276,742.826743945 + 11,885,901.821472509 = 43,162,644.648216456, and the bracket
+  # returns to iteration 1's instant, -190 / -60 / +180 off it.
+  { cmd = "TimeJump", args = { ut = "43162455" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "43144518" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "43162585" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "43144758" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "43162825" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
 

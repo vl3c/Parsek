@@ -88,6 +88,40 @@ class FixtureFactsTests(unittest.TestCase):
         raw = il_method(ilgraph.parse_il(il), "Parsek.Sw", "Pick")
         self.assertEqual((raw["switchTargets"], raw["switchArms"], raw["branches"]), (2, 3, 1))
 
+    def test_only_the_compilers_string_handler_guard_is_not_a_decision(self):
+        attribute = ("  .custom instance void System.Runtime.CompilerServices."
+                     "InterpolatedStringHandlerAttribute::.ctor() = ( 01 00 00 00 )")
+        new = "newobj     instance void Parsek.%s::.ctor(int32,\n          int32,\n          string,\n          bool&)"
+        guard = ["ldloca.s   V_3", new % "Text", "stloc.s    V_2", "ldloc.s    V_3"]
+        plain = ["ldloca.s   V_3", new % "Plain", "stloc.s    V_2", "ldloc.s    V_3"]
+        bodies = {
+            # One `$"..."` text: the compiler's branch, and nothing the source decides.
+            "Guard": (guard + ["brfalse.s  IL_0010", "ret"], 0, 1),
+            # Two texts in one call, and the long form of the branch.
+            "Two": (guard + ["brfalse.s  IL_0010"] + guard + ["brfalse    IL_0020", "ret"], 0, 2),
+            # A `?:` in a hole and an `if` around the call are the source's own.
+            "Hole": (["ldarg.0", "brfalse    IL_0030"] + guard
+                     + ["brfalse.s  IL_0020", "ldarg.0", "brtrue.s   IL_0018", "ret"], 2, 1),
+            # The same shape over a type that is not a string handler.
+            "OtherType": (plain + ["brfalse.s  IL_0010", "ret"], 1, 0),
+            # The same constructor, then a test of something else.
+            "OtherLocal": (guard[:3] + ["ldloc.s    V_4", "brfalse.s  IL_0010", "ret"], 1, 0),
+            "Between": (guard[:3] + ["nop", "ldloc.s    V_3", "brfalse.s  IL_0010", "ret"], 1, 0),
+            "BranchTrue": (guard + ["brtrue.s   IL_0010", "ret"], 1, 0),
+            "Compared": (guard + ["ldc.i4.0", "ceq", "brfalse.s  IL_0010", "ret"], 1, 0),
+        }
+        il = test_semantic._class("Parsek.User", *(
+            test_semantic._method(name, body, params="bool a") for name, (body, _d, _g) in bodies.items()))
+        # The handler stands after its users, as it can in a real dump.
+        il += "\n".join([".class public sealed Parsek.Text", "       extends [mscorlib]System.ValueType", "{",
+                         attribute, "} // end of class Parsek.Text", ""])
+        il += test_semantic._class("Parsek.Plain")
+        parsed = ilgraph.parse_il(il)
+        for name, (_body, expected, guards) in bodies.items():
+            with self.subTest(method=name):
+                raw = il_method(parsed, "Parsek.User", name)
+                self.assertEqual((ilfacts.decisions(raw), raw["stringHandlerGuards"]), (expected, guards))
+
     def test_a_quoted_generated_name_keeps_its_angle_brackets(self):
         self.assertEqual(
             ilgraph.split_declaring("Parsek.EngineFxBuilder/'<>c'"),
@@ -244,6 +278,61 @@ class NormalizationTests(unittest.TestCase):
             "Parsek.Gen::GetCursorPos(Parsek.Gen/POINT&)",
             "Parsek.Gen::ReplaceContents``1(System.Collections.Generic.List`1<!!0>,System.Collections.Generic.List`1<!!0>)",
         ])
+
+    def test_occurrences_delegates_and_return_types_are_counted(self):
+        # The far-watch site gate (design-far-watch.md 11.4) pins how many
+        # reads a method has and which handler a GameEvent subscription takes.
+        il = test_semantic._class(
+            "Parsek.Host",
+            "  .field private static class [mscorlib]System.Collections.Generic.HashSet`1<uint32> pids",
+            test_semantic._method("Check", ["ldc.i4.0", "ret"], ret="bool", params="uint32 pid"),
+            test_semantic._method("Handler", ["ret"], params="class [Assembly-CSharp]Vessel v"),
+            test_semantic._method("ReadActive", [
+                "call       class [Assembly-CSharp]Vessel [Assembly-CSharp]FlightGlobals::get_ActiveVessel()",
+                "ret",
+            ], ret="class [Assembly-CSharp]Vessel"),
+            test_semantic._method("Start", [
+                "ldsfld     class [Assembly-CSharp]EventData`1<class [Assembly-CSharp]Vessel> "
+                "[Assembly-CSharp]GameEvents::onVesselChange",
+                "ldnull",
+                "ldftn      void Parsek.Host::Handler(class [Assembly-CSharp]Vessel)",
+                "newobj     instance void class [Assembly-CSharp]EventData`1/OnEvent<class [Assembly-CSharp]Vessel>"
+                "::.ctor(object,",
+                "                                                    native int)",
+                "callvirt   instance void class [Assembly-CSharp]EventData`1<class [Assembly-CSharp]Vessel>"
+                "::Add(class [Assembly-CSharp]EventData`1/OnEvent<!0>)",
+                "call       class [Assembly-CSharp]Vessel [Assembly-CSharp]FlightGlobals::get_ActiveVessel()",
+                "pop",
+                "call       class [Assembly-CSharp]Vessel [Assembly-CSharp]FlightGlobals::get_ActiveVessel()",
+                "ldfld      uint32 [Assembly-CSharp]Vessel::persistentId",
+                "call       bool Parsek.Host::Check(uint32)",
+                "pop",
+                "ldc.i4.0",
+                "call       bool Parsek.Host::Check(uint32)",
+                "pop",
+                "ldsfld     class [mscorlib]System.Collections.Generic.HashSet`1<uint32> Parsek.Host::pids",
+                "pop",
+                "ldnull",
+                "stsfld     class [mscorlib]System.Collections.Generic.HashSet`1<uint32> Parsek.Host::pids",
+                "ldnull",
+                "ldftn      void Parsek.Host::Handler(class [Assembly-CSharp]Vessel)",
+                "pop",
+                "ret",
+            ]),
+        )
+        facts = ilfacts.build(ilgraph.parse_il(il))
+        start = facts["methods"]["Parsek.Host::Start()"]
+        self.assertEqual(start["externalMemberCounts"]["Assembly-CSharp|FlightGlobals::get_ActiveVessel"], 2)
+        self.assertEqual(start["callCounts"], {"Parsek.Host::Check(uint32)": 2, "Parsek.Host::Handler(Vessel)": 2})
+        self.assertEqual(start["staticCounts"], {"Parsek.Host::pids": 2})
+        # The first ldftn follows the event's load; the second follows a static
+        # store of our own, so it names no event.
+        self.assertEqual(start["delegates"], [
+            ">Parsek.Host::Handler(Vessel)",
+            "Assembly-CSharp|GameEvents::onVesselChange>Parsek.Host::Handler(Vessel)",
+        ])
+        self.assertEqual(facts["methods"]["Parsek.Host::ReadActive()"]["returns"], "Vessel")
+        self.assertEqual(start["returns"], "void")
 
     def test_the_type_graph_ignores_the_facts(self):
         # The switch-target continuation lines the facts now read must not

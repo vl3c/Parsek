@@ -18,7 +18,7 @@ namespace Parsek.Rendering
     /// query so dozens of co-located surface ghosts do not each pay the µs
     /// per-frame.
     ///
-    /// <para>Bucket size is 0.001° lat × 0.001° lon (≈ 111 m on Kerbin's
+    /// <para>Bucket size is 0.001° lat × 0.001° lon (≈ 10.5 m on Kerbin's
     /// surface — small enough that ground-clearance error stays sub-meter for
     /// slow rovers, large enough that traffic across the surface still hits a
     /// shared bucket within a few frames). Per-bucket value lifetime within a
@@ -39,10 +39,10 @@ namespace Parsek.Rendering
         private const string Tag = "Pipeline-Terrain";
 
         /// <summary>
-        /// Bucket size in degrees (lat / lon). 0.001° ≈ 111 m on Kerbin's
+        /// Bucket size in degrees (lat / lon). 0.001° ≈ 10.5 m on Kerbin's
         /// surface (great-circle distance, body radius 600 km). Chosen so a
-        /// rover at typical surface speeds (5-20 m/s) crosses a bucket every
-        /// few seconds — bucket reuse dominates within a single playback,
+        /// rover at typical surface speeds (5-20 m/s) crosses a bucket about
+        /// every second — bucket reuse dominates within a single playback,
         /// while the metre-scale terrain variation across a single bucket is
         /// far below the visible-jitter threshold for a SurfaceMobile ghost.
         /// </summary>
@@ -342,13 +342,10 @@ namespace Parsek.Rendering
             double avgMissMs = missCountSinceClear > 0
                 ? sumMissDurationMs / missCountSinceClear
                 : 0.0;
-            ParsekLog.VerboseRateLimited(Tag, "frame-summary",
-                string.Format(CultureInfo.InvariantCulture,
-                    "frame summary cacheHits={0} cacheMisses={1} cached={2} body={3} " +
-                    "maxMissMs={4:F2} avgMissMs={5:F2}",
-                    hitCountSinceClear, missCountSinceClear, Cache.Count,
-                    bodyName ?? "(null)",
-                    maxMissDurationMs, avgMissMs),
+            ParsekLog.VerboseRateLimited(Tag, "frame-summary", CultureInfo.InvariantCulture,
+                $"frame summary cacheHits={hitCountSinceClear} cacheMisses={missCountSinceClear} " +
+                $"cached={Cache.Count} body={bodyName ?? "(null)"} " +
+                $"maxMissMs={maxMissDurationMs:F2} avgMissMs={avgMissMs:F2}",
                 2.0);
         }
 

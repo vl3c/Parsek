@@ -55,6 +55,14 @@ namespace Parsek
         /// The applier switch has no arm for this event type (Docked / Undocked, and
         /// any forward-compat member an older build materialises off a newer sidecar).
         UnhandledEventType,
+
+        /// The event carries a signal playback deliberately does not replay (the wheel
+        /// suspension position legacy recordings still hold); the ghost is left as it was.
+        IgnoredRecordedSignal,
+
+        /// The event's visual waits for the ghost's end: a seat dismount the recording ends on
+        /// keeps the kerbal part drawn until the ghost ends, when his EVA ghost takes over.
+        HeldUntilGhostEnd,
     }
 
     /// <summary>
@@ -112,7 +120,8 @@ namespace Parsek
         /// PER-FRAME (rate-limited, keyed rec+family+surface): the three families the
         /// recorder samples continuously rather than on a state change -
         /// <see cref="PartEventType.EngineThrottle"/>,
-        /// <see cref="PartEventType.RCSThrottle"/> and
+        /// <see cref="PartEventType.RCSThrottle"/>,
+        /// <see cref="PartEventType.RCSNozzles"/> (a write per change of the fired nozzles) and
         /// <see cref="PartEventType.RoboticPositionSample"/>. Their line count is
         /// unbounded in the flight length.
         ///
@@ -128,6 +137,7 @@ namespace Parsek
             {
                 case PartEventType.EngineThrottle:
                 case PartEventType.RCSThrottle:
+                case PartEventType.RCSNozzles:
                 case PartEventType.RoboticPositionSample:
                     return true;
                 default:
@@ -148,6 +158,8 @@ namespace Parsek
                 case GhostPartEventOutcome.NoResolvedVisual: return "no-resolved-visual";
                 case GhostPartEventOutcome.PoseNotSampled: return "pose-not-sampled";
                 case GhostPartEventOutcome.UnhandledEventType: return "unhandled-event-type";
+                case GhostPartEventOutcome.IgnoredRecordedSignal: return "ignored-recorded-signal";
+                case GhostPartEventOutcome.HeldUntilGhostEnd: return "held-until-ghost-end";
                 default: return "unknown";
             }
         }

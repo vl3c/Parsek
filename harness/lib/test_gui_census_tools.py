@@ -61,11 +61,11 @@ class ContactSheetSelectionTests(unittest.TestCase):
     def test_the_extension_set_matches_the_harness_harvest(self):
         # A file the harvest copies but this sheet ignores is an invisible artifact; the
         # reverse is a broken <img>. The harvest set is wider than the image set by
-        # exactly the two JSON sidecar suffixes, the GUI-tree dump and the map-geometry
-        # dump (neither may be fed to an <img>); everything else in it is an image this
-        # sheet lists.
+        # exactly the three JSON sidecar suffixes, the GUI-tree dump, the map-geometry
+        # dump and the FXC flight rig's index (none may be fed to an <img>); everything
+        # else in it is an image this sheet lists.
         harvested = set(hlib.ARTIFACT_SHOTS_SUFFIXES)
-        sidecars = {".gui.json", ".map.json"}
+        sidecars = {".gui.json", ".map.json", ".fxc.json"}
         self.assertTrue(sidecars <= harvested)
         self.assertEqual(harvested - sidecars, set(gcs.IMAGE_EXTENSIONS))
 

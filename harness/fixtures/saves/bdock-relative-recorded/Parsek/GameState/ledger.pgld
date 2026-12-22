@@ -1,0 +1,728 @@
+version = 0
+recordingSchemaGeneration = 4
+takeBackFromCseq = 1
+allowNegativeLocked = 0
+GAME_ACTION
+{
+	ut = 36.700000000000138
+	type = 44
+	actionId = act_e7e50746e56f4a9a8d08ab8a14d154bb
+	recordingId = 824f7497dd4e4f20b65de63c211f1fd7
+	seq = 1
+	cseq = 1
+	milestoneId = RecordsAltitude
+	milestoneRecordReach = 498.94400931429118
+}
+GAME_ACTION
+{
+	ut = 30.099999999999447
+	type = 44
+	actionId = act_7a8e42c46fe44fb78f99742c1f49bf1b
+	recordingId = 824f7497dd4e4f20b65de63c211f1fd7
+	seq = 2
+	cseq = 2
+	milestoneId = RecordsSpeed
+	milestoneRecordReach = 24.888101349433921
+}
+GAME_ACTION
+{
+	ut = 48.720000000002017
+	type = 44
+	actionId = act_e5afb4ada296414e92b620f29fc38482
+	recordingId = 824f7497dd4e4f20b65de63c211f1fd7
+	seq = 3
+	cseq = 3
+	milestoneId = RecordsDistance
+	milestoneRecordReach = 999.2662815043185
+}
+GAME_ACTION
+{
+	ut = 28.639999999999478
+	type = 4
+	actionId = act_3cdfdb3d876545a980a9f91d62950ec0
+	recordingId = 824f7497dd4e4f20b65de63c211f1fd7
+	seq = 4
+	cseq = 4
+	insideRepSeed = True
+	milestoneId = FirstLaunch
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+}
+GAME_ACTION
+{
+	ut = 28.639999999999478
+	type = 43
+	actionId = act_4260009bfdf5498a8503a777309b496a
+	recordingId = 824f7497dd4e4f20b65de63c211f1fd7
+	seq = 5
+	cseq = 5
+	milestoneId = FirstLaunch
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 30.119999999999447
+	type = 4
+	actionId = act_c7d4f35e67784027be016858eb3979bb
+	recordingId = 824f7497dd4e4f20b65de63c211f1fd7
+	seq = 6
+	cseq = 6
+	insideRepSeed = True
+	milestoneId = RecordsSpeed
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 4
+	milestoneRecordBand = 1:0:0:0,2:0:0:0,3:0:0:0,4:0:0:0
+}
+GAME_ACTION
+{
+	ut = 36.720000000000141
+	type = 4
+	actionId = act_edbdd6388a7f4b4bbd1aefe73dbc9b99
+	recordingId = 824f7497dd4e4f20b65de63c211f1fd7
+	seq = 7
+	cseq = 7
+	insideRepSeed = True
+	milestoneId = RecordsAltitude
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 5
+	milestoneRecordBand = 1:0:0:0,2:0:0:0,3:0:0:0,4:0:0:0,5:0:0:0
+}
+GAME_ACTION
+{
+	ut = 48.74000000000202
+	type = 4
+	actionId = act_213dc134558447538c46b51c1bb237ad
+	recordingId = 824f7497dd4e4f20b65de63c211f1fd7
+	seq = 8
+	cseq = 8
+	insideRepSeed = True
+	milestoneId = RecordsDistance
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 5
+	milestoneRecordBand = 1:0:0:0,2:0:0:0,3:0:0:0,4:0:0:0,5:0:0:0
+}
+GAME_ACTION
+{
+	ut = 68.140000000003582
+	type = 4
+	actionId = act_d6d90c4089e7495281499533d5e24c8d
+	recordingId = 824f7497dd4e4f20b65de63c211f1fd7
+	seq = 9
+	cseq = 9
+	insideRepSeed = True
+	milestoneId = Kerbin/Landing
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+	milestoneVesselName = Kerbal X Debris
+	milestoneVesselFlag = 
+	milestoneCrew = 
+}
+GAME_ACTION
+{
+	ut = 68.140000000003582
+	type = 43
+	actionId = act_64dd856c04734185a17fb92b2f794f96
+	recordingId = 824f7497dd4e4f20b65de63c211f1fd7
+	seq = 10
+	cseq = 10
+	milestoneId = Kerbin/Landing
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 166.2398922729474
+	type = 4
+	actionId = act_38758cbfb427497c91e007494d7bb355
+	recordingId = 824f7497dd4e4f20b65de63c211f1fd7
+	seq = 11
+	cseq = 11
+	insideRepSeed = True
+	milestoneId = RecordsDistance
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 0
+}
+GAME_ACTION
+{
+	ut = 196.03989227294147
+	type = 4
+	actionId = act_18b812b1cdd34052aa041ae665ce724c
+	recordingId = 824f7497dd4e4f20b65de63c211f1fd7
+	seq = 12
+	cseq = 12
+	insideRepSeed = True
+	milestoneId = RecordsAltitude
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 0
+}
+GAME_ACTION
+{
+	ut = 27.299999999999507
+	type = 11
+	actionId = act_2e48eae2460347ac8df450b7b2a6ac8f
+	recordingId = 824f7497dd4e4f20b65de63c211f1fd7
+	seq = 1
+	cseq = 18
+	kerbalName = Bill Kerman
+	kerbalRole = Engineer
+	startUT = 27.3
+	endUT = 196.0799
+	endState = 2
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 27.299999999999507
+	type = 11
+	actionId = act_c1cd27763f3b475b809ea17ad877fe3a
+	recordingId = 824f7497dd4e4f20b65de63c211f1fd7
+	seq = 2
+	cseq = 19
+	kerbalName = Bob Kerman
+	kerbalRole = Scientist
+	startUT = 27.3
+	endUT = 196.0799
+	endState = 2
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 27.299999999999507
+	type = 11
+	actionId = act_4a73f9751eb3419c84d6b2f86823649f
+	recordingId = 824f7497dd4e4f20b65de63c211f1fd7
+	seq = 3
+	cseq = 20
+	kerbalName = Valentina Kerman
+	kerbalRole = Pilot
+	startUT = 27.3
+	endUT = 196.0799
+	endState = 2
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 196.07989227294146
+	type = 4
+	actionId = act_ff980a4ea5fa4370ac1d818d53d94611
+	recordingId = 695d66fd5d5e4c3688f2182f75863df9
+	seq = 1
+	cseq = 13
+	insideRepSeed = True
+	milestoneId = ReachedSpace
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+	milestoneVesselName = Kerbal X
+	milestoneVesselFlag = 
+	milestoneCrew = Bill Kerman, Bob Kerman, Valentina Kerman
+}
+GAME_ACTION
+{
+	ut = 196.07989227294146
+	type = 43
+	actionId = act_d721aac900c14c238a1ac4fc888f4fb4
+	recordingId = 695d66fd5d5e4c3688f2182f75863df9
+	seq = 2
+	cseq = 14
+	milestoneId = ReachedSpace
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 372.87359924314819
+	type = 4
+	actionId = act_df573b321ac74a5a8c64914389e61904
+	recordingId = 695d66fd5d5e4c3688f2182f75863df9
+	seq = 3
+	cseq = 15
+	insideRepSeed = True
+	milestoneId = Kerbin/Orbit
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = both
+	milestoneVesselName = Kerbal X
+	milestoneVesselFlag = 
+	milestoneCrew = Bill Kerman, Bob Kerman, Valentina Kerman
+}
+GAME_ACTION
+{
+	ut = 372.87359924314819
+	type = 43
+	actionId = act_4832f4a146fc484a91e9ef99ac0d46bf
+	recordingId = 695d66fd5d5e4c3688f2182f75863df9
+	seq = 4
+	cseq = 16
+	milestoneId = Kerbin/Orbit
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 381.21359924314061
+	type = 43
+	actionId = act_c0aa6cd5fd53467e946ce14213f4e90c
+	recordingId = 695d66fd5d5e4c3688f2182f75863df9
+	seq = 5
+	cseq = 17
+	milestoneId = Kerbin/Orbit
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 196.07989227294146
+	type = 11
+	actionId = act_af5c230a93084d40a02bcbfe21365d9e
+	recordingId = 695d66fd5d5e4c3688f2182f75863df9
+	seq = 1
+	cseq = 21
+	kerbalName = Bill Kerman
+	kerbalRole = Engineer
+	startUT = 196.0799
+	endUT = 385.9936
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 196.07989227294146
+	type = 11
+	actionId = act_1cd007893f9c441795a66a4712e78e42
+	recordingId = 695d66fd5d5e4c3688f2182f75863df9
+	seq = 2
+	cseq = 22
+	kerbalName = Bob Kerman
+	kerbalRole = Scientist
+	startUT = 196.0799
+	endUT = 385.9936
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 196.07989227294146
+	type = 11
+	actionId = act_6a57855144f04a5893b82215944f08c7
+	recordingId = 695d66fd5d5e4c3688f2182f75863df9
+	seq = 3
+	cseq = 23
+	kerbalName = Valentina Kerman
+	kerbalRole = Pilot
+	startUT = 196.0799
+	endUT = 385.9936
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 390.05359924313257
+	type = 11
+	actionId = act_ab9bc7f2028c428cbd50f8abda79e649
+	recordingId = 0f8785cf88b243c19926960b837600e3
+	seq = 1
+	cseq = 30
+	kerbalName = Bill Kerman
+	kerbalRole = Engineer
+	startUT = 390.0536
+	endUT = 567.1935
+	endState = 2
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 390.05359924313257
+	type = 11
+	actionId = act_b2b779bb856d4c3b9c12eaa8c313ce29
+	recordingId = 0f8785cf88b243c19926960b837600e3
+	seq = 2
+	cseq = 31
+	kerbalName = Bob Kerman
+	kerbalRole = Scientist
+	startUT = 390.0536
+	endUT = 567.1935
+	endState = 2
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 390.05359924313257
+	type = 11
+	actionId = act_329a89d46787442296fa550392c4f6e8
+	recordingId = 0f8785cf88b243c19926960b837600e3
+	seq = 3
+	cseq = 32
+	kerbalName = Valentina Kerman
+	kerbalRole = Pilot
+	startUT = 390.0536
+	endUT = 567.1935
+	endState = 2
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 8851.54527467335
+	type = 11
+	actionId = act_6ad63d7d0d8040c7975fc5baef6cae92
+	recordingId = 9e845284983e4482b784e16f565cd7a3
+	seq = 1
+	cseq = 33
+	kerbalName = Bill Kerman
+	kerbalRole = Engineer
+	startUT = 8851.545
+	endUT = 8854.705
+	endState = 3
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 8851.54527467335
+	type = 11
+	actionId = act_82a6c5bfe72f47cd95c6fb5b3ea3067b
+	recordingId = 9e845284983e4482b784e16f565cd7a3
+	seq = 2
+	cseq = 34
+	kerbalName = Bob Kerman
+	kerbalRole = Scientist
+	startUT = 8851.545
+	endUT = 8854.705
+	endState = 3
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 8851.54527467335
+	type = 11
+	actionId = act_275bacef1d444885b99818bb21c86681
+	recordingId = 9e845284983e4482b784e16f565cd7a3
+	seq = 3
+	cseq = 35
+	kerbalName = Valentina Kerman
+	kerbalRole = Pilot
+	startUT = 8851.545
+	endUT = 8854.705
+	endState = 3
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 8851.54527467335
+	type = 11
+	actionId = act_9a1299ead8da46de92462d53c90f4c1a
+	recordingId = 9e845284983e4482b784e16f565cd7a3
+	seq = 4
+	cseq = 36
+	kerbalName = Bill Kerman
+	kerbalRole = Engineer
+	startUT = 8851.545
+	endUT = 8854.705
+	endState = 3
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 8851.54527467335
+	type = 11
+	actionId = act_2310460b27f9453bb875257f273ac323
+	recordingId = 9e845284983e4482b784e16f565cd7a3
+	seq = 5
+	cseq = 37
+	kerbalName = Bob Kerman
+	kerbalRole = Scientist
+	startUT = 8851.545
+	endUT = 8854.705
+	endState = 3
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 8851.54527467335
+	type = 11
+	actionId = act_e1f8fdab7c6d405d96b399d36f8641b6
+	recordingId = 9e845284983e4482b784e16f565cd7a3
+	seq = 6
+	cseq = 38
+	kerbalName = Valentina Kerman
+	kerbalRole = Pilot
+	startUT = 8851.545
+	endUT = 8854.705
+	endState = 3
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 8854.7052746734189
+	type = 11
+	actionId = act_3db1b1e7084f4ca1b39ae3ccd0a5036a
+	recordingId = 7f40e4ac52c54d93b332e0fd0db9bc5a
+	seq = 1
+	cseq = 39
+	kerbalName = Bill Kerman
+	kerbalRole = Engineer
+	startUT = 8854.705
+	endUT = 8855.64551
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 8854.7052746734189
+	type = 11
+	actionId = act_611b621e908e43a2ab28c8b7fe8f0a0c
+	recordingId = 7f40e4ac52c54d93b332e0fd0db9bc5a
+	seq = 2
+	cseq = 40
+	kerbalName = Bob Kerman
+	kerbalRole = Scientist
+	startUT = 8854.705
+	endUT = 8855.64551
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 8854.7052746734189
+	type = 11
+	actionId = act_1178b052f2da44f6aaadabead9433928
+	recordingId = 7f40e4ac52c54d93b332e0fd0db9bc5a
+	seq = 3
+	cseq = 41
+	kerbalName = Valentina Kerman
+	kerbalRole = Pilot
+	startUT = 8854.705
+	endUT = 8855.64551
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 8854.7052746734189
+	type = 11
+	actionId = act_1a3a3e5ba9ae4a6bbffa97a1e3337621
+	recordingId = de0a6f3aae1f4aefbb14d60fa6be0c1b
+	seq = 1
+	cseq = 42
+	kerbalName = Bill Kerman
+	kerbalRole = Engineer
+	startUT = 8854.705
+	endUT = 8855.64551
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 8854.7052746734189
+	type = 11
+	actionId = act_843a0e9be8f44fda9f263b695f1ffd05
+	recordingId = de0a6f3aae1f4aefbb14d60fa6be0c1b
+	seq = 2
+	cseq = 43
+	kerbalName = Bob Kerman
+	kerbalRole = Scientist
+	startUT = 8854.705
+	endUT = 8855.64551
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 8854.7052746734189
+	type = 11
+	actionId = act_4811b6c1537443b79bebec7b2055be14
+	recordingId = de0a6f3aae1f4aefbb14d60fa6be0c1b
+	seq = 3
+	cseq = 44
+	kerbalName = Valentina Kerman
+	kerbalRole = Pilot
+	startUT = 8854.705
+	endUT = 8855.64551
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 567.19349121075129
+	type = 11
+	actionId = act_b7dc047680a74fbf9a932a798c6e5e1b
+	recordingId = 96a48691922340efaff9cd33c9d0463a
+	seq = 1
+	cseq = 45
+	kerbalName = Bill Kerman
+	kerbalRole = Engineer
+	startUT = 567.1935
+	endUT = 691.347168
+	endState = 2
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 567.19349121075129
+	type = 11
+	actionId = act_b83a9f0391464846af4a88caeb9ec852
+	recordingId = 96a48691922340efaff9cd33c9d0463a
+	seq = 2
+	cseq = 46
+	kerbalName = Bob Kerman
+	kerbalRole = Scientist
+	startUT = 567.1935
+	endUT = 691.347168
+	endState = 2
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 567.19349121075129
+	type = 11
+	actionId = act_1dc55f485b1542ad977c0b24c3840e23
+	recordingId = 96a48691922340efaff9cd33c9d0463a
+	seq = 3
+	cseq = 47
+	kerbalName = Valentina Kerman
+	kerbalRole = Pilot
+	startUT = 567.1935
+	endUT = 691.347168
+	endState = 2
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 8486.40527466538
+	type = 4
+	actionId = act_de0d72602864404998b341ba3c8d8bd1
+	recordingId = be48cb1e00854ae99cb77045cd996d56
+	seq = 1
+	cseq = 24
+	insideRepSeed = True
+	milestoneId = Kerbin/Rendezvous
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+}
+GAME_ACTION
+{
+	ut = 8486.40527466538
+	type = 43
+	actionId = act_0a8d483bdaab489ca7d9e1bf51648c26
+	recordingId = be48cb1e00854ae99cb77045cd996d56
+	seq = 2
+	cseq = 25
+	milestoneId = Kerbin/Rendezvous
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 8851.54527467335
+	type = 4
+	actionId = act_6bed04879c7d4991a38cd082bc3c5532
+	recordingId = be48cb1e00854ae99cb77045cd996d56
+	seq = 3
+	cseq = 26
+	insideRepSeed = True
+	milestoneId = Kerbin/StationConstruction
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+	milestoneVesselName = Kerbal X
+	milestoneVesselFlag = 
+}
+GAME_ACTION
+{
+	ut = 8851.54527467335
+	type = 43
+	actionId = act_d30ba561d72e4971adc97f1b116907af
+	recordingId = be48cb1e00854ae99cb77045cd996d56
+	seq = 4
+	cseq = 27
+	milestoneId = Kerbin/StationConstruction
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 8851.54527467335
+	type = 4
+	actionId = act_66b5fef044984c93bed5cea06c3ae26e
+	recordingId = be48cb1e00854ae99cb77045cd996d56
+	seq = 5
+	cseq = 28
+	insideRepSeed = True
+	milestoneId = Kerbin/Docking
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+}
+GAME_ACTION
+{
+	ut = 8851.54527467335
+	type = 43
+	actionId = act_56bf374e31014efb997f1f4086da3e14
+	recordingId = be48cb1e00854ae99cb77045cd996d56
+	seq = 6
+	cseq = 29
+	milestoneId = Kerbin/Docking
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 691.34713867165362
+	type = 11
+	actionId = act_6713555b7a254b46a4875bef8f0d1bfb
+	recordingId = be48cb1e00854ae99cb77045cd996d56
+	seq = 1
+	cseq = 48
+	kerbalName = Bill Kerman
+	kerbalRole = Engineer
+	startUT = 691.347168
+	endUT = 8851.545
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 691.34713867165362
+	type = 11
+	actionId = act_b5ec3c33558d41c880fcae69a00f6557
+	recordingId = be48cb1e00854ae99cb77045cd996d56
+	seq = 2
+	cseq = 49
+	kerbalName = Bob Kerman
+	kerbalRole = Scientist
+	startUT = 691.347168
+	endUT = 8851.545
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 691.34713867165362
+	type = 11
+	actionId = act_55f433c12075445ba878d58332cc4bf3
+	recordingId = be48cb1e00854ae99cb77045cd996d56
+	seq = 3
+	cseq = 50
+	kerbalName = Valentina Kerman
+	kerbalRole = Pilot
+	startUT = 691.347168
+	endUT = 8851.545
+	endState = 0
+	xpGained = 0
+}
+PROGRESS_SEED
+{
+	captured = True
+}

@@ -151,6 +151,8 @@ namespace Parsek.TestCommands
         private bool mergeAnswerApplied;
         private string mergeAnswerResult;
         private bool mergeAnswerDrivePending;
+        // AnswerMergeDialog exit=: which stock exit a driven Re-Fly conclusion takes.
+        private ReFlyConclusionExit mergeAnswerExit = ReFlyConclusionExit.SpaceCenter;
 
         // FlushAndQuit (P5.8): the response + journal DONE are written and flushed BEFORE
         // Application.Quit, which is deferred one frame via a coroutine scheduled only
@@ -272,6 +274,10 @@ namespace Parsek.TestCommands
                 GameEvents.onGameSceneLoadRequested.Add(OnSceneChangeRequested);
                 GameEvents.onLevelWasLoaded.Add(OnLevelWasLoaded);
                 GameEvents.onFlightReady.Add(OnSeamFlightReady);
+                // A step awaiting its completion expects the scene to stay: the claimed
+                // player vessel's leave to the Space Center waits for it.
+                ClaimedPlayerVesselLeave.SeamStepPendingProvider =
+                    () => instance != null && instance.awaitingCompletion;
                 // Parallel harness runs: move this window to the harness's virtual desktop
                 // and hand the foreground back (PARSEK_AUTOMATION_DESKTOP_ID /
                 // PARSEK_AUTOMATION_RETURN_FOREGROUND); one Info line, report-only.
@@ -951,9 +957,30 @@ namespace Parsek.TestCommands
                 TryCompleteDumpMapGeometry(now);
                 return;
             }
+            // MemoryProbe, in the .MemoryProbe.cs partial: the asset unload settles, then
+            // the reading is taken and logged.
+            if (completionVerb == TestCommandMemoryProbe.Verb)
+            {
+                TryCompleteMemoryProbe(now);
+                return;
+            }
+            // FrameProbe, in the .FrameProbe.cs partial: one sample per polled frame until the
+            // window is full, then the summary line.
+            if (completionVerb == TestCommandFrameProbe.Verb)
+            {
+                TryCompleteFrameProbe(now);
+                return;
+            }
             if (completionVerb == TestCommandMapCamera.Verb)
             {
                 TryCompleteMapCamera(now);
+                return;
+            }
+            // PartParitySweep, in the .PartParitySweep.cs partial: the step's coroutine
+            // reports through its callback; the poll answers OK with its payload or ERROR.
+            if (completionVerb == TestCommandPartParitySweep.VerbName)
+            {
+                TryCompletePartParitySweep(now);
                 return;
             }
             // GUI census: the settle poll for the two-phase UiAction ops (the set is
@@ -1060,6 +1087,13 @@ namespace Parsek.TestCommands
                 TryCompleteExitToSpaceCenter(now);
                 return;
             }
+            // The flight Esc-menu Quit to Main Menu, in the
+            // ParsekTestCommandAddon.ExitToMainMenu.cs partial: completes on a settled main menu.
+            if (completionVerb == TestCommandExitToMainMenu.Verb)
+            {
+                TryCompleteExitToMainMenu(now);
+                return;
+            }
             // The D18 player-action pair, in the ParsekTestCommandAddon.RealSpawn.cs /
             // .Recover.cs partials: a spawn read-back and a stock recovery observed at the
             // Space Center, each with its own bounded completion.
@@ -1080,11 +1114,48 @@ namespace Parsek.TestCommands
                 TryCompleteTrackingStationRecover(now);
                 return;
             }
+            // The Tracking Station route, in the .TrackingStationRoute.cs partial: the stock
+            // control pressed once usable, answered once the destination scene settled.
+            if (completionVerb == TestCommandTrackingStationRoute.GoVerb
+                || completionVerb == TestCommandTrackingStationRoute.LeaveVerb)
+            {
+                TryCompleteTrackingStationRoute(now);
+                return;
+            }
+            // SimulateStockSwitchClick site=ts / site=ksc, in the .SimulateSwitchClickFly.cs
+            // partial: a stock Fly pressed in its own scene, answered once the FLIGHT load
+            // settled and the armed intent was spent. site=map never reaches here (single-phase).
+            if (completionVerb == "SimulateStockSwitchClick")
+            {
+                TryCompleteSwitchClickFly(now);
+                return;
+            }
             // KscMarkerRecover, in the .KscMarkerRecover.cs partial: the vessel's Space
             // Center marker, opened and its Recover pressed, with no scene change.
             if (completionVerb == TestCommandKscMarkerRecover.Verb)
             {
                 TryCompleteKscMarkerRecover(now);
+                return;
+            }
+            // CleanVessel, in the .CleanVessel.cs partial: stock's auto-clean of a named
+            // unloaded vessel, answered once its recovery was observed and it is gone.
+            if (completionVerb == TestCommandCleanVessel.Verb)
+            {
+                TryCompleteCleanVessel(now);
+                return;
+            }
+            // CheatTeleport, in the .CheatTeleport.cs partial: confirm=1 answers once the
+            // teleport test mode recorded the replay (or why it did not run).
+            if (completionVerb == TestCommandCheatTeleport.Verb)
+            {
+                TryCompleteCheatTeleport(now);
+                return;
+            }
+            // MenusKey, in the .MenusKey.cs partial: op=press answers once Unity read the
+            // posted key down and up again.
+            if (completionVerb == TestCommandMenusKey.Verb)
+            {
+                TryCompleteMenusKey(now);
                 return;
             }
             // ReFlyRevert, in the .ReFlyRevert.cs partial: the Esc menu's Revert during a
@@ -1148,6 +1219,37 @@ namespace Parsek.TestCommands
             if (completionVerb == TestCommandPickUpFlag.Verb)
             {
                 TryCompletePickUpFlag(now);
+                return;
+            }
+
+            // RenameVessel rec=, in the .RenameGhost.cs partial: presses the ghost's stock rename
+            // dialog once it built its controls and answers with what the accept did.
+            if (completionVerb == TestCommandRenameVessel.Verb)
+            {
+                TryCompleteRenameGhost(now);
+                return;
+            }
+
+            // EvaMove, in the .EvaMove.cs partial: holds the input until the step's end UT,
+            // releases it, presses a requested stow and answers once the scene settles.
+            if (completionVerb == TestCommandEvaMove.Verb)
+            {
+                TryCompleteEvaMove(now);
+                return;
+            }
+
+            // FarWatch, in the .FarWatch.cs partial: start answers at Following, stop at Idle.
+            if (completionVerb == TestCommandFarWatch.Verb)
+            {
+                TryCompleteFarWatch(now);
+                return;
+            }
+
+            // Rewatch, in the .Rewatch.cs partial: start answers at Watching, stop once the
+            // cold return's Space Center settled.
+            if (completionVerb == TestCommandRewatch.Verb)
+            {
+                TryCompleteRewatch(now);
                 return;
             }
 
@@ -1332,6 +1434,9 @@ namespace Parsek.TestCommands
         private void ClearTwoPhase()
         {
             awaitingCompletion = false;
+            // A FrameProbe window never outlives its command (a completion throw clears the
+            // two-phase state through here).
+            ResetFrameProbeState();
             ClearActiveVesselWatch();
             completionId = null;
             completionVerb = null;
@@ -1340,6 +1445,7 @@ namespace Parsek.TestCommands
             mergeAnswerApplied = false;
             mergeAnswerResult = null;
             mergeAnswerDrivePending = false;
+            mergeAnswerExit = ReFlyConclusionExit.SpaceCenter;
             // A LaunchFromEditor lock wait must never outlive its command (a gate throw
             // clears the two-phase state through here).
             launchFromEditorLockWait = false;
@@ -1351,6 +1457,8 @@ namespace Parsek.TestCommands
             EvaJumpKeyPressInjection.Remove();
             // So must the EvaGroundScience construction press and pose.
             EvaConstructionInputInjection.Remove();
+            // A MenusKey key posted down must never outlive its command either.
+            ResetMenusKeyState();
             // Recover's two stock-event listeners and its unlock wait must never outlive its
             // command either.
             RemoveRecoverListeners();
@@ -1359,6 +1467,9 @@ namespace Parsek.TestCommands
             recoverIntoReFlyDialog = false;
             RemoveTsRecoverListeners();
             RemoveKscRecoverListeners();
+            RemoveCleanVesselListeners();
+            // A fly-site click's scene-load listener must never outlive its command either.
+            RemoveFlyClickListener();
             // A DriveVessel callback must never outlive its command either: a stale one
             // would keep a vessel's wheels driven.
             RemoveDriveVesselCallback();
@@ -1373,6 +1484,10 @@ namespace Parsek.TestCommands
             ResetLaunchSiteProbeState();
             // So must a flag pick-up's.
             ResetPickUpFlagState();
+            // And a ghost rename's: a dialog it left open holds every control lock.
+            ResetRenameGhostState();
+            // And an EVA move's input drive: an armed drive would keep feeding the kerbal.
+            ResetEvaMoveState();
             // A multi-category RunTests that ends by TIMEOUT or by a completion
             // exception must not leave its token queue armed for the next RunTests to
             // inherit; the sequence is over the moment the two-phase state is.
@@ -1508,6 +1623,7 @@ namespace Parsek.TestCommands
             ParsekScenario scenario = ParsekScenario.Instance;
             bool markerLive = scenario != null && scenario.ActiveReFlySessionMarker != null;
             SampleWarpPhysicsHold(head, out bool warpHoldOnly, out double warpHoldSeconds);
+            SampleFarWatchPhysicsHold(head, out bool farWatchShipHold, out double farWatchHoldSeconds);
             return new DispatchState
             {
                 Scene = MapScene(HighLogic.LoadedScene),
@@ -1527,7 +1643,8 @@ namespace Parsek.TestCommands
                 RnDPresent = IsResearchReady(),
                 AtSpaceCenter = HighLogic.LoadedScene == GameScenes.SPACECENTER,
                 KscStructuresSettling = head.Verb == "KscAction"
-                    && HighLogic.LoadedScene == GameScenes.SPACECENTER
+                    && (HighLogic.LoadedScene == GameScenes.SPACECENTER
+                        || HighLogic.LoadedScene == GameScenes.FLIGHT)
                     && TestCommandKscAction.LiveStructuresSettling(),
                 StrategyAdministrationReady = KSP.UI.Screens.Administration.Instance != null,
                 // M-C2 EVA seam-verb bits.
@@ -1538,7 +1655,12 @@ namespace Parsek.TestCommands
                     && (flight == null || !flight.FlightReadyObserved),
                 WarpPhysicsHoldOnly = warpHoldOnly,
                 WarpPhysicsHoldSeconds = warpHoldSeconds,
+                FarWatchShipPhysicsHold = farWatchShipHold,
+                FarWatchShipPhysicsHoldSeconds = farWatchHoldSeconds,
                 JournalPhase = phase,
+                // Far watch: the H7 refusal while a drone exists or the controller runs.
+                FarWatchActive = CameraDroneIdentity.Exists
+                    || (flight != null && flight.farWatch != null && flight.farWatch.IsRunning),
             };
         }
 
@@ -1630,6 +1752,9 @@ namespace Parsek.TestCommands
         // R12 scene routing: the ExitToSpaceCenter body + its two-phase completion live in
         // the sibling ParsekTestCommandAddon.ExitToSpaceCenter.cs partial.
         void ITestCommandExecutor.ExitToSpaceCenter(ParsedCommand cmd) => ExitToSpaceCenterImpl(cmd);
+        // The flight Quit to Main Menu: body + two-phase completion in the sibling
+        // ParsekTestCommandAddon.ExitToMainMenu.cs partial.
+        void ITestCommandExecutor.ExitToMainMenu(ParsedCommand cmd) => ExitToMainMenuImpl(cmd);
 
         // R12 stock switch click: the body lives in the sibling
         // ParsekTestCommandAddon.SimulateSwitchClick.cs partial. Single-phase - the switch
@@ -1709,6 +1834,10 @@ namespace Parsek.TestCommands
         void ITestCommandExecutor.DumpMapGeometry(ParsedCommand cmd) => DumpMapGeometryImpl(cmd);
         void ITestCommandExecutor.MapCamera(ParsedCommand cmd) => MapCameraImpl(cmd);
 
+        // PartParitySweep: body, step coroutine and poll in the sibling
+        // .PartParitySweep.cs partial. TWO-PHASE, polled in TryCompleteTwoPhaseCore.
+        void ITestCommandExecutor.PartParitySweep(ParsedCommand cmd) => PartParitySweepImpl(cmd);
+
         // StockScreen: body and its settle poll in the sibling ParsekTestCommandAddon.StockScreen.cs.
         void ITestCommandExecutor.StockScreen(ParsedCommand cmd) => StockScreenImpl(cmd);
 
@@ -1770,6 +1899,30 @@ namespace Parsek.TestCommands
         void ITestCommandExecutor.LaunchSiteProbe(ParsedCommand cmd) => LaunchSiteProbeImpl(cmd);
         // PickUpFlag: body + two-phase completion in ParsekTestCommandAddon.PickUpFlag.cs.
         void ITestCommandExecutor.PickUpFlag(ParsedCommand cmd) => PickUpFlagImpl(cmd);
+        // EvaMove: body + two-phase completion in ParsekTestCommandAddon.EvaMove.cs.
+        void ITestCommandExecutor.EvaMove(ParsedCommand cmd) => EvaMoveImpl(cmd);
+        // FarWatch: body + two-phase completion in ParsekTestCommandAddon.FarWatch.cs.
+        void ITestCommandExecutor.FarWatch(ParsedCommand cmd) => FarWatchImpl(cmd);
+        // Rewatch: body + two-phase completion in ParsekTestCommandAddon.Rewatch.cs.
+        void ITestCommandExecutor.Rewatch(ParsedCommand cmd) => RewatchImpl(cmd);
+        // The Tracking Station route: bodies + two-phase completion in
+        // ParsekTestCommandAddon.TrackingStationRoute.cs.
+        void ITestCommandExecutor.GoToTrackingStation(ParsedCommand cmd) => GoToTrackingStationImpl(cmd);
+        void ITestCommandExecutor.LeaveTrackingStation(ParsedCommand cmd) => LeaveTrackingStationImpl(cmd);
+        // MemoryProbe: body + two-phase completion in ParsekTestCommandAddon.MemoryProbe.cs.
+        void ITestCommandExecutor.MemoryProbe(ParsedCommand cmd) => MemoryProbeImpl(cmd);
+        // FrameProbe: body + two-phase completion in ParsekTestCommandAddon.FrameProbe.cs.
+        void ITestCommandExecutor.FrameProbe(ParsedCommand cmd) => FrameProbeImpl(cmd);
+        // PlaceBeside: body in the sibling ParsekTestCommandAddon.PlaceBeside.cs (single-phase).
+        void ITestCommandExecutor.PlaceBeside(ParsedCommand cmd) => PlaceBesideImpl(cmd);
+        // CleanVessel: body + two-phase completion in ParsekTestCommandAddon.CleanVessel.cs.
+        void ITestCommandExecutor.CleanVessel(ParsedCommand cmd) => CleanVesselImpl(cmd);
+        // CheatTeleport: body + two-phase completion in ParsekTestCommandAddon.CheatTeleport.cs.
+        void ITestCommandExecutor.CheatTeleport(ParsedCommand cmd) => CheatTeleportImpl(cmd);
+        // MenusKey: body + two-phase press completion in ParsekTestCommandAddon.MenusKey.cs.
+        void ITestCommandExecutor.MenusKey(ParsedCommand cmd) => MenusKeyImpl(cmd);
+        // SetVesselOrbit: body in ParsekTestCommandAddon.SetVesselOrbit.cs.
+        void ITestCommandExecutor.SetVesselOrbit(ParsedCommand cmd) => SetVesselOrbitImpl(cmd);
 
         private void InvokeExecutor(ParsedCommand cmd)
         {
@@ -1811,6 +1964,7 @@ namespace Parsek.TestCommands
                 case "EvaChuteDeploy": exec.EvaChuteDeploy(cmd); break;
                 case "EvaGroundScience": exec.EvaGroundScience(cmd); break;
                 case "ExitToSpaceCenter": exec.ExitToSpaceCenter(cmd); break;
+                case "ExitToMainMenu": exec.ExitToMainMenu(cmd); break;
                 case "SimulateStockSwitchClick": exec.SimulateStockSwitchClick(cmd); break;
                 case "MissionConfig": exec.MissionConfig(cmd); break;
                 case "StartLoopPlayback": exec.StartLoopPlayback(cmd); break;
@@ -1850,8 +2004,21 @@ namespace Parsek.TestCommands
                 case "AlarmJump": exec.AlarmJump(cmd); break;
                 case "LaunchSiteProbe": exec.LaunchSiteProbe(cmd); break;
                 case "PickUpFlag": exec.PickUpFlag(cmd); break;
+                case "EvaMove": exec.EvaMove(cmd); break;
+                case "FarWatch": exec.FarWatch(cmd); break;
+                case "Rewatch": exec.Rewatch(cmd); break;
+                case "GoToTrackingStation": exec.GoToTrackingStation(cmd); break;
+                case "LeaveTrackingStation": exec.LeaveTrackingStation(cmd); break;
+                case "MemoryProbe": exec.MemoryProbe(cmd); break;
+                case "FrameProbe": exec.FrameProbe(cmd); break;
+                case "PlaceBeside": exec.PlaceBeside(cmd); break;
+                case "CleanVessel": exec.CleanVessel(cmd); break;
+                case "CheatTeleport": exec.CheatTeleport(cmd); break;
+                case "MenusKey": exec.MenusKey(cmd); break;
+                case "SetVesselOrbit": exec.SetVesselOrbit(cmd); break;
                 case "DumpMapGeometry": exec.DumpMapGeometry(cmd); break;
                 case "MapCamera": exec.MapCamera(cmd); break;
+                case "PartParitySweep": exec.PartParitySweep(cmd); break;
                 default:
                     // Unreachable: DecideDispatch rejects unknown/reserved verbs before Execute.
                     SetExecResult("ERROR", null, "unknown-command");
@@ -1964,6 +2131,10 @@ namespace Parsek.TestCommands
 
             List<KeyValuePair<string, string>> payload =
                 TestCommandRecordingState.BuildPayload(hasFlight, isRecording, treeId, points, sceneName);
+            // While a camera drone exists the read also names it and the player's ship (H7);
+            // absent a drone the payload is unchanged.
+            TestCommandFarWatch.AppendDroneFields(payload, CameraDroneIdentity.Exists,
+                CameraDroneIdentity.DronePid, CameraDroneIdentity.ShipPid);
             // The awaited form names its condition on the line, so a read the dispatcher
             // held until the re-fly recorder went live is distinguishable in KSP.log from
             // a plain read. Absent the arg the line is byte-identical to before.
@@ -2237,6 +2408,26 @@ namespace Parsek.TestCommands
                 SetExecResult("REJECTED", null, TestCommandLoadGame.BackupFaultArgInvalidReason);
                 return;
             }
+            // loadFault= (the load-fault hold). The dispatcher already refused a bad spelling and
+            // a load that does not start at the main menu; re-parsed for the phase, fail-closed
+            // all the same, and armed below after the last refusal like backupFault=.
+            string loadFaultArg = ArgOrNull(cmd, TestCommandLoadGame.LoadFaultKey);
+            if (!TestCommandLoadGame.TryParseLoadFault(loadFaultArg, out string loadFaultPhase))
+            {
+                ParsekLog.Warn(Tag,
+                    $"loadgame rejected reason={TestCommandLoadGame.LoadFaultArgInvalidReason} loadFault={loadFaultArg}");
+                SetExecResult("REJECTED", null, TestCommandLoadGame.LoadFaultArgInvalidReason);
+                return;
+            }
+            string loadFaultSceneRefusal =
+                TestCommandLoadGame.DecideLoadFaultScene(loadFaultPhase, MapScene(HighLogic.LoadedScene));
+            if (loadFaultSceneRefusal != null)
+            {
+                ParsekLog.Warn(Tag,
+                    $"loadgame rejected reason={loadFaultSceneRefusal} loadFault={loadFaultArg} scene={HighLogic.LoadedScene}");
+                SetExecResult("REJECTED", null, loadFaultSceneRefusal);
+                return;
+            }
             // THE ADMIT SIDE OF RF-3/A1 IS LOGGED HERE, and it has to be: the refusal Warns
             // with its reason, but a load that was ADMITTED past the recording-active guard
             // used to be indistinguishable in KSP.log from a load taken with no recorder at
@@ -2307,6 +2498,9 @@ namespace Parsek.TestCommands
             // ParsekScenario.OnLoad is this load's: it consumes the fault or drops it.
             if (armBackupFault)
                 PreParsekBackup.ArmAutomationFaultForNextAttempt("LoadGame backupFault=fail");
+            if (loadFaultPhase != null)
+                PreParsekBackup.ArmAutomationLoadFault(
+                    loadFaultPhase, armed, "LoadGame " + TestCommandLoadGame.LoadFaultKey + "=" + loadFaultPhase);
 
             // playerLoad=true: the player's load of a save file. Stock's player load paths
             // (QuickSaveLoad's F9, the pause-menu and main-menu Load) fire onGameStatePostLoad
@@ -2766,11 +2960,15 @@ namespace Parsek.TestCommands
         }
 
         // ----- MissionMark (P5.3) -----
-        // Emits the stable MISSIONMARK correlation line (any scene) and echoes the label.
+        // Emits the stable MISSIONMARK correlation line (any scene) and echoes the label. A
+        // label starting fxc1- also starts a leg of the FXC flight rig (part parity P9 X8,
+        // lane FXC-1), which runs on its own after this step answers; every other label only
+        // stamps the line.
         private void MissionMarkImpl(ParsedCommand cmd)
         {
             string label = ArgOrNull(cmd, "label") ?? string.Empty;
             TestCommandMissionMark.EmitMark(label, CurrentUt());
+            Parsek.InGameTests.FxFlightCompareRig.OnMark(label);
             SetExecResult("OK", Payload(Kv("label", label)), null);
         }
 
@@ -2956,6 +3154,16 @@ namespace Parsek.TestCommands
             ParsekLog.Verbose(Tag, $"answermergedialog target dialog={dialogToken} "
                 + $"name={dialogName}");
 
+            string exitRaw = ArgOrNull(cmd, TestCommandMergeAnswer.ExitArg);
+            string exitReject = TestCommandMergeAnswer.ParseExit(exitRaw, out ReFlyConclusionExit exit);
+            if (exitReject != null)
+            {
+                ParsekLog.Warn(Tag, $"answermergedialog refused reason={exitReject} exit={exitRaw}");
+                SetExecResult("REJECTED", null, exitReject);
+                return;
+            }
+            mergeAnswerExit = exit;
+
             ParsekScenario scenario = ParsekScenario.Instance;
             bool markerLive = scenario != null && scenario.ActiveReFlySessionMarker != null;
 
@@ -3065,13 +3273,32 @@ namespace Parsek.TestCommands
         // flow diverging from production shape and presenting as a product defect.
         private PopupDialog DriveReFlyConclusion(ParsekScenario scenario)
         {
-            bool persisted = SceneExitInterceptor.SafeWritePersistent(GameScenes.SPACECENTER);
+            ReFlyConclusionExit exit = mergeAnswerExit;
+            GameScenes destination = TestCommandMergeAnswer.ExitDestination(exit);
+            string sess = scenario?.ActiveReFlySessionMarker?.SessionId ?? "<no-id>";
+            if (!TestCommandMergeAnswer.ExitSavesFirst(exit))
+            {
+                // Stock's Quit without saving (PauseMenu.drawExitWithoutSaveOptions, decompiled
+                // KSP 1.12.5): the confirm-exit, then LoadScene, no save. A live Re-Fly keeps
+                // its dialog on that exit (NoSaveSceneExit.ShouldFollowTheSave), and the
+                // dialog's own postChoice persists after the answer, so the marker this branch
+                // leaves unsaved is concluded before any save the destination reads.
+                if (HighLogic.CurrentGame != null)
+                    GameEvents.onSceneConfirmExit.Fire(HighLogic.CurrentGame.startScene);
+                ParsekLog.Info(Tag,
+                    $"answermergedialog driving re-fly conclusion quit-without-saving dest={destination} " +
+                    $"(sess={sess}) - stock no-save exit: confirm-exit, no save");
+                HighLogic.LoadScene(destination);
+                return FindReFlyMergePopup();
+            }
+
+            bool persisted = SceneExitInterceptor.SafeWritePersistent(destination);
             ParsekLog.Info(Tag,
                 $"answermergedialog driving re-fly conclusion scene-exit " +
-                $"(persisted={persisted} sess={scenario?.ActiveReFlySessionMarker?.SessionId ?? "<no-id>"}) " +
+                $"(persisted={persisted} sess={sess} exit={TestCommandMergeAnswer.ExitToken(exit)} dest={destination}) " +
                 "- the marker must survive into the destination scene or the load-time " +
                 "sweep discards this session's provisional as a zombie");
-            HighLogic.LoadScene(GameScenes.SPACECENTER);
+            HighLogic.LoadScene(destination);
             return FindReFlyMergePopup();
         }
 

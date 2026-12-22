@@ -62,12 +62,14 @@ performance facts below, each present only when the run logged it.
 
 Performance facts. Only what the mod logs today; each parser is pinned to the C#
 literal by ``test_runindex.HealthFactSourceSyncTests`` (a reworded line reds
-there instead of reading zero). All are on the ``Diagnostics`` tag:
+there instead of reading zero). All but ``frame`` are on the ``Diagnostics`` tag:
 
 - ``load`` ``[count, maxMs, sumMs]``: ``OnLoad: {0}ms ({1} recordings) ...``,
   Source/Parsek/Controllers/ParsekScenario.Diagnostics.cs:218 (written at :241, Verbose).
 - ``save`` ``[count, maxMs, sumMs]``: ``OnSave: {0}ms ({1} dirty of {2})``,
-  ParsekScenario.Diagnostics.cs:261 (written at :259, Verbose).
+  ParsekScenario.Diagnostics.cs (``WriteSaveTiming``, Verbose). The line goes on with
+  ``gc=N in S.Ss (R/min) managedHeap=XMB``, the garbage collections since the
+  previous OnSave (``GcRateMeter``); not read here.
 - ``playback`` ``[lines, frames, maxMs, maxGhosts]``: ``Playback frame budget
   exceeded: {0}ms ({1} ghosts, warp: {2}x)``,
   Source/Parsek/Diagnostics/DiagnosticsComputation.cs:847 (WarnRateLimited, 30 s,
@@ -81,12 +83,21 @@ there instead of reading zero). All are on the ``Diagnostics`` tag:
 - ``growth`` ``[count, maxPoints, sumEstBytes]``: ``Recording growth rate at stop:
   {0} points, ... est {5} bytes``, Source/Parsek/Recording/FlightRecorder.PointCommit.cs:279
   (Verbose, FlightRecorder.StopAndFinalize.cs:174).
+- ``frame`` ``[count, maxP50Ms, maxP95Ms, maxGhostMapVessels]``: ``frameprobe
+  label=<l> frames=<N> scene= mapView= frameMsAvg= frameMsP50= frameMsP95= ...
+  ghostMapVesselsMax= ...`` on the ``TestCommands`` tag, built from the
+  ``LineKeys`` of Source/Parsek/TestCommands/TestCommandFrameProbe.cs and written
+  by ParsekTestCommandAddon.FrameProbe.cs (Info). Only a lane that runs the
+  automation-only ``FrameProbe`` seam verb logs it (GUI-9, the map icons cost
+  check); its other keys (the timed sections, ``gcGen0``) stay in the line.
 
 NOT logged by the mod (so not measured here): frame time on frames under the
 8 ms playback / 4 ms recording budget (``PlaybackBudgetThresholdMs`` /
 ``RecordingBudgetThresholdMs``, DiagnosticsComputation.cs:705 / :710; only
-exceedances are logged), hence no frame-time percentiles against ghost count;
-per-frame or per-scene managed allocations and GC counts. The on-demand report
+exceedances are logged), hence no frame-time percentiles against ghost count
+outside a ``FrameProbe`` window (the ``frame`` fact above); per-frame or
+per-scene managed allocations and GC counts (a ``FrameProbe`` line carries a
+``gcGen0`` delta for its own window only). The on-demand report
 (``RunDiagnosticsReport``, DiagnosticsComputation.cs:544, written by the
 Settings button and the in-game ``Diagnostics`` tests) holds a 4 s rolling
 playback avg / peak and a ``GC.CollectionCount(0)`` delta, but only for the
@@ -169,6 +180,8 @@ PARSEK_TOKEN = b"[Parsek]["
 PARSEK_LINE_RE = re.compile(rb"\[Parsek\]\[(VERBOSE|INFO|WARN|ERROR)\]\[([^\]\r\n]*)\] ?(.*?)\r?\n?$")
 SUPPRESSED_RE = re.compile(r" \| suppressed=(\d+)$")
 FACT_TAG = "Diagnostics"
+# The seam's tag: the `frame` fact's line is written there (TestCommandFrameProbe).
+SEAM_TAG = "TestCommands"
 OTHER_TAG = "(not-a-tag)"
 
 
@@ -179,8 +192,17 @@ class HealthFact:
 
     def __init__(self, key: str, regex: str, source: str, fragments: Tuple[str, ...],
                  sample_args: Dict[str, str], expected: Tuple[str, ...],
-                 writer: Tuple[str, str]):
+                 writer: Tuple[str, str], tag: str = FACT_TAG,
+                 template: Optional[str] = None,
+                 tag_decl: Optional[Tuple[str, str]] = None):
         self.key = key
+        # The ParsekLog tag the line is written on.
+        self.tag = tag
+        # The rendered line's format (holes {0}...), when the fragments are not the
+        # line itself (a line built from a key table); else the fragments joined.
+        self.template = template if template is not None else "".join(fragments)
+        # (file, literal) declaring the tag, when the writer passes a named constant.
+        self.tag_decl = tag_decl
         # (file, regex) of the ParsekLog call that writes the line on FACT_TAG.
         self.writer = (writer[0], re.compile(writer[1]))
         self.regex = re.compile(regex)
@@ -229,12 +251,106 @@ HEALTH_FACTS: Tuple[HealthFact, ...] = (
                ("512", "33", "43520"),
                ("Source/Parsek/Recording/FlightRecorder.StopAndFinalize.cs",
                 r'ParsekLog\.Verbose\("Diagnostics",\s*FormatGrowthRateAtStop\(')),
+    # The FrameProbe seam verb's line: the prefix and every key are literals of the C#
+    # key table (TestCommandFrameProbe.LineKeys); the template is the line they make.
+    HealthFact("frame",
+               r"^frameprobe label=(\S+) frames=(\d+) scene=\S+ mapView=\S+ frameMsAvg=\S+ "
+               r"frameMsP50=([0-9.]+) frameMsP95=([0-9.]+) frameMsMax=\S+ ghostMapVesselsMax=(-?\d+) ",
+               "Source/Parsek/TestCommands/TestCommandFrameProbe.cs",
+               ("frameprobe", "label", "frames", "scene", "mapView", "frameMsAvg", "frameMsP50",
+                "frameMsP95", "frameMsMax", "ghostMapVesselsMax", "ghostStatesMax",
+                "presenceMsAvg", "presenceMsMax", "directorMsAvg", "directorMsMax",
+                "placementMsAvg", "placementMsMax", "gcGen0", "iconDriveMsAvg",
+                "iconDriveMsMax", "iconDriveCallsAvg", "orbitLineMsAvg", "orbitLineMsMax",
+                "orbitLineCallsAvg", "orbitArcMsAvg", "orbitArcMsMax", "orbitArcCallsAvg",
+                "vesselPatchesMsAvg", "vesselPatchesMsMax", "vesselPatchesCallsAvg",
+                "probedMsAvg",
+                "stkOrbitRendererGhostMsAvg", "stkOrbitRendererGhostCallsAvg", "stkOrbitRendererAllMsAvg",
+                "stkOrbitRendererAllCallsAvg", "stkVesselUpdateGhostMsAvg", "stkVesselUpdateGhostCallsAvg",
+                "stkVesselUpdateAllMsAvg", "stkVesselUpdateAllCallsAvg", "stkVesselLateUpdateGhostMsAvg",
+                "stkVesselLateUpdateGhostCallsAvg", "stkVesselLateUpdateAllMsAvg", "stkVesselLateUpdateAllCallsAvg",
+                "stkVesselFixedUpdateGhostMsAvg", "stkVesselFixedUpdateGhostCallsAvg", "stkVesselFixedUpdateAllMsAvg",
+                "stkVesselFixedUpdateAllCallsAvg", "stkPrecalcFixedGhostMsAvg", "stkPrecalcFixedGhostCallsAvg",
+                "stkPrecalcFixedAllMsAvg", "stkPrecalcFixedAllCallsAvg", "stkPrecalcUpdateGhostMsAvg",
+                "stkPrecalcUpdateGhostCallsAvg", "stkPrecalcUpdateAllMsAvg", "stkPrecalcUpdateAllCallsAvg",
+                "stkOrbitDriverFixedGhostMsAvg", "stkOrbitDriverFixedGhostCallsAvg", "stkOrbitDriverFixedAllMsAvg",
+                "stkOrbitDriverFixedAllCallsAvg", "stkDrawOrbitGhostMsAvg", "stkDrawOrbitGhostCallsAvg",
+                "stkDrawOrbitAllMsAvg", "stkDrawOrbitAllCallsAvg", "stkUpdateSplineGhostMsAvg",
+                "stkUpdateSplineGhostCallsAvg", "stkUpdateSplineAllMsAvg", "stkUpdateSplineAllCallsAvg",
+                "stkNodeUpdateGhostMsAvg", "stkNodeUpdateGhostCallsAvg", "stkNodeUpdateAllMsAvg",
+                "stkNodeUpdateAllCallsAvg", "stkUpdateFromParamsGhostMsAvg", "stkUpdateFromParamsGhostCallsAvg",
+                "stkUpdateFromParamsAllMsAvg", "stkUpdateFromParamsAllCallsAvg", "stkMapUpdateAllMsAvg",
+                "stkMapUpdateAllCallsAvg", "stkMapNodeSpreadAllMsAvg", "stkMapNodeSpreadAllCallsAvg",
+                "stkFloatingOriginAllMsAvg", "stkFloatingOriginAllCallsAvg", "stkCanvasUpdateAllMsAvg",
+                "stkCanvasUpdateAllCallsAvg", "stkEntryGhostMsAvg", "stkEntryAllMsAvg",
+                "stkTimers"),
+               {"0": "all-on", "1": "600", "2": "FLIGHT", "3": "True", "4": "24.875",
+                "5": "16.500", "6": "33.250", "7": "40.125", "8": "243", "9": "12",
+                "10": "0.500", "11": "0.750", "12": "2.000", "13": "2.500", "14": "n/a",
+                "15": "n/a", "16": "3", "17": "1.250", "18": "2.000", "19": "486.0",
+                "20": "3.500", "21": "4.250", "22": "250.0", "23": "0.750", "24": "1.000",
+                "25": "120.5", "26": "0.125", "27": "0.250", "28": "980.0", "29": "8.375",
+                "30": "0.500", "31": "243.0", "32": "0.500", "33": "243.0", "34": "0.500", "35": "243.0",
+                "36": "0.500", "37": "243.0", "38": "0.500", "39": "243.0", "40": "0.500", "41": "243.0",
+                "42": "0.500", "43": "243.0", "44": "0.500", "45": "243.0", "46": "0.500", "47": "243.0",
+                "48": "0.500", "49": "243.0", "50": "0.500", "51": "243.0", "52": "0.500", "53": "243.0",
+                "54": "0.500", "55": "243.0", "56": "0.500", "57": "243.0", "58": "0.500", "59": "243.0",
+                "60": "0.500", "61": "243.0", "62": "0.500", "63": "243.0", "64": "0.500", "65": "243.0",
+                "66": "0.500", "67": "243.0", "68": "0.500", "69": "243.0", "70": "0.500", "71": "243.0",
+                "72": "0.500", "73": "243.0", "74": "0.500", "75": "243.0", "76": "0.500", "77": "243.0",
+                "78": "0.500", "79": "243.0", "80": "0.500", "81": "243.0", "82": "0.500", "83": "0.500",
+                "84": "15"},
+               ("all-on", "600", "16.500", "33.250", "243"),
+               ("Source/Parsek/TestCommands/ParsekTestCommandAddon.FrameProbe.cs",
+                r'ParsekLog\.Info\(Tag,\s*TestCommandFrameProbe\.FormatLine\('),
+               tag=SEAM_TAG,
+               template=("frameprobe label={0} frames={1} scene={2} mapView={3} frameMsAvg={4} "
+                         "frameMsP50={5} frameMsP95={6} frameMsMax={7} ghostMapVesselsMax={8} "
+                         "ghostStatesMax={9} presenceMsAvg={10} presenceMsMax={11} "
+                         "directorMsAvg={12} directorMsMax={13} placementMsAvg={14} "
+                         "placementMsMax={15} gcGen0={16} iconDriveMsAvg={17} "
+                         "iconDriveMsMax={18} iconDriveCallsAvg={19} orbitLineMsAvg={20} "
+                         "orbitLineMsMax={21} orbitLineCallsAvg={22} orbitArcMsAvg={23} "
+                         "orbitArcMsMax={24} orbitArcCallsAvg={25} vesselPatchesMsAvg={26} "
+                         "vesselPatchesMsMax={27} vesselPatchesCallsAvg={28} probedMsAvg={29} "
+                         "stkOrbitRendererGhostMsAvg={30} stkOrbitRendererGhostCallsAvg={31} "
+                         "stkOrbitRendererAllMsAvg={32} stkOrbitRendererAllCallsAvg={33} "
+                         "stkVesselUpdateGhostMsAvg={34} stkVesselUpdateGhostCallsAvg={35} "
+                         "stkVesselUpdateAllMsAvg={36} stkVesselUpdateAllCallsAvg={37} "
+                         "stkVesselLateUpdateGhostMsAvg={38} "
+                         "stkVesselLateUpdateGhostCallsAvg={39} stkVesselLateUpdateAllMsAvg={40} "
+                         "stkVesselLateUpdateAllCallsAvg={41} stkVesselFixedUpdateGhostMsAvg={42} "
+                         "stkVesselFixedUpdateGhostCallsAvg={43} "
+                         "stkVesselFixedUpdateAllMsAvg={44} stkVesselFixedUpdateAllCallsAvg={45} "
+                         "stkPrecalcFixedGhostMsAvg={46} stkPrecalcFixedGhostCallsAvg={47} "
+                         "stkPrecalcFixedAllMsAvg={48} stkPrecalcFixedAllCallsAvg={49} "
+                         "stkPrecalcUpdateGhostMsAvg={50} stkPrecalcUpdateGhostCallsAvg={51} "
+                         "stkPrecalcUpdateAllMsAvg={52} stkPrecalcUpdateAllCallsAvg={53} "
+                         "stkOrbitDriverFixedGhostMsAvg={54} "
+                         "stkOrbitDriverFixedGhostCallsAvg={55} stkOrbitDriverFixedAllMsAvg={56} "
+                         "stkOrbitDriverFixedAllCallsAvg={57} stkDrawOrbitGhostMsAvg={58} "
+                         "stkDrawOrbitGhostCallsAvg={59} stkDrawOrbitAllMsAvg={60} "
+                         "stkDrawOrbitAllCallsAvg={61} stkUpdateSplineGhostMsAvg={62} "
+                         "stkUpdateSplineGhostCallsAvg={63} stkUpdateSplineAllMsAvg={64} "
+                         "stkUpdateSplineAllCallsAvg={65} stkNodeUpdateGhostMsAvg={66} "
+                         "stkNodeUpdateGhostCallsAvg={67} stkNodeUpdateAllMsAvg={68} "
+                         "stkNodeUpdateAllCallsAvg={69} stkUpdateFromParamsGhostMsAvg={70} "
+                         "stkUpdateFromParamsGhostCallsAvg={71} stkUpdateFromParamsAllMsAvg={72} "
+                         "stkUpdateFromParamsAllCallsAvg={73} stkMapUpdateAllMsAvg={74} "
+                         "stkMapUpdateAllCallsAvg={75} stkMapNodeSpreadAllMsAvg={76} "
+                         "stkMapNodeSpreadAllCallsAvg={77} stkFloatingOriginAllMsAvg={78} "
+                         "stkFloatingOriginAllCallsAvg={79} stkCanvasUpdateAllMsAvg={80} "
+                         "stkCanvasUpdateAllCallsAvg={81} stkEntryGhostMsAvg={82} "
+                         "stkEntryAllMsAvg={83} stkTimers={84}"),
+               tag_decl=("Source/Parsek/TestCommands/ParsekTestCommandAddon.cs",
+                         'private const string Tag = "TestCommands";')),
 )
+FACT_TAGS = frozenset(f.tag for f in HEALTH_FACTS)
 FACTS_BY_KEY = {f.key: f for f in HEALTH_FACTS}
 
 # The one log line each missing measurement would need (report and docs only).
 NOT_LOGGED: Tuple[Tuple[str, str], ...] = (
-    ("frame-time percentiles against ghost count",
+    ("frame-time percentiles against ghost count outside a FrameProbe window",
      "[Parsek][INFO][Diagnostics] Playback frame window: frames=<n> p50=<ms> p90=<ms> p99=<ms> "
      "maxMs=<ms> ghostsP50=<n> ghostsMax=<n> warpMax=<x> (one line per scene, or per 60 s of play)"),
     ("recording frame time on frames under budget",
@@ -305,16 +421,18 @@ class LogScan:
             row[1] += 1
         elif level == "ERROR":
             row[2] += 1
-        if tag == FACT_TAG:
-            self._fact(m.group(3).decode("utf-8", "replace"))
+        if tag in FACT_TAGS:
+            self._fact(tag, m.group(3).decode("utf-8", "replace"))
 
-    def _fact(self, message: str) -> None:
+    def _fact(self, tag: str, message: str) -> None:
         suppressed = 0
         s = SUPPRESSED_RE.search(message)
         if s is not None:
             suppressed = int(s.group(1))
             message = message[:s.start()]
         for fact in HEALTH_FACTS:
+            if fact.tag != tag:
+                continue
             m = fact.regex.match(message)
             if m is None:
                 continue
@@ -352,6 +470,13 @@ class LogScan:
                 acc[0] += 1
                 acc[1] = max(acc[1], int(g[0]))
                 acc[2] += int(g[2])
+            elif fact.key == "frame":
+                if acc is None:
+                    acc = self.facts[fact.key] = [0, 0.0, 0.0, 0]
+                acc[0] += 1
+                acc[1] = max(acc[1], float(g[2]))
+                acc[2] = max(acc[2], float(g[3]))
+                acc[3] = max(acc[3], int(g[4]))
             return
 
     def parsek_lines(self) -> int:
@@ -510,6 +635,8 @@ def build_row(run_id: str, result: Optional[Dict], manifest: Optional[Dict],
     ``LogScan.compact()`` value (None when there is no readable KSP.log)."""
     if not isinstance(result, dict):
         return None, "no readable result json"
+    if hlib.is_hold_result(result):
+        return None, "attended hold run (run.py --hold): not indexed"
     verdict = result.get("verdict")
     if not isinstance(verdict, str) or not verdict:
         return None, "result json has no verdict"

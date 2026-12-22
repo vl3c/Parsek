@@ -74,6 +74,11 @@ namespace Parsek.Tests
             Calls.Add("ClearSceneChangeTransientState");
         }
 
+        public void FlushPendingSplits(string reason)
+        {
+            Calls.Add("FlushPendingSplits:" + reason);
+        }
+
         public void ScreenMessage(string message, float duration)
         {
             Calls.Add("ScreenMessage");
@@ -161,6 +166,10 @@ namespace Parsek.Tests
             NoSaveSceneExit.ResetForTesting();
             RevertDetector.ResetForTesting();
             ParsekSettings.CurrentOverrideForTesting = null;
+            // ParsekScenario.IsAutoMerge latches the last settings read into its process-
+            // lifetime cache, so an AutoMerge(true) fact would leave autoMerge reading ON
+            // for every later class that runs with no settings installed.
+            ParsekScenario.SetCachedAutoMergeForTesting(false);
             ParsekFlight.restoringActiveTree = false;
             Patches.PhysicsFramePatch.ActiveRecorder = null;
         }
@@ -589,6 +598,32 @@ namespace Parsek.Tests
             Assert.True(host.Called("Log:CommitTreeFlight: committed tree \"Decision Tree\""));
         }
 
+        // BATCH-B2: a committed vessel flown again commits through the RULE 3 union, which
+        // folds the live copy into the committed tree object; the leaf spawn (and the ledger
+        // notify) must read that committed tree, not the dropped live copy.
+        // MUTATION NOTE: passing host.activeTree back to SpawnTreeLeaves reds this.
+        [Fact]
+        public void CommitTreeFlight_FlownAgainUnion_SpawnsLeavesFromTheCommittedTree()
+        {
+            var committedLeg = Rec("a", TerminalState.Orbiting);
+            var other = Rec("b", TerminalState.Landed);
+            var committedTree = Tree(committedLeg, other);
+            RecordingStore.AddCommittedInternal(committedLeg);
+            RecordingStore.AddCommittedInternal(other);
+            RecordingStore.AddCommittedTreeForTesting(committedTree);
+
+            var live = Rec("a", TerminalState.Orbiting);
+            live.Points.Add(new TrajectoryPoint { ut = 40, bodyName = "Kerbin" });
+            var liveTree = Tree(live);
+            var (host, flow) = Flow(liveTree);
+
+            flow.CommitTreeFlight();
+
+            Assert.Same(committedTree, RecordingStore.FindCommittedTreeById("tree-d"));
+            Assert.Same(committedTree, host.SpawnedLeavesTree);
+            Assert.True(Logged("RecordingStore", "ResolveCommittedTreeAfterCommit (in-flight-commit)"));
+        }
+
         [Fact]
         public void CommitTreeFlight_NoRecorder_StampsTheActiveVesselPid()
         {
@@ -743,6 +778,72 @@ namespace Parsek.Tests
             host.recorder = Recorder(true, backgrounded: true, vesselPid: 55u);
             Assert.Null(flow.LiveRecordingIdForVessel(0u));
             Assert.Equal("a", flow.LiveRecordingIdForVessel(55u));
+        }
+
+        // ================= B7: the background recorder after an in-flight commit =================
+
+        // catches: Commit Flight nulling the background recorder without tearing it down, so its
+        // part-event handlers stay on GameEvents holding the committed tree (a committed
+        // recording can still gain part events; one recorder leaks per commit).
+        [Fact]
+        public void InFlightCommit_ReleasesTheBackgroundRecorder_Unsubscribed()
+        {
+            var tree = Tree(Rec("a"));
+            var (host, flow) = Flow(tree);
+            var bg = new BackgroundRecorder(tree);
+            bg.InjectLoadedStateForTesting(77u, "a");
+            bg.SubscribePartEvents();
+            host.backgroundRecorder = bg;
+            try
+            {
+                flow.ReleaseBackgroundRecorderAfterInFlightCommit("Decision Tree");
+
+                Assert.Null(host.backgroundRecorder);
+                Assert.False(bg.IsPartEventsSubscribed);
+                Assert.Equal(0, bg.LoadedStateCount);
+                Assert.True(Logged("BgRecorder", "DiscardWithoutPersist: cleared background states without flushing")
+                    && Logged("BgRecorder", "in-flight commit of tree 'Decision Tree'"));
+                Assert.True(Logged("Flight", "background recorder released after commit"));
+            }
+            finally
+            {
+                bg.UnsubscribePartEvents();
+            }
+        }
+
+        [Fact]
+        public void InFlightCommit_NoBackgroundRecorder_IsANoOp()
+        {
+            var (host, flow) = Flow(Tree(Rec("a")));
+            flow.ReleaseBackgroundRecorderAfterInFlightCommit("Decision Tree");
+            Assert.Null(host.backgroundRecorder);
+            Assert.False(Logged("Flight", "background recorder released after commit"));
+        }
+
+        // Every place the merge flow drops its background recorder tears it down first
+        // (Shutdown or DiscardWithoutPersist), so no recorder stays subscribed to GameEvents.
+        [Fact]
+        public void EveryBackgroundRecorderDrop_TearsTheRecorderDownFirst()
+        {
+            string path = System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", "Controllers", "ParsekFlightMergeFlow.cs");
+            string[] lines = System.IO.File.ReadAllLines(path);
+            int drops = 0;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (!lines[i].Contains("host.backgroundRecorder = null;"))
+                    continue;
+                drops++;
+                bool tornDown = false;
+                for (int j = Math.Max(0, i - 4); j < i && !tornDown; j++)
+                    tornDown = lines[j].Contains("DiscardWithoutPersist(") || lines[j].Contains(".Shutdown(");
+                Assert.True(tornDown, "ParsekFlightMergeFlow.cs line " + (i + 1)
+                    + " drops the background recorder without a teardown");
+            }
+            Assert.True(drops >= 4, "expected the four drop sites, found " + drops);
+            string text = System.IO.File.ReadAllText(path);
+            Assert.Contains("ReleaseBackgroundRecorderAfterInFlightCommit(treeName);", text);
         }
     }
 }

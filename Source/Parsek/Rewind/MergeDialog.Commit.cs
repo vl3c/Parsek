@@ -32,6 +32,33 @@ namespace Parsek
         // ================================================================
 
         /// <summary>
+        /// The vessel count the merge screen message names: the recordings
+        /// <paramref name="decisions"/> marks to spawn, without debris
+        /// (<see cref="Recording.IsDebris"/>), because spent stages are not vessels the
+        /// player waits for (V, 2026-12-04, DEBRIS-APPEAR-NO-TOAST). A decision whose id
+        /// the tree does not hold counts as a vessel. Pure.
+        /// </summary>
+        internal static int CountSpawningNonDebris(
+            RecordingTree tree, Dictionary<string, bool> decisions)
+        {
+            if (decisions == null)
+                return 0;
+            int count = 0;
+            foreach (var kvp in decisions)
+            {
+                if (!kvp.Value)
+                    continue;
+                Recording rec = null;
+                if (tree != null && tree.Recordings != null && kvp.Key != null)
+                    tree.Recordings.TryGetValue(kvp.Key, out rec);
+                if (rec != null && rec.IsDebris)
+                    continue;
+                count++;
+            }
+            return count;
+        }
+
+        /// <summary>
         /// Implements the "Merge to Timeline" branch of the dialog.
         /// <paramref name="playerRequestedSeal"/> is set ONLY by the
         /// "Merge &amp; Seal" button shown on a not-yet-sealable Re-Fly
@@ -58,6 +85,8 @@ namespace Parsek
                 ParsekLog.Warn("MergeDialog", "MergeCommit: tree is null — nothing to commit");
                 return;
             }
+            // Counted before the commit: the optimizer pass may fold a debris leaf's id away.
+            int shownCount = CountSpawningNonDebris(tree, decisions);
 
             // M1 (PR #876 round-5 review): TreeCommitService.CommitPendingTree
             // operates on the global pendingTree slot. If a caller routes a
@@ -114,7 +143,26 @@ namespace Parsek
             var retainedParentChainTipCandidates =
                 CollectRetainedParentChainTipAdoptionCandidates(
                     tree, decisions, activeReFlyTargetId);
-            TreeCommitService.CommitPendingTree();
+            if (!TreeCommitService.CommitPendingTree())
+            {
+                // The commit added nothing (a duplicate of a committed tree; the slot is
+                // cleared): no ledger notify, no Re-Fly supersede, no "Merged" toast. A player
+                // who clicked Merge (reShowDialogOnRefusal marks the dialog buttons) is told
+                // plainly; a silent auto-commit says nothing on screen.
+                ParsekLog.Warn("MergeDialog",
+                    $"User chose: Tree Merge (tree='{tree.TreeName}', " +
+                    $"recordings={tree.Recordings.Count}) - commit skipped as a duplicate of the " +
+                    $"committed tree; nothing merged, pending tree dropped, no success toast " +
+                    $"(announced={(reShowDialogOnRefusal ? "true" : "false")})");
+                ClearPendingFlag("merge dialog commit skipped as duplicate");
+                if (reShowDialogOnRefusal)
+                    ParsekLog.ScreenMessage(
+                        "Nothing new to merge: this flight is already in the timeline", 4f);
+                return;
+            }
+            // A RULE 3 union folds the incoming copy into the committed tree object; the
+            // optimizer's split tails land only there, so everything below reads that one.
+            tree = TreeCommitService.ResolveCommittedTreeAfterCommit(tree, "merge-dialog");
             // Phase C/F: mark recordings fully applied after the tree moves
             // from pending to committed state.
             RecordingStore.MarkTreeAsApplied(tree);
@@ -170,22 +218,39 @@ namespace Parsek
             }
 
             ClearPendingFlag("merge dialog commit button");
+            // The tree is committed either way, so the committed listeners (ghost chain
+            // re-evaluation) always run.
+            ParsekLog.Verbose("MergeDialog",
+                $"MergeCommit: committed-tree listeners notified tree='{tree.TreeName}' " +
+                $"reFlyResult={reFlyResult}");
             OnTreeCommitted?.Invoke(tree);
+            if (reFlyResult == ReFlyMergeCommitResult.Interrupted)
+            {
+                // The Re-Fly supersede did not finish: the "Merge interrupted" toast already
+                // told the player, and the journal (when one exists) finishes on the next
+                // load. A route prompt or a "Merged" toast would announce a merge that has
+                // not happened.
+                ParsekLog.Warn("MergeDialog",
+                    $"User chose: Tree Merge (tree='{tree.TreeName}', " +
+                    $"recordings={tree.Recordings.Count}) - Re-Fly supersede interrupted; " +
+                    "route prompt and the merged toast suppressed");
+                return;
+            }
             // M6 Record-Supply-Run helper: one-time non-blocking prompt when
             // this commit produced an eligible route candidate. After
             // OnTreeCommitted so downstream state (ghost chains) is settled;
             // internally gated (test batch, restore window, prompted-once,
             // dismissed) and never throws into the commit path.
             Logistics.RouteRunPrompt.NotifyTreeCommitted(tree);
-            if (spawnCount > 0)
+            if (shownCount > 0)
                 ParsekLog.ScreenMessage(
-                    $"Merged - {spawnCount} vessel(s) will appear after ghost playback", 3f);
+                    $"Merged - {shownCount} vessel(s) will appear after ghost playback", 3f);
             else
                 ParsekLog.ScreenMessage(
                     "Merged to timeline (no surviving vessels)", 3f);
             ParsekLog.Info("MergeDialog",
                 $"User chose: Tree Merge (tree='{tree.TreeName}', " +
-                $"recordings={tree.Recordings.Count}, spawnable={spawnCount})");
+                $"recordings={tree.Recordings.Count}, spawnable={spawnCount}, shown={shownCount})");
         }
 
         /// <summary>

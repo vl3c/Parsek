@@ -118,12 +118,7 @@ namespace Parsek
             if (info == null) return;
 
             info.lastIntensity = 0f;
-
-            if (info.fireParticles != null)
-            {
-                info.fireParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                info.fireParticles.Clear(true);
-            }
+            info.aeroState = 0f;
 
             if (info.glowMaterials != null)
             {
@@ -227,6 +222,10 @@ namespace Parsek
             bool applied = false;
             bool atStowed = fraction <= 1e-4f;
             bool atDeployed = fraction >= 1f - 1e-4f;
+            // Every transform of one clip shares one key array, so the segment is found once.
+            float[] segmentKeys = null;
+            int segment = 0;
+            float segmentU = 0f;
 
             for (int i = 0; i < info.transforms.Count; i++)
             {
@@ -246,6 +245,20 @@ namespace Parsek
                     ts.t.localRotation = ts.deployedRot;
                     ts.t.localScale = ts.deployedScale;
                 }
+                else if (HasDeployCurve(ts))
+                {
+                    // The clip's own shape (eases, holds, stages, turns past 180 degrees).
+                    if (!ReferenceEquals(ts.curveFractions, segmentKeys))
+                    {
+                        segmentKeys = ts.curveFractions;
+                        segment = FindDeployCurveSegment(segmentKeys, fraction, out segmentU);
+                    }
+                    EvaluateDeployCurveSegment(ts, segment, segmentU,
+                        out Vector3 pos, out Quaternion rot, out Vector3 scale);
+                    ts.t.localPosition = pos;
+                    ts.t.localRotation = rot;
+                    ts.t.localScale = scale;
+                }
                 else
                 {
                     ts.t.localPosition = Vector3.Lerp(ts.stowedPos, ts.deployedPos, fraction);
@@ -254,9 +267,51 @@ namespace Parsek
                 }
             }
 
+            if (info.colors != null && info.colors.Count > 0)
+            {
+                WriteDeployableColors(info.colors, fraction, atStowed, atDeployed);
+                applied = true;
+            }
+
             if (applied)
+            {
                 info.deployFraction = fraction;
+                ApplyLookAtConstraints(info.lookAtConstraints);
+            }
             return applied;
+        }
+
+        /// <summary>
+        /// Pure: the colour a deploy clip shows at <paramref name="fraction"/> along
+        /// stowed(0) -&gt; deployed(1); the ends take the exact stored colour.
+        /// </summary>
+        internal static Color ResolveDeployableColor(Color stowed, Color deployed, float fraction)
+        {
+            if (fraction <= 1e-4f) return stowed;
+            if (fraction >= 1f - 1e-4f) return deployed;
+            return Color.Lerp(stowed, deployed, fraction);
+        }
+
+        /// <summary>True when the info has something to pose: a transform or a colour.</summary>
+        internal static bool HasDeployablePose(DeployableGhostInfo info)
+            => info != null
+               && ((info.transforms != null && info.transforms.Count > 0)
+                   || (info.colors != null && info.colors.Count > 0));
+
+        // Material.SetColor is an ECall; NoInlining keeps it out of the methods xUnit calls
+        // (an info built headless carries no colours and never reaches here).
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void WriteDeployableColors(
+            List<DeployableColorState> colors, float fraction, bool atStowed, bool atDeployed)
+        {
+            float t = atStowed ? 0f : (atDeployed ? 1f : fraction);
+            for (int i = 0; i < colors.Count; i++)
+            {
+                DeployableColorState c = colors[i];
+                if (c.material == null || string.IsNullOrEmpty(c.property)) continue;
+                c.material.SetColor(c.property, ResolveDeployableColor(c.stowed, c.deployed, t));
+            }
         }
 
         /// <summary>
@@ -280,10 +335,9 @@ namespace Parsek
                     continue;
                 }
 
-                float fraction = ComputeDeployableTransitionFraction(
-                    currentUT, info.transitionStartUT,
-                    info.transitionStartFraction, info.transitionTargetFraction,
-                    info.clipLengthSeconds, out bool complete);
+                // An end-marked transition carries its own duration (it ENDS at its event UT);
+                // every other one starts at its event and runs the clip.
+                float fraction = ActiveTransitionFractionAt(info, currentUT, out bool complete);
 
                 if (!ApplyDeployableFraction(info, fraction))
                 {
@@ -297,6 +351,7 @@ namespace Parsek
                 if (complete)
                 {
                     info.transitionActive = false;
+                    info.transitionDurationSeconds = double.NaN;
                     info.deployFraction = info.transitionTargetFraction;
                     info.currentDeployed = info.transitionTargetFraction >= 0.5f;
                     active.RemoveAt(i);
@@ -313,6 +368,8 @@ namespace Parsek
                 {
                     if (kvp.Value == null) continue;
                     kvp.Value.transitionActive = false;
+                    kvp.Value.transitionDurationSeconds = double.NaN;
+                    kvp.Value.transitionEventUT = double.NaN;
                 }
             }
             state?.activeDeployableTransitions?.Clear();
@@ -529,11 +586,19 @@ namespace Parsek
                 immediate = true;
             }
 
+            // A control surface: the deploy event carries stock's signed deflection, and a
+            // displaceVelocity blade reaches its pose in one frame (GhostPlaybackLogic.SurfaceDeflection.cs).
+            bool surfaceReposed = ApplyRecordedSurfaceDeflection(info, deployed, evt.value);
+            if (info.snapsOnEvent)
+                immediate = true;
+
             float target = deployed ? 1f : 0f;
 
             if (immediate)
             {
                 info.transitionActive = false;
+                info.transitionDurationSeconds = double.NaN;
+                info.transitionEventUT = double.NaN;
                 info.currentDeployed = deployed;
                 bool snapped = ApplyDeployableFraction(info, target);
                 if (snapped)
@@ -543,17 +608,26 @@ namespace Parsek
                     : GhostPartEventOutcome.NoResolvedVisual;
             }
 
+            // A family whose recorded event marks the END of stock's motion plays the motion
+            // that led up to the event (GhostPlaybackLogic.DeployMotionEnd.cs).
+            if (IsEndMarkedDeployable(info))
+                return ApplyEndMarkedDeployEvent(state, info, evt, deployed);
+
             // Already there and not mid-clip: nothing to animate, and re-arming would restart a
             // finished clip every time a duplicate event replays.
             if (!info.transitionActive && Math.Abs(info.deployFraction - target) <= 1e-4f)
             {
                 info.currentDeployed = deployed;
+                // A surface already deployed whose recorded deflection re-posed its deployed end
+                // shows that end now.
+                if (surfaceReposed)
+                    ApplyDeployableFraction(info, target);
                 // Historically `return info.transforms.Count > 0`, preserved exactly: a
                 // pose-carrying info already at the target counts as APPLIED (the ghost
                 // is in the state the event asks for), and a pose-less one is a
                 // resolution failure. That keeps the cargo-bay cascade below falling
                 // through to jettison panels on precisely the same condition as before.
-                return info.transforms.Count > 0
+                return HasDeployablePose(info)
                     ? GhostPartEventOutcome.Applied
                     : GhostPartEventOutcome.NoResolvedVisual;
             }
@@ -685,10 +759,33 @@ namespace Parsek
                 jettisonTransform.gameObject.SetActive(!jettisoned);
                 applied = true;
             }
+            if (applied) jetInfo.shroudHidden = jettisoned;
 
             return applied
                 ? GhostPartEventOutcome.Applied
                 : GhostPartEventOutcome.NoResolvedVisual;
+        }
+
+        /// <summary>
+        /// Hides the jettison transforms the part starts with hidden
+        /// (<see cref="JettisonGhostInfo.spawnHiddenTransforms"/>), after the build forced every
+        /// jettison transform on and after a loop cycle re-attached every panel. Returns how
+        /// many it hid. Touches Unity (the null test and SetActive), so a headless caller must not
+        /// reach it: the loop reset calls it only for a non-empty list.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static int ApplyJettisonSpawnBaseline(JettisonGhostInfo info)
+        {
+            if (info == null || info.spawnHiddenTransforms == null) return 0;
+            int hidden = 0;
+            for (int i = 0; i < info.spawnHiddenTransforms.Count; i++)
+            {
+                Transform t = info.spawnHiddenTransforms[i];
+                if (t == null) continue;
+                t.gameObject.SetActive(false);
+                hidden++;
+            }
+            return hidden;
         }
 
         #endregion
@@ -734,7 +831,8 @@ namespace Parsek
             uint partPersistentId,
             bool on,
             out GhostPartEventOutcome lightOutcome,
-            out GhostPartEventOutcome colorChangerOutcome)
+            out GhostPartEventOutcome colorChangerOutcome,
+            double eventUT = double.NaN)
         {
             if (state == null)
             {
@@ -744,16 +842,31 @@ namespace Parsek
             }
 
             LightPlaybackState playbackState = GetOrCreateLightPlaybackState(state, partPersistentId);
+            bool changed = playbackState.isOn != on;
             playbackState.isOn = on;
+            // A recorded change fades as stock's does, timed from the event's own UT, so a lamp
+            // switched long before the ghost appeared is already settled. A change with no UT (the
+            // snapshot baseline) is settled at once.
+            bool fades = false;
+            if (changed)
+            {
+                LightGhostInfo info = null;
+                if (state.lightInfos != null) state.lightInfos.TryGetValue(partPersistentId, out info);
+                fades = ShouldStartLightFade(eventUT, info != null ? info.brightenSpeed : 0f);
+                playbackState.fadeStartUT = fades ? eventUT : double.NaN;
+                playbackState.fadeStartLevel = info != null ? info.level : 0f;
+            }
             if (!on)
             {
                 SetLightStateWithOutcomes(
-                    state, partPersistentId, false, out lightOutcome, out colorChangerOutcome);
+                    state, partPersistentId, false, out lightOutcome, out colorChangerOutcome,
+                    writeUnityLight: !fades);
             }
             else if (!playbackState.blinkEnabled)
             {
                 SetLightStateWithOutcomes(
-                    state, partPersistentId, true, out lightOutcome, out colorChangerOutcome);
+                    state, partPersistentId, true, out lightOutcome, out colorChangerOutcome,
+                    writeUnityLight: !fades);
             }
             else
             {
@@ -823,15 +936,148 @@ namespace Parsek
                 bool shouldEnable = playbackState.isOn;
                 if (shouldEnable && playbackState.blinkEnabled)
                 {
+                    // Stock's Blink snaps the lamp; a fade in progress ends there.
+                    playbackState.fadeStartUT = double.NaN;
                     float rateHz = playbackState.blinkRateHz > 0f ? playbackState.blinkRateHz : 1f;
                     double cycle = currentUT * rateHz;
                     double frac = cycle - Math.Floor(cycle);
                     shouldEnable = frac < 0.5;
                 }
+                else if (!double.IsNaN(playbackState.fadeStartUT)
+                    && DriveLightFade(state, partPersistentId, playbackState, currentUT))
+                {
+                    WriteColorChangerLightState(state, partPersistentId, shouldEnable);
+                    continue;
+                }
 
                 SetLightState(state, partPersistentId, shouldEnable);
             }
         }
+
+        /// <summary>Below this distance from its end a lamp's fade is over (stock's lerp never quite gets there).</summary>
+        internal const float LightFadeSettleLevel = 0.002f;
+
+        /// <summary>
+        /// Pure: whether a recorded lamp change fades. It needs the event's UT (the snapshot
+        /// baseline has none and settles at once) and a module that fades at all.
+        /// </summary>
+        internal static bool ShouldStartLightFade(double eventUT, float brightenSpeed)
+            => !double.IsNaN(eventUT) && !double.IsInfinity(eventUT) && brightenSpeed > 0f;
+
+        /// <summary>
+        /// Pure: stock <c>ModuleLight.FixedUpdate</c> (KSP 1.12.5, decompiled) <paramref name="elapsed"/>
+        /// game seconds after a lamp switched. Its lights' intensity moves from where it stood
+        /// (<paramref name="startLevel"/>) toward on or off by <c>Lerp(current, target, speed * dt)</c>
+        /// each physics step, an exponential at rate <c>lightBrightenSpeed</c> going up and
+        /// <c>lightDimSpeed</c> going down; switching off disables them at once unless
+        /// <c>useAnimationDim</c>, which lets them dim lit. The lens emissive and the flare tint go
+        /// linearly from the old state's colour to the new over <c>lightBrightenSpeed</c> seconds
+        /// (<c>currentTime / lightBrightenSpeed</c>). A negative or unknown time (a scrub back) is
+        /// the settled state.
+        /// </summary>
+        internal static LightFadeFrame ResolveLightFade(
+            bool on, double elapsed, float startLevel, float brightenSpeed, float dimSpeed, bool animationDim)
+        {
+            float target = on ? 1f : 0f;
+            if (!(elapsed >= 0.0) || double.IsInfinity(elapsed))
+                return new LightFadeFrame { level = target, lightsEnabled = on, lensFraction = 1f, settled = true };
+
+            float speed = startLevel < target ? brightenSpeed : dimSpeed;
+            double level = speed > 0f
+                ? target + (startLevel - target) * Math.Exp(-speed * elapsed)
+                : target;
+            bool levelDone = Math.Abs(level - target) < LightFadeSettleLevel;
+            if (levelDone) level = target;
+            double lens = brightenSpeed > 0f ? Math.Min(1.0, elapsed / brightenSpeed) : 1.0;
+            return new LightFadeFrame
+            {
+                level = (float)level,
+                lightsEnabled = on || (animationDim && level > 0.0),
+                lensFraction = (float)lens,
+                settled = levelDone && lens >= 1.0
+            };
+        }
+
+        /// <summary>
+        /// Writes one frame of a lamp's fade; false when the lamp has no light info (the settled
+        /// writer then runs). A settled frame ends the fade.
+        /// </summary>
+        private static bool DriveLightFade(
+            GhostPlaybackState state, uint partPersistentId, LightPlaybackState playbackState, double currentUT)
+        {
+            LightGhostInfo info;
+            if (state.lightInfos == null
+                || !state.lightInfos.TryGetValue(partPersistentId, out info)
+                || info == null || info.lights == null)
+            {
+                playbackState.fadeStartUT = double.NaN;
+                return false;
+            }
+            double elapsed = currentUT - playbackState.fadeStartUT;
+            LightFadeFrame frame = ResolveLightFade(playbackState.isOn, elapsed,
+                playbackState.fadeStartLevel, info.brightenSpeed, info.dimSpeed, info.animationDim);
+            WriteLightFadeFrame(info, playbackState.isOn, frame);
+            if (frame.settled)
+            {
+                playbackState.fadeStartUT = double.NaN;
+                ParsekLog.VerboseRateLimited("GhostVisual", $"light-fade-settled-{partPersistentId}",
+                    $"Light fade settled: pid={partPersistentId} on={playbackState.isOn} after " +
+                    $"{elapsed.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}s " +
+                    $"from level {playbackState.fadeStartLevel.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}", 30.0);
+            }
+            return true;
+        }
+
+        private static void WriteLightFadeFrame(LightGhostInfo info, bool on, LightFadeFrame frame)
+        {
+            for (int i = 0; i < info.lights.Count; i++)
+            {
+                Light light = info.lights[i];
+                if (light == null) continue;
+                if (IsStockDrivenLight(info, i))
+                    WriteLight(light, frame.lightsEnabled, true, info.onIntensities[i] * frame.level);
+                else
+                    WriteLight(light, on, false, 0f);
+            }
+            info.level = frame.level;
+
+            Color lensFrom = on ? Color.black : info.lensOnColor;
+            Color lensTo = on ? info.lensOnColor : Color.black;
+            if (info.lensMaterials != null)
+                WriteMaterialColor(info.lensMaterials, "_EmissiveColor",
+                    Color.Lerp(lensFrom, lensTo, frame.lensFraction));
+            if (info.flareMaterials != null)
+                WriteMaterialColor(info.flareMaterials, "_TintColor",
+                    Color.Lerp(ResolveLightFlareTint(!on), ResolveLightFlareTint(on), frame.lensFraction));
+            // The last fade frame wrote the settled colours; until then the settled writer must write.
+            info.lensFlareWritten = frame.lensFraction >= 1f;
+            info.lensFlareWrittenOn = on;
+            // Waterfall's LightController reads the fading intensity, so its flare fades with it.
+            ApplyWaterfallLightFx(info);
+        }
+
+        // The Unity writes, kept out of the methods a headless test drives with no components.
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void WriteLight(Light light, bool enabled, bool writeIntensity, float intensity)
+        {
+            light.enabled = enabled;
+            if (writeIntensity) light.intensity = intensity;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void WriteMaterialColor(List<Material> materials, string property, Color color)
+        {
+            for (int i = 0; i < materials.Count; i++)
+                if (materials[i] != null)
+                    materials[i].SetColor(property, color);
+        }
+
+        private static bool IsStockDrivenLight(LightGhostInfo info, int index)
+            => info.stockDriven != null && info.onIntensities != null
+               && index < info.stockDriven.Count && index < info.onIntensities.Count
+               && info.stockDriven[index];
 
         /// <summary>
         /// THE DRIVER PATH, and it stays CLASSIFY-FREE on purpose.
@@ -861,11 +1107,13 @@ namespace Parsek
             uint partPersistentId,
             bool on,
             out GhostPartEventOutcome lightOutcome,
-            out GhostPartEventOutcome colorChangerOutcome)
+            out GhostPartEventOutcome colorChangerOutcome,
+            bool writeUnityLight = true)
         {
-            // Toggle Unity Light components (existing behavior)
+            // Toggle Unity Light components; a fading lamp is written by UpdateBlinkingLights,
+            // which runs after the event walk in the same frame.
             lightOutcome = ClassifyUnityLightApply(state, partPersistentId);
-            if (lightOutcome == GhostPartEventOutcome.Applied)
+            if (lightOutcome == GhostPartEventOutcome.Applied && writeUnityLight)
                 WriteUnityLightState(state, partPersistentId, on);
 
             // Toggle ColorChanger emissive materials (Pattern A: cabin lights)
@@ -881,11 +1129,139 @@ namespace Parsek
             if (!state.lightInfos.TryGetValue(partPersistentId, out info)
                 || info == null || info.lights == null)
                 return;
+            // A fade that stopped short (a blink, a loop reset) left the module's lights dimmed.
+            float target = on ? 1f : 0f;
+            bool restore = on && info.level != target;
             for (int i = 0; i < info.lights.Count; i++)
             {
-                if (info.lights[i] != null)
-                    info.lights[i].enabled = on;
+                Light light = info.lights[i];
+                if (light == null) continue;
+                bool driven = restore && IsStockDrivenLight(info, i);
+                WriteLight(light, on, driven, driven ? info.onIntensities[i] : 0f);
             }
+            info.level = target;
+            WriteLightLensAndFlare(info, on);
+            ApplyWaterfallLightFx(info);
+        }
+
+        /// <summary>
+        /// Pure: whether the lens / flare materials need a write. The light driver calls
+        /// <see cref="SetLightState"/> every frame for every light (blinking or not), so the
+        /// material writes run only when the on / off state differs from the last one written
+        /// (the on colour is fixed at build).
+        /// </summary>
+        internal static bool ShouldWriteLightLensAndFlare(bool hasWritten, bool lastWrittenOn, bool on)
+            => !hasWritten || lastWrittenOn != on;
+
+        /// <summary>
+        /// Forgets the last lens / flare write of every light on the ghost, so the next
+        /// <see cref="SetLightState"/> writes again (called after the reentry FX build touches
+        /// the ghost's materials).
+        /// </summary>
+        internal static void InvalidateLightLensAndFlareWrites(GhostPlaybackState state)
+        {
+            if (state == null || state.lightInfos == null) return;
+            foreach (var kvp in state.lightInfos)
+            {
+                if (kvp.Value != null)
+                    kvp.Value.lensFlareWritten = false;
+            }
+        }
+
+        /// <summary>
+        /// Every material a ghost info holds as a per-ghost instance and writes during
+        /// playback, with the shader property its owner drives: light lens
+        /// (<c>_EmissiveColor</c>) and flare (<c>_TintColor</c>), colour-changer materials
+        /// (their <c>shaderProperty</c>), and a nozzle glow's when it is a colour curve on materials
+        /// of its own. The reentry glow reuses these instead of re-cloning
+        /// them (<see cref="GhostVisualBuilder.DecideReentryGlowMaterial"/>). Other HeatGhostInfo
+        /// materials are not listed: the glow skips heat-managed parts outright.
+        /// </summary>
+        internal static Dictionary<Material, string> CollectGhostOwnedMaterials(GhostPlaybackState state)
+        {
+            var owned = new Dictionary<Material, string>();
+            if (state == null) return owned;
+            if (state.lightInfos != null)
+            {
+                foreach (var kvp in state.lightInfos)
+                {
+                    LightGhostInfo info = kvp.Value;
+                    if (info == null) continue;
+                    AddOwned(owned, info.lensMaterials, "_EmissiveColor");
+                    AddOwned(owned, info.flareMaterials, "_TintColor");
+                }
+            }
+            if (state.colorChangerInfos != null)
+            {
+                foreach (var kvp in state.colorChangerInfos)
+                {
+                    if (kvp.Value == null) continue;
+                    for (int c = 0; c < kvp.Value.Count; c++)
+                    {
+                        ColorChangerGhostInfo cc = kvp.Value[c];
+                        if (cc == null || cc.materials == null) continue;
+                        for (int i = 0; i < cc.materials.Count; i++)
+                        {
+                            Material m = cc.materials[i].material;
+                            if (m != null && !owned.ContainsKey(m))
+                                owned[m] = cc.shaderProperty;
+                        }
+                    }
+                }
+            }
+            for (int g = 0; state.nozzleGlows != null && g < state.nozzleGlows.Count; g++)
+            {
+                NozzleGlowInfo glow = state.nozzleGlows[g];
+                if (!glow.isColorChanger) continue;
+                for (int i = 0; i < glow.colors.Count; i++)
+                {
+                    Material m = glow.colors[i].material;
+                    if (m != null && !owned.ContainsKey(m))
+                        owned[m] = glow.colors[i].property;
+                }
+            }
+            return owned;
+        }
+
+        private static void AddOwned(Dictionary<Material, string> owned, List<Material> materials, string property)
+        {
+            if (materials == null) return;
+            for (int i = 0; i < materials.Count; i++)
+            {
+                Material m = materials[i];
+                if (m != null && !owned.ContainsKey(m))
+                    owned[m] = property;
+            }
+        }
+
+        /// <summary>
+        /// Pure: stock ModuleLight's settled lens emissive, the light colour when on and
+        /// black when off.
+        /// </summary>
+        internal static Color ResolveLightLensEmissive(bool on, Color onColor)
+            => on ? onColor : Color.black;
+
+        /// <summary>Pure: stock ModuleLight's settled flare tint, white on, black off.</summary>
+        internal static Color ResolveLightFlareTint(bool on)
+            => on ? Color.white : Color.black;
+
+        /// <summary>
+        /// Writes the settled stock lens emissive and flare tint onto the ghost's cloned
+        /// lens / flare materials (stock fades over <c>lightBrightenSpeed</c>; a ghost snaps,
+        /// like its Light components).
+        /// </summary>
+        internal static void WriteLightLensAndFlare(LightGhostInfo info, bool on)
+        {
+            if (info == null) return;
+            if (!ShouldWriteLightLensAndFlare(info.lensFlareWritten, info.lensFlareWrittenOn, on))
+                return;
+            info.lensFlareWritten = true;
+            info.lensFlareWrittenOn = on;
+            if (info.lensMaterials != null)
+                WriteMaterialColor(info.lensMaterials, "_EmissiveColor",
+                    ResolveLightLensEmissive(on, info.lensOnColor));
+            if (info.flareMaterials != null)
+                WriteMaterialColor(info.flareMaterials, "_TintColor", ResolveLightFlareTint(on));
         }
 
         /// <summary>
@@ -1023,7 +1399,9 @@ namespace Parsek
                 for (int c = 0; c < infos.Count; c++)
                 {
                     var ccInfo = infos[c];
-                    if (ccInfo.isCabinLight) continue; // Only Pattern B responds to reentry
+                    // Only an ablator-driven char responds to reentry; a rest-state
+                    // colour changer keeps its build-time colour.
+                    if (ccInfo == null || !ccInfo.isAblationChar || ccInfo.materials == null) continue;
 
                     // Char is permanent — only increase, never fade back
                     float fraction = Mathf.Clamp01(intensity);

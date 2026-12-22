@@ -61,6 +61,9 @@ namespace Parsek
                 case PartEventType.RCSActivated:
                 case PartEventType.RCSThrottle:
                     return evt.value <= 0f;
+                // Which nozzles fire: the power events carry the activity.
+                case PartEventType.RCSNozzles:
+                    return true;
                 default:
                     return false;
             }
@@ -154,11 +157,14 @@ namespace Parsek
         /// (<see cref="CountConvertersRunningAtEnd"/>), which returns the recording's end
         /// UT: the converter runs through the whole tail.</item>
         /// </list>
-        /// The converter witness exists because the optimizer split voids the harvest
-        /// windows on both halves (logistics D13) and the trim re-runs on every pass,
-        /// while the converter part events are partitioned by the split and re-seeded at
-        /// the start of the second half. It is a proxy, not a measurement: a converter
-        /// switched on but stalled (full tanks, no input) keeps its tail too.
+        /// The converter witness exists because an optimizer split keeps a harvest window
+        /// whole on the half that holds its start (logistics D13), so a later half sees a
+        /// window that straddles the cut only through the converter part events, which the
+        /// split partitions and re-seeds at the start of the second half; recordings
+        /// committed before the windows survived a split have none on their halves at all.
+        /// It is a proxy, not a measurement: a converter switched on but stalled (full
+        /// tanks, no input) keeps its tail too. A window kept on the earlier half that ends
+        /// past that half's end only keeps the earlier half's tail whole.
         /// </summary>
         internal static double FindLastResourceChangeUT(Recording rec)
         {
@@ -736,7 +742,7 @@ namespace Parsek
         /// recording. Categories: <c>rec-null-or-too-few-points</c>, <c>not-leaf</c>,
         /// <c>too-short</c>, <c>no-track-sections</c>, <c>last-section-not-boring</c>,
         /// <c>all-boring-too-few-points</c>, <c>buffer-not-met</c>, <c>resource-changing-tail</c>,
-        /// <c>terminal-mismatch</c>,
+        /// <c>terminal-mismatch</c>, <c>loop-settings</c>,
         /// <c>unstable-terminal</c>, <c>no-points-past-trim-ut</c>, <c>keep-count-too-low</c>.
         /// </summary>
         internal static bool TrimBoringTailInternal(
@@ -751,6 +757,19 @@ namespace Parsek
                     ParsekLog.Verbose("Optimizer",
                         $"TrimBoringTail: skipped (rec-null-or-too-few-points) " +
                         $"id='{rec?.RecordingId ?? "(null)"}' pointCount={(rec?.Points?.Count ?? 0)}");
+                return false;
+            }
+
+            // A loop the player set covers the recording as it stands; a trim would shorten
+            // the loop (owner RULE 1, "always keep them").
+            if (rec.LoopPlayback || HasPlayerLoopRange(rec))
+            {
+                skipCategory = "loop-settings";
+                if (logSkipReason)
+                    ParsekLog.Verbose("Optimizer",
+                        $"TrimBoringTail: skipped (loop-settings) " +
+                        $"id='{rec.RecordingId}' loop={rec.LoopPlayback} " +
+                        $"rangeSet={HasPlayerLoopRange(rec)}");
                 return false;
             }
 
@@ -966,6 +985,8 @@ namespace Parsek
             StripEventsPastUT(rec.PartEvents, newEndUT);
             StripEventsPastUT(rec.SegmentEvents, newEndUT);
             StripEventsPastUT(rec.FlagEvents, newEndUT);
+            DeltaVSnapshotList.ClampPastUT(rec.DeltaVSnapshots, newEndUT);
+            ScienceDataMoveList.ClampPastUT(rec.ScienceDataMoves, newEndUT);
 
             // Invalidate cached stats
             rec.CachedStats = null;

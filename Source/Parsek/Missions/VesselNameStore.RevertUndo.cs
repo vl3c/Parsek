@@ -41,6 +41,8 @@ namespace Parsek
             internal int Undone;
             internal int KeptParsekRename;
             internal int KeptReplacedLater;
+            /// <summary>Rows (name or type) a stock entry set that a later decision carried on, undone alone.</summary>
+            internal int RowsUndone;
             internal int LegsRestored;
         }
 
@@ -162,6 +164,9 @@ namespace Parsek
                 Source = d.Source,
                 DecidedUT = d.DecidedUT,
                 FlightEpoch = d.FlightEpoch,
+                NameChosen = d.NameChosen,
+                NameRowSeq = d.NameRowSeq,
+                TypeRow = CloneTypeRow(d.TypeRow),
             };
             c.Guids.AddRange(d.Guids);
             c.PriorNames.AddRange(d.PriorNames);
@@ -224,9 +229,13 @@ namespace Parsek
 
         /// <summary>
         /// Walks <paramref name="epoch"/>'s entries newest first. A ParsekRename entry stays. A
-        /// stock entry whose added decision is no longer current (a later decision replaced it,
-        /// a ParsekRename among them) stays too. Otherwise the added decision is removed and the
-        /// decision it replaced comes back exactly as it was (coverage sets included); a guid
+        /// stock entry whose added decision is no longer current undoes only the rows of it a
+        /// later decision carried on (a type-only choice keeps the name row it replaced, a
+        /// name-only choice the type row; <see cref="UndoRowsCarriedOn"/>), keeping the rows the
+        /// later decision set; with no such row it stays. Otherwise the added decision is removed and the
+        /// decision it replaced comes back exactly as it was (coverage sets included), and a row of it
+        /// another decision carried on (one that took a guid the identity no longer has, a ship that
+        /// split off) is undone the same way; a guid
         /// another current decision holds now stays with that one. The legs the removed decision
         /// had renamed get their own captured name back, then the apply pass over
         /// <paramref name="res"/> (null: no recordings to touch) re-applies what is current.
@@ -249,6 +258,15 @@ namespace Parsek
                 VesselNameDecision added = FindBySeq(e.AddedSeq);
                 if (added == null)
                 {
+                    // A later decision replaced it but may carry one of its rows on (a type-only
+                    // choice copies the name row, a name-only choice the type row): undo exactly
+                    // those rows.
+                    int rows = UndoRowsCarriedOn(e, legRestores);
+                    if (rows > 0)
+                    {
+                        result.RowsUndone += rows;
+                        continue;
+                    }
                     result.KeptReplacedLater++;
                     ParsekLog.Info(Tag, "Revert undo kept: stock decision seq=" +
                         e.AddedSeq.ToString(CultureInfo.InvariantCulture) + " '" + (e.AddedName ?? "") +
@@ -256,11 +274,20 @@ namespace Parsek
                     continue;
                 }
 
+                // A decision that took a guid off the added one (the ship split off it) may
+                // carry one of its rows on; that row goes with the added decision.
+                int carried = UndoRowsCarriedOn(e, legRestores, added);
+                result.RowsUndone += carried;
                 RemoveDecision(added);
+                // Every covered leg goes back to the name it was recorded with (the leg's own
+                // RecordedVesselName; the decision's captured entry for a leg that has none).
                 foreach (string legId in added.CoveredLegIds)
-                    if (added.CapturedNames.TryGetValue(legId, out string captured) && !string.IsNullOrEmpty(captured))
-                        legRestores.Add(new KeyValuePair<string, KeyValuePair<string, string>>(
-                            legId, new KeyValuePair<string, string>(captured, added.Name)));
+                {
+                    added.CapturedNames.TryGetValue(legId, out string captured);
+                    legRestores.Add(new KeyValuePair<string, KeyValuePair<string, string>>(
+                        legId, new KeyValuePair<string, string>(
+                            string.IsNullOrEmpty(captured) ? null : captured, added.Name)));
+                }
 
                 string restoredDesc = "none";
                 if (e.ReplacedCopy != null)
@@ -292,7 +319,7 @@ namespace Parsek
                     added.Seq.ToString(CultureInfo.InvariantCulture) + " '" + added.Name + "', restored " + restoredDesc);
             }
             undoEntries.RemoveAll(x => x.Epoch == epoch);
-            if (result.Undone > 0)
+            if (result.Undone > 0 || result.RowsUndone > 0)
             {
                 decisions.Sort((a, b) => a.Seq.CompareTo(b.Seq));
                 Version++;
@@ -306,7 +333,11 @@ namespace Parsek
                         {
                             if (copy == null || !string.Equals(copy.VesselName, r.Value.Value, StringComparison.Ordinal))
                                 continue;
-                            copy.VesselName = r.Value.Key;
+                            string recorded = copy.RecordedVesselName ?? r.Value.Key;
+                            if (string.IsNullOrEmpty(recorded)
+                                || string.Equals(recorded, copy.VesselName, StringComparison.Ordinal))
+                                continue;
+                            copy.SetDisplayVesselName(recorded);
                             result.LegsRestored++;
                         }
                     }
@@ -320,9 +351,96 @@ namespace Parsek
                 " undone=" + result.Undone.ToString(CultureInfo.InvariantCulture) +
                 " keptParsekRename=" + result.KeptParsekRename.ToString(CultureInfo.InvariantCulture) +
                 " keptReplacedLater=" + result.KeptReplacedLater.ToString(CultureInfo.InvariantCulture) +
+                " rowsUndone=" + result.RowsUndone.ToString(CultureInfo.InvariantCulture) +
                 " legsRestored=" + result.LegsRestored.ToString(CultureInfo.InvariantCulture) +
                 " decisions=" + decisions.Count.ToString(CultureInfo.InvariantCulture));
             return result;
+        }
+
+        /// <summary>
+        /// The rows stock entry <paramref name="e"/> set that a later, still current decision
+        /// carried on (<see cref="VesselNameDecision.NameRowSeq"/> /
+        /// <see cref="VesselTypeRow.OriginSeq"/> equal to its seq): each goes back to the row the
+        /// entry replaced (<see cref="UndoEntry.ReplacedCopy"/>; none: the row is dropped). The
+        /// rows the later decision set itself stay (a Parsek choice survives the revert, ruling 5).
+        /// <paramref name="skip"/> (the entry's own decision, when it is still current) is not walked.
+        /// A decision left with neither a name row nor a type row is removed. A dropped or replaced
+        /// name row's covered legs are queued in <paramref name="legRestores"/> to get their own
+        /// recorded name back. Returns the rows undone.
+        /// </summary>
+        private static int UndoRowsCarriedOn(
+            UndoEntry e, List<KeyValuePair<string, KeyValuePair<string, string>>> legRestores,
+            VesselNameDecision skip = null)
+        {
+            int rows = 0;
+            VesselNameDecision before = e.ReplacedCopy;
+            var current = new List<VesselNameDecision>(decisions);
+            foreach (VesselNameDecision d in current)
+            {
+                if (ReferenceEquals(d, skip)) continue;
+                bool nameRow = d.NameChosen && d.NameRowSeq == e.AddedSeq;
+                bool typeRow = d.TypeRow != null && d.TypeRow.OriginSeq == e.AddedSeq;
+                if (!nameRow && !typeRow) continue;
+                string undoneName = d.Name;
+                VesselType? undoneType = d.TypeRow?.Type;
+                if (nameRow)
+                {
+                    foreach (string legId in d.CoveredLegIds)
+                    {
+                        d.CapturedNames.TryGetValue(legId, out string captured);
+                        legRestores.Add(new KeyValuePair<string, KeyValuePair<string, string>>(
+                            legId, new KeyValuePair<string, string>(
+                                string.IsNullOrEmpty(captured) ? null : captured, d.Name)));
+                    }
+                    RestoreNameRow(d, before);
+                    rows++;
+                }
+                if (typeRow)
+                {
+                    d.TypeRow = before != null ? CloneTypeRow(before.TypeRow) : null;
+                    rows++;
+                }
+                bool removed = !d.NameChosen && d.TypeRow == null;
+                if (removed) RemoveDecision(d);
+                ParsekLog.Info(Tag, "Revert undo: stock decision seq=" + e.AddedSeq.ToString(CultureInfo.InvariantCulture) +
+                    " carried on by seq=" + d.Seq.ToString(CultureInfo.InvariantCulture) + " (" + d.Source + "):" +
+                    (nameRow ? " name '" + undoneName + "' -> " + (d.NameChosen ? "'" + d.Name + "'" : "none") : "") +
+                    (typeRow ? " type " + undoneType + " -> " + (d.TypeRow != null ? d.TypeRow.Type.ToString() : "none") : "") +
+                    (removed ? ", decision removed (no row left)" : ", its own rows kept"));
+            }
+            return rows;
+        }
+
+        // Puts the name row of <before> (as it was before the undone stock choice) on <d>, or,
+        // when there was none, leaves <d> carrying only its type: no leg covered, no live write,
+        // the name kept for logs and the codec is the one the ship was recorded with.
+        private static void RestoreNameRow(VesselNameDecision d, VesselNameDecision before)
+        {
+            string fallbackName = null;
+            if (before == null || !before.NameChosen)
+            {
+                var legs = new List<string>(d.CapturedNames.Keys);
+                legs.Sort(StringComparer.Ordinal);
+                if (legs.Count > 0) fallbackName = d.CapturedNames[legs[0]];
+            }
+            d.CoveredLegIds.Clear();
+            d.UncoveredLegIds.Clear();
+            d.CapturedNames.Clear();
+            d.PriorNames.Clear();
+            if (before != null && before.NameChosen)
+            {
+                d.Name = before.Name;
+                d.NameChosen = true;
+                d.NameRowSeq = before.NameRowSeq;
+                d.PriorNames.AddRange(before.PriorNames);
+                foreach (string id in before.CoveredLegIds) d.CoveredLegIds.Add(id);
+                foreach (string id in before.UncoveredLegIds) d.UncoveredLegIds.Add(id);
+                foreach (KeyValuePair<string, string> kv in before.CapturedNames) d.CapturedNames[kv.Key] = kv.Value;
+                return;
+            }
+            d.Name = before?.Name ?? fallbackName ?? d.Name;
+            d.NameChosen = false;
+            d.NameRowSeq = 0;
         }
 
         /// <summary>

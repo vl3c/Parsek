@@ -1,22 +1,25 @@
 schema = 1
 id = "GUI-26-census-createroute-and-running-batch"
 tier = "operator"
-# THE GUI CENSUS, WAVE 6: THE CREATE ROUTE CONFIRM, AND THE TEST RUNNER MID-BATCH.
+# THE GUI CENSUS, WAVE 6: THE CREATE ROUTE FORM, AND THE TEST RUNNER MID-BATCH.
 #
-# TWO STATES, ONE HOST, and neither has a picture anywhere in the census.
+# TWO STATES, ONE HOST, and neither has a picture anywhere else in the census.
 #
-# 1. THE `Create Supply Route?` CONFIRM. It is the only dialog in the whole
-#    route-CREATION workflow - the way a player actually gets a supply route - and its
-#    spawn guard needs a live `RouteCandidate` carrying BOTH `Tree` and `Analysis`. The
-#    applier reads that off the Logistics window's own throttled cache rather than from a
-#    fresh derivation, so the window must have DRAWN once before the raise; this lane
-#    opens and sizes it first for exactly that reason. `fixtures/saves/rover-route-recorded`
-#    is the host because it carries TWO fully sealed recording trees and NO `ROUTES` node
-#    at all, which is what GUI-13 already uses it for and what `RVR-2`'s driven
+# 1. THE ROUTE TRIM WINDOW'S CREATE FORM ("Parsek - Create Route: <name>"). It is the
+#    only step in the whole route-CREATION workflow - the way a player actually gets a
+#    supply route - and since 2026-12-12 it replaces the `Create Supply Route?` confirm
+#    (plan-route-loop-start-choice.md 2.7). Its opener needs a live `RouteCandidate`
+#    carrying BOTH `Tree` and `Analysis`; `op=target window=routetrim mission=<tree id>`
+#    matches the tree against the Logistics window's own throttled candidate cache rather
+#    than a fresh derivation, so the window must have DRAWN once before the target; this
+#    lane opens and sizes it first for exactly that reason. The candidate is tree B
+#    (`73e50f1e3aa24c299919016cd9e92269`). `fixtures/saves/rover-route-recorded` is the
+#    host because it carries TWO fully sealed recording trees and NO `ROUTES` node at all,
+#    which is what GUI-13 already uses it for and what `RVR-2`'s driven
 #    `RouteCommand action=create` depends on. The MIRROR host, `interbody-route-recorded`,
-#    has routes and no candidates, so GUI-25 declares this same raise as a REJECTED there.
-#    THREE BUTTONS, two of which BUILD a route, so the policy admits only `Cancel` and the
-#    dismissal here presses nothing at all.
+#    has routes and no candidates, so GUI-25 declares the same target as a REJECTED there.
+#    TWO of its buttons BUILD a route, so the lane reads the form, photographs it and
+#    presses `Cancel` (`op=trim trimPress=cancel`), which builds nothing.
 #
 # 2. THE TEST RUNNER WHILE A BATCH IS RUNNING. Every runner capture the census has
 #    (GUI-1's one, GUI-12's four) shows the window IDLE or with FINISHED results, because
@@ -80,7 +83,7 @@ tier = "operator"
 # `scene = "spacecenter"` IS REQUIRED: this host's `activeVessel = 7` names a focusable
 # vessel, so a plain LoadGame takes `TestCommandLoadGame.DecideLoadRoute`'s Focusable
 # branch and boots into FLIGHT.
-description = "GUI census wave 6: the Create Supply Route confirm raised over a live route candidate, and the in-game test runner photographed WHILE a batch is running rather than after it."
+description = "GUI census wave 6: the Route Trim window's create form opened on a live route candidate, and the in-game test runner photographed WHILE a batch is running rather than after it."
 instanceProfile = "stock-minimal"
 tags = ["gui-census", "screenshots", "ui", "logistics", "testrunner", "GUI-26", "pending-operator"]
 
@@ -108,25 +111,17 @@ steps = [
   { cmd = "UiAction", args = { op = "rect", window = "logistics", x = "0", y = "8", w = "1410", h = "700" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "expand", window = "logistics", key = "all" }, expect = "OK" },
 
-  # --- THE CREATE ROUTE CONFIRM. THE WINDOW IS CLOSED FIRST, and that is a capture
-  # requirement rather than tidiness: a `PopupDialog` is uGUI and KSP's legacy IMGUI pass
-  # draws AFTER it, so a full-width Parsek window over the screen centre HIDES the modal
-  # in the PNG even though the seam reports it standing. This lane's first flight measured
-  # exactly that (`2026-09-21_2300`, PASS on every contract, with a picture of the
-  # Logistics window and no dialog in it). Closing costs the raise nothing: the candidate
-  # cache is a FIELD on the window object, populated by the draws above and not cleared by
-  # the close. Filed as
-  # GUI-CENSUS-AN-IMGUI-WINDOW-HIDES-A-RAISED-POPUPDIALOG-IN-THE-CAPTURE.
-  #
-  # A PopupDialog contributes ZERO dump nodes, so the raise is paired with `op=dialog`
-  # (whose log line carries the live popup name, title and button list) and a PNG, and
-  # there is no dump beside it. NO `press=`: two of the three buttons build a route and
-  # the seam refuses them anyway.
+  # --- THE CREATE ROUTE FORM. The Logistics window is CLOSED FIRST so the 1410-wide
+  # window does not cover the form in the PNG; the candidate cache is a FIELD on the
+  # window object, populated by the draws above and not cleared by the close. The form is
+  # an IMGUI window, so it is read (`op=trim`), photographed, dumped and then cancelled.
   { cmd = "UiAction", args = { op = "close", window = "logistics" }, expect = "OK" },
-  { cmd = "UiAction", args = { op = "raise", popup = "createroute" }, expect = "OK" },
-  { cmd = "UiAction", args = { op = "dialog" }, expect = "OK" },
-  { cmd = "CaptureScreenshot", args = { label = "rr-dlg-createroute" }, expect = "OK" },
-  { cmd = "UiAction", args = { op = "dismiss", popup = "createroute" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "target", window = "routetrim", mission = "73e50f1e3aa24c299919016cd9e92269" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "rect", window = "routetrim", x = "270", y = "8", w = "980", h = "400" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "trim", window = "routetrim" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rr-routetrim-create" }, expect = "OK" },
+  { cmd = "DumpGuiTree", args = { label = "rr-routetrim-create" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "trim", window = "routetrim", trimPress = "cancel" }, expect = "OK" },
 
   # --- the Settings-launched runner, opened and sized at GUI-1's rect for it. Both must
   # happen BEFORE the run step: `op=run` needs the window to have drawn once (both runners
@@ -157,7 +152,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The anti-vacuity floor: a candidate is DERIVED from committed trees, so a run that
-# staged nothing would answer `dialog-target-unavailable` on the raise. FIVE EXACTLY,
+# staged nothing would answer `target-not-a-candidate` on the target. FIVE EXACTLY,
 # which is not this lane's derivation - `RVR-1`, `RVR-16` and `GUI-13` all fly this host
 # and pin the same number off measured runs, and a census neither records nor deletes.
 count = { min = 5, max = 5 }
@@ -165,9 +160,11 @@ count = { min = 5, max = 5 }
 [expectations.logContracts]
 # Only this lane's OWN seam records.
 #
-# THE RAISE PAIR is what separates "the production spawn site ran" from "its own guard
-# returned silently": the `raise` line is written BEFORE the spawn and `raise ok` AFTER
-# the settle confirmed a popup with that exact name is standing.
+# THE TARGET PAIR is what separates "the production opener ran" from "it refused": the
+# completion line is written only after a drawn frame confirmed the window is still open
+# in create mode, and the `op=trim` read proves the form has rows and an enabled Create
+# (the default selection, everything ticked but the tail, is valid). The cancel line
+# proves the form closed without building a route.
 #
 # `running=true` IS THE LANE'S CENTRAL CLAIM - see the header for what it does and does
 # not prove. `discovered=` is REGEXED rather than pinned: the runner discovers all
@@ -181,20 +178,21 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=SPACECENTER complexity=advanced windows=\\d+ open=2 openWindows=main,logistics",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=SPACECENTER complexity=advanced windows=\\d+ open=2 openWindows=main,testrunner",
 
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction raise ok popup=createroute name=ParsekLogisticsCreateRouteConfirm title=Create Supply Route\\? nbuttons=3 ",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction dialog open=true count=1 name=ParsekLogisticsCreateRouteConfirm ",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction dismiss ok popup=createroute press=- open=false",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction target window=routetrim target=mission id=73e50f1e3aa24c299919016cd9e92269 .* mode=create steps=[1-9][0-9]* ",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction trim window=routetrim action=read mode=create target=73e50f1e3aa24c299919016cd9e92269 rows=[1-9][0-9]* .* confirm=true open=true .*title='Parsek - Create Route: ",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction trim window=routetrim action=cancel mode=create target=73e50f1e3aa24c299919016cd9e92269 .* open=false ",
 
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction run started window=testrunner category=Periodicity discovered=[1-9][0-9]* await=false running=true batchGateRelaxed=true",
 
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=rr-dlg-createroute",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=rr-routetrim-create",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=rr-routetrim-create ",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=rr-testrunner-running-advanced",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=rr-testrunner-running-advanced .*patched=17/17",
 ]
 forbidden = []
 
 [runtime]
-# Two captures, one dump, a 300 s cold-load allowance, ~15 single-phase UI ops and one
+# Two captures, two dumps, a 300 s cold-load allowance, ~15 single-phase UI ops and one
 # eight-cell in-game batch of pure-math tests. GUI-13 measures this host's window walk at
 # 73 s. 900 s is the budget every census lane uses.
 budgetSeconds = 900

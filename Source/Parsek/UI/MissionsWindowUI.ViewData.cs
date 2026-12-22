@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Parsek.Logistics;
 using UnityEngine;
 
@@ -17,25 +18,12 @@ namespace Parsek
             return null;
         }
 
-        // Returns the derived (structure, view) for a tree, building it at most once per
-        // frame per tree id. The first lookup in a new frame clears the cache so the data
-        // stays fresh; later lookups in the same frame (other OnGUI passes, or other
-        // missions targeting the same tree) hit the cache instead of rebuilding.
+        // Returns the derived (structure, view) for a tree. Built once and kept across frames
+        // while nothing it is derived from moves (MissionViewCacheKey); the tree the live flight
+        // is recording into, when it is a committed tree, is rebuilt every frame.
         private (MissionStructure structure, MissionThroughLineView view) GetMissionView(RecordingTree tree)
         {
-            int frame = Time.frameCount;
-            if (frame != missionViewCacheFrame)
-            {
-                missionViewCache.Clear();
-                compositionCache.Clear();
-                vesselRowsCache.Clear();
-                foreignLinksCache.Clear();
-                journeyLegsCache.Clear();
-                dockPartnerTextCache.Clear();
-
-                summaryFactsCache.Clear();
-                missionViewCacheFrame = frame;
-            }
+            RefreshMissionCachesForFrame();
 
             if (!missionViewCache.TryGetValue(tree.Id, out var cached))
             {
@@ -56,10 +44,219 @@ namespace Parsek
             return cached;
         }
 
-        // Returns the cached composition-over-time root nodes for a tree (built once per frame
-        // from the same MissionStructure that GetMissionView caches).
+        // What the derived per-tree caches were built from; see MissionViewCacheKey.
+        private MissionViewCacheKey missionCacheKey;
+        private bool missionCacheKeyPrimed;
+        private RecordingTree missionCacheLiveTree;
+
+        /// <summary>Test seam: the frame number the caches read instead of Time.frameCount.</summary>
+        internal int? FrameCountOverrideForTesting;
+
+        /// <summary>Test seam: the live flight's active tree instead of the flight scene's.</summary>
+        internal System.Func<RecordingTree> LiveActiveTreeProviderForTesting;
+
+        // Once per frame: drop every derived per-tree cache when anything they are built from
+        // moved (committed membership, supersede rows, vessel names, mission names, calendar,
+        // a committed tree's content), else drop only the entries of the committed tree the
+        // live flight records into, which grows every sample without a StateVersion step.
+        // The draw loop asks every mission (collapsed ones too) for its view, rows and
+        // summary every frame, so a per-frame rebuild costs about 12 KB and 0.03 ms per
+        // mission per frame (todo MISSIONS-WINDOW-REBUILDS-EVERY-FRAME).
+        private void RefreshMissionCachesForFrame()
+        {
+            int frame = ReadMissionCacheFrame();
+            if (frame == missionViewCacheFrame)
+                return;
+            missionViewCacheFrame = frame;
+
+            List<RecordingTree> trees = RecordingStore.CommittedTrees;
+            vesselNamingSignature = MissionVesselNaming.Cache.MissionSignature(MissionStore.Missions);
+            vesselNamingSignatureFrame = frame;
+            RecordingTree live = DrawnLiveTree(trees, ReadLiveActiveTree());
+            var key = new MissionViewCacheKey
+            {
+                StateVersion = RecordingStore.StateVersion,
+                SupersedeVersion = EffectiveState.CurrentSupersedeStateVersion(),
+                NameVersion = DisplayNames.Version,
+                MissionSignature = vesselNamingSignature,
+                KerbinTime = ReadKerbinTimeSafe(),
+                TreesFingerprint = TreesFingerprint(trees, live),
+            };
+
+            string reason = MissionViewCachePolicy.DescribeChange(missionCacheKeyPrimed, missionCacheKey, key);
+            if (reason != null)
+            {
+                int dropped = missionViewCache.Count;
+                ClearMissionViewCaches();
+                missionCacheKey = key;
+                missionCacheKeyPrimed = true;
+                ParsekLog.VerboseRateLimited("Mission", "missions-view-cache-reset",
+                    MissionViewCachePolicy.FormatResetLine(reason, key, trees != null ? trees.Count : 0,
+                        dropped, live != null ? live.Id : null), 5.0);
+            }
+            else if (live != null)
+            {
+                EvictLiveTreeEntries(live.Id);
+            }
+
+            if (!ReferenceEquals(live, missionCacheLiveTree))
+            {
+                ParsekLog.Verbose("Mission", "Missions view caches: live tree " +
+                    (live != null ? live.Id + " is rebuilt every frame" : "none, every tree cached"));
+                missionCacheLiveTree = live;
+            }
+        }
+
+        /// <summary>
+        /// An order-sensitive fold over the committed trees, allocation-free. Every tree adds
+        /// its id and shape (recording and branch point counts); every tree except
+        /// <paramref name="liveTree"/> (matched by reference) also adds, per recording, the
+        /// counts of its points, orbit segments, track sections and part events and its
+        /// terminal state, so a committed tree whose content moves without a StateVersion step
+        /// still drops the caches.
+        /// </summary>
+        internal static int TreesFingerprint(IReadOnlyList<RecordingTree> trees, RecordingTree liveTree)
+        {
+            unchecked
+            {
+                int h = 17;
+                if (trees == null)
+                    return h;
+                for (int i = 0; i < trees.Count; i++)
+                {
+                    RecordingTree tree = trees[i];
+                    h = h * 31 + TreeFingerprint(tree, contentToo: !ReferenceEquals(tree, liveTree));
+                }
+                return h * 31 + trees.Count;
+            }
+        }
+
+        /// <summary>One tree's part of TreesFingerprint.</summary>
+        internal static int TreeFingerprint(RecordingTree tree, bool contentToo)
+        {
+            unchecked
+            {
+                if (tree == null)
+                    return 0;
+                int h = 23;
+                h = h * 31 + (tree.Id != null ? System.StringComparer.Ordinal.GetHashCode(tree.Id) : 0);
+                h = h * 31 + (tree.Recordings != null ? tree.Recordings.Count : -1);
+                h = h * 31 + (tree.BranchPoints != null ? tree.BranchPoints.Count : -1);
+                if (!contentToo || tree.Recordings == null)
+                    return h;
+                foreach (Recording rec in tree.Recordings.Values)
+                    h = h * 31 + RecordingContentFingerprint(rec);
+                return h;
+            }
+        }
+
+        private static int RecordingContentFingerprint(Recording rec)
+        {
+            unchecked
+            {
+                if (rec == null)
+                    return 0;
+                int h = 29;
+                h = h * 31 + (rec.Points != null ? rec.Points.Count : -1);
+                h = h * 31 + (rec.OrbitSegments != null ? rec.OrbitSegments.Count : -1);
+                h = h * 31 + (rec.TrackSections != null ? rec.TrackSections.Count : -1);
+                h = h * 31 + (rec.PartEvents != null ? rec.PartEvents.Count : -1);
+                h = h * 31 + (rec.TerminalStateValue.HasValue ? (int)rec.TerminalStateValue.Value : -1);
+                return h;
+            }
+        }
+
+        /// <summary>
+        /// The tree the window must rebuild every frame: the live flight's active tree, but
+        /// only when that very object is drawn (is in the committed list). A copy-on-write
+        /// clone of a committed tree is not drawn, and the committed original it copies does
+        /// not change while the clone records, so the original stays cached.
+        /// </summary>
+        internal static RecordingTree DrawnLiveTree(IReadOnlyList<RecordingTree> trees, RecordingTree liveTree)
+        {
+            if (liveTree == null || trees == null)
+                return null;
+            for (int i = 0; i < trees.Count; i++)
+                if (ReferenceEquals(trees[i], liveTree))
+                    return liveTree;
+            return null;
+        }
+
+        private void ClearMissionViewCaches()
+        {
+            missionViewCache.Clear();
+            compositionCache.Clear();
+            vesselRowsCache.Clear();
+            foreignLinksCache.Clear();
+            journeyLegsCache.Clear();
+            dockPartnerTextCache.Clear();
+            summaryFactsCache.Clear();
+        }
+
+        // The live tree's own entries, plus the two small caches keyed by link id or row key
+        // (a journey walks the foreign tree, which can be the live one; a partner text row key
+        // starts with its tree id, so clearing both whole is cheaper than matching keys).
+        private void EvictLiveTreeEntries(string liveTreeId)
+        {
+            missionViewCache.Remove(liveTreeId);
+            compositionCache.Remove(liveTreeId);
+            vesselRowsCache.Remove(liveTreeId);
+            foreignLinksCache.Remove(liveTreeId);
+            summaryFactsCache.Remove(liveTreeId);
+            journeyLegsCache.Clear();
+            dockPartnerTextCache.Clear();
+        }
+
+        private int ReadMissionCacheFrame()
+            => FrameCountOverrideForTesting ?? ReadUnityFrameCountCore();
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int ReadUnityFrameCountCore() => Time.frameCount;
+
+        private RecordingTree ReadLiveActiveTree()
+        {
+            if (LiveActiveTreeProviderForTesting != null)
+                return LiveActiveTreeProviderForTesting();
+            try
+            {
+                return ReadLiveActiveTreeCore();
+            }
+            catch (System.Exception)
+            {
+                return null;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private RecordingTree ReadLiveActiveTreeCore()
+        {
+            ParsekFlight flight = parentUI != null ? parentUI.Flight : null;
+            return ReferenceEquals(flight, null) ? null : flight.ActiveTreeForSerialization;
+        }
+
+        private static bool ReadKerbinTimeSafe()
+        {
+            try
+            {
+                return ParsekTimeFormat.UseKerbinTime;
+            }
+            catch (System.Exception)
+            {
+                return false;
+            }
+        }
+
+        internal (MissionStructure structure, MissionThroughLineView view) GetMissionViewForTesting(RecordingTree tree)
+            => GetMissionView(tree);
+
+        internal List<MissionCompositionNode> GetCompositionRootsForTesting(RecordingTree tree)
+            => GetCompositionRoots(tree);
+
+        // Returns the cached composition-over-time root nodes for a tree (built from the same
+        // MissionStructure that GetMissionView caches, kept as long as it is).
         private List<MissionCompositionNode> GetCompositionRoots(RecordingTree tree)
         {
+            RefreshMissionCachesForFrame();
             if (!compositionCache.TryGetValue(tree.Id, out var roots))
             {
                 var (structure, _) = GetMissionView(tree);
@@ -151,6 +348,7 @@ namespace Parsek
                 || !IsMergeStartEvent(node.StartEvent))
                 return null;
 
+            RefreshMissionCachesForFrame();
             string key = mission.TreeId + KeySeparator + (node.HeadLegId ?? "");
             if (dockPartnerTextCache.TryGetValue(key, out string cached))
                 return cached;
@@ -226,13 +424,14 @@ namespace Parsek
                 : "with " + d.PartnerVesselName + " (mission '" + d.PartnerMissionName + "')";
         }
 
-        // Returns the cached T2.2 flattened per-vessel rows for a tree (built once per frame
-        // from the same composition roots that GetCompositionRoots caches). The dock-partner
+        // Returns the cached T2.2 flattened per-vessel rows for a tree (built from the same
+        // composition roots that GetCompositionRoots caches, kept as long as they are). The dock-partner
         // resolver names same-tree Dock / Board boundaries in the inline event phrase
         // ("Docked (Munport Station)") - resolved here at row-build time, once per frame,
         // rather than per row per pass.
         private List<MissionVesselRow> GetVesselRows(RecordingTree tree)
         {
+            RefreshMissionCachesForFrame();
             if (!vesselRowsCache.TryGetValue(tree.Id, out var rows))
             {
                 var (structure, view) = GetMissionView(tree);
@@ -242,17 +441,9 @@ namespace Parsek
                 // left, not under it; and a ship that undocked from a pair carrying the
                 // partner's identity keeps its own row through the undock.
                 HashSet<string> partnerLegIds = vesselNamingCache.PartnerLegIds(tree.Id);
-                rows = MissionVesselRowBuilder.Build(
-                    GetCompositionRoots(tree),
-                    (ownerHeadId, boundaryUT) =>
-                        MissionPresentation.ResolveSameTreeDockPartnerVesselName(
-                            structure, view, ownerHeadId, boundaryUT, vesselNames),
-                    vesselNames,
-                    partnerLegIds,
-                    (ownerHeadId, endUT) =>
-                        MissionPresentation.ResolveTerminalDockPartnerVesselName(
-                            structure, ownerHeadId, endUT, vesselNames),
-                    MissionVesselRowBuilder.ResolveUndockSides(structure, partnerLegIds));
+                // The one shared entry the Mission Profile builds its lines through too.
+                rows = MissionVesselRowBuilder.BuildForMission(
+                    GetCompositionRoots(tree), structure, view, vesselNames, partnerLegIds);
                 vesselRowsCache[tree.Id] = rows;
             }
             return rows;
@@ -266,7 +457,7 @@ namespace Parsek
         {
             if (vesselNamingStructure == null)
                 vesselNamingStructure = t => GetMissionView(t).structure;
-            int frame = Time.frameCount;
+            int frame = ReadMissionCacheFrame();
             if (frame != vesselNamingSignatureFrame)
             {
                 vesselNamingSignature = MissionVesselNaming.Cache.MissionSignature(MissionStore.Missions);
@@ -289,14 +480,15 @@ namespace Parsek
             return names;
         }
 
-        // Returns the header summary-line facts for a tree (T1.1), derived at most once per frame
-        // per tree from the same per-frame structure / through-line / composition caches. Facts are
+        // Returns the header summary-line facts for a tree (T1.1), derived once per tree from the
+        // same structure / through-line / composition caches and kept as long as they are. Facts are
         // tree-level (span, vessel count, crew union, terminal word), so two Missions over one tree
         // reuse one derivation.
         private MissionPresentation.MissionSummaryFacts GetSummaryFacts(RecordingTree tree)
         {
             if (tree == null || string.IsNullOrEmpty(tree.Id))
                 return default;
+            RefreshMissionCachesForFrame();
             if (!summaryFactsCache.TryGetValue(tree.Id, out MissionPresentation.MissionSummaryFacts facts))
             {
                 var (structure, view) = GetMissionView(tree);
@@ -534,9 +726,10 @@ namespace Parsek
             return double.IsInfinity(min) ? 0.0 : min;
         }
 
-        // The mission span in seconds = (max trimmed end - min trimmed start) over the COMMITTED
-        // loop members, computed via the SAME MissionLoopUnitBuilder.ComputeTrimmedMemberWindows the
-        // loop builder derives its span from - so the period cell's effective-cadence display matches
+        // The mission's TIMING span in seconds = (max trimmed recorded end - min trimmed start) over
+        // the COMMITTED loop members, computed via the SAME
+        // MissionLoopUnitBuilder.ComputeTrimmedMemberWindows + ComputeTimingSpanEndUT the loop
+        // builder derives its span from - so the period cell's effective-cadence display matches
         // the cadence actually running, including interval-level start/end trims.
         // Returns 0 when no committed member is included (no overlap; cell shows the raw period).
         private double MissionSpanSeconds(
@@ -553,12 +746,9 @@ namespace Parsek
                 null, out _, out _);
 
             double min = double.PositiveInfinity;
-            double max = double.NegativeInfinity;
             foreach (var w in windows.Values)
-            {
                 if (w.StartUT < min) min = w.StartUT;
-                if (w.EndUT > max) max = w.EndUT;
-            }
+            double max = MissionLoopUnitBuilder.ComputeTimingSpanEndUT(windows, committed, out _);
             if (double.IsInfinity(min) || double.IsInfinity(max))
                 return 0.0;
             return System.Math.Max(0.0, max - min);

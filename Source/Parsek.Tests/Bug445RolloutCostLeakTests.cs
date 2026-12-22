@@ -623,6 +623,74 @@ namespace Parsek.Tests
             Assert.StartsWith("rollout:", rollout.DedupKey);
         }
 
+        private const string FleaGuid = "c74da12472dd4e209e1522eaa3e9dd84";
+
+        [Theory]
+        [InlineData("Landed", "Launch Pad", FleaGuid, true)]
+        [InlineData("Flying", "Runway", FleaGuid, true)]
+        [InlineData("Landed", "Launch Pad", null, false)]
+        [InlineData("Landed", null, FleaGuid, false)]
+        [InlineData("Orbiting", null, FleaGuid, false)]
+        public void CanRecordingAdoptRolloutAction_LaunchSiteStartNeedsAKnownGuid(
+            string startSituation, string site, string guid, bool expected)
+        {
+            var rec = new Recording { StartSituation = startSituation, LaunchSiteName = site, RecordedVesselGuid = guid };
+
+            Assert.Equal(expected, LedgerOrchestrator.CanRecordingAdoptRolloutAction(rec));
+        }
+
+        private Recording LandedLaunchSiteStart(string id, string guid)
+        {
+            var rec = CreateRecording(id, startSituation: "Landed");
+            rec.RecordedVesselGuid = guid;
+            rec.PreLaunchFunds = 45000.0;
+            rec.TerminalStateValue = TerminalState.Recovered;
+            rec.Points.Add(new TrajectoryPoint { ut = 104.0, funds = 45000.0 });
+            rec.Points.Add(new TrajectoryPoint { ut = 200.0, funds = 45000.0 });
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            return rec;
+        }
+
+        // catches: a launch whose auto-record began on the PRELAUNCH -> LANDED transition
+        // (the 2026-11-28 playtest's Flea pad test, startSituation=Landed, launchSite=Launch Pad)
+        // left its rollout cost a KSC row although the rollout's launch guid is its own.
+        [Fact]
+        public void CreateVesselCostActions_LaunchSiteLandedStart_WithItsOwnLaunchGuid_AdoptsRollout()
+        {
+            LedgerOrchestrator.OnVesselRolloutSpending(100.0, 500.0, DefaultRolloutPid,
+                DefaultRolloutVesselName, DefaultRolloutLaunchSite, FleaGuid);
+            LandedLaunchSiteStart("rec-flea", FleaGuid);
+
+            var actions = LedgerOrchestrator.CreateVesselCostActions("rec-flea", startUT: 104.0, endUT: 200.0);
+
+            Assert.Empty(actions);
+            var rollout = Ledger.Actions.Single(a =>
+                a.Type == GameActionType.FundsSpending && a.FundsSpendingSource == FundsSpendingSource.VesselBuild);
+            Assert.Equal("rec-flea", rollout.RecordingId);
+            Assert.Contains(logLines, l => l.Contains("[LedgerOrchestrator]")
+                && l.Contains("launch-site start (situation=Landed")
+                && l.Contains("claims the rollout by its equal launch guid"));
+        }
+
+        // catches: the widened gate taking another launch's rollout (guids differ) or one
+        // whose guid is unknown (a pid match is no proof for a start outside prelaunch).
+        [Theory]
+        [InlineData("0123456789abcdef0123456789abcdef")]
+        [InlineData(null)]
+        public void CreateVesselCostActions_LaunchSiteLandedStart_WithoutAnEqualRolloutGuid_LeavesRollout(string rolloutGuid)
+        {
+            LedgerOrchestrator.OnVesselRolloutSpending(100.0, 500.0, DefaultRolloutPid,
+                DefaultRolloutVesselName, DefaultRolloutLaunchSite, rolloutGuid);
+            LandedLaunchSiteStart("rec-flea2", FleaGuid);
+
+            LedgerOrchestrator.CreateVesselCostActions("rec-flea2", startUT: 104.0, endUT: 200.0);
+
+            var rollout = Ledger.Actions.Single(a =>
+                a.Type == GameActionType.FundsSpending && a.FundsSpendingSource == FundsSpendingSource.VesselBuild);
+            Assert.Null(rollout.RecordingId);
+            Assert.StartsWith("rollout:", rollout.DedupKey);
+        }
+
         [Fact]
         public void CreateVesselCostActions_AdoptedRolloutPlusResidualDelta_EmitsBoth()
         {

@@ -79,6 +79,137 @@ namespace Parsek
         /// and builds a ParachuteGhostInfo with sampled semi-deployed and deployed states.
         /// Returns null if the part has no parachute or the canopy transform could not be resolved.
         /// </summary>
+        /// <summary>
+        /// Maps each sampled canopy bone onto the ghost through cloneMap and captures its
+        /// build-time (stowed) local pose. Bones the ghost did not clone are skipped and counted.
+        /// Returns null when nothing resolved, so stock canopies keep the root-only pose.
+        /// </summary>
+        private static List<CanopyBonePose> ResolveCanopyBonePoses(
+            List<CanopyBoneSample> samples, Transform srcCanopy,
+            Dictionary<Transform, Transform> cloneMap, string partName, uint persistentId)
+        {
+            if (samples == null || samples.Count == 0 || srcCanopy == null)
+                return null;
+
+            List<CanopyBonePose> poses = null;
+            int unresolved = 0;
+            for (int i = 0; i < samples.Count; i++)
+            {
+                CanopyBoneSample s = samples[i];
+                Transform srcBone = ResolveChildIndexPath(srcCanopy, s.childIndexPath);
+                Transform ghostBone = null;
+                if (srcBone == null || !cloneMap.TryGetValue(srcBone, out ghostBone) || ghostBone == null)
+                {
+                    unresolved++;
+                    continue;
+                }
+                if (poses == null)
+                    poses = new List<CanopyBonePose>();
+                poses.Add(new CanopyBonePose
+                {
+                    bone = ghostBone,
+                    semiCurve = s.semiCurve,
+                    deployedCurve = s.deployedCurve,
+                    stowedPos = ghostBone.localPosition,
+                    stowedRot = ghostBone.localRotation,
+                    stowedScale = ghostBone.localScale,
+                    semiDeployedSampled = s.semiDeployedSampled,
+                    semiPos = s.semiPos,
+                    semiRot = s.semiRot,
+                    semiScale = s.semiScale,
+                    deployedPos = s.deployedPos,
+                    deployedRot = s.deployedRot,
+                    deployedScale = s.deployedScale
+                });
+            }
+
+            ParsekLog.Verbose("GhostVisual",
+                $"  Part '{partName}' pid={persistentId}: canopy rig sampled={samples.Count} " +
+                $"resolved={(poses != null ? poses.Count : 0)} unresolved={unresolved} animated canopy bones");
+            return poses;
+        }
+
+        /// <summary>
+        /// Re-expresses the sampled semi / deployed canopy pose (model frame, see
+        /// <see cref="CanopySample.deployedInModelFrame"/>) in the ghost canopy's parent frame,
+        /// through the ghost's own clone of the sampled model root. Left as sampled when the
+        /// ghost has no clone of that root or the canopy has no parent.
+        /// </summary>
+        private static void MoveCanopySampleToParentFrame(
+            Part prefab, Transform partRootTransform, Dictionary<Transform, Transform> cloneMap,
+            Transform ghostCanopy, CanopySample sample, ParachuteGhostInfo info,
+            string partName, uint persistentId)
+        {
+            // The sampler's frame: the clone of prefab "model", else of the prefab root.
+            Transform sampleRoot = prefab.transform.Find("model") ?? prefab.transform;
+            cloneMap.TryGetValue(sampleRoot, out Transform ghostModel);
+            MoveCanopySampleToGhostModelFrame(ghostModel, ghostCanopy, sample, info, partName, persistentId);
+        }
+
+        /// <summary>
+        /// <see cref="MoveCanopySampleToParentFrame"/> with the ghost's copy of the sampled model
+        /// root given (a RealChute library canopy is sampled in its own model's root frame).
+        /// </summary>
+        private static void MoveCanopySampleToGhostModelFrame(
+            Transform ghostModel, Transform ghostCanopy, CanopySample sample, ParachuteGhostInfo info,
+            string partName, uint persistentId)
+        {
+            Transform parent = ghostCanopy.parent;
+            if (parent == null || ghostModel == null)
+            {
+                ParsekLog.Verbose("GhostVisual",
+                    $"  Part '{partName}' pid={persistentId}: canopy sample left in model frame " +
+                    $"(parent={(parent != null ? "yes" : "none")} ghostModel={(ghostModel != null ? "yes" : "none")})");
+                return;
+            }
+            Quaternion toParent = Quaternion.Inverse(parent.rotation) * ghostModel.rotation;
+            if (sample.deployedInModelFrame)
+            {
+                info.deployedCanopyPos = parent.InverseTransformPoint(ghostModel.TransformPoint(sample.dPos));
+                info.deployedCanopyRot = toParent * sample.dRot;
+                MoveGrowthCurveToParentFrame(info.deployedGrowth, parent, ghostModel, toParent);
+            }
+            if (sample.semiDeployedSampled)
+            {
+                info.semiDeployedCanopyPos = parent.InverseTransformPoint(ghostModel.TransformPoint(sample.sdPos));
+                info.semiDeployedCanopyRot = toParent * sample.sdRot;
+                MoveGrowthCurveToParentFrame(info.semiGrowth, parent, ghostModel, toParent);
+            }
+            ParsekLog.Verbose("GhostVisual",
+                $"  Part '{partName}' pid={persistentId}: canopy sample moved to parent frame " +
+                $"deployed={sample.deployedInModelFrame} semi={sample.semiDeployedSampled} " +
+                $"offset={(info.deployedCanopyPos - sample.dPos).magnitude.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)}m");
+        }
+
+        /// <summary>The per-sample twin of the end-pose move above (the curve is this ghost's own copy).</summary>
+        private static void MoveGrowthCurveToParentFrame(
+            CanopyGrowthCurve curve, Transform parent, Transform ghostModel, Quaternion toParent)
+        {
+            if (curve?.pos == null || curve.rot == null)
+                return;
+            for (int k = 0; k < curve.pos.Length; k++)
+                curve.pos[k] = parent.InverseTransformPoint(ghostModel.TransformPoint(curve.pos[k]));
+            for (int k = 0; k < curve.rot.Length; k++)
+                curve.rot[k] = toParent * curve.rot[k];
+        }
+
+        /// <summary>
+        /// A ghost's own copy of a stage curve (the sampled one is cached per part type and is
+        /// moved into this ghost's parent frame in place). Null in, null out.
+        /// </summary>
+        private static CanopyGrowthCurve CopyGrowthCurve(CanopyGrowthCurve src)
+        {
+            if (src == null)
+                return null;
+            return new CanopyGrowthCurve
+            {
+                durationSeconds = src.durationSeconds,
+                scale = src.scale != null ? (Vector3[])src.scale.Clone() : null,
+                pos = src.pos != null ? (Vector3[])src.pos.Clone() : null,
+                rot = src.rot != null ? (Quaternion[])src.rot.Clone() : null
+            };
+        }
+
         private static ParachuteGhostInfo TryBuildParachuteInfo(
             Part prefab, string partName, uint persistentId,
             Dictionary<Transform, Transform> cloneMap, Transform modelRoot,
@@ -165,20 +296,39 @@ namespace Parsek
 
             if (ghostCanopy != null)
             {
-                var (sdScale, sdPos, sdRot, semiOk, dScale, dPos, dRot) = SampleCanopyStates(prefab, chute);
+                CanopySample sample = SampleCanopyStates(prefab, chute);
                 var parachuteInfo = new ParachuteGhostInfo
                 {
                     partPersistentId = persistentId,
                     canopyTransform = ghostCanopy,
                     capTransform = ghostCap,
-                    deployedCanopyScale = dScale,
-                    deployedCanopyPos = dPos,
-                    deployedCanopyRot = dRot,
-                    semiDeployedCanopyScale = sdScale,
-                    semiDeployedCanopyPos = sdPos,
-                    semiDeployedCanopyRot = sdRot,
-                    semiDeployedSampled = semiOk
+                    deployedCanopyScale = sample.dScale,
+                    deployedCanopyPos = sample.dPos,
+                    deployedCanopyRot = sample.dRot,
+                    semiDeployedCanopyScale = sample.sdScale,
+                    semiDeployedCanopyPos = sample.sdPos,
+                    semiDeployedCanopyRot = sample.sdRot,
+                    semiDeployedSampled = sample.semiDeployedSampled,
+                    semiGrowth = CopyGrowthCurve(sample.semiCurve),
+                    deployedGrowth = CopyGrowthCurve(sample.deployedCurve),
+                    growthStage = CanopyPoseStage.Stowed,
+                    // Stock's airflow aim inputs. ModuleEvaChute poses its canopy kerbal-relative
+                    // (and is the one module that sets the protected dontRotateParachute), so an
+                    // EVA canopy keeps the fixed overhead pose below.
+                    partTransform = partRootTransform,
+                    aimCanopy = !(chute is ModuleEvaChute) && !partName.StartsWith("kerbalEVA"),
+                    invertCanopy = chute.invertCanopy,
+                    rotationSpeedDegPerSec = chute.rotationSpeedDPS,
+                    spreadAngleDeg = chute.spreadAngle,
+                    canopyAimStage = CanopyPoseStage.Stowed
                 };
+
+                // The sampler reads the clip's end pose in the sampled model's frame, but the
+                // event appliers write it as the canopy's LOCAL pose: a canopy under an offset
+                // parent (Mk2-R / Mk12-R / Mk25 'model/chute/canopy') landed off by that offset.
+                if (canopySubtreeRoot == null)
+                    MoveCanopySampleToParentFrame(prefab, partRootTransform, cloneMap, ghostCanopy,
+                        sample, parachuteInfo, partName, persistentId);
 
                 // Stowed = invisible (canopy mesh starts at zero scale in KSP prefabs)
                 ghostCanopy.localScale = Vector3.zero;
@@ -198,6 +348,11 @@ namespace Parsek
                     parachuteInfo.semiDeployedCanopyRot = Quaternion.Euler(270f, 0f, 0f);
                     parachuteInfo.deployedCanopyPos = new Vector3(0f, 1f, 0f);
                     parachuteInfo.deployedCanopyRot = Quaternion.Euler(270f, 0f, 0f);
+                    // The canopy grows in place over the head: only the curves' scale is kept.
+                    GhostPlaybackLogic.PinGrowthCurvePose(parachuteInfo.semiGrowth,
+                        parachuteInfo.semiDeployedCanopyPos, parachuteInfo.semiDeployedCanopyRot);
+                    GhostPlaybackLogic.PinGrowthCurvePose(parachuteInfo.deployedGrowth,
+                        parachuteInfo.deployedCanopyPos, parachuteInfo.deployedCanopyRot);
                 }
                 else if (canopySubtreeRoot != null)
                 {
@@ -215,6 +370,18 @@ namespace Parsek
                 parachuteInfo.stowedCanopyPos = ghostCanopy.localPosition;
                 parachuteInfo.stowedCanopyRot = ghostCanopy.localRotation;
 
+                // Stock ModuleParachute.OnStart (and ModuleEvaChute's) deactivates the canopy
+                // GameObject of a stowed chute; only a deploy activates it. The zero scale alone
+                // left the ghost's canopy renderers active and enabled where the real part's are not.
+                GhostPlaybackLogic.SetGhostCanopyActive(parachuteInfo,
+                    GhostPlaybackLogic.StowedCanopyActive, "build-stowed");
+
+                // EVA canopies take the fixed overhead override above, so their bone rig is
+                // left alone.
+                if (!partName.StartsWith("kerbalEVA"))
+                    parachuteInfo.canopyBones = ResolveCanopyBonePoses(
+                        sample.bones, srcCanopy, cloneMap, partName, persistentId);
+
                 return parachuteInfo;
             }
             else if (srcCanopy != null)
@@ -228,12 +395,25 @@ namespace Parsek
         /// Samples heat animation states and builds material states for ModuleAnimateHeat,
         /// FXModuleAnimateThrottle, or FXModuleAnimateRCS. Resolves sampled transforms onto
         /// the ghost model node and initializes materials to cold state.
-        /// Returns null if no heat transforms or materials were resolved.
+        /// Returns null if no heat transforms or materials were resolved. A ModuleAnimateHeat whose
+        /// clip no Animation of the model holds gets an info that draws nothing: stock's
+        /// AnimStartup (decompiled ModuleAnimationSetter) then finds no animation state, so the
+        /// recorded heat levels move nothing on the real part (stock's plain nose cones, whose
+        /// cfg names 'Cone_Heat').
         /// </summary>
         private static HeatGhostInfo TryBuildHeatInfo(
             Part prefab, string heatAnimName, string heatSource,
-            Transform modelNodeTransform, string partName, uint persistentId)
+            Transform modelNodeTransform, string partName, uint persistentId, Transform modelRoot,
+            Dictionary<Transform, Transform> cloneMap)
         {
+            if (IsHeatClipMissing(heatSource, ModelHoldsClip(modelRoot, heatAnimName)))
+            {
+                ParsekLog.VerboseRateLimited("GhostVisual", $"heat-clip-missing-{partName}",
+                    $"Part '{partName}' pid={persistentId}: {heatSource} names clip '{heatAnimName}', " +
+                    "which the model lacks; heat events draw nothing, as in stock", 60.0);
+                return new HeatGhostInfo { partPersistentId = persistentId, heatClipMissing = true };
+            }
+
             List<HeatTransformState> resolvedHeatTransforms = null;
             var sampledHeatStates = SampleAnimateHeatStates(prefab, heatAnimName);
             if (sampledHeatStates != null && sampledHeatStates.Count > 0)
@@ -264,14 +444,21 @@ namespace Parsek
                     {
                         unresolved++;
                         if (unresolved <= 5)
-                            ParsekLog.VerboseRateLimited("GhostVisual", $"ghost-build-{partName}",
+                            ParsekLog.VerboseRateLimited("GhostVisual", $"heat-unresolved-{partName}",
                                 $"    [DIAG] {heatSource} '{partName}': unresolved path '{path}'", 60.0);
                     }
                 }
             }
 
-            List<HeatMaterialState> heatMaterialStates =
-                BuildHeatMaterialStates(modelNodeTransform, partName, persistentId, resolvedHeatTransforms);
+            // A ModuleAnimateHeat clip's own colours; the generic ramp only for a part whose colours
+            // another source drives, or a clip that animates none.
+            List<HeatMaterialState> heatMaterialStates = null;
+            if (heatSource == HeatSourceAnimateHeat)
+                heatMaterialStates = BuildClipHeatMaterialStates(
+                    prefab, modelRoot, modelNodeTransform, cloneMap, heatAnimName, partName, persistentId);
+            if (heatMaterialStates == null)
+                heatMaterialStates = BuildHeatMaterialStates(
+                    modelNodeTransform, partName, persistentId, resolvedHeatTransforms);
 
             if ((resolvedHeatTransforms != null && resolvedHeatTransforms.Count > 0) ||
                 (heatMaterialStates != null && heatMaterialStates.Count > 0))
@@ -302,6 +489,19 @@ namespace Parsek
             return null;
         }
 
+        /// <summary>Pure: a ModuleAnimateHeat clip the model lacks plays nothing in stock.</summary>
+        internal static bool IsHeatClipMissing(string heatSource, bool modelHoldsClip)
+            => heatSource == HeatSourceAnimateHeat && !modelHoldsClip;
+
+        private static bool ModelHoldsClip(Transform modelRoot, string clipName)
+        {
+            if (modelRoot == null || string.IsNullOrEmpty(clipName)) return false;
+            Animation[] animations = modelRoot.GetComponentsInChildren<Animation>(true);
+            for (int i = 0; i < animations.Length; i++)
+                if (animations[i] != null && animations[i][clipName] != null) return true;
+            return false;
+        }
+
         /// <summary>
         /// Runs the deployable animation cascade: tries ModuleDeployablePart, gear, ladder,
         /// animation-group, animate-generic, aero-surface, control-surface, robot-arm-scanner,
@@ -315,8 +515,8 @@ namespace Parsek
             bool hasRetractableLadder, string ladderAnimName, string ladderAnimRootName,
             bool hasAnimationGroupDeploy, string animationGroupDeployAnimName,
             bool hasStandaloneAnimateGenericDeploy, string standaloneAnimateGenericAnimName,
-            bool hasAeroSurfaceDeploy, string aeroSurfaceTransformName, float aeroSurfaceDeployAngle,
-            bool hasControlSurfaceDeploy, string controlSurfaceTransformName, float controlSurfaceDeployAngle,
+            bool hasAeroSurfaceDeploy, SurfaceDeployConfig aeroSurfaceConfig,
+            bool hasControlSurfaceDeploy, SurfaceDeployConfig controlSurfaceConfig,
             bool hasRobotArmScannerDeploy, List<string> robotArmScannerAnimCandidates)
         {
             // Detect deployable parts (solar panels, antennas, radiators) and pre-resolve transform states
@@ -327,6 +527,10 @@ namespace Parsek
                 var sampledStates = SampleDeployableStates(prefab, deployable);
                 deployableInfo = ResolveSampledStatesToDeployableInfo(
                     sampledStates, modelNodeTransform, persistentId, partName, "Deployable", logUnresolved: true);
+                // PollDeployables emits at EXTENDED / RETRACTED, the end of stock's clip, which
+                // ModuleDeployablePart plays at speed 1 in flight (decompiled Extend / Retract).
+                if (deployableInfo != null)
+                    StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "Deployable", 1f, 1f, 1f);
 
                 // S6: the break subtree, resolved INDEPENDENTLY of the animation cascade above.
                 // A fixed (non-retractable) panel has no animationName and so produces no
@@ -363,6 +567,13 @@ namespace Parsek
                     var sampledStates = SampleGearStates(prefab, animStateName, animTrfName, depPos);
                     deployableInfo = ResolveSampledStatesToDeployableInfo(
                         sampledStates, modelNodeTransform, persistentId, partName, "Gear", logUnresolved: false);
+                    // PollGear emits at "Deployed" / "Retracted", the end of stock's clip, which
+                    // ModuleWheelDeployment plays at its own extend / retract duration factors
+                    // (decompiled: animationState.speed = extendDurationFactor; the stock legs
+                    // extend at 0.5).
+                    if (deployableInfo != null)
+                        StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "Gear",
+                            wheel.extendDurationFactor, wheel.retractDurationFactor, 1f);
                     break; // one deployment module per part
                 }
             }
@@ -370,12 +581,17 @@ namespace Parsek
             {
             }
 
-            // Detect stock retractable ladders (RetractableLadder module) — reuses DeployableGhostInfo
+            // Detect stock retractable ladders (RetractableLadder module) - reuses DeployableGhostInfo.
+            // Fixed stock rest-state endpoints, never endpoint scoring: the model's rest pose is
+            // the extended ladder.
             if (deployableInfo == null && hasRetractableLadder)
             {
-                var sampledStates = SampleLadderStates(prefab, ladderAnimName, ladderAnimRootName);
+                var sampledStates = SampleRetractableLadderStates(prefab, ladderAnimName, ladderAnimRootName);
                 deployableInfo = ResolveSampledStatesToDeployableInfo(
                     sampledStates, modelNodeTransform, persistentId, partName, "Ladder", logUnresolved: true);
+                // PollLadders emits at Extended / Retracted, the end of stock's clip (speed 1).
+                if (deployableInfo != null)
+                    StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "Ladder", 1f, 1f, 1f);
             }
 
             // Detect ModuleAnimationGroup deploy animations (e.g. drills) — reuses DeployableGhostInfo
@@ -386,12 +602,18 @@ namespace Parsek
                     sampledStates, modelNodeTransform, persistentId, partName, "AnimationGroup", logUnresolved: true);
             }
 
-            // Detect standalone ModuleAnimateGeneric deploy animations (e.g. science/inflatable parts)
+            // Detect standalone ModuleAnimateGeneric deploy animations (e.g. science/inflatable parts).
+            // Fixed stock animTime endpoints, never endpoint scoring: an inflatable's model rest
+            // pose is the inflated one.
             if (deployableInfo == null && hasStandaloneAnimateGenericDeploy)
             {
-                var sampledStates = SampleLadderStates(prefab, standaloneAnimateGenericAnimName, null);
+                var sampledStates = SampleStandaloneAnimateGenericStates(prefab, standaloneAnimateGenericAnimName);
                 deployableInfo = ResolveSampledStatesToDeployableInfo(
                     sampledStates, modelNodeTransform, persistentId, partName, "AnimateGeneric", logUnresolved: true);
+                // PollAnimateGeneric emits at animTime 0.99 / 0.01, the end of stock's clip, which
+                // the Toggle event plays at speed 1 in flight (decompiled UpdateAnimSwitch).
+                if (deployableInfo != null)
+                    StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "AnimateGeneric", 1f, 1f, 1f);
             }
 
             // Detect ModuleAeroSurface visual transforms (airbrakes/control surfaces).
@@ -399,8 +621,7 @@ namespace Parsek
             {
                 deployableInfo = BuildSurfaceDeployableInfo(
                     modelRoot, modelNodeTransform, cloneMap,
-                    aeroSurfaceTransformName, aeroSurfaceDeployAngle,
-                    persistentId, partName, "AeroSurface");
+                    aeroSurfaceConfig, persistentId, partName, "AeroSurface");
             }
 
             // Detect ModuleControlSurface visual transforms (elevons/rudders/prop blades).
@@ -408,8 +629,7 @@ namespace Parsek
             {
                 deployableInfo = BuildSurfaceDeployableInfo(
                     modelRoot, modelNodeTransform, cloneMap,
-                    controlSurfaceTransformName, controlSurfaceDeployAngle,
-                    persistentId, partName, "ControlSurface");
+                    controlSurfaceConfig, persistentId, partName, "ControlSurface");
             }
 
             // Detect ModuleRobotArmScanner deploy/unpack animation (Breaking Ground ROC arms).
@@ -460,6 +680,12 @@ namespace Parsek
                             prefab, animModule.animationName, cargoBay.closedPosition, deployLimitStop);
                         deployableInfo = ResolveSampledStatesToDeployableInfo(
                             sampledStates, modelNodeTransform, persistentId, partName, "CargoBay", logUnresolved: true);
+                        // PollCargoBays emits once the doors settle at an end or the deploy-limit
+                        // stop, the end of stock's clip (Toggle, speed 1); a limited bay travels
+                        // only the share of the clip up to its stop.
+                        if (deployableInfo != null)
+                            StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "CargoBay", 1f, 1f,
+                                CargoBayMotionTravel(cargoBay.closedPosition, deployLimitStop));
 
                         if (deployableInfo != null)
                         {
@@ -538,10 +764,38 @@ namespace Parsek
                 return null;
             }
 
-            ParsekLog.VerboseRateLimited("GhostVisual", $"break-subtree-{partName}",
+            ParsekLog.VerboseRateLimited("GhostVisual", $"break-subtree-resolved-{partName}",
                 $"    Deployable '{partName}' pid={persistentId}: break subtree '{breakName}' " +
                 $"resolved from {resolvedFrom}", 30.0);
             return ghostBreak;
+        }
+
+        /// <summary>
+        /// Pure: the share of a cargo bay's clip its open motion travels: to the deploy-limit
+        /// stop when one applies, else the whole clip.
+        /// </summary>
+        internal static float CargoBayMotionTravel(float closedPosition, float? deployLimitStop)
+        {
+            if (!deployLimitStop.HasValue) return 1f;
+            float closedEnd = closedPosition > 0.5f ? 1f : 0f;
+            return Mathf.Clamp01(Mathf.Abs(deployLimitStop.Value - closedEnd));
+        }
+
+        /// <summary>
+        /// Marks a deployable info built for a family whose recorder event marks the END of
+        /// stock's motion, with its two motion times; one Verbose line per part build.
+        /// </summary>
+        private static void StampEndMarkedDeployMotion(
+            DeployableGhostInfo info, string partName, uint persistentId, string family,
+            float extendSpeedFactor, float retractSpeedFactor, float travel)
+        {
+            GhostPlaybackLogic.StampEndMarkedMotion(info, extendSpeedFactor, retractSpeedFactor, travel);
+            ParsekLog.VerboseRateLimited("GhostVisual", $"deploy-motion-end-stamp-{partName}",
+                string.Format(CultureInfo.InvariantCulture,
+                    "    {0} '{1}' pid={2}: event marks the end of the motion; extend={3:F2}s retract={4:F2}s " +
+                    "(clip={5:F2}s speed={6:F2}/{7:F2} travel={8:F2})",
+                    family, partName, persistentId, info.extendMotionSeconds, info.retractMotionSeconds,
+                    info.clipLengthSeconds, extendSpeedFactor, retractSpeedFactor, travel), 60.0);
         }
 
         /// <summary>
@@ -563,6 +817,7 @@ namespace Parsek
                 return null;
 
             var resolvedTransforms = new List<DeployableTransformState>();
+            var resolvedPaths = new List<string>();
             int unresolved = 0;
             for (int s = 0; s < sampledStates.Count; s++)
             {
@@ -570,6 +825,7 @@ namespace Parsek
                 Transform ghostT = FindTransformByPath(modelNodeTransform, path);
                 if (ghostT != null)
                 {
+                    resolvedPaths.Add(path);
                     resolvedTransforms.Add(new DeployableTransformState
                     {
                         t = ghostT,
@@ -585,13 +841,15 @@ namespace Parsek
                 {
                     unresolved++;
                     if (unresolved <= 5)
-                        ParsekLog.VerboseRateLimited("GhostVisual", $"ghost-build-{partName}",
+                        ParsekLog.VerboseRateLimited("GhostVisual", $"deploy-unresolved-{partName}",
                             $"    [DIAG] {moduleLabel} '{partName}': unresolved path '{path}'", 60.0);
                 }
             }
 
             if (resolvedTransforms.Count > 0)
             {
+                ApplyDeployPoseTrack(sampledStates, resolvedTransforms, resolvedPaths,
+                    modelNodeTransform, partName, persistentId, moduleLabel);
                 return new DeployableGhostInfo
                 {
                     partPersistentId = persistentId,
@@ -610,7 +868,7 @@ namespace Parsek
         /// Returns null if no lights were found or cloned.
         /// </summary>
         private static LightGhostInfo BuildLightGhostInfo(
-            Part prefab, Transform modelRoot, Transform modelNodeTransform,
+            Part prefab, ConfigNode partNode, Transform modelRoot, Transform modelNodeTransform,
             Dictionary<Transform, Transform> cloneMap,
             uint persistentId, string partName,
             bool raiseLightVisualOnly)
@@ -619,11 +877,27 @@ namespace Parsek
             if (lightModule == null)
                 return null;
 
+            // Stock OnStart -> ModifyLightVector aims the lamp head whether or not the model
+            // carries a Light, so this runs before the no-Light return below.
+            ApplyLightMovementTransforms(prefab, lightModule, partNode, modelRoot, modelNodeTransform,
+                cloneMap, persistentId, partName);
+
             var prefabLights = modelRoot.GetComponentsInChildren<Light>(true);
             if (prefabLights == null || prefabLights.Length == 0)
                 return null;
 
+            // Stock (ModuleLight, decompiled): OnStart colours every Light named lightName with the
+            // persisted colour, and its FixedUpdate brings their intensity to 1 (useAutoDim, which
+            // its own first SetLightState turns on; the model's authored 1.2 to 2 never shows). A
+            // Light of another name is not the module's and keeps what the model authored.
+            Color stockColor = ResolveLightOnColor(FindModuleNode(partNode, lightModule.moduleName),
+                lightModule.lightR, lightModule.lightG, lightModule.lightB);
+            int stockDriven = 0, cookies = 0;
+            Texture moduleCookie = ResolveReStockLightCookie(prefab, partName);
+
             var clonedLights = new List<Light>();
+            var drivenFlags = new List<bool>();
+            var onIntensities = new List<float>();
             for (int li = 0; li < prefabLights.Length; li++)
             {
                 Light srcLight = prefabLights[li];
@@ -633,7 +907,10 @@ namespace Parsek
                 Transform ghostParent = MirrorTransformChain(
                     srcLight.transform, modelRoot, modelNodeTransform, cloneMap);
 
-                float clonedIntensity = srcLight.intensity;
+                bool driven = IsModuleLightDriven(srcLight.gameObject.name, lightModule.lightName);
+                if (driven) stockDriven++;
+                Color clonedColor = driven ? stockColor : srcLight.color;
+                float clonedIntensity = driven ? ModuleLightSettledIntensity : srcLight.intensity;
                 float clonedRange = srcLight.range;
                 if (clonedIntensity <= 0.001f)
                     clonedIntensity = LightMinimumIntensity;
@@ -653,29 +930,303 @@ namespace Parsek
                 // Create a new Light component on the ghost transform
                 Light ghostLight = ghostParent.gameObject.AddComponent<Light>();
                 ghostLight.type = srcLight.type;
-                ghostLight.color = srcLight.color;
+                ghostLight.color = clonedColor;
                 ghostLight.intensity = clonedIntensity;
                 ghostLight.range = clonedRange;
                 ghostLight.spotAngle = srcLight.spotAngle;
                 ghostLight.cullingMask = srcLight.cullingMask;
+                ghostLight.cookie = driven && moduleCookie != null ? moduleCookie : srcLight.cookie;
+                ghostLight.cookieSize = srcLight.cookieSize;
+                if (ghostLight.cookie != null) cookies++;
                 ghostLight.shadows = LightShadows.None;
                 ghostLight.renderMode = raiseLightVisualOnly
                     ? LightRenderMode.ForcePixel
                     : srcLight.renderMode;
                 ghostLight.enabled = false;
                 clonedLights.Add(ghostLight);
+                drivenFlags.Add(driven);
+                onIntensities.Add(clonedIntensity);
             }
 
             if (clonedLights.Count > 0)
             {
-                return new LightGhostInfo
+                var info = new LightGhostInfo
                 {
                     partPersistentId = persistentId,
-                    lights = clonedLights
+                    lights = clonedLights,
+                    stockDriven = drivenFlags,
+                    onIntensities = onIntensities,
+                    brightenSpeed = lightModule.lightBrightenSpeed,
+                    dimSpeed = lightModule.lightDimSpeed,
+                    animationDim = lightModule.useAnimationDim
                 };
+                AttachLightLensAndFlare(info, lightModule, partNode, modelRoot, cloneMap,
+                    persistentId, partName);
+                info.waterfallFx = TryBuildWaterfallLightFx(prefab, lightModule, modelRoot,
+                    modelNodeTransform, cloneMap, info, persistentId, partName);
+                ParsekLog.VerboseRateLimited("GhostVisual", "light-values-" + partName,
+                    $"  Light '{partName}' pid={persistentId}: {clonedLights.Count} light(s), " +
+                    $"{stockDriven} driven as stock ('{lightModule.lightName}') at intensity " +
+                    $"{ModuleLightSettledIntensity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} " +
+                    $"color {stockColor} cookies={cookies} fade brighten={info.brightenSpeed.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} " +
+                    $"dim={info.dimSpeed.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} animationDim={info.animationDim}", 60.0);
+                return info;
             }
 
             return null;
+        }
+
+        internal const string ReStockEnhancedLightModule = "ModuleRestockEnhancedLight";
+
+        /// <summary>
+        /// The light pattern ReStock's ModuleRestockEnhancedLight puts on every Light its part's
+        /// ModuleLight drives (decompiled OnStart: <c>GameDatabase.GetTexture(cookiePath)</c>,
+        /// wrap mode clamp). The live part gets it at start, so the prefab's Light carries none.
+        /// Null when the part has no such module or the texture is not loaded.
+        /// </summary>
+        private static Texture ResolveReStockLightCookie(Part prefab, string partName)
+        {
+            PartModule module = null;
+            for (int m = 0; m < prefab.Modules.Count && module == null; m++)
+                if (prefab.Modules[m].moduleName == ReStockEnhancedLightModule) module = prefab.Modules[m];
+            if (module == null) return null;
+            string path = module.Fields.GetValue("cookiePath") as string;
+            Texture2D cookie = string.IsNullOrEmpty(path)
+                ? null
+                : GameDatabase.Instance.GetTexture(path, false);
+            if (cookie != null) cookie.wrapMode = TextureWrapMode.Clamp;
+            ParsekLog.VerboseRateLimited("GhostVisual", "light-cookie-" + partName,
+                $"  Light '{partName}': {ReStockEnhancedLightModule} cookie '{path}' " +
+                (cookie != null ? "applied" : "not found, plain light"), 60.0);
+            return cookie;
+        }
+
+        /// <summary>The intensity stock's ModuleLight settles its lights at (no malfunction, power met).</summary>
+        internal const float ModuleLightSettledIntensity = 1f;
+
+        /// <summary>
+        /// Pure: whether a Light is one of ModuleLight's own, per
+        /// <c>Part.FindModelComponents&lt;Light&gt;(lightName)</c> (decompiled): the exact object
+        /// name, any object when the name is empty.
+        /// </summary>
+        internal static bool IsModuleLightDriven(string lightObjectName, string moduleLightName)
+            => moduleLightName != null && (moduleLightName.Length == 0 || lightObjectName == moduleLightName);
+
+        /// <summary>
+        /// Stock <c>ModuleLight.GetAngleVector</c> (KSP 1.12.5, decompiled): the first character
+        /// of the axis name picks X / Y / Z (case-insensitive), a '-' second character negates
+        /// the angle, anything else (or an empty name) is no rotation.
+        /// </summary>
+        internal static Vector3 ResolveLightAngleVector(string axisName, float angle)
+        {
+            if (string.IsNullOrEmpty(axisName)) return Vector3.zero;
+            if (axisName.Length > 1 && axisName[1] == '-')
+                angle = -angle;
+            string axis = axisName.Substring(0, 1).ToUpperInvariant();
+            if (axis == "X") return new Vector3(angle, 0f, 0f);
+            if (axis == "Y") return new Vector3(0f, angle, 0f);
+            if (axis == "Z") return new Vector3(0f, 0f, angle);
+            return Vector3.zero;
+        }
+
+        /// <summary>
+        /// Stock <c>ModuleLight.OnStart</c>'s transform lookup: the combined transform is
+        /// <c>movementTransformName</c>, replaced by the rotate name when the rotate and pitch
+        /// names are equal; only when that finds nothing are the separate rotate and pitch
+        /// transforms looked up. Generic over the lookup so it is testable without Unity.
+        /// </summary>
+        internal static void ResolveLightMovementTransforms<T>(
+            string movementName, string rotateName, string pitchName, System.Func<string, T> find,
+            out T combined, out T rotate, out T pitch) where T : class
+        {
+            combined = find(movementName);
+            if (rotateName == pitchName)
+                combined = find(rotateName);
+            rotate = null;
+            pitch = null;
+            if (combined == null)
+            {
+                rotate = find(rotateName);
+                pitch = find(pitchName);
+            }
+        }
+
+        /// <summary>Stock SetRotationLimits / SetPitchLimits: Mathf.Clamp(value, min, max).</summary>
+        internal static float ClampLightAngle(float value, float min, float max)
+        {
+            if (value < min) return min;
+            if (value > max) return max;
+            return value;
+        }
+
+        /// <summary>
+        /// Stock <c>ModuleLight.ModifyLightVector</c>, run once at build: the combined transform
+        /// gets Euler(rotate) * Euler(pitch), the separate rotate / pitch transforms their own
+        /// Euler. The angles are the snapshot's persisted <c>rotationAngle</c> / <c>pitchAngle</c>
+        /// clamped to the module's limits (0 / 0 when absent, which is identity, NOT the model's
+        /// rest rotation - ReStock's lamp heads rest 180 degrees off it). The persisted
+        /// <c>movementTransformName</c> is read from the snapshot first.
+        /// </summary>
+        private static void ApplyLightMovementTransforms(
+            Part prefab, ModuleLight lightModule, ConfigNode partNode, Transform modelRoot,
+            Transform modelNodeTransform, Dictionary<Transform, Transform> cloneMap,
+            uint persistentId, string partName)
+        {
+            ConfigNode snapshotModule = FindModuleNode(partNode, lightModule.moduleName);
+            string movementName = snapshotModule?.GetValue("movementTransformName");
+            if (string.IsNullOrEmpty(movementName))
+                movementName = lightModule.movementTransformName;
+            float rotation = ParseFloatOr(snapshotModule?.GetValue("rotationAngle"), lightModule.rotationAngle);
+            float pitch = ParseFloatOr(snapshotModule?.GetValue("pitchAngle"), lightModule.pitchAngle);
+            rotation = ClampLightAngle(rotation, lightModule.rotateMin, lightModule.rotateMax);
+            pitch = ClampLightAngle(pitch, lightModule.pitchMin, lightModule.pitchMax);
+
+            System.Func<string, Transform> find = name =>
+            {
+                if (string.IsNullOrEmpty(name)) return null;
+                Transform src = prefab.FindModelTransform(name);
+                if (src == null) return null;
+                if (src == modelRoot) return modelNodeTransform;
+                return cloneMap.TryGetValue(src, out Transform ghost)
+                    ? ghost
+                    : MirrorTransformChain(src, modelRoot, modelNodeTransform, cloneMap);
+            };
+            ResolveLightMovementTransforms(movementName, lightModule.movementRotateTransformName,
+                lightModule.movementPitchTransformName, find,
+                out Transform combined, out Transform rotateTransform, out Transform pitchTransform);
+
+            Vector3 rotateEuler = ResolveLightAngleVector(lightModule.rotateAxisName, rotation);
+            Vector3 pitchEuler = ResolveLightAngleVector(lightModule.pitchAxisName, pitch);
+            if (combined != null)
+                combined.localRotation = Quaternion.Euler(rotateEuler) * Quaternion.Euler(pitchEuler);
+            if (rotateTransform != null)
+                rotateTransform.localRotation = Quaternion.Euler(rotateEuler);
+            if (pitchTransform != null)
+                pitchTransform.localRotation = Quaternion.Euler(pitchEuler);
+
+            if (combined != null || rotateTransform != null || pitchTransform != null)
+            {
+                ParsekLog.VerboseRateLimited("GhostVisual", $"light-move-{partName}",
+                    $"  Light '{partName}' pid={persistentId}: movement transforms aimed as stock " +
+                    $"combined={(combined != null ? combined.name : "none")} " +
+                    $"rotate={(rotateTransform != null ? rotateTransform.name : "none")} " +
+                    $"pitch={(pitchTransform != null ? pitchTransform.name : "none")} " +
+                    $"rotationAngle={rotation.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} " +
+                    $"pitchAngle={pitch.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}", 60.0);
+            }
+        }
+
+        /// <summary>
+        /// Binds the ghost clones of stock ModuleLight's lens renderer
+        /// (<c>lightMeshRendererName</c>) and flare renderer (<c>flareRendererName</c>,
+        /// default "Flare") and starts them OFF, as stock does on a light that is off: its
+        /// FixedUpdate fades the lens <c>_EmissiveColor</c> between black and the light colour
+        /// and the flare <c>_TintColor</c> between black and white (KSP 1.12.5, decompiled).
+        /// Stock's OnStart writes the off colour (the default, transparent black) at once for a
+        /// light that is off, so without this the lens of an unlit ghost keeps the prefab
+        /// material's lit emissive and glows. Only the first material is driven (stock writes
+        /// <c>renderer.material</c>); it is cloned per ghost so the prefab's shared material
+        /// is never written. With no lens name, or a name that finds nothing, stock falls back
+        /// to the part's first renderer (the one-mesh spotLight1 / spotLight2 bodies), and so
+        /// does the ghost; the flare's TransparentFX-layer fallback is not transcribed.
+        /// </summary>
+        private static void AttachLightLensAndFlare(
+            LightGhostInfo info, ModuleLight lightModule, ConfigNode partNode,
+            Transform modelRoot, Dictionary<Transform, Transform> cloneMap,
+            uint persistentId, string partName)
+        {
+            ConfigNode snapshotLight = FindModuleNode(partNode, "ModuleLight");
+            info.lensOnColor = ResolveLightOnColor(snapshotLight,
+                lightModule.lightR, lightModule.lightG, lightModule.lightB);
+
+            info.lensMaterials = CloneFirstMaterialOfNamedRenderer(
+                modelRoot, cloneMap, lightModule.lightMeshRendererName, "_EmissiveColor",
+                fallbackToFirstRenderer: true);
+            info.flareMaterials = CloneFirstMaterialOfNamedRenderer(
+                modelRoot, cloneMap, lightModule.flareRendererName, "_TintColor",
+                fallbackToFirstRenderer: false);
+
+            GhostPlaybackLogic.WriteLightLensAndFlare(info, false);
+
+            int lensCount = info.lensMaterials != null ? info.lensMaterials.Count : 0;
+            int flareCount = info.flareMaterials != null ? info.flareMaterials.Count : 0;
+            ParsekLog.VerboseRateLimited("GhostVisual", "light-lens-" + partName,
+                "  Light '" + partName + "' pid=" + persistentId + ": lens='"
+                + lightModule.lightMeshRendererName + "' materials=" + lensCount
+                + " flare='" + lightModule.flareRendererName + "' materials=" + flareCount
+                + " onColor=" + info.lensOnColor, 60.0);
+        }
+
+        private static List<Material> CloneFirstMaterialOfNamedRenderer(
+            Transform modelRoot, Dictionary<Transform, Transform> cloneMap,
+            string rendererName, string shaderProperty, bool fallbackToFirstRenderer)
+        {
+            if (modelRoot == null || cloneMap == null)
+                return null;
+            MeshRenderer src = null;
+            if (!string.IsNullOrEmpty(rendererName))
+            {
+                MeshRenderer[] prefabRenderers = modelRoot.GetComponentsInChildren<MeshRenderer>(true);
+                for (int i = 0; i < prefabRenderers.Length; i++)
+                {
+                    if (prefabRenderers[i] != null && prefabRenderers[i].transform.name == rendererName)
+                    {
+                        src = prefabRenderers[i];
+                        break;
+                    }
+                }
+            }
+            if (src == null && fallbackToFirstRenderer)
+            {
+                // Stock: lightMeshRenderer = (MeshRenderer)part.GetPartRenderers()[0], the
+                // first renderer under the part's "model" transform.
+                Renderer[] all = modelRoot.GetComponentsInChildren<Renderer>(true);
+                if (all != null && all.Length > 0)
+                    src = all[0] as MeshRenderer;
+            }
+            if (src == null)
+                return null;
+
+            Transform ghostTransform;
+            if (!cloneMap.TryGetValue(src.transform, out ghostTransform) || ghostTransform == null)
+                return null;
+            MeshRenderer ghostRenderer = ghostTransform.GetComponent<MeshRenderer>();
+            if (ghostRenderer == null) return null;
+            Material[] mats = ghostRenderer.sharedMaterials;
+            if (mats == null || mats.Length == 0 || mats[0] == null
+                || !mats[0].HasProperty(shaderProperty))
+                return null;
+            var copy = (Material[])mats.Clone();
+            copy[0] = GhostAssetOwner.CopyMaterial(mats[0], ghostRenderer);
+            ghostRenderer.sharedMaterials = copy;
+            return new List<Material> { copy[0] };
+        }
+
+        /// <summary>
+        /// Pure: the colour stock ModuleLight lights with, <c>new Color(lightR, lightG,
+        /// lightB)</c> from the persisted fields in the snapshot module, each falling back to
+        /// the prefab's value. Black is stock's default grey: SetLightState lights a black lamp
+        /// with it (decompiled <c>defaultColor</c>).
+        /// </summary>
+        internal static Color ResolveLightOnColor(
+            ConfigNode snapshotLightModule, float prefabR, float prefabG, float prefabB)
+        {
+            float r = ReadFloatOr(snapshotLightModule, "lightR", prefabR);
+            float g = ReadFloatOr(snapshotLightModule, "lightG", prefabG);
+            float b = ReadFloatOr(snapshotLightModule, "lightB", prefabB);
+            return r == 0f && g == 0f && b == 0f
+                ? new Color(0.875f, 0.875f, 0.875f)
+                : new Color(r, g, b);
+        }
+
+        private static float ReadFloatOr(ConfigNode node, string key, float fallback)
+        {
+            string raw = node != null ? node.GetValue(key) : null;
+            float v;
+            if (!string.IsNullOrEmpty(raw)
+                && float.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v))
+                return v;
+            return fallback;
         }
 
         /// <summary>
@@ -786,12 +1337,16 @@ namespace Parsek
         private static DeployableGhostInfo BuildSurfaceDeployableInfo(
             Transform modelRoot, Transform modelNodeTransform,
             Dictionary<Transform, Transform> cloneMap,
-            string transformName, float deployAngleDegrees,
+            SurfaceDeployConfig config,
             uint persistentId, string partName, string moduleLabel)
         {
+            string transformName = config.transformName;
+            float deployAngleDegrees = config.deployAngleDeg;
             var sourceTransforms = FindTransformsRecursive(modelRoot, transformName);
             if (sourceTransforms == null || sourceTransforms.Count == 0)
             {
+                ParsekLog.VerboseRateLimited("GhostVisual", $"surface-deploy-missing-{partName}",
+                    $"    {moduleLabel} '{partName}' pid={persistentId}: no model transform '{transformName}'", 60.0);
                 return null;
             }
 
@@ -828,16 +1383,28 @@ namespace Parsek
 
             if (resolvedTransforms.Count > 0)
             {
-                return new DeployableGhostInfo
+                // Stock turns the surface transform itself (no clip): a fixed surface or an
+                // airbrake at its flight actuator speed, a displaceVelocity blade in one frame.
+                bool snaps = config.displaceVelocity;
+                var info = new DeployableGhostInfo
                 {
                     partPersistentId = persistentId,
                     transforms = resolvedTransforms,
-                    // S2: the prefab clip's own length, so a 1.2 s gear cycle and a 12 s solar
-                    // array each animate at their real pace instead of a shared guess.
-                    clipLengthSeconds = ResolveDeployableClipSeconds(partName)
+                    clipLengthSeconds = GhostPlaybackLogic.SurfaceDeployClipSeconds(deployAngleDegrees, snaps),
+                    surfaceComposition = snaps ? SurfaceDeflectionComposition.Blade : SurfaceDeflectionComposition.Fixed,
+                    surfaceClipAngleDeg = Mathf.Abs(deployAngleDegrees),
+                    snapsOnEvent = snaps,
                 };
+                ParsekLog.VerboseRateLimited("GhostVisual", $"surface-deploy-motion-{partName}",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "    {0} '{1}' pid={2}: surface transform '{3}' x{4} deployAngle={5:F1}deg motion={6} clip={7:F3}s",
+                        moduleLabel, partName, persistentId, transformName, resolvedTransforms.Count,
+                        deployAngleDegrees, snaps ? "snap" : "actuator", info.clipLengthSeconds), 60.0);
+                return info;
             }
 
+            ParsekLog.VerboseRateLimited("GhostVisual", $"surface-deploy-unresolved-{partName}",
+                $"    {moduleLabel} '{partName}' pid={persistentId}: surface transform '{transformName}' not found on the ghost", 60.0);
             return null;
         }
 
@@ -905,6 +1472,10 @@ namespace Parsek
         {
             var ghostJettisonTransforms = new List<Transform>();
             var resolvedJettisonNames = new List<string>();
+            List<Transform> spawnHidden = null;
+            List<Transform> carried = null;
+            List<string> carriedNames = null;
+            int carrierAttachIndex = -1;
             List<ConfigNode> snapshotJettisons = SnapshotModulesNamed(partNode, "ModuleJettison");
             int jettisonOrdinal = 0;
             for (int moduleIndex = 0; moduleIndex < prefab.Modules.Count; moduleIndex++)
@@ -920,8 +1491,39 @@ namespace Parsek
 
                 // A shroud list over variant meshes (engine plates): only the one stock
                 // recorded as active, never a forced-on mesh of another variant.
-                List<string> jettisonNames = SelectJettisonNames(
-                    jettisonNameList, snapJettison != null ? snapJettison.GetValue("activejettisonName") : null);
+                string activeJettisonName = snapJettison != null ? snapJettison.GetValue("activejettisonName") : null;
+                List<string> jettisonNames = SelectJettisonNamesForGhost(
+                    jettisonNameList, activeJettisonName,
+                    name =>
+                    {
+                        Transform src = prefab.FindModelTransform(name);
+                        Transform ghost;
+                        return src != null && cloneMap.TryGetValue(src, out ghost) && ghost != null;
+                    });
+                if (!string.IsNullOrEmpty(activeJettisonName) && jettisonNames.Count == 1
+                    && !string.Equals(jettisonNames[0], activeJettisonName.Trim(), System.StringComparison.Ordinal))
+                {
+                    ParsekLog.VerboseRateLimited("GhostVisual", $"jettison_active_remap_{partName}_{moduleIndex}",
+                        $"    Part '{partName}' pid={persistentId} ModuleJettison[{moduleIndex}]: persisted " +
+                        $"activejettisonName '{activeJettisonName}' has no ghost mesh in this variant; " +
+                        $"using '{jettisonNames[0]}' (stock re-resolves on variant apply)", 60.0);
+                }
+
+                // Stock's flight-start rule decides whether this module's shroud is up when the
+                // part starts; the ghost mirrors it so no event is needed to hide a shroud stock
+                // never showed (todo GHOST-SHROUD-EMPTY-BOTTOM-NODE).
+                JettisonSpawnHideReason hideReason = ResolveJettisonSpawnHideReason(
+                    jettison.ignoreNodes, jettison.bottomNodeName, partNode, snapJettison);
+                // Stock's flight-start carry rule: a shroud the bottom-node part carries leaves
+                // with that part (todo GHOST-SHROUD-KEPT-AFTER-STAGING). The first carried
+                // module names the carrier; parts with two bottom-node shrouds share one node.
+                int moduleCarrierIndex = ResolveStockShroudCarrierIndex(
+                    jettison.isFairing, jettison.decoupleEnabled, hideReason,
+                    jettison.bottomNodeName, partNode);
+                if (moduleCarrierIndex >= 0 && carrierAttachIndex >= 0
+                    && moduleCarrierIndex != carrierAttachIndex)
+                    moduleCarrierIndex = -1;
+                int moduleTransforms = 0;
                 for (int nameIndex = 0; nameIndex < jettisonNames.Count; nameIndex++)
                 {
                     string jettisonName = jettisonNames[nameIndex];
@@ -995,9 +1597,38 @@ namespace Parsek
                         $"parentName={ghostJettison.parent?.name} " +
                         $"parentLocalPos={ghostJettison.parent?.localPosition}", 60.0);
 
+                    moduleTransforms++;
+                    if (hideReason != JettisonSpawnHideReason.None)
+                    {
+                        if (spawnHidden == null) spawnHidden = new List<Transform>();
+                        if (!spawnHidden.Contains(ghostJettison)) spawnHidden.Add(ghostJettison);
+                    }
+                    if (moduleCarrierIndex >= 0)
+                    {
+                        if (carried == null) { carried = new List<Transform>(); carriedNames = new List<string>(); }
+                        if (!carried.Contains(ghostJettison))
+                        {
+                            carried.Add(ghostJettison);
+                            carriedNames.Add(jettisonName);
+                        }
+                        carrierAttachIndex = moduleCarrierIndex;
+                    }
                     if (ghostJettisonTransforms.Contains(ghostJettison)) continue;
                     ghostJettisonTransforms.Add(ghostJettison);
                     resolvedJettisonNames.Add(jettisonName);
+                }
+
+                if (moduleTransforms > 0)
+                {
+                    ParsekLog.VerboseRateLimited("GhostVisual",
+                        $"jettison-spawn-{partName}-{persistentId}-{moduleIndex}",
+                        $"    Part '{partName}' pid={persistentId} ModuleJettison[{moduleIndex}] '{jettisonNameList}': " +
+                        (hideReason != JettisonSpawnHideReason.None ? "starts hidden" : "starts shown") +
+                        $" (reason={hideReason} bottomNode='{jettison.bottomNodeName}' " +
+                        $"bottomEmpty={IsAttachNodeEmptyInSnapshot(partNode, jettison.bottomNodeName)} " +
+                        $"ignoreNodes={jettison.ignoreNodes} isFairing={jettison.isFairing} " +
+                        $"decoupleEnabled={jettison.decoupleEnabled} carrierIndex={moduleCarrierIndex} " +
+                        $"transforms={moduleTransforms})", 60.0);
                 }
             }
 
@@ -1006,7 +1637,12 @@ namespace Parsek
                 return new JettisonGhostInfo
                 {
                     partPersistentId = persistentId,
-                    jettisonTransforms = ghostJettisonTransforms
+                    jettisonTransforms = ghostJettisonTransforms,
+                    spawnHiddenTransforms = spawnHidden,
+                    partName = partName,
+                    carrierAttachIndex = carried != null ? carrierAttachIndex : -1,
+                    carriedTransforms = carried,
+                    carriedShroudNames = carriedNames != null ? string.Join(",", carriedNames.ToArray()) : null
                 };
             }
 
@@ -1053,7 +1689,7 @@ namespace Parsek
                 MirrorTransformChain(src, modelRoot, ghostModelNode, cloneMap);
                 created++;
             }
-            ParsekLog.VerboseRateLimited("GhostVisual", $"ghost-build-{partName}",
+            ParsekLog.VerboseRateLimited("GhostVisual", $"full-hierarchy-{partName}",
                 $"    EnsureFullHierarchy '{partName}': " +
                 (created > 0
                     ? $"created {created} missing intermediate transforms for animation support"

@@ -1066,6 +1066,55 @@ namespace Parsek.Tests
         #region Cross-tree cycle detection
 
         /// <summary>
+        /// Two chains 100 -> 200 where chain 200's tip is its own vessel (200): after the
+        /// merge the walk reaches the merged chain's own key. That is the normal end of a
+        /// successful merge and must not read as a cycle (no Warn), while the merge itself
+        /// still happens.
+        /// </summary>
+        [Fact]
+        public void MergeCrossTreeLinks_MergedChainEndsOnOwnVessel_NoCycleWarn()
+        {
+            // Tree1 claims vessel 100 and leaves the merged vessel carrying PID 200.
+            var r1 = MakeRecording("R1", 50, 1000, 1060, childBpId: "bp-dock1");
+            var r1Leaf = MakeRecording("R1-leaf", 200, 1060, 1120,
+                parentBpId: "bp-dock1");
+            var dock1 = MakeBranchPoint("bp-dock1", BranchPointType.Dock,
+                1060, 100, new[] { "R1" }, new[] { "R1-leaf" });
+            var tree1 = MakeTree("tree-1", new[] { r1, r1Leaf }, new[] { dock1 });
+
+            // Tree2 claims vessel 200 and its tip stays vessel 200.
+            var r2 = MakeRecording("R2", 60, 1200, 1260, childBpId: "bp-dock2");
+            var r2Leaf = MakeRecording("R2-leaf", 200, 1260, 1320,
+                parentBpId: "bp-dock2");
+            var dock2 = MakeBranchPoint("bp-dock2", BranchPointType.Dock,
+                1260, 200, new[] { "R2" }, new[] { "R2-leaf" });
+            var tree2 = MakeTree("tree-2", new[] { r2, r2Leaf }, new[] { dock2 });
+
+            var chains = GhostChainWalker.ComputeAllGhostChains(
+                new List<RecordingTree> { tree1, tree2 }, 900);
+
+            Assert.Single(chains);
+            Assert.True(chains.ContainsKey(100));
+            Assert.Equal("R2-leaf", chains[100].TipRecordingId);
+            Assert.Equal(2, chains[100].Links.Count);
+            Assert.DoesNotContain(logLines, l =>
+                l.Contains("[WARN]") && l.Contains("Cross-tree link cycle detected"));
+            Assert.Contains(logLines, l =>
+                l.Contains("[ChainWalker]")
+                && l.Contains("Cross-tree link walk ended: vessel=100 merged chain for vessel=200")
+                && l.Contains("ends on its own vessel (tip=R2-leaf)"));
+        }
+
+        [Theory]
+        [InlineData(0u, 200u, false)]   // nothing merged yet
+        [InlineData(200u, 200u, true)]  // merged chain's tip is its own vessel
+        [InlineData(300u, 200u, false)] // tip is an earlier vessel: a genuine cycle
+        public void IsMergedChainOwnTipExit_Decides(uint lastMergedPid, uint tipPid, bool expected)
+        {
+            Assert.Equal(expected, GhostChainWalker.IsMergedChainOwnTipExit(lastMergedPid, tipPid));
+        }
+
+        /// <summary>
         /// Three chains linked 100 -> 200 -> 300 -> 200: the cycle does NOT include the
         /// walk origin, so the tipVesselPid == originPid short-circuit cannot see it and
         /// the per-walk chainVisited set is the only thing that ends the walk. The walk

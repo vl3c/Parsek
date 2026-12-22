@@ -1,0 +1,109 @@
+schema = 1
+name = "steam-mirror"
+# The owner's Steam play install, by absolute path. READ ONLY: provisioning lists
+# it, hashes it, copies out of it and hard-links its read-only asset files; it
+# never writes, renames, deletes or changes an attribute of a file there, and
+# never launches anything there (baseInstallReadOnly / baseInstallLinkAssets).
+baseInstall = "C:/Program Files (x86)/Steam/steamapps/common/Kerbal Space Program"
+baseInstallReadOnly = true
+baseInstallLinkAssets = true
+instanceDir = "automation/steam-mirror"     # created by CLONE
+
+# steam-mirror is the owner's Steam install with every mod it carries, so a lane
+# can fly where the owner plays: Scatterer, EVE volumetric clouds
+# (StockVolumetricClouds), Parallax, TUFX, Firefly, ReStock, Waterfall and the
+# rest. It exists for the render lanes of todo RENDER-PROBE-WHITE-MASK (a white
+# mask over the atmosphere and EVE clouds drawn offset while watching ghosts),
+# which no other profile can host: none carries Scatterer or EVE, and c1-career
+# mirrors the owner's PARTS (for career replays) from the dev install, not his
+# visual mods. It is in no cadence tier; lane FW-34 (operator) flies on it.
+#
+# PERMANENT (owner, 2026-12-03): the provisioned copy is kept for later
+# mod-compatibility testing. Nothing tears it down or removes it automatically:
+# provision.py --remove refuses copy 1 (automation/steam-mirror) by design, no
+# tool deletes a copy on its own, and a full run provisions only the profiles its
+# plan flies. Delete it by hand only if the owner asks.
+#
+# How it differs from every other profile:
+#   - baseInstall is absolute, outside the umbrella root (provlib.resolve_base_install).
+#   - baseInstallReadOnly + baseInstallLinkAssets: files the game only reads are
+#     hard-linked from the Steam install, the rest are real copies (both on C:,
+#     one NTFS volume). A hard link makes the instance file and the Steam file ONE
+#     file, so a file anything may write at runtime is never linked:
+#       linked: the KSP data dir's shared Unity asset files (as every profile
+#         links them from the dev install), and every GameData file whose type
+#         is a read-only asset (provlib.BASE_LINK_FILE_EXTENSIONS: textures .dds
+#         .png .jpg .tga .truecolor .argb32 .r8, models .mu, asset bundles
+#         .unity3d .bundle .shab, sounds .wav .ogg .mp3, plugins .dll .pdb .mdb,
+#         the KSPBurst .zip), PluginData included (EVE's 1.4 GB of cloud
+#         textures sit in one);
+#       copied: every other type (every .cfg, part configs included, because
+#         Scatterer, EVE and TUFX save their editors' settings into their own
+#         .cfg files; .txt .xml .json; binary data such as .bin .half .sdf;
+#         extensionless files), anything under a path segment containing "cache"
+#         (KSPCommunityFixes' TextureCache, Kopernicus/Cache,
+#         ScattererAtmosphereCache), a file with the read-only attribute, the
+#         ModuleManager cache (regenerated), settings.cfg, and the top-level
+#         PluginData (KSPBurst's extracted compiler, rewritten at runtime).
+#     provision.py unlinks a name before every rewrite and never clears an
+#     attribute of a multi-name file on this profile, so nothing writes through a
+#     link. Squad and SquadExpansion stay junctions into the Steam install, as on
+#     every profile (KSP only reads them; --remove and every scoped delete unlink
+#     a junction, never follow it). Expected real disk use: about 1.3 GB copied;
+#     about 10 GB shared with the Steam install through links.
+#   - baseGameDataCopy = "all": no devSourcedMods list. At provision time every
+#     entry of the Steam GameData is copied (and content-hashed per entry, exactly
+#     like a dev-sourced mod) except: Squad / SquadExpansion (junctioned), the
+#     stack folders (kRPC, KRPC.MechJeb, MechJeb2, Parsek, TestingTools: the
+#     stack installs its own pinned versions), the ModuleManager cache files
+#     (regenerated on first boot), and baseGameDataExclude below. The enumerated
+#     set and the exclusions are recorded under the manifest's `baseGameData`, and
+#     VERIFY re-enumerates the Steam GameData: a mod the owner installed or removed
+#     since reads as drift until a re-provision.
+#   - cloneSkipTopLevel: the owner's CKAN registry and client and KSP's part
+#     database cache (rebuilt on boot) are not copied. saves, Logs, Screenshots,
+#     KSP.log, Player.log and settings.cfg are skipped on every profile.
+#   - [settings] keeps the owner's GRAPHICS settings (quality preset, texture,
+#     shadow and terrain shader quality, anti-aliasing): the render lanes this
+#     install hosts must draw what he sees, and Parallax needs the high terrain
+#     shader. Only the unattended, window and determinism keys every profile pins
+#     are applied over his settings.cfg.
+# Not pinned, so a Steam-side mod update changes the install on the next provision.
+# No optionalMods: PersistentRotation, SpaceTuxLibrary, UtilityWeight and PicoPort
+# (GameData/SHED) come from the owner's install like every other mod.
+baseGameDataCopy = "all"
+baseGameDataExclude = ["Parsek", "kRPC", "MechJeb2", "KRPC.MechJeb", "TestingTools"]
+cloneSkipTopLevel = ["CKAN", "ckan.exe", "PartDatabase.cfg"]
+
+# Stack components installed by the script (not from the base GameData): kRPC,
+# TestingTools.dll, MechJeb2, KRPC.MechJeb, Parsek. Same list on every profile
+# (test_provlib.RealProfileFileTests).
+stackComponents = ["krpc", "testingtools", "mechjeb2", "krpc_mechjeb", "parsek"]
+
+# The unattended, window and determinism keys of every profile; the graphics
+# quality keys (QUALITY_PRESET, TEXTURE_QUALITY, SHADOWS_QUALITY, AERO_FX_QUALITY,
+# TERRAIN_SHADER_QUALITY) are deliberately absent, see the header.
+[settings]
+PHYSICS_FRAME_DT_LIMIT = "0.03"
+FRAMERATE_LIMIT = "60"
+UI_SCALE = "1.0"
+FULLSCREEN = "False"
+SCREEN_RESOLUTION_WIDTH = "1280"
+SCREEN_RESOLUTION_HEIGHT = "720"
+SIMULATE_IN_BACKGROUND = "True"
+AUTOSTRUT_SYMMETRY = "False"
+CONIC_PATCH_DRAW_MODE = "3"
+CHECK_FOR_UPDATES = "False"
+# Volumes: unattended automation instance, no background audio - same
+# rationale as stock-minimal (operator request 2026-07-19). SHIP_VOLUME = "1" is
+# the same deliberate exception every profile carries (W2-SHIP-VOLUME-ZERO).
+MASTER_VOLUME = "0"
+SHIP_VOLUME = "1"
+AMBIENCE_VOLUME = "0"
+MUSIC_VOLUME = "0"
+UI_VOLUME = "0"
+VOICE_VOLUME = "0"
+# Player-default vessel budget and KSC declutter - same ruling and rationale as
+# stock-minimal (S6 / Q4, 2026-09-26).
+MAX_VESSELS_BUDGET = "250"
+DECLUTTER_KSC = "True"

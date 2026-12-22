@@ -11,7 +11,9 @@ namespace Parsek.Patches
     {
         Unavailable,
         NoActiveGhost,
+        /// <summary>No body reading of the ghost, or a ghost at another body with no far watch in this scene.</summary>
         DifferentBody,
+        /// <summary>Past the near watch and the far watch refuses (the ship's safety, design-far-watch.md 12.2).</summary>
         OutOfRange,
         Start,
         Stop,
@@ -20,23 +22,35 @@ namespace Parsek.Patches
 
     internal static class GhostMapWatchHelper
     {
+        /// <summary>
+        /// The map ghost menu's Watch action (design-far-watch.md 12.2, step 4).
+        /// <paramref name="bodyWatchable"/> is the body half every Watch button reads
+        /// (<c>ParsekFlight.IsGhostOnWatchableBody</c>: the ship's body, or any body while a far
+        /// watch can run); <paramref name="inRange"/> is the range and safety half
+        /// (<c>ParsekFlight.IsGhostWatchableAtRange</c>: today's near watch, or a far start the
+        /// ship's safety allows). A ghost at another body or past 200 km is a plain Watch.
+        /// </summary>
         internal static GhostMapWatchAction ResolveWatchAction(
             int recordingIndex,
             int watchedRecordingIndex,
             bool hasActiveGhost,
-            bool sameBody,
+            bool bodyWatchable,
             bool inRange,
-            bool toggleIfAlreadyWatching)
+            bool toggleIfAlreadyWatching,
+            bool rewatching = false)
         {
             if (recordingIndex < 0)
                 return GhostMapWatchAction.Unavailable;
+            // In a Mission Rewatch only the pause menu leaves (owner rulings 2026-12-01 15:34Z,
+            // 2026-12-09 22:50Z): the
+            // watched ghost's entry refreshes the focus instead of stopping the watch.
             if (watchedRecordingIndex == recordingIndex)
-                return toggleIfAlreadyWatching
+                return toggleIfAlreadyWatching && !rewatching
                     ? GhostMapWatchAction.Stop
                     : GhostMapWatchAction.Refresh;
             if (!hasActiveGhost)
                 return GhostMapWatchAction.NoActiveGhost;
-            if (!sameBody)
+            if (!bodyWatchable)
                 return GhostMapWatchAction.DifferentBody;
             if (!inRange)
                 return GhostMapWatchAction.OutOfRange;
@@ -51,15 +65,63 @@ namespace Parsek.Patches
                     return "Stop Watching";
                 case GhostMapWatchAction.Refresh:
                     return "Refresh Watch";
-                case GhostMapWatchAction.OutOfRange:
-                    return "Watch (Too Far)";
                 case GhostMapWatchAction.NoActiveGhost:
                     return "Watch (Inactive)";
-                case GhostMapWatchAction.DifferentBody:
-                    return "Watch (Other SOI)";
                 default:
+                    // Step 4: the old Too Far and Other SOI labels are a plain Watch,
+                    // greyed with its reason as the hover when the far watch refuses.
                     return "Watch";
             }
+        }
+
+        /// <summary>
+        /// Size passed for each side of a ghost menu's Watch button: stock's "fit the menu"
+        /// value. <c>DialogGUIBase.SetupTransformAndLayout</c> (decompiled, KSP 1.12.5) gives a
+        /// side of -1 a flexible LayoutElement, so the button spans the dialog's content area
+        /// and takes the skin's button height, the same as the string-only Focus and Set As
+        /// Target buttons beside it. A fixed width equal to the dialog width instead sets the
+        /// button's min / preferred width past the dialog's padding, and it sticks out of the
+        /// menu on both sides.
+        /// </summary>
+        internal const float StockMenuButtonFitSize = -1f;
+
+        internal const string OtherBodyReasonText = "The ghost is in another SOI";
+        internal const string TooFarReasonText = "The ghost is out of watch range";
+
+        /// <summary>
+        /// The greyed Watch entry's reason (its stock tooltip text, D1): the far watch's own
+        /// refusal (the ship's safety) when it gave one, else the body or range line. Empty for
+        /// an enabled action.
+        /// </summary>
+        internal static string GetWatchButtonReason(GhostMapWatchAction action, string farRefusal)
+        {
+            switch (action)
+            {
+                case GhostMapWatchAction.OutOfRange:
+                    return string.IsNullOrEmpty(farRefusal) ? TooFarReasonText : farRefusal;
+                case GhostMapWatchAction.DifferentBody:
+                    return OtherBodyReasonText;
+                default:
+                    return string.Empty;
+            }
+        }
+
+        /// <summary>The live inputs of <see cref="ResolveWatchAction"/> for one ghost.</summary>
+        internal static GhostMapWatchAction ResolveLiveWatchAction(ParsekFlight flight, int recIndex,
+            bool toggleIfAlreadyWatching, out string farRefusal)
+        {
+            farRefusal = null;
+            bool hasActiveGhost = flight != null && recIndex >= 0 && flight.HasActiveGhost(recIndex);
+            bool bodyWatchable = flight != null && recIndex >= 0 && flight.IsGhostOnWatchableBody(recIndex);
+            bool inRange = flight != null && recIndex >= 0 && flight.IsGhostWatchableAtRange(recIndex, out farRefusal);
+            return ResolveWatchAction(
+                recIndex,
+                flight != null ? flight.WatchedRecordingIndex : -1,
+                hasActiveGhost,
+                bodyWatchable,
+                inRange,
+                toggleIfAlreadyWatching,
+                flight != null && flight.IsRewatchForWatch);
         }
 
         internal static bool IsWatchActionEnabled(GhostMapWatchAction action)
@@ -89,13 +151,31 @@ namespace Parsek.Patches
             return true;
         }
 
+        private static void FocusGhostVesselIfAny(Vessel vessel, string source)
+        {
+            if (vessel == null)
+            {
+                ParsekLog.Verbose("GhostMap",
+                    $"Map focus skipped via {source}: the ghost has no map vessel (marker-only ghost)");
+                return;
+            }
+            TryFocusGhostInMapView(vessel, source);
+        }
+
+        /// <summary>
+        /// The map Watch entry's click. <paramref name="vessel"/> is the ghost's map ProtoVessel,
+        /// or null for a ghost drawn only as a Parsek marker (the flight map marker menu), which
+        /// passes its own <paramref name="ghostName"/>; with no vessel there is no map object to
+        /// focus, so the refresh and the started watch leave the map camera to the watch itself.
+        /// </summary>
         internal static void HandleWatchRequest(
             Vessel vessel,
             int recIndex,
             string source,
-            bool toggleIfAlreadyWatching)
+            bool toggleIfAlreadyWatching,
+            string ghostName = null)
         {
-            string vesselName = vessel?.vesselName ?? "Ghost";
+            string vesselName = vessel?.vesselName ?? ghostName ?? "Ghost";
             var flight = ParsekFlight.Instance;
             if (flight == null)
             {
@@ -107,16 +187,8 @@ namespace Parsek.Patches
                 return;
             }
 
-            bool hasActiveGhost = recIndex >= 0 && flight.HasActiveGhost(recIndex);
-            bool sameBody = recIndex >= 0 && flight.IsGhostOnSameBody(recIndex);
-            bool inRange = recIndex >= 0 && flight.IsGhostWithinVisualRange(recIndex);
-            GhostMapWatchAction action = ResolveWatchAction(
-                recIndex,
-                flight.WatchedRecordingIndex,
-                hasActiveGhost,
-                sameBody,
-                inRange,
-                toggleIfAlreadyWatching);
+            string farRefusal;
+            GhostMapWatchAction action = ResolveLiveWatchAction(flight, recIndex, toggleIfAlreadyWatching, out farRefusal);
 
             switch (action)
             {
@@ -146,21 +218,21 @@ namespace Parsek.Patches
 
                 case GhostMapWatchAction.OutOfRange:
                     ScreenMessages.PostScreenMessage(
-                        $"<b>{vesselName}</b> — ghost is out of watch range.",
+                        $"<b>{vesselName}</b> — {GetWatchButtonReason(action, farRefusal)}.",
                         5f, ScreenMessageStyle.UPPER_CENTER);
                     ParsekLog.Info("GhostMap",
-                        $"Ghost '{vesselName}' watch refused via {source} — out of range " +
-                        $"(recIndex={recIndex}) {flight.DescribeWatchEligibilityForLogs(recIndex)}");
+                        $"Ghost '{vesselName}' watch refused via {source} — out of range or far watch refused " +
+                        $"reason={farRefusal ?? "(none)"} (recIndex={recIndex}) {flight.DescribeWatchEligibilityForLogs(recIndex)}");
                     return;
 
                 case GhostMapWatchAction.Stop:
-                    flight.ExitWatchMode();
+                    flight.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop);
                     ParsekLog.Info("GhostMap",
                         $"Ghost '{vesselName}' watch stopped via {source} (recIndex={recIndex})");
                     return;
 
                 case GhostMapWatchAction.Refresh:
-                    TryFocusGhostInMapView(vessel, source + " refresh");
+                    FocusGhostVesselIfAny(vessel, source + " refresh");
                     ParsekLog.Info("GhostMap",
                         $"Ghost '{vesselName}' watch refreshed via {source} (recIndex={recIndex})");
                     return;
@@ -171,6 +243,15 @@ namespace Parsek.Patches
 
             string beforeFocus = flight.DescribeWatchFocusForLogs();
             flight.EnterWatchMode(recIndex);
+            if (flight.WatchedRecordingIndex != recIndex && flight.IsFarWatchStartingFor(recIndex))
+            {
+                // A far start (design-far-watch.md 12.2): the drone is built and moved to the
+                // ghost first, and watch mode is entered after its first write; the map camera
+                // redirect (12.1) then puts the map camera on the watched ghost.
+                ParsekLog.Info("GhostMap",
+                    $"Ghost '{vesselName}' far watch starting via {source} (recIndex={recIndex} state={flight.FarWatch.State})");
+                return;
+            }
             if (flight.WatchedRecordingIndex != recIndex)
             {
                 ParsekLog.Warn("GhostMap",
@@ -179,7 +260,7 @@ namespace Parsek.Patches
                 return;
             }
 
-            TryFocusGhostInMapView(vessel, source + " watch");
+            FocusGhostVesselIfAny(vessel, source + " watch");
             ParsekLog.Info("GhostMap",
                 $"Ghost '{vesselName}' watch started via {source} (recIndex={recIndex})");
         }
@@ -199,13 +280,21 @@ namespace Parsek.Patches
     {
         static bool Prefix(OrbitRenderer __instance, ref bool __result)
         {
-            if (__instance.vessel != null
-                && GhostMapPresence.IsGhostMapVessel(__instance.vessel.persistentId))
+            long frameCostT0 = FrameCostProbe.Begin();
+            try
             {
-                __result = false;
-                return false; // skip original — ghost orbit line not clickable
+                if (__instance.vessel != null
+                    && GhostMapPresence.IsGhostOrDroneVessel(__instance.vessel.persistentId))
+                {
+                    __result = false;
+                    return false; // skip original - ghost orbit line not clickable
+                }
+                return true;
             }
-            return true;
+            finally
+            {
+                FrameCostProbe.End(FrameCostSection.VesselPatches, frameCostT0);
+            }
         }
     }
 
@@ -247,7 +336,8 @@ namespace Parsek.Patches
 
     /// <summary>
     /// Ghost vessel icon click handling in map view.
-    /// Left-click opens the custom ghost menu (Focus / Set Target / Watch).
+    /// Left-click opens the custom ghost menu (Focus / Set Target / Watch; no Set Target in a
+    /// Mission Rewatch flight).
     /// Right-click (and any non-left click) is passed through to KSP's default
     /// handler so stock label-pinning still works. Changed from Postfix to Prefix
     /// so we can return false for ghost vessels, preventing KSP's default context
@@ -258,6 +348,18 @@ namespace Parsek.Patches
     {
         // Track current popup so we can dismiss on re-click
         private static PopupDialog currentGhostMenu;
+        // The committed index and the Watch entry of the menu that stands (read by the seam's
+        // FarWatch op=iconmenu / op=iconwatch through the accessors below).
+        private static int currentGhostMenuRecordingIndex = -1;
+        private static DialogGUIButton currentGhostMenuWatchButton;
+
+        /// <summary>The committed index the standing ghost icon menu was opened for, or -1.</summary>
+        internal static int CurrentGhostMenuRecordingIndex =>
+            currentGhostMenu != null ? currentGhostMenuRecordingIndex : -1;
+
+        /// <summary>The standing ghost icon menu's Watch entry (the live button), or null.</summary>
+        internal static DialogGUIButton CurrentGhostMenuWatchButton =>
+            currentGhostMenu != null ? currentGhostMenuWatchButton : null;
 
         /// <summary>
         /// Returns true when the click-up bitmask represents a left click (either
@@ -309,30 +411,51 @@ namespace Parsek.Patches
             if (ShouldRefuseForeignLaneGhost(__instance.vessel.persistentId))
                 return false;
 
-            Vessel v = __instance.vessel;
+            OpenGhostIconMenu(__instance.vessel, "icon click");
+            return false; // skip original — prevent KSP's default context menu
+        }
+
+        internal const string FocusLabel = "Focus";
+        internal const string SetAsTargetLabel = "Set As Target";
+
+        /// <summary>
+        /// Whether the menu offers Set As Target. Not in a Mission Rewatch flight
+        /// (docs/dev/design-mission-rewatch.md 12 item 6): there is no player ship there, the
+        /// active vessel is the camera drone, so a target would be the drone's and nothing
+        /// reads it.
+        /// </summary>
+        internal static bool ShowsSetAsTarget(bool rewatchFlight)
+        {
+            return !rewatchFlight;
+        }
+
+        /// <summary>
+        /// Opens the ghost icon menu for a ghost map vessel (the left click's body, also driven by
+        /// the seam's <c>Rewatch op=probe check=ghostmenu</c>). Returns the entries it built.
+        /// </summary>
+        internal static DialogGUIBase[] OpenGhostIconMenu(Vessel v, string source)
+        {
             int recIndex = GhostMapPresence.FindRecordingIndexByVesselPid(v.persistentId);
             string vesselName = v.vesselName ?? "Ghost";
+            bool showSetAsTarget = ShowsSetAsTarget(CameraDroneIdentity.RewatchNoShip);
+            string currentWatchReason = string.Empty;
             System.Func<GhostMapWatchAction> resolveCurrentWatchAction = () =>
             {
-                var currentFlight = ParsekFlight.Instance;
-                bool hasActiveGhost = currentFlight != null && recIndex >= 0 && currentFlight.HasActiveGhost(recIndex);
-                bool sameBody = currentFlight != null && recIndex >= 0 && currentFlight.IsGhostOnSameBody(recIndex);
-                bool inRange = currentFlight != null && recIndex >= 0 && currentFlight.IsGhostWithinVisualRange(recIndex);
-                return GhostMapWatchHelper.ResolveWatchAction(
-                    recIndex,
-                    currentFlight != null ? currentFlight.WatchedRecordingIndex : -1,
-                    hasActiveGhost,
-                    sameBody,
-                    inRange,
-                    toggleIfAlreadyWatching: true);
+                string farRefusal;
+                GhostMapWatchAction a = GhostMapWatchHelper.ResolveLiveWatchAction(
+                    ParsekFlight.Instance, recIndex, toggleIfAlreadyWatching: true, out farRefusal);
+                currentWatchReason = GhostMapWatchHelper.GetWatchButtonReason(a, farRefusal);
+                return a;
             };
+            DialogGUIButton watchButton = null;
+            DialogGUIButton focusButton = null;
 
             // Dismiss any existing ghost menu before opening a new one
             DismissCurrentMenu();
 
-            var options = new DialogGUIBase[]
-            {
-                new DialogGUIButton("Focus", () =>
+            var options = new System.Collections.Generic.List<DialogGUIBase>(3);
+            options.Add(
+                focusButton = new DialogGUIButton(FocusLabel, () =>
                 {
                     currentGhostMenu = null;
                     if (PlanetariumCamera.fetch != null && MapView.MapIsEnabled && v.mapObject != null)
@@ -344,15 +467,32 @@ namespace Parsek.Patches
                     {
                         ParsekLog.Warn("GhostMap", $"Focus failed: camera={PlanetariumCamera.fetch != null} map={MapView.MapIsEnabled} mapObj={v.mapObject != null}");
                     }
-                }, dismissOnSelect: true),
-                new DialogGUIButton("Set As Target", () =>
+                }, () =>
+                {
+                    // Mission Rewatch (design-mission-rewatch.md 2): a ghost of another mission
+                    // is greyed, its reason on the entry's own tooltip (the camera rule refuses it).
+                    bool refused = RewatchMapFocusGate.RefusesGhostFocus(recIndex);
+                    if (focusButton != null)
+                        focusButton.tooltipText = refused ? CameraDroneIdentity.NotWhileRewatchingText : string.Empty;
+                    return !refused;
+                }, dismissOnSelect: true));
+            if (showSetAsTarget)
+            {
+                options.Add(new DialogGUIButton(SetAsTargetLabel, () =>
                 {
                     currentGhostMenu = null;
                     GhostMapPresence.SetGhostMapNavigationTarget(v, recIndex, "icon click");
-                }, dismissOnSelect: true),
-                new DialogGUIButton(() =>
+                }, dismissOnSelect: true));
+            }
+            options.Add(
+                watchButton = new DialogGUIButton(() =>
                 {
-                    return GhostMapWatchHelper.GetWatchButtonLabel(resolveCurrentWatchAction());
+                    string label = GhostMapWatchHelper.GetWatchButtonLabel(resolveCurrentWatchAction());
+                    // The greyed entry's reason as its stock tooltip (D1), refreshed with the
+                    // label: DialogGUIBase.Update copies tooltipText to the tooltip each frame.
+                    if (watchButton != null)
+                        watchButton.tooltipText = currentWatchReason;
+                    return label;
                 }, () =>
                 {
                     currentGhostMenu = null;
@@ -362,8 +502,11 @@ namespace Parsek.Patches
                         source: "icon menu",
                         toggleIfAlreadyWatching: true);
                 }, () => GhostMapWatchHelper.IsWatchActionEnabled(resolveCurrentWatchAction()),
-                160f, 30f, true, (DialogGUIBase[])null)
-            };
+                GhostMapWatchHelper.StockMenuButtonFitSize, GhostMapWatchHelper.StockMenuButtonFitSize,
+                true, (DialogGUIBase[])null));
+            DialogGUIBase[] entries = options.ToArray();
+            currentGhostMenuRecordingIndex = recIndex;
+            currentGhostMenuWatchButton = watchButton;
 
             // Anchors at (0,0) — matches KSP's MapContextMenu pattern (#196).
             // SpawnPopupDialog forces localPosition=zero after setting anchors;
@@ -378,40 +521,24 @@ namespace Parsek.Patches
                 // a popup standing on screen. Guarded by
                 // ParsekDialogNamePrefixSourceGateTests.
                 new MultiOptionDialog("ParsekGhostIconMenu", "", vesselName,
-                    HighLogic.UISkin, 160f, options),
+                    HighLogic.UISkin, 160f, entries),
                 persistAcrossScenes: false, skin: HighLogic.UISkin);
 
-            // Reposition to mouse cursor (#196) — mirrors MapContextMenu.SetupTransform:
-            // force layout rebuild first so the popup has its final size, then convert
-            // screen coords to canvas-local and offset downward so menu opens below cursor.
-            if (currentGhostMenu != null)
-            {
-                currentGhostMenu.SetDraggable(false);
-                var rt = currentGhostMenu.GetComponent<RectTransform>();
-                if (rt != null)
-                {
-                    LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
-                    RectTransform canvasRect = MapViewCanvasUtil.MapViewCanvasRect;
-                    if (canvasRect != null)
-                    {
-                        Vector3 uiPos = CanvasUtil.ScreenToUISpacePos(
-                            Input.mousePosition, canvasRect, out bool zPositive);
-                        uiPos = CanvasUtil.AnchorOffset(uiPos, rt, Vector2.down);
-                        rt.localPosition = uiPos;
-                        ParsekLog.Verbose("GhostMap",
-                            $"Popup positioned at cursor: screen=({Input.mousePosition.x:F0},{Input.mousePosition.y:F0}) " +
-                            $"canvas=({uiPos.x:F0},{uiPos.y:F0})");
-                    }
-                }
-            }
+            // Reposition to mouse cursor (#196): the shared placement mirrors stock's
+            // MapContextMenu.SetupTransform (the flight marker menu and the Tracking Station
+            // ghost popup use the same one).
+            GhostMarkerPopup.PositionAtCursor(currentGhostMenu, "GhostMap", "Ghost icon menu");
 
             // Track when the menu was opened so outside-click check can skip a few frames
             menuOpenFrame = Time.frameCount;
 
             ParsekLog.Verbose("GhostMap",
-                $"Ghost icon clicked: '{vesselName}' pid={v.persistentId} recIndex={recIndex}");
+                $"Ghost icon clicked: '{vesselName}' pid={v.persistentId} recIndex={recIndex} via={source}");
+            if (!showSetAsTarget)
+                ParsekLog.Verbose("GhostMap",
+                    $"Ghost icon menu: Set As Target hidden for '{vesselName}' recIndex={recIndex}: a Mission Rewatch flight has no ship to target from");
 
-            return false; // skip original — prevent KSP's default context menu
+            return entries;
         }
 
         /// <summary>
@@ -471,7 +598,22 @@ namespace Parsek.Patches
                 LogBlockedOffRails(__instance.persistentId, __instance.vesselName);
                 return false; // skip original — keep ghost on rails
             }
+            // Belt for the far-watch drone (design-far-watch.md 6.4): one missed hold renewal
+            // must not drop the active drone into physics at orbital speed. Keyed on a LIVE
+            // drone, so a dead, still-active drone is not refused every frame.
+            if (ShouldRefuseDroneOffRails(CameraDrone.Is(__instance), __instance.state == Vessel.State.DEAD))
+            {
+                ParsekLog.InfoRateLimited("CameraDrone", "drone-offrails-belt",
+                    $"Blocked GoOffRails for the far-watch camera drone pid={__instance.persistentId} (hold belt)", 5.0);
+                return false;
+            }
             return true;
+        }
+
+        /// <summary>The drone GoOffRails belt: refuse for a live drone only.</summary>
+        internal static bool ShouldRefuseDroneOffRails(bool isDrone, bool isDead)
+        {
+            return isDrone && !isDead;
         }
 
         // Extracted so the spam-coalescing contract is testable without a live
@@ -489,27 +631,64 @@ namespace Parsek.Patches
     }
 
     /// <summary>
-    /// Makes a ghost map ProtoVessel physics-inert the moment KSP instantiates its parts.
-    /// The marker is created unloaded (its creation-time hardening sees zero parts), and
-    /// KSP loads it later when it enters physics range: <c>Vessel.Load</c> runs
-    /// <c>protoVessel.LoadObjects()</c>, which builds the placeholder part with stock
-    /// tolerances and live colliders. <see cref="GhostVesselLoadPatch"/> keeps it packed,
-    /// but a packed part still collides, so a real vessel unpacking into the marker's
-    /// position was damaged (EX-2 reading 2026-09-23_2103: a probe broke into 7 debris).
+    /// The belt behind the zeroed load ranges (<see cref="GhostMapLoadPolicy"/>): refuses
+    /// <c>Vessel.Load</c> for a ghost map vessel, so a caller that ignores the vessel's own
+    /// ranges (a mod that rewrites every vessel's ranges, a direct call) still cannot load
+    /// it. The camera drone is not a ghost map vessel and keeps its load path. No game-mode
+    /// gate: the ghost pid set is empty when Parsek is inert, so the check is a no-op there.
+    /// </summary>
+    [HarmonyPatch(typeof(Vessel), nameof(Vessel.Load))]
+    internal static class GhostVesselNeverLoadPatch
+    {
+        static bool Prefix(Vessel __instance)
+        {
+            if ((object)__instance == null)
+                return true;
+            uint pid = __instance.persistentId;
+            if (!ShouldRefuse(pid))
+                return true;
+            GhostMapLoadPolicy.LogRefusedLoad(pid, __instance.vesselName);
+            return false;
+        }
+
+        internal static bool ShouldRefuse(uint persistentId)
+        {
+            return GhostMapLoadPolicy.ShouldRefuseLoad(GhostMapPresence.IsGhostMapVessel(persistentId));
+        }
+    }
+
+    /// <summary>
+    /// Makes a ghost map ProtoVessel physics-inert if KSP ever does instantiate its parts.
+    /// A ghost map vessel is never loaded (<see cref="GhostVesselNeverLoadPatch"/> and its
+    /// zeroed load ranges), so this is the second belt: if a load gets past both,
+    /// <c>protoVessel.LoadObjects()</c> builds the placeholder part with stock tolerances and
+    /// live colliders, and a packed part still collides (EX-2 reading 2026-09-23_2103: a
+    /// probe broke into 7 debris). The part's renderers are disabled too (todo
+    /// GHOST-MARKER-PART-DRAWN). Harmony runs a postfix even when a prefix skipped the
+    /// original, so the ghost branch runs only when the vessel really is loaded.
     /// </summary>
     [HarmonyPatch(typeof(Vessel), nameof(Vessel.Load))]
     internal static class GhostVesselLoadedInertPatch
     {
         static void Postfix(Vessel __instance)
         {
-            if (__instance == null || !ShouldMakeInert(__instance.persistentId))
+            if (__instance == null)
+                return;
+            if (CameraDrone.Is(__instance))
+            {
+                // The drone's inert twin: colliders AND renderers off, parts hardened (6.2).
+                CameraDrone.MakeInert(__instance, "Vessel.Load");
+                return;
+            }
+            if (!ShouldMakeInert(__instance.persistentId, __instance.loaded))
                 return;
             GhostMapPresence.MakeLoadedGhostVesselPhysicsInert(__instance, "Vessel.Load");
         }
 
-        internal static bool ShouldMakeInert(uint persistentId)
+        internal static bool ShouldMakeInert(uint persistentId, bool loaded)
         {
-            return GhostMapPresence.IsGhostMapVessel(persistentId);
+            return GhostMapLoadPolicy.ShouldMakeInertAfterLoad(
+                GhostMapPresence.IsGhostMapVessel(persistentId), loaded);
         }
     }
 
@@ -526,7 +705,7 @@ namespace Parsek.Patches
         static bool Prefix(CommNetVessel __instance)
         {
             Vessel v = __instance.Vessel;
-            if (v != null && GhostMapPresence.IsGhostMapVessel(v.persistentId))
+            if (v != null && GhostMapPresence.IsGhostOrDroneVessel(v.persistentId))
             {
                 // Remove self from vessel modules and destroy, same as KSP does
                 // for Flag/Debris/Unknown vessels in the original OnStart
@@ -681,7 +860,7 @@ namespace Parsek.Patches
         static void Postfix(ref OrbitDriver __result)
         {
             if (__result != null && __result.vessel != null
-                && GhostMapPresence.IsGhostMapVessel(__result.vessel.persistentId))
+                && GhostMapPresence.IsGhostOrDroneVessel(__result.vessel.persistentId))
             {
                 ParsekLog.Verbose("GhostMap",
                     $"Suppressed OrbitTargeter.TargetCastNodes for ghost '{__result.vessel.vesselName}'");

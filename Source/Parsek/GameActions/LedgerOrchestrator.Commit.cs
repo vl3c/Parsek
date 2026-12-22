@@ -13,6 +13,7 @@ namespace Parsek
             public string ChainId;
             public double StartUT;
             public double EndUT;
+            public uint VesselPersistentId;
         }
 
         /// <param name="repSeedOriginOverride">
@@ -506,6 +507,7 @@ namespace Parsek
             // runs in FileRecordingCommitRows, against the same ledger the per-recording
             // walk's ensure used to see.
             var filedCommits = new List<FiledRecordingCommit>(tree.Recordings.Count);
+            string retiredProvisionalId = null;
             try
             {
                 foreach (var rec in tree.Recordings.Values)
@@ -516,6 +518,7 @@ namespace Parsek
                 }
 
                 Recording retiredProvisional = ResolveRetiredReFlyProvisionalForCommit(tree);
+                retiredProvisionalId = retiredProvisional?.RecordingId;
                 if (retiredProvisional != null)
                     retiredProvisionalRows = FileRetiredReFlyProvisionalRows(
                         retiredProvisional.RecordingId, repSeedOrigin, "retired-provisional-tree-commit");
@@ -548,14 +551,39 @@ namespace Parsek
             // nothing and walks nothing.
             WalkAndCompleteTreeCommit(tree, chainEndUTs, filedCommits, retiredProvisionalRows);
 
-            // #390: prune events consumed by milestone creation + ledger conversion
-            GameStateStore.PruneProcessedEvents();
+            // #390: prune events consumed by milestone creation + ledger conversion. Only this
+            // tree's recordings were converted here: an event of the active or pending tree
+            // stays for its own commit (WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE).
+            GameStateStore.PruneProcessedEvents(
+                CollectConvertedRecordingIds(tree, retiredProvisionalId), "tree commit");
 
             ParsekLog.Verbose(Tag,
                 $"NotifyLedgerTreeCommitted: tree='{tree.TreeName}' " +
                 $"recordings={tree.Recordings.Count}, chainSegments={chainEndUTs.Count}, " +
                 $"gapsClosed={gapsClosed}, reFlyWindowsExtended={reFlyWindowsExtended}, " +
                 $"retiredProvisionalRows={retiredProvisionalRows}");
+        }
+
+        /// <summary>
+        /// The recording ids a tree commit converted into ledger rows: every recording of
+        /// <paramref name="tree"/> plus the retired Re-Fly provisional whose rows it filed.
+        /// The event prune after the commit treats their events as consumed. Pure.
+        /// </summary>
+        internal static HashSet<string> CollectConvertedRecordingIds(
+            RecordingTree tree, string retiredProvisionalId)
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            if (tree?.Recordings != null)
+            {
+                foreach (var rec in tree.Recordings.Values)
+                {
+                    if (rec != null && !string.IsNullOrEmpty(rec.RecordingId))
+                        ids.Add(rec.RecordingId);
+                }
+            }
+            if (!string.IsNullOrEmpty(retiredProvisionalId))
+                ids.Add(retiredProvisionalId);
+            return ids;
         }
 
         /// <summary>
@@ -778,7 +806,8 @@ namespace Parsek
                         rec,
                         AdjustStartUtForChainGap(rec, rec.StartUT, chainEndUTs),
                         ResolveRewindPointUt),
-                    EndUT = rec.EndUT
+                    EndUT = rec.EndUT,
+                    VesselPersistentId = rec.VesselPersistentId
                 });
             }
 
@@ -814,7 +843,8 @@ namespace Parsek
         /// The tagged side of <see cref="ResolveTreePendingScienceOwnerRecordingId"/>, once
         /// the subject's tag names a window: keep the tag when the capture is implausible or
         /// inside the tagged window, when no window covers it, or when the covering window is
-        /// a chain sibling; otherwise re-route to the covering window (logged as a warning).
+        /// a chain sibling or another vessel's; otherwise re-route to the covering window
+        /// (logged as a warning).
         /// </summary>
         internal static string ResolveTaggedScienceOwnerRecordingId(
             PendingScienceSubject subject,
@@ -892,6 +922,23 @@ namespace Parsek
                 return tagged.RecordingId;
             }
 
+            // Other-vessel carve-out: the tail trim ends a landed ship's recording before a
+            // transmission it made while standing still, and debris it dropped in orbit, or a
+            // mothership, still covers that moment. That vessel did not do the science, and a
+            // re-route there loses it (the cross-recording check drops it). The stale leak the
+            // re-route is for is a re-flown copy of the SAME vessel.
+            uint coveringPid = FindScienceWindowVesselPid(windows, fallback);
+            if (tagged.VesselPersistentId != 0 && coveringPid != 0
+                && tagged.VesselPersistentId != coveringPid)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"Tree science routing: subject '{subject.subjectId}' tagged '{subjectRecordingId}' " +
+                    $"has captureUT={captureUtText} outside the tagged window {windowText}, but the " +
+                    $"covering window '{fallback}' is another vessel's (taggedPid={tagged.VesselPersistentId}, " +
+                    $"coveringPid={coveringPid}) - keeping tag attribution");
+                return tagged.RecordingId;
+            }
+
             ParsekLog.Warn(Tag,
                 $"Tree science routing: subject '{subject.subjectId}' tagged '{subjectRecordingId}' " +
                 $"has captureUT={captureUtText} outside the tagged window {windowText} — " +
@@ -915,6 +962,20 @@ namespace Parsek
                 }
             }
             return fallbackChainId;
+        }
+
+        /// <summary>
+        /// The vessel pid of the first window named <paramref name="recordingId"/>, or 0.
+        /// </summary>
+        private static uint FindScienceWindowVesselPid(
+            IReadOnlyList<RecordingScienceWindow> windows, string recordingId)
+        {
+            for (int i = 0; i < windows.Count; i++)
+            {
+                if (string.Equals(windows[i].RecordingId, recordingId, StringComparison.Ordinal))
+                    return windows[i].VesselPersistentId;
+            }
+            return 0;
         }
 
         private static string PickScienceWindowRecordingId(

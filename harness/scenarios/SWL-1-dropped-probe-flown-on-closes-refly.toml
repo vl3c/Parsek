@@ -1,0 +1,210 @@
+schema = 1
+id = "SWL-1-dropped-probe-flown-on-closes-refly"
+tier = "operator"
+# =====================================================================================
+# SWL-1 (todo SWITCH-LINK-LOST-AT-COMMIT): a lab and the probe it dropped in an earlier,
+# committed flight are each flown on from the Tracking Station; the probe docks back and is
+# committed. The probe's flight is now finished, so its Re-Fly offer must be gone.
+# AUTHORED 2026-12-17. LIVE-PROVEN 2026-12-17: `2026-12-17_2051` PASS attempt 1 (193 s wall,
+# 6 recordings, mark `swl1-flown-on-1-<rp>-false`, both `takes its live copy's child link`
+# lines), on the fix of #3284 merged with #3291 (scratch d4205ef67f, DLL bdd928d1). The first
+# flight `2026-12-17_2021` was red on the spec's dock regex alone (it took a 32-hex child id,
+# the switch segment's id is a dashed GUID); widened in 770a86bef3.
+#
+# THE DEFECT (version 1.0.5). The commit of a later flight put the committed recording of the
+# ship back in place of its live copy and lost the link to the new flight
+# (`ChildBranchPointId`). Two shapes, one per ship here:
+#   - the probe's recording has no separation of its own: its link ends EMPTY. Its slot of the
+#     rewind point still ends at the old recording, in orbit, and the Re-Fly offer stays open.
+#   - the lab's recording holds the separation, so its link ends STALE: it still names that
+#     separation instead of the lab's next flight.
+# RED ON MAIN, GREEN ON THE FIX: the mark `swl1-flown-on-1-<rp>-<open>` reads `true` on main
+# and `false` on the fix; the reload reaps the rewind point only on the fix; the two `takes its
+# live copy's child link` lines exist only on the fix.
+# NOT SHOWN HERE: the Missions row that ends at the first flight. It needs a ship whose
+# recording is a later piece of a chain, and the lab's is one piece: its row is right on main
+# too. `SwitchLink_RealSave_ShipProbeShip_OneLineToTheLastFlight` (xUnit) proves that one on a
+# recorded save. No second real vessel is expected on main either.
+# EARNS NOTHING: the four archived LAB-13b runs log no milestone at this dock. It matters: a
+# ledger row that counts closes the slot by itself, with or without the link.
+#
+# HOST: `lab-lko-tender-rcs` (LAB-13b's): the LABX Orbital Lab in low Kerbin orbit with an
+# RCS probe tender joined by two PreAttached Clamp-O-Tron Jr ports.
+#
+# THE FLIGHT:
+#   A. Start recording on the lab, separate the tender (LAB-13b's first press: one JointBreak
+#      split, two controllable sides, a rewind point with slot 0 = the lab, the focus, and
+#      slot 1 = the tender `LABX Orbital Lab Probe`), commit in flight at UT 372. Slot 1 is
+#      open: `stableLeafUnconcluded` (LAB-13b's log of 2026-11-24 reads that verdict).
+#   B. Wait to UT 400 with nothing recording (past the 10 s in-place resume gap, so a Fly
+#      opens a new recording: FW-24's shape), save, press Fly on the LAB in the Tracking Station
+#      (FLY-6's click by pid), record it to UT 415 and commit. Save, and press Fly on the tender
+#      (ASR-6's click by name). The other ship of the pair is not recorded in the background:
+#      its committed recording has an end.
+#   C. Mission `d5_redock` with `startSeparated` and `startOnDockingHalf`: control the tender
+#      from its port, target the lab, MechJeb docks it on RCS (LAB-13b docked in 37 s of game
+#      time from 22 s after the split). The tender's new recording ends Docked. Commit.
+#   D. Read the slot, save, load that save at the Space Center (the load reaps a rewind point
+#      whose slots are all closed) and read the handles again.
+#
+# FAST-LANE CHECKLIST: (1) reuse - LAB-13b's host, separation and dock; no committed lane
+# flies a dropped vessel on to a closed ending. (2) explicit-UT waits only. (3) 15 s after
+# the split, 28 s of gap and 15 s of the lab's flight are the lane's only dwells. (4) the dock
+# is 1x by mission policy. (5) none. (6) the dock budget (900 s) and its no-progress watchdog fail a doomed dock fast;
+# retry `once`. (7) count {5,6}: the lab and the tender, a second flight of each, the docked
+# pair, plus one piece a split may add. (8) operator until green (expected about 260 s).
+# (9) flight_efficiency.py: 193 s wall on the first green flight, under the 260 s expected.
+# =====================================================================================
+description = "LIVE-PROVEN 2026-12-17 (2026-12-17_2051). SWL-1: in low Kerbin orbit a probe tender separates from the lab (a two-slot rewind point) and the flight is committed with the tender's Re-Fly slot open; the lab and then the tender are flown on from the Tracking Station, the tender is docked back to the lab and committed, and its Re-Fly slot is closed (red before the SWITCH-LINK-LOST-AT-COMMIT fix, where it stayed open)."
+instanceProfile = "stock-minimal"
+tags = ["SWL-1", "switch-segment", "tracking-station-fly", "stock-click", "refly",
+        "rewind-to-separation", "separation", "docking-port", "redock", "same-tree",
+        "mechjeb", "split-rule-v4", "scene-ts", "reading-run", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/lab-lko-tender-rcs"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "autopilot"
+mission = "d5_redock"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # A. SEPARATE the tender and commit: its slot is open.
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "swl1-undock" },                        expect = "OK" },
+  { cmd = "PartAction",     args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "372", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r1",          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "swl1-dropped-${r1.count}-${r1.rp0}-${r1.rp0slot1open}" }, expect = "OK" },
+  # B. The gap, then the player's Fly on the lab, a short flight and its commit.
+  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "swl1-gap" },                            expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "swl1-gap", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "swl1-fly-lab" },                       expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "2200110055" },    expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "415", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "swl1-lab-on" },                         expect = "OK", budget = 120 },
+  # The player's Fly on the tender.
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "swl1-lab-on", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "swl1-fly" },                           expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", vessel = "LABX Orbital Lab Probe" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  # C. DOCK the tender back to the lab, and commit.
+  { phase = "mission",      expect = "MISSION-OK", budget = 1500 },
+  { cmd = "MissionMark",    args = { label = "swl1-docked" },                        expect = "OK" },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  # D. THE SUBJECT: the tender's slot after its second flight.
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r2",          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "swl1-flown-on-${r2.count}-${r2.rp0}-${r2.rp0slot1open}" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "swl1-docked" },                         expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "swl1-docked", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r3",          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "swl1-reloaded-${r3.count}-end" },      expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+# LAB-13b's dock parameters; the spec's own Fly put the player on the docking half.
+[driver.missionParams]
+craftName              = "LABX Orbital Lab"
+startSeparated         = true
+startOnDockingHalf     = true
+startSettleSeconds     = 5
+startTimeoutSeconds    = 60
+# Unused on a separated start (RD-UNDOCK is never entered); required by the schema.
+undockTimeoutSeconds   = 120
+backoffSeconds         = 5
+targetTimeoutSeconds   = 60
+settleSeconds          = 10
+dockSpeedMetersPerSec  = 0.5
+dockTimeoutSeconds     = 900
+dockNoProgressSeconds  = 120
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc", "scene-ts", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# PREDICTED 5 (see the header); {5,6} until the reading run pins it.
+count = { min = 5, max = 6 }
+
+# REPORT-ONLY until the reading run: the save after the reload holds no rewind point.
+[expectations.rewind]
+gating        = false
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[expectations.logContracts]
+required = [
+  # --- A. The separation and the open slot ---
+  "(?s)MISSIONMARK label=swl1-undock (?:(?!partaction applied button=).)*?partaction applied button=undock pid=2200110055 part='dockingPort3' partId=[0-9]+ event=Undock newPid=[1-9][0-9]* newName='LABX Orbital Lab Probe' ",
+  "(?s)Controllable split children: \\[[0-9,]+\\] \\(orig=2200110055, .*?RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=[0-9.]+.*?RewindPoint slot capture: rp=\\1 populated=2/2 disabled=0",
+  "CommitTree promoted rec=[0-9a-f]{32} vessel='LABX Orbital Lab Probe' slot=1 rp=rp_[0-9a-f]{32} reason=stableLeafUnconcluded to CommittedProvisional",
+  "MISSIONMARK label=swl1-dropped-1-rp_[0-9a-f]{32}-true ",
+  # --- B. The lab's second flight: the committed recording takes the link over its own separation's ---
+  "(?s)MISSIONMARK label=swl1-fly-lab .*?\\[SwitchSegment\\] created intentId=\\S+ [^\\r\\n]*parentRecId=([0-9a-f]{32}) segmentRecId=.*?kept rec=\\1 takes its live copy's child link '[^']+' type=VesselSwitchContinuation ut=[0-9.]+ was=[0-9a-f]{32}",
+  # --- The Fly continues the dropped tender's own committed recording, whose link was empty ---
+  "(?s)CommitTree promoted rec=([0-9a-f]{32}) vessel='LABX Orbital Lab Probe' slot=1 .*?MISSIONMARK label=swl1-fly .*?\\[SwitchSegment\\] created intentId=\\S+ [^\\r\\n]*parentRecId=\\1 segmentRecId=",
+  "(?s)MISSIONMARK label=swl1-fly .*?\\[SwitchSegment\\] created intentId=\\S+ [^\\r\\n]*parentRecId=([0-9a-f]{32}) segmentRecId=.*?kept rec=\\1 takes its live copy's child link '[^']+' type=VesselSwitchContinuation ut=[0-9.]+ was=none",
+  # --- C. The tender's second flight ends in the dock ---
+  "(?s)MISSIONMARK label=swl1-fly .*?parentRecId=[0-9a-f]{32} segmentRecId=(\\S+) .*?Tree merge created: type=Dock, bp=[0-9a-f]+, parents=\\[(?:\\1,[0-9a-f-]+|[0-9a-f-]+,\\1|\\1)\\], child=",
+  "(?s)MISSIONMARK label=swl1-docked .*?committree committed=true",
+  # --- D. THE SUBJECT: same rewind point, the tender's slot now closed; the reload reaps it ---
+  "(?s)MISSIONMARK label=swl1-dropped-1-(rp_[0-9a-f]{32})-true .*?MISSIONMARK label=swl1-flown-on-1-\\1-false ",
+  "(?s)MISSIONMARK label=swl1-flown-on-1-(rp_[0-9a-f]{32})-false .*?Reaped rp=\\1 ",
+  "MISSIONMARK label=swl1-reloaded-0-end ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "warptout refused",
+  "Single-controllable split: no RP",
+  # The second flight stored apart from the first (no parent recording).
+  "(?s)MISSIONMARK label=swl1-fly .*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=<standalone>",
+  # The offer still drawn after the second flight's commit.
+  "(?s)MISSIONMARK label=swl1-flown-on-.*?IsUnfinishedFlight=true rec=\\S+ [^\\r\\n]*slot=1 ",
+]
+
+[runtime]
+# Four LoadGames and two Flys (300 s each), the mission (up to 1,500 s wall: the dock at 1x),
+# three commits, four saves and three 1x waits (120 each).
+budgetSeconds = 5000
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

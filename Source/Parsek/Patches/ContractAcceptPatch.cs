@@ -54,8 +54,7 @@ namespace Parsek.Patches
                 return false;
             }
             return ShouldAllowAccept(keyString, title, __instance.ContractState, __instance.AutoAccept, true,
-                ContractSlotReservation.NewAcceptReleaseUT(__instance, CommittedFutureIndexCache.CurrentUT()),
-                ClickReservationGate.InputFor(__instance, ClickReservationGate.Current()));
+                ContractSlotReservation.NewAcceptReleaseUT(__instance, CommittedFutureIndexCache.CurrentUT()));
         }
 
         /// <summary>
@@ -90,11 +89,13 @@ namespace Parsek.Patches
         /// which tests replace through its provider seam). Refused exactly when
         /// <see cref="MissionControlStockAnnotation.BlocksAccept"/> holds for the decision.
         /// <paramref name="newContractReleaseUT"/> is when the contract, accepted now, gives its
-        /// slot back by deadline (+inf for none).
+        /// slot back by deadline (+inf for none). The click reservation never refuses an
+        /// Accept: it only pays an advance, and open contracts' fail penalties are not held
+        /// (owner ruling 2026-12-09).
         /// </summary>
         internal static bool ShouldAllowAccept(
             string keyString, string title, Contracts.Contract.State state, bool autoAccept, bool useSlotModel,
-            double newContractReleaseUT = double.PositiveInfinity, ContractReserveInput reserve = null)
+            double newContractReleaseUT = double.PositiveInfinity)
         {
             if (string.IsNullOrEmpty(keyString)) return true;
 
@@ -114,7 +115,7 @@ namespace Parsek.Patches
                     : null;
                 StockUiDecoration slotDecision = MissionControlStockAnnotation.Decide(
                     index, nowUT, keyString, state, ReservationExplanation.DefaultDateFormatter, slots, autoAccept,
-                    newContractReleaseUT, reserve);
+                    newContractReleaseUT);
                 if (MissionControlStockAnnotation.BlocksAcceptForSlot(slotDecision))
                 {
                     ParsekLog.Info("ContractAcceptPatch",
@@ -122,20 +123,6 @@ namespace Parsek.Patches
                         $"nowUT={nowUT.ToString("F0", CultureInfo.InvariantCulture)} " +
                         $"releaseUT={(double.IsPositiveInfinity(newContractReleaseUT) ? "none" : newContractReleaseUT.ToString("F0", CultureInfo.InvariantCulture))} " +
                         $"{slots.Describe()}");
-                    CommittedActionDialog.ShowBlocked(
-                        "Cannot accept \"" + (string.IsNullOrEmpty(title) ? keyString : title) + "\"",
-                        slotDecision.Why,
-                        "");
-                    return false;
-                }
-                if (MissionControlStockAnnotation.BlocksAccept(slotDecision))
-                {
-                    // The click reservation (committed-value rule 3): the same decision the
-                    // greyed Accept reads.
-                    ParsekLog.Info("ContractAcceptPatch",
-                        $"blocking accept for guid={keyString} - reserved for later costs " +
-                        $"nowUT={nowUT.ToString("F0", CultureInfo.InvariantCulture)} " +
-                        $"{(reserve != null && reserve.Snapshot != null ? reserve.Snapshot.Describe() : "")}");
                     CommittedActionDialog.ShowBlocked(
                         "Cannot accept \"" + (string.IsNullOrEmpty(title) ? keyString : title) + "\"",
                         slotDecision.Why,
@@ -216,8 +203,7 @@ namespace Parsek.Patches
             string keyString = contract.ContractGuid.ToString();
             string title = contract.Title ?? keyString;
             return ContractAcceptPatch.ShouldAllowAccept(keyString, title, contract.ContractState, contract.AutoAccept, true,
-                ContractSlotReservation.NewAcceptReleaseUT(contract, CommittedFutureIndexCache.CurrentUT()),
-                ClickReservationGate.InputFor(contract, ClickReservationGate.Current()));
+                ContractSlotReservation.NewAcceptReleaseUT(contract, CommittedFutureIndexCache.CurrentUT()));
         }
 
         private static bool TryGetSelectedContract(

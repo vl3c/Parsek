@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Parsek
 {
-    // Synthesized motion (gimbals, control surfaces, sun tracking, converters, EVA jetpack) and launch dust.
+    // Synthesized motion (gimbals, control surfaces, sun tracking, converters, EVA jetpack).
     internal static partial class GhostPlaybackLogic
     {
         #region S3 — synthesized motion (gimbal, control surfaces, sun tracking)
@@ -249,6 +249,7 @@ namespace Parsek
                         g.gimbalTransforms[t].localRotation = g.neutralRotations[t];
                         restored++;
                     }
+                    ReaimGimbalLookAtConstraints(g);
                 }
             }
 
@@ -464,8 +465,18 @@ namespace Parsek
             }
 
             if (driven > 0)
-                ParsekLog.VerboseRateLimited("GhostVisual", "converter-loop-drive",
+                ParsekLog.VerboseRateLimited("GhostVisual", ConverterLoopDriveRateKey(state.vesselName),
                     $"Converter loops driven: {driven} (vessel='{state.vesselName ?? "unknown"}')", 5.0);
+        }
+
+        /// <summary>
+        /// The rate-limit key of the "Converter loops driven" line: one per vessel name, so one
+        /// ghost's always-running loop (a deployed scanner) cannot spend the slot another
+        /// ghost's drill or ISRU line needs. Pure.
+        /// </summary>
+        internal static string ConverterLoopDriveRateKey(string vesselName)
+        {
+            return "converter-loop-drive-" + (vesselName ?? "unknown");
         }
 
         /// <summary>
@@ -496,6 +507,36 @@ namespace Parsek
         /// </summary>
         internal static GhostPartEventOutcome ApplyConverterLoopStateWithOutcome(
             GhostPlaybackState state, uint partPersistentId, bool active, double activeSinceUT)
+            => ApplyLoopStateWithOutcome(state, partPersistentId, active, activeSinceUT, deployDriven: false);
+
+        /// <summary>
+        /// Starts or stops the deploy-driven loops of one part
+        /// (<see cref="ConverterLoopGhostInfo.followsDeploy"/>): called by the DeployableExtended /
+        /// Retracted events with the recorded event UT and by the snapshot baseline's
+        /// ModuleAnimationGroup isDeployed. The converter edges never touch these loops, and these
+        /// calls never touch a converter-driven one.
+        /// </summary>
+        internal static GhostPartEventOutcome ApplyDeployDrivenLoopStateWithOutcome(
+            GhostPlaybackState state, uint partPersistentId, bool deployed, double eventUT)
+            => ApplyLoopStateWithOutcome(state, partPersistentId, deployed, eventUT, deployDriven: true);
+
+        /// <summary>True when the part carries a deploy-driven loop (pure state read).</summary>
+        internal static bool HasDeployDrivenLoop(GhostPlaybackState state, uint partPersistentId)
+        {
+            var loops = state?.synthesizedMotionInfos?.converterLoops;
+            if (loops == null) return false;
+            for (int i = 0; i < loops.Count; i++)
+            {
+                ConverterLoopGhostInfo loop = loops[i];
+                if (loop != null && loop.followsDeploy && loop.partPersistentId == partPersistentId)
+                    return true;
+            }
+            return false;
+        }
+
+        private static GhostPartEventOutcome ApplyLoopStateWithOutcome(
+            GhostPlaybackState state, uint partPersistentId, bool active, double activeSinceUT,
+            bool deployDriven)
         {
             var synth = state?.synthesizedMotionInfos;
             if (synth?.converterLoops == null) return GhostPartEventOutcome.NoFamilyState;
@@ -506,6 +547,7 @@ namespace Parsek
             {
                 ConverterLoopGhostInfo loop = synth.converterLoops[i];
                 if (loop == null || loop.partPersistentId != partPersistentId) continue;
+                if (loop.followsDeploy != deployDriven) continue;
 
                 // Re-arming an ALREADY-active loop would restart it from phase 0 and produce a
                 // visible hitch. A duplicate ConverterActivated (a snapshot seed followed by a
@@ -559,14 +601,124 @@ namespace Parsek
         /// P8 step 1 outcome-reporting core. The only non-apply here is an event type
         /// the flag reducer does not model (a null state, or a member routed to this
         /// arm by mistake), which is exactly UnhandledEventType.
+        ///
+        /// <paramref name="allowTransientEffects"/>, <paramref name="eventUT"/> and
+        /// <paramref name="currentUT"/> are the part-event walk's own: they decide whether a thrust
+        /// start puffs (<see cref="TryClaimEvaJetpackPuffBurst"/>). A caller with no walk (NaN UTs)
+        /// is treated as a live event.
         /// </summary>
         internal static GhostPartEventOutcome ApplyEvaStateWithOutcome(
-            GhostPlaybackState state, PartEventType type)
+            GhostPlaybackState state, PartEventType type, bool allowTransientEffects = true,
+            double eventUT = double.NaN, double currentUT = double.NaN,
+            double trajectoryStartUT = double.NaN)
         {
-            if (!TryUpdateEvaFlags(state, type)) return GhostPartEventOutcome.UnhandledEventType;
-            ReconcileEvaJetpackPlume(state);
+            bool thrustStartEdge;
+            if (!TryUpdateEvaFlags(state, type, out thrustStartEdge))
+                return GhostPartEventOutcome.UnhandledEventType;
+            bool puffBurst = TryClaimEvaJetpackPuffBurst(
+                state, thrustStartEdge, allowTransientEffects, eventUT, currentUT, trajectoryStartUT);
+            ReconcileEvaJetpackPlume(state, puffBurst);
             return GhostPartEventOutcome.Applied;
         }
+
+        /// <summary>
+        /// How old (playback UT minus event UT, seconds) a thrust start may be and still puff.
+        /// A walk that consumes older events is catching up (a ghost built mid-flight, a loop
+        /// restart, a jump, a high-warp frame), and those starts are history.
+        /// </summary>
+        internal const double EvaJetpackPuffBurstMaxEventAgeSeconds = 1.0;
+
+        /// <summary>
+        /// A thrust start this close to (or before) its trajectory's start UT is a CONTINUATION,
+        /// not a fresh start: a chain piece that begins while the kerbal is already thrusting
+        /// (promotion, a seam) restarts its debounce at the piece start and so records a Started
+        /// in its first frames, and the seam handover resets the thrust flag while the plume
+        /// carries on. Puffing there would add a burst in the middle of a held thrust.
+        /// </summary>
+        internal const double EvaJetpackPuffBurstSeamWindowSeconds = 0.1;
+
+        /// <summary>
+        /// The jetpack puff burst gate (todo GHOST-EVA-JETPACK-PUFFS-INVISIBLE). A recorded burst
+        /// is often only a few frames long, and at warp its Started and Stopped land in the same
+        /// frame, so steady emission alone shows nothing: a thrust START puffs a burst of
+        /// <see cref="GhostVisualBuilder.EvaJetpackPuffBurstCount"/> particles at once.
+        ///
+        /// Pure. Yes only when every one holds:
+        /// <list type="bullet">
+        /// <item><description>the START EDGE (thrusting false -> true, from the event, never from
+        /// the per-frame self-heal), so a held burst puffs once;</description></item>
+        /// <item><description>the plume gate's own conditions (pack out, not ragdolled);</description></item>
+        /// <item><description>a walk that allows transient effects and a ghost whose FX are not
+        /// suppressed (warp-hidden or out of the FX zone);</description></item>
+        /// <item><description>a FRESH event, at most
+        /// <see cref="EvaJetpackPuffBurstMaxEventAgeSeconds"/> behind the playback UT, so a
+        /// catch-up walk does not stack every past burst into one fat puff;</description></item>
+        /// <item><description>no burst yet in this walk (<paramref name="lastBurstWalkUT"/> is the
+        /// playback UT of the walk that last puffed), so many starts consumed in one frame make
+        /// at most one puff;</description></item>
+        /// <item><description>not a continuation at the trajectory's start
+        /// (<see cref="EvaJetpackPuffBurstSeamWindowSeconds"/>).</description></item>
+        /// </list>
+        /// NaN UTs (no walk context) pass the UT checks.
+        /// </summary>
+        internal static bool ShouldEmitEvaJetpackPuffBurst(
+            bool thrustStartEdge, bool deployed, bool ragdoll, bool allowTransientEffects,
+            bool fxSuppressed, double eventUT, double currentUT, double lastBurstWalkUT,
+            double trajectoryStartUT = double.NaN)
+        {
+            if (!thrustStartEdge || !deployed || ragdoll) return false;
+            if (!allowTransientEffects || fxSuppressed) return false;
+            if (currentUT - eventUT > EvaJetpackPuffBurstMaxEventAgeSeconds) return false;
+            if (currentUT == lastBurstWalkUT) return false;
+            if (IsEvaThrustStartAtTrajectoryStart(eventUT, trajectoryStartUT)) return false;
+            return true;
+        }
+
+        /// <summary>True when a thrust start lies within
+        /// <see cref="EvaJetpackPuffBurstSeamWindowSeconds"/> after (or before) the trajectory's
+        /// start; false when either UT is unknown.</summary>
+        internal static bool IsEvaThrustStartAtTrajectoryStart(double eventUT, double trajectoryStartUT)
+            => eventUT - trajectoryStartUT <= EvaJetpackPuffBurstSeamWindowSeconds;
+
+        /// <summary>
+        /// Applies <see cref="ShouldEmitEvaJetpackPuffBurst"/> to the ghost's state and, on a yes,
+        /// claims the walk (stamps <c>evaJetpackPuffBurstWalkUT</c>), so a second start in the
+        /// same walk is refused. Pure over the state (no Unity), so headless-testable.
+        /// </summary>
+        internal static bool TryClaimEvaJetpackPuffBurst(
+            GhostPlaybackState state, bool thrustStartEdge, bool allowTransientEffects,
+            double eventUT, double currentUT, double trajectoryStartUT = double.NaN)
+        {
+            if (state == null) return false;
+            bool yes = ShouldEmitEvaJetpackPuffBurst(
+                thrustStartEdge, state.evaJetpackDeployed, state.evaRagdoll, allowTransientEffects,
+                state.visualFxSuppressed, eventUT, currentUT, state.evaJetpackPuffBurstWalkUT,
+                trajectoryStartUT);
+            if (thrustStartEdge && !yes)
+            {
+                ParsekLog.VerboseRateLimited("GhostVisual", "eva-puff-burst-skipped",
+                    "EVA jetpack puff burst skipped (vessel='" + (state.vesselName ?? "unknown") +
+                    "' deployed=" + state.evaJetpackDeployed + " ragdoll=" + state.evaRagdoll +
+                    " transient=" + allowTransientEffects + " fxSuppressed=" + state.visualFxSuppressed +
+                    " age=" + (currentUT - eventUT).ToString("F2", CultureInfo.InvariantCulture) +
+                    " sameWalk=" + (currentUT == state.evaJetpackPuffBurstWalkUT) +
+                    " atTrajectoryStart=" + IsEvaThrustStartAtTrajectoryStart(eventUT, trajectoryStartUT) +
+                    ")", 5.0);
+            }
+            if (yes) state.evaJetpackPuffBurstWalkUT = currentUT;
+            return yes;
+        }
+
+        /// <summary>
+        /// Whether a wanted puff burst can be emitted after a reconcile that ended in
+        /// <paramref name="action"/>: only when the system exists and the ghost is active, i.e.
+        /// it was just started (Build / Play) or was already playing. A deferred, unavailable or
+        /// shut reconcile drops the burst: its moment is gone by the time the ghost shows.
+        /// </summary>
+        internal static bool CanEmitEvaJetpackPuffBurst(EvaPlumeReconcileAction action)
+            => action == EvaPlumeReconcileAction.Build
+                || action == EvaPlumeReconcileAction.Play
+                || action == EvaPlumeReconcileAction.AlreadyPlaying;
 
         /// <summary>
         /// S4: folds one EVA event into the three playback flags. Returns false for an event type
@@ -577,15 +729,25 @@ namespace Parsek
         /// UnityEngine.Object ECall xUnit cannot host. Same pure-decision / Unity-applier division
         /// the rest of this file uses.
         /// </summary>
-        internal static bool TryUpdateEvaFlags(GhostPlaybackState state, PartEventType type)
+        ///
+        /// It also reports the THRUST START EDGE: a ThrustStarted that found the thrust flag
+        /// false. A repeated ThrustStarted (a seed followed by the recorded start) is not an edge,
+        /// so it never asks for a second puff burst.
+        /// </summary>
+        internal static bool TryUpdateEvaFlags(
+            GhostPlaybackState state, PartEventType type, out bool thrustStartEdge)
         {
+            thrustStartEdge = false;
             if (state == null) return false;
 
             switch (type)
             {
                 case PartEventType.EvaJetpackDeployed: state.evaJetpackDeployed = true; return true;
                 case PartEventType.EvaJetpackStowed: state.evaJetpackDeployed = false; return true;
-                case PartEventType.EvaJetpackThrustStarted: state.evaJetpackThrusting = true; return true;
+                case PartEventType.EvaJetpackThrustStarted:
+                    thrustStartEdge = !state.evaJetpackThrusting;
+                    state.evaJetpackThrusting = true;
+                    return true;
                 case PartEventType.EvaJetpackThrustStopped: state.evaJetpackThrusting = false; return true;
                 case PartEventType.EvaRagdollStarted: state.evaRagdoll = true; return true;
                 case PartEventType.EvaRagdollEnded: state.evaRagdoll = false; return true;
@@ -672,6 +834,19 @@ namespace Parsek
         /// </summary>
         internal static void ReconcileEvaJetpackPlume(GhostPlaybackState state)
         {
+            ReconcileEvaJetpackPlume(state, puffBurst: false);
+        }
+
+        /// <summary>
+        /// The reconcile, also emitting a puff burst when <paramref name="puffBurst"/> asks for one
+        /// and the action leaves a playing system on an active ghost
+        /// (<see cref="CanEmitEvaJetpackPuffBurst"/>). <c>ParticleSystem.Emit</c> places the
+        /// particles at once, so a burst whose Stopped arrives in the same frame still shows: the
+        /// Stop that follows is <c>StopEmitting</c>, which lets emitted particles live out their
+        /// lifetime.
+        /// </summary>
+        internal static void ReconcileEvaJetpackPlume(GhostPlaybackState state, bool puffBurst)
+        {
             if (state == null) return;
 
             bool wanted = ShouldEmitEvaJetpackPlume(
@@ -688,6 +863,42 @@ namespace Parsek
             EvaPlumeReconcileAction action = ClassifyEvaPlumeReconcile(
                 wanted, hasPlume, state.evaJetpackPlumeUnavailable, hierarchyActive, isPlaying);
 
+            ApplyEvaPlumeReconcileAction(state, action, ps);
+
+            if (!puffBurst) return;
+            if (ShouldSuppressVisualFx(ReadWarpRateForPuffBurst()))
+            {
+                ParsekLog.VerboseRateLimited("GhostVisual", "eva-puff-burst-dropped",
+                    "EVA jetpack puff burst dropped (vessel='" + (state.vesselName ?? "unknown") +
+                    "' warp above the FX limit)", 5.0);
+                return;
+            }
+            if (!CanEmitEvaJetpackPuffBurst(action))
+            {
+                ParsekLog.VerboseRateLimited("GhostVisual", "eva-puff-burst-dropped",
+                    "EVA jetpack puff burst dropped (vessel='" + (state.vesselName ?? "unknown") +
+                    "' action=" + action + ")", 5.0);
+                return;
+            }
+
+            ps = state.evaJetpackPlumeInfo != null ? state.evaJetpackPlumeInfo.particles : null;
+            if (ps == null) return;
+            ps.Emit(GhostVisualBuilder.EvaJetpackPuffBurstCount);
+            ParsekLog.VerboseRateLimited("GhostVisual", "eva-puff-burst",
+                "EVA jetpack puff burst (vessel='" + (state.vesselName ?? "unknown") +
+                "' count=" + GhostVisualBuilder.EvaJetpackPuffBurstCount +
+                " action=" + action + " particles=" + ps.particleCount + ")", 5.0);
+        }
+
+        // The live warp rate, behind NoInlining so the Unity read never inlines into a method a
+        // headless test reaches.
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static float ReadWarpRateForPuffBurst() => TimeWarp.CurrentRate;
+
+        private static void ApplyEvaPlumeReconcileAction(
+            GhostPlaybackState state, EvaPlumeReconcileAction action, ParticleSystem ps)
+        {
             switch (action)
             {
                 case EvaPlumeReconcileAction.None:
@@ -801,7 +1012,99 @@ namespace Parsek
                     if (tr == null) continue;
                     tr.localRotation = g.neutralRotations[t] * offset;
                 }
+
+                ReaimGimbalLookAtConstraints(g);
             }
+        }
+
+        /// <summary>
+        /// Stock FXModuleLookAtConstraint re-aims its movers every frame; the ghost only needs to
+        /// when the gimbal pose it rides on changed, so this writes only on a new deflection.
+        /// </summary>
+        private static void ReaimGimbalLookAtConstraints(GimbalGhostInfo g)
+        {
+            if (g?.lookAtConstraints == null || g.lookAtConstraints.Count == 0) return;
+            if (!ShouldReaimLookAtConstraints(g.lookAtDeflection, g.currentDeflection)) return;
+            ApplyLookAtConstraints(g.lookAtConstraints);
+            g.lookAtDeflection = g.currentDeflection;
+        }
+
+        /// <summary>True when the deflection the constraints were last aimed at differs (NaN = never aimed).</summary>
+        internal static bool ShouldReaimLookAtConstraints(Vector2 lastAimed, Vector2 current)
+        {
+            if (float.IsNaN(lastAimed.x) || float.IsNaN(lastAimed.y)) return true;
+            return lastAimed.x != current.x || lastAimed.y != current.y;
+        }
+
+        /// <summary>
+        /// Applies a part's transform constraints in list (config) order. Stock
+        /// <c>FXModuleLookAtConstraint.Track</c> (KSP 1.12.5, decompiled): every mover
+        /// <c>LookAt(target, part.transform.up)</c>. ReStock (Restock.dll, decompiled):
+        /// <c>LookAtConstraint.Update</c> sets <c>rotation = LookRotation(target.position -
+        /// mover.position, mover.up)</c>; <c>CopyRotationConstraint</c> / <c>CopyPositionConstraint</c>
+        /// copy the target's rotation / position, local when <c>isLocal</c>, else world.
+        /// </summary>
+        internal static void ApplyLookAtConstraints(List<LookAtConstraintGhostInfo> constraints)
+        {
+            if (constraints == null) return;
+            for (int i = 0; i < constraints.Count; i++)
+            {
+                LookAtConstraintGhostInfo c = constraints[i];
+                if (c?.target == null || c.movers == null) continue;
+                switch (c.kind)
+                {
+                    case GhostTransformConstraintKind.LookAtPartUp:
+                    {
+                        if (c.upReference == null) break;
+                        Vector3 up = c.upReference.up;
+                        for (int m = 0; m < c.movers.Count; m++)
+                        {
+                            if (c.movers[m] != null)
+                                c.movers[m].LookAt(c.target, up);
+                        }
+                        break;
+                    }
+                    case GhostTransformConstraintKind.LookAtSelfUp:
+                        for (int m = 0; m < c.movers.Count; m++)
+                        {
+                            Transform mover = c.movers[m];
+                            if (mover == null) continue;
+                            Vector3 forward = c.target.position - mover.position;
+                            if (!IsUsableLookDirection(forward)) continue;
+                            mover.rotation = Quaternion.LookRotation(forward, mover.up);
+                        }
+                        break;
+                    case GhostTransformConstraintKind.CopyRotation:
+                        for (int m = 0; m < c.movers.Count; m++)
+                        {
+                            Transform mover = c.movers[m];
+                            if (mover == null) continue;
+                            if (c.isLocal) mover.localRotation = c.target.localRotation;
+                            else mover.rotation = c.target.rotation;
+                        }
+                        break;
+                    case GhostTransformConstraintKind.CopyPosition:
+                        for (int m = 0; m < c.movers.Count; m++)
+                        {
+                            Transform mover = c.movers[m];
+                            if (mover == null) continue;
+                            if (c.isLocal) mover.localPosition = c.target.localPosition;
+                            else mover.position = c.target.position;
+                        }
+                        break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// False for a zero, NaN or infinite aim direction. ReStock would set the identity
+        /// rotation there (Unity's LookRotation of a zero vector); the ghost keeps the mover's
+        /// pose instead, since the two transforms only coincide in a broken model.
+        /// </summary>
+        internal static bool IsUsableLookDirection(Vector3 direction)
+        {
+            float sq = direction.x * direction.x + direction.y * direction.y + direction.z * direction.z;
+            return sq > 1e-12f && !float.IsNaN(sq) && !float.IsInfinity(sq);
         }
 
         private static void DriveSynthesizedControlSurfaces(
@@ -1144,98 +1447,6 @@ namespace Parsek
             double altitude = state.lastInterpolatedAltitude;
             if (double.IsNaN(altitude) || double.IsInfinity(altitude)) return false;
             return altitude < body.atmosphereDepth;
-        }
-
-        #endregion
-
-        #region S3 — launch dust
-
-        /// <summary>Above this height above ground level no dust is raised at all.</summary>
-        internal const float LaunchDustMaxAglMeters = 40f;
-        internal const float LaunchDustEmissionMax = 260f;
-        internal const float LaunchDustSizeMin = 1.5f;
-        internal const float LaunchDustSizeMax = 5f;
-        /// <summary>Below this the plume is not moving enough air to be worth a particle system.</summary>
-        internal const float LaunchDustMinIntensity = 0.02f;
-        /// <summary>How far into the recording to look for a usable ground reference before giving up.</summary>
-        internal const int LaunchDustGroundLatchScanCap = 2000;
-
-        /// <summary>
-        /// Sum of every engine module's commanded power on a ghost. Used as the dust driver's
-        /// cheapest-first gate: no lit engine, no dust, and nothing below this is evaluated.
-        /// </summary>
-        internal static float SumEnginePower(GhostPlaybackState state)
-        {
-            if (state?.engineInfos == null) return 0f;
-            float total = 0f;
-            foreach (var kvp in state.engineInfos)
-            {
-                EngineGhostInfo info = kvp.Value;
-                if (info == null || info.currentPower <= 0f) continue;
-                total += info.currentPower;
-            }
-            return total;
-        }
-
-        /// <summary>
-        /// Latches the sea-level altitude of the ground under the recording's launch site, from the
-        /// first trajectory point that carries a finite <c>recordedGroundClearance</c>.
-        ///
-        /// SCALARS ONLY, and the RECORDER GATE is what makes reading them off a flat
-        /// <c>Recording.Points</c> list safe. <c>FlightRecorder.ShouldEmitSurfaceClearance</c> only
-        /// populates <c>recordedGroundClearance</c> on an ABSOLUTE, surface-environment, PQS-backed
-        /// sample, so the finite-clearance test below is simultaneously the "this point's
-        /// <c>altitude</c> is a real altitude-above-datum" test: a RELATIVE-section point, whose
-        /// altitude field holds anchor-local METRES, carries NaN clearance and is skipped. That is
-        /// the invariant to preserve if the gate ever widens — it is not true a priori that these two
-        /// fields mean the same thing in every frame. <c>latitude</c> / <c>longitude</c> are NEVER
-        /// read here at all, for the same reason in its sharper form: treating anchor-local metres as
-        /// a body-fixed position puts the answer inside the planet.
-        ///
-        /// NaN clearance everywhere answers false, and the caller emits no dust. That is the honest
-        /// degradation: an invented ground reference would put a dust cloud around a ghost in orbit.
-        /// </summary>
-        internal static bool TryLatchLaunchDustGroundReference(
-            List<TrajectoryPoint> points, out double groundRefAltitude)
-        {
-            groundRefAltitude = double.NaN;
-            if (points == null || points.Count == 0) return false;
-
-            int scanned = Math.Min(points.Count, LaunchDustGroundLatchScanCap);
-            for (int i = 0; i < scanned; i++)
-            {
-                double clearance = points[i].recordedGroundClearance;
-                double altitude = points[i].altitude;
-                if (double.IsNaN(clearance) || double.IsInfinity(clearance)) continue;
-                if (double.IsNaN(altitude) || double.IsInfinity(altitude)) continue;
-                groundRefAltitude = altitude - clearance;
-                return true;
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// The dust intensity (0..1) for one frame. Gate order is cheapest-first by design: engine
-        /// power (a dictionary walk over a handful of entries), then the latched ground reference
-        /// (one NaN test), then the AGL window.
-        /// </summary>
-        internal static bool TryComputeLaunchDustIntensity(
-            float totalEnginePower, double altitude, double groundRefAltitude, out float intensity)
-        {
-            intensity = 0f;
-            if (float.IsNaN(totalEnginePower) || totalEnginePower <= 0f) return false;
-            if (double.IsNaN(groundRefAltitude) || double.IsInfinity(groundRefAltitude)) return false;
-            if (double.IsNaN(altitude) || double.IsInfinity(altitude)) return false;
-
-            double agl = altitude - groundRefAltitude;
-            // A modest negative AGL is terrain-model disagreement between record and playback, not
-            // a ghost underground; a large one means the reference belongs to somewhere else.
-            if (agl < -50.0 || agl >= LaunchDustMaxAglMeters) return false;
-            if (agl < 0.0) agl = 0.0;
-
-            float proximity = (float)(1.0 - agl / LaunchDustMaxAglMeters);
-            intensity = Math.Min(1f, totalEnginePower * proximity);
-            return intensity > LaunchDustMinIntensity;
         }
 
         #endregion

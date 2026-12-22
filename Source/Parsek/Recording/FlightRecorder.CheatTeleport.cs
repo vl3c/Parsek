@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using UnityEngine;
@@ -22,7 +23,11 @@ namespace Parsek
         /// Cross-body while on rails with a coastable new orbit: stock fired
         /// <c>onVesselSOIChanged</c> inside <c>PostOrbitSet</c> BEFORE the postfix, and
         /// <see cref="FlightRecorder.OnVesselSOIChanged"/> already closed the old segment,
-        /// re-captured the new orbit, split the section and set the SOI flag. Log only.
+        /// re-captured the new orbit, split the section and set the SOI flag. Log only: the
+        /// last recorded state (the go-on-rails sample or the old segment's end) and the new
+        /// orbit share the teleport's UT, so the jump spans no time and there is no window a
+        /// cut could land inside, and the new orbit keeps recording on rails (a warp right
+        /// after the teleport stays recorded).
         /// </summary>
         CrossBodyHandledBySoi,
         /// <summary>On rails, same body, coastable new orbit: re-capture the orbit segment.</summary>
@@ -35,7 +40,10 @@ namespace Parsek
         OnRailsToAbsolute,
         /// <summary>Not on rails (surface / atmosphere start), same body: seam at go-off-rails.</summary>
         OffRailsSameBody,
-        /// <summary>Not on rails, body changed: split the section by body now.</summary>
+        /// <summary>
+        /// Not on rails, body changed: split the section by body now and arm the seam the
+        /// go-off-rails writes on the new body.
+        /// </summary>
         OffRailsCrossBody,
     }
 
@@ -94,14 +102,30 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A same-body teleport is a discontinuity, not a phase change: its boundary is a
-        /// recorder bookkeeping artifact, so it is marked with a seam section and the
-        /// optimizer never splits there. A cross-body teleport keeps an unflagged boundary so
-        /// the optimizer's body rule (#251) splits the recording by body.
+        /// Whether a teleport arms the seam section the next go-off-rails writes
+        /// (<see cref="FlightRecorder.FinishPendingCheatTeleportAtOffRails"/>). A teleport is a
+        /// discontinuity, not a phase change and not a transfer, on one body or across bodies:
+        /// its boundary is a recorder bookkeeping artifact, so every teleport that leaves the
+        /// vessel without a recorded state until the unpack (off rails, or on rails onto an
+        /// orbit that is not a coast) is marked with a seam. The optimizer's step 1 never
+        /// splits beside it (so a cross-body teleport is neither cut by the body rule nor kept
+        /// as an SOI-change coast), and <see cref="RecordingDiscontinuities"/> reads the window
+        /// from the last sample before it to the seam, so no cut lands inside the jump. The
+        /// on-rails re-captures (<see cref="CheatTeleportAction.OnRailsRecapture"/>,
+        /// <see cref="CheatTeleportAction.CrossBodyHandledBySoi"/>) record the new orbit from
+        /// the teleport's own UT and arm nothing.
         /// </summary>
-        internal static bool UsesSeamSection(bool bodyChanged)
+        internal static bool ArmsSeam(CheatTeleportAction action)
         {
-            return !bodyChanged;
+            switch (action)
+            {
+                case CheatTeleportAction.OnRailsToAbsolute:
+                case CheatTeleportAction.OffRailsSameBody:
+                case CheatTeleportAction.OffRailsCrossBody:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         internal static string FormatLogLine(
@@ -135,6 +159,61 @@ namespace Parsek
         internal static string BookkeepingPrefix(TeleportCause cause)
         {
             return cause == TeleportCause.TimeJump ? "Time jump" : "Cheat teleport";
+        }
+    }
+
+    /// <summary>
+    /// The marker a recorded teleport to another body leaves on the recording: a
+    /// <see cref="SegmentEventType.CrossBodyTeleport"/> segment event at the teleport's UT.
+    /// A teleport spans no flown time, so its body change has the same shape as an on-rails
+    /// SOI crossing; only this marker tells them apart. Split rule version 4 reads it as a
+    /// teleport fence (SplitRuleV4.TeleportFences), so the body change is never read
+    /// as a transfer (docs/dev/design-split-rule-v4.md 3.1, todo
+    /// CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4). Same-body teleports write none. The writer in
+    /// practice is another mod's direct <c>FlightGlobals.SetShipOrbit*</c> call: a Real Spawn
+    /// Control placement never crosses bodies (<see cref="TimeJumpPlacement.EvaluateGates"/>
+    /// refuses a body change, and the placement passes the reference body it already set on the
+    /// orbit as the old body).
+    /// </summary>
+    internal static class CrossBodyTeleportMarker
+    {
+        /// <summary>True when a teleport the recorder handled moved the recorded vessel to
+        /// another body: every recorded outcome with a body change (on rails onto a coast, on
+        /// rails onto a non-coast, off rails), never a teleport of another vessel or with no
+        /// live recording.</summary>
+        internal static bool Writes(CheatTeleportAction action, bool bodyChanged)
+        {
+            if (!bodyChanged)
+                return false;
+            switch (action)
+            {
+                case CheatTeleportAction.CrossBodyHandledBySoi:
+                case CheatTeleportAction.OnRailsToAbsolute:
+                case CheatTeleportAction.OffRailsCrossBody:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>The marker's details. The <c>time-jump</c> cause is defensive: no placement
+        /// reaches a body change today (see the class comment), but a cause the recorder was
+        /// handed is never written as another.</summary>
+        internal static string FormatDetails(string fromBody, string toBody, TeleportCause cause)
+        {
+            return "from=" + (fromBody ?? string.Empty)
+                + ";to=" + (toBody ?? string.Empty)
+                + ";cause=" + (cause == TeleportCause.TimeJump ? "time-jump" : "cheat");
+        }
+
+        internal static SegmentEvent Create(double ut, string fromBody, string toBody, TeleportCause cause)
+        {
+            return new SegmentEvent
+            {
+                ut = ut,
+                type = SegmentEventType.CrossBodyTeleport,
+                details = FormatDetails(fromBody, toBody, cause),
+            };
         }
     }
 
@@ -196,6 +275,8 @@ namespace Parsek
             ParsekLog.Info(CheatTeleportDecision.Tag, CheatTeleportDecision.FormatLogLine(
                 action, v.vesselName, v.persistentId, oldBody?.name, newBody?.name, ut, cause));
 
+            WriteCrossBodyTeleportMarkerIfAny(action, bodyChanged, ut, oldBody?.name, newBody?.name, cause);
+
             if (action == CheatTeleportAction.NoLiveRecording
                 || action == CheatTeleportAction.OtherVessel
                 || action == CheatTeleportAction.CrossBodyHandledBySoi)
@@ -222,6 +303,52 @@ namespace Parsek
             RefreshFinalizationCache(v, cause == TeleportCause.TimeJump ? "time_jump_placement" : "cheat_teleport",
                 force: true);
             return action;
+        }
+
+        /// <summary>
+        /// Vessel-free half of <see cref="OnCheatTeleport"/> for the cross-body marker
+        /// (<see cref="CrossBodyTeleportMarker"/>): writes it when the outcome moved the
+        /// recorded vessel to another body, straight onto the active tree recording when it
+        /// exists (the mid-flight serialization flush does not move
+        /// <see cref="SegmentEvents"/>, so a marker left in the buffer would miss an F5),
+        /// else into the recorder's buffer. Returns true when a marker was written.
+        /// </summary>
+        internal bool WriteCrossBodyTeleportMarkerIfAny(
+            CheatTeleportAction action,
+            bool bodyChanged,
+            double ut,
+            string fromBody,
+            string toBody,
+            TeleportCause cause)
+        {
+            if (!CrossBodyTeleportMarker.Writes(action, bodyChanged))
+                return false;
+            SegmentEvent marker = CrossBodyTeleportMarker.Create(ut, fromBody, toBody, cause);
+            string target;
+            string activeRecId = ActiveTree?.ActiveRecordingId;
+            if (activeRecId != null
+                && ActiveTree.Recordings != null
+                && ActiveTree.Recordings.TryGetValue(activeRecId, out Recording treeRec)
+                && treeRec != null)
+            {
+                if (treeRec.SegmentEvents == null) treeRec.SegmentEvents = new List<SegmentEvent>();
+                treeRec.SegmentEvents.Add(marker);
+                List<SegmentEvent> sorted = StableSortByUT(treeRec.SegmentEvents, e => e.ut);
+                treeRec.SegmentEvents.Clear();
+                treeRec.SegmentEvents.AddRange(sorted);
+                treeRec.MarkFilesDirty();
+                target = "tree recording " + activeRecId;
+            }
+            else
+            {
+                SegmentEvents.Add(marker);
+                target = "recorder buffer";
+            }
+            ParsekLog.Info("Recorder",
+                $"{CheatTeleportDecision.BookkeepingPrefix(cause)}: cross-body teleport marker written " +
+                $"{fromBody ?? "(null)"} -> {toBody ?? "(null)"} at UT={ut.ToString("F2", CultureInfo.InvariantCulture)} " +
+                $"action={action} on {target} (split rule 4 reads it as a fence, not a transfer)");
+            return true;
         }
 
         /// <summary>
@@ -263,15 +390,17 @@ namespace Parsek
                     CloseCurrentTrackSection(ut);
                     StartNewTrackSection(env, ReferenceFrame.Absolute, ut);
                     bool bodyChanged = !string.Equals(fromBody, toBody, StringComparison.Ordinal);
-                    ArmCheatTeleportPending(ut, seam: CheatTeleportDecision.UsesSeamSection(bodyChanged));
+                    bool seam = CheatTeleportDecision.ArmsSeam(action);
+                    ArmCheatTeleportPending(ut, seam);
                     ParsekLog.Info("Recorder",
                         $"{prefix}: new orbit is not a coast (body={toBody ?? "(null)"}) - left rails " +
-                        $"bookkeeping, Absolute section at UT={utText}, seam={(bodyChanged ? 0 : 1)} pending go-off-rails");
+                        $"bookkeeping, Absolute section at UT={utText}, seam={(seam ? 1 : 0)} " +
+                        $"crossBody={(bodyChanged ? 1 : 0)} pending go-off-rails");
                     return;
                 }
                 case CheatTeleportAction.OffRailsSameBody:
                 {
-                    ArmCheatTeleportPending(ut, seam: true);
+                    ArmCheatTeleportPending(ut, CheatTeleportDecision.ArmsSeam(action));
                     ParsekLog.Info("Recorder",
                         $"{prefix}: seam section pending go-off-rails (body={toBody ?? "(null)"}) at UT={utText}");
                     return;
@@ -282,10 +411,11 @@ namespace Parsek
                     StartNewTrackSection(env, ReferenceFrame.Absolute, ut);
                     SoiChangePending = true;
                     SoiChangeFromBody = fromBody;
-                    ArmCheatTeleportPending(ut, seam: false);
+                    bool seam = CheatTeleportDecision.ArmsSeam(action);
+                    ArmCheatTeleportPending(ut, seam);
                     ParsekLog.Info("Recorder",
                         $"{prefix}: section split by body {fromBody ?? "(null)"} -> {toBody ?? "(null)"} " +
-                        $"at UT={utText} (SOI change flagged)");
+                        $"at UT={utText} (SOI change flagged), seam={(seam ? 1 : 0)} pending go-off-rails");
                     return;
                 }
                 default:
@@ -378,10 +508,13 @@ namespace Parsek
 
         /// <summary>
         /// Finishes an armed teleport at the go-off-rails that follows it (stock holds the
-        /// unpack for 10 frames). For a same-body teleport it writes a zero-duration seam
-        /// section holding the first post-teleport frame (the producer-C shape of
+        /// unpack for 10 frames). For a seam-armed teleport (<see cref="CheatTeleportDecision.ArmsSeam"/>,
+        /// on one body or across bodies) it writes a zero-duration seam section holding the
+        /// first post-teleport frame (the producer-C shape of
         /// <c>BackgroundRecorder.FlushLoadedStateForOnRailsTransition</c>) and opens the next
-        /// section, so neither boundary is a split candidate. Returns true when a pending
+        /// section, so neither boundary is a split candidate; across bodies the section the
+        /// teleport opened on the new body is still empty here and the close discards it (the
+        /// unpack hold is well under a second), so the seam is the first section on the new body. Returns true when a pending
         /// teleport was consumed. <paramref name="commitBoundaryFrame"/> commits the live
         /// sample into the current section (the live caller passes SamplePosition).
         /// </summary>
@@ -401,7 +534,7 @@ namespace Parsek
             {
                 commitBoundaryFrame?.Invoke();
                 ParsekLog.Verbose("Recorder",
-                    "Cheat teleport: go-off-rails after cross-body teleport armed at UT=" +
+                    "Cheat teleport: go-off-rails after a teleport armed without a seam at UT=" +
                     armedUT.ToString("F2", CultureInfo.InvariantCulture));
                 return true;
             }

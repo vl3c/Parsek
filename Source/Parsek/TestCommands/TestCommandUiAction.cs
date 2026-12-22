@@ -53,9 +53,8 @@ namespace Parsek.TestCommands
         /// <c>IsOpen</c> that leaves the window empty.</summary>
         Target = 10,
 
-        /// <summary><c>op=picker window=missions group=|recording=</c> or
-        /// <c>op=picker window=logistics route=</c>: open a popup that a ROW arms, the way
-        /// that row's own button arms it.</summary>
+        /// <summary><c>op=picker window=logistics route=</c>: open a popup that a ROW arms,
+        /// the way that row's own button arms it.</summary>
         Picker = 11,
 
         /// <summary><c>op=dialog</c>: read-only report of the live Parsek
@@ -97,8 +96,8 @@ namespace Parsek.TestCommands
 
         /// <summary><c>op=select window=missions key=vessel:|link:|leg: include=</c>: drive
         /// the Missions tab's per-vessel include affordance, its per-interval (leg) include
-        /// and its cross-tree partner-journey include. With <c>clone</c>, one of the two ops
-        /// in the family that write MISSION state rather than view state.</summary>
+        /// and its cross-tree partner-journey include. The one op in the family that writes
+        /// MISSION state rather than view state.</summary>
         Select = 19,
 
         /// <summary><c>op=edit window= field= [key=] [draft=] [commit=]</c>: put one of the
@@ -124,19 +123,21 @@ namespace Parsek.TestCommands
         /// <see cref="TestCommandUiMock.NotAppliedReason"/>).</summary>
         Mock = 21,
 
-        /// <summary><c>op=clone window=missions [mission=&lt;id&gt;]</c>: the Missions tab's
-        /// Clone button body verbatim (<c>MissionStore.Clone</c>): a new Mission over the same
-        /// tree carrying the source's include set and loop configuration, inserted after its
-        /// source. Writes MISSION state that persists with the save, like <c>select</c>. The
-        /// pure half is <see cref="TestCommandUiClone"/>.</summary>
-        Clone = 22,
-
         /// <summary><c>op=warp window=spawncontrol</c>: press the Real Spawn Control
         /// table's FIRST row "Warp" button (spawn or departure warp) through the
         /// button's own click body (<c>SpawnControlUI.ExecuteRowWarp</c>), refusing when the
-        /// table has no row or the button is drawn disabled. The one op in the family that
+        /// table has no row or the button is drawn disabled. With <c>window=timeline year=
+        /// day= hour= minute= confirm=warp|cancel</c> it enters the Timeline's warp date and
+        /// presses "Warp to time" through that button's own click body, then answers the
+        /// confirm dialog (<see cref="TestCommandUiWarpTime"/>). The one op in the family that
         /// presses a button whose action moves the clock.</summary>
         Warp = 23,
+
+        /// <summary><c>op=trim window=routetrim [trimRow= trimTick=] [trimPress=]</c>: read
+        /// the Route Trim window back, set one row's Use box through the window's own click
+        /// body, or press Apply / Create Paused / Create and Activate / Cancel through its
+        /// own press body (<see cref="TestCommandUiRouteTrim"/>). Single-phase.</summary>
+        Trim = 24,
     }
 
     /// <summary>What one settle poll of a TWO-PHASE <c>UiAction</c> op concludes.</summary>
@@ -289,8 +290,8 @@ namespace Parsek.TestCommands
         internal const string SelectOpToken = "select";
         internal const string EditOpToken = "edit";
         internal const string MockOpToken = "mock";
-        internal const string CloneOpToken = "clone";
         internal const string WarpOpToken = "warp";
+        internal const string TrimOpToken = "trim";
 
         /// <summary>The <c>recording=</c>-less spelling the payload and the log line echo
         /// for an ALL-recordings flip. A sentinel token rather than an empty value, the
@@ -312,6 +313,14 @@ namespace Parsek.TestCommands
         internal const string LogisticsWindow = "logistics";
         internal const string StructureWindow = "structure";
         internal const string RouteHistoryWindow = "routehistory";
+        /// <summary>The Mission Profile window (MissionProfileWindowUI), opened from a
+        /// mission's Profile button; populated through <c>op=target mission=</c>.</summary>
+        internal const string ProfileWindow = "profile";
+        /// <summary>The Route Trim window (RouteTrimWindowUI), opened from a route's Trim...
+        /// button or a candidate's Create route; populated through <c>op=target route=</c>
+        /// (the trim form) or <c>op=target mission=</c> (a drawn candidate's create
+        /// form) and driven by <c>op=trim</c>.</summary>
+        internal const string RouteTrimWindow = "routetrim";
         internal const string SettingsWindow = "settings";
         internal const string SpawnControlWindow = "spawncontrol";
         internal const string TestRunnerWindow = "testrunner";
@@ -524,14 +533,22 @@ namespace Parsek.TestCommands
         /// live-state touch THREW.</summary>
         internal const string ThrewReason = "ui-action-threw";
 
-        /// <summary><c>op=warp</c> named a window with no row warp button. Only
-        /// <c>spawncontrol</c> draws one.</summary>
+        /// <summary><c>op=warp</c> named a window with no warp button. Only
+        /// <c>spawncontrol</c> (its first row's button) and <c>timeline</c> (the
+        /// "Warp to time" button) draw one.</summary>
         internal const string WarpUnsupportedWindowReason = "warp-unsupported-window";
 
-        /// <summary>Whether <c>op=warp</c> is defined for this window: the one window whose
-        /// table rows carry a warp button.</summary>
-        internal static bool WindowHasRowWarpButton(string window)
-            => window == SpawnControlWindow;
+        /// <summary>Whether <c>op=warp</c> is defined for this window: the Real Spawn
+        /// Control table, whose rows carry a warp button, and the Timeline, whose bottom row
+        /// carries "Warp to time" (the Timeline form takes the date and the confirm answer,
+        /// <see cref="TestCommandUiWarpTime"/>).</summary>
+        internal static bool WindowHasWarpButton(string window)
+            => window == SpawnControlWindow || window == TimelineWindow;
+
+        /// <summary>The windows <c>op=warp</c> is defined for, comma-joined in the order
+        /// the predicate above names them. Carried by the
+        /// <see cref="WarpUnsupportedWindowReason"/> message.</summary>
+        internal static string WarpWindowNames => SpawnControlWindow + "," + TimelineWindow;
 
         /// <summary>
         /// OK payload for <c>warp</c>:
@@ -589,18 +606,17 @@ namespace Parsek.TestCommands
         // payload reads down the same list a reviewer sees on screen, and a census spec's
         // capture labels sort into that order too. `main` leads because it hosts the rest.
         //
-        // THE TWO DELIBERATE EXCLUSIONS, derived from a grep of every
+        // THE ONE DELIBERATE EXCLUSION, derived from a grep of every
         // ClickThruBlocker.GUILayoutWindow / GUILayout.Window host under Source/Parsek
-        // rather than from memory, so "eleven windows" is a claim about the whole program:
-        //   - GroupPickerUI (UI/GroupPickerUI.cs, "Set Parent Group" / "Manage Groups") is
-        //     a real window with its own rect and its own input lock, and it IS in the
-        //     Advanced -> Basic close set. It is excluded because it cannot be opened
-        //     MEANINGFULLY: it is a popup over a SELECTION (a recording row, a group node),
-        //     so raising its flag with no selection armed would photograph an empty picker
-        //     - the GUI-CENSUS-STRUCTURE-WINDOW-HAS-NO-DRIVEABLE-TARGET shape, and worse.
+        // rather than from memory, so "twelve windows" is a claim about the whole program:
         //   - LogisticsWindowUI's round-trip LINK PICKER (UI/LogisticsWindowUI.cs, its own
-        //     GUILayoutWindow drawn from DrawIfOpen) is excluded for exactly that reason:
-        //     it is armed from a Logistics ROW and carries that row's source state.
+        //     GUILayoutWindow drawn from DrawIfOpen) is a real window, and it IS in the
+        //     Advanced -> Basic close set. It is excluded because it cannot be opened
+        //     MEANINGFULLY: it is armed from a Logistics ROW and carries that row's source
+        //     state, so raising its flag with no row armed would photograph an empty
+        //     picker - the GUI-CENSUS-STRUCTURE-WINDOW-HAS-NO-DRIVEABLE-TARGET shape.
+        // The Recordings tab's folder picker was the other exclusion until it went with the
+        // manual folders (owner ruling 2026-12-09).
         // TestRunnerShortcut (InGameTests/TestRunnerShortcut.cs) WAS the third exclusion
         // and is now a row: it shares the Test Runner title but is a separate MonoBehaviour
         // drawn from its OWN OnGUI, so it needed an accessor rather than a driveable
@@ -655,6 +671,19 @@ namespace Parsek.TestCommands
             // rect and open state, so it stands beside an open Mission Log. Populated
             // through `op=target route=`, which calls the production opener.
             NewSpec(RouteHistoryWindow, true, true),
+
+            // MissionProfileWindowUI, titled "Parsek - Profile" (plus ": <mission>" once
+            // targeted): the mission's phases, burns and events as a tree, opened from a
+            // mission's Profile button. Its own id, rect and open state, so it stands
+            // beside an open Mission Log. Populated through `op=target mission=`, which
+            // calls the production opener.
+            NewSpec(ProfileWindow, true, true),
+
+            // RouteTrimWindowUI, titled "Parsek - Trim Route: <route>" or "Parsek - Create
+            // Route: <name>": a route's recorded flight as ticked sections. Its own id, rect
+            // and open state. Populated through `op=target route=` / `mission=`, which call
+            // the production openers, and driven through `op=trim`.
+            NewSpec(RouteTrimWindow, true, true),
 
             // SettingsWindowUI. NO tabs: its six sections all draw in one pass, and three
             // of them are hidden in Basic - so the Basic/Advanced pair of captures IS the
@@ -716,7 +745,7 @@ namespace Parsek.TestCommands
             DescribeOpToken, PointerOpToken, FindOpToken, ExpandOpToken, TargetOpToken,
             PickerOpToken, DialogOpToken, PlaybackOpToken, RaiseOpToken,
             DismissOpToken, RunOpToken, StateOpToken, SortOpToken, SelectOpToken,
-            EditOpToken, MockOpToken, CloneOpToken, WarpOpToken,
+            EditOpToken, MockOpToken, WarpOpToken, TrimOpToken,
         });
 
         /// <summary>A window's tab tokens, comma-joined, or the empty string when it has
@@ -760,8 +789,8 @@ namespace Parsek.TestCommands
                 case SelectOpToken: op = UiActionOp.Select; break;
                 case EditOpToken: op = UiActionOp.Edit; break;
                 case MockOpToken: op = UiActionOp.Mock; break;
-                case CloneOpToken: op = UiActionOp.Clone; break;
                 case WarpOpToken: op = UiActionOp.Warp; break;
+                case TrimOpToken: op = UiActionOp.Trim; break;
                 default:
                     rejectReason = OpArgInvalidReason;
                     return false;
@@ -796,8 +825,8 @@ namespace Parsek.TestCommands
                 case UiActionOp.Select: return SelectOpToken;
                 case UiActionOp.Edit: return EditOpToken;
                 case UiActionOp.Mock: return MockOpToken;
-                case UiActionOp.Clone: return CloneOpToken;
                 case UiActionOp.Warp: return WarpOpToken;
+                case UiActionOp.Trim: return TrimOpToken;
                 default: return string.Empty;
             }
         }
@@ -831,8 +860,8 @@ namespace Parsek.TestCommands
                || op == UiActionOp.Target || op == UiActionOp.Picker
                || op == UiActionOp.Run || op == UiActionOp.State
                || op == UiActionOp.Sort || op == UiActionOp.Select
-               || op == UiActionOp.Edit || op == UiActionOp.Clone
-               || op == UiActionOp.Warp;
+               || op == UiActionOp.Edit
+               || op == UiActionOp.Warp || op == UiActionOp.Trim;
 
         // ----- the two-phase ops -----
 
@@ -932,8 +961,7 @@ namespace Parsek.TestCommands
                || op == UiActionOp.Raise || op == UiActionOp.Dismiss
                || op == UiActionOp.Run || op == UiActionOp.State
                || op == UiActionOp.Sort || op == UiActionOp.Select
-               || op == UiActionOp.Edit || op == UiActionOp.Mock
-               || op == UiActionOp.Clone;
+               || op == UiActionOp.Edit || op == UiActionOp.Mock;
 
         /// <summary>
         /// Whether a SETTLED two-phase op's read-back must additionally be refused when the
@@ -984,7 +1012,7 @@ namespace Parsek.TestCommands
         /// </summary>
         internal static bool OpRequiresWindowOpen(UiActionOp op)
             => op == UiActionOp.State || op == UiActionOp.Sort || op == UiActionOp.Edit
-               || op == UiActionOp.Warp;
+               || op == UiActionOp.Warp || op == UiActionOp.Trim;
 
         /// <summary>
         /// One settle poll of a two-phase op.
@@ -1466,7 +1494,7 @@ namespace Parsek.TestCommands
             => value.ToString("F0", CultureInfo.InvariantCulture);
 
         /// <summary>The compact rect token: <c>x,y,w,h</c>. One key instead of four keeps a
-        /// describe line over eleven windows scannable, and a comma needs no
+        /// describe line over twelve windows scannable, and a comma needs no
         /// percent-encoding.</summary>
         internal static string FormatRect(UiActionRect rect)
             => FormatCoord(rect.X) + "," + FormatCoord(rect.Y) + ","

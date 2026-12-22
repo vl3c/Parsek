@@ -716,7 +716,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 ### R3E-12 The vessel-ended ledger row type (A2 data)
 
 - **Change:** `GameActionType.VesselEnded` at the next free id when this task lands (expected
-  today: 42, after `KerbalDismissal = 41`; README rules 5 and 10: if main takes the id
+  today: 45, after `MilestoneRecordReached = 44`; README rules 5 and 10: if main takes the id
   first, the branch renumbers at the next merge of main, and test saves made on the branch
   with the old id are thrown away), with a doc block like `VesselRecovered`'s;
   fields: `RecordingId`, the vessel name (`EndedVesselName`, key `vesselName`),
@@ -736,7 +736,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   (`SupersedeCommit.IsLossRow`), so a retire set holding it seals a Re-Fly slot, and the
   auto-seal preview names it `ChangedCareer` (`ReFlyAutoSealPreview.CollectSealingRowReasons`);
   every pool helper (`AffectsFunds` / `AffectsScience` / `AffectsReputation`, earning /
-  spending type, `CommittedFutureIndex.TryClassify`) answers no. Landed at id 42. This task adds an
+  spending type, `CommittedFutureIndex.TryClassify`) answers no. Landed at id 45. This task adds an
   enum member, fields and cases inside methods that are already live; the row builder
   (beside `Recovery.cs:415`'s) lands with R3E-13, its first caller (A1).
 - **Proof:** a test enumerating every `GameActionType` member through each switch helper
@@ -746,7 +746,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 - **Registers:** `docs/dev/design-save-format-policy.md` needs no bump (additive enum member,
   the accepted one-way downgrade of `GameAction.cs:160-183`); post-change checklist
   (ledger generator can build the row); `harness/lib/ledgeraudit.py` `GAME_ACTION_TYPES`
-  gains the same id (expected today `42: "VesselEnded"`;
+  gains the same id (expected today `45: "VesselEnded"`;
   `test_ledgeraudit.test_game_action_types_and_seeds` compares it with the C# enum).
 - **Size:** M. **Depends on:** none. **PC:** no.
 - **Risk:** medium; a missed switch falls into a default that may block or misclassify.

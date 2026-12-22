@@ -88,6 +88,8 @@ namespace Parsek
             activeExplosionOneShotAudioSources.Clear();
             pausedExplosionOneShotAudioSources.Clear();
             EnforceLoopedAudioPlaybackCapOverrideForTesting = null;
+            StationApproachLiveQueryOverrideForTesting = null;
+            SceneStationLiveQuery.Shared.ResetForTesting();
         }
 
         /// <summary>
@@ -134,12 +136,21 @@ namespace Parsek
         // because Unity native properties crash in the test environment.
         private static HashSet<uint> cachedVesselPids;
         private static bool vesselCacheValid;
+        private static readonly string VesselCacheRebuildKey =
+            ParsekLog.ComposeKey("Flight", "vessel-cache-rebuild");
 
         /// <summary>
         /// Injectable override for chain-ghosted vessel checks (null = assume not ghosted).
         /// Set via SetIsGhostedOverride for unit tests; in production, wired to VesselGhoster.IsGhosted.
         /// </summary>
         private static Func<uint, bool> isGhostedOverride;
+
+        /// <summary>
+        /// The launch guid ("N" form, null = unknown) of a vessel a ghost chain holds, by pid.
+        /// Set with <see cref="isGhostedOverride"/>; in production read from the snapshot the
+        /// ghoster took before the despawn (<see cref="VesselGhoster.GhostedLaunchGuidOrNull"/>).
+        /// </summary>
+        private static Func<uint, string> heldVesselLaunchGuidResolver;
 
         /// <summary>
         /// Sets an injectable override for RealVesselExists, enabling unit testing
@@ -171,7 +182,17 @@ namespace Parsek
         /// </summary>
         internal static void SetIsGhostedOverride(Func<uint, bool> checker)
         {
+            SetIsGhostedOverride(checker, null);
+        }
+
+        /// <summary>
+        /// Sets the chain-ghosted check together with the held vessels' launch guid resolver
+        /// (null = every held vessel's guid unknown).
+        /// </summary>
+        internal static void SetIsGhostedOverride(Func<uint, bool> checker, Func<uint, string> launchGuidResolver)
+        {
             isGhostedOverride = checker;
+            heldVesselLaunchGuidResolver = launchGuidResolver;
         }
 
         /// <summary>
@@ -180,6 +201,7 @@ namespace Parsek
         internal static void ResetIsGhostedOverride()
         {
             isGhostedOverride = null;
+            heldVesselLaunchGuidResolver = null;
         }
 
         /// <summary>
@@ -211,11 +233,58 @@ namespace Parsek
                         cachedVesselPids.Add(FlightGlobals.Vessels[i].persistentId);
                 }
                 vesselCacheValid = true;
-                ParsekLog.VerboseRateLimited("Flight", "vessel-cache-rebuild",
-                    $"RealVesselExists: rebuilt vessel PID cache ({cachedVesselPids.Count} vessels)");
+                ParsekLog.VerboseRateLimitedComposed("Flight", VesselCacheRebuildKey, cachedVesselPids.Count,
+                    count => $"RealVesselExists: rebuilt vessel PID cache ({count} vessels)");
             }
 
             return cachedVesselPids.Contains(vesselPersistentId);
+        }
+
+        /// <summary>
+        /// Owner ruling Q1b, the one predicate every scene that draws a recording's own ghost
+        /// reads (FLIGHT's playback flags, the Space Center pass): should the non-looping ghost
+        /// of <paramref name="rec"/> stay hidden at <paramref name="currentUT"/> because it is
+        /// past the last real sample, on the recording's predicted tail (the suffix of orbit
+        /// segments marked <c>isPredicted</c>, or a predicted chute descent section), while the
+        /// vessel that tail predicts is still in the world (<paramref name="realVesselExists"/>,
+        /// the launch-gated check)? The live
+        /// vessel is then the truth, and a ghost on the prediction would duplicate it. Before
+        /// the tail the recorded flight replays as before, and a loop replays on its own clock
+        /// and keeps drawing. The map presence of FLIGHT and the Tracking Station hides more:
+        /// its materialized gate (<see cref="GhostMapPresence.TryDecideMapPresenceMaterializedGate"/>)
+        /// drops a non-loop map ghost whenever the launch-matched vessel exists, tail or not.
+        /// Pure, cheap enough for the per-frame pass.
+        /// </summary>
+        internal static bool ShouldHidePredictedTailGhostForScene(
+            Recording rec, double currentUT, bool loopingLike, Func<Recording, bool> realVesselExists)
+        {
+            if (loopingLike)
+                return false;
+            if (rec == null || realVesselExists == null)
+                return false;
+            if (double.IsNaN(currentUT) || double.IsInfinity(currentUT))
+                return false;
+            // A predicted chute descent is a tail too (a predicted section past the last real
+            // sample).
+            if (RecordingFinalizationCacheApplier.TryGetPredictedSectionStartUT(rec, out double descentStartUT))
+                return currentUT > descentStartUT + 1e-6 && realVesselExists(rec);
+            if (rec.OrbitSegments == null || rec.OrbitSegments.Count == 0)
+                return false;
+            // The predicted tail is a suffix: an untouched last segment means no tail.
+            if (!rec.OrbitSegments[rec.OrbitSegments.Count - 1].isPredicted)
+                return false;
+            double tailStartUT = double.NaN;
+            for (int i = rec.OrbitSegments.Count - 1; i >= 0; i--)
+            {
+                OrbitSegment seg = rec.OrbitSegments[i];
+                if (!seg.isPredicted)
+                    break;
+                tailStartUT = seg.startUT;
+            }
+            if (double.IsNaN(tailStartUT) || double.IsInfinity(tailStartUT)
+                || currentUT <= tailStartUT + 1e-6)
+                return false;
+            return realVesselExists(rec);
         }
 
         /// <summary>
@@ -252,6 +321,46 @@ namespace Parsek
             if (IsGhostedByChain(rec.VesselPersistentId))
                 return false;
             return RealVesselExistsForRecording(rec);
+        }
+
+        /// <summary>
+        /// The flight host's loop-membership term (<c>loopingLike</c>): a recording that replays
+        /// on a loop clock rather than at its recorded time. It is a recording with its own loop,
+        /// a looping chain member, a member of a live mission loop unit, or a loop-synced child
+        /// (booster debris, <see cref="Recording.LoopSyncParentIdx"/>) whose parent is one of the
+        /// first or third kind. The child mirrors the engine's own loop-sync dispatch
+        /// (<c>GhostPlaybackEngine.TryUpdateLoopSyncedDebris</c>: the parent passes
+        /// <see cref="GhostPlaybackEngine.ShouldLoopPlayback"/> or owns a unit slot), so the
+        /// BUG-B dormancy gate never parks debris the engine would draw on its parent's clock.
+        /// <paramref name="loopSyncedChild"/> reports that the child term alone made it true.
+        /// Pure.
+        /// </summary>
+        internal static bool ResolveLoopingLike(
+            Recording rec,
+            int index,
+            bool chainLooping,
+            IReadOnlyList<Recording> committed,
+            LoopUnitSet loopUnits,
+            out bool loopSyncedChild)
+        {
+            loopSyncedChild = false;
+            if (rec == null)
+                return false;
+            if (rec.LoopPlayback || chainLooping || (loopUnits != null && loopUnits.IsMember(index)))
+                return true;
+            int parentIdx = rec.LoopSyncParentIdx;
+            if (committed == null || parentIdx < 0 || parentIdx >= committed.Count || parentIdx == index)
+                return false;
+            Recording parent = committed[parentIdx];
+            if (parent == null)
+                return false;
+            if (GhostPlaybackEngine.ShouldLoopPlayback(parent)
+                || (loopUnits != null && loopUnits.IsMember(parentIdx)))
+            {
+                loopSyncedChild = true;
+                return true;
+            }
+            return false;
         }
 
         // Step-2 double-suppression (Logistics route live-anchor bind): a loop member's
@@ -294,7 +403,9 @@ namespace Parsek
                         && v.persistentId == vesselPersistentId
                         && !GhostMapPresence.IsGhostMapVessel(v.persistentId))
                     {
-                        return v.id != System.Guid.Empty ? v.id.ToString("N") : null;
+                        return v.id != System.Guid.Empty
+                            ? VesselLaunchIdentity.LaunchGuidToText(v.id)
+                            : null;
                     }
                 }
             }
@@ -315,6 +426,40 @@ namespace Parsek
             if (isGhostedOverride != null)
                 return isGhostedOverride(vesselPersistentId);
             return false;
+        }
+
+        /// <summary>
+        /// True when the vessel <paramref name="rec"/> flew (its own pid, or the pid it spawned)
+        /// is held out of the world by a ghost chain (<see cref="IsGhostedByChain"/>): Parsek
+        /// despawned it, so its launch guid being absent from the game is not stock's doing.
+        /// The stock-fate questions (a predicted touchdown or final orbit "stock deleted") must
+        /// not read Parsek's own despawn as stock's verdict (todo
+        /// TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT).
+        /// <para>The recording's own pid is craft-baked, so a held vessel on it counts only when it
+        /// is not conclusively another launch: its launch guid and the recording's
+        /// <see cref="Recording.RecordedVesselGuid"/> do not differ (link rows read, as the chain
+        /// feed's own selection does; an unknown guid on either side keeps the pid match). A
+        /// relaunch of the craft held by a chain must not make an earlier launch that stock deleted
+        /// read as held. The spawned pid is a KSP-unique Parsek spawn pid and stays pid-only.</para>
+        /// </summary>
+        internal static bool IsVesselOfRecordingHeldByGhostChain(Recording rec)
+        {
+            if (rec == null)
+                return false;
+            if (rec.VesselPersistentId != 0u && IsGhostedByChain(rec.VesselPersistentId))
+            {
+                string heldGuid = heldVesselLaunchGuidResolver != null
+                    ? heldVesselLaunchGuidResolver(rec.VesselPersistentId) : null;
+                if (!VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(heldGuid, rec.RecordedVesselGuid))
+                    return true;
+                ParsekLog.VerboseRateLimited("Spawner",
+                    "held-by-chain-other-launch|" + (rec.RecordingId ?? "?"),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Held-by-chain check: rec={0} pid={1} is held by a ghost chain as another launch " +
+                        "(heldGuid={2} recordedGuid={3}); the recording's own vessel is not held",
+                        rec.RecordingId ?? "?", rec.VesselPersistentId, heldGuid, rec.RecordedVesselGuid));
+            }
+            return rec.SpawnedVesselPersistentId != 0u && IsGhostedByChain(rec.SpawnedVesselPersistentId);
         }
 
         /// <summary>
@@ -364,7 +509,9 @@ namespace Parsek
             // data must produce a ghost for the chain.
             if (IsGhostedByChain(vesselPersistentId))
             {
-                ParsekLog.Verbose("Ghoster",
+                // Asked for every recording of the vessel on every frame: rate-limited per pid.
+                ParsekLog.VerboseRateLimited("Ghoster",
+                    "external-ghost-chain|" + vesselPersistentId.ToString(CultureInfo.InvariantCulture),
                     $"ShouldSkipExternalVesselGhost: vessel pid={vesselPersistentId} " +
                     "is ghosted by chain — NOT skipping");
                 return false;
@@ -382,7 +529,8 @@ namespace Parsek
                 : RealVesselExists(vesselPersistentId);
             if (realVesselExists)
             {
-                ParsekLog.Verbose("Flight",
+                ParsekLog.VerboseRateLimited("Flight",
+                    $"external-ghost-skip|{vesselPersistentId}",
                     $"Skipping external vessel ghost: real vessel {vesselPersistentId} exists");
                 return true;
             }
@@ -610,6 +758,11 @@ namespace Parsek
                 }
                 ParsekLog.Verbose("Visual", $"RestoreGhostFidelity: re-enabled {restored} renderers");
                 state.fidelityDisabledRenderers = null;
+                // A smoke trail the air-density fade hid while fidelity was reduced is among the
+                // re-enabled renderers; hide it again (the fade only writes on a level change).
+                if (state.engineInfos != null)
+                    foreach (var info in state.engineInfos.Values)
+                        ReapplySmokeTrailVisibility(info);
             }
             state.fidelityReduced = false;
         }

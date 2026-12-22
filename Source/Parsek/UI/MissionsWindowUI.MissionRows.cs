@@ -10,15 +10,15 @@ namespace Parsek
         // Mission bar (Missions Model 1; owner mock-up 2026-09-30): a dark section-header bubble
         // holding TWO table rows, each laying out the same columns as every vessel row under it
         // (MissionsTabColumnSequenceTests holds both to the column header's sequence).
-        //   Line 1: index | bold title + Log (right-aligned in the name cell) | the mission's
+        //   Line 1: index | bold title + (Advanced) Warp to... + Profile (right-aligned in the
+        //           name cell) | the mission's
         //           start time, start event, outcome, end time | Interact: Watch.
         //   Line 2: the collapse caret under the index | the summary, then (Advanced) the loop
-        //           group right-aligned in the name cell | four blank data cells | Interact:
+        //           row and Log right-aligned in the name cell | four blank data cells | Interact:
         //           Rewind / Forward (a reserved slot when neither applies).
-        // Clone/Delete mutate MissionStore; the draw loop iterates a snapshot so that is safe. The
-        // loop toggle goes through MissionStore.SetLoopEnabled, which allows concurrent looping
-        // across trees but at most one looping mission per tree (it only flips bools on same-tree
-        // siblings, never adds/removes, so it is safe to call from inside the draw loop).
+        // The loop toggle goes through MissionStore.SetLoopEnabled, which allows concurrent
+        // looping across trees but at most one looping mission per spanned tree set (it only
+        // flips bools, never adds/removes, so it is safe to call from inside the draw loop).
         private void DrawMissionHeader(Mission mission, int index, MissionThroughLineView view,
             MissionPeriodicityDisplay periodicity, MissionPresentation.MissionSummaryFacts summary,
             string startEvent, bool collapsed)
@@ -42,7 +42,7 @@ namespace Parsek
             // First column = blank enable slot + the index number, totalling the recordings tab's
             // [enable+index] width so the title lines up with the recordings "Name" column.
             GUILayout.Label("", missionHeaderTextStyle, GUILayout.Width(ColW_Enable));
-            // Index cell: the per-tree number, non-modifiable. Shared by clones. Bold transparent
+            // Index cell: the per-tree number, non-modifiable. Bold transparent
             // text on the row bubble (no box of its own). Shown in BOTH modes: T1.7 originally
             // hid it in Basic as a support ordinal, but a numberless first column read as a
             // rendering gap (owner playtest 2026-08-20), and with the # header sortable in both
@@ -74,9 +74,8 @@ namespace Parsek
         }
 
         // The name cell of line 1: the bold title (double-click renames), which expands, then (in
-        // Advanced) the loop grid's first row - Clone in column A, "Warp to..." in column B - and
-        // Log right-aligned at the Interact single-button width. See LoopGridColumnAWidth for
-        // how the grid lines up with its second row on line 2.
+        // Advanced) "Warp to..." in column B, then Profile in column C in both modes. See
+        // LoopGridColumnBWidth for how the grid lines up with its second row on line 2.
         private void DrawMissionNameCell(Mission mission, MissionPeriodicityDisplay periodicity)
         {
             bool loopAuthoring = ShowsLoopAuthoringControls(ParsekUI.AppliedUiComplexityMode);
@@ -85,31 +84,46 @@ namespace Parsek
 
             if (loopAuthoring)
             {
-                // Column A, line 1: Clone. Loop AUTHORING (a clone exists to carry a second
-                // include set / loop period over the same recordings), so Advanced-only.
-                if (GUILayout.Button(new GUIContent("Clone", MissionPresentation.CloneButtonTooltip),
-                        loopGridButtonStyle, GUILayout.Width(LoopGridColumnAWidth)))
-                    MissionStore.Clone(mission);
-                GUILayout.Space(LoopGridGap);
-
                 // Column B, line 1: "Warp to...". Jumps the game clock to this mission's next
                 // relaunch (the countdown target = periodicity.NextRelaunchUT) through the
                 // in-place forward jump the Forward button uses. ALWAYS drawn in Advanced
                 // (owner request 2026-10-01): greyed, with its reason on hover, while the mission
                 // does not loop or cannot warp yet, so the grid reads the same in every state.
                 DrawMissionWarpToWindowButton(mission, periodicity);
+                GUILayout.Space(LoopGridGap);
             }
 
-            // "Log": opens the chronological step-list window for this mission (launch,
-            // staging, dock / undock, terminal).
-            if (GUILayout.Button("Log", interactButtonStyle, GUILayout.Width(InteractButtonWidth)))
+            // Column C, line 1, both modes: Profile, drawn immediately before Log (which sits
+            // under it on line 2).
+            DrawMissionProfileButton(mission);
+            GUILayout.EndHorizontal();
+        }
+
+        // "Profile": opens the Mission Profile window on this mission (its phases, burns,
+        // orbits, docking and EVA, design-mission-profile.md section 2.1).
+        private void DrawMissionProfileButton(Mission mission)
+        {
+            if (GUILayout.Button(new GUIContent("Profile", MissionPresentation.ProfileButtonTooltip),
+                    interactButtonStyle, GUILayout.Width(LoopGridColumnCWidth)))
+            {
+                ParsekLog.Info("UI",
+                    $"Mission Profile button: tree={mission.TreeId ?? "<null>"} mission={mission.Id ?? "<null>"} " +
+                    $"name='{mission.Name ?? ""}'");
+                parentUI.OpenProfileWindowForMission(mission.TreeId, mission.Id, mission.Name);
+            }
+        }
+
+        // "Log": opens the chronological step-list window for this mission (launch, staging,
+        // dock / undock, terminal). Column C, line 2, under Profile, in both modes.
+        private void DrawMissionLogButton(Mission mission)
+        {
+            if (GUILayout.Button("Log", interactButtonStyle, GUILayout.Width(LoopGridColumnCWidth)))
             {
                 ParsekLog.Info("UI",
                     $"Mission Log button: tree={mission.TreeId ?? "<null>"} mission={mission.Id ?? "<null>"} " +
                     $"name='{mission.Name ?? ""}'");
                 parentUI.OpenStructureWindowForMission(mission.TreeId, mission.Id, mission.Name);
             }
-            GUILayout.EndHorizontal();
         }
 
         private void DrawMissionValueCell(string value, float width)
@@ -142,11 +156,9 @@ namespace Parsek
         }
 
         // The name cell of line 2: the summary on the left (it expands and wraps), then:
-        //   Basic:    [Run by route], right-aligned, when route-bound.
-        //   Advanced: the loop grid's second row - Delete in column A, and the loop row
-        //             spanning column B plus the Log slot above it: "Loop [x] every" under
-        //             Warp and the period under Log, or "Looped by route" across the whole
-        //             row when route-bound.
+        //   Basic:    [Route] when route-bound, then Log (column C, under Profile).
+        //   Advanced: the loop row under Warp ("Loop [x] every [10] [sec]", or the Route
+        //             button at its right edge when route-bound), then Log under Profile.
         private void DrawMissionSummaryNameCell(Mission mission, MissionThroughLineView view,
             MissionPeriodicityDisplay periodicity, MissionPresentation.MissionSummaryFacts summary)
         {
@@ -159,29 +171,20 @@ namespace Parsek
 
             if (loopAuthoring)
             {
-                // Column A, line 2: Delete. It removes a clone, so it has nothing to act on
-                // without one (CanDelete keeps the tree's first mission safe either way);
-                // Advanced-only with Clone above it (owner ruling 2026-09-29).
-                bool canDeleteMission = MissionStore.CanDelete(mission);
-                GUI.enabled = canDeleteMission;
-                bool deleteClicked = GUILayout.Button("Delete", loopGridButtonStyle,
-                    GUILayout.Width(LoopGridColumnAWidth));
-                DisabledHoverEcho.CarryLastControl(canDeleteMission, MissionDeleteDisabledReason(mission));
-                if (deleteClicked)
-                    MissionStore.Delete(mission);
-                GUI.enabled = true;
-                GUILayout.Space(LoopGridGap);
-
                 DrawMissionLoopRow(mission, view, periodicity, missionRouteBound, bindingRoute);
+                GUILayout.Space(LoopGridGap);
             }
             else if (missionRouteBound)
             {
-                // Basic keeps the route label (owner decision 2026-09-29) - it says why this
-                // mission's flights repeat - right-aligned after the summary, in Basic's
-                // words ("Run by route"; Basic reads no loop word).
-                DrawLoopedByRouteLabel(bindingRoute, ParsekUI.AppliedUiComplexityMode);
+                // Basic keeps the route surface (owner decision 2026-09-29) - it says why this
+                // mission's flights repeat - as the Route button (owner request 2026-12-12),
+                // right-aligned after the summary, left of Log, where Advanced draws it too.
+                DrawMissionRouteButton(mission, bindingRoute, ParsekUI.AppliedUiComplexityMode);
+                GUILayout.Space(LoopGridGap);
             }
 
+            // Column C, line 2, both modes: Log, under Profile.
+            DrawMissionLogButton(mission);
             GUILayout.EndHorizontal();
         }
 
@@ -220,7 +223,8 @@ namespace Parsek
                     periodicity.Solution.P,
                     periodicity.NextRelaunchUT,
                     periodicity.NowUT,
-                    periodicity.IsReaim);
+                    periodicity.IsReaim,
+                    periodicity.IsScheduled);
                 // The countdown, only when one exists (T1.2).
                 string nextLaunch = MissionPresentation.SummaryNextLaunchText(cellText);
 
@@ -257,7 +261,8 @@ namespace Parsek
                     summary.TerminalWord, nextLaunch, countdownWarned);
 
                 string nextLaunchNote = !loopAuthoring ? null
-                    : MissionPresentation.BuildNextLaunchCellTooltip(cellText, warning);
+                    : MissionPresentation.BuildNextLaunchCellTooltip(
+                        cellText, warning, periodicity.StationCancelReason);
                 tooltip = MissionPresentation.BuildSummaryTooltip(
                     summary.DetailTooltip ?? MissionPresentation.MissionSummaryTooltip,
                     nextLaunchNote);
@@ -289,6 +294,10 @@ namespace Parsek
         // tolerance-only case that used to be tint alone.
         private static string NextLaunchWarningText(MissionPeriodicityDisplay periodicity)
         {
+            // A cancelled station loop (step 6) has no unit and no launch: its reason is the
+            // warning, and the countdown-less line reads it on hover.
+            if (!string.IsNullOrEmpty(periodicity.StationCancelReason))
+                return periodicity.StationCancelReason;
             bool amber = ShouldTintTMinusAmber(
                 periodicity.IsPhaseLockedConstrained,
                 periodicity.IsScheduled,
@@ -341,18 +350,27 @@ namespace Parsek
 
             // Bold transparent text on the row bubble (clickable for rename); no box of its own,
             // since the row's missionHeaderRowStyle already supplies the dark background.
-            // A main mission's name is its Recordings folder's name, so it takes the folder rules.
-            string renameHover = MissionStore.IsOriginalMission(mission)
-                ? MissionHeaderRenameHoverOriginal
-                : MissionHeaderRenameHoverClone;
-            if (GUILayout.Button(new GUIContent(display, renameHover), missionHeaderTextStyle, GUILayout.ExpandWidth(true)))
+            // A mission's name is its Recordings folder's name, so it takes the folder rules.
+            // The title stays the row's text while a rewatch runs; only its rename is refused,
+            // and its hover says so.
+            bool renameLocked = RewatchEditLock.IsLocked;
+            if (GUILayout.Button(new GUIContent(display,
+                    renameLocked ? RewatchEditLock.RenameLockedHover : MissionHeaderRenameHoverOriginal),
+                    missionHeaderTextStyle, GUILayout.ExpandWidth(true)))
             {
                 float t = Time.realtimeSinceStartup;
-                if (lastClickedMissionId == mission.Id && t - lastMissionClickTime < DoubleClickThreshold)
+                if (lastClickedMissionId == mission.Id && t - lastMissionClickTime < DoubleClickThreshold
+                    && RewatchEditLock.RefuseEdit("mission-rename"))
+                {
+                    lastClickedMissionId = null;
+                }
+                else if (lastClickedMissionId == mission.Id && t - lastMissionClickTime < DoubleClickThreshold)
                 {
                     // Commit any other in-progress rename before starting this one.
                     if (renamingMissionId != null)
                         CommitMissionRenameById(renamingMissionId);
+                    if (renamingVesselKey != null)
+                        CommitVesselRowRename();
                     renamingMissionId = mission.Id;
                     renamingMissionText = mission.Name ?? "";
                     renamingMissionFocused = false;
@@ -377,28 +395,30 @@ namespace Parsek
                 return;
             }
             string newName = (renamingMissionText ?? "").Trim();
+            // An edit left open when a rewatch started is cancelled, never committed.
+            if (RewatchEditLock.RefuseEdit("mission-rename"))
+                newName = null;
             if (!string.IsNullOrEmpty(newName) && newName != mission.Name)
             {
-                if (MissionStore.IsOriginalMission(mission))
+                // The mission IS the tree's Recordings-window folder. Rename both (and the auto
+                // subgroups): the mission takes the typed name, the folder takes it too or
+                // "Name #N" when another folder already holds it (rule B).
+                RecordingTree tree = FindTree(RecordingStore.CommittedTrees, mission.TreeId);
+                if (tree != null)
                 {
-                    // The main mission IS the tree's Recordings-window folder. Rename both (and the
-                    // auto subgroups) atomically; on a group-name collision the rename is refused and
-                    // the mission keeps its old name, so the two views never drift.
-                    RecordingTree tree = FindTree(RecordingStore.CommittedTrees, mission.TreeId);
-                    if (tree != null)
-                    {
-                        if (!MissionGroupLink.RenameMissionGroup(tree, newName, out string reason))
-                            ParsekLog.Warn("Mission", $"Mission rename rejected: '{newName}' ({reason})");
-                    }
+                    string oldRoot = tree.AutoGeneratedRootGroupName;
+                    if (!MissionGroupLink.RenameMissionGroup(tree, newName, out string reason))
+                        ParsekLog.Warn("Mission", $"Mission rename rejected: '{newName}' ({reason})");
                     else
-                    {
-                        // No committed tree (unexpected for a main mission) - rename the mission only.
-                        MissionStore.RenameMission(mission, newName);
-                    }
+                        // The Recordings tab keys its folder expansion by group NAME: carry
+                        // the renamed folder's state across, as that tab's own rename does,
+                        // so the folder does not collapse.
+                        ParsekWindowSet.Of(parentUI)?.GetRecordingsTableUI()
+                            ?.RemapMissionGroupUIState(oldRoot, tree.AutoGeneratedRootGroupName);
                 }
                 else
                 {
-                    // A clone is a variant selection that does not own the folder; rename it alone.
+                    // No committed tree (unexpected) - rename the mission only.
                     MissionStore.RenameMission(mission, newName);
                 }
             }

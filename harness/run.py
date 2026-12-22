@@ -49,10 +49,16 @@ for _p in (LIB_DIR, PROVISION_DIR):
 
 import campaign  # noqa: E402  (the campaign-chain decisions behind --stage-from)
 import ghostlife  # noqa: E402  (the pure sibling behind the ghostLifecycle row)
+import careercmp  # noqa: E402  (the pure career comparer behind the careerCompare row)
+import soakcheck  # noqa: E402  (the pure leak-soak judge behind the soak row)
 import hlib  # noqa: E402
 import ledgerverify  # noqa: E402  (the ledger-oracle verifier's decision core, shared with mutledger)
+import partparity  # noqa: E402  (the part ghost parity pure sibling behind the partParity row)
 import missionverify  # noqa: E402  (the mission-verdict decision core, shared with mutmission)
 import machinelock  # noqa: E402  (shared lock I/O; pure decisions live in provlib)
+import leaseio  # noqa: E402  (copy-lease file I/O; pure decisions live in lib/leases)
+import leases  # noqa: E402  (the copy-lease contract: one thread owns one install copy)
+import parallel  # noqa: E402  (exclusive-lane detection and the window-mode resolution)
 import oracle  # noqa: E402
 import provlib  # noqa: E402
 import raceparse  # noqa: E402  (the race evaluator behind the raceParse row, multiplayer T-38)
@@ -62,6 +68,7 @@ import slotrun  # noqa: E402  (install-slot decisions: ports, runner token, laun
 import slots  # noqa: E402  (the install-slot contract shared with provision and the runner)
 import samplingq  # noqa: E402  (the recording-sampling measures behind the saveParse row's sampling block)
 import saveparse  # noqa: E402
+import watchlane  # noqa: E402  (the attended hold mode and the watch-lane generator)
 
 # ---------------------------------------------------------------------------
 # Path layout (mirrors provision.py so the harness and the provisioner agree on
@@ -158,8 +165,10 @@ RP_SIDECAR_BY_PRESET = {
     "pending-limbo-tree": None,
     # RL-1's live-PID loop-anchor recording: a committed tree only, no RP.
     "relative-loop": None,
-    # EX-2's single-point hold: one committed one-point recording, no RP.
+    # SPW-11's single-point-hold host: one committed one-point recording, no RP.
     "single-point-hold": None,
+    # EX-2's single-point hold with the widened spawn box: same shape, no RP.
+    "single-point-hold-wide": None,
     # SS-1's spawn-safety pair: two committed single-recording trees, no RP.
     "spawn-safety": None,
     # RSC-1's Real Spawn Control candidate: one committed landed recording, no RP.
@@ -189,6 +198,8 @@ RP_SIDECAR_BY_PRESET = {
     "chain-tip-recovery": None,
     # CI-9's chain-tip-dock tree: one committed two-recording tree, no RP.
     "chain-tip-dock": None,
+    # CSB-1's chain-born-later tree: one committed two-recording tree, no RP.
+    "chain-born-later": None,
     # LS-1's launch-site-claim tree: one committed two-recording tree, no RP.
     "launch-site-claim": None,
     # RS-1's substitute: one committed tree APPENDED to a recorded host, no RP.
@@ -197,6 +208,20 @@ RP_SIDECAR_BY_PRESET = {
     "leaves-departure": None,
     # RSC-3's spawn-room recording: one committed single-recording tree, no RP.
     "spawn-room": None,
+    # TSS-3's two landed deliveries on one spot: two committed single-recording trees, no RP.
+    "spawn-stack": None,
+    # FRM-1's one recording that starts after the save's clock: one committed tree, no RP.
+    "future-recording-map": None,
+    # FRM-2's ghost that leaves its parking orbit: one committed tree, no RP.
+    "passed-segments-map": None,
+    # FRM-3's Mun flight whose map line follows its profile sections: one committed tree, no RP.
+    "profile-sections-map": None,
+    # FRM-4's Kerbin parking orbit flown as physics points only: one committed tree, no RP.
+    "measured-stay-map": None,
+    # PLH-1's placed part whose recording starts before its first sample: one committed tree, no RP.
+    "placed-part-hold": None,
+    # PLH-2's placed part whose recording ends Landed just above the terrain: one committed tree, no RP.
+    "placed-part-spawn": None,
 }
 INJECTION_PRESETS = tuple(RP_SIDECAR_BY_PRESET)
 
@@ -432,6 +457,14 @@ class Runtime:
                     procs.append((-1, None))
         return procs or [(-1, None)]
 
+    def disk_free_bytes(self, path: str) -> Optional[int]:
+        """Free bytes on the disk holding ``path`` (the disk-floor preflight), or
+        None when it cannot be read."""
+        try:
+            return shutil.disk_usage(path).free
+        except OSError:
+            return None
+
     def port_accepts(self, host: str, port: int) -> bool:
         """True when something accepts a TCP connection on host:port."""
         try:
@@ -449,6 +482,11 @@ class Runtime:
             return _windows_foreground_window()
         except Exception:  # noqa: BLE001 - placement is report-only
             return None
+
+    def virtual_desktops(self) -> Tuple[List[str], Optional[str]]:
+        """(desktop ids, current id) from the registry; ([], None) off Windows.
+        The parallel runner's reader, loaded by file path (``--lease`` runs only)."""
+        return _load_parallel_runner_module().read_virtual_desktops()
 
     def minimize_process_windows(self, pid: int) -> Optional[int]:
         """Minimise (without activating) every visible top-level window of
@@ -572,7 +610,7 @@ class Runtime:
         return self._run(args, timeout, cwd=WORKTREE_ROOT)
 
     def run_log_validate(self, log_path: str, killed: bool, no_recording: bool,
-                         timeout: float) -> ToolResult:
+                         timeout: float, background_end: bool = False) -> ToolResult:
         args = ["pwsh", "-NoProfile", "-File",
                 os.path.join(SCRIPTS_DIR, "validate-ksp-log.ps1"),
                 "-LogPath", log_path]
@@ -580,6 +618,8 @@ class Runtime:
             args.append("-KilledRun")
         if no_recording:
             args.append("-NoRecordingRun")
+        if background_end:
+            args.append("-RecordingEndsInBackground")
         if self.tests_prebuilt:
             args.append("-NoBuild")
         return self._run(args, timeout, cwd=WORKTREE_ROOT)
@@ -795,6 +835,33 @@ def _windows_minimize_process_windows(pid: int) -> int:
     for hwnd in found:
         user32.ShowWindowAsync(hwnd, _SW_SHOWMINNOACTIVE)
     return len(found)
+
+
+_parallel_runner_module = None
+
+
+def _load_parallel_runner_module():
+    """Load harness/tools/parallel_runner.py by FILE PATH (the unity_prefs rule)
+    for its virtual-desktop registry reader."""
+    global _parallel_runner_module
+    if _parallel_runner_module is not None:
+        return _parallel_runner_module
+    import importlib.util
+    path = os.path.join(TOOLS_DIR, "parallel_runner.py")
+    spec = importlib.util.spec_from_file_location("parsek_parallel_runner", path)
+    if spec is None or spec.loader is None:
+        raise ImportError("cannot load parallel_runner from %s" % path)
+    module = importlib.util.module_from_spec(spec)
+    # Registered BEFORE exec: its @dataclass declarations look their module up in
+    # sys.modules (Python 3.13 raises on a module missing there).
+    sys.modules[spec.name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        sys.modules.pop(spec.name, None)
+        raise
+    _parallel_runner_module = module
+    return module
 
 
 _unity_prefs_module = None
@@ -1078,7 +1145,13 @@ def _reference_dll_drift(profile: Optional[str], instance_dir: str, umbrella_roo
     """The I/O half of hlib.decide_reference_dll_drift: hash this instance's and
     the reference instance's DEPLOYED Parsek.dll. One Info line either way.
     Keyed on the instance DIR: only the reference dir itself is skipped, so a
-    copy of stock-minimal (``automation/stock-minimal-2``) is compared too."""
+    copy of stock-minimal (``automation/stock-minimal-2``) is compared too.
+
+    A ``--lease`` run compares against its lease's DLL PIN instead (the hash its
+    owner provisioned or accepted at claim): two leased copies may carry two
+    different builds on purpose, and a copy someone else deployed over refuses."""
+    if _CTX.lease_mode:
+        return _lease_dll_drift(instance_dir, umbrella_root, logger)
     ref_dir = resolve_instance_dir(hlib.REFERENCE_DLL_PROFILE, umbrella_root, None)
     same = ref_dir is not None and slots.same_instance_dir(ref_dir, instance_dir)
     mine = _sha256_file(os.path.join(instance_dir, PARSEK_DLL_REL))
@@ -1096,6 +1169,22 @@ def _reference_dll_drift(profile: Optional[str], instance_dir: str, umbrella_roo
                     % (hlib.REFERENCE_DLL_PROFILE, "DRIFT" if diff else "match",
                        mine[:12], ref[:12]))
     return diff
+
+
+def _lease_dll_drift(instance_dir: str, umbrella_root: str,
+                     logger: HarnessLogger) -> Optional["provlib.ManifestDiff"]:
+    """The lease half of the reference-DLL check (leases.decide_dll_pin), against
+    the registry's CURRENT pin (a provision under the lease re-pins)."""
+    lease = leaseio.read_lease(umbrella_root, _CTX.lease_slot) or _CTX.lease
+    mine = _sha256_file(os.path.join(instance_dir, PARSEK_DLL_REL))
+    drift = leases.decide_dll_pin(lease, mine)
+    if drift is None:
+        logger.info("Admit", "admit parsek-dll vs lease pin (%s): match instance=%s"
+                    % (_CTX.lease_slot, (mine or "")[:12]))
+        return None
+    logger.warn("Admit", "admit parsek-dll vs lease pin (%s): DRIFT pin=%s instance=%s"
+                % (_CTX.lease_slot, drift[0][:16], drift[1][:16]))
+    return provlib.ManifestDiff(leases.LEASE_DLL_DIFF_FIELD, drift[0], drift[1], "changed")
 
 
 def admit_instance_dir(profile: Optional[str], instance_dir: str, umbrella_root: str,
@@ -1120,7 +1209,12 @@ def admit_instance_dir(profile: Optional[str], instance_dir: str, umbrella_root:
         for d in admit_diff:
             logger.warn("Admit", "admit drift field=%s expected=%s actual=%s"
                         % (d["field"], d["expected"], d["actual"]))
-        if reference_diff is not None:
+        if reference_diff is not None and _CTX.lease_mode:
+            logger.warn("Admit", "admit refused: the leased copy %s deploys another Parsek.dll "
+                                 "than its lease pin; re-provision it under the lease: "
+                                 "python provision/provision.py --profile %s --lease"
+                        % (_CTX.lease_slot, _CTX.lease_profile))
+        elif reference_diff is not None:
             logger.warn("Admit", "admit refused: instance=%s deploys another Parsek.dll than "
                                  "%s (the instance every routine provision updates); "
                                  "provision it (a HUMAN call): %s"
@@ -1176,8 +1270,10 @@ def acquire_run_lock(umbrella_root: str, runtime: Runtime, logger: HarnessLogger
     rather than a bare remove.
     """
     lock_path = run_lock_path(umbrella_root)
-    path, reason, holder = machinelock.acquire(
-        lock_path,
+    # A machine owner refuses while any copy lease is live (leaseio.acquire_machine
+    # takes the lock, checks the lease registry, and gives it back on a live one).
+    path, reason, holder = leaseio.acquire_machine(
+        lock_path, umbrella_root,
         payload_fn=lambda: _lock_payload(runtime, selection),
         now_fn=runtime.now,
         pid_alive_fn=runtime.pid_alive,
@@ -1237,9 +1333,18 @@ class SelectionContext:
     def __init__(self, slot: Optional[str] = None,
                  window_mode: str = slotrun.WINDOW_NORMAL,
                  desktop_id: Optional[str] = None,
-                 umbrella_root: Optional[str] = None):
+                 umbrella_root: Optional[str] = None,
+                 lease_requested: bool = False,
+                 lease: Optional[Dict] = None,
+                 lease_decision: Optional["leases.UseDecision"] = None):
         self.slot = slot
         self.slot_profile = slots.parse_slot_name(slot)[0] if slot else None
+        # ``--lease``: this worktree's copy lease (lib/leases.py). ``lease`` is the
+        # registry payload when the lease was live at selection start, else None and
+        # ``lease_decision`` says why; every lane is then refused lease-invalid.
+        self.lease_requested = bool(lease_requested)
+        self.lease = dict(lease) if lease else None
+        self.lease_decision = lease_decision
         self.window_mode = window_mode
         self.desktop_id = desktop_id
         self.umbrella_root = umbrella_root
@@ -1259,6 +1364,19 @@ class SelectionContext:
     @property
     def slot_mode(self) -> bool:
         return self.slot is not None
+
+    @property
+    def lease_mode(self) -> bool:
+        """A ``--lease`` run holding a live lease (not a slot child)."""
+        return self.lease is not None
+
+    @property
+    def lease_slot(self) -> Optional[str]:
+        return str(self.lease["slot"]) if self.lease else None
+
+    @property
+    def lease_profile(self) -> Optional[str]:
+        return slots.parse_slot_name(self.lease_slot)[0] if self.lease else None
 
     def note_result(self, result: Dict, path: str) -> None:
         with self._results_lock:
@@ -1344,6 +1462,9 @@ def _selection_boundary_check(umbrella_root: str, runtime: Runtime, logger,
             logger.error("Lock", "runner check failed: %s; stopping this slot child"
                          % decision.reason)
             return hlib.RUNNER_TOKEN_SUBKIND, "runner check failed: %s" % decision.reason
+    if _CTX.lease_requested and not renew_lease(umbrella_root, runtime, logger):
+        return (hlib.LEASE_INVALID_SUBKIND,
+                "the copy lease of %s is no longer this worktree's" % (_CTX.lease_slot or "?"))
     lost = heartbeat_slot_locks(runtime, logger, selection)
     if lost is not None:
         logger.error("Lock", "lost the slot lock of %s mid-selection; stopping" % lost)
@@ -1351,13 +1472,44 @@ def _selection_boundary_check(umbrella_root: str, runtime: Runtime, logger,
     return None
 
 
+def renew_lease(umbrella_root: str, runtime: Runtime, logger) -> bool:
+    """Renew this worktree's copy lease (its time to live runs from now again).
+    False when the lease is no longer ours: the caller stops, it never flies on a
+    copy another thread may now hold."""
+    if not _CTX.lease:
+        return False
+    updated = leaseio.renew_if_ours(umbrella_root, str(_CTX.lease["token"]), _CTX.lease_slot,
+                                    runtime.now(),
+                                    holding_slot_lock=_CTX.lease_slot in _CTX.slot_locks)
+    if updated is None:
+        logger.error("Lease", "copy lease of %s lost (released, expired or re-claimed); "
+                              "stopping" % _CTX.lease_slot)
+        _CTX.lease_decision = leases.UseDecision(
+            False, "lease-lost", _CTX.lease_slot,
+            "the lease of %s was released, expired or re-claimed while this run held it"
+            % _CTX.lease_slot)
+        return False
+    _CTX.lease = updated
+    logger.verbose("Lease", "copy lease renewed %s" % leases.describe_lease(updated, runtime.now()))
+    return True
+
+
 def _lane_instance(spec: Dict, umbrella_root: str, args) -> Tuple[Optional[str], Optional[str]]:
     """(instance dir, refusal subkind) for one lane. A slot child flies only lanes
-    of its slot's profile, in its slot's dir."""
+    of its slot's profile, in its slot's dir; so does a ``--lease`` run, in its
+    leased copy, and it refuses a lane that needs the whole machine."""
     profile = spec.get("instanceProfile")
     if hlib.spec_pair(spec) is not None and _CTX.pair_dir is None:
         # A paired lane flies only beside its partner (multiplayer T-54).
         return None, hlib.PARTNER_LOST_SUBKIND
+    if _CTX.lease_requested:
+        if not _CTX.lease:
+            return None, hlib.LEASE_INVALID_SUBKIND
+        if profile != _CTX.lease_profile:
+            return None, hlib.SLOT_PROFILE_MISMATCH_SUBKIND
+        if spec.get("id") is not None and parallel.exclusive_reason(spec):
+            return None, hlib.LEASE_EXCLUSIVE_SUBKIND
+        return slots.instance_dir(umbrella_root, _CTX.lease_slot), None
     if _CTX.slot_mode:
         if profile != _CTX.slot_profile:
             return None, hlib.SLOT_PROFILE_MISMATCH_SUBKIND
@@ -1438,7 +1590,15 @@ def _acquire_launch_lock(lock_path: str, runtime: Runtime, logger) -> bool:
     """The O_EXCL mini-lock around one spacing wait + launch. A lock older than
     LAUNCH_LOCK_STALE_SECONDS is removed; after LAUNCH_LOCK_WAIT_SECONDS the
     launch goes ahead without it (spacing never stalls a run)."""
-    start = runtime.now()
+    return _acquire_mini_lock(lock_path, runtime.now, runtime.sleep, logger, "launch-spacing",
+                              "launching")
+
+
+def _acquire_mini_lock(lock_path: str, now_fn, sleep_fn, logger, label: str,
+                       going_ahead: str) -> bool:
+    """A best-effort O_EXCL mutex file (``_acquire_launch_lock``'s rule): stale
+    past LAUNCH_LOCK_STALE_SECONDS, given up on past LAUNCH_LOCK_WAIT_SECONDS."""
+    start = now_fn()
     os.makedirs(os.path.dirname(lock_path), exist_ok=True)
     while True:
         try:
@@ -1449,23 +1609,22 @@ def _acquire_launch_lock(lock_path: str, runtime: Runtime, logger) -> bool:
             except OSError:
                 continue
             if age > LAUNCH_LOCK_STALE_SECONDS:
-                logger.warn("Launch", "launch-spacing lock %s is %.0fs old; removing it"
-                            % (lock_path, age))
+                logger.warn("Launch", "%s lock %s is %.0fs old; removing it"
+                            % (label, lock_path, age))
                 try:
                     os.remove(lock_path)
                 except OSError:
                     pass
                 continue
-            if runtime.now() - start > LAUNCH_LOCK_WAIT_SECONDS:
-                logger.warn("Launch", "launch-spacing lock %s still held after %.0fs; "
-                                      "launching without it" % (lock_path,
-                                                                LAUNCH_LOCK_WAIT_SECONDS))
+            if now_fn() - start > LAUNCH_LOCK_WAIT_SECONDS:
+                logger.warn("Launch", "%s lock %s still held after %.0fs; %s without it"
+                            % (label, lock_path, LAUNCH_LOCK_WAIT_SECONDS, going_ahead))
                 return False
-            runtime.sleep(0.2)
+            sleep_fn(0.2)
             continue
         except OSError as exc:
-            logger.warn("Launch", "launch-spacing lock unusable (%s); launching without it"
-                        % exc)
+            logger.warn("Launch", "%s lock unusable (%s); %s without it"
+                        % (label, exc, going_ahead))
             return False
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write("%d\n" % os.getpid())
@@ -1475,9 +1634,9 @@ def _acquire_launch_lock(lock_path: str, runtime: Runtime, logger) -> bool:
 def spaced_launch(umbrella_root: str, runtime: Runtime, logger, launch_fn):
     """Run ``launch_fn`` (it starts KSP) at least ``runtime.launch_spacing_seconds``
     after the previous KSP start on the machine (slots.launch_stamp_path), and
-    stamp this start right after it. Slot children only: a serial run is the one
-    KSP on the machine. Retries pass through here too."""
-    if not _CTX.slot_mode:
+    stamp this start right after it. Slot children and ``--lease`` runs only: a
+    serial run is the one KSP on the machine. Retries pass through here too."""
+    if not (_CTX.slot_mode or _CTX.lease_mode):
         return launch_fn()
     stamp = slots.launch_stamp_path(umbrella_root)
     lock_path = stamp + ".lock"
@@ -1545,6 +1704,120 @@ CHANNEL_FILES = (
     "parsek-test-commands.lock",
 )
 RESULTS_FILE = "parsek-test-results.txt"
+
+
+def clear_rewatch_return_points(instance_dir: str, logger: "HarnessLogger") -> int:
+    """Remove the instance's Mission Rewatch return points
+    (``GameData/Parsek/PluginData/Rewatch/``, design-mission-rewatch.md 6.4) when a fresh
+    save is staged: a lane killed mid-rewatch leaves a marker there, and the next boot's
+    recovery addon would restore that lane's return point over the next lane's fixture.
+    Returns the number of entries removed; logs one line either way."""
+    root = os.path.join(instance_dir, *hlib.REWATCH_RETURN_POINT_SEGMENTS)
+    if not os.path.isdir(root):
+        logger.verbose("Stage", "rewatch return points: none under %s" % root)
+        return 0
+    removed = 0
+    failed = []
+    for entry in sorted(os.listdir(root)):
+        path = os.path.join(root, entry)
+        if not _is_strictly_inside(path, root):
+            failed.append(entry)
+            continue
+        try:
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path)
+            else:
+                os.remove(path)
+            removed += 1
+        except OSError:
+            failed.append(entry)
+    if failed:
+        logger.warn("Stage", "rewatch return points: %d removed, %d could not be removed (%s) "
+                             "under %s; a recovery on the next boot may restore one"
+                    % (removed, len(failed), ", ".join(failed[:5]), root))
+    else:
+        logger.info("Stage", "rewatch return points cleared: %d entr%s under %s"
+                    % (removed, "y" if removed == 1 else "ies", root))
+    return removed
+
+
+def remove_set_aside_boot_logs(instance_dir: str, logger: "HarnessLogger") -> int:
+    """Remove ``KSP.boot<N>.log`` / ``Player.boot<N>.log`` a two-boot lane left in the
+    instance root (one killed between its boots never stitched them back), so the next
+    lane's stitch can never pick up another lane's boot. Logs only when it removed one."""
+    removed = 0
+    try:
+        names = sorted(os.listdir(instance_dir))
+    except OSError:
+        return 0
+    for name in names:
+        if hlib.is_relaunch_set_aside_name(name):
+            try:
+                os.remove(os.path.join(instance_dir, name))
+                removed += 1
+            except OSError:
+                logger.warn("Stage", "could not remove a set-aside boot log %s" % name)
+    if removed:
+        logger.info("Stage", "removed %d set-aside boot log(s) a two-boot lane left" % removed)
+    return removed
+
+
+def set_aside_boot_logs(instance_dir: str, boot_number: int,
+                        logger: "HarnessLogger") -> List[str]:
+    """Move a finished boot's KSP.log / Player.log aside (``KSP.boot<N>.log``) before the
+    next launch rewrites them. Returns the set-aside names."""
+    moved = []
+    for log_name in hlib.RELAUNCH_BOOT_LOGS:
+        src = os.path.join(instance_dir, log_name)
+        if not os.path.isfile(src):
+            continue
+        dst_name = hlib.relaunch_set_aside_name(log_name, boot_number)
+        try:
+            os.replace(src, os.path.join(instance_dir, dst_name))
+            moved.append(dst_name)
+        except OSError as ex:
+            logger.warn("Relaunch", "could not set %s aside as %s (%s); the next boot "
+                                    "overwrites it" % (log_name, dst_name, ex))
+    return moved
+
+
+def stitch_boot_logs(instance_dir: str, boots: int, logger: "HarnessLogger") -> None:
+    """After a multi-boot drive, with KSP down: rewrite each per-boot log as every boot's
+    text in boot order (hlib.stitch_boot_logs), so the verifier chain, the artifacts and
+    collect-logs read one log covering the whole attempt, then remove the set-aside files.
+    A boot whose log was never written contributes an empty text."""
+    for log_name in hlib.RELAUNCH_BOOT_LOGS:
+        texts = []
+        aside = []
+        for n in range(1, boots):
+            path = os.path.join(instance_dir, hlib.relaunch_set_aside_name(log_name, n))
+            aside.append(path)
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace", newline="") as fh:
+                    texts.append(fh.read())
+            except OSError:
+                texts.append("")
+        if not any(os.path.isfile(p) for p in aside):
+            continue
+        live = os.path.join(instance_dir, log_name)
+        try:
+            with open(live, "r", encoding="utf-8", errors="replace", newline="") as fh:
+                texts.append(fh.read())
+        except OSError:
+            texts.append("")
+        try:
+            write_text_atomic(live, hlib.stitch_boot_logs(texts))
+        except OSError as ex:
+            logger.warn("Relaunch", "could not stitch %s (%s); the earlier boots stay in %s"
+                        % (log_name, ex, ", ".join(os.path.basename(p) for p in aside)))
+            continue
+        for path in aside:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        logger.info("Relaunch", "stitched %s: %d boot(s), %d chars"
+                    % (log_name, boots, sum(len(t) for t in texts)))
 
 
 def settings_sidecar_path(instance_dir: str) -> str:
@@ -1875,8 +2148,10 @@ def _inject_postcondition_missing(save_dir: str, preset: str) -> List[str]:
         missing.append("non-empty Parsek/Recordings/")
     rp_id = RP_SIDECAR_BY_PRESET.get(preset)
     if rp_id:
+        # The point quicksave is stored plain (<rpId>.sfs) or compressed
+        # (<rpId>.sfs.gz, design-recorder-format-step.md 8.6.3); either satisfies it.
         rp = os.path.join(save_dir, "Parsek", "RewindPoints", rp_id + ".sfs")
-        if not os.path.isfile(rp):
+        if not (os.path.isfile(rp) or os.path.isfile(rp + ".gz")):
             missing.append("Parsek/RewindPoints/%s.sfs" % rp_id)
     return missing
 
@@ -2559,7 +2834,10 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
     # that re-points activeVessel cannot shift the vessel it addresses (it is
     # addressed by persistentId, never by index, so the order is belt and braces).
     part_inventory = savepatch.declared_part_inventory(fixture)
-    if live_state or crew_inventory or part_inventory:
+    # `trackingStationIntroDone = true` rides it fourth: one key of stock's
+    # ScenarioNewGameIntro node, disjoint from every surface above.
+    ts_intro_done = savepatch.declared_ts_intro_done(fixture)
+    if live_state or crew_inventory or part_inventory or ts_intro_done:
         sfs_path = os.path.join(target_save, "persistent.sfs")
         if not _is_strictly_inside(sfs_path, saves_dir) or not os.path.isfile(sfs_path):
             logger.error("Stage", "liveState: staged save %s has no readable "
@@ -2569,6 +2847,7 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
         live_notes: List[str] = []
         crew_notes: List[str] = []
         part_notes: List[str] = []
+        intro_notes: List[str] = []
         try:
             with open(sfs_path, "rb") as fh:
                 sfs_text = fh.read().decode("utf-8")
@@ -2578,6 +2857,8 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
                 patched_text, crew_inventory)
             patched_text, part_notes = savepatch.apply_part_inventory(
                 patched_text, part_inventory)
+            patched_text, intro_notes = savepatch.apply_ts_intro_done(
+                patched_text, ts_intro_done)
             with open(sfs_path, "wb") as fh:
                 fh.write(patched_text.encode("utf-8"))
         except savepatch.LiveStatePatchError as ex:
@@ -2594,6 +2875,8 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
             logger.info("Stage", "crewInventory patched %s" % note)
         for note in part_notes:
             logger.info("Stage", "partInventory patched %s" % note)
+        for note in intro_notes:
+            logger.info("Stage", "trackingStationIntroDone patched %s" % note)
 
     # (4) stage craft files.
     craft = fixture.get("craft", []) or []
@@ -2609,6 +2892,12 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
     # truncate; design staging step 5).
     for fname in CHANNEL_FILES:
         open(os.path.join(instance_dir, fname), "w", encoding="utf-8").close()
+    # (5a) a fresh save never inherits another lane's Mission Rewatch return point
+    # (design-mission-rewatch.md 6.4).
+    clear_rewatch_return_points(instance_dir, logger)
+    # (5b) nor a boot log a two-boot lane set aside and never stitched back (killed
+    # between its boots); the relaunch itself never stages, so it keeps its own.
+    remove_set_aside_boot_logs(instance_dir, logger)
     results_rotated = False
     results_path = os.path.join(instance_dir, RESULTS_FILE)
     if os.path.isfile(results_path):
@@ -2921,6 +3210,10 @@ class BootWatch:
 
 class DriveResult:
     def __init__(self):
+        # The part parity harvest record (``_harvest_part_parity``), taken right
+        # after the drive while the instance lock is still held; None for a lane
+        # that drives no PartParitySweep step.
+        self.part_parity_harvest: Optional[Dict] = None
         self.steps_with_ids: List[Dict] = []
         self.response_lines: List[str] = []
         self.killed = False
@@ -2982,6 +3275,18 @@ class DriveResult:
         # their result record is unchanged.
         self.harness_steps: List[Dict] = []
         self.harness_step_failure: Optional[Dict] = None
+        # Attended hold (run.py --hold): True once the drive reached the hold point
+        # with KSP still running; the first setup step that did not come back as
+        # expected ({"id", "cmd", "verdict", "reason"}), which starts the hold early.
+        self.hold_reached = False
+        self.hold_unmet_step: Optional[Dict] = None
+        # Two-boot lanes (`relaunchAfter`): how many boots the drive ran, one row per
+        # relaunch ({"afterStep", "mode", "boot", "exitCode", "exitWaitSeconds",
+        # "setAside"}), and the LAST boot's process (None while the first boot is the only
+        # one), which the caller reads instead of the process it launched.
+        self.boots = 1
+        self.relaunches: List[Dict] = []
+        self.proc = None
 
 
 def _read_mission_result(result_path: str) -> Optional[Dict]:
@@ -3350,11 +3655,118 @@ def _maybe_stop_after_unmet_step(result: "DriveResult", step_id: str, verb: str,
                               "subkind": subkind}
 
 
+def plant_old_file(save_dir: str, rel_path: str,
+                   logger: "HarnessLogger") -> bool:
+    """Write the `relaunchOldFile` of a relaunch step into the run save with an old last
+    write time (hlib.RELAUNCH_OLD_FILE_AGE_SECONDS ago). False, and nothing written, when the
+    save folder is missing or the file already exists."""
+    path = os.path.join(save_dir, *rel_path.split("/"))
+    if not os.path.isdir(save_dir) or os.path.exists(path):
+        logger.warn("Relaunch", "old file NOT planted path=%s (%s)"
+                    % (path, "it exists" if os.path.exists(path) else "no save folder"))
+        return False
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(hlib.RELAUNCH_OLD_FILE_TEXT)
+    stamp = time.time() - hlib.RELAUNCH_OLD_FILE_AGE_SECONDS
+    os.utime(path, (stamp, stamp))
+    logger.info("Relaunch", "planted an old file between the boots path=%s ageDays=%.0f"
+                % (path, hlib.RELAUNCH_OLD_FILE_AGE_SECONDS / 86400.0))
+    return True
+
+
+def _relaunch_between_boots(result: "DriveResult", step: Dict, step_id: str, verb: str,
+                            proc, instance_dir: str, runtime: "Runtime",
+                            logger: "HarnessLogger", run_start: float, run_budget: float,
+                            hold: bool, relaunch_fn, save_dir: str):
+    """End the boot a met `relaunchAfter` step closed, then start the next one on the SAME
+    install. Mode "exit": wait (bounded by hlib.RELAUNCH_EXIT_WAIT_SECONDS and the run
+    budget) for the game's own exit; past the bound the tree is killed (KILLED, scope
+    relaunch-exit: the quit never came). Mode "kill": kill the tree now (a crash) and wait
+    for it to go. Then move the boot's KSP.log / Player.log aside and launch again through
+    ``relaunch_fn`` (the attempt's own launch path: same env, args, spacing and window
+    handling; no staging, so the save, the channel files and PluginData stay as the boot
+    left them, and the slot lock / lease the attempt holds covers every boot). Returns the
+    new (proc, boot_watch), or None when the drive must stop."""
+    mode = hlib.step_relaunch_mode(step)
+    boot = result.boots
+    wait_start = runtime.now()
+    if mode == hlib.RELAUNCH_KILL:
+        logger.info("Relaunch", "step id=%s cmd=%s answered; killing KSP (pid=%s) as a crash, "
+                                "then boot %d on the same install"
+                    % (step_id, verb, getattr(proc, "pid", "?"), boot + 1))
+        killed = runtime.kill_tree(proc)
+        logger.info("Relaunch", "kill complete pids=%s" % killed)
+        if not _wait_for_killed_exit(proc, runtime, logger, "Relaunch"):
+            # A tree that outlives the kill would race the next boot for the install.
+            result.killed = True
+            result.kill_scope = hlib.RELAUNCH_KILL_SCOPE
+            result.killed_pids = killed
+            return None
+        exit_code = runtime.poll_exit(proc)
+    else:
+        logger.info("Relaunch", "step id=%s cmd=%s answered; waiting up to %.0fs for KSP "
+                                "(pid=%s) to exit, then boot %d on the same install"
+                    % (step_id, verb, hlib.RELAUNCH_EXIT_WAIT_SECONDS,
+                       getattr(proc, "pid", "?"), boot + 1))
+        while True:
+            exit_code = runtime.poll_exit(proc)
+            if exit_code is not None:
+                break
+            now = runtime.now()
+            over_run = (not hold) and now - run_start > run_budget
+            if over_run or now - wait_start > hlib.RELAUNCH_EXIT_WAIT_SECONDS:
+                scope = "run" if over_run else hlib.RELAUNCH_KILL_SCOPE
+                logger.warn("Budget", "budget exceeded scope=%s elapsed=%.0f: KSP did not exit "
+                                      "after step id=%s cmd=%s answered; killing process tree "
+                                      "root pid=%s" % (scope, now - wait_start, step_id, verb,
+                                                       getattr(proc, "pid", "?")))
+                result.killed = True
+                result.kill_scope = scope
+                result.killed_pids = runtime.kill_tree(proc)
+                logger.info("Budget", "kill complete pids=%s" % result.killed_pids)
+                _wait_for_killed_exit(proc, runtime, logger, "Budget")
+                return None
+            runtime.sleep(POLL_INTERVAL_SECONDS)
+    waited = runtime.now() - wait_start
+    result.exit_code = exit_code
+    if relaunch_fn is None:
+        logger.warn("Relaunch", "boot %d ended (exit=%s) but this drive has no relaunch path; "
+                                "stopping the drive" % (boot, exit_code))
+        return None
+    moved = set_aside_boot_logs(instance_dir, boot, logger)
+    old_file = step.get(hlib.RELAUNCH_OLD_FILE_KEY)
+    if old_file:
+        plant_old_file(save_dir, old_file, logger)
+    new_proc, new_watch = relaunch_fn()
+    result.boots = boot + 1
+    result.proc = new_proc
+    result.relaunches.append({"afterStep": step_id, "mode": mode, "boot": boot + 1,
+                              "exitCode": exit_code, "exitWaitSeconds": round(waited, 1),
+                              "setAside": list(moved)})
+    logger.info("Relaunch", "boot %d ended (mode=%s exit=%s) after %.1fs; logs set aside [%s]; "
+                            "boot %d launched pid=%s (no re-staging)"
+                % (boot, mode, exit_code, waited, ", ".join(moved) or "-", boot + 1,
+                   getattr(new_proc, "pid", "?")))
+    return new_proc, new_watch
+
+
 def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
                runtime: Runtime, logger: HarnessLogger, run_budget: float,
                mission_ctx: Optional[MissionContext] = None,
                run_id: Optional[str] = None,
-               boot_watch: Optional[BootWatch] = None) -> DriveResult:
+               boot_watch: Optional[BootWatch] = None,
+               hold_plan: Optional["watchlane.HoldPlan"] = None,
+               relaunch_fn=None) -> DriveResult:
+    """Drive the spec's steps. With ``hold_plan`` (run.py --hold) the drive stops
+    BEFORE the hold point with KSP left running, the run budget is not enforced,
+    and a setup step that misses its expect or outwaits its step wait starts the
+    hold early instead of killing the game (design "Attended hold mode").
+
+    A met step declaring ``relaunchAfter`` (a two-boot lane) ends the boot: the drive
+    waits for KSP to exit (or kills it), sets the boot's logs aside and calls
+    ``relaunch_fn`` for the next boot's process and boot watch, then drives the next
+    step against it (``_relaunch_between_boots``)."""
     result = DriveResult()
     steps = (spec.get("driver", {}) or {}).get("steps", []) or []
     commands_path = os.path.join(instance_dir, "parsek-test-commands.txt")
@@ -3373,9 +3785,20 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
     _race_root = (race_shared_root(spec, instance_dir)
                   if hlib.spec_race_fixture(spec) is not None else None)
     race_shared_value = os.path.abspath(_race_root) if _race_root else None
+    # Per boot: the response lines already written when the boot started (its own answers
+    # are the ones past this floor) and the first step it drives (a boot that dies before
+    # its first answer is a boot crash, not a batch crash). 0 / 0 for the first boot.
+    boot_response_floor = 0
+    boot_first_index = 0
 
     for i, step in enumerate(steps):
         step_id = hlib.step_id_for_index(i)
+        if hold_plan is not None and i >= hold_plan.hold_index:
+            result.hold_reached = True
+            result.response_lines = _read_response_lines(responses_path)
+            logger.info("Hold", "hold point reached at step=%d (%s); %d step(s) not driven"
+                        % (i, hold_plan.source, len(hold_plan.skipped)))
+            return result
         # Checked BEFORE the mission handoff: a refused pre-mission step skips the
         # mission step itself (plan_unmet_step_tail), so no mission budget is spent.
         if tail_plan is not None and i in tail_plan.skipped_indices:
@@ -3500,6 +3923,16 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
                         "kind=%s: %s; the command line is NOT written -> INVALID"
                         % (i, step_id, verb, miss["arg"], miss["ref"], miss["kind"],
                            miss["reason"]))
+            if hold_plan is not None:
+                # Attended: never kill the owner's game; hold with the setup incomplete.
+                result.hold_unmet_step = {"id": step_id, "cmd": verb,
+                                          "verdict": "UNRESOLVED-HANDLE",
+                                          "reason": miss["reason"]}
+                result.hold_reached = True
+                logger.warn("Hold", "setup step id=%s cmd=%s has an unresolved handle; "
+                                    "holding now with the setup incomplete (no kill)"
+                            % (step_id, verb))
+                return result
             result.killed_pids = runtime.kill_tree(proc)
             logger.info("Drive", "kill complete pids=%s" % result.killed_pids)
             return result
@@ -3547,9 +3980,10 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
         step_start = runtime.now()
         last_verbose = step_start
 
+        verdict = None
         while True:
             result.response_lines = response_tail.poll()
-            if result.response_lines:
+            if len(result.response_lines) > boot_response_floor:
                 any_response_seen = True
             terminal = response_tail.first_terminal(step_id)
             verdict = terminal.get("verdict") if terminal is not None else None
@@ -3572,6 +4006,15 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
                         logger.info("Drive", "captured id=%s label=%s fields=%s"
                                     % (step_id, label if label else "-",
                                        ",".join(captured)))
+                if hold_plan is not None and verdict != record_step["expect"]:
+                    result.hold_unmet_step = {
+                        "id": step_id, "cmd": verb, "verdict": verdict,
+                        "reason": (terminal or {}).get("msg", "") or ""}
+                    result.hold_reached = True
+                    logger.warn("Hold", "setup step UNMET id=%s cmd=%s verdict=%s expect=%s; "
+                                        "holding now with the setup incomplete"
+                                % (step_id, verb, verdict, record_step["expect"]))
+                    return result
                 if tail_plan is None and verdict != record_step["expect"]:
                     _maybe_stop_after_unmet_step(result, step_id, verb, verdict, terminal,
                                                  logger)
@@ -3587,7 +4030,7 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
             exit_code = runtime.poll_exit(proc)
             if exit_code is not None:
                 result.exit_code = exit_code
-                if not any_response_seen and i == 0:
+                if not any_response_seen and i == boot_first_index:
                     result.boot_crashed = True
                     logger.warn("Boot-Wait",
                                 "boot-crash: process exited (exit=%s) with no response -> INVALID"
@@ -3626,7 +4069,15 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
                         logger.info("Boot-Wait", "kill complete pids=%s" % result.killed_pids)
                         _wait_for_killed_exit(proc, runtime, logger, "Boot-Wait")
                         return result
-            if now - run_start > run_budget:
+            if hold_plan is not None and now - step_start > step_wait:
+                result.hold_unmet_step = {"id": step_id, "cmd": verb, "verdict": "NO-REPLY",
+                                          "reason": "no reply within %.0fs" % step_wait}
+                result.hold_reached = True
+                logger.warn("Hold", "setup step id=%s cmd=%s got no reply within %.0fs; "
+                                    "holding now with the setup incomplete (no kill)"
+                            % (step_id, verb, step_wait))
+                return result
+            if hold_plan is None and now - run_start > run_budget:
                 logger.warn("Budget", "budget exceeded scope=run elapsed=%.0f; killing process tree root pid=%d"
                             % (now - run_start, proc.pid))
                 result.killed = True
@@ -3652,9 +4103,30 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
             # frame or two), the old cadence once the step has been pending a while.
             runtime.sleep(hlib.seam_poll_interval(now - step_start))
 
+        # Two-boot lanes: a met `relaunchAfter` step ends this boot.
+        if (hlib.step_relaunch_mode(step) is not None and verdict == record_step["expect"]
+                and result.stopped_at_step is None):
+            relaunched = _relaunch_between_boots(result, step, step_id, verb, proc,
+                                                 instance_dir, runtime, logger, run_start,
+                                                 run_budget, hold_plan is not None,
+                                                 relaunch_fn,
+                                                 os.path.join(instance_dir, "saves",
+                                                              run_save_name))
+            if relaunched is None:
+                return result
+            proc, boot_watch = relaunched
+            any_response_seen = False
+            boot_response_floor = len(response_tail.poll())
+            boot_first_index = i + 1
+
     # All steps got a terminal response; drain a final read and wait briefly for a
     # clean self-exit (the QUIT owner). A clean exit is the normal PASS path.
     result.response_lines = _read_response_lines(responses_path)
+    if hold_plan is not None:
+        # Every step was setup (no FlushAndQuit, no holdBefore): hold after the last.
+        result.hold_reached = True
+        logger.info("Hold", "hold point reached after the last step (%s)" % hold_plan.source)
+        return result
     deadline = runtime.now() + 30.0
     while runtime.now() < deadline:
         exit_code = runtime.poll_exit(proc)
@@ -3691,7 +4163,57 @@ def read_save_structure(save_dir: str) -> Optional["saveparse.ParsekSaveSnapshot
         return None
     try:
         with open(sfs_path, "r", encoding="utf-8", errors="replace") as fh:
-            return saveparse.parse_parsek_scenario(fh.read())
+            snapshot = saveparse.parse_parsek_scenario(fh.read())
+    except OSError:
+        return None
+    names = read_rewind_point_listing(save_dir)
+    if names is None:
+        return snapshot
+    return saveparse.with_rewind_point_files(snapshot, names)
+
+
+def read_career_compare_inputs(save_dir: str, expectations: Dict
+                               ) -> List["careercmp.PairInput"]:
+    """Read every save file the ``[expectations.careerCompare]`` pairs name from
+    the produced save folder. Thin I/O only; a missing or unreadable file reaches
+    the evaluator as ``None`` (a defined problem), never as an empty text."""
+    def read(name: str) -> Optional[str]:
+        path = os.path.join(save_dir, name)
+        if not os.path.isfile(path):
+            return None
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as fh:
+                return fh.read()
+        except OSError:
+            return None
+    return [careercmp.PairInput(ref, cand, read(ref), read(cand))
+            for ref, cand in careercmp.declared_pairs(expectations)]
+
+
+def _career_compare_skipped(expectations: Dict, reason: str) -> Dict:
+    """The careerCompare row's shape on every non-evaluating path."""
+    return {"status": "SKIPPED", "reason": reason, "gating": False,
+            "declared": careercmp.declared_career_compare_block(expectations),
+            "pairs": [], "mismatches": [], "knownMismatches": [],
+            "knownButClean": [], "comparedMin": {}}
+
+
+def _soak_skipped(expectations: Dict, reason: str) -> Dict:
+    """The soak row's shape on every non-evaluating path."""
+    return {"status": "SKIPPED", "reason": reason, "gating": False,
+            "declared": soakcheck.declared_soak_block(expectations),
+            "probes": [], "judged": [], "metrics": {}, "problems": []}
+
+
+def read_rewind_point_listing(save_dir: str) -> Optional[List[str]]:
+    """The rewind point quicksave files beside the save (``Parsek/RewindPoints``),
+    for the rewind block's file facets. A missing folder is an empty listing; an
+    unreadable one is None, which leaves the facets unmeasured (absent), never
+    zero. Shared by read_save_structure and tools/mutation_check.py, so the
+    mutation check judges the listing the live verifier judges."""
+    rp_dir = os.path.join(save_dir, "Parsek", "RewindPoints")
+    try:
+        return os.listdir(rp_dir) if os.path.isdir(rp_dir) else []
     except OSError:
         return None
 
@@ -4220,7 +4742,7 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
     # KILLED short-circuits the SAVE-reading verifiers (design edge 5): a torn save
     # is never ground truth. Only killed-run log validation + batch lines apply.
     if killed:
-        prof = hlib.select_logvalidate_profile(hlib.spec_expects_live_recording(spec), True)
+        prof = hlib.select_logvalidate_profile(hlib.spec_expects_live_recording_in_last_boot(spec), True)
         no_rec = prof.suppress_recording_rules
         lv = runtime.run_log_validate(log_path, killed=True, no_recording=no_rec,
                                       timeout=LOGVALIDATE_TIMEOUT_SECONDS)
@@ -4270,6 +4792,9 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                                      "parsekFrames": killed_ue.parsek_frames,
                                      "afterQuit": killed_ue.after_quit,
                                      "afterQuitFrameless": killed_ue.after_quit_frameless,
+                                     "knownThirdParty": killed_ue.known_third_party,
+                                     "knownThirdPartySites":
+                                         dict(killed_ue.known_third_party_sites),
                                      "quitMarkerSeen": killed_stacks.quit_marker_seen,
                                      "uncountedExceptions": killed_stacks.uncounted,
                                      "parsekFrameSites": dict(killed_ue.parsek_frame_sites),
@@ -4316,6 +4841,16 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                        killed_gl_facets.get("spawnLines", "-"),
                        killed_gl_facets.get("destroyLines", "-"),
                        len(killed_gl_facets.get("unbalanced", []) or [])))
+        # The career-compare row reads named saves out of the produced save folder;
+        # a killed attempt may have written none of them, or half of one.
+        detail["careerCompare"] = _career_compare_skipped(
+            expectations, "killed" if careercmp.declared_career_compare_block(expectations)
+            is not None else "no-block-declared")
+        # The soak row judges the cycle probes of a run that finished; a killed attempt
+        # stopped somewhere inside the series.
+        detail["soak"] = _soak_skipped(
+            expectations, "killed" if soakcheck.declared_soak_block(expectations)
+            is not None else "no-block-declared")
         # The ledger-oracle verifier is SKIPPED on any KILLED attempt: a torn save is
         # never ground truth (design edge 11), regardless of whether it was declared.
         ledger_active_killed = (expectations.get("ledger") is not None
@@ -4358,13 +4893,15 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
     # the chain reaches row 4, so the verdict, the report rows, the subprocess-retry
     # record order and the log order are all exactly the sequential chain's. On a
     # short-circuit it is joined and discarded.
-    lv_profile = hlib.select_logvalidate_profile(hlib.spec_expects_live_recording(spec), False)
+    lv_profile = hlib.select_logvalidate_profile(hlib.spec_expects_live_recording_in_last_boot(spec), False,
+                                                 hlib.spec_recording_ends_in_background(spec))
     lv_background = None
     if driver_valid and hlib.verifiers_may_overlap(getattr(runtime, "tests_prebuilt", False)):
         lv_background = _BackgroundVerifier(
             "logValidate",
             lambda lg: _run_log_validate_retrying(
-                runtime, log_path, lv_profile.suppress_recording_rules, lg))
+                runtime, log_path, lv_profile.suppress_recording_rules, lg,
+                lv_profile.suppress_recording_stop_rule))
     analyzer_wall = None
     if driver_valid:
         t_analyzer = time.monotonic()
@@ -4429,7 +4966,8 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
             lv_wall = lv_background.wall
         else:
             t_lv = time.monotonic()
-            lv, lv_retry = _run_log_validate_retrying(runtime, log_path, no_rec, logger)
+            lv, lv_retry = _run_log_validate_retrying(runtime, log_path, no_rec, logger,
+                                                      prof.suppress_recording_stop_rule)
             lv_wall = time.monotonic() - t_lv
         logger.info("Verify", "verify timing analyzer=%.1fs logValidate=%.1fs mode=%s"
                     % (analyzer_wall or 0.0, lv_wall or 0.0,
@@ -4446,11 +4984,13 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
             verifiers["log_validate_failed"] = failed
             detail["logValidate"] = {"status": "FAIL" if failed else "PASS",
                                      "recRulesSuppressed": prof.suppress_recording_rules,
+                                     "recStopSuppressed": prof.suppress_recording_stop_rule,
                                      "killedRunMode": False}
             if failed:
                 short_circuited = True
-        logger.info("Verify", "verify logValidate status=%s recRulesSuppressed=%s killedRunMode=False"
-                    % (detail["logValidate"]["status"], prof.suppress_recording_rules))
+        logger.info("Verify", "verify logValidate status=%s recRulesSuppressed=%s recStopSuppressed=%s killedRunMode=False"
+                    % (detail["logValidate"]["status"], prof.suppress_recording_rules,
+                       prof.suppress_recording_stop_rule))
     else:
         detail.setdefault("logValidate", {"status": "SKIPPED", "reason": "short-circuit"})
         if lv_background is not None:
@@ -4538,6 +5078,8 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                                      "parsekFrames": ue.parsek_frames,
                                      "afterQuit": ue.after_quit,
                                      "afterQuitFrameless": ue.after_quit_frameless,
+                                     "knownThirdParty": ue.known_third_party,
+                                     "knownThirdPartySites": dict(ue.known_third_party_sites),
                                      "quitMarkerSeen": ue_stacks.quit_marker_seen,
                                      "uncountedExceptions": ue_stacks.uncounted,
                                      "parsekFrameSites": dict(ue.parsek_frame_sites),
@@ -4550,10 +5092,12 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
             short_circuited = True
         logger.info("Verify", "verify unityExceptions status=%s gating=%s total=%d counts=%s "
                               "parsekFrames=%d parsekThrowSite=%d parsekCaller=%d afterQuit=%d "
-                              "afterQuitFrameless=%d"
+                              "afterQuitFrameless=%d knownThirdParty=%d%s"
                     % (ue.status, ue.gating, ue.total, dict(ue.counts), ue.parsek_frames,
                        ue.parsek_throw_site, ue.parsek_caller, ue.after_quit,
-                       ue.after_quit_frameless or 0))
+                       ue.after_quit_frameless or 0, ue.known_third_party or 0,
+                       (" %s" % dict(ue.known_third_party_sites))
+                       if ue.known_third_party_sites else ""))
         if ue.total and ue.max_total is None:
             logger.warn("Verify", "unityExceptions saw %d raw Unity exception line(s) "
                                   "(REPORT-ONLY, not gating; arm with "
@@ -4623,7 +5167,9 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
         logger.info("Verify", "verify saveParse status=SKIPPED reason=driver-invalid")
     else:
         sampling_input = None
-        if "recordings.sampling" in saveparse.declared_structure_blocks(expectations):
+        declared_sp = saveparse.declared_structure_blocks(expectations)
+        if "recordings.sampling" in declared_sp or "recordings.endings" in declared_sp:
+            # The endings block reads the same `.prec.txt` mirrors.
             sampling_input = read_sampling_input(save_dir, log_text)
         sp = saveparse.evaluate_save_structure(expectations, snapshot, sampling_input)
         if sp.gating:
@@ -4848,7 +5394,111 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                                   "declared block after reading report-only runs): %s"
                         % (len(gl_report_only), gl_report_only))
 
-    # 7e. raceParse (multiplayer T-38): the leak scan over every save a race lane
+    # 7e. Part ghost parity verifier (docs/dev/design-part-ghost-parity.md sections 6
+    # and 10). Active iff the spec drives a PartParitySweep step; judges the sweep
+    # directories the harvest leg moved into results/<runId>_partparity/ IN PLACE
+    # (never through the pipelined private copy) and writes partparity-verdicts.json
+    # beside each. Four gates from the start, armed or not, each a terminal INVALID
+    # ahead of the contract verifiers: a host the C# integrity guard found damaged,
+    # which stopped the sweep (parity-host-damaged, ranked first), a control not `ok`
+    # (parity-controls), a Python
+    # recompute of the shape measures that disagrees with the C# sidecar
+    # (parity-instrument), a sweep that did not finish or left a planned case without
+    # a complete sidecar or a recorded setup fault (parity-incomplete). The part
+    # verdicts are REPORT-ONLY until the spec declares [expectations.partParity]
+    # gating = true (the PARTPARITY_ARMED_SPECS sweep in test_hlib.py); armed, a failing
+    # part case reds PARSEK-FAIL(part-parity). Over a driver-INVALID run the row is
+    # evaluated for triage and gates nothing (the driver's own INVALID names the run).
+    pp_row = evaluate_part_parity(spec, run_id or "", drive.part_parity_harvest, logger) \
+        if partparity.sweep_labels(spec) else None
+    if pp_row is not None:
+        pp_detail = partparity.detail_record(pp_row)
+        pp_detail["harvest"] = drive.part_parity_harvest
+        if not driver_valid:
+            pp_detail["reason"] = "driver-invalid-triage-only"
+        else:
+            if pp_row.status == partparity.STATUS_INVALID:
+                verifiers["part_parity_invalid"] = True
+                verifiers["part_parity_subkind"] = pp_row.invalid_subkind
+                verifiers["part_parity_reason"] = "; ".join(
+                    p for s_ in pp_row.sweeps for p in s_.problems[:2]) or pp_row.invalid_subkind
+            elif pp_row.gating:
+                verifiers["part_parity_mismatch"] = (pp_row.status == partparity.STATUS_FAIL)
+        detail["partParity"] = pp_detail
+        logger.info("Verify", "verify partParity %s%s"
+                    % (partparity.format_summary(pp_row),
+                       "" if driver_valid else " (driver-invalid, triage only)"))
+        for s_ in pp_row.sweeps:
+            for problem in s_.problems:
+                logger.warn("Verify", "partParity label=%s %s" % (s_.label, problem))
+
+    # 7f. Career-compare verifier (careercmp.py). Active iff the spec declares
+    # [expectations.careerCompare]: the lane saved a REFERENCE save, rewound,
+    # fast-forwarded back to the same UT and saved CANDIDATE saves, all in the
+    # produced save folder; each declared pair is diffed facet by facet. REPORT-ONLY
+    # unless the block arms gating = true (the CAREERCMP_ARMED_SPECS roster in
+    # test_hlib.py). Gated on driver_valid like saveParse: a driver-INVALID run may
+    # never have reached the SaveGame steps, so a missing file there says nothing.
+    if careercmp.declared_career_compare_block(expectations) is None:
+        detail["careerCompare"] = _career_compare_skipped(expectations, "no-block-declared")
+    elif not driver_valid:
+        detail["careerCompare"] = _career_compare_skipped(expectations, "driver-invalid")
+        logger.info("Verify", "verify careerCompare status=SKIPPED reason=driver-invalid")
+    else:
+        cc = careercmp.evaluate_career_compare(
+            expectations, read_career_compare_inputs(save_dir, expectations))
+        if cc.gating:
+            verifiers["career_compare_mismatch"] = (cc.status == careercmp.STATUS_FAIL)
+        detail["careerCompare"] = {
+            "status": cc.status, "reason": "", "gating": cc.gating,
+            "declared": cc.declared, "pairs": cc.pairs,
+            "mismatches": list(cc.mismatches),
+            "knownMismatches": list(cc.known_mismatches),
+            "knownButClean": list(cc.known_but_clean),
+            "comparedMin": dict(cc.compared_min),
+        }
+        logger.info("Verify", "verify careerCompare status=%s gating=%s pairs=%d "
+                              "mismatches=%d known=%d knownButClean=%s compared=%s"
+                    % (cc.status, cc.gating, len(cc.pairs), len(cc.mismatches),
+                       len(cc.known_mismatches), cc.known_but_clean or "-",
+                       cc.compared_min or "-"))
+        if cc.mismatches:
+            logger.warn("Verify", "careerCompare %s %d mismatch(es)%s: %s"
+                        % ("GATING" if cc.gating else "recorded", len(cc.mismatches),
+                           "" if cc.gating else " (report-only, not gating)",
+                           cc.mismatches))
+
+    # 7g. Leak-soak verifier (soakcheck.py). Active iff the spec declares
+    # [expectations.soak]: the lane ran one cycle N times with a MemoryProbe after each,
+    # and the row judges the `memprobe` lines in KSP.log (counts stay equal after the
+    # warm-up, memory and footprint slopes stay under their limits). REPORT-ONLY unless
+    # the block arms gating = true (the SOAK_ARMED_SPECS roster in test_hlib.py). Gated
+    # on driver_valid like careerCompare: a driver-INVALID run may have stopped before
+    # its last probe, so a missing one there says nothing. The unread log reaches the
+    # judge as None (a problem), never as an empty text.
+    if soakcheck.declared_soak_block(expectations) is None:
+        detail["soak"] = _soak_skipped(expectations, "no-block-declared")
+    elif not driver_valid:
+        detail["soak"] = _soak_skipped(expectations, "driver-invalid")
+        logger.info("Verify", "verify soak status=SKIPPED reason=driver-invalid")
+    else:
+        sk = soakcheck.evaluate_soak(expectations, ghostlife_log_text)
+        if sk.gating:
+            verifiers["soak_growth"] = (sk.status == soakcheck.STATUS_FAIL)
+        detail["soak"] = {
+            "status": sk.status, "reason": "", "gating": sk.gating,
+            "declared": sk.declared,
+            "probes": [{"cycle": n, "label": label} for n, label in sk.probes],
+            "judged": list(sk.judged), "metrics": dict(sk.metrics),
+            "problems": list(sk.problems),
+        }
+        logger.info("Verify", "verify soak %s" % soakcheck.format_summary(sk))
+        if sk.problems:
+            logger.warn("Verify", "soak %s %d problem(s)%s: %s"
+                        % ("GATING" if sk.gating else "recorded", len(sk.problems),
+                           "" if sk.gating else " (report-only, not gating)", sk.problems))
+
+    # 7h. raceParse (multiplayer T-38): the leak scan over every save a race lane
     # produced. Runs only for a spec with [fixture.race] (no row, no flag, no log line
     # otherwise, so no other lane's result JSON changes). Reads the race shared-folder
     # snapshot results/<runId>_race/ (taken at KSP exit, before the next lane stages)
@@ -5121,14 +5771,17 @@ def _run_analyzer_retrying(save_dir, runtime, logger):
     return verdict, detail, retry_info
 
 
-def _run_log_validate_retrying(runtime, log_path, no_rec, logger):
+def _run_log_validate_retrying(runtime, log_path, no_rec, logger, background_end=False):
     """`runtime.run_log_validate` (non-killed) with the M-A5.1 subprocess-scoped retry.
     A log-validate TIMEOUT is a tooling flake (re-run once); a clean PASS or a genuine
     validation FAIL (a Parsek verdict) is returned as-is, never re-run. Returns
-    ``(lv, retry_info)`` (retry_info None when no subprocess retry fired)."""
+    ``(lv, retry_info)`` (retry_info None when no subprocess retry fired).
+    ``background_end`` (REC-003 alone suppressed, `recordingEndsInBackground`) is
+    passed only when set, so a runtime written before it keeps its signature."""
     def invoke():
+        extra = {"background_end": True} if background_end else {}
         return runtime.run_log_validate(log_path, killed=False, no_recording=no_rec,
-                                        timeout=LOGVALIDATE_TIMEOUT_SECONDS)
+                                        timeout=LOGVALIDATE_TIMEOUT_SECONDS, **extra)
 
     def classify(lv):
         tooling = lv.timed_out
@@ -5434,7 +6087,8 @@ def _make_run_id(scenario_id: str, attempt: int, run_ordinal: int = 1,
 def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runtime,
                 attempt: int, prior_boot_crashed: bool, logger: HarnessLogger,
                 run_ordinal: int = 1, defer_post_quit: bool = False,
-                wait_for_prior_ksp: bool = False):
+                wait_for_prior_ksp: bool = False,
+                hold: Optional["HoldContext"] = None):
     """One attempt. Returns its result dict, or, with ``defer_post_quit`` (the
     pipelined selection loop), a ``_DeferredAttempt`` whose ``finish(logger)`` runs
     everything after KSP exited (verifier chain, classify, result + artifact
@@ -5456,9 +6110,17 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
                 spec, profile, attempt, started, start_wall, runtime, verdict,
                 admission=admission, logger=lg, run_id=run_id),
                 fail=lambda lg, exc: _post_quit_failure(lg, exc, admission))
+        # A hold refused before launch is still a hold run: tagged, so no flake /
+        # coverage / index reader counts its INVALID.
+        hold_extra = None
+        if hold is not None:
+            hold_extra = {hlib.RESULT_MODE_KEY: hlib.RESULT_MODE_HOLD,
+                          "hold": watchlane.build_hold_block(
+                              hold.plan, watchlane.END_REFUSED_BEFORE_LAUNCH, False,
+                              None, None, hold.max_minutes)}
         return _terminal_result(spec, profile, attempt, started, start_wall, runtime,
                                 verdict, admission=admission, logger=logger,
-                                run_id=run_id)
+                                run_id=run_id, result_extra=hold_extra)
 
     def _post_quit_failure(lg, exc, admission):
         # The pipelined worker raised. The lane still gets a result row, INVALID and
@@ -5548,6 +6210,25 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
                                         "a live KSP is bound to the instance"),
                            admission_rec)
         logger.info("Preflight", "zombie-check instance=%s result=CLEAR" % profile)
+
+        # ---- DISK FLOOR --------------------------------------------------
+        # A disk that fills mid-flight truncates the save and the logs the
+        # verifiers read, so a lane refuses before staging or booting KSP when
+        # the instance's disk is under the floor (hlib.DISK_FLOOR_DEFAULT_GB).
+        floor_bytes = hlib.disk_floor_bytes(os.environ.get(hlib.DISK_FLOOR_ENV))
+        free_bytes = runtime.disk_free_bytes(instance_dir)
+        disk_ok, disk_reason = hlib.decide_disk_floor(free_bytes, floor_bytes)
+        if not disk_ok:
+            logger.warn("Preflight", "disk-floor: %s on the disk of %s; refusing before "
+                                     "staging (INVALID %s). Free space, or set %s."
+                        % (disk_reason, instance_dir, hlib.DISK_FLOOR_SUBKIND,
+                           hlib.DISK_FLOOR_ENV))
+            return _refuse(hlib.Verdict(hlib.VERDICT_INVALID, hlib.DISK_FLOOR_SUBKIND, False,
+                                        disk_reason),
+                           admission_rec)
+        logger.info("Preflight", "disk-floor free=%s floor=%d result=%s"
+                    % ("unknown" if free_bytes is None else str(free_bytes), floor_bytes,
+                       disk_reason))
 
         # ---- KRPC PORTS --------------------------------------------------
         # Stamp the instance's kRPC server with its slot's ports and refuse when
@@ -5675,15 +6356,56 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
                        env.get(slotrun.DESKTOP_ID_ENV, "-"),
                        env.get(slotrun.RETURN_FOREGROUND_ENV, "-")))
 
+        # Two-boot lanes: a later boot of THIS attempt, launched exactly as the first
+        # (same env, args, launch spacing and window handling) with no staging.
+        def _relaunch():
+            new_proc = spaced_launch(umbrella_root, runtime, logger, _launch_now)
+            new_on_ready = None
+            if _CTX.window_mode != slotrun.WINDOW_NORMAL:
+                def new_on_ready(p=new_proc, path=ksp_log_path):
+                    apply_window_mode(p, path, runtime, logger)
+            # The previous boot's log was set aside, so the stale-log baseline is "none".
+            new_watch = BootWatch(ksp_log_path, _ksp_log_identity(ksp_log_path),
+                                  runtime.now(), boot_limits, on_ready=new_on_ready)
+            logger.info("Launch", "relaunch exe=%s pid=%s (same env and args, no staging)"
+                        % (exe, new_proc.pid))
+            return new_proc, new_watch
+
         # ---- DRIVE + BUDGET ----------------------------------------------
         drive = drive_seam(spec, instance_dir, run_save_name, proc, runtime, logger,
                            run_budget, mission_ctx=mission_ctx, run_id=run_id,
-                           boot_watch=boot_watch)
+                           boot_watch=boot_watch,
+                           hold_plan=hold.plan if hold is not None else None,
+                           relaunch_fn=_relaunch)
+        if drive.proc is not None:
+            proc = drive.proc
+        # A multi-boot drive whose KSP is down: stitch the boots' logs into one now, so
+        # everything after this reads one KSP.log for the attempt (a hold stitches once
+        # the owner closed the game, _finish_hold).
+        if drive.boots > 1 and hold is None:
+            _stitch_after_drive(proc, instance_dir, drive.boots, runtime, logger)
+
         # A paired half reaches no further barrier once its drive is over.
         mark_pair_ended(spec, logger, "drive over")
+
+        # ---- ATTENDED HOLD (run.py --hold) ---------------------------------
+        # No verifier chain: hold the game open until the owner closes it, then
+        # write the OBSERVED record (design "Attended hold mode").
+        if hold is not None:
+            return _finish_hold(spec, profile, started, start_wall, runtime,
+                                admission_rec, drive, proc, run_save_name,
+                                instance_dir, run_id, hold, logger)
+
         # The race shared folder, copied out before the next lane can stage over it
         # (both loops; the pipelined copy set below does not carry it).
         drive.race_snapshot = _snapshot_race_shared(run_id, spec, instance_dir, logger)
+
+        # ---- PART PARITY HARVEST ------------------------------------------
+        # The lane's KSP has exited and the instance lock is still held: move the
+        # sweep directories out of the instance before anything can re-stage it.
+        # The verifier reads them in place under results/, so neither the serial
+        # path nor the pipelined private copy carries them.
+        drive.part_parity_harvest = _harvest_part_parity(spec, run_id, instance_dir, logger)
 
         # ---- POST-QUIT -----------------------------------------------------
         # The lane's KSP has exited. Pipelined: copy what the post-quit steps read
@@ -5737,6 +6459,108 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
         restore_ksp_screen_settings(instance_dir, logger, "teardown")
         # And the stock gameplay settings a `kspSettings` lane moved.
         restore_ksp_gameplay_settings(instance_dir, logger, "teardown")
+
+
+class HoldContext:
+    """What ``run.py --hold`` hands run_attempt: the hold plan, the ceiling and
+    the locks the hold loop keeps alive."""
+
+    def __init__(self, plan: "watchlane.HoldPlan", max_minutes: float,
+                 lock_path: Optional[str], selection: str):
+        self.plan = plan
+        self.max_minutes = max_minutes
+        self.lock_path = lock_path
+        self.selection = selection
+
+
+def _hold_until_closed(proc, runtime: Runtime, logger: HarnessLogger,
+                       hold: HoldContext) -> Tuple[str, float, Optional[int]]:
+    """Keep the game open until KSP exits, a stop request lands or the ceiling
+    runs out. Heartbeats the machine and slot locks so a long hold never loses
+    them. Returns (end reason, held seconds, exit code)."""
+    start = runtime.now()
+    last_beat = start
+    last_status = start
+    ceiling = max(0.0, float(hold.max_minutes)) * 60.0
+    logger.info("Hold", "HOLDING: the game stays open until you close KSP "
+                        "(ceiling %g min, 0 = none; drop %s to end it early)"
+                % (hold.max_minutes, stop_request_path()))
+    while True:
+        code = runtime.poll_exit(proc)
+        now = runtime.now()
+        held = now - start
+        stop = code is None and consume_stop_request(logger)
+        reason = watchlane.decide_hold_end(held, ceiling, code is not None, stop)
+        if reason is not None:
+            if reason != watchlane.END_OWNER_CLOSED:
+                logger.warn("Hold", "hold ended reason=%s after %.0fs; closing KSP pid=%s"
+                            % (reason, held, getattr(proc, "pid", "?")))
+                runtime.kill_tree(proc)
+                _wait_for_killed_exit(proc, runtime, logger, "Hold")
+                code = runtime.poll_exit(proc)
+            else:
+                logger.info("Hold", "KSP closed (exit=%s) after a %.0fs hold" % (code, held))
+            return reason, held, code
+        if now - last_beat >= watchlane.HOLD_HEARTBEAT_SECONDS:
+            last_beat = now
+            if not heartbeat_run_lock(hold.lock_path, runtime, logger,
+                                      selection=hold.selection):
+                logger.warn("Hold", "the machine lock is no longer held by this run; "
+                                    "the hold goes on, but nothing else should launch "
+                                    "beside this KSP")
+            heartbeat_slot_locks(runtime, logger, hold.selection)
+        if now - last_status >= watchlane.HOLD_STATUS_LOG_SECONDS:
+            last_status = now
+            logger.info("Hold", "still holding: %.0f min" % (held / 60.0))
+        runtime.sleep(POLL_INTERVAL_SECONDS)
+
+
+def _stitch_after_drive(proc, instance_dir: str, boots: int, runtime: Runtime,
+                        logger: HarnessLogger) -> None:
+    """Stitch a multi-boot attempt's logs once its last KSP is gone (a still-dying tree
+    would hold KSP.log open); a tree still alive after the bounded wait is stitched
+    anyway, and a failed stitch keeps the set-aside files (stitch_boot_logs warns)."""
+    if runtime.poll_exit(proc) is None:
+        _wait_for_killed_exit(proc, runtime, logger, "Relaunch")
+    stitch_boot_logs(instance_dir, boots, logger)
+
+
+def _finish_hold(spec: Dict, profile, started: str, start_wall: float,
+                 runtime: Runtime, admission_rec: Dict, drive: "DriveResult", proc,
+                 run_save_name: str, instance_dir: str, run_id: str,
+                 hold: HoldContext, logger: HarnessLogger) -> Dict:
+    """Hold (when the drive reached the hold point), then write the OBSERVED
+    record: no verifier chain, collect-logs + artifacts as on any non-PASS run,
+    and nothing a coverage / flake / index reader counts (``mode = "hold"``)."""
+    held_seconds: Optional[float] = None
+    if drive.boot_crashed:
+        end_reason = watchlane.END_BOOT_CRASH
+    elif drive.boot_hung:
+        end_reason = watchlane.END_BOOT_HANG
+    elif drive.exit_code is not None or not drive.hold_reached:
+        end_reason = watchlane.END_CLOSED_DURING_SETUP
+    else:
+        end_reason, held_seconds, code = _hold_until_closed(proc, runtime, logger, hold)
+        drive.exit_code = code
+    if drive.boots > 1:
+        _stitch_after_drive(proc, instance_dir, drive.boots, runtime, logger)
+    setup_complete = (drive.hold_reached and drive.hold_unmet_step is None
+                      and end_reason not in (watchlane.END_CLOSED_DURING_SETUP,
+                                             watchlane.END_BOOT_CRASH,
+                                             watchlane.END_BOOT_HANG))
+    verdict_s, subkind, note = watchlane.classify_hold(end_reason, setup_complete)
+    # Positional on purpose: a hold result is never indexed, so its note is not one
+    # of the run index's note producers (test_runindex.NoteProducerSourceSyncTests).
+    verdict = hlib.Verdict(verdict_s, subkind, False, note, False, note)
+    logger.info("Classify", "hold run verdict=%s subkind=%s endReason=%s setupComplete=%s"
+                % (verdict_s, subkind or "-", end_reason, setup_complete))
+    extra = {hlib.RESULT_MODE_KEY: hlib.RESULT_MODE_HOLD,
+             "hold": watchlane.build_hold_block(hold.plan, end_reason, setup_complete,
+                                                held_seconds, drive.hold_unmet_step,
+                                                hold.max_minutes)}
+    return _finish_result(spec, profile, 1, started, start_wall, runtime, verdict,
+                          admission_rec, drive, None, run_save_name, instance_dir,
+                          logger, run_id=run_id, result_extra=extra)
 
 
 def _verify_classify_finish(spec: Dict, profile, attempt: int, started: str,
@@ -5810,10 +6634,11 @@ def _verify_classify_finish(spec: Dict, profile, attempt: int, started: str,
 
 
 def _terminal_result(spec, profile, attempt, started, start_wall, runtime, verdict,
-                     admission, logger, run_id, drive=None, facts=None):
+                     admission, logger, run_id, drive=None, facts=None, result_extra=None):
     """Build + write a result for an early-refusal path (no launch / no verify)."""
     return _finish_result(spec, profile, attempt, started, start_wall, runtime, verdict,
-                          admission, drive, facts, None, None, logger, run_id=run_id)
+                          admission, drive, facts, None, None, logger, run_id=run_id,
+                          result_extra=result_extra)
 
 
 # ---------------------------------------------------------------------------
@@ -6041,6 +6866,273 @@ def _prune_shots_dirs(protect_name: str, logger: HarnessLogger) -> None:
                     % (len(prune), hlib.ARTIFACT_SHOTS_KEEP_DIRS,
                        hlib.ARTIFACT_SHOTS_MAX_TOTAL_BYTES // (1024 * 1024),
                        ", ".join(prune[:5]) + (" ..." if len(prune) > 5 else "")))
+
+
+# ---------------------------------------------------------------------------
+# Part ghost parity: the harvest leg and the verifier's directory reader
+# (docs/dev/design-part-ghost-parity.md section 5.1; decisions in hlib / partparity).
+# ---------------------------------------------------------------------------
+
+
+def _move_dir(src: str, dst: str) -> str:
+    """Rename ``src`` to ``dst``; across volumes copy then delete. Returns "moved" or
+    "copied"; raises on any other failure (the caller records it)."""
+    try:
+        os.rename(src, dst)
+        return "moved"
+    except OSError as exc:
+        if not hlib.partparity_move_needs_copy(exc.errno, getattr(exc, "winerror", None)):
+            raise
+    shutil.copytree(src, dst)
+    shutil.rmtree(src)
+    return "copied"
+
+
+def _harvest_part_parity(spec: Dict, run_id: str, instance_dir: Optional[str],
+                         logger: HarnessLogger) -> Optional[Dict]:
+    """Move ``<instance>/parsek-partparity/<label>/`` for every label the spec's
+    PartParitySweep steps name into ``results/<runId>_partparity/<label>/``, then run
+    the part parity retention pass. Returns the harvest record (None for a lane with
+    no sweep step). Never raises: a failed move is recorded on its label, and the
+    verifier's completeness check then reds the lane INVALID(parity-incomplete)."""
+    labels = partparity.sweep_labels(spec)
+    if not labels or not instance_dir:
+        return None
+    dest_root = os.path.join(RESULTS_DIR, hlib.partparity_results_dir_name(run_id))
+    source_root = os.path.join(instance_dir, hlib.PARTPARITY_INSTANCE_ROOT)
+    record: Dict = {"dir": os.path.basename(dest_root), "labels": []}
+    try:
+        present = [l for l in labels if os.path.isdir(os.path.join(source_root, l))]
+        plan = hlib.plan_part_parity_harvest(labels, present)
+        for entry in plan:
+            row = {"label": entry.label, "result": "absent", "files": 0, "bytes": 0}
+            record["labels"].append(row)
+            if entry.action != "move":
+                logger.warn("PartParity", "harvest run=%s label=%s: absent (no %s/%s in the "
+                                          "instance; the sweep never wrote it)"
+                            % (run_id, entry.label, hlib.PARTPARITY_INSTANCE_ROOT, entry.label))
+                continue
+            src = os.path.join(source_root, entry.label)
+            dst = os.path.join(dest_root, entry.label)
+            try:
+                os.makedirs(dest_root, exist_ok=True)
+                shutil.rmtree(dst, ignore_errors=True)
+                t0 = time.monotonic()
+                row["result"] = _move_dir(src, dst)
+                row["files"] = _dir_file_count(dst)
+                row["bytes"] = _dir_size_bytes(dst)
+                logger.info("PartParity", "harvest run=%s label=%s result=%s files=%d bytes=%d "
+                                          "wall=%.2fs -> %s"
+                            % (run_id, entry.label, row["result"], row["files"], row["bytes"],
+                               time.monotonic() - t0, dst))
+            except Exception as exc:  # noqa: BLE001 - recorded, the verifier reds it
+                row["result"] = "failed"
+                row["reason"] = "%s: %s" % (type(exc).__name__, exc)
+                logger.warn("PartParity", "harvest run=%s label=%s FAILED (%s); the partParity "
+                                          "row will read the label as not harvested"
+                            % (run_id, entry.label, row["reason"]))
+    except Exception as exc:  # noqa: BLE001 - failure isolation; the row reds incomplete
+        record["error"] = "%s: %s" % (type(exc).__name__, exc)
+        logger.warn("PartParity", "harvest run=%s FAILED (%s)" % (run_id, record["error"]))
+    try:
+        _prune_partparity_dirs(os.path.basename(dest_root), logger)
+    except Exception as exc:  # noqa: BLE001 - retention never touches a verdict
+        logger.warn("PartParity", "part parity retention FAILED run=%s (%s: %s); verdict "
+                                  "unaffected" % (run_id, type(exc).__name__, exc))
+    return record
+
+
+def _prune_partparity_dirs(protect_name: str, logger: HarnessLogger) -> None:
+    """Remove the oldest ``results/*_partparity`` dirs past the retention budget
+    (hlib.select_partparity_dirs_to_prune; the current run's dir is always kept).
+    Skipped in a ``--slot`` child, like the shots pass; the runner sweeps once."""
+    if _CTX.slot_mode:
+        logger.verbose("PartParity", "part parity retention skipped (slot mode; the runner "
+                                     "sweeps)")
+        return
+    if not os.path.isdir(RESULTS_DIR):
+        return
+    entries = []
+    for name in os.listdir(RESULTS_DIR):
+        if not name.endswith(hlib.PARTPARITY_RESULTS_DIR_SUFFIX):
+            continue
+        path = os.path.join(RESULTS_DIR, name)
+        if not os.path.isdir(path):
+            continue
+        try:
+            mtime = os.path.getmtime(path)
+        except OSError:
+            continue
+        entries.append((name, mtime, _dir_size_bytes(path)))
+    prune = hlib.select_partparity_dirs_to_prune(entries, protect_name=protect_name)
+    for name in prune:
+        shutil.rmtree(os.path.join(RESULTS_DIR, name), ignore_errors=True)
+    if prune:
+        logger.info("PartParity", "retention pruned %d old part parity dir(s) (keep newest "
+                                  "%d dirs / %d MiB total): %s"
+                    % (len(prune), hlib.PARTPARITY_KEEP_DIRS,
+                       hlib.PARTPARITY_MAX_TOTAL_BYTES // (1024 * 1024),
+                       ", ".join(prune[:5]) + (" ..." if len(prune) > 5 else "")))
+
+
+def _read_text_lines(path: str) -> Tuple[str, ...]:
+    if not os.path.isfile(path):
+        return ()
+    with open(path, "r", encoding="utf-8", errors="replace") as fh:
+        return tuple(l.rstrip("\r\n") for l in fh)
+
+
+def read_part_parity_sweep(label_dir: str, label: str) -> "partparity.SweepInput":
+    """The I/O half of the partParity row for one label: list the directory, parse
+    the manifest and every sidecar, read inflight.txt / isolate.txt. A sidecar that
+    does not parse maps to None (the completeness check names it)."""
+    if not os.path.isdir(label_dir):
+        return partparity.SweepInput(label, False)
+    names = sorted(os.listdir(label_dir))
+    manifest = None
+    manifest_error = None
+    mpath = os.path.join(label_dir, partparity.MANIFEST_FILE)
+    if not os.path.isfile(mpath):
+        manifest_error = "missing %s" % partparity.MANIFEST_FILE
+    else:
+        try:
+            with open(mpath, "r", encoding="utf-8-sig") as fh:
+                manifest = json.load(fh)
+            if not isinstance(manifest, dict):
+                manifest, manifest_error = None, "not a JSON object"
+        except (OSError, ValueError) as exc:
+            manifest_error = "%s: %s" % (type(exc).__name__, exc)
+    sidecars: Dict[str, Optional[Dict]] = {}
+    for name in names:
+        if not name.endswith(partparity.SIDECAR_SUFFIX):
+            continue
+        case_id = name[:-len(partparity.SIDECAR_SUFFIX)]
+        try:
+            with open(os.path.join(label_dir, name), "r", encoding="utf-8-sig") as fh:
+                doc = json.load(fh)
+            sidecars[case_id] = doc if isinstance(doc, dict) else None
+        except (OSError, ValueError):
+            sidecars[case_id] = None
+    atlases = tuple(n for n in names if n.endswith(partparity.ATLAS_SUFFIX)
+                    and not n.endswith(partparity.THUMB_SUFFIX))
+    return partparity.SweepInput(
+        label, True, manifest, manifest_error, sidecars, atlases,
+        _read_text_lines(os.path.join(label_dir, partparity.INFLIGHT_FILE)),
+        _read_text_lines(os.path.join(label_dir, partparity.ISOLATE_FILE)))
+
+
+_gui_mirror_module = None
+
+
+def _load_png_reader():
+    """``read_png`` of harness/tools/gui_mirror.py, loaded by FILE PATH (the
+    contact-sheet rule: no sys.path insert of tools/). The part parity recompute
+    decodes the atlases with the same stdlib codec the GUI mirror uses."""
+    global _gui_mirror_module
+    if _gui_mirror_module is None:
+        existing = sys.modules.get("gui_mirror")
+        if existing is not None:
+            _gui_mirror_module = existing
+        else:
+            import importlib.util
+            path = os.path.join(TOOLS_DIR, "gui_mirror.py")
+            spec = importlib.util.spec_from_file_location("gui_mirror", path)
+            if spec is None or spec.loader is None:
+                raise ImportError("cannot load gui_mirror from %s" % path)
+            module = importlib.util.module_from_spec(spec)
+            sys.modules["gui_mirror"] = module
+            try:
+                spec.loader.exec_module(module)
+            except BaseException:
+                sys.modules.pop("gui_mirror", None)
+                raise
+            _gui_mirror_module = module
+    return _gui_mirror_module.read_png
+
+
+# The committed P5 baseline and accepted list (design-part-ghost-parity.md section 10).
+PARTPARITY_BASELINE_DIR = os.path.join(HARNESS_ROOT, partparity.BASELINE_DIR_NAME)
+
+
+def load_part_parity_accepted(base_dir: str = PARTPARITY_BASELINE_DIR
+                              ) -> Tuple[List["partparity.AcceptedEntry"], List[str]]:
+    """``accepted.toml`` -> (entries, errors). An absent file is an empty list."""
+    path = os.path.join(base_dir, partparity.ACCEPTED_FILE)
+    if not os.path.isfile(path):
+        return [], []
+    try:
+        with open(path, "rb") as fh:
+            doc = tomllib.load(fh)
+    except (OSError, ValueError, tomllib.TOMLDecodeError) as exc:
+        return [], ["%s unreadable (%s: %s)" % (partparity.ACCEPTED_FILE, type(exc).__name__, exc)]
+    return partparity.parse_accepted(doc)
+
+
+def load_part_parity_baseline_section(profile: Optional[str], label: str,
+                                      base_dir: str = PARTPARITY_BASELINE_DIR
+                                      ) -> Tuple[Optional[Dict], List[str]]:
+    """The label's section of ``baseline-<profile>.json`` -> (section or None, errors).
+    An absent file or label is (None, []): the gate names it ``no-baseline``."""
+    if not profile:
+        return None, ["no install profile to pick a baseline file by"]
+    path = os.path.join(base_dir, partparity.baseline_file_name(profile))
+    if not os.path.isfile(path):
+        return None, []
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError) as exc:
+        return None, ["%s unreadable (%s: %s)" % (os.path.basename(path), type(exc).__name__, exc)]
+    errors = partparity.validate_baseline(doc, profile)
+    if errors:
+        return None, errors[:5]
+    section = (doc.get("labels") or {}).get(label)
+    return (section if isinstance(section, dict) else None), []
+
+
+def evaluate_part_parity(spec: Dict, run_id: str, harvest: Optional[Dict],
+                         logger: HarnessLogger) -> Optional["partparity.RowResult"]:
+    """The partParity row's I/O shell: judge every label the spec sweeps, in place
+    under ``results/<runId>_partparity/``, and write each label's
+    ``partparity-verdicts.json`` beside it. None for a lane with no sweep step."""
+    labels = partparity.sweep_labels(spec)
+    if not labels:
+        return None
+    gating = partparity.gating_armed(spec.get("expectations") or {})
+    root = os.path.join(RESULTS_DIR, hlib.partparity_results_dir_name(run_id))
+    try:
+        read_png = _load_png_reader()
+    except Exception as exc:  # noqa: BLE001 - recorded as an instrument problem
+        logger.warn("PartParity", "PNG reader unavailable (%s: %s); the recompute cannot run"
+                    % (type(exc).__name__, exc))
+        read_png = None
+    failed = {r.get("label"): r for r in (harvest or {}).get("labels", [])
+              if r.get("result") == "failed"}
+    accepted, accepted_errors = load_part_parity_accepted()
+    results = []
+    for label in labels:
+        label_dir = os.path.join(root, label)
+        sweep = (partparity.SweepInput(label, False) if label in failed
+                 else read_part_parity_sweep(label_dir, label))
+        profile = partparity.profile_of(sweep.manifest, spec.get("instanceProfile"))
+        section, baseline_errors = load_part_parity_baseline_section(profile, label)
+        gate_input = partparity.GateInput(profile, section, tuple(accepted),
+                                          tuple(accepted_errors + baseline_errors))
+        res = partparity.evaluate_sweep(sweep, run_id, gating, read_png,
+                                        lambda name, d=label_dir: os.path.join(d, name),
+                                        gate_input)
+        results.append(res)
+        if sweep.present:
+            try:
+                path = os.path.join(label_dir, partparity.VERDICTS_FILE)
+                with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                    json.dump(partparity.verdicts_document(res, run_id), fh, indent=1,
+                              sort_keys=True)
+                    fh.write("\n")
+            except OSError as exc:
+                logger.warn("PartParity", "verdicts write FAILED label=%s (%s: %s)"
+                            % (label, type(exc).__name__, exc))
+    return partparity.combine(results, gating)
 
 
 # ---------------------------------------------------------------------------
@@ -6502,8 +7594,15 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
         shots_log = os.path.join(results_dir, "%s_shots" % run_id, "KSP.log")
         harness_name = (os.path.basename(harness_log_path)
                         if harness_log_path and os.path.isfile(harness_log_path) else None)
+        pp_root = os.path.join(results_dir, hlib.partparity_results_dir_name(run_id))
+        pp_listing: Dict[str, List[str]] = {}
+        if os.path.isdir(pp_root):
+            for label in os.listdir(pp_root):
+                if os.path.isdir(os.path.join(pp_root, label)):
+                    pp_listing[label] = os.listdir(os.path.join(pp_root, label))
         plan = hlib.plan_results_archive(run_id, names, os.path.isfile(shots_log),
-                                         harness_name)
+                                         harness_name,
+                                         hlib.select_partparity_archive_files(pp_listing))
         if plan.skip_reason:
             logger.warn("Archive", "results archive skipped run=%s reason=%s"
                         % (run_id, plan.skip_reason))
@@ -6521,8 +7620,10 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
         for entry in plan.entries:
             src = (os.path.join(results_dir, *entry.source_rel)
                    if entry.source_rel is not None else harness_log_path)
-            dst = os.path.join(tmp, entry.dest_name)
+            dst = os.path.join(tmp, *entry.dest_name.split("/"))
             try:
+                if os.path.dirname(dst) != tmp:
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
                 if entry.source_rel is None:
                     # Only this scenario's block of the per-invocation log
                     # (hlib.slice_harness_log_for_run): whole-log copies grow
@@ -6642,10 +7743,22 @@ def _load_run_index_module():
     return module
 
 
+RUN_INDEX_MUTEX_NAME = ".index-append.lock"
+
+
 def _index_archived_runs(archive_root: str, run_ids: Sequence[str], logger) -> None:
     """Append just-archived attempts to ``<archive>/index.jsonl`` (A7).
     Verdict-neutral: any failure is one Warn line and the run goes on; the
     index can always be rebuilt from the archive (``run_index.py rebuild``)."""
+    mutex = None
+    if _CTX.lease_mode:
+        # Two leased threads append from two worktrees; append_runs is a
+        # read-modify-replace, so serialize it machine-wide (O_EXCL mini-lock,
+        # never stalls: past the wait it appends without it).
+        mutex = os.path.join(archive_root, RUN_INDEX_MUTEX_NAME)
+        if not _acquire_mini_lock(mutex, time.time, time.sleep, logger, "run-index",
+                                  "appending"):
+            mutex = None
     try:
         module = _load_run_index_module()
         counts, skipped, path = module.append_runs(archive_root, list(run_ids))
@@ -6653,6 +7766,12 @@ def _index_archived_runs(archive_root: str, run_ids: Sequence[str], logger) -> N
         logger.warn("Archive", "run index append FAILED for %s (%s: %s); verdict unaffected"
                     % (", ".join(run_ids), type(exc).__name__, exc))
         return
+    finally:
+        if mutex:
+            try:
+                os.remove(mutex)
+            except OSError:
+                pass
     logger.info("Archive", "run index %s: %s%s"
                 % (path, module.format_append_counts(counts),
                    "" if not skipped else " (%s)" % "; ".join("%s: %s" % s for s in skipped)))
@@ -6661,7 +7780,8 @@ def _index_archived_runs(archive_root: str, run_ids: Sequence[str], logger) -> N
 def _finish_result(spec, profile, attempt, started, start_wall, runtime, verdict,
                    admission, drive, facts, run_save_name, instance_dir, logger,
                    run_id: Optional[str] = None,
-                   post_quit_copy: Optional["_PostQuitCopy"] = None) -> Dict:
+                   post_quit_copy: Optional["_PostQuitCopy"] = None,
+                   result_extra: Optional[Dict] = None) -> Dict:
     scenario_id = spec.get("id")
     ended = utcnow_iso()
     wall = int(runtime.now() - start_wall)
@@ -6819,6 +7939,15 @@ def _finish_result(spec, profile, attempt, started, start_wall, runtime, verdict
     }
     _add_race_snapshot_field(result, spec, drive)
     _add_snapshot_saves_field(result, spec)
+    if drive is not None and getattr(drive, "relaunches", None):
+        # Additive (two-boot lanes): the boot count and one row per relaunch; absent on a
+        # one-boot run, so a normal record is byte-identical.
+        result["kspExit"]["boots"] = drive.boots
+        result["kspExit"]["relaunches"] = list(drive.relaunches)
+    if result_extra:
+        # Additive keys (the attended hold's ``mode`` / ``hold``); absent on every
+        # other run, so a normal record is byte-identical.
+        result.update(result_extra)
     write_result(result, logger)
     # HARNESS-PRODUCED-SAVE-CLOBBERED-BY-SIBLING-RUN: take the run's own copy of
     # the produced save while the machine lock is still held. Verdict-neutral.
@@ -6935,7 +8064,9 @@ def load_all_results(results_dir: Optional[str] = None) -> List[Dict]:
         except (OSError, ValueError):
             continue
         ok, _ = hlib.check_schema(obj)
-        if ok:
+        # An attended hold run asserted nothing: no coverage, flake or duration
+        # reader may count it (watchlane / design "Attended hold mode").
+        if ok and not hlib.is_hold_result(obj):
             out.append(obj)
     return out
 
@@ -7110,6 +8241,8 @@ def build_select_expr(args) -> Optional[str]:
         return "--cadence %s" % args.cadence
     if getattr(args, "ids_file", None):
         return "--ids-file %s" % args.ids_file
+    if getattr(args, "spec", None):
+        return "--spec %s" % args.spec
     return None
 
 
@@ -7177,6 +8310,13 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
             else:
                 print("  [DRIVE  ] step=%d cmd=%s expect=%s budget=%s"
                       % (i, step.get("cmd"), step.get("expect", "OK"), step.get("budget", "-")))
+        # The part parity harvest leg runs right after the drive, inside the lock.
+        pp_labels = partparity.sweep_labels(spec)
+        if pp_labels:
+            print("  [HARVEST] move %s -> results/<runId>%s/<label>/ (rename; copy + delete "
+                  "across volumes); archive: manifest.json + *%s only"
+                  % (", ".join("%s/%s" % (hlib.PARTPARITY_INSTANCE_ROOT, l) for l in pp_labels),
+                     hlib.PARTPARITY_RESULTS_DIR_SUFFIX, partparity.SIDECAR_SUFFIX))
         # unityExceptions (row 6b) runs on every driver-valid run, but - same
         # lesson as the saveParse row below - the plan must say whether it can
         # MOVE THE VERDICT for this spec: 14 specs arm a maxTotal since
@@ -7266,6 +8406,35 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
                             % (", ".join(gl_declared), gl_assertions))
         else:
             verify_line += ", ghostLifecycle(facets only, no block declared)"
+        # careerCompare (row 7f): only for a lane that declares the block.
+        cc_block = careercmp.declared_career_compare_block(exp)
+        if cc_block is not None:
+            cc_pairs = ", ".join("%s->%s" % p for p in careercmp.declared_pairs(exp))
+            verify_line += (", careerCompare(%s: %s; declared: %s)"
+                            % ("armed -> PARSEK-FAIL(%s) on a mismatch"
+                               % hlib.CAREER_COMPARE_SUBKIND
+                               if careercmp.gating_armed(exp) else "report-only",
+                               cc_pairs or "no pairs", cc_block))
+        # soak (row 7g): only for a lane that declares the block.
+        sk_block = soakcheck.declared_soak_block(exp)
+        if sk_block is not None:
+            verify_line += (", soak(%s; declared: %s)"
+                            % ("armed -> PARSEK-FAIL(%s) on a problem"
+                               % hlib.SOAK_GROWTH_SUBKIND
+                               if soakcheck.gating_armed(exp) else "report-only", sk_block))
+        # partParity (row 7e): only for a lane that sweeps. The three instrument gates
+        # (controls, recompute, completeness) always gate; the part verdicts only when
+        # armed, so the plan names which.
+        if pp_labels:
+            if partparity.gating_armed(exp):
+                pp_part = ("parts armed -> PARSEK-FAIL(%s) on a failing case"
+                           % partparity.PARSEK_FAIL_SUBKIND)
+            else:
+                pp_part = "parts report-only"
+            verify_line += (", partParity(labels: %s; INVALID(%s) on a bad control / "
+                            "recompute mismatch / incomplete sweep / damaged host; %s)"
+                            % (", ".join(pp_labels), "|".join(partparity.INVALID_SUBKINDS),
+                               pp_part))
         if ledger_block is not None or world_block is not None:
             verify_line += (", ledgerOracle(manifest-capture + oracle diff -> PARSEK-FAIL(ledger) on hard drift)")
         named_saves = hlib.spec_snapshot_saves(
@@ -7306,9 +8475,21 @@ def run(argv: Optional[Sequence[str]] = None, runtime: Optional[Runtime] = None)
                                     "perpr|daily|nightly|weekly|pending-fixture|operator|longhaul)")
     sel.add_argument("--tag", help="run every spec carrying this tag")
     sel.add_argument("--cadence", help="run the tier set a cadence maps to (per-pr|daily|nightly|weekly)")
+    sel.add_argument("--spec", help="run ONE spec file given by path (an operator's own "
+                                    "watch lane under scenarios/local/, which is gitignored)")
     sel.add_argument("--ids-file", help="run the scenario ids listed in this file (one per line, "
                                         "# comments allowed) in FILE order; the selection "
                                         "tools/tier_runner.py --tier full plans")
+    parser.add_argument("--hold", action="store_true",
+                        help="attended watch mode (one scenario, seam driver): run the setup "
+                             "steps, stop before the hold point (the first FlushAndQuit, or "
+                             "[watch] holdBefore), keep KSP open until you close it, then "
+                             "write an OBSERVED result that no coverage / flake / run-index "
+                             "reader counts")
+    parser.add_argument("--hold-max-minutes", type=float,
+                        default=watchlane.DEFAULT_HOLD_MAX_MINUTES,
+                        help="--hold only: close KSP after this many minutes held "
+                             "(default %(default)s; 0 = no ceiling)")
     parser.add_argument("--dry-run", action="store_true",
                         help="print the action plan and validate every selected "
                              "spec; launch nothing. Exits 1 if any spec is invalid.")
@@ -7341,10 +8522,17 @@ def run(argv: Optional[Sequence[str]] = None, runtime: Optional[Runtime] = None)
                         help="write a parsek-run-report/1 JSON (per lane: verdict, failure "
                              "class, attempts, run ids, wall, result paths) to this path at "
                              "the end, refusals included")
-    parser.add_argument("--window", choices=slotrun.WINDOW_MODES, default=slotrun.WINDOW_NORMAL,
+    parser.add_argument("--window", choices=slotrun.WINDOW_MODES, default=None,
                         help="what happens to the KSP window after boot: desktop (Parsek moves "
                              "it to --desktop-id; minimised when that did not happen), "
-                             "minimize, or normal (default)")
+                             "minimize, or normal (default; desktop under --lease, on the "
+                             "last virtual desktop that is not the current one)")
+    parser.add_argument("--lease", action="store_true",
+                        help="fly in this worktree's leased install copy "
+                             "(tools/ksp_lease.py claim): takes that copy's slot lock only, "
+                             "never the machine lock, renews the lease at every attempt, "
+                             "admits the copy against the lease's DLL pin, refuses a lane of "
+                             "another profile or one that needs the whole machine")
     parser.add_argument("--desktop-id",
                         help="virtual desktop GUID handed to KSP as %s"
                              % slotrun.DESKTOP_ID_ENV)
@@ -7386,14 +8574,47 @@ def run(argv: Optional[Sequence[str]] = None, runtime: Optional[Runtime] = None)
         parser.error("--pair-dir and --pair-shared go together")
     if args.pair_dir and slot is None:
         parser.error("--pair-dir is accepted only with --slot (a parallel runner's pair child)")
+    if args.lease:
+        if slot is not None:
+            parser.error("--lease and --slot are mutually exclusive")
+        if args.instance_dir:
+            parser.error("--lease and --instance-dir are mutually exclusive")
+        if args.hold:
+            parser.error("--hold cannot run under a lease (it needs the whole machine)")
+    if args.hold:
+        if slot is not None:
+            parser.error("--hold cannot run in a slot (it needs the owner at the screen)")
+        if not (args.id or args.spec):
+            parser.error("--hold takes exactly one scenario: --id ID or --spec PATH")
 
     runtime = runtime or Runtime()
     umbrella_root = os.path.abspath(args.umbrella_root) if args.umbrella_root else DEFAULT_UMBRELLA_ROOT
-    ctx = SelectionContext(slot=slot, window_mode=args.window, desktop_id=args.desktop_id,
-                           umbrella_root=umbrella_root)
+    lease = lease_decision = None
+    window_mode = args.window or (slotrun.WINDOW_DESKTOP if args.lease else slotrun.WINDOW_NORMAL)
+    desktop_id = args.desktop_id
+    if args.lease:
+        lease_decision, lease = leaseio.resolve(WORKTREE_ROOT, umbrella_root, runtime.now())
+        if not lease_decision.ok:
+            lease = None
+        if window_mode == slotrun.WINDOW_DESKTOP and not desktop_id:
+            try:
+                desktops, current = runtime.virtual_desktops()
+            except Exception as exc:  # noqa: BLE001 - an unreadable registry falls back below
+                print("[run] --lease window: cannot read the virtual desktops (%s: %s); "
+                      "falling back" % (type(exc).__name__, exc), flush=True)
+                desktops, current = [], None
+            resolution = parallel.resolve_window_mode(window_mode, desktops, current)
+            window_mode, desktop_id = resolution.mode, resolution.desktop_id
+            print("[run] --lease window=%s desktopId=%s (%d virtual desktop(s) read)"
+                  % (window_mode, desktop_id or "-", len(desktops)), flush=True)
+    ctx = SelectionContext(slot=slot, window_mode=window_mode, desktop_id=desktop_id,
+                           umbrella_root=umbrella_root, lease_requested=bool(args.lease),
+                           lease=lease, lease_decision=lease_decision)
     global _CTX
     prev_ctx, _CTX = _CTX, ctx
-    runtime.scope_ksp_to_instance = ctx.slot_mode
+    # A slot child and a leased run share the PC with other KSPs: only a KSP in
+    # their own instance counts as a zombie.
+    runtime.scope_ksp_to_instance = ctx.slot_mode or ctx.lease_requested
     logger = HarnessLogger(default_harness_log_path(slot) if slot
                            else default_harness_log_path())
     selected_ids: List[str] = []
@@ -7435,7 +8656,16 @@ def _run_invocation(args, runtime, umbrella_root: str, logger, selected_ids: Lis
     if expr is None:
         logger.error("Select", "no selection given (use --id / --tier / --tag / --cadence / --ids-file)")
         return 2
-    if getattr(args, "ids_file", None):
+    if getattr(args, "spec", None):
+        spec_path = os.path.abspath(args.spec)
+        try:
+            one = load_toml(spec_path)
+        except (OSError, ValueError) as exc:
+            logger.error("Select", "cannot read --spec %s: %s" % (args.spec, exc))
+            return 2
+        one["_path"] = spec_path
+        selected = [one]
+    elif getattr(args, "ids_file", None):
         try:
             with open(args.ids_file, "r", encoding="utf-8") as fh:
                 ids_text = fh.read()
@@ -7455,6 +8685,14 @@ def _run_invocation(args, runtime, umbrella_root: str, logger, selected_ids: Lis
     if _CTX.slot_mode:
         logger.info("Select", "slot mode slot=%s instance=%s window=%s"
                     % (_CTX.slot, slots.instance_dir(umbrella_root, _CTX.slot), _CTX.window_mode))
+    if _CTX.lease_mode:
+        logger.info("Select", "lease mode %s instance=%s window=%s%s"
+                    % (leases.describe_lease(_CTX.lease, runtime.now()),
+                       slots.instance_dir(umbrella_root, _CTX.lease_slot), _CTX.window_mode,
+                       (" desktop=%s" % _CTX.desktop_id) if _CTX.desktop_id else ""))
+    elif _CTX.lease_requested:
+        logger.error("Select", "lease mode requested but refused: %s"
+                     % _lane_refusal_note(hlib.LEASE_INVALID_SUBKIND, None, None))
 
     def instance_root_fn(profile):
         return _lane_instance({"instanceProfile": profile}, umbrella_root, args)[0] \
@@ -7517,10 +8755,22 @@ def _run_invocation(args, runtime, umbrella_root: str, logger, selected_ids: Lis
         logger.info("Select", "pair child accepted: lane=%s pair=%s barriers=%s shared=%s"
                     % (selected[0].get("id"), "/".join(hlib.spec_pair_identity(selected[0])),
                        _CTX.pair_dir, _CTX.pair_shared))
+    if getattr(args, "hold", False):
+        if len(selected) != 1:
+            logger.error("Hold", "--hold needs exactly one scenario; the selection has %d"
+                         % len(selected))
+            return 2
+        refusal = watchlane.hold_refusal(selected[0])
+        if refusal:
+            logger.error("Hold", "cannot hold %s: %s" % (selected[0].get("id"), refusal))
+            return 2
 
     if _CTX.slot_mode:
         return _run_slot_child(selected, specs, registry, umbrella_root, args, runtime,
                                logger, expr)
+    if _CTX.lease_requested:
+        return _run_leased(selected, specs, registry, umbrella_root, args, runtime, logger,
+                           expr)
 
     # ---- MACHINE LOCK (whole invocation) ---------------------------------
     # Acquired ONCE here, around the entire selection, and released in the
@@ -7541,6 +8791,9 @@ def _run_invocation(args, runtime, umbrella_root: str, logger, selected_ids: Lis
     # shares: snapshot now, restore after the last KSP exited (below).
     _unity_prefs_step(runtime, umbrella_root, logger, begin=True)
     try:
+        if getattr(args, "hold", False):
+            return _run_hold(selected[0], registry, umbrella_root, args, runtime,
+                             logger, lock_path, expr)
         return _run_selection(selected, specs, registry, umbrella_root, args,
                               runtime, logger, lock_path, expr)
     finally:
@@ -7638,6 +8891,33 @@ def _run_slot_child(selected, specs, registry, umbrella_root: str, args, runtime
         release_slot_locks(logger)
 
 
+def _run_leased(selected, specs, registry, umbrella_root: str, args, runtime, logger,
+                expr: str) -> int:
+    """A ``--lease`` run: no machine lock and no Unity prefs duty (a lease claim
+    took the prefs snapshot, the last release restores it), the lease renewed now
+    and at every attempt boundary, the leased copy's slot lock for the selection.
+    Every other duty of a serial run stays: this worktree's results, coverage and
+    retention sweeps are its own, and the run-index append takes a machine-wide
+    mutex."""
+    if not _CTX.lease or not renew_lease(umbrella_root, runtime, logger):
+        note = _lane_refusal_note(hlib.LEASE_INVALID_SUBKIND, None, None)
+        logger.error("Lease", "refusing selection '%s': %s" % (expr, note))
+        for spec in selected:
+            _write_selection_refusal_result(spec, hlib.LEASE_INVALID_SUBKIND, note, logger)
+        return 1
+    instance_dir = slots.instance_dir(umbrella_root, _CTX.lease_slot)
+    try:
+        if not ensure_instance_slot_lock(instance_dir, umbrella_root, runtime, logger, expr):
+            note = _lane_refusal_note(hlib.SLOT_LOCKED_SUBKIND, None, instance_dir)
+            for spec in selected:
+                _write_selection_refusal_result(spec, hlib.SLOT_LOCKED_SUBKIND, note, logger)
+            return 1
+        return _run_selection(selected, specs, registry, umbrella_root, args, runtime,
+                              logger, None, expr)
+    finally:
+        release_slot_locks(logger)
+
+
 def _run_maintenance(args, runtime, umbrella_root: str, logger) -> int:
     """``--sweep-results`` / ``--refresh-coverage``: under the machine lock, or
     under a live parallel runner's (its token in the env)."""
@@ -7667,12 +8947,14 @@ def _run_maintenance(args, runtime, umbrella_root: str, logger) -> int:
 def sweep_results_dir(logger) -> None:
     """The results retention passes a slot child skips, once: old ``_shots`` dirs,
     old / orphaned ``_save``, ``_save-<suffix>`` and ``_race`` snapshots and leftover
+    old ``_partparity`` sweeps, old / orphaned ``_save`` snapshots and leftover
     ``.verify-private`` copies.
     Run only while no lane is flying (the runner calls it after its slots drained)."""
     if not os.path.isdir(RESULTS_DIR):
         logger.info("Artifacts", "sweep: no results dir at %s" % RESULTS_DIR)
         return
     _prune_shots_dirs("", logger)
+    _prune_partparity_dirs("", logger)
     _prune_save_snapshot_dirs("", logger)
     _prune_named_save_snapshot_dirs((), logger)
     _prune_race_snapshot_dirs("", logger)
@@ -7857,7 +9139,7 @@ def _run_selection(selected, specs, registry, umbrella_root, args, runtime, logg
                 instance_dir, umbrella_root, runtime, logger, expr):
             refusal = hlib.SLOT_LOCKED_SUBKIND
         if refusal is not None:
-            note = _lane_refusal_note(refusal, profile, instance_dir)
+            note = _lane_refusal_note(refusal, profile, instance_dir, spec)
             logger.warn("Admit", "lane %s refused INVALID(%s): %s"
                         % (spec.get("id"), refusal, note))
             _write_selection_refusal_result(spec, refusal, note, logger)
@@ -7881,6 +9163,45 @@ def _run_selection(selected, specs, registry, umbrella_root, args, runtime, logg
     # The caller (run) owns logger.close() -- it must happen AFTER the lock is
     # released in its finally, so a release warning still reaches the log.
     return exit_code
+
+
+def _run_hold(spec, registry, umbrella_root, args, runtime, logger, lock_path,
+              expr) -> int:
+    """``--hold``: one attempt, no retry, under the already-held machine lock.
+    The verifier chain never runs, so the Parsek.Tests build is needed only when
+    staging injects recordings. Exit 0 on OBSERVED, 1 otherwise."""
+    clear_stale_stop_request(logger)
+    validation = hlib.validate_spec(spec, registry, _load_bug_ids(), None)
+    for w in validation.warnings:
+        logger.warn("Select", "spec warning id=%s: %s" % (spec.get("id"), w))
+    if validation.errors:
+        for problem in validation.errors:
+            logger.error("Select", "spec invalid id=%s: %s" % (spec.get("id"), problem))
+        return 1
+    injected = ((spec.get("fixture") or {}).get("injectedRecordings") or "none")
+    if injected != "none" and not _prebuild_tests_for_selection(runtime, logger):
+        logger.error("Hold", "Parsek.Tests build failed; the injector needs it")
+        return 1
+    instance_dir, refusal = _lane_instance(spec, umbrella_root, args)
+    if refusal is None and instance_dir is not None and not ensure_instance_slot_lock(
+            instance_dir, umbrella_root, runtime, logger, expr):
+        refusal = hlib.SLOT_LOCKED_SUBKIND
+    if refusal is not None or instance_dir is None:
+        logger.error("Hold", "lane %s refused: %s" % (
+            spec.get("id"), _lane_refusal_note(refusal or "instance-unresolved",
+                                               spec.get("instanceProfile"), instance_dir)))
+        return 1
+    plan = watchlane.plan_hold(spec)
+    hold = HoldContext(plan, float(args.hold_max_minutes), lock_path, expr)
+    logger.info("Hold", "hold run id=%s: drive steps 0..%d, hold before step %d (%s); "
+                        "skipped=%s"
+                % (spec.get("id"), plan.hold_index - 1, plan.hold_index, plan.source,
+                   [c for _i, c in plan.skipped]))
+    result = run_attempt(spec, instance_dir, umbrella_root, runtime, 1, False, logger,
+                         hold=hold)
+    logger.info("Hold", "hold run done: verdict=%s note=%s (not archived, not indexed)"
+                % (result.get("verdict"), result.get("note")))
+    return 0 if result.get("verdict") == hlib.HOLD_VERDICT_OBSERVED else 1
 
 
 class _ScenarioRetryState:
@@ -8297,7 +9618,7 @@ def _run_selection_pipelined(selected, registry, bug_ids, umbrella_root, args, r
                                                       logger, expr):
                     refusal = hlib.SLOT_LOCKED_SUBKIND
                 if refusal is not None:
-                    note = _lane_refusal_note(refusal, profile, instance_dir)
+                    note = _lane_refusal_note(refusal, profile, instance_dir, spec)
                     logger.warn("Admit", "lane %s refused INVALID(%s): %s"
                                 % (spec.get("id"), refusal, note))
                     flown = (None, _DeferredAttempt(
@@ -8381,10 +9702,22 @@ def _accept_prebuilt_tests(runtime, logger) -> bool:
     return True
 
 
-def _lane_refusal_note(subkind: str, profile, instance_dir: Optional[str]) -> str:
+def _lane_refusal_note(subkind: str, profile, instance_dir: Optional[str],
+                       spec: Optional[Dict] = None) -> str:
+    if subkind == hlib.SLOT_PROFILE_MISMATCH_SUBKIND and _CTX.lease_requested:
+        return ("lane profile %s is not the leased copy %s's profile %s"
+                % (profile, _CTX.lease_slot, _CTX.lease_profile))
     if subkind == hlib.SLOT_PROFILE_MISMATCH_SUBKIND:
         return ("lane profile %s is not slot %s's profile %s"
                 % (profile, _CTX.slot, _CTX.slot_profile))
+    if subkind == hlib.LEASE_INVALID_SUBKIND:
+        decision = _CTX.lease_decision
+        return ("no live copy lease for this worktree (%s)"
+                % (("%s: %s" % (decision.reason, decision.detail)) if decision is not None
+                   else "lost mid-selection"))
+    if subkind == hlib.LEASE_EXCLUSIVE_SUBKIND:
+        return ("lane %s needs the whole machine (%s); fly it with no copy lease live"
+                % ((spec or {}).get("id"), parallel.exclusive_reason(spec or {}) or "exclusive"))
     if subkind == hlib.SLOT_LOCKED_SUBKIND:
         return ("the slot lock of %s is held by another live process"
                 % (slotrun.instance_slot_name(instance_dir) or instance_dir))

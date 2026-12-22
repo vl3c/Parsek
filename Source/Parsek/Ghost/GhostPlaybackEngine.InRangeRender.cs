@@ -10,6 +10,9 @@ namespace Parsek
     // In-range primary ghost rendering: first spawn, positioning, frame visuals and the hidden-ghost prewarm predicates.
     internal partial class GhostPlaybackEngine
     {
+        private static readonly GhostHeldPart.VisualBuilder HeldPartVisualBuilder =
+            GhostVisualBuilder.BuildHeldPartVisual;
+
         internal static bool HasRenderableGhostData(IPlaybackTrajectory traj)
         {
             return traj != null
@@ -267,13 +270,13 @@ namespace Parsek
             state = CreatePendingSpawnState(
                 traj, ctx.currentUT, PendingSpawnLifecycle.StandardEnter, f);
             ghostStates[i] = state;
-            // Chain seam: skip time-slicing the build so gs.ghost is set the same frame the
-            // successor enters range. The mid-chain Watch transfer then succeeds on its first
+            // Chain seam (and seat dismount): skip time-slicing the build so gs.ghost is set the
+            // same frame the successor enters range. The mid-chain Watch transfer then succeeds on its first
             // attempt instead of defer-retrying for 3-5 frames while the launch ghost's
             // terminal frame remains glued to the camera.
             GhostVisualLoadStatus firstSpawnStatus = EnsureGhostVisualsLoaded(
                 i, traj, state, ctx.currentUT, "first spawn",
-                forceImmediateBuild: state.spawnedAtChainSeam,
+                forceImmediateBuild: state.SpawnedAtContinuousSeam,
                 resetCompletedEventDedup: true);
             if (firstSpawnStatus == GhostVisualLoadStatus.Failed)
             {
@@ -403,10 +406,11 @@ namespace Parsek
             state.anchorRetiredThisFrame = false;
             bool usedBodyFixedPrimary = false;
 
-            // Position the ghost. Parent-anchored debris is only valid
-            // while a recorded Relative section covers the playback UT; outside
-            // that coverage, hide instead of falling through to flat points,
-            // surface, or orbit-tail playback. The ShadowPositioned route has
+            // Position the ghost. A parent-anchored recording is only valid
+            // while its authored surface covers the playback UT: a track section
+            // whose frames do, or, past the last section, its own predicted tail.
+            // Outside that coverage, hide instead of falling through to flat
+            // points, surface, or a recorded orbit. The ShadowPositioned route has
             // already positioned the ghost via the bodyFixedFrames lerp, so the
             // normal positioning chain is also skipped for that frame.
             if (!TryRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
@@ -415,7 +419,9 @@ namespace Parsek
                 bool authoredGapHasShadow =
                     AuthoredFrameGapHasShadowCoverage(traj, visiblePlaybackUT);
                 bool orbitTailPlayback =
-                    !authoredGapHasShadow && ShouldUseOrbitTailPlayback(traj, visiblePlaybackUT);
+                    !authoredGapHasShadow
+                    && !IsStationApproachDrawAt(i, traj, visiblePlaybackUT)
+                    && ShouldUseOrbitTailPlayback(traj, visiblePlaybackUT);
 
                 if (hasInterpolatedPoints)
                 {
@@ -481,6 +487,7 @@ namespace Parsek
                 ApplyNonRetiredPostPosition(
                     i, traj, ctx, state, visiblePlaybackUT, suppressVisualFx, zoneResult,
                     ref ghostActive);
+                LogParentAnchoredPredictedTailDrawn(i, traj, state, visiblePlaybackUT);
             }
 
             // Targeted post-separation observability: emits one
@@ -603,6 +610,98 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The part-state half of <see cref="ApplyFrameVisuals"/> (its <c>!skipPartEvents</c>
+        /// block): the recorded part events up to <paramref name="ut"/>, then the continuous
+        /// per-frame drivers that do not hang off an event. Static and engine-free, so the part
+        /// parity sweep replays a ghost's seed prefix through exactly this sequence
+        /// (<see cref="PrimeHiddenPartStateAtUT"/>).
+        /// </summary>
+        internal static void ApplyPartStateForFrame(int index, IPlaybackTrajectory traj,
+            GhostPlaybackState state, double ut, bool allowTransientEffects)
+        {
+            GhostPlaybackLogic.ApplyPartEvents(index, traj, ut, state, allowTransientEffects);
+
+            // Continuous robotic motion (rotor RPM, and wheel spin derived from ground speed)
+            // is driven from HERE rather than from inside ApplyPartEvents, which early-returns
+            // when a recording has no PartEvents at all. Wheel spin no longer depends on any
+            // recorded event, so a rover recording that happens to carry zero part events must
+            // still roll its wheels - under the old call site it silently would not. Rotors are
+            // unaffected: with no events their `active` flag is false and this is a no-op.
+            //
+            // The sections are the wheel-spin ground-contact gate's only input; a null / empty
+            // list holds the wheels still (see GhostPlaybackLogic.ResolveWheelGroundContact).
+            GhostPlaybackLogic.UpdateActiveRobotics(state, ut, traj?.TrackSections);
+
+            // S2: advance any deployable stow<->deploy clip in flight. Progress is a pure
+            // function of the RECORDED event UT, so this call is idempotent within a frame and
+            // correct after a scrub, a warp change or a prefix catch-up with no extra state.
+            GhostPlaybackLogic.UpdateActiveDeployables(state, ut);
+
+            // S3: gimbal / control-surface / sun-tracking synthesis, driven off the ghost's own
+            // APPLIED world rotation. Placed here, after ApplyPartEvents, for the same reason
+            // UpdateActiveRobotics is: it must run on every visible frame, including for a
+            // recording that carries no part events at all.
+            GhostPlaybackLogic.UpdateSynthesizedMotion(state, ut);
+
+            // An open parachute canopy turns toward the airflow, as stock's does every physics
+            // tick; here for the same every-visible-frame reason (a snapshot-baseline canopy can
+            // be open in a recording with no part events).
+            GhostPlaybackLogic.UpdateParachuteCanopyAim(state, ut);
+
+            // A nozzle keeps heating or cooling between events, and cools in a recording with none.
+            GhostPlaybackLogic.UpdateNozzleGlows(state, ut);
+
+            // The part an EVA kerbal holds while placing it: recorded as segment events, not part
+            // events, so it runs here on every visible frame like the drivers above. The builder
+            // is a cached delegate (no per-frame allocation).
+            GhostHeldPart.Apply(state, traj, ut, HeldPartVisualBuilder);
+        }
+
+        /// <summary>The FX teardown of a suppressed frame in <see cref="ApplyFrameVisuals"/>:
+        /// engine / RCS FX and emissions stopped, reentry FX reset, launch dust driven to zero,
+        /// audio muted. Static and engine-free (see <see cref="PrimeHiddenPartStateAtUT"/>).</summary>
+        internal static void StopVisualFxForFrame(GhostPlaybackState state, int index)
+        {
+            GhostPlaybackLogic.StopAllEngineFx(state);
+            GhostPlaybackLogic.StopAllRcsFx(state);
+            GhostPlaybackLogic.StopAllRcsEmissions(state);
+            GhostPlaybackLogic.ResetReentryFx(state, index);
+            DriveLaunchDustToZero(state);
+            GhostPlaybackLogic.MuteAllAudio(state);
+        }
+
+        /// <summary>
+        /// What <c>PrimeLoadedGhostForPlaybackUT</c> does to a freshly built ghost's PART
+        /// state, for a caller with no engine instance (the part parity sweep's seed prefix,
+        /// design-part-ghost-parity.md 4.2 step 3): the part-event cursor reset, then
+        /// <see cref="ApplyFrameVisuals"/> under <see cref="HiddenPrimeVisualPolicy"/>, built
+        /// from the same two blocks that method runs: <see cref="ApplyPartStateForFrame"/>
+        /// (events, robotics, deployables, synthesized motion), the FX suppression flag and
+        /// <see cref="StopVisualFxForFrame"/>, then the audio atmosphere update. The policy
+        /// always suppresses FX, so the engine's unsuppressed branch (reentry FX, launch dust,
+        /// audio unmute, which read engine state) is never needed here, nor the FX-teardown
+        /// diagnostic line (it reads engine distances). Positioning, the hidden
+        /// SetActive(false) and the appearance tracking stay the caller's (the sweep places
+        /// the ghost itself). Returns the part-event cursor after the replay (the number of
+        /// events applied).
+        /// </summary>
+        internal static int PrimeHiddenPartStateAtUT(int index, IPlaybackTrajectory traj,
+            GhostPlaybackState state, double ut)
+        {
+            if (state == null || traj == null) return 0;
+            state.partEventIndex = 0;
+            state.loopPartMaskCursor = -1;
+            var visualPolicy = HiddenPrimeVisualPolicy();
+            state.visualFxSuppressed = visualPolicy.suppressVisualFx;
+            if (!visualPolicy.skipPartEvents)
+                ApplyPartStateForFrame(index, traj, state, ut, visualPolicy.allowTransientEffects);
+            if (visualPolicy.suppressVisualFx)
+                StopVisualFxForFrame(state, index);
+            GhostPlaybackLogic.UpdateAudioAtmosphere(state);
+            return state.partEventIndex;
+        }
+
+        /// <summary>
         /// Applies per-frame visual events to a ghost: part events, flag events,
         /// reentry FX, and RCS emission state. Called after positioning.
         /// When skipPartEvents is true, only reentry FX and RCS are applied.
@@ -613,36 +712,21 @@ namespace Parsek
         {
             state.audioPaused = ghostAudioPaused;
 
-            if (!skipPartEvents)
-            {
-                GhostPlaybackLogic.ApplyPartEvents(index, traj, ut, state, allowTransientEffects);
-                // Flag events are applied earlier in RenderInRangeGhost, before zone check (#249).
-
-                // Continuous robotic motion (rotor RPM, and wheel spin derived from ground speed)
-                // is driven from HERE rather than from inside ApplyPartEvents, which early-returns
-                // when a recording has no PartEvents at all. Wheel spin no longer depends on any
-                // recorded event, so a rover recording that happens to carry zero part events must
-                // still roll its wheels — under the old call site it silently would not. Rotors are
-                // unaffected: with no events their `active` flag is false and this is a no-op.
-                //
-                // The sections are the wheel-spin ground-contact gate's only input; a null / empty
-                // list holds the wheels still (see GhostPlaybackLogic.ResolveWheelGroundContact).
-                GhostPlaybackLogic.UpdateActiveRobotics(state, ut, traj?.TrackSections);
-
-                // S2: advance any deployable stow<->deploy clip in flight. Progress is a pure
-                // function of the RECORDED event UT, so this call is idempotent within a frame and
-                // correct after a scrub, a warp change or a prefix catch-up with no extra state.
-                GhostPlaybackLogic.UpdateActiveDeployables(state, ut);
-
-                // S3: gimbal / control-surface / sun-tracking synthesis, driven off the ghost's own
-                // APPLIED world rotation. Placed here, after ApplyPartEvents, for the same reason
-                // UpdateActiveRobotics is: it must run on every visible frame, including for a
-                // recording that carries no part events at all.
-                GhostPlaybackLogic.UpdateSynthesizedMotion(state, ut);
-            }
-
+            // Set before the part events, so a gate the walk reads (the jetpack puff burst) sees
+            // THIS frame's suppression, not the last frame's. Nothing else in the walk reads it.
             bool priorVisualFxSuppressed = state.visualFxSuppressed;
             state.visualFxSuppressed = suppressVisualFx;
+
+            // P9 Y6: the water splash before the part events, so a part destroyed on its water
+            // entry this frame splashes first (stock fires the splash before its crash check).
+            UpdateGhostSplash(index, traj, state, ut, suppressVisualFx, allowTransientEffects);
+
+            if (!skipPartEvents)
+            {
+                ApplyPartStateForFrame(index, traj, state, ut, allowTransientEffects);
+                ApplyLoopUnitPartMask(index, state);
+                // Flag events are applied earlier in RenderInRangeGhost, before zone check (#249).
+            }
 
             if (suppressVisualFx)
             {
@@ -658,55 +742,78 @@ namespace Parsek
                         + " renderDist=" + FormatPlaybackDistanceForLog(state.lastRenderDistance)
                         + " ghostPos=" + FormatGhostWorldPosForLog(state)
                         + " anchorPos=" + FormatActiveVesselWorldPosForLog());
-                GhostPlaybackLogic.StopAllEngineFx(state);
-                GhostPlaybackLogic.StopAllRcsFx(state);
-                GhostPlaybackLogic.StopAllRcsEmissions(state);
-                GhostPlaybackLogic.ResetReentryFx(state, index);
-                DriveLaunchDustToZero(state);
-                GhostPlaybackLogic.MuteAllAudio(state);
+                StopVisualFxForFrame(state, index);
             }
             else
             {
                 UpdateReentryFx(index, state, traj.VesselName, warpRate);
                 UpdateLaunchDust(index, state, traj, warpRate);
-
-                // S4 SELF-HEAL, and it belongs beside launch dust for the same reason dust is here:
-                // a ParticleSystem.Play() only takes on an ACTIVE hierarchy, and a ghost is inactive
-                // for the whole of its spawn-time prefix replay (BuildTimelineGhostFromSnapshot ends
-                // with root.SetActive(false); ActivateGhostVisualsIfNeeded runs later). Dust gets the
-                // retry for free by re-calling Play every frame; the plume is EVENT-driven, so
-                // without this a ghost spawning mid-burst stayed dark for the entire burst. Gated on
-                // the one flag that can want a plume, so every non-EVA ghost pays one bool read.
-                GhostPlaybackLogic.UpdateEvaJetpackPlumeForFrame(state);
-                GhostPlaybackLogic.RestoreAllRcsEmissions(state);
-                // Boundary-overlap secondary gets NO audio (plan invariant 3): it borrows the overlap
-                // STORAGE but must never be audible. The spawn-time MuteAllAudio is a one-shot flag, and
-                // this unsuppressed branch runs every visible (within-LOD) frame -- calling UnmuteAllAudio
-                // here would clear audioMuted and let UpdateAudioAtmosphere play the in-SOI ascending
-                // ghost's engine audio. Keep the secondary muted persistently; MuteAllAudio is idempotent
-                // and also covers the deferred-build case (spawn-time mute is guarded by sec.ghost != null).
-                if (state.isBoundaryOverlapSecondary)
-                    GhostPlaybackLogic.MuteAllAudio(state);
-                else
-                    GhostPlaybackLogic.UnmuteAllAudio(state);
-
-                // Engine FX are event-driven and StopAllEngineFx left them dark; nothing
-                // re-applies them per frame. On the suppressed -> unsuppressed transition,
-                // restart them from the last recorded throttle so a ghost re-entering FX
-                // range (canonical case: a looping aircraft that repeatedly crosses the
-                // anchor distance) keeps its plume. ApplyPartEvents ran above and caught the
-                // throttle cursor up to this UT, so a throttle-down during the suppressed
-                // window has already cleared currentPower and is not re-ignited here. When the
-                // transition also coincides with a ghost re-activation, RestoreDeferredRuntimeFxState
-                // (in ApplyNonRetiredPostPosition) re-applies the same engines this frame too;
-                // both route through SetEngineEmission and are idempotent.
-                if (ShouldRestartEngineFxAfterSuppression(suppressVisualFx, priorVisualFxSuppressed))
-                    GhostPlaybackLogic.RestoreActiveEngineFx(state);
+                ApplyUnsuppressedFxRestore(state, priorVisualFxSuppressed);
             }
 
             // Per-frame atmosphere attenuation — smoothly fade audio as ghost ascends/descends.
             // Runs after part events (which may start/stop audio) and after mute/unmute.
             GhostPlaybackLogic.UpdateAudioAtmosphere(state);
+        }
+
+        /// <summary>
+        /// The FX restore of an unsuppressed frame, after reentry FX and launch dust: the EVA
+        /// plume retry, the RCS restore from recorded power, the mute / unmute, the engine
+        /// restart on the suppressed -> unsuppressed edge, then the smoke-trail air-density fade.
+        /// <see cref="ApplyFrameVisuals"/> runs it on every unsuppressed frame and then
+        /// <see cref="GhostPlaybackLogic.UpdateAudioAtmosphere"/>; a caller that brings a primed
+        /// ghost onto the screen outside the engine (the part parity FX sweep) runs the same two
+        /// after clearing <c>state.visualFxSuppressed</c>. Reads no engine instance state: the two
+        /// calls before it (reentry, dust) read the engine's body and trajectory, this tail only
+        /// the ghost state.
+        /// </summary>
+        internal static void ApplyUnsuppressedFxRestore(
+            GhostPlaybackState state, bool priorVisualFxSuppressed)
+        {
+            // S4 SELF-HEAL, and it belongs beside launch dust for the same reason dust is here:
+            // a ParticleSystem.Play() only takes on an ACTIVE hierarchy, and a ghost is inactive
+            // for the whole of its spawn-time prefix replay (BuildTimelineGhostFromSnapshot ends
+            // with root.SetActive(false); ActivateGhostVisualsIfNeeded runs later). Dust gets the
+            // retry for free by re-calling Play every frame; the plume is EVENT-driven, so
+            // without this a ghost spawning mid-burst stayed dark for the entire burst. Gated on
+            // the one flag that can want a plume, so every non-EVA ghost pays one bool read.
+            GhostPlaybackLogic.UpdateEvaJetpackPlumeForFrame(state);
+            GhostPlaybackLogic.RestoreAllRcsEmissions(state);
+            // Boundary-overlap secondary gets NO audio (plan invariant 3): it borrows the overlap
+            // STORAGE but must never be audible. The spawn-time MuteAllAudio is a one-shot flag, and
+            // this unsuppressed branch runs every visible (within-LOD) frame -- calling UnmuteAllAudio
+            // here would clear audioMuted and let UpdateAudioAtmosphere play the in-SOI ascending
+            // ghost's engine audio. Keep the secondary muted persistently; MuteAllAudio is idempotent
+            // and also covers the deferred-build case (spawn-time mute is guarded by sec.ghost != null).
+            if (state.isBoundaryOverlapSecondary)
+                GhostPlaybackLogic.MuteAllAudio(state);
+            else
+                GhostPlaybackLogic.UnmuteAllAudio(state);
+
+            // Engine FX are event-driven and StopAllEngineFx left them dark; nothing
+            // re-applies them per frame. On the suppressed -> unsuppressed transition,
+            // restart them from the last recorded throttle so a ghost re-entering FX
+            // range (canonical case: a looping aircraft that repeatedly crosses the
+            // anchor distance) keeps its plume. ApplyPartEvents ran above and caught the
+            // throttle cursor up to this UT, so a throttle-down during the suppressed
+            // window has already cleared currentPower and is not re-ignited here. When the
+            // transition also coincides with a ghost re-activation, RestoreDeferredRuntimeFxState
+            // (in ApplyNonRetiredPostPosition) re-applies the same engines this frame too;
+            // both route through SetEngineEmission and are idempotent. This tail runs only on an
+            // unsuppressed frame, so the first argument is false.
+            if (ShouldRestartEngineFxAfterSuppression(false, priorVisualFxSuppressed))
+                GhostPlaybackLogic.RestoreActiveEngineFx(state);
+
+            // The share of full thrust the engines make in the ghost's air, which sizes the plumes
+            // stock sizes by thrust.
+            GhostPlaybackLogic.UpdateEngineThrustFractions(state);
+
+            // Stock fades engine smoke by air density every frame and hides it in vacuum
+            // (SmokeTrailControl). Last, so it sees every emission write of this frame.
+            GhostPlaybackLogic.UpdateEngineSmokeTrailFades(state);
+
+            // A lit lamp's Waterfall beam is drawn by the air it shines through (none in vacuum).
+            GhostPlaybackLogic.UpdateWaterfallLightFxAir(state);
         }
 
         private static GhostRenderTrace.RenderSurface ResolveRenderSurface(

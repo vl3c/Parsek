@@ -21,6 +21,23 @@ namespace Parsek
         internal const string EvaNotSeparationReason = "evaNotSeparation";
 
         /// <summary>
+        /// Classifier reason for a Landed / Splashed ending Parsek predicted (a chute descent
+        /// it extrapolated to touchdown, <see cref="Recording.TerminalPredicted"/>): the
+        /// separation stays an Unfinished Flight until it is flown or dismissed (owner ruling
+        /// Q4c); a landing the player flew closes it as a stable terminal.
+        /// </summary>
+        internal const string PredictedTouchdownReason = "predictedTouchdown";
+
+        /// <summary>Pure: a Landed / Splashed ending that is Parsek's own prediction.</summary>
+        internal static bool IsPredictedTouchdown(Recording rec)
+        {
+            return rec != null
+                && rec.TerminalPredicted
+                && (rec.TerminalStateValue == TerminalState.Landed
+                    || rec.TerminalStateValue == TerminalState.Splashed);
+        }
+
+        /// <summary>
         /// Non-qualifying verdict for a separation slot whose vessel put a crew
         /// member out on EVA after the separation, and that kerbal then joined a
         /// DIFFERENT vessel (boarded it, or his EVA history otherwise merged into a
@@ -200,6 +217,26 @@ namespace Parsek
                 return false;
             }
 
+            // Owner ruling 2026-11-30 (design section 1.8): once a later committed mission
+            // docks with, boards, grabs, adopts or otherwise uses this slot's vessel, the
+            // slot is sealed - that mission fixed the vessel's history. Read before the
+            // terminal so Stash (which overrides only the stable-terminal reasons) and the
+            // merge-time classification see it too.
+            SlotInteractionSeal.SealingClaim sealingClaim;
+            if (SlotInteractionSeal.IsSlotSealed(rp, slot, rec, treeContext, out sealingClaim))
+            {
+                reason = sealingClaim.ReasonCode;
+                LogVerdict(false, recId, reason,
+                    WithBranchSide(
+                        $"claimTree={sealingClaim.TreeId ?? "<none>"} route={sealingClaim.RouteId ?? "<none>"} " +
+                        $"kind={sealingClaim.Kind} " +
+                        $"bp={sealingClaim.BranchPointId ?? "<none>"} " +
+                        $"claimUT={sealingClaim.UT.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} " +
+                        $"claimant={sealingClaim.ClaimantRecordingId ?? "<none>"}",
+                        branchSide));
+                return false;
+            }
+
             // Walks chain hops, VesselSwitchContinuation branch points, and (owner
             // ruling 2026-09-27) the vessel's own EVA branch points plus a Board
             // that re-merges the same vessel with its own EVA crew. A stock Fly /
@@ -375,6 +412,24 @@ namespace Parsek
 
                 reason = "crashed";
                 LogVerdict(true, recId, reason, WithBranchSide("terminal=Destroyed", branchSide));
+                return true;
+            }
+
+            // Owner ruling Q4c: a touchdown Parsek only predicted keeps the slot open, like a
+            // suborbital arc, ahead of the Re-Fly focus override and the stable-terminal close.
+            if (IsPredictedTouchdown(chainTip))
+            {
+                int predictedSlotListIndex = ResolveSlotListIndexByReference(rp, slot);
+                string predictedDetail = WithBranchSide(
+                    $"slot={predictedSlotListIndex} focusSlot={(rp != null ? rp.FocusSlotIndex : -1)} " +
+                    $"terminal={terminal.Value} predicted=True",
+                    branchSide);
+                if (TryRejectRecordingScopedWorldAction(
+                    safetyRec, rp, slot, recId, out reason, predictedDetail))
+                    return false;
+
+                reason = PredictedTouchdownReason;
+                LogVerdict(true, recId, reason, predictedDetail);
                 return true;
             }
 
@@ -1016,6 +1071,8 @@ namespace Parsek
 
             var terminal = terminalRec.TerminalStateValue.Value;
             if (terminal == TerminalState.Destroyed)
+                return true;
+            if (IsPredictedTouchdown(terminalRec))
                 return true;
             return terminal == TerminalState.Orbiting
                 || terminal == TerminalState.SubOrbital;

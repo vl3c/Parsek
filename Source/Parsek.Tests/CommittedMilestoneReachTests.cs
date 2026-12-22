@@ -228,12 +228,33 @@ namespace Parsek.Tests
             Assert.False(t.KerbinLanding.IsComplete);
             Assert.False(t.KerbinLanding.IsReached);
             Assert.False(t.Kerbin.IsComplete); // the body node itself has no row
+            // A reached child reaches its body node: stock saves no unreached node's subtree.
+            Assert.True(t.Kerbin.IsReached);
+            Assert.True(t.Mun.IsReached);
+            Assert.False(t.Mun.IsComplete);
             Assert.True(t.MunLanding.IsComplete);
             Assert.False(t.Records.IsComplete);
             Assert.Equal(2, counts.Marked);
             Assert.Equal(1, counts.AlreadyComplete);
             Assert.Equal(1, counts.SkippedRecordNodes);
+            Assert.Equal(2, counts.ParentsReached);
             Assert.Equal(new List<string> { "Kerbin/FlagPlant", "Kerbin/SurfaceEVA" }, marked);
+        }
+
+        [Fact]
+        public void MarkCreditedNodes_NeverUnreachesABodyNode()
+        {
+            // Add-only: a reached body with no reached child stays reached.
+            var t = new Tree();
+            SetFlags(t.Kerbin, true, false);
+            var counts = new CommittedMilestoneReach.ReachCounts();
+
+            CommittedMilestoneReach.MarkCreditedNodes(t.Root, new HashSet<string> { "FirstLaunch" },
+                ReachedField, CompleteField, "", ref counts, new List<string>());
+
+            Assert.True(t.Kerbin.IsReached);
+            Assert.False(t.Mun.IsReached);
+            Assert.Equal(0, counts.ParentsReached);
         }
 
         [Fact]

@@ -17,6 +17,64 @@ namespace Parsek.Tests
             AssertVector(new Vector3d(4, 6, 5), inputs.VelocityForUpdate);
         }
 
+        // === Degenerate state-vector seed: the inputs that build a NaN conic ===
+        // FRM-3 run 2026-12-05_0215: a zero recorded velocity reseeded a ghost map vessel,
+        // stock removed its OrbitDriver as a NaN orbit, and 1164 ERROR lines followed.
+
+        private static readonly Vector3d SeedPos = new Vector3d(700000.0, 0.0, 0.0);
+
+        [Fact]
+        public void DegenerateSeed_AnOrbitalStateIsUsable()
+        {
+            Assert.Null(OrbitReseed.ClassifyDegenerateStateVectorSeed(
+                SeedPos, new Vector3d(0.0, 2200.0, 0.0)));
+            // An oblique velocity with a small tangential part is still a conic.
+            Assert.Null(OrbitReseed.ClassifyDegenerateStateVectorSeed(
+                SeedPos, new Vector3d(500.0, 0.01, 0.0)));
+        }
+
+        [Fact]
+        public void DegenerateSeed_ZeroVelocityIsRefused()
+        {
+            Assert.Equal(OrbitReseed.DegenerateSeedVelocityZero,
+                OrbitReseed.ClassifyDegenerateStateVectorSeed(SeedPos, Vector3d.zero));
+            Assert.Equal(OrbitReseed.DegenerateSeedVelocityZero,
+                OrbitReseed.ClassifyDegenerateStateVectorSeed(SeedPos, new Vector3d(0.0, 0.0005, 0.0)));
+            // Just above the floor and tangential: usable.
+            Assert.Null(OrbitReseed.ClassifyDegenerateStateVectorSeed(SeedPos, new Vector3d(0.0, 0.002, 0.0)));
+        }
+
+        [Fact]
+        public void DegenerateSeed_RadialVelocityIsRefused()
+        {
+            Assert.Equal(OrbitReseed.DegenerateSeedVelocityRadial,
+                OrbitReseed.ClassifyDegenerateStateVectorSeed(SeedPos, new Vector3d(1500.0, 0.0, 0.0)));
+            Assert.Equal(OrbitReseed.DegenerateSeedVelocityRadial,
+                OrbitReseed.ClassifyDegenerateStateVectorSeed(SeedPos, new Vector3d(-1500.0, 0.0, 0.0)));
+        }
+
+        [Fact]
+        public void DegenerateSeed_NonFiniteInputsAreRefused()
+        {
+            Assert.Equal(OrbitReseed.DegenerateSeedVelocityNonFinite,
+                OrbitReseed.ClassifyDegenerateStateVectorSeed(SeedPos, new Vector3d(double.NaN, 1.0, 0.0)));
+            Assert.Equal(OrbitReseed.DegenerateSeedVelocityNonFinite,
+                OrbitReseed.ClassifyDegenerateStateVectorSeed(
+                    SeedPos, new Vector3d(0.0, double.PositiveInfinity, 0.0)));
+            Assert.Equal(OrbitReseed.DegenerateSeedPositionNonFinite,
+                OrbitReseed.ClassifyDegenerateStateVectorSeed(
+                    new Vector3d(double.NaN, 0.0, 0.0), new Vector3d(0.0, 2200.0, 0.0)));
+        }
+
+        [Fact]
+        public void DegenerateSeed_APositionWithNoDirectionReadsOnlyTheVelocity()
+        {
+            Assert.Null(OrbitReseed.ClassifyDegenerateStateVectorSeed(
+                new Vector3d(0.5, 0.0, 0.0), new Vector3d(0.5, 0.0, 0.0)));
+            Assert.Equal(OrbitReseed.DegenerateSeedVelocityZero,
+                OrbitReseed.ClassifyDegenerateStateVectorSeed(Vector3d.zero, Vector3d.zero));
+        }
+
         [Fact]
         public void ComputeZupVelocityInputs_SubtractsBodyPositionAndPreservesVelocityFrame()
         {

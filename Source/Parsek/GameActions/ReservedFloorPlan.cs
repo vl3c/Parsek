@@ -228,7 +228,7 @@ namespace Parsek
         internal static bool IsAnyPoolCostRow(GameAction action)
         {
             return action != null
-                && (FundsModule.IsFundsCostRow(action.Type) || ScienceModule.IsScienceCostRow(action.Type)
+                && (FundsModule.IsFundsCostRow(action) || ScienceModule.IsScienceCostRow(action)
                     || ReputationModule.IsReputationCostRow(action));
         }
 

@@ -420,14 +420,33 @@ namespace Parsek.Logistics
         public string AutoExcludeTopologySignature;
 
         /// <summary>
+        /// Runtime-only cache (NOT serialized) of the middle-stop render trim
+        /// (<see cref="RouteBackingMission.ComputeIntermediateStopRender"/>): the interval
+        /// keys of each middle stop's station leg after the transporter undocks, and the
+        /// station part persistentIds the docked stretch hides, so a multi-stop route's
+        /// ghost draws only the transporter (a trimmed start's dropped stops included).
+        /// Re-derived when
+        /// <see cref="IntermediateStopRenderSignature"/> changes. Null until the first
+        /// derivation.
+        /// </summary>
+        public RouteIntermediateStopRender IntermediateStopRenderCache;
+
+        /// <summary>Runtime-only cache key of <see cref="IntermediateStopRenderCache"/>: the
+        /// backing tree's topology signature plus the stops' recorded dock UTs (and a trimmed
+        /// start's loop start).</summary>
+        public string IntermediateStopRenderSignature;
+
+        /// <summary>
         /// Runtime-only cache (M-MIS-11 item 1; NOT serialized, <see cref="RouteCodec"/>
         /// untouched) of the route's built backing-mission loop unit, written by
         /// <c>RouteOrchestrator.ResolveLoopUnit</c>. Null means either "cache not
         /// primed yet" (<see cref="LoopUnitBuilderSignature"/> null) or "the
         /// builder yielded no unit for the current inputs" (signature non-null) -
         /// both re-resolve exactly like the pre-cache code would. Invalidated by
-        /// the two signatures below; defaults to null after every load, so the
-        /// first post-load resolve is always a fresh build.
+        /// the two signatures below and by <see cref="LoopUnitStationReadingsEpoch"/>.
+        /// A Cold load rebuilds the routes (null cache); an in-session load keeps
+        /// the route and this cache, and the readings epoch then forces the one
+        /// rebuild that reads the station again.
         /// </summary>
         public GhostPlaybackLogic.LoopUnit? CachedLoopUnit;
 
@@ -460,6 +479,16 @@ namespace Parsek.Logistics
         public string LoopUnitTopologySignature;
 
         /// <summary>
+        /// Runtime-only cache key (NOT serialized): <c>StationLoopCancel.ReadingsEpoch</c>
+        /// at the last <see cref="CachedLoopUnit"/> build. The build reads the station of a
+        /// looped station dock and leaves that reading for the route's station gate
+        /// (<c>RouteStationOrbitGate</c>); every load clears the readings and bumps the epoch,
+        /// so the next resolve rebuilds and the gate has its reading before the tick checks a
+        /// crossing (fable review E4).
+        /// </summary>
+        public int LoopUnitStationReadingsEpoch;
+
+        /// <summary>
         /// Recorded dock UT lifted from the leaf (dock-child) recording's
         /// <c>RouteConnectionWindow.DockUT</c>. The loop clock fires delivery
         /// when it crosses this UT within the backing-mission span each cycle
@@ -478,6 +507,40 @@ namespace Parsek.Logistics
         /// in the codec (omitted at default).
         /// </summary>
         public double RecordedOriginUndockUT = -1.0;
+
+        /// <summary>
+        /// The UT the route's loop starts at inside a recording: T, the first
+        /// contributing harvest window's open, on a mining-site start
+        /// (<see cref="RouteStartKind.Harvest"/>, plan-route-loop-start-choice.md
+        /// 2.4). The backing mission clips every member window to start at or
+        /// after it (<c>Mission.SpanStartFloorUT</c>), and the M-MIS-9 freeze
+        /// re-derives the start-side trim from it. Default -1 (no floor); sparse
+        /// in the codec; part of the clock definition.
+        /// </summary>
+        public double SpanStartFloorUT = -1.0;
+
+        /// <summary>
+        /// Where the route's loop starts (plan-route-loop-start-choice.md 2.1):
+        /// Default (the automatic origin) or Stop (the undock of
+        /// <see cref="StartWindowId"/>, a stop-start route whose origin debit is
+        /// the provenance clamp's origin draw). Part of the clock definition.
+        /// Sparse in the codec (omitted at Default); an unknown stored value is
+        /// held as its number and written back.
+        /// </summary>
+        public RouteStartKind StartKind = RouteStartKind.Default;
+
+        /// <summary>
+        /// The cargo window whose undock starts a Stop-start route; null on a
+        /// Default route. Sparse in the codec.
+        /// </summary>
+        public string StartWindowId;
+
+        /// <summary>
+        /// The cargo window whose stop ends the route's loop when the player
+        /// trimmed it short of the flight's last stop; null when the loop ends at
+        /// the last stop. Part of the clock definition. Sparse in the codec.
+        /// </summary>
+        public string EndWindowId;
 
         /// <summary>
         /// Recording id of the leaf (dock-child) member that carries the
@@ -541,6 +604,143 @@ namespace Parsek.Logistics
         /// pre-M5 route nodes stay byte-identical.
         /// </summary>
         public bool ReaimWindowBasisEngaged;
+
+        /// <summary>
+        /// The warp catch-up's seed request (docs/dev/plans/plan-route-warp-catch-up.md 4.2):
+        /// true after a cursor reset that KEEPS the loop anchor (a cadence change, a rewind
+        /// whose save cursors are not restored, the tick that finds no loop unit). The first
+        /// tick with a unit raises every loop cursor to the newest passed dock cycle minus one
+        /// (<c>RouteOrchestrator.SeedPendingCursors</c>) and clears it, so the time before the
+        /// reset owes no backlog. A reset that MOVES the anchor to the press (Activate, Send
+        /// once, endpoint rescan) clears it instead: every cycle of the new anchor is owed.
+        /// Persisted because a save can fall between the reset and that tick. Sparse in the
+        /// codec (omitted when false), so a route node without it stays byte-identical.
+        /// </summary>
+        public bool CursorSeedPending;
+
+        /// <summary>
+        /// The loop clock the cursors (<see cref="LastObservedLoopCycleIndex"/>, every stop's
+        /// <see cref="RouteStop.LastFiredCycleIndex"/>) count: the cadence of the backing unit the
+        /// last tick ran on, when that unit is reserved (W1 landings PR M: a looped landing whose
+        /// arrival hold does not fit its cadence flies every k-th window) or runs a plain lattice
+        /// clock (no relaunch schedule). The clock can change under the cursors: a reserve, or a
+        /// destination station moved off its orbit, which drops the station lock until it is back
+        /// (todo ROUTES-FINISH-1-0-6 C3). NaN (the default, every route saved before the stamp,
+        /// a reset, a scheduled unit) means "the unit's unreserved clock"
+        /// (<c>LoopUnit.UnreservedCadenceSeconds</c>) on a reserved unit, and an unknown clock on
+        /// an unreserved lattice unit, whose first stamping tick clamps the cursors into its
+        /// current cycle (<c>RouteOrchestrator.ClampUnstampedCursorsToLoadClock</c>).
+        /// The loop tick converts the cursors when this differs from the unit's current clock
+        /// (<c>RouteOrchestrator.ReconcileCursorClock</c>) and stamps it; every cursor reset
+        /// clears it with the cursors. Sparse in the codec (omitted when NaN; additive key).
+        /// </summary>
+        public double BackingCadenceSeconds = double.NaN;
+
+        /// <summary>The phase anchor of the clock <see cref="BackingCadenceSeconds"/> names (NaN
+        /// with it). Kept so a conversion back to another clock reads where that clock's cycles
+        /// started. Sparse in the codec.</summary>
+        public double BackingPhaseAnchorUT = double.NaN;
+
+        /// <summary>True when the cursors count a stored clock.</summary>
+        internal bool HasBackingClock =>
+            !double.IsNaN(BackingCadenceSeconds) && BackingCadenceSeconds > 0.0
+            && !double.IsNaN(BackingPhaseAnchorUT);
+
+        /// <summary>Forgets the stored cursor clock (the cursors were reset and count no clock).</summary>
+        internal void ClearBackingClock()
+        {
+            BackingCadenceSeconds = double.NaN;
+            BackingPhaseAnchorUT = double.NaN;
+        }
+
+        /// <summary>
+        /// The base of the route's station ladder chain (docs/dev/plans/plan-route-destination-lock.md
+        /// 4.6 item 4): a supply route between two orbiting stations counts its cursors in the
+        /// absolute cycles of a ladder chain that starts here, so a rebuild (a station's phase
+        /// moved, a load) re-derives only the launches after it and the count of launches before
+        /// now never changes. The cycle (-1 = unset), the launch UT, the rung (1, 2 or 4; 0 = a
+        /// virtual base, which has no launch: the cycle is the last one the cursors consumed and
+        /// the UT the first ladder launch may not precede) and the extra laps. Written by every
+        /// loop tick on a ladder unit (<c>RouteOrchestrator.RecordLadderBase</c>), copied into the
+        /// backing mission by <see cref="RouteBackingMission.BuildMission"/>, cleared with the
+        /// cursors at every reset that does not restore the save's cursors and when the unit
+        /// stops being a ladder. Sparse in the codec (additive keys, no format bump).
+        /// </summary>
+        public long LadderBaseCycle = -1;
+
+        /// <summary>The base launch's UT (see <see cref="LadderBaseCycle"/>).</summary>
+        public double LadderBaseUT = double.NaN;
+
+        /// <summary>The base launch's rung; 0 for a virtual base.</summary>
+        public byte LadderBaseRung;
+
+        /// <summary>The base launch's extra laps (rung 2).</summary>
+        public long LadderBaseLaps;
+
+        /// <summary>
+        /// The ladder launch announced after the base (4.6 item 4): seeds the schedule's
+        /// commitment after a load, so an announced launch keeps its cycle, rung and UT while it
+        /// is still admissible. -1 = none. Same lifecycle and codec rule as the base.
+        /// </summary>
+        public long LadderNextCycle = -1;
+
+        /// <summary>The announced launch's UT.</summary>
+        public double LadderNextUT = double.NaN;
+
+        /// <summary>The announced launch's rung (1, 2 or 4).</summary>
+        public byte LadderNextRung;
+
+        /// <summary>The announced launch's extra laps.</summary>
+        public long LadderNextLaps;
+
+        /// <summary>True when the route stores a ladder base: a cycle, a known rung, and a
+        /// finite UT (a virtual base carries its floor UT).</summary>
+        internal bool HasLadderBase => IsValidLadderPoint(LadderBaseCycle, LadderBaseUT, LadderBaseRung, true);
+
+        /// <summary>True when the route stores an announced next ladder launch.</summary>
+        internal bool HasLadderNext => IsValidLadderPoint(LadderNextCycle, LadderNextUT, LadderNextRung, false);
+
+        /// <summary>True for a stored ladder point: cycle at least 0, a finite UT, rung 1, 2 or
+        /// 4 (or 0 where a virtual point is allowed). Pure.</summary>
+        internal static bool IsValidLadderPoint(long cycle, double ut, byte rung, bool allowVirtual)
+        {
+            if (cycle < 0 || double.IsNaN(ut) || double.IsInfinity(ut))
+                return false;
+            return rung == 1 || rung == 2 || rung == 4 || (allowVirtual && rung == 0);
+        }
+
+        /// <summary>Copies the ladder base and the announced launch from <paramref name="from"/>
+        /// (they travel with the cursors they count).</summary>
+        internal void CopyLadderBaseFrom(Route from)
+        {
+            if (from == null)
+            {
+                ClearLadderBase();
+                return;
+            }
+            LadderBaseCycle = from.LadderBaseCycle;
+            LadderBaseUT = from.LadderBaseUT;
+            LadderBaseRung = from.LadderBaseRung;
+            LadderBaseLaps = from.LadderBaseLaps;
+            LadderNextCycle = from.LadderNextCycle;
+            LadderNextUT = from.LadderNextUT;
+            LadderNextRung = from.LadderNextRung;
+            LadderNextLaps = from.LadderNextLaps;
+        }
+
+        /// <summary>Forgets the ladder base and the announced launch (the cursors were reset,
+        /// or now count another clock).</summary>
+        internal void ClearLadderBase()
+        {
+            LadderBaseCycle = -1;
+            LadderBaseUT = double.NaN;
+            LadderBaseRung = 0;
+            LadderBaseLaps = 0;
+            LadderNextCycle = -1;
+            LadderNextUT = double.NaN;
+            LadderNextRung = 0;
+            LadderNextLaps = 0;
+        }
 
         /// <summary>
         /// The player's re-captured endpoint part sets (owner ruling 2026-10-07): one entry per

@@ -30,7 +30,7 @@ namespace Parsek.Tests
             foreach (int i in indices)
             {
                 positioner.ReaimLastGhostFrameForTesting[i] = (i, new Vector3(i, 0f, 0f), i * 10.0);
-                positioner.LoopSeamLastGhostFrameForTesting[i] = (i, new Vector3(i, 0f, 0f), i * 10.0, i * 100.0, i);
+                positioner.LoopSeamLastGhostFrameForTesting[i] = (i, new Vector3(i, 0f, 0f), i * 10.0, i * 100.0, i, default(RotatingFrameSample));
             }
         }
 

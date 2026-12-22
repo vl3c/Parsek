@@ -106,13 +106,20 @@ namespace Parsek
                     + " reason=" + (reason ?? "unspecified"));
             RewindInvokeContext.Clear();
             RouteRunPrompt.ResetForSaveLoad("save-scoped-reset");
-            storesReset += 3;
+            // A claimed-vessel leave's queued message belongs to the scene the leave opened.
+            ClaimedPlayerVesselLeave.ResetPendingNotice();
+            storesReset += 4;
 
             // A Warp to time request belongs to the game it was armed in. No Warp to time path
             // crosses a Cold load between arm and consume (a plain rewind's load is PlainRewind,
             // a flight exit is in-session), so a request still armed here is one whose rewind
             // never launched, and the consumer would jump this save's clock to its target.
             WarpToTimeRequest.DropAll("cold-load:" + (reason ?? "unspecified"));
+            storesReset++;
+
+            // The re-aim window cache, its failed builds and the log lines it held back describe the
+            // previous save's missions (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE).
+            Parsek.Reaim.ReaimPlaybackResolver.Shared.ResetForColdLoad(reason);
             storesReset++;
 
             coldLoadsThisProcess++;
@@ -164,6 +171,31 @@ namespace Parsek
                 node.SetValue(LoadReconcilePolicy.SaveStampKey, stamp, true);
             lastWrittenSaveStamp = stamp;
             return stamp;
+        }
+
+        /// <summary>
+        /// Runs a side save (a rewind-point quicksave) without letting its <c>OnSave</c> move the
+        /// canary's reference: the stamp that save writes lands only in a file no in-session
+        /// load reads, so the next scene's reload of persistent.sfs must still match the last
+        /// persistent-flow save (design 4.1). Returns what <paramref name="save"/> returns.
+        /// </summary>
+        internal static T RunSideSaveKeepingSaveStamp<T>(Func<T> save, string reason)
+        {
+            string before = lastWrittenSaveStamp;
+            try
+            {
+                return save();
+            }
+            finally
+            {
+                if (!string.Equals(lastWrittenSaveStamp, before, StringComparison.Ordinal))
+                {
+                    ParsekLog.Verbose(LoadReconcilePolicy.LogTag,
+                        "saveStamp: side save (" + (reason ?? "<unnamed>") + ") kept the canary reference "
+                        + (before ?? "<none>") + " (it wrote " + (lastWrittenSaveStamp ?? "<none>") + ")");
+                    lastWrittenSaveStamp = before;
+                }
+            }
         }
 
         /// <summary>
@@ -256,18 +288,95 @@ namespace Parsek
             return root;
         }
 
+        /// <summary>Where the cold branch reads the game state from (<see cref="DecideColdGameStateSource"/>).</summary>
+        internal enum ColdGameStateSource
+        {
+            /// <summary>The save's own <c>GAME_STATE</c> node (every save a current build wrote).</summary>
+            SaveNode,
+            /// <summary>
+            /// The folder's <c>Parsek/GameState</c> files: a save Parsek wrote (its node carries
+            /// Parsek data) before the save carried <c>GAME_STATE</c>, an older build.
+            /// </summary>
+            ExternalFiles,
+            /// <summary>
+            /// Nothing: the save holds no Parsek data (its Parsek node is missing or is the empty
+            /// one KSP injects), so Parsek starts as on a first install from that save, whatever
+            /// the folder's <c>Parsek/</c> files hold (a save made before Parsek was installed,
+            /// loaded in a folder a later Parsek career already uses).
+            /// </summary>
+            FreshStart,
+        }
+
         /// <summary>
-        /// The cold branch's game-state read: each store from the save's <c>GAME_STATE</c>
-        /// node when present, else from its external file (today's behavior, a save written
-        /// by an older build). Order as the file path: events, baselines, milestones, then the
-        /// ledger, whose legacy repairs read the events. The ledger is skipped while a rewind
-        /// is in progress, as before. Holds the save's <c>ATTEMPT_EVENTS</c> for
+        /// Pure: the cold branch's game-state source. The save's own Parsek footprint decides
+        /// (<see cref="PreParsekBackup.IsPopulatedParsekScenarioNode"/>), not the folder: the
+        /// files describe the latest save written in the folder, which a save with no Parsek
+        /// data in it never was (owner ruling 2026-12-18, a load restores Parsek exactly as
+        /// saved).
+        /// </summary>
+        internal static ColdGameStateSource DecideColdGameStateSource(ConfigNode scenarioNode)
+        {
+            if (scenarioNode?.GetNode(GameStateNodeName) != null)
+                return ColdGameStateSource.SaveNode;
+            return PreParsekBackup.IsPopulatedParsekScenarioNode(scenarioNode)
+                ? ColdGameStateSource.ExternalFiles
+                : ColdGameStateSource.FreshStart;
+        }
+
+        /// <summary>Pure: the one Info line a fresh-start cold load writes (<see cref="LoadReconcilePolicy.LogTag"/>).</summary>
+        internal static string FormatColdFreshStartLogLine(string parsekFolderState)
+        {
+            return "Cold load starts Parsek fresh: reason=save-has-no-parsek-data (its ParsekScenario node is "
+                + "missing or empty) parsekFolder=" + (string.IsNullOrEmpty(parsekFolderState) ? "unknown" : parsekFolderState)
+                + " - the folder's Parsek/GameState files are not read: empty ledger (seeded from this save's "
+                + "own funds, science and reputation), no game-state events, milestones or baselines, and "
+                + "the save names no recordings; the folder's files stay on disk for the saves that name them";
+        }
+
+        /// <summary>
+        /// Whether the save folder holds a <c>Parsek/</c> folder, for the fresh-start line only:
+        /// present, absent or unknown (no save context).
+        /// </summary>
+        private static string DescribeParsekFolderForFreshStart()
+        {
+            try
+            {
+                string dir = RecordingPaths.ResolveSaveScopedPath("Parsek");
+                if (string.IsNullOrEmpty(dir))
+                    return "unknown";
+                return System.IO.Directory.Exists(dir) ? "present" : "absent";
+            }
+            catch (Exception)
+            {
+                return "unknown";
+            }
+        }
+
+        /// <summary>
+        /// The cold branch's game-state read (<see cref="DecideColdGameStateSource"/>): each store
+        /// from the save's <c>GAME_STATE</c> node when present; else, for a save whose Parsek
+        /// node carries data (an older build), from its external file; else nothing, every store
+        /// empty as on a first install. Order as the file path: events, baselines, milestones,
+        /// then the ledger, whose legacy repairs read the events. The ledger is skipped while a
+        /// rewind is in progress, as before. Holds the save's <c>ATTEMPT_EVENTS</c> for
         /// <see cref="ApplySaveAttemptEventsAfterActiveTreeRestore"/>.
         /// </summary>
         internal static void LoadGameStateFromNodeOrFiles(ConfigNode scenarioNode)
         {
             pendingSaveAttemptEvents = null;
             bool loadLedger = !RewindContext.IsRewinding;
+            ColdGameStateSource source = DecideColdGameStateSource(scenarioNode);
+            if (source == ColdGameStateSource.FreshStart)
+            {
+                ParsekLog.Info(LoadReconcilePolicy.LogTag,
+                    FormatColdFreshStartLogLine(DescribeParsekFolderForFreshStart()));
+                GameStateStore.StartEmptyForSaveWithoutParsekData();
+                MilestoneStore.StartEmptyForSaveWithoutParsekData();
+                GameStateRecorder.PendingScienceSubjects.Clear();
+                if (loadLedger)
+                    LedgerOrchestrator.OnLoad(null, saveHasNoParsekData: true);
+                return;
+            }
             ConfigNode gameState = scenarioNode?.GetNode(GameStateNodeName);
             if (gameState == null)
             {
@@ -445,7 +554,12 @@ namespace Parsek
             }
 
             string reason = BuildSaveAttemptRearmReason(savedReason);
-            CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(committedCopy, reason);
+            // The save's resume facts rebuild the resumed recording's cutoff the original arm
+            // had; a save without them re-arms with every cutoff at its end, as it was armed.
+            GameStateStore.TryReadAttemptResumeValues(
+                attempt, out string savedResumedId, out double savedResumeUT);
+            CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(
+                committedCopy, reason, savedResumedId, savedResumeUT);
             ParsekLog.Info("Scenario",
                 "OnLoad: re-armed the save's committed-tree restore attempt for tree '"
                 + (tree.TreeName ?? "<unnamed>") + "' id=" + tree.Id
@@ -589,6 +703,21 @@ namespace Parsek
                     + " events=" + count.ToString(CultureInfo.InvariantCulture)
                     + " reason=DropOtherTree armedTree=" + (armedTreeId ?? "<none>"));
                 return 0;
+            }
+            // The flight armed afresh at the load's clock; the save made inside the attempt names
+            // the instant the attempt first resumed, and the held events lie after it.
+            if (GameStateStore.TryReadAttemptResumeValues(
+                    held, out string savedResumedId, out double savedResumeUT))
+            {
+                CommittedTreeRestoreAttempt.AdoptSavedResumeInstant(
+                    savedResumedId, savedResumeUT, "held ATTEMPT_EVENTS on the flight's re-arm");
+            }
+            else
+            {
+                ParsekLog.Verbose("Scenario",
+                    "Held ATTEMPT_EVENTS name no resume instant: attemptTreeId=" + heldId
+                    + " reason=" + GameStateStore.AttemptResumeValuesMissingReason(held)
+                    + " - the flight's arm keeps its own resume instant");
             }
             // The re-arm builds its cutoffs from the committed copy alone, so an event of a
             // recording the attempt made after the resume (gone with the save's missing active

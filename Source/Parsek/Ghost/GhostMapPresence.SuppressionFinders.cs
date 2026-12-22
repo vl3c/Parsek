@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Parsek
@@ -145,6 +146,89 @@ namespace Parsek
                     continue;
                 suppressed.Add(rec.RecordingId);
             }
+        }
+
+        /// <summary>
+        /// The whole map suppression set at <paramref name="currentUT"/>: the Tracking Station
+        /// finder (a parent whose child started, superseded and rewind-retired recordings) plus
+        /// the recordings the active Re-Fly session suppresses. The Tracking Station lifecycle
+        /// caches it; the flight scene's polyline walk computes its own from the same call.
+        /// </summary>
+        internal static HashSet<string> ComputeMapSuppressedRecordingIds(
+            IReadOnlyList<Recording> committed, double currentUT)
+        {
+            var suppressed = committed != null && committed.Count > 0
+                ? FindTrackingStationSuppressedRecordingIds(committed, currentUT)
+                : new HashSet<string>();
+            AddActiveSessionSuppressedRecordingIds(suppressed, committed);
+            return suppressed;
+        }
+
+        /// <summary>
+        /// The flight map's suppression set: exactly the recordings the flight engine's playback
+        /// flags skip by list membership (todo MAP-FORWARD-LINE-OF-LIVE-VESSEL): superseded and
+        /// rewind-retired recordings (<see cref="EffectiveState.ComputeTimelineInactiveRecordingIds"/>,
+        /// the engine's own call) and, while a Re-Fly session is active, its suppressed recordings
+        /// except the origin's companion debris the engine still renders. It never holds a parent
+        /// whose child started: that hide is the Tracking Station's alone (in flight the parent's
+        /// ghost replays past its children, an EVA kerbal left behind included). The per-recording
+        /// ghost gates (historical, external vessel, predicted tail) are the walk's own decision.
+        /// </summary>
+        internal static HashSet<string> ComputeFlightMapSuppressedRecordingIds(
+            IReadOnlyList<Recording> committed,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes,
+            IReadOnlyList<RecordingRewindRetirement> retirements,
+            ReFlySessionMarker activeReFlyMarker,
+            Func<int, bool> isSessionSuppressedIndex)
+        {
+            var suppressed = new HashSet<string>();
+            if (committed == null || committed.Count == 0)
+                return suppressed;
+            var inactive = EffectiveState.ComputeTimelineInactiveRecordingIds(
+                committed, supersedes, retirements);
+            if (inactive != null)
+            {
+                foreach (var kv in inactive)
+                {
+                    if (kv.Value == TimelineInactiveReason.SupersededByRelation
+                        || kv.Value == TimelineInactiveReason.RewindRetired)
+                        suppressed.Add(kv.Key);
+                }
+            }
+            if (activeReFlyMarker == null || isSessionSuppressedIndex == null)
+                return suppressed;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording rec = committed[i];
+                if (rec == null || string.IsNullOrEmpty(rec.RecordingId) || !isSessionSuppressedIndex(i))
+                    continue;
+                var flags = new TrajectoryPlaybackFlags
+                {
+                    recordingId = rec.RecordingId,
+                    sessionSuppressed = true,
+                    sessionSuppressedRenderCarveOutEligible =
+                        GhostPlaybackLogic.IsSessionSuppressedRenderCarveOutEligible(rec),
+                };
+                if (!GhostPlaybackEngine.ShouldRenderSuppressedCompanionDebris(rec, activeReFlyMarker, flags))
+                    suppressed.Add(rec.RecordingId);
+            }
+            return suppressed;
+        }
+
+        /// <summary>
+        /// <see cref="ComputeFlightMapSuppressedRecordingIds(IReadOnlyList{Recording}, IReadOnlyList{RecordingSupersedeRelation}, IReadOnlyList{RecordingRewindRetirement}, ReFlySessionMarker, Func{int, bool})"/>
+        /// over the scenario's rows and the live Re-Fly session.
+        /// </summary>
+        internal static HashSet<string> ComputeFlightMapSuppressedRecordingIds(
+            IReadOnlyList<Recording> committed)
+        {
+            var scenario = ParsekScenario.Instance;
+            return ComputeFlightMapSuppressedRecordingIds(
+                committed,
+                object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes,
+                object.ReferenceEquals(null, scenario) ? null : scenario.RecordingRewindRetirements,
+                SessionSuppressionState.ActiveMarker,
+                IsSuppressedByActiveSession);
         }
 
         private static void AddActiveSessionSuppressedRecordingIds(

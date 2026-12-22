@@ -76,8 +76,8 @@ namespace Parsek
         /// predicate. The spawn side and the crew side (<see cref="IsKscRetiredFinalFlight"/>)
         /// both call this, so they read the same position: when the trajectory endpoint lies
         /// in a KSC circle and the in-memory vessel snapshot was dropped, the snapshot is
-        /// re-hydrated from its sidecar exactly as the spawn gate does (non-debris surface
-        /// terminals only), because a snapshot-sourced position must agree with the endpoint
+        /// re-hydrated from its sidecar exactly as the spawn gate does (surface
+        /// terminals only, debris included), because a snapshot-sourced position must agree with the endpoint
         /// before the flight retires (a stale snapshot on the pad of a flight that ended
         /// elsewhere is not retired). An endpoint outside both circles answers "not retired"
         /// without touching the disk. The body registry is read through
@@ -133,7 +133,7 @@ namespace Parsek
 
                 // The spawn gate re-hydrates a dropped snapshot before it spawns; do the same
                 // here so the crew side reads the snapshot position the spawn will use.
-                if (rec.VesselSnapshot == null && !rec.IsDebris
+                if (rec.VesselSnapshot == null
                     && RecordingSidecarStore.TryHydrateVesselSnapshotFromSidecar(rec))
                 {
                     // The re-hydrated snapshot may show the recording's vessel is a kerbal.

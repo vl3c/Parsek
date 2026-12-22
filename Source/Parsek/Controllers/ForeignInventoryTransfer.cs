@@ -191,8 +191,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The terminal reason of a foreign vessel whose last part the recorded kerbal picked up in
-        /// EVA construction (archived todo CONSTRUCTION-PICKUP-OF-FOREIGN-LOOSE-PART-UNCLAIMED).
+        /// The terminal reason of a foreign vessel stock removed because the recorded kerbal picked
+        /// one of its parts up in EVA construction (archived todo
+        /// CONSTRUCTION-PICKUP-OF-FOREIGN-LOOSE-PART-UNCLAIMED).
         /// </summary>
         internal const string ConstructionPickupTerminalReason = "ForeignConstructionPickup";
 
@@ -200,8 +201,8 @@ namespace Parsek
         internal const string ConstructionPickupLogReason = "foreign-part-picked-up";
 
         /// <summary>
-        /// The pick-up of a foreign loose part in EVA construction: the vessel's last part went
-        /// into the kerbal's hand and stock killed the vessel. A
+        /// The pick-up of a foreign loose part in EVA construction: the part went into the
+        /// kerbal's hand and stock killed its vessel (with any other parts it had). A
         /// <see cref="SegmentEventType.PartRemoved"/> like a detach; only the action differs.
         /// </summary>
         internal static SegmentEvent BuildConstructionPickupSegmentEvent(
@@ -243,11 +244,13 @@ namespace Parsek
         /// recorded launch (pid and guid) is what holds the real vessel back after a rewind to
         /// before the pick-up (<see cref="ReFlyInvokeHold.Classify(IReadOnlyList{ValueTuple{uint, string}}, ICollection{uint}, IReadOnlyList{Recording}, IReadOnlyList{GameAction}, double, out int)"/>,
         /// evidence <c>flies</c>): a Disassembled member never spawns, so the vessel does not
-        /// come back.
+        /// come back. The retrieval of a foreign ground part joins the same way, stamped
+        /// <see cref="GroundPartPlacement.RetrievedTerminalReason"/>.
         /// </summary>
         internal static void AttachPickedUpMember(
             RecordingTree tree, Recording parentRec, BranchPoint bp, Recording member,
-            SegmentEvent pickup, TrajectoryPoint? lastPose, double ut)
+            SegmentEvent pickup, TrajectoryPoint? lastPose, double ut,
+            string terminalReason = ConstructionPickupTerminalReason)
         {
             AttachMember(tree, parentRec, bp, member, pickup);
             if (lastPose.HasValue)
@@ -255,7 +258,7 @@ namespace Parsek
                 if (member.Points == null) member.Points = new List<TrajectoryPoint>();
                 member.Points.Add(lastPose.Value);
             }
-            ParsekFlight.ApplyDisassembledTerminal(member, ut, ConstructionPickupTerminalReason);
+            ParsekFlight.ApplyDisassembledTerminal(member, ut, terminalReason);
         }
 
         internal static string FormatConstructionPickupSkipLog(
@@ -384,9 +387,38 @@ namespace Parsek
         private const double MergeAdoptionStartToleranceSeconds = 0.5;
 
         /// <summary>
+        /// True when <paramref name="rec"/> is a standalone switch segment (a
+        /// <c>SwitchSegmentSessionId</c> and no parent branch point) of a vessel no earlier
+        /// recording of <paramref name="tree"/> flew: the player switched to a vessel from
+        /// outside the tree, such as a stranded contract pod he flies to its rescue. Like an
+        /// InventoryTransfer member, the segment flies a vessel that existed before its tree,
+        /// so the in-flight commit's adoption stamp on its tip names a vessel the tree never
+        /// created, and the tree's replay ghosts that vessel instead of producing a second one.
+        /// </summary>
+        internal static bool IsForeignSwitchSegment(RecordingTree tree, Recording rec)
+        {
+            if (tree == null || rec == null || rec.VesselPersistentId == 0
+                || string.IsNullOrEmpty(rec.SwitchSegmentSessionId)
+                || !string.IsNullOrEmpty(rec.ParentBranchPointId))
+                return false;
+            if (tree.Recordings == null)
+                return true;
+            foreach (Recording other in tree.Recordings.Values)
+            {
+                if (other == null || ReferenceEquals(other, rec)
+                    || other.VesselPersistentId != rec.VesselPersistentId)
+                    continue;
+                if (other.StartUT < rec.StartUT - MergeAdoptionStartToleranceSeconds)
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>
         /// Ids of every recording in <paramref name="trees"/> that flies a vessel its tree
-        /// adopted from outside: the InventoryTransfer members and the merged children of a Dock
-        /// or Board onto a foreign vessel (<see cref="IsForeignMergeAdoptionChild"/>). The
+        /// adopted from outside: the InventoryTransfer members, the merged children of a Dock
+        /// or Board onto a foreign vessel (<see cref="IsForeignMergeAdoptionChild"/>) and the
+        /// standalone switch segments of a foreign vessel (<see cref="IsForeignSwitchSegment"/>). The
         /// rewind's strip scope and its OnLoad launch-identity strip treat every one of them
         /// alike: the rewind save holds the adopted vessel's pre-adoption self, which the chain
         /// walker claims and holds, instead of a vessel the tree's replay produces again.
@@ -398,6 +430,7 @@ namespace Parsek
             if (trees == null) return ids;
             int transferMembers = 0;
             int mergeChildren = 0;
+            int switchSegments = 0;
             foreach (RecordingTree tree in trees)
             {
                 if (tree?.Recordings == null) continue;
@@ -412,12 +445,16 @@ namespace Parsek
                     {
                         if (ids.Add(rec.RecordingId)) mergeChildren++;
                     }
+                    else if (IsForeignSwitchSegment(tree, rec))
+                    {
+                        if (ids.Add(rec.RecordingId)) switchSegments++;
+                    }
                 }
             }
-            if (mergeChildren > 0)
+            if (mergeChildren > 0 || switchSegments > 0)
                 ParsekLog.Verbose("Rewind",
                     $"Foreign adoption members: transferMembers={transferMembers} " +
-                    $"foreignMergeChildren={mergeChildren}");
+                    $"foreignMergeChildren={mergeChildren} foreignSwitchSegments={switchSegments}");
             return ids;
         }
 
@@ -447,6 +484,77 @@ namespace Parsek
                     return member;
             }
             return null;
+        }
+
+        /// <summary>
+        /// The kerbal pick-up that took <paramref name="holder"/>'s spawned vessel: an
+        /// InventoryTransfer member stamped <see cref="TerminalState.Disassembled"/> (a foreign
+        /// construction pick-up or a foreign ground part retrieval, both adopted at the vessel's
+        /// destroy) whose recorded vessel is the holder's spawn claim
+        /// (<see cref="VesselLaunchIdentity.LiveVesselIsRecordedSpawn"/> against the member's
+        /// pid and launch guid: a unique spawn pid matches alone, an adoption stamp also needs
+        /// the guids not to conclusively differ). Searched in the given trees in order; the
+        /// first match wins and <paramref name="memberTreeIndex"/> names its tree. Null when
+        /// none. Pure.
+        /// </summary>
+        internal static Recording FindPickUpMemberOfSpawnClaim(
+            Recording holder, IReadOnlyList<RecordingTree> trees, out int memberTreeIndex)
+        {
+            memberTreeIndex = -1;
+            if (holder == null || holder.SpawnedVesselPersistentId == 0 || trees == null)
+                return null;
+            // Fast path: once the pick-up's flight committed, its commit marked this spawn
+            // superseded by that member (spawned-pid-match), so a keyed lookup per tree finds
+            // it without walking every recording on every flight frame.
+            string supersededBy = holder.TerminalSpawnSupersededByRecordingId;
+            if (!string.IsNullOrEmpty(supersededBy))
+            {
+                for (int t = 0; t < trees.Count; t++)
+                {
+                    RecordingTree tree = trees[t];
+                    if (tree?.Recordings == null) continue;
+                    if (tree.Recordings.TryGetValue(supersededBy, out Recording marked)
+                        && IsPickUpMemberOfSpawnClaim(holder, tree, marked))
+                    {
+                        memberTreeIndex = t;
+                        return marked;
+                    }
+                }
+            }
+            for (int t = 0; t < trees.Count; t++)
+            {
+                RecordingTree tree = trees[t];
+                if (tree?.Recordings == null) continue;
+                foreach (Recording member in tree.Recordings.Values)
+                {
+                    if (!IsPickUpMemberOfSpawnClaim(holder, tree, member))
+                        continue;
+                    memberTreeIndex = t;
+                    return member;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The per-member test of <see cref="FindPickUpMemberOfSpawnClaim"/>: a recording of
+        /// <paramref name="tree"/> other than <paramref name="holder"/> that is one of its
+        /// InventoryTransfer members, stamped Disassembled, flying the holder's spawn claim.
+        /// </summary>
+        internal static bool IsPickUpMemberOfSpawnClaim(
+            Recording holder, RecordingTree tree, Recording member)
+        {
+            if (member == null || ReferenceEquals(member, holder)
+                || member.VesselPersistentId != holder.SpawnedVesselPersistentId
+                || member.TerminalStateValue != TerminalState.Disassembled)
+                return false;
+            if (!string.IsNullOrEmpty(holder.RecordingId)
+                && string.Equals(member.RecordingId, holder.RecordingId, StringComparison.Ordinal))
+                return false;
+            if (!IsTransferMember(tree, member))
+                return false;
+            return VesselLaunchIdentity.LiveVesselIsRecordedSpawn(
+                holder, member.VesselPersistentId, member.RecordedVesselGuid);
         }
 
         /// <summary>
@@ -513,6 +621,7 @@ namespace Parsek
                 TreeId = treeId,
                 VesselPersistentId = foreignVesselPid,
                 VesselName = foreignVesselName,
+                RecordedVesselName = foreignVesselName,
                 ParentBranchPointId = bpId,
                 ExplicitStartUT = transferUT,
                 IsDebris = false,

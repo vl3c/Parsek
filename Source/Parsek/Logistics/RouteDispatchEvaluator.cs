@@ -23,7 +23,7 @@ namespace Parsek.Logistics
         /// <summary>
         /// Per-cycle eligibility-failure kinds shared by the legacy self-timer
         /// path (<see cref="EvaluateRoute"/>) and the loop-clock path
-        /// (<see cref="RouteOrchestrator"/>'s <c>ProcessLoopRoute</c>, plan
+        /// (<see cref="RouteOrchestrator"/>'s <c>the loop-route run queue</c>, plan
         /// Phase 4). The loop path only cares whether the cycle is eligible at
         /// all; the legacy path maps each kind onto its specific
         /// <see cref="RouteDispatchDecision"/>.
@@ -173,7 +173,7 @@ namespace Parsek.Logistics
                     // wait to a plain Skip (the chain constraint is not a route
                     // STATUS, so there is no Wait* decision for it) - the route
                     // simply does not dispatch this evaluation. The loop-clock path
-                    // (ProcessLoopRoute) is the live consumer; it records the hold.
+                    // (the loop-route run queue) is the live consumer; it records the hold.
                     return RouteDispatchDecision.Skip(elig.Reason);
 
                 default:
@@ -184,7 +184,8 @@ namespace Parsek.Logistics
         /// <summary>
         /// Pure per-cycle eligibility gate (plan Phase 4 task 3, must-fix #3).
         /// Runs ONLY the per-cycle condition checks (ERS sources, endpoint
-        /// resolution for every stop + non-KSC origin, origin cargo, destination
+        /// resolution for every stop + non-KSC origin, the origin and destination stations'
+        /// recorded orbits (<see cref="RouteStationOrbitGate"/>), origin cargo, destination
         /// capacity) and returns the first failure (or
         /// <see cref="EligibilityResult.Ok"/>). It does NOT touch route status,
         /// scheduling, or the <c>PendingDeliveryUT</c> self-timer — that
@@ -192,7 +193,8 @@ namespace Parsek.Logistics
         /// and is intentionally bypassed by the loop-clock path, which calls this
         /// helper directly before emitting a full cycle. The check ORDER mirrors
         /// the inline <see cref="EvaluateRoute"/> steps 4-8 so both paths surface
-        /// the same first-failure reason. Pure: no logging, no mutation.
+        /// the same first-failure reason. Pure: no logging, no mutation (the station gate reads
+        /// the backing mission's last Missions-side reading, a runtime static).
         /// </summary>
         internal static EligibilityResult CheckEligibility(
             Route route,
@@ -233,6 +235,20 @@ namespace Parsek.Logistics
             {
                 return new EligibilityResult(
                     EligibilityFailureKind.EndpointLost, $"origin-{originReason}", 0.0);
+            }
+
+            // 5b. Looped station dock (todo LOOPED-DOCK-LIVE-STATION, step 7): a destination
+            //     station that no longer passes the meeting point the backing flight recorded
+            //     (Gone / NotAnOrbit / OtherBody / Moved, read by the Missions rule in the backing
+            //     mission's loop-unit build) is a lost endpoint for this run, and so is the
+            //     station the route starts docked at when it left the orbit it was on at the
+            //     recorded undock (origin first, owner ruling 2026-12-12). The detail names the
+            //     class only, so a hold episode writes one RouteHeld row per class. The route runs
+            //     again at the first crossing after the station matches.
+            if (RouteStationOrbitGate.TryGetHold(route, out string stationDetail, out _, out _))
+            {
+                return new EligibilityResult(
+                    EligibilityFailureKind.EndpointLost, stationDetail, 0.0);
             }
 
             // 6. Origin has cargo. The gate's measured shortfall rides in the

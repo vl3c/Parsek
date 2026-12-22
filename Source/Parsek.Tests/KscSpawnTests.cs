@@ -26,6 +26,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            StockDebrisSettings.MaxPersistentDebrisForTesting = null;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
             RecordingStore.SuppressLogging = true;
@@ -224,13 +225,18 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ShouldSpawnAtKscEnd_Debris_ReturnsFalse()
+        public void ShouldSpawnAtKscEnd_SurvivingDebris_Spawns_UnlessStockKeepsNoDebris()
         {
+            // Debris left in the world comes back like any vessel (REPLAY-ORBITING-DEBRIS-NOT-RESTORED).
             var rec = MakeEligibleRecording();
             rec.IsDebris = true;
 
             var (needsSpawn, reason) = GhostPlaybackLogic.ShouldSpawnAtKscEnd(rec, rec.EndUT + 1);
+            Assert.True(needsSpawn);
+            Assert.Equal("", reason);
 
+            StockDebrisSettings.MaxPersistentDebrisForTesting = 0;
+            (needsSpawn, reason) = GhostPlaybackLogic.ShouldSpawnAtKscEnd(rec, rec.EndUT + 1);
             Assert.False(needsSpawn);
             Assert.Contains("debris", reason);
         }

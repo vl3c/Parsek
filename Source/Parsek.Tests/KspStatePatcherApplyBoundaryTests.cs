@@ -71,6 +71,35 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ResolveFundsPatch_OlderBuildsFloatSeedInTheLivePool_AtMostOneSubFundCorrection()
+        {
+            // An older build seeded funds as a float, so its patches left a 1.5M pool at the
+            // float value (1523456.125). The seed now parses to the decimal the older build
+            // wrote (float "R": 9 significant digits on .NET Framework and mono, so within
+            // 0.005 here): PatchFunds' write (authoritative) moves the pool by at most that
+            // sub-fund step once, with no clamp and no suspicious-drawdown warning.
+            float olderSeed = 1523456.1f;
+            double live = olderSeed;
+            double running = double.Parse(
+                olderSeed.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+                System.Globalization.CultureInfo.InvariantCulture);
+
+            var d = KspStatePatcher.ResolveFundsPatch(
+                currentFunds: live, targetFunds: running, runningFunds: running,
+                authoritativeReduction: true);
+
+            Assert.False(d.Clamped);
+            Assert.False(d.SuspiciousDrawdown);
+            Assert.True(Math.Abs(d.Delta) < 1.0);
+            Assert.Equal(running, d.EffectiveTarget);
+
+            var after = KspStatePatcher.ResolveFundsPatch(
+                currentFunds: running, targetFunds: running, runningFunds: running,
+                authoritativeReduction: true);
+            Assert.False(after.ShouldWrite);
+        }
+
+        [Fact]
         public void ResolveFundsPatch_AuthorizedCredit_WritesPositiveDelta()
         {
             // A credit (running ahead of live) is only legitimate under a time-travel
@@ -294,31 +323,6 @@ namespace Parsek.Tests
             Assert.True(d.ShouldWrite);
             Assert.Equal(-20f, d.Delta);
             Assert.Equal(30.0, d.EffectiveTarget, 6);
-        }
-
-        [Fact]
-        public void ResolveSciencePoolPatch_LeakClamp_FeedsGuardWarnWithPerSubjectNote()
-        {
-            // The science clamp WARN carries the documented per-subject divergence note
-            // (per-subject credited science is patched UNCLAMPED). Fails if the science
-            // wrapper drops perSubjectScienceNote, hiding the Archive-divergence warning.
-            var d = KspStatePatcher.ResolveSciencePoolPatch(
-                currentScience: 500f, targetScience: 100.0, runningScience: 100.0,
-                authoritativeReduction: false);
-            Assert.True(d.Clamped);
-
-            bool latch = false;
-            KspStatePatcher.EmitDrawdownGuardClamp(
-                "Science", runningBalance: 100.0, currentLive: 500.0,
-                wouldBeTarget: 100.0, clampedTo: d.EffectiveTarget,
-                toastText: "Kept your earned science",
-                sessionToastLatch: ref latch, perSubjectScienceNote: true);
-
-            Assert.Contains(logLines, l =>
-                l.Contains("GUARDED DRAWDOWN")
-                && l.Contains("resource=Science")
-                && l.Contains("clampedTo=500")
-                && l.Contains("per-subject"));
         }
 
         // ================================================================

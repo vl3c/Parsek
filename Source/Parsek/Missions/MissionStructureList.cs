@@ -20,7 +20,10 @@ namespace Parsek
         Dock       = 3,
         Undock     = 4,
         Eva        = 5,
-        Terminal   = 6
+        Terminal   = 6,
+        PartAction = 7,  // a part the player worked: deployed, retracted, lit, started, stopped
+        Science    = 8,  // an experiment run, or science transmitted / recovered
+        Flag       = 9   // a kerbal planted a flag
     }
 
     /// <summary>One row of a Log: a single event with its time, location and vessel.</summary>
@@ -34,6 +37,16 @@ namespace Parsek
         public string VesselName;    // the vessel this step concerns
         public string RecordingId;   // the owning recording / leg; identity for the simultaneous collapse
         public uint SortPid;         // a part PID or 0, for a deterministic tiebreak only (not rendered)
+        // The separate burns an "Engine running ... in N burns" row stands for, drawn under
+        // the row's expander; null on every other row.
+        public List<StructureSubStep> SubSteps;
+    }
+
+    /// <summary>One line under an expandable Log row: its start time and its text.</summary>
+    internal struct StructureSubStep
+    {
+        public double UT;
+        public string Label;     // "Burn 45s"
     }
 
     /// <summary>
@@ -79,6 +92,46 @@ namespace Parsek
                 return BodyBiome(rec.StartBodyName, rec.StartBiome);
             }
             return BodyBiome(rec.StartBodyName, null);
+        }
+
+        // An in-flight row (a part action, an experiment, a science payout): the start
+        // context at the recording's start, else the body the recording's own trajectory
+        // was at then (an orbit segment covering the UT, else the last sample at or
+        // before it), else the start body. Never a biome: none is recorded per UT.
+        internal static string AtRecordingTrajectory(Recording rec, double ut)
+        {
+            if (rec == null) return Missing;
+            if (Math.Abs(ut - rec.StartUT) <= MissionStructureListBuilder.StartContextSeconds)
+                return AtRecording(rec, ut);
+            string body = BodyAtUT(rec, ut);
+            return BodyBiome(string.IsNullOrEmpty(body) ? rec.StartBodyName : body, null);
+        }
+
+        internal static string BodyAtUT(Recording rec, double ut)
+        {
+            if (rec == null) return null;
+            List<OrbitSegment> segments = rec.OrbitSegments;
+            if (segments != null)
+            {
+                for (int i = 0; i < segments.Count; i++)
+                {
+                    OrbitSegment seg = segments[i];
+                    if (ut >= seg.startUT && ut <= seg.endUT && !string.IsNullOrEmpty(seg.bodyName))
+                        return seg.bodyName;
+                }
+            }
+            List<TrajectoryPoint> points = rec.Points;
+            if (points == null || points.Count == 0) return null;
+            int lo = 0, hi = points.Count - 1, found = -1;
+            while (lo <= hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (points[mid].ut <= ut) { found = mid; lo = mid + 1; }
+                else hi = mid - 1;
+            }
+            for (int i = found; i >= 0; i--)
+                if (!string.IsNullOrEmpty(points[i].bodyName)) return points[i].bodyName;
+            return null;
         }
 
         // True when the recording captured anything at its start (a BG-born child often
@@ -144,9 +197,54 @@ namespace Parsek
             }
             return cells;
         }
+
+        /// <summary>The UT the Log's elapsed times count from: the first step with a
+        /// finite UT, NaN when none has one. Pure.</summary>
+        internal static double ReferenceUT(List<StructureStep> steps)
+        {
+            if (steps == null) return double.NaN;
+            for (int i = 0; i < steps.Count; i++)
+                if (!double.IsNaN(steps[i].UT)) return steps[i].UT;
+            return double.NaN;
+        }
+
+        /// <summary>
+        /// The Time cells of each step's expander lines (<see cref="StructureStep.SubSteps"/>),
+        /// elapsed from the same reference as <see cref="FormatStepTimes"/>; null for a step
+        /// with none. Pure.
+        /// </summary>
+        internal static string[][] FormatSubStepTimes(List<StructureStep> steps)
+        {
+            if (steps == null) return new string[0][];
+            var cells = new string[steps.Count][];
+            double reference = ReferenceUT(steps);
+            for (int i = 0; i < steps.Count; i++)
+            {
+                List<StructureSubStep> subs = steps[i].SubSteps;
+                if (subs == null || subs.Count == 0) continue;
+                cells[i] = new string[subs.Count];
+                for (int j = 0; j < subs.Count; j++)
+                    cells[i][j] = double.IsNaN(reference) || double.IsNaN(subs[j].UT)
+                        ? StructureLocationFormatter.Missing
+                        : FormatElapsed(subs[j].UT - reference);
+            }
+            return cells;
+        }
+
+        /// <summary>
+        /// The hover-strip text of a timed row: the game date and time it happened at, then
+        /// the row's own text (<c>"Y1, D32, 03:22:15 - Touchdown"</c>), so the player can read
+        /// the calendar time of any row without the Timeline. The text alone when there is no
+        /// date. Pure; the date is formatted by the caller.
+        /// </summary>
+        internal static string GameTimeHover(string date, string text)
+        {
+            if (string.IsNullOrEmpty(date)) return text ?? "";
+            return string.IsNullOrEmpty(text) ? date : date + " - " + text;
+        }
     }
 
-    internal static class MissionStructureListBuilder
+    internal static partial class MissionStructureListBuilder
     {
         // Silences the per-build Verbose summary for callers that rebuild as a pure
         // derivation (mirrors MissionStructureBuilder.SuppressLogging). Defaults to off.
@@ -216,7 +314,8 @@ namespace Parsek
             Func<BranchPoint, string, string> mergePartnerResolver = null,
             ICollection<string> excludedIntervalKeys = null,
             IReadOnlyDictionary<string, string> vesselNames = null,
-            ICollection<string> partnerLegIds = null)
+            ICollection<string> partnerLegIds = null,
+            StructureLogDetail detail = null)
         {
             var steps = new List<StructureStep>();
             if (tree == null || structure == null || structure.LegsById.Count == 0)
@@ -251,6 +350,19 @@ namespace Parsek
             // 6. Terminal: one per controlled leg that ends in a state of its own.
             AddTerminalSteps(steps, ctx);
 
+            // 6b. What the player did to the parts (deploy, lights, engines, chutes, ...),
+            //     the experiments run, and the science the vessel sent home or brought back.
+            AddPartActionSteps(steps, ctx, detail);
+            AddScienceCreditSteps(steps, ctx, detail);
+
+            // 6c. Where the science data went (taken, stored, sent, lost, ...) and what is
+            //     still aboard at the end of a flight that was not recovered.
+            AddScienceDataMoveSteps(steps, ctx, detail);
+            AddDataAboardSteps(steps, ctx, detail);
+
+            // 6d. The flags the mission's kerbals planted.
+            AddFlagSteps(steps, ctx);
+
             // 7. The mission's include set: rows of intervals it excludes are not its story.
             steps = DropExcludedSteps(steps, structure, excludedIntervalKeys, out int excludedRows);
 
@@ -268,8 +380,21 @@ namespace Parsek
                     $"undock={CountKind(steps, StructureStepKind.Undock)} " +
                     $"eva={CountKind(steps, StructureStepKind.Eva)} " +
                     $"terminal={CountKind(steps, StructureStepKind.Terminal)} " +
+                    $"partAction={CountKind(steps, StructureStepKind.PartAction)} " +
+                    $"science={CountKind(steps, StructureStepKind.Science)} " +
+                    $"flag={CountKind(steps, StructureStepKind.Flag)} " +
+                    $"actions: shown={ctx.ActionEvents} redundant={ctx.SkippedRedundantActions} " +
+                    $"closeOut={ctx.SkippedCloseOutActions} engineGaps={ctx.MergedEngineGaps} engineBlips={ctx.MergedEngineBlips} " +
+                    $"engineFirings={ctx.EngineFirings} engineFiringsAcross={ctx.EngineFiringsAcrossRecordings} " +
+                    $"engineFiringsToCloseOut={ctx.EngineFiringsToCloseOut} " +
+                    $"engineRunRows={ctx.EngineRunRows} engineRunGrouped={ctx.EngineRunGroupedRows} " +
+                    $"credits={ctx.ScienceCredits} " +
+                    $"dataMoves={ctx.DataMoves} dataTwins={ctx.SkippedDataMoveTwins} dataAboard={ctx.DataAboardRows} " +
+                    $"dataOtherVesselRenamed={ctx.CounterpartNamesCurrent} " +
+                    $"flagTwins={ctx.SkippedFlagDuplicates} " +
                     $"partEvents: seeds={ctx.SkippedSeeds} debris={ctx.SkippedDebris} " +
                     $"dockCoupling={ctx.SkippedDockCoupling} duplicates={ctx.SkippedDuplicates} " +
+                    $"rootDecoupled={ctx.SkippedRootDecoupled} " +
                     $"absorbed={ctx.AbsorbedCount} loose={loose.Count} " +
                     $"mergedEndsSkipped={ctx.SkippedMergedEnds} " +
                     $"continuedEndsSkipped={ctx.SkippedContinuedEnds} " +
@@ -393,10 +518,28 @@ namespace Parsek
             internal int SkippedDebris;
             internal int SkippedDockCoupling;
             internal int SkippedDuplicates;
+            internal int SkippedRootDecoupled;
             internal int AbsorbedCount;
             internal int SkippedMergedEnds;
             internal int SkippedContinuedEnds;
             internal int OwnSideRows;
+            internal int ActionEvents;
+            internal int SkippedRedundantActions;
+            internal int SkippedCloseOutActions;
+            internal int ScienceCredits;
+            internal int MergedEngineGaps;
+            internal int MergedEngineBlips;
+            internal int EngineFirings;
+            internal int EngineFiringsAcrossRecordings;
+            internal int EngineFiringsToCloseOut;
+            internal int EngineRunRows;
+            internal int EngineRunGroupedRows;
+            internal int DataMoves;
+            // Moves whose stored counterpart vessel name a row shows as the vessel's current one.
+            internal int CounterpartNamesCurrent;
+            internal int SkippedDataMoveTwins;
+            internal int DataAboardRows;
+            internal int SkippedFlagDuplicates;
 
             internal BuildContext(RecordingTree tree, MissionStructure structure,
                 Func<string, string> partTitleResolver,
@@ -458,6 +601,9 @@ namespace Parsek
                 {
                     try { title = partTitleResolver(key); }
                     catch (Exception) { title = null; }
+                    // Stock part titles can carry trailing spaces (the goo canister's does),
+                    // which would double the space before a row's parenthesis.
+                    if (title != null) title = title.Trim();
                 }
                 if (string.IsNullOrEmpty(title))
                     title = key.Length > 0 ? key : "part";
@@ -482,7 +628,7 @@ namespace Parsek
                     }
                 }
                 if (Tree.Recordings == null) return;
-                // Chain segments: segment k continues segment k-1 of the same chain.
+                // Chain segments: a segment continues the previous segment of its chain.
                 var byChain = new Dictionary<string, Dictionary<int, string>>(StringComparer.Ordinal);
                 foreach (Recording r in Tree.Recordings.Values)
                 {
@@ -498,7 +644,7 @@ namespace Parsek
                 {
                     if (r == null || string.IsNullOrEmpty(r.ChainId) || r.ChainIndex <= 0) continue;
                     if (byChain.TryGetValue(r.ChainId, out Dictionary<int, string> seg)
-                        && seg.TryGetValue(r.ChainIndex - 1, out string prev))
+                        && seg.TryGetValue(RecordingChainQueries.PreviousChainIndexBefore(r, Tree.Recordings), out string prev))
                         AddPredecessors(r.RecordingId, new List<string> { prev });
                 }
             }
@@ -622,6 +768,8 @@ namespace Parsek
             {
                 if (rec?.PartEvents == null) continue;
                 bool continuation = ctx.IsContinuation(rec);
+                uint rootPid = 0u;
+                bool rootPidRead = false;
                 foreach (PartEvent pe in rec.PartEvents)
                 {
                     if (!IsStagingEvent(pe.eventType)) continue;
@@ -629,6 +777,19 @@ namespace Parsek
                     {
                         ctx.SkippedDebris++;
                         continue;
+                    }
+                    if (pe.eventType == PartEventType.Decoupled)
+                    {
+                        if (!rootPidRead)
+                        {
+                            rootPid = RootPartDecouple.ReadRecordingRootPartPid(rec);
+                            rootPidRead = true;
+                        }
+                        if (RootPartDecouple.IsRootPartDecoupled(pe, rootPid))
+                        {
+                            ctx.SkippedRootDecoupled++;
+                            continue;
+                        }
                     }
                     if (IsSeed(ctx, rec, pe, continuation))
                     {
@@ -1245,10 +1406,12 @@ namespace Parsek
         }
 
         // True when a later segment of the same vessel exists in the tree: the leg's sequence
-        // successor, or a higher ChainIndex of its ChainId.
+        // successor, a higher ChainIndex of its ChainId, or the recording a Fly / Switch-To
+        // continued it into (the vessel kept flying; the gap between is an on-rails coast).
         private static bool ContinuesInChain(BuildContext ctx, MissionLeg leg)
         {
             if (!string.IsNullOrEmpty(leg.SequenceNextId)) return true;
+            if (HasSwitchContinuationChild(ctx, leg)) return true;
             Recording rec = ctx.Rec(leg.RecordingId);
             if (rec == null || string.IsNullOrEmpty(rec.ChainId) || rec.ChainIndex < 0
                 || ctx.Tree.Recordings == null)
@@ -1258,6 +1421,22 @@ namespace Parsek
                     && string.Equals(other.ChainId, rec.ChainId, StringComparison.Ordinal)
                     && other.ChainIndex > rec.ChainIndex)
                     return true;
+            return false;
+        }
+
+        private static bool HasSwitchContinuationChild(BuildContext ctx, MissionLeg leg)
+        {
+            if (ctx.Tree.BranchPoints == null) return false;
+            foreach (BranchPoint bp in ctx.Tree.BranchPoints)
+            {
+                if (bp == null || bp.Type != BranchPointType.VesselSwitchContinuation
+                    || bp.ParentRecordingIds == null || bp.ChildRecordingIds == null
+                    || !bp.ParentRecordingIds.Contains(leg.RecordingId))
+                    continue;
+                foreach (string childId in bp.ChildRecordingIds)
+                    if (childId != null && ctx.Structure.LegsById.ContainsKey(childId))
+                        return true;
+            }
             return false;
         }
 
@@ -1461,13 +1640,27 @@ namespace Parsek
             return n;
         }
 
+        // At one UT: launch, the stage, the joins and splits, a flag a kerbal just planted,
+        // what the player then did to the parts, the science, and the ending last.
+        internal static int SortRank(StructureStepKind kind)
+        {
+            switch (kind)
+            {
+                case StructureStepKind.Flag: return 6;
+                case StructureStepKind.PartAction: return 7;
+                case StructureStepKind.Science: return 8;
+                case StructureStepKind.Terminal: return 9;
+                default: return (int)kind;
+            }
+        }
+
         // Total, deterministic ordering: UT, then kind, then vessel, then label, then
         // recording, then PID. NaN UTs (none on the mission path) sort last.
         private static int CompareStep(StructureStep a, StructureStep b)
         {
             int c = a.UT.CompareTo(b.UT);
             if (c != 0) return c;
-            c = ((int)a.Kind).CompareTo((int)b.Kind);
+            c = SortRank(a.Kind).CompareTo(SortRank(b.Kind));
             if (c != 0) return c;
             c = string.CompareOrdinal(a.VesselName ?? "", b.VesselName ?? "");
             if (c != 0) return c;

@@ -309,6 +309,11 @@ namespace Parsek
                 () => ShipConstruction.GetUniqueFlightID(game.flightState),
                 missionId, launchId, uidMap);
 
+            // Ground-science parts name their controller part by persistentId: unlink them and
+            // queue the cluster for registration (todo REWIND-RESTORED-WORLD-PHASE-3).
+            GroundScienceClusterRestore.NoteSpawn(spawnNode, pidMap, oldGuid, newPid, source,
+                ReadRealtimeSinceStartupCore());
+
             // Patch robotics controller references with new PIDs (#238)
             int roboticsPatched = 0;
             if (pidMap.Count > 0)
@@ -320,6 +325,8 @@ namespace Parsek
             // A seated EVA kerbal is a part of the seat's vessel, named by flightID in the
             // seat's occupantID: without the remap the spawned seat loads empty.
             int seatOccupantsRemapped = VesselSnapshotOps.RemapSeatOccupantUids(spawnNode, uidMap);
+            // Science data names its holding part by flightID (an aborted send returns there).
+            int scienceDataRemapped = VesselSnapshotOps.RemapScienceDataContainerUids(spawnNode, uidMap);
             int dockRowsCopied = VesselNameStore.CopyDockAbsorbsForUidMap(uidMap,
                 "spawn rec=" + (source?.RecordingId ?? "<none>"));
 
@@ -328,8 +335,14 @@ namespace Parsek
                 $"{oldPartPids.Count} old PID(s) cleaned from registry" +
                 (roboticsPatched > 0 ? $", {roboticsPatched} robotics ref(s) patched" : "") +
                 $", dockRefsRemapped={dockRefsRemapped} seatOccupantsRemapped={seatOccupantsRemapped}" +
+                $" scienceDataRemapped={scienceDataRemapped}" +
                 $" dockAbsorbRowsCopied={dockRowsCopied}");
             return uidMap;
         }
+
+        // Kept out of RegenerateVesselIdentity so the Release JIT cannot inline the Unity
+        // ECall into a method the tests call.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static float ReadRealtimeSinceStartupCore() => UnityEngine.Time.realtimeSinceStartup;
     }
 }

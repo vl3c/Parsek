@@ -1,0 +1,83 @@
+schema = 1
+id = "TL-2-timeline-opens-at-now"
+tier = "daily"
+# THE TIMELINE OPENS SCROLLED TO NOW (todo TIMELINE-OPEN-SCROLLS-TO-NOW). Each time the
+# Timeline window opens, its entry list scrolls once so the grey "now" line is in view
+# with the two rows before it above it; after that the list is the player's and nothing
+# scrolls it back.
+#
+# THE HOST is bdock-second-dock-recorded (sandbox, 30 committed recordings, every one in
+# the past at the save's UT), booted at the Space Center, so the "now" line sits below
+# every row and the open scroll has a long list above it to skip.
+#
+# WHAT IT GATES.
+#  1. The open scroll ran on the window's first drawn frame: its Verbose line names more
+#     than two rows above the now line and a non-zero offset.
+#  2. The offset survived the scroll view's own clamp: the seam's `state scrollY value=0`
+#     reads the window's offset AFTER a drawn frame, and `changed=true` says it was not 0.
+#  3. Nothing scrolls the list back: after the reset to 0, a screenshot's frames later, a
+#     second `state scrollY value=0` answers `changed=false`.
+#
+# Not covered here (xUnit `TimelineOpenScrollTests`): re-arming on a close and reopen, the
+# Kerbals cross-link winning over the open scroll, and the empty-list case.
+#
+# FAST-LANE CHECKLIST: (1) no flight at all, a Space Center boot and five UI ops; (2) no
+# waits; (6) deterministic, retry once only for the boot.
+description = "The Timeline window opens scrolled to now: on bdock-second-dock-recorded at the Space Center, opening the Timeline scrolls its list once so the now line shows with two rows above it (a non-zero offset that survives the scroll view's clamp), and a scroll back to the top is not undone."
+instanceProfile = "stock-minimal"
+tags = ["ui", "timeline", "ui-action", "TL-2"]
+
+[fixture]
+saveTemplate = "fixtures/saves/bdock-second-dock-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "timeline" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "ksc-timeline-opened-at-now" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "state", window = "timeline", key = "scrollY", value = "0" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "ksc-timeline-scrolled-to-top" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "state", window = "timeline", key = "scrollY", value = "0" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "close", window = "timeline" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Nothing here records. The host saves 30 recordings and the cold load's optimizer pass
+# splits one of them at its persisted phase change (`Split candidate (PersistedPhaseChange):
+# rec=8267c27c...`, measured on the first flight `2026-12-01_1109`), so the save ends with 31,
+# the base the other lanes on this host count from (CI-4 32, CX-3 33, SD-1 34).
+count = { min = 31, max = 31 }
+
+[expectations.logContracts]
+required = [
+  "\\[Parsek\\]\\[VERBOSE\\]\\[Timeline\\] Open scroll: armed",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[Timeline\\] Open scroll: now divider after rowsAbove=([3-9]|[1-9][0-9]+) scrollY=[1-9][0-9]* contextRows=2",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction state window=timeline key=scrollY want=0 after=0 changed=true frames=[0-9]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction state window=timeline key=scrollY want=0 after=0 changed=false frames=[0-9]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=ksc-timeline-opened-at-now",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Open scroll: skipped, no timeline entries",
+]
+
+[runtime]
+budgetSeconds = 600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

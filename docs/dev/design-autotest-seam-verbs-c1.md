@@ -777,6 +777,14 @@ and `activate-strategy` / `deactivate-strategy`, below.)
   real debit, so the verb must resolve a LIVE building instance (below), and
   `DecideDispatch` defers `not-at-space-center` while `!AtSpaceCenter` (on top of the
   `career-not-ready` defer).
+- `demolish-building` runs at the Space Center AND in FLIGHT
+  (`TestCommandDispatcher.IsKscActionAllowedInFlight`), where the KSC
+  `DestructibleBuilding`s are live too. A collapse there fires the same
+  `OnKSCStructureCollapsing` a crash into the building fires
+  (`DestructibleBuilding.AddDamage -> Demolish()`), so a collapse during a live recording is
+  tagged to it as a flight-caused destruction is (lanes PADX-1 / PADX-2). `repair-facility`
+  stays SPACECENTER-only (its debit is a `SpaceCenterBuilding` call). Both defer
+  `structures-settling` while any building is mid-collapse or mid-repair, in either scene.
 
 A never-career game (or, for `upgrade-facility`, a never-SPACECENTER run) deferring here
 converts to TIMEOUT and the orchestrator reconciles.
@@ -959,7 +967,9 @@ accounted whatever DID happen.
 > Update (2026-10-28, lane RW-8, todo FREE-TECH-NODE-LOST-AFTER-REWIND). `gift-tech
 > node=<techId>` unlocks one tech node for free the way stock's point-of-interest tech gift
 > (`ProgressNode.AwardProgressRandomTech`) does: `ResearchAndDevelopment.UnlockProtoTechNode`,
-> then `ResearchAndDevelopment.RefreshTechTreeUI`. The gift's third call,
+> then `ResearchAndDevelopment.RefreshTechTreeUI` (since 2026-12-20 through
+> `KspStatePatcher.RefreshTechTreeUi`, which undoes the repeated tree nodes the stock redraw
+> leaves, todo TECH-TREE-REFRESH-CONTRACT-FREEZE). The gift's third call,
 > `FinePrint.ContractDefs.TechResearched`, is internal to stock and only refreshes the
 > contract generator, so the seam skips it. Stock picks the gift's node at random; the seam
 > names it, so a lane is deterministic. No science is charged, so there is no affordability check. The
@@ -968,6 +978,30 @@ accounted whatever DID happen.
 > class), `node-already-unlocked` (career class). Dispatch: CAREER, any scene (the R&D
 > singleton must be live, the default `career-not-ready` defer). Manifest kind `tech-unlock`;
 > payload `scienceAfter`.
+
+> Update (2026-12-12, lane RW-28, owner ruling 2026-12-11: debug-menu cheat rows kept across a
+> rewind). Two sub-actions drive the stock debug menu's calls. `cheat-currency
+> pool=funds|science|reputation amount=<finite non-zero number>` makes the call the Alt+F12
+> cheat menu's Career button makes (decompiled `CheatsCareer`): `Funding.AddFunds(amount,
+> TransactionReasons.Cheating)`, `ResearchAndDevelopment.CheatAddScience(amount)` or
+> `Reputation.AddReputation(amount, TransactionReasons.Cheating)`, so Parsek's changed
+> handlers file the live-only row as for the player. A negative amount larger than the funds
+> or science pool is refused `insufficient-funds` / `insufficient-science` (the menu's minus
+> buttons return before the call); reputation has no floor. The effect is confirmed by the pool
+> moving by the amount (science within a float's rounding; reputation, which passes stock's
+> gain curve, in the amount's direction); otherwise `cheat-not-applied` (gate class). Arg
+> refusals `unknown-pool`, `amount-arg-invalid`. Manifest kind `cheat-currency`; payload
+> `after`, `before`, `delta`. `debug-complete-contract contract=<guid>|active-first` makes the
+> call the debug menu's contract button makes on an Active contract (decompiled
+> `ScreenContractExistingItem.OnLeftButtonClicked`): `Contract.Complete()`, inside the scope
+> `ContractDebugCompleteCallerScopePatch` opens around that handler (entered only when Parsek is
+> not inert, as its prefix does), so `ContractDebugCompletePatch`'s backstop and the
+> `CheatLedgerScope` run as for the button. Confirmed by the contract reading `Completed`;
+> still Active is the backstop's `blocked-committed` (career class), any other state
+> `complete-not-applied` (gate class). Refusals `unknown-contract` (arg class),
+> `contract-not-active` (career class). Manifest kind `contract-complete`; payload `state`,
+> `fundsAfter`, `contract` (the guid, for `active-first`). Dispatch for both: CAREER, any scene.
+> hlib pins the sub-action set (`KSCACTION_ACTIONS`, mirrored on `ParseKind`).
 
 **Payload.** `OK action=<action> target=<target> applied=true` plus an observed-after
 field for logging only (`scienceAfter` / `fundsAfter` / `level` / `crewCount`). The

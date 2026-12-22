@@ -9,11 +9,12 @@ namespace Parsek
     {
         // ---- M-MIS-8: cross-tree partner-journey rows ----
 
-        // Derived cross-tree dock links for a mission tree, built at most once per frame per
-        // tree (the per-frame cache clears alongside missionViewCache). Derivation suppressed
-        // like the other per-frame builders so the Verbose summary does not flood.
+        // Derived cross-tree dock links for a mission tree, kept across frames with
+        // missionViewCache (MissionViewCacheKey). Derivation suppressed like the other
+        // display builders so the Verbose summary does not flood.
         private List<ForeignDockLink> GetForeignDockLinks(RecordingTree tree, List<RecordingTree> trees)
         {
+            RefreshMissionCachesForFrame();
             if (!foreignLinksCache.TryGetValue(tree.Id, out List<ForeignDockLink> links))
             {
                 bool prev = MissionCrossTreeDock.SuppressLogging;
@@ -33,6 +34,7 @@ namespace Parsek
 
         private List<string> GetJourneyLegIds(RecordingTree foreignTree, ForeignDockLink link)
         {
+            RefreshMissionCachesForFrame();
             if (!journeyLegsCache.TryGetValue(link.LinkId, out List<string> legs))
             {
                 // Per-frame derivation: suppress the walk's Verbose summary (same rationale as
@@ -101,7 +103,8 @@ namespace Parsek
                 {
                     // T1.5: the checkbox both pulls in foreign rows AND can clear a loop on the
                     // linked mission (the spanned tree set widens), so it needs to say what it does.
-                    bool toggled = GUILayout.Toggle(included, PartnerJourneyCheckboxContent,
+                    bool toggled = RewatchEditLock.Toggle("mission-partner-include", included,
+                        PartnerJourneyCheckboxContent,
                         GUILayout.Width(ColW_Index), GUILayout.ExpandHeight(true));
                     if (toggled != included)
                     {
@@ -152,11 +155,13 @@ namespace Parsek
                 DrawWideRowCell(
                     new GUIContent(
                         RecordingsTableUI.TreeConnector(li == total - 1)
-                        + MissionPresentation.BuildDockedPartnerLabel(
-                            link.ForeignVesselName, partnerMission)
-                        // R5 (design-dock-event-graph.md 7.4): the loiter between the
-                        // partner's recorded end and the dock is stated, never implied.
-                        + FormatLinkLoiterGap(tree, link),
+                        + TreeCaret.InlineEmptySlot
+                        + MissionPresentation.EscapeRichText(
+                            MissionPresentation.BuildDockedPartnerLabel(
+                                link.ForeignVesselName, partnerMission)
+                            // R5 (design-dock-event-graph.md 7.4): the loiter between the
+                            // partner's recorded end and the dock is stated, never implied.
+                            + FormatLinkLoiterGap(tree, link)),
                         MissionPresentation.PartnerJourneyTooltip),
                     1, false);
                 GUILayout.Label(KSPUtil.PrintDateCompact(link.DockUT, true),
@@ -193,7 +198,7 @@ namespace Parsek
                 for (int r = 0; r < foreignRoots.Count; r++)
                     rows += DrawMaximalJourneyNodes(foreignRoots[r], mission, journeyWindows, 2,
                         foreignCtx);
-                // (journey leg derivation is suppressed + per-frame cached in GetJourneyLegIds;
+                // (journey leg derivation is suppressed + cached in GetJourneyLegIds;
                 // ComputeJourneyWindowsByOwner emits no diagnostics.)
             }
 
@@ -220,7 +225,9 @@ namespace Parsek
             DrawWideRowCell(
                 new GUIContent(
                     RecordingsTableUI.TreeConnector(isLast)
-                    + MissionPresentation.BuildRecordedDockPartnerLabel(row.PartnerText)),
+                    + TreeCaret.InlineEmptySlot
+                    + MissionPresentation.EscapeRichText(
+                        MissionPresentation.BuildRecordedDockPartnerLabel(row.PartnerText))),
                 1, false);
             GUILayout.Label(KSPUtil.PrintDateCompact(row.UT, true),
                 compositionCellLabel, GUILayout.Width(ColW_StartTime));

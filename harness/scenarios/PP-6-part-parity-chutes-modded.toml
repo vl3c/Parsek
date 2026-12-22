@@ -1,0 +1,187 @@
+schema = 1
+id = "PP-6-part-parity-chutes-modded"
+tier = "operator"
+# PART GHOST PARITY, MODDED INSTALL, PARACHUTES IN THE AIR (PP-5 on modded-compat: ReStock,
+# ReStock+, Waterfall, B9PartSwitch; phase P6 of
+# docs/dev/design-part-ghost-parity.md, Appendix D.4, row S7 of D.10; owner ruling R1:
+# parachutes are deployed FOR REAL in the air near KSC, never posed in vacuum). PP-4
+# photographs every other transforming part of the install in orbit; this lane photographs
+# every ModuleParachute part of the install (stock and modded) at its semi and its full
+# canopy beside THREE ghosts (D.5): the event route (the
+# stowed snapshot plus the ParachuteSemiDeployed / ParachuteDeployed events the recorder's
+# own pollers recorded while stock opened the real chute), the start route (the deployed
+# snapshot) and the stowed reference.
+#
+# WHAT THE LANE FLIES. `b1-pad-craft` (sandbox, every part available, the "Jumping Flea"
+# PRELAUNCH on the KSC pad) boots into FLIGHT, turns every auto-record setting off (no case
+# vessel may be recorded), turns verbose logging on (the per-case lines are verbose-tier),
+# clears the label directory (`op=reset`), runs ONE `op=run contexts=air states=all` step
+# and quits. The host never moves: the admission needs it PRELAUNCH or LANDED within 500 m
+# of the pad (else REJECTED host-not-at-pad) and the host guard reads PRELAUNCH / LANDED
+# (host.txt mode=air). Each case vessel spawns through VesselSpawner.SpawnAtPosition 1600 m
+# above sea level over the KSC showcase band (200 m east of the pad, up to five per wave
+# 40 m apart), upright, falling at 10 m/s, its chute authored with deployAltitude = 500;
+# within stock's flying unpack range (2000 m) of the host, so no range override. Stock then
+# does both steps: Deploy arms the chute and it opens SEMI at once (pressure above
+# minAirPressureToOpen, above deployAltitude); a full case then raises deployAltitude to
+# 5000, the in-flight slider, and stock opens it FULLY. After the done signal the case
+# waits for its canopy window (airflow tilt plus wobble under 3 deg, at most 4 s, else
+# tagged canopy-wobble:<deg>), captures its prepare and every view in that one frame and is
+# destroyed at once; a case under 300 m above the terrain is ended before it can land.
+# `controls=true` runs the air control set: ctl-empty, ctl-ghost-absent, ctl-real-vs-real
+# (the Mk16 armed and falling) and ctl-state-events-dropped-air (the Mk16 at semi with its
+# event-route ghost built WITHOUT the polled events, which must fail on shape).
+#
+# CASES (design D.1): every ModuleParachute part at semi and full, at its base skin (R2).
+# The step logs the exact counts on its `state cases:` Info line.
+#
+# THE SECOND LABEL, AIR FX (phase P8, Appendix E.2 "F7 as built", E.8, row F7 of E.9; added
+# 2026-11-23, LIVE-PROVEN `2026-11-23_1725`): the air-breathing engines need air, so their plume cases cannot join
+# the orbit lanes PP-7 / PP-8, and a sweep of about 340 s does not earn its own boot. After the
+# chute step the same host runs `op=reset` and two `op=run contexts=air fx=all` steps under the
+# label `pp6fx` (its own directory, manifest and control set). Each jet is held 1600 m up on a
+# surface-frame test stand, exhaust straight down, spooled to the request (Goliath: 77 s) and
+# compared with its event-route and start-route ghosts as a distribution over 16 samples per
+# view. The 14 jet cases in their ReStock models, the Whiplash and the wet Panther on the vessel's
+# main throttle (design E.2, 4 cases, never flown here) and the four air FX controls; every jet there
+# carries Waterfall, so each reads `reference` (E.6): captured and measured, never judged.
+#
+# THE THIRD LABEL, AIR MOTION (phase P7, Appendix H.4, work row M7 of H.7; added 2026-11-27;
+# the label flown alone, the whole lane not yet flown with it): the chutes' motion between their stowed and their semi / full canopy,
+# photographed LIVE on target frames from the press beside the event-route ghost posed at
+# each real frame's UT and progress (the orbit motion lanes PP-14 / PP-15 fly every other
+# transforming part). About 70 s of sweep does not earn its own boot and LoadGame, so after
+# the FX label the same host runs `op=reset` and one `op=run contexts=air motion=all` step
+# under the label `pp6mo` (its own directory, manifest and control set: `ctl-empty`,
+# `ctl-ghost-absent` and `ctl-motion-real-vs-real-air`, two Mk16 pressed together, the
+# canopy-scale curves only). The 10 chute motion cases (5 semi, 5 full; design H.1); its step
+# logs the exact counts on its `motion cases: motion=all contexts=air` line. It runs LAST, so
+# the newest label cannot stop the two older ones (an unmet step ends the drive). Its
+# motion verdicts are report-only like the rest of the lane; the H.6 item 3 snap (the ghost
+# wrote the canopy pose at once) was the finding until the 2026-11-30 fix, which opens each
+# stage over stock's clip time (todo GHOST-DEPLOY-MOTION-TIMING-2026-11-26). Flown 2026-11-27 as a motion-label-only local copy
+# of this spec (`2026-11-27_2308`: PASS, all controls ok, 0 setup faults, all 10 fail (snap on 5 of 5 semi; the full cases stepped or late by 1.5 to 1.65 s at duration ratio 0.32 to 0.41), 90 s wall); the committed
+# lane has not flown whole with the label.
+#
+# STEP SIZING (design D.8). About 1 minute of chute sweep: waves of up to five chutes, each about
+# 20 s (spawn, settle, semi, full, the canopy window, capture), plus the controls. One
+# step, time-boxed at maxSeconds=480 (budget 540, the S8 deferred-step cap). The FX sweep took
+# 336 s on stock-minimal (F7 acceptance `2026-11-23_1014`), so with D.8's 50 % margin two steps.
+#
+# GATES. (1) The partParity verifier row: the air control set behaved, the state control
+# re-judged from its sidecar (else INVALID(parity-controls)); the chute press path did not
+# break (more than half of the family's cases action-failed / state-timeout is
+# INVALID(parity-state-press)); the Python recompute of the four-row state atlases agrees
+# with the C# sidecars (else INVALID(parity-instrument)); the sweep reached done (else
+# INVALID(parity-incomplete)); the host survived (else INVALID(parity-host-damaged)). (2)
+# The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`); an air
+# case whose only structural difference is the canopy's airflow rotation inside the
+# measured window caps at warn (canopy-airflow, D.4). (3) The log pins as a second guard:
+# the run-step summary line with `crashed=0` and `controls=ok`, the seam applier's OK line,
+# the step's `state cases:` line with `contexts=air`, and no `[Parsek][ERROR]`. The FX label adds
+# its own run-step line, applier line and `fx cases: fx=all contexts=air` line, and the row judges
+# it apart (the four air FX controls, its own press, recompute and completeness gates).
+#
+# READING THE RESULT. The harvest leg moves `<KSP root>/parsek-partparity/pp6/` into
+# `harness/results/<runId>_partparity/pp6/`, where the row writes `partparity-verdicts.json`.
+# The viewer (`harness/tools/part_parity_view.py modded=<pp2 dir> modded=<pp6 dir>`) shows each
+# chute's stowed, semi and full cases side by side. Every ghost-visual defect a case shows
+# is filed in docs/dev/todo-and-known-bugs.md with its case id.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: considered, not applied - the
+# orbit sweeps need an orbiting host and the air cases a host at the pad, and a lane stages
+# one fixture (D.4). (2) No idle waits: no warp at all, the sweep starts on the pad. (3) The
+# time box is the measurement itself. (4)/(5) no burns, no coasts. (6) `[retry] policy =
+# "none"`: a retry's `op=reset` would clear the files a reading run exists to keep. (7)
+# Recording count pinned at 0. (8)/(9) tier operator by purpose (a report-only reading
+# lane), flight_efficiency.py after the first green flight.
+#
+# LIVE-PROVEN 2026-11-22 on its first flight
+# (`2026-11-22_1715_PP-6-part-parity-chutes-modded`, PASS attempt 1) after the reading flight
+# of its Mk16 / Mk16-XL cases (a local, uncommitted spec): 10 cases, every chute reached semi
+# and full for real with its events recorded and was captured inside the canopy window,
+# controls ok, complete, recompute 0 mismatches; the 10 report-only fails are todo
+# GHOST-CHUTE-CANOPY-AIM.
+description = "LIVE-PROVEN 2026-11-22 (part ghost parity P6 S7, `2026-11-22_1715`): PP-5 on modded-compat: every parachute of the install opened for real (semi, then full) over the KSC showcase band beside its Parsek ghosts (event route, start route, stowed reference), one PartParitySweep contexts=air states=all step on a pad host, judged by the partParity verifier row (controls, press, recompute and completeness gates; part verdicts report-only). A second label, pp6fx (LIVE-PROVEN `2026-11-23_1725`: part ghost parity P8 F7), photographs the 18 held air-breathing engine cases (14 before 2026-11-24) (Waterfall: reference, never judged) over two contexts=air fx=all steps. A third label, pp6mo (AUTHORED 2026-11-27: part ghost parity P7 M7; flown alone on a motion-label-only local copy `2026-11-27_2308` PASS, the whole lane not yet flown with it), photographs the 10 chute motion cases live over one contexts=air motion=all step."
+instanceProfile = "modded-compat"
+tags = ["part-parity", "ghost-visual", "flown", "PP-6"]
+
+[fixture]
+saveTemplate = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Clear the label directory so no earlier run's files mix in. The reset step carries
+  # contexts=air too: the applier admits every step by its run kind, and this host is on the
+  # pad, not in orbit (an orbit-kind reset would be REJECTED host-not-orbiting).
+  { cmd = "PartParitySweep", args = { label = "pp6", op = "reset", contexts = "air" }, expect = "OK", budget = 120 },
+  # One time-boxed air step over every chute at semi and full.
+  { cmd = "PartParitySweep", args = { label = "pp6", op = "run", contexts = "air", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The second label: the held jets (never in the chute label's directory). The reset carries
+  # the run's own kind, as above.
+  { cmd = "PartParitySweep", args = { label = "pp6fx", op = "reset", contexts = "air", fx = "all" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp6fx", op = "run", contexts = "air", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp6fx", op = "run", contexts = "air", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The third label: the chutes' motion (Appendix H.4), last so the newest label cannot
+  # stop the two flown ones. The reset carries the run's own kind, as above.
+  { cmd = "PartParitySweep", args = { label = "pp6mo", op = "reset", contexts = "air", motion = "all" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp6mo", op = "run", contexts = "air", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# No D7 claim: the part verdicts are report-only, so no part-event family is gated here.
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# Report-only part verdicts (design D.6); the instrument gates regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The capture engine's run-step summary line: every control ok, no case crashed.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp6 op=run ok=true label=pp6 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  # The seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp6 elapsed=[0-9.]+s label=pp6 done=(true|false) ",
+  # The step planned an air state run (design D.2, PartParityStateRules.FormatCounts).
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=air install=[1-9][0-9]* \\(",
+  # The FX label: the same two lines, and the air FX counts (PartParityFxRules.FormatCounts).
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp6fx op=run ok=true label=pp6fx done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp6fx elapsed=[0-9.]+s label=pp6fx done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=all contexts=air install=[1-9][0-9]* \\(",
+  # The motion label: the same two lines, and the air motion counts (PartParityMotionRules.FormatCounts).
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp6mo op=run ok=true label=pp6mo done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp6mo elapsed=[0-9.]+s label=pp6mo done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] motion cases: motion=all contexts=air install=[1-9][0-9]* \\(",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The load step 300 s, three resets 120 each, four 540 s run steps (2820 s; 2400 before the
+# motion label).
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

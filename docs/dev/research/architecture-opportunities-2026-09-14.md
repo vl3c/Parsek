@@ -178,7 +178,7 @@ Evidence:
 - It is the reason Core reaches up into Recording (21 references, the only
   upward edge out of the kernel).
 
-The member-level read (`docs/dev/research/vesselspawner-split-plan-2026-09-14.md`)
+The member-level read (`docs/dev/done/plans/vesselspawner-split-plan-2026-09-14.md`)
 found 103 pure members over data types, 30 live-KSP operations, 50
 recording-model readers and 17 glue members, and one decisive fact: the ledger
 and every Logistics caller use the pure bucket only, so moving the live half

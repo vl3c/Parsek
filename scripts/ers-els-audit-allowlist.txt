@@ -100,6 +100,8 @@ Source/Parsek/GameActions/LedgerOrchestrator.Persistence.cs
 Source/Parsek/GameActions/LedgerOrchestrator.Recalculate.cs
 Source/Parsek/GameActions/LedgerOrchestrator.Recovery.cs
 Source/Parsek/GameActions/LedgerOrchestrator.Seeds.cs
+Source/Parsek/GameActions/LedgerOrchestrator.ContractAdoption.cs
+Source/Parsek/GameActions/LedgerOrchestrator.UninstallGapTakeover.cs
 # [ERS-exempt] the capture-order allocator takes the next value above every row the ledger
 # physically holds (tombstoned and superseded rows included), so no number is ever reissued.
 Source/Parsek/GameActions/CaptureSequence.cs
@@ -127,6 +129,12 @@ Source/Parsek/GameActions/GameStateRecorder.cs
 # GameStateRecorder.cs above.
 Source/Parsek/GameActions/GameStateRecorder.Handlers.cs
 
+# GameStateRecorder.RecordReach.cs (REPLAY-RECORD-UNPAID-REACH-LOST) scans Ledger.Actions
+# to find the zero-money MilestoneRecordReached row its own direct path just wrote, and
+# raises it in place on a later record improvement - a row identity lookup like the award
+# fold in GameStateRecorder.Handlers.cs, not an effective-state read.
+Source/Parsek/GameActions/GameStateRecorder.RecordReach.cs
+
 # --- Tests (unit + in-game) ---
 Source/Parsek.Tests/
 Source/Parsek/InGameTests/
@@ -145,6 +153,10 @@ Source/Parsek/Ghost/GhostMapPresence.ReFlySuppression.cs
 Source/Parsek/Ghost/GhostMapPresence.SourceResolution.cs
 Source/Parsek/Ghost/GhostMapPresence.StateVectors.cs
 Source/Parsek/Ghost/GhostMapPresence.TrackingStationLifecycle.cs
+# Map icons step 8 partials (whole-life map vessels): the same committed-index-keyed
+# presence stores as the lifecycles they extend; same exemption.
+Source/Parsek/Ghost/GhostMapPresence.PlacedModes.cs
+Source/Parsek/Ghost/GhostMapPresence.PlacedSource.cs
 Source/Parsek/Controllers/WatchModeController.cs
 Source/Parsek/Controllers/ParsekFlight.cs
 # The ParsekFlight partials below hold members moved verbatim out of ParsekFlight.cs
@@ -185,6 +197,19 @@ Source/Parsek/Controllers/ParsekFlightSplitBrancher.cs
 # bookkeeping over the raw list the commit wrote, never visibility.
 Source/Parsek/Controllers/ParsekFlightMergeFlow.cs
 Source/Parsek/Controllers/ParsekPlaybackPolicy.cs
+# The policy's continuation coast partial: like the policy, it resolves the coasting slot and
+# the later recording by INDEX in the committed list (the engine's index-keyed ghost slots).
+# Which later recording may take over is a visibility decision and reads ComputeERS's ids.
+Source/Parsek/Controllers/ParsekPlaybackPolicy.ContinuationCoast.cs
+# The policy's watch-end partial (warp drop, end countdown): it finds the counted-down
+# recording's slot by id in the committed list, the engine's index-keyed ghost slots.
+Source/Parsek/Controllers/ParsekPlaybackPolicy.WatchedEndSpawnWarp.cs
+# The watch-end countdown's live half: it destroys the held ghost of the watched slot, an
+# index in the committed list (as WatchModeController.cs).
+Source/Parsek/Controllers/WatchModeController.EndCountdown.cs
+# The control-split follow: the watched slot and the carrier are indices in the raw
+# committed list (as WatchModeController.cs).
+Source/Parsek/Controllers/WatchModeController.ControlSplit.cs
 Source/Parsek/Controllers/ParsekTrackingStation.cs
 Source/Parsek/Diagnostics/DiagnosticsComputation.cs
 # FlightRecorder's partial-class split: the one raw read (BootstrapAvgBytesPerPoint, the
@@ -196,6 +221,9 @@ Source/Parsek/Controllers/ParsekKSC.Playback.cs
 # the ghostStates dict it walks is keyed by CommittedRecordings index ([ERS-exempt] at the
 # read), so markers must be looked up in that same index space.
 Source/Parsek/Controllers/ParsekFlightMapMarkers.cs
+# Its GhostMenu partial (the flight map ghost marker menu) checks that the committed slot the
+# menu was opened on still holds its recording: the Watch press is keyed by that same index.
+Source/Parsek/Controllers/ParsekFlightMapMarkers.GhostMenu.cs
 Source/Parsek/UI/RecordingsTableUI.cs
 # RecordingsTableUI's partial-class split (scripts/refactor/split_recordingstableui.py):
 # the raw reads RecordingsTableUI.cs held now also sit in these three partials, same
@@ -203,7 +231,6 @@ Source/Parsek/UI/RecordingsTableUI.cs
 Source/Parsek/UI/RecordingsTableUI.LoopPeriod.cs
 Source/Parsek/UI/RecordingsTableUI.RewindColumns.cs
 Source/Parsek/UI/RecordingsTableUI.Window.cs
-Source/Parsek/UI/GroupPickerUI.cs
 
 # TimelineWindowUI builds a `committedIndexById` lookup off the raw
 # CommittedRecordings list because the W button code path feeds ghost-engine
@@ -516,6 +543,18 @@ Source/Parsek/TestCommands/ParsekTestCommandAddon.StartLoopPlayback.cs
 # [ERS-exempt] header comment plus an inline note at the read.
 Source/Parsek/TestCommands/ParsekTestCommandAddon.EnterWatchMode.cs
 
+# [ERS-exempt] The FarWatch seam verb (design-far-watch.md 17.4) resolves the watched
+# ghost by COMMITTED-LIST index, the index the playback engine keys its ghost slots and
+# FarWatchController.TryStart take: EnterWatchMode's list-alignment rationale. Documented
+# with a file-level [ERS-exempt] header comment.
+Source/Parsek/TestCommands/ParsekTestCommandAddon.FarWatch.cs
+
+# [ERS-exempt] The MemoryProbe seam verb (the leak soak's reading, lane RFF-8) counts
+# RecordingStore.CommittedRecordings and Ledger.Actions RAW: a leak is what the stores HOLD,
+# superseded and tombstoned rows included, which the ERS / ELS views would hide. Counts only,
+# no row is read. Documented with a file-level [ERS-exempt] header comment.
+Source/Parsek/TestCommands/ParsekTestCommandAddon.MemoryProbe.cs
+
 # [ERS-exempt] Vessel name identities (design-vessel-and-mission-names.md 6.2):
 # physical-identity correlation. A player vessel name decision names the SHIP
 # across every leg it recorded, superseded legs included, so the resolver and
@@ -523,6 +562,27 @@ Source/Parsek/TestCommands/ParsekTestCommandAddon.EnterWatchMode.cs
 # ERS. Both files carry a file-level [ERS-exempt] header comment.
 Source/Parsek/Missions/VesselIdentity.cs
 Source/Parsek/Missions/VesselNameStore.cs
+# VesselNameGhostRename.cs (ruling 11): a ghost renamed in the stock dialog resolves its live
+# ghost map pid to the committed recording it replays through the ghost map's pid maps, the
+# raw committed list's id / index space (file-level [ERS-exempt] header).
+Source/Parsek/Missions/VesselNameGhostRename.cs
+# The far-watch controller resolves the watched ghost by watch index and by recording id
+# in the committed list, the same index space WatchModeController and the playback engine
+# key on; the ERS would de-align it (file-level [ERS-exempt] header).
+Source/Parsek/Controllers/FarWatchController.cs
+Source/Parsek/Controllers/FarWatchController.Warp.cs
+# FarWatchController.Gaps.cs: the mission copy after the hold reads the root by index in the raw
+# committed list, the index space WatchModeController keys on (as FarWatchController.cs).
+Source/Parsek/Controllers/FarWatchController.Gaps.cs
+# WatchWarpCapController.cs: the watch warp cap reads the watched ghost's recording by the
+# watch's index into the raw committed list, the index space WatchModeController keys on.
+Source/Parsek/Controllers/WatchWarpCapController.cs
+# Mission Rewatch (design-mission-rewatch.md 5.4): the far watch adopts the rewatched root
+# by its committed-list index, the index space the playback engine and WatchModeController
+# key on (as FarWatchController.cs); RewatchSession resolves the root by recording id in the
+# same list (file-level [ERS-exempt] headers).
+Source/Parsek/Controllers/FarWatchController.Rewatch.cs
+Source/Parsek/Controllers/RewatchSession.cs
 
 # RecordingPlaybackCatalog is the own-timeline IPlaybackCatalog: playback
 # looks a recording up by exact id for anchor and loop resolution and for the

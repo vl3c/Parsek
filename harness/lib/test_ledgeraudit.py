@@ -308,6 +308,16 @@ def revert_budget(cut=True, ready=True, scn="FLIGHT", revert_ut=185785.98, t=360
              "revertUT=%r" % (scn, _b(cut), _b(ready), revert_ut), t)
 
 
+def quiet_walk(edge, reason="flight-clock", t=36000.0):
+    # ParsekFlight.LogQuietRewatchLedgerWalkStart / LogQuietRewatchLedgerWalkEnd
+    if edge == "start":
+        return P("INFO", "LedgerOrchestrator", "Mission Rewatch visit: ledger walk starts "
+                 "reason=%s with its per-row Verbose lines off" % reason, t)
+    return P("INFO", "LedgerOrchestrator", "Mission Rewatch visit: ledger walk ended "
+             "reason=%s in 52.3 ms (its per-row Verbose lines were off; same walk and result)"
+             % reason, t)
+
+
 def patch_move(pool, before, after, t=36000.0):
     # KspStatePatcher.PatchFunds / PatchScience / PatchReputation
     if pool == "Reputation":
@@ -1001,6 +1011,23 @@ class WalkPastClockTests(unittest.TestCase):
         self.assertEqual(la.REPORT, r["status"])
         self.assertEqual([], r["findings"])
 
+    def test_a_quiet_rewatch_walk_takes_its_own_patch_lines(self):
+        # A rewatch visit's flight clock walk writes no Verbose boundary: without its Info
+        # start line the rise would be read as the earlier full replay's.
+        lines = [insession_decision(), patched(), patch_move("Funds", 2.0, 1.0),
+                 quiet_walk("start"), patch_move("Funds", 1.0, 5.0),
+                 quiet_walk("end"), patch_move("Science", 1.0, 3.0)]
+        units = la.split_patch_walks(la.parse_log(lines))
+        self.assertEqual(["in-session-load", "rewatch-quiet"], [u["kind"] for u in units])
+        self.assertEqual([("Funds", 2.0, 1.0)], [p[:3] for p in units[0]["patches"]])
+        self.assertEqual([("Funds", 1.0, 5.0)], [p[:3] for p in units[1]["patches"]])
+        self.assertEqual(la.AHEAD_NONE, units[1]["ahead"])
+        self.assertIn("reason=flight-clock", units[1]["why"])
+        self.assertEqual(la.PASS, self._r(lines)["status"])
+        # The same log without the boundary pins what it fixes.
+        no_bound = [l for l in lines if "Mission Rewatch visit" not in l]
+        self.assertEqual(la.FAIL, self._r(no_bound)["status"])
+
     def test_a_rise_after_the_next_walk_starts_is_not_this_walks(self):
         lines = [insession_decision(), patched(), patch_move("Funds", 2.0, 1.0), ms_reset(0),
                  patch_move("Funds", 1.0, 2.0)]
@@ -1014,6 +1041,18 @@ class WalkPastClockTests(unittest.TestCase):
         r = self._r([kspload_decision(ready=False), patched(), patch_move("Funds", 1.0, 5.0)])
         self.assertEqual(la.REPORT, r["status"])
         self.assertIn("unready clock", "\n".join(r["details"]))
+
+    def test_boot_load_walk_at_the_saved_clock_is_a_cutoff_walk(self):
+        # REPUTATION-UNCUT-WALK-WRITES-FUTURE: the unready-clock decision is followed by a
+        # walk cut at the loaded save's clock, so a rise is not a walk past the clock.
+        r = self._r([kspload_decision(ready=False, max_ut=0.0), input_summary(cutoff="409.6"),
+                     patched(), patch_move("Reputation", 1.0, 4.0)])
+        self.assertEqual(la.PASS, r["status"])
+        self.assertNotIn("unready clock", "\n".join(r["details"]))
+        # The full replay of an older build stays REPORT.
+        r = self._r([kspload_decision(ready=False, max_ut=0.0), input_summary(cutoff="null"),
+                     patched(), patch_move("Reputation", 1.0, 4.0)])
+        self.assertEqual(la.REPORT, r["status"])
 
     def test_cold_load_with_rows_ahead_of_a_ready_clock_fails(self):
         r = self._r([kspload_decision(), patched(), patch_move("Reputation", 1.0, 4.0)])

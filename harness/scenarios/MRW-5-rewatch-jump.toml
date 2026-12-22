@@ -1,0 +1,243 @@
+schema = 1
+id = "MRW-5-rewatch-jump"
+# =====================================================================================
+# MISSION REWATCH, THE JUMP TO A MISSION MOMENT: IN A REWATCH, WARP TO A LATER PROFILE ROW
+# ACROSS SEVERAL CHAIN PIECES, ARRIVE AT 1x ABOUT 1 S ON TARGET WITH THE WATCH STILL
+# FOLLOWING, LEAVE, AND THE SAVE COMES BACK EXACTLY AS IT WAS.
+#
+# AUTHORED 2026-12-02 (branch `rewatch-jump`, docs/dev/design-mission-rewatch.md 13; owner
+# rulings 2026-12-01 18:44Z to 19:57Z: F opens the Profile, a row's `>` warps there through
+# a real, visible time warp). FIRST FLOWN 2026-12-02: `2026-12-01_2313` PARSEK-FAIL(expectations)
+# on one wrong pin of this spec only (it asked the long jump for 1000x; B4's 1,299 s span never
+# needs it): both jumps arrived at 1x (errS=-0.24 and -0.23), the long one crossed two seams at
+# 100x with the successor kept built and `Chain-seam auto-follow` at each, careerCompare clean.
+# LIVE-PROVEN on the corrected pin: `2026-12-01_2337` PASS attempt 1 (1165 s wall, deployed sha256
+# prefix e9afb90377c35f63): to=next errS=-0.25 at 10x, to=last (Touchdown, 30 s lead) errS=-0.24,
+# maxRate=1000, seams=2, realS=16.8; restore verified, careerCompare clean.
+#
+# RE-FLOWN GREEN 2026-12-03 `2026-12-03_1609` at 76e6533 (errS -0.22, seams at 100x)
+# (todo REWATCH-WARP-STEPPED-SLOWDOWN, design 13 item 4): the jump
+# now steps down one rung at a time, each eased over 1 s and held 1 s (every step silent; a
+# step down that is not one rung from a settled rate is instant), and above 100x reaches the
+# 100x cap 120 game s before each seam (SeamLeadSeconds). The pins stand:
+# 10x needs 15.7 game s to the target (100x 182.5, 1000x 850.5) and the seam cap never limits
+# a rung at or under 100x, so the long jump's first rung (about 1,200 s out) is 100x or more and
+# `maxRate=` reads 100 at least; errS stays inside the 0.25 s tolerance. Watch the seams: the
+# 120 s before each one run at 100x (about 1.2 real s), the successor kept built.
+#
+# HOST: `b2-lko-craft` (B2 / B4's host, SANDBOX), the stock Kerbal X on the pad. No committed
+# fixture carries a Rewind-to-Launch save (CommittedFixtureRewindSaveTests), and MRW-1's pad
+# hop is one chain piece, so the lane produces its mission in-run with B4's own flight: an
+# ascent to an 80 km orbit, the retrograde deorbit, a staged reentry and a splashdown. The
+# commit's optimizer pass cuts it into several chain pieces (ascent, orbit, deorbit, reentry,
+# the water), and it ends on the surface (splashed). The Space Center exit auto-merges the
+# tree, then the rewatch starts from its pad countdown.
+#
+# WHAT IT PROVES (design 13):
+#   1. `Rewatch op=jump to=next` from the pad: the session's one jump entry point (the one a
+#      Profile row's `>` calls) starts a short warp to the next moment of the watched line,
+#      arrives at 1x (`Jump arrived ... errS=` under 1 s).
+#   2. `Rewatch op=jump to=last`: the latest moment of the watched line (the touchdown or
+#      splashdown, 30 s lead), a warp that crosses the mission's chain seams at the seam cap
+#      (100x), the far watch handing over from piece to piece
+#      (`Mid-chain auto-follow` / `Chain-seam auto-follow` after the jump's start), arriving at
+#      1x about 1 s on target with the watch still on a ghost (`op=status watching=true`).
+#   3. 1x for 5 s after the arrival: the watch keeps following.
+#   4. `Rewatch op=stop` restores the folder (`verified=True`) and returns cold; the save after
+#      equals the save before the entry (careerCompare mrw5-ref vs mrw5-after, gating).
+#   5. The camera frame hold (design-far-watch.md 7.7, todo REWATCH-CAMERA-FRAME-SWINGS,
+#      V's Steam rewatch 2026-12-13): the long jump carries the drone from the ascent through
+#      the 80 km orbit to the 25 km periapsis descent, so stock's own AUTO pick for it flips
+#      FREE <-> ORBITAL (`far watch camera frame kept across a stock change`, which only stock's
+#      per-frame FlightCamera.LateUpdate call can log), while the held frame never changes
+#      (the frame stock picked when the hold began stays; no V press in the lane).
+#   6. The camera stays where it is set, and switches mode by stock's camera rule
+#      (design-far-watch.md 7.7, todo WATCH-CAMERA-MOVES-BY-ITSELF, owner rulings 2026-12-14):
+#      the rewatch starts in Horizon on the pad; the long jump carries the ghost into orbit,
+#      whose periapsis clears Kerbin's air (`Watch camera switched by orbit: from=HorizonLocked
+#      to=Free class=...>Orbital`), and back down, where its periapsis drops into the thick air
+#      or it lands (`from=Free to=HorizonLocked class=...>Surface`), both in the far watch;
+#      between set points the held camera never turns (`far watch camera moved with no set
+#      point` forbidden; the lane has no mouse), and no V press is made before the arrival. RE-PINNED 2026-12-14
+#      for the stock rule (owner ruling 21:24Z, which replaced the altitude boundary at 70 km),
+#      FLOWN GREEN 2026-12-14 (was owed a flight): the deorbit to a 25 km periapsis sits near stock's 0.01 atm limit, so the
+#      back switch may come at the deorbit burn or later in the reentry.
+#   7. The map opened and closed during the watch keeps the view (design-far-watch.md 7.7, todo
+#      WATCH-MAP-EXIT-LOSES-VIEW, owner report 2026-12-15 20:41Z). ADDED 2026-12-15, FLOWN
+#      GREEN `2026-12-15_2202`: after the long jump's arrival, M and back in Horizon, then V (`Rewatch op=probe
+#      check=vkey`, the lane's one press) and M and back in Free. Some frames after each exit
+#      `Watch camera view after the map:` compares the pitch, heading, zoom and mode with the ones
+#      before the map opened: `turnDeg=0.0 ... changed=none`. The zoom here is 30 m, stock's own
+#      after a map, so this lane proves the angles; RF-8 (near watch, 50 m) proves the zoom too.
+#      Free is in its near-ground (horizon) frame at that point of the descent.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: B4's flight is the host's mission (no fixture can carry the launch save, and no
+#     shorter committed mission gives three chain pieces ending on the ground).
+#   2 no idle waits: the jumps are the waits; explicit-UT WarpToUT at 1x to 11 s after the arrival.
+#   3 minimal dwells: 11 s at 1x after the arrival (the two map toggles and one 2 s mode ease),
+#     about 19 s before the splashdown.
+#   4/5 not applicable (no burn, no coast of the lane's own).
+#   6 fail fast: retry "none" (the flight is B4's, flown green; a red here is the rewatch's).
+#   7 tight windows: errS pinned under 1 s, the long jump above 10x across at least one seam.
+#   8 tier: operator (B4's flight alone is about 18 min).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Mission Rewatch jump on b2-lko-craft: B4's ascent, deorbit, reentry and splashdown records a multi-piece mission with its launch save; at the Space Center Rewatch op=start enters the pad countdown; op=jump to=next and to=last warp to the watched line's next and last moments (a real rails warp, the seams crossed at the cap), arriving at 1x about 1 s on target with the far watch still following; op=stop restores the folder (verified), the save after equals the save before (careerCompare)."
+instanceProfile = "stock-minimal"
+tags = ["MRW-5", "rewatch", "far-watch", "watch-mode", "kerbin", "save-compare", "mechjeb", "warp-rails", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b2-lko-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b4_reentry"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+# Budget arithmetic: LoadGame 240 + mission 1900 + ExitToSpaceCenter 120 + SaveGame 120 +
+# Rewatch start 300 + two jumps 240 each + six WarpToUT 60 + the V probe 60 + two EnterMapView 60 +
+# Rewatch stop 300 + SaveGame 120 + the inert steps = about 4200; runtime 4700.
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 240 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { phase = "mission",                                                                     expect = "MISSION-OK", budget = 1900 },
+  # The Space Center exit auto-merges B4's tree: one committed mission with a launch save.
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "SaveGame",          args = { name = "mrw5-ref" },                               expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
+  { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
+  # A short jump from the pad: the watched line's next moment.
+  { cmd = "Rewatch",           args = { op = "jump", to = "next" },       label = "j1",    expect = "OK", budget = 240 },
+  # The long jump: the watched line's last moment (the touchdown, 30 s before it), across the seams.
+  { cmd = "Rewatch",           args = { op = "jump", to = "last" },       label = "j2",    expect = "OK", budget = 240 },
+  { cmd = "Rewatch",           args = { op = "status" },                  label = "st",    expect = "OK" },
+  # 1x after the arrival: the far watch keeps following. M and back in Horizon, V, M and back in Free.
+  { cmd = "WarpToUT",          args = { ut = "${j2.ut+1}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "mrw5-horizon-before-map" }, expect = "OK" },
+  { cmd = "EnterMapView",                                                                  expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${j2.ut+3}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "ExitMapView",                                                                   expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${j2.ut+5}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "mrw5-horizon-after-map" }, expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "probe", check = "vkey" },   label = "v1",    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${j2.ut+8}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "mrw5-free-before-map" }, expect = "OK" },
+  { cmd = "EnterMapView",                                                                  expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${j2.ut+10}", maxRate = "1" },              expect = "OK", budget = 60 },
+  { cmd = "ExitMapView",                                                                   expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${j2.ut+11}", maxRate = "1" },              expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "mrw5-free-after-map" }, expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
+  { cmd = "SaveGame",          args = { name = "mrw5-after" },                             expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+# B4's own mission parameters (B4-reentry-splashdown.toml carries their derivation).
+[driver.missionParams]
+targetApoapsisMeters      = 80000
+targetPeriapsisMeters     = 80000
+apoErrorMeters            = 5000
+periErrorMeters           = 5000
+ascentTimeoutSeconds      = 420
+circularizeTimeoutSeconds = 300
+deorbitPeriapsisMeters    = 25000
+retroSettleSeconds        = 10
+warpAboveAltMeters        = 70000
+warpHopSeconds            = 120
+chuteDeployAltMeters      = 12000
+reentryStageCount         = 3
+deorbitTimeoutSeconds     = 600
+reentryTimeoutSeconds     = 3600
+descentTimeoutSeconds     = 900
+landedSituations          = ["LANDED", "SPLASHED"]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw5-ref", candidate = "mrw5-after" } ]
+minCompared = { kerbals = 1, vessels = 1 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY: the rewatch adds, removes and splits nothing: B4's one committed tree.
+gating         = false
+committedTrees = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "\\[Rewatch\\] Countdown startUT=[0-9.]+ holdFrom=[0-9.]+",
+  "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
+  # The seam's press is the one entry point the Profile row's > calls (source=seam).
+  "\\[Rewatch\\] Jump requested row=[^ \\n]+ label=\"[^\"\\n]*\" targetUT=[0-9.]+ [^\\n]*source=seam",
+  "\\[Rewatch\\] Jump start row=[^ \\n]+ label=\"[^\"\\n]*\" body=[^ \\n]+ targetUT=[0-9.]+ fromUT=[0-9.]+ ",
+  # The long jump crosses at least one chain seam and warps above 10x (B4's mission spans about
+  # 1,300 s of game time, so its seams and its short gaps keep the ladder at or near the 100x cap;
+  # the first flight read maxRate=100 with 2 seams).
+  "\\[Rewatch\\] Jump start row=[^\\n]* seams=[1-9][0-9]* ",
+  "\\[Rewatch\\] Jump arrived row=[^\\n]* errS=-?0\\.[0-9]+ maxRate=[0-9.]+ ",
+  "\\[Rewatch\\] Jump arrived row=[^\\n]* errS=-?0\\.[0-9]+ maxRate=[1-9][0-9]+(\\.[0-9]+)? seams=[1-9]",
+  # The watched successor stays built under the warp hide at a seam crossed above 50x (todo
+  # WATCH-CHAIN-SEAM-WARP-LANE), and the far watch hands the watch from piece to piece.
+  "(?s)\\[Rewatch\\] Jump start row=[^\\n]* seams=[1-9].*?warp hide: watched recording's successor stays built #[0-9]+ watched=#[0-9]+ warp=[0-9.]+x",
+  "(?s)\\[Rewatch\\] Jump start row=[^\\n]* seams=[1-9].*?(Mid-chain auto-follow|Chain-seam auto-follow).*?\\[Rewatch\\] Jump arrived",
+  "\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Return restore folder=b2-lko-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+  "(?s)\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] Jump arrived .*?\\[Rewatch\\] Jump arrived .*?\\[Rewatch\\] Leave reason=Seam.*?\\[Rewatch\\] Return restore .*?\\[Rewatch\\] Returned scene=SPACECENTER",
+  # The two stages dropped in space before the deorbit stay drawn beside the watched capsule while
+  # the long jump runs at 100x (todo REENTRY-FIRE-300M-REACH; one line per change).
+  "(?s)\\[Rewatch\\] Jump start row=[^\\n]* seams=[1-9].*?near ghosts at warp: near=[1-3] limit=3 range=[0-9]+m kept drawn warp=100x.*?\\[Rewatch\\] Jump arrived",
+  # The camera frame hold (item 5): the drone's frame follows the watch camera mode, and stock's
+  # own pick flips under it during the long jump (orbit, then the descent) without moving it.
+  "\\[CameraFollow\\] far watch camera frame held: watchMode=(Free|HorizonLocked) autoMode=(FREE|ORBITAL) stockAutoMode=[A-Z]+ startFrame=(FREE|ORBITAL) startCarry=(True|False)",
+  "(?s)\\[Rewatch\\] Jump start row=[^\\n]* seams=[1-9].*?far watch camera frame kept across a stock change: watchMode=\\w+ autoMode=\\w+ stockAutoMode=FREE>ORBITAL .*?far watch camera frame kept across a stock change: watchMode=\\w+ autoMode=\\w+ stockAutoMode=ORBITAL>FREE .*?\\[Rewatch\\] Jump arrived",
+  # The stock-rule switch (item 6): into orbit to Free, back into the air to Horizon, both in
+  # the far watch, before the long jump arrives.
+  "(?s)\\[Rewatch\\] Adopted drone=.*?\\[CameraFollow\\] Watch camera switched by orbit: from=HorizonLocked to=Free class=(?:Unknown|Surface)>Orbital [^\\n]*body=Kerbin farWatch=True.*?\\[CameraFollow\\] Watch camera switched by orbit: from=Free to=HorizonLocked class=(?:Unknown|Orbital)>Surface [^\\n]*body=Kerbin farWatch=True.*?\\[Rewatch\\] Jump arrived [^\\n]*seams=[1-9]",
+  "\\[CameraFollow\\] far watch camera mode toggle: from=HorizonLocked to=Free ",
+  # The map opened and closed keeps the view (item 7), in Horizon and, after the V press, in Free.
+  "(?s)\\[Rewatch\\] Jump arrived [^\\n]*seams=[1-9].*?Watch camera map entry: rec=#[0-9]+ farWatch=True mode=HorizonLocked .*?Watch camera view after the map: rec=#[0-9]+ mode=HorizonLocked [^\\n]*distance=30\\.0>30\\.0 turnDeg=0\\.0 cameraAt=(?:29|30)\\.[0-9] changed=none",
+  "(?s)\\[Rewatch\\] Jump arrived [^\\n]*seams=[1-9].*?Watch camera mode toggled to Free \\(user override\\).*?Watch camera map entry: rec=#[0-9]+ farWatch=True mode=Free .*?Watch camera view after the map: rec=#[0-9]+ mode=Free [^\\n]*distance=30\\.0>30\\.0 turnDeg=0\\.0 cameraAt=(?:29|30)\\.[0-9] changed=none.*?\\[Rewatch\\] Leave reason=Seam",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
+  "\\[Rewatch\\] Jump cancelled",
+  "\\[Rewatch\\] Jump refused",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  # The watch never ends under the jump: only the seam's stop leaves, no end countdown runs.
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Ending reason=",
+  "end-hold-expired",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
+  "\\[Rewatch\\] Leave deferred reason=",
+  "\\[Rewatch\\] Scene load refused",
+  # The held camera never turns between set points (item 6), there is no V press before the
+  # long jump arrives, and the hold never throws.
+  "far watch camera moved with no set point",
+  # Nothing turns the camera under an ease either (the lane has no mouse).
+  "Watch camera mode ease stopped: reason=moved",
+  "Watch camera mode toggled to [\\s\\S]*?\\[Rewatch\\] Jump arrived ",
+  "far watch camera frame patch threw",
+]
+
+[runtime]
+budgetSeconds = 4700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

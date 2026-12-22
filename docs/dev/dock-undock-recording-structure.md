@@ -26,7 +26,7 @@ This is the part you have to keep in mind everywhere, because Parsek's logic dep
 
 KSP fires `GameEvents.onPartCouple(data)` where `data.from.part` and `data.to.part` are the two coupling parts.
 
-- `data.to.vessel` is **always the survivor** — its `persistentId` becomes the merged vessel's PID. In modern KSP this is **not** one of the original two PIDs; KSP assigns a fresh PID at couple time. (In the playtest, the pre-dock vessels were `2167625385` (transport rover) and the destination rover; the merged vessel's PID is `3965530352`.)
+- The merged vessel keeps the `persistentId` of the half stock makes dominant (`Vessel.GetDominantVessel`), which can be either side, so the merged PID is one of the two pre-dock PIDs and the other half's PID is gone; on undock, the half that does not keep the merged PID gets a fresh one (`ChainTipStaleVessel`, `FlightRecorder.StartRecording`). Never assume which side survived: read the merged vessel. (In the playtest the pre-dock vessels were `2167625385`, the transport rover, and the destination rover, and the merged vessel's PID was `3965530352`.)
 - `data.from.vessel` is the absorbed side. Briefly after `onPartCouple` fires, KSP destroys this vessel object; its parts have been reparented onto `data.to.vessel`.
 - The transient pre-reparent window is small but real. When Parsek reads `data.from.vessel.persistentId` and `data.to.vessel.persistentId` at the top of `OnPartCouple`, both values are still meaningful — but a `FlightRecorder.FindVesselByPid(data.to.vessel.persistentId)` call later in the same frame returns a vessel object whose `parts` list already includes both sides' parts.
 
@@ -43,7 +43,7 @@ KSP fires `GameEvents.onPartUndock(undockedPart)` where `undockedPart` is the do
 **Verified KSP event contract (decompiled `Part.Undock(DockedVesselInfo)`, KSP 1.12.5).** Inside one `Part.Undock()` call, in order:
 
 1. `GameEvents.onPartUndock.Fire(this)`: fired FIRST, exactly once, before any split work. The part still belongs to the combined vessel, so `undockedPart.vessel.persistentId == mergedPid` here. This is the only `onPartUndock.Fire` in the method; do not expect a second one.
-2. `attachJoint.DestroyJoint()`: synchronous; this is where the docking-port `onPartJointBreak` fires (consumed by `recorder.ConsumePendingJointBreakCheck()` so the within-segment PartDestroyed fallback does not also process the split).
+2. `attachJoint.DestroyJoint()`: synchronous; this is where the docking-port `onPartJointBreak` fires (consumed by `recorder.ConsumePendingJointBreakCheck()` so the within-segment PartDestroyed fallback does not also process the split). The same undock also releases autostrut joints whose child is the vessel's root part, which fire `onPartJointBreak` with force 0; both recorders skip a break on the root part, so it never names the split cause (a root break arriving first once made an undock read as DECOUPLE).
 3. The split: a new `Vessel` is created (`AddComponent<Vessel>()`, fresh `Guid`), parts are reparented and removed from the old vessel.
 4. `GameEvents.onVesselsUndocking.Fire(oldVessel, vessel)`: fired LAST, **unconditionally on every code path** (both the `newVesselInfo == null` branch and the `newVesselInfo != null` / sub-assembly / EVA branch converge on this single `Fire` immediately before `return`). `oldVessel` keeps the merged PID; `vessel` is the freshly split-off half with its final new PID.
 
@@ -140,6 +140,7 @@ In the 2026-05-18 playtest, the undock didn't actually split the recording (we'l
 
 - The merged parent `Recording C` gets `ExplicitEndUT = undockUT` and `ChildBranchPointId = BP'.Id`. Its `TerminalStateValue` is left untouched (Docked / Recovered / etc. are merge-specific; undock just ends the merge).
 - Two new children are created. The recorder follows the active vessel into `Recording D`; the other half goes into the background recorder as `Recording E`.
+- A half with no command part and no crew is debris and gets no child: the recorder resumes on the merged recording. The one exception is a debris half that is the RECORDED vessel while focus moved to the departing half (a crewed tug leaving a probe-less depot that kept the root part): resuming would bind the recorder to the focused tug while the recording keeps the depot's pid, so `DeferredUndockBranch` branches instead (`ShouldBranchUndockWhenFocusLeftTheRecordedDebrisHalf`), the tug active and the depot in the background (todo UNDOCK-FOCUS-MOVE-RECORDS-UNDER-WRONG-VESSEL).
 - The `BranchPoint`'s `SplitCause = "UNDOCK"`, `DecouplerPartId = undockedPart.persistentId`.
 - The route window's `UndockUT` is written on `Recording C` (the parent) via `TryCompleteLatestRouteConnectionWindow`. See §6.4.
 
@@ -287,6 +288,10 @@ The `CreateSplitBranch` block that completes a route window is also where a star
 
 Logging: `RouteOriginProof pair captured:` at start, `RouteOriginProof bound at undock:` (which half, why, the guid decision, the pickup delta) at the split, and `RouteOriginProof unbound:` with a reason on every path that does not produce an origin.
 
+### 6.6 Windows are per dock; stops are derived (todo ROUTES-FINISH-1-0-6 A7)
+
+Every dock opens its own window and every undock closes it, so a transport that docks, undocks and docks again at one vessel records two windows, on two recordings (the second dock is a two-parent Dock when the vessel is a background vessel of the tree). Nothing at capture time joins them. The route analysis groups consecutive windows at the same vessel into one visit (`Logistics/RouteVisits.cs`; design `docs/parsek-logistics-supply-routes-design.md` 5.5.1) and makes one stop of it with the net cargo, so the recording shape, the windows and the proof hashes stay as described above.
+
 ## 7. Concrete walkthrough: the 2026-05-18 dock-2 playtest
 
 Two rovers, both named "rover fuel transfer":
@@ -309,7 +314,7 @@ KSP fires `onPartCouple` with `data.from.vessel.pid=2167625385`, `data.to.vessel
 
 Next frame, `HandleTreeDockMerge` runs:
 
-6. `CreateMergeBranch(BranchPointType.Dock, mergedPid=3965530352, activeParentId=430d3a0d, bgParentId=null, mergeUT=118.06, ...)`.
+6. `CreateMergeBranch(BranchPointType.Dock, mergedPid=3965530352, activeParentId=430d3a0d, bgParentId=null, mergeUT=118.06, ...)`. The merge UT is the instant the recorder stopped in step 4 (`FlightRecorder.LastStopUT` through `ParsekFlight.ResolveMergeBranchUT`, never before its last sample), not its last trajectory sample, which adaptive sampling can leave seconds older (todo BOARD-POINT-AT-STALE-SAMPLE); a Board merge reads it the same way.
 7. Merged-vessel snapshot captured: 28 parts, `LiquidFuel = 400/800` (both tanks now on the merged vessel).
 8. `mergedChild = Recording 5b385a6f`, `VesselPersistentId=3965530352`, `ParentBranchPointId=BP(40c3ad0d)`, `VesselSnapshot = mergedSnapshot.CreateCopy()`.
 9. Route window built: `endpointPreCoupleSnapshot = pendingDockPartnerSnapshot`, so `DockEndpointResources` extracts from the partner's pre-dock state → `LiquidFuel = 200/400` (correct!). Window appended to `5b385a6f.RouteConnectionWindows`.
@@ -414,6 +419,7 @@ When modifying any code in this area, do not violate:
 5. **Structural event snapshots are `TrajectoryPoint`s, not vessel snapshots.** They flag boundaries for the optimizer and ghost playback. Resources/inventory are captured separately by the route window.
 6. **The undock branch dispatches the same `CreateSplitBranch` call regardless of how it was reached.** `OnVesselsUndocking` -> `DeferredUndockBranch` -> `CreateSplitBranch` -> `TryCompleteLatestRouteConnectionWindow`. The downstream tree-shape / snapshot / route-window contracts are identical to any other split branch type.
 7. **The branch-point partner stamp is decoupled from route eligibility.** `BranchPoint.TargetVesselPersistentId` carries the ungated couple-event partner pid (EVA-suppressed); `TransferTargetVesselPid` / `TransferKind` / the route window / the phantom-spawn supersede carry the gated route pid. Never re-couple them: gating the stamp re-creates permanently underivable docks, and feeding the ungated pid to a route surface invents route proof from an ineligible partner. Pinned by `DockStampDecouplingTests`.
+8. **The approach to a vessel outside the tree is station-relative (looped station dock step 4).** When the docking ship's active recorder comes within 2300 m of a live vessel that is not in its tree (another mission's station) and no in-tree anchor is in range, the approach records as a Relative section with `anchorVesselId` = the station's pid and no `anchorRecordingId`, and the recording carries a `FOREIGN_ANCHOR` entry with the station's launch guid (`docs/parsek-flight-recorder-design.md` 6.2, "Foreign anchor"). The docking ship's recording stops at the couple (the chain boundary in `OnPartCouple`), which closes the Relative section as the last section before the Dock branch point; the merged child starts a fresh recorder, for which the station is the focus vessel and never a candidate. If the station stops resolving earlier (unloaded, or the pid now names another launch), the section ends there with a forced exit to Absolute (Info `Foreign anchor pid=... unresolved: forcing transition to ABSOLUTE`). The station's own recording, if any, is in another tree and is not touched. Recordings made before step 4 (the committed `bdock-recorded` fixture) record this approach Absolute; their only Relative sections are debris near a parent and the post-undock pieces anchored to each other inside the tree (todo WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE).
 
 ---
 

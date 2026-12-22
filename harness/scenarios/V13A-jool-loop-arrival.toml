@@ -224,18 +224,22 @@ steps = [
   { cmd = "TimeJump", args = { ut = "45581646.615" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  # the three-jump ARRIVAL BRACKET around soiEntryUT
-  { cmd = "TimeJump", args = { ut = "55582325.125" }, expect = "OK", budget = 300 },
+  # the three-jump ARRIVAL BRACKET around soiEntryUT. RE-DERIVED 2026-12-19 (todo
+  # REAIM-SOI-EDGE-ARRIVAL-JUMP, not yet flown): window 0 is an orbit arrival the orbit-arrival
+  # turn re-solves to Jool's SOI shell, so the emitted soiEntryUT is now departUT + tof =
+  # 56,745,406.811643526 (the header table's pass-1 values) and the bracket moves back onto it.
+  # The old bracket sat on the synthesizer's proximity-path encounter, 55,582,515.124523856.
+  { cmd = "TimeJump", args = { ut = "56745216.812" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "55582455.125" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "56745346.812" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "55582695.125" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "56745586.812" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
   # post-arrival
-  { cmd = "TimeJump", args = { ut = "55650990.690" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "56813882.377" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
@@ -286,7 +290,12 @@ required = [
   "encounter=Jool",
   # THE SCHEDULE ENDPOINTS, separate fragments for the same insertion reason.
   "departUT=34417886.418945849",
-  "soiEntryUT=55582515.124523856",
+  # RE-PINNED 2026-12-19, NOT YET FLOWN (todo REAIM-SOI-EDGE-ARRIVAL-JUMP): a turned window's
+  # leg ends on the SOI shell at departUT + tof, so the resolver emits that sum (R format of the
+  # two pinned doubles) instead of the proximity-path encounter 55582515.124523856. The synth
+  # geometry, tilt and sma / ecc tokens come from the centre synthesis, which still runs, and
+  # do not move.
+  "soiEntryUT=56745406.811643526",
   # GEOMETRY. The two proximity checks that read ~0, plus the SOI constant on its own.
   # 2455985185 is sphereOfInfluence.ToString("F0") derived from the provisioned
   # instance's sharedassets9.assets -- NOT the KSP-wiki 2,455,985,200, which is ~14.6 m

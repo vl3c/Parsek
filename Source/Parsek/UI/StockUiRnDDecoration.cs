@@ -130,7 +130,32 @@ namespace Parsek
             string techId = TechIdOf(node);
             if (string.IsNullOrEmpty(techId)) return caption;
             var d = StockUiLiveSnapshot.Current.Tech(techId);
-            return d.Marked ? StockUiText.AppendReason(caption, d.Why, "R&D node tooltip") : caption;
+            if (d.Marked) return StockUiText.AppendReason(caption, d.Why, "R&D node tooltip");
+            string note = NoteToShow(node, d);
+            return note != null ? StockUiText.AppendReason(caption, note, "R&D node tooltip note") : caption;
+        }
+
+        /// <summary>
+        /// The allowed-earlier note a node shows (owner ruling 2026-12-06), or null: only on
+        /// an unresearched, unfaded node no committed row blocks, and never while the science
+        /// click check would refuse the research (the refusal text wins,
+        /// <see cref="ShowsResearchNote"/>).
+        /// </summary>
+        private static string NoteToShow(RDNode node, StockUiDecoration d)
+        {
+            if (d.Note == null || node == null || node.tech == null) return null;
+            double free;
+            bool shortNow = !node.IsResearched && node.state != RDNode.State.FADED
+                && Patches.TechResearchPatch.IsScienceShort(node.tech.scienceCost, out free);
+            return ShowsResearchNote(d.Blocked, d.Note, node.IsResearched, node.state == RDNode.State.FADED, shortNow)
+                ? d.Note : null;
+        }
+
+        /// <summary>Pure: whether a node shows its allowed-earlier note: a note exists, the
+        /// node is not blocked, researched or faded, and science is not short.</summary>
+        internal static bool ShowsResearchNote(bool blocked, string note, bool isResearched, bool isFaded, bool scienceShort)
+        {
+            return !string.IsNullOrEmpty(note) && !blocked && !isResearched && !isFaded && !scienceShort;
         }
 
         /// <summary>
@@ -217,14 +242,11 @@ namespace Parsek
                 if (node != null && node.IsResearched)
                 {
                     var skipped = new List<KeyValuePair<string, ReservationText>>();
-                    var index = CommittedFutureIndexCache.Current;
-                    double now = CommittedFutureIndexCache.CurrentUT();
                     foreach (var pair in StockUiPartPurchase.UnpurchasedDecisions(node.tech))
                     {
                         if (!pair.Value.Blocked) continue;
                         skipped.Add(new KeyValuePair<string, ReservationText>(pair.Key.title ?? pair.Key.name,
-                            StockUiReservationPredicates.ExplainPartPurchase(index, pair.Key.name, now,
-                                ReservationExplanation.DefaultDateFormatter)));
+                            new ReservationText { Title = pair.Value.Title, Fact = pair.Value.Why }));
                     }
                     why = StockUiPartPurchase.BuildPurchaseAllSkipReason(skipped);
                 }
@@ -253,11 +275,13 @@ namespace Parsek
             string techId = TechIdOf(node);
             if (string.IsNullOrEmpty(techId)) return;
             var d = StockUiLiveSnapshot.Current.Tech(techId);
-            if (!d.Marked) return;
+            string why = d.Marked ? d.Why : NoteToShow(node, d);
+            if (why == null) return;
             object description = StockUiText.LabelField(controller, typeof(RDController), "node_description");
             string text = StockUiText.Get(description);
             if (text == null) return;
-            StockUiText.Set(description, StockUiText.AppendReason(text, d.Why, "R&D node description"));
+            StockUiText.Set(description, StockUiText.AppendReason(text, why,
+                d.Marked ? "R&D node description" : "R&D node description note"));
         }
 
         /// <summary>

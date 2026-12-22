@@ -110,6 +110,7 @@ ASCII only; stdlib only.
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -444,6 +445,24 @@ class RecordingRow:
     # The codec omits nothing here, but a hand-written or pre-codec node may, so
     # None = absent / unparseable and 0 = "not spawned" stay distinct.
     spawned_pid: Optional[int] = None
+    # `explicitEndUT` (written only when the recording's ExplicitEndUT is set; None =
+    # absent) and `chainId` (the optimizer's chain pieces share it; "" = none). Read by
+    # the `[expectations.recordings.endings]` block (endingsq.py).
+    explicit_end_ut: Optional[float] = None
+    chain_id: str = ""
+    # The sparse ending flags (`RecordingTreeRecordCodec` writes each key only when true):
+    # `terminalPredicted` (an ending Parsek predicted), `quietEnd` (a Destroyed replay that
+    # ends with no explosion), and `tOrbBody` (the terminal orbit's body, written only with
+    # a terminal orbit; "" = none). Read by the endings block (endingsq.py).
+    terminal_predicted: bool = False
+    quiet_end: bool = False
+    terminal_orbit_body: str = ""
+    # The recording's FOREIGN_ANCHOR children (RecordingTreeRecordCodec via
+    # ForeignAnchorList.Serialize, looped station dock step 4): one per live vessel
+    # outside the tree the active recorder anchored a Relative section to, by its
+    # non-zero `pid` (a node with no readable non-zero pid is skipped, as the C#
+    # reader skips it). Empty on every recording made before step 4.
+    foreign_anchor_pids: Tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -458,6 +477,9 @@ class FlightVesselRow:
     # SPACE_OBJECT_PART_NAMES / _rock_part_name): a free rock carries its own, and a
     # ship that grabbed one carries it among its parts.
     rock_parts: Tuple[str, ...] = ()
+    # The distinct kerbal names seated in the vessel's PARTs (each PART's `crew`
+    # values), sorted: the `crewAboard` census.
+    crew: Tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -616,6 +638,25 @@ class ParsekSaveSnapshot:
     # What only Parsek can read OUTSIDE its SCENARIO node (stock_load_findings).
     # Empty on a stock-loadable save.
     stock_load: Tuple["StockLoadFinding", ...] = ()
+    # The file names under ``<save>/Parsek/RewindPoints/`` ending ``.sfs`` or ``.sfs.gz``, read by
+    # the I/O shell (run.read_save_structure -> with_rewind_point_files), never by
+    # the text parse. None => NOT MEASURED (the two file facets are then absent,
+    # never zero); () => measured, the folder is empty or missing.
+    rewind_point_files: Optional[Tuple[str, ...]] = None
+    # The ``VESSEL_NAMES`` decisions' coverage, as (leg id, decision name) pairs in seq
+    # order: a RECORDING node's ``vesselName`` is the name the leg was RECORDED with
+    # (owner ruling 10, 2026-12-07: a recording never changes after it is made), and the
+    # name Parsek shows for a covered leg is its decision's (display_name).
+    vessel_name_cover: Tuple[Tuple[str, str], ...] = ()
+
+    def display_name(self, rec: "RecordingRow") -> str:
+        """The name Parsek shows for ``rec``: the latest decision covering its id, else
+        the recorded ``vesselName`` (what the C# apply pass derives after a load)."""
+        shown = rec.vessel_name
+        for leg_id, name in self.vessel_name_cover:
+            if leg_id == rec.recording_id:
+                shown = name
+        return shown
 
     @property
     def recordings(self) -> Tuple[RecordingRow, ...]:
@@ -825,7 +866,26 @@ def _parse_recording(node: SfsNode) -> RecordingRow:
         schema_generation=_parse_int(node.value("recordingSchemaGeneration")),
         point_count=_parse_int(node.value("pointCount")),
         spawned_pid=_parse_int(node.value("spawnedPid")),
+        explicit_end_ut=_parse_float(node.value("explicitEndUT")),
+        chain_id=node.value("chainId") or "",
+        terminal_predicted=_parse_bool(node.value("terminalPredicted"), default=False),
+        quiet_end=_parse_bool(node.value("quietEnd"), default=False),
+        terminal_orbit_body=node.value("tOrbBody") or "",
+        foreign_anchor_pids=_parse_foreign_anchor_pids(node),
     )
+
+
+# The child node a recording writes per foreign anchor (ForeignAnchorList.NodeName).
+FOREIGN_ANCHOR_NODE = "FOREIGN_ANCHOR"
+
+
+def _parse_foreign_anchor_pids(node: SfsNode) -> Tuple[int, ...]:
+    pids: List[int] = []
+    for child in node.nodes_named(FOREIGN_ANCHOR_NODE):
+        pid = _parse_int(child.value("pid"))
+        if pid:
+            pids.append(pid)
+    return tuple(pids)
 
 
 # FLIGHTSTATE vessel types the `vesselNames` census leaves out: the host save's
@@ -873,9 +933,11 @@ def _parse_flight_vessels(root: SfsNode) -> Tuple[FlightVesselRow, ...]:
         vtype = v.value("type") or ""
         rocks = tuple(n for n in (_rock_part_name(p, name, vtype)
                                   for p in v.nodes_named("PART")) if n is not None)
+        crew = tuple(sorted({c for p in v.nodes_named("PART")
+                             for c in p.values_named("crew") if c}))
         rows.append(FlightVesselRow(name=name, vessel_type=vtype,
                                     persistent_id=_parse_int(v.value("persistentId")),
-                                    rock_parts=rocks))
+                                    rock_parts=rocks, crew=crew))
     return tuple(rows)
 
 
@@ -1057,6 +1119,7 @@ def parse_parsek_scenario(text: Optional[str]) -> ParsekSaveSnapshot:
                                      if dormant_parent is not None else ()))
     dismissed = sc.first("DISMISSED_ROUTE_CANDIDATES")
     prompted = sc.first("PROMPTED_ROUTE_CANDIDATES")
+    vessel_name_cover = _parse_vessel_name_cover(sc.first("VESSEL_NAMES"))
 
     return ParsekSaveSnapshot(
         parsed=True, error="", scenario_found=True,
@@ -1069,7 +1132,82 @@ def parse_parsek_scenario(text: Optional[str]) -> ParsekSaveSnapshot:
                                      if prompted is not None else ()),
         ghost_chain_nodes=_count_ghost_chain_nodes(sc),
         flight_vessels=_parse_flight_vessels(res.root),
-        stock_load=stock_load_findings(res.root))
+        stock_load=stock_load_findings(res.root),
+        vessel_name_cover=vessel_name_cover)
+
+
+def _parse_vessel_name_cover(node: Optional[SfsNode]) -> Tuple[Tuple[str, str], ...]:
+    """(covered leg id, decision name) pairs of every ``VESSEL_NAMES/DECISION``, in seq
+    order (an unreadable seq sorts first), so a later decision overrides an earlier one
+    for a leg both list. Absent node = no decision."""
+    if node is None:
+        return ()
+    decisions: List[Tuple[int, str, Tuple[str, ...]]] = []
+    for d in node.nodes_named("DECISION"):
+        name = (d.value("name") or "").strip()
+        if not name:
+            continue
+        seq = _parse_int(d.value("seq"))
+        decisions.append((seq if seq is not None else 0, name,
+                          tuple(v for v in d.values_named("covered") if v)))
+    decisions.sort(key=lambda x: x[0])
+    return tuple((leg, name) for _, name, legs in decisions for leg in legs)
+
+
+def with_rewind_point_files(snapshot: Optional[ParsekSaveSnapshot],
+                            file_names: Any) -> Optional[ParsekSaveSnapshot]:
+    """The snapshot with the ``Parsek/RewindPoints`` listing attached (pure).
+
+    ``file_names`` is the directory listing the I/O shell read (plain names, any
+    order); only stored point names count, plain ``*.sfs`` and compressed
+    ``*.sfs.gz`` (design-recorder-format-step.md 8.6.3), sorted so the facet is
+    deterministic. A reader blind to ``.gz`` would pass ``rewindPointFiles = 0``
+    vacuously once the points are compressed. An unreadable or non-Parsek snapshot
+    is returned unchanged: a listing beside a save Parsek never wrote judges
+    nothing."""
+    if snapshot is None or not snapshot.parsed or not snapshot.scenario_found:
+        return snapshot
+    names = tuple(sorted(n for n in (file_names or ())
+                         if isinstance(n, str)
+                         and rewind_point_file_logical_name(n) is not None))
+    return dataclasses.replace(snapshot, rewind_point_files=names)
+
+
+REWIND_POINT_PLAIN_SUFFIX = ".sfs"
+REWIND_POINT_COMPRESSED_SUFFIX = ".sfs.gz"
+
+
+def rewind_point_file_logical_name(file_name: str) -> Optional[str]:
+    """The logical ``<rpId>.sfs`` name of a stored point file (pure): a plain
+    ``<rpId>.sfs`` is itself, a compressed ``<rpId>.sfs.gz`` drops the ``.gz``
+    (the record keeps the logical name, design 8.6.2); None for any other name,
+    a ``.sfs.gz.tmp`` write temp included."""
+    lower = file_name.lower()
+    if lower.endswith(REWIND_POINT_COMPRESSED_SUFFIX):
+        return file_name[:-len(".gz")]
+    if lower.endswith(REWIND_POINT_PLAIN_SUFFIX):
+        return file_name
+    return None
+
+
+def unlisted_rewind_point_files(snapshot: ParsekSaveSnapshot) -> Tuple[str, ...]:
+    """The rewind point quicksave files on disk that no ``REWIND_POINTS`` POINT of
+    the save lists, by its ``rewindPointId`` (the writer names the file
+    ``<rpId>.sfs`` or ``<rpId>.sfs.gz``, either suffix matched) or by its
+    ``quicksaveFilename``'s base name. Empty when the
+    listing was not measured. Such a file is what the file collector deletes on
+    its next run (design-load-restores-the-save.md 4.5), so a non-zero count is
+    a file of a point the save no longer knows."""
+    if snapshot.rewind_point_files is None:
+        return ()
+    listed = set()
+    for rp in snapshot.rewind_points:
+        if rp.rewind_point_id:
+            listed.add(rp.rewind_point_id + ".sfs")
+        if rp.quicksave_filename:
+            listed.add(rp.quicksave_filename.replace("\\", "/").rsplit("/", 1)[-1])
+    return tuple(n for n in snapshot.rewind_point_files
+                 if rewind_point_file_logical_name(n) not in listed)
 
 
 def spawned_vessel_count(snapshot: ParsekSaveSnapshot) -> int:
@@ -1107,8 +1245,21 @@ def space_object_part_counts(snapshot: ParsekSaveSnapshot) -> Dict[str, int]:
     return counts
 
 
+def crew_aboard_counts(snapshot: ParsekSaveSnapshot) -> Dict[str, int]:
+    """FLIGHTSTATE vessels per kerbal seated aboard (a kerbal counts once per vessel
+    whatever part he sits in). The one-copy census for a kerbal: a rescue's stranded
+    pod regenerated twice, or a kerbal seated in two vessels, counts 2 under his name;
+    a kerbal aboard no vessel is absent from the map (a window of 0 reads him)."""
+    counts: Dict[str, int] = {}
+    for v in snapshot.flight_vessels:
+        for name in v.crew:
+            counts[name] = counts.get(name, 0) + 1
+    return counts
+
+
 def recording_name_counts(snapshot: ParsekSaveSnapshot) -> Dict[str, int]:
-    """COMMITTED recordings per ``vesselName`` (the leg's displayed vessel name). The
+    """COMMITTED recordings per displayed vessel name (``display_name``: the covering
+    decision's name, else the recorded ``vesselName``). The
     vessel-names census (design-vessel-and-mission-names.md 15.3): a player rename
     renames every leg of the vessel's identity, so the old name's count drops to 0 and
     the new one takes every leg, while a leg recorded under a stock automatic name (a
@@ -1119,7 +1270,8 @@ def recording_name_counts(snapshot: ParsekSaveSnapshot) -> Dict[str, int]:
         if not t.is_committed:
             continue
         for r in t.recordings:
-            counts[r.vessel_name] = counts.get(r.vessel_name, 0) + 1
+            shown = snapshot.display_name(r)
+            counts[shown] = counts.get(shown, 0) + 1
     return counts
 
 
@@ -1558,6 +1710,12 @@ def observed_structure_facets(snapshot: Optional[ParsekSaveSnapshot]) -> Dict[st
             # parsed, so record them - a parsed-then-discarded surface is a
             # doc claim nothing backs (adversarial-review finding 5).
             "rewindRetirements": len(snapshot.rewind_retirements),
+            # The two file facets are present only when the I/O shell measured
+            # the Parsek/RewindPoints listing (with_rewind_point_files).
+            **({} if snapshot.rewind_point_files is None else {
+                "rewindPointFiles": len(snapshot.rewind_point_files),
+                "unlistedRewindPointFiles": len(unlisted_rewind_point_files(snapshot)),
+            }),
         },
         "recordings": {
             "structure": {
@@ -1583,6 +1741,12 @@ def observed_structure_facets(snapshot: Optional[ParsekSaveSnapshot]) -> Dict[st
                 "recordingNames": recording_name_counts(snapshot),
                 # Rock PARTs per rock name, free or grabbed (space_object_part_counts).
                 "spaceObjectParts": space_object_part_counts(snapshot),
+                # Vessels per seated kerbal (crew_aboard_counts).
+                "crewAboard": crew_aboard_counts(snapshot),
+                # FOREIGN_ANCHOR entries over the census rows: the live vessels
+                # outside a tree its active recorder anchored a Relative section to
+                # (another mission's station, looped station dock step 4).
+                "foreignAnchors": sum(len(r.foreign_anchor_pids) for r in census_recs),
             },
             # Gate 12: the recorded-POINTS distribution, sibling of `structure`
             # and independently armable. Recorded UNCONDITIONALLY, which is how
@@ -1610,20 +1774,29 @@ def observed_structure_facets(snapshot: Optional[ParsekSaveSnapshot]) -> Dict[st
 GATING_KEY = "gating"
 
 REWIND_BLOCK = "rewind"
-REWIND_BLOCK_KEYS: Tuple[str, ...] = (
-    GATING_KEY, "supersedeRows", "tombstones", "rewindPoints")
+# The rewind block's count windows. The last two read the save FOLDER, not the
+# .sfs text: `rewindPointFiles` counts `Parsek/RewindPoints/*.sfs` and `*.sfs.gz`, and
+# `unlistedRewindPointFiles` those no REWIND_POINTS POINT of the save lists (a
+# reverted or discarded point whose quicksave stayed on disk).
+REWIND_COUNT_KEYS: Tuple[str, ...] = (
+    "supersedeRows", "tombstones", "rewindPoints",
+    "rewindPointFiles", "unlistedRewindPointFiles")
+REWIND_FILE_KEYS: Tuple[str, ...] = ("rewindPointFiles", "unlistedRewindPointFiles")
+REWIND_BLOCK_KEYS: Tuple[str, ...] = (GATING_KEY,) + REWIND_COUNT_KEYS
 
 STRUCTURE_BLOCK = "structure"  # nested under [expectations.recordings]
 STRUCTURE_BLOCK_KEYS: Tuple[str, ...] = (
     GATING_KEY, "trees", "committedTrees", "recordings",
     "terminalStates", "branchPoints", "ghostChainNodes", "spawnedVessels",
-    "vesselNames", "recordingNames", "spaceObjectParts")
+    "vesselNames", "recordingNames", "spaceObjectParts", "crewAboard",
+    "foreignAnchors")
 # The structure block's scalar (single-window) facets.
 STRUCTURE_SCALAR_KEYS: Tuple[str, ...] = (
-    "trees", "committedTrees", "recordings", "ghostChainNodes", "spawnedVessels")
+    "trees", "committedTrees", "recordings", "ghostChainNodes", "spawnedVessels",
+    "foreignAnchors")
 # The structure block's free-form name censuses ({ "<name>" = <window> }).
 STRUCTURE_NAME_CENSUS_KEYS: Tuple[str, ...] = (
-    "vesselNames", "recordingNames", "spaceObjectParts")
+    "vesselNames", "recordingNames", "spaceObjectParts", "crewAboard")
 
 # Gate 12. A SIBLING of `structure`, not a key inside it, and deliberately so:
 # gating is PER-BLOCK (see SaveStructureResult / adversarial-review finding 3),
@@ -1673,6 +1846,9 @@ ROUTES_BLOCK_KEYS: Tuple[str, ...] = (GATING_KEY,) + ROUTES_ASSERTION_KEYS
 # arming / mismatch machinery). Nested under [expectations.recordings] beside
 # structure / points.
 SAMPLING_BLOCK = "sampling"
+# The sixth block: how each named vessel's recording ENDED (endingsq.py), nested
+# under [expectations.recordings] beside `sampling`, and read off the same mirrors.
+ENDINGS_BLOCK = "endings"
 
 STATUS_REPORT = "REPORT"
 STATUS_PASS = "PASS"
@@ -1770,10 +1946,10 @@ def validate_rewind_expectations(block: Any) -> List[str]:
                     % (unknown, list(REWIND_BLOCK_KEYS)))
     errs.extend(_validate_gating("expectations.rewind", block))
     errs.extend(_validate_armed_empty(
-        "expectations.rewind", block, ("supersedeRows", "tombstones", "rewindPoints")))
+        "expectations.rewind", block, REWIND_COUNT_KEYS))
     errs.extend(_validate_armed_unreddable(
-        "expectations.rewind", block, ("supersedeRows", "tombstones", "rewindPoints")))
-    for key in ("supersedeRows", "tombstones", "rewindPoints"):
+        "expectations.rewind", block, REWIND_COUNT_KEYS))
+    for key in REWIND_COUNT_KEYS:
         if key in block:
             errs.extend(_validate_window("expectations.rewind.%s" % key, block[key]))
     return errs
@@ -1934,7 +2110,7 @@ def save_structure_expectation_warnings(expectations: Optional[Dict]) -> List[st
     warns: List[str] = []
     rewind = expectations.get(REWIND_BLOCK)
     if isinstance(rewind, dict) and not any(
-            k in rewind for k in ("supersedeRows", "tombstones", "rewindPoints")):
+            k in rewind for k in REWIND_COUNT_KEYS):
         warns.append("expectations.rewind: declared with no assertion key - the "
                      "block reports nothing and gates nothing")
     recordings = expectations.get("recordings")
@@ -1961,6 +2137,13 @@ def save_structure_expectation_warnings(expectations: Optional[Dict]) -> List[st
         if not any(k in sampling for k in samplingq.SAMPLING_ASSERTION_KEYS):
             warns.append("expectations.recordings.sampling: declared with no assertion "
                          "key - the block reports its facets and gates nothing")
+    endings = (recordings.get(ENDINGS_BLOCK)
+               if isinstance(recordings, dict) else None)
+    if isinstance(endings, dict):
+        import endingsq  # local: endingsq imports this module
+        if not endingsq.has_assertion(endings):
+            warns.append("expectations.recordings.endings: declared with no per-vessel "
+                         "assertion key - the block reports nothing and gates nothing")
     return warns
 
 
@@ -2036,6 +2219,10 @@ def _sampling_block(expectations: Dict) -> Optional[Dict]:
     return _recordings_sub_block(expectations, SAMPLING_BLOCK)
 
 
+def _endings_block(expectations: Dict) -> Optional[Dict]:
+    return _recordings_sub_block(expectations, ENDINGS_BLOCK)
+
+
 def declared_structure_blocks(expectations: Optional[Dict]) -> Tuple[str, ...]:
     """Which of the four M-C2 save-parse blocks the spec declares, stable order."""
     expectations = expectations or {}
@@ -2050,6 +2237,8 @@ def declared_structure_blocks(expectations: Optional[Dict]) -> Tuple[str, ...]:
         out.append(ROUTES_BLOCK)
     if _sampling_block(expectations) is not None:
         out.append("recordings.sampling")
+    if _endings_block(expectations) is not None:
+        out.append("recordings.endings")
     return tuple(out)
 
 
@@ -2074,6 +2263,9 @@ def armed_structure_blocks(expectations: Optional[Dict]) -> Tuple[str, ...]:
     sampling = _sampling_block(expectations)
     if sampling is not None and sampling.get(GATING_KEY) is True:
         out.append("recordings.sampling")
+    endings = _endings_block(expectations)
+    if endings is not None and endings.get(GATING_KEY) is True:
+        out.append("recordings.endings")
     return tuple(out)
 
 
@@ -2134,8 +2326,9 @@ def evaluate_save_structure(
 
     ``sampling`` is the ``samplingq.SamplingInput`` the caller read off the
     produced save's sidecars and the collected log; it is only consulted when
-    ``[expectations.recordings.sampling]`` is declared (its facets land under
-    ``observed["recordings"]["sampling"]``).
+    ``[expectations.recordings.sampling]`` or ``[expectations.recordings.endings]``
+    is declared (their facets land under ``observed["recordings"]["sampling"]`` /
+    ``["endings"]``).
     """
     expectations = expectations or {}
     blocks = declared_structure_blocks(expectations)
@@ -2149,6 +2342,15 @@ def evaluate_save_structure(
         observed = dict(observed)
         recs = dict(observed.get("recordings") or {})
         recs["sampling"] = sampling_facets
+        observed["recordings"] = recs
+    endings_spec = _endings_block(expectations)
+    endings_facets: Dict[str, Any] = {}
+    if endings_spec is not None:
+        import endingsq  # local: endingsq imports this module
+        endings_facets = endingsq.observed_endings_facets(endings_spec, snapshot, sampling)
+        observed = dict(observed)
+        recs = dict(observed.get("recordings") or {})
+        recs["endings"] = endings_facets
         observed["recordings"] = recs
     # Per-block mismatch partition (finding 3): only armed blocks' mismatches
     # drive PASS/FAIL; everything lands in the report list.
@@ -2170,10 +2372,18 @@ def evaluate_save_structure(
         rewind_spec = expectations.get(REWIND_BLOCK)
         if isinstance(rewind_spec, dict):
             measured = facets["rewind"]
-            for key in ("supersedeRows", "tombstones", "rewindPoints"):
-                if key in rewind_spec:
-                    _check_window("rewind.%s" % key, rewind_spec[key],
-                                  measured[key], per_block[REWIND_BLOCK])
+            for key in REWIND_COUNT_KEYS:
+                if key not in rewind_spec:
+                    continue
+                if key not in measured:
+                    # A file window over a listing nobody read is a DEFINED
+                    # mismatch, never a silent zero.
+                    per_block[REWIND_BLOCK].append(
+                        "rewind.%s: not measured (no Parsek/RewindPoints listing "
+                        "was read beside the save)" % key)
+                    continue
+                _check_window("rewind.%s" % key, rewind_spec[key],
+                              measured[key], per_block[REWIND_BLOCK])
         structure_spec = _structure_block(expectations)
         if structure_spec is not None:
             out = per_block["recordings.structure"]
@@ -2255,6 +2465,11 @@ def evaluate_save_structure(
             import samplingq  # local: samplingq imports this module
             per_block["recordings.sampling"].extend(
                 samplingq.evaluate_sampling(sampling_spec, sampling_facets))
+
+        if endings_spec is not None:
+            import endingsq  # local: endingsq imports this module
+            per_block["recordings.endings"].extend(
+                endingsq.evaluate_endings(endings_spec, endings_facets))
 
     # Dedupe while preserving order: a STRUCTURAL fault is attributed to every
     # declared block (it must gate whichever block is armed), but the flattened

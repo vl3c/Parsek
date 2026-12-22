@@ -49,6 +49,14 @@ namespace Parsek
         public List<RecordingRewindRetirement> RecordingRewindRetirements = new List<RecordingRewindRetirement>();
         public List<LedgerTombstone> LedgerTombstones = new List<LedgerTombstone>();
 
+        /// <summary>
+        /// The contexts of the rewind points whose one-frame-deferred quicksave coroutine runs
+        /// on this instance (<see cref="RewindPointAuthor.RegisterPendingWrite"/>). Not
+        /// persisted: it dies with this instance, as the coroutines do. Null until the first
+        /// rewind point of this instance.
+        /// </summary>
+        internal List<RewindPointAuthorContext> PendingRewindPointWrites;
+
         /// <summary>Singleton; non-null only during an active re-fly session.</summary>
         public ReFlySessionMarker ActiveReFlySessionMarker;
 
@@ -374,6 +382,12 @@ namespace Parsek
             // mis-guard) and this clears the stranded flag before any new-scene recalc reads
             // it. EndRewindResourceAdjustment is idempotent.
             RewindContext.EndRewindResourceAdjustment();
+
+            // The Hack Gravity cheat is refused in a Parsek game (owner ruling 2026-12-07): a
+            // hack made in a game Parsek leaves alone (it is session-wide, never saved) is put
+            // back to factor 1 before this game's first physics frame.
+            if (!ParsekGameModeGate.CheckInert("ParsekScenario.OnAwake"))
+                GravityHackDetector.RestoreActiveHack("ParsekScenario.OnAwake");
         }
 
         /// <summary>
@@ -389,7 +403,8 @@ namespace Parsek
         /// <summary>
         /// Unity MonoBehaviour Update hook driven by the live ScenarioModule.
         /// Drives the route dispatch orchestrator at the cadence defined by
-        /// <see cref="RouteOrchestrator.TickIntervalSec"/>. UT-delta accumulator
+        /// <see cref="RouteOrchestrator.CurrentTickIntervalSec"/> (one second of game time,
+        /// every Update while a catch-up backlog is open). UT-delta accumulator
         /// (not wall-clock) so time warp is respected — at 10000x the route
         /// system sees one Tick per ~100ms wall-clock instead of one per
         /// 10000s game time. Exceptions from the tick body are caught and
@@ -398,6 +413,29 @@ namespace Parsek
         /// </summary>
         private void Update()
         {
+            // Mission Rewatch (design-mission-rewatch.md 4): the Rewinding wait, the Entering
+            // watchdog and the visit's flight notices, in every game scene.
+            try
+            {
+                RewatchSession.Tick();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited("Rewatch", "tick-threw", "Tick threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
+            }
+            // The teleport test mode (design-teleport-test-mode.md 4): the confirmed entry and
+            // the one replay after the entry reload, which runs while Parsek is inert.
+            try
+            {
+                CheatTeleportTestMode.Tick(CheatTeleportTestMode.HasPendingConfirm
+                    ? ReadTeleportEntryFacts()
+                    : default(TeleportEntryFacts));
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(CheatTeleportTestMode.Tag, "tick-threw",
+                    "Tick threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
+            }
             if (Planetarium.fetch == null)
                 return;
             // S9 game-mode gate: no route dispatch in an inert game (the static RouteStore
@@ -420,9 +458,33 @@ namespace Parsek
                 return;
             }
 
+            ReleaseDueRescuePods(currentUT);
+
+            // Restored-world reconcile (todo REWIND-RESTORED-WORLD-PHASE-3): register the stock
+            // ground-science clusters of stations Parsek spawned, and the crew audit.
+            try
+            {
+                float realtimeNow = ReadUnityRealtimeSinceStartupCore();
+                GroundScienceClusterRestore.Tick(currentUT, realtimeNow);
+                KerbalOccupancyAudit.TickAfterRestoredWorldLoad(realtimeNow, ReadLiveVesselCrewForOccupancyAuditCore,
+                    ReadAssignedKerbalNamesForOccupancyAuditCore);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited("RestoredWorld", "tick-threw",
+                    "Restored-world tick threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
+            }
+
+            // One static read per frame; the fallback runs only when an OnLoad commit left its
+            // KSP patch to a load walk that did not run (ONLOAD-COMMIT-WALK-PATCHES-THE-FUTURE).
+            if (LedgerOrchestrator.IsLoadCommitPatchOwed)
+                TryPayOwedLoadCommitPatch(currentUT);
+
             // Seeds on the first Update and re-seeds when the clock is behind the baseline (the
             // go-back rewind moves the UT back after this instance's first Update).
-            if (RouteTickClock.Advance(ref lastRouteTickUT, currentUT, RouteOrchestrator.TickIntervalSec)
+            // The interval is 0 while a route catch-up backlog is open (a tick's budget carried
+            // owed runs over), so the backlog drains every Update instead of once per game second.
+            if (RouteTickClock.Advance(ref lastRouteTickUT, currentUT, RouteOrchestrator.CurrentTickIntervalSec)
                 != RouteTickClockStep.Tick)
                 return;
 
@@ -486,8 +548,13 @@ namespace Parsek
             // S9 game-mode gate: an inert game writes back exactly what it loaded (no
             // recordings, sidecars, ledger or settings writes), so a mission or scenario
             // save round-trips any Parsek node it carries unchanged.
-            if (ParsekGameModeGate.CheckInert("ParsekScenario.OnSave"))
+            bool gateInert = ParsekGameModeGate.CheckInert("ParsekScenario.OnSave");
+            if (DecideOnSaveRoute(gateInert, timelineAtLoad) == OnSaveRoute.InertPassthrough)
             {
+                if (!gateInert)
+                    ParsekLog.Info("Scenario",
+                        "OnSave: this instance loaded off the Parsek timeline and the off state was cleared since"
+                        + " (main menu): writing the marked node it loaded, never the timeline in memory");
                 try
                 {
                     WriteInertGameModeNode(node);
@@ -582,10 +649,28 @@ namespace Parsek
                 savePhase = "removed-replay-flags";
                 RemovedReplayFlags.SaveInto(node);
 
+                // When unrecorded vessels left the world, so a later rewind never pays one twice
+                // (todo REWIND-RESTORED-WORLD-PHASE-3 part B).
+                savePhase = "unrecorded-departures";
+                UnrecordedDepartures.SaveInto(node);
+
+                // The kerbals and station progress a restored world still needs in a later scene.
+                savePhase = "restored-world-carry";
+                RestoredWorldCarry.SaveInto(node);
+
+                // The rescues whose stranded vessel waits for the next Space Center or Tracking
+                // Station visit (todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS).
+                savePhase = "rescue-accept-deferrals";
+                RescueAcceptDeferrals.SaveInto(node);
+
                 // A fresh stamp per save: an in-session load that reads another one read a
                 // save no stock load announced (the canary, design 4.1).
                 savePhase = "save-stamp";
                 WriteSaveStamp(node);
+                // The clock this save is written at, so a later cold load can tell that stock
+                // saved the game on while Parsek was uninstalled (UninstallGapDetector).
+                savePhase = "saved-at-ut";
+                SavedAtUTStamp.Write(node, ReadLoadedFlightStateUTRaw());
                 // The save-wide format (SaveFormat.CurrentSaveFormat) and the writer's version.
                 savePhase = "save-format";
                 SaveFormat.StampScenarioNode(node);
@@ -704,7 +789,10 @@ namespace Parsek
         // load-fault guard (PreserveRecordingStateIfLoadFault) gates on THIS: a throw during
         // tree/mission load leaves it false so the guard fires, while a successful load or an
         // intentional wipe leaves it true so the guard stays silent. Reset everywhere
-        // initialLoadDone is reset (each precedes a fresh cold load).
+        // initialLoadDone is reset (each precedes a fresh cold load). A cold load that throws
+        // before its last store loads also arms the load-fault hold, whose inert OnSave writes
+        // the loaded node back and returns before that guard runs; the guard is the fallback
+        // when the hold could not arm (no save folder).
         private static bool committedTreeStateLoaded = false;
         private static string lastSaveFolder = null;
         private static bool budgetDeductionApplied = false;
@@ -762,6 +850,12 @@ namespace Parsek
         // whatever Parsek data the save carried; it writes this copy back instead.
         private ConfigNode inertGameModePassthroughNode;
         private string inertPassthroughReason = "inert game mode";
+        // Where this instance's own last OnLoad put the game: on the timeline, or off it
+        // (teleport test mode). OnSave reads it beside the live gate, so an instance that
+        // loaded off the timeline keeps writing its marked node after the main-menu
+        // transition clears the global off state, and one that loaded on the timeline never
+        // writes a marked node (design-teleport-test-mode.md 6).
+        private TimelineAtLoad timelineAtLoad = TimelineAtLoad.NotLoaded;
 
         /// <summary>
         /// The load-time half of the pre-Parsek backup hold. While the hold names this save,
@@ -848,27 +942,57 @@ namespace Parsek
 
         /// <summary>
         /// Cold-load phase "crew-auto-unreserve" of <see cref="OnLoad"/>: outside the Space
-        /// Center, unreserves the crew of every non-loop recording whose EndUT passed without a
-        /// spawn and marks it spawned.
+        /// Center, unreserves the crew of every non-loop, historical recording whose EndUT
+        /// passed without a spawn and marks it spawned. A recording in replay scope
+        /// (<see cref="PlaybackScopeTracker.IsInReplayScope"/>, installed from the save before
+        /// this phase) is kept: the player replayed it from before its start, so it still owes
+        /// its end vessel (a spawn deferred by warp, held, or left for flight by the Space
+        /// Center), and the playback spawn path settles it.
         /// </summary>
         internal static void OnLoadPhaseAutoUnreserveCrewPastEndUT(IReadOnlyList<Recording> recordings, double currentUT)
         {
             if (HighLogic.LoadedScene != GameScenes.SPACECENTER)
             {
+                int keptOwed = 0;
+                int released = 0;
                 for (int i = 0; i < recordings.Count; i++)
                 {
                     var rec = recordings[i];
                     if (rec.LoopPlayback) continue;
                     if (rec.VesselSnapshot != null && !rec.VesselSpawned && currentUT > rec.EndUT)
                     {
+                        if (PlaybackScopeTracker.IsInReplayScope(rec.RecordingId))
+                        {
+                            keptOwed++;
+                            ParsekLog.Verbose("Scenario",
+                                $"Crew auto-unreserve skipped for recording #{i} ({rec.VesselName}): " +
+                                "in replay scope, its end vessel is still owed");
+                            continue;
+                        }
                         CrewReservationManager.UnreserveCrewInSnapshot(rec.VesselSnapshot);
                         rec.VesselSnapshot = null;
                         rec.VesselSpawned = true;
-                        ScenarioLog($"[Parsek Scenario] Auto-unreserved crew for recording #{i} " +
-                            $"({rec.VesselName}) — EndUT passed without spawn");
+                        released++;
+                        ParsekLog.Verbose("Scenario", $"Auto-unreserved crew for recording #{i} " +
+                            $"({rec.VesselName}) - EndUT passed without spawn");
                     }
                 }
+                if (released > 0 || keptOwed > 0)
+                    ParsekLog.Info("Scenario", FormatAutoUnreserveSummary(released, keptOwed));
             }
+        }
+
+        /// <summary>
+        /// The one summary line of the crew-auto-unreserve phase: how many past-end recordings
+        /// it settled (crew released, marked spawned) and how many it kept for their end spawn.
+        /// Pure.
+        /// </summary>
+        internal static string FormatAutoUnreserveSummary(int released, int keptOwed)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "Crew auto-unreserve: released crew of {0} past-end recording(s) without a spawn, " +
+                "kept {1} past-end recording(s) in replay scope for their end spawn",
+                released, keptOwed);
         }
 
         /// <summary>
@@ -1011,23 +1135,67 @@ namespace Parsek
             // stays inert until it is loaded again from the main menu, which retries the
             // backup. Decided ahead of the game-mode gate, which reads the same hold and would
             // otherwise keep the retry load inert too.
-            bool keepBackupHold = ShouldKeepBackupHold();
+            bool keepBackupHold = ShouldKeepBackupHold(node);
+            // The teleport test mode (design-teleport-test-mode.md 5): the entry reload marks
+            // the node and goes off the timeline, a marked node stays off, and an unmarked node
+            // in the save that was off returns through a Cold load. Decided ahead of the gate,
+            // which reads the off-timeline state as its third inert reason.
+            ConfigNode offTimelineNode = null;
+            bool offTimeline = !keepBackupHold && ApplyOffTimelineStateOnLoad(node, out offTimelineNode);
             // S9 game-mode gate (ParsekGameModeGate): stock never adds this scenario to a
             // mission / scenario game, but a save that already carries the node still loads
             // it. Keep the node verbatim for the inert OnSave and touch nothing else: no
             // settings, no stores, no subscriptions, no sidecar reads.
             if (keepBackupHold || ParsekGameModeGate.CheckInert("ParsekScenario.OnLoad"))
             {
-                StashInertGameModeNode(node, keepBackupHold ? BackupHoldInertReason : "inert game mode");
+                timelineAtLoad = offTimeline ? TimelineAtLoad.OffTimeline : TimelineAtLoad.OtherInert;
+                if (offTimeline)
+                    StashInertGameModeNode(offTimelineNode, OffTimelineMode.InertPassthroughReason);
+                else
+                    StashInertGameModeNode(node, keepBackupHold ? HeldSaveInertReason() : "inert game mode");
                 PreParsekBackup.DropUnusedAutomationFault("an inert load makes no backup attempt");
                 InSessionStagedStateHandoff.Drop(InSessionStagedStateHandoff.DropInertGameMode);
                 SaveFileLoadIntent.Clear("inert-game-mode");
+                // The deferral list names the previous save's contracts; an inert game must
+                // never drain it (the drain is subscribed process-wide on onContractsLoaded).
+                RescueAcceptDeferrals.Clear("inert-game-mode");
                 return;
             }
             inertGameModePassthroughNode = null;
+            timelineAtLoad = TimelineAtLoad.OnTimeline;
+            // The pre-rewind world capture lives for the restored-world load it was armed for
+            // only; the removal guard names the last scene's vessels, and the ground-science
+            // spawn links name the copies this save's spawns made, kept by every load of the same
+            // save and dropped by a new save session or a restored-world load (todo
+            // REWIND-RESTORED-WORLD-PHASE-3). A Discard Re-fly load keeps the vessel capture its
+            // handler took (part B). A load of another save folder is a new session here too:
+            // DetectSaveFolderChange, which clears initialLoadDone for it, runs later.
+            bool restoredWorldLoad = RewindContext.IsRewinding || RewindInvokeContext.Pending;
+            bool newSaveSession = !initialLoadDone || IsSaveFolderChange(HighLogic.SaveFolder, lastSaveFolder);
+            PreRewindWorldCapture.OnScenarioLoad(
+                restoredWorldLoad || DiscardReFlyLoadIntent.IsArmed, "OnLoad");
+            GroundScienceClusterRestore.OnScenarioLoad(
+                newSaveSession, restoredWorldLoad || DiscardReFlyLoadIntent.IsArmed);
+            ParsekRemovalContractGuard.ResetForLoad();
+            // The crew audit runs after every restored-world load, the Discard Re-fly's included;
+            // one still waiting from the last load runs in this scene unless this load is cold
+            // (a new save session or a save-file load: the world is not the restored one).
+            KerbalOccupancyAudit.OnScenarioLoad(
+                ResolveRestoredWorldAuditContext(
+                    RewindContext.IsRewinding, RewindInvokeContext.Pending, DiscardReFlyLoadIntent.IsArmed),
+                newSaveSession || SaveFileLoadIntent.IsArmed);
             // An in-flight recovery request is consumed by the scene-exit finalize that
             // precedes this load; any leftover belongs to no live flight.
             InFlightRecoveryRequest.Clear("OnLoad");
+            // No recovery scope spans a load, so a live-event recalc batch still open here
+            // leaked from a scope whose close never ran (todo LEDGER-RECOVERY-RECALC-PER-SUBJECT).
+            RecoveryDispatchScope.ResetLeakedLiveRecalcBatch("OnLoad");
+            // Far-watch drone ids kept for the strip after a scene exit (design-far-watch.md 7.5):
+            // a load starts from a stripped save and no far watch survives a scene change.
+            CameraDroneIdentity.ClearOnLoad("OnLoad");
+            // A Mission Rewatch flight start: its drone is focused by this load, so its identity
+            // is set again before stock loads the vessels (design-mission-rewatch.md 5.3).
+            RewatchSession.ReapplyDroneIdentityOnLoad(HighLogic.LoadedScene);
             // Jumped spans belong to the timeline that made them; a load starts another.
             ConverterJumpPolicy.ClearJumpedSpans("OnLoad");
             // The subject science mirror is the committed science at the last mirror pass's
@@ -1039,6 +1207,12 @@ namespace Parsek
 
             DiagnosticsState.ResetSessionCounters();
             IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics();
+            // The looped station dock's loop-cancel transition memory is runtime only: a load
+            // re-seeds it, so a load never posts a message for a state the save already had.
+            StationLoopCancel.ResetForLoad();
+            // The looped station dock's launch commitment belongs to the timeline that resolved
+            // it; a load starts another.
+            StationLaunchCommitment.ResetForLoad();
             var sw = Stopwatch.StartNew();
             var ctx = new OnLoadContext(node, sw);
             ctx.Phase = "entry";
@@ -1079,6 +1253,10 @@ namespace Parsek
             {
                 ctx.Status = "exception";
                 LogScenarioLifecycleException("OnLoad", ctx.Phase, ex);
+                // Never save over a career this load did not finish loading (todo
+                // COLD-LOAD-FAULT-SAVES-EMPTY-CAREER): a Cold load that threw before its last
+                // store loaded holds the save and writes its node back verbatim.
+                HoldSaveAfterColdLoadFault(ctx, ex);
                 throw;
             }
             finally
@@ -1090,6 +1268,7 @@ namespace Parsek
                 ctx.LoadedRecordingCount = SafeCommittedRecordingCount();
                 WriteLoadTiming(sw, ctx.LoadedRecordingCount, ctx.Phase, ctx.Status);
                 ParsekLog.Verbose(LoadReconcilePolicy.LogTag, ctx.FormatPhaseTrace());
+                LogOffTimelineReturnCheckIfPending(ctx.Status);
             }
         }
 
@@ -1100,6 +1279,66 @@ namespace Parsek
         // Release JIT from folding the read back into the caller.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static float ReadUnityRealtimeSinceStartupCore() => UnityEngine.Time.realtimeSinceStartup;
+
+        /// <summary>
+        /// Pure: the restored-world context a load's occupancy audit is armed for, or null when
+        /// the load is not a restored-world load. Same order as the load classification.
+        /// </summary>
+        internal static string ResolveRestoredWorldAuditContext(
+            bool isRewinding, bool reFlyInvokePending, bool discardReFlyArmed)
+        {
+            if (isRewinding)
+                return RewindSpawnScope.RestoredWorldContextPlainRewind;
+            if (reFlyInvokePending)
+                return RewindSpawnScope.RestoredWorldContextReFlyStart;
+            if (discardReFlyArmed)
+                return RewindSpawnScope.RestoredWorldContextDiscardReFly;
+            return null;
+        }
+
+        /// <summary>Live: the roster's Assigned crew (type Crew only, never a contract's Unowned or
+        /// Tourist kerbal), for the occupancy audit's Assigned-with-no-seat check.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static List<string> ReadAssignedKerbalNamesForOccupancyAuditCore()
+        {
+            KerbalRoster roster = HighLogic.CurrentGame?.CrewRoster;
+            if (roster == null)
+                return null;
+            var result = new List<string>();
+            foreach (ProtoCrewMember pcm in roster.Kerbals())
+                if (pcm != null && KerbalOccupancyAudit.IsAuditedForNoSeat(pcm.name, pcm.type, pcm.rosterStatus))
+                    result.Add(pcm.name);
+            return result;
+        }
+
+        /// <summary>Live: every vessel's crew for the restored-world occupancy audit
+        /// (<see cref="KerbalOccupancyAudit"/>); a ghost map vessel is left out.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static List<KerbalOccupancyAudit.VesselCrew> ReadLiveVesselCrewForOccupancyAuditCore()
+        {
+            List<Vessel> vessels = FlightGlobals.Vessels;
+            if (vessels == null)
+                return null;
+            var result = new List<KerbalOccupancyAudit.VesselCrew>();
+            for (int i = 0; i < vessels.Count; i++)
+            {
+                Vessel v = vessels[i];
+                if (v == null || GhostMapPresence.IsGhostMapVessel(v.persistentId))
+                    continue;
+                List<ProtoCrewMember> crew = v.loaded ? v.GetVesselCrew() : v.protoVessel?.GetVesselCrew();
+                if (crew == null || crew.Count == 0)
+                    continue;
+                var names = new List<string>(crew.Count);
+                for (int c = 0; c < crew.Count; c++)
+                    if (crew[c] != null) names.Add(crew[c].name);
+                result.Add(new KerbalOccupancyAudit.VesselCrew
+                {
+                    VesselLabel = string.Format(CultureInfo.InvariantCulture, "'{0}' pid={1}", v.vesselName, v.persistentId),
+                    CrewNames = names,
+                });
+            }
+            return result;
+        }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static int ReadUnityFrameCountCore() => UnityEngine.Time.frameCount;
@@ -1141,8 +1380,7 @@ namespace Parsek
             // the empty node KSP injects on first AddToAllGames contact is NOT data).
             // The settings layer owns what that signal MEANS - this file deliberately
             // names no UI-mode symbol.
-            bool scenarioNodePopulated =
-                node != null && (node.nodes.Count > 0 || node.values.Count > 2);
+            bool scenarioNodePopulated = PreParsekBackup.IsPopulatedParsekScenarioNode(node);
             ParsekSettingsPersistence.ApplyTo(
                 ParsekSettings.Current, scenarioNodePopulated: scenarioNodePopulated);
             // The hidden-but-kept settings (auto-record trio, autoMerge,
@@ -1155,9 +1393,19 @@ namespace Parsek
             RecorderStateLog.RecState("OnLoad:settings-applied", CaptureScenarioRecorderState());
 
             // The save-wide format stamp: log what wrote this save (pre-1.0, current, newer).
-            // Each store's own reader decides what it keeps; this read changes nothing.
+            // An older 1.0+ stamp is brought to the current shape on a COPY here, the one place
+            // every load kind passes (cold, plain rewind, in-session, a rewind point's or a
+            // staging quicksave's node), and every reader below reads that copy; the node KSP
+            // handed in stays as written (a held cold load writes it back). Each store's own
+            // reader decides what it keeps of a pre-1.0 or newer node.
             ctx.Phase = "save-format";
-            SaveFormat.ClassifyLoadedScenarioNode(node, scenarioNodePopulated);
+            SaveFormatClass saveFormatClass = SaveFormat.ClassifyLoadedScenarioNode(node, scenarioNodePopulated);
+            ConfigNode upgradedNode = SaveFormat.UpgradeScenarioNodeForLoad(node, saveFormatClass);
+            if (!object.ReferenceEquals(upgradedNode, node))
+            {
+                ctx.UseUpgradedNode(upgradedNode);
+                node = upgradedNode;
+            }
 
             var recordings = RecordingStore.CommittedRecordings;
             ctx.Recordings = recordings;
@@ -1200,15 +1448,21 @@ namespace Parsek
             EarlyLoadKind earlyLoadKind = LoadReconcilePolicy.ClassifyEarly(
                 classifyInitialLoadDone, classifyRewinding, classifyReFlyInvoke, classifyDiscardReFly,
                 classifySaveFileLoad, classifyRevertPending);
+            bool classifyRewatchReturn = ConsumeRewatchColdReturn();
+            bool classifyOffTimelineReturn = ConsumeOffTimelineColdReturn();
             string coldReason = LoadReconcilePolicy.ResolveColdReason(
                 earlyLoadKind, classifyInitialLoadDone,
-                coldLoadsThisProcess, saveFolderBeforeDetect, HighLogic.SaveFolder);
+                coldLoadsThisProcess, saveFolderBeforeDetect, HighLogic.SaveFolder, classifyRewatchReturn,
+                classifyOffTimelineReturn);
             var classification = new LoadClassificationFacts(
                 classifyInitialLoadDone, classifyRewinding, classifyReFlyInvoke, classifyDiscardReFlyTarget,
                 classifyHandoff, coldReason, classifySaveFileLoad, classifyRevertPending,
                 classifySaveFileLoad ? saveFileIntentAgeFrames : -1,
                 classifySaveFileLoad ? saveFileIntentNodeUT : double.NaN);
             ctx.Classify(classification, earlyLoadKind, coldReason);
+            // Mission Rewatch: the rewind's Space Center, the visit's flight start and the cold
+            // return each reach the session here (design-mission-rewatch.md 5.3, 6.3).
+            RewatchSession.OnScenarioLoad(HighLogic.LoadedScene, coldReason);
             if (earlyLoadKind != EarlyLoadKind.InSession)
                 LogLoadClassification(earlyLoadKind, LoadReconcilePolicy.ToLoadKind(earlyLoadKind), classification);
 
@@ -1233,6 +1487,9 @@ namespace Parsek
             if (earlyLoadKind == EarlyLoadKind.Cold)
             {
                 ctx.Phase = "save-scoped-reset";
+                // The node as handed to this load, before any store reads it: what a held save
+                // writes back if the load throws before its last store loads.
+                ctx.ColdLoadNodeCopy = ctx.OriginalNode?.CreateCopy();
                 ResetSaveScopedSessionState(coldReason);
             }
 
@@ -1276,6 +1533,12 @@ namespace Parsek
             ctx.Phase = "removed-replay-flags-load";
             LoadRemovedReplayFlags(node, earlyLoadKind);
 
+            // The rescues whose stranded vessel waits for a Space Center or Tracking Station
+            // visit describe the world of the save that lists them (LoadReconcilePolicy,
+            // RescueAcceptDeferrals).
+            ctx.Phase = "rescue-accept-deferrals-load";
+            LoadRescueAcceptDeferrals(node, earlyLoadKind);
+
             // A rewind point always survives a plain rewind (operator ruling
             // 2026-09-23). The node above is persistent.sfs as last written, not the
             // rewind save (SpaceCenterMain.Start reloads persistent), so its RP list is
@@ -1317,6 +1580,8 @@ namespace Parsek
                     // Owner ruling 2026-11-06: never change a save Parsek could not back
                     // up. Everything above only read the (footprint-free) node into empty
                     // stores; nothing below runs, and the save's node goes back out empty.
+                    // A footprint-free node carries no save-format stamp, so the save-format
+                    // phase left it as loaded.
                     EnterBackupHold(node, HighLogic.SaveFolder);
                     ctx.Status = "backup-hold";
                     ctx.StoppedInPrologue = true;
@@ -1345,13 +1610,41 @@ namespace Parsek
 
             ctx.Phase = "initial-baseline";
             SubscribeVesselLifecycleEvents();
-            CaptureInitialBaseline();
+            IEnumerator installBaselineFacilityRetry = CaptureInitialBaseline();
+            if (installBaselineFacilityRetry != null)
+                StartCoroutine(installBaselineFacilityRetry);
         }
 
         /// <summary>
         /// The plain rewind (Rewind-to-Launch, Warp-to-game-start): keeps memory's recordings and
         /// ledger and loads the rewind save's stock state. Returns before the refined classification.
         /// </summary>
+        /// <summary>
+        /// A time-travel load (<see cref="StockShadowTakeBack.IsTimeTravelLoad"/>) loads a stock
+        /// state from <paramref name="loadedWorldUT"/>: every recording's stock-held stamp
+        /// (<see cref="Recording.StockHeldVesselUT"/>) later than that describes a stock state
+        /// the game no longer holds and is cleared (<see cref="PredictedTouchdownStockFate"/>).
+        /// Reads every recording in memory, committed (superseded ones included: the stamp is
+        /// bookkeeping on the object, not an effective-state question) and pending.
+        /// </summary>
+        private static void ForgetStockHeldVesselsAfterTimeTravel(LoadKind kind, double loadedWorldUT)
+        {
+            if (!StockShadowTakeBack.IsTimeTravelLoad(kind))
+                return;
+            var recordings = new List<Recording>(RecordingStore.CommittedRecordings);
+            for (int i = 0; i < RecordingStore.CommittedTrees.Count; i++)
+            {
+                RecordingTree tree = RecordingStore.CommittedTrees[i];
+                if (tree?.Recordings != null)
+                    recordings.AddRange(tree.Recordings.Values);
+            }
+            RecordingTree pending = PendingTreeSlot.PendingTree;
+            if (pending?.Recordings != null)
+                recordings.AddRange(pending.Recordings.Values);
+            PredictedTouchdownStockFate.ForgetStockHeldAfterTimeTravel(
+                recordings, loadedWorldUT, kind.ToString());
+        }
+
         private void OnLoadFlowPlainRewind(OnLoadContext ctx)
         {
             ConfigNode node = ctx.Node;
@@ -1375,9 +1668,12 @@ namespace Parsek
             // A flag the player removed after the rewind save's UT stands in its world
             // again (or replay plants it at its moment).
             ReconcileRemovedReplayFlagsAtLoad(LoadKind.PlainRewind, rewindWorldUT);
+            // The rewind save's stock state predates every later stock-held stamp.
+            ForgetStockHeldVesselsAfterTimeTravel(LoadKind.PlainRewind, rewindWorldUT);
 
             ctx.Phase = "rewind";
             HandleRewindOnLoad(node, recordings);
+            DropStaleLoadedSwitchSegmentSession(plainRewind: true, site: "onload:plain-rewind");
             ReconcileReadableSidecarMirrorsOnLoadIfDisabled();
             // The rewind save's vessels carry the names of its UT: re-apply the
             // decisions (design 7.6 step 1; a rewind keeps every rename, ruling 5).
@@ -1414,6 +1710,10 @@ namespace Parsek
             bool pendingTreeRestoredFromSave = TryRestorePendingTreeNode(
                 node, activeTreeRestoredFromSave);
             RecorderStateLog.RecState("OnLoad:active-tree-restored", CaptureScenarioRecorderState());
+            // A tree restored from the save holds recorded names (ruling 10): put the display
+            // names back before the revert dispatch and the tail compare names (design 7.6).
+            ctx.Phase = "vessel-names-restored-tree-apply";
+            VesselNameStore.ApplyNamesForLoad("onload:restored-trees:in-session");
 
             // Step B of the in-session handoff: rewind points of trees memory still holds
             // committed come from memory, the rest from the save. After the restores
@@ -1554,10 +1854,18 @@ namespace Parsek
             StockShadowTakeBack.NoteLoad(
                 refinedLoadKind, loadedWorldUT, CaptureSequence.CurrentHighWater());
             // Live-only income (design 3.15 step 9): the same load forgets income no
-            // ledger channel converts that was earned after the loaded UT.
-            LiveOnlyIncome.DropAfterTimeTravelLoad(refinedLoadKind, loadedWorldUT);
+            // ledger channel converts that was earned after the loaded UT. A cheat row the
+            // loaded state already held (an earlier rewind kept it) stays: a revert or a
+            // backwards load undoes only the cheats made after that state was saved.
+            LiveOnlyIncome.DropAfterTimeTravelLoad(refinedLoadKind, loadedWorldUT,
+                ResolveRowsHeldByLoadedState(refinedLoadKind, revertKind, node));
             // The same load forgets the player's flag removals after the loaded UT.
             ReconcileRemovedReplayFlagsAtLoad(refinedLoadKind, loadedWorldUT);
+            // A stock revert forgets the unrecorded departures of the reverted flight.
+            ReconcileUnrecordedDeparturesAtLoad(refinedLoadKind, loadedWorldUT, revertKind);
+            // And it forgets every vessel stock held after the loaded UT (a predicted
+            // touchdown's craft is then not in this timeline yet; its replay spawns it).
+            ForgetStockHeldVesselsAfterTimeTravel(refinedLoadKind, loadedWorldUT);
 
             // Vessel names (design 7.6, ruling 5): a stock revert or Discard Re-fly cancels
             // the current flight epoch, and with it the stock renames made inside it.
@@ -1648,6 +1956,10 @@ namespace Parsek
                 // On true revert the later soft-unstash branch below clears it again;
                 // on quickload/non-revert paths other dispatch owns it.
                 OnLoadPhaseApplyRevertPendingTreeDisposition();
+
+                // The reverted flight's rewind points left the list in step B; their quicksave
+                // files go now (owner ruling 2026-11-21), unless a save still names them.
+                DeleteRevertedFlightRewindPointFiles(refinedLoadKind);
             }
 
             // Restore tree recording mutable state from RECORDING_TREE nodes.
@@ -1737,6 +2049,8 @@ namespace Parsek
                                 // so the scene-enter resume path's filter matches after save/load.
                                 recordings[i].VesselSpawned = savedPid != 0;
 
+                                RestorePersistedSpawnDeathCount(recordings[i], savedTreeRecNode);
+
                                 string resIdxStr = savedTreeRecNode.GetValue("lastResIdx");
                                 int resIdx = -1;
                                 if (resIdxStr != null)
@@ -1751,6 +2065,7 @@ namespace Parsek
                                 // RecordingTreeRecordCodec, so without this a known-dead
                                 // terminal-orbit vessel re-spawns after every scene change.
                                 RestorePersistedTerminalAbandon(recordings[i], savedTreeRecNode);
+                                RestorePersistedSpawnedDebrisGone(recordings[i], savedTreeRecNode);
 
                                 break;
                             }
@@ -1781,6 +2096,16 @@ namespace Parsek
             {
                 ctx.Phase = "discard-refly-vessel-holds";
                 ApplyDiscardReFlyVesselHolds(recordings, KerbalsModule.ReadLoadedSaveUT());
+            }
+            // A stock revert lands in the launch world while the committed trees stay in memory:
+            // hold what a tree committed during the reverted flight uses after the reverted clock
+            // (rewind design 1.8 rule 5), adding to the holds memory kept. Into FLIGHT the vessel
+            // list is left alone (stock focuses by index after this OnLoad); the flight load's
+            // hold restore despawns the held vessels.
+            else if (refinedLoadKind == LoadKind.StockRevert)
+            {
+                ctx.Phase = "revert-vessel-holds";
+                ApplyStockRevertVesselHolds(recordings, KerbalsModule.ReadLoadedSaveUT(), HighLogic.LoadedScene);
             }
 
             // The revert prune's launch boundary, read by the route reconcile below.
@@ -2135,6 +2460,10 @@ namespace Parsek
             ctx.Phase = "recording-trees";
             LoadRecordingTrees(node, recordings);
             ctx.LoadedRecordingCount = recordings.Count;
+            // The save holds each leg's recorded name (ruling 10): put the display names back
+            // before any later step compares names (design-vessel-and-mission-names.md 7.6).
+            ctx.Phase = "vessel-names-load-apply";
+            VesselNameStore.ApplyNamesForLoad("onload:committed-trees");
             // GC-3: one screen message per load that kept trees of another schema
             // generation inert (posted once the scene settles).
             string inertTreeNotice = InertRecordingTrees.TakeLoadNotice();
@@ -2155,6 +2484,12 @@ namespace Parsek
             // settings of a tree that survives but is not yet committed. Limbo-tree data-loss fix.
             OnLoadPhaseReconcileMissionsWithCommittedTrees(node);
 
+            // A save played on while Parsek was uninstalled: arm its takeover before the active
+            // tree restore (a pre-gap recording is not resumed) and before any ledger walk can
+            // measure a pool (design-uninstall-gap-takeover.md section 1).
+            ctx.Phase = "uninstall-gap-detect";
+            OnLoadPhaseUninstallGapDetect(this, ctx);
+
             // Cold-start active-tree restore (quickload-resume cold path).
             // When the player quits KSP mid-flight and later relaunches + "Resume Saved
             // Game", OnLoad runs with initialLoadDone=false and falls through to this
@@ -2166,29 +2501,38 @@ namespace Parsek
             // original Bug C scenario.
             ctx.Phase = "cold-active-tree-restore";
             ClearPendingQuickloadResumeContext();
+            bool coldActiveTreeRestoredForGap = false;
             if (TryRestoreActiveTreeNode(
                     node, EarlyLoadKind.Cold, HighLogic.LoadedScene == GameScenes.FLIGHT))
             {
-                // Flag the coroutine to run on OnFlightReady so the active vessel is
-                // available for name matching. Cold start always lands in flight for
-                // a "Resume" action, so OnFlightReady will fire.
-                //
-                // Bug #266: TryRestoreActiveTreeNode picks the stash state based on
-                // whether the saved tree had an active recording. Pick the matching
-                // restore mode here:
-                //   - LimboVesselSwitch (outsider state at save time) → VesselSwitch
-                //   - Limbo (active recording present) → Quickload
-                ScheduleActiveTreeRestoreOnFlightReady =
-                    PendingTreeSlot.PendingTreeStateValue == PendingTreeState.LimboVesselSwitch
-                        ? ActiveTreeRestoreMode.VesselSwitch
-                        : ActiveTreeRestoreMode.Quickload;
-                if (ScheduleActiveTreeRestoreOnFlightReady == ActiveTreeRestoreMode.Quickload)
-                    ConfigurePendingQuickloadResumeContext(PendingTreeSlot.PendingTree, LoadKind.Cold);
+                if (ShouldCommitRestoredActiveTreeForUninstallGap(ctx.UninstallGapArmed != null, activeTreeRestored: true))
+                {
+                    coldActiveTreeRestoredForGap = true;
+                    HoldRestoredActiveTreeForUninstallGapCommit(ctx);
+                }
                 else
-                    ClearPendingQuickloadResumeContext();
-                ParsekLog.Info("Scenario",
-                    $"OnLoad: cold-start active tree detected (state={PendingTreeSlot.PendingTreeStateValue}) — " +
-                    $"deferred to OnFlightReady as {ScheduleActiveTreeRestoreOnFlightReady}");
+                {
+                    // Flag the coroutine to run on OnFlightReady so the active vessel is
+                    // available for name matching. Cold start always lands in flight for
+                    // a "Resume" action, so OnFlightReady will fire.
+                    //
+                    // Bug #266: TryRestoreActiveTreeNode picks the stash state based on
+                    // whether the saved tree had an active recording. Pick the matching
+                    // restore mode here:
+                    //   - LimboVesselSwitch (outsider state at save time) → VesselSwitch
+                    //   - Limbo (active recording present) → Quickload
+                    ScheduleActiveTreeRestoreOnFlightReady =
+                        PendingTreeSlot.PendingTreeStateValue == PendingTreeState.LimboVesselSwitch
+                            ? ActiveTreeRestoreMode.VesselSwitch
+                            : ActiveTreeRestoreMode.Quickload;
+                    if (ScheduleActiveTreeRestoreOnFlightReady == ActiveTreeRestoreMode.Quickload)
+                        ConfigurePendingQuickloadResumeContext(PendingTreeSlot.PendingTree, LoadKind.Cold);
+                    else
+                        ClearPendingQuickloadResumeContext();
+                    ParsekLog.Info("Scenario",
+                        $"OnLoad: cold-start active tree detected (state={PendingTreeSlot.PendingTreeStateValue}) — " +
+                        $"deferred to OnFlightReady as {ScheduleActiveTreeRestoreOnFlightReady}");
+                }
             }
             // The save's restore-attempt events (memory only) follow the active tree they
             // belong to; dropped otherwise (design 4.3, #866).
@@ -2200,10 +2544,23 @@ namespace Parsek
             bool coldPendingTreeRestoredFromSave = TryRestorePendingTreeNode(
                 node, coldActiveTreeRestoredFromSave);
             OnLoadPhaseLogColdPendingTreeRestore(coldPendingTreeRestoredFromSave);
+            // The save's folder membership now lives on the loaded recordings; what stays
+            // retained is the membership of recordings this build did not load (written back).
+            HandFolderMembershipToLoadedRecordings();
+            // The trees restored from the save carry recorded names too.
+            ctx.Phase = "vessel-names-restored-tree-apply";
+            VesselNameStore.ApplyNamesForLoad("onload:restored-trees:cold");
 
             // Restore milestone mutable state (LastReplayedEventIndex) from .sfs
             ctx.Phase = "milestones";
             MilestoneStore.RestoreMutableState(node);
+
+            // When unrecorded vessels left the save's world (LoadReconcilePolicy,
+            // UnrecordedDepartures: a cold load takes the save's copy).
+            ctx.Phase = "unrecorded-departures-load";
+            LoadUnrecordedDepartures(node, LoadKind.Cold);
+            ctx.Phase = "restored-world-carry-load";
+            LoadRestoredWorldCarry(node, LoadKind.Cold);
 
             // Reconcile ledger against loaded recordings (prunes orphaned actions, recalculates)
             // at the loaded save's own clock (design 4.1): never the clock from before the load.
@@ -2223,7 +2580,8 @@ namespace Parsek
                 reconcileUT,
                 useCurrentUtCutoffForFutureActions:
                     IsCurrentUtCutoffSupportedScene(HighLogic.LoadedScene),
-                loadDroppedRecordingIds: TakeLoadDroppedRecordingIds());
+                loadDroppedRecordingIds: TakeLoadDroppedRecordingIds(),
+                loadedSaveUT: coldLoadedSaveUT);
 
             // Supply routes (design §4.7). Loads after recordings + ledger so
             // Phase 5 source-ref validation has the ERS / ELS data it needs.
@@ -2234,6 +2592,10 @@ namespace Parsek
             ctx.Phase = "routes";
             RouteStore.LoadRoutesFrom(node);
             RouteStore.RevalidateSources("OnLoad");
+            // The last save-scoped store has loaded: a throw from here on no longer holds the
+            // save (HoldSaveAfterColdLoadFault), the stores are this save's.
+            ctx.SaveScopedStoresLoaded = true;
+            ParsekLog.Verbose("Scenario", "OnLoad: every save-scoped store loaded (cold)");
 
             // Mutual-exclusion reconcile (design §0.6): a tree is EITHER a supply route
             // OR a manually looped recording/mission, never both. Runs AFTER MissionStore
@@ -2266,6 +2628,9 @@ namespace Parsek
 
             // Run recording optimization pass (merge redundant segments, split monolithic ones)
             ctx.Phase = "optimization";
+            // Attach switch segments an older build left standalone to the vessel's own
+            // flight before the optimizer reads the trees (topology only).
+            SwitchSegmentBuilder.RelinkOrphanSegments(RecordingStore.CommittedTrees, "cold-load");
             CommittedListOptimizer.RunOptimizationPass();
 
             // Auto-unreserve crew for recordings whose EndUT has already passed
@@ -2279,8 +2644,11 @@ namespace Parsek
             // Handle pending recordings outside Flight (Esc > Abort Mission → Space Center path).
             // Always auto-commit on main menu (game is being unloaded).
             ctx.Phase = "pending-outside-flight";
-            if (HighLogic.LoadedScene != GameScenes.FLIGHT &&
-                PendingTreeSlot.HasPendingTree)
+            // R3 (design-uninstall-gap-takeover.md): the tree recorded before an uninstall gap
+            // is committed ghost-only in every scene, FLIGHT included, and never idle-discarded.
+            bool commitForUninstallGap = coldActiveTreeRestoredForGap && PendingTreeSlot.HasPendingTree;
+            if (commitForUninstallGap
+                || (HighLogic.LoadedScene != GameScenes.FLIGHT && PendingTreeSlot.HasPendingTree))
             {
                 // Auto-discard idle-on-pad recordings before auto-committing.
                 // ONLY for Finalized-state trees — those come from a
@@ -2304,14 +2672,16 @@ namespace Parsek
                 // The normal idle-on-pad use case (player starts recording,
                 // doesn't launch, exits to KSC) produces a Finalized state
                 // via CommitTreeSceneExit, so the gate still fires there.
-                if (PendingTreeSlot.PendingTreeStateValue == PendingTreeState.Finalized
+                if (!commitForUninstallGap
+                    && PendingTreeSlot.PendingTreeStateValue == PendingTreeState.Finalized
                     && ParsekFlight.IsTreeIdleOnPad(PendingTreeSlot.PendingTree))
                 {
                     ScenarioLog("[Parsek Scenario] Idle on pad — auto-discarding pending tree");
                     DiscardPendingTreeAndRecalculate(
                         "outside-flight idle-on-pad auto-discard");
                 }
-                else if (PendingTreeSlot.PendingTreeStateValue != PendingTreeState.Finalized)
+                else if (!commitForUninstallGap
+                    && PendingTreeSlot.PendingTreeStateValue != PendingTreeState.Finalized)
                 {
                     ParsekLog.Verbose("Scenario",
                         $"Idle-on-pad auto-discard skipped: pending tree state is " +
@@ -2327,7 +2697,9 @@ namespace Parsek
                 // commit marks the tree applied to disarm the lump-sum replay.
                 // Never a dialog here: the deferred merge dialog was retired
                 // 2026-11-06 (todo GUI-D5).
-                AutoCommitPendingTreeOutsideFlight("cold-load outside-flight");
+                AutoCommitPendingTreeOutsideFlight(
+                    commitForUninstallGap ? "cold-load uninstall gap" : "cold-load outside-flight",
+                    uninstallGap: commitForUninstallGap);
             }
 
             OnLoadFlowTailSweep(ctx);
@@ -2391,6 +2763,9 @@ namespace Parsek
             ctx.Phase = "load-time-sweep";
             LoadTimeSweep.Run();
             RefreshPendingQuickloadTrimScope();
+            // After the trees are restored and the sweep settled the committed list: a saved
+            // switch-segment session whose segment was committed after the save is stale.
+            DropStaleLoadedSwitchSegmentSession(plainRewind: false, site: "onload:tail-sweep");
         }
 
         /// <summary>
@@ -2408,6 +2783,12 @@ namespace Parsek
             // finisher so a live session's RPs stay put.
             ctx.Phase = "rewind-point-reap";
             RewindPointReaper.ReapOrphanedRPs();
+
+            // Todo CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9: drop a chain head's given-away end
+            // snapshot and take a head's duplicate spawn out of the world. After the sweep,
+            // the finisher and the reaper, so it reads the settled committed list.
+            ctx.Phase = "chain-head-duplicate-repair";
+            RunChainHeadDuplicateRepairOnLoad(ctx.Recordings);
         }
 
         /// <summary>
@@ -2420,7 +2801,8 @@ namespace Parsek
             // Memory's lists are final: collect files no save and no memory names
             // (design-load-restores-the-save.md 4.5; rate-limited in-session).
             ctx.Phase = "file-collection";
-            ParsekFileCollector.RunAtLoad(earlyLoadKind, coldBranch: coldBranch, scenario: this);
+            ParsekFileCollector.RunAtLoad(earlyLoadKind, coldBranch: coldBranch, scenario: this,
+                rewatchActive: RewatchSession.IsActive);
 
             ctx.Phase = "vessel-names-apply";
             VesselNameStore.RunSpawnLinkBackfill(vesselNamesReason);
@@ -2444,11 +2826,36 @@ namespace Parsek
             internal OnLoadContext(ConfigNode node, Stopwatch stopwatch)
             {
                 Node = node;
+                OriginalNode = node;
                 this.stopwatch = stopwatch;
+                // The automation seam's one-shot load fault (LoadGame loadFault=<phase>) belongs
+                // to this load: taken here whether or not the load reaches its phase.
+                InjectedFaultPhase = PreParsekBackup.TakeAutomationLoadFault();
             }
 
-            internal ConfigNode Node { get; }
+            /// <summary>The phase this load throws entering (the seam's one-shot load fault), or null.</summary>
+            internal string InjectedFaultPhase { get; }
+
+            /// <summary>Whether the injected load fault fired.</summary>
+            internal bool InjectedFaultFired { get; private set; }
+
+            /// <summary>The message of the exception the injected load fault throws.</summary>
+            internal const string InjectedLoadFaultMessagePrefix =
+                "load fault injected by the automation seam (LoadGame loadFault=";
+
+            // The node every reader reads: the one KSP handed in, or its upgraded copy.
+            internal ConfigNode Node { get; private set; }
+            // The node KSP handed in, as written.
+            internal ConfigNode OriginalNode { get; }
+
+            internal void UseUpgradedNode(ConfigNode upgraded)
+            {
+                if (upgraded != null)
+                    Node = upgraded;
+            }
             internal IReadOnlyList<Recording> Recordings;
+            // The uninstall gap takeover this cold load armed, or null (OnLoadPhaseUninstallGapDetect).
+            internal GapTakeoverRecord UninstallGapArmed;
             internal bool Classified { get; private set; }
             internal EarlyLoadKind EarlyLoadKind { get; private set; }
             internal string ColdReason { get; private set; }
@@ -2457,6 +2864,10 @@ namespace Parsek
             internal string Status;
             internal int LoadedRecordingCount;
             internal bool StoppedInPrologue;
+            // A Cold load's copy of the node it was handed, taken before the save-scoped reset.
+            internal ConfigNode ColdLoadNodeCopy;
+            // Set once the Cold load's last save-scoped store (the routes) has loaded.
+            internal bool SaveScopedStoresLoaded;
 
             /// <summary>The phase the load is in; every assignment is appended to the trace.</summary>
             internal string Phase
@@ -2467,6 +2878,14 @@ namespace Parsek
                     phase = value;
                     phases.Add(value);
                     phaseStartMs.Add(stopwatch != null ? stopwatch.ElapsedMilliseconds : 0L);
+                    if (InjectedFaultPhase != null && !InjectedFaultFired
+                        && string.Equals(value, InjectedFaultPhase, StringComparison.Ordinal))
+                    {
+                        InjectedFaultFired = true;
+                        ParsekLog.Warn("Scenario",
+                            "Load fault fired by the automation seam: OnLoad throws entering phase=" + value);
+                        throw new InvalidOperationException(InjectedLoadFaultMessagePrefix + value + ")");
+                    }
                 }
             }
 
@@ -2499,6 +2918,9 @@ namespace Parsek
                         .Append(phaseStartMs[i].ToString(CultureInfo.InvariantCulture)).Append("ms");
                 }
                 sb.Append(']');
+                if (InjectedFaultPhase != null)
+                    sb.Append(" injectedFault=").Append(InjectedFaultPhase)
+                        .Append(InjectedFaultFired ? ":fired" : ":not-reached");
                 return sb.ToString();
             }
         }
@@ -2559,6 +2981,17 @@ namespace Parsek
             // drop the in-memory anchor ε map on scenario teardown so a
             // subsequent scenario load starts with a clean slate.
             Parsek.Rendering.RenderSessionState.Clear("scenario-destroyed");
+            // A rewind point whose deferred quicksave never ran dies with this instance's
+            // coroutine; say so (the next load's missing-quicksave sweep concludes its slots).
+            try
+            {
+                RewindPointAuthor.ReportUnwrittenPendingWritesAtDestroy(this);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("RewindSave",
+                    $"Pending rewind-point write report threw in OnDestroy: {ex.GetType().Name}: {ex.Message}");
+            }
             // Phase 2 (Rewind-to-Staging): drop the Instance back-reference so
             // EffectiveState does not read stale scenario state after destruction.
             // Before that, hand this instance's staged lists to the next OnLoad of the session:

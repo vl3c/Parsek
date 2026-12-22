@@ -136,8 +136,13 @@ transition from `prev = sections[s-1]` to `next = sections[s]`):
                                                                        Surface /
                                                                        ExoPropulsive.
 2. If env class unchanged AND body unchanged:→ not a boundary, skip
-3. If body changed and both sides are Exo:   → keep cohesive; UI labels show
-                                               the body path
+3. If body changed, both sides are Exo class,
+   AND either both are raw ExoBallistic or
+   both are OrbitalCheckpoint-framed (an
+   on-rails traversal):                      -> keep cohesive; UI labels show
+                                               the body path. A physics-frame
+                                               burn across the crossing does
+                                               NOT qualify and falls to step 4.
 4. If body changed otherwise:                → split  (#251 retained)
 5. If prev or next is Surface (class 2):     → if a brief Atmospheric/Approach
                                                run is bracketed by Surface on
@@ -145,12 +150,20 @@ transition from `prev = sections[s-1]` to `next = sections[s]`):
                                                surface graze; otherwise split
                                                (Surface remains meaningful by
                                                default)
-5. If prev or next is ExoPropulsive:         → split  (engine firing at the
+5b. (owner ruling 2026-10-07) the departure
+   from the LEADING Surface run of a
+   launch-site start:                        -> never split (checked after the
+                                               graze; the pad time stays with
+                                               the ascent)
+6. If prev or next is ExoPropulsive:         → split  (engine firing at the
                                                        crossing — direct
                                                        gameplay event,
                                                        keep S3 short-circuit)
-6. Apply the persistence predicate (§3.1).   → split or suppress
+7. Apply the persistence predicate (§3.1).   → split or suppress
 ```
+
+These are the version-1 rules. Recordings committed from 2026-11-21 on are
+judged by the version-2 rules of section 14, which change steps 3, 5 and 6.
 
 The seam check is step 1 — a hard "always wins" override regardless of
 env class on either side. The contract for `IsBoundarySeam` is "this section
@@ -888,3 +901,195 @@ depends on them.
   **Mitigation:** the manual split UI lets a player force a split. If
   playtest reveals demand, add a setting to widen `K` or disable the
   predicate per-recording.
+
+## 14. Split rule version 2 (2026-11-21)
+
+Owner rulings of the 2026-11-18 recording split review and the 2026-11-20 atmosphere-pass
+follow-up (`docs/handoff/recording-split-review/atmosphere-pass-analysis.md`, sections 3 and 8,
+"step 1"). Code: `RecordingOptimizer.SplitRules.cs`.
+
+**Version gate (ruling Q5, "freeze old recordings").** `Recording.SplitRuleVersion`: 0 = not
+committed yet, 1 = the rules of section 3 (a recording saved without the `splitRuleVersion` key loads
+as 1), 2 = the rules below, 3 = the rules below plus the orbit-kind burn cuts (section 14.1). Every
+new recording is stamped with the current version (3; it was 2 before 14.1 shipped, and a version-2
+recording keeps the version-2 rules). A recording is stamped when it enters the committed list
+(`RecordingStore.AppendCommittedUnbumped`, the tree commit's append; `AddProvisional`, a Re-Fly
+attempt) or when an in-flight tree is saved (`StampSplitRulesForSave`, so a save and load before
+the commit keeps it); a recording that already carries a version keeps it, so resuming a
+committed flight never re-judges its old pieces. Both halves of a split carry the version.
+`CanAutoMerge` refuses two pieces cut under different versions. A Re-Fly attempt committed
+later is version 2 beside version-1 siblings of the same tree: accepted, the two never merge.
+EVA kerbals keep the version-1 rules. `ForceSplitRuleVersionForTesting` judges a fixture by
+another version. The split recorder's fallback commit (`TreeCommitService.CommitRecordingDirect`)
+stamps too. The RULE 3 fold of a covered split piece into a re-flown live recording
+(`CommittedListOptimizer.ReabsorbSplitPieceIntoLiveCopy`) refuses a piece cut under another
+version than the live recording and re-reads the survivor's pass role from its content after
+the fold. Forward gate (save-format policy, data newer than the build is held): a recording
+whose version is above the build's current one (`IsSplitRuleVersionNewerThanBuild`) is held
+verbatim: the split scan skips it before any normalization, `CanAutoMerge` refuses it, the
+boring-tail trim holds it (`newer-split-rules`) and the RULE 3 fold refuses it; the codec writes
+its version back. A rule version 3 can therefore ship without an older build re-cutting its rows.
+
+**A live Re-Fly attempt is never cut (2026-11-22).** For every version, the split scan skips a
+`NotCommitted` recording (`FindSplitCandidatesForOptimizer`, summary `kept N NotCommitted
+recording(s) whole`). The Re-Fly provisional is stamped at `AddProvisional`, so the current rules
+apply to it as soon as it exists. The merge-journal finisher clears the session marker before its
+own optimizer pass, so the marker deferral no longer covered it there. Lane RF-12W then cut the
+provisional at its atmosphere exit, and its terminal state, crew ends and destruction moved onto a
+fresh-id half that neither the marker nor the supersede commit names (todo
+OPTIMIZER-SPLITS-LIVE-REFLY-PROVISIONAL). The attempt is cut on a later pass, once its merge has
+committed it. This mirrors `MergeInto`'s `NotCommitted` refusal; `RecordingTreeSplitter`'s HEAD /
+TIP cut calls `SplitAtUT` directly and is unaffected.
+
+**Row roles.** Version-2 splits stamp `Recording.SegmentRole` on both halves: `ascent`, `space`,
+`aerobraking`, `reentry`, `approach`, `surface`, `atmosphere` (`RecordingOptimizer.SegmentRoles`;
+the orbit-kind cuts of a later version add more). The first half keeps its role or gets the role
+of how it starts (a pass role is read again from the head's content at every cut, so a grown
+reentry row whose first pass now ends back in space becomes an aerobraking row); the second
+half gets the role of the cut. `CanAutoMerge` refuses different roles, and for two version-2
+rows any join the version-2 split predicate would cut again (`WouldSplitRulesCutJoin`): the
+merge pass runs before the split pass on every pass and would otherwise glue, for example, an
+aerobraking row and the reentry row after it (both phase `atmo`, same body) and cut them again
+on the next load, with a fresh id each time. Every pass also re-reads each version-2 row's
+role from its content (`CommittedListOptimizer.ReReadRowRoles`, review B6): a row no cut ever
+touched gets the role of how it starts (`ResolveStartRole`), so a mission's labels never mix a
+phase with roles, and a pass role its content now contradicts (a resumed reentry row that climbs
+back to orbit, which no cut touches because its own pass entry and a braking exit are never cut)
+is re-read (`ResolveHeadRoleAfterCut`); other roles stay. Version-1, EVA, newer-rule and held
+rows are left alone. `SegmentPhase` keeps its four values; the row label reads the role, the
+table's phase sort and `Recording.IsLoopableRecording` still read the phase (a later role
+registry moves loopability onto roles).
+
+**Version-2 predicate**, the section 3 steps with these changes:
+
+- Step 3 (ruling Q9, "one row either way"): any body change between two Exo-class sections
+  stays one row, burning or not.
+- Brief touchdown (ruling Q8): a Surface run shorter than 30 s
+  (`BriefTouchdownMaxSeconds`) between Atmospheric / Approach runs is never cut
+  (`SuppressedBriefTouchdown`) and reads as the air around it for every other rule, so the
+  later real landing still splits. Not inside a launch-site start's leading run: rule 5b keeps
+  a bounce off the pad with the ascent there, and the two must agree on where the run ends.
+- Atmosphere passes (rulings Q7, A1, B1). An atmosphere stretch is an Atmospheric run with
+  every brief Exo hop (under 120 s) back into the atmosphere folded in. It is entered from
+  space when the run before it is Exo (or, for a row's first stretch, when the row's role is
+  `reentry` / `aerobraking`). A stretch entered from space that ends on the ground or with the
+  recording still in the air is the FINAL DESCENT: cut at its first entry
+  (`FinalDescentEntry`, role `reentry`). One that ends back in space is a BRAKING pass: cut at
+  its first entry (`BrakingPassEntry`, role `aerobraking`) unless the row already is an
+  aerobraking row whose first pass was at the same body (`SuppressedLaterBrakingPass`; the
+  first touch resets at a body change); "first" is the first accepted cut, since the
+  scan moves on when `CanAutoSplit` refuses one. Nothing inside a pass is cut
+  (`SuppressedInsidePass`), the exit of a braking pass is not cut
+  (`SuppressedBrakingPassExit`), and the entry of a row's own pass is not cut again
+  (`SuppressedOwnPassEntry`). Step 6 (engine at the crossing) no longer applies to these
+  passes. Ascents (atmosphere entered from the ground, or a row that starts in the air) and
+  the airless approach band keep steps 6 and 7.
+- The split summary line appends `passKept=N touchdownKept=N rules=v2` on a version-2 row.
+
+**One pass (ruling Q19).** The merge phase, the split phase and the role re-read repeat until a
+round changes nothing (`CommittedListOptimizer.RunMergeSplitToFixedPoint`, review B7, at most
+`MaxMergeSplitRounds` = 16 rounds, Warn `merge/split did not settle after N round(s)`): a split
+can leave a piece beside one it may join, which the merge phase, run first, joined only on the
+next pass (a later load, with new ids). Running the pass twice equals running it once. The split loop runs until no candidate remains, bounded by the
+committed list's section plus recording count (`ComputeSplitSafetyBound`, Warn
+`hit split safety bound`); the merge loop is bounded by the list size. This holds for both
+versions.
+
+Resulting rows (each shape has a cell in `OptimizerSplitRulesV2Tests`, and every cell runs the
+pass twice and asserts the second changes nothing):
+
+| Shape | Version-2 rows |
+|---|---|
+| Plain reentry | space / reentry / surface |
+| Skip reentry, short hops | space / reentry (from the first dip) / surface |
+| Skip reentry, long hop | space / aerobraking (dip + hop) / reentry / surface |
+| Aerobraking campaign, then a raise burn | space / aerobraking |
+| Aerobraking campaign ending in a reentry | space / aerobraking / reentry / surface |
+| Aerocapture | space / aerobraking |
+| Dip with the engine on | same as without |
+| Ascent, airless approach band | unchanged |
+
+### 14.1 Split rule version 3: orbit-kind burn cuts (2026-11-21)
+
+Step 2 of `docs/handoff/recording-split-review/atmosphere-pass-analysis.md` section 8, owner
+rulings Q-P1, the section 7 case table and "Yes, deorbit row" (2026-11-20); owner decision
+2026-11-21: no recorder or save-format change, the kind is read from data the recordings
+already carry. Code: `RecordingOptimizer.BurnCuts.cs`; the version-3 check sits in
+`IsSplittableBoundaryV2` at a boundary inside one space stretch (which the version-2 rules
+never cut), so the version-2 path is unchanged for a version-2 recording.
+
+**Orbit kind**, around the body the vessel is at: falling (low point below the floor, the
+atmosphere top or the ground, and not yet passed; a closed path inside the SOI always comes
+back to it), in orbit (closed, inside the SOI, low point above the floor), leaving (open, or
+beyond the SOI and not coming down first; or the recording's own later SOI change before the
+next burn, walked back over the burns that only corrected the orbit: a semi-major-axis step
+of at most 25 %, `BurnCorrectionRelSma`, or, when the coast after the burn has no elements, an
+orbit before it that already reaches the target: the moon's orbit band, or leaving for the
+parent). The evidence, strongest first: the coast's own
+SOI change; the elements of a non-predicted on-rails checkpoint in the coast, or the terminal
+orbit when the coast reaches the recording's end (`ClassifyOrbitKind`); an SOI crossed from
+the parent with no burn since (leaving unless the coast comes down); an atmosphere or ground
+entry at the coast's end, or an approach band run that ends on the ground (falling); an
+atmosphere / ground exit at the coast's start, or the chain piece before the recording ending
+there (`ResolveBurnStartContext`; falling). An approach-band exit counts only for a burn that
+starts right there: orbit can be reached inside the band (the approach debounce). Recorded point velocities are
+never read. A burn with no evidence on both sides is never cut. Body facts come from the live
+`CelestialBody` (a planet pack's bodies included) and, headless, from the stock table.
+
+**Burns.** A burn is a run of physics-frame `ExoPropulsive` sections on one body; engine-off
+gaps up to 10 s are merged (staging), a gap on rails or an SOI change ends it. A burn is judged
+on the coast before and the coast after it (`JudgeBurn`):
+
+| Kind change | Cut | Rows (head / tail role) |
+|---|---|---|
+| falling -> in orbit (insertion, the raise out of aerobraking) | burn end | circularization (or the aerobraking row) / orbit |
+| leaving -> in orbit (capture) | burn end | transfer / orbit |
+| leaving -> falling at an atmosphere body | burn end | transfer / aerobraking (deorbit when the first pass is the final descent) |
+| falling -> leaving (direct ascent to a transfer) | burn end | injection / transfer |
+| in orbit -> leaving (departure) | burn start | orbit / transfer |
+| in orbit -> falling (deorbit, every body) | burn start | orbit / deorbit (descent at a body with no atmosphere) |
+| leaving -> falling at an airless body (direct descent) | burn start | transfer / descent |
+
+The head's role is replaced only when it is unclassified (`space` or none); a row that holds an
+interplanetary transfer kept whole is a `transfer` row. Ascents still end at the atmosphere
+exit, the approach band and the version-2 atmosphere passes are unchanged (an aerocapture is
+still one aerobraking row, ruling B1), a burn that keeps the kind (an apoapsis raise, a plane
+change, a correction, a powered flyby) stays inside its row, and an SOI change is never a cut
+(Q9).
+
+**Guards.** A kind cut is dropped (`SuppressedBurnShortRow`) when it would make a row under
+45 s next to another cut or the recording's ends (`BurnCutMinRowSeconds`). EVA kerbals and
+debris get no kind cuts. Phase 0 (`OptimizerBurnCutsPhase0Tests`, every committed fixture
+save under version 2, version 3 and version 3 with the guard lifted, the re-aim classifier run
+on each resulting recording): cutting the departure or the capture of a transfer between two
+children of one body (Kerbin to Dres, Eve, Duna, Moho, Eeloo, Jool) cost 16 of the 21 fixture
+trees whose transfer re-aims under version 2 the re-aim or its parking-orbit loiter cut (the
+member holding the parking orbit and the one holding the coast and the arrival are then two
+recordings, todo REAIM-CLASSIFIER-FRAGILE-TO-MEMBER-SPLITS), so such a transfer stays
+one row (`SuppressedInterplanetaryTransfer`): no kind cut for a burn around the parent between
+two of its children, a departure / injection after which the vessel goes through the parent to
+a sibling, or any arrival-side kind cut (insertion, injection, capture, capture into the
+atmosphere, direct descent) at a body reached from a sibling through the parent with no
+landing or splashdown since (an atmosphere dip or a low pass through a moon's approach band
+does not count): an arrival whose low point is under the floor reads falling, so a capture
+from it is an insertion and a correction lifting it an injection. The guard walks the whole
+chain line (`ResolveBurnLineContext`: the pieces of the same chain before and after), so an
+earlier cut never makes a later suppressed cut appear.
+With the guard every transfer that classified under version 2 still classifies with the same
+loiter cuts; the insertion cut at the launch body keeps the parking orbit in the transfer row.
+
+**Merge side.** `WouldSplitRulesCutJoin` runs the version-3 rules on the join (carrying the
+second piece's terminal orbit), and a join that starts in space is judged both with and without
+an atmosphere exit before it (the join view cannot see the chain piece before it); either cut
+refuses the merge.
+
+**Logs.** `Burn kind change: rec= body= burn=[a,b] Before -> After (Kind) cut|<reason> at sec= ut=`
+(once per state), `Split candidate (OrbitInsertionBurnEnd|CaptureBurnEnd|CaptureToAtmosphereBurnEnd|
+InjectionBurnEnd|DepartureBurnStart|DeorbitBurnStart|DirectDescentBurnStart)`, and the split
+summary's `rules=v3 burns= burnsUnjudged= burnKindKept= burnShortRowKept= transferWholeKept=`.
+
+Cells: `OptimizerBurnCutsTests` (every case of the table, the staging gap, the Mun transfer
+ellipse, the mid-course correction, the powered flyby, a recording starting or ending
+mid-burn, the guards, the version pins, the merge refusals; each shape run twice through the
+real pass), `OptimizerRepeatPassSweepTests` (every fixture save, forced version 3: the second
+pass changes nothing).

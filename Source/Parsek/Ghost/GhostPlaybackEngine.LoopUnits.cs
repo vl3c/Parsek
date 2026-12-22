@@ -31,16 +31,36 @@ namespace Parsek
             // and dedup key from the previous set is meaningless - carrying them across would
             // silently suppress whatever marker now sits at those indices for the rest of the loop
             // cycle. The host re-pushes the SAME reference every frame between rebuilds, so this is
-            // one reference compare per frame and a clear only on an actual rebuild.
+            // one reference compare per frame and a clear only on an actual rebuild. The station
+            // approach runtime is keyed by the carrier's recording id, not an index, so it is kept
+            // for a carrier whose approach the new set draws the same way.
             if (!ReferenceEquals(previous, currentLoopUnits))
             {
+                loopPartMaskGeneration++;
                 if (seamMarkerRuntime.TrackedMemberCount > 0)
                     ParsekLog.Verbose("SeamMarker",
                         "unit set replaced - reset seam cursors for "
                         + seamMarkerRuntime.TrackedMemberCount.ToString(CultureInfo.InvariantCulture)
                         + " member(s)");
                 seamMarkerRuntime.Reset();
+                RetainStationApproachRuntime(previous, currentLoopUnits);
             }
+        }
+
+        // Bumped on every unit-set replacement so a part mask the new set adds (or changes)
+        // reaches a ghost that is already built.
+        private int loopPartMaskGeneration;
+
+        /// <summary>
+        /// Hides the parts the ghost's loop unit masks for this member (a supply route's docked
+        /// stretch at a middle stop draws only the transporter, not the station it docked to).
+        /// Runs after the frame's part events; re-applies only when the part-event cursor moved,
+        /// the ghost was re-primed (a loop reuse reactivates every part) or the unit set was
+        /// replaced, so an unmasked ghost costs one dictionary lookup.
+        /// </summary>
+        internal void ApplyLoopUnitPartMask(int index, GhostPlaybackState state)
+        {
+            GhostPlaybackLogic.ApplyLoopUnitPartMask(currentLoopUnits, loopPartMaskGeneration, index, state);
         }
 
         /// <summary>
@@ -94,7 +114,24 @@ namespace Parsek
         internal bool TryResolveUnitMemberPlaybackUT(
             int recordingIndex, double currentUT, double memberStartUT, double memberEndUT, out double loopUT)
         {
+            return TryResolveUnitMemberPlaybackUT(
+                recordingIndex, currentUT, memberStartUT, memberEndUT, out loopUT, out _);
+        }
+
+        /// <summary>
+        /// <see cref="TryResolveUnitMemberPlaybackUT(int, double, double, double, out double)"/>, also
+        /// telling whether the mission waits for its next launch: the span clock sits in the
+        /// inter-cycle tail (cadence longer than the span) and no kept fall extends this member,
+        /// so the engine hides every member (<c>HiddenInterCycleTail</c>). The clock is then pinned
+        /// at the span end, which is the last member's own end UT, so the loopUT alone reads as
+        /// inside that member's window although no copy of it is drawn or flying.
+        /// </summary>
+        internal bool TryResolveUnitMemberPlaybackUT(
+            int recordingIndex, double currentUT, double memberStartUT, double memberEndUT,
+            out double loopUT, out bool betweenLaunches)
+        {
             loopUT = currentUT;
+            betweenLaunches = false;
             if (!currentLoopUnits.TryGetUnitForMember(recordingIndex, out GhostPlaybackLogic.LoopUnit unit))
                 return false;
 
@@ -105,6 +142,7 @@ namespace Parsek
             memberEndUT = unit.MemberEndUT(recordingIndex, memberEndUT);
 
             double span = unit.SpanEndUT - unit.SpanStartUT;
+            bool memberHasFall = GhostPlaybackLogic.MemberHasLoopFall(unit, memberEndUT);
 
             // Self-overlap: the mission relaunches every OverlapCadenceSeconds, so watch must pin the
             // NEWEST instance of this member (the primary ghost UpdateOverlapPlayback keeps pointed at
@@ -112,20 +150,31 @@ namespace Parsek
             // per-recording overlap math the engine renders the member with: scheduleStartUT =
             // PhaseAnchorUT + (memberStart - spanStart), playbackStartUT = memberStart, duration =
             // memberEnd - memberStart, intervalSeconds = the mission overlap cadence. See
-            // UpdateUnitMemberPlayback for the matching render-side reduction.
-            if (span > 0 && unit.OverlapCadenceSeconds < span)
+            // UpdateUnitMemberPlayback for the matching render-side reduction. A member whose fall is
+            // drawn as one copy per launch takes the same reduction on the unit's launch cadence.
+            if (span > 0 && (unit.OverlapCadenceSeconds < span
+                    || GhostPlaybackLogic.MemberFallUsesOverlapSchedule(unit, memberEndUT)))
             {
                 double memberScheduleStartUT = unit.PhaseAnchorUT + (memberStartUT - unit.SpanStartUT);
                 double memberDuration = memberEndUT - memberStartUT;
                 if (memberDuration > 0
                     && GhostPlaybackLogic.TryComputeNewestOverlapPlaybackUT(
                         currentUT,
-                        unit.OverlapCadenceSeconds,
+                        unit.OverlapCadenceSeconds < span
+                            ? unit.OverlapCadenceSeconds
+                            : GhostPlaybackLogic.UnitLaunchCadenceSeconds(unit),
                         memberDuration,
                         memberStartUT,
                         memberScheduleStartUT,
                         out double overlapMemberUT,
-                        out _))
+                        out long newestCycle,
+                        memberHasFall)
+                    // The newest copy that has ended is not drawn until the next launch: read on the
+                    // spacing the engine draws this member's copies with.
+                    && !GhostPlaybackLogic.HasOverlapCopyEnded(
+                        currentUT, newestCycle, memberScheduleStartUT,
+                        GhostPlaybackLogic.MemberOverlapCycleSeconds(unit, memberDuration, memberHasFall),
+                        memberDuration))
                 {
                     loopUT = overlapMemberUT;
                     return true;
@@ -139,8 +188,9 @@ namespace Parsek
             // than the engine renders: the borrow-at-launch / repay-at-SOI-exit model launches delta_N earlier
             // and inserts a delta_N coast hold at the SOI exit, so the resolved in-SOI loopUT and the SOI-exit
             // dwell differ from the plain clock by up to T_sid (~6 h of recorded trajectory). There is NO
-            // pre-launch absence under borrow-repay (the launch is earlier, the repay is an in-window coast),
-            // so the watch clock always resolves an in-span UT.
+            // pre-launch absence under borrow-repay: later instances borrow the previous cycle's idle tail, and
+            // instance 0 borrows the time before the anchor (floored at the span end), where the unit is already
+            // live (GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT), so the watch clock resolves an in-span UT.
             if (!GhostPlaybackLogic.TryComputeSpanLoopUT(
                     currentUT,
                     unit.PhaseAnchorUT,
@@ -148,8 +198,8 @@ namespace Parsek
                     unit.SpanEndUT,
                     unit.CadenceSeconds,
                     out double spanLoopUT,
-                    out _,
-                    out _,
+                    out long unitCycle,
+                    out bool inInterCycleTail,
                     unit.RelaunchSchedule,
                     unit.LoiterCuts,
                     unit.ArrivalHoldSeconds,
@@ -160,12 +210,21 @@ namespace Parsek
                     unit.RecordedSoiExitUT,
                     unit.ArrivalJointSecondaryPeriodSeconds,
                     unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods))
+                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource))
             {
                 return false;
             }
 
             loopUT = spanLoopUT;
+            betweenLaunches = inInterCycleTail;
+            if (memberHasFall && inInterCycleTail)
+            {
+                var decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail;
+                GhostPlaybackLogic.TryExtendRenderIntoFall(
+                    unit, recordingIndex, currentUT, memberStartUT, memberEndUT, unitCycle,
+                    ref decision, ref loopUT);
+                betweenLaunches = decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail;
+            }
             return true;
         }
 
@@ -183,6 +242,17 @@ namespace Parsek
         internal static bool ShouldRetireOrdinaryStateAtUnitHandover(GhostPlaybackState state)
         {
             return state != null && state.loopCycleIndex < 0;
+        }
+
+        /// <summary>
+        /// True when the first run's ordinary ghost of a falling member is kept at its unit's handover:
+        /// the slot holds a ghost no loop path created
+        /// (<see cref="ShouldRetireOrdinaryStateAtUnitHandover"/>) and its recording has not ended, so its
+        /// fall plays on, on the real clock, beside the loop copies. Pure.
+        /// </summary>
+        internal static bool ShouldKeepFirstRunFall(GhostPlaybackState state, double currentUT, double endUT)
+        {
+            return ShouldRetireOrdinaryStateAtUnitHandover(state) && !(currentUT > endUT);
         }
 
         /// <summary>
@@ -221,6 +291,7 @@ namespace Parsek
                     DestroyGhost(i, traj, f, reason: $"unit member anchor {traj.LoopAnchorVesselId} unloaded");
                     DestroyAllOverlapGhosts(i);
                 }
+                DropUndrivenFallCopies(i, traj, f, ctx);
                 CountFrameSkip(GhostPlaybackSkipReason.AnchorMissing);
                 return;
             }
@@ -265,7 +336,7 @@ namespace Parsek
                 unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                 unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods);
+                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
 
             // Cycle-wrap / camera-handoff diagnostics + watch retarget: the first member of the unit
             // to run this frame observes the unit-wide transition and acts once (rate-limited per
@@ -283,6 +354,7 @@ namespace Parsek
                     DestroyGhost(i, traj, f, reason: "unit span clock unresolved");
                     DestroyAllOverlapGhosts(i);
                 }
+                DropUndrivenFallCopies(i, traj, f, ctx);
                 CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
                 return;
             }
@@ -298,6 +370,28 @@ namespace Parsek
             // recorded time, and a seam is a recorded-time fact.
             if (!isInInterCycleTail)
                 TryEmitSeamMarker(i, traj, f, unit, spanLoopUT, unitCycle);
+
+            // (2c) A member whose predicted fall outlasts the recorded span: one copy per launch on the
+            // unit's cadence (uniform units), or the fall of each cycle beside the span-clock primary.
+            bool keepFallCopies = false;
+            if (GhostPlaybackLogic.MemberHasLoopFall(unit, memberEndUT))
+            {
+                if (GhostPlaybackLogic.UnitHasUniformCycles(unit))
+                {
+                    UpdateUnitMemberFallSchedule(
+                        i, traj, f, ctx, unit, unitKey, memberStartUT, memberEndUT,
+                        suppressGhosts, suppressVisualFx, ref state, ref ghostActive);
+                    return;
+                }
+                keepFallCopies = UpdateNonUniformFall(
+                    i, traj, f, ctx, unit, unitCycle, memberStartUT, memberEndUT,
+                    suppressGhosts, suppressVisualFx, ref decision, ref spanLoopUT, ref state, ref ghostActive);
+            }
+            else
+            {
+                // An edit can end the fall's outlasting of the span under its copies.
+                DropUndrivenFallCopies(i, traj, f, ctx);
+            }
 
             // DESCENT TRIGGER (re-aim looped arrival, docs/dev/plans/reaim-descent-trigger.md): the FLIGHT
             // engine must render a descent-set member EXACTLY like the map/TS resolver
@@ -363,8 +457,10 @@ namespace Parsek
             if (!descentMember
                 && decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render)
             {
-                bool wrapEngaged = GhostPlaybackLogic.IsDescentTransferMemberInLoiterGap(unit, i, spanLoopUT);
-                spanLoopUT = GhostPlaybackLogic.ClampTransferMemberHeadToLoiterGap(unit, i, spanLoopUT);
+                bool wrapEngaged = GhostPlaybackLogic.IsDescentTransferMemberInLoiterGap(
+                    unit, i, spanLoopUT, unitCycle);
+                spanLoopUT = GhostPlaybackLogic.ClampTransferMemberHeadToLoiterGap(
+                    unit, i, spanLoopUT, unitCycle);
                 if (wrapEngaged)
                 {
                     var lwdic = System.Globalization.CultureInfo.InvariantCulture;
@@ -373,7 +469,8 @@ namespace Parsek
                         spanLoopUT.ToString("R", lwdic) + " within Tpark=" +
                         unit.LoiterPeriodSeconds.ToString("R", lwdic) +
                         " (parking conic circling, parkingConicEnd=" +
-                        unit.ParkingConicEndUT.ToString("R", lwdic) + ")", 5.0);
+                        GhostPlaybackLogic.ResolveDescentParkingConicEndUT(unit, unitCycle).ToString("R", lwdic)
+                        + ")", 5.0);
                 }
             }
 
@@ -393,6 +490,13 @@ namespace Parsek
             bool boundarySecondaryLive =
                 boundarySecondaryDecision == GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render;
 
+            // (2d) STATION APPROACH (looped station dock step 5, LoopStationAnchor): the carrier's
+            // approach frame (a timing-only ship whose skewed clock reached the dock hides as docked)
+            // and the hide of the members after the dock while the live station exists. A unit
+            // with no StationApproach plan returns a None frame and leaves the decision alone.
+            LoopStationApproachFrame approachFrame = ApplyStationApproachBeforeHide(
+                i, traj, unit, ctx, unitCycle, spanLoopUT, ref decision);
+
             // (3) Not in THIS member's window (the shared clock is outside [StartUT, EndUT]), or in
             // the inter-cycle tail-wait (cadence greater than span): hide / destroy THIS member's ghost.
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render)
@@ -401,7 +505,7 @@ namespace Parsek
                     i, traj, f, ctx, unit, unitKey, decision, spanLoopUT, memberStartUT, memberEndUT,
                     hiddenForDescentHandoff, hiddenAfterLanding,
                     boundarySecondaryLive, boundarySecondaryLoopUT, boundarySecondaryCycle,
-                    suppressGhosts, suppressVisualFx, state, ghostActive);
+                    suppressGhosts, suppressVisualFx, state, ghostActive, unitCycle, trajectories);
                 return;
             }
 
@@ -420,9 +524,9 @@ namespace Parsek
                     ctx.warpRate, traj, spanLoopUT))
             {
                 GhostRenderTrace.EmitGuardSkip(traj, i, ctx.currentUT, "unit-member-warp-hidden");
-                if (ghostActive && state != null && state.ghost != null && state.ghost.activeSelf)
+                if (ghostActive && state != null && state.ghost != null && IsGhostMeshActive(state))
                 {
-                    state.ghost.SetActive(false);
+                    DeactivateGhostMesh(state);
                     ResetGhostAppearanceTracking(state);
                 }
                 DestroyAllOverlapGhosts(i);
@@ -441,7 +545,7 @@ namespace Parsek
             // overlapGhosts[i] this frame, do NOT tear it down (it would thrash every frame across the borrow
             // window); UpdateBoundaryOverlapSecondary below owns that storage. The secondary path NEVER calls
             // UpdateOverlapPlayback / the expiry block, so it never confuses the self-overlap machinery.
-            if (!boundarySecondaryLive && overlapGhosts.ContainsKey(i))
+            if (!boundarySecondaryLive && !keepFallCopies && overlapGhosts.ContainsKey(i))
             {
                 DestroyAllOverlapGhosts(i);
                 overlapGhosts.Remove(i);
@@ -451,7 +555,8 @@ namespace Parsek
             // loop-synced-debris path uses) and clear the completed-event dedup so it can replay.
             if (state != null && state.loopCycleIndex != unitCycle)
             {
-                DestroyGhost(i, traj, f, reason: "chain-loop unit cycle change");
+                DestroyGhost(i, traj, f, reason: "chain-loop unit cycle change",
+                    loopHide: LoopGhostHide.CycleRebuild);
                 ghostActive = false;
                 state = null;
                 completedEventFired.Remove(i);
@@ -474,19 +579,55 @@ namespace Parsek
                 bodyFixedShift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
                     ctx.currentUT, knobLaunchUT, spanLoopUT, unit.SpanStartUT);
             }
+            // (5d) The station approach carrier is drawn at its skewed recorded UT: the body-fixed
+            // shift becomes the knob's less the skew, so its body-fixed samples land at their
+            // recorded inertial positions of that UT. Inactive frames leave the shift untouched.
+            bool approachDraw = approachFrame.IsActive;
+            if (approachDraw)
+            {
+                approachFrame.KnobShiftSeconds = bodyFixedShift;
+                bodyFixedShift = approachFrame.BodyFixedShiftSeconds;
+            }
             if (state != null)
                 state.bodyFixedShiftSeconds = bodyFixedShift;
+            // (5e) A route's docking ship drawn in-tree relative to its start station: the
+            // station is read where the recording had it at the drawn UT (StartStationPhase), so
+            // the ship docks at the live destination on every rung. Unset for every other member
+            // and unit (the loop turn-back stamp cleared it this entry).
+            StartStationPhase startStation = ResolveCarrierStartStationPhase(unit, i);
+            if (state != null)
+                state.startStationPhase = startStation;
 
             // (6) Render THIS member at the shared loopUT via the normal in-range path. Override the
-            // frame UT for positioning (same technique as TryUpdateLoopSyncedDebris).
+            // frame UT for positioning (same technique as TryUpdateLoopSyncedDebris). The station
+            // approach carrier renders at its skewed UT (position, part events and FX together);
+            // the window decisions above and the span clock stay on loopUT.
             GhostPlaybackState stateBeforeRender = state;
             long cycleBeforeRender = state != null ? state.loopCycleIndex : -1;
             var syncCtx = ctx;
             syncCtx.currentUT = spanLoopUT;
-            if (RenderInRangeGhost(i, traj, f, syncCtx, suppressVisualFx,
+            var renderCtx = syncCtx;
+            if (approachDraw)
+            {
+                renderCtx.currentUT = approachFrame.PositionUT;
+                BeginStationApproachDraw(i, StationApproachKey(traj, unit.StationApproach), approachFrame);
+            }
+            bool rendered;
+            try
+            {
+                rendered = RenderInRangeGhost(i, traj, f, renderCtx, suppressVisualFx,
                     hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
                     allowEarlyDestroyedDebrisCompletion: false,
-                    ref state, ref ghostActive))
+                    ref state, ref ghostActive);
+            }
+            finally
+            {
+                if (approachDraw)
+                    EndStationApproachDraw();
+            }
+            if (approachDraw)
+                ObserveStationApproachAfterRender(i, traj, unit, ctx, spanLoopUT, approachFrame, state);
+            if (rendered)
             {
                 if (state != null)
                 {
@@ -497,6 +638,7 @@ namespace Parsek
                     // A ghost spawned THIS frame got positioned before the stash above could reach
                     // its fresh state object; stamp it now so the next frame derotates.
                     state.bodyFixedShiftSeconds = bodyFixedShift;
+                    state.startStationPhase = startStation;
                 }
             }
 
@@ -513,7 +655,7 @@ namespace Parsek
                     i, traj, f, syncCtx, suppressGhosts, suppressVisualFx,
                     boundarySecondaryLoopUT, boundarySecondaryCycle);
             }
-            else if (overlapGhosts.ContainsKey(i))
+            else if (!keepFallCopies && overlapGhosts.ContainsKey(i))
             {
                 // No live secondary this frame but a stale boundary-overlap ghost lingers (e.g. the borrow window
                 // just ended, or warp suppression hid the primary above and returned early on a prior frame): tear
@@ -540,6 +682,9 @@ namespace Parsek
             // ghost. UpdateOverlapPlayback would demote it as an overlap copy of a cycle the
             // loop schedule never has (-1) and replay it beside the new cycle-0 primary, so it
             // is retired here. (The span-clock branch retires it at its cycle-change rebuild.)
+            bool memberHasFall = GhostPlaybackLogic.MemberHasLoopFall(unit, memberEndUT);
+            if (memberHasFall)
+                TryKeepFirstRunFall(i, traj, ctx, unit.PhaseAnchorUT, ref state, ref ghostActive);
             if (ShouldRetireOrdinaryStateAtUnitHandover(state))
             {
                 ParsekLog.Info("Engine",
@@ -570,6 +715,37 @@ namespace Parsek
                 unit.PhaseAnchorUT, unit.SpanStartUT, memberStartUT);
             double memberPlaybackStartUT = memberStartUT;
 
+            // Every copy ends at its own end, its explosion included, and the same vessel's next row
+            // carries on (owner ruling 2026-11-24). The copy the camera follows ends for the camera too:
+            // see WatchedCopyEnd. Where the watched vessel goes on is asked in order: at a dock, boarding
+            // or undock the host's branch answer (that launch's copy of it, or nothing to follow), else
+            // the same vessel's next row.
+            long watchedCycleHere = ctx.protectedIndex == i ? ctx.protectedLoopCycleIndex : -1;
+            var nextRow = GhostPlaybackLogic.NextRowCopy.OutOfReach;
+            int nextLiveRow = -1;
+            bool nextRowViaBranch = false;
+            if (ctx.protectedLoopCycleIndex >= 0
+                && System.Array.IndexOf(unit.MemberIndices, ctx.protectedIndex) >= 0)
+            {
+                int branchRow = FindWatchedBranchRow(
+                    unit, trajectories, ctx, suppressGhosts, out GhostPlaybackLogic.NextRowCopy branchCopy);
+                if (branchRow >= 0)
+                {
+                    nextRowViaBranch = true;
+                    nextRow = branchCopy;
+                    nextLiveRow = branchCopy == GhostPlaybackLogic.NextRowCopy.Live ? branchRow : -1;
+                }
+                else
+                {
+                    nextRow = FindWatchedNextRow(unit, trajectories, ctx, suppressGhosts, out nextLiveRow);
+                }
+            }
+            var ends = new GhostPlaybackLogic.OverlapCopyEnds(
+                memberEndUT,
+                recorded: !memberHasFall && !GhostPlaybackLogic.EndsInPredictedTail(traj, memberEndUT),
+                watchedCycle: watchedCycleHere,
+                watchedRowContinues: GhostPlaybackLogic.IsFollowable(nextRow));
+
             // Warp suppression mirrors the standalone overlap dispatch (~2659): hide the moving
             // overlap meshes at high warp but keep the stationary newest primary visible.
             bool suppressOverlapGhosts = false;
@@ -578,15 +754,18 @@ namespace Parsek
                 if (!GhostPlaybackLogic.TryComputeNewestOverlapPlaybackUT(
                         ctx.currentUT, unit.OverlapCadenceSeconds, memberDuration,
                         memberPlaybackStartUT, memberScheduleStartUT,
-                        out double newestOverlapUT, out _)
+                        out double newestOverlapUT, out _, memberHasFall)
                     || GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(
                         ctx.warpRate, traj, newestOverlapUT))
                 {
                     GhostRenderTrace.EmitGuardSkip(
                         traj, i, ctx.currentUT, "unit-overlap-warp-hidden");
-                    if (ghostActive && state != null && state.ghost != null && state.ghost.activeSelf)
+                    DropEndedCopyAtWarp(
+                        i, traj, f, ctx, unit.OverlapCadenceSeconds, memberDuration,
+                        memberScheduleStartUT, memberHasFall, ends, ref state, ref ghostActive);
+                    if (ghostActive && state != null && state.ghost != null && IsGhostMeshActive(state))
                     {
-                        state.ghost.SetActive(false);
+                        DeactivateGhostMesh(state);
                         ResetGhostAppearanceTracking(state);
                     }
                     DestroyAllOverlapGhosts(i);
@@ -625,10 +804,23 @@ namespace Parsek
             // still equals the ending member). The post-hold retarget then restarts the camera
             // on the through-line root. Diagnostics below still use the newest clock.
             bool watchedInstanceEnded = watchingThisUnitInstance && !watchPinnedToInstance;
+            // While the camera holds at an end (-2) nothing may pull it away: the hold's own restart
+            // picks the next target.
+            bool watchHolding = ctx.protectedLoopCycleIndex == WatchHoldCycleIndex
+                && System.Array.IndexOf(unit.MemberIndices, ctx.protectedIndex) >= 0;
+            // The watched member's own window is over. With a next row whose copy can be followed, the
+            // handoff to it stays pending every frame until it lands, whatever the last frame's edge read;
+            // with none nothing is handed over, and the copy's own end moves the camera.
+            bool watchedRowOver = false;
             if (watchPinnedToInstance)
             {
                 handoffLoopUT = watchedInstLoopUT;
                 handoffCycle = ctx.protectedLoopCycleIndex;
+                IPlaybackTrajectory watched = ctx.protectedIndex < trajectories.Count
+                    ? trajectories[ctx.protectedIndex] : null;
+                watchedRowOver = watched != null
+                    && watchedInstLoopUT > unit.MemberEndUT(ctx.protectedIndex, watched.EndUT)
+                        + LoopTiming.BoundaryEpsilon;
             }
             else
             {
@@ -636,10 +828,18 @@ namespace Parsek
                     unit.PhaseAnchorUT, unit.SpanStartUT, unitSpan, unit.OverlapCadenceSeconds,
                     ctx.currentUT, out handoffLoopUT, out handoffCycle);
             }
+            bool watchedRowContinues = watchedRowOver && GhostPlaybackLogic.IsFollowable(nextRow);
+            if (watchedCycleHere >= 0)
+                TrackEndedCopyWait(i, traj, watchedCycleHere, nextRow, watchedRowOver);
             LogUnitTransitionIfChanged(
                 unit, unitKey, trajectories, handoffLoopUT, handoffCycle, ctx.currentUT,
                 isInInterCycleTail: false, watchedIndex: ctx.protectedIndex,
-                suppressWatchRetarget: watchedInstanceEnded);
+                suppressWatchRetarget: watchedInstanceEnded || watchHolding
+                    || (watchedRowOver && !watchedRowContinues),
+                handoffCycle: handoffCycle, watchedRowContinues: watchedRowContinues,
+                continuingRow: watchedRowContinues ? nextLiveRow : (int?)null,
+                continuingRowViaBranch: nextRowViaBranch,
+                askBranch: !watchPinnedToInstance);
 
             ParsekLog.VerboseRateLimited(
                 "Engine", unitKey + "-self-overlap-" + i.ToString(CultureInfo.InvariantCulture),
@@ -658,7 +858,8 @@ namespace Parsek
                 i, traj, f, ctx, state,
                 unit.OverlapCadenceSeconds, memberDuration,
                 memberPlaybackStartUT, memberScheduleStartUT,
-                suppressVisualFx, suppressOverlapGhosts);
+                suppressVisualFx, suppressOverlapGhosts,
+                keepCadence: memberHasFall, ends: ends);
         }
 
         /// <summary>
@@ -689,7 +890,10 @@ namespace Parsek
                     + " win=[" + memberStartUT.ToString("R", dic) + "," + memberEndUT.ToString("R", dic) + "]"
                     + " deorbit=" + unit.RecordedDeorbitUT.ToString("R", dic)
                     + " end=" + unit.DescentEndUT.ToString("R", dic)
-                    + " cs=" + unit.CaptureShiftSeconds.ToString("R", dic),
+                    + " cs=" + GhostPlaybackLogic.ResolveDescentCaptureShiftSeconds(unit, unitCycle).ToString("R", dic)
+                    + (unit.DescentCaptureShiftSource != null
+                        ? " csBuild=" + unit.CaptureShiftSeconds.ToString("R", dic)
+                        : string.Empty),
                 5.0);
 
             // NOTE: the always-on per-cycle lifecycle trace (DescentRenderTrace.Note -> DESCENT
@@ -793,7 +997,7 @@ namespace Parsek
                     unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                     unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                     unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods);
+                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
             }
             return boundarySecondaryDecision;
         }
@@ -811,7 +1015,8 @@ namespace Parsek
             GhostPlaybackLogic.UnitMemberRenderDecision decision, double spanLoopUT,
             double memberStartUT, double memberEndUT, bool hiddenForDescentHandoff, bool hiddenAfterLanding,
             bool boundarySecondaryLive, double boundarySecondaryLoopUT, long boundarySecondaryCycle,
-            bool suppressGhosts, bool suppressVisualFx, GhostPlaybackState state, bool ghostActive)
+            bool suppressGhosts, bool suppressVisualFx, GhostPlaybackState state, bool ghostActive,
+            long unitCycle = 0, IReadOnlyList<IPlaybackTrajectory> trajectories = null)
         {
             if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail)
             {
@@ -864,9 +1069,9 @@ namespace Parsek
             // takes the unchanged teardown below.
             if (boundarySecondaryLive)
             {
-                if (ghostActive && state != null && state.ghost != null && state.ghost.activeSelf)
+                if (ghostActive && state != null && state.ghost != null && IsGhostMeshActive(state))
                 {
-                    state.ghost.SetActive(false);
+                    DeactivateGhostMesh(state);
                     ResetGhostAppearanceTracking(state);
                 }
                 UpdateBoundaryOverlapSecondary(
@@ -883,27 +1088,58 @@ namespace Parsek
             // IsGhostHeld case (hide, do not destroy).
             if (ghostActive && i == ctx.protectedIndex)
             {
-                if (state != null && state.ghost != null && state.ghost.activeSelf)
+                // The end of the watched line (the copy is over, or its vessel has no later row):
+                // the camera holds at the end with the ghost drawn there, and then the watch's
+                // post-hold step picks the mission's next copy or ends (todo
+                // FAR-WATCH-CHAIN-LOOP-END-TRAP). Kept alive hidden forever, it trapped the watch.
+                WatchedLineEndStep endStep = DecideWatchedLineEndStep(
+                    i, traj, ctx, unit, decision, spanLoopUT, memberEndUT, hiddenForDescentHandoff,
+                    unitCycle, trajectories);
+                if (endStep == WatchedLineEndStep.AskHold || endStep == WatchedLineEndStep.HoldVisible)
                 {
-                    state.ghost.SetActive(false);
-                    ResetGhostAppearanceTracking(state);
-                    ParsekLog.VerboseRateLimited(
-                        "CameraFollow", unitKey + "-keep-owner-alive-" + i.ToString(CultureInfo.InvariantCulture),
-                        "unit watch fallback: holding watched member #" + i.ToString(CultureInfo.InvariantCulture)
-                            + " ghost alive (hidden) until camera transfers to the live member",
-                        5.0);
+                    HoldWatchedLineEnd(i, traj, f, ctx, unit, decision, spanLoopUT, memberEndUT,
+                        unitCycle, state, suppressVisualFx, ask: endStep == WatchedLineEndStep.AskHold);
+                    DestroyAllOverlapGhosts(i);
+                    CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
+                    return;
                 }
-                DestroyAllOverlapGhosts(i);
-                CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
-                return;
+                if (endStep != WatchedLineEndStep.EndGhost)
+                {
+                    if (state != null && state.ghost != null && IsGhostMeshActive(state))
+                    {
+                        DeactivateGhostMesh(state);
+                        ResetGhostAppearanceTracking(state);
+                        ParsekLog.VerboseRateLimited(
+                            "CameraFollow", unitKey + "-keep-owner-alive-" + i.ToString(CultureInfo.InvariantCulture),
+                            "unit watch fallback: holding watched member #" + i.ToString(CultureInfo.InvariantCulture)
+                                + " ghost alive (hidden) until camera transfers to the live member",
+                            5.0);
+                    }
+                    if (endStep == WatchedLineEndStep.HoldRefused)
+                        ParsekLog.WarnRateLimited(
+                            "CameraFollow", unitKey + "-line-end-refused-" + i.ToString(CultureInfo.InvariantCulture),
+                            "unit watch fallback: watched member #" + i.ToString(CultureInfo.InvariantCulture)
+                                + " is past the end of its line and still held hidden (the watch did not take the end hold)",
+                            5.0);
+                    DestroyAllOverlapGhosts(i);
+                    CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
+                    return;
+                }
+                ParsekLog.Info("CameraFollow",
+                    "unit watch: end hold over, the ended member's ghost goes: #" + i.ToString(CultureInfo.InvariantCulture)
+                        + " cycle=" + unitCycle.ToString(CultureInfo.InvariantCulture));
             }
+            // A member torn down here holds no line-end hold any more (the watch moved off it, or its
+            // hold is over).
+            unitLineEndHolds.Remove(i);
             if (ghostActive)
             {
                 DestroyGhost(i, traj, f, reason: DescribeUnitMemberHide(
                     hiddenForDescentHandoff, hiddenAfterLanding,
                     "landed hide (journey over until the next cycle)",
                     "descent handoff hide (unit descent playing)",
-                    "chain-loop unit member outside its window"));
+                    "chain-loop unit member outside its window"),
+                    loopHide: LoopGhostHide.OutOfWindow);
                 DestroyAllOverlapGhosts(i);
             }
             CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
@@ -954,9 +1190,9 @@ namespace Parsek
                 // existing in-game watch-retarget test; behavior for non-watched members is unchanged.
                 if (ghostActive && i == ctx.protectedIndex)
                 {
-                    if (state != null && state.ghost != null && state.ghost.activeSelf)
+                    if (state != null && state.ghost != null && IsGhostMeshActive(state))
                     {
-                        state.ghost.SetActive(false);
+                        DeactivateGhostMesh(state);
                         ResetGhostAppearanceTracking(state);
                         ParsekLog.VerboseRateLimited(
                             "CameraFollow", unitKey + "-keep-owner-alive-pre-activation-" + i.ToString(CultureInfo.InvariantCulture),
@@ -1256,13 +1492,17 @@ namespace Parsek
         /// the unit's live CAMERA member = the in-window member with the highest StartUT (the newest
         /// segment) by scanning all members against <paramref name="spanLoopUT"/>; -1 = nothing live
         /// (inter-cycle wait / before span). Records the new state so siblings later in the same
-        /// frame see no change.
+        /// frame see no change. An overlapping mission watched on one launch names the target row
+        /// itself (<paramref name="continuingRow"/>: the branch answer at a dock, boarding or undock,
+        /// else the same vessel's next row; -1 waits for it) and passes <paramref name="askBranch"/>
+        /// false, so the window-based branch lookup here never answers for it.
         /// </summary>
-        private void LogUnitTransitionIfChanged(
+        internal void LogUnitTransitionIfChanged(
             GhostPlaybackLogic.LoopUnit unit, string unitKey,
             IReadOnlyList<IPlaybackTrajectory> trajectories,
             double spanLoopUT, long cycle, double currentUT, bool isInInterCycleTail, int watchedIndex,
-            bool suppressWatchRetarget)
+            bool suppressWatchRetarget, long? handoffCycle = null, bool watchedRowContinues = false,
+            int? continuingRow = null, bool continuingRowViaBranch = false, bool askBranch = true)
         {
             // Live camera member = the in-window member to point the watch camera at. -1 in the
             // inter-cycle wait or before the span. Selection is two-tier so a structural fork
@@ -1309,6 +1549,10 @@ namespace Parsek
                         double mEnd = unit.MemberEndUT(idx, member.EndUT);
                         if (!GhostPlaybackLogic.IsLoopUTInMemberWindow(spanLoopUT, mStart, mEnd))
                             continue;
+                        // A member the station approach rule hides (after the dock while the live
+                        // station exists, or a docked-early carrier) is not drawn: not live either.
+                        if (IsUnitMemberHiddenByStationApproach(unit, idx, currentUT, spanLoopUT))
+                            continue;
 
                         bool matchesWatched = hasWatched
                             && GhostPlaybackLogic.IsSameWatchedVessel(
@@ -1338,7 +1582,8 @@ namespace Parsek
                 watchedIsRendering = GhostPlaybackLogic.IsLoopUTInMemberWindow(
                     spanLoopUT,
                     unit.MemberStartUT(watchedIndex, w.StartUT),
-                    unit.MemberEndUT(watchedIndex, w.EndUT));
+                    unit.MemberEndUT(watchedIndex, w.EndUT))
+                    && !IsUnitMemberHiddenByStationApproach(unit, watchedIndex, currentUT, spanLoopUT);
             }
 
             if (!lastUnitSelection.TryGetValue(unit.OwnerIndex, out var prev))
@@ -1350,13 +1595,17 @@ namespace Parsek
                     "Engine", unitKey + "-first",
                     FormatUnitFirstEvaluation("Chain-loop", unit.OwnerIndex, liveMemberIdx, spanLoopUT, cycle),
                     5.0);
-                lastUnitSelection[unit.OwnerIndex] = (cycle, liveMemberIdx, watchedIsRendering);
+                lastUnitSelection[unit.OwnerIndex] = (cycle, liveMemberIdx, watchedIsRendering, -1, -1);
                 return;
             }
-            bool watchedWasRendering = prev.watchedRendering;
+            bool watchedWasRendering = prev.watchedRendering || watchedRowContinues;
             if (prev.cycle == cycle && prev.liveMemberIdx == liveMemberIdx
                 && watchedWasRendering == watchedIsRendering)
+            {
+                if (prev.handoffTo >= 0)
+                    lastUnitSelection[unit.OwnerIndex] = (cycle, liveMemberIdx, prev.watchedRendering, -1, -1);
                 return;
+            }
 
             if (cycle != prev.cycle)
             {
@@ -1418,9 +1667,22 @@ namespace Parsek
             // / booster) - ResolveUnitHandoffRetargetMember returns -1. Either way the camera holds on
             // the ending member so its terminal explosion hold applies and the post-hold retarget
             // restarts on the through-line root.
+            // A dock, boarding or undock is the one end where the vessel goes on under another
+            // launch guid, so "different vessel" is not "not where it went": there the host's
+            // branch answer decides, ahead of the guid tiers. An overlapping mission watched on one
+            // launch names the row itself (continuingRow, the branch answer first): the picker reads
+            // windows alone, and the row it picks may have no copy of the watched launch.
+            int branchMemberIdx = askBranch && continuingRow == null
+                && watchedWasRendering && !watchedIsRendering
+                ? ResolveWatchedBranchMember(unit, trajectories, spanLoopUT, currentUT, isInInterCycleTail, watchedIndex)
+                : -1;
             int retargetMemberIdx = suppressWatchRetarget
                 ? -1
-                : GhostPlaybackLogic.ResolveUnitHandoffRetargetMember(liveMemberIdx, liveMatchesWatched);
+                : continuingRow
+                    ?? (branchMemberIdx >= 0
+                        ? branchMemberIdx
+                        : GhostPlaybackLogic.ResolveUnitHandoffRetargetMember(liveMemberIdx, liveMatchesWatched));
+            bool viaBranch = continuingRow.HasValue ? continuingRowViaBranch : branchMemberIdx >= 0;
             if (suppressWatchRetarget && watchedIndex >= 0)
                 ParsekLog.VerboseRateLimited(
                     "CameraFollow", unitKey + "-handoff-instance-ended",
@@ -1430,7 +1692,7 @@ namespace Parsek
                         + " instance ended - holding for its own terminal end / post-hold restart"
                         + " at loopUT=" + spanLoopUT.ToString("F2", CultureInfo.InvariantCulture),
                     5.0);
-            else if (retargetMemberIdx < 0 && watchedIndex >= 0 && watchedWasRendering
+            else if (retargetMemberIdx < 0 && !watchedRowContinues && watchedIndex >= 0 && watchedWasRendering
                 && !watchedIsRendering && liveMemberIdx >= 0)
                 ParsekLog.VerboseRateLimited(
                     "CameraFollow", unitKey + "-handoff-noncontinuation",
@@ -1446,15 +1708,19 @@ namespace Parsek
                 watchedIndex, watchedWasRendering, watchedIsRendering, retargetMemberIdx, unit);
             if (retargetFired)
             {
-                ParsekLog.Info("CameraFollow",
-                    "unit watch retarget owner=" + unit.OwnerIndex.ToString(CultureInfo.InvariantCulture)
+                // Once per handoff: the event itself re-fires every frame while the transfer is pending.
+                if (prev.handoffFrom != watchedIndex || prev.handoffTo != retargetMemberIdx || prev.cycle != cycle)
+                    ParsekLog.Info("CameraFollow",
+                        "unit watch retarget owner=" + unit.OwnerIndex.ToString(CultureInfo.InvariantCulture)
                         + " member #" + watchedIndex.ToString(CultureInfo.InvariantCulture)
                         + "->#" + retargetMemberIdx.ToString(CultureInfo.InvariantCulture)
-                        + " at loopUT=" + spanLoopUT.ToString("F2", CultureInfo.InvariantCulture));
+                        + " at loopUT=" + spanLoopUT.ToString("F2", CultureInfo.InvariantCulture)
+                        + (viaBranch ? " via=branch" : " via=same-vessel"));
                 OnLoopCameraAction?.Invoke(new CameraActionEvent
                 {
                     Index = retargetMemberIdx,
                     Action = CameraActionType.UnitHandoffRetarget,
+                    RequiredCycleIndex = handoffCycle,
                 });
                 // If the watch camera did not transfer this frame (still on the old member because
                 // the target ghost is mid-build), the pure helper preserves the rendering edge so the
@@ -1477,7 +1743,33 @@ namespace Parsek
             bool storedWatchedRendering = GhostPlaybackLogic.ResolveUnitHandoffStoredRenderingEdge(
                 retargetFired, watchedIndex, retargetMemberIdx, watchedIsRendering);
 
-            lastUnitSelection[unit.OwnerIndex] = (cycle, liveMemberIdx, storedWatchedRendering);
+            lastUnitSelection[unit.OwnerIndex] = (cycle, liveMemberIdx, storedWatchedRendering,
+                retargetFired ? watchedIndex : -1, retargetFired ? retargetMemberIdx : -1);
+        }
+
+        /// <summary>
+        /// The unit member the watched member's vessel went to at a dock, boarding or undock
+        /// (<see cref="ResolveWatchedBranchContinuation"/>), or -1: no host, the watched index is
+        /// not this unit's, or the answer is not a member the unit clock is in, or one the station
+        /// approach rule hides (the merged ship and station while the live station exists).
+        /// </summary>
+        private int ResolveWatchedBranchMember(
+            GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<IPlaybackTrajectory> trajectories,
+            double spanLoopUT, double currentUT, bool isInInterCycleTail, int watchedIndex)
+        {
+            int[] members = unit.MemberIndices;
+            if (ResolveWatchedBranchContinuation == null || isInInterCycleTail || members == null
+                || watchedIndex < 0 || Array.IndexOf(members, watchedIndex) < 0)
+                return -1;
+
+            return ResolveWatchedBranchContinuation(watchedIndex, idx =>
+                idx >= 0 && idx < trajectories.Count && trajectories[idx] != null
+                && Array.IndexOf(members, idx) >= 0
+                && GhostPlaybackLogic.IsLoopUTInMemberWindow(
+                    spanLoopUT,
+                    unit.MemberStartUT(idx, trajectories[idx].StartUT),
+                    unit.MemberEndUT(idx, trajectories[idx].EndUT))
+                && !IsUnitMemberHiddenByStationApproach(unit, idx, currentUT, spanLoopUT));
         }
     }
 }

@@ -14,7 +14,236 @@ namespace Parsek
         {
             return rec != null
                 && !string.IsNullOrEmpty(rec.TerminalOrbitBody)
-                && rec.TerminalOrbitSemiMajorAxis > 0.0;
+                && (rec.TerminalOrbitSemiMajorAxis > 0.0
+                    || Recording.IsEscapeTrajectoryTerminal(rec));
+        }
+
+        /// <summary>Seed source name of an escape-trajectory spawn (the recorded terminal orbit).</summary>
+        internal const string TerminalOrbitSeedEscapeTerminal = "escape-terminal-orbit";
+
+        /// <summary>
+        /// Pure: the periapsis altitude the terminal-orbit safety check judges for an escape
+        /// trajectory. A vessel that leaves the sphere of influence and is already past
+        /// periapsis never comes back down in this body, so the lowest point of its remaining
+        /// path is where it is now; one still approaching periapsis passes through it first.
+        /// A conic that stays inside the sphere of influence keeps its own periapsis.
+        /// </summary>
+        internal static double ResolveEscapeEffectivePeriapsisAltitude(
+            double periapsisAltitude,
+            double currentAltitude,
+            bool leavesSphereOfInfluence,
+            bool approachingPeriapsis)
+        {
+            if (!leavesSphereOfInfluence || approachingPeriapsis)
+                return periapsisAltitude;
+            return currentAltitude;
+        }
+
+        /// <summary>
+        /// Pure: does a conic with these elements leave a sphere of influence of radius
+        /// <paramref name="sphereOfInfluence"/>? Open conics always do; a closed one does when
+        /// its apoapsis radius is beyond the sphere (KSP's own ESCAPING rule).
+        /// </summary>
+        internal static bool ConicLeavesSphereOfInfluence(
+            double semiMajorAxis,
+            double eccentricity,
+            double sphereOfInfluence)
+        {
+            if (double.IsNaN(eccentricity) || double.IsNaN(semiMajorAxis))
+                return false;
+            if (eccentricity >= 1.0)
+                return true;
+            if (double.IsNaN(sphereOfInfluence) || sphereOfInfluence <= 0.0
+                || double.IsInfinity(sphereOfInfluence))
+                return false;
+            return semiMajorAxis * (1.0 + eccentricity) > sphereOfInfluence;
+        }
+
+        /// <summary>
+        /// The body an escape-trajectory spawn at <paramref name="ut"/> belongs to: the
+        /// sphere of influence its recorded terminal orbit has reached by then through patched
+        /// conics. An Orbiting recording whose closed orbit can reach a child body's sphere
+        /// before <paramref name="ut"/> is carried the same way
+        /// (<see cref="ResolveClosedOrbitCarrySpawnBody"/>). Any other recording, or a path that
+        /// cannot be followed, keeps <paramref name="defaultBody"/> (the orbit build then
+        /// refuses on its own).
+        /// </summary>
+        internal static CelestialBody ResolveEscapeSpawnBody(
+            Recording rec,
+            CelestialBody defaultBody,
+            double ut)
+        {
+            if (!Recording.IsEscapeTrajectoryTerminal(rec))
+                return ResolveClosedOrbitCarrySpawnBody(rec, defaultBody, ut);
+
+            if (!TryResolveEscapeSpawnConic(rec, ut, out EscapeSpawnConicResolution resolution)
+                || !resolution.Resolved
+                || string.IsNullOrEmpty(resolution.BodyName))
+            {
+                return defaultBody;
+            }
+
+            if (defaultBody != null
+                && string.Equals(defaultBody.name, resolution.BodyName, StringComparison.Ordinal))
+            {
+                return defaultBody;
+            }
+
+            CelestialBody resolved = FlightGlobals.GetBodyByName(resolution.BodyName);
+            ParsekLog.Info("Spawner", string.Format(CultureInfo.InvariantCulture,
+                "Escape spawn body resolved through patched conics: rec={0} vessel=\"{1}\" " +
+                "terminalBody={2} spawnBody={3} defaultBody={4} ut={5:F2} soiTransitions={6}",
+                rec.RecordingId ?? "(null)",
+                rec.VesselName ?? "(null)",
+                rec.TerminalOrbitBody ?? "(null)",
+                resolution.BodyName,
+                defaultBody?.name ?? "(null)",
+                ut,
+                resolution.SoiTransitions));
+            return resolved ?? defaultBody;
+        }
+
+        /// <summary>
+        /// The body an Orbiting spawn at <paramref name="ut"/> belongs to when its closed
+        /// terminal orbit is carried through patched conics (todo
+        /// TERMINAL-ORBIT-SPAWN-IGNORES-MOON): the sphere its path is in then. A recording that
+        /// is not Orbiting with orbit data, a seed that cannot be found, a conic with no child
+        /// sphere in reach or a refused carry keeps <paramref name="defaultBody"/>.
+        /// </summary>
+        private static CelestialBody ResolveClosedOrbitCarrySpawnBody(
+            Recording rec,
+            CelestialBody defaultBody,
+            double ut)
+        {
+            if (rec == null
+                || defaultBody == null
+                || rec.TerminalStateValue != TerminalState.Orbiting
+                || !HasRecordedTerminalOrbit(rec))
+            {
+                return defaultBody;
+            }
+
+            if (!TryResolveTerminalOrbitSeed(rec, defaultBody, ut, out OrbitSegment seed, out _, out _)
+                || !TryCarryClosedTerminalOrbit(rec, seed, ut, out ClosedTerminalOrbitCarryDecision carry)
+                || !carry.Resolution.Resolved
+                || string.IsNullOrEmpty(carry.Resolution.BodyName)
+                || string.Equals(defaultBody.name, carry.Resolution.BodyName, StringComparison.Ordinal))
+            {
+                return defaultBody;
+            }
+
+            CelestialBody resolved = FlightGlobals.GetBodyByName(carry.Resolution.BodyName);
+            ParsekLog.InfoRateLimited("Spawner", ClosedCarryOutcomeKey("body", rec, carry.Resolution),
+                string.Format(CultureInfo.InvariantCulture,
+                "Closed orbit spawn body resolved through patched conics: rec={0} vessel=\"{1}\" " +
+                "terminalBody={2} spawnBody={3} defaultBody={4} ut={5:F2} soiTransitions={6}",
+                rec.RecordingId ?? "(null)",
+                rec.VesselName ?? "(null)",
+                seed.bodyName ?? "(null)",
+                carry.Resolution.BodyName,
+                defaultBody.name,
+                ut,
+                carry.Resolution.SoiTransitions), ClosedCarryLogIntervalSeconds);
+            return resolved ?? defaultBody;
+        }
+
+        /// <summary>
+        /// Carries an escape recording's terminal orbit to <paramref name="ut"/> through the
+        /// live bodies (<see cref="EscapeTrajectoryTerminal.ResolveAtUT"/>). False when the
+        /// live body table cannot be built.
+        /// </summary>
+        private static bool TryResolveEscapeSpawnConic(
+            Recording rec,
+            double ut,
+            out EscapeSpawnConicResolution resolution)
+        {
+            resolution = default(EscapeSpawnConicResolution);
+            if (!IncompleteBallisticSceneExitFinalizer.TryBuildExtrapolationBodies(
+                    rec?.RecordingId, ut, out Dictionary<string, ExtrapolationBody> bodies))
+            {
+                return false;
+            }
+
+            resolution = EscapeTrajectoryTerminal.ResolveAtUT(
+                rec.TerminalOrbitAsSegment(),
+                bodies,
+                ut,
+                rec.EndUT);
+            return true;
+        }
+
+        /// <summary>
+        /// Builds the spawn orbit of an escape-trajectory recording at <paramref name="ut"/>:
+        /// the recorded terminal orbit carried through patched conics, in the body whose
+        /// sphere of influence holds the vessel then. Refused (logged) when the path enters an
+        /// atmosphere or reaches a surface before <paramref name="ut"/>, cannot be followed,
+        /// or ends in a body other than <paramref name="body"/>.
+        /// </summary>
+        private static bool TryBuildEscapeTerminalOrbitForSpawn(
+            Recording rec, CelestialBody body, double ut, out Orbit orbit)
+        {
+            orbit = null;
+            if (!TryResolveEscapeSpawnConic(rec, ut, out EscapeSpawnConicResolution resolution))
+            {
+                ParsekLog.Warn("Spawner",
+                    $"TryBuildRecordedTerminalOrbitForSpawn: escape terminal for rec={rec?.RecordingId ?? "(null)"} " +
+                    "could not build the live body table");
+                return false;
+            }
+
+            if (!resolution.Resolved)
+            {
+                ParsekLog.Warn("Spawner", string.Format(CultureInfo.InvariantCulture,
+                    "TryBuildRecordedTerminalOrbitForSpawn: escape path refused for rec={0} vessel=\"{1}\" " +
+                    "terminalBody={2} {3}",
+                    rec?.RecordingId ?? "(null)",
+                    rec?.VesselName ?? "(null)",
+                    rec?.TerminalOrbitBody ?? "(null)",
+                    EscapeTrajectoryTerminal.Describe(resolution, ut)));
+                return false;
+            }
+
+            if (!string.Equals(body.name, resolution.BodyName, StringComparison.Ordinal))
+            {
+                ParsekLog.Warn("Spawner",
+                    $"TryBuildRecordedTerminalOrbitForSpawn: body mismatch " +
+                    $"(body={body.name}, escapeSpawnBody={resolution.BodyName}, source={TerminalOrbitSeedEscapeTerminal})");
+                return false;
+            }
+
+            OrbitSegment seg = resolution.Segment;
+            try
+            {
+                double meanAnomalyAtSpawnUT = ComputeSpawnMeanAnomaly(
+                    seg.meanAnomalyAtEpoch,
+                    seg.epoch,
+                    seg.semiMajorAxis,
+                    body.gravParameter,
+                    ut);
+                orbit = new Orbit(
+                    seg.inclination,
+                    seg.eccentricity,
+                    seg.semiMajorAxis,
+                    seg.longitudeOfAscendingNode,
+                    seg.argumentOfPeriapsis,
+                    meanAnomalyAtSpawnUT,
+                    ut,
+                    body);
+                ParsekLog.Info("Spawner", string.Format(CultureInfo.InvariantCulture,
+                    "TryBuildRecordedTerminalOrbitForSpawn: escape terminal orbit for rec={0} " +
+                    "source={1} {2}",
+                    rec?.RecordingId ?? "(null)",
+                    TerminalOrbitSeedEscapeTerminal,
+                    EscapeTrajectoryTerminal.Describe(resolution, ut)));
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("Spawner",
+                    $"TryBuildRecordedTerminalOrbitForSpawn escape build failed: {ex.Message}");
+                orbit = null;
+                return false;
+            }
         }
 
         /// <summary>
@@ -43,7 +272,9 @@ namespace Parsek
             double currentAltitude,
             double periapsisAltitude,
             double apoapsisAltitude,
-            double maxTerrainAltitude = 0.0)
+            double maxTerrainAltitude,
+            double deletionAltitude,
+            bool groundScanEndOrbit = false)
         {
             return TerminalOrbitSpawnSafety.Evaluate(
                 currentAltitude,
@@ -51,14 +282,16 @@ namespace Parsek
                 TerminalOrbitSpawnSafety.DefaultSafetyMarginMeters,
                 periapsisAltitude,
                 apoapsisAltitude,
-                maxTerrainAltitude);
+                maxTerrainAltitude,
+                deletionAltitude,
+                groundScanEndOrbit);
         }
 
         /// <summary>
         /// Pure resolution applied when a <c>DeferUntilSafe</c> decision finds no future safe UT
         /// (the scan over one period missed the climb above the margin). A deferral is only
         /// reached once the periapsis already clears the periapsis floor, so the vessel is above
-        /// the atmosphere all the way round: it spawns now, carrying
+        /// the deletion altitude all the way round: it spawns now, carrying
         /// <see cref="TerminalOrbitSpawnSafety.ReasonNoFutureSafeUT"/>, rather than being refused.
         /// </summary>
         internal static void ResolveTerminalOrbitDeferralWithNoFutureSafeUT(
@@ -88,6 +321,9 @@ namespace Parsek
             double periapsisAltitude = ComputeOrbitPeriapsisAltitude(orbit, body);
             double apoapsisAltitude = ComputeOrbitApoapsisAltitude(orbit, body);
             double pressure = TryGetAtmosphericPressure(body, currentAltitude);
+            if (Recording.IsEscapeTrajectoryTerminal(rec))
+                periapsisAltitude = ResolveEscapeSafetyPeriapsisAltitude(
+                    rec, index, body, orbit, currentUT, currentAltitude, periapsisAltitude);
 
             decision = EvaluateTerminalOrbitSpawnSafetyGeometry(
                 body != null && body.atmosphere,
@@ -95,7 +331,9 @@ namespace Parsek
                 currentAltitude,
                 periapsisAltitude,
                 apoapsisAltitude,
-                OrbitClearance.ResolveMaxTerrainAltitude(body));
+                OrbitClearance.ResolveMaxTerrainAltitude(body),
+                OrbitClearance.ResolveDeletionAltitude(body),
+                rec != null && rec.GroundScanEndOrbit);
 
             if (decision.Action == TerminalOrbitSpawnSafetyAction.DeferUntilSafe)
             {
@@ -167,6 +405,60 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// The periapsis the safety check reads for an escape trajectory
+        /// (<see cref="ResolveEscapeEffectivePeriapsisAltitude"/>), from the live orbit at the
+        /// spawn UT: whether it leaves the body's sphere of influence, and whether it is still
+        /// approaching periapsis (radial velocity negative).
+        /// </summary>
+        private static double ResolveEscapeSafetyPeriapsisAltitude(
+            Recording rec,
+            int index,
+            CelestialBody body,
+            Orbit orbit,
+            double currentUT,
+            double currentAltitude,
+            double periapsisAltitude)
+        {
+            bool leavesSoi;
+            bool approaching;
+            try
+            {
+                leavesSoi = orbit != null && body != null
+                    && ConicLeavesSphereOfInfluence(
+                        orbit.semiMajorAxis, orbit.eccentricity, body.sphereOfInfluence);
+                approaching = true;
+                if (orbit != null)
+                {
+                    Vector3d r = orbit.getRelativePositionAtUT(currentUT);
+                    Vector3d v = orbit.getOrbitalVelocityAtUT(currentUT);
+                    approaching = Vector3d.Dot(r, v) < 0.0;
+                }
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("Spawner",
+                    $"Escape spawn safety: orbit read failed for rec={rec?.RecordingId ?? "(null)"}: {ex.Message}");
+                return periapsisAltitude;
+            }
+
+            double effective = ResolveEscapeEffectivePeriapsisAltitude(
+                periapsisAltitude, currentAltitude, leavesSoi, approaching);
+            ParsekLog.Info("Spawner", string.Format(CultureInfo.InvariantCulture,
+                "Escape spawn safety: rec={0} idx={1} vessel=\"{2}\" body={3} leavesSoi={4} " +
+                "approachingPeriapsis={5} periapsis={6:F1} currentAlt={7:F1} judgedPeriapsis={8:F1}",
+                rec?.RecordingId ?? "(null)",
+                index,
+                rec?.VesselName ?? "(null)",
+                body?.name ?? "(null)",
+                leavesSoi,
+                approaching,
+                periapsisAltitude,
+                currentAltitude,
+                effective));
+            return effective;
+        }
+
         internal static void RejectUnresolvedTerminalOrbitSpawn(
             Recording rec,
             int index,
@@ -198,21 +490,38 @@ namespace Parsek
 
             LogTerminalSpawnSafetyDecision(rec, index, body, currentUT, decision, pressure);
             TerminalOrbitSpawnSafety.MarkCannotSpawnSafely(rec, decision, currentUT, pressure);
-            ParsekLog.Warn("Spawner", string.Format(CultureInfo.InvariantCulture,
-                "Cannot spawn terminal orbit safely: rec={0} idx={1} vessel=\"{2}\" " +
-                "currentUT={3:F2} fallbackAlt={4:F1} safeAlt={5:F1} atmosphereDepth={6:F1} " +
-                "decision={7} reason={8} pressure={9}",
-                rec?.RecordingId ?? "(null)",
-                index,
-                rec?.VesselName ?? "(null)",
-                currentUT,
-                fallbackAltitude,
-                decision.SafeAltitude,
-                decision.AtmosphereDepth,
-                decision.Action,
-                decision.ReasonCode,
-                FormatOptionalDouble(pressure)));
+            // A standing, designed refusal (the carried path ends on a surface or in an
+            // atmosphere before the spawn UT, or the orbit cannot be built): every flight load
+            // re-derives it, so it prints at Info once per recording and reason per session.
+            ParsekLog.InfoRateLimited("Spawner",
+                UnresolvedTerminalOrbitRefusalLogKey(rec?.RecordingId, decision.ReasonCode),
+                string.Format(CultureInfo.InvariantCulture,
+                    "Cannot spawn terminal orbit safely: rec={0} idx={1} vessel=\"{2}\" " +
+                    "currentUT={3:F2} fallbackAlt={4:F1} safeAlt={5:F1} atmosphereDepth={6:F1} " +
+                    "decision={7} reason={8} pressure={9}",
+                    rec?.RecordingId ?? "(null)",
+                    index,
+                    rec?.VesselName ?? "(null)",
+                    currentUT,
+                    fallbackAltitude,
+                    decision.SafeAltitude,
+                    decision.AtmosphereDepth,
+                    decision.Action,
+                    decision.ReasonCode,
+                    FormatOptionalDouble(pressure)),
+                UnresolvedTerminalOrbitRefusalLogIntervalSeconds);
         }
+
+        /// <summary>
+        /// The unresolved terminal orbit refusal line's interval: never repeated in one session
+        /// for the same recording and reason (the refusal itself is stamped on every attempt).
+        /// </summary>
+        internal const double UnresolvedTerminalOrbitRefusalLogIntervalSeconds = double.MaxValue;
+
+        /// <summary>The rate key of the unresolved terminal orbit refusal line: the recording
+        /// and the reason, so a changed reason prints at once. Pure.</summary>
+        internal static string UnresolvedTerminalOrbitRefusalLogKey(string recordingId, string reasonCode)
+            => "terminal-orbit-unresolved." + (recordingId ?? "(null)") + "." + (reasonCode ?? "(null)");
 
         private static void LogTerminalSpawnSafetyDecision(
             Recording rec,
@@ -468,8 +777,9 @@ namespace Parsek
         internal static bool ShouldUseRecordedTerminalOrbitSpawnState(Recording rec)
         {
             return rec != null
-                && rec.TerminalStateValue == TerminalState.Orbiting
-                && HasRecordedTerminalOrbit(rec);
+                && ((rec.TerminalStateValue == TerminalState.Orbiting
+                        && HasRecordedTerminalOrbit(rec))
+                    || Recording.IsEscapeTrajectoryTerminal(rec));
         }
 
         internal static bool ShouldRouteThroughSpawnAtPosition(Recording rec)
@@ -482,8 +792,43 @@ namespace Parsek
 
             return rec.TerminalStateValue == TerminalState.Orbiting
                 || rec.TerminalStateValue == TerminalState.Docked
+                || Recording.IsEscapeTrajectoryTerminal(rec)
                 || isEva
                 || isBreakupContinuous;
+        }
+
+        /// <summary>Seconds before a recording's end inside which a spawn UT counts as its end.</summary>
+        internal const double SpawnInsideRecordingToleranceSeconds = 1.0;
+
+        /// <summary>
+        /// Pure: the body of the recording's own orbit segment (recorded or predicted) that covers
+        /// <paramref name="ut"/>, when <paramref name="ut"/> lies inside the recording (more than
+        /// <see cref="SpawnInsideRecordingToleranceSeconds"/> before its end) and that body is not
+        /// <paramref name="spawnBodyName"/>; null otherwise. A terminal-orbit spawn at such a UT would
+        /// run the final conic back over a stretch the recording flew around another body, so the
+        /// spawn is refused. An end spawn (at or past the end) and a UT no segment covers are not
+        /// judged here.
+        /// </summary>
+        internal static string ResolveRecordedBodyContradictingTerminal(
+            Recording rec, string spawnBodyName, double ut)
+        {
+            if (rec?.OrbitSegments == null || rec.OrbitSegments.Count == 0
+                || string.IsNullOrEmpty(spawnBodyName)
+                || double.IsNaN(ut) || double.IsInfinity(ut))
+                return null;
+            if (!(ut < rec.EndUT - SpawnInsideRecordingToleranceSeconds))
+                return null;
+            for (int i = 0; i < rec.OrbitSegments.Count; i++)
+            {
+                OrbitSegment seg = rec.OrbitSegments[i];
+                if (!(seg.startUT <= ut && ut < seg.endUT))
+                    continue;
+                if (string.IsNullOrEmpty(seg.bodyName)
+                    || string.Equals(seg.bodyName, spawnBodyName, StringComparison.Ordinal))
+                    return null;
+                return seg.bodyName;
+            }
+            return null;
         }
 
         internal static bool TryBuildRecordedTerminalOrbitForSpawn(
@@ -502,13 +847,23 @@ namespace Parsek
             double semiMajorAxis, double gravParameter,
             double spawnUT)
         {
-            if (semiMajorAxis <= 0.0
-                || gravParameter <= 0.0
+            if (gravParameter <= 0.0
+                || double.IsNaN(semiMajorAxis)
+                || double.IsInfinity(semiMajorAxis)
+                || semiMajorAxis == 0.0
                 || double.IsNaN(spawnUT)
                 || double.IsInfinity(spawnUT)
                 || Math.Abs(spawnUT - epoch) < 1e-9)
             {
                 return meanAnomalyAtEpoch;
+            }
+
+            if (semiMajorAxis < 0.0)
+            {
+                // Open conic: the hyperbolic mean anomaly grows without wrapping.
+                double a = -semiMajorAxis;
+                return meanAnomalyAtEpoch
+                    + Math.Sqrt(gravParameter / (a * a * a)) * (spawnUT - epoch);
             }
 
             return TimeJumpManager.ComputeEpochShiftedMeanAnomaly(
@@ -535,6 +890,104 @@ namespace Parsek
             if (body == null)
                 return false;
 
+            // A spawn inside the recording's own span, where the recording itself places the
+            // vessel on another body's conic, is not described by the terminal orbit (todo
+            // TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT: a Sun conic run back into Jool's sphere).
+            string recordedBodyAtUT = ResolveRecordedBodyContradictingTerminal(rec, body.name, ut);
+            if (recordedBodyAtUT != null)
+            {
+                ParsekLog.Warn("Spawner", string.Format(CultureInfo.InvariantCulture,
+                    "TryBuildRecordedTerminalOrbitForSpawn: refused rec={0} vessel=\"{1}\" spawnUT={2:F1} " +
+                    "endUT={3:F1} spawnBody={4} recordedBodyAtUT={5} - the recording places the vessel " +
+                    "around another body at the spawn UT, so its terminal orbit does not describe it",
+                    rec?.RecordingId ?? "(null)", rec?.VesselName ?? "(null)", ut,
+                    rec != null ? rec.EndUT : double.NaN, body.name, recordedBodyAtUT));
+                return false;
+            }
+
+            if (Recording.IsEscapeTrajectoryTerminal(rec))
+            {
+                bool built = TryBuildEscapeTerminalOrbitForSpawn(rec, body, ut, out orbit);
+                seedSource = built ? TerminalOrbitSeedEscapeTerminal : null;
+                return built;
+            }
+
+            if (!TryResolveTerminalOrbitSeed(
+                    rec, body, ut, out OrbitSegment seed, out seedSource, out string tailDeclineReason))
+            {
+                string resolvedEndpointBody;
+                string endpointBody = RecordingEndpointResolver.TryGetPreferredEndpointBodyName(rec, out resolvedEndpointBody)
+                    ? resolvedEndpointBody
+                    : "(none)";
+                ParsekLog.Warn("Spawner",
+                    $"TryBuildRecordedTerminalOrbitForSpawn: no endpoint-aligned orbit seed " +
+                    $"(endpointBody={endpointBody}, terminalBody={rec?.TerminalOrbitBody ?? "(null)"}, " +
+                    $"orbitSegments={rec?.OrbitSegments?.Count ?? 0}, " +
+                    $"tailDeclineReason={tailDeclineReason ?? "(unknown)"})");
+                return false;
+            }
+
+            string orbitBodyName = seed.bodyName;
+
+            // A closed orbit that can meet a child body's sphere before the spawn UT goes
+            // through patched conics, not two-body (todo TERMINAL-ORBIT-SPAWN-IGNORES-MOON).
+            if (TryCarryClosedTerminalOrbit(rec, seed, ut, out ClosedTerminalOrbitCarryDecision carry))
+            {
+                bool carried = TryBuildCarriedClosedTerminalOrbit(
+                    rec, body, ut, seed, seedSource, carry.Resolution, out orbit, out string carriedSource);
+                seedSource = carried ? carriedSource : null;
+                return carried;
+            }
+
+            if (!string.Equals(body.name, orbitBodyName, StringComparison.Ordinal))
+            {
+                ParsekLog.Warn("Spawner",
+                    $"TryBuildRecordedTerminalOrbitForSpawn: body mismatch " +
+                    $"(body={body.name}, terminalBody={orbitBodyName}, source={seedSource})");
+                return false;
+            }
+
+            try
+            {
+                orbit = BuildSpawnOrbitFromSegment(seed, body, ut);
+                ParsekLog.Verbose("Spawner",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "TryBuildRecordedTerminalOrbitForSpawn: rec={0} source={1} body={2} epoch={3:F2} sma={4:F1} ecc={5:F4}",
+                        rec?.RecordingId ?? "(null)",
+                        seedSource,
+                        orbitBodyName,
+                        seed.epoch,
+                        seed.semiMajorAxis,
+                        seed.eccentricity));
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("Spawner",
+                    $"TryBuildRecordedTerminalOrbitForSpawn failed: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>Seed source name of a closed terminal orbit carried into another body's sphere.</summary>
+        internal const string TerminalOrbitSeedPatchedConicCarry = "patched-conic-carry";
+
+        /// <summary>
+        /// The recorded orbit seed an Orbiting spawn at <paramref name="ut"/> starts from, as a
+        /// segment: the trajectory tail when it post-dates every stored orbit, else the
+        /// endpoint-aligned stored segment / terminal orbit. False when neither is available.
+        /// </summary>
+        private static bool TryResolveTerminalOrbitSeed(
+            Recording rec,
+            CelestialBody body,
+            double ut,
+            out OrbitSegment seed,
+            out string seedSource,
+            out string tailDeclineReason)
+        {
+            seed = default(OrbitSegment);
+            seedSource = null;
+
             double inclination;
             double eccentricity;
             double semiMajorAxis;
@@ -545,10 +998,10 @@ namespace Parsek
             string orbitBodyName;
 
             // Trajectory tail takes precedence when its UT is later than every stored
-            // OrbitSegment for the same body — the stored segment's elements have been
+            // OrbitSegment for the same body: the stored segment's elements have been
             // superseded by physics frames (typically a circ burn followed by a coast)
             // that the recorder did not promote to a fresh OrbitSegment.
-            bool tailWon = TryDeriveTerminalOrbitSeedFromTrajectoryTail(
+            if (TryDeriveTerminalOrbitSeedFromTrajectoryTail(
                 rec,
                 body,
                 ut,
@@ -560,8 +1013,7 @@ namespace Parsek
                 out meanAnomalyAtEpoch,
                 out epoch,
                 out orbitBodyName,
-                out string tailDeclineReason);
-            if (tailWon)
+                out tailDeclineReason))
             {
                 seedSource = TerminalOrbitSeedTrajectoryTail;
             }
@@ -580,59 +1032,216 @@ namespace Parsek
             }
             else
             {
-                string resolvedEndpointBody;
-                string endpointBody = RecordingEndpointResolver.TryGetPreferredEndpointBodyName(rec, out resolvedEndpointBody)
-                    ? resolvedEndpointBody
-                    : "(none)";
-                ParsekLog.Warn("Spawner",
-                    $"TryBuildRecordedTerminalOrbitForSpawn: no endpoint-aligned orbit seed " +
-                    $"(endpointBody={endpointBody}, terminalBody={rec?.TerminalOrbitBody ?? "(null)"}, " +
-                    $"orbitSegments={rec?.OrbitSegments?.Count ?? 0}, " +
-                    $"tailDeclineReason={tailDeclineReason ?? "(unknown)"})");
                 return false;
             }
 
-            if (!string.Equals(body.name, orbitBodyName, StringComparison.Ordinal))
+            seed = new OrbitSegment
             {
-                ParsekLog.Warn("Spawner",
-                    $"TryBuildRecordedTerminalOrbitForSpawn: body mismatch " +
-                    $"(body={body.name}, terminalBody={orbitBodyName}, source={seedSource})");
+                startUT = epoch,
+                endUT = epoch,
+                inclination = inclination,
+                eccentricity = eccentricity,
+                semiMajorAxis = semiMajorAxis,
+                longitudeOfAscendingNode = lan,
+                argumentOfPeriapsis = argumentOfPeriapsis,
+                meanAnomalyAtEpoch = meanAnomalyAtEpoch,
+                epoch = epoch,
+                bodyName = orbitBodyName,
+            };
+            return true;
+        }
+
+        /// <summary>A stock orbit of <paramref name="seg"/>'s elements with <paramref name="ut"/> as its epoch.</summary>
+        private static Orbit BuildSpawnOrbitFromSegment(OrbitSegment seg, CelestialBody body, double ut)
+        {
+            double meanAnomalyAtSpawnUT = ComputeSpawnMeanAnomaly(
+                seg.meanAnomalyAtEpoch,
+                seg.epoch,
+                seg.semiMajorAxis,
+                body.gravParameter,
+                ut);
+            return new Orbit(
+                seg.inclination,
+                seg.eccentricity,
+                seg.semiMajorAxis,
+                seg.longitudeOfAscendingNode,
+                seg.argumentOfPeriapsis,
+                meanAnomalyAtSpawnUT,
+                ut,
+                body);
+        }
+
+        /// <summary>
+        /// Judges a closed Orbiting seed for the patched-conic carry
+        /// (<see cref="ClosedTerminalOrbitCarry.Decide"/>). A conic with no child of its body in
+        /// reach (the cheap live check on the body's own children) never builds the body table
+        /// and returns false, so the two-body path runs unchanged. True when the carry ran;
+        /// <paramref name="decision"/> then holds its resolution.
+        /// </summary>
+        private static bool TryCarryClosedTerminalOrbit(
+            Recording rec,
+            OrbitSegment seed,
+            double ut,
+            out ClosedTerminalOrbitCarryDecision decision)
+        {
+            decision = default(ClosedTerminalOrbitCarryDecision);
+            if (rec == null
+                || !ClosedTerminalOrbitCarry.IsClosedPropagatableConic(seed)
+                || !ClosedTerminalOrbitCarry.HasTimeToCarry(seed, ut, rec.EndUT)
+                || !LiveBodyHasChildSphereInReach(seed))
+            {
                 return false;
             }
 
+            if (!IncompleteBallisticSceneExitFinalizer.TryBuildExtrapolationBodies(
+                    rec.RecordingId, ut, out Dictionary<string, ExtrapolationBody> bodies))
+            {
+                ParsekLog.Warn("Spawner", string.Format(CultureInfo.InvariantCulture,
+                    "Closed terminal orbit carry: rec={0} could not build the live body table; " +
+                    "keeping the two-body orbit", rec.RecordingId ?? "(null)"));
+                return false;
+            }
+
+            // A blocked chain tip retries every second for the whole scene and each retry runs
+            // the carry twice (body, then orbit): the extrapolator's own Info lines print at most
+            // once per recording per ClosedCarryLogIntervalSeconds, the outcome lines below on a
+            // changed outcome at once (design "Chain tips": the retry path stays quiet).
+            bool verboseCarry = ParsekLog.TryClaimRateLimitSlot(
+                "carry|Spawner|closed-carry-" + (rec.RecordingId ?? "(null)"),
+                ClosedCarryLogIntervalSeconds, out _);
+            using (verboseCarry ? null : ParsekLog.SuppressScope())
+                decision = ClosedTerminalOrbitCarry.Decide(seed, bodies, ut, rec.EndUT);
+            if (!decision.Carry)
+            {
+                ParsekLog.Verbose("Spawner", string.Format(CultureInfo.InvariantCulture,
+                    "Closed terminal orbit carry skipped: rec={0} body={1} {2}",
+                    rec.RecordingId ?? "(null)",
+                    seed.bodyName ?? "(null)",
+                    ClosedTerminalOrbitCarry.Describe(decision, ut)));
+                return false;
+            }
+
+            ParsekLog.InfoRateLimited("Spawner", ClosedCarryOutcomeKey("carried", rec, decision.Resolution),
+                string.Format(CultureInfo.InvariantCulture,
+                "Closed terminal orbit carried through patched conics: rec={0} vessel=\"{1}\" " +
+                "terminalBody={2} epoch={3:F2} sma={4:F1} ecc={5:F5} {6}",
+                rec.RecordingId ?? "(null)",
+                rec.VesselName ?? "(null)",
+                seed.bodyName ?? "(null)",
+                seed.epoch,
+                seed.semiMajorAxis,
+                seed.eccentricity,
+                ClosedTerminalOrbitCarry.Describe(decision, ut)), ClosedCarryLogIntervalSeconds);
+            return true;
+        }
+
+        private const double ClosedCarryLogIntervalSeconds = 30.0;
+
+        private static string ClosedCarryOutcomeKey(string what, Recording rec, EscapeSpawnConicResolution resolution)
+        {
+            return "closed-carry-" + what + "-" + (rec?.RecordingId ?? "(null)") + "-"
+                + (resolution.Resolved ? "ok" : "refused") + "-" + (resolution.BodyName ?? "")
+                + "-" + (resolution.RefusalReason ?? "");
+        }
+
+        /// <summary>
+        /// Live: does any child of the seed's body have a sphere the seed's radius range can
+        /// reach (<see cref="ClosedTerminalOrbitCarry.RadiusRangeReachesChildBand"/> over the
+        /// child's own orbit)? False when the body is unknown or has no children.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool LiveBodyHasChildSphereInReach(OrbitSegment seed)
+        {
+            CelestialBody seedBody = string.IsNullOrEmpty(seed.bodyName)
+                ? null
+                : FlightGlobals.GetBodyByName(seed.bodyName);
+            if (seedBody == null || seedBody.orbitingBodies == null)
+                return false;
+
+            double periapsisRadius = seed.semiMajorAxis * (1.0 - seed.eccentricity);
+            double apoapsisRadius = seed.semiMajorAxis * (1.0 + seed.eccentricity);
+            for (int i = 0; i < seedBody.orbitingBodies.Count; i++)
+            {
+                CelestialBody child = seedBody.orbitingBodies[i];
+                Orbit childOrbit = child != null && child.orbitDriver != null ? child.orbitDriver.orbit : null;
+                if (childOrbit == null)
+                    continue;
+                if (ClosedTerminalOrbitCarry.RadiusRangeReachesChildBand(
+                        periapsisRadius,
+                        apoapsisRadius,
+                        childOrbit.PeR,
+                        childOrbit.ApR,
+                        child.sphereOfInfluence))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Builds the spawn orbit of a carried closed terminal orbit: refused (logged) when the
+        /// path ends at a surface or in an atmosphere before <paramref name="ut"/>, cannot be
+        /// followed, or ends in a body other than <paramref name="body"/>. A carry that stays on
+        /// the seed's own conic builds the same orbit the two-body path builds.
+        /// </summary>
+        private static bool TryBuildCarriedClosedTerminalOrbit(
+            Recording rec,
+            CelestialBody body,
+            double ut,
+            OrbitSegment seed,
+            string seedSource,
+            EscapeSpawnConicResolution resolution,
+            out Orbit orbit,
+            out string carriedSource)
+        {
+            orbit = null;
+            carriedSource = null;
+            if (!resolution.Resolved)
+            {
+                ParsekLog.InfoRateLimited("Spawner", ClosedCarryOutcomeKey("refused", rec, resolution),
+                    string.Format(CultureInfo.InvariantCulture,
+                    "TryBuildRecordedTerminalOrbitForSpawn: closed terminal orbit refused for rec={0} " +
+                    "vessel=\"{1}\" terminalBody={2} {3}",
+                    rec?.RecordingId ?? "(null)",
+                    rec?.VesselName ?? "(null)",
+                    seed.bodyName ?? "(null)",
+                    EscapeTrajectoryTerminal.Describe(resolution, ut)), ClosedCarryLogIntervalSeconds);
+                return false;
+            }
+
+            if (!string.Equals(body.name, resolution.BodyName, StringComparison.Ordinal))
+            {
+                ParsekLog.WarnRateLimited("Spawner", ClosedCarryOutcomeKey("mismatch-" + body.name, rec, resolution),
+                    $"TryBuildRecordedTerminalOrbitForSpawn: body mismatch " +
+                    $"(body={body.name}, carriedSpawnBody={resolution.BodyName}, source={TerminalOrbitSeedPatchedConicCarry})",
+                    ClosedCarryLogIntervalSeconds);
+                return false;
+            }
+
+            bool stayedOnSeed = resolution.SoiTransitions == 0
+                && string.Equals(resolution.BodyName, seed.bodyName, StringComparison.Ordinal);
+            OrbitSegment seg = stayedOnSeed ? seed : resolution.Segment;
             try
             {
-                double meanAnomalyAtSpawnUT = ComputeSpawnMeanAnomaly(
-                    meanAnomalyAtEpoch,
-                    epoch,
-                    semiMajorAxis,
-                    body.gravParameter,
-                    ut);
-
-                orbit = new Orbit(
-                    inclination,
-                    eccentricity,
-                    semiMajorAxis,
-                    lan,
-                    argumentOfPeriapsis,
-                    meanAnomalyAtSpawnUT,
-                    ut,
-                    body);
-                ParsekLog.Verbose("Spawner",
+                orbit = BuildSpawnOrbitFromSegment(seg, body, ut);
+                carriedSource = stayedOnSeed ? seedSource : TerminalOrbitSeedPatchedConicCarry;
+                ParsekLog.InfoRateLimited("Spawner", ClosedCarryOutcomeKey("orbit", rec, resolution),
                     string.Format(CultureInfo.InvariantCulture,
-                        "TryBuildRecordedTerminalOrbitForSpawn: rec={0} source={1} body={2} epoch={3:F2} sma={4:F1} ecc={5:F4}",
-                        rec?.RecordingId ?? "(null)",
-                        seedSource,
-                        orbitBodyName,
-                        epoch,
-                        semiMajorAxis,
-                        eccentricity));
+                    "TryBuildRecordedTerminalOrbitForSpawn: carried closed terminal orbit for rec={0} " +
+                    "source={1} {2}",
+                    rec?.RecordingId ?? "(null)",
+                    carriedSource,
+                    EscapeTrajectoryTerminal.Describe(resolution, ut)), ClosedCarryLogIntervalSeconds);
                 return true;
             }
             catch (Exception ex)
             {
                 ParsekLog.Warn("Spawner",
-                    $"TryBuildRecordedTerminalOrbitForSpawn failed: {ex.Message}");
+                    $"TryBuildRecordedTerminalOrbitForSpawn carried build failed: {ex.Message}");
+                orbit = null;
+                carriedSource = null;
                 return false;
             }
         }

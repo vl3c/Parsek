@@ -146,14 +146,18 @@ namespace Parsek
         /// <summary>Compact reason for <see cref="skipGhost"/> and aggregate frame summaries.</summary>
         public GhostPlaybackSkipReason skipReason;
 
-        /// <summary>Optional additional context for the skip decision.</summary>
-        public string skipReasonDetail;
-
         /// <summary>Mid-chain segment — hold ghost at end position instead of destroying.</summary>
         public bool isMidChain;
 
         /// <summary>UT when the full chain sequence ends (for pastChainEnd check).</summary>
         public double chainEndUT;
+
+        /// <summary>
+        /// The row is a linked old tip (split rule v4, design-split-rule-v4.md 5.4): its end is a
+        /// chain seam, so the past-end path plays no ending effects (explosion, Destroyed splash)
+        /// from the terminal it keeps as commit-time evidence.
+        /// </summary>
+        public bool endIsLinkedOldTip;
 
         /// <summary>Pre-computed ShouldSpawnAtRecordingEnd result.</summary>
         public bool needsSpawn;
@@ -163,9 +167,6 @@ namespace Parsek
 
         /// <summary>The chain this belongs to has a branch-0 looping segment.</summary>
         public bool isChainLooping;
-
-        /// <summary>Segment phase label for logging (e.g., "Ascent [Kerbin]").</summary>
-        public string segmentLabel;
 
         /// <summary>Recording identity key (for event payloads and logging).</summary>
         public string recordingId;
@@ -198,6 +199,16 @@ namespace Parsek
         /// pose is by construction continuous with the successor's first pose.
         /// </summary>
         public bool isChainSeamSuccessor;
+
+        /// <summary>
+        /// True when this recording is an EVA kerbal whose parent recording ended on his dismount
+        /// from a seat (the parent's ghost keeps him drawn in the seat until its end), his first
+        /// sample follows that end, and this frame is just past that sample with no ghost of his
+        /// yet. The first StandardEnter spawn then builds at once and skips the activation settle,
+        /// as a chain seam does, so the kerbal moves from the seat to his EVA ghost with no blank
+        /// frames.
+        /// </summary>
+        public bool isSeatDismountSuccessor;
     }
 
     /// <summary>
@@ -254,6 +265,30 @@ namespace Parsek
         public IPlaybackTrajectory Trajectory;
         public GhostPlaybackState State;
         public TrajectoryPlaybackFlags Flags;
+
+        /// <summary>
+        /// On a destroy: why a mission loop unit member's mesh went while its loop goes on
+        /// (<see cref="LoopGhostHide.None"/> for every other destroy). The map presence keeps the
+        /// member's map vessel across such a destroy (map icons step 10).
+        /// </summary>
+        public LoopGhostHide LoopHide;
+    }
+
+    /// <summary>
+    /// Why a loop unit member's ghost mesh was destroyed while its loop goes on.
+    /// </summary>
+    internal enum LoopGhostHide
+    {
+        /// <summary>Not a loop hide: the ghost's life (or its loop) ended.</summary>
+        None = 0,
+
+        /// <summary>The member left its window this cycle (outside its window, after its landing,
+        /// or handed to the unit's descent); it plays again next cycle.</summary>
+        OutOfWindow = 1,
+
+        /// <summary>The unit's cycle changed while the member was in its window: the mesh is
+        /// rebuilt at once for a clean per-cycle visual.</summary>
+        CycleRebuild = 2,
     }
 
     /// <summary>
@@ -356,7 +391,14 @@ namespace Parsek
         /// a sibling member index, not a new cycle of the same index. Appended last so the existing
         /// ordinals (ExplosionHoldStart..ExitWatch) are unchanged.
         /// </summary>
-        UnitHandoffRetarget
+        UnitHandoffRetarget,
+
+        /// <summary>
+        /// The watched copy of a self-overlapping mission ended with no explosion and no further row of
+        /// its vessel: hold the camera there, then pick up the mission's running launch. The quiet twin
+        /// of <see cref="ExplosionHoldStart"/>.
+        /// </summary>
+        EndHoldStart
     }
 
     /// <summary>
@@ -380,8 +422,17 @@ namespace Parsek
         /// <summary>Cycle index for RetargetToNewGhost.</summary>
         public long NewCycleIndex;
 
+        /// <summary>UnitHandoffRetarget: the loop cycle the target copy must belong to, so a handoff in an
+        /// overlapping mission never lands on another launch's copy. Null when the unit draws one copy.
+        /// </summary>
+        public long? RequiredCycleIndex;
+
         /// <summary>World position for ExplosionHoldStart anchor.</summary>
         public Vector3 AnchorPosition;
+
+        /// <summary>EndHoldStart: <see cref="AnchorPosition"/> is not the copy's place (its anchor is gone,
+        /// or it has no mesh), so the camera holds where it is.</summary>
+        public bool AnchorUnresolved;
 
         /// <summary>Ghost camera pivot transform for RetargetToNewGhost.</summary>
         public Transform GhostPivot;

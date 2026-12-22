@@ -42,7 +42,7 @@ namespace Parsek
         /// false return the block wrote neither, so the contract matches inline either way.
         /// Verbatim extraction; the syncCtx struct copy stays a stack local.
         /// </summary>
-        private bool TryUpdateLoopSyncedDebris(
+        internal bool TryUpdateLoopSyncedDebris(
             int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f, FrameContext ctx,
             IReadOnlyList<IPlaybackTrajectory> trajectories, bool suppressGhosts, bool suppressVisualFx,
             double activationStartUT, bool hasPointData, bool hasInterpolatedPoints,
@@ -60,6 +60,14 @@ namespace Parsek
                     double parentLoopUT;
                     long parentCycle;
                     bool parentPaused;
+                    bool debrisFallEnded = false;
+                    // The landing-turn rider body of this frame (todo
+                    // REAIM-LANDING-DROPPED-STAGE-TURN): set below on the single span-clock
+                    // instance only. The overlap path draws its copies untouched: a landing-turn
+                    // unit has room for a whole extra target day, so it never overlaps itself, and
+                    // its arrival hold makes its cycles non-uniform, so no fall copy is drawn per
+                    // launch (LandingTurnTests.DroppedStage.cs pins both).
+                    string landingRiderBody = null;
 
                     // Edge 9: when the loop-sync parent is itself a Mission loop unit member, its timing
                     // is governed by the unit's SHARED span clock, not its own per-recording loop
@@ -102,20 +110,32 @@ namespace Parsek
                         // MISSION SELF-OVERLAP: when the parent's unit overlaps (overlap cadence
                         // shorter than the span), the debris must overlap on the SAME cadence so its
                         // instances ride alongside the parent member's instances. The debris is NOT a
-                        // unit member, but its absolute window [debrisStart, debrisEnd] sits inside the
+                        // unit member, but its absolute window [debrisStart, debrisEnd] starts inside the
                         // span, so the SAME anchor-offset reduction the member path uses applies with
                         // the debris's own window:
                         //   scheduleStartUT = PhaseAnchorUT + (debrisStart - spanStart)
                         //   playbackStartUT = debrisStart
                         //   duration        = debrisEnd - debrisStart
-                        //   intervalSeconds = OverlapCadenceSeconds
+                        //   intervalSeconds = the unit's launch cadence
                         // Route it through UpdateOverlapPlayback (its own overlapGhosts[i] slot) so the
-                        // debris gets the same staggered instances as its parent. When the unit does
-                        // NOT overlap, fall through to the single span-clock instance below (unchanged).
-                        double parentUnitSpan = parentUnit.SpanEndUT - parentUnit.SpanStartUT;
-                        if (parentUnitSpan > 0 && parentUnit.OverlapCadenceSeconds < parentUnitSpan)
+                        // debris gets the same staggered instances as its parent. Debris whose predicted
+                        // fall runs past the span end takes the same path in a unit that does NOT overlap
+                        // (uniform cycles): each launch's copy plays to its own impact. Otherwise fall
+                        // through to the single span-clock instance below.
+                        bool debrisHasFall = GhostPlaybackLogic.DebrisHasLoopFall(parentUnit, traj);
+                        if (GhostPlaybackLogic.UnitMemberOverlaps(parentUnit)
+                            || (debrisHasFall && GhostPlaybackLogic.UnitHasUniformCycles(parentUnit)))
                         {
+                            double launchCadence = GhostPlaybackLogic.UnitMemberOverlaps(parentUnit)
+                                ? parentUnit.OverlapCadenceSeconds
+                                : GhostPlaybackLogic.UnitLaunchCadenceSeconds(parentUnit);
                             double debrisDuration = traj.EndUT - traj.StartUT;
+                            // Every copy ends at its own end (owner ruling 2026-11-24). Debris is not a
+                            // unit member, so the watch camera never holds a copy of it.
+                            var debrisEnds = new GhostPlaybackLogic.OverlapCopyEnds(
+                                traj.EndUT,
+                                recorded: !debrisHasFall
+                                    && !GhostPlaybackLogic.EndsInPredictedTail(traj, traj.EndUT));
                             if (debrisDuration <= 0)
                             {
                                 GhostRenderTrace.EmitGuardSkip(
@@ -129,22 +149,29 @@ namespace Parsek
                             double debrisScheduleStartUT =
                                 parentUnit.PhaseAnchorUT + (traj.StartUT - parentUnit.SpanStartUT);
                             double debrisPlaybackStartUT = traj.StartUT;
+                            if (debrisHasFall)
+                                TryKeepFirstRunFall(
+                                    i, traj, ctx, parentUnit.PhaseAnchorUT, ref state, ref ghostActive);
 
                             bool suppressDebrisOverlapGhosts = false;
                             if (suppressGhosts)
                             {
                                 if (!GhostPlaybackLogic.TryComputeNewestOverlapPlaybackUT(
-                                        ctx.currentUT, parentUnit.OverlapCadenceSeconds, debrisDuration,
+                                        ctx.currentUT, launchCadence, debrisDuration,
                                         debrisPlaybackStartUT, debrisScheduleStartUT,
-                                        out double debrisNewestUT, out _)
+                                        out double debrisNewestUT, out _, debrisHasFall)
                                     || GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(
                                         ctx.warpRate, traj, debrisNewestUT))
                                 {
                                     GhostRenderTrace.EmitGuardSkip(
                                         traj, i, ctx.currentUT, "debris-unit-overlap-warp-hidden");
-                                    if (ghostActive && state != null && state.ghost != null && state.ghost.activeSelf)
+                                    DropEndedCopyAtWarp(
+                                        i, traj, f, ctx, launchCadence, debrisDuration,
+                                        debrisScheduleStartUT, debrisHasFall, debrisEnds,
+                                        ref state, ref ghostActive);
+                                    if (ghostActive && state != null && state.ghost != null && IsGhostMeshActive(state))
                                     {
-                                        state.ghost.SetActive(false);
+                                        DeactivateGhostMesh(state);
                                         ResetGhostAppearanceTracking(state);
                                     }
                                     DestroyAllOverlapGhosts(i);
@@ -159,20 +186,26 @@ namespace Parsek
                                 "Mission self-overlap debris #" + i.ToString(CultureInfo.InvariantCulture)
                                     + " parent #" + parentIdx.ToString(CultureInfo.InvariantCulture)
                                     + " owner=" + parentUnit.OwnerIndex.ToString(CultureInfo.InvariantCulture)
-                                    + " overlapCadence=" + parentUnit.OverlapCadenceSeconds.ToString("F2", CultureInfo.InvariantCulture)
-                                    + " debrisDur=" + debrisDuration.ToString("F2", CultureInfo.InvariantCulture),
+                                    + " overlapCadence=" + launchCadence.ToString("F2", CultureInfo.InvariantCulture)
+                                    + " debrisDur=" + debrisDuration.ToString("F2", CultureInfo.InvariantCulture)
+                                    + (debrisHasFall ? " fall=yes" : ""),
                                 5.0);
 
                             UpdateOverlapPlayback(
                                 i, traj, f, ctx, state,
-                                parentUnit.OverlapCadenceSeconds, debrisDuration,
+                                launchCadence, debrisDuration,
                                 debrisPlaybackStartUT, debrisScheduleStartUT,
-                                suppressVisualFx, suppressDebrisOverlapGhosts);
+                                suppressVisualFx, suppressDebrisOverlapGhosts,
+                                keepCadence: debrisHasFall, ends: debrisEnds);
                             LogLoopSyncedDebrisOverlapVisibility(
-                                i, traj, ctx.currentUT, parentUnit.OverlapCadenceSeconds,
-                                debrisDuration, debrisPlaybackStartUT, debrisScheduleStartUT);
+                                i, traj, ctx.currentUT, launchCadence,
+                                debrisDuration, debrisPlaybackStartUT, debrisScheduleStartUT,
+                                debrisHasFall);
                             return true;
                         }
+
+                        // Copies of a fall drawn per launch, before an edit took those cycles away.
+                        DropUndrivenFallCopies(i, traj, f, ctx);
 
                         // Pass parentUnit.RelaunchSchedule so ride-along debris rides its scheduled
                         // parent's non-uniform launches (NOT the debris's own); null for a non-scheduled
@@ -193,7 +226,7 @@ namespace Parsek
                                 parentUnit.RecordedSoiExitUT,
                                 parentUnit.ArrivalJointSecondaryPeriodSeconds,
                                 parentUnit.ArrivalJointSecondaryToleranceSeconds,
-                                parentUnit.ArrivalJointMaxWholeHoldPeriods))
+                                parentUnit.ArrivalJointMaxWholeHoldPeriods, parentUnit.ArrivalTurnSource))
                         {
                             GhostRenderTrace.EmitGuardSkip(
                                 traj, i, ctx.currentUT, "parent-unit-span-clock-unresolved");
@@ -203,6 +236,38 @@ namespace Parsek
                             return true;
                         }
                         parentPaused = parentInInterCycleTail; // parked between launches -> hide debris
+                        if (parentInInterCycleTail && debrisHasFall
+                            && GhostPlaybackLogic.TryComputeFallLoopUT(
+                                parentUnit, parentCycle, ctx.currentUT, out double debrisFallUT))
+                        {
+                            // Non-uniform unit: the fall plays through the wait and ends at the next
+                            // relaunch (one copy).
+                            parentLoopUT = debrisFallUT;
+                            parentPaused = false;
+                            debrisFallEnded = debrisFallUT > traj.EndUT;
+                        }
+                        if (debrisHasFall && TryDropStaleDebrisFall(
+                                i, traj, f, parentUnit, parentCycle, parentInInterCycleTail,
+                                debrisFallEnded, state))
+                        {
+                            state = null;
+                            ghostActive = false;
+                        }
+                        landingRiderBody = GhostPlaybackLogic.ResolveLandingTurnRiderBody(
+                            parentUnit.ArrivalTurnSource, traj.RecordingId, parentCycle);
+                        if (parentUnit.ArrivalTurnSource != null
+                            && parentUnit.ArrivalTurnSource.IsTurnedRider(traj.RecordingId))
+                            ParsekLog.VerboseOnChange(
+                                "Engine",
+                                "landing-turn-rider-" + i.ToString(CultureInfo.InvariantCulture),
+                                parentCycle.ToString(CultureInfo.InvariantCulture) + "|" + (landingRiderBody ?? "-"),
+                                "landing-turn rider #" + i.ToString(CultureInfo.InvariantCulture)
+                                    + " rec=" + (traj.RecordingId ?? "?")
+                                    + " parent #" + parentIdx.ToString(CultureInfo.InvariantCulture)
+                                    + " window=" + parentCycle.ToString(CultureInfo.InvariantCulture)
+                                    + (landingRiderBody != null
+                                        ? " turned with the ship on " + landingRiderBody
+                                        : " window not turned: drawn as recorded"));
                         ParsekLog.VerboseOnChange(
                             "Engine",
                             "loop-sync-debris-unit-" + i.ToString(CultureInfo.InvariantCulture),
@@ -255,14 +320,29 @@ namespace Parsek
                         // Override UT for positioning — use parent's loop clock
                         var syncCtx = ctx;
                         syncCtx.currentUT = parentLoopUT;
-                        if (RenderInRangeGhost(i, traj, f, syncCtx, suppressVisualFx,
-                                hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
-                                allowEarlyDestroyedDebrisCompletion: false,
-                                ref state, ref ghostActive))
+                        // A turned rider is stamped before anything places it or measures its
+                        // distance, the state created inside the render included (review C3).
+                        SetLandingRiderScope(state, landingRiderBody, ctx.currentUT);
+                        try
                         {
-                            if (state != null)
-                                state.loopCycleIndex = parentCycle;
+                            if (RenderInRangeGhost(i, traj, f, syncCtx, suppressVisualFx,
+                                    hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
+                                    allowEarlyDestroyedDebrisCompletion: false,
+                                    ref state, ref ghostActive))
+                            {
+                                if (state != null)
+                                    state.loopCycleIndex = parentCycle;
+                            }
                         }
+                        finally
+                        {
+                            landingRiderScopeBody = null;
+                        }
+                    }
+                    else if (debrisFallEnded && state != null && state.loopCycleIndex >= 0)
+                    {
+                        // The fall played to its end in the wait: end it there, with its ending.
+                        ExpireEndedFallCopy(i, traj, f, ctx, state, suppressVisualFx);
                     }
                     else if (state != null)
                     {
@@ -287,14 +367,15 @@ namespace Parsek
         /// </summary>
         private void LogLoopSyncedDebrisOverlapVisibility(
             int index, IPlaybackTrajectory traj, double currentUT,
-            double cadenceSeconds, double duration, double playbackStartUT, double scheduleStartUT)
+            double cadenceSeconds, double duration, double playbackStartUT, double scheduleStartUT,
+            bool keepCadence = false)
         {
             int primaryActive = 0;
             long primaryCycle = -1;
             if (ghostStates.TryGetValue(index, out GhostPlaybackState primary) && primary != null)
             {
                 primaryCycle = primary.loopCycleIndex;
-                if (primary.ghost != null && primary.ghost.activeSelf)
+                if (primary.ghost != null && IsGhostMeshActive(primary))
                     primaryActive = 1;
             }
 
@@ -305,14 +386,14 @@ namespace Parsek
                 overlapTotal = overlaps.Count;
                 for (int k = 0; k < overlaps.Count; k++)
                 {
-                    if (overlaps[k]?.ghost != null && overlaps[k].ghost.activeSelf)
+                    if (overlaps[k]?.ghost != null && IsGhostMeshActive(overlaps[k]))
                         overlapActive++;
                 }
             }
 
             GhostPlaybackLogic.TryComputeNewestOverlapPlaybackUT(
                 currentUT, cadenceSeconds, duration, playbackStartUT, scheduleStartUT,
-                out double newestLoopUT, out long newestCycle);
+                out double newestLoopUT, out long newestCycle, keepCadence);
 
             ParsekLog.VerboseRateLimited(
                 "Engine", "debris-vis-" + index.ToString(CultureInfo.InvariantCulture),
@@ -528,6 +609,11 @@ namespace Parsek
 
                 bool loopEndpointRetired = RelativeAnchorResolution.ShouldSkipPostPositionPipeline(
                     state.anchorRetiredThisFrame);
+
+                // P9 Y6: the cycle's last pose, before the explosion (owner ruling Q1 b spares parts in the water).
+                if (!loopEndpointRetired)
+                    EvaluateGhostSplashAtEnd(index, traj, state, ResolveLoopPlaybackEndpointUT(traj),
+                        GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: true);
 
                 bool needsExplosion = !loopEndpointRetired
                 && !state.explosionFired
@@ -793,14 +879,19 @@ namespace Parsek
             double intervalSeconds, double duration,
             double playbackStartUT, double scheduleStartUT,
             bool suppressVisualFx, bool suppressOverlapGhosts = false,
-            bool stopAfterSuppressOverlapGhostsForTesting = false)
+            bool stopAfterSuppressOverlapGhostsForTesting = false,
+            bool keepCadence = false,
+            GhostPlaybackLogic.OverlapCopyEnds ends = default(GhostPlaybackLogic.OverlapCopyEnds))
         {
             if (ctx.currentUT < scheduleStartUT)
             {
                 GhostRenderTrace.EmitGuardSkip(
                     traj, index, ctx.currentUT, "overlap-before-activation-start-ut");
                 if (primaryState != null) DestroyGhost(index, traj, flags, reason: "before activation start UT");
-                DestroyAllOverlapGhosts(index);
+                if (!keepCadence || suppressOverlapGhosts
+                    || !UpdateFirstRunFallBeforeFirstCopy(
+                        index, traj, flags, ctx, duration, playbackStartUT, scheduleStartUT, suppressVisualFx, ends))
+                    DestroyAllOverlapGhosts(index);
                 CountFrameSkip(GhostPlaybackSkipReason.BeforeActivation);
                 return;
             }
@@ -813,8 +904,10 @@ namespace Parsek
             // the pre-fix behaviour of silently culling older cycles via
             // GetActiveCycles's newest-cycle clamp (which stacked ghosts near
             // launch under short user periods).
-            double effectiveCadence = GhostPlaybackLogic.ComputeEffectiveLaunchCadence(
-                intervalSeconds, duration, GhostPlayback.MaxOverlapGhostsPerRecording);
+            // keepCadence (a loop unit's fall): the cadence is the launches' own; the copies past the
+            // cap end quietly below instead.
+            double effectiveCadence = GhostPlaybackLogic.ResolveOverlapCadence(
+                intervalSeconds, duration, keepCadence);
             LogOverlapCadenceIfChanged(index, traj, intervalSeconds, effectiveCadence, duration);
 
             double cycleDuration = Math.Max(effectiveCadence, LoopTiming.MinCycleDuration);
@@ -839,6 +932,28 @@ namespace Parsek
             }
             if (suppressOverlapGhosts && stopAfterSuppressOverlapGhostsForTesting)
                 return;
+
+            // A loop edit renumbers the launches: a copy of the schedule before it is never read on this
+            // one (nor a mission copy on a path that draws a standalone loop).
+            if (ends.AtOwnEnd)
+                primaryState = DropStaleFallCopies(
+                    index, traj, flags, ctx, primaryState, lastCycle, duration, cycleDuration,
+                    playbackStartUT, scheduleStartUT, ends.Recorded);
+            else
+                DropUndrivenFallCopies(index, traj, flags, ctx);
+
+            // A period longer than the window: the newest copy ends at its own end and its cycle is not
+            // drawn again before the next launch.
+            if (ends.AtOwnEnd && GhostPlaybackLogic.HasOverlapCopyEnded(
+                    ctx.currentUT, lastCycle, scheduleStartUT, cycleDuration, duration))
+            {
+                EndNewestCopy(
+                    index, traj, flags, ctx, primaryState, lastCycle,
+                    duration, cycleDuration, playbackStartUT, scheduleStartUT,
+                    suppressVisualFx,
+                    keepCadence ? GhostPlaybackLogic.OldestDrawnFallCycle(lastCycle) : long.MinValue, ends);
+                return;
+            }
 
             // Primary ghost represents the newest (lastCycle)
             bool primaryCycleChanged = HasLoopCycleChanged(primaryState, lastCycle);
@@ -896,6 +1011,12 @@ namespace Parsek
                     primaryState = CreatePendingSpawnState(
                         traj, primaryLoopUT, PendingSpawnLifecycle.OverlapPrimaryEnter, flags);
                     primaryState.loopCycleIndex = lastCycle;
+                    if (ends.AtOwnEnd)
+                    {
+                        primaryState.fallClockOffsetUT =
+                            scheduleStartUT + lastCycle * cycleDuration - playbackStartUT;
+                        primaryState.recordedEndCopy = ends.Recorded;
+                    }
                     ghostStates[index] = primaryState;
                     GhostVisualLoadStatus overlapPrimarySpawnStatus = EnsureGhostVisualsLoaded(
                         index, traj, primaryState, primaryLoopUT, "overlap primary first spawn",
@@ -1029,7 +1150,9 @@ namespace Parsek
 
             // Update overlap ghosts (older cycles)
             UpdateExpireAndPositionOverlaps(index, traj, flags, ctx, overlaps,
-                duration, cycleDuration, playbackStartUT, scheduleStartUT, suppressVisualFx);
+                duration, cycleDuration, playbackStartUT, scheduleStartUT, suppressVisualFx,
+                keepCadence ? GhostPlaybackLogic.OldestDrawnFallCycle(lastCycle) : long.MinValue,
+                ends: ends);
         }
 
         /// <summary>
@@ -1042,7 +1165,10 @@ namespace Parsek
             List<GhostPlaybackState> overlaps,
             double duration, double cycleDuration,
             double playbackStartUT, double scheduleStartUT,
-            bool suppressVisualFx)
+            bool suppressVisualFx,
+            long oldestDrawnCycle = long.MinValue,
+            GhostPlaybackLogic.LoopUnit? fallUnit = null,
+            GhostPlaybackLogic.OverlapCopyEnds ends = default(GhostPlaybackLogic.OverlapCopyEnds))
         {
             for (int i = overlaps.Count - 1; i >= 0; i--)
             {
@@ -1062,11 +1188,33 @@ namespace Parsek
                 }
 
                 long cycle = ovState.loopCycleIndex;
-                double phase = ctx.currentUT - (scheduleStartUT + cycle * cycleDuration);
+                if (GhostPlaybackLogic.IsFallCopyPastCap(cycle, oldestDrawnCycle))
+                {
+                    EndFallCopyQuietly(
+                        index, traj, flags, ctx, ovState, cycle, "at the copy cap", "fall copy cap",
+                        " cap=" + GhostPlayback.MaxOverlapGhostsPerRecording.ToString(CultureInfo.InvariantCulture));
+                    overlaps.RemoveAt(i);
+                    continue;
+                }
 
-                // Expired cycle
+                double phase = GhostPlaybackLogic.OverlapCopyPhaseSeconds(
+                    ctx.currentUT, cycle, scheduleStartUT, cycleDuration, playbackStartUT, fallUnit);
+
+                // Expired cycle: a copy ends where its own window ends, never at the recording's end
+                // beyond a trim.
                 if (phase > duration)
                 {
+                    double endUT = GhostPlaybackLogic.ResolveOverlapCopyEndUT(ends, traj);
+                    bool explodesAtEnd = !ovState.explosionFired
+                        && GhostPlaybackLogic.OverlapCopyExplodes(ends, traj);
+                    GhostPlaybackLogic.WatchedCopyEnd watchedEnd =
+                        GhostPlaybackLogic.DecideWatchedCopyEnd(ends, cycle, explodesAtEnd);
+                    if (watchedEnd == GhostPlaybackLogic.WatchedCopyEnd.HoldForNextRow
+                        && TryHoldEndedWatchedCopy(
+                            index, traj, flags, ctx, ovState, phase, duration, playbackStartUT, endUT,
+                            suppressVisualFx, watchedEnd))
+                        continue;
+
                     // Bug #613 (PR #594 P1 round 2): clear retire signal so
                     // PositionGhostAtLoopEndpoint -> PositionLoop -> relative
                     // retire branch can flag this overlap expiry. Without the
@@ -1077,15 +1225,21 @@ namespace Parsek
                     if (ovState.ghost != null)
                     {
                         ovState.anchorRetiredThisFrame = false;
-                        PositionGhostAtLoopEndpoint(
-                            index, traj, flags, ovState, ctx.currentUT, ctx.warpRate);
+                        PositionGhostAtLoopEndUT(
+                            index, traj, ovState, endUT);
                         overlapExpiryRetired = RelativeAnchorResolution.ShouldSkipPostPositionPipeline(
                             ovState.anchorRetiredThisFrame);
                     }
-                    bool triggerExplosionAtExpiry = !overlapExpiryRetired
-                        && !ovState.explosionFired
-                        && GhostPlaybackLogic.ShouldTriggerExplosionAtPlaybackUT(
-                            traj, ResolveLoopPlaybackEndpointUT(traj));
+                    if (ends.AtOwnEnd && !overlapExpiryRetired)
+                        ApplyEndPartEvents(
+                            index, traj, ovState, endUT, phase - duration, suppressVisualFx);
+                    else if (!overlapExpiryRetired)
+                        // P9 Y6: a copy that expires at a trimmed or windowed end still ends on
+                        // its last pose; owner ruling Q1 (b) spares its parts in the water from
+                        // the explosion below.
+                        EvaluateGhostSplashAtEnd(index, traj, ovState, endUT, suppressVisualFx,
+                            allowTransientEffects: true);
+                    bool triggerExplosionAtExpiry = !overlapExpiryRetired && explodesAtEnd;
                     if (overlapExpiryRetired)
                     {
                         ParsekLog.VerboseRateLimited("Engine", $"overlap-expiry-suppressed-{index}",
@@ -1096,31 +1250,42 @@ namespace Parsek
                         TriggerExplosionIfDestroyed(ovState, traj, index, ctx.warpRate);
                     }
 
-                    // Fire camera event for overlap expiry
-                    if (!overlapExpiryRetired)
-                    {
+                    // Fire camera event for overlap expiry (never for the first run's kept fall: no
+                    // watch cycle names it, so the camera is not on it). A retired anchor leaves the copy
+                    // at no usable position; the watch of a mission copy still holds, where the camera is.
+                    bool anchorUnresolved = overlapExpiryRetired || ovState.ghost == null;
+                    if (cycle != GhostPlaybackLogic.FirstRunFallCycleIndex
+                        && (!overlapExpiryRetired
+                            || watchedEnd != GhostPlaybackLogic.WatchedCopyEnd.NotWatched))
                         OnOverlapCameraAction?.Invoke(new CameraActionEvent
                         {
                             Index = index,
                             Action = triggerExplosionAtExpiry
                                 ? CameraActionType.ExplosionHoldStart
-                                : CameraActionType.ExplosionHoldEnd,
+                                : watchedEnd != GhostPlaybackLogic.WatchedCopyEnd.NotWatched
+                                    ? CameraActionType.EndHoldStart
+                                    : CameraActionType.ExplosionHoldEnd,
                             NewCycleIndex = cycle,
-                            AnchorPosition = ovState.ghost != null ? ovState.ghost.transform.position : Vector3.zero,
+                            AnchorPosition = anchorUnresolved ? Vector3.zero : ReadGhostWorldPosition(ovState),
+                            AnchorUnresolved = anchorUnresolved,
                             HoldUntilUT = ctx.currentUT + GhostPlayback.OverlapExplosionHoldSeconds,
                             Trajectory = traj, Flags = flags
                         });
 
+                    if (!overlapExpiryRetired && cycle != GhostPlaybackLogic.FirstRunFallCycleIndex)
+                    {
                         // Fire overlap expired event
                         OnOverlapExpired?.Invoke(new OverlapExpiredEvent
                         {
                             Index = index, Trajectory = traj, State = ovState, Flags = flags,
                             CycleIndex = cycle,
                             ExplosionFired = triggerExplosionAtExpiry,
-                            ExplosionPosition = ovState.ghost != null ? ovState.ghost.transform.position : Vector3.zero
+                            ExplosionPosition = ovState.ghost != null ? ReadGhostWorldPosition(ovState) : Vector3.zero
                         });
                     }
 
+                    LogRecordedCopyEnd(
+                        index, traj, ovState, phase, playbackStartUT, endUT, ends, watchedEnd);
                     ParsekLog.VerboseRateLimited("Engine", "overlap-expired",
                         $"Ghost EXITED range: #{index} \"{traj.VesselName}\" cycle={cycle} (overlap expired)");
                     DestroyOverlapGhostState(ovState, index, traj, "overlap expired");
@@ -1238,6 +1403,12 @@ namespace Parsek
             // Skip TriggerExplosionIfDestroyed; if the recording's loop endpoint
             // really was a destruction, the next replay with a resolvable
             // anchor will produce the explosion at the real position.
+            // P9 Y6: the end splash evaluation first, on the pause window's first frame only (the
+            // parts are hidden from the second on, and the explosion fires once).
+            if (GhostPlaybackLogic.ShouldEvaluateLoopPauseEndSplash(
+                    loopPauseRetired, state.pauseHidden, state.explosionFired))
+                EvaluateGhostSplashAtEnd(index, traj, state, ResolveLoopPlaybackEndpointUT(traj),
+                    GhostPlaybackLogic.ShouldSuppressVisualFx(warpRate), allowTransientEffects: true);
             if (!loopPauseRetired
                 && GhostPlaybackLogic.ShouldTriggerExplosionAtPlaybackUT(
                     traj, ResolveLoopPlaybackEndpointUT(traj)))
@@ -1294,11 +1465,17 @@ namespace Parsek
             double frameUT,
             float warpRate)
         {
+            PositionGhostAtLoopEndUT(index, traj, state, ResolveLoopPlaybackEndpointUT(traj));
+        }
+
+        private void PositionGhostAtLoopEndUT(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state, double endUT)
+        {
             if (state?.ghost == null || traj == null || positioner == null)
                 return;
 
             PositionLoopAtPlaybackUT(
-                index, traj, state, ResolveLoopPlaybackEndpointUT(traj), true,
+                index, traj, state, endUT, true,
                 "GhostPlaybackEngine.PositionGhostAtLoopEndpoint");
         }
 
@@ -1391,6 +1568,18 @@ namespace Parsek
 
                 positioner.InterpolateAndPositionRelative(
                     index, traj, state, loopUT, suppressFx, target);
+            }
+            else if (ShouldPositionLoopFromOrbitTail(traj, loopUT))
+            {
+                // Past the last recorded point a loop cycle rides the same orbit tail the
+                // non-loop ghost does, including its continuity blend off the last point, so the
+                // tail start no longer teleports every cycle.
+                ParsekLog.VerboseRateLimited("Engine", "loop-orbit-tail-" + index,
+                    "Loop ghost #" + index + " \"" + (traj.VesselName ?? "?") + "\" follows its orbit tail at loopUT="
+                        + loopUT.ToString("F1", CultureInfo.InvariantCulture)
+                        + " cycle=" + (state != null ? state.loopCycleIndex : -1).ToString(CultureInfo.InvariantCulture),
+                    5.0);
+                positioner.PositionFromOrbit(index, traj, state, loopUT);
             }
             else
             {
@@ -1605,10 +1794,31 @@ namespace Parsek
                 recordingIndex, state.loopCycleIndex);
         }
 
-        private double ResolvePlaybackDistance(
+        // The Unity reads and writes the overlap and unit paths make on a ghost's mesh, kept out of the
+        // methods a headless test drives (a host that refuses a Unity native call refuses the whole
+        // method that holds it). Never inlined, or the Release JIT puts the call back.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Vector3 ReadGhostWorldPosition(GhostPlaybackState state)
+            => state.ghost.transform.position;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsGhostMeshActive(GhostPlaybackState state) => state.ghost.activeSelf;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void DeactivateGhostMesh(GhostPlaybackState state) => state.ghost.SetActive(false);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ActivateGhostMesh(GhostPlaybackState state) => state.ghost.SetActive(true);
+
+        internal double ResolvePlaybackDistance(
             int recordingIndex, IPlaybackTrajectory traj, GhostPlaybackState state,
             double playbackUT, Vector3d activeVesselPos)
         {
+            // While near ghosts stay drawn at warp, the detail level of every ghost is judged from
+            // the same one-clock viewer, or it would jump between levels as the hide did.
+            if (TryResolveNearViewerDistance(recordingIndex, traj, state, playbackUT, out double nearDistance))
+                return nearDistance;
+
             if (ResolvePlaybackDistanceOverride != null)
             {
                 double resolved = ResolvePlaybackDistanceOverride(
@@ -1618,7 +1828,7 @@ namespace Parsek
             }
 
             if (state != null && state.ghost != null)
-                return Vector3d.Distance((Vector3d)state.ghost.transform.position, activeVesselPos);
+                return Vector3d.Distance((Vector3d)ReadGhostWorldPosition(state), activeVesselPos);
 
             return double.MaxValue;
         }
@@ -1636,7 +1846,7 @@ namespace Parsek
             }
 
             if (state != null && state.ghost != null)
-                return Vector3d.Distance((Vector3d)state.ghost.transform.position, activeVesselPos);
+                return Vector3d.Distance((Vector3d)ReadGhostWorldPosition(state), activeVesselPos);
 
             return double.MaxValue;
         }

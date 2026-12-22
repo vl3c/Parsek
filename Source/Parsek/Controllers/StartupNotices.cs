@@ -35,8 +35,8 @@ namespace Parsek
         // switch-intent Fly patch is "vessel switch recording", not "ghost vessels".
         private static readonly (string[] prefixes, string feature)[] FeatureRules =
         {
-            (new[] { "SwitchIntent", "MapFocusObject", "KscVesselMarkerFly", "AlarmJump" }, "vessel switch recording"),
-            (new[] { "Ghost", "FlightStateGhostBudget", "SunLateUpdateGuard", "ClaimedVesselDisposal", "ClaimedVesselLaunchSite" }, "ghost vessels"),
+            (new[] { "SwitchIntent", "MapFocusObject", "KscVesselMarkerFly", "AlarmJump", "AlarmAppSwitchTo", "ConsoleSwitch" }, "vessel switch recording"),
+            (new[] { "Ghost", "FlightStateGhostBudget", "SunLateUpdateGuard", "ClaimedVesselDisposal", "ClaimedVesselLaunchSite", "CheatRendezvousTarget", "CheatCometKill" }, "ghost vessels"),
             (new[] { "Tech", "RnD", "RDTech", "PartListTooltip" }, "tech tree reservations"),
             (new[] { "Facility" }, "facility upgrade reservations"),
             (new[] { "MilestoneConversionCause", "ContractCompleteConversionCause", "ContractFailConversionCause",
@@ -46,16 +46,22 @@ namespace Parsek
             (new[] { "Contract", "MissionControl" }, "contract reservations"),
             (new[] { "Strategy", "Administration" }, "strategy reservations"),
             (new[] { "Kerbal", "Crew", "AstronautComplex", "ActiveCrewCount", "FlightEvaSpawn" }, "crew reservations"),
-            (new[] { "ScienceSubject", "ScienceLab", "ProgressReward", "RecoveryScope", "DeployedScienceSubmit", "SentinelDetection", "OrbitalSurveyCredit", "FreeTechUnlock" }, "science and milestone rewards"),
+            (new[] { "ScienceSubject", "ScienceLab", "ProgressReward", "RecoveryScope", "DeployedScienceSubmit", "SentinelDetection", "OrbitalSurveyCredit", "FreeTechUnlock", "MilestoneKindCapture" }, "science and milestone rewards"),
             (new[] { "RecoveryPayoutScope", "RecoveryFundsEffectScope" }, "vessel recovery funds"),
-            (new[] { "PhysicsFrame", "PartMassivePartCheck", "CheatTeleport", "HackGravity", "DockingNodeUndockIntent", "FlagPickUp" }, "flight recording"),
-            (new[] { "Revert", "HighLogic_LoadScene", "FloatingOrigin", "VesselCycleReFly" }, "revert, rewind and scene changes"),
+            (new[] { "HackGravity" }, "the Hack Gravity cheat block"),
+            (new[] { "PhysicsFrame", "PartMassivePartCheck", "CheatTeleport", "DockingNodeUndockIntent", "FlagPickUp", "EvaConstructionPickup" }, "flight recording"),
+            (new[] { "Revert", "HighLogic_LoadScene", "FloatingOrigin", "VesselCycleReFly", "ParsekRemoval" }, "revert, rewind and scene changes"),
             (new[] { "FlightResultsDialogLog" }, "diagnostic logging"),
-            (new[] { "VesselRenameAccept", "PartVesselNamingAccept" }, "vessel names"),
+            (new[] { "VesselRenameAccept", "PartVesselNamingAccept", "VesselRenameDialog" }, "vessel names"),
             (new[] { "ResourceScan" }, "resource scan recording"),
             (new[] { "CanAffordLaunchTest", "EditorLaunchButton", "VesselSpawnDialogLaunch", "LaunchSiteFlyout" }, "launch cost reservations"),
             (new[] { "AllowNegativeCurrencyLock" }, "career settings lock"),
-            (new[] { "AutomationFocusLock" }, "automated testing"),
+            (new[] { "AutomationFocusLock", "EvaMoveInput" }, "automated testing"),
+            (new[] { "CameraDrone", "FarWatch", "FlightCameraTransform" }, "far watch camera"),
+            (new[] { "Rewatch" }, "mission rewatch"),
+            (new[] { "WatchWarpCap" }, "the watch time warp cap"),
+            (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
+            (new[] { "StockInputSettingsPatches." }, "the Parsek menus key setting"),
         };
 
         /// <summary>

@@ -22,10 +22,12 @@ namespace Parsek
             // between a frame's Layout and its Repaint would change the control count.
             bool layoutPass = Event.current == null || Event.current.type == EventType.Layout;
             if (layoutPass && (lastCandidateComputeRealtime < 0f
-                || now - lastCandidateComputeRealtime >= CandidateRecomputeIntervalSeconds))
+                || now - lastCandidateComputeRealtime >= CandidateRecomputeIntervalSeconds
+                || candidateDisplayNamesVersion != DisplayNames.Version))
             {
                 cachedCandidates = RouteCandidateFinder.DeriveCandidates();
                 lastCandidateComputeRealtime = now;
+                candidateDisplayNamesVersion = DisplayNames.Version;
                 RebuildCandidateDisplayCache(cachedCandidates);
 
                 // M6: rebuild the Dismissed-subsection display rows on the same
@@ -54,9 +56,11 @@ namespace Parsek
         // M3: the throttled "recently committed trees not yet eligible" near-miss
         // list. Same ~1 Hz timer as GetCandidates (both derive from the same
         // committed trees through RouteAnalysisEngine), so the subsection never
-        // scans live on the IMGUI draw path. Gate-safe: DeriveNearMisses reads only
-        // RecordingTree.Recordings[].MergeState + RouteAnalysisEngine, no raw
-        // committed-recording / ledger read.
+        // scans live on the IMGUI draw path. Gate-safe: DeriveNearMisses reads each
+        // member's MergeState through EffectiveState.ResolveMemberSealState (its slot's
+        // chain+supersede tip, over the loaded scenario's supersede rows; that resolver
+        // owns its one committed-store lookup) + RouteAnalysisEngine, no raw
+        // committed-recording / ledger read here.
         private List<RouteNearMiss> GetNearMisses()
         {
             float now = Time.realtimeSinceStartup;
@@ -139,10 +143,13 @@ namespace Parsek
                         destShort),
                 };
             }
-            ParsekLog.Verbose("UI",
+            // Rebuilt about once a second while the window is open: rate limited on the
+            // summary text, so a changed count prints at once.
+            string cacheSummary =
                 $"Logistics candidate display cache rebuilt candidates={candidateDisplayCache.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"destinationsResolved={resolved.ToString(CultureInfo.InvariantCulture)} " +
-                $"missionNamed={missionNamed.ToString(CultureInfo.InvariantCulture)}");
+                $"missionNamed={missionNamed.ToString(CultureInfo.InvariantCulture)}";
+            ParsekLog.VerboseRateLimited("UI", "candidate-display-cache|" + cacheSummary, cacheSummary);
         }
 
         // ------------------------------------------------------------------
@@ -219,6 +226,30 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Looped station dock step 7: a running route whose origin or destination station is off
+        /// the orbit its flight recorded shows that reason now, before the next crossing records it
+        /// as a held run (its ghost is already hidden). The run the crossing held keeps its dated
+        /// line; a reason no run recorded yet reads as a standing hold. Paused and broken routes
+        /// run nothing, so they keep their own text.
+        /// </summary>
+        private static void ApplyStationOffOrbitHold(
+            Route route, RouteLegibility leg, System.Func<double, string> formatDate)
+        {
+            if (!RouteStatusPolicy.GhostDriving(route.Status)
+                || !RouteStationOrbitGate.TryGetHold(route, out string detail, out _, out _))
+                return;
+            const RouteDispatchEvaluator.EligibilityFailureKind kind =
+                RouteDispatchEvaluator.EligibilityFailureKind.EndpointLost;
+            bool recorded = route.LastHoldKind == kind
+                && string.Equals(route.LastHoldDetail, detail, System.StringComparison.Ordinal);
+            leg.HoldShort = LogisticsHoldPresentation.DescribeHold(kind, detail, 0.0);
+            leg.HoldText = recorded
+                ? LogisticsHoldPresentation.FormatHoldDetailLine(leg.HoldShort, route.LastHoldUT, formatDate)
+                : LogisticsHoldPresentation.FormatStandingHoldLine(leg.HoldShort);
+            leg.HoldCellText = LogisticsHoldPresentation.StatusCellText(kind, detail, 0.0);
+        }
+
+        /// <summary>
         /// Builds one route's legibility values: the countdown (next dock crossing, next
         /// launch window, or the held route's recheck) and its Next cell / hover / detail
         /// line, the read-only Every cell, one event-log scan for realized deliveries (the
@@ -243,14 +274,14 @@ namespace Parsek
                 route, currentUT, out double secondsToCrossing);
             bool hasWindow = RouteOrchestrator.TryComputeSecondsToNextDispatchWindow(
                 route, currentUT, out double secondsToWindow,
-                out RouteWindowBasis basis, out string targetBody);
+                out RouteWindowBasis basis, out string targetBody, out double secondsToRecheck);
             leg.Basis = basis;
             leg.BasisLabel = RouteWindowBasisPresentation.BasisLabel(basis, targetBody);
             LogisticsCountdownPresentation.CountdownDecision countdown =
                 LogisticsCountdownPresentation.ResolveDetailCountdown(
                     route.Status, route.NextEligibilityCheckUT,
                     hasCrossing, secondsToCrossing,
-                    hasWindow, secondsToWindow, currentUT);
+                    hasWindow, secondsToWindow, secondsToRecheck, currentUT);
             leg.CountdownBranch = countdown.Branch;
             leg.CountdownSeconds = countdown.Seconds;
             // A run is scheduled unless the route is Paused. A Send-armed route sits in
@@ -344,6 +375,7 @@ namespace Parsek
                     route.LastHoldKind, route.LastHoldDetail, route.LastHoldShortfall,
                     StructureListWindowUI.ResolvePartTitle);
             }
+            ApplyStationOffOrbitHold(route, leg, formatDate);
 
             // The merged Status cell + its sentence, and the Next cell (warned when the
             // last run was held: the countdown may well be held again).
@@ -366,6 +398,8 @@ namespace Parsek
             }
             leg.UpdatePartsTooltip = LogisticsRoutePresentation.FormatUpdatePartsTooltip(
                 RouteEndpointPartAdoption.LastAdoptedUT(route), formatDate);
+            leg.TrimDisabledReason = RouteTrimPresentation.TrimButtonDisabledReason(
+                RouteTrimService.LiveApplyGate(route));
             bool warned = leg.Status.Word == LogisticsRoutePresentation.StatusWord.Held;
             leg.NextCellText = LogisticsRoutePresentation.FormatNextCell(
                 countdown.Branch, countdown.Seconds, leg.RunScheduled, warned);

@@ -167,6 +167,30 @@ namespace Parsek
                     return;
                 }
 
+                // Step 4a: restored-world reconcile (todo REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE).
+                // The rewind point's quicksave was written at the split, so committed history
+                // flown later in real time at an earlier game time is not in the loaded world:
+                // latch it into replay scope so its ghost, end vessel and flags come back. After
+                // the marker write (the session's own tree is left to the session), before the
+                // resurrected-vessel hold changes the loaded vessel list.
+                RewindSpawnScope.RewindMaterializePlan restoredWorldPlan = null;
+                try
+                {
+                    var fsWorld = HighLogic.CurrentGame?.flightState;
+                    restoredWorldPlan = ParsekScenario.ReconcileRestoredWorldAtReFlyStart(
+                        fsWorld != null
+                            ? ParsekScenario.CollectSurvivingVesselIdentities(fsWorld.protoVessels)
+                            : null,
+                        stripResult.StrippedPids,
+                        retireCutoffUT,
+                        ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId);
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn(InvokeTag,
+                        $"Restored-world reconcile threw (non-fatal): {ex.GetType().Name}: {ex.Message}");
+                }
+
                 // Step 4b (design section 2.12 Rule 3): hand every survivor a committed
                 // recording flies, docks with, boards or recovers after the rewind UT to the
                 // claimed-vessel hold. The strip preserved unrelated vessels, so a craft the
@@ -187,6 +211,30 @@ namespace Parsek
                     ParsekLog.Warn(InvokeTag,
                         $"Resurrected vessel hold threw (non-fatal): {ex.Message}");
                 }
+
+                // Step 4c (todo REWIND-MIRROR-VESSELS-NOT-REMOVED): the time-axis complement of
+                // the hold. A survivor that committed history the rewind point does not hold says
+                // left at or before the rewind UT (recovered, terminated, destroyed, docked away
+                // or docked into) is removed with no ledger row and no payout; one a later flight
+                // flew on to another place is removed and that flight latched, so the vessel comes
+                // back through its replay and end spawn. The re-flown and stripped vessels and the
+                // session's own tree are left alone. Before the step 5 recalc, so the kerbals the
+                // removal sets Available are what the recalc reserves from.
+                HashSet<uint> invokeExcludedPids;
+                ParsekScenario.ApplyRestoredWorldStaleVessels(
+                    restoredWorldPlan?.Inventory, retireCutoffUT,
+                    restoredWorldPlan?.ExemptTreeId ?? ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId,
+                    invokeExcludedPids = BuildInvokeHoldExcludedPids(stripResult),
+                    liveWorld: true, context: RewindSpawnScope.RestoredWorldContextReFlyStart);
+
+                // Step 4d (todo REWIND-RESTORED-WORLD-PHASE-3 part B): the vessels no recording
+                // covers. One the rewind point lacks that existed by the rewind UT comes back as it
+                // was before the Re-Fly; one that left the world is removed, or held until it
+                // leaves. The re-flown and stripped vessels are left alone. Before the step 5 recalc.
+                ParsekScenario.ApplyUnrecordedWorldVessels(
+                    retireCutoffUT, invokeExcludedPids, true /* live world */,
+                    RewindSpawnScope.RestoredWorldContextReFlyStart);
+                ParsekScenario.ApplyRestoredWorldCarry(RewindSpawnScope.RestoredWorldContextReFlyStart);
 
                 // Phase 2 (ghost rendering pipeline, design doc §6.3 / §17.2 /
                 // §18 Phase 2): rebuild the in-memory anchor ε map from the
@@ -338,6 +386,12 @@ namespace Parsek
                 RecordingStore.CommittedTrees, rewindUT,
                 id => supersededClaimants.ContainsKey(id) || SessionSuppressionState.IsSuppressed(id),
                 out claimsSkipped);
+            int spaceObjectClaims = ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(
+                changeClaims, ParsekScenario.CollectSpaceObjectGuids(flightState.protoVessels));
+            int partWitnessRefused;
+            int partWitnessClaims = ReFlyInvokeHold.AdoptPartWitnessedClaimLaunches(
+                changeClaims, ParsekScenario.CollectRootPartWitnesses(flightState.protoVessels),
+                out partWitnessRefused);
             int matchedWithoutFuture;
             List<ReFlyHoldEntry> entries = ReFlyInvokeHold.Classify(
                 survivors, excluded, RecordingStore.CommittedRecordings, Ledger.Actions,
@@ -364,6 +418,9 @@ namespace Parsek
                 $"matchedWithoutFuture={matchedWithoutFuture.ToString(ic)} " +
                 $"cutoffUT={rewindUT.ToString("F1", ic)} " +
                 $"changeClaims={changeClaims.Count.ToString(ic)} claimsSkipped={claimsSkipped.ToString(ic)} " +
+                $"spaceObjectClaims={spaceObjectClaims.ToString(ic)} " +
+                $"partWitnessClaims={partWitnessClaims.ToString(ic)} " +
+                $"partWitnessRefused={partWitnessRefused.ToString(ic)} " +
                 $"savedOnMarker={(marker != null)}");
         }
 

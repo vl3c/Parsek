@@ -14,10 +14,11 @@ namespace Parsek.Tests
     /// <c>ScenarioDestructibles</c>, which is what stock loads the building from) and the
     /// committed timeline repairs it AFTER the clock (a future KSC-origin
     /// <c>FacilityRepair</c> row). That is the state a Parsek rewind to a UT between a
-    /// collapse and its repair leaves behind, and the one in which the facility menu's
-    /// Repair button is greyed and a repair click refused
-    /// (<see cref="StockUiReservationPredicates.IsFacilityRepairBlocked"/>). The lane
-    /// <c>KB-2-ksc-repair-block-after-rewind</c> flies it.
+    /// collapse and its repair leaves behind. Since the owner rulings of 2026-12-06 the
+    /// facility menu's Repair stays clickable there with the allowed-earlier note
+    /// (<see cref="StockUiReservationPredicates.NoteFacilityRepair"/>) and a repair now is
+    /// left to the walk's intact rule. The lane <c>KB-2-ksc-repair-block-after-rewind</c>
+    /// flies it.
     ///
     /// <para>The repair row lies BEFORE the census's Tracking Station upgrade (UT 90000):
     /// stock's upgrade resets the facility's structures, so a committed timeline that

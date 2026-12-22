@@ -256,6 +256,108 @@ namespace Parsek.Reaim
             return r;
         }
 
+        /// <summary>The largest window multiple a landing's room reserve may raise the cadence to
+        /// (<see cref="ReserveLandingHoldRoom"/>): past it the mission keeps today's cadence and look.</summary>
+        internal const int MaxReservedCadenceMultiple = 4;
+
+        /// <summary>Result of <see cref="ReserveLandingHoldRoom"/>.</summary>
+        internal struct CadenceReserve
+        {
+            /// <summary>True when the reserve raised the cadence to <see cref="Multiple"/> windows.</summary>
+            public bool Applied;
+            /// <summary>True when today's cadence has no room for the whole hold (whether or not
+            /// a multiple was found).</summary>
+            public bool Needed;
+            public int BaseMultiple;
+            public int Multiple;
+            /// <summary>The cadence the unit runs: the reserved one when applied, else today's.</summary>
+            public double CadenceSeconds;
+            /// <summary>The room the hold needs: compressed span + target day + launch-day term.</summary>
+            public double RequiredSeconds;
+            /// <summary>Why the reserve did not apply (null when applied or not needed).</summary>
+            public string Reason;
+        }
+
+        /// <summary>
+        /// The room reserve of a looped landing that takes the rotation hold at the target's SOI
+        /// edge (W1 landings PR M, owner ruling 2026-12-19). The span clock clamps a hold that would
+        /// pass the cadence (<c>compressedSpan + W_N &gt; cadence</c>), and a clamped hold lands the
+        /// ship off its recorded spot. A hold is at most one target day, and an engaged launch hold
+        /// borrows up to one launch-body day before the launch, so the whole wait fits when
+        /// <c>compressedSpan + T_target + T_launch &lt;= cadence</c>. When today's cadence
+        /// (<paramref name="baseCadenceSeconds"/>, after pad alignment) fails that, the cadence
+        /// becomes the smallest whole multiple of the synodic period that fits: the mission flies
+        /// every k-th window, each flown window with room for any hold. A multiple above 1 is never
+        /// pad-aligned (<see cref="PadAlignLaunch"/> needs cadence == synodic), so it launches
+        /// through the launch hold and counts <paramref name="launchDaySeconds"/> whenever
+        /// <paramref name="launchHoldPossible"/>. No multiple up to
+        /// <paramref name="maxMultiple"/> fits: not applied, today's cadence kept.
+        ///
+        /// <para><paramref name="compressedSpanSeconds"/> is the span with the destination loiter
+        /// whole (launch-side cuts only), the longest compressed span any hold path can run, so
+        /// the cadence does not depend on which hold the builder then takes. Pure.</para>
+        /// </summary>
+        internal static CadenceReserve ReserveLandingHoldRoom(
+            double baseCadenceSeconds,
+            double synodicPeriodSeconds,
+            bool baseLaunchHoldEngaged,
+            double compressedSpanSeconds,
+            double targetDaySeconds,
+            double launchDaySeconds,
+            bool launchHoldPossible,
+            int maxMultiple = MaxReservedCadenceMultiple)
+        {
+            var r = new CadenceReserve
+            {
+                Applied = false,
+                Needed = false,
+                BaseMultiple = 1,
+                Multiple = 1,
+                CadenceSeconds = baseCadenceSeconds,
+                RequiredSeconds = double.NaN,
+                Reason = null,
+            };
+            if (!IsPositiveFinite(baseCadenceSeconds) || !IsPositiveFinite(synodicPeriodSeconds)
+                || !IsPositiveFinite(targetDaySeconds)
+                || double.IsNaN(compressedSpanSeconds) || double.IsInfinity(compressedSpanSeconds))
+            {
+                r.Reason = "degenerate";
+                return r;
+            }
+
+            double launchDay = IsPositiveFinite(Math.Abs(launchDaySeconds)) ? Math.Abs(launchDaySeconds) : 0.0;
+            double baseRequired = compressedSpanSeconds + targetDaySeconds
+                + (baseLaunchHoldEngaged ? launchDay : 0.0);
+            int baseMultiple = Math.Max(1, (int)Math.Round(baseCadenceSeconds / synodicPeriodSeconds));
+            r.BaseMultiple = baseMultiple;
+            r.Multiple = baseMultiple;
+            r.RequiredSeconds = baseRequired;
+            if (baseRequired <= baseCadenceSeconds)
+                return r;
+
+            r.Needed = true;
+            // Every multiple above 1 declines pad alignment, so its launch runs through the
+            // launch hold whenever the mission has one to engage.
+            double required = compressedSpanSeconds + targetDaySeconds + (launchHoldPossible ? launchDay : 0.0);
+            r.RequiredSeconds = required;
+            for (int k = Math.Max(2, baseMultiple + 1); k <= maxMultiple; k++)
+            {
+                double cadence = k * synodicPeriodSeconds;
+                if (required <= cadence)
+                {
+                    r.Applied = true;
+                    r.Multiple = k;
+                    r.CadenceSeconds = cadence;
+                    return r;
+                }
+            }
+            r.Reason = "beyond-bound";
+            return r;
+        }
+
+        private static bool IsPositiveFinite(double v)
+            => !double.IsNaN(v) && !double.IsInfinity(v) && v > 0.0;
+
         internal static string Describe(ReaimWindowSchedule s)
         {
             var ic = CultureInfo.InvariantCulture;

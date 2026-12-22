@@ -114,7 +114,7 @@ namespace Parsek
 
             Vessel activeVessel = FlightGlobals.ActiveVessel;
             uint activeVesselPid = activeVessel != null ? activeVessel.persistentId : 0;
-            if (activeVesselPid == 0 || GhostMapPresence.IsGhostMapVessel(activeVesselPid))
+            if (activeVesselPid == 0 || GhostMapPresence.IsGhostOrDroneVessel(activeVesselPid))
                 return false;
 
             if (IsCommittedSpawnedRestoreSuppressedForVessel(
@@ -157,7 +157,8 @@ namespace Parsek
                     out string targetRecordingId,
                     out CommittedSpawnedVesselRestoreAction action,
                     activeVesselGuid,
-                    liveUT))
+                    liveUT,
+                    ReadTakeoverCoastEvidence(activeVessel, liveUT)))
             {
                 // A match refused only because its recording runs past the live clock (a
                 // stock revert or a load put the vessel back before its committed future):
@@ -201,7 +202,50 @@ namespace Parsek
                 activeTree.Recordings.TryGetValue(targetRecordingId, out Recording targetRec);
                 ResumedPartCoverage coverage = ResumedSpawnPartCoverage.Evaluate(
                     targetRec, CollectLivePartPersistentIds(activeVessel));
-                if (coverage.Covered)
+                if (coverage.Covered
+                    && IsDebrisPastLifetimeAtTakeover(activeTree, targetRec, liveUT))
+                {
+                    // A debris recording past its 60 s limit would end the instant it resumed
+                    // (CheckActiveDebrisLifetime) and re-predict the fall; flown again, the
+                    // piece records as a plain continuation segment instead, as a Fly /
+                    // Switch-To consume makes it (owner rulings Q13, Q1b).
+                    ParsekLog.Info("Flight",
+                        $"TryRestoreCommittedTreeForSpawnedActiveVessel: rec={targetRecordingId} " +
+                        $"pid={activeVesselPid} is debris past its lifetime; continuing in a new segment");
+                    continuedInSegment = TryContinueRestoredSpawnInNewSegment(
+                        targetRecordingId, activeVessel, action, coverage, out restored);
+                }
+                else if (coverage.Covered
+                    && IsResumeAcrossRecordingGap(targetRec != null ? targetRec.EndUT : double.NaN, liveUT,
+                        out double resumeGapSeconds))
+                {
+                    // The vessel coasted on rails, unrecorded, since the target ended: resumed
+                    // in place, the target's next sample would come after the gap and playback
+                    // would interpolate straight across it. The flight continues in a
+                    // switch-continuation segment under the target instead, the shape a Fly /
+                    // Switch-To consume makes, which the continuation coast plays through.
+                    ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                        "TryRestoreCommittedTreeForSpawnedActiveVessel: rec={0} pid={1} ended {2:F1}s before the " +
+                        "clock (endUT={3:F1} liveUT={4:F1}); continuing in a new segment, not across the gap",
+                        targetRecordingId, activeVesselPid, resumeGapSeconds, targetRec.EndUT, liveUT));
+                    continuedInSegment = TryContinueRestoredSpawnInNewSegment(
+                        targetRecordingId, activeVessel, action, coverage, out restored);
+                }
+                else if (coverage.Covered
+                    && ResumeInPlaceWouldRewriteCommittedRow(targetRec, out string frozenRowReason))
+                {
+                    // A committed row is organized at its commit and later flying only appends
+                    // (todo COMMITTED-ROW-IMMUTABILITY-GAPS gap 1): recorded into in place, a
+                    // row of split rules 1 to 3 would be replaced under its own id at the next
+                    // commit and re-cut inside its old span by the pass. Version 4 keeps its row
+                    // at the commit (the later-flight append) and resumes in place as before.
+                    ParsekLog.Info("Flight",
+                        $"TryRestoreCommittedTreeForSpawnedActiveVessel: rec={targetRecordingId} " +
+                        $"pid={activeVesselPid} {frozenRowReason}; continuing in a new segment, not in place");
+                    continuedInSegment = TryContinueRestoredSpawnInNewSegment(
+                        targetRecordingId, activeVessel, action, coverage, out restored);
+                }
+                else if (coverage.Covered)
                 {
                     ParsekLog.Verbose("Flight",
                         $"TryRestoreCommittedTreeForSpawnedActiveVessel: rec={targetRecordingId} " +
@@ -255,6 +299,64 @@ namespace Parsek
             StartCoroutine(DeferredResumeScreenMessage());
             RecorderStateLog.RecState("CommittedSpawnedRestore:post", CaptureRecorderState());
             return true;
+        }
+
+        /// <summary>
+        /// Game seconds a restore may find the live clock past the target recording's end and
+        /// still resume it in place. An in-flight commit resumes within a frame of the end; a
+        /// vessel flown again after it coasted unrecorded (a Tracking Station Fly, a scene
+        /// change at warp) is past it by the whole coast.
+        /// </summary>
+        internal const double ResumeInPlaceMaxGapSeconds = 10.0;
+
+        /// <summary>
+        /// Pure: does resuming a recording that ended at <paramref name="endUT"/> at
+        /// <paramref name="liveUT"/> leave an unrecorded gap (more than
+        /// <see cref="ResumeInPlaceMaxGapSeconds"/>)? False when either clock is not finite.
+        /// </summary>
+        internal static bool IsResumeAcrossRecordingGap(double endUT, double liveUT, out double gapSeconds)
+        {
+            gapSeconds = double.NaN;
+            if (double.IsNaN(endUT) || double.IsInfinity(endUT) || double.IsNaN(liveUT) || double.IsInfinity(liveUT))
+                return false;
+            gapSeconds = liveUT - endUT;
+            return gapSeconds > ResumeInPlaceMaxGapSeconds;
+        }
+
+        /// <summary>
+        /// Pure: would resuming the committed recording <paramref name="target"/> in place rewrite
+        /// a committed row (todo COMMITTED-ROW-IMMUTABILITY-GAPS gap 1)? True for a row of split
+        /// rules 1 to 3 (key absent reads as 1) and for one stamped by a newer build (held
+        /// verbatim): the commit of the resumed copy replaces such a row under its own id and the
+        /// pass may cut inside its old span. False for a version-4 row, whose commit keeps the
+        /// committed row and appends the later flight as a new chain piece
+        /// (<see cref="SplitRuleV4.AppendKeepsWhole"/>), and for a null target.
+        /// <paramref name="reason"/> names the row's version when true.
+        /// </summary>
+        internal static bool ResumeInPlaceWouldRewriteCommittedRow(Recording target, out string reason)
+        {
+            reason = null;
+            if (target == null || SplitRuleV4.AppendKeepsWhole(target))
+                return false;
+            int version = RecordingOptimizer.EffectiveSplitRuleVersion(target);
+            reason = RecordingOptimizer.IsSplitRuleVersionNewerThanBuild(target)
+                ? "carries split rules v" + version.ToString(CultureInfo.InvariantCulture) + " newer than this build"
+                : "was committed under split rules v" + version.ToString(CultureInfo.InvariantCulture);
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: is <paramref name="target"/> a debris recording whose 60 s lifetime (read from
+        /// the tree, <see cref="BackgroundRecorder.TryResolveDebrisExpiryUT"/>) is over at
+        /// <paramref name="liveUT"/>? A non-finite clock or an unresolved lifetime reads false.
+        /// </summary>
+        internal static bool IsDebrisPastLifetimeAtTakeover(RecordingTree tree, Recording target, double liveUT)
+        {
+            if (target == null || !target.IsDebris || double.IsNaN(liveUT) || double.IsInfinity(liveUT))
+                return false;
+            return BackgroundRecorder.TryResolveDebrisExpiryUT(
+                    target, tree, out double expiryUT, out _, out _)
+                && liveUT >= expiryUT;
         }
 
         private System.Collections.IEnumerator DeferredResumeScreenMessage()
@@ -381,8 +483,24 @@ namespace Parsek
             if (activeTree == null || activeVessel == null || string.IsNullOrEmpty(recordingId))
                 return false;
 
+            // Never drop one (owner ruling 2026-11-18): an open coalescing window branches off
+            // the active recording before the recorder start resets it.
+            SplitBrancher.FlushPendingSplits("ResumeCommittedActiveRecording", activeVessel.persistentId);
+
+            Recording resumedRec;
+            if (activeTree.Recordings != null
+                && activeTree.Recordings.TryGetValue(recordingId, out resumedRec))
+            {
+                ClearFlushedDestructionFlagForResume(resumedRec, "ResumeCommittedActiveRecording");
+                // Owner ruling Q1b: the resumed recording continues the real flight, so a
+                // predicted ending it kept is dropped (a no-op after the committed-tree take).
+                DropPredictedEndingForLiveTakeover(
+                    resumedRec, activeVessel, SafeCurrentUtForResumeAnchor(), "ResumeCommittedActiveRecording");
+            }
+
             recorder = new FlightRecorder();
             recorder.ActiveTree = activeTree;
+            recorder.DeltaVStartTrigger = DeltaVTrigger.Resume;
             recorder.StartRecording(isPromotion: true);
             if (!recorder.IsRecording)
             {
@@ -623,6 +741,11 @@ namespace Parsek
             uint newPid = matched.persistentId;
             RemapRestoredRecordingPid(tree, activeRec, activeRecId, oldPid, newPid, targetName);
 
+            // Never drop one (owner ruling 2026-11-18): an open coalescing window branches off
+            // the tree it belongs to before the restored tree replaces it and the recorder
+            // start resets the window.
+            SplitBrancher.FlushPendingSplits("RestoreActiveTreeFromPending");
+
             // Pop the tree out of pending-Limbo (non-destructive — preserves sidecar files)
             // and re-install as the live active tree.
             activeTree = PendingTreeSlot.PopPendingTree();
@@ -663,6 +786,7 @@ namespace Parsek
             // the quickload UT. The new recorder's buffers start empty and will append
             // to activeTree.Recordings[activeRecId] on the next chain boundary or
             // scene exit flush.
+            recorder.DeltaVStartTrigger = DeltaVTrigger.Resume;
             recorder.StartRecording(isPromotion: true);
             if (!recorder.IsRecording)
             {
@@ -1880,8 +2004,11 @@ namespace Parsek
         /// <summary>
         /// Asks the committed-spawned restore (the 1 Hz Update retry and every other
         /// <see cref="TryRestoreCommittedTreeForSpawnedActiveVessel"/> entry point) to
-        /// leave the CURRENT active vessel idle. Called only by the M-A2
-        /// <c>DiscardTree</c> test-command verb: without it, discarding the tree a
+        /// leave the CURRENT active vessel idle. Called only by automation: the M-A2
+        /// <c>DiscardTree</c> test-command verb, the in-game batch's FLIGHT baseline
+        /// restore, which carries that verb's suppression across its own reloads
+        /// (<c>InGameTestRunner.ReapplyBaselineCommittedRestoreSuppression</c>), and the FXC
+        /// flight rig after it commits its real leg (<c>FxFlightCompareRig</c>). Without it, discarding the tree a
         /// recorded-fixture boot restored for its spawned vessel is undone within a second
         /// (the committed original is still in committed storage, so the retry re-clones
         /// it), and a lane's later <c>StartRecording</c> is refused. Player discard paths
@@ -2082,6 +2209,7 @@ namespace Parsek
 
             int refusedOtherLaunchStamps = 0;
             int refusedAheadOfClock = 0;
+            int refusedUnprovenUnstamped = 0;
             for (int t = committedTrees.Count - 1; t >= 0; t--)
             {
                 RecordingTree candidate = committedTrees[t];
@@ -2108,7 +2236,15 @@ namespace Parsek
                         && rec.VesselPersistentId != 0
                         && rec.VesselPersistentId == activeVesselPid
                         && VesselLaunchIdentity.LiveVesselIsRecordedLaunch(rec, activeVesselPid, activeVesselGuid);
-                    if (!spawnedMatch && !directMatch)
+                    // The Cold-load crew pass marks a leaf whose EndUT passed spawned with no
+                    // spawn pid, so neither match above reads it, even when the live vessel is
+                    // the recording's own vessel (it was never despawned).
+                    bool unstampedMatch = !spawnedMatch && !directMatch
+                        && IsUnstampedSpawnedLeafOfLiveLaunch(rec, activeVesselPid, activeVesselGuid);
+                    if (!spawnedMatch && !directMatch && !unstampedMatch
+                        && IsUnprovenUnstampedSpawnedLeaf(rec, activeVesselPid, activeVesselGuid))
+                        refusedUnprovenUnstamped++;
+                    if (!spawnedMatch && !directMatch && !unstampedMatch)
                         continue;
 
                     if (!IsCommittedSpawnedRecordingRestorable(candidate, rec))
@@ -2131,10 +2267,19 @@ namespace Parsek
                 {
                     tree = candidate;
                     recordingId = bestMatch.RecordingId;
+                    if (IsUnstampedSpawnedLeafOfLiveLaunch(bestMatch, activeVesselPid, activeVesselGuid))
+                    {
+                        ParsekLog.Info("Flight",
+                            $"TryFindCommittedTreeForSpawnedVessel: matched unstamped spawned leaf " +
+                            $"'{bestMatch.RecordingId}' in tree '{candidate.Id}' for " +
+                            $"pid={activeVesselPid.ToString(CultureInfo.InvariantCulture)} by its launch guid " +
+                            "(spawned mark without a spawn pid; the live vessel is the recording's own)");
+                    }
                     ParsekFlightSwitchContinuation.LogRefusedOtherLaunchSpawnStamps(
                         "TryFindCommittedTreeForSpawnedVessel", activeVesselPid, activeVesselGuid,
                         refusedOtherLaunchStamps);
                     LogRefusedAheadOfClockRestores(activeVesselPid, liveUT, refusedAheadOfClock);
+                    LogRefusedUnprovenUnstampedRestores(activeVesselPid, refusedUnprovenUnstamped);
                     return true;
                 }
             }
@@ -2143,7 +2288,53 @@ namespace Parsek
                 "TryFindCommittedTreeForSpawnedVessel", activeVesselPid, activeVesselGuid,
                 refusedOtherLaunchStamps);
             LogRefusedAheadOfClockRestores(activeVesselPid, liveUT, refusedAheadOfClock);
+            LogRefusedUnprovenUnstampedRestores(activeVesselPid, refusedUnprovenUnstamped);
             return false;
+        }
+
+        /// <summary>
+        /// Pure: true when <paramref name="rec"/> is marked spawned with no spawn pid (the
+        /// Cold-load crew pass's mark for a leaf whose EndUT passed, not an abandoned spawn)
+        /// and the live vessel is POSITIVELY its recorded launch: pid equal and both launch
+        /// guids known and equal. The mark carries no pid to compare, so an unknown guid is
+        /// never enough here: a relaunch of the same craft shares the baked pid.
+        /// </summary>
+        internal static bool IsUnstampedSpawnedLeafOfLiveLaunch(Recording rec, uint livePid, string liveGuid)
+        {
+            return rec != null
+                && rec.VesselSpawned
+                && rec.SpawnedVesselPersistentId == 0
+                && !rec.SpawnAbandoned
+                && VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch(rec, livePid, liveGuid);
+        }
+
+        /// <summary>
+        /// Pure: the refusal half of <see cref="IsUnstampedSpawnedLeafOfLiveLaunch"/>, counted
+        /// for the summary line: an unstamped spawned leaf whose recorded pid equals the live
+        /// pid but whose launch the guids do not prove (one or both unknown, or different).
+        /// </summary>
+        internal static bool IsUnprovenUnstampedSpawnedLeaf(Recording rec, uint livePid, string liveGuid)
+        {
+            return rec != null
+                && rec.VesselSpawned
+                && rec.SpawnedVesselPersistentId == 0
+                && !rec.SpawnAbandoned
+                && livePid != 0
+                && rec.VesselPersistentId == livePid
+                && !VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch(rec, livePid, liveGuid);
+        }
+
+        private static void LogRefusedUnprovenUnstampedRestores(uint activeVesselPid, int refused)
+        {
+            if (refused <= 0)
+                return;
+            // Re-reached by the 1 Hz Update retry: rate-limited per pid.
+            ParsekLog.InfoRateLimited("Flight",
+                "committed-restore-unproven-unstamped-" + activeVesselPid.ToString(CultureInfo.InvariantCulture),
+                $"TryFindCommittedTreeForSpawnedVessel: refused {refused.ToString(CultureInfo.InvariantCulture)} " +
+                $"committed recording(s) for pid={activeVesselPid.ToString(CultureInfo.InvariantCulture)} " +
+                "marked spawned with no spawn pid whose launch guid does not prove the live vessel " +
+                "is the recorded one");
         }
 
         /// <summary>
@@ -2169,66 +2360,7 @@ namespace Parsek
         /// Pure: the latest UT a recording holds recorded (not predicted) data for.
         /// </summary>
         internal static bool TryGetLatestRecordedUT(Recording rec, out double latestUT)
-        {
-            latestUT = double.NegativeInfinity;
-            bool found = false;
-            if (rec.Points != null && rec.Points.Count > 0)
-            {
-                latestUT = rec.Points[rec.Points.Count - 1].ut;
-                found = true;
-            }
-            if (rec.TrackSections != null)
-            {
-                for (int i = 0; i < rec.TrackSections.Count; i++)
-                {
-                    // A section with no samples of its own (flat-fallback) is metadata: a
-                    // frameless tail trim leaves its endUT at the trim cut, past the last
-                    // flat point, and the flat points already carry its data.
-                    if (!TrackSectionHoldsRecordedSamples(rec.TrackSections[i]))
-                        continue;
-                    double end = rec.TrackSections[i].endUT;
-                    if (double.IsNaN(end) || double.IsInfinity(end))
-                        continue;
-                    if (!found || end > latestUT)
-                        latestUT = end;
-                    found = true;
-                }
-            }
-            if (rec.OrbitSegments != null)
-            {
-                for (int i = 0; i < rec.OrbitSegments.Count; i++)
-                {
-                    OrbitSegment seg = rec.OrbitSegments[i];
-                    if (seg.isPredicted || double.IsNaN(seg.endUT) || double.IsInfinity(seg.endUT))
-                        continue;
-                    if (!found || seg.endUT > latestUT)
-                        latestUT = seg.endUT;
-                    found = true;
-                }
-            }
-            return found;
-        }
-
-        /// <summary>
-        /// Pure: true when a track section carries recorded samples of its own (frames,
-        /// body-fixed frames or a non-predicted orbit checkpoint).
-        /// </summary>
-        internal static bool TrackSectionHoldsRecordedSamples(TrackSection section)
-        {
-            if (section.frames != null && section.frames.Count > 0)
-                return true;
-            if (section.bodyFixedFrames != null && section.bodyFixedFrames.Count > 0)
-                return true;
-            if (section.checkpoints != null)
-            {
-                for (int i = 0; i < section.checkpoints.Count; i++)
-                {
-                    if (!section.checkpoints[i].isPredicted)
-                        return true;
-                }
-            }
-            return false;
-        }
+            => TreeCommitService.TryGetLatestRecordedDataUT(rec, out latestUT);
 
         private static void LogRefusedAheadOfClockRestores(uint activeVesselPid, double liveUT, int refused)
         {
@@ -2245,13 +2377,46 @@ namespace Parsek
                 "recorded future; resuming would record over it)");
         }
 
+        /// <summary>
+        /// The live vessel's orbit at a takeover, for the coast decision of
+        /// <see cref="PredictedEndingTakeover.DropPredictedEndingForTakeover"/> (owner ruling
+        /// Q1b): null for no vessel, no orbit, or a vessel on the ground (its orbit says nothing
+        /// about a coast), which keeps the cut at the last real sample.
+        /// </summary>
+        internal static TakeoverCoastEvidence? ReadTakeoverCoastEvidence(Vessel v, double ut)
+        {
+            if (ReferenceEquals(v, null) || v.orbit == null || ReferenceEquals(v.mainBody, null))
+                return null;
+            if (v.situation == Vessel.Situations.LANDED || v.situation == Vessel.Situations.SPLASHED
+                || v.situation == Vessel.Situations.PRELAUNCH)
+                return null;
+            return new TakeoverCoastEvidence
+            {
+                LiveOrbit = FlightRecorder.CreateOrbitSegmentFromVessel(v, ut),
+                GravParameter = v.mainBody.gravParameter,
+            };
+        }
+
+        /// <summary>
+        /// <see cref="PredictedEndingTakeover.DropPredictedEndingForTakeover"/> for a takeover by
+        /// the live vessel <paramref name="v"/>: its orbit decides whether the predicted coast up
+        /// to the takeover is kept.
+        /// </summary>
+        internal static PredictedEndingDropResult DropPredictedEndingForLiveTakeover(
+            Recording rec, Vessel v, double takeoverUT, string context)
+        {
+            return PredictedEndingTakeover.DropPredictedEndingForTakeover(
+                rec, takeoverUT, context, ReadTakeoverCoastEvidence(v, takeoverUT));
+        }
+
         internal static bool TryTakeCommittedTreeForSpawnedVesselRestore(
             uint activeVesselPid,
             out RecordingTree tree,
             out string recordingId,
             out CommittedSpawnedVesselRestoreAction action,
             string activeVesselGuid = null,
-            double liveUT = double.NaN)
+            double liveUT = double.NaN,
+            TakeoverCoastEvidence? coastEvidence = null)
         {
             tree = null;
             recordingId = null;
@@ -2290,9 +2455,24 @@ namespace Parsek
                 return false;
             }
 
+            // Owner ruling Q1b: the player flies this vessel again, so a predicted ending the
+            // committed recording kept (the crash or landing Parsek extrapolated after it stopped
+            // watching) is dropped from the clone the flight continues from. The committed copy
+            // keeps it until the clone is committed over it (copy-on-write), and a discard keeps it.
+            if (liveTree.Recordings != null
+                && liveTree.Recordings.TryGetValue(targetRecordingId, out Recording takeoverRec))
+            {
+                PredictedEndingTakeover.DropPredictedEndingForTakeover(
+                    takeoverRec, liveUT, "TryTakeCommittedTreeForSpawnedVesselRestore", coastEvidence);
+            }
+
+            // The resumed recording's cutoff is the resume instant when its end (a predicted
+            // terminal) lies ahead of the clock: what the vessel earns from here is the attempt's.
             CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(
                 committedTree,
-                "TryTakeCommittedTreeForSpawnedVesselRestore copy-on-write");
+                "TryTakeCommittedTreeForSpawnedVesselRestore copy-on-write",
+                targetRecordingId,
+                liveUT);
             // A save made inside an attempt that resumed in place holds no active tree, so its
             // held-back events wait for this arm (design-load-restores-the-save.md 4.3).
             ParsekScenario.ResolveHeldSaveAttemptEventsOnArm(committedTree.Id);
@@ -2424,7 +2604,10 @@ namespace Parsek
             if (rec.TerminalStateValue.HasValue)
             {
                 TerminalState terminalState = rec.TerminalStateValue.Value;
-                if (terminalState == TerminalState.Destroyed
+                // A crash Parsek only predicted while KSP still had the vessel is no ending
+                // once the live vessel is taken over (owner ruling Q1b): the restore drops the
+                // prediction (PredictedEndingTakeover) and the flight continues from it.
+                if ((terminalState == TerminalState.Destroyed && !rec.TerminalPredicted)
                     || terminalState == TerminalState.Recovered
                     || terminalState == TerminalState.Docked
                     || terminalState == TerminalState.Boarded)
@@ -2458,13 +2641,14 @@ namespace Parsek
             if (tree == null || rec == null || string.IsNullOrEmpty(rec.ChainId))
                 return false;
 
-            int nextIdx = rec.ChainIndex + 1;
+            // Any later piece, not only ChainIndex + 1: a piece removed from the chain leaves a
+            // hole in the indices, and the flight still goes on past this recording.
             foreach (Recording other in tree.Recordings.Values)
             {
                 if (other == null || ReferenceEquals(other, rec))
                     continue;
                 if (other.ChainId == rec.ChainId
-                    && other.ChainIndex == nextIdx
+                    && other.ChainIndex > rec.ChainIndex
                     && other.ChainBranch == rec.ChainBranch)
                 {
                     return true;

@@ -906,5 +906,80 @@ namespace Parsek.Tests.MapRender
             Assert.Equal("False", dwell.GetValue("markerDecision"));
             Assert.Equal("False", dwell.GetValue("markerIconSuppressed"));
         }
+
+        // ---- the placement mode (map icons step 6b) ----
+
+        [Fact]
+        public void Dwell_IconMode_IsExported_AndNoneWhenNeverSampled()
+        {
+            var m = new RenderCompositionManifest();
+            var placed = Sample(1u, "StockConic", "InSegment", "Kerbin", 0, 100.0, 100.0);
+            placed.MarkerDecision = true;
+            placed.IconMode = "placed";
+            m.ObserveDwellFrame(placed);
+            var unsampled = Sample(2u, "StockConic", "InSegment", "Kerbin", 0, 100.0, 100.0);
+            unsampled.MarkerDecision = true;
+            m.ObserveDwellFrame(unsampled);
+            m.CloseAllOpenDwells(110.0);
+
+            ConfigNode[] dwells = m.BuildFileNode(Header())
+                .GetNode(RenderCompositionManifest.RootNodeName).GetNode("OBSERVED").GetNodes("DWELL");
+            Assert.Equal(2, dwells.Length);
+            Assert.Equal("placed", dwells[0].GetValue("iconMode"));
+            Assert.Equal(RenderCompositionManifest.IconModeNoneToken, dwells[1].GetValue("iconMode"));
+            Assert.Equal(GhostIconPlacement.ModeTokenNone, RenderCompositionManifest.IconModeNoneToken);
+        }
+
+        [Fact]
+        public void Dwell_IconMode_MovesWithTheMarkerReSample_AndOnlyThen()
+        {
+            var m = new RenderCompositionManifest();
+            int modeCalls = 0;
+            m.MarkerResampler = (uint pid, out bool decision, out bool tracedPath,
+                out bool polyline, out bool iconSuppressed) =>
+            {
+                decision = false;
+                tracedPath = false;
+                polyline = false;
+                iconSuppressed = false;
+                return pid != 3u;
+            };
+            m.IconModeResampler = pid =>
+            {
+                modeCalls++;
+                return pid == 2u ? null : "placed";
+            };
+
+            // pid 1: stamped false with a stale conic mode -> the late read wins.
+            var s1 = Sample(1u, "StockConic", "InSegment", "Kerbin", 0, 100.0, 100.0);
+            s1.MarkerDecision = false;
+            s1.IconMode = "conic";
+            m.ObserveDwellFrame(s1);
+            // pid 2: the late mode read failed (null) -> the stamped mode stays.
+            var s2 = Sample(2u, "StockConic", "InSegment", "Kerbin", 0, 100.0, 100.0);
+            s2.MarkerDecision = false;
+            s2.IconMode = "conic";
+            m.ObserveDwellFrame(s2);
+            // pid 3: the marker triple could not be re-sampled -> no mode re-read either.
+            var s3 = Sample(3u, "StockConic", "InSegment", "Kerbin", 0, 100.0, 100.0);
+            s3.MarkerDecision = false;
+            s3.IconMode = "hidden";
+            m.ObserveDwellFrame(s3);
+            // pid 4: stamped true -> nothing is re-read.
+            var s4 = Sample(4u, "StockConic", "InSegment", "Kerbin", 0, 100.0, 100.0);
+            s4.MarkerDecision = true;
+            s4.IconMode = "conic";
+            m.ObserveDwellFrame(s4);
+            m.CloseAllOpenDwells(110.0);
+
+            Assert.Equal(2, modeCalls);
+            ConfigNode[] dwells = m.BuildFileNode(Header())
+                .GetNode(RenderCompositionManifest.RootNodeName).GetNode("OBSERVED").GetNodes("DWELL");
+            Assert.Equal(4, dwells.Length);
+            Assert.Equal("placed", dwells[0].GetValue("iconMode"));
+            Assert.Equal("conic", dwells[1].GetValue("iconMode"));
+            Assert.Equal("hidden", dwells[2].GetValue("iconMode"));
+            Assert.Equal("conic", dwells[3].GetValue("iconMode"));
+        }
     }
 }

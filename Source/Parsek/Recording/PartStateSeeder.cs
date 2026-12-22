@@ -49,8 +49,9 @@ namespace Parsek
                 if (p == null) continue;
 
                 SeedFairings(p, sets, logTag);
-                SeedJettisons(p, sets, logTag);
+                SeedJettisons(p, v, sets, logTag);
                 SeedParachutes(p, sets, logTag);
+                SeedRealChuteCanopies(p, sets, logTag);
                 if (!SeedDeployables(p, sets, logTag)) poselessDeployables++;
                 SeedLights(p, sets, seedColorChangerLights, logTag);
                 SeedGear(p, sets, logTag);
@@ -80,7 +81,7 @@ namespace Parsek
 
             ParsekLog.Verbose(logTag,
                 $"Initial state seeding complete: fairings={sets.deployedFairings.Count} shrouds={sets.jettisonedShrouds.Count} " +
-                $"parachutes={sets.parachuteStates.Count} deployables={sets.extendedDeployables.Count} " +
+                $"parachutes={sets.parachuteStates.Count} realChuteCanopies={(sets.realChuteCanopyStates != null ? sets.realChuteCanopyStates.Count : 0)} deployables={sets.extendedDeployables.Count} " +
                 $"brokenDeployables={sets.brokenDeployables.Count} lights={sets.lightsOn.Count} " +
                 $"blinks={sets.blinkingLights.Count} gear={sets.deployedGear.Count} cargo={sets.openCargoBays.Count} " +
                 $"ladders={sets.deployedLadders.Count} animGroups={sets.deployedAnimationGroups.Count} " +
@@ -107,18 +108,26 @@ namespace Parsek
             catch { }
         }
 
-        private static void SeedJettisons(Part p, PartTrackingSets sets, string logTag)
+        private static void SeedJettisons(Part p, Vessel v, PartTrackingSets sets, string logTag)
         {
             for (int m = 0; m < p.Modules.Count; m++)
             {
                 var jettison = p.Modules[m] as ModuleJettison;
                 if (jettison == null) continue;
 
-                if (jettison.isJettisoned)
+                // The poll's rule (PartStatePoller.IsShroudGone): a shroud stock carried off
+                // with its bottom-node part keeps isJettisoned false, so a recording that
+                // starts after that decouple seeds it here, at its start, rather than emit it
+                // on its first poll (which a switch segment's no-op test reads as activity).
+                PartStatePoller.JettisonCarrierState carrier = jettison.isJettisoned
+                    ? PartStatePoller.JettisonCarrierState.NoReference
+                    : PartStatePoller.ReadJettisonCarrier(p, v, jettison, out _);
+                if (PartStatePoller.IsShroudGone(jettison.isJettisoned, carrier))
                 {
                     sets.jettisonedShrouds.Add(p.persistentId);
                     ParsekLog.Verbose(logTag,
-                        $"Seeded already-jettisoned shroud: '{p.partInfo?.name}' pid={p.persistentId}");
+                        $"Seeded already-jettisoned shroud: '{p.partInfo?.name}' pid={p.persistentId}" +
+                        (jettison.isJettisoned ? "" : $" (carried off: carrier={carrier})"));
                     break; // One jettison per part is enough for the set
                 }
             }
@@ -148,6 +157,47 @@ namespace Parsek
                 ParsekLog.Verbose(logTag,
                     $"Seeded non-stowed parachute: '{p.partInfo?.name}' pid={p.persistentId} state={chuteState}");
             }
+        }
+
+        /// <summary>
+        /// The per-canopy twin of <see cref="SeedParachutes"/> for a RealChute module: each canopy
+        /// not stowed primes its entry, so the first poll emits nothing for a canopy already open
+        /// at recording start (the seed event below shows it) and a canopy already cut still
+        /// reads a later repack. A module whose canopies cannot be read seeds nothing (the poll
+        /// warns).
+        /// </summary>
+        private static void SeedRealChuteCanopies(Part p, PartTrackingSets sets, string logTag)
+        {
+            if (sets.realChuteCanopyStates == null) return;
+            PartModule module = PartStatePoller.FindRealChuteModule(p);
+            if (module == null) return;
+            var states = new List<string>();
+            if (!RealChuteLiveRead.TryReadCanopyStates(module, states, out _)) return;
+            int seeded = SeedRealChuteCanopyStates(p.persistentId, states, sets.realChuteCanopyStates);
+            if (seeded > 0)
+                ParsekLog.Verbose(logTag,
+                    $"Seeded {seeded} non-stowed RealChute canopy(ies): '{p.partInfo?.name}' pid={p.persistentId}");
+        }
+
+        /// <summary>
+        /// Pure: writes each canopy state that is not Stowed (and is known) into
+        /// <paramref name="map"/> under (pid, canopy index). Returns the count written.
+        /// </summary>
+        internal static int SeedRealChuteCanopyStates(
+            uint pid, List<string> canopyDepStates, Dictionary<ulong, int> map)
+        {
+            if (canopyDepStates == null || map == null) return 0;
+            int seeded = 0;
+            for (int c = 0; c < canopyDepStates.Count && c <= 255; c++)
+            {
+                int state = FlightRecorder.ClassifyRealChuteCanopyState(canopyDepStates[c]);
+                if (state == FlightRecorder.ParachuteStateUnknown
+                    || state == FlightRecorder.ParachuteStateStowed)
+                    continue;
+                map[FlightRecorder.EncodeEngineKey(pid, c)] = state;
+                seeded++;
+            }
+            return seeded;
         }
 
         /// <summary>
@@ -431,8 +481,9 @@ namespace Parsek
         /// Seeds AnimateGeneric modules, using the same exclusion logic as
         /// FlightRecorder.CheckAnimateGenericState / HasDedicatedAnimateHandler.
         /// Parts with dedicated handlers (deployables, gear, cargo bays, ladders,
-        /// animation groups, aero/control surfaces, robot arm scanners, animate heat)
-        /// are skipped to avoid duplicate state tracking.
+        /// animation groups, aero/control surfaces, robot arm scanners) are skipped to
+        /// avoid duplicate state tracking; a ModuleAnimateHeat part (a jet engine's thrust
+        /// reverser) is seeded like any other, as the poll reads it.
         /// </summary>
         private static void SeedAnimateGeneric(Part p, ModuleCargoBay cargo,
             PartTrackingSets sets, string logTag)
@@ -495,23 +546,60 @@ namespace Parsek
             {
                 var (part, rcs, moduleIndex) = cachedRcsModules[i];
                 if (part == null || rcs == null) continue;
-                if (rcs.rcs_active && rcs.rcsEnabled)
+                // Seed only a module whose thrusters fire: the recorder records firing, not the
+                // RCS toggle (FlightRecorder.IsRcsFiring), so a toggled-on silent module starts
+                // unseeded and its first sustained burst records RCSActivated.
+                float power = FlightRecorder.ComputeRcsPower(rcs.thrustForces, rcs.thrusterPower);
+                if (FlightRecorder.IsRcsFiring(rcs.rcs_active && rcs.rcsEnabled, power))
                 {
                     ulong key = FlightRecorder.EncodeEngineKey(part.persistentId, moduleIndex);
                     sets.activeRcsKeys.Add(key);
-                    float power = 0f;
-                    if (rcs.thrusterPower > 0f && rcs.thrustForces != null && rcs.thrustForces.Length > 0)
-                    {
-                        float sum = 0f;
-                        for (int f = 0; f < rcs.thrustForces.Length; f++)
-                            sum += rcs.thrustForces[f];
-                        power = Mathf.Clamp01(sum / (rcs.thrusterPower * rcs.thrustForces.Length));
-                    }
                     sets.lastRcsThrottle[key] = power;
+                    int mask = SeedRcsNozzleMask(sets, key, rcs.thrustForces);
                     ParsekLog.Verbose(logTag,
-                        $"Seeded already-active RCS: '{part.partInfo?.name}' pid={part.persistentId} midx={moduleIndex} power={power:F2}");
+                        $"Seeded already-active RCS: '{part.partInfo?.name}' pid={part.persistentId} midx={moduleIndex} power={power:F2}" +
+                        (mask != 0 ? " nozzles=" + FlightRecorder.FormatRcsNozzleMask(mask) : ""));
                 }
             }
+        }
+
+        /// <summary>
+        /// The lit-nozzle mask a module seeded as firing starts with: the window the recorder
+        /// already tracks for it, else this firing frame's nozzles (a seed is only taken on a
+        /// frame that fires, so this is never a quiet frame's empty mask). Marked as written,
+        /// so the recorder's next poll writes only a change. 0 when the module's nozzles are not
+        /// recorded or no nozzle fires.
+        /// </summary>
+        internal static int SeedRcsNozzleMask(PartTrackingSets sets, ulong key, float[] thrustForces)
+        {
+            if (sets?.rcsNozzleStates == null || thrustForces == null) return 0;
+            int nozzleCount = thrustForces.Length;
+            if (!FlightRecorder.IsRcsNozzleMaskRecordable(nozzleCount))
+            {
+                sets.rcsNozzleStates.Remove(key);
+                return 0;
+            }
+            int mask = FlightRecorder.ComputeRcsFrameNozzleMask(thrustForces);
+            if (sets.rcsNozzleStates.TryGetValue(key, out RcsNozzleMaskState state)
+                && state != null && state.nozzleCount == nozzleCount)
+                mask |= state.litMask;
+            else
+            {
+                state = new RcsNozzleMaskState(nozzleCount);
+                sets.rcsNozzleStates[key] = state;
+            }
+            if (mask == 0) return 0;
+            state.SeedWritten(mask);
+            return mask;
+        }
+
+        /// <summary>The mask a seeded firing module's seed event carries; 0 for none.</summary>
+        internal static int SeededRcsNozzleMask(PartTrackingSets sets, ulong key)
+        {
+            if (sets?.rcsNozzleStates == null) return 0;
+            return sets.rcsNozzleStates.TryGetValue(key, out RcsNozzleMaskState state) && state != null
+                ? state.lastWrittenMask
+                : 0;
         }
 
         private static void SeedAnimateHeat(Vessel v, PartTrackingSets sets, string logTag)
@@ -670,6 +758,35 @@ namespace Parsek
                 }
             }
 
+            // realChuteCanopyStates: the same rule per canopy, the canopy index as moduleIndex.
+            if (sets.realChuteCanopyStates != null && sets.realChuteCanopyStates.Count > 0)
+            {
+                var canopyKeys = new List<ulong>(sets.realChuteCanopyStates.Keys);
+                canopyKeys.Sort();
+                for (int k = 0; k < canopyKeys.Count; k++)
+                {
+                    int chuteState = sets.realChuteCanopyStates[canopyKeys[k]];
+                    PartEventType eventType;
+                    if (chuteState == FlightRecorder.ParachuteStateDeployed)
+                        eventType = PartEventType.ParachuteDeployed;
+                    else if (chuteState == FlightRecorder.ParachuteStateSemiDeployed)
+                        eventType = PartEventType.ParachuteSemiDeployed;
+                    else
+                        continue;
+                    FlightRecorder.DecodeEngineKey(canopyKeys[k], out uint pid, out int canopy);
+                    events.Add(new PartEvent
+                    {
+                        ut = startUT,
+                        partPersistentId = pid,
+                        eventType = eventType,
+                        partName = NameFor(pid),
+                        value = 0f,
+                        moduleIndex = canopy
+                    });
+                    ParsekLog.Verbose(logTag, $"Seed event: {eventType} pid={pid} canopy={canopy} part='{NameFor(pid)}' (RealChute)");
+                }
+            }
+
             // --- ulong-keyed deployable sets (all emit DeployableExtended with decoded moduleIndex) ---
 
             void EmitDeployableFromUlongSet(HashSet<ulong> set, string source)
@@ -767,6 +884,126 @@ namespace Parsek
                 ParsekLog.Verbose(logTag, $"Seed event: ConverterActivated pid={pid} part='{name}' (promotion)");
             }
             return emitted;
+        }
+
+        /// <summary>
+        /// Emits the EVA seeds of a chain promotion: what a kerbal's jetpack and ragdoll state is
+        /// now, wherever the recording's own events do not already say so. Nothing polls a kerbal
+        /// between the switch to him and the promotion, so a pack deployed in that window has no
+        /// edge, and the ghost's plume gate (deployed, thrusting, not ragdoll) would stay shut for
+        /// the whole EVA.
+        /// <list type="bullet">
+        /// <item>pack out now, last recorded jetpack edge not a deploy: EvaJetpackDeployed;</item>
+        /// <item>ragdoll now, last recorded ragdoll edge not a start: EvaRagdollStarted;</item>
+        /// <item>not ragdoll now, last recorded ragdoll edge a start: EvaRagdollEnded (the mirror;
+        /// a ragdoll left open shuts the plume for the rest of the recording).</item>
+        /// </list>
+        /// A stowed pack needs no closing edge: the plume needs thrust, and stock does not thrust
+        /// on a stowed pack.
+        ///
+        /// The UT keeps a seed inert for the tail trim and the no-op checks without changing what
+        /// the recording already shows. A part with no EVA event gets <paramref name="seedUT"/>
+        /// (the recording's start, like the engine and converter promotion seeds). A part that has
+        /// some gets the UT of its last one; the stable event sort keeps the seed after it. Either
+        /// way no thrust edge lies between the seed and the promotion, so no recorded plume moves.
+        /// </summary>
+        /// <param name="evaPartPids">Every part pid on the EVA vessel being promoted.</param>
+        /// <param name="recordedEvents">The promoted recording's own events (may be null).</param>
+        internal static int EmitEvaStateSeedEvents(
+            PartTrackingSets sets, IEnumerable<uint> evaPartPids, List<PartEvent> recordedEvents,
+            List<PartEvent> events, double seedUT, string logTag,
+            System.Func<uint, string> NameFor)
+        {
+            if (sets == null || evaPartPids == null || events == null)
+                return 0;
+
+            int emitted = 0;
+            foreach (uint pid in evaPartPids)
+            {
+                FindLastEvaEdges(recordedEvents, pid, out double lastEvaUT,
+                    out PartEventType? lastJetpack, out PartEventType? lastRagdoll);
+                double ut = double.IsNaN(lastEvaUT) ? seedUT : lastEvaUT;
+
+                if (sets.jetpackDeployedParts != null && sets.jetpackDeployedParts.Contains(pid)
+                    && lastJetpack != PartEventType.EvaJetpackDeployed)
+                {
+                    Emit(pid, PartEventType.EvaJetpackDeployed, ut);
+                }
+
+                bool ragdoll = sets.ragdollParts != null && sets.ragdollParts.Contains(pid);
+                if (ragdoll && lastRagdoll != PartEventType.EvaRagdollStarted)
+                    Emit(pid, PartEventType.EvaRagdollStarted, ut);
+                else if (!ragdoll && lastRagdoll == PartEventType.EvaRagdollStarted)
+                    Emit(pid, PartEventType.EvaRagdollEnded, ut);
+            }
+            return emitted;
+
+            void Emit(uint pid, PartEventType type, double emitUT)
+            {
+                string name = NameFor != null ? NameFor(pid) : "unknown";
+                events.Add(new PartEvent
+                {
+                    ut = emitUT,
+                    partPersistentId = pid,
+                    eventType = type,
+                    partName = name,
+                    value = 0f,
+                    moduleIndex = 0
+                });
+                emitted++;
+                ParsekLog.Verbose(logTag,
+                    $"Seed event: {type} pid={pid} part='{name}' " +
+                    $"ut={emitUT.ToString("F2", CultureInfo.InvariantCulture)} (promotion)");
+            }
+        }
+
+        /// <summary>
+        /// The last jetpack edge (deployed / stowed) and the last ragdoll edge (started / ended) a
+        /// recording carries for one part, and the UT of its last EVA event of any kind (NaN when
+        /// it has none). The list is not assumed sorted; the later list entry wins a UT tie.
+        /// </summary>
+        private static void FindLastEvaEdges(
+            List<PartEvent> recordedEvents, uint pid, out double lastEvaUT,
+            out PartEventType? lastJetpack, out PartEventType? lastRagdoll)
+        {
+            lastEvaUT = double.NaN;
+            lastJetpack = null;
+            lastRagdoll = null;
+            if (recordedEvents == null) return;
+
+            double jetpackUT = double.NegativeInfinity;
+            double ragdollUT = double.NegativeInfinity;
+            for (int i = 0; i < recordedEvents.Count; i++)
+            {
+                PartEvent evt = recordedEvents[i];
+                if (evt.partPersistentId != pid) continue;
+                switch (evt.eventType)
+                {
+                    case PartEventType.EvaJetpackDeployed:
+                    case PartEventType.EvaJetpackStowed:
+                        if (evt.ut >= jetpackUT)
+                        {
+                            jetpackUT = evt.ut;
+                            lastJetpack = evt.eventType;
+                        }
+                        break;
+                    case PartEventType.EvaRagdollStarted:
+                    case PartEventType.EvaRagdollEnded:
+                        if (evt.ut >= ragdollUT)
+                        {
+                            ragdollUT = evt.ut;
+                            lastRagdoll = evt.eventType;
+                        }
+                        break;
+                    case PartEventType.EvaJetpackThrustStarted:
+                    case PartEventType.EvaJetpackThrustStopped:
+                        break;
+                    default:
+                        continue;
+                }
+                if (double.IsNaN(lastEvaUT) || evt.ut > lastEvaUT)
+                    lastEvaUT = evt.ut;
+            }
         }
 
         /// <summary>
@@ -875,7 +1112,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Emits RCSActivated seed events from activeRcsKeys with power values.
+        /// Emits RCSActivated seed events from activeRcsKeys with power values, each after the
+        /// module's RCSNozzles seed when its lit-nozzle mask is known.
         /// </summary>
         private static void EmitRcsSeedEvents(
             PartTrackingSets sets, List<PartEvent> events,
@@ -890,6 +1128,20 @@ namespace Parsek
                 float power = 0f;
                 if (sets.lastRcsThrottle != null)
                     sets.lastRcsThrottle.TryGetValue(key, out power);
+                int mask = SeededRcsNozzleMask(sets, key);
+                if (mask != 0)
+                {
+                    events.Add(new PartEvent
+                    {
+                        ut = startUT,
+                        partPersistentId = pid,
+                        eventType = PartEventType.RCSNozzles,
+                        partName = NameFor(pid),
+                        value = mask,
+                        moduleIndex = midx
+                    });
+                    ParsekLog.Verbose(logTag, $"Seed event: RCSNozzles pid={pid} midx={midx} mask={FlightRecorder.FormatRcsNozzleMask(mask)} part='{NameFor(pid)}'");
+                }
                 events.Add(new PartEvent
                 {
                     ut = startUT,
@@ -915,6 +1167,11 @@ namespace Parsek
         public HashSet<uint> deployedFairings = new HashSet<uint>();
         public HashSet<uint> jettisonedShrouds = new HashSet<uint>();
         public Dictionary<uint, int> parachuteStates = new Dictionary<uint, int>();
+        /// <summary>
+        /// The <see cref="parachuteStates"/> encoding per RealChute canopy, keyed
+        /// <see cref="FlightRecorder.EncodeEngineKey"/>(pid, canopy index); only non-Stowed canopies.
+        /// </summary>
+        public Dictionary<ulong, int> realChuteCanopyStates = new Dictionary<ulong, int>();
         public HashSet<uint> extendedDeployables = new HashSet<uint>();
         /// <summary>S6: pids whose ModuleDeployablePart is BROKEN. Disjoint from extendedDeployables.</summary>
         public HashSet<uint> brokenDeployables = new HashSet<uint>();
@@ -946,6 +1203,12 @@ namespace Parsek
         public Dictionary<ulong, float> lastThrottle = new Dictionary<ulong, float>();
         public HashSet<ulong> activeRcsKeys = new HashSet<ulong>();
         public Dictionary<ulong, float> lastRcsThrottle = new Dictionary<ulong, float>();
+        /// <summary>
+        /// The recorder's lit-nozzle window per RCS module key
+        /// (<see cref="FlightRecorder.ProcessRcsDebounce"/>). A seed of a firing module marks its
+        /// mask as written here, and the seed event carries it.
+        /// </summary>
+        public Dictionary<ulong, RcsNozzleMaskState> rcsNozzleStates = new Dictionary<ulong, RcsNozzleMaskState>();
         /// <summary>
         /// All engine keys present on the vessel (active + inactive). Populated by
         /// SeedEngines. Used by EmitEngineSeedEvents to emit EngineShutdown sentinels

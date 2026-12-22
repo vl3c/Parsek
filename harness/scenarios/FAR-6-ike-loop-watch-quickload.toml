@@ -35,11 +35,11 @@ id = "FAR-6-ike-loop-watch-quickload"
 #     did not come back from the quickload (engine slot or loop config lost).
 #   - an `icon-teleport` / `icon-off-orbit` / `parity-drift` anomaly: the ghost was placed
 #     in another body's frame after the load.
-#   - recordings 7 or more: the watch or the load recorded a stub.
+#   - recordings 6 or more: the watch or the load recorded a stub.
 #
 # FAST-LANE CHECKLIST: (1) reuse: V31M's boot, V7W's watch and QL-2b's player load, no new
 # flight; (2) explicit-UT warp only; (3)-(5) no dwell, burn or coast beyond the Ike
-# segment; (6) retry `once`; (7) recordings window 5..6 while never flown; (8) operator,
+# segment; (6) retry `once`; (7) recordings window 4..5 (the host's 3 plus R); (8) operator,
 # ~3 min expected; (9) flight_efficiency.py after the first green flight.
 tier = "operator"
 description = "Far-body loop under watch with a quickload: on duna-ike-recorded a ~4.5 min arc of the DD1 probe's Ike orbit is recorded, committed and looped, the camera enters watch mode on its ghost, then F5 / F9 (a cold save-file load) must bring the loop and its watchable ghost back at Ike with no render anomaly."
@@ -103,7 +103,7 @@ D14 = ["ike", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 5, max = 6 }
+count = { min = 4, max = 5 }
 
 [expectations.renderComposition]
 # Report-only until the reading run (no `gating`).
@@ -112,7 +112,7 @@ count = { min = 5, max = 6 }
 required = [
   "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
   "startrecording recordingId=[0-9a-f]+ already=false",
-  "Total committed: [56] recordings, 2 trees",
+  "Total committed: [45] recordings, 2 trees",
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",

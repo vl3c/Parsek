@@ -149,9 +149,11 @@ namespace Parsek
                 // (the launch of the last/tip-most link); a conclusive guid mismatch drops the stale
                 // launch's links, which then simply spawn normally instead of being suppressed. When
                 // all links share a launch (or the guid is unknown) nothing is dropped (unchanged).
+                // Guids joined by an identity link row (a spawned or resumed vessel docked under
+                // its live guid while its recordings keep the original) are one vessel, not two.
                 string launchGuid = links[links.Count - 1].recordedVesselGuid;
                 int droppedStaleLaunchLinks = links.RemoveAll(
-                    l => VesselLaunchIdentity.GuidsConclusivelyDiffer(l.recordedVesselGuid, launchGuid));
+                    l => VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(l.recordedVesselGuid, launchGuid));
                 if (droppedStaleLaunchLinks > 0)
                     ParsekLog.VerboseOnChange(Tag,
                         identity: string.Format(ic, "launch-split|{0}", pid),
@@ -240,11 +242,13 @@ namespace Parsek
                 // #976-class: the chain's OriginalVesselPid is the craft-baked pid; require the chain
                 // to be the SAME launch as rec (its LaunchGuid), so a relaunch's chain does not
                 // suppress a prior launch's recording. Null/unknown guid falls back to pid-only.
+                // A link row joins a resumed spawned vessel's recording (original guid) to the
+                // live guid a later dock stamped on the claim.
                 if (rec.VesselPersistentId != 0
                     && rec.VesselPersistentId == chain.OriginalVesselPid
                     && chain.SpawnUT > rec.EndUT
                     && chain.TipRecordingId != rec.RecordingId
-                    && !VesselLaunchIdentity.GuidsConclusivelyDiffer(chain.LaunchGuid, rec.RecordedVesselGuid))
+                    && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(chain.LaunchGuid, rec.RecordedVesselGuid))
                     return chain;
             }
 
@@ -455,6 +459,7 @@ namespace Parsek
 
             // Find root lineage vessel PIDs by tracing from the root recording
             var rootLineagePids = GetRootLineageVesselPids(tree);
+            int ownLineageWithTriggers = 0;
 
             foreach (var kvp in tree.Recordings)
             {
@@ -462,9 +467,14 @@ namespace Parsek
                 if (rec.VesselPersistentId == 0)
                     continue;
 
-                // Skip recordings that belong to the tree's own lineage
+                // Skip recordings that belong to the tree's own lineage: a vessel the tree
+                // made is never claimed by its own tree, however its recording ends.
                 if (rootLineagePids.Contains(rec.VesselPersistentId))
+                {
+                    if (GhostingTriggerClassifier.HasGhostingTriggerEvents(rec))
+                        ownLineageWithTriggers++;
                     continue;
+                }
 
                 if (!GhostingTriggerClassifier.HasGhostingTriggerEvents(rec))
                     continue;
@@ -512,34 +522,94 @@ namespace Parsek
                         "Vessel PID={0} claimed by tree={1} via BACKGROUND_EVENT at UT={2:F1}",
                         pid, tree.Id, rec.StartUT));
             }
+
+            if (ownLineageWithTriggers > 0)
+                ParsekLog.VerboseOnChange(Tag,
+                    identity: string.Format(ic, "bg-own-lineage|{0}", tree.Id),
+                    stateKey: string.Format(ic, "{0}|{1}", ownLineageWithTriggers, rootLineagePids.Count),
+                    message: string.Format(ic,
+                        "Background-event scan: tree={0} left {1} recording(s) of its own vessels unclaimed " +
+                        "(lineage pids={2}); a tree never claims a vessel it made",
+                        tree.Id, ownLineageWithTriggers, rootLineagePids.Count));
         }
 
         /// <summary>
         /// Collects the set of VesselPersistentIds for recordings in the tree's root
-        /// lineage — tracing from the root recording through ChildBranchPointId chains.
-        /// Any recording with a VesselPersistentId NOT in this set is a background recording.
+        /// lineage: every vessel the tree itself made, traced from the root recording through
+        /// every branch point a lineage recording is a parent of (its ChildBranchPointId and
+        /// the separations it flew past, <see cref="IsLineageBranchFromParent"/>) and through
+        /// optimizer chain links. Any recording with a VesselPersistentId NOT in this set is a
+        /// background recording of a vessel that existed before the tree.
         /// </summary>
         internal static HashSet<uint> GetRootLineageVesselPids(RecordingTree tree)
         {
             var pids = new HashSet<uint>();
 
-            if (!string.IsNullOrEmpty(tree.RootRecordingId)
+            if (tree != null
+                && !string.IsNullOrEmpty(tree.RootRecordingId)
                 && tree.Recordings.TryGetValue(tree.RootRecordingId, out Recording rootRec))
             {
-                TraceLineagePids(tree, rootRec, pids, new HashSet<string>());
+                Dictionary<string, List<BranchPoint>> bpsByParent = IndexBranchPointsByParent(tree);
+                TraceLineagePids(tree, rootRec, pids, new HashSet<string>(), bpsByParent);
             }
 
             return pids;
         }
 
         /// <summary>
-        /// Recursively traces from a recording through its ChildBranchPointId to collect
-        /// all VesselPersistentIds in the lineage. Tracks visited recording IDs to avoid
-        /// infinite loops.
+        /// Pure: true when a child of <paramref name="bp"/> is a vessel the tree made from its
+        /// parent, so the walk from a lineage parent takes it into the lineage. Every branch
+        /// type counts except <see cref="BranchPointType.InventoryTransfer"/>, whose child is a
+        /// FOREIGN vessel that joined the tree as a background member and is claimed through
+        /// its own transfer event (design section 12.6). A separation the parent flew past
+        /// (a parentContinues decouple or breakup, a ground part a kerbal placed) is not its
+        /// parent's ChildBranchPointId once a later branch point sets that link, but its
+        /// children are still the tree's own vessels (todo TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT:
+        /// the Laythe probe decoupled before the carrier's later switch branch was claimed by
+        /// its own tree and despawned).
+        /// </summary>
+        internal static bool IsLineageBranchFromParent(BranchPoint bp)
+        {
+            return bp != null && bp.Type != BranchPointType.InventoryTransfer;
+        }
+
+        /// <summary>Parent recording id -> the branch points naming it as a parent, in tree order.</summary>
+        private static Dictionary<string, List<BranchPoint>> IndexBranchPointsByParent(RecordingTree tree)
+        {
+            var map = new Dictionary<string, List<BranchPoint>>(System.StringComparer.Ordinal);
+            if (tree?.BranchPoints == null)
+                return map;
+            for (int i = 0; i < tree.BranchPoints.Count; i++)
+            {
+                BranchPoint bp = tree.BranchPoints[i];
+                if (bp?.ParentRecordingIds == null)
+                    continue;
+                for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
+                {
+                    string parentId = bp.ParentRecordingIds[p];
+                    if (string.IsNullOrEmpty(parentId))
+                        continue;
+                    List<BranchPoint> list;
+                    if (!map.TryGetValue(parentId, out list))
+                    {
+                        list = new List<BranchPoint>();
+                        map[parentId] = list;
+                    }
+                    list.Add(bp);
+                }
+            }
+            return map;
+        }
+
+        /// <summary>
+        /// Recursively traces from a recording through its ChildBranchPointId and every other
+        /// lineage branch point it is a parent of, collecting all VesselPersistentIds in the
+        /// lineage. Tracks visited recording IDs to avoid infinite loops.
         /// </summary>
         private static void TraceLineagePids(
             RecordingTree tree, Recording rec,
-            HashSet<uint> pids, HashSet<string> visited)
+            HashSet<uint> pids, HashSet<string> visited,
+            Dictionary<string, List<BranchPoint>> bpsByParent)
         {
             if (rec == null || visited.Contains(rec.RecordingId))
                 return;
@@ -560,9 +630,31 @@ namespace Parsek
                         for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
                         {
                             if (tree.Recordings.TryGetValue(bp.ChildRecordingIds[c], out Recording childRec))
-                                TraceLineagePids(tree, childRec, pids, visited);
+                                TraceLineagePids(tree, childRec, pids, visited, bpsByParent);
                         }
                         break;
+                    }
+                }
+            }
+
+            // Follow every other branch point this recording is a parent of: a separation it
+            // flew past (parentContinues) keeps its children in the tree's own lineage even
+            // after a later branch point took the ChildBranchPointId link.
+            List<BranchPoint> parentOf;
+            if (bpsByParent != null && rec.RecordingId != null
+                && bpsByParent.TryGetValue(rec.RecordingId, out parentOf))
+            {
+                for (int b = 0; b < parentOf.Count; b++)
+                {
+                    BranchPoint bp = parentOf[b];
+                    if (!IsLineageBranchFromParent(bp) || bp.ChildRecordingIds == null)
+                        continue;
+                    for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
+                    {
+                        string childId = bp.ChildRecordingIds[c];
+                        if (childId != null
+                            && tree.Recordings.TryGetValue(childId, out Recording childRec))
+                            TraceLineagePids(tree, childRec, pids, visited, bpsByParent);
                     }
                 }
             }
@@ -572,14 +664,14 @@ namespace Parsek
             // the next chain member to reach the segment that carries the BP.
             if (!string.IsNullOrEmpty(rec.ChainId))
             {
-                int nextIdx = rec.ChainIndex + 1;
+                int nextIdx = RecordingChainQueries.NextChainIndexAfter(rec, tree.Recordings);
                 foreach (var kvp in tree.Recordings)
                 {
                     if (kvp.Value.ChainId == rec.ChainId
                         && kvp.Value.ChainIndex == nextIdx
                         && kvp.Value.ChainBranch == rec.ChainBranch)
                     {
-                        TraceLineagePids(tree, kvp.Value, pids, visited);
+                        TraceLineagePids(tree, kvp.Value, pids, visited, bpsByParent);
                         break;
                     }
                 }
@@ -631,6 +723,7 @@ namespace Parsek
                 var current = chain;
                 var chainVisited = new HashSet<uint>();
                 chainVisited.Add(originPid);
+                uint lastMergedPid = 0;
 
                 while (current.TipRecordingId != null)
                 {
@@ -641,6 +734,21 @@ namespace Parsek
                     if (tipVesselPid == 0 || tipVesselPid == originPid)
                         break;
 
+                    if (IsMergedChainOwnTipExit(lastMergedPid, tipVesselPid))
+                    {
+                        // The chain just folded in ends on its own vessel: there is nothing
+                        // further to link, so this is the walk's normal end, not a cycle.
+                        ParsekLog.VerboseOnChange(Tag,
+                            identity: string.Format(ic,
+                                "cross-tree-own-tip|{0}|{1}", originPid, tipVesselPid),
+                            stateKey: current.TipRecordingId,
+                            message: string.Format(ic,
+                                "Cross-tree link walk ended: vessel={0} merged chain for vessel={1} " +
+                                "ends on its own vessel (tip={2})",
+                                originPid, tipVesselPid, current.TipRecordingId));
+                        break;
+                    }
+
                     // Check if the tip vessel PID is claimed by another chain
                     GhostChain linkedChain;
                     if (!chains.TryGetValue(tipVesselPid, out linkedChain))
@@ -649,11 +757,12 @@ namespace Parsek
                     // The pid is craft-baked: the linked chain may claim a DIFFERENT launch of
                     // the same craft that reused the tip vessel's pid (an absorbed partner frees
                     // its pid while its parts still fly). Merge only when the linked chain's
-                    // launch and the tip recording's launch do not conclusively differ; an
-                    // unknown guid on either side keeps the pid-only merge.
+                    // launch and the tip recording's launch do not conclusively differ (identity
+                    // link rows join a re-keyed vessel's guids); an unknown guid on either side
+                    // keeps the pid-only merge.
                     string tipGuid = FindRecording(
                         current.TipRecordingId, current.TipTreeId, committedTrees)?.RecordedVesselGuid;
-                    if (VesselLaunchIdentity.GuidsConclusivelyDiffer(linkedChain.LaunchGuid, tipGuid))
+                    if (VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(linkedChain.LaunchGuid, tipGuid))
                     {
                         ParsekLog.VerboseOnChange(Tag,
                             identity: string.Format(ic,
@@ -702,6 +811,7 @@ namespace Parsek
                     chain.SpawnUT = linkedChain.SpawnUT;
 
                     pidsToMerge.Add(tipVesselPid);
+                    lastMergedPid = tipVesselPid;
 
                     ParsekLog.VerboseOnChange(Tag,
                         identity: string.Format(ic,
@@ -729,6 +839,16 @@ namespace Parsek
                     message: string.Format(ic,
                         "MergeCrossTreeLinks: absorbed {0} chain(s)", pidsToMerge.Count));
             }
+        }
+
+        /// <summary>
+        /// True when the cross-tree walk reached the tip of the chain it just merged and
+        /// that tip is the merged chain's own vessel (its key). That is the normal end of a
+        /// merge, not a cycle: a genuine cycle reaches a vessel visited EARLIER in the walk.
+        /// </summary>
+        internal static bool IsMergedChainOwnTipExit(uint lastMergedPid, uint tipVesselPid)
+        {
+            return lastMergedPid != 0 && tipVesselPid == lastMergedPid;
         }
 
         /// <summary>
@@ -1027,7 +1147,7 @@ namespace Parsek
 
             return candidate.VesselPersistentId != 0
                 && candidate.VesselPersistentId == fork.VesselPersistentId
-                && !VesselLaunchIdentity.GuidsConclusivelyDiffer(
+                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(
                     candidate.RecordedVesselGuid, fork.RecordedVesselGuid);
         }
 

@@ -63,14 +63,69 @@ namespace Parsek
             "are. One click drops the whole chapter, the next brings all of it back. Does not " +
             "hide the ghost.";
 
+        /// <summary>
+        /// The ship row's rename hint (owner ruling 2026-12-04): double-clicking one of the
+        /// mission's own ship rows renames that ship (a vessel name decision); the mission
+        /// keeps its name. Appended to the row's hover only on a row that can be renamed.
+        /// </summary>
+        internal const string VesselRowRenameHover = "Double-click to rename this ship.";
+
+        // Why a ship row cannot be renamed from the Missions tab (the Verbose log's reason).
+        internal const string VesselRowRenameRefusedPerson = "eva-kerbal";
+        internal const string VesselRowRenameRefusedPartner = "partner-vessel";
+        internal const string VesselRowRenameRefusedDebris = "debris";
+        internal const string VesselRowRenameRefusedNoRecording = "no-recording";
+
+        /// <summary>
+        /// Whether a Missions-tab ship row can be renamed, and why not. Null when it can: one
+        /// of the mission's own vessels whose head recording is committed and not debris. An
+        /// EVA kerbal (its name is the kerbal's), another mission's vessel recorded into this
+        /// flight (a partner, renamed from its own mission) and debris are refused.
+        /// </summary>
+        internal static string VesselRowRenameRefusal(MissionVesselRow row, Recording head)
+        {
+            string byRow = VesselRowRenameRefusalByRow(row);
+            if (byRow != null) return byRow;
+            if (head == null) return VesselRowRenameRefusedNoRecording;
+            if (!string.IsNullOrEmpty(head.EvaCrewName)) return VesselRowRenameRefusedPerson;
+            if (head.IsDebris) return VesselRowRenameRefusedDebris;
+            return null;
+        }
+
+        /// <summary>
+        /// The part of <see cref="VesselRowRenameRefusal"/> the row model alone answers (the
+        /// per-frame draw reads this one; the arm runs the full check on the head recording).
+        /// </summary>
+        internal static string VesselRowRenameRefusalByRow(MissionVesselRow row)
+        {
+            if (row == null) return VesselRowRenameRefusedNoRecording;
+            if (row.IsPerson) return VesselRowRenameRefusedPerson;
+            if (row.IsPartner) return VesselRowRenameRefusedPartner;
+            return null;
+        }
+
+        /// <summary>
+        /// The ship row's hover: the event chain, then " - Aboard: ..." (a vessel's final
+        /// composition; never "\n", the help strip is one line), then the rename hint on a
+        /// renamable row. Null when there is nothing to say.
+        /// </summary>
+        internal static string VesselRowTooltip(string eventPhrase, string aboard, bool renamable)
+        {
+            string tooltip = string.IsNullOrEmpty(eventPhrase) ? null : eventPhrase;
+            if (!string.IsNullOrEmpty(aboard))
+                tooltip = tooltip != null ? tooltip + DetailFragmentSeparator + "Aboard: " + aboard : "Aboard: " + aboard;
+            if (renamable)
+                tooltip = tooltip != null ? tooltip + DetailFragmentSeparator + VesselRowRenameHover : VesselRowRenameHover;
+            return tooltip;
+        }
+
+        /// <summary>The mission bar's Profile button hover (design-mission-profile.md 2.1).</summary>
+        internal const string ProfileButtonTooltip =
+            "The mission's phases: orbits, burns, transfers, landings, docking and EVA, with the numbers.";
+
         internal const string LoopToggleTooltip =
             "Loop this mission as one unit. At most one looping mission per recording tree - " +
             "enabling this clears the loop on any mission that shares its recordings.";
-
-        internal const string CloneButtonTooltip =
-            "Duplicate this mission as a second selection over the same recordings " +
-            "(its own include set, loop period, and Archive flag). A looping mission's copy " +
-            "starts with Loop off.";
 
         // The mission's collapse caret (line 2 of the Missions tab's # column, under the index):
         // the house expand-caret glyphs, down while the mission's vessel rows show and right
@@ -128,7 +183,7 @@ namespace Parsek
         // The two "Next launch" (formerly TTL) state words (T1.5).
         internal const string NextLaunchTooltipNotAligned =
             "Not aligned: this mission is not on a faithful launch schedule (its shape cannot be " +
-            "phase-locked, or no loop unit was built for it).";
+            "phase-locked, no loop unit was built, or no launch lines up with the station yet).";
         internal const string NextLaunchTooltipContinuous =
             "Continuous: the loop has no window to line up with, so it relaunches on its own cadence.";
 
@@ -903,10 +958,16 @@ namespace Parsek
         /// The next-launch note: the state explanation for the two engine words, joined with any
         /// warning. Null when there is nothing to say (no loop, or a plain countdown with no
         /// warning). Since Missions Model 1 it is the tail of the summary line's tooltip
-        /// (<see cref="BuildSummaryTooltip"/>), not a cell's. Pure.
+        /// (<see cref="BuildSummaryTooltip"/>), not a cell's. A cancelled station loop
+        /// (<paramref name="stationLoopCancelReason"/>, looped station dock step 6) says why there
+        /// is no launch on its own: it replaces the generic state explanation and any other
+        /// warning, so the one-line help strip carries the reason that matters. Pure.
         /// </summary>
-        internal static string BuildNextLaunchCellTooltip(string cellText, string amberReasons)
+        internal static string BuildNextLaunchCellTooltip(string cellText, string amberReasons,
+            string stationLoopCancelReason = null)
         {
+            if (!string.IsNullOrEmpty(stationLoopCancelReason))
+                return stationLoopCancelReason;
             string state = null;
             if (string.Equals(cellText, NextLaunchTextNotAligned, System.StringComparison.Ordinal))
                 state = NextLaunchTooltipNotAligned;

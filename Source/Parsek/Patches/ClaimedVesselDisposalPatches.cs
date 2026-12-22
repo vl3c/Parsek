@@ -9,11 +9,24 @@ namespace Parsek.Patches
     /// GC-2 hooks of <see cref="ClaimedVesselDisposalGate"/> outside flight.
     ///
     /// <para>Tracking Station: decompiled <c>SpaceTracking.SetVessel(Vessel, bool)</c> and
-    /// <c>unlockUI()</c> (KSP 1.12.5) are where stock unlocks the Recover / Delete buttons, so
-    /// both postfixes re-grey them for a held vessel; the click-blocks are the
+    /// <c>unlockUI()</c> (KSP 1.12.5) are where stock unlocks the Fly / Recover / Delete
+    /// buttons, so both postfixes re-grey them for a held vessel; the click-blocks are the
     /// <c>OnRecoverConfirm</c> / <c>OnVesselDeleteConfirm</c> prefixes in
     /// <see cref="GhostTrackingRecoverPatch"/> / <see cref="GhostTrackingDeletePatch"/>, which call
-    /// <see cref="RefuseTrackingStationDisposal"/>.</para>
+    /// <see cref="RefuseTrackingStationDisposal"/>, and the <c>FlyVessel</c> prefix in
+    /// <see cref="GhostTrackingFlyPatch"/>, which calls <see cref="RefuseFly"/>.</para>
+    ///
+    /// <para>Fly (owner ruling 2026-11-30, todo FLY-GATE-CLAIMED-VESSEL): a held vessel's fate
+    /// is sealed on the timeline, so it is not flown before its chain tip spawns either. A
+    /// flight load ghosts it, which would leave the player in an empty scene, and flying it
+    /// any other way would let them change or recover it while the tip spawns it again.
+    /// Every stock save-and-index Fly is gated by the same predicate as Recover: the Tracking
+    /// Station's Fly (button and map-icon double click, both <c>SpaceTracking.FlyVessel</c>),
+    /// the Space Center vessel marker's Fly (<c>KSCVesselMarkers.FlyVessel</c>, prefix in
+    /// <see cref="KscVesselMarkerFlyPatch"/>), the launch-site dialog's "go to" button
+    /// (<c>LaunchSiteFacility.ResumeFlightOnSite</c>,
+    /// <see cref="ClaimedVesselLaunchSiteResumePatch"/>) and the alarm dialog's Jump outside
+    /// flight (<see cref="AlarmJumpSwitchPatch"/>).</para>
     ///
     /// <para>Space Center: decompiled <c>KSCVesselMarkers.SpawnVesselMarkers</c> builds one
     /// <c>KSCVesselMarker.Create(Vessel, Callback)</c> for every landed or splashed vessel on the
@@ -57,9 +70,36 @@ namespace Parsek.Patches
                 if (changed)
                     ClaimedVesselDisposalGate.LogBlocked("Tracking Station Recover/Delete (greyed)",
                         selected.persistentId, selected.vesselName, claiming);
+                if (Grey(tracking.FlyButton))
+                    ClaimedVesselDisposalGate.LogBlocked("Tracking Station Fly (greyed)",
+                        selected.persistentId, selected.vesselName, claiming);
             }
+            StockUiReasonTooltip.Sync(tracking.FlyButton, held, why, tracking, Surface + " Fly");
             StockUiReasonTooltip.Sync(tracking.RecoverButton, held, why, tracking, Surface + " Recover");
             StockUiReasonTooltip.Sync(tracking.DeleteButton, held, why, tracking, Surface + " Delete");
+        }
+
+        /// <summary>
+        /// The Fly click-block every stock Fly path calls: true when the vessel the Fly would
+        /// load is held (the same predicate that greys Recover). Logs the refusal when
+        /// <paramref name="log"/>; a sibling prefix that only mirrors the refusal passes false.
+        /// </summary>
+        internal static bool RefuseFly(Vessel v, string action, bool log)
+        {
+            if (v == null) return false;
+            return RefuseFly(v.persistentId, ClaimedVesselDisposalGate.LiveGuidOf(v), v.vesselName, action, log);
+        }
+
+        /// <summary><see cref="RefuseFly(Vessel, string, bool)"/> for the vessel's pid, launch
+        /// guid (null when unknown) and name.</summary>
+        internal static bool RefuseFly(uint pid, string liveGuid, string vesselName, string action, bool log)
+        {
+            if (ParsekGameModeGate.CheckInert("ClaimedVesselDisposalPatches." + action)) return false;
+            if (!ClaimedVesselDisposalGate.IsHeldLive(pid, liveGuid, action, out GhostChain claiming))
+                return false;
+            if (log)
+                ClaimedVesselDisposalGate.LogBlocked(action, pid, vesselName, claiming);
+            return true;
         }
 
         /// <summary>
@@ -111,22 +151,39 @@ namespace Parsek.Patches
                 if (ParsekGameModeGate.CheckInert("KscMarkerCreatePostfix")) return;
                 if (!ClaimedVesselDisposalGate.IsHeldLive(v, "KSC marker", out GhostChain claiming))
                     return;
-                Button recover = null;
+                string why = ClaimedVesselDisposalGate.HoldSentence(claiming);
+                // Stock greys neither in Create for a held vessel; it greys Recover only in a
+                // mission that forbids recovery, and never touches Fly.
+                Button recover = ReadMarkerButton(__result, "RecoverButton");
+                if (recover != null)
+                {
+                    recover.interactable = false;
+                    StockUiReasonTooltip.Sync(recover, true, why, __result, Surface + " KSC Recover");
+                    ClaimedVesselDisposalGate.LogBlocked("KSC marker Recover (greyed)",
+                        v.persistentId, v.vesselName, claiming);
+                }
+                Button fly = ReadMarkerButton(__result, "FlyButton");
+                if (fly != null)
+                {
+                    fly.interactable = false;
+                    StockUiReasonTooltip.Sync(fly, true, why, __result, Surface + " KSC Fly");
+                    ClaimedVesselDisposalGate.LogBlocked("KSC marker Fly (greyed)",
+                        v.persistentId, v.vesselName, claiming);
+                }
+            }
+
+            private static Button ReadMarkerButton(KSCVesselMarker marker, string field)
+            {
                 try
                 {
-                    recover = Traverse.Create(__result).Field("RecoverButton").GetValue<Button>();
+                    return Traverse.Create(marker).Field(field).GetValue<Button>();
                 }
                 catch (Exception ex)
                 {
-                    ParsekLog.WarnRateLimited(ClaimedVesselDisposalGate.Tag, "ksc-recover-read-failed",
-                        "KSC marker RecoverButton read failed: " + ex.GetType().Name + ": " + ex.Message);
+                    ParsekLog.WarnRateLimited(ClaimedVesselDisposalGate.Tag, "ksc-button-read-failed-" + field,
+                        "KSC marker " + field + " read failed: " + ex.GetType().Name + ": " + ex.Message);
+                    return null;
                 }
-                if (recover == null) return;
-                recover.interactable = false;
-                StockUiReasonTooltip.Sync(recover, true, ClaimedVesselDisposalGate.HoldSentence(claiming),
-                    __result, Surface + " KSC Recover");
-                ClaimedVesselDisposalGate.LogBlocked("KSC marker Recover (greyed)",
-                    v.persistentId, v.vesselName, claiming);
             }
         }
 

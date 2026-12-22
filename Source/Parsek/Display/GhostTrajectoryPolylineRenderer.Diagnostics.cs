@@ -8,6 +8,13 @@ namespace Parsek.Display
     // Observability: the M-A7 co-draw probe, drawn-set diff and change lines, the rendered snapshot and the rendered-vs-recorded leg geometry parity capture.
     internal static partial class GhostTrajectoryPolylineRenderer
     {
+        private static string JoinDrawnRecordings()
+        {
+            var drawnIds = new List<string>(drewNonOrbitalLegRecordings);
+            drawnIds.Sort(StringComparer.Ordinal);
+            return string.Join(",", drawnIds.ToArray());
+        }
+
         /// <summary>
         /// Read-only visitor over the ghost polyline LEG cache for the automation-only
         /// map-geometry dump (<c>MapGeometryRecorder</c>): hands every cached leg that owns a
@@ -31,12 +38,26 @@ namespace Parsek.Display
             }
         }
 
+        /// <summary>PURE: the recording a <c>forwardArcCache</c> key belongs to, with the
+        /// boundary-overlap secondary suffix (<see cref="ForwardArcDictKey"/>, flagged in
+        /// <paramref name="secondary"/>) or the stay ellipse suffix
+        /// (<see cref="StayEllipseDictKey"/>) removed.</summary>
+        internal static string CachedForwardArcOwner(string dictKey, out bool secondary)
+        {
+            secondary = IsForwardSecondaryDictKey(dictKey, out string recordingId);
+            if (!secondary && IsStayEllipseDictKey(dictKey, out string stayRecordingId))
+                recordingId = stayRecordingId;
+            return recordingId;
+        }
+
         /// <summary>
         /// Read-only visitor over the FORWARD-ARC cache for the map-geometry dump: hands every
         /// cached arc that owns a <c>VectorLine</c> to <paramref name="onArc"/> as (recordingId,
         /// boundaryOverlapSecondary, arcIndex, arc). The recording id has the boundary-overlap
         /// secondary namespace suffix removed (<see cref="ForwardArcDictKey"/>), and the flag says
-        /// which namespace the arc came from. Writes nothing back.
+        /// which namespace the arc came from; a stay ellipse (<see cref="StayEllipseDictKey"/>) comes
+        /// with its suffix removed and the flag false (<see cref="CachedForwardArcOwner"/>). Writes
+        /// nothing back.
         /// </summary>
         internal static void VisitCachedForwardArcs(Action<string, bool, int, ForwardArc> onArc)
         {
@@ -45,7 +66,7 @@ namespace Parsek.Display
             {
                 ForwardArc[] arcs = kv.Value.arcs;
                 if (arcs == null) continue;
-                bool secondary = IsForwardSecondaryDictKey(kv.Key, out string recordingId);
+                string recordingId = CachedForwardArcOwner(kv.Key, out bool secondary);
                 for (int a = 0; a < arcs.Length; a++)
                 {
                     if (arcs[a].vectorLine == null) continue;

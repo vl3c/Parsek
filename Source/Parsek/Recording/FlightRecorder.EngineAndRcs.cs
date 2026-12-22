@@ -8,6 +8,86 @@ using UnityEngine;
 
 namespace Parsek
 {
+    /// <summary>
+    /// One armed engine of the settled-throttle rule: the power it last moved to and since when
+    /// it has stayed there.
+    /// </summary>
+    internal struct EngineThrottleStill
+    {
+        internal float reference;
+        internal double sinceUT;
+    }
+
+    /// <summary>
+    /// One RCS module's lit-nozzle window (todo RCS-PER-NOZZLE-RECORDING): which of its nozzles
+    /// fired within the last <see cref="FlightRecorder.RcsNozzleDropQuietFrames"/> polled frames,
+    /// and what the recording last holds for it. <see cref="frame"/> counts this module's own
+    /// polls, so the window needs no clock. Lives while the module debounces or records; the
+    /// debounce drops it with the module's frame count.
+    /// </summary>
+    internal sealed class RcsNozzleMaskState
+    {
+        internal const int NeverFired = int.MinValue;
+
+        internal readonly int nozzleCount;
+        internal readonly int[] lastFiredFrame;
+        internal int frame;
+        internal int litMask;
+        /// <summary>The mask the recording holds for the current firing span; 0 = none yet.</summary>
+        internal int lastWrittenMask;
+        internal int lastWriteFrame;
+
+        internal RcsNozzleMaskState(int nozzleCount)
+        {
+            this.nozzleCount = nozzleCount;
+            lastFiredFrame = new int[nozzleCount];
+            for (int i = 0; i < nozzleCount; i++) lastFiredFrame[i] = NeverFired;
+        }
+
+        /// <summary>
+        /// Advances one polled frame: the nozzles in <paramref name="frameMask"/> fired now, and
+        /// a nozzle quiet for <paramref name="dropQuietFrames"/> frames leaves the lit mask.
+        /// </summary>
+        internal void Observe(int frameMask, int dropQuietFrames)
+        {
+            frame++;
+            int lit = 0;
+            for (int i = 0; i < nozzleCount; i++)
+            {
+                if ((frameMask & (1 << i)) != 0) lastFiredFrame[i] = frame;
+                if (lastFiredFrame[i] != NeverFired && frame - lastFiredFrame[i] < dropQuietFrames)
+                    lit |= 1 << i;
+            }
+            litMask = lit;
+        }
+
+        /// <summary>
+        /// Marks <paramref name="mask"/> as fired this frame and as the mask the recording holds
+        /// (a seed event wrote it).
+        /// </summary>
+        internal void SeedWritten(int mask)
+        {
+            for (int i = 0; i < nozzleCount; i++)
+                if ((mask & (1 << i)) != 0) lastFiredFrame[i] = frame;
+            litMask |= mask;
+            lastWrittenMask = mask;
+            lastWriteFrame = frame;
+        }
+
+        internal RcsNozzleMaskState Clone()
+        {
+            var clone = new RcsNozzleMaskState(nozzleCount)
+            {
+                frame = frame,
+                litMask = litMask,
+                lastWrittenMask = lastWrittenMask,
+                lastWriteFrame = lastWriteFrame,
+            };
+            Array.Copy(lastFiredFrame, clone.lastFiredFrame, nozzleCount);
+            return clone;
+        }
+    }
+
     // Engine and RCS module caching, key encoding, power, debounce, state polling and terminal
     // events.
     public partial class FlightRecorder
@@ -227,13 +307,84 @@ namespace Parsek
             return 0f;
         }
 
+        /// <summary>
+        /// True when an armed engine's power is off its last recorded value by more than
+        /// <see cref="EngineThrottleSettleEpsilon"/>, so standing still would write an event. Both
+        /// values must be positive: a settled event refines a burn, it never starts or ends one.
+        /// </summary>
+        internal static bool IsEngineSettlePending(
+            ulong key, float throttle,
+            Dictionary<ulong, float> lastThrottleMap,
+            Dictionary<ulong, EngineThrottleStill> stillMap)
+        {
+            if (stillMap == null || !stillMap.ContainsKey(key)) return false;
+            if (lastThrottleMap == null || !lastThrottleMap.TryGetValue(key, out float last)) return false;
+            if (!(throttle > 0f) || !(last > 0f)) return false;
+            float delta = throttle - last;
+            return delta > EngineThrottleSettleEpsilon || delta < -EngineThrottleSettleEpsilon;
+        }
+
+        /// <summary>
+        /// Arms the engines a background rails exit relit by event. The active recorder relights
+        /// through <see cref="CheckEngineTransition"/> and arms there; the background one seeds its
+        /// sets and writes the relight from the rails-span diff.
+        /// </summary>
+        internal static void ArmEngineSettleFromEvents(
+            List<PartEvent> written, Dictionary<ulong, EngineThrottleStill> stillMap)
+        {
+            if (written == null || stillMap == null) return;
+            for (int i = 0; i < written.Count; i++)
+            {
+                PartEvent e = written[i];
+                if (e.eventType != PartEventType.EngineIgnited
+                    && e.eventType != PartEventType.EngineThrottle) continue;
+                stillMap[EncodeEngineKey(e.partPersistentId, e.moduleIndex)] =
+                    new EngineThrottleStill { reference = e.value, sinceUT = e.ut };
+            }
+        }
+
+        /// <summary>
+        /// Moves an armed engine's still window to this frame's power. Returns true when the power
+        /// has stayed within <see cref="EngineThrottleStillNoise"/> of one value for
+        /// <see cref="EngineThrottleSettleSeconds"/>. The comparison is against the value the window
+        /// started at, never the previous frame, so a slow drift restarts the window.
+        /// </summary>
+        internal static bool AdvanceEngineThrottleStill(
+            ulong key, float throttle, double ut,
+            Dictionary<ulong, EngineThrottleStill> stillMap)
+        {
+            if (stillMap == null || !stillMap.TryGetValue(key, out EngineThrottleStill still)) return false;
+            float moved = throttle - still.reference;
+            if (moved > EngineThrottleStillNoise || moved < -EngineThrottleStillNoise || ut < still.sinceUT)
+            {
+                stillMap[key] = new EngineThrottleStill { reference = throttle, sinceUT = ut };
+                return false;
+            }
+            return ut - still.sinceUT >= EngineThrottleSettleSeconds;
+        }
+
+        /// <summary>
+        /// The one engine event rule both recorders run every physics frame. While the power moves
+        /// it writes one <see cref="PartEventType.EngineThrottle"/> per
+        /// <see cref="EngineThrottleDeadband"/>; when it stops moving it writes one more, at the
+        /// settled value (stamped when the window closes, so events stay in time order).
+        ///
+        /// <para><paramref name="stillMap"/> holds the ARMED engines only: a key enters with an
+        /// EngineIgnited or EngineThrottle written here and leaves with the engine. A seeded engine
+        /// is therefore not armed until it writes its own event, so a settled event always follows a
+        /// recorded event of the same engine in the same session, and the tail trim, the no-op
+        /// classifiers and the phase analyzer read it like the event before it. Null turns the
+        /// settled rule off.</para>
+        /// </summary>
         internal static void CheckEngineTransition(
             ulong key, uint pid, int moduleIndex, string partName,
             bool ignited, float throttle,
             HashSet<ulong> activeSet, Dictionary<ulong, float> lastThrottleMap, double ut,
-            List<PartEvent> events)
+            List<PartEvent> events,
+            Dictionary<ulong, EngineThrottleStill> stillMap = null)
         {
             bool wasActive = activeSet.Contains(key);
+            if (!ignited) stillMap?.Remove(key);
 
             if (ignited && !wasActive)
             {
@@ -258,6 +409,8 @@ namespace Parsek
                     moduleIndex = moduleIndex
                 });
                 lastThrottleMap[key] = throttle;
+                if (stillMap != null)
+                    stillMap[key] = new EngineThrottleStill { reference = throttle, sinceUT = ut };
             }
             else if (!ignited && wasActive)
             {
@@ -278,8 +431,12 @@ namespace Parsek
                 if (!lastThrottleMap.TryGetValue(key, out lastT))
                     lastT = 0f;
 
+                bool still = AdvanceEngineThrottleStill(key, throttle, ut, stillMap);
                 float delta = throttle - lastT;
-                if (delta > EngineThrottleDeadband || delta < -EngineThrottleDeadband)
+                bool stepped = delta > EngineThrottleDeadband || delta < -EngineThrottleDeadband;
+                bool settled = !stepped && still
+                    && IsEngineSettlePending(key, throttle, lastThrottleMap, stillMap);
+                if (stepped || settled)
                 {
                     lastThrottleMap[key] = throttle;
                     events.Add(new PartEvent
@@ -291,6 +448,14 @@ namespace Parsek
                         value = throttle,
                         moduleIndex = moduleIndex
                     });
+                    if (stepped && stillMap != null && !stillMap.ContainsKey(key))
+                        stillMap[key] = new EngineThrottleStill { reference = throttle, sinceUT = ut };
+                    if (settled)
+                        ParsekLog.Verbose("Recorder",
+                            $"Engine throttle settled: pid={pid} midx={moduleIndex} part='{partName}' " +
+                            $"last={lastT.ToString("F4", CultureInfo.InvariantCulture)} " +
+                            $"settled={throttle.ToString("F4", CultureInfo.InvariantCulture)} " +
+                            $"ut={ut.ToString("F2", CultureInfo.InvariantCulture)}");
                 }
             }
         }
@@ -378,7 +543,7 @@ namespace Parsek
                     key, part.persistentId, moduleIndex,
                     part.partInfo?.name ?? "unknown",
                     ignited, recordedPower,
-                    activeEngineKeys, lastThrottle, ut, reusableEventBuffer);
+                    activeEngineKeys, lastThrottle, ut, reusableEventBuffer, engineThrottleStill);
 
                 for (int e = 0; e < reusableEventBuffer.Count; e++)
                 {
@@ -457,15 +622,6 @@ namespace Parsek
             return frameCount == threshold;
         }
 
-        /// <summary>
-        /// Returns true when the RCS frame count is at or above the debounce threshold,
-        /// meaning the activation was sustained and is being recorded.
-        /// </summary>
-        internal static bool IsRcsRecordingSustained(int frameCount, int threshold)
-        {
-            return frameCount >= threshold;
-        }
-
         internal static void CheckRcsTransition(
             ulong key, uint pid, int moduleIndex, string partName,
             bool active, float power,
@@ -525,64 +681,254 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when an RCS module's thrusters fire this frame: the module's RCS toggle is on
+        /// (<paramref name="active"/>: <c>rcs_active &amp;&amp; rcsEnabled</c>) AND some thruster
+        /// produces force. Stock's <c>ModuleRCS.rcs_active</c> is only the vessel's RCS action
+        /// group (decompiled <c>ModuleRCS.FixedUpdate</c>, KSP 1.12.5), which stays on while the
+        /// thrusters are silent; <c>FixedUpdate</c> zeroes <c>thrustForces</c> every frame and
+        /// writes a nonzero force only for a thruster whose input clears its <c>EPSILON</c>
+        /// (0.05) deadzone, so a positive power is exactly "a thruster fired".
+        /// </summary>
+        internal static bool IsRcsFiring(bool active, float power)
+        {
+            return active && power > 0f;
+        }
+
+        /// <summary>
+        /// True when a recording RCS module has been quiet (toggle on, no thruster firing) for
+        /// long enough to record RCSStopped (<see cref="RcsStopQuietFrameThreshold"/>).
+        /// </summary>
+        internal static bool ShouldStopQuietRcs(int quietFrames, int threshold)
+        {
+            return quietFrames >= threshold;
+        }
+
+        /// <summary>
         /// Shared RCS debounce state machine. Manages frame counting, debounce
         /// threshold crossing, throttle change detection, and micro-correction
         /// filtering. Returns any part events produced this frame.
+        ///
+        /// <para>
+        /// The recorded signal is "thrusters firing" (<see cref="IsRcsFiring"/>), not the RCS
+        /// toggle: a module starts recording after <see cref="RcsDebounceFrameThreshold"/>
+        /// consecutive firing frames and, once recording (a member of
+        /// <paramref name="activeSet"/>, by this debounce or by a seed), records RCSStopped at
+        /// once when the toggle goes off, or after <see cref="RcsStopQuietFrameThreshold"/>
+        /// consecutive quiet frames while it stays on. A firing frame inside the quiet window
+        /// cancels it. While a recording key is quiet its <paramref name="frameCountMap"/> entry
+        /// holds the NEGATED quiet-frame count; otherwise it is the consecutive firing count.
+        /// </para>
+        /// <para>
+        /// With <paramref name="nozzleStates"/> the module also records which nozzles fire
+        /// (<see cref="ApplyRcsNozzleMask"/>); null records the power alone, as before.
+        /// </para>
         /// </summary>
         internal static void ProcessRcsDebounce(
             ulong key, uint pid, int moduleIndex, string partName,
             bool active, float[] thrustForces, float thrusterPower, double ut,
             Dictionary<ulong, int> frameCountMap,
             HashSet<ulong> activeSet, Dictionary<ulong, float> throttleMap,
-            List<PartEvent> events)
+            List<PartEvent> events,
+            Dictionary<ulong, RcsNozzleMaskState> nozzleStates = null)
         {
-            if (active)
-            {
-                int count;
-                frameCountMap.TryGetValue(key, out count);
-                count++;
-                frameCountMap[key] = count;
+            float power = ComputeRcsPower(thrustForces, thrusterPower);
+            bool firing = IsRcsFiring(active, power);
+            int count;
+            frameCountMap.TryGetValue(key, out count);
+            bool wasRecording = activeSet.Contains(key);
+            int eventsBefore = events.Count;
 
-                if (ShouldStartRcsRecording(count, RcsDebounceFrameThreshold))
-                {
-                    // Debounce threshold crossed — emit RCSActivated
-                    float power = ComputeRcsPower(thrustForces, thrusterPower);
-                    CheckRcsTransition(
-                        key, pid, moduleIndex, partName,
-                        true, power, activeSet, throttleMap, ut, events);
-                }
-                else if (count > RcsDebounceFrameThreshold)
-                {
-                    // Already recording — check for throttle changes
-                    float power = ComputeRcsPower(thrustForces, thrusterPower);
-                    CheckRcsTransition(
-                        key, pid, moduleIndex, partName,
-                        true, power, activeSet, throttleMap, ut, events);
-                }
-                // else: count < threshold, still debouncing — skip
-            }
-            else
+            if (wasRecording)
             {
-                // RCS not active this frame
-                int count;
-                if (frameCountMap.TryGetValue(key, out count))
+                if (firing)
                 {
-                    if (IsRcsRecordingSustained(count, RcsDebounceFrameThreshold))
+                    // Recording and firing: a quiet window (negative count) or a seeded key with
+                    // no count resumes at the threshold; check for throttle changes.
+                    frameCountMap[key] = count > 0 ? count + 1 : RcsDebounceFrameThreshold;
+                    CheckRcsTransition(
+                        key, pid, moduleIndex, partName,
+                        true, power, activeSet, throttleMap, ut, events);
+                }
+                else if (!active)
+                {
+                    // RCS toggled off (or the module disabled): stop at once.
+                    CheckRcsTransition(
+                        key, pid, moduleIndex, partName,
+                        false, 0f, activeSet, throttleMap, ut, events);
+                    frameCountMap.Remove(key);
+                }
+                else
+                {
+                    int quiet = count < 0 ? 1 - count : 1;
+                    if (ShouldStopQuietRcs(quiet, RcsStopQuietFrameThreshold))
                     {
-                        // Was a sustained activation — emit RCSStopped
                         CheckRcsTransition(
                             key, pid, moduleIndex, partName,
                             false, 0f, activeSet, throttleMap, ut, events);
+                        frameCountMap.Remove(key);
+                        ParsekLog.Verbose("Recorder",
+                            $"RCS stopped firing: '{partName}' pid={pid} midx={moduleIndex} " +
+                            $"quietFrames={quiet} (RCS toggle still on) " +
+                            $"ut={ut.ToString("F2", CultureInfo.InvariantCulture)}");
                     }
                     else
                     {
-                        // Filtered micro-correction — clean up any stale state
-                        activeSet.Remove(key);
-                        throttleMap.Remove(key);
+                        frameCountMap[key] = -quiet;
                     }
-                    frameCountMap.Remove(key);
                 }
             }
+            else if (firing)
+            {
+                count = count > 0 ? count + 1 : 1;
+                frameCountMap[key] = count;
+
+                if (ShouldStartRcsRecording(count, RcsDebounceFrameThreshold)
+                    || count > RcsDebounceFrameThreshold)
+                {
+                    // Debounce threshold crossed (or a seeded count already past it) - emit RCSActivated
+                    CheckRcsTransition(
+                        key, pid, moduleIndex, partName,
+                        true, power, activeSet, throttleMap, ut, events);
+                }
+                // else: count < threshold, still debouncing - skip
+            }
+            else
+            {
+                // Not firing and not recording: a filtered micro-correction or an idle module.
+                // Drop any stale per-key state.
+                frameCountMap.Remove(key);
+                throttleMap.Remove(key);
+            }
+
+            if (nozzleStates != null)
+                ApplyRcsNozzleMask(
+                    key, pid, moduleIndex, partName, firing ? thrustForces : null,
+                    wasRecording, activeSet.Contains(key), ut, nozzleStates, events, eventsBefore);
+        }
+
+        /// <summary>
+        /// The lit-nozzle mask of one polled frame: bit i set when <c>thrustForces[i]</c> is
+        /// positive (stock zeroes every force each step and writes a nonzero one only for a
+        /// nozzle past its deadzone). 0 for a module whose mask is not recorded
+        /// (<see cref="IsRcsNozzleMaskRecordable"/>).
+        /// </summary>
+        internal static int ComputeRcsFrameNozzleMask(float[] thrustForces)
+        {
+            if (thrustForces == null || !IsRcsNozzleMaskRecordable(thrustForces.Length)) return 0;
+            int mask = 0;
+            for (int i = 0; i < thrustForces.Length; i++)
+                if (thrustForces[i] > 0f) mask |= 1 << i;
+            return mask;
+        }
+
+        /// <summary>
+        /// True for a module whose nozzles the recorder tells apart: 2 to
+        /// <see cref="RcsNozzleMaskMaxNozzles"/> of them (one nozzle's mask is always 1; more
+        /// than 24 do not fit a float's exact integers).
+        /// </summary>
+        internal static bool IsRcsNozzleMaskRecordable(int nozzleCount)
+            => nozzleCount >= 2 && nozzleCount <= RcsNozzleMaskMaxNozzles;
+
+        /// <summary>
+        /// Whether a recording module writes <see cref="PartEventType.RCSNozzles"/> this frame:
+        /// never a zero mask; always the first mask of a firing span (<paramref name="started"/>,
+        /// or nothing written yet); a nozzle joining the lit set at once; a mask that only drops
+        /// nozzles at most once per <see cref="RcsNozzleDropCoalesceFrames"/> frames.
+        /// </summary>
+        internal static bool ShouldWriteRcsNozzleMask(
+            int litMask, int lastWrittenMask, int framesSinceLastWrite, bool started)
+        {
+            if (litMask == 0) return false;
+            if (started || lastWrittenMask == 0) return true;
+            if (litMask == lastWrittenMask) return false;
+            if ((litMask & ~lastWrittenMask) != 0) return true;
+            return framesSinceLastWrite >= RcsNozzleDropCoalesceFrames;
+        }
+
+        internal static int CountRcsNozzleBits(int mask)
+        {
+            int n = 0;
+            for (uint m = (uint)mask; m != 0; m &= m - 1) n++;
+            return n;
+        }
+
+        internal static string FormatRcsNozzleMask(int mask)
+            => "0x" + mask.ToString("X", CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// The nozzle half of <see cref="ProcessRcsDebounce"/>, run after the power half decided
+        /// this frame. The window tracks from the first firing frame of the start debounce, so
+        /// the first mask is the OR of the debounce frames; it is written at the RCSActivated's UT
+        /// and inserted before it (<paramref name="eventsBefore"/> is where the power half's events
+        /// start), so the activation already draws the right nozzles. The window ends with the
+        /// firing span or the failed debounce. <paramref name="firingForces"/> is null on a frame
+        /// that does not fire.
+        /// </summary>
+        internal static void ApplyRcsNozzleMask(
+            ulong key, uint pid, int moduleIndex, string partName,
+            float[] firingForces, bool wasRecording, bool nowRecording, double ut,
+            Dictionary<ulong, RcsNozzleMaskState> nozzleStates,
+            List<PartEvent> events, int eventsBefore)
+        {
+            nozzleStates.TryGetValue(key, out RcsNozzleMaskState state);
+            if (!nowRecording && firingForces == null)
+            {
+                // Stopped, a failed start debounce, or an idle module.
+                if (state != null) nozzleStates.Remove(key);
+                return;
+            }
+
+            int nozzleCount = firingForces != null ? firingForces.Length : state?.nozzleCount ?? 0;
+            if (!IsRcsNozzleMaskRecordable(nozzleCount))
+            {
+                if (state != null) nozzleStates.Remove(key);
+                return;
+            }
+            if (state == null || state.nozzleCount != nozzleCount)
+            {
+                state = new RcsNozzleMaskState(nozzleCount);
+                nozzleStates[key] = state;
+            }
+
+            state.Observe(ComputeRcsFrameNozzleMask(firingForces), RcsNozzleDropQuietFrames);
+            if (!nowRecording) return;
+
+            bool started = !wasRecording;
+            if (!ShouldWriteRcsNozzleMask(
+                    state.litMask, state.lastWrittenMask, state.frame - state.lastWriteFrame, started))
+                return;
+
+            var evt = new PartEvent
+            {
+                ut = ut,
+                partPersistentId = pid,
+                eventType = PartEventType.RCSNozzles,
+                partName = partName,
+                value = state.litMask,
+                moduleIndex = moduleIndex
+            };
+            int at = started ? IndexOfRcsActivation(events, eventsBefore, pid, moduleIndex) : -1;
+            if (at >= 0) events.Insert(at, evt);
+            else events.Add(evt);
+
+            int previous = state.lastWrittenMask;
+            state.lastWrittenMask = state.litMask;
+            state.lastWriteFrame = state.frame;
+            ParsekLog.VerboseRateLimited("Recorder",
+                "rcs-nozzles-" + key.ToString(CultureInfo.InvariantCulture),
+                $"RCS nozzles: pid={pid} midx={moduleIndex} mask={FormatRcsNozzleMask(state.litMask)} " +
+                $"lit={CountRcsNozzleBits(state.litMask)}/{nozzleCount} " +
+                $"previous={FormatRcsNozzleMask(previous)} start={started} " +
+                $"ut={ut.ToString("F2", CultureInfo.InvariantCulture)}", 5.0);
+        }
+
+        private static int IndexOfRcsActivation(List<PartEvent> events, int from, uint pid, int moduleIndex)
+        {
+            for (int i = from; i < events.Count; i++)
+                if (events[i].eventType == PartEventType.RCSActivated
+                    && events[i].partPersistentId == pid && events[i].moduleIndex == moduleIndex)
+                    return i;
+            return -1;
         }
 
         private void CheckRcsState(Vessel v)
@@ -613,7 +959,8 @@ namespace Parsek
                 ProcessRcsDebounce(
                     key, pid, moduleIndex, partName,
                     active, rcs.thrustForces, rcs.thrusterPower, ut,
-                    rcsActiveFrameCount, activeRcsKeys, lastRcsThrottle, reusableEventBuffer);
+                    rcsActiveFrameCount, activeRcsKeys, lastRcsThrottle, reusableEventBuffer,
+                    rcsNozzleStates);
                 for (int e = 0; e < reusableEventBuffer.Count; e++)
                 {
                     PartEvents.Add(reusableEventBuffer[e]);

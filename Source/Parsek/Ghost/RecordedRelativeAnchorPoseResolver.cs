@@ -24,6 +24,9 @@ namespace Parsek
             out Vector3d worldPos);
 
         bool TryGetBodyWorldRotation(string bodyName, out Quaternion rotation);
+
+        /// <summary>The body facts an anchor's coast arc needs (<see cref="CoastArc"/>).</summary>
+        bool TryGetCoastArcBody(string bodyName, out CoastArcBody body);
     }
 
     internal static class RecordedRelativeAnchorPoseResolver
@@ -37,6 +40,13 @@ namespace Parsek
         /// <see cref="ResetForTesting"/>.
         /// </summary>
         internal static IAnchorBodyPoseSource BodyPoseSourceForTesting;
+
+        private static readonly CoastArcBodyLookup CoastArcBodies = TryGetCoastArcBody;
+
+        private static bool TryGetCoastArcBody(string bodyName, out CoastArcBody body)
+        {
+            return ActiveBodyPoseSource.TryGetCoastArcBody(bodyName, out body);
+        }
 
         private static IAnchorBodyPoseSource ActiveBodyPoseSource =>
             BodyPoseSourceForTesting ?? LiveBodyPoseSource;
@@ -122,13 +132,19 @@ namespace Parsek
                 return false;
             }
 
-            return RelativeAnchorResolver.TryResolveAnchorPose(
-                context,
+            bool resolved = RelativeAnchorResolver.TryResolveAnchorPose(
+                RelativeAnchorCoastArc.ContextForSection(context, section),
                 section.anchorRecordingId.Trim(),
                 ut,
                 new HashSet<string>(StringComparer.Ordinal),
                 out pose,
                 out failure);
+            return RelativeAnchorCoastArc.AnswerChanged(context, section, resolved,
+                    out RelativeAnchorResolverContext settled)
+                ? RelativeAnchorResolver.TryResolveAnchorPose(
+                    settled, section.anchorRecordingId.Trim(), ut,
+                    new HashSet<string>(StringComparer.Ordinal), out pose, out failure)
+                : resolved;
         }
 
         /// <summary>
@@ -184,7 +200,8 @@ namespace Parsek
                 // live station rather than its recorded Mun position. The delegate
                 // is FLIGHT/MAP/TS-safe and guid-gated; null headless.
                 tryResolveLiveLaunchMatchedAnchorPose:
-                    ParsekFlight.TryResolveLiveLaunchMatchedAnchorPoseForResolver);
+                    ParsekFlight.TryResolveLiveLaunchMatchedAnchorPoseForResolver,
+                coastArcBodies: CoastArcBodies);
             return true;
         }
 
@@ -248,6 +265,15 @@ namespace Parsek
                 rotation = body.bodyTransform.rotation;
                 return true;
             }
+
+            public bool TryGetCoastArcBody(string bodyName, out CoastArcBody coastBody)
+            {
+                CelestialBody body = ResolveBody(bodyName);
+                coastBody = body == null
+                    ? default(CoastArcBody)
+                    : new CoastArcBody(body.position, body.gravParameter, body.angularVelocity);
+                return body != null;
+            }
         }
 
         // Same lookup as ParsekFlight.FindBodyForAnchorResolver, kept here because the nested
@@ -260,7 +286,15 @@ namespace Parsek
 
             try
             {
-                return FlightGlobals.Bodies?.Find(b => b != null && b.name == bodyName);
+                // Runs several times per anchor resolve, every frame: a plain loop, no predicate closure.
+                List<CelestialBody> bodies = FlightGlobals.Bodies;
+                for (int i = 0; bodies != null && i < bodies.Count; i++)
+                {
+                    CelestialBody candidate = bodies[i];
+                    if (candidate != null && candidate.name == bodyName)
+                        return candidate;
+                }
+                return null;
             }
             catch (TypeInitializationException)
             {

@@ -44,7 +44,7 @@ namespace Parsek
                 case GameActionNotCountedReason.MilestoneAlreadyAchieved:
                     return "Not counted: already achieved earlier on timeline, so no reward was paid.";
                 case GameActionNotCountedReason.FacilityAlreadyIntact:
-                    return "Not counted: the building was not damaged at that point on timeline, so nothing was charged.";
+                    return "Not counted: already repaired earlier on timeline, so nothing was charged.";
                 case GameActionNotCountedReason.ContractParameterAfterCompletion:
                     return "Not counted: the contract was already completed earlier on timeline, so no reward was paid.";
                 case GameActionNotCountedReason.RecordThresholdsAlreadyCredited:
@@ -266,15 +266,17 @@ namespace Parsek
                     && string.Equals(r.TreeId, launch.TreeId, StringComparison.Ordinal)
                     && VesselLaunchIdentity.RecordingsShareLaunch(launch, r);
                 if (!sameChain && !sameTreeLaunch) continue;
-                if (IsLaterEnd(r, best)) best = r;
+                if (IsLaterEnd(r, best, recordings)) best = r;
             }
             return best;
         }
 
-        private static bool IsLaterEnd(Recording candidate, Recording best)
+        // A linked old tip (split rule v4 5.4) counts as unterminated: its kept terminal is
+        // commit evidence at a chain seam, not where the launch line ends.
+        private static bool IsLaterEnd(Recording candidate, Recording best, IReadOnlyList<Recording> recordings)
         {
-            bool cTerm = candidate.TerminalStateValue.HasValue;
-            bool bTerm = best.TerminalStateValue.HasValue;
+            bool cTerm = candidate.TerminalStateValue.HasValue && !LinkedOldTip.Is(candidate, recordings);
+            bool bTerm = best.TerminalStateValue.HasValue && !LinkedOldTip.Is(best, recordings);
             if (cTerm != bTerm) return cTerm;
             return candidate.EndUT > best.EndUT;
         }

@@ -138,7 +138,7 @@ UT 1000). They launch "Mun Lander", land it, return, and the flight auto-commits
 |---|---|
 | Save-file load | A load KSP performs from a `.sfs` file through stock's player-facing load paths: F9 (`QuickSaveLoad.quickLoad`), the Space Center or flight pause-menu Load (`KSCPauseMenu`, `QuickSaveLoad`'s load dialog), the main-menu Load and Resume (`MainMenu`). Stock fires `GameEvents.onGameStatePostLoad` on every one of them and on no other load except a revert. |
 | Scene-change load | An `OnLoad` that reads the node the immediately preceding `OnSave` wrote (Space Center to VAB, flight to Space Center, a vessel-switch reload, Tracking Station Fly). Memory and the save agree. |
-| Referrer | A save file whose contents keep files alive: every `*.sfs` directly in `saves/<folder>/` (including Parsek's transient save-root copies, which only errs toward keeping) and in `saves/<folder>/Backup/`. Parsek's own `Parsek/RewindPoints/*.sfs` and `Parsek/Saves/*.sfs` are not referrers (section 4.5). |
+| Referrer | A save file whose contents keep files alive: every `*.sfs` directly in `saves/<folder>/` (including Parsek's transient save-root copies, which only errs toward keeping), in `saves/<folder>/Backup/` and in `saves/<folder>/Parsek/Backups/pre-switch-link-repair/` (the lost switch link repair's copies, `plan-switch-link-old-saves.md` 7.1). Parsek's own `Parsek/RewindPoints/*.sfs` and `Parsek/Saves/*.sfs` are not referrers (section 4.5). |
 | Content hash | A hash of a sidecar file's bytes, written into the save next to the recording that uses it. |
 | Head | `Parsek/Recordings/<id><suffix>` (suffix `.prec`, `_vessel.craft`, `_ghost.craft`, ...): the file the current code reads and writes, unchanged from today. |
 | Retained version | A replaced head kept as `Parsek/Recordings/_versions/<id>.<hash><suffix>`. |
@@ -258,6 +258,32 @@ load Cold, as today. The helper:
 It does NOT null the committed-list notification events (the batch reset does; the new scene's
 controllers subscribe to them) and does not touch settings.
 
+**A Cold load that throws partway holds the save** (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER).
+Stock's `ScenarioRunner.AddModule` catches an exception out of `OnLoad` and keeps the module, so
+after the reset above a throw would leave the stores empty or half loaded and the next `OnSave`
+would write them over the career. Before the reset the Cold load takes a copy of the node it was
+handed; OnLoad's catch runs `HoldSaveAfterColdLoadFault`, whose pure `DecideLoadFaultHold` holds
+a Cold load that threw before its last save-scoped store (the routes) loaded, and a load that
+threw before its classification while no load had run (it would have been Cold). The hold is the
+pre-Parsek backup hold with kind `LoadFault`: the gate keeps Parsek inert in that save, the
+subscriptions the load made are released, every `OnSave` writes the copied node back verbatim
+and writes no mirror file, one settled-scene screen message says so, and a load from the main
+menu clears the hold and retries the load. A throw after the routes loaded (the loop reconcile,
+the optimizer, the reaper, the collector) does not hold: the stores are the save's. A non-Cold
+load never holds: memory's stores were never reset. The committed-tree guard
+(`PreserveRecordingStateIfLoadFault`) is not reached while held and stays as the fallback when
+no hold can arm (no save folder).
+
+The same hold has a third kind, `BackupFolder` (owner ruling 2026-12-18): a load that starts a
+save session in a folder holding the pre-Parsek backup sentinel `parsek_backup_source.txt`, of a
+save whose own `ParsekScenario` node holds no Parsek data (`PreParsekBackup.IsPopulatedParsekScenarioNode`,
+`ParsekScenario.DecideBackupFolderHold`), holds it before the game-mode gate
+(`ParsekScenario.TryEnterBackupFolderHold`), so no store loads, the node is written back as loaded
+and one settled-scene message says the backup stays as it was. A save in such a folder that already
+holds Parsek data is no longer the backup as taken: it loads normally, with one Info line
+(`Backup folder loads normally: ...`). A load from the main menu clears the hold and checks again
+(`docs/parsek-game-actions-and-resources-recorder-design.md` 4.6).
+
 A pure inventory gate (xUnit) lists every `static` field in `RecordingStore`, `GameStateStore`,
 `MilestoneStore`, `GameStateRecorder`, `LedgerOrchestrator`, `KspStatePatcher`,
 `ParsekScenario`, `InertRecordingTrees`, `RewindContext`, `RewindInvokeContext` and `RouteRunPrompt` by reflection and requires each to be either reset by the helper (proved by a
@@ -281,7 +307,9 @@ GAME_STATE
     PARSEK_MILESTONES { ... }   // MilestoneStore, after the OnSave flush
     BASELINES { PARSEK_BASELINE { ... }* }
     PENDING_SCIENCE { SUBJECT { ... }* }   // GameStateRecorder.PendingScienceSubjects
-    ATTEMPT_EVENTS { attemptTreeId = <id>  attemptArmReason = <reason>  GAME_STATE_EVENT* }   // see below
+    ATTEMPT_EVENTS { attemptTreeId = <id>  attemptArmReason = <reason>
+                     [attemptResumedRecordingId = <id>  attemptResumeUT = <R>]
+                     GAME_STATE_EVENT* }   // see below
 }
 ```
 
@@ -304,8 +332,13 @@ VERIFY V8 outcome (Phase 2, open question 3 closed): the cold active-tree restor
 attempt. In `TryRestoreActiveTreeNode`, on a Cold load whose save names an attempt for the
 restored tree id, `TryRearmSaveAttemptForRestoredTree` arms it from the save's committed copy of
 that tree (just loaded by `LoadRecordingTrees`), the same input the original arm in
-`TryTakeCommittedTreeForSpawnedVesselRestore` had, so the recording ids and event cutoffs are
-the original ones; the reason reads `cold load re-armed it from the save; armed by: <original>`
+`TryTakeCommittedTreeForSpawnedVesselRestore` had, together with the optional resume facts the
+node carries (the recording the attempt resumed and the live UT it resumed at; the resumed
+recording's cutoff is that instant when its end lies ahead of it, todo
+RESTORE-ATTEMPT-CUTOFF-AHEAD-OF-CLOCK; absent keys arm every cutoff at its end), so the
+recording ids and event cutoffs are the original ones; an attempt resumed in place, re-armed by
+the flight at the load's clock, moves its resume instant back to the saved one before the held
+events are restored; the reason reads `cold load re-armed it from the save; armed by: <original>`
 (not wrapped again on later cycles). For a re-armed attempt the restore then skips the splice
 and the detach: both trees come from the same `OnSave` and the clone descends from the committed
 copy, so the splice has nothing newer to bring in, while its same-id refresh would overwrite the
@@ -357,8 +390,22 @@ which read committed trees only, still hold back the vessels the session claims 
   `LoadExternalFiles`' reads: `GameStateStore.LoadEventFile`, `LoadBaselines`,
   `MilestoneStore.LoadMilestoneFile`, `LedgerOrchestrator.OnLoad` -> `Ledger.LoadFromFile`), with
   the same version and schema-generation gates the file readers apply. A save without the node
-  (written by an older build, or a fixture built by a tool) falls back to the files, which is
-  today's behavior.
+  falls back to the files only when its own Parsek node carries data (written by an older build,
+  or a fixture built by a tool), which is today's behavior there.
+- **A save with no Parsek data starts fresh** (owner ruling 2026-12-18). A save whose Parsek
+  node is missing or is the empty one KSP injects (name and scene only, the predicate
+  `PreParsekBackup.IsPopulatedParsekScenarioNode` the backup and the settings layer read) was
+  written before Parsek ran in it: an F5 or named save from before the install, or KSP's own
+  backup of one. Its cold load reads nothing from the folder's `Parsek/GameState` files, which
+  describe the latest save Parsek wrote in the folder, never this one: the ledger starts empty
+  (seeded from the save's own pools at the first recalculation, progress seed included), with no
+  events, milestones, baselines or pending science, as on a first install from that save
+  (`ParsekScenario.DecideColdGameStateSource` -> `FreshStart`; one
+  `[LoadPolicy] Cold load starts Parsek fresh: reason=save-has-no-parsek-data` Info line naming
+  whether the folder holds a `Parsek/` folder). Committed recordings, rewind points and every
+  other store already come from the save's node, so they are empty too. The pre-Parsek backup
+  does not run (the folder's `Parsek/` folder is a footprint, reason `already-parsek-footprint`
+  or `marker-present`). What this leaves on disk is in section 6, item 16.
 - **The files stay.** `Parsek/GameState/*` are still written at every `OnSave` as a mirror of the
   latest save, for the offline analyzer, the harness parsers and the fixture builders that read
   them. Nothing in the mod reads them when the node exists.
@@ -400,6 +447,23 @@ disk, so the next `OnSave` writes the same name again and a later load can still
 version. Computing a missing hash from the head (a save from an older build) happens only for a
 recording that hydrated from that head.
 
+**An unreadable head never drops a committed tree** (owner ruling 2026-12-05, todo
+UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD). When a committed recording's sidecar is there but
+cannot be read on a cold load (a head torn or zero-filled by a power loss, so no head or version
+holds the named hash; a read exception such as another program holding the file; bytes the probe
+rejects), `ParsekScenario.LoadRecordingTrees` sets the whole tree aside through
+`InertRecordingTrees` (reason `sidecar-unreadable-<first failure>`): the node is written back
+verbatim on every save, its recording ids stay known to the ledger reconcile, the sweeps, the
+reaper and the file collector (which therefore keeps every version it names), and the next cold
+load reads it again normally. A missing trajectory head keeps the old handling (the recording
+loads empty with its named hashes), and a failing never-committed Re-Fly provisional is still
+dropped for the load sweep. A tree whose active (`isActive=True`) or pending (`isPending=True`)
+node the same save also holds is not set aside either (`ResolveUnreadableSidecarSetAside`, one
+Warn): such a save was written during a committed-tree restore attempt or a resumed Re-Fly
+session, whose clone restores against the committed original (the attempt re-arm of 4.3, the
+Re-Fly keep-beside), and an inert node would be skipped on save once the clone commits under
+the same id. That tree keeps the per-recording drop (an unreadable root drops the whole tree).
+
 **Writes retain what they replace.** Every sidecar write goes through
 `SidecarFileCommitBatch.ApplyStagedSidecarChanges`, which today moves the replaced head to a
 `.bak.<guid>` backup (the `File.Replace` backup argument, or `File.Move` for a delete) and deletes
@@ -415,6 +479,15 @@ the backup after a successful batch (`CleanupCommittedBackups`). For the three h
    the backup is deleted too.
 4. A failure in steps 2-3 leaves the `.incoming.` file in place, logged; the next collection
    hashes and files it (4.5). Nothing is deleted on an error path.
+
+**Staged bytes are durable before they become a head** (todo SAFE-WRITE-NO-FLUSH-BEFORE-SWAP). A
+rename can reach the disk before the data it names, which after a power loss leaves a head
+zero-filled or torn while the `.sfs` names its new hash. Every staged file is written through
+`FileIOUtils.SafeWriteConfigNode` / `SafeWriteBytes`, which flush the temp file to the device
+before their own swap, and a version promoted to head (`SidecarVersionResolution.TryPromote`, a
+`File.Copy`) is flushed after the copy; renames of files already on disk (the retained backups)
+need no flush. The `.pann` cache opts out (`flushToDisk: false`): it is regenerable and written
+for many recordings during a cold load.
 
 A `DeleteExisting` change (a recording deleted by a discard, a merge-journal rollback, an
 optimizer merge) is a retention too: the deleted head goes through the same steps.
@@ -496,7 +569,8 @@ directories outside an allowlist naming the collector, the commit batch and the 
 `Parsek/RewindPoints/*.sfs` and `Parsek/Saves/*.sfs` are not referrers: rewinds and Re-Fly loads
 read recordings from memory, never through the rewind file's own node (VERIFY V5 in the plan).
 `Backup/*.sfs` are referrers so a player who restores one of KSP's backup quicksaves finds its
-files. A `.sfs` with no `ParsekScenario` node is a valid referrer that names nothing.
+files; so are `Parsek/Backups/pre-switch-link-repair/*.sfs`, the lost switch link repair's copies of
+the saves, for the same reason. A `.sfs` with no `ParsekScenario` node is a valid referrer that names nothing.
 
 **Nothing names any recording.** When the reference set holds no recording id at all (no referrer
 and no memory recording) while heads exist on disk, the run touches nothing and Warns
@@ -521,8 +595,10 @@ once per process.
 | `_versions/<id>.<hash><suffix>` | no referrer and no memory recording names `(id, hash)`; moved to `_versions/_quarantine/<yyyy-MM-dd>/`, never deleted at that point (GC-15) |
 | `_versions/_quarantine/<yyyy-MM-dd>/<file>` | still named by no referrer and no memory 14 whole UTC days after its folder's date |
 | `_versions/<id><suffix>.incoming.<guid>` | always filed first: hashed and renamed (4.4), then judged as above |
-| head `<id><suffix>` (all kinds) | no referrer and no memory names `id`; moved to `_quarantine/<yyyy-MM-dd>/` (the UTC day it was quarantined), never deleted at that point |
+| head `<id><suffix>` (every kind but the readable mirrors) | no referrer and no memory names `id`; moved to `_quarantine/<yyyy-MM-dd>/` (the UTC day it was quarantined), never deleted at that point |
+| readable mirror `<id>.prec.txt`, `<id>_vessel.craft.txt`, `<id>_ghost.craft.txt` at the head position | no referrer and no memory names `id`; deleted at once, never quarantined (owner ruling 2026-12-01) |
 | `_quarantine/<yyyy-MM-dd>/<file>` | still named by no referrer and no memory 14 whole UTC days after its folder's date (`ParsekFileCollector.QuarantineGraceDays`); an empty dated folder goes with it |
+| a readable mirror in `_quarantine` (dated or flat) | still there after the collection's restore step: deleted at once, named or not, whatever its age |
 | `Parsek/RewindPoints/<rp>.sfs` | no referrer's and no memory's `REWIND_POINTS` lists `rp` |
 | `Parsek/Saves/parsek_rw_<id>.sfs` | no referrer and no memory names it as `rewindSave` or `resumeRewindSave` |
 | any other `Parsek/Saves/*.sfs` (`parsek_career_start.sfs`, unknown names) | never |
@@ -544,6 +620,20 @@ still there, a save that names the recording again brings the file back to its p
   quarantine and is never purged while anything names it;
 - a file quarantined into the folder's root (before the folders were dated) is filed into
   today's folder, so its 14 days start then.
+
+**Readable mirrors are derived and are never held** (owner ruling 2026-12-01). The `.txt`
+mirrors the debug setting `writeReadableSidecarMirrors` writes are rebuilt from the
+authoritative sidecars and never read back as data, so the quarantine holds only real files.
+The collector deletes an unnamed mirror at once instead of moving it into `_quarantine`, and
+deletes any mirror it finds in `_quarantine` (placed there before the ruling, or a named copy
+whose head mirror exists) on the next collection, without the 14 days; a mirror the restore step
+moves back beside its named head stays. A mirror is recognised only by the exact name the mirror
+writer gives it (`RecordingSidecarStore.IsReadableMirrorFileName`: a hashed head's name plus
+`.txt`, ordinal); any other spelling keeps the real-file rule. A live mirror beside a named head is
+never touched, and turning the setting off still deletes the live mirrors at the next sidecar
+write (`ReconcileReadableSidecarMirrors`, unretained deletes). Mirrors never reach `_versions`:
+retention covers the three hashed kinds only, and the janitor and the mirror reconcile delete
+mirrors outright.
 
 An unnamed `_versions` copy gets the same grace (GC-15, owner question 2026-10-24): it moves into
 `_versions/_quarantine/yyyy-MM-dd/` under its own name (which carries its hash), goes back to
@@ -578,6 +668,16 @@ kinds above; it does not build a `ConfigNode`.
 keeps its versions alive; that is the point of the design. `Parsek/RewindPoints/*.sfs` files of
 sealed points now live as long as some save lists them.
 
+**The stock revert's rewind points (owner ruling 2026-11-21).** A stock revert drops the reverted
+flight's rewind points from the list (in-session step B, `FollowSave:dropped-memory-only`), and an
+in-session collection is rate-limited, so their files used to wait for a later full pass. The
+revert now runs a targeted pass over exactly those points
+(`ParsekScenario.DeleteRevertedFlightRewindPointFiles` -> `ParsekFileCollector.DeleteRewindPointFilesDroppedByRevert`,
+Info `Rewind point file deleted on revert: rp=... path=...`) under the same rule as the table
+above: a file stays while any referrer or memory names the point (a mid-flight F5 taken after the
+staging, the OQ-3 case), and an unreadable referrer keeps every file. Every other in-session load
+leaves dropped points' files to the collector (OQ-3).
+
 ### 4.6 Parsek stops writing the player's quicksave
 
 `RecordingStore.RefreshQuicksaveAfterMerge` (the merge dialog's Merge,
@@ -597,7 +697,7 @@ Every row reads the save; the right column names the reader.
 | Committed trees, recordings, metadata | save `RECORDING_TREE` nodes, `LoadRecordingTrees` |
 | Recording bulk data | the hashed versions the save names (4.4) |
 | Active and pending tree (resumed flight) | save, `TryRestoreActiveTreeNode(Cold)` / `TryRestorePendingTreeNode`; its sidecars are the F5 versions, so the resume trim has nothing after the save to cut |
-| Ledger rows, progress seed, retired route cargo | `GAME_STATE/LEDGER` |
+| Ledger rows, progress seed, retired route cargo | `GAME_STATE/LEDGER`; for a save with no Parsek data none (empty, seeded from the save's pools; 4.3) |
 | Game-state events, contract snapshots, science subjects | `GAME_STATE/PARSEK_GAME_STATE` |
 | Milestones and their replay indices | `GAME_STATE/PARSEK_MILESTONES` + `MILESTONE_STATE` |
 | Baselines | `GAME_STATE/BASELINES` |
@@ -689,9 +789,10 @@ today. The auto-commit of the stashed flight runs as today.
    design (#866 filter); memory's attempt is dropped by the reset. When the save itself was
    written inside an attempt, the cold restore re-arms that attempt and brings back its
    held-back events (4.3, V8 outcome).
-7. **A save written by an older build.** No `GAME_STATE` node: files fallback. No hashes: epoch
-   rule. No `saveStamp`: the canary stays silent. Behavior equals today's cold load, except that
-   the collection now keeps files other saves reference.
+7. **A save written by an older build.** No `GAME_STATE` node in a Parsek node that carries
+   data: files fallback. No hashes: epoch rule. No `saveStamp`: the canary stays silent.
+   Behavior equals today's cold load, except that the collection now keeps files other saves
+   reference. A save with no Parsek data at all is not this case: it starts fresh (4.3, item 16).
 8. **A save loaded by an older build after this one wrote it.** Unknown keys and the
    `GAME_STATE` node are ignored; heads are current. Old behavior.
 9. **External deletion** of a retained version or a head the save names: the recording fails to
@@ -722,13 +823,44 @@ today. The auto-commit of the stashed flight runs as today.
     between): only the head that a save might reference needs retaining, but the design retains
     every replaced head; collection removes the unreferenced ones.
 14. **Same bytes rewritten** (a byte-identical sidecar write): hash equal, nothing retained.
+15. **A save loaded after Parsek was uninstalled for a while.** Tech researched in the gap has
+    no `ScienceSpending` row and is in no baseline captured before the gap, so the cold load's
+    current-UT walk (tech cutoff at the load clock) leaves it out of the tech target set. The
+    loaded save is the authority for it: `PatchTechTree` keeps a node that is researched in the
+    loaded save (a real proto node) and that no ledger row of any state names
+    (`KspStatePatcher.ResolveTechRelockOutcome`, outcome `KeptUnclaimed`), with its purchased
+    parts. A node any row names keeps its old decision, so a rewind past the row still re-locks
+    it. Per-experiment science and facility levels bought before the install are kept by the
+    subject seed and the install-level default (game actions design 4.5, 10.5).
+16. **A save with no Parsek data in a folder that has Parsek data** (an F5 or named save from
+    before the install, KSP's `Backup/` copy of one). The cold load starts Parsek fresh (4.3).
+    The folder's files are left alone by this load, measured against every deleter on the cold
+    path: the file collector keeps anything any `*.sfs` or `Backup/*.sfs` in the folder names, so
+    the recordings and rewind point files the later saves name stay; with no save and no memory
+    naming any recording it refuses to run at all (`zero-known-ids`); a file it does judge
+    unnamed waits 14 days in `_quarantine` and comes back when a save names it again. The rewind
+    point reaper works on the loaded save's own list (empty here) and never deletes a file. The
+    quit-without-saving reap deletes only the files of a flight this same folder's stash dropped.
+    None of these depend on the fresh start: the same save loaded before it read the files into
+    the ledger, never recordings into memory. What the fresh game's first `OnSave` writes is the
+    same as for any save: the save gets its own `GAME_STATE`, and the `Parsek/GameState` mirror
+    files are rewritten as the mirror of that latest save, as every `OnSave` does. Nothing later
+    needs the old mirror: every save a current build writes (persistent, F5, rewind points,
+    rewind saves, the career start snapshot) carries its own `GAME_STATE` and never reads the
+    files; only a save an older build wrote reads them, and those files were already the latest
+    save's, never per save, before this design. Accepted cost, unchanged by this rule: when the
+    player keeps playing the fresh game and overwrites the only saves that named the later
+    career's recordings, those files are collected like any unnamed file.
 
 ---
 
 ## 7. What doesn't change
 
 - Scene changes, stock reverts, plain rewinds (D2), Re-Fly start and Retry, Discard Re-fly:
-  same classification and branches as today.
+  same classification and branches as today. Only a plain rewind, a Re-Fly start and a Discard
+  Re-fly bring back committed history the save they land in does not hold (the restored-world
+  reconcile, owner ruling 2026-12-10, flight-recorder design 4.12); a save-file load (F9, the
+  Load menu) never does: it restores the save as it was.
 - The recording schema generation, the `.prec` format, `sidecarEpoch` and its uses (route
   proof-of-source, the `.pann` cache key).
 - The external `Parsek/GameState/*` files keep being written.
@@ -815,7 +947,7 @@ cache cannot be stale). Not part of this design until measured.
 - `[RecordingStore] Sidecar version resolved: rec=<id> kind=<prec|vessel|ghost> hash=<h> source=<head|version> promoted=<bool>` (Verbose per recording; one Info summary per load with counts by source).
 - `[RecordingStore] Sidecar retained: rec=<id> kind=<k> hash=<h> reason=<rewrite|delete> outcome=<filed|identical-exists|same-as-head|left-incoming>` (Verbose; batch summary per OnSave / flush).
 - `[RecordingStore] Sidecar version read without promote: rec=<id> kind=<k> hash=<h> reason=<multiple-owners|promote-failed>` (Info), and `... annotation cache dropped: rec=<id> reason=version-read` (Verbose).
-- `[FileCollector] Collection: referrers=<n> scanned=<n> cached=<n> incomingFiled=<n> versionsDeleted=<n> versionsQuarantined=<n> versionsRestored=<n> versionsPurged=<n> headsQuarantined=<n> rewindPointFilesDeleted=<n> rewindSavesDeleted=<n> bytesFreed=<n> ms=<n>` (Info), and `... skipped reason=<unreadable-referrer path=...|journal-open|rewind|...>` (Warn for unreadable, Verbose otherwise).
+- `[FileCollector] Collection: referrers=<n> scanned=<n> cached=<n> incomingFiled=<n> versionsDeleted=<n> versionsQuarantined=<n> versionsRestored=<n> versionsPurged=<n> headsQuarantined=<n> quarantineRestored=<n> quarantinePurged=<n> quarantineDated=<n> mirrorsDeleted=<n> mirrorBytes=<n> transientDeleted=<n> rewindPointFilesDeleted=<n> rewindSavesDeleted=<n> bytesFreed=<n> ms=<n>` (Info), and `... skipped reason=<unreadable-referrer path=...|journal-open|rewind|...>` (Warn for unreadable, Verbose otherwise).
 - `[MergeDialog] Quicksave not refreshed after <merge|discard> (the player's F5 point is kept)` (Verbose).
 
 ---

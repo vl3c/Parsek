@@ -212,7 +212,8 @@ namespace Parsek
                 {
                     anyPast = true;
                     // Pick terminal state from the latest-ending non-debris recording
-                    if (rec.TerminalStateValue.HasValue && !rec.IsDebris && rec.EndUT > bestTerminalEndUT)
+                    if (rec.TerminalStateValue.HasValue && !rec.IsDebris && rec.EndUT > bestTerminalEndUT
+                        && !LinkedOldTip.Is(rec, committed))
                     {
                         bestTerminal = rec.TerminalStateValue.Value;
                         bestTerminalEndUT = rec.EndUT;
@@ -455,7 +456,8 @@ namespace Parsek
                     {
                         Key = (groupName ?? "") + "::rec:" + ri.ToString(CultureInfo.InvariantCulture),
                         DisplayName = null,
-                        Members = new List<int> { ri }
+                        Members = new List<int> { ri },
+                        SectionRunKey = blocks[i].Key
                     });
                 }
             }

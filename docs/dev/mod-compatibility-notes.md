@@ -46,6 +46,32 @@ audit 2026-11-04, tensions T3-T5, `docs/dev/research/replay-theory-audit-2026-11
 - **Ghosts are visible to vessel-counting contracts** (T3): a ghost keeps its recorded vessel type
   with Owned discovery, so a Contract Configurator vessel count can include it.
   Not measured by a lane yet.
+- **Ghosts never announce a situation change** (todo GHOST-MAP-VESSEL-SITUATION-EVENTS): a ghost
+  map vessel's `Vessel.updateSituation` is replaced by Parsek's orbit-only rule, so a mod
+  listening to `GameEvents.onVesselSituationChange` (Contract Configurator's situation
+  parameters, mission or achievement mods) never receives one for a ghost. A mod that POLLS
+  `vessel.situation` still sees the ghost as FLYING / SUB_ORBITAL / ORBITING / ESCAPING (never
+  LANDED, SPLASHED or PRELAUNCH), so a poll that counts Owned vessels can still include it (T3).
+
+## Part mods to support next, and KIS
+The owner's ranked list of popular part mods to support next (paused 2026-12-16) and the per-mod
+gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).
+
+**KIS: not supported** (owner ruling 2026-12-16: "we will stay close to the stock systems, so KIS
+we will not support"). Stock inventories and EVA construction cover what KIS did.
+
+## Physics range mods (PhysicsRangeExtender and the like) - ghost map vessels
+
+A ghost map vessel (the one-part ProtoVessel behind a ghost's stock map icon) is kept unloaded
+by zeroing the load range of each of its seven situations in its own `vesselRanges` (todo
+GHOST-MAP-VESSEL-NEVER-LOADED; stock's `Vessel.Update` loads only when
+`Distance < vesselRanges.GetSituationRanges(situation).load`). A mod that rewrites every
+vessel's ranges (PhysicsRangeExtender writes larger load / unload / pack / unpack ranges into
+each vessel) can undo that zero. The belt is `GhostVesselNeverLoadPatch`, a Prefix on
+`Vessel.Load` that refuses a ghost map vessel whatever its ranges say, with one Verbose
+`Refused Vessel.Load for ghost map vessel` line per ghost; a mod that calls `Vessel.Load`
+itself is refused the same way. If a load still happens, `GhostVesselLoadedInertPatch` hardens
+the part, turns off its colliders and renderers. Not checked on a modded install yet.
 
 ## CustomBarnKit
 CustomBarnKit modifies facility upgrade costs and tier counts. Parsek's FacilitiesModule stores facility levels as integers from KSP's normalized values. The dynamic slot limit mapping in LedgerOrchestrator assumes stock 3-tier progression (levels 0/1/2). CustomBarnKit compatibility requires verifying that the normalized-to-integer level conversion still produces correct values with non-standard tier counts.
@@ -71,6 +97,40 @@ The one concrete interaction was benign: `FlightRecorder.ComputeApproachAltitude
 
 **Status:** Compatible. No code change is required for Parsek to coexist with Better Time Warp; the `StockWarpAltitudeLimits` snapshot is a small correctness hardening for the one altitude-limit interaction. Caveat (pre-existing, not mod-specific): the higher rates this mod unlocks amplify the known map-render-at-high-warp issues (warp-reseed lag, icon teleport) and make on-rails recording sample more coarsely — both already occur at stock 100000×. Verify in-game by grepping `KSP.log` for `[StockWarpLimits] captured stock timeWarpAltitudeLimits for N bodies` (N > 0 with the mod installed).
 
+## RealChute - abandoned-stage chute descent
+RealChute replaces stock `ModuleParachute` with its own `RealChuteModule` (one or more canopies per part). The abandoned-stage chute descent (`docs/parsek-recording-finalization-design.md`, "Chute descent") reads it on both halves with no reference to the RealChute assembly: an unloaded vessel from the persisted module node (`ParachuteProtoModuleRead`: one `PARACHUTE` child per canopy, `depState` NONE / STOWED / PREDEPLOYED / LOWDEPLOYED / DEPLOYED / CUT, `deploymentAlt`, `preDeployedDiameter`, `deployedDiameter`), and a loaded part by reflection over the module's public `parachutes` list and those same public `Parachute` fields into that node shape (`RealChuteLiveRead`; type matched by the name `RealChuteModule` on the module's type or a base). Only fields are read; no RealChute method runs. PREDEPLOYED / LOWDEPLOYED read as partly open, the most open canopy decides, a STOWED (armed) or CUT canopy does not count. For the landing-speed estimate the open canopies' area stands in for the stock drag values (one Cd assumed per canopy); stock drag and RealChute area are never summed together (a vessel with both open reads no drag and falls back).
+
+A RealChute version whose live shape differs (no `parachutes` field, no `depState`) logs `RealChute module not readable: ... reason=<why>` (Warn, rate-limited) and its canopies read as not open, the pre-fix behaviour. Stock installs carry no `RealChuteModule`, so nothing here runs there.
+
+**Status:** Field names read from RealChute's source (`Parachute.cs`, `RealChuteModule.cs`, github.com/StupidChris/RealChute master 5a2824c); xUnit-proven over stand-in types (`RealChuteLiveReadTests`). Not flown: one in-game check is owed (todo ABANDONED-STAGE-REALCHUTE-LOADED); RealChute is on the `modded-realchute` install only. Recorded canopies and their ghosts: next section.
+
+## RealChute - recorded canopies and ghosts
+A RealChute part (`RealChuteModule`, no `ModuleParachute`; RealChute's own parts and the stock chutes its patch converts) records and replays each canopy on its own. The canopy's index in the module's `parachutes` list is the part event's `moduleIndex` (a stock chute's events keep 0, so stock recordings are byte-identical and no save format changes).
+
+Recording (todo REALCHUTE-SUPPORT). Both recorders poll every RealChute module each physics frame through `PartStatePoller.PollRealChuteCanopies`, reading each canopy's `depState` by reflection (`RealChuteLiveRead.TryReadCanopyStates`, public fields only, no RealChute reference) into a per-canopy map keyed `EncodeEngineKey(pid, canopy)` beside the stock `parachuteStates` map. `FlightRecorder.ClassifyRealChuteCanopyState` maps PREDEPLOYED to semi-deployed, LOWDEPLOYED and DEPLOYED to deployed, CUT to cut, STOWED / NONE to stowed (a CUT -> STOWED change is a repack); the stock four-state transition table then names the event (`ParachuteSemiDeployed`, `ParachuteDeployed`, `ParachuteCut`, `ParachuteRepacked`). A part's death reads `ParachuteDestroyed` when any canopy is open (stock rule first). The start seeds, the rails-span diff, the promotion's shown states, the optimizer's split seeds and the snapshot baseline all carry the canopy index. A module reflection cannot read logs `RealChute canopies unreadable` (Warn, rate-limited per reason) and records nothing for it; an unknown canopy state logs `RealChute canopy state ... not known` and leaves that canopy as it was.
+
+Ghosts. `GhostVisualBuilder.TryBuildRealChuteInfos` reads the part config's and the snapshot's `RealChuteModule` / `ProceduralChute` nodes (`RealChuteGhostSpecReader`, pure): canopy, cap and clip names from the config (the prefab's model), the snapshot's names as fallbacks, the craft's `preDeploymentSpeed` / `deploymentSpeed` (SECONDS for the whole clip: RealChute plays a clip at `normalizedSpeed = 1 / x`), `forcedOrientation`, `reverseOrientation`, the persisted `size` / `originalSize`. Per canopy it samples both clips off the Animation that holds them, re-times them to the craft's seconds, and starts the canopy packed (hidden, cap on). The case takes `Scale(originalSize, SIZE[size].size)` on the model root (`ProceduralChute.UpdateScale`). A snapshot whose `originalSize` is missing or zero (a part RealChute's editor never initiated, so a craft not written by the VAB) on a part with several SIZEs makes RealChute's flight `Update` scale the case to zero, and the real part draws nothing; the ghost draws the case at the size the VAB would give it instead, the prefab model root scale times `SIZE[size]` (an unread `size` is RealChute's default 0), never a zero case (`RealChuteGhostSpecReader.ResolveCaseScale`, logged once per part as `originalSize is missing` / `is zero`, Info rate-limited). A part with a `ProceduralChute` and NO texture library (ReStock's patched chutes) also takes RealChute's canopy rescale, `GetDiameter(DeployedArea / canopyCount) / referenceDiameter`, unless the clips animate the canopy root's scale. Playback keys the parachute infos by (pid, canopy) and routes each event to its canopy; a deploy from packed plays the pre-deployment clip first and the full clip after it (RealChute's LowDeploy), and a deploy while the pre clip plays waits for it to end. An open canopy aims the way `Parachute.FollowDragDirection` does: along RealChute's drag vector (against the velocity), plus `tan(forcedOrientation)` toward the canopy's anchor while more than one canopy of the part is open, reversed by `reverseOrientation`, every frame with no rate limit (RealChute's `maxRotation` limit never engages: `lastRotation` is only set inside its own branch), with the canopy's own current up as the `LookRotation` up, so the roll about the riser carries from one aim to the next; RealChute's clips animate scale only, so a stage's end pose leaves an aimed canopy's rotation alone (`GhostPlaybackLogic.StageEndPoseWritesRotation`, stock canopies unchanged).
+
+VAB looks (todo REALCHUTE-VAB-LOOKS). A part with a texture library (RealChute's own parts, and the stock chutes RealChute patches without ReStock: with ReStock, `RC_ReStockPatches.cfg` gives the five converted chutes a `ProceduralChute` with no `textureLibrary`, so they keep ReStock's canopy, rescaled by `referenceDiameter` / `canopyCount`) takes the case texture, canopy textures and canopy models the player picked, read the way RealChute reads them in flight (`ProceduralChute.OnStart` -> `ChuteTemplate.UpdateCanopy` / `UpdateCaseTexture`): the part config's `ProceduralChute` `type` and `textureLibrary` name the `TEXTURE_LIBRARY` config node; the snapshot's `caseID` indexes the library's cases whose `types` hold the part's type, each `CHUTE` node's `chuteID` indexes all canopy textures and `modelID` all canopy models, in config order; -1 keeps the prefab look (RealChute fills defaults only in the editor). The plan is pure (`RealChuteLibraryLooks`, `RealChuteLibraryLooksTests`); `GhostVisualBuilder.RealChuteLooks.cs` instantiates the model's `GameDatabase` prefab in place of the ghost's prefab canopy (at its local position and rotation, the root's three axes `GetDiameter(DeployedArea / count) / diameter` long in the part's frame, the case size on top: RealChute scales the unparented model uniformly and reparents it with `Instantiate(model, parent, true)`, and Unity's world-stays reparent gives the root the diagonal of `inverse(parentRS * localRotation) * worldRS`, which `RealChuteLibraryLooks.TryLibraryRootLocalScale` reproduces over the prefab parent before the case size; a per-axis division by the parent's scale is wrong because the canopy, and with it the root, sits turned -90 degrees about X in a parent the MODEL node scales unevenly, todo REALCHUTE-LIBRARY-ROOT-SCALE-AND-ROLL), finds the canopy by the model's `PARAMETERS[canopy].transformName`, samples the model's own clips, and sets slot 0's `mainTexture` on the renderers of the canopy transform itself and on every case mesh renderer (not under a canopy). RealChute's quirks are copied: no `modelURL` or a missing model keeps the canopy and skips its texture; too few `PARAMETERS` or more `CHUTE` nodes than canopies stops there and skips the case texture. Logged once per ghost build (`RealChute looks '...'`, Verbose); a missing library, model or texture warns rate-limited and the prefab look stays.
+
+Known gaps. Nyan mode is not reproduced. Live RealChute reparents a library model unturned in the Unity world, so the real root keeps a share of its parent's unevenness (up to the MODEL scale's ratio: 8% for RC.cone.double's main canopy, 15% for its drogue) that depends on how the part faces in the world at flight start; the ghost draws the even size. A swapped library canopy rests with its up down the part (its root takes the old canopy's turn and the canopy is turned again inside it), so on an upright fall RealChute's first aim has no roll of its own and the cluster's clock position comes from the fall's angle of attack or the noise, on both sides (logged `RealChute canopy aim seed: ... roll=undefined`). RealChute's Perlin canopy noise and the smoothing of its forced tilt are not reproduced, and the forced tilt is read live from the canopy's position rather than frozen at the first deploy as RealChute's cached vector is. On a flight-scene load RealChute resets a staged canopy to STOWED until its next update re-deploys it (ABANDONED-STAGE-REALCHUTE-LOADED's known limit), so a recording running across such a load can carry a repack-and-deploy pair for an open canopy. No sound.
+
+**Status:** Field and clip semantics read from RealChute's source (v1.4.10.1: `Parachute.cs`, `RealChuteModule.cs`, `ProceduralChute.cs`, `ChuteTemplate.cs`, `RCUtils.cs`). xUnit-proven (`RealChuteSupportTests`). xUnit-proven library looks (`RealChuteLibraryLooksTests`). In-game cells `RealChuteGhostVisual` (7, FLIGHT, every cell skips without RealChute; two of them pick non-default case, canopy and model ids and check the swapped canopy, its scale and the textures) are written but never flown. The harness install `modded-realchute` (modded-restock plus RealChute 1.4.10.1 with its stock patch) carries it, with two never-flown part parity lanes: PP-16-part-parity-realchute-air runs the in-game cells and photographs every canopy at semi and full in the air beside its ghosts (the sweep presses a canopy through RealChute's own `Parachute.PreDeploy()` by reflection, with the module staged past its arming and charge wait, and a full case raises that canopy's `deploymentAlt` so RealChute's own update deploys it; `PartParityRealChute`), PP-17-part-parity-realchute-stowed photographs the parts stowed in every skin. A real case part is authored with the canopy nodes of its part config, because RealChute loads no canopy from a bare module node, and each RealChute part whose `ProceduralChute` has SIZE nodes or a texture library (RealChute's own case parts and the stock chutes its patch converts) is authored the way the VAB saves a freshly placed one (`RealChuteEditorDefaults`: `initiated`, `originalSize` = the prefab model root scale, the config's `size`, the editor's default `caseId` and `CHUTE` `chuteID` / `modelID` / `typeID`), so the pictures compare its library looks and case size; authored bare, its case was scaled to zero in flight and the real side of every picture was empty (first flights at 9920ae7). The editor fills those ids by RealChute's own rules: `caseId` is `currentCase`'s index among ALL the library's cases (flight then reads it among the cases of the part's type), `chuteID` the texture named by `currentCanopies` (else 0), `modelID` the model named by `currentCanopyModels`, else the model one of whose `PARAMETERS` names the canopy's `parachuteName` (else 0), and `typeID` an ordinal match of `currentTypes` against `MAIN` / `DROGUE` / `DRAG` (so the shipped `Main, Drogue` reads 0).
+
+## StageRecovery - recovered stages end Recovered
+StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
+
+Parsek detects the mod by loaded assembly name only (`StageRecoveryCompat.IsStageRecoveryLoaded`, no reference). With it loaded, a FLIGHT recovery of a vessel this flight's tree records in the background is noted, and the deferred destruction check that follows ends that recording Recovered at the recovery UT (crew recovered, no predicted fall, no spawn, no Re-Fly offer). StageRecovery empties the stage's crew before it fires the event, so the recovered crew are read from the recording's end snapshot, else its start snapshot (`StageRecoveryCompat.ResolveRecoveredCrew`). The commit pairs StageRecovery's own payment with that ending as the stage's recovery row, so the stage is paid once. Without the mod nothing is noted and the deletion path is unchanged (todo ABANDONED-STAGE-STAGERECOVERY-DOUBLE-PAY).
+
+Log lines: `[StageRecoveryCompat] StageRecovery recovered background vessel '<name>' pid=<pid> ... noted for its destruction check`, `Stage recovered by StageRecovery: rec=<id> ... terminal <old> -> Recovered`, and `recovery note not applied: ... reason=<why>` when the destruction check does not use a note.
+
+**Status:** Read from StageRecovery's source (github.com/linuxgurugamer/StageRecovery e271e44, 2026-03-30: `StageRecovery.VesselDestroyEvent`, `RecoveryItem.Process` / `FireEvent`); xUnit-proven (`StageRecoveryCompatTests`). Not flown: StageRecovery is not in a harness profile (owner rule: mod-only fixes get unit tests). Not covered: a stage already committed with a confirmed Destroyed ending that StageRecovery recovers in a later flight, and other recovery mods (FMRS). Two stages recovered in the same frame (symmetric radial boosters) both pair the latest unnamed payment at commit, so per-stage attribution can be wrong; the totals stay right (a leak adjustment covers any difference).
+
+## Firefly - ghosts draw stock-style reentry flames
+Firefly 1.0.6 sets `GameSettings.AERO_FX_QUALITY` to 0 at startup and draws its own reentry flames on real vessels only, so a ghost that followed stock's detail level showed no flames, only its heat glow. Owner ruling 2026-12-02 ("Ghosts draw stock-style flames"): while a stock aero FX replacement mod is loaded (`GhostAeroFx.StockAeroFxReplacementAssemblies`, today `Firefly`; FireflyAPI and FireflyInstallChecker do not count) and stock's detail is 0, ghosts draw stock's sheath at detail 3 (`GhostAeroFx.GhostDetailLevel`), and stock's own setting stays 0, so Firefly keeps drawing the player's ship. A player who turned aero FX off with no such mod sees no ghost flames, as stock. Log line: `Ghost aero FX detail raised: ...` once per scene.
+
+**Status:** xUnit (`GhostAeroFxTests`) and lane H52-reentry-fx with the replacement forced on (todo GHOST-REENTRY-FIRE-OFF-WITH-FIREFLY); Firefly itself is on no harness install.
+
 ## Waterfall (incl. Stock Waterfall Effects) and ReStock / ReStock+ - ghost FX recovery
 
 Fully compatible; player-facing behavior is described in the README. The implementation contract
@@ -88,7 +148,9 @@ below was moved here from `.claude/CLAUDE.md` on 2026-09-01; it is the authority
 - Legacy `fx_*` names resolve through KSP's builtin `Effects/{name}` Resources path so exact
   size-variant flames win. NEVER add `Effects/` to the shared `TryResolveFxPrefabExact` probes: stock
   paths rely on the deliberate `fxPrefabFallbacks` substitutions. A wanted flame that never resolves
-  gets the white-flame fallback.
+  gets the white-flame fallback. One part-specific exact lookup exists: the RAPIER's own trail
+  (`EngineFxBuilder.IsRapierOwnTrail` -> `GhostVisualBuilder.FindBuiltinEffectsPrefab`,
+  `Effects/fx_smokeTrail_aeroSpike`), which never falls back to `fx_smokeTrail_large`.
 - Stock Swivel / Poodle / Mainsail are LEGACY parts (plain ModuleEngines + top-level `fx_*` keys, NO
   EFFECTS node); Spark / RAPIER have real pristine EFFECTS particles.
 - `ReStockPatchFxIndex.cs` is a lazy per-session index of the EFFECTS definitions ReStock authors for
@@ -100,11 +162,69 @@ below was moved here from `.claude/CLAUDE.md` on 2026-09-01; it is the authority
   directory = a permanently empty index = stock-install no-op.
 - Consumers of the index: `EngineFxBuilder.TryScanReStockEffectsEntries`,
   `GhostVisualBuilder.TryApplyPristineRcsFxFallback`, and `HasAuthoredEffectsFor`, which stands down the
-  hardcoded stock per-part FX tunings whenever ReStock authored the part's EFFECTS (ReStock-presence
-  gated, NOT Waterfall-gated).
+  hardcoded stock per-part FX tuning (the RAPIER's white core) whenever ReStock authored the part's
+  EFFECTS (ReStock-presence gated, NOT Waterfall-gated).
 - Parity instruments: `GhostFxFingerprint.cs` emits canonical per-part `[FxFingerprint]` Verbose lines
   after every engine/RCS FX build (stock AND Waterfall installs) for mechanical A/B diffs, paired with
   the in-game `AllEnginesPristineFxResolveExactly` sweep (WaterfallCompat category).
   `GhostFxEmissionProbe.cs` logs the MEASURED mean particle velocity direction of every cloned ghost
   engine FX instance (`[FxEmissionProbe] measured:`) - transform-axis assumptions were proven unreliable
   for smokeTrail prefabs; showroom fixtures stand upright, so angleFromDown ~0 = correct, ~180 = inverted.
+- Light effects (GHOST-WATERFALL-LIGHT-FX-MISSING): Waterfall builds a part's effects only in a
+  FLIGHT part's Start, so a prefab has none. `GhostVisualBuilder.WaterfallLightFx.cs` rebuilds the
+  LIGHT-driven ones (a lamp's flare and beam) on a ghost lamp from the part's ModuleWaterfallFX config
+  and the `EFFECTTEMPLATE` library, behind `PartHasWaterfallModule`; the pure parse / integrator is
+  `WaterfallLightFxPlan.cs`. Only light and atmosphere-density controllers are modelled: an effect that
+  needs another controller, randomness, particles or a non-float modifier is left out with a logged
+  reason (an engine plume is never built this way). The shader comes through reflection on
+  `Waterfall.ShaderLoader.GetShader`, no compile-time reference. The effects are written only when the
+  lamp's level or, for a beam, the ghost's air density moves; reentry FX and ghost length skip
+  `Waterfall_FX_` subtrees.
+  Waterfall shares each template's EFFECT node (the game database's own node) between every part
+  using the template, and a part whose TEMPLATE sets `overrideParentTransform` writes that name into
+  the shared node when it starts. A part with no override attaches under whatever name the last such
+  part wrote: the ground lights write `spotlight` into `waterfall-floodlight-1`, so the legacy
+  Illuminator Mk2 (`spotLight2`, model transform `Spot`) builds nothing until an Illuminator Mk2 v2
+  writes `Spot` back. The ghost reads that shared node at its build
+  (`WaterfallLightFxPlan.ResolveLiveParentName`), as a real part starting then would
+  (GHOST-WATERFALL-LEGACY-SPOTLIGHT2-UNBUILT).
+
+## ReStock - engine glow, lamp patterns (and KSPCommunityFixes)
+
+- Engine glow: ReStock drives `ModuleColorChanger` (`heatColor`, `throttleColor`) through stock's
+  `FXModuleThrottleEffects`; `GhostVisualBuilder.BuildThrottleGlows` plays it from the recorded power.
+  Stock shows the module's own ramp (`animRate` per second, on from half throttle). With
+  KSPCommunityFixes' ModuleColorChangerOptimization the module writes only while the ramp moves, so a
+  ramp that stands shows the throttle itself; read from the Harmony owners of
+  `ModuleColorChanger.Update` (`KSPCommunityFixes`), once per process.
+- Lamp patterns: `ModuleRestockEnhancedLight.cookiePath` is applied to the Lights the part's
+  ModuleLight drives, as its `OnStart` does. Read by module and field name, no compile-time reference.
+
+## B9PartSwitch subtypes on ghosts (Utility Weight, PicoPort)
+
+The ghost builder clones a part's prefab, which B9PartSwitch never switches (its `OnLoadPrefab`
+only validates; subtypes are applied in `OnStart`; decompiled B9PartSwitch 2.21.0.4). So the
+ghost applies each `ModuleB9PartSwitch` module's shown subtype itself (`Ghost/GhostB9Subtypes.cs`,
+`GhostVisualBuilder.B9Subtypes.cs`): the snapshot's `currentSubtype` (routed by `moduleID`; no
+value: the first subtype with the highest `defaultSubtypePriority`), its `TRANSFORM` offsets
+(position added, rotation multiplied in, scale multiplied per axis) and the `transform` enable
+lists (a transform is shown when, for every B9 module, the shown subtype lists it or no other
+subtype does). B9 reads no compile-time reference: everything comes from the part config and the
+snapshot. Not modelled: `TEXTURE`, `MATERIAL` and `MODULE` subtype rules (a subtype carrying any
+is flagged `skin-not-modelled:b9` by the parity sweep), and B9's tank / resource switching, which
+changes nothing visible.
+
+- **Utility Weight 2.0.0** (`UtilityWeight.OsmiumTank`): a probe-cored mass dummy with two NO_FLOW,
+  non-transferable resources (`Tons`, `Kilograms`) setting its mass, and, with B9 installed, mass,
+  size and cost switches; the seven size subtypes scale the model 0.25x to 4x. Without B9 the mass
+  choice is a mass-only `ModulePartVariants` (no visual change). Because it carries ModuleCommand,
+  a weight dropped through a decoupler is a controlled child with its own recording, not debris.
+- **PicoPort 0.1.6.4** (`PicoPortBasic`, `PicoPortPlus`, `PicoPortM`, `PicoPortF`): stock
+  `ModuleDockingNode` ports with tight capture ranges (1 to 2 cm) and no animation. Parsek's dock
+  and undock handling is generic over `ModuleDockingNode` and reads none of the port parameters,
+  so these dock and undock like stock ports. With IndicatorLights installed the ports get an LED
+  emissive the ghost does not show (todo GHOST-INDICATORLIGHTS-LED-NOT-MODELLED).
+
+**Status:** both mods are pinned optional mods of `modded-compat` and `modded-restock`
+(`harness/provision/pins.toml`); lane `PP-11-part-parity-mod-parts` photographs their parts beside
+their ghosts (todo GHOST-B9-SUBTYPE-TRANSFORMS).

@@ -1,0 +1,139 @@
+schema = 1
+id = "MFL-1-map-no-line-for-live-committed-vessel"
+tier = "operator"
+# =====================================================================================
+# MFL-1: A RECORDING COMMITTED WHILE ITS VESSELS FLY ON DRAWS NO GHOST LINE ON THE MAP,
+# IN FLIGHT AND IN THE TRACKING STATION.
+# AUTHORED 2026-12-21 (todo MAP-FORWARD-LINE-OF-LIVE-VESSEL). Pins predicted from the code.
+# =====================================================================================
+#
+# WHAT IT PROVES. The owner's Jool 2 session (2026-12-21) drew map lines around Jool for his
+# own flying probes: a pre-switch auto Merge had committed each probe's recording while the
+# probe flew on, the recording's predicted tail held the live clock, and the polyline
+# Driver walk's forward pass drew ahead of the head for it although the flight engine showed
+# no ghost (historical, never replayed; its vessel live). The fix feeds the engine's own
+# ghost-visibility answer into the walk (`GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording`),
+# so a recording with no visible ghost draws no leg, run or arc in FLIGHT or the Tracking
+# Station, and prints one `Polyline ghost lines at scene entry:` Verbose line per scene (the
+# answers of the walk's first frame there, counts by reason and the hidden ids; a later change
+# prints a per-recording `Polyline ghost line hidden|shown:` line). The Tracking Station's
+# non-proto marker reads the same answer (`ghostNotVisible=` on its summary line).
+#
+# THE HOST AND THE RECORDING: LF-5's (ASR-4's) up to the commit, without the loop
+# (`graze-low-probe-stack`: the crewed Kerbal X at apoapsis of a 106 x 15 km Kerbin orbit at
+# UT 416.9; the probe core is decoupled and the tree committed while both coast, the probe's
+# recording ending in a predicted pass about 885 s long). Both vessels stay live after the
+# commit and both recordings are historical (committed past their start, never replayed),
+# which is the owner's shape: the predicted tail holds now beside the real orbit line.
+#
+# READINGS IF IT REDS:
+#   - no scene-entry line with hidden=2: read the `Polyline frame:` lines' `ghostHidden=`
+#     token; 0 with the probe's recording walked means the shared decision answered None:
+#     read `Ghost playback skip state` for the same recording (the engine's answer).
+#   - a `Render run:` or `Forward arcs drawn: ... count=[1-9]` inside a window: the line the
+#     owner saw. Read which recording (`Render run: rec=`) and its hide line.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): (1) ASR-4's flight is
+# reused step for step; (2) explicit-UT WarpToUT waits only; (3) dwells of 120 s and 100 s of
+# game time at 10x; (4) n/a; (5) n/a; (6) deterministic seam steps; (7) recordings as LF-5;
+# (8) operator until flown; (9) flight_efficiency.py after the first green flight.
+# =====================================================================================
+description = "Todo MAP-FORWARD-LINE-OF-LIVE-VESSEL: on graze-low-probe-stack the probe core is decoupled at apoapsis and the tree committed while both vessels coast (LF-5's recording, no loop); in map view and then in the Tracking Station, with both vessels live and both recordings historical, the polyline walk hides them (`Polyline ghost lines at scene entry: ... hidden=2`) and draws no forward run or arc for them, and the Tracking Station draws no marker for them."
+instanceProfile = "stock-minimal"
+tags = ["MFL", "MFL-1", "predicted-tail", "controlled-child", "scene-map", "scene-ts",
+        "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/graze-low-probe-stack"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "mapRenderTracing", value = "true" },    expect = "OK" },
+
+  # ---- ASR-4's recording: the probe decoupled at apoapsis, committed while it coasts ----
+  { cmd = "StartRecording",                                                             expect = "OK" },
+  { cmd = "PartAction",        args = { button = "decouple", part = "Decoupler.2", partPid = "2923926328" }, expect = "OK" },
+  { cmd = "RecordingState",                                                             expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "430", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "CommitTree",                                                                 expect = "OK", budget = 120 },
+
+  # ---- the flight map, both vessels live ----
+  { cmd = "EnterMapView",                                                               expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "mfl1-map" },                           expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "550", maxRate = "10" },                   expect = "OK", budget = 240 },
+  { cmd = "MissionMark",       args = { label = "mfl1-map-end" },                       expect = "OK" },
+  { cmd = "ExitMapView",                                                                expect = "OK" },
+  # LF-5's exit: discard the continuation tree CommitTree left active; the committed tree stays.
+  { cmd = "StopRecording",                                                              expect = "OK" },
+  { cmd = "DiscardTree",                                                                expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                          expect = "OK", budget = 120 },
+
+  # ---- the Tracking Station, both vessels still live ----
+  { cmd = "GoToTrackingStation",                                                        expect = "OK", budget = 120 },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "mfl1-ts" },                            expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "650", maxRate = "10" },                   expect = "OK", budget = 240 },
+  { cmd = "MissionMark",       args = { label = "mfl1-ts-end" },                        expect = "OK" },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D6  = ["basic-playback"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-map", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 3 }
+
+# Every pin predicted from the code, none measured.
+[expectations.logContracts]
+required = [
+  "Recording started",
+  "committree committed=true",
+  "CommitTreeFlight terminal: rec=\\w+ terminalState=Destroyed ",
+  # THE FLIGHT MAP: the walk hides the committed recordings of the live vessels.
+  # Read on `2026-12-21_1454` (per-recording lines then): both HistoricalNotReplayed.
+  "Polyline ghost lines at scene entry: scene=FLIGHT [^\\n]*hidden=2 historical=[0-9]+ external=[0-9]+ predictedTail=[0-9]+ hiddenRecs=\\w+,\\w+",
+  # THE TRACKING STATION: the same, and its non-proto marker reads the same answer (the summary
+  # read `outsideTimeRange=1 orbitSegment=1 drawn=0` on `2026-12-21_1454`, before the gate).
+  "Polyline ghost lines at scene entry: scene=TRACKSTATION [^\\n]*hidden=2 historical=[0-9]+ external=[0-9]+ predictedTail=[0-9]+ hiddenRecs=\\w+,\\w+",
+  "MISSIONMARK label=mfl1-ts [\\s\\S]*?Atmospheric marker summary: [^\\n]*drawn=0 [^\\n]*ghostNotVisible=2",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The owner's line: a forward run or arc drawn inside either window.
+  "MISSIONMARK label=mfl1-map(?:(?!MISSIONMARK label=mfl1-map-end)[\\s\\S])*?Render run: rec=",
+  "MISSIONMARK label=mfl1-map(?:(?!MISSIONMARK label=mfl1-map-end)[\\s\\S])*?Forward arcs drawn: scene=FLIGHT count=[1-9]",
+  "MISSIONMARK label=mfl1-ts(?:(?!MISSIONMARK label=mfl1-ts-end)[\\s\\S])*?Render run: rec=",
+  "MISSIONMARK label=mfl1-ts(?:(?!MISSIONMARK label=mfl1-ts-end)[\\s\\S])*?Forward arcs drawn: scene=TRACKSTATION count=[1-9]",
+  "MISSIONMARK label=mfl1-ts(?:(?!MISSIONMARK label=mfl1-ts-end)[\\s\\S])*?Atmospheric marker summary: [^\\n]*drawn=[1-9]",
+]
+
+# REPORT-ONLY (gating absent): ASR-4's structure, nothing spawns, no Re-Fly machinery runs.
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+terminalStates = { Destroyed = { min = 1, max = 1 }, SubOrbital = { min = 1, max = 1 } }
+
+[expectations.rewind]
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+# LF-5's budget less the loop's game time.
+budgetSeconds = 2400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

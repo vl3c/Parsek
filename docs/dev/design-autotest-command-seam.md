@@ -356,7 +356,7 @@ save load, including a `LoadGame`.
 Reserving the phase-3 names now means the envelope (id/cmd/args, percent-encoding,
 journal, verdicts) is designed once and the later commands slot in without a format break.
 
-The table today is **59 implemented / 4 reserved**. `TestCommandVerbs.cs` is the authority
+The table today is **68 implemented / 4 reserved**. `TestCommandVerbs.cs` is the authority
 (`hlib.IMPLEMENTED_SEAM_VERBS` mirrors it as an ordered list, and a cell pins both lengths);
 the updates below record how each verb arrived.
 
@@ -410,6 +410,27 @@ the updates below record how each verb arrived.
 > asserting a bad-tree refusal must match `expect` PER VERB - the harness subkind is
 > `driver-arg` either way, because `hlib._SEAM_REFUSAL_SUBKINDS` maps the msg token and
 > never reads the verdict.
+
+> Update (PVS-1, 2026-11-29): `EnterWatchMode` also takes optional camera framing args,
+> `distance=<metres>` (1 to 100000), `pitch=<degrees>` (-89 to 89) and `heading=<degrees>`
+> (-360 to 360), applied to `FlightCamera` once watch entry is observed, or at once on an
+> already-watching call (the toggle short-circuit runs first, so a repeat call re-frames the
+> camera without exiting watch). A bad value is `REJECTED distance-arg-invalid` /
+> `pitch-arg-invalid` / `heading-arg-invalid`; an applied framing logs `enterwatchmode camera
+> framing set: index=... distance=... pitchDeg=... headingDeg=...` read back from the camera
+> before stock's own pitch clamp runs. The framing is not stored in the watch controller's
+> per-mode camera state, so a later automatic camera-mode change can restore that mode's
+> remembered distance.
+
+> Update (watch lanes, 2026-11-22): `tree=` on `MissionConfig`, `StartLoopPlayback` and
+> `EnterWatchMode` also takes a TREE HANDLE (`TestCommandTreeHandle`): `first` / `latest`
+> (the first / last committed tree in `RecordingStore.CommittedTrees` order, the save's
+> order) or `name:<mission name>` (`MissionStore.DisplayNameForTree`, case-insensitive,
+> exactly one match), resolved before the verb reads the arg and logged as `tree handle
+> resolved: verb=... handle=... tree=<id>`. A miss is `REJECTED tree-handle-no-trees` /
+> `tree-handle-no-match` / `tree-handle-ambiguous` on all three verbs (subkind
+> `driver-arg`). A plain tree id is not a handle and passes through unchanged. Watch-lane
+> contract: `design-autotest-harness-core.md` -> "Attended hold mode (watch lanes)".
 
 > Update (GS-12, ghost-replay Tier C item 12, 2026-09-24): `MissionConfig` gained an optional
 > `unit=<sec|auto>` (applied only on an enable, like `intervalSeconds`; `auto` is
@@ -626,6 +647,27 @@ the updates below record how each verb arrived.
 > parts (as for `inspect`); an unknown part refuses `partaction-part-not-found` and no active vessel
 > `partaction-no-active-vessel`, both before anything is destroyed; `event=explode`, `state=` empty.
 
+> Update (PartAction servomax / servomin, 2026-11-20): no new verb. `PartAction` gains
+> `button=servomax` / `button=servomin` (REQUIRE `part=`): a Breaking Ground hinge's or rotation
+> servo's "Maximum Angle" / "Minimum Angle", the `MaximumAngleAction` / `MinimumAngleAction`
+> `KSPAction` of `ModuleRoboticServoHinge` / `ModuleRoboticRotationServo` (KSP 1.12.5 decompiled),
+> invoked as an action group fires it (`KSPActionParam(None, Activate)`); the PAW has no such
+> button (its target-angle slider is a field). The servo then drives itself to the soft limit over
+> later frames, so `state=` reads the commanded `servo:target=<F2>`. Candidates come from those two
+> modules only; a named part carrying neither refuses `partaction-servo-not-found`. It moves a servo
+> during a recording so the ghost's servo followers can be read on the replay (SRV-1).
+
+> Update (PartAction rotoron / rotoroff, 2026-11-21): no new verb. `PartAction` gains
+> `button=rotoron` / `button=rotoroff` (REQUIRE `part=`): a Breaking Ground rotor's "Engage Motor" /
+> "Disengage Motor", the `MotorOnAction` / `MotorOffAction` `KSPAction` `ModuleRoboticServoRotor`
+> inherits from `BaseServo` (KSP 1.12.5 decompiled; `EngageMotor()` / `DisengageMotor()`, not a
+> toggle, unlike the rotor's own `MotorPowerAction`), invoked the same way. The motor then spins
+> the rotor up to its `rpmLimit` (or lets it spin down) over later physics frames, so `state=` reads
+> the commanded `rotor:engaged=0|1 rpmLimit=<F2>` (`torqueLimit=<F2>` appended 2026-11-21, when
+> `rotoron` learned to raise the torque limit stock zeroes at a FLIGHT start). Candidates come from that module only; a named
+> part carrying none refuses `partaction-rotor-not-found`. It spins a rotor during a recording so
+> the recorder's RPM read and the ghost's rotor spin can be read on the replay (SRV-2).
+
 > Update (CrewTransfer, 2026-10-17): one ADDITIVE verb, taking the table to **53 implemented / 4 reserved**,
 > for the crew-across-vessels coverage (crew moved between two pods of a docked pair):
 > `CrewTransfer kerbal= part=` runs stock's own crew transfer inside the active vessel. Full contract
@@ -644,6 +686,12 @@ the updates below record how each verb arrived.
 > `backupFault=fail` that arms a one-shot fault for the next first-time pre-Parsek backup, so
 > the PPB-3 lane can drive the backup hold (todo PRE-PARSEK-BACKUP-HOLD) without a full disk.
 > New refusal `backup-fault-arg-invalid`. Contract below (`#### LoadGame backupFault=fail`).
+
+> Update (`LoadGame loadFault=<phase>`, 2026-12-05): no new verb. `LoadGame` gains an OPTIONAL
+> `loadFault=<phase>` that makes the next OnLoad throw entering that phase, so the LFH-1 lane can
+> drive the load-fault hold (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER). New refusals
+> `load-fault-arg-invalid` and `load-fault-not-from-main-menu`. Contract below
+> (`#### LoadGame loadFault=<phase>`).
 
 > Update (CycleVessel, 2026-10-22): one ADDITIVE verb, taking the table to **54 implemented / 4
 > reserved**, to live-prove GC-4 (PR #2156: inside physics range a ghost map marker is a LOADED
@@ -728,6 +776,65 @@ the updates below record how each verb arrived.
 > Re-Fly session, through the stock pause menu and revert option into Parsek's Re-Fly revert
 > dialog, answered with the chosen button (todo HARNESS-VERBS-FOR-TIMELINE-OPS, roadmap TC-1).
 > Full contract below (`#### ReFlyRevert`).
+
+> Update (the Tracking Station route, 2026-11-30): two ADDITIVE verbs,
+> `GoToTrackingStation` and `LeaveTrackingStation`, taking the table to **68 implemented / 4
+> reserved**. The in-session Space Center <-> Tracking Station scene change a player makes
+> with the building click and the Leave button, which `LoadGame scene=trackstation` (a COLD
+> save load) cannot reach. Full contract below (`#### GoToTrackingStation /
+> LeaveTrackingStation`).
+
+> Update (MemoryProbe, 2026-11-30): one ADDITIVE verb, `MemoryProbe label= [collect=]`,
+> taking the table to **69 implemented / 4 reserved**. One reading of process memory, live
+> Unity object counts, Parsek's store sizes and the save folder's footprint, logged as one
+> `memprobe` line a leak soak judges across repeated cycles (lane RFF-8, the `soak` row).
+> Full contract below (`#### MemoryProbe`).
+
+> Update (SetVesselOrbit, 2026-12-19): one ADDITIVE verb, `SetVesselOrbit pid= op=shift|restore
+> [dSma=] [dInc=]`, taking the table to **76 implemented / 4 reserved** (MenusKey took it to 75).
+> A NON-active orbiting vessel's orbit set on rails by stated deltas, and put back (todo
+> LSD5-SEPRATRON-NO-PUSH, lane LSD-5: a route's start station moved off its orbit and back). Full
+> contract below (`#### SetVesselOrbit`).
+
+> Update (SetVesselOrbit op=phase, 2026-12-20): one ADDITIVE op on the same verb, `op=phase
+> dDeg=<deg>` (the table stays **76 implemented / 4 reserved**): a station moved along its own
+> orbit without changing it, so two stations fall out of step (lock plan step 3, lane LSD-7).
+> Contract below (`#### SetVesselOrbit`).
+
+> Update (MenusKey, 2026-12-14): one ADDITIVE verb, `MenusKey op=press|bind|status`, taking the
+> table to **75 implemented / 4 reserved** (CheatTeleport took it to 74). The Parsek menus key
+> pressed as a real key (a posted WM_KEYDOWN / WM_KEYUP read back through Unity's input),
+> rebound as stock's Settings Apply rebinds it, and read (todo PARSEK-MENUS-KEY, lanes KEY-1 /
+> KEY-2). Full contract below (`#### MenusKey`).
+
+> Update (CheatTeleport, 2026-12-08): one ADDITIVE verb, `CheatTeleport op=orbit body= sma=
+> [confirm=]`, taking the table to **74 implemented / 4 reserved** (FrameProbe took it to 73). A player's Set Orbit teleport
+> through the teleport test mode's player scope and intercept, so its confirm dialog opens as for
+> the Alt+F12 button; `confirm=1` presses Teleport and answers once the replay ran off the
+> timeline (todo CHEAT-TELEPORT-TEST-MODE, lane CHEAT-2). Full contract below
+> (`#### CheatTeleport`).
+
+> Update (CheatTeleport, 2026-12-09): one ADDITIVE op, `op=orbit-direct` (the same call outside
+> the player scope; single-phase; no implemented-verb count change).
+
+> Update (CleanVessel, 2026-12-02): one ADDITIVE verb, `CleanVessel pid= guid=`, taking the
+> table to **72 implemented / 4 reserved** (Rewatch took it to 71). Stock's own auto-clean of a
+> named non-active, unloaded vessel on the home world in FLIGHT: the one recovery a game makes
+> while a Re-Fly session is live, so a lane can recover a stage during a Re-Fly (todo
+> ABANDONED-STAGE-REFLY-RECOVERY-LANE). Full contract below (`#### CleanVessel`).
+
+> Update (FrameProbe, 2026-12-08): one ADDITIVE verb, `FrameProbe label= [frames=]`, taking
+> the table to **73 implemented / 4 reserved**. N frames of frame time, the ghost map vessel
+> count, the engine ghost states and the per-frame cost of the map presence drive, the
+> map-render Director and the icon placement pass, logged as one `frameprobe` line (map icons
+> plan step 12, the cost check; lane GUI-9, todo MAP-ICON-COST-CHECK). Full contract below
+> (`#### FrameProbe`).
+
+> Update (PlaceBeside, 2026-11-30): one ADDITIVE verb, `PlaceBeside targetPid= | crew=
+> distance=`, taking the table to **70 implemented / 4 reserved**. The active vessel put in
+> orbit a few metres from another vessel through stock's own Rendezvous cheat, so a rescue
+> lane reaches a stranded pod without a rendezvous flight (lane RSQ-5). Full contract below
+> (`#### PlaceBeside`).
 
 > Update (KscMarkerRecover, 2026-10-04): one ADDITIVE verb, `KscMarkerRecover pid=`, taking
 > the table to **48 implemented / 4 reserved**. The third recovery a player makes, from the
@@ -1155,6 +1262,50 @@ commit / auto-commit log lines, not through this verb's payload.
   "exittospacecenter failed-returned-to-menu ...", or `Error` "exittospacecenter timeout
   ...".
 
+#### R12/A3 - `ExitToMainMenu` (2026-11-23, lanes QTM-1 / RFQ-2)
+
+**Contract.** FLIGHT-only (`RequiresFlight`), two-phase, budget 120 s (the
+`ExitToSpaceCenter` size). Drives stock's flight Esc-menu Quit to Main Menu
+(`saveAndExit(MAINMENU)`): `SceneExitInterceptor.SafeWritePersistent(MAINMENU)` (confirm-exit,
+the pid dictionaries, the save), then `HighLogic.LoadScene(MAINMENU)`, so the LoadScene
+prefix's main-menu branch runs. Terminal `OK scene=MAINMENU persisted=true` once the scene is
+MAINMENU with no game loaded and the `MainMenu` object present for
+`TestCommandNewGame.MinMenuSettlePolls` consecutive polls; `ERROR msg=exittomainmenu-timeout`
+at the budget; `ERROR msg=exittomainmenu-save-failed` when the pre-exit save threw (the
+prefix hard-blocks that exit, so no load is requested). The addon is `DontDestroyOnLoad` and
+its pump runs at the main menu, so the two-phase state crosses the game unload; the next
+step is typically `LoadGame` (a Cold load, `coldReason=main-menu`).
+
+**Wedge gate.** The same shape as `ExitToSpaceCenter`'s, read for MAINMENU
+(`TestCommandExitToMainMenu.DecideExitGate`): the session branch first (an armed
+`SwitchSegmentSession` refuses unless `ShouldSessionExitFollowAutoMerge`), then the live tree,
+then the pending tree; a tree proceeds only when
+`SceneExitInterceptor.ShouldCommitMainMenuExitWithoutDialog` is true for its variant (auto-merge
+on, a RegularMerge, no merge journal), since that is the branch that commits without the
+dialog. Everything else is `REJECTED msg=dialog-required variant=<token>`; a live Re-Fly
+always refuses (`ReFlyAttempt` keeps its dialog at the main menu too) and a lane concludes it
+with `AnswerMergeDialog exit=mainMenu`. Dispatch-level rejects: `load-in-flight`,
+`merge-journal-in-flight`; no `recording-active` reject.
+
+**Logging.** `Info` "exittomainmenu start scene= autoMerge= hasActiveTree= hasPendingTree=
+switchSegmentSession= reFly= activeTreeVariant= pendingTreeVariant=
+activeCommitsWithoutDialog= pendingCommitsWithoutDialog=", then `Warn` "exittomainmenu
+refused reason=dialog-required variant= gate= ..." or `Info` "exittomainmenu driving
+scene-exit dest=MAINMENU persisted=true ...", closing `Info` "exittomainmenu complete
+scene=MAINMENU game-loaded=false elapsed=<n>s" or `Error` "exittomainmenu timeout ...".
+
+**`AnswerMergeDialog exit=quitWithoutSaving|mainMenu`.** The Re-Fly conclusion's exit (the
+route that LEAVES flight so the prefix shows the Re-Fly dialog) is the saving exit to the
+Space Center by default. `exit=quitWithoutSaving` takes stock's no-save exit instead
+(`onSceneConfirmExit`, then `LoadScene(SPACECENTER)`, no save); `exit=mainMenu` takes the
+saving exit to MAINMENU. Completion is OK on any settled non-FLIGHT, non-LOADING scene, so
+MAINMENU qualifies. Closed arg (`VERB_SCOPED_CLOSED_ARGS`); any other value is `REJECTED
+msg=answermergedialog-exit-arg-invalid`. The drive lines are "answermergedialog driving
+re-fly conclusion quit-without-saving dest=<d> (sess=<s>) ..." and "answermergedialog
+driving re-fly conclusion scene-exit (persisted=<bool> sess=<s> exit=<token> dest=<d>) ...".
+hlib gates both verbs' literals (`ExitToMainMenuSourceSyncTests`,
+`AnswerMergeExitSourceSyncTests`).
+
 #### R12/B - `SimulateStockSwitchClick` (the promoted reserved verb)
 
 **What it closes.** kRPC's `active_vessel` setter calls `FlightGlobals.SetActiveVessel`
@@ -1167,14 +1318,20 @@ performs. It is the first PROMOTION out of the reserved list since M-C1 (impleme
 20 -> 21, reserved 11 -> 10); the wire token is byte-identical before and after, only the
 response changes.
 
-**Contract.** FLIGHT-only (dispatch precondition `RequiresFlight`; the map view is a FLIGHT
-overlay). SINGLE-phase: after the unloaded-target refusal below the whole path is
+**Contract.** The site picks the scene: the dispatch row is `AnyScene` and a per-site
+sub-gate (`TestCommandSimulateSwitchClick.DecideDispatchScene`) DEFERS the wrong scene with
+the site's own token: `site=map` (or absent) `not-in-flight` (the map view is a FLIGHT
+overlay), `site=ts` `not-in-trackstation`, `site=ksc` `not-at-space-center`; an unparseable
+`site=` executes so the executor rejects it at once. The two cross-scene sites are
+two-phase and have their own contract below (`site=ts` / `site=ksc`); the rest of this
+paragraph is the map site's. SINGLE-phase: after the unloaded-target refusal below the whole path is
 synchronous - `SetActiveVessel` fires `onVesselSwitching` -> `MakeActive` ->
 `onVesselChange` (hence Parsek's consume) INSIDE the call - so there is nothing left to
 wait for and a two-phase terminal would hold the FIFO head polling for an event that
 already happened. At-most-once is unaffected: the pump journals CLAIMED before invoking ANY
-executor, so a crash mid-switch replays as INTERRUPTED and never re-switches. It rides the
-default 60 s budget, which therefore only ever bounds the `not-in-flight` DEFER. Two
+executor, so a crash mid-switch replays as INTERRUPTED and never re-switches. Its budget
+(`DeferralBudget.SimulateStockSwitchClickSeconds`, 300 s, one per verb and sized for the fly
+sites' FLIGHT load) therefore only ever bounds the map site's `not-in-flight` DEFER. Two
 dispatch-level rejects mirror `ExitToSpaceCenter`: `load-in-flight` and
 `merge-journal-in-flight`. There is deliberately NO `recording-active` reject - a live
 recorder is the PRECONDITION for the switch-segment cases the verb exists to exercise.
@@ -1183,7 +1340,7 @@ recorder is the PRECONDITION for the switch-segment cases the verb exists to exe
 
 | arg | values | meaning |
 |---|---|---|
-| `site` | `map` \| `ts` \| `ksc` | absent = `map`. v1 drives `map` only. |
+| `site` | `map` \| `ts` \| `ksc` | absent = `map`. `ts` = the Tracking Station's Fly, `ksc` = a Space Center vessel marker's Fly (two-phase, below). |
 | `vessel` | exact vessel name (percent-encoded ON THE WIRE; a spec carries the RAW name - `run.py` encodes) | target by name. |
 | `pid` | `persistentId` (uint) | target by pid. WINS when both are given. |
 
@@ -1208,7 +1365,6 @@ post-arm outcomes.
 | verdict | `msg` | when |
 |---|---|---|
 | REJECTED | `site-arg-invalid site=<raw>` | `site=` present and not one of the three spellings (incl. empty, `MAP`, `trackstation`) |
-| REJECTED | `site-not-implemented site=<ts\|ksc>` | a known site v1 does not drive |
 | REJECTED | `target-arg-missing` | neither `vessel=` nor `pid=` |
 | REJECTED | `pid-arg-invalid pid=<raw>` | `pid=` present and not a uint |
 | REJECTED | `vessel-arg-invalid vessel=` | `vessel=` present but empty |
@@ -1224,7 +1380,48 @@ post-arm outcomes.
 | ERROR | `switch-threw` | `SetActiveVessel` threw |
 | ERROR | `switch-refused-by-stock` | the call returned but the active vessel is not the target |
 
-Three of those deserve their reasons stated:
+**`site=ts` / `site=ksc` (two-phase, test-gaps Batch 3, lanes FLY-1..FLY-3).** Both stock
+handlers (`SpaceTracking.FlyVessel`, `KSCVesselMarkers.FlyVessel`) save `persistent` and call
+`FlightDriver.StartAndFocusVessel("persistent", FlightGlobals.Vessels.IndexOf(v))`, and
+Parsek's patches on them arm the intent (`TrackingStationFly` / `KscMarkerFly`) and strip the
+ghost map vessels from the live list BEFORE that save. So the verb arms nothing and loads
+nothing itself: it PRESSES the stock control in a player's order - Tracking Station:
+`SpaceTracking.SetVessel(v, true)` (a list-row click), then the public `FlyButton`'s own
+`onClick`; Space Center: the vessel's `KSCVesselMarker`, its `Marker` button (expand) and its
+`FlyButton` (`Dismiss(Fly)`, stock's `FlyVessel` one frame later). Target resolution and the
+Re-Fly switch block are the map site's (with the `tsFly` / `kscMarkerFly` path token). The
+pre-press gate, in order: `scenario-not-ready`; Tracking Station only `cannot-fly-vessel`
+(the game's `TrackingStation.CanFlyVessel` is off, stock locks Fly) and `target-not-owned`
+(stock's FlyVessel refuses a non-Owned discovery); Space Center only
+`target-has-no-ksc-marker` (stock marks only a vessel landed or splashed on the home world
+that is not a deployed science part or dropped part). It logs `switchclick fly gate site=
+targetPid= targetName= situation= scenarioReady= canFlyVessel= owned= homeWorld= kscMarker=
+decision=` and answers PENDING. The completion polls: it waits up to 300 frames for the
+control (`fly-control-missing`, REJECTED; the KSC markers spawn 15 frames after the scene
+wakes), selects (TS; `fly-select-failed`, ERROR, after 120 frames), refuses a
+non-interactable Fly (`fly-button-locked`, REJECTED), presses (`switchclick fly pressed
+site= targetPid= targetName= control=trackingstation-fly|ksc-marker-fly framesWaited=`),
+then LISTENS to `onGameSceneLoadRequested` (FLIGHT): GameEvents fire the newest listener
+first, so it reads the intent the patch armed before stock's `ScenarioRunner` destroys the
+scenario (`switchclick fly observed FLIGHT load request site= targetPid= intentArmed=
+intentId= action= markerTargetPid=`). No load within 120 frames of the press is ERROR
+`fly-no-scene-load` (stock refused); a load with no intent of the site's action, source scene
+and target is ERROR `fly-intent-not-armed`. Then it waits for the NEW flight to settle (its
+`ParsekFlight` saw `onFlightReady`, the active vessel unpacked) and for the armed intent to be
+SPENT (cleared by the consume or a refusal): OK, payload as the map site's with
+`route=stock-fly-control` and the OBSERVED `activeVesselPid` / `switched`; a different active
+vessel is ERROR `fly-wrong-vessel` (the ghost-index desync the strip prevents), an intent still
+armed 600 frames after the settle ERROR `fly-intent-not-consumed`, a fall back to the main
+menu ERROR `fly-returned-to-menu`, the budget ERROR `fly-timeout`. As for the map site, the
+consume ROUTE (committed clone, standalone, the on-surface defer) stays in the
+`[SwitchSegment]` / `[SwitchIntent]` lines. A KSC marker can only name a landed or splashed
+vessel, so its consume always takes the on-surface defer (FLY-2); the BG-member branch is
+not reachable from either site, because a fresh FLIGHT load has no live tree. Pure half
+`TestCommandSimulateSwitchClick.FlySites.cs`, applier
+`ParsekTestCommandAddon.SimulateSwitchClickFly.cs`, mirrored by
+`SwitchClickFlySourceSyncTests` (`hlib.SWITCHCLICK_FLY_*`).
+
+Three of the map site's refusals deserve their reasons stated:
 
 - **The dialog cases are refusals, never driven dialogs.** The real Prefix has three dialog
   branches - Case A (armed `SwitchSegmentSession`, different target), Case B (no session, an
@@ -1385,14 +1582,17 @@ act.
 
 **One tree-mode outcome deserves its own reading, because it looks like a handler failure
 and is not.** `TrySeal` never seals the recording it is handed - it flips that recording's
-slot's EFFECTIVE chain+supersede tip. A tree can therefore carry an open member that is not
-its own slot's tip (`TreeCommitService.CommitTree` demotes both a qualifying HEAD and a chain
-tip), and for such a member every `TrySeal` SUCCEEDS while the member stays
-`CommittedProvisional` forever. The pass reports `ERROR seal-incomplete member-not-slot-tip`
-with `failed=0 remaining=N` - the distinct token exists precisely so an operator does not go
-hunting a refusal that never happened. It is a FIXTURE-SHAPE answer: that tree cannot be
-made a route candidate by sealing alone, and the UI's Seal button has the identical residue.
-A lane author reading it should change the fixture, not the verb.
+slot's EFFECTIVE chain+supersede tip. A tree can carry a member that is not its own slot's
+tip and stays `CommittedProvisional` for good (`TreeCommitService.CommitTree` demotes both a
+qualifying HEAD and a chain tip, and the optimizer split copies the state onto the new tip),
+so the pass, like `RouteCandidateFinder.IsTreeFullySealed`, reads every member through its
+own effective tip (`EffectiveState.ResolveMemberSealState`): a split chain head of a sealed
+slot reads sealed and is neither listed nor counted as remaining (todo
+SEAL-LEAVES-SPLIT-CHAIN-HEAD-PROVISIONAL; before that fix it read open, and AST-3's run
+`2026-11-17_1636` red on it). What can still end `ERROR seal-incomplete member-not-slot-tip`
+with `failed=0 remaining=N` is a member whose own walk ends on an open recording the seals
+did not reach. The distinct token exists so an operator does not go hunting a refusal that
+never happened; it is a tree-shape answer, and the UI's Seal button leaves the same state.
 
 **No new `_SEAM_REFUSAL_SUBKINDS` rows are needed**, and that is a property of the design
 rather than an oversight: every REJECTED token above is already mapped for another verb,
@@ -1434,11 +1634,13 @@ window's row buttons and the in-game `RouteRewindTimeline` cells call.
 
 | arg | values | meaning |
 |---|---|---|
-| `action` | `create` \| `send-once` \| `pause` \| `activate` \| `link` \| `unlink` \| `set-cadence` \| `rescan` | required; fail-closed and case-sensitive |
+| `action` | `create` \| `send-once` \| `pause` \| `activate` \| `link` \| `unlink` \| `set-cadence` \| `rescan` \| `delete` \| `trim` \| `sections` | required; fail-closed and case-sensitive |
 | `tree` | committed `RecordingTree.Id` | `create` only; the candidate tree |
 | `name` | route name (percent-encoded ON THE WIRE; a spec carries the RAW name) | `create` only; absent lets `RouteBuilder` generate one |
 | `interval` | seconds, InvariantCulture, finite and > 0 | `create` only; absent = the route's snapped minimum |
 | `route` | route id, unique id PREFIX, or exact name | the three operations |
+| `start` | `default` \| `stop:<n>` \| `mining` | `trim` (required) and `create` (optional); where the trimmed run starts |
+| `end` | `<n>` | `trim` and `create`, optional; the stop the trimmed run ends at |
 
 `interval=` absent resolves through `RouteCreationDialog.ComputeRootToUndockSpan`, the SAME
 helper both production create paths funnel their default through, so a driven create and a
@@ -1475,7 +1677,20 @@ picking.
 | REJECTED | `unknown-route` | no stored route matched the selector |
 | REJECTED | `route-ambiguous` | more than one stored route matched |
 | REJECTED | `rescan-not-offered` | `rescan` on a route whose row draws no enabled Re-scan button |
-| ERROR | `route-action-refused <action>` | the orchestrator declined (wrong status for the action) |
+| REJECTED | `trim-arg-invalid` | `start=` / `end=` misspelled, numbered past the cargo windows, or `start=` absent on `trim` |
+| REJECTED | `trim-not-eligible <reason>` | the recorded flight cannot be repeated from that start or to that end; the tail is the analysis `TrimRefusal` token (e.g. `start-window-no-load`) or the builder reason |
+| REJECTED | `trim-route-not-paused` / `trim-run-in-flight` / `trim-route-dormant` / `trim-route-missing` / `trim-source-missing` / `trim-breaks-link` | `trim` only: the `RouteTrimService.Apply` gates, in that service's order (missing, not Paused, run in flight, dormant, source missing, then the analysis, then the link check) |
+| ERROR | `route-action-refused <action>` | the orchestrator declined (wrong status for the action); for `delete`, `RouteStore.RemoveRoute` found no route between resolve and remove |
+
+**`delete`** (added 2026-11-20) is the Logistics window's Delete button AFTER its confirm:
+`RouteStore.RemoveRoute`, the one call the "Confirm: Delete Route" Delete callback makes
+(`UiAction op=raise` raises that dialog but cannot press Delete). It takes only `route=`,
+adds no refusal token of its own, dirties the legibility cache like the other row actions,
+and answers OK with `applied`, `statusBefore`, `midCycle` (the route had an open cycle: a
+`RouteDispatched` row under the current cycle id, `RouteStore.DescribeAbandonedCycle`) and
+`remaining` (stored routes left). Today a mid-cycle delete loses the cargo already taken
+(nothing returns it and the undelivered windows never fire); the store logs
+`RemoveRoute: route <id> removed mid-cycle: cycle=... pickups=N deliveries=M` naming it.
 
 **The create refusals are walked in `RouteCandidateFinder.DeriveCandidates`' OWN gate
 order** (dismissed -> sealed -> eligible -> already-promoted) so the token names the FIRST
@@ -1517,12 +1732,39 @@ accepted the route), `statusBefore`, `status`; closing line `Info` "routecommand
 action=rescan route= name= match= stops= resolved=N/M allResolved= recovered= statusBefore=
 status=". It dirties the window's legibility cache like the other actions.
 
+**`action=trim route=<sel> start=<s> [end=<n>]` and `action=sections route=<sel>`
+(added 2026-12-12, plan `docs/dev/plans/plan-route-loop-start-choice.md` step B).** `trim`
+is the Trim window's Apply button: `RouteTrimService.Apply`, which re-runs the route
+analysis and builder for the chosen start and end and copies the definition fields onto
+the stored route (identity and runtime fields kept, caches reset, escrow dropped, a
+`RouteTrimmed` history row). The window numbers are the route's CARGO WINDOWS in dock
+order, 1-based, over the UNTRIMMED run (`RouteTrimService.CargoWindowIds`: a mid-tree
+origin's own dock window is number 1, then every stop): `start=stop:<n>` starts the run at
+that window's undock, `start=default` is the untrimmed start, `start=mining` starts it at
+the first mining window that fed the delivered tanks (refused `trim-not-eligible
+no-contributing-harvest` when nothing mined is delivered); `end=<n>` ends at that window,
+and `end=` at the last window is the untrimmed end. `start=default` with no `end=` undoes a
+trim. The same two args on `create` hand the choice to
+`RouteCreationService.CreatePausedFromCandidate`, so a created-trimmed route and a
+created-then-trimmed route carry the same definition; its OK payload then adds `start` and
+`end`. `trim` answers OK with `action`, `route`, `name`, `match`, `start`, `end`,
+`spanStartUT`, `spanEndUT`, `stops`, `transit`, `status`; the service logs one `[Route]`
+`Trim applied: route= old=[...] new=[...] oldSpan= newSpan= ... stops=a->b` line, or `Trim
+refused: route= reason= detail=`. `sections` is read-only: `RouteTrimService.BuildSections`,
+the Trim window's rows; OK payload `action`, `route`, `name`, `match`, `count`,
+`cargoWindows`, then per row `section<i>` (kind: `LaunchLeg`, `DockedStop`, `Flight`,
+`Mining`, `Tail`), `section<i>window` (cargo window number, `-` for none),
+`section<i>startUT`, `section<i>canStart`, `section<i>canEnd`, `section<i>ticked`, and one
+`routecommand sections` Info line per row. It refuses with the service's token
+(`trim-source-missing`, `trim-not-eligible`). Both dirty nothing but the legibility cache
+(`trim` only).
+
 **What v1 leaves for later:** `delete` / `dismiss` / `link` / cadence edits. Each is a
 separate production surface with its own confirmation dialog and none is on the
 create-and-run path this verb exists to unblock; all are additive under the seam's
 "readers ignore unknown keys" clause.
 
-**Diagnostic logging:** `Info` "routecommand start action= tree= route= name= interval=",
+**Diagnostic logging:** `Info` "routecommand start action= tree= route= name= interval= start= end=",
 then for `create` the whole gate input set on one line - `Info` "routecommand create gate
 tree= treeFound= dismissed= sealed= eligible= status= alreadyPromoted= refusal=", so a
 refusal is reconstructable from the log alone - closing with `Info` "routecommand complete
@@ -1733,10 +1975,20 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   route<i>cycleStartUT=<UT or none> route<i>pendingDeliveryUT=<UT or none>
   route<i>sendOnce=<b> route<i>pauseAfter=<b> route<i>origin=<pid or ksc> route<i>stops=<m>
   route<i>stopPids=<pid,...> route<i>stopFired=<LastFiredCycleIndex,...>
-  route<i>dispatched= debited= pickedUp= delivered= paused= resumed= held=<n>` from
-  `RouteStore.CommittedRoutes` in store order, capped at 16 routes and 8 listed stops per
-  route (a stop cut raises `truncated`; `stops` is the full count); the seven event
-  counts are the route event log rows carrying the route's id, by type. Scene-agnostic:
+  route<i>dispatched= debited= pickedUp= delivered= paused= resumed= held=<n>
+  route<i>sources=<m> route<i>sourceIds=<short id,...>
+  route<i>sourceEpochs=<captured/live,...> route<i>sourceDrift=<token>` from
+  `RouteStore.CommittedRoutes` in store order, capped at 16 routes and 8 listed stops and 8
+  listed sources per route (a stop or source cut raises `truncated`; `stops` and `sources`
+  are the full counts); the seven event counts are the route event log rows carrying the
+  route's id, by type. The source keys are the route's fixed source set read against the
+  current ERS by `RouteStore.DescribeSourceState` (read-only, no status change, no
+  per-route log): each ref's short recording id, its captured sidecar epoch beside the
+  live recording's effective epoch (a pending advance counted, as the revalidation
+  compares it; `missing` when the recording is not in ERS), and the first problem the
+  next `RevalidateSources` would see: `none`, `missing:<id>`, `<field>:<id>` (the drift
+  field, e.g. `sidecar-epoch`) or `no-sources`. RSF-1 reads them to show a reflight of
+  the route's transport left the sources unchanged. Scene-agnostic:
   the route store is a process static every scene ticks. This is the route read-back the
   reload lanes take right after a load and before the next tick (roadmap C2, IR-1 / IR-2):
   the cursor and the event counts separate "the load put the route back where the loaded
@@ -1871,6 +2123,15 @@ refusal line prints), for at most `PhysicsHoldDeferMaxSeconds` (30 s) per head
 `warptout waiting out the post-load physics hold id=<id> holders=physicsHold maxWait=30s`
 once per head). Any other holder (a modal dialog), a lock with no stack entry (`none`), or a
 hold that outlives the bound executes and is refused `warp-locked` exactly as before.
+
+The same hold defers a `FarWatch op=start` head (`far-watch-physics-hold`,
+`TestCommandFarWatch.ShouldDeferStartForPhysicsHold`, same 30 s bound). The far watch keeps
+the ship packed, so a watch started inside the hold would keep stock's lock, warp included,
+set until the hand-back; the controller refuses that start `pending-physics-hold` (design
+`design-far-watch.md` 8.3). The addon samples `Vessel.HoldPhysics` of the active ship for
+that head only, with no watch running, and logs `farwatch start waiting out the ship's
+post-load physics hold id=<id> maxWait=30s` once per head. A hold past the bound executes
+and is rejected `pending-physics-hold`.
 
 **The 1x wait goes past every TIMEWARP lock.** A WarpToUT whose cap is exactly 1
 (`maxRate=1`, `TestCommandWarpToUT.OneXWaitIgnoresTimeWarpLock`) requests rate index 0 and
@@ -2190,6 +2451,41 @@ reason byte-equal to the C#. `TestCommandLoadGameTests` pins the parse,
 `TestCommandDispatchTests` the refusal. The only spec that passes it is
 `PPB-3-backup-failure-hold`. Automation-only: nothing in a player build arms the fault.
 
+#### LoadGame loadFault=<phase>
+
+**Contract.** `LoadGame` gains one more optional argument. ABSENT is the old contract
+verbatim. PRESENT, it must be one of the Cold-only OnLoad phases that load a save-scoped
+store before the last one (`TestCommandLoadGame.LoadFaultPhases`: `vessel-names`,
+`recording-trees`, `missions`, `milestones`, `ledger-load`, `routes`), and the load must
+start at the main menu, so it lands on a Cold load. The applier calls
+`PreParsekBackup.ArmAutomationLoadFault` beside the `backupFault=` arm, after the last
+refusal and just before the scene request, so a refused load arms nothing; it refuses (Warn
+`Load fault arm refused:`) unless the seam addon is armed (`PARSEK_TEST_COMMANDS=1`), and
+logs `Load fault armed by the automation seam (LoadGame loadFault=<phase>)`. The next
+`ParsekScenario.OnLoad` takes it in its `OnLoadContext` constructor (`Load fault taken by
+this OnLoad`), and the context's `Phase` setter throws `InvalidOperationException` the first
+time the load enters the armed phase (Warn `Load fault fired by the automation seam`), so
+OnLoad's own catch runs the load-fault hold. The `Load phases:` trace line carries
+`injectedFault=<phase>:fired|not-reached`. An inert load (a held or mission save) drops it
+with `Load fault disarmed unused`, so an armed fault never survives into a later load.
+
+**Parse** (`TestCommandLoadGame.TryParseLoadFault`) is fail-closed and case-sensitive:
+an empty value or any other spelling is `REJECTED msg=load-fault-arg-invalid`; outside
+MAINMENU it is `REJECTED msg=load-fault-not-from-main-menu`
+(`TestCommandLoadGame.DecideLoadFaultScene`). Both are refused in
+`TestCommandDispatcher.DecideDispatch` right after the `backupFault=` term.
+
+**Mirrors and coverage.** `hlib.LOADGAME_LOAD_FAULT_KEY` / `_VALUES` in
+`VERB_SCOPED_CLOSED_ARGS`, both reasons in the refusal class map (driver-arg,
+deterministic); `LoadGameLoadFaultSourceSyncTests` keeps the key, values and reasons
+byte-equal to the C#, and `hlib.validate_load_fault_steps` refuses a spec that passes it on
+a step not at the main menu (step 0, after a relaunch, or after `ExitToMainMenu`).
+`TestCommandLoadGameTests` pins the parse and that every value is a Cold-only phase before
+the last store load, `TestCommandDispatchTests` the refusals, `PreParsekBackupHoldTests` the
+arm gate and the one-shot take, `ParsekScenarioOnLoadStepOrderTests` the fire, the hold and
+the main-menu retry. The only spec that passes it is `LFH-1-load-fault-hold`.
+Automation-only: nothing in a player build arms the fault.
+
 #### S4.4 - `RecordingState awaitRecorderLive=refly` (a named-condition wait)
 
 **Contract.** `RecordingState` gains one optional argument. ABSENT is the read verbatim:
@@ -2426,9 +2722,11 @@ to apply a mode the save does not carry.
 **The window vocabulary is a table, in the main window's own button order** (so a describe
 payload reads down the same list a reviewer sees on screen): `main`, `missions`,
 `timeline`, `kerbals`, `logistics`, `structure`, `routehistory` (the Route History, the
-second instance of the log-table window `StructureListWindowUI`), `settings`,
-`spawncontrol`, `testrunner`, and LAST `testrunnerglobal` - eleven rows, so every
-`describe` reads `windows=11` today. The census specs do not pin that count: each describe
+second instance of the log-table window `StructureListWindowUI`), `profile` (the Mission
+Profile, `MissionProfileWindowUI`, since 2026-11-23), `routetrim` (the Route Trim window,
+`RouteTrimWindowUI`, since 2026-12-12), `settings`,
+`spawncontrol`, `testrunner`, and LAST `testrunnerglobal` - thirteen rows, so every
+`describe` reads `windows=13` today. The census specs do not pin that count: each describe
 pattern regexes it as `windows=\d+` (the TOML spelling is `windows=\\d+`) and pins only
 `scene=`, `complexity=`, `open=` and `openWindows=`, because the count is the table's length
 and does not depend on the scene or the save. The derivation lives in hlib's
@@ -2460,16 +2758,16 @@ The `windows=` count on every `op=describe` line is the seam's whole TABLE and n
 scene's drawn set, so a row added or removed re-pins every census spec's describe echo in
 the same commit.
 
-TWO WINDOW HOSTS REMAIN DELIBERATELY EXCLUDED, and the list comes from a grep of every
+ONE WINDOW HOST REMAINS DELIBERATELY EXCLUDED, and the list comes from a grep of every
 `ClickThruBlocker.GUILayoutWindow` / `GUILayout.Window` site under `Source/Parsek` rather
-than from memory, so the table is a claim about the whole program: `GroupPickerUI`
-("Set Parent Group" / "Manage Groups" - a real window with its own rect and input lock,
-and IN the Advanced -> Basic close set) and `LogisticsWindowUI`'s round-trip LINK PICKER.
-Both are excluded for the same reason: they are popups over a SELECTION (a recordings row,
-a logistics row), so raising their flag with nothing armed would photograph an empty
-picker - the `GUI-CENSUS-STRUCTURE-WINDOW-HAS-NO-DRIVEABLE-TARGET` shape, and worse. Both
-are nonetheless PHOTOGRAPHED, through `op=picker`, which opens them the way the row's own
-button does; adding a table ROW for either would still need a way to drive its CONTEXT.
+than from memory, so the table is a claim about the whole program: `LogisticsWindowUI`'s
+round-trip LINK PICKER. It is excluded because it is a popup over a SELECTION (a logistics
+row), so raising its flag with nothing armed would photograph an empty picker - the
+`GUI-CENSUS-STRUCTURE-WINDOW-HAS-NO-DRIVEABLE-TARGET` shape, and worse. It is nonetheless
+PHOTOGRAPHED, through `op=picker`, which opens it the way the row's own button does; adding
+a table ROW for it would still need a way to drive its CONTEXT. (The Recordings tab's group
+picker was the second such host until the manual folders were removed, owner ruling
+2026-12-09, todo MANUAL-FOLDERS-REMOVED.)
 
 **Tabs, and the two windows that only look tabbed.** Four windows carry a selector:
 `missions` (`missions`, `recordings`), `timeline` (`overview`, `details`, `rewindff`,
@@ -2731,8 +3029,8 @@ state no capture could previously exist for - GUI-12 measured `changed=113 expan
 total=113` on each window, and then `changed=1 expanded=1` for a single
 `key=category:GuiTree`. Each window class enumerates its own
 keys - only the class knows which collection is keyed by what, and the enumeration has to
-agree with the tree the player sees, so the group list comes from the PRODUCTION
-`GroupPickerPresentation.BuildTreeModel` and the chain list routes through ERS. The payload
+agree with the tree the player sees, so the group list is the folder names the committed
+recordings and the folder nesting carry and the chain list routes through ERS. The payload
 reports `changed=` alongside `expanded=` / `total=`: `changed=0` on a `key=all` step means
 the window was already in that state, which reads differently from `changed=16` in a
 capture that came out looking the same. A well-formed key naming something the live window
@@ -2747,29 +3045,32 @@ the flag, so the op calls it and reports the row count it produced (`steps=`). `
 resolves on rungs - the id itself, the display NAME, then the tree's own name - because a
 census spec names what a reviewer can read off the window while a `${step.field}` chain
 carries an id. `mission=` tries the Mission's OWN id
-first, the only name a clone has that its source does not share (the `copy=` an
-`op=clone` payload returns), then the tree id (the tree's original mission); the Log it
+first, then the tree id (the tree's one mission); the Log it
 opens is that ONE mission's, its excluded intervals' rows dropped, and the reported `id=`
 stays the tree id. `route=` is REFUSED as `target-route-retired` (alone or beside
 `mission=`): the route Log was retired 2026-10-01 and a route's `Log` button opens the Log of
 its source tree's original mission, so a lane names that mission by its tree id. Refused
 rather than ignored, since an ignored selector would photograph something else under the
-caller's label.
+caller's label. `window=profile` (since 2026-11-23) takes the same `mission=` on the same rungs and opens
+the Mission Profile through `MissionProfileWindowUI.OpenForMission`, the Profile button's opener;
+its `steps=` is the profile's row count (the Summary block included), and `route=` there is
+refused the same way. `window=routetrim` (since 2026-12-12) takes exactly one of `route=` (a
+stored route by id or name: the Trim form, through `RouteTrimWindowUI.OpenForRoute`, the
+detail Trim... button's opener) or `mission=<tree id>` (the Create form, through
+`RouteTrimWindowUI.OpenForCandidate`, for a candidate out of the Logistics window's OWN drawn cache,
+the Create route button's opener); both is `target-route-and-mission`, a tree with no drawn
+candidate `target-not-a-candidate`, an opener refusal `target-open-refused`. Two-phase like the
+others; the completion line names `mode=trim|create`.
 
 **`op=picker` opens a popup a ROW arms.** The three windows the original table named as
 deliberate exclusions were excluded because they are popups over a SELECTION, and raising
-a bare flag would photograph an empty picker. Two of them are now reachable through their
-own production openers: `op=picker window=missions group=<name>` calls
-`GroupPickerUI.OpenForGroup` (titled "Set Parent Group"), `recording=<id|first>` calls
-`OpenForRecording` (titled "Manage Groups" - the mode is DERIVED from which opener ran,
-`groupPopupGroup != null`, not from an arg), and `op=picker window=logistics route=<name>`
-reaches the round-trip link picker through a wrapper over the same private
-`OpenLinkPicker`. The recording variant is wrapped inside `RecordingsTableUI` because its
-opener takes an INDEX into the committed list and that class is where the convention lives
-(and is the one on the ERS allowlist); `first` exists because a committed spec cannot name
-a save-specific recording id and the popup looks the same over any row. The third
-exclusion, `TestRunnerShortcut`, is unchanged: it is a separate MonoBehaviour with no
-accessor.
+a bare flag would photograph an empty picker. One of them is reachable through its own
+production opener: `op=picker window=logistics route=<name>` reaches the round-trip link
+picker through a wrapper over the same private `OpenLinkPicker`. The Recordings tab's group
+picker (`op=picker window=missions group=` / `recording=`) went with the manual folders
+(owner ruling 2026-12-09, todo MANUAL-FOLDERS-REMOVED); a `window=missions` picker is now
+refused. The third exclusion, `TestRunnerShortcut`, is unchanged: it is a separate
+MonoBehaviour with no accessor.
 
 **`op=playback` flips the per-recording playback tick box.** `state=<true|false>` is
 REQUIRED (there is no default direction: the op is driven both ways, so guessing one would
@@ -2863,7 +3164,8 @@ the ghost icon context menu is spawned inside a Harmony Prefix over a live ghost
 ProtoVessel in map view, so there is no method to call; the Tracking Station ghost popup's
 host scene runs no `ParsekUI` and therefore no `UiAction`; Re-Fly invoke and revert need a
 RewindPoint with a child slot and a live session marker; and the three Logistics confirms
-plus Disband Group need a live `Route` / `RouteCandidate` / group closure.
+need a live `Route` / `RouteCandidate` (the Disband Group confirm went with the manual
+folders, 2026-12-09).
 
 SPELLED `popup` AND NOT `dialog`, for the reason `op=find` spells its control filter `ctrl`
 rather than `kind`: `hlib.VERB_SCOPED_CLOSED_ARGS` admits exactly ONE owner verb per arg
@@ -3161,9 +3463,9 @@ eight classes that have a resize clamp, so `op=rect`'s floor is read live rather
 copied; the expansion accessors and key enumerations on `MissionsWindowUI`
 (`Set`/`Is`-VesselExpanded, the INVERTED leg pair (the digest pair went with the Events
 foldout in Missions Model 1), and the `Enumerate*ForTesting` walks over the SAME flattened row model the draw uses),
-`RecordingsTableUI` (group / chain set+get, `EnumerateGroupNamesForTesting` through the
-production picker tree model, `EnumerateChainIdsForTesting` through ERS, and the two
-`TryOpenGroupPicker*ForTesting` wrappers that own the committed-list index convention) and
+`RecordingsTableUI` (group / chain set+get, `EnumerateGroupNamesForTesting` over the
+committed recordings' folder names and the folder nesting, and `EnumerateChainIdsForTesting`
+through ERS) and
 `LogisticsWindowUI` (`Set`/`Is`-RowExpanded, `EnumerateRowKeysForTesting`, the three
 published section-key constants, `OpenLinkPickerForTesting` over the same private opener,
 and `LinkPickerOpenForTesting`); `StepCountForTesting` + `TargetModeForTesting` on
@@ -3410,17 +3712,9 @@ state writes and logs nothing), resolves against the same flattened rows `vessel
 check reads the one key's own membership. Unticking a vessel's launch interval start-trims
 the loop: the loop unit keeps the vessel but its span starts at the separation.
 
-`op=clone window=missions [mission=<id>]` (coverage wave 6, D11 `clone`) is the Missions
-tab's Clone button, whose whole body is `MissionStore.Clone(mission)` - a second Mission
-over the same tree carrying the source's include set and loop configuration, inserted
-after its source, with the store's `Cloned mission '<src>' -> '<src> copy' (tree=<id>)`
-line. The mission resolver is `op=select`'s (a named `mission=`, else the first mission over
-a committed tree). Two-phase: the settle refuses (`ERROR clone-not-applied`) unless the copy
-is still in the store, the store grew by exactly one and the copy's tree is the source's.
-OK payload: `op=clone window= mission= copy= name= missions= excluded= links= loop=`, the
-last three being what the copy CARRIED. Like `op=select` it edits the save, so a lane using
-it runs on a throwaway staged fixture, and it is exempt from the window-open and host-UI
-gates for the same reason. REJECTED `clone-unsupported-window` / `clone-no-mission`.
+`op=clone` (coverage wave 6, the Missions tab's Clone button body) was removed on
+2026-11-22 with the Clone button itself: a mission can no longer be cloned, and
+`MissionStore.Load` drops a legacy clone. The token now parses as an unknown op.
 
 `op=edit window=missions field= key= [draft=] [commit=]` puts one of the in-place rename
 editors into edit mode. Every one of these editors is a LAYOUT change and not a restyle - a
@@ -3503,7 +3797,8 @@ moving the start rather than by skipping the timeout check, so the moment the re
 clears the ordinary budget resumes from now instead of from a start already minutes old.
 
 **THREE LOGISTICS MODALS JOINED `op=raise`**: `deleteroute`, `deletedormantroute` and
-`createroute`. Each needs a live object, which is why they were filed as unreachable until
+`createroute` (`createroute` left on 2026-12-12 with the confirm itself; the Route Trim window's
+Create form replaced it, reached by `op=target window=routetrim mission=`). Each needs a live object, which is why they were filed as unreachable until
 the resolvers landed: the first committed route (`RouteStore.CommittedRoutes`), the first
 dormant one (`RouteStore.DormantRoutes`) and the first candidate out of the window's OWN
 drawn cache rather than a fresh `RouteCandidateFinder.DeriveCandidates()` - deriving off the
@@ -3734,8 +4029,46 @@ contracts), and refuses without pressing on `warp-no-candidate-row`, on
 `warp-button-disabled` (the row is drawn greyed - outside the 250 m / 2 m/s gates or past
 its UT - and a greyed button cannot be clicked; the refusal carries the button's own
 disabled-hover text), and on `warp-unsupported-window` for any other window
-(`TestCommandUiAction.WindowHasRowWarpButton`, mirrored by `hlib.UIACTION_WARP_WINDOWS`).
-It adds no arg key. First consumer: `RSC-1-real-spawn-control-warp`.
+(`TestCommandUiAction.WindowHasWarpButton`, mirrored by `hlib.UIACTION_WARP_WINDOWS`).
+The spawncontrol form adds no arg key (a Timeline-only arg on it is REJECTED `warp-arg-unsupported`). First consumer: `RSC-1-real-spawn-control-warp`.
+
+**`op=warp window=timeline` - the Timeline "Warp to time" button (2026-11-20).** `UiAction op=warp
+window=timeline year=<n> day=<n> hour=<n> minute=<n> confirm=warp|cancel` commits the four warp
+boxes through their own parse (`WarpToTimeMath.TryParseField`, same floors), resolves the button
+state through the draw's own resolver (`TimelineWindowUI.ResolveWarpToTimeButtonState`), refuses a
+greyed button (`warp-button-disabled` with its disabled-hover text), and otherwise runs the drawn
+button's own click body (`ExecuteWarpToTimeClick` -> `WarpToTimeController.RequestWarp`). That click
+spawns the `ParsekWarpToTimeConfirm` dialog synchronously; the op presses the button `confirm=` names
+through its own `OptionSelected` (callback plus dismiss-on-select). All five args are REQUIRED
+(`warp-date-arg-missing` / `-invalid`, `warp-confirm-arg-missing` / `-invalid`). Still one-phase: the
+pure verdict `TestCommandUiWarpTime.DecideConfirmOutcome` reads what the confirm left behind
+synchronously and answers ERROR `warp-rewind-not-launched` (a Space Center backward warp left no
+pending forward warp), `warp-forward-not-applied` (the clock missed the target) or
+`warp-not-deferred` (in flight, no deferred Space Center warp); `warp-confirm-not-shown` /
+`warp-confirm-button-missing` name a missing dialog or button. A rewind's Space Center load then
+holds the NEXT step at the safe point. The OK payload echoes the date, `targetUT`, `plan`
+(forward / rewind), `rewindKind` (none / launch / career-start), the confirm and the standing
+`pending` / `deferredKsc` requests. This confirm MUTATES the save, which `op=dismiss` deliberately
+never presses; this op exists to press it. Mirrors: `hlib.UIWARP_DATE_KEYS` / `UIWARP_CONFIRM_*`
+(`GuiCensusSeamVerbTests`). First consumers: `WTT-1-timeline-warp-across-committed-rows`,
+`WTT-2-timeline-warp-to-career-start`.
+
+**`op=trim` - the Route Trim window (2026-12-12, todo ROUTE-LOOP-TRIM).** `UiAction op=trim
+window=routetrim` is one-phase and has three forms. No argument READS the open window: `mode`,
+`target`, `rows`, the `ticks` token (one `1` / `0` per row), the `tickable` token, whether the
+confirm button is enabled (`confirm=`), `open=`, the choice it would apply (`choice=[...]`), the
+title and the summary, result and warning lines. `trimRow=N trimTick=true|false` ticks or clears
+one section through the row's own click body (`RouteTrimWindowUI.ClickRow`, which normalizes the
+ticks the way a click does; a malformed row is `trim-row-invalid`, a row past the table
+`row-out-of-range`, a greyed one `row-not-tickable`). `trimPress=apply|
+createpaused|createactivate|cancel` presses one button through `RouteTrimWindowUI.Press`, the
+drawn buttons' body: a greyed confirm is `press-greyed`, a button of the other mode
+`press-wrong-mode`. `trimRow` without `trimTick` is `trim-tick-arg-missing`, a tick together with
+a press `trim-arg-conflict`, and every form needs an open window (`routetrim-not-open`). The
+payload is read before a press closes the window, so it names the form pressed. Mirrors:
+`hlib.UIROUTETRIM_*` (`GuiCensusSeamVerbTests`). The `Create Supply Route?` confirm and its
+`op=raise popup=createroute` row left in the same change: the Create form replaced it. First
+consumer: `GUI-26-census-createroute-and-running-batch` (read, photograph, cancel).
 
 **First consumers.** `GUI-1-census-ksc` (nine KSC windows, 22 captures across Advanced and
 Basic) and `GUI-2-census-flight` (the flight-only windows plus the flight form of the main
@@ -4002,10 +4335,12 @@ kRPC 0.5.4 has no inventory or construction API, so nothing unattended could rea
 The verb drives the stock player actions that make stock fire those events. It fires no
 GameEvent itself.
 
-**Grammar.** `cmd=EvaGroundScience action=<place|pickup|take> part=<name> [faceAway=true]`, or
+**Grammar.** `cmd=EvaGroundScience action=<place|pickup|take> part=<name> [faceAway=true]` (place also
+takes `[holdSeconds=<0..20>]`), or
 `cmd=EvaGroundScience action=step anchor=<vessel pid> distance=<metres> [bearing=<degrees>]` (no `part`).
 `cmd=EvaGroundScience action=attach part=<name> target=<part name> node=<attach node id> [heldNode=<attach node id>]`, or
-`cmd=EvaGroundScience action=detach target=<part name> [then=<stow|drop>]` (no `part`).
+`cmd=EvaGroundScience action=detach target=<part name> [then=<stow|drop>]` (no `part`), or
+`cmd=EvaGroundScience action=swap part=<name> target=<part name>`.
 `part` is the cfg part name (underscores become the runtime dots).
 
 **Place** (decompiled KSP 1.12.5). The inventory PAW slot icon calls
@@ -4024,7 +4359,9 @@ about a second after the placement with no null check; (4) calls `DeployInventor
 through a Harmony prefix on `KeyBinding.GetKeyDown` scoped to the `EVA_Jump` instance,
 which honours the binding's input lock and is installed only for the press (never a
 `[HarmonyPatch]` class, so it is absent from every other run); up to five presses 10 frames
-apart. Stock then runs `DeployGroundPart` -> `HighLogic.CurrentGame.AddVessel`, and the new
+apart. With `holdSeconds=<s>` (place only; invariant seconds, 0 to 20, else refused
+`hold-seconds-invalid`) the first press waits until the preview has been up that long in
+real time, so the kerbal visibly holds the part (the held-part lane check, EVA-5). Stock then runs `DeployGroundPart` -> `HighLogic.CurrentGame.AddVessel`, and the new
 vessel's `ModuleGroundSciencePart.OnStart` fires `onGroundSciencePartDeployed` (not for a
 Central Station). OK once the preview is gone, the slot is empty and the new vessel is
 loaded, held 30 frames; payload `action part partPid vesselPid slot presses distance`.
@@ -4201,6 +4538,61 @@ mouseUp= pointer= pane= hover= hoveredPart=`. Pure half `TestCommandEvaConstruct
 `FormatAttachCheckLine`); the stock-IL site counts are pinned headless in
 `TestCommandEvaConstructionTests`.
 
+**Swap** (added 2026-12-09 for EVA-20, the live proof of PR #3082, todo
+EVA-CONSTRUCTION-PICKUP-MULTIPART-LANE). The held-part pick-up: in Place mode stock's
+`EVAConstructionModeEditor.Update` runs `AttachInput`, `DetachInput`, `DropPartInput`,
+`PickupPartInput` on one mouse-up (decompiled KSP 1.12.5). While a part is HELD, `DetachInput`
+returns at its first line and `AttachInput` does nothing with no attachment, so a click on a part
+of a loose (`Debris` / `DroppedPart`) vessel drops the held part (`DropAttachablePart`, a new
+`DroppedPart` vessel) and, in the same frame, `PickupPart` takes the hovered part and calls
+`Die()` on its WHOLE vessel. The verb reproduces that click. Preconditions: attach / detach's,
+plus `DropPartInput`, `PickupPartInput`, the `isPlacementValid` field and the static
+`Mouse.HoveredPart` (`stock-member-missing` otherwise) and both methods' input sites
+(`injection-site-count`). TARGET: the nearest part named `target` on a loaded loose vessel that
+stock lets a kerbal pick up (no children, a cargo part, no crew) within
+`GameSettings.EVA_CONSTRUCTION_RANGE` (`ChooseSwapTarget`; refusals `swap-target-missing`,
+`swap-target-not-found`, `swap-target-not-loose`, `swap-target-not-pickable`, `out-of-range`),
+logged `evagroundscience swap start kerbal= part= slot= inventory= target= partPid= vessel=
+vesselPid= vesselType= vesselParts= distance= range=`. Then the construction panel opens and a
+slot click takes `part` (the attach road), logged `swap held part= heldPid= srfAttach=
+allowSrfAttach= allowStack= target= targetAllowsSrfAttach=`; a target that would take the held
+part by surface attach (`IsSurfaceAttachTarget`) fails `swap-target-takes-surface-attach` with
+the part left held, because a real click there attaches. A runtime-only postfix on
+`UpdatePartPlacementPosition` poses the held part 2 m beside the kerbal, away from the target's
+vessel and 0.5 m up (bearing 0, then 90, then -90 degrees every 60 checks that are not Ready),
+runs stock's own `CheckAttach` (surface attach off for the call) and writes `attachment`,
+`attachmentPossible` and `isPlacementValid` from stock's placement rule for a hovered part
+(`IsPlacementValidForHover`) and its `cargoColliders` veto; each check logs `evagroundscience swap
+check n= verdict=<Ready|NoHeldPart|AttachPossible|PlacementInvalid|Blocked> attachPossible=
+potentialParent= placementValid= blockers= blockerNames= bearing= offset= hovered= hoveredPid=`
+(Info on a verdict change). After 5 consecutive Ready checks ONE frame is armed (`swap press
+armed n= frame= target= partPid= consecutiveReady= lastCheck=`): `Input.GetKeyUp(KeyCode.Mouse0)`
+reads true in both methods, the pointer / pane / panel-hover reads false, and a prefix on
+`PickupPartInput` writes `Mouse.HoveredPart` with the target (a field write, not a read swap,
+because `PickupPartInput` reads it twice and `PickupPart` and Parsek's
+`EvaConstructionPickupScopePatch` read it again). Up to 3 presses 15 frames apart. Taken when the
+target's vessel is gone and the kerbal holds the target part (`swap swapped part= partPid=
+heldPid= vessel= vesselPid= vesselAlive=false vesselPartsBefore= dropped= droppedVesselPid=
+presses= lastCheck=`); the injection is removed at once. The dropped vessel is the one new
+single-part vessel of the held part's name (`swap dropped part= droppedVesselPid= type=
+distance=`). A slot click on the kerbal's first empty slot stows the picked part (`swap stowed
+part= slot= inventory=`), the panel closes with nothing held, and after 30 settled frames with
+the picked part stored, the vessel gone and the drop seen: `evagroundscience swap complete part=
+partPid= vessel= vesselPid= vesselPartsBefore= dropped= droppedVesselPid= presses= slot=
+inventory=`; payload `action part partPid vesselPid slot presses distance vesselParts dropped
+droppedVesselPid` (part = the PICKED part). The injection sites (`DropPartInput`:
+`GetKeyUp:1,IsPointerOverGameObject:1`; `PickupPartInput`: `GetKeyUp:1,
+IsCursorOverAnyPAWOrCargoPane:1,Hover:1,IsPointerOverGameObject:1`, the `GetKeyUp` site matched
+on its `KeyCode` overload only) are logged `evagroundscience construction injection installed id=
+method=DropPartInput+PickupPartInput sites=<drop counts>;<pickup counts> prefix=hoveredPart
+postfix=true`. Every other guard (the weight checks, `CanPartBeEdited`, the range test, the
+vessel-type gate) stays stock's, and stock fires every GameEvent. Pure half
+`TestCommandEvaConstructionSwap` (`TryValidateSwapArgs`, `ChooseSwapTarget`,
+`IsPlacementValidForHover`, `IsSurfaceAttachTarget`, `DecideSwapPose`, `PoseBearingDegrees`,
+`DecideSwapProgress`, `FormatSwapCheckLine`, `BuildCompletePayload`), pinned with the stock IL
+of both methods in `TestCommandEvaConstructionSwapTests`. A multi-part loose vessel on a fixture
+comes from the harness liveState key `vesselType = "Debris"` (`harness/lib/savepatch.py`).
+
 **Phases.** TWO-PHASE on a 30 s budget (measured 2026-10-06, see the budget table), NOT a `DEFERRED_SEAM_VERB`;
 `RequiresFlight` plus the EVA family's `not-eva` defer. hlib tail role world-mutating,
 post-mission role `outcome`.
@@ -4213,10 +4605,15 @@ post-mission role `outcome`.
 attach / detach `no-construction-controller`, `not-engineer`, `stock-member-missing`,
 `injection-site-count`, `no-event-system`, `panel-refused`, `attach-target-not-found`,
 `attach-node-not-found`, `attach-node-taken`, `attach-target-missing`, `attach-node-missing`,
-`detach-target-missing`, `detach-target-not-found`, `detach-target-not-detachable`; ERROR
+`detach-target-missing`, `detach-target-not-found`, `detach-target-not-detachable`, and for a
+swap `swap-target-missing`, `swap-target-not-found`, `swap-target-not-loose`,
+`swap-target-not-pickable`; ERROR
 `step-on-ladder`, `panel-closed`, `already-holding`, `construction-slot-missing`,
 `construction-pick-failed`, `held-node-unavailable`, `held-part-lost`, `attach-not-taken`,
 `detach-not-taken`, `detach-held-other`, `detach-target-lost`, `stow-slot-missing`, `stow-failed`,
+`swap-target-takes-surface-attach`, `swap-target-lost`, `swap-not-taken`, `swap-pickup-not-taken`,
+`swap-held-other`, `swap-settle-timeout`, `swap-timeout`, `swap-threw`, `injection-target-missing`,
+`injection-patch-threw`,
 `attach-timeout` / `detach-timeout`, `attach-threw` / `detach-threw`, `attach-settle-timeout` /
 `detach-settle-timeout`, `place-gate-timeout`, `inventory-window-timeout`,
 `placement-mode-refused`, `key-injection-unavailable`, `placement-not-accepted`,
@@ -4613,6 +5010,235 @@ pre-launch. Pure half `TestCommandKscMarkerRecover`; applier
 `ParsekTestCommandAddon.KscMarkerRecover.cs`. Lane:
 `CI-10-chain-tip-ksc-marker-recover-no-respawn` (CI-7's host and steps; never flown).
 
+#### GoToTrackingStation / LeaveTrackingStation (additive; the Tracking Station route)
+
+**Why.** A player at the Space Center who clicks the Tracking Station building, looks at the
+ghosts there and presses Leave makes two IN-SESSION scene changes (`LoadReconcilePolicy`:
+`Load classified: early=InSession refined=InSessionOther scene=TRACKSTATION`). The only seam
+route into the Tracking Station was `LoadGame scene=trackstation`, a COLD save load, so a
+defect that lives on the in-session path (stale Tracking Station ghosts after a rewind and
+fast-forward, PR #2903) had no driven subject. `TrackingStationRecover` walks the same two
+clicks but only as part of a recovery.
+
+**Grammar.** `cmd=GoToTrackingStation` (no args), issued at the Space Center;
+`cmd=LeaveTrackingStation` (no args), issued in the Tracking Station. Two verbs, not a
+`scene=` arg on `ExitToSpaceCenter`: that verb is `RequiresFlight` (a defer while FLIGHT
+settles) with a flight wedge gate, and each of these is one stock click in its own scene, the
+`GoToEditor` / `LaunchFromEditor` shape.
+
+**Production path** (decompiled, KSP 1.12.5 `Assembly-CSharp.dll`):
+- Enter: `SpaceCenterBuilding.OnMouseDown` / `OnMouseUp` return while a control lock covers
+  `ControlTypes.KSC_FACILITIES` (0x800000000000); otherwise `OnLeftClick` (structural damage
+  under 70%, else the repair context menu) -> `EnterBuilding` (a game scene) ->
+  `TrackingStationBuilding.OnClicked`: returns in `SCENARIO_NON_RESUMABLE` (`IsOpen` false),
+  pops "FacilityLocked" when `Parameters.SpaceCenter.CanGoInTrackingStation` is false, and
+  otherwise runs `GamePersistence.SaveGame("persistent", HighLogic.SaveFolder, OVERWRITE)`
+  then `HighLogic.LoadScene(GameScenes.TRACKSTATION)`. No `onSceneConfirmExit`.
+- Leave: `SpaceTracking.LeaveBtn` -> `BtnOnClick_LeaveTrackingStation`: `SaveGame("persistent",
+  ...)`, then (not a mission-builder game) `LoadScene(SPACECENTER)` when
+  `Parameters.TrackingStation.CanLeaveToSpaceCenter`, else `LoadScene(MAINMENU)` when
+  `CanLeaveToMainMenu`. Stock greys Leave (`LeaveBtn.Lock`) while a lock covers
+  `TRACKINGSTATION_UI` and on a game that may not leave to the Space Center.
+
+The seam presses what a player presses: `TrackingStationBuilding.OnLeftClick()` and
+`LeaveBtn.onClick.Invoke()`. Neither passes Parsek's scene-exit prefix (it acts only when the
+loaded scene is FLIGHT), so there is no wedge gate.
+
+**Refusals** (REJECTED, nothing pressed, in this order). GoToTrackingStation:
+`gototrackingstation-wrong-scene` (not SPACECENTER), `-merge-dialog-pending`
+(`ParsekScenario.MergeDialogPending`: a Parsek merge dialog is up and its input lock would
+swallow the click), `-building-not-found`, `-facility-closed` (`IsOpen` false,
+`CanGoInTrackingStation` false, or damage >= 70%), and, from the poll,
+`-facilities-locked` (a `KSC_FACILITIES` lock held for 120 frames; the holders are named in
+the log line). LeaveTrackingStation: `leavetrackingstation-wrong-scene` (not TRACKSTATION or
+no `SpaceTracking`), `-merge-dialog-pending`, `-not-allowed` (`CanLeaveToSpaceCenter` false or
+a mission-builder game), and, from the poll, `-leave-locked` (Leave not interactable for 120
+frames; the `TRACKINGSTATION_UI` holders are named). Post-press ERROR: `-returned-to-menu`,
+`-timeout`, `-intro-not-dismissed`.
+
+**Completion.** Phases `AwaitingControl` -> `Transitioning`. A new-game Tracking Station intro
+(`ScenarioNewGameIntro`, lock `intro_TS`) is closed through its own page button, as
+`TrackingStationRecover` does: on arrival for Enter, before the press for Leave. Enter answers
+OK once TRACKSTATION is loaded with `SpaceTracking` up for 15 frames and no intro lock; Leave
+once SPACECENTER is loaded with a game. Payload `scene= introDismissed=`. Lines (TestCommands
+tag): `<verb> start scene= ...`, `<verb> driving scene change dest=<TRACKSTATION|SPACECENTER>
+persistBy=<TrackingStationBuilding.OnClicked|SpaceTracking.BtnOnClick_LeaveTrackingStation>
+from= waitedFrames= ut=`, `<verb> dismiss intro ...`, `<verb> complete scene= introDismissed=
+elapsed=`, `<verb> rejected reason=` (Warn) / `<verb> error reason=` (Error), where `<verb>`
+is `gototrackingstation` / `leavetrackingstation`.
+
+**Phases and roles.** Both TWO-PHASE, `RequiresGameLoaded` (the GoToEditor row: one valid
+scene each, the wrong one a typed REJECTED), 120 s (`DeferralBudget.TrackingStationRouteSeconds`),
+NOT `DEFERRED_SEAM_VERBS`. Dispatch rejects `load-in-flight` and `merge-journal-in-flight`
+(the Recover pair). State-mutating (each writes persistent.sfs), tail role world-mutating,
+post-mission role `recording`, lane-catalog op `scene-change`. hlib mirrors both reason arrays
+(`TSROUTE_REFUSAL_REASONS` / `TSROUTE_POST_ACT_REASONS`, pinned by
+`TrackingStationRouteSourceSyncTests`); every refusal maps to `driver-gate`. Pure half
+`TestCommandTrackingStationRoute`; applier `ParsekTestCommandAddon.TrackingStationRoute.cs`;
+xUnit `TestCommandTrackingStationRouteTests`. No lane flies it yet.
+
+#### MemoryProbe (additive; one memory and footprint reading for a leak soak)
+
+**Why.** "No memory or storage leak however many times we cycle rewind and fast-forward"
+(V, 2026-11-30) needs numbers taken at the same point of every cycle; no log line carried
+them. Precedent: `PartParitySweepRunner.LogMemory`.
+
+**Grammar.** `cmd=MemoryProbe label=<label> [collect=true|false]`. `label` is REQUIRED,
+`CaptureScreenshot`'s filename-safe rule by delegation (`label-arg-missing`,
+`label-arg-invalid`), so it is one token of the line. `collect` is optional, exactly `true`
+(the default) or `false` (`memoryprobe-collect-invalid`). No other arg (the pre-launch
+validator rejects any other key).
+
+**Behavior.** Dispatcher class `RequiresGameLoaded`: any settled scene with a loaded game. With
+`collect=true` the applier runs `GC.Collect`, `GC.WaitForPendingFinalizers`, `GC.Collect`,
+then `Resources.UnloadUnusedAssets()`, and the poll waits for that operation to report done
+and then 5 more frames (`TestCommandMemoryProbe.SettleFrames`) before it collects once more
+and measures, so the reading is the live set, not the garbage of the last scene change. With
+`collect=false` it measures at once (single-phase). Each read is guarded: one that throws is
+logged `memoryprobe read failed key= ...` (Warn) and reads `-1`, so one missing number never
+loses the line. Measured, in line order: `gcBytes` (`GC.GetTotalMemory(false)`),
+`unityAllocated` / `unityReserved` / `monoUsed` / `monoHeap` (`Profiler.Get*Long`),
+`textureMemory` (`Texture.currentTextureMemory`); `gameObjects`
+(`FindObjectsOfType<GameObject>`, active only), `gameObjectsAll` / `meshes` / `materials` /
+`textures` (`Resources.FindObjectsOfTypeAll`, inactive objects and prefabs included),
+`vessels` (`FlightGlobals.Vessels.Count`), `ghostMapVessels`
+(`GhostMapPresence.RegisteredGhostMapVesselCount`), `mapStateEntries`
+(`GhostMapPresence.CountRetainedMapStateEntries`, the per-ghost tables held across frames,
+summed), `ghostStates` (the flight engine's in FLIGHT, the KSC playback's at the Space
+Center, else `-1`); `recordings` / `trees` (the RAW committed lists, `[ERS-exempt]`: a leak is
+what the store holds), `ledgerActions` (raw), `gameStateEvents`, `contractSnapshots`,
+`baselines`, `milestones`, `rewindPoints`, `supersedes`, `retirements`, `tombstones`,
+`logRateKeys` / `logOnChangeKeys` (ParsekLog's rate-limit and on-change tables); then the
+save folder `saves/<HighLogic.SaveFolder>` listed recursively and folded by the pure
+`SummarizeFootprint`: `saveBytes` / `saveFiles`, `saveBytesNet` / `saveFilesNet` (without the
+save-root files other than `persistent.sfs` / `persistent.loadmeta` and without stock's
+`Backup/`), `namedSaveBytes` / `namedSaveFiles`, `persistentBytes`, `parsekBytes` /
+`parsekFiles`, and bytes / files under `Parsek/Recordings`, `Parsek/Saves`,
+`Parsek/GameState`, `Parsek/RewindPoints`. A footprint that cannot be listed reads `-1`
+(`memoryprobe footprint failed ...`, Warn).
+
+**Line and phases.** One Info line on the TestCommands tag, invariant culture, keys in the
+fixed order above: `memprobe label=<l> collect=<true|false> k=v ... elapsed=<s>s`
+(`TestCommandMemoryProbe.FormatLine`), preceded by `memoryprobe armed label= collect=true
+frame=` on a collecting probe. OK payload `label=` plus `gcBytes unityAllocated textureMemory
+gameObjectsAll vessels recordings ledgerActions saveBytes saveBytesNet saveFilesNet`. ERROR
+`memoryprobe-timeout` (the unload did not settle in the default 60 s budget) or
+`memoryprobe-measure-failed reason=threw-<Type>`. TWO-PHASE with collect, single-phase
+without; NOT `DEFERRED_SEAM_VERBS`; NON-mutating (`NonMutatingVerbs`, so FlushAndQuit does not
+save again after it: the collection and the unload free only what nothing references), tail
+role `inert`, post-mission role `recording`; the collect refusal maps to `driver-arg`. hlib
+mirrors the reasons (`MEMORYPROBE_REASONS` / `MEMORYPROBE_ERROR_REASONS`) and
+`soakcheck.METRIC_KEYS` mirrors the keys (`MemoryProbeSourceSyncTests`). Pure half
+`TestCommandMemoryProbe`; applier `ParsekTestCommandAddon.MemoryProbe.cs`; xUnit
+`TestCommandMemoryProbeTests`. The judge over the lines is the harness's `soak` row
+(`harness/README.md` -> "The soak row"); lane `RFF-8-c1-soak-ten-cycles`.
+
+#### FrameProbe (additive; per-frame cost of three map passes over N frames)
+
+**Why.** Map icons plan step 12 compares frame time, the ghost map vessel count and the
+map-render Director's per-frame cost between an old build and today's main on the
+243-recording GUI-9 corpus. The mod logged no per-frame timing: only over-budget frames
+(`harness/lib/runindex.py`, "NOT logged").
+
+**Grammar.** `cmd=FrameProbe label=<label> [frames=<N>]`. `label` is REQUIRED, MemoryProbe's
+rule (`label-arg-missing`, `label-arg-invalid`). `frames` is optional, ASCII digits in
+[30, 3000], default 600 (`frameprobe-frames-invalid`). No other arg.
+
+**Behavior.** Dispatcher class `RequiresGameLoaded`, its own 300 s budget
+(`DeferralBudget.FrameProbeSeconds`: 3000 frames at 10 fps), NOT `DEFERRED_SEAM_VERBS`. The
+applier arms `FrameCostProbe` (`Source/Parsek/Diagnostics/FrameCostProbe.cs`), records the
+`GC.CollectionCount(0)` start and logs `frameprobe armed label= frames= frame=`. Each polled
+frame after that, the first one discarded (see "Stock-cost timers" below), adds one sample: `Time.unscaledDeltaTime` in ms,
+`GhostMapPresence.RegisteredGhostMapVesselCount`, the engine ghost state count (MemoryProbe's
+`ReadGhostStateCount`: FLIGHT engine, Space Center playback, else `-1`) and the frame's timed
+sections, which `FrameCostProbe.TakeFrame` copies and zeroes. Three sections are timed, each
+by a two-line `Begin` / `End` pair around one call: `presence`
+(`MapViewScene.DriveMapPresence` in `ParsekFlightPlaybackHost`), `director`
+(`ShadowRenderDriver.RunFrame`, FLIGHT in `ParsekFlightPlaybackHost` and the Tracking Station
+in `ParsekTrackingStation`) and `placement` (`GhostIconPlacementPass.RunPass`). Unarmed,
+`Begin` is one static bool read and `End` returns on `t0 == 0`; nothing allocates armed or
+not (the sample arrays are sized at arm). A frame the seam does not poll (a scene settle)
+folds its sections into the next sample. When the window is full the pure half summarizes
+(nearest-rank P50 / P95) and the applier logs one Info line on the TestCommands tag,
+invariant culture, ms with 3 decimals:
+`frameprobe label=<l> frames=<N> scene=<scene> mapView=<True|False> frameMsAvg= frameMsP50=
+frameMsP95= frameMsMax= ghostMapVesselsMax= ghostStatesMax= presenceMsAvg= presenceMsMax=
+directorMsAvg= directorMsMax= placementMsAvg= placementMsMax= gcGen0= iconDriveMsAvg=
+iconDriveMsMax= iconDriveCallsAvg= orbitLineMsAvg= orbitLineMsMax= orbitLineCallsAvg=
+orbitArcMsAvg= orbitArcMsMax= orbitArcCallsAvg= vesselPatchesMsAvg= vesselPatchesMsMax=
+vesselPatchesCallsAvg= probedMsAvg= stk...= stkEntryGhostMsAvg= stkEntryAllMsAvg= stkTimers=`
+(`TestCommandFrameProbe.LineKeys`; the keys after `gcGen0` were appended 2026-12-10, todo
+MAP-ICON-FRAME-COST, so a reader keyed on the old ones still matches). A pass's average and
+maximum are over the frames that entered it; a section never entered prints `n/a`, so a build
+without the placement pass reads `placementMsAvg=n/a`. `gcGen0` is the generation-0
+collection delta over the window. Four more sections time the Parsek code stock runs per
+vessel through Harmony patches, each patch body wrapped in a try / finally: `iconDrive` (the
+`OrbitDriver.updateFromParameters` Prefix, every vessel every physics tick), `orbitLine` (the
+`OrbitRendererBase.LateUpdate` Postfix, every orbit renderer every frame), `orbitArc` (the
+`UpdateSpline` Prefix) and `vesselPatches` (the small per-vessel patches: `CheckKill`,
+`updateSituation`, `CheckDominantBody`, `SplineOpacityUpdate`, `OrbitCast`, and the
+recorders' `CalculatePhysicsStats` hook, whose time includes the active recorder's sampling
+while a recording runs). Their average, maximum and `CallsAvg` (calls a frame, 1 decimal) are
+over EVERY sampled frame, since a physics-tick patch runs zero, one or two times a frame.
+Every section is SELF time: a section timed inside another (an icon drive stock runs while the
+presence drive builds a map vessel) is charged to the inner one only, so the sections of a
+frame add up without counting time twice, and `probedMsAvg` is their sum averaged over every
+sampled frame; `frameMsAvg - probedMsAvg` is the time outside every timed Parsek body.
+
+**Stock-cost timers** (appended 2026-12-10, todo MAP-ICON-FRAME-COST third round). The arm
+also puts Harmony timing patches on fifteen WHOLE stock methods
+(`Source/Parsek/Diagnostics/StockCostTimers.cs`, accumulator `StockCostProbe.cs`), and the
+window's close takes them off, so outside a window stock runs its original methods at zero
+cost. The patching costs the arm frame a hitch, so the first polled frame after the arm is
+discarded (its sample, its timed sections and its stock totals) and the window starts on the
+frame after it. The patches are NOT a `[HarmonyPatch]` class (the startup sweep would apply
+them); they use Parsek's own Harmony id (`ParsekHarmony.HarmonyId`) and come off with
+`Harmony.Unpatch(original, patchMethod)`, which removes exactly the patch whose method is the
+given one, so Parsek's static patches on the same methods (`GhostOrbitLinePatch`,
+`GhostOrbitArcPatch`, `GhostOrbitIconDrivePatch`) stay; never `UnpatchAll`. The shared prefix
+runs first (`Priority.First`) and each postfix last (`Priority.Last`), so a timed call includes
+every other patch on the method. One Info line each when they go on and off:
+`frameprobe stock timers on label=<l> patched=<n>/15 failed=<k> [<method>:<reason>, ...] ms=`
+and `frameprobe stock timers off unpatched=<n> failed=<k> ms=`. The times are INCLUSIVE (the
+whole method, Parsek's patch bodies on it and any timed stock method it calls included), so
+they are never added to `probedMsAvg`. Each call adds to the `All` bucket (every instance,
+body orbit renderers and nodes included) and, when its vessel is a ghost map vessel
+(`GhostMapPresence.IsGhostMapVessel`, through the renderer's, driver's, node's
+`mapObject.vessel` or precalculate's vessel), to the `Ghost` bucket. Per-vessel methods print
+`stk<Name>GhostMsAvg= stk<Name>GhostCallsAvg= stk<Name>AllMsAvg= stk<Name>AllCallsAvg=`, the
+once-a-frame singletons only the two `All` keys, all averaged over every sampled frame (ms 3
+decimals, calls 1); a method whose patch did not go on prints `n/a`. The methods, in line
+order: the seven Unity entry points, never nested in each other, `OrbitRenderer`
+(`OrbitRendererBase.LateUpdate()`), `VesselUpdate` / `VesselLateUpdate` / `VesselFixedUpdate`
+(`Vessel.Update()` / `LateUpdate()` / `FixedUpdate()`), `PrecalcFixed`
+(`VesselPrecalculate.FixedUpdate()`, which is `MainPhysics(true)`), `PrecalcUpdate`
+(`VesselPrecalculate.Update()`), `OrbitDriverFixed` (`OrbitDriver.FixedUpdate()`); four parts
+of them, `DrawOrbit` (`OrbitRenderer.DrawOrbit(DrawMode)`, inside `OrbitRenderer`),
+`UpdateSpline` (`OrbitRendererBase.UpdateSpline()`, inside `DrawOrbit`), `NodeUpdate`
+(`MapNode.NodeUpdate()`, the icon update, inside `OrbitRenderer`'s node draw) and
+`UpdateFromParams` (`OrbitDriver.updateFromParameters(bool)`, inside `PrecalcFixed` or
+`OrbitDriverFixed`, and Parsek's presence drive); and four singletons, `MapUpdate`
+(`MapView.UpdateMap(bool)`), `MapNodeSpread` (`MapNode.MoveAwayFromEachOthers()`),
+`FloatingOrigin` (`FloatingOrigin.FixedUpdate()`) and `CanvasUpdate`
+(`UnityEngine.UI.CanvasUpdateRegistry.PerformUpdate()`, every UI layout and graphic rebuild).
+`stkEntryGhostMsAvg` / `stkEntryAllMsAvg` add the seven entry timers that were on (`n/a` when none
+was on) and `stkTimers` counts the timers that went on. The timers' own cost (two
+timestamp reads, the Harmony wrapper and one set lookup per call; the `stk*AllCallsAvg` keys say
+how many calls) lands in the window's frame time, so compare frame times between windows that
+both ran them. OK payload: the same keys and values. ERROR `frameprobe-timeout` when the budget expires before
+the window fills (a full window on the expiry frame is still OK). The disarm also runs from the
+addon's two-phase clear, so a completion that throws never leaves the timers armed.
+
+**Roles.** NON-mutating (`NonMutatingVerbs`), tail role `inert`, post-mission role
+`recording`; the frames refusal maps to `driver-arg`. hlib mirrors the verb, the frames key and
+range, the reasons and the line keys (`FrameProbeSourceSyncTests`); the run index reads the line
+as its `frame` fact. Pure half `TestCommandFrameProbe` (with `FrameProbeSamples`); applier
+`ParsekTestCommandAddon.FrameProbe.cs`; xUnit `TestCommandFrameProbeTests`,
+`StockCostProbeTests` (the stock timers: accumulator, fold, key table, every target resolved
+against the referenced game DLL, the never-`UnpatchAll` source rule). Lane
+`GUI-9-playback-toggle-map-scope` (`all-on` and `all-off`, required by label and frame count
+only).
+
 #### ReFlyRevert (additive; the Esc menu's Revert during a Re-Fly)
 
 **Why.** During a Re-Fly session a player who presses Esc and Revert reaches Parsek's 3-option
@@ -4733,7 +5359,7 @@ decisionName` (`decision=none` when the store holds none). `old` is the live sto
 before the accept, so a rename doubles as a read of what a load or a write-through left on the
 vessel.
 
-**Phases.** SINGLE-PHASE, `RequiresVesselScene` (FLIGHT or the Tracking Station; elsewhere the
+**Phases.** SINGLE-PHASE (the ghost rename below is two-phase), `RequiresVesselScene` (FLIGHT or the Tracking Station; elsewhere the
 bounded DEFER `not-in-vessel-scene`; `RequiresFlight` before 2026-10-12), default budget (60 s).
 **Refusals** (REJECTED): the three arg reasons above and `renamevessel-vessel-not-found` / `-target-is-ghost`
 (arg-class), `renamevessel-no-active-vessel` / `-accept-unavailable` (gate-class). The three
@@ -4771,6 +5397,55 @@ vessel), `-part-not-found` / `-part-ambiguous` (arg-class), `-part-naming-unavai
 (gate-class: the part's menu shows no naming button) and `-accept-unavailable`. Lane:
 `VN-11-part-naming-accept`.
 
+**Ghost rename** (2026-12-08, additive within the verb, no verb-count change; vessel names
+design ruling 11 and 7.12, todo VN-GHOST-RENAME-TS). `rec=<recording id> [type=<ship type>]`
+renames the ghost of a committed recording through the player's own route, the stock rename
+dialog opened from the Vessel Info panel, in FLIGHT (map view open) or the Tracking Station.
+`rec=` excludes `pid=` (`renamevessel-rec-with-pid`) and the part-naming pair
+(`renamevessel-rec-with-part`); `type=` needs `rec=` (`renamevessel-type-without-rec`) and is one
+of `Ship`, `Plane`, `Lander`, `Probe`, `Relay`, `Rover`, `Station`, `Base`, case-sensitive
+(`renamevessel-type-arg-invalid`; the types whose button a ghost's dialog may show), mirrored by
+`hlib.RENAMEVESSEL_GHOST_TYPES`. All four are arg-class and deterministic. Gate, before any side
+effect (REJECTED, gate-class): `renamevessel-ghost-map-closed` (FLIGHT with the map view
+closed), `-ghost-not-found` (no ghost map vessel with a map object for the recording in this
+scene: the ghost not created yet, or past its window), `-ghost-panel-unavailable` (no stock
+Vessel Info app, or no focus route: no `SpaceTracking` in the Tracking Station, no
+`PlanetariumCamera` in FLIGHT), `-accept-unavailable`.
+
+Phase 1 focuses the ghost as the player does (Tracking Station: `SpaceTracking.SetVessel(v,
+true)`, which Parsek's ghost block turns into the camera focus with Fly / Recover / Delete
+locked; FLIGHT: `PlanetariumCamera.fetch.SetTarget(v.mapObject)`), checks that the Vessel Info
+app (`KbApp_VesselInfo`, in `KnowledgeBase.Instance`'s private `apps`) now holds the ghost in its
+protected `vessel` field, and double-clicks its header (`KbAppVessel.OnPanelHeaderTap` with a
+`PointerEventData` of `clickCount = 2`, which runs `Vessel.RenameVessel`). ERROR
+`renamevessel-ghost-panel-not-showing` when the app does not hold the ghost,
+`-ghost-dialog-not-opened` when the ghost's private `renameDialog` stays null (the line logs
+whether the `EDITOR_EDIT_NAME_FIELDS` control was locked; a `vesselRenameDialog` lock left by a
+throw is removed). Line `renamevessel ghost dialog opened rec= pid= scene= ghost='..'
+panelLive= seedName='..' seedType= allowType=`. Then PENDING.
+
+Phase 2 (completion, default 60 s budget): waits until the dialog's `Start` built its controls
+(its `nameField` shows the seeded name, on a frame after the open); ERROR `-ghost-dialog-lost`
+(the dialog was destroyed first) or `-ghost-timeout`. It checks the seed against the ship
+(`IsGhostSeedOk`: the recording's display name with no `Ghost: ` prefix, and the ship's type
+when `VesselNameStore.TryResolveRowShipType` knows it; else ERROR `-ghost-seed-mismatch`),
+clicks the `type=` button (the `TypeButton` among the dialog's ship toggles whose `type` matches;
+its `toggle.isOn = true` runs stock's `OnToggle`; ERROR `-ghost-type-unavailable` when the type
+buttons are hidden, the button is absent or inactive, or the dialog's `vesselType` did not
+follow), types the name into `nameField` (its change event runs stock's `OnNameFieldModified`;
+called directly if the dialog's `vesselName` did not follow) and presses the dialog's own
+`buttonAccept` (`OnButtonAccept`: the accept callback, then `Terminate`). It then reads back the
+ghost accept's outcome for this ghost (`VesselNameGhostRename.LastAccept`, cleared before the
+press), whether the `vesselRenameDialog` lock is still held, the proto's name and type, the
+identity's decision and, in the Tracking Station, the Fly / Recover / Delete buttons'
+`interactable`. ERROR `-ghost-not-recorded` (outcome not `recorded`), `-ghost-lock-held`,
+`-ghost-stock-actions-unlocked`, `-accept-threw`; a dialog still open on any ERROR or teardown
+is closed the way Cancel closes it (`Terminate`, and the lock removed). OK line `renamevessel
+ghost applied rec= pid= scene= seedName='..' seedType= typeButtons=shown|hidden new='..'
+type=<type|n/a> outcome= proto='..' protoType= lockHeld= decision= decisionName='..'
+decisionType= fly= recover= delete=` (`locked` / `unlocked`, `n/a` in FLIGHT); the payload
+carries the same keys in that order. Lane: `VN-16-ghost-rename-ts-and-map`.
+
 #### PartAction (additive; one button of one part's stock right-click menu)
 
 **Why.** Three vessel-name claims hinge on a stock part event no mission or verb drove: an
@@ -4785,7 +5460,8 @@ way a player clicks them, and read the part's module state back.
 
 **Grammar.** `cmd=PartAction button=<undock|decouple|controlfrom|deploy|retract|startconverter|
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
-transfer> [part=<part name>]
+transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall>
+[part=<part name>]
 [converter=<ConverterName>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
 case-sensitive (`partaction-button-arg-missing` / `-arg-invalid`); `part=` is the part's runtime
@@ -4820,6 +5496,68 @@ one is `partaction-part-ambiguous`, so `partPid=` picks the destination. The tra
 before anything changes, and a plan that moves nothing (the destination full, or no other part
 holding any) is `partaction-transfer-nothing-moved`, gate-class. The applied line adds
 `resource= moved= sources= destBefore= destAfter= destMax=` (F4), and so does the payload.
+`amount=<units>` (2026-12-18, the RDK lanes' partial take-back, todo ROUTES-FINISH-1-0-6 A7)
+caps the move at that many units: transfer only (`partaction-amount-arg-unexpected`
+elsewhere), a plain positive invariant decimal, no sign or exponent
+(`partaction-amount-arg-invalid`); absent, the destination fills as before. A capped press
+appends ` cap=<F4>` to the applied line (after `destMax=`) and to a `transfer-nothing-moved`
+refusal line; the payload is unchanged.
+
+**Servo (2026-11-20, lane SRV-1).** `button=servomax|servomin part=<name>` invokes the named
+part's `ModuleRoboticServoHinge` / `ModuleRoboticRotationServo` `MaximumAngleAction` /
+`MinimumAngleAction` (a `KSPAction`, not a `KSPEvent`: `module.Actions[name].Invoke(new
+KSPActionParam(KSPActionGroup.None, KSPActionType.Activate))`, what a bound action group does),
+setting `targetAngle` to the upper / lower soft limit; candidates are those modules whose action
+is `active`, `all=true` presses every one, and named parts carrying neither module refuse
+`partaction-servo-not-found` (driver-arg). The servo moves over later frames at its
+`traverseVelocity`; `state=` reads `servo:target=<F2>`, the commanded angle. A locked servo
+ignores the action and stock posts its own message.
+
+**Rotor (2026-11-21, lane SRV-2).** `button=rotoron|rotoroff part=<name>` invokes the named
+part's `ModuleRoboticServoRotor` `MotorOnAction` / `MotorOffAction` (BaseServo's `KSPAction`s,
+invoked exactly as the servo pair), engaging / disengaging the motor (`servoMotorIsEngaged`);
+candidates are the rotor modules whose action is `active`, `all=true` presses every one, and
+named parts carrying no rotor refuse `partaction-rotor-not-found` (driver-arg). The rotor spins
+up to its `rpmLimit` or down over later physics frames; `state=` reads
+`rotor:engaged=0|1 rpmLimit=<F2> torqueLimit=<F2>`, the commanded motor state. A repeated press is a
+stock no-op. Stock zeroes a rotor's torque limit (`servoMotorLimit`) in `OnStart` whenever the scene
+is FLIGHT (KSP 1.12.5 decompiled), so an engaged motor with no torque never turns (SRV-2's first
+flight, 2026-11-21): `rotoron` then also presses the rotor's own `MotorPowerAction`
+(`ToggleMotorPower`, which sets the limit to 100), as a player raises the Torque Limit before a
+rotor spins, and logs Info `partaction rotor torque raised: button=rotoron pid= part= partId=
+action=MotorPowerAction servoMotorLimit=0.00->100.00` (a limit above 0 is kept: Verbose
+`partaction rotor torque kept:`; no such action: Warn `partaction rotor torque not raised:`).
+`button=rotorbrake part=<name>` (2026-11-21, SRV-2's second flight) presses the rotor's own
+`BrakeAction` (the action stock binds to the Brakes group) as `Activate`: a disengaged rotor COASTS
+(stock holds it with a drive of 1 toward zero speed, so SRV-2 read 30 RPM three seconds after
+`rotoroff`), the brake drives it to zero with `brakeTorque * brakePercentage` (60 on the EM-16) and
+it stops. Candidates and refusals are the rotor pair's.
+`button=breakpanel|breakwheel part=<name>` (2026-11-23, test-gap batch 4, lane PBR-1) breaks a part
+the way physics does, since no player control and no other verb can break a panel or a wheel on a
+parked craft: candidates are the named parts' `ModuleDeployablePart` modules not already
+`deployState = BROKEN` (solar panels, antennas, deployable radiators) or `ModuleWheelDamage`
+modules not yet `isDamaged`; the press calls stock's own `ModuleDeployablePart.breakPanels()` /
+`ModuleWheelDamage.DamageWheel()` (KSP 1.12.5 decompiled: the methods the collision, aero-load and
+stress checks call; `DamageWheel` is `SetDamaged(true)`), `event=breakPanels` / `DamageWheel`.
+Named parts carrying no such module refuse `partaction-deployable-not-found` /
+`partaction-wheel-not-found` (driver-arg); an already broken one is `event-unavailable`. For these
+two buttons only, `state=` adds `deployable:state=<deployState>` / `wheel:damaged=0|1`, so every
+other button's state string is unchanged. `breakPanels()` returns without breaking on a PACKED part,
+with the NoCrashDamage cheat on, or on a module with neither a pivot nor a break transform, so a
+lane pins `state='deployable:state=BROKEN'` rather than trusting the OK.
+`button=takedata|collectall part=<name>` (2026-11-29, todo SCIENCE-DATA-MOVES, lane SDM-1) move science data the
+way a player does. `takedata` invokes a `ModuleScienceExperiment`'s own `CollectDataExternalEvent` (the EVA "Take
+Data" button, unfocused-only, so `guiActive` is not read): candidates are the named parts' experiments holding data
+whose event is `active`; the target vessel is `pid=` (an EVA kerbal takes from ANOTHER vessel), and stock transfers to
+the ACTIVE vessel's first `ModuleScienceContainer`, so the active vessel must be an EVA kerbal with a container
+(`partaction-takedata-not-eva`). A non-rerunnable experiment with `GameSettings.SCIENCE_EXPERIMENT_SHOW_TRANSFER_WARNING`
+set would pop stock's confirm dialog instead of moving the data, so it is refused
+(`partaction-takedata-needs-confirm`). `collectall` invokes a `ModuleScienceContainer`'s own `CollectAllAction`
+(`KSPAction`, invoked as the servo pair), which gathers every other `IScienceDataContainer` module of that vessel into it;
+stock offers it on the active vessel only (`partaction-collect-not-active-vessel`), and named parts carrying no container
+refuse `partaction-container-not-found` (driver-arg). `all=` is refused on both (one receiver). The receiving container is
+counted around the press: the applied line and payload add `dataBefore=<n> dataAfter=<m>`, and a press after which the
+receiver holds no more than before answers ERROR `partaction-science-not-moved` (KSP.log `partaction error reason=`).
 
 **Behavior.** Resolves a LOADED, non-ghost vessel (`-no-active-vessel`, `-vessel-not-found`,
 `-target-is-ghost`, `-vessel-unloaded`), then collects the candidate buttons: every module on the
@@ -5065,6 +5803,30 @@ driver INVALID, not a PARSEK-FAIL. The hook is removed and the Brakes restored o
 when the driven vessel did not survive the dock (it was the absorbed side) the Brakes go back
 on the active vessel.
 
+**Crash mode (2026-11-16, lane RVC-1, todo NEXT-TESTS-TO-BUILD-2026-11-11 item 3a).**
+`cmd=DriveVessel wheelThrottle=<t> seconds=<s> untilCrash=true` drives into another vessel on
+the surface. `untilCrash` is closed to the string `true` (`drivevessel-crash-arg-invalid`) and
+cannot pair with `settleBelow` or `untilDocked` (`drivevessel-crash-arg-conflict`); both are
+deterministic. The gate is the drive's. A `GameEvents.onPartDie` hook (stock fires it inside
+`Part.Die`, after `Part.explode` on an impact, while the part still names its vessel) counts
+every part death during the drive, split into the driven vessel's own parts (their `flightID`s
+at the start) and every other part; the first one is the crash: `drivevessel crash hit: part=
+partPid= vesselPid= vesselName= own= impactSrfSpeed= ut=`, where `impactSrfSpeed` is the driven
+vessel's surface speed sampled by the fly-by-wire hook in the physics frame before the death.
+From then on the callback writes a zero throttle, so the wheels stop pushing the wreck. The
+completion checks the crash first, so a crash that destroyed the driven vessel itself still
+ends OK `crashed=true gameSeconds= maxSrfSpeed= impactSrfSpeed= pathMeters= crashUT=
+firstPart= firstPartVesselPid= ownPartsLost= otherPartsLost= activePid= activeName=`
+(`drivevessel crash start:` / `drivevessel crash end: outcome=crashed ...`); `seconds` of game
+time with no part death is ERROR `drivevessel-did-not-crash`, so a drive that misses its target
+reads a fast driver INVALID. The hook is removed and the Brakes restored on every exit, except
+on a driven vessel the crash destroyed or unloaded.
+Flown on RVC-1 2026-11-17 (`_1411`, `_1531`, `_1534_a2`): a rover driven at full throttle into
+another rover hits it at about 15 m/s and pushes it without breaking a part on either, so the
+mode ended OK only once, on a later terrain wreck, and ERROR `drivevessel-did-not-crash` twice.
+RVC-1 now drives a plain timed run and destroys its parts with `PartAction button=explode`; no
+lane flies the crash mode.
+
 #### ReadVesselResources (additive; the tank read, roadmap TC-1)
 
 **Why.** Every lane before it checked Parsek's own log lines about resources; none read a tank.
@@ -5163,7 +5925,19 @@ down; `stockWouldPick=` names what stock's final step would take from the unfilt
 `forceGhost=true` the verb then calls `FlightGlobals.ForceSetActiveVessel` on the first ghost
 marker among the press's candidates and logs `cyclevessel forceGhost: ForceSetActiveVessel(ghost
 pid= vessel=) returned= activeBefore= activeAfter= result=`; the backstop answers with its own
-`Refused ForceSetActiveVessel to ghost map vessel '..' pid=..` Info line.
+`Refused ForceSetActiveVessel to ghost map vessel '..' pid=..` Info line. Since todo
+GHOST-MAP-VESSEL-NEVER-LOADED (2026-12-05) a ghost map marker is never loaded, so it never reaches
+stock's candidate list (`CollectStockCandidates` admits only loaded vessels): on a live host a
+press reads `ghostPids=none ghostsDropped=0` and `forceGhost=true` answers `no-ghost`; the drop
+and the backstop stay as belts, pinned headlessly, and lane GC-4 now pins the never-seen shape. A press that lands on a
+vessel needing the map Switch-To's pre-switch handling (an armed switch segment focused on another
+vessel, or a live recording and a loaded, separately committed target; owner ruling 2026-11-18)
+answers `outcome=pre-switch-handoff`, `picked=` that vessel and `detail=auto-resolved` (the Merge /
+Discard handler already merged or discarded the recording and switched, so `after=` is the target
+unless the handler refused), `detail=dialog-open` (the dialog's buttons switch; `after=` is
+`before=`) or `detail=refused-not-clear-to-save` (stock was not clear to save: refused like the map
+Switch-To, nothing committed, `after=` is `before=`, plus `pre-switch refused: vessel cycle press
+needs case=`), logging `Vessel cycle handed to pre-switch handling: targetPid= take= directRoute=`.
 
 **Phases.** SINGLE-PHASE (decompiled `FlightGlobals.setActiveVessel` sets `activeVessel` inside the
 call for a loaded target), `RequiresFlight`, default 60 s budget, world-mutating tail role,
@@ -5171,10 +5945,245 @@ call for a loaded target), `RequiresFlight`, default 60 s budget, world-mutating
 switched candidates candidatePids ghostPids ghostsDropped refusedDropped leftToStock picked
 stockWouldPick stockWouldPickGhost forceGhost forceGhostPid`; `outcome` is one of `stock-early-return
 no-active-vessel no-candidates left-to-stock only-ghosts only-refused switched set-active-fallback
-inert`, `forceGhost` one of `skipped no-ghost refused switched unexpected`, pid lists comma-joined
+pre-switch-handoff inert`, `forceGhost` one of `skipped no-ghost refused switched unexpected`, pid lists comma-joined
 in stock's candidate order (`none` when empty). Line `cyclevessel result` plus the payload as
 `key=value`. Pure half `TestCommandCycleVessel`, applier `ParsekTestCommandAddon.CycleVessel.cs`,
 mirrored by `CycleVesselSourceSyncTests`.
+
+#### PlaceBeside (additive; the active vessel put beside another in orbit)
+
+**Why.** A rescue contract's stranded pod sits in low orbit, and a lane that boards its kerbal
+onto the player's craft needs the two side by side. Flying a rendezvous is minutes of autopilot
+the lane does not test. Stock already has the shortcut: the Alt+F12 cheat menu's Set Orbit
+"Rendezvous" page calls `FlightGlobals.SetShipOrbitRendezvous(target, relPosition, relVelocity)`
+(decompiled), which puts the ACTIVE vessel on rails at the target's orbital position plus the
+offset (in the basis cross(velocity, normal) / velocity / normal) with the target's velocity plus
+the relative one, through stock's own `PrepForOrbitSet` / `PostOrbitSet`.
+
+**Grammar.** `cmd=PlaceBeside targetPid=<persistentId> | crew=<full kerbal name>
+distance=<m>`, issued in FLIGHT. Exactly one selector (`placebeside-target-arg-missing` /
+`-target-arg-conflict`); `targetPid=` a positive uint (`-target-pid-arg-invalid`); `crew=` names
+the one vessel carrying that kerbal, ordinal (a contract's pod, whose pid no spec can know);
+`distance=` REQUIRED, metres in [2, 200] (`-distance-arg-missing` / `-distance-arg-invalid`). The
+five arg reasons are deterministic.
+
+**Behavior.** Refuses with no active vessel (`placebeside-no-active-vessel`). Collects every live
+vessel that is not a Parsek ghost map vessel and picks the target: none matches
+(`-target-not-found`), two carry the kerbal (`-target-ambiguous`), the match is the active vessel
+(`-target-is-active`), or it is not ORBITING / SUB_ORBITAL / ESCAPING (`-target-not-in-flight`);
+all gate-class. Otherwise calls `SetShipOrbitRendezvous(target, (0, distance, 0), zero)`: the
+active vessel `distance` metres AHEAD along the target's velocity with the target's velocity, and
+logs `placebeside applied: vessel= pid= target= targetPid= targetSit= distance= before= ut=`
+(`before=` the metres between the two before the move); a refusal logs `placebeside rejected
+reason=`.
+
+**Phases.** SINGLE-PHASE (the orbit is set inside the call; stock packs the vessel until physics
+resumes, so a lane waits to `settleUT` before the next physical step), `RequiresFlight`, default
+60 s budget, world-mutating tail role, `recording` post-mission role. OK payload in this order:
+`pid targetPid target distance ut settleUT` (`settleUT = ut + 5`). Pure half
+`TestCommandPlaceBeside`, applier `ParsekTestCommandAddon.PlaceBeside.cs`, xUnit
+`TestCommandPlaceBesideTests`, mirrored by `PlaceBesideSourceSyncTests`.
+
+#### CleanVessel (additive; stock's auto-clean, a recovery during a live Re-Fly)
+
+**Why.** A recovery made while a Re-Fly session is live is noted on the session marker and
+reaches the ledger only on Merge (todo ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY). No other
+verb can make one: the post-flight `Recover`, `TrackingStationRecover` and `KscMarkerRecover`
+all need the flight to end, which concludes the session through the Merge / Discard modal
+first, and kRPC's `Vessel.Recover()` refuses a vessel that is not landed. Stock does make one
+in FLIGHT: `Vessel.Update` calls `Vessel.Clean(autoCleanReason)` on an unloaded vessel
+`FlightState` marked `SetAutoClean` (debris landed at the Space Center or a launch site).
+`ProtoVessel.Clean` (decompiled KSP 1.12.5) fires `onVesselRecovered(pv, true)` when the
+vessel's reference body is the home world (stock's `quick` flag, so no recovery dialog),
+removes the proto vessel from `FlightState` and destroys the vessel, all inside the call;
+away from the home world it removes the vessel with no event; a loaded vessel is unloaded
+first and the active vessel is left alone.
+
+**Grammar.** `cmd=CleanVessel pid=<persistentId> guid=<launch guid>`, issued in FLIGHT. Both
+REQUIRED: `pid=` is Recover's parse (`cleanvessel-pid-arg-missing` / `-pid-arg-invalid`),
+`guid=` the vessel's `Vessel.id` in any `Guid` format, not the empty guid
+(`-guid-arg-missing` / `-guid-arg-invalid`). A `persistentId` is craft-baked, so the vessel is
+named by both. The four arg reasons are deterministic.
+
+**Behavior.** Finds the real (non-ghost) vessel with the pid and refuses, in this order, before
+any side effect: none and the pid is a ghost map vessel (`cleanvessel-target-is-ghost`), none
+(`-vessel-not-found`), its `Vessel.id` is another launch (`-launch-mismatch`), the far watch's
+camera drone (`-target-is-drone`), the active vessel (`-target-is-active`), a loaded vessel
+(`-target-loaded`), a reference body that is not the home world (`-not-home-world`); all
+gate-class. Otherwise logs `cleanvessel cleaning pid= guid= vessel= situation= body= altitude=
+ut=` and calls `Vessel.Clean("Parsek test seam CleanVessel")`, the auto-clean's own call. It
+listens to `onVesselRecovered` for that launch guid (`cleanvessel observed onVesselRecovered
+pid= guid= vessel= quick=`). Post-clean ERROR: `cleanvessel-not-recovered` (no event within 30
+frames), `-not-removed` (recovered but still in `FlightGlobals.Vessels` 30 frames later),
+`-returned-to-menu`, `-timeout`. Parsek's own recovery handler runs inside the event: during a
+Re-Fly it logs `Committed predicted-ending recovery deferred for guid=` and notes the recovery
+on the session marker.
+
+**Phases.** TWO-PHASE (OK once the recovery was observed, the vessel is gone and 2 frames have
+passed, in a loaded FLIGHT scene), `RequiresFlight`, default 60 s budget, refused while a load
+or a merge journal is in flight (`load-in-flight`, `merge-journal-in-flight`), world-mutating
+tail role, `recording` post-mission role. OK payload in this order: `pid guid vessel situation
+recovered quick ut` (`ut` the recovery UT). Lines `cleanvessel complete pid= guid= vessel=
+quick= elapsed=`, `cleanvessel rejected reason=` (Warn) / `cleanvessel error reason=` (Error).
+Pure half `TestCommandCleanVessel`, applier `ParsekTestCommandAddon.CleanVessel.cs`, xUnit
+`TestCommandCleanVesselTests`, mirrored by `CleanVesselSourceSyncTests`
+(`CLEANVESSEL_REASONS`, `validate_clean_vessel_step`).
+
+#### CheatTeleport (additive; a player Set Orbit teleport through the teleport test mode)
+
+**Why.** The teleport test mode (`docs/dev/design-teleport-test-mode.md`) takes over a teleport
+only when a stock player entry point called it: the Alt+F12 Set Orbit / Rendezvous / Set Position
+buttons and the console's `/rendezvous` open a player scope around their own body, and the
+`FlightGlobals` intercepts act only inside it. A direct `SetShipOrbit` (PlaceBeside) stays outside
+it on purpose. A lane needs the player path to drive the dialog, the entry, the inert reload, the
+replay and the return.
+
+**Grammar.** `cmd=CheatTeleport op=orbit body=<body name> sma=<metres> [confirm=0|1]`, issued in
+FLIGHT. `op=orbit` is the Set Orbit page with eccentricity, inclination and the angles 0 (a
+circular equatorial orbit). Arg reasons (deterministic): `cheatteleport-op-arg-missing` /
+`-op-arg-invalid`, `-body-arg-missing`, `-sma-arg-missing` / `-sma-arg-invalid` (not a positive
+finite invariant-culture number), `-confirm-arg-invalid`. `confirm` defaults to 0.
+
+**Behavior.** Refuses, gate-class, before any side effect: no active vessel
+(`cheatteleport-no-active-vessel`), no body of that `bodyName` / `name` (`-body-not-found`), an
+`sma` not above the radius plus the atmosphere depth (`-sma-below-surface`), Parsek inert in this
+game (`-not-intercepted`: the intercept would let stock teleport at once). Otherwise opens
+`CheatTeleportPlayerScope` with the label `Set Orbit button (seam)` and calls
+`FlightGlobals.fetch.SetShipOrbit(bodyIndex, 0, sma, 0, 0, 0, 0, 0)` in a try / finally that
+closes it. A refusal at the intercept (rule 7) answers REJECTED `cheatteleport-refused`; a call
+that opened no dialog `-not-intercepted`. It logs `cheatteleport intercepted: dialog=shown vessel=
+op= body= bodyIndex= sma= confirm= ut=`. `confirm=0` answers OK at once with the dialog left open.
+`confirm=1` finds `ParsekCheatTeleportConfirm`, presses its `Teleport` button through
+`DialogGUIButton.OptionSelected` (`cheatteleport confirm pressed: button= outcomeSeq=`) and polls
+`CheatTeleportTestMode.OutcomeSeq` / `LastOutcome`: `replayed` answers OK; `refused:<reason>`
+ERROR `cheatteleport-entry-refused`; `entry-failed:<what>` or `intent-dropped:<verdict>`
+`-entry-failed`; `replay-failed:<why>` or `replay-gave-up` `-replay-failed`; the main menu
+`-returned-to-menu`; the budget `-timeout`. A dialog or button not found is ERROR
+`-dialog-missing` (the dialog is dismissed).
+
+**Phases.** TWO-PHASE with `confirm=1` (single-phase with `confirm=0`), `RequiresFlight`, 240 s
+(`TestCommandCheatTeleport.BudgetSeconds`, unmeasured), refused while a load or a merge journal
+is in flight, world-mutating tail role, `recording` post-mission role. OK payload in this order:
+`op body sma dialog confirmed`, plus `outcome vessel ut` when confirmed. Lines `cheatteleport
+complete: outcome= vessel= ut= elapsed=` / `cheatteleport failed: reason= ...` (Error),
+`cheatteleport rejected reason=` (Warn). Pure half `TestCommandCheatTeleport`, applier
+`ParsekTestCommandAddon.CheatTeleport.cs`, xUnit `TestCommandCheatTeleportTests`, mirrored by
+`CheatTeleportSourceSyncTests` (`CHEATTELEPORT_REASONS`, `validate_cheat_teleport_step`).
+
+**op=orbit-direct** (additive, 2026-12-09, todo CHEAT-TELEPORT-ONRAILS-CROSSBODY-SPLIT-V4, lane
+CHEAT-3). The same `FlightGlobals.fetch.SetShipOrbit(bodyIndex, 0, sma, 0, 0, 0, 0, 0)` call made
+OUTSIDE the player scope, which is what another mod's direct call is: no intercept and no dialog,
+stock moves the active vessel, the game stays on the timeline, and Parsek's `PostOrbitSet` postfix
+hands the teleport to the recorder (`FlightRecorder.OnCheatTeleport`, the cross-body marker). It
+shares the arg reasons and the active-vessel, body and `sma` refusals; `confirm=1` is refused
+`cheatteleport-confirm-arg-invalid` (no dialog to press); the inert refusal does not apply (the
+call is made before it, as a mod's would be). SINGLE-PHASE: once the call returns it logs
+`cheatteleport direct: stock SetShipOrbit ran outside the player scope vessel= from= to=
+bodyIndex= sma= ut=` (Info) and answers OK with the payload `op body sma vessel from to ut`
+(`from` / `to` the active vessel's main body before and after the call).
+
+#### MenusKey (additive; the Parsek menus key pressed as a real key, rebound, read)
+
+`cmd=MenusKey op=press key=<KeyCode> | op=bind primary=<KeyCode> [secondary=<KeyCode|None>] |
+op=status`, `RequiresGameLoaded`, world-mutating (todo PARSEK-MENUS-KEY, lanes KEY-1 / KEY-2).
+The menus key's contract is its READ (the host's `KeyBinding.GetKeyDown`, its skip rules and
+every stock reader of the same key), so the verb presses the key the way a keyboard does instead
+of calling the toggle. A key is a `KeyCode` member NAME, exact and case-sensitive (a number or a
+comma list is refused).
+
+**op=press** (TWO-PHASE, default 60 s budget, Windows only). `key=` must be A-Z, Alpha0-Alpha9 or
+F1-F12 (virtual keys 0x41-0x5A, 0x30-0x39, 0x70-0x7B; `TestCommandMenusKey.TryMapVirtualKey`).
+The applier finds KSP's own top-level window by pid (`OwnProcessWindowFinder.FindOwnWindow`) and
+posts `WM_KEYDOWN` with `wParam` the virtual key and `lParam` repeat count 1 plus the scan code
+from `MapVirtualKey` (`MenusKeyNative`); posting takes no focus. Each Update it reads
+`Input.GetKeyDown(code) || Input.GetKey(code)`; once the key reads held, or after 120 polls, it
+posts `WM_KEYUP` (previous-state and transition bits set), then waits at most 120 polls for the
+key to read released. A key posted down is always posted up again, by the poll or by
+`ClearTwoPhase` (`ResetMenusKeyState`). OK payload `op key vk seen=true frames releaseFrames
+menus=open|closed binding scene` (`menus` the scene host's main window after the press, `frames`
+the polls to the key-down read). ERROR `menuskey-key-not-seen` when Unity never read the key
+(the lane then reds plainly instead of reading as a press Parsek ignored), `menuskey-key-not-
+released` when it never read the release. Line `menuskey press key= seen= frames= menus= scene= map= binding=
+[reason=]` (Info on OK, Error otherwise).
+
+**op=bind** (SINGLE-PHASE): builds a binding from `primary=` (not `None`) and `secondary=`
+(absent is `None`), assigns it to `ParsekKeyBindings.TOGGLE_MENUS` (the field stock's Settings
+row writes) and calls stock's `GameSettings.SaveSettings()`, whose Parsek postfix stores the key
+(`Parsek menus key saved: K/None reason=stock-settings-save`, only when the stored value
+changes), exactly as Settings Apply does. OK `op=bind key=<P/S> stored=<P/S or ->`; line
+`menuskey bind key= stored=`.
+
+**op=status** (SINGLE-PHASE, read-only): OK `op=status key=<binding> menus=open|closed scene=
+stored=<P/S or ->`; line `menuskey status key= menus= scene= stored=`.
+
+**Refusals** (REJECTED, Warn `menuskey rejected reason=`): `menuskey-op-arg-missing`,
+`-op-arg-invalid`, `-key-arg-missing`, `-key-arg-invalid`, `-primary-arg-missing`,
+`-primary-arg-invalid`, `-secondary-arg-invalid` (the spec's fault, `driver-arg`),
+`menuskey-wrong-scene` (press and status run only in FLIGHT, map view included, and at the Space
+Center, the scenes whose host reads the key; no scene requirement kind names exactly those two,
+so the dispatcher row is `RequiresGameLoaded` and the executor refuses), `menuskey-not-windows`,
+`menuskey-window-not-found` (`driver-gate`); ERROR `menuskey-post-failed` when the key-down post
+failed. Pure half `TestCommandMenusKey`, applier `ParsekTestCommandAddon.MenusKey.cs`, natives
+`MenusKeyNative`, xUnit `TestCommandMenusKeyTests`, mirrored by `MenusKeySourceSyncTests`
+(`MENUSKEY_REASONS`, `MENUSKEY_PRESS_KEYS`, `validate_menus_key_step`).
+
+**Unproven:** whether Unity's legacy input reads a posted (not sent) key message on every build
+the harness flies, focused or not; the first KEY-1 flight answers it.
+
+#### SetVesselOrbit (additive; a non-active orbiting vessel moved off its orbit or along it on rails, and back)
+
+**Why.** A supply route or a looped mission that docks with a station outside it holds while that
+station is off the orbit it was recorded on, and resumes when it is back. A lane has to move the
+station without flying it: a part on the station (LSD-5's Sepratron) gave no push in two flights
+(todo LSD5-SEPRATRON-NO-PUSH), `CheatTeleport` and `PlaceBeside` move only the ACTIVE vessel, and
+no other verb puts a vessel back on its recorded orbit for the resume half.
+
+**Grammar.** `cmd=SetVesselOrbit pid=<persistentId> op=shift|restore|phase [dSma=<m>] [dInc=<deg>]
+[dDeg=<deg>]`, issued in FLIGHT. `pid=` required, a positive uint (`setvesselorbit-pid-arg-missing` /
+`-pid-arg-invalid`); `op=` required, ordinal `shift`, `restore` or `phase` (`-op-arg-missing` /
+`-op-arg-invalid`). `op=shift` reads `dSma=` (metres, finite, |dSma| <= 1,000,000) and `dInc=`
+(degrees, finite, |dInc| <= 90), both optional, InvariantCulture (`-dsma-arg-invalid` /
+`-dinc-arg-invalid`), and needs at least one non-zero (`-shift-arg-missing`); `op=phase` reads only `dDeg=` (degrees
+of mean anomaly, finite, |dDeg| <= 180, InvariantCulture, `-ddeg-arg-invalid`), required and
+non-zero (`-phase-arg-missing`); `op=restore` ignores them all. The nine arg reasons are
+deterministic.
+
+**Behavior.** Collects every live vessel that is not a Parsek ghost map vessel and picks the
+target: none with that pid (`-vessel-not-found`), the active vessel (`-vessel-is-active`), landed,
+splashed or prelaunch (`-vessel-landed`), or any situation but ORBITING, or no orbit
+(`-vessel-not-orbiting`). `op=shift` keeps the mean anomaly at the current UT (the new elements'
+epoch is now) and adds the deltas to the semi-major axis and inclination, keeping the
+eccentricity, LAN and argument of periapsis; it refuses an inclination outside [0, 180]
+(`-inclination-out-of-range`), an orbit that is not closed or whose periapsis is under the
+atmosphere top (the surface on an airless body) plus 1 km (`-periapsis-too-low`), or whose
+apoapsis reaches the SOI (`-apoapsis-past-soi`). `op=phase` keeps every element and moves the
+vessel `dDeg` degrees of mean anomaly ahead on it (the new epoch is now, the mean anomaly the
+current one plus `dDeg`, wrapped to [0, 360)): the vessel passes every point of its orbit
+`dDeg / 360` of a period earlier, which is how a lane puts two stations out of step without a
+burn; it remembers the first orbit like a shift. `op=restore` puts back the orbit the FIRST shift
+of that vessel remembered, at its own epoch, so the vessel sits where it would have been had
+nobody moved it; it refuses with nothing remembered (`-no-saved-orbit`) or a vessel now orbiting
+another body (`-restore-body-changed`), and forgets the memory once applied. The memory is per
+pid on the addon (runtime only; it survives scene changes and loads, not a restart); a second
+shift or phase keeps the first orbit (`memory=kept`). The orbit is set the stock cheat's way
+(`FlightGlobals.SetShipOrbit` decompiled: `PrepForOrbitSet` / `Orbit.SetOrbit` /
+`PostOrbitSet`), on the target alone: an unpacked target goes on rails first (`-pack-failed` if
+it does not), then `Orbit.SetOrbit` with the new elements, `orbitDriver.updateFromParameters()`
+and `OrbitPhysicsManager.HoldVesselUnpack` for 10 fixed updates; an unloaded target's next save
+writes the new orbit (`Vessel.BackupVessel`). No recording, ledger or Parsek store is touched: a
+route or loop sees the station where it now is, as after a player's burn. It logs
+`setvesselorbit applied: op= pid= vessel= body= ut= loaded= packedBefore= dSma= dInc= smaBefore=
+smaAfter= incBefore= incAfter= ecc= peAfter= apAfter= posDelta= memory=new|kept|restored dDeg= ahead=<s>s`
+(`posDelta=` the metres the vessel moved at this instant; `dDeg=` the phase move, 0 for a shift or
+restore, and `ahead=` its share of the period in seconds); a refusal logs Warn `setvesselorbit
+rejected reason=`. All values are InvariantCulture.
+
+**Phases.** SINGLE-PHASE (the orbit is set inside the call), `RequiresFlight`, default 60 s
+budget, world-mutating tail role, `recording` post-mission role. OK payload in this order: `op
+pid vessel body ut sma inc ecc pe ap posDelta settleUT` (`settleUT = ut + 2`). The gate reasons
+are driver-gate, the arg reasons driver-arg. Pure half `TestCommandSetVesselOrbit`, applier
+`ParsekTestCommandAddon.SetVesselOrbit.cs`, xUnit `TestCommandSetVesselOrbitTests`, mirrored by
+`SetVesselOrbitSourceSyncTests`.
 
 #### EvaSeatBoard / EvaSeatLeave (additive; the external command seat, a dismount is an EVA)
 
@@ -5336,7 +6345,7 @@ button's listener, `OnJump`, is added in `Start`, a frame later. `OnDeleteOnClos
 button) sets `deleteWhenDone`, runs `ActionAlarm` (which deletes the alarm) and destroys the dialog.
 
 **Grammar.** `cmd=AlarmJump vessel=<exact name>|pid=<persistentId> [jump=shown|always|never]`,
-issued in FLIGHT. Exactly one of `vessel=` / `pid=` (`alarmjump-target-arg-missing`,
+issued in FLIGHT, at the Space Center or in the Tracking Station. Exactly one of `vessel=` / `pid=` (`alarmjump-target-arg-missing`,
 `-target-arg-conflict`; a pid is a positive base-10 uint, `-pid-arg-invalid`); `jump=` exact and
 lower-case (`-jump-arg-invalid`), absent means `shown`. All deterministic, arg-class.
 
@@ -5357,11 +6366,17 @@ invokes `OnJump` directly (the listener is not attached yet in the spawn frame),
 Prefix runs as on a click; `onGameSceneLoadRequested` is watched during the call (a far switch
 REQUESTS a scene load, which `after=` alone cannot see); a throw is ERROR `-jump-threw`. Every
 path then closes the dialog through `OnDeleteOnClose` and deletes the alarm if it is still listed.
-The verb never calls `SetActiveVessel` itself.
+Outside FLIGHT stock's Jump saves `persistent` before it loads FLIGHT, so the verb deletes its own
+alarm BEFORE the press there (`alarmjump deleted the seam alarm before the press alarmId= scene=
+removed=`; the dialog keeps its alarm reference and `OnJump` reads only the vessel) and afterwards
+only closes the dialog (`CloseDialog`, no second delete). The verb never calls `SetActiveVessel`
+itself.
 
-**Phases.** SINGLE-PHASE, `RequiresFlight` (v1 drives the FLIGHT branch; the Tracking Station and
-Space Center branch saves and loads a new scene, which needs a two-phase answer and its own scene
-gate), default 60 s budget, `load-in-flight` / `merge-journal-in-flight` refused at dispatch as for
+**Phases.** SINGLE-PHASE, `RequiresVesselListScene` (FLIGHT, the Space Center, the Tracking
+Station; 2026-11-20, lanes FLY-4 / FLY-5). Outside FLIGHT the press only REQUESTS the FLIGHT load
+(`sceneLoadRequested=true`), AlarmJumpSwitchPatch having armed the scene's Fly intent first; the
+next step waits for FLIGHT on its own gate (`ListHandles kind=chains` holds until OnFlightReady,
+where the consume runs). Default 60 s budget, `load-in-flight` / `merge-journal-in-flight` refused at dispatch as for
 `SimulateStockSwitchClick`, world-mutating tail role, `recording` post-mission role. OK payload in
 this order: `targetPid targetIsGhost targetLoaded alarmId stockWouldShowJump jumpShown decision
 jump pressed before after switched sceneLoadRequested alarmRemoved`. Line `alarmjump result` plus
@@ -5454,6 +6469,46 @@ kerbal dist fires`. ERROR `pickupflag-threw`, `pickupflag-flag-lost` (the flag w
 press) or `pickupflag-timeout`. Pure half `TestCommandPickUpFlag`, applier
 `ParsekTestCommandAddon.PickUpFlag.cs`, mirrored by `PickUpFlagSourceSyncTests`.
 
+#### EvaMove (additive; an EVA kerbal moved by the player's own input, jetpack or walk)
+
+**Why.** No seam verb could fly a jetpack or walk a kerbal, so the recorder's EVA poll
+(`EvaJetpackDeployed` / `EvaJetpackThrustStarted` / `Stopped`) and the ghost's jetpack plume had
+no lane (todo EVA-JETPACK-LIVE-LANES-2026-11-23).
+
+**Stock ground truth (decompiled `KerbalEVA`, KSP 1.12.5).** `FixedUpdate` zeroes the movement
+targets, calls the protected virtual `HandleMovementInput()` (where the `EVA_Pack_*` keys write
+the protected `packTgtRPos`) and then runs the state machine, so a value written after that call
+is the one the FSM reads that frame. `ToggleJetpack()` is a silent no-op outside `st_idle_gr`,
+`st_idle_b_gr`, `st_idle_fl` and `st_weldAcquireHeading`. `SetWaypoint(Vector3)` drives the walk.
+`JetpackIsThrusting` is recomputed every frame.
+
+**Grammar.** `cmd=EvaMove mode=jetpack|walk dir=forward|back|left|right|up|down
+seconds=<0.1..30> [stow=true|false]`, issued in FLIGHT. `walk` takes no `up` / `down`.
+Arg-class refusals: `evamove-mode-invalid`, `evamove-dir-invalid`, `evamove-seconds-invalid`,
+`evamove-stow-invalid`.
+
+**Behavior.** Dispatch defers `not-eva` until the active vessel is an EVA kerbal. REJECTED
+(gate-class, nothing moved): `evamove-not-eva`, `evamove-no-jetpack`, `evamove-no-fuel`,
+`evamove-ragdoll`, `evamove-not-on-ground` (a walk off the ground), `evamove-pack-refused` (the
+jetpack toggle left the pack stowed). The direction is frozen in world space at the arm, from the
+kerbal's own axes, so paired bursts cancel. The drive is `EvaMoveInputPatch`, a Harmony postfix
+on `HandleMovementInput` whose `Prepare` reads `PARSEK_TEST_COMMANDS`, so a player build never
+patches; it acts only on the armed kerbal's part flight id. Logs `evamove start kerbal='..'
+evaPid= mode= dir= seconds= stow= startUT= packBefore= ` and the nearest loaded non-ghost vessel
+as the reference.
+
+**Phases.** TWO-PHASE, `RequiresFlight`, 90 s budget (30 s cap plus 60), world-mutating tail role,
+`outcome` post-mission role (the EVA verbs'). It owns its kerbal-lost terminal, so it is not in the
+active-vessel-loss watched set. After `seconds` the drive is released (`evamove released ...`);
+with `stow=true` the pack is toggled off, re-pressed at most three times 30 polls apart (`evamove
+stow press ...`). OK: `evamove complete kerbal='..' evaPid= mode= dir= effect= deployed= moved=
+refPid= refDistEnd= refSpeed= stowFires=`, payload `kerbal evaPid mode dir seconds startUT endUT
+effect deployed refPid refDistStart refDistEnd refSpeed` (handles: `${label.startUT}` is the
+burst's start, the replay target). ERROR `evamove-threw`, `evamove-kerbal-lost`,
+`evamove-ragdolled`, `evamove-no-effect` (no thrust frame for a jetpack, under 0.2 m for a walk),
+`evamove-stow-refused` or `evamove-timeout`. Pure half `TestCommandEvaMove`, applier
+`ParsekTestCommandAddon.EvaMove.cs`, mirrored by `EvaMoveSourceSyncTests`.
+
 #### DumpMapGeometry (additive; the map's drawn geometry, one frame, to a json)
 
 **Why.** A map or Tracking Station screenshot shows WHERE a ghost line went wrong but not WHICH
@@ -5543,6 +6598,181 @@ and whether each differs from the request; logged `mapcamera ok ...` with stock'
 `maxPitch` and the hold. ERROR `mapcamera-scene-lost` (the map closed or the scene left, while
 settling or holding) or `mapcamera-not-settled`. Pure half `TestCommandMapCamera`, applier
 `ParsekTestCommandAddon.MapCamera.cs`, mirrored by `MapGeometrySeamVerbSourceSyncTests`.
+
+#### PartParitySweep (additive; one time-boxed step of the part ghost parity capture)
+
+**Why.** A ghost part that draws differently from the real part (a missing mesh, a wrong skin, a
+shroud the real part hides) is only seen today when someone happens to look. The part ghost
+parity tool spawns every part as a real one-part vessel beside its Parsek ghost, photographs the
+pair and measures the difference. Full contract (cases, capture, files, measures, lanes):
+`docs/dev/design-part-ghost-parity.md`, section 7 for the verb.
+
+**Grammar.** `cmd=PartParitySweep label=<label> [op=reset|run] [filter=<glob>] [source=<csv>]
+[skins=default|all] [states=none|all|<csv>] [contexts=none|<csv>] [fx=none|all|<csv>]
+[views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false] [maxSeconds=60..480]`. `label`
+is REQUIRED and filename-safe, `CaptureScreenshot`'s rule by delegation. `states=` / `contexts=`
+(both default `none`) select the deployed-state and context cases instead of the stowed sweep
+(part ghost parity design, Appendix D.2; `air` stands alone in `contexts=`). `fx=` (default
+`none`; words `plume`, `rcs`, `heat`, `plate`) selects the visual-effect cases instead (Appendix
+E.5) and names no `states=` and at most `contexts=air` beside it. Every present arg
+that does not parse is REJECTED with its own token, never clamped: `label-arg-missing`,
+`label-arg-invalid`, `op-arg-invalid`, `filter-arg-invalid`, `source-arg-invalid`,
+`skins-arg-invalid`, `states-arg-invalid`, `contexts-arg-invalid`, `fx-arg-invalid`,
+`views-arg-invalid`,
+`tile-arg-invalid`, `shard-arg-invalid`, `limit-arg-invalid`, `controls-arg-invalid`,
+`maxseconds-arg-invalid` (the parse order). A well-formed `contexts=air` step parses like any
+other (the interim `air-runs-not-built` refusal was dropped when design D.10 S7 built the air
+context), and so does an `fx=` one, in orbit or with `contexts=air` (the interim
+`fx-runs-not-built` refusal was dropped once Appendix E.9 pieces F3 and F7 built both).
+
+**Behavior.** Dispatcher class `RequiresFlight` (other scenes DEFER `not-in-flight`). After the
+arg parse the applier admits the host (`PartParityAirContext.DecideAdmission`, the runner's own
+rule over `TestCommandPartParitySweep.DecideHostAdmission(args, ...)`):
+REJECTED `no-active-vessel` or `host-not-orbiting` (the active vessel's situation is not
+`ORBITING`; the co-orbital spawns need an orbiting host). An air run (`contexts=air`) instead
+needs a host PRELAUNCH or LANDED within 500 m of the pad, else REJECTED `host-not-at-pad`
+(detail `situation=<s> distanceToPad=<m>m`; design D.4). On admission it starts the capture
+engine's step coroutine (`PartParitySweepRunner.RunStep`), driving its enumerator by hand so a
+throw inside it ends the step at once. `op=reset` clears `<KSP root>/parsek-partparity/<label>/`;
+`op=run` processes cases in the stable order until its `maxSeconds` time box ends and resumes
+from the files on the next step.
+
+**Phases.** TWO-PHASE, 540 s budget (`DeferralBudget.PartParitySweepSeconds`, the largest time
+box plus the last wave's teardown), a `DEFERRED_SEAM_VERB` (a spec's step budget stays at or under
+540 s), `world-mutating` tail role (it spawns and removes vessels; absent from `NonMutatingVerbs`,
+so FlushAndQuit saves after it), `recording` post-mission role. OK `label= done=true|false next=
+cases= complete= crashed= setupFaults= controls=ok|bad|pending|off wall=`, the engine's payload,
+logged `partparitysweep complete label= elapsed= ...`. ERROR `partparity-step-failed
+reason=<token>[ detail=<detail>]` (the engine reported a failure, threw `threw-<ExceptionType>`,
+or ended without reporting, `no-result`) or `partparity-timeout` (the budget ran out; the
+coroutine is stopped and fenced). Pure halves `TestCommandPartParitySweep` (args, refusals,
+admission, payload) and `PartParitySweepCompletion` (poll decision, ERROR vocabulary), applier
+`ParsekTestCommandAddon.PartParitySweep.cs`; mirrored by `PartParitySweepSourceSyncTests`
+(`validate_part_parity_sweep_step` pre-launch).
+
+#### FarWatch op=markermenu / op=markerwatch (additive; the flight map ghost marker menu)
+
+**Why.** A ghost with no map ProtoVessel is drawn in the flight map as a Parsek marker, and a
+left click on it opens `ParsekFlightGhostMarkerMenu` with one Watch entry (todo
+MAP-MARKER-GHOST-MENU). A lane proves that menu only when the seam reaches it the way a click
+does: through the marker's own click handler and the menu button's own callback, never by
+calling `HandleWatchRequest` itself. The rest of the `FarWatch` verb (`start` / `stop` /
+`status` / `cycle` / `node` / `alarm` / `autosave`) is in `design-far-watch.md` 17.4.
+
+**Grammar.** `cmd=FarWatch op=markermenu (index=<n> | tree=<id|handle> | rec=<recording id>)`
+(exactly one target; the start path's resolver) and `cmd=FarWatch op=markerwatch` (no args).
+`mode=`, `via=` and `dt=` on either op, and any target on `markerwatch`, are REJECTED
+`marker-arg-unread`; a missing or doubled target is `target-missing` / `target-ambiguous`, a
+bad index `index-invalid` (pure `TestCommandFarWatch.TryParseArgs`, mirrored by hlib's
+`validate_far_watch_step` and `FarWatchSourceSyncTests.test_the_marker_menu_ops`).
+
+**`op=markermenu` (two-phase, `MarkerMenuBudgetSeconds` = 10 s).** REJECTED
+`no-map-markers` (no `ParsekFlight.MapMarkers`) or `map-closed` (`MapView.MapIsEnabled`
+false). Otherwise it logs `farwatch marker menu requested index= recId= tree= open=` and arms
+one click on that committed index (`[MapMarker] Ghost marker seam click armed: rec=`). The
+click runs inside `DrawMapMarkerAt`, after `MapMarkerRenderer.DrawMarkerAtScreen` and before
+the drawing scope resets, on the marker's next Repaint pass only
+(`ParsekFlightMapMarkers.ShouldRunSeamGhostMarkerClick`): it calls the cached marker click
+handler with a left-click `MarkerClickContext`, so `ShouldOpenGhostMarkerMenu` decides and
+`OpenGhostMarkerMenu` opens, exactly as for a player; only the pointer hit test is skipped
+(`[MapMarker] Ghost marker seam click: rec= key= label='' screen=(x,y) handled=`). The poll
+(`TestCommandFarWatch.DecideMarkerMenuCompletion`) answers OK as soon as the menu stands for
+the index, with payload `index recId ghost label enabled reason` read off the live entry
+(its label function, `OptionInteractableCondition`, its tooltip reason; logged `farwatch
+marker menu opened index= recId= ghost='' label= enabled= reason= elapsed=`). ERROR
+`map-closed` (the map closed under the wait), `marker-menu-not-opened` (the click ran and no
+menu stands for the ghost: the handler declined) or `marker-not-drawn` (no marker for that
+index drew within 10 s); each disarms the click (`Ghost marker seam click disarmed: rec=
+reason=`) and logs `farwatch marker menu error reason= index= open= elapsed=`.
+
+**`op=markerwatch` (single-phase).** REJECTED `marker-menu-not-open` (no menu stands),
+`marker-entry-missing` (no button to press), or `marker-entry-refused:<reason or label>` when
+the entry is greyed (`TestCommandFarWatch.MarkerEntryRefusal`: the hover reason, else the
+label, else `(none)`). An enabled entry is logged `farwatch marker entry index= recId= label=
+enabled= reason=` and pressed through `DialogGUIButton.OptionSelected` (the menu's press
+body, `[MapMarker] Ghost marker menu Watch pressed: ... action=`, then stock's dismiss on
+select). A near watch is entered inside the press and a far start begun (read it with
+`op=status`); OK `farwatch marker watch pressed index= label= watched=<before>-><after>
+farState= menuOpen=`, payload the open payload plus `watchedBefore watchedAfter state`.
+Pure halves in `TestCommandFarWatch`, applier `ParsekTestCommandAddon.FarWatch.cs`, xUnit
+`FlightGhostMarkerMenuSeamTests` (it also source-gates the click's place in the draw scope
+and that the seam never opens the menu or watches by itself). Lane `FW-21-marker-menu-watch`.
+
+#### FarWatch op=iconmenu / op=iconwatch (additive; the ghost icon menu in flight)
+
+**Why.** A ghost with a map vessel (the map icon steps: every ghost but a Recovered, Boarded
+or Disassembled one gets one) is drawn in the flight map by stock's own icon, and a left
+click on that icon opens the ghost icon menu (`GhostIconClickPatch.OpenGhostIconMenu`:
+Focus, Set As Target, Watch). It is the player's usual way to watch a ghost from the map. A
+lane proves it only when the seam reaches it the way a click does: through the icon's own
+click and the Watch button's own callback, never by calling `OpenGhostIconMenu` or
+`HandleWatchRequest` itself.
+
+**Grammar.** `cmd=FarWatch op=iconmenu (index=<n> | tree=<id|handle> | rec=<recording id>)`
+and `cmd=FarWatch op=iconwatch`, with the marker ops' argument rules and refusals
+(`marker-arg-unread`, `target-missing`, `target-ambiguous`, `index-invalid`; hlib's
+`FARWATCH_MARKER_OPS` / `FARWATCH_MENU_OPEN_OPS`, `FarWatchSourceSyncTests.test_the_icon_menu_ops`).
+
+**`op=iconmenu` (single-phase).** REJECTED `map-closed` (`MapView.MapIsEnabled` false),
+`icon-map-vessel-missing` (`GhostMapPresence.TryGetGhostMapVesselForRecording` finds no map
+vessel for the index) or `icon-click-missing` (no orbit renderer, or the stock method is not
+found). Otherwise it logs `farwatch icon menu requested index= recId= tree= pid= ghost=''
+mapObject= open=` and invokes stock's `OrbitRendererBase.objectNode_OnClick(null,
+Mouse.Buttons.Left)` on the map vessel's orbit renderer, so the Harmony prefix
+`GhostIconClickPatch` takes the click with all its gates (`[GhostMap] Ghost icon clicked: ''
+pid= recIndex= via=icon click`); only the pointer hit test is skipped. OK when the menu then
+stands for the index (`GhostIconClickPatch.CurrentGhostMenuRecordingIndex`), with the marker
+menu's payload `index recId ghost label enabled reason` read off the live Watch entry
+(`farwatch icon menu opened index= recId= ghost='' label= enabled= reason=`); else REJECTED
+`icon-menu-not-opened` (`farwatch icon menu error reason=`, or `farwatch icon click threw:`).
+
+**`op=iconwatch` (single-phase).** REJECTED `icon-menu-not-open` (no icon menu stands),
+`icon-entry-missing`, or `icon-entry-refused:<reason or label>` on a greyed entry
+(`TestCommandFarWatch.IconEntryRefusal`). An enabled entry is logged `farwatch icon entry
+index= label= enabled= reason=` and pressed through `DialogGUIButton.OptionSelected` (the
+menu's press body: `HandleWatchRequest` via `icon menu`, then stock's dismiss on select); OK
+`farwatch icon watch pressed index= label= watched=<before>-><after> farState= menuOpen=`,
+payload the open payload plus `watchedBefore watchedAfter state`. Applier
+`ParsekTestCommandAddon.FarWatch.cs`, xUnit `FlightGhostIconMenuSeamTests`. Lane
+`FW-36-icon-menu-watch`.
+
+#### FarWatch op=pausemenu (additive; stock's pause menu during a far watch)
+
+**Why.** During a far watch stock's pause menu greys only Save; Load, Revert, Space Center,
+Tracking Station, Quit and Main Menu stay live, and their click ends the far watch first,
+then runs stock's own button from a freshly drawn menu (`design-far-watch.md` 9.3). A lane
+proves that only when the seam reaches the menu the way Esc and a click do: stock's own
+`PauseMenu.Display()` (so `FarWatchPauseMenuPatch`'s `draw` postfix wraps the buttons) and
+the button's own `onOptionSelected`, never by calling `FarWatchController.EndFromPauseMenu`.
+
+**Grammar.** `cmd=FarWatch op=pausemenu button=<revert|load|save|spacecenter|tracking|quit|mainmenu>
+[press=true|false]` (`press` absent = false). Any other key on it, and `button=` / `press=` on
+any other op, is REJECTED `pausemenu-arg-unread`; a missing or unknown button is
+`button-missing` / `button-invalid`, a press other than `true` / `false` `press-invalid` (pure
+`TestCommandFarWatch.TryParseArgs`, mirrored by hlib's `validate_far_watch_step` and
+`FarWatchSourceSyncTests.test_the_pausemenu_op`). The button maps onto
+`FarWatchPauseMenuButtons.LabelKeys` (`IsPauseMenuButtonLabelIndex`; Save carries both of its
+label keys).
+
+**Behaviour.** REJECTED `no-pause-menu` when stock's menu does not exist. The menu is opened
+with `PauseMenu.Display()` when closed, the named `DialogGUIButton` found in its dialog by the
+label key (REJECTED `pausemenu-button-missing`, menu closed again), and its
+`OptionInteractableCondition` read; logged `farwatch pausemenu button= labelIndex= label=""
+interactable= farWatch=<state> press= wasOpen= tooltip=""`. Without a press the menu closes
+again (when the op opened it) and the answer is OK at once with payload `button labelIndex
+interactable farWatch pressed=False`. With `press=true` a greyed button is REJECTED
+`pausemenu-button-disabled` (a click cannot land on it); otherwise `onOptionSelected` runs (the
+click body) and the op logs `farwatch pausemenu press button= labelIndex= farWatchBefore=
+farWatchAfter= menuOpen= awaitScene=`. Space Center, Tracking Station and Main Menu are
+TWO-PHASE (120 s, the verb's budget): OK once that scene has drawn
+`PauseMenuSceneSettleFrames` = 15 frames (`DecidePauseMenuPressCompletion`; logged `farwatch
+pausemenu complete button= scene= farWatchAtPress= elapsed=`, payload plus `scene`), ERROR
+`pausemenu-timeout` past the budget (for example stock's leave-without-saving popup when the
+ship is not clear to save). The other buttons open a stock dialog in the flight or run after
+the hand-back, so they answer OK at once with `pressed=True`; read the rest from the log
+(`pause menu button=<label> after the far watch ended (<s>): stock's button ran`). Pure halves
+in `TestCommandFarWatch`, applier `ParsekTestCommandAddon.FarWatch.cs`, xUnit
+`FarWatchLaneSeamTests`. Lane `FW-32-far-watch-pause-menu-exit`.
 
 ### Addon lifecycle
 
@@ -5638,10 +6868,10 @@ parsed, N deferred), with bounded per-command Info lines (command counts are sma
 | `DiscardTree` | FLIGHT; if no active tree -> OK `nothing=true` | stop recorder if live, then `ParsekFlight.AutoDiscardActiveTreeWithMessage(reason, screenMessage, ledgerRecalcReason)` (the wrong-context-caller entry point) with test-command-specific strings | `discarded` bool |
 | `RecordingState` | any scene (read-only); with the optional `awaitRecorderLive=refly`, Defer `refly-recorder-not-live` until a recorder AND a re-fly session marker are live (S4.4; a bad value Rejects `await-recorder-live-arg-invalid`) | snapshot recorder/tree state (reuses `RecorderStateLog.FormatRecState` inputs) | `recording`, `tree` (the `RecordingTree.Id` of the active tree, empty when none - adjudication B), `points`, `scene` |
 | `RunTests` | any scene the runner supports; else Defer | `InGameTestRunner.RunAll()` (no `category`) or `RunCategory(category)`; with `isolated=true` (R5) the `*IncludingFlightRestore` variant instead, which also admits `RestoreBatchFlightBaselineAfterExecution` tests and restores a flight baseline after each. An `isolated` value other than the exact lowercase `true`/`false` is REJECTED `isolated-arg-invalid` (fail-closed: a silent fallback would run the ordinary filter and print an all-skipped tally that reads like a Parsek defect). Response deferred until `IsRunning` goes true->false and `ExportResultsFile` ran | `passed`, `failed`, `skipped`, `results=parsek-test-results.txt` |
-| `LoadGame` | any scene incl. MAINMENU (the BOOT CHANNEL); Reject if a recorder is live (`msg=recording-active`, unless `allowLiveRecorder=refly` is passed AND a re-fly session marker is live - RF-3/A1) or a load is already in flight (`msg=load-in-flight`) | long-running two-phase (like `RunTests`): journal `CLAIMED` -> initiate load (`HighLogic.SaveFolder = dir`; `GamePersistence.LoadGame(...)`; `FlightDriver.StartAndFocusVessel(...)` - the same Assembly-CSharp-only sequence as v0.5.4 `TestingTools.LoadSave`, no kRPC types); response deferred until the new scene settles (pure `TestCommandLoadGame.DecideLoadCompletion`): a settled FLIGHT scene with `HighLogic.CurrentGame != null`, Parsek's `onFlightReady` observed by the NEW scene's `ParsekFlight` and the active vessel unpacked -> journal `EXECUTED` + terminal `OK` (the waited frames / seconds logged as `loadgame flight-ready wait:`); a FLIGHT scene that does not become flight-ready and unpacked within 60 s (`TestCommandLoadGame.FlightReadyWaitMaxSeconds`) or the load budget -> `ERROR msg=load-flight-ready-timeout`; a settle-back to MAINMENU -> `ERROR msg=load-failed-returned-to-menu` (a failed flight boot, e.g. an NRE in `FlightDriver.Start` on an incompatible save); the LoadGame budget expiring -> `ERROR msg=load-timeout`. A null / incompatible game detected up front (before two-phase) is still `ERROR msg=load-failed` | `scene`, `save`, `allowLiveRecorder`, `focusPid`, `playerLoad`, `backupFault` |
+| `LoadGame` | any scene incl. MAINMENU (the BOOT CHANNEL); Reject if a recorder is live (`msg=recording-active`, unless `allowLiveRecorder=refly` is passed AND a re-fly session marker is live - RF-3/A1) or a load is already in flight (`msg=load-in-flight`) | long-running two-phase (like `RunTests`): journal `CLAIMED` -> initiate load (`HighLogic.SaveFolder = dir`; `GamePersistence.LoadGame(...)`; `FlightDriver.StartAndFocusVessel(...)` - the same Assembly-CSharp-only sequence as v0.5.4 `TestingTools.LoadSave`, no kRPC types); response deferred until the new scene settles (pure `TestCommandLoadGame.DecideLoadCompletion`): a settled FLIGHT scene with `HighLogic.CurrentGame != null`, Parsek's `onFlightReady` observed by the NEW scene's `ParsekFlight` and the active vessel unpacked -> journal `EXECUTED` + terminal `OK` (the waited frames / seconds logged as `loadgame flight-ready wait:`); a FLIGHT scene that does not become flight-ready and unpacked within 60 s (`TestCommandLoadGame.FlightReadyWaitMaxSeconds`) or the load budget -> `ERROR msg=load-flight-ready-timeout`; a settle-back to MAINMENU -> `ERROR msg=load-failed-returned-to-menu` (a failed flight boot, e.g. an NRE in `FlightDriver.Start` on an incompatible save); the LoadGame budget expiring -> `ERROR msg=load-timeout`. A null / incompatible game detected up front (before two-phase) is still `ERROR msg=load-failed` | `scene`, `save`, `allowLiveRecorder`, `focusPid`, `playerLoad`, `backupFault`, `loadFault` |
 | `MissionMark` | any scene | emit a stable `[Parsek][Info][TestCommands] MISSIONMARK label=<label> ut=<ut>` log line (H3-style correlation) | `label` echoed |
 | `CaptureScreenshot` | any scene (the `ExportRenderManifest` row; the safe-point gate already excludes LOADING / a transition / the settle window, which is when a capture would photograph a black frame) | pre-delete a colliding target, then the reflectively-resolved `UnityEngine.ScreenCapture.CaptureScreenshot(<KSP root>/Screenshots/<label>.png, superSize)`; TWO-PHASE, holding the head until the file reports the same non-zero size on two consecutive polls | `label`, `path` (relative), `bytes` (settled), `superSize`, `overwrote` |
-| `UiAction` | game loaded, any scene that HOSTS the Parsek UI (FLIGHT / SPACECENTER); a scene with no host is `REJECTED ui-host-unavailable`, never a defer | per `op`: write a window's `IsOpen`, write a tab selector, `ParsekUI.SetUiComplexityMode` + the production `Update` latch, write a window rect (CLAMPED to that window's own resize floor), walk the window table read-only, move the OS cursor (`user32!SetCursorPos` after `ClientToScreen`), capture one in-memory GUI tree and locate a control by text, drive a window's set-of-expanded-keys, call `StructureListWindowUI.OpenForMission`, open `GroupPickerUI` / the Logistics link picker the way a row's button does, or report the live `PopupDialog`. Every op read-back-verified - and every op that changes drawn state TWO-PHASE, holding the head for one DRAWN frame (or, for `find`, for one CAPTURE) so the read-back describes what the game did rather than the value just written | per op: `op window open already` / `op window tab index already` / `op mode already` / `op window rect clamped minW minH` / the describe inventory (`scene complexity count` + seven keys per window) / `op x y park sx sy via` / `op window text ctrl match matches x y w h cx cy` / `op window key state changed expanded total` / `op window target id title steps open` / `op window picker target open` / `op open count name title buttons nbuttons` |
+| `UiAction` | game loaded, any scene that HOSTS the Parsek UI (FLIGHT / SPACECENTER); a scene with no host is `REJECTED ui-host-unavailable`, never a defer | per `op`: write a window's `IsOpen`, write a tab selector, `ParsekUI.SetUiComplexityMode` + the production `Update` latch, write a window rect (CLAMPED to that window's own resize floor), walk the window table read-only, move the OS cursor (`user32!SetCursorPos` after `ClientToScreen`), capture one in-memory GUI tree and locate a control by text, drive a window's set-of-expanded-keys, call `StructureListWindowUI.OpenForMission`, open the Logistics link picker the way a row's button does, or report the live `PopupDialog`. Every op read-back-verified - and every op that changes drawn state TWO-PHASE, holding the head for one DRAWN frame (or, for `find`, for one CAPTURE) so the read-back describes what the game did rather than the value just written | per op: `op window open already` / `op window tab index already` / `op mode already` / `op window rect clamped minW minH` / the describe inventory (`scene complexity count` + seven keys per window) / `op x y park sx sy via` / `op window text ctrl match matches x y w h cx cy` / `op window key state changed expanded total` / `op window target id title steps open` / `op window picker target open` / `op open count name title buttons nbuttons` |
 | `DumpGuiTree` | any scene (the `CaptureScreenshot` row) | `GuiTreeRecorder.ArmForNextRepaint(label)` from the Update-phase pump (the recorder REFUSES to arm from inside an IMGUI pass), then TWO-PHASE, holding the head until the recorder reports THIS arm's dump written to `<KSP root>/Screenshots/<label>.gui.json` | `label`, `path` (relative), `bytes`, `windows`, `nodes`, `patched` (`<ok>/<of>`, the arm-time reading), `hits` |
 | `FlushAndQuit` | any scene (incl. menus) | if a game is loaded, force a scenario/game save so committed data is durable, THEN `Application.Quit()` deferred one frame; response + journal `DONE` written and flushed BEFORE quitting. Deliberately replaces kRPC master's `Quit()` RPC (a bare `Application.Quit()`, not commit-safe). | `saved` bool |
 
@@ -5701,15 +6931,20 @@ wall-clock. Some verbs need a different bound and override the default:
 | `RealSpawn` | 120 s | TWO-PHASE, the `TimeJump` size: the row press runs the epoch-shift jump synchronously and the wait is the playback loop's spawn at the new UT; NOT a `DEFERRED_SEAM_VERB` |
 | `Recover` | 120 s | TWO-PHASE, the `ExitToSpaceCenter` size: stock's save, the Space Center load and the 8-frame delay before `VesselRetrieval.recoverVessels`; NOT a `DEFERRED_SEAM_VERB` |
 | `TrackingStationRecover` | 120 s | TWO-PHASE, the `Recover` size: the Tracking Station load, a few frames of select / confirm / summary dismissal, and the Space Center load back; NOT a `DEFERRED_SEAM_VERB` |
+| `CheatTeleport` | 240 s | TWO-PHASE with `confirm=1`: the return save's write, the entry reload's flight start, stock's PostInit and the unpack wait (at most 10 s); unmeasured; NOT a `DEFERRED_SEAM_VERB` |
+| `MenusKey` | (default) 60 s | TWO-PHASE for `op=press` only: at most 120 polls for the key-down read and 120 for the release, a few frames when the post lands; the completion answers ERROR `menuskey-key-not-seen` / `-key-not-released` before the budget runs out; NOT a `DEFERRED_SEAM_VERB` |
+| `CleanVessel` | (default) 60 s | TWO-PHASE: stock's clean is synchronous; the wait is the recovery read-back and the vessel's removal, a few frames; NOT a `DEFERRED_SEAM_VERB` |
 | `KscMarkerRecover` | 60 s | TWO-PHASE, the default size named: no scene load, the 180-frame marker wait, stock's one-frame recovery and a summary dismissal; NOT a `DEFERRED_SEAM_VERB` |
 | `RevertToLaunch` | 180 s | TWO-PHASE, the `LaunchFromEditor` size: stock's flight reload from the post-init state plus LoadGame's flight-ready wait; no save is parsed off disk, so NOT a `DEFERRED_SEAM_VERB` |
 | `DriveVessel` | (default) 60 s | TWO-PHASE, at most 30 game seconds of drive; the completion ends ERROR `drivevessel-timeout` rather than letting the pump convert it |
 | `CrewTransfer` | (default) 60 s | TWO-PHASE: stock moves the kerbal synchronously and dismisses one frame later; the completion ends ERROR `crewtransfer-timeout` rather than letting the pump convert it |
 | `CycleVessel` | (default) 60 s | SINGLE-PHASE: the press and a switch between loaded vessels run inside the call; the budget only bounds the not-in-flight dispatch defer |
-| `AlarmJump` | (default) 60 s | SINGLE-PHASE: the alarm is added, fired, its Jump pressed and its dialog closed inside the call; a far switch only requests its scene load there |
+| `AlarmJump` | (default) 60 s | SINGLE-PHASE: the alarm is added, fired, its Jump pressed and its dialog closed inside the call; a far switch, or any Jump from the Space Center or the Tracking Station, only requests its scene load there |
+| `SimulateStockSwitchClick` | 300 s | the LoadGame size, for its TWO-PHASE `site=ts` / `site=ksc`: stock's Fly saves `persistent` and loads FLIGHT from it, then the completion waits for the consume to spend the intent; the single-phase map site only spends it on a `not-in-flight` defer |
 | `EvaSeatBoard` / `EvaSeatLeave` | (default) 60 s | TWO-PHASE: stock's board and leave land within a frame and the completion holds 10 polls past Parsek's dock merge; each ends ERROR `-timeout` rather than letting the pump convert it |
 | `NewGame` | 300 s | TWO-PHASE, the `ReFlyRevert` size: the pause menu's save and the main menu load, a 5-poll menu settle, the delete and stock's create, then the Space Center load from the new `persistent.sfs`; a `DEFERRED_SEAM_VERB` |
 | `LaunchSiteProbe` | (default) 60 s | TWO-PHASE: no scene load on the designed path; the picker list wait, the dialog wait (each up to 10 s) and a 1 s settle; a settle that never ends is ERROR `-not-settled` |
+| `PartParitySweep` | 540 s | TWO-PHASE, the `WarpToUT` size: the engine time-boxes a step to `maxSeconds` (at most 480 s) and starts a wave only when it expects to finish inside the box, so the 60 s over the box covers the last wave's teardown and the case files' write; a `DEFERRED_SEAM_VERB` |
 | `ReFlyRevert` | 300 s | TWO-PHASE, the `InvokeRewind` / `InvokeRewindToLaunch` size: the resume settle (up to 30 s) and the stock menus, then Discard's quicksave `LoadGame` plus the Space Center / editor load or Retry's flight reload; a `DEFERRED_SEAM_VERB` |
 | `AnswerMergeDialog` | 60 s | MEASURED 2026-10-06 over 859 collected runs (2026-09-10 to 2026-10-05): OK n=65, p50 3.3 s, p99 6.6 s, max 7.2 s. 4x the OK max is 29 s; the floor is twice `TestCommandMergeAnswer.ReFlyResumeSettleBudgetSeconds` (30 s), which the re-fly fallback spends before the driven exit (unit-guarded). Was 120 s; all 6 non-OK outcomes (4 `no-refly-dialog` TIMEOUT, 2 `answer-timeout` ERROR) waited the full 120 s and none was a slow success |
 | `EvaGroundScience` | 60 s | MEASURED 2026-10-06 over the same corpus: OK n=412, p50 0.9 s, p99 5.5 s, max 5.5 s (step 3.3, take 0.5, place 3.6, pickup 5.5). Each action is its own command, so the budget bounds one action. 4x the OK max is only 22 s, but the place ladder counts frames (about 1,000 worst case), so 60 s keeps it inside the budget down to about 17 fps. Was 120 s (the EvaExit size); all 37 timeouts (27 `step-timeout`, 5 `placement-timeout`, 3 `place-gate-timeout`, 2 `pickup-timeout`) waited the full 120 s, 4,440 s in all |

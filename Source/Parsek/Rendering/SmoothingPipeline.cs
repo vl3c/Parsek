@@ -212,7 +212,8 @@ namespace Parsek.Rendering
                 samplesForFit,
                 SmoothingConfiguration.Default.Tension,
                 out string failureReason,
-                rejected: outliers);
+                outliers,
+                out int exactDuplicates);
             sw.Stop();
 
             if (!spline.IsValid)
@@ -232,8 +233,8 @@ namespace Parsek.Rendering
             int sampleCt = section.frames != null ? section.frames.Count : 0;
             ParsekLog.Info("Pipeline-Smoothing",
                 string.Format(CultureInfo.InvariantCulture,
-                    "Spline fit: recordingId={0} sectionIndex={1} env={2} sampleCount={3} knotCount={4} frameTag={5} body={6} fitDurationMs={7}",
-                    recordingId, i, section.environment, sampleCt, knotCount, frameTag, bodyName ?? "<null>", sw.Elapsed.TotalMilliseconds.ToString("F2", CultureInfo.InvariantCulture)));
+                    "Spline fit: recordingId={0} sectionIndex={1} env={2} sampleCount={3} knotCount={4} frameTag={5} body={6} fitDurationMs={7} exactDuplicatesSkipped={8}",
+                    recordingId, i, section.environment, sampleCt, knotCount, frameTag, bodyName ?? "<null>", sw.Elapsed.TotalMilliseconds.ToString("F2", CultureInfo.InvariantCulture), exactDuplicates));
 
             // Phase 4 §19.2 Stage 2 log: per-section lift-to-inertial
             // decision, dedup'd so a re-fit during drift recompute does

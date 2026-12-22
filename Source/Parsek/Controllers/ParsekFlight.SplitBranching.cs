@@ -219,25 +219,93 @@ namespace Parsek
         /// <summary>
         /// Determines whether a debris vessel is significant enough to record.
         /// Filters out trivial crash fragments (single struts, panels, shroud pieces)
-        /// while keeping meaningful debris like spent boosters and stages.
+        /// while keeping meaningful debris like spent boosters and stages. A piece the player
+        /// separated on purpose (a decoupler fired, a docking-port undock) is always kept,
+        /// whatever its size (owner ruling 2026-12-12: a staged heat shield, parts a lander
+        /// drops to shed weight).
         /// </summary>
-        internal static bool ShouldRecordDebris(Vessel v)
+        internal static bool ShouldRecordDebris(Vessel v, bool separatedOnPurpose = false)
         {
             if (v == null) return false;
             int partCount = v.parts?.Count ?? 0;
             float mass = (float)v.totalMass;
-            return ShouldRecordDebris(partCount, mass);
+            int crewCount = v.GetCrewCount();
+            bool record = ShouldRecordDebris(partCount, mass, crewCount, separatedOnPurpose);
+            if (crewCount > 0)
+                ParsekLog.Info("Coalescer",
+                    $"ShouldRecordDebris: pid={v.persistentId} carries {crewCount} kerbal(s) " +
+                    $"(parts={partCount}) - recorded so the crew keep a recording of their own");
+            else if (separatedOnPurpose && !ShouldRecordDebris(partCount, mass, crewCount))
+                ParsekLog.Info("Coalescer",
+                    $"ShouldRecordDebris: pid={v.persistentId} name='{v.vesselName ?? "<unnamed>"}' " +
+                    $"parts={partCount} mass={mass.ToString("F3", CultureInfo.InvariantCulture)}t is under the size filter " +
+                    "but was separated on purpose - recorded");
+            return record;
         }
 
         /// <summary>
         /// Pure testable overload: debris is significant if it has at least
-        /// 3 parts OR at least 0.5 tons of mass.
+        /// 3 parts OR at least 0.5 tons of mass, and always when it carries crew: a kerbal in a
+        /// piece that survived a breakup lives on with that piece (owner ruling Q6b), so the
+        /// piece needs its own recording to carry him. A piece separated on purpose is always
+        /// significant (owner ruling 2026-12-12); crash fragments keep the size filter.
         /// </summary>
-        internal static bool ShouldRecordDebris(int partCount, float mass)
+        internal static bool ShouldRecordDebris(int partCount, float mass, int crewCount = 0,
+            bool separatedOnPurpose = false)
         {
+            if (crewCount > 0)
+                return true;
+            if (separatedOnPurpose)
+                return true;
             const int MinPartCount = 3;
             const float MinMassTons = 0.5f;
             return partCount >= MinPartCount || mass >= MinMassTons;
+        }
+
+        /// <summary>Slack around a split window when matching its Decoupled part events.</summary>
+        internal const double SeparatedOnPurposeUtSlackSeconds = 0.1;
+
+        /// <summary>
+        /// Pure: whether a debris piece of a split came off on purpose. Either the window is a
+        /// pre-attached docking port's clicked Undock (a JointBreak with SplitCause "UNDOCK";
+        /// <see cref="CrashCoalescer"/> reads any other split in the window as a decouple or a
+        /// break), or the parent recording holds a Decoupled event inside the window for one of
+        /// the piece's parts that a decoupler fired (<see cref="DecoupleFireState.Fired"/>).
+        /// Decompiled KSP 1.12.5: only <c>ModuleDecouple.OnDecouple</c> and
+        /// <c>ModuleAnchoredDecoupler.OnDecouple</c> raise <c>onStageSeparation</c>, the fire
+        /// signal <see cref="DecoupleFireWatch"/> stamps (staging, an action group, a click; a
+        /// stock heat shield carries a <c>ModuleDecouple</c>). A part freed by an explosion
+        /// (<c>Part.Die</c> calls <c>decouple()</c> on each child), a joint torn under force and
+        /// a released launch clamp (<c>LaunchClamp.Release</c> calls <c>Part.decouple()</c>)
+        /// fire none, so they keep the size filter even though the coalescer reads some of them
+        /// as "DECOUPLE". The Decoupled event names the joint's child part, which is the root of
+        /// the vessel <c>Part.decouple</c> creates.
+        /// </summary>
+        internal static bool IsSeparatedOnPurpose(
+            BranchPointType type,
+            string splitCause,
+            IReadOnlyList<PartEvent> parentEvents,
+            ICollection<uint> piecePartPids,
+            double windowStartUT,
+            double windowEndUT)
+        {
+            if (type == BranchPointType.JointBreak
+                && string.Equals(splitCause, "UNDOCK", StringComparison.Ordinal))
+                return true;
+            if (parentEvents == null || piecePartPids == null || piecePartPids.Count == 0)
+                return false;
+            double lo = windowStartUT - SeparatedOnPurposeUtSlackSeconds;
+            double hi = Math.Max(windowStartUT, windowEndUT) + SeparatedOnPurposeUtSlackSeconds;
+            for (int i = parentEvents.Count - 1; i >= 0; i--)
+            {
+                PartEvent evt = parentEvents[i];
+                if (evt.eventType != PartEventType.Decoupled) continue;
+                if (evt.ut < lo || evt.ut > hi) continue;
+                if (!piecePartPids.Contains(evt.partPersistentId)) continue;
+                if (DecoupleFire.Read(evt) == DecoupleFireState.Fired)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -256,6 +324,9 @@ namespace Parsek
                 target.FlagEvents.AddRange(source.FlagEvents);
                 target.SegmentEvents.AddRange(source.SegmentEvents);
                 target.TrackSections.AddRange(source.TrackSections);
+                if (source.ForeignAnchors != null && source.ForeignAnchors.Count > 0)
+                    target.ForeignAnchors = ForeignAnchorList.Union(
+                        target.ForeignAnchors, source.ForeignAnchors);
                 // STABLE sort: same-UT events preserve insertion order (#287).
                 var sortedAppend = FlightRecorder.StableSortPartEventsByUT(target.PartEvents);
                 target.PartEvents.Clear();
@@ -277,6 +348,30 @@ namespace Parsek
                 target.MarkFilesDirty();
             }
             target.ExplicitEndUT = endUT;
+        }
+
+        /// <summary>
+        /// Merges the capture's harvest windows into the target recording by window
+        /// identity (<see cref="RouteProofMetadata.MergeHarvestWindows"/>) and logs one
+        /// summary line. Returns false when the capture carries none.
+        /// </summary>
+        private static bool MergeCapturedHarvestWindows(
+            Recording target, Recording source, string sourcePath)
+        {
+            if (source.RouteHarvestWindows == null || source.RouteHarvestWindows.Count == 0)
+                return false;
+            int kept, replaced, added;
+            target.RouteHarvestWindows = RouteProofMetadata.MergeHarvestWindows(
+                target.RouteHarvestWindows, source.RouteHarvestWindows,
+                out kept, out replaced, out added);
+            ParsekLog.Verbose("Flight",
+                $"Logistics metadata: harvest windows merged path={sourcePath ?? "<unknown>"} " +
+                $"target={target.RecordingId ?? "<none>"} source={source.RecordingId ?? "<none>"} " +
+                $"kept={kept.ToString(CultureInfo.InvariantCulture)} " +
+                $"replaced={replaced.ToString(CultureInfo.InvariantCulture)} " +
+                $"added={added.ToString(CultureInfo.InvariantCulture)} " +
+                $"total={target.RouteHarvestWindows.Count.ToString(CultureInfo.InvariantCulture)}");
+            return true;
         }
 
         internal static bool ApplyCapturedLogisticsMetadataToRecording(
@@ -377,16 +472,13 @@ namespace Parsek
                 changed = true;
             }
 
-            // M2 harvest windows (plan D4/D14): the capture carries the leg's
-            // FULL window list (recorder-side until stop forwarding), so adopt
-            // it wholesale per active stop - same overwrite-per-active-stop
-            // semantics as the run-manifest END half.
-            if (source.RouteHarvestWindows != null && source.RouteHarvestWindows.Count > 0)
-            {
-                target.RouteHarvestWindows =
-                    RouteProofMetadata.CloneHarvestWindows(source.RouteHarvestWindows);
+            // M2 harvest windows (plan D4/D14): the capture carries the windows of
+            // the recorder that stopped, which starts with an empty list, so a
+            // recorder that resumed this recording names only its own. Merge by
+            // window identity: a re-captured window is updated in place, a new one
+            // appended, and the windows an earlier recorder flushed here are kept.
+            if (MergeCapturedHarvestWindows(target, source, sourcePath))
                 changed = true;
-            }
 
             // START-DOCKED ORIGIN PROOF: WRITE-ONCE ADOPTION.
             // FlightRecorder.BuildCaptureRecording attaches the start-time proof to the
@@ -680,7 +772,12 @@ namespace Parsek
                 UT = branchUT,
                 Type = branchType,
                 ParentRecordingIds = new List<string> { parentRecordingId },
-                ChildRecordingIds = new List<string> { activeChildId, backgroundChildId }
+                ChildRecordingIds = new List<string> { activeChildId, backgroundChildId },
+                // A docking-port undock carries the same cause the background recorder and the
+                // coalescer (pre-attached port) write, so every Undock reads alike in the
+                // Missions view and the saved tree. CreateSplitBranch stamps the undocked port's
+                // part id as DecouplerPartId (this factory has no part to name).
+                SplitCause = ForegroundSplitCauseFor(branchType)
             };
 
             // activeChild continues the same logical vessel — keep parent generation.
@@ -691,6 +788,7 @@ namespace Parsek
                 TreeId = treeId,
                 VesselPersistentId = activeVesselPid,
                 VesselName = activeVesselName,
+                RecordedVesselName = activeVesselName,
                 ParentBranchPointId = bpId,
                 ExplicitStartUT = branchUT,
                 Generation = parentGeneration
@@ -702,6 +800,7 @@ namespace Parsek
                 TreeId = treeId,
                 VesselPersistentId = backgroundVesselPid,
                 VesselName = backgroundVesselName,
+                RecordedVesselName = backgroundVesselName,
                 ParentBranchPointId = bpId,
                 ExplicitStartUT = branchUT,
                 Generation = parentGeneration + 1
@@ -716,6 +815,11 @@ namespace Parsek
                 {
                     activeChild.EvaCrewName = evaCrewName;
                     activeChild.ParentRecordingId = backgroundChildId;
+                    // KSP hands focus to the kerbal, so the ship is the background child here,
+                    // and it is the ship that keeps the parent's identity: the kerbal is the
+                    // spinoff generation, never the ship (BackgroundRecorder's cascade cap reads it).
+                    activeChild.Generation = parentGeneration + 1;
+                    backgroundChild.Generation = parentGeneration;
                 }
                 else
                 {
@@ -725,6 +829,16 @@ namespace Parsek
             }
 
             return (bp, activeChild, backgroundChild);
+        }
+
+        /// <summary>
+        /// Pure: the <see cref="BranchPoint.SplitCause"/> a focused split branch point of
+        /// <paramref name="branchType"/> carries: "UNDOCK" for an Undock (matching the background
+        /// recorder's undock), null for every other type (an EVA reads by its type).
+        /// </summary>
+        internal static string ForegroundSplitCauseFor(BranchPointType branchType)
+        {
+            return branchType == BranchPointType.Undock ? "UNDOCK" : null;
         }
 
         internal static SegmentEnvironment? GetEvaBackgroundInitialEnvironmentOverride(
@@ -1045,6 +1159,47 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: the UT a Dock / Board merge branches at. The instant the stopped recorder
+        /// stopped (<paramref name="recorderStopUT"/>, the clock read at the board / dock), else
+        /// the live clock, never before the recorder's last trajectory sample. The last sample
+        /// alone is not the merge instant: adaptive sampling skips a vessel that does not move
+        /// (a kerbal standing at the hatch), so it can be seconds old, while the merge partner's
+        /// background recording, the merged child and the stopped recording's own closing
+        /// section all read the live clock. Every split (EVA, undock, decouple) branches at the
+        /// live clock too. <paramref name="source"/> names the input used: <c>stop</c>,
+        /// <c>live</c> or <c>last-sample</c>.
+        /// </summary>
+        internal static double ResolveMergeBranchUT(
+            double recorderStopUT, double lastCapturedPointUT, double liveUT, out string source)
+        {
+            double ut;
+            if (!double.IsNaN(recorderStopUT) && !double.IsInfinity(recorderStopUT))
+            {
+                ut = recorderStopUT;
+                source = "stop";
+            }
+            else if (!double.IsNaN(liveUT) && !double.IsInfinity(liveUT))
+            {
+                ut = liveUT;
+                source = "live";
+            }
+            else
+            {
+                ut = lastCapturedPointUT;
+                source = "last-sample";
+                return ut;
+            }
+
+            if (!double.IsNaN(lastCapturedPointUT) && !double.IsInfinity(lastCapturedPointUT)
+                && lastCapturedPointUT > ut)
+            {
+                ut = lastCapturedPointUT;
+                source = "last-sample";
+            }
+            return ut;
+        }
+
+        /// <summary>
         /// Pure data-model method: creates the BranchPoint and one child Recording object
         /// for a vessel merge (dock or board). Testable without Unity.
         /// Takes a list of parent recording IDs (1 for foreign vessel merge, 2 for two-tree merge)
@@ -1090,6 +1245,7 @@ namespace Parsek
                 TreeId = treeId,
                 VesselPersistentId = mergedVesselPid,
                 VesselName = mergedVesselName,
+                RecordedVesselName = mergedVesselName,
                 ParentBranchPointId = bpId,
                 ExplicitStartUT = mergeUT,
                 TransferTargetVesselPid = branchType == BranchPointType.Dock ? routeTargetPid : 0,
@@ -1467,10 +1623,33 @@ namespace Parsek
             return null;
         }
 
+        /// <summary>
+        /// Pure: true when an undock whose background half is debris must still branch because
+        /// resuming would record under the wrong vessel: focus moved to the NEW vessel (the
+        /// departing half) and the half left behind is the vessel the recorder was recording.
+        /// <c>ResumeAfterFalseAlarm</c> binds to the active vessel, while the tree recording keeps
+        /// the recorded vessel's pid, so the departing vessel's flight would be written into the
+        /// left-behind vessel's recording. The decoupler twin of this case resumes on the recorded
+        /// vessel and hands focus over (VN8); an undock has its own branch type, so it branches.
+        /// </summary>
+        internal static bool ShouldBranchUndockWhenFocusLeftTheRecordedDebrisHalf(
+            uint recordedPid,
+            uint backgroundPid,
+            uint activePid,
+            uint newVesselPid)
+        {
+            return recordedPid != 0u
+                && backgroundPid == recordedPid
+                && activePid != 0u
+                && activePid == newVesselPid
+                && activePid != recordedPid;
+        }
+
         internal IEnumerator DeferredUndockBranch(
             uint oldVesselPid,
             uint newVesselPid,
-            TrajectoryPoint? backgroundInitialTrajectoryPoint = null)
+            TrajectoryPoint? backgroundInitialTrajectoryPoint = null,
+            uint undockedPartPid = 0u)
         {
             yield return null; // defer one frame for KSP to finalize the split
 
@@ -1526,7 +1705,23 @@ namespace Parsek
 
                 // Debris filter: a crewed vessel with no command module still gets its own
                 // branch (ShouldRecordAsOwnBranch); only crewless commandless halves are debris.
-                if (!ShouldRecordAsOwnBranch(backgroundVessel))
+                // When focus moved to the departing half and the debris half is the vessel the
+                // recorder was recording (a crewed tug leaving a probe-less depot that kept the
+                // root part), resuming would rebind the recorder to the focused vessel while the
+                // tree recording keeps the depot's pid: branch instead, so each half is recorded
+                // under its own vessel (todo UNDOCK-FOCUS-MOVE-RECORDS-UNDER-WRONG-VESSEL).
+                bool backgroundIsOwnBranch = ShouldRecordAsOwnBranch(backgroundVessel);
+                uint recordedPid = pendingSplitRecorder.RecordingVesselId;
+                if (!backgroundIsOwnBranch
+                    && ShouldBranchUndockWhenFocusLeftTheRecordedDebrisHalf(
+                        recordedPid, backgroundPid, activePid, newVesselPid))
+                {
+                    ParsekLog.Info("Flight",
+                        $"DeferredUndockBranch: focus moved to the departing vessel pid={activePid} and the " +
+                        $"half left behind (pid={backgroundPid}) is the recorded vessel; branching instead of " +
+                        $"resuming on the focused vessel (recordedPid={recordedPid})");
+                }
+                else if (!backgroundIsOwnBranch)
                 {
                     ParsekLog.Verbose("Flight",
                         $"DeferredUndockBranch: vessel pid={backgroundPid} is not trackable (debris), resuming recording " +
@@ -1541,7 +1736,8 @@ namespace Parsek
                     activeVessel,
                     backgroundVessel,
                     branchUT,
-                    backgroundInitialTrajectoryPoint: backgroundInitialTrajectoryPoint);
+                    backgroundInitialTrajectoryPoint: backgroundInitialTrajectoryPoint,
+                    undockedPartPid: undockedPartPid);
             }
             finally
             {
@@ -1872,74 +2068,9 @@ namespace Parsek
                     foreach (var newPid in newVesselPids)
                     {
                         bool hasController = newVesselHasController.ContainsKey(newPid) && newVesselHasController[newPid];
-
-                        // Pre-capture snapshot while the vessel is still alive (#157).
-                        // By coalescer emission time (0.5s later), debris may be destroyed.
-                        ConfigNode preSnapshot = null;
-                        TrajectoryPoint? preTrajectoryPoint = null;
-                        string trajectoryPointSource = "none";
-                        Vessel childVessel = FlightRecorder.FindVesselByPid(newPid);
-                        if (childVessel != null)
-                            preSnapshot = FlightRecorder.TryBackupSnapshot(childVessel);
-                        TrajectoryPoint capturedPoint = default;
-                        bool hasCapturedPoint = decoupleCreatedTrajectoryPoints != null
-                            && decoupleCreatedTrajectoryPoints.TryGetValue(newPid, out capturedPoint);
-                        if (hasCapturedPoint)
-                        {
-                            preTrajectoryPoint = capturedPoint;
-                            trajectoryPointSource = "decouple-callback";
-                        }
-                        else if (childVessel != null)
-                        {
-                            preTrajectoryPoint = BackgroundRecorder.CreateAbsoluteTrajectoryPointFromVessel(
-                                childVessel, currentUT, preferRootPartSurfacePose: true);
-                            trajectoryPointSource = "deferred-live-sample";
-                        }
-                        else if (childVessel == null)
-                        {
-                            trajectoryPointSource = "destroyed-before-capture";
-                        }
-
-                        uint childRootPartPid = childVessel?.rootPart?.persistentId ?? 0u;
-                        string childSplitCause = ResolveForegroundSplitChildCause(
-                            newPid,
-                            decoupleControllerStatus,
-                            pendingDeferredSplitCheckTrigger,
-                            pendingSplitRecorder,
-                            childRootPartPid,
-                            out bool childWasDecoupleCreated,
-                            out bool triggerWasDecoupleOnly);
-                        // Best-available proxy for BranchPoint.DecouplerPartId: the separated
-                        // child's root part (the part that came off through the decoupler). KSP's
-                        // decouple callback does not hand us the parent-side decoupler module, and
-                        // this field has no behavioral consumer (serialized / logged only), so the
-                        // child root PID is informative without being load-bearing. 0 when unknown,
-                        // matching the background-recorder decouple path.
-                        uint childDecouplerPartId = childWasDecoupleCreated
-                            ? (childVessel?.rootPart?.persistentId ?? 0u)
-                            : 0u;
-
-                        ParsekLog.Info("Coalescer", FormatCoalescerSplitFeedLine(
-                            newPid,
-                            hasController,
-                            childSplitCause,
-                            childWasDecoupleCreated,
-                            triggerWasDecoupleOnly,
-                            childDecouplerPartId,
-                            preSnapshot,
-                            preTrajectoryPoint,
-                            trajectoryPointSource,
-                            branchUT));
-                        crashCoalescer.OnSplitEvent(
-                            branchUT, newPid, hasController,
-                            splitCause: childSplitCause,
-                            preSnapshot: preSnapshot,
-                            preTrajectoryPoint: preTrajectoryPoint,
-                            decouplerPartId: childDecouplerPartId);
-                        pendingSplitRecorder?.RegisterHighFidelityProximityVessel(
-                            newPid,
-                            branchUT,
-                            "split-child-proximity");
+                        FeedSplitChildToCoalescer(
+                            newPid, hasController, branchUT, currentUT,
+                            pendingSplitRecorder, pendingDeferredSplitCheckTrigger);
                     }
 
                     // Stock may already have moved focus to a vessel that came off (the
@@ -2013,6 +2144,7 @@ namespace Parsek
             finally
             {
                 pendingSplitInProgress = false;
+                deferredJointBreakCheckInFlight = false;
                 pendingSplitRecorder = null;
                 pendingDeferredSplitCheckTrigger = DeferredSplitCheckTrigger.None;
                 pendingSplitTriggerUT = double.NaN;
@@ -2023,6 +2155,184 @@ namespace Parsek
                 decoupleCreatedTrajectoryPoints?.Clear();
                 decoupleOriginByNewPid.Clear();
             }
+        }
+
+        /// <summary>
+        /// Feeds one new vessel of a split to the crash coalescer: pre-captures its snapshot and
+        /// split-time trajectory point while it is still alive (#157), classifies its split cause
+        /// and adds it to the coalescing window of the tree's active recording (the recording the
+        /// split came off). Shared by the deferred joint-break check and the flush of decouple
+        /// captures no deferred check will process (owner ruling 2026-11-18, never drop one).
+        /// </summary>
+        internal void FeedSplitChildToCoalescer(
+            uint newPid,
+            bool hasController,
+            double branchUT,
+            double currentUT,
+            FlightRecorder splitRecorder,
+            DeferredSplitCheckTrigger trigger)
+        {
+            // Pre-capture snapshot while the vessel is still alive (#157).
+            // By coalescer emission time (0.5s later), debris may be destroyed.
+            ConfigNode preSnapshot = null;
+            TrajectoryPoint? preTrajectoryPoint = null;
+            string trajectoryPointSource = "none";
+            Vessel childVessel = FlightRecorder.FindVesselByPid(newPid);
+            if (childVessel != null)
+                preSnapshot = FlightRecorder.TryBackupSnapshot(childVessel);
+            TrajectoryPoint capturedPoint = default;
+            bool hasCapturedPoint = decoupleCreatedTrajectoryPoints != null
+                && decoupleCreatedTrajectoryPoints.TryGetValue(newPid, out capturedPoint);
+            if (hasCapturedPoint)
+            {
+                preTrajectoryPoint = capturedPoint;
+                trajectoryPointSource = "decouple-callback";
+            }
+            else if (childVessel != null)
+            {
+                preTrajectoryPoint = BackgroundRecorder.CreateAbsoluteTrajectoryPointFromVessel(
+                    childVessel, currentUT, preferRootPartSurfacePose: true);
+                trajectoryPointSource = "deferred-live-sample";
+            }
+            else if (childVessel == null)
+            {
+                trajectoryPointSource = "destroyed-before-capture";
+            }
+
+            uint childRootPartPid = childVessel?.rootPart?.persistentId ?? 0u;
+            string childSplitCause = ResolveForegroundSplitChildCause(
+                newPid,
+                decoupleControllerStatus,
+                trigger,
+                splitRecorder,
+                childRootPartPid,
+                out bool childWasDecoupleCreated,
+                out bool triggerWasDecoupleOnly);
+            // Best-available proxy for BranchPoint.DecouplerPartId: the separated
+            // child's root part (the part that came off through the decoupler). KSP's
+            // decouple callback does not hand us the parent-side decoupler module, and
+            // this field has no behavioral consumer (serialized / logged only), so the
+            // child root PID is informative without being load-bearing. 0 when unknown,
+            // matching the background-recorder decouple path.
+            uint childDecouplerPartId = childWasDecoupleCreated
+                ? (childVessel?.rootPart?.persistentId ?? 0u)
+                : 0u;
+
+            ParsekLog.Info("Coalescer", FormatCoalescerSplitFeedLine(
+                newPid,
+                hasController,
+                childSplitCause,
+                childWasDecoupleCreated,
+                triggerWasDecoupleOnly,
+                childDecouplerPartId,
+                preSnapshot,
+                preTrajectoryPoint,
+                trajectoryPointSource,
+                branchUT));
+            crashCoalescer.OnSplitEvent(
+                branchUT, newPid, hasController,
+                splitCause: childSplitCause,
+                preSnapshot: preSnapshot,
+                preTrajectoryPoint: preTrajectoryPoint,
+                decouplerPartId: childDecouplerPartId);
+            splitRecorder?.RegisterHighFidelityProximityVessel(
+                newPid,
+                branchUT,
+                "split-child-proximity");
+        }
+
+        /// <summary>
+        /// Pure: the synchronously captured decouple children (onPartDeCoupleNewVesselComplete)
+        /// that no deferred joint-break check will process and that a recorder start, a save or
+        /// a scene exit would otherwise clear unseen: every captured pid except the recorded
+        /// vessel, a vessel the tree already tracks in the background, and the vessels of the
+        /// split being created (<paramref name="excludePidA"/> / <paramref name="excludePidB"/>).
+        /// Empty while a deferred joint-break check is in flight (it owns the captures) or when
+        /// the recorded vessel is unknown. Sorted, so the feed order is stable.
+        /// </summary>
+        internal static List<uint> SelectUnprocessedDecoupleCaptures(
+            uint recordedPid,
+            IReadOnlyDictionary<uint, bool> decoupleControllerStatus,
+            IReadOnlyDictionary<uint, string> backgroundMap,
+            bool deferredJointBreakCheckInFlight,
+            uint excludePidA,
+            uint excludePidB)
+        {
+            var result = new List<uint>();
+            if (deferredJointBreakCheckInFlight || recordedPid == 0u
+                || decoupleControllerStatus == null || decoupleControllerStatus.Count == 0)
+                return result;
+
+            foreach (var kvp in decoupleControllerStatus)
+            {
+                uint pid = kvp.Key;
+                if (pid == 0u || pid == recordedPid) continue;
+                if (pid == excludePidA || pid == excludePidB) continue;
+                if (backgroundMap != null && backgroundMap.ContainsKey(pid)) continue;
+                result.Add(pid);
+            }
+            result.Sort();
+            return result;
+        }
+
+        /// <summary>
+        /// Feeds decouple children captured since the last split check, which nothing else will
+        /// process, to the crash coalescer under the live recording (owner ruling 2026-11-18:
+        /// every separated vessel gets its own recording). A decoupler and a docking port fired
+        /// in one frame reach here: the undock owns the frame's split and the decouple's
+        /// captured booster used to be cleared by the next recorder start. Clears the capture
+        /// collections afterwards so no later path feeds them again. Returns how many vessels
+        /// were fed.
+        /// </summary>
+        internal int FeedUnprocessedDecoupleCapturesToCoalescer(
+            string reason,
+            uint excludePidA,
+            uint excludePidB,
+            FlightRecorder parentRecorderHint)
+        {
+            int captured = decoupleControllerStatus?.Count ?? 0;
+            if (captured == 0 || crashCoalescer == null)
+                return 0;
+
+            FlightRecorder splitRecorder = parentRecorderHint ?? recorder ?? pendingSplitRecorder;
+            uint recordedPid = splitRecorder != null ? splitRecorder.RecordingVesselId : 0u;
+            List<uint> pids = SelectUnprocessedDecoupleCaptures(
+                recordedPid,
+                decoupleControllerStatus,
+                activeTree?.BackgroundMap,
+                deferredJointBreakCheckInFlight,
+                excludePidA,
+                excludePidB);
+            if (pids.Count == 0)
+            {
+                ParsekLog.Verbose("Coalescer",
+                    $"Unprocessed decouple captures: none to feed ({reason}): captured={captured} " +
+                    $"recordedPid={recordedPid} deferredCheckInFlight={deferredJointBreakCheckInFlight}");
+                return 0;
+            }
+
+            double currentUT = Planetarium.GetUniversalTime();
+            double branchUT = ResolveDeferredSplitBranchUT(
+                currentUT, double.NaN, pids, decoupleCreatedTrajectoryPoints);
+            ParsekLog.Info("Coalescer",
+                $"Feeding {pids.Count} unprocessed decouple capture(s) to coalescer ({reason}): " +
+                $"recordedPid={recordedPid} parentRec={activeTree?.ActiveRecordingId ?? "(none)"} " +
+                $"branchUT={branchUT.ToString("F2", CultureInfo.InvariantCulture)} pids=[{string.Join(",", pids)}]");
+            for (int i = 0; i < pids.Count; i++)
+            {
+                uint pid = pids[i];
+                bool hasController = decoupleControllerStatus.TryGetValue(pid, out bool c) && c;
+                FeedSplitChildToCoalescer(
+                    pid, hasController, branchUT, currentUT,
+                    splitRecorder, DeferredSplitCheckTrigger.DecoupleCreatedVessel);
+            }
+
+            decoupleCreatedVessels?.Clear();
+            decoupleControllerStatus.Clear();
+            decoupleCreatedTrajectoryPoints?.Clear();
+            if (pendingDeferredSplitCheckTrigger == DeferredSplitCheckTrigger.DecoupleCreatedVessel)
+                pendingDeferredSplitCheckTrigger = DeferredSplitCheckTrigger.None;
+            return pids.Count;
         }
 
         /// <summary>
@@ -2053,7 +2363,7 @@ namespace Parsek
             Dictionary<uint, uint> decoupleOriginByNewPid)
         {
             if (pid == recordedPid) return DeferredScanCandidate.Skip;
-            if (GhostMapPresence.IsGhostMapVessel(pid)) return DeferredScanCandidate.Skip;
+            if (GhostMapPresence.IsGhostOrDroneVessel(pid)) return DeferredScanCandidate.Skip;
 
             // Only consider vessels that didn't exist before the break
             if (preBreakVesselPids != null && preBreakVesselPids.Contains(pid))
@@ -2259,6 +2569,7 @@ namespace Parsek
                 TreeId = tree.Id,
                 VesselPersistentId = pid,
                 VesselName = vesselName,
+                RecordedVesselName = vesselName,
                 ParentBranchPointId = breakupBp.Id,
                 ExplicitStartUT = breakupBp.UT,
                 IsDebris = isDebris,
@@ -2412,8 +2723,47 @@ namespace Parsek
             RecordingTree tree, string activeRecId, Recording activeRec, BranchPoint breakupBp)
         {
             breakupBp.ParentRecordingIds.Add(activeRecId);
+            // The parent keeps recording past this split (read by the vessel-line rule).
+            breakupBp.ParentContinues = true;
             tree.BranchPoints.Add(breakupBp);
+            if (ShouldKeepLaterChildBranchLink(tree, activeRec, breakupBp, out double laterUT))
+            {
+                ParsekLog.Info("Coalescer",
+                    $"WireBreakupIntoTree: parent '{activeRecId}' keeps its later child branch " +
+                    $"'{activeRec.ChildBranchPointId}' (ut={laterUT.ToString("F2", CultureInfo.InvariantCulture)}); " +
+                    $"breakup bp={breakupBp.Id} at ut={breakupBp.UT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                    "is linked through its parent list only");
+                return;
+            }
             activeRec.ChildBranchPointId = breakupBp.Id;
+        }
+
+        /// <summary>
+        /// Pure: true when <paramref name="parentRec"/> already links a child branch point of this
+        /// tree that sits LATER than <paramref name="breakupBp"/>. A pending split flushed after
+        /// the recording already ended at a later branch (the switch-continuation segment bind
+        /// flushes under the prior recording after the segment's branch point exists) must not
+        /// re-point the link: the later branch is where the recording ends.
+        /// </summary>
+        internal static bool ShouldKeepLaterChildBranchLink(
+            RecordingTree tree, Recording parentRec, BranchPoint breakupBp, out double laterUT)
+        {
+            laterUT = double.NaN;
+            if (tree == null || parentRec == null || breakupBp == null)
+                return false;
+            string existing = parentRec.ChildBranchPointId;
+            if (string.IsNullOrEmpty(existing) || string.Equals(existing, breakupBp.Id, StringComparison.Ordinal))
+                return false;
+            for (int i = 0; i < tree.BranchPoints.Count; i++)
+            {
+                BranchPoint bp = tree.BranchPoints[i];
+                if (bp != null && string.Equals(bp.Id, existing, StringComparison.Ordinal))
+                {
+                    laterUT = bp.UT;
+                    return bp.UT > breakupBp.UT;
+                }
+            }
+            return false;
         }
     }
 }

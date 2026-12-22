@@ -360,14 +360,23 @@ namespace Parsek
         /// <summary>
         /// Pure decision: should this EVA vessel be removed during crew swap?
         /// An EVA vessel is removed if its crew member is reserved (in the replacements dict)
-        /// AND the vessel was not spawned by a committed recording (bug #233).
+        /// AND the vessel was not spawned by a committed recording (bug #233)
+        /// AND it is not the live continuation of a committed recording that has already
+        /// ended (todo RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA, see
+        /// <see cref="IsLiveContinuationOfEndedRecording"/>).
         /// Extracted for testability.
         /// </summary>
         internal static bool ShouldRemoveEvaVessel(
             bool isEva, string crewName, IReadOnlyDictionary<string, string> replacements,
-            uint vesselPid = 0, HashSet<uint> spawnedVesselPids = null)
+            uint vesselPid = 0, HashSet<uint> spawnedVesselPids = null,
+            bool liveContinuationOfEndedRecording = false)
         {
             if (!isEva || string.IsNullOrEmpty(crewName) || !replacements.ContainsKey(crewName))
+                return false;
+
+            // The kerbal's own vessel, which a committed recording left floating and nothing
+            // will spawn again: deleting it kills the kerbal (stock marks him Missing, then Dead).
+            if (liveContinuationOfEndedRecording)
                 return false;
 
             // Bug #233: don't remove EVA vessels that Parsek spawned at recording end
@@ -376,6 +385,61 @@ namespace Parsek
 
             return true;
         }
+
+        /// <summary>
+        /// Pure decision: is a live EVA vessel (pid + launch guid) the live continuation of a
+        /// committed recording that has already ended? True when at least one recording of
+        /// the set is the same launch as the vessel (<see cref="VesselLaunchIdentity.LiveVesselIsRecordedLaunch"/>:
+        /// pid match, launch guids not conclusively different) and EVERY such recording has
+        /// ended by <paramref name="currentUT"/>. That is the kerbal the player left floating
+        /// when the flight was committed (a scene-exit commit with the EVA kerbal alive): the
+        /// recording ends where the real kerbal goes on, so no end spawn will duplicate him.
+        /// A matching recording that has not ended yet (a revert or rewind back into the
+        /// flight, bug #26) still lets the stale vessel be removed, because that recording
+        /// will spawn the kerbal at its end. A NaN or infinite end never counts as ended (a
+        /// recording with no samples reads EndUT 0 and counts as ended: nothing spawns from
+        /// it). Out values name the deciding match (the latest-ending one, or the one still
+        /// running).
+        /// </summary>
+        internal static bool IsLiveContinuationOfEndedRecording(
+            IReadOnlyList<Recording> recordings, uint vesselPid, string vesselGuid,
+            double currentUT, out string recordingId, out double endUT)
+        {
+            recordingId = null;
+            endUT = double.NaN;
+            if (recordings == null || vesselPid == 0 || double.IsNaN(currentUT))
+                return false;
+
+            bool matched = false;
+            for (int i = 0; i < recordings.Count; i++)
+            {
+                Recording rec = recordings[i];
+                if (!VesselLaunchIdentity.LiveVesselIsRecordedLaunch(rec, vesselPid, vesselGuid))
+                    continue;
+                double recEnd = rec.EndUT;
+                if (double.IsNaN(recEnd) || double.IsInfinity(recEnd)
+                    || recEnd > currentUT + LiveContinuationEndToleranceSeconds)
+                {
+                    // A matching recording still runs past now: it will spawn the kerbal.
+                    recordingId = rec.RecordingId;
+                    endUT = recEnd;
+                    return false;
+                }
+                if (!matched || recEnd > endUT)
+                {
+                    recordingId = rec.RecordingId;
+                    endUT = recEnd;
+                }
+                matched = true;
+            }
+            return matched;
+        }
+
+        /// <summary>
+        /// Slack for <see cref="IsLiveContinuationOfEndedRecording"/>: a recording committed in
+        /// the same frame ends at the last sample, which can sit a physics step past the clock read.
+        /// </summary>
+        internal const double LiveContinuationEndToleranceSeconds = 0.1;
 
         /// <summary>
         /// Builds a HashSet of SpawnedVesselPersistentId values from committed recordings.

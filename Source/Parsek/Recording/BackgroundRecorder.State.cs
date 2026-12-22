@@ -21,12 +21,20 @@ namespace Parsek
         // TrackSection field or EnvironmentHysteresis here would resurrect the eccentric-orbit
         // chain-explosion failure mode flagged in
         // `docs/dev/research/extending-rewind-to-stable-leaves.md` §S16; do not.
+        //
+        // `packedInsideAtmosphere` is a fixed fact of the on-rails span, not a classification:
+        // it is set once when the span opens (pack / backgrounding below the atmosphere top),
+        // kept through every warp checkpoint and time-jump re-capture, and cleared only at an
+        // SOI change (a new body). Every checkpoint section the span closes carries the one
+        // label it implies (Atmospheric while set, ExoBallistic otherwise), so the span can
+        // never toggle environments however its conic dips in and out of the atmosphere.
         private class BackgroundOnRailsState
         {
             public uint vesselPid;
             public string recordingId;
             public bool hasOpenOrbitSegment;
             public OrbitSegment currentOrbitSegment;
+            public bool packedInsideAtmosphere;
             public bool isLanded;
             public double lastExplicitEndUpdate;
         }
@@ -43,7 +51,7 @@ namespace Parsek
             public bool hasLastWorldRotation;
 
             // Proximity-based sample interval tracking
-            public double currentSampleInterval = ProximityRateSelector.OutOfRangeInterval;
+            public double currentSampleInterval = ProximityRateSelector.UnsetInterval;
             public double highFidelitySamplingUntilUT = double.NaN;
             public string highFidelitySamplingReason;
             public bool loggedFirstDebrisOrdinarySample;
@@ -52,6 +60,8 @@ namespace Parsek
             // parachuteStates: 0=stowed/active, 1=semi, 2=deployed, 3=cut — see
             // FlightRecorder.ClassifyParachuteState, the single source of that encoding.
             public Dictionary<uint, int> parachuteStates = new Dictionary<uint, int>();
+            // The same states per RealChute canopy, keyed FlightRecorder.EncodeEngineKey(pid, canopy).
+            public Dictionary<ulong, int> realChuteCanopyStates = new Dictionary<ulong, int>();
             public HashSet<uint> jettisonedShrouds = new HashSet<uint>();
             public Dictionary<ulong, string> jettisonNameRawCache = new Dictionary<ulong, string>();
             public Dictionary<ulong, string[]> parsedJettisonNamesCache = new Dictionary<ulong, string[]>();
@@ -85,16 +95,23 @@ namespace Parsek
             public HashSet<ulong> activeEngineKeys = new HashSet<ulong>();
             public HashSet<ulong> allEngineKeys = new HashSet<ulong>(); // all engine modules, active + inactive (#298)
             public Dictionary<ulong, float> lastThrottle = new Dictionary<ulong, float>();
+            /// <summary>Armed keys of the settled-throttle rule
+            /// (<see cref="FlightRecorder.CheckEngineTransition"/>).</summary>
+            public readonly Dictionary<ulong, EngineThrottleStill> engineThrottleStill =
+                new Dictionary<ulong, EngineThrottleStill>();
             public HashSet<ulong> loggedEngineModuleKeys = new HashSet<ulong>();
             public List<(Part part, ModuleRCS rcs, int moduleIndex)> cachedRcsModules;
             public HashSet<ulong> activeRcsKeys = new HashSet<ulong>();
             public Dictionary<ulong, float> lastRcsThrottle = new Dictionary<ulong, float>();
             public Dictionary<ulong, int> rcsActiveFrameCount = new Dictionary<ulong, int>();
+            public Dictionary<ulong, RcsNozzleMaskState> rcsNozzleStates = new Dictionary<ulong, RcsNozzleMaskState>();
             public HashSet<ulong> loggedRcsModuleKeys = new HashSet<ulong>();
             public List<(Part part, PartModule module, int moduleIndex, string moduleName)> cachedRoboticModules;
             public HashSet<ulong> activeRoboticKeys = new HashSet<ulong>();
             public Dictionary<ulong, float> lastRoboticPosition = new Dictionary<ulong, float>();
             public Dictionary<ulong, double> lastRoboticSampleUT = new Dictionary<ulong, double>();
+            public Dictionary<ulong, FlightRecorder.RoboticMotionWindow> roboticMotionWindows =
+                new Dictionary<ulong, FlightRecorder.RoboticMotionWindow>();
             public HashSet<ulong> loggedRoboticModuleKeys = new HashSet<ulong>();
             /// <summary>One-shot log guard for the M5 cached-module ownership guard: a cached
             /// engine / RCS / robotic entry whose part has left this BG vessel is reported once
@@ -142,10 +159,10 @@ namespace Parsek
             // lockstep with frames in TrimParentAtBranchBoundary.
             public readonly List<bool> sectionFrameWarpFlags = new List<bool>();
 
-            // Out-of-proximity-range sampling silences (ShouldSkipTrajectorySamplingForProximity).
-            // The open one starts at the first skipped tick and closes at the first tick that
-            // is not skipped, or at a frame committed while still out of range (an
-            // event-driven snapshot); the closed ones explain the section-close gaps they
+            // Sampling silences of a vessel parked past the sampling range
+            // (ShouldRestSamplingBeyondRange). The open one starts at the first skipped tick
+            // and closes at the first tick that is not skipped, or at a frame committed while
+            // it is still parked there (an event-driven snapshot); the closed ones explain the section-close gaps they
             // overlap.
             // Cleared on StartBackgroundTrackSection; a window past a trimmed tail overlaps
             // no gap.

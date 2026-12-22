@@ -9,7 +9,10 @@ namespace Parsek
     /// Implements the relative-state time jump: a discrete UT skip that preserves
     /// the spatial configuration of all vessels in the physics bubble.
     /// Nothing moves. Orbital epochs are adjusted so Keplerian propagation at the
-    /// new UT produces the same position.
+    /// new UT produces the same position. In a rotating reference frame "same" is the
+    /// frame the whole bubble lives in (<see cref="DecideBubbleKeepsOrbits"/>): a bubble of
+    /// vessels on orbits clear of their body keeps its orbits and the body turns under it; a
+    /// bubble holding anything tied to the ground keeps its place over the ground.
     /// </summary>
     internal static partial class TimeJumpManager
     {
@@ -31,6 +34,20 @@ namespace Parsek
         /// </summary>
         internal static int LastClockSetFrame { get; private set; } = int.MinValue;
 
+        /// <summary>
+        /// The game clock just before the last jump set it (NaN before any jump). Until the next
+        /// fixed update every on-rails position (ghost map icons included) still belongs to this
+        /// clock, so the map render probe measures a step across the jump against this span.
+        /// </summary>
+        internal static double LastClockSetPreJumpUT { get; private set; } = double.NaN;
+
+        /// <summary>
+        /// The game clock as the last jump left it, read back right after the set (NaN before any
+        /// jump). A sample that still reads this clock was taken before any fixed update ran after
+        /// the jump.
+        /// </summary>
+        internal static double LastClockSetUT { get; private set; } = double.NaN;
+
         internal static bool IsTimeJumpLaunchAutoRecordInProgress
             => isTimeJumpLaunchAutoRecordInProgress;
 
@@ -46,20 +63,50 @@ namespace Parsek
                 || (suppressUntilFrame >= 0 && currentFrame <= suppressUntilFrame);
         }
 
-        private static void ArmTimeJumpLaunchAutoRecordSuppression(string jumpKind)
+        private static void ArmTimeJumpLaunchAutoRecordSuppression(string jumpKind, double preJumpUT)
         {
             // Both jump paths call this right after SetUniversalTime.
             LastClockSetFrame = Time.frameCount;
+            LastClockSetPreJumpUT = preJumpUT;
+            LastClockSetUT = Planetarium.GetUniversalTime();
             timeJumpLaunchAutoRecordSuppressUntilFrame =
                 Time.frameCount + TimeJumpLaunchAutoRecordSuppressFrames;
 
             ParsekLog.Info(Tag,
                 string.Format(ic,
-                    "Time-jump launch auto-record suppression armed: jump={0} currentFrame={1} untilFrame={2} durationFrames={3}",
+                    "Time-jump launch auto-record suppression armed: jump={0} currentFrame={1} untilFrame={2} durationFrames={3} clock={4:R}->{5:R}",
                     jumpKind,
                     Time.frameCount,
                     timeJumpLaunchAutoRecordSuppressUntilFrame,
-                    TimeJumpLaunchAutoRecordSuppressFrames));
+                    TimeJumpLaunchAutoRecordSuppressFrames,
+                    LastClockSetPreJumpUT,
+                    LastClockSetUT));
+        }
+
+        /// <summary>
+        /// Forgets the last jump's frame and clocks (back to "no jump yet"). Only the map render
+        /// tracer reads them, and it drops its per-pid samples on a scene switch, so the scenario's
+        /// scene-switch handler calls this on the same event: a jump from an earlier scene must
+        /// not shape a check in the next one.
+        /// </summary>
+        internal static void ForgetLastClockSet(string reason)
+        {
+            if (LastClockSetFrame == int.MinValue)
+                return;
+            ParsekLog.Verbose(Tag,
+                string.Format(ic,
+                    "Time-jump clock-set record cleared: reason={0} frame={1} clock={2:R}->{3:R}",
+                    reason ?? "(none)", LastClockSetFrame, LastClockSetPreJumpUT, LastClockSetUT));
+            LastClockSetFrame = int.MinValue;
+            LastClockSetPreJumpUT = double.NaN;
+            LastClockSetUT = double.NaN;
+        }
+
+        internal static void SetLastClockSetForTesting(int frame, double preJumpUT, double postJumpUT)
+        {
+            LastClockSetFrame = frame;
+            LastClockSetPreJumpUT = preJumpUT;
+            LastClockSetUT = postJumpUT;
         }
 
         internal static void ResetRecalculateAfterTimeJumpOverrideForTesting()
@@ -192,54 +239,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: determine which chain tips are crossed during a jump from t0 to targetUT.
-        /// A chain tip is crossed when t0 &lt; chain.SpawnUT &lt;= targetUT and the chain
-        /// is not terminated.
-        /// Returns list of chains sorted by SpawnUT (chronological order).
-        /// </summary>
-        internal static List<GhostChain> FindCrossedChainTips(
-            Dictionary<uint, GhostChain> chains,
-            double t0, double targetUT)
-        {
-            var result = new List<GhostChain>();
-
-            if (chains == null || chains.Count == 0)
-            {
-                ParsekLog.Verbose(Tag, "FindCrossedChainTips: empty/null chains, returning empty");
-                return result;
-            }
-
-            foreach (var kvp in chains)
-            {
-                GhostChain chain = kvp.Value;
-
-                if (chain.IsTerminated)
-                {
-                    ParsekLog.Verbose(Tag,
-                        string.Format(ic,
-                            "FindCrossedChainTips: skipping terminated chain vessel={0}",
-                            chain.OriginalVesselPid));
-                    continue;
-                }
-
-                if (chain.SpawnUT > t0 && chain.SpawnUT <= targetUT)
-                {
-                    result.Add(chain);
-                }
-            }
-
-            // Sort chronologically by SpawnUT
-            result.Sort((a, b) => a.SpawnUT.CompareTo(b.SpawnUT));
-
-            ParsekLog.Verbose(Tag,
-                string.Format(ic,
-                    "FindCrossedChainTips: t0={0:F1} target={1:F1} crossed={2}",
-                    t0, targetUT, result.Count));
-
-            return result;
-        }
-
-        /// <summary>
         /// Pure: validate that a time jump is valid (targetUT strictly greater than currentUT).
         /// </summary>
         internal static bool IsValidJump(double currentUT, double targetUT)
@@ -291,13 +290,14 @@ namespace Parsek
         /// 1. Set Planetarium UT
         /// 2. Epoch-shift all vessel orbits (keep position/velocity, update epoch)
         /// 3. Shift converter timestamps (<see cref="ConverterJumpPolicy"/>)
-        /// 4. Process spawn queue (chain tips crossed during jump)
-        /// 5. Trigger game actions recalculation at the post-jump UT
+        /// 4. Trigger game actions recalculation at the post-jump UT
+        /// The jump spawns nothing itself: every end-of-recording vessel the jump crosses
+        /// spawns from the playback loop on the following frames, through the same
+        /// <see cref="GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(Recording, bool, RecordingTree, bool)"/>
+        /// gate as any other completion.
         /// </summary>
         internal static void ExecuteJump(
-            double targetUT,
-            Dictionary<uint, GhostChain> chains,
-            VesselGhoster ghoster)
+            double targetUT, FlightRecorder recorder = null, BackgroundRecorder background = null)
         {
             // Stop time warp before jumping — SetUniversalTime during warp can cause desync
             if (TimeWarp.CurrentRateIndex > 0)
@@ -322,10 +322,12 @@ namespace Parsek
                 ? FlightGlobals.VesselsLoaded.Count
                 : 0;
 
+            CelestialBody rotatingBody = ReadRotatingFrameBody();
             ParsekLog.Info(Tag,
                 string.Format(ic,
-                    "Time jump initiated: T0={0:F1} target={1:F1} delta={2:F1}s objects={3}",
-                    t0, targetUT, jumpDelta, objectCount));
+                    "Time jump initiated: T0={0:F1} target={1:F1} delta={2:F1}s objects={3} {4}",
+                    t0, targetUT, jumpDelta, objectCount,
+                    FormatRotatingFrameFields(rotatingBody, jumpDelta)));
 
             isTimeJumpLaunchAutoRecordInProgress = true;
             try
@@ -338,49 +340,56 @@ namespace Parsek
 
                 // Step 1: Capture state vectors for all loaded vessels BEFORE changing UT.
                 // If UT is set first, KSP's orbit propagation runs at the new UT with old epochs,
-                // moving vessels before we can freeze them.
-                var capturedStates = CaptureOrbitalStates();
+                // moving vessels before we can freeze them. In a rotating frame a bubble whose
+                // every vessel is on an orbit clear of its body is packed first
+                // (DecideBubbleKeepsOrbits): a world state in physics is fixed to the turning
+                // ground, so physics would rebuild each orbit turned by the body's rotation over
+                // the jump. A bubble holding anything tied to the ground keeps its place there.
+                var capturedStates = CaptureOrbitalStates(rotatingBody, out EpochShiftFrameOutcome frame);
+                bool unpackHeld = ShouldHoldUnpackAfterEpochShift(frame.BubbleKeepsOrbits, frame.PackedCaptured);
+                if (unpackHeld)
+                {
+                    OrbitPhysicsManager.HoldVesselUnpack(EpochShiftRotatingFrameUnpackHoldFixedUpdates);
+                    ParsekLog.Info(Tag,
+                        string.Format(ic,
+                            "Epoch shift: bubble kept on its orbits in the rotating frame of {0}: {1} vessel(s) packed for it, {2} on rails in all; unpack held {3} fixed updates",
+                            rotatingBody.bodyName, frame.PackedForFrame, frame.PackedCaptured,
+                            EpochShiftRotatingFrameUnpackHoldFixedUpdates));
+                }
 
                 // Step 2: Set game clock to target UT
                 Planetarium.SetUniversalTime(targetUT);
-                ArmTimeJumpLaunchAutoRecordSuppression("epoch-shift");
+                ArmTimeJumpLaunchAutoRecordSuppression("epoch-shift", t0);
+                // Supply routes owe every run of the skipped time (owner ruling R7):
+                // the next route ticks drain it under the raised catch-up budget.
+                Parsek.Logistics.RouteOrchestrator.NoteTimeJump("epoch-shift", t0, targetUT);
 
                 ParsekLog.Verbose(Tag,
                     string.Format(ic, "UT set to {0:F1}", targetUT));
 
-                // Step 2b: the same converter policy as the forward jump (TA-6), before any
-                // chain tip spawns: the live pass never sees a tip, and the tip's own snapshot
-                // clock is shifted by the spawn (ConverterJumpPolicy.ApplyToSpawnSnapshot).
+                // Step 2b: the same converter policy as the forward jump (TA-6), before the
+                // epoch shift: the live pass never sees an end vessel spawned after the jump,
+                // whose own snapshot clock is shifted by the spawn
+                // (ConverterJumpPolicy.ApplyToSpawnSnapshot).
                 ConverterJumpPolicy.Apply(t0, targetUT, "epoch-shift");
 
                 // Step 3: Epoch-shift all captured vessel orbits.
                 // Recompute orbital elements at the new epoch from the pre-jump state vectors.
                 ApplyEpochShifts(capturedStates, targetUT);
 
-                // Step 4: Process crossed chain tips — spawn real vessels (a tip whose
-                // flight ended in the KSC exclusion zone is retired and its chain closed)
-                var spawnedChainKeys = SpawnCrossedChainTips(
-                    chains, ghoster, t0, targetUT, out int retiredChainCount);
+                // Step 3b: under the hold, stock places the packed vessels from their shifted
+                // orbits; the recorders' open orbit segments still carry the pre-shift orbits.
+                RecaptureRecordersAfterEpochShift(capturedStates, unpackHeld, recorder, background, targetUT);
 
-                // Remove spawned chains from caller's dict (#79 — SpawnCrossedChainTips
-                // returns chain keys and no longer mutates the dict directly)
-                if (chains != null)
-                {
-                    for (int i = 0; i < spawnedChainKeys.Count; i++)
-                        chains.Remove(spawnedChainKeys[i]);
-                }
-
-                // Step 5: Game actions recalculation. After UT has changed, replay the
+                // Step 4: Game actions recalculation. After UT has changed, replay the
                 // committed ledger through the target UT and patch KSP state so
                 // funds/science/reputation/contracts/facilities match the new time.
                 RecalculateLedgerAfterTimeJump("epoch-shift", targetUT);
 
-                int remainingGhosts = chains != null ? chains.Count : 0;
-
                 ParsekLog.Info(Tag,
                     string.Format(ic,
-                        "Time jump complete: {0} vessels spawned, {1} chain tip(s) retired at KSC, {2} ghosts remaining",
-                        spawnedChainKeys.Count - retiredChainCount, retiredChainCount, remainingGhosts));
+                        "Time jump complete: UT={0:F1} (end-of-recording spawns follow from the playback loop)",
+                        targetUT));
             }
             finally
             {
@@ -456,6 +465,9 @@ namespace Parsek
         /// Executes a forward UT jump WITHOUT epoch-shifting orbits.
         /// Unlike ExecuteJump (which freezes relative positions for Real Spawn Control),
         /// this lets orbits propagate naturally — vessels advance along their Keplerian paths.
+        /// Each vessel is judged on its own (<see cref="DecideForwardJumpPlacement"/>): an orbit
+        /// that holds is placed on, in the jump frame or, while a rotating frame is active, by
+        /// stock at its first fixed update; anything else keeps its place.
         /// Used for the FF button to skip ahead to a future recording's start.
         ///
         /// After advancing UT, applies <see cref="ConverterJumpPolicy"/> (the same policy as
@@ -490,8 +502,9 @@ namespace Parsek
 
             ParsekLog.Info(Tag,
                 string.Format(ic,
-                    "Forward jump initiated: T0={0:F1} target={1:F1} delta={2:F1}s objects={3}",
-                    t0, targetUT, jumpDelta, objectCount));
+                    "Forward jump initiated: T0={0:F1} target={1:F1} delta={2:F1}s objects={3} {4}",
+                    t0, targetUT, jumpDelta, objectCount,
+                    FormatRotatingFrameFields(ReadRotatingFrameBody(), jumpDelta)));
 
             isTimeJumpLaunchAutoRecordInProgress = true;
             try
@@ -502,13 +515,20 @@ namespace Parsek
                 // activation start within this same frame).
                 NotePlayheadSweepBeforeJump(EffectiveState.ComputeERS(), t0);
 
+                // Vessels on rails before the jump (rails warp): stock would unpack the ones in
+                // range in this frame at their pre-jump world state unless the hold is armed.
+                var alreadyPacked = CollectAlreadyPackedLoadedVessels();
+
                 // Put in-physics vessels on rails temporarily so SetUniversalTime doesn't
                 // cause physics interactions during the jump.
                 var onRailsVessels = PutLoadedVesselsOnRails();
 
                 // Advance UT — orbits propagate naturally (no epoch shift)
                 Planetarium.SetUniversalTime(targetUT);
-                ArmTimeJumpLaunchAutoRecordSuppression("forward");
+                ArmTimeJumpLaunchAutoRecordSuppression("forward", t0);
+                // Supply routes owe every run of the skipped time (owner ruling R7):
+                // the next route ticks drain it under the raised catch-up budget.
+                Parsek.Logistics.RouteOrchestrator.NoteTimeJump("forward", t0, targetUT);
 
                 ParsekLog.Verbose(Tag,
                     string.Format(ic, "Forward jump: UT set to {0:F1}", targetUT));
@@ -517,8 +537,22 @@ namespace Parsek
                 // (loaded and unloaded) by the delta so nothing catches up the jumped span.
                 ConverterJumpPolicy.Apply(t0, targetUT, "forward");
 
-                // Take vessels off rails
-                TakeVesselsOffRails(onRailsVessels);
+                // Place each vessel whose orbit provably holds to the new UT where that orbit
+                // is now, the way stock's PostOrbitSet places a teleported ship: no FixedUpdate
+                // runs between the clock move and an unpack in this frame, so a vessel unpacked
+                // without it keeps its pre-jump state and its orbit loses the jumped time (and,
+                // in a rotating frame, turns with the body). Where the frame of the new clock is
+                // not built yet, the vessel stays on rails for stock's first fixed update.
+                ForwardJumpPlacement placement = PlaceOnRailsVesselsFromOrbit(onRailsVessels, alreadyPacked, targetUT);
+
+                // Then stock's PostOrbitSet tail for the placed ones (origin on the active
+                // vessel while packed, reference frame, unpack hold), the hold for the ones left
+                // on rails, and the immediate off-rails for the kept ones, after a zeroed
+                // Krakensbane frame when the active vessel stays packed
+                // (ForwardJumpStepsAfterPlacement).
+                RunForwardJumpStepsAfterPlacement(
+                    ForwardJumpStepsAfterPlacement(placement.Placed.Count, placement.LeftOnRails.Count,
+                        placement.ActiveVesselStaysPacked), placement);
 
                 // Mirror normal time-warp exit after the clock has advanced naturally,
                 // preserving the jump target as the ledger cutoff.
@@ -526,8 +560,9 @@ namespace Parsek
 
                 ParsekLog.Info(Tag,
                     string.Format(ic,
-                        "Forward jump complete: delta={0:F1}s, {1} vessels temporarily on-railed",
-                        jumpDelta, onRailsVessels.Count));
+                        "Forward jump complete: delta={0:F1}s, {1} vessels temporarily on-railed, {2} placed, {3} left on rails for stock's first fixed update, {4} kept in place",
+                        jumpDelta, onRailsVessels.Count, placement.Placed.Count,
+                        placement.LeftOnRails.Count, placement.Kept.Count));
             }
             finally
             {
@@ -538,23 +573,43 @@ namespace Parsek
         /// <summary>
         /// Captures orbital state vectors (position, velocity, body, meanAnomaly) for all
         /// loaded vessels that are in orbital flight. Surface vessels are skipped (surface-fixed
-        /// coords are UT-independent). Atmospheric vessels emit a warning.
+        /// coords are UT-independent). Atmospheric vessels emit a warning. In a rotating frame
+        /// the bubble rule (<see cref="DecideBubbleKeepsOrbits"/>) runs first over every loaded
+        /// vessel; when the bubble keeps its orbits, each vessel in physics is packed before its
+        /// state is read.
         /// </summary>
-        private static List<(Vessel v, Vector3d pos, Vector3d vel, CelestialBody body, double oldMeanAnomaly)> CaptureOrbitalStates()
+        private static List<(Vessel v, Vector3d pos, Vector3d vel, CelestialBody body, double oldMeanAnomaly)> CaptureOrbitalStates(
+            CelestialBody rotatingBody, out EpochShiftFrameOutcome outcome)
         {
+            outcome = default(EpochShiftFrameOutcome);
             var capturedStates = new List<(Vessel v, Vector3d pos, Vector3d vel, CelestialBody body, double oldMeanAnomaly)>();
             if (FlightGlobals.VesselsLoaded == null) return capturedStates;
 
-            foreach (Vessel v in FlightGlobals.VesselsLoaded)
+            // Copy first: GoOnRails callbacks could mutate VesselsLoaded.
+            var loaded = new List<Vessel>();
+            var facts = new List<EpochShiftVesselFacts>();
+            foreach (Vessel v in new List<Vessel>(FlightGlobals.VesselsLoaded))
             {
                 if (v == null || v.orbit == null) continue;
                 if (GhostMapPresence.IsGhostMapVessel(v.persistentId)) continue;
+                loaded.Add(v);
+                facts.Add(ReadEpochShiftFacts(v));
+            }
 
-                // Surface vessels: no epoch shift needed (surface-fixed coords are UT-independent)
-                if (v.situation == Vessel.Situations.LANDED ||
-                    v.situation == Vessel.Situations.SPLASHED ||
-                    v.situation == Vessel.Situations.PRELAUNCH)
+            bool rotatingFrameActive = rotatingBody != null;
+            outcome.BubbleKeepsOrbits = DecideBubbleKeepsOrbits(rotatingFrameActive, facts, out outcome.GroundTied);
+            if (rotatingFrameActive)
+            {
+                ParsekLog.Info(Tag, FormatEpochShiftFrameDecision(
+                    rotatingBody.bodyName, loaded.Count, outcome.GroundTied, outcome.BubbleKeepsOrbits));
+            }
+
+            for (int i = 0; i < loaded.Count; i++)
+            {
+                Vessel v = loaded[i];
+                if (facts[i].OnSurface)
                 {
+                    // Surface vessels: no epoch shift needed (surface-fixed coords are UT-independent)
                     ParsekLog.Verbose(Tag,
                         string.Format(ic,
                             "Epoch shift skipped (surface): pid={0} name={1} situation={2}",
@@ -572,13 +627,60 @@ namespace Parsek
                             Recording.ResolveLocalizedName(v.vesselName)));
                 }
 
+                EpochShiftFrameVerdict frameVerdict = DecideEpochShiftFrame(
+                    rotatingFrameActive, outcome.BubbleKeepsOrbits, facts[i]);
+                if (frameVerdict == EpochShiftFrameVerdict.PackForRotatingFrame)
+                    PackForRotatingFrame(v, ref outcome);
+
                 capturedStates.Add((v, v.orbit.pos, v.orbit.vel, v.orbit.referenceBody, v.orbit.meanAnomalyAtEpoch));
+                if (v.packed)
+                    outcome.PackedCaptured++;
+                ParsekLog.Verbose(Tag,
+                    string.Format(ic,
+                        "Epoch shift capture: pid={0} packed={1} frame={2} pe={3:F0} inc={4:F4} lan={5:F4} argPe={6:F4} ecc={7:F5} sma={8:F1}",
+                        v.persistentId, v.packed, frameVerdict, facts[i].PeriapsisAltitude, v.orbit.inclination,
+                        v.orbit.LAN, v.orbit.argumentOfPeriapsis, v.orbit.eccentricity, v.orbit.semiMajorAxis));
             }
 
             ParsekLog.Verbose(Tag,
-                string.Format(ic, "CaptureOrbitalStates: captured {0} orbital vessel state(s)",
-                    capturedStates.Count));
+                string.Format(ic, "CaptureOrbitalStates: captured {0} orbital vessel state(s), {1} on rails",
+                    capturedStates.Count, outcome.PackedCaptured));
             return capturedStates;
+        }
+
+        /// <summary>Puts one vessel on rails for the rotating frame (<see cref="EpochShiftFrameVerdict.PackForRotatingFrame"/>).</summary>
+        private static void PackForRotatingFrame(Vessel v, ref EpochShiftFrameOutcome outcome)
+        {
+            try
+            {
+                v.GoOnRails();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag,
+                    string.Format(ic,
+                        "Epoch shift: GoOnRails failed pid={0} name={1} error={2}",
+                        v.persistentId, Recording.ResolveLocalizedName(v.vesselName), ex.Message));
+            }
+            if (v.packed)
+            {
+                outcome.PackedForFrame++;
+                v.IgnoreGForces(ForwardJumpIgnoreGForceFrames);
+                v.IgnoreSpeed(ForwardJumpIgnoreGForceFrames);
+            }
+            else
+            {
+                ParsekLog.Warn(Tag,
+                    string.Format(ic,
+                        "Epoch shift: pid={0} name={1} stayed in physics; its orbit turns with the body",
+                        v.persistentId, Recording.ResolveLocalizedName(v.vesselName)));
+            }
+            ParsekLog.Info(Tag,
+                string.Format(ic,
+                    "Epoch shift: rotating frame, pid={0} name={1} situation={2} alt={3:F0}m packed={4} " +
+                    "(kept on its orbit, not on the ground)",
+                    v.persistentId, Recording.ResolveLocalizedName(v.vesselName), v.situation,
+                    v.altitude, v.packed));
         }
 
         /// <summary>
@@ -614,85 +716,6 @@ namespace Parsek
                             v.persistentId, Recording.ResolveLocalizedName(v.vesselName), ex.Message));
                 }
             }
-        }
-
-        /// <summary>
-        /// Spawns real vessels for all chain tips crossed during a time jump.
-        /// Returns the original-vessel PID keys for settled chains: successfully spawned
-        /// ones, and ones whose tip was retired at KSC (operator ruling 2026-09-23; the
-        /// tip's flight ended parked in the KSC exclusion zone, so there is no vessel and
-        /// the chain's map ghost is removed here). The caller is responsible for removing
-        /// them from the chains dictionary. Does NOT mutate the input chains dict (#79).
-        /// </summary>
-        internal static List<uint> SpawnCrossedChainTips(
-            Dictionary<uint, GhostChain> chains,
-            VesselGhoster ghoster,
-            double t0, double targetUT)
-        {
-            return SpawnCrossedChainTips(chains, ghoster, t0, targetUT, out _);
-        }
-
-        /// <summary>
-        /// <see cref="SpawnCrossedChainTips(Dictionary{uint, GhostChain}, VesselGhoster, double, double)"/>
-        /// that also reports how many of the returned keys are KSC retirements rather
-        /// than spawns.
-        /// </summary>
-        internal static List<uint> SpawnCrossedChainTips(
-            Dictionary<uint, GhostChain> chains,
-            VesselGhoster ghoster,
-            double t0, double targetUT,
-            out int retiredCount)
-        {
-            retiredCount = 0;
-            var crossed = FindCrossedChainTips(chains, t0, targetUT);
-            var spawnedChainKeys = new List<uint>();
-
-            foreach (GhostChain chain in crossed)
-            {
-                if (ghoster == null)
-                {
-                    ParsekLog.Warn(Tag,
-                        string.Format(ic,
-                            "Spawn skipped (no ghoster): vessel={0}",
-                            chain.OriginalVesselPid));
-                    continue;
-                }
-
-                try
-                {
-                    uint spawnedPid = ghoster.SpawnAtChainTip(chain);
-                    if (spawnedPid != 0)
-                    {
-                        spawnedChainKeys.Add(chain.OriginalVesselPid);
-                        ParsekLog.Info(Tag,
-                            string.Format(ic,
-                                "Chain tip spawned during jump: vessel={0} spawnedPid={1}",
-                                chain.OriginalVesselPid, spawnedPid));
-                    }
-                    else if (VesselGhoster.IsChainTipSettledAsKscRetirement(chain))
-                    {
-                        spawnedChainKeys.Add(chain.OriginalVesselPid);
-                        retiredCount++;
-                        VesselGhoster.ReleaseChainRetiredAtKsc(chain, "time-jump");
-                    }
-                    else if (chain.SpawnBlocked)
-                    {
-                        ParsekLog.Warn(Tag,
-                            string.Format(ic,
-                                "Chain tip spawn blocked during jump: vessel={0} — ghost continues",
-                                chain.OriginalVesselPid));
-                    }
-                }
-                catch (Exception ex)
-                {
-                    ParsekLog.Error(Tag,
-                        string.Format(ic,
-                            "Chain tip spawn failed during jump: vessel={0} error={1}",
-                            chain.OriginalVesselPid, ex.Message));
-                }
-            }
-
-            return spawnedChainKeys;
         }
 
         /// <summary>

@@ -280,11 +280,14 @@ namespace Parsek.Tests.Logistics
                 new Vector3d(0, 0, 0), Body, snapshots,
                 excludePids: null,
                 excludeTransports: transports,
+                otherEndpoints: null,
                 radiusMeters: RouteOrchestrator.SurfaceProximityRadiusMeters,
                 vessel: out Vessel _,
                 pickedPid: out uint pickedPid,
                 pickedDistanceMeters: out double distance,
                 transportCandidatesSkipped: out int skipped,
+                otherEndpointCandidatesSkipped: out int _,
+                firstOtherEndpointSkippedPid: out uint _,
                 reason: out string reason);
 
             Assert.True(ok, reason);
@@ -302,7 +305,7 @@ namespace Parsek.Tests.Logistics
             var snapshots = new List<RouteEndpointResolver.SurfaceVesselSnapshot>
             {
                 Snap(TransportPid, "11111111111111111111111111111111", new Vector3d(16.42, 0, 0)),
-                Snap(SubstitutePid, "33333333333333333333333333333333", new Vector3d(120.0, 0, 0)),
+                Snap(SubstitutePid, "33333333333333333333333333333333", new Vector3d(60.0, 0, 0)),
             };
             var transports = new List<RouteEndpointTransfer.VesselIdentity>
             {
@@ -317,17 +320,20 @@ namespace Parsek.Tests.Logistics
                 new Vector3d(0, 0, 0), Body, snapshots,
                 excludePids: null,
                 excludeTransports: transports,
+                otherEndpoints: null,
                 radiusMeters: RouteOrchestrator.SurfaceProximityRadiusMeters,
                 vessel: out Vessel _,
                 pickedPid: out uint pickedPid,
                 pickedDistanceMeters: out double distance,
                 transportCandidatesSkipped: out int skipped,
+                otherEndpointCandidatesSkipped: out int _,
+                firstOtherEndpointSkippedPid: out uint _,
                 reason: out string reason);
 
             Assert.True(ok, reason);
             // The NEAREST candidate was the transport; the next-nearest wins instead.
             Assert.Equal(SubstitutePid, pickedPid);
-            Assert.Equal(120.0, distance, 3);
+            Assert.Equal(60.0, distance, 3);
             Assert.Equal(1, skipped);
         }
 
@@ -354,11 +360,14 @@ namespace Parsek.Tests.Logistics
                 new Vector3d(0, 0, 0), Body, snapshots,
                 excludePids: null,
                 excludeTransports: transports,
+                otherEndpoints: null,
                 radiusMeters: RouteOrchestrator.SurfaceProximityRadiusMeters,
                 vessel: out Vessel _,
                 pickedPid: out uint pickedPid,
                 pickedDistanceMeters: out double distance,
                 transportCandidatesSkipped: out int skipped,
+                otherEndpointCandidatesSkipped: out int _,
+                firstOtherEndpointSkippedPid: out uint _,
                 reason: out string reason);
 
             Assert.False(ok);
@@ -501,7 +510,8 @@ namespace Parsek.Tests.Logistics
             List<RouteEndpointTransfer.VesselIdentity> transports =
                 RouteEndpointTransfer.CollectTransportIdentities(
                     route,
-                    id => recordings.TryGetValue(id, out Recording rec) ? rec : null);
+                    id => recordings.TryGetValue(id, out Recording rec) ? rec : null,
+                    out _);
 
             Assert.Single(transports);
             Assert.Equal(TransportPid, transports[0].Pid);
@@ -552,7 +562,8 @@ namespace Parsek.Tests.Logistics
             Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains(
                 "Route endpoint transferred: route=68749916 stop=0 role=destination "
                 + "from=2123618197/'<unknown>' to=2875537755/'A' step=proximity "
-                + "distance=1.03 body=Kerbin at ut=1600"));
+                + "distance=1.03 body=Kerbin at ut=1600 "
+                + "fromGuid=<unknown> toGuid=33333333333333333333333333333333"));
             Assert.Single(screenMessages);
             Assert.Contains("Mun Fuel Run", screenMessages[0]);
             Assert.Contains("now delivering to A", screenMessages[0]);
@@ -646,7 +657,7 @@ namespace Parsek.Tests.Logistics
                 Assert.Equal(
                     "Route endpoint transferred: route=68749916 stop=0 role=destination "
                     + "from=2123618197/'<unknown>' to=2875537755/'A' step=proximity "
-                    + "distance=1.03 body=Kerbin at ut=1600.5",
+                    + "distance=1.03 body=Kerbin at ut=1600.5 fromGuid=<unknown> toGuid=<unknown>",
                     line);
             }
             finally

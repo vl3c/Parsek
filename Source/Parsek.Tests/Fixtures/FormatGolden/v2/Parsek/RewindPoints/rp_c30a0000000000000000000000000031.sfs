@@ -1,0 +1,5946 @@
+GAME
+{
+	version = 1.12.5
+	Title = fresh-career (CAREER)
+	Description = Parsek autotest fixture (synthetic, file-constructed).
+	linkURL = 
+	linkCaption = 
+	Mode = CAREER
+	Status = 1
+	Seed = 1833199993
+	ROCSeed = 1416383496
+	scene = 5
+	editor = None
+	flag = Squad/Flags/default
+	launchID = 36
+	defaultVABLaunchSite = LaunchPad
+	defaultSPHLaunchSite = Runway
+	modded = True
+	envInfo = - Environment Info - Win32NT 7FFFFFFFFFFFFFFF  Args: KSP_x64.exe  -
+	versionFull = 1.12.5.3190 (WindowsPlayer x64)
+	versionCreated = 1.12.5.3190 (WindowsPlayer x64)
+	persistentTimestamp = 2026-06-12T22:09:56.1981610Z
+	RemovedROCs
+	{
+	}
+	CometNames
+	{
+	}
+	PARAMETERS
+	{
+		preset = Custom
+		FLIGHT
+		{
+			CanQuickSave = True
+			CanQuickLoad = True
+			CanAutoSave = True
+			CanUseMap = True
+			CanSwitchVesselsNear = True
+			CanSwitchVesselsFar = True
+			CanTimeWarpHigh = True
+			CanTimeWarpLow = True
+			CanEVA = True
+			CanIVA = True
+			CanBoard = True
+			CanRestart = True
+			CanLeaveToEditor = True
+			CanLeaveToTrackingStation = True
+			CanLeaveToSpaceCenter = True
+			CanLeaveToMainMenu = True
+		}
+		EDITOR
+		{
+			CanSave = True
+			CanLoad = True
+			CanStartNew = True
+			CanLaunch = True
+			CanLeaveToSpaceCenter = True
+			CanLeaveToMainMenu = False
+			startUpMode = 0
+			craftFileToLoad = 
+		}
+		TRACKINGSTATION
+		{
+			CanFlyVessel = True
+			CanAbortVessel = True
+			CanLeaveToSpaceCenter = True
+			CanLeaveToMainMenu = False
+		}
+		SPACECENTER
+		{
+			CanGoInVAB = True
+			CanGoInSPH = True
+			CanGoInTrackingStation = True
+			CanLaunchAtPad = True
+			CanLaunchAtRunway = True
+			CanGoToAdmin = True
+			CanGoToAstronautC = True
+			CanGoToMissionControl = True
+			CanGoToRnD = True
+			CanSelectFlag = True
+			CanLeaveToMainMenu = True
+		}
+		DIFFICULTY
+		{
+			AutoHireCrews = False
+			MissingCrewsRespawn = False
+			RespawnTimer = 7200
+			BypassEntryPurchaseAfterResearch = True
+			AllowStockVessels = False
+			IndestructibleFacilities = False
+			ResourceAbundance = 0.5
+			ReentryHeatScale = 1
+			EnableCommNet = True
+			AllowOtherLaunchSites = False
+			persistKerbalInventories = False
+		}
+		CAREER
+		{
+			TechTreeUrl = GameData/ModuleManager.TechTree
+			StartingFunds = 10000
+			StartingScience = 0
+			StartingReputation = 0
+			FundsGainMultiplier = 1
+			RepGainMultiplier = 1
+			ScienceGainMultiplier = 1
+			FundsLossMultiplier = 1
+			RepLossMultiplier = 1
+			RepLossDeclined = 3
+		}
+		CommNetParams
+		{
+			requireSignalForControl = False
+			plasmaBlackout = False
+			rangeModifier = 0.65
+			DSNModifier = 1
+			occlusionMultiplierVac = 1
+			occlusionMultiplierAtm = 1
+			enableGroundStations = True
+		}
+		CTB
+		{
+			showPopup = False
+			focusFollowsclick = True
+			global = True
+			cleanupDelay = 0.5
+		}
+		AdvancedParams
+		{
+			EnableKerbalExperience = True
+			ImmediateLevelUp = False
+			AllowNegativeCurrency = True
+			PressurePartLimits = False
+			GPartLimits = False
+			GKerbalLimits = False
+			KerbalGToleranceMult = 1
+			ResourceTransferObeyCrossfeed = True
+			ActionGroupsAlways = False
+			BuildingImpactDamageMult = 0.2
+			PartUpgradesInSandbox = False
+			PartUpgradesInCareer = True
+			PartUpgradesInMission = False
+			EnableFullSASInSandbox = False
+			EnableFullSASInMissions = False
+		}
+		MissionParamsGeneral
+		{
+			enableFunding = True
+			startingFunds = 10000
+			spacer = 
+			enableKerbalLevels = True
+			kerbalLevelPilot = 1
+			kerbalLevelScientist = 1
+			kerbalLevelEngineer = 1
+			spacer2 = 
+			preventVesselRecovery = True
+		}
+		MissionParamsExtras
+		{
+			facilityOpenAC = True
+			astronautHiresAreFree = False
+			spacer = 
+			facilityOpenEditor = False
+			launchSitesOpen = True
+			spacer2 = 
+			cheatsEnabled = False
+		}
+		MissionParamsFacilities
+		{
+			facilityLevelAdmin = 1
+			facilityLevelAC = 1
+			facilityLevelLaunchpad = 1
+			facilityLevelMC = 1
+			facilityLevelRD = 1
+			facilityLevelRunway = 1
+			facilityLevelSPH = 1
+			facilityLevelTS = 1
+			facilityLevelVAB = 1
+		}
+		TC
+		{
+			showStockTooltips = True
+			hoverTimeout = 0.5
+			allowAllToolbarButtonsHidden = False
+			debugMode = False
+			oldDebugMode = False
+		}
+	}
+	SCENARIO
+	{
+		name = ROCScenario
+		scene = 7
+	}
+	SCENARIO
+	{
+		name = AlarmClockScenario
+		scene = 5, 6, 7, 8
+		UIUpdatePeriod = 0.10000000000000001
+		warpChangeTimeSafteyMultiplier = 1.20000005
+		warpChangeIndicatorDuration = 3
+		ALARMS
+		{
+		}
+		SETTINGS
+		{
+			defaultRawTime = 300
+			defaultManeuverMargin = 60
+			soundName = Classic
+			soundRepeats = 3
+		}
+	}
+	SCENARIO
+	{
+		name = PartUpgradeManager
+		scene = 6, 5, 7
+		UPGRADES
+		{
+			Unlocks
+			{
+			}
+			Enableds
+			{
+			}
+		}
+	}
+	SCENARIO
+	{
+		name = ResourceScenario
+		scene = 7, 8, 5, 6, 21
+		RESOURCE_SETTINGS
+		{
+			GameSeed = 654374744
+			ROCMissionSeed = 654374744
+			MaxDeltaTime = 21600
+		}
+	}
+	SCENARIO
+	{
+		name = Funding
+		scene = 7, 8, 5, 6
+		funds = 500000
+	}
+	SCENARIO
+	{
+		name = ProgressTracking
+		scene = 6, 7, 8, 5
+		Progress
+		{
+		}
+	}
+	SCENARIO
+	{
+		name = ResearchAndDevelopment
+		scene = 7, 8, 5, 6
+		sci = 100
+		Tech
+		{
+			id = start
+			state = Available
+			cost = 0
+			part = GooExperiment
+			part = basicFin
+			part = evaChute
+			part = evaJetpack
+			part = mk1pod.v2
+			part = parachuteSingle
+			part = solidBooster.sm.v2
+			part = probeCoreSphere.v2
+			part = batteryPack
+			part = sensorThermometer
+			part = SurfAntenna
+		}
+	}
+	SCENARIO
+	{
+		name = VesselRecovery
+		scene = 5, 7, 8, 6
+	}
+	SCENARIO
+	{
+		name = Reputation
+		scene = 7, 8, 5, 6
+		rep = 0
+	}
+	SCENARIO
+	{
+		name = KerbalInventoryScenario
+		scene = 7, 8, 5, 21, 6
+	}
+	SCENARIO
+	{
+		name = ScenarioAchievements
+		scene = 7, 8, 5, 6
+	}
+	SCENARIO
+	{
+		name = ScenarioCustomWaypoints
+		scene = 7, 8, 21
+	}
+	SCENARIO
+	{
+		name = ScenarioDestructibles
+		scene = 5, 7, 6, 8
+		SpaceCenter/Administration/Facility/mainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/AstronautComplex/Facility/building
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_cylTank
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_launchPad
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_sphereTank
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_waterTower
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/LaunchPadMedium/KSCFlagPoleLaunchPad
+		{
+			intact = True
+		}
+		SpaceCenter/MissionControl/Facility/building
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/ksp_pad_cylTank
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/SmallLab
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/CentralBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/MainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/CornerLab
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/WindTunnel
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/Observatory
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/SideLab
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_SE
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_NE
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_NW
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_SW
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/End09
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/End27
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/Section1
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/Section2
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/Section3
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/Section4
+		{
+			intact = True
+		}
+		SpaceCenter/SpaceplaneHangar/Facility/Tank
+		{
+			intact = True
+		}
+		SpaceCenter/SpaceplaneHangar/Facility/ksp_pad_cylTank
+		{
+			intact = True
+		}
+		SpaceCenter/SpaceplaneHangar/Facility/ksp_pad_waterTower
+		{
+			intact = True
+		}
+		SpaceCenter/SpaceplaneHangar/Facility/mainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/TrackingStation/Facility/dish_array/dish_south
+		{
+			intact = True
+		}
+		SpaceCenter/TrackingStation/Facility/dish_array/dish_north
+		{
+			intact = True
+		}
+		SpaceCenter/TrackingStation/Facility/dish_array/dish_east
+		{
+			intact = True
+		}
+		SpaceCenter/TrackingStation/Facility/MainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/VehicleAssemblyBuilding/Facility/ksp_pad_cylTank
+		{
+			intact = True
+		}
+		SpaceCenter/VehicleAssemblyBuilding/Facility/Tank
+		{
+			intact = True
+		}
+		SpaceCenter/VehicleAssemblyBuilding/Facility/mainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/VehicleAssemblyBuilding/Facility/PodMemorial
+		{
+			intact = True
+		}
+		SpaceCenter/FlagPole/Facility
+		{
+			intact = True
+		}
+		SpaceCenter/VehicleAssemblyBuilding/Facility/VAB2
+		{
+			intact = True
+		}
+		SpaceCenter/TrackingStation/Facility/building
+		{
+			intact = True
+		}
+		SpaceCenter/TrackingStation/Facility/OuterDish
+		{
+			intact = True
+		}
+		SpaceCenter/SpaceplaneHangar/Facility/Building
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/mainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/ForeverAlone
+		{
+			intact = True
+		}
+		SpaceCenter/MissionControl/Facility/mainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/Flag
+		{
+			intact = True
+		}
+		SpaceCenter/AstronautComplex/Facility/mainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/Administration/Facility/Building
+		{
+			intact = True
+		}
+	}
+	SCENARIO
+	{
+		name = ScenarioUpgradeableFacilities
+		scene = 5, 6, 7, 8
+		SpaceCenter/LaunchPad
+		{
+			lvl = 0
+		}
+		SpaceCenter/Runway
+		{
+			lvl = 0
+		}
+		SpaceCenter/VehicleAssemblyBuilding
+		{
+			lvl = 0
+		}
+		SpaceCenter/SpaceplaneHangar
+		{
+			lvl = 0
+		}
+		SpaceCenter/TrackingStation
+		{
+			lvl = 0
+		}
+		SpaceCenter/AstronautComplex
+		{
+			lvl = 0
+		}
+		SpaceCenter/MissionControl
+		{
+			lvl = 0
+		}
+		SpaceCenter/ResearchAndDevelopment
+		{
+			lvl = 0
+		}
+		SpaceCenter/Administration
+		{
+			lvl = 0
+		}
+		SpaceCenter/FlagPole
+		{
+			lvl = 0
+		}
+	}
+	SCENARIO
+	{
+		name = StrategySystem
+		scene = 7, 8, 5, 6
+		STRATEGIES
+		{
+		}
+	}
+	SCENARIO
+	{
+		name = ScenarioContractEvents
+		scene = 7, 8, 5
+		id = -940452598
+	}
+	SCENARIO
+	{
+		name = ContractSystem
+		scene = 7, 8, 5, 6
+		update = 17083.211782227678
+		version = 1.12.5
+		WEIGHTS
+		{
+			ROCScienceRetrievalContract = 30
+			ROCScienceArmContract = 30
+			DeployedScienceContract = 30
+			CometDetectionContract = 30
+			VesselRepairContract = 30
+			RoverConstructionContract = 30
+			OrbitalConstructionContract = 30
+			RecoverAsset = 30
+			PlantFlag = 30
+			PartTest = 30
+			GrandTour = 30
+			CollectScience = 30
+			TourismContract = 30
+			SurveyContract = 30
+			StationContract = 30
+			SatelliteContract = 30
+			ISRUContract = 30
+			ExplorationContract = 30
+			CometSampleContract = 30
+			BaseContract = 30
+			ARMContract = 30
+			Eeloo = 30
+			Dres = 30
+			Pol = 30
+			Gilly = 30
+			Tylo = 30
+			Bop = 30
+			Vall = 30
+			Laythe = 30
+			Jool = 30
+			Ike = 30
+			Duna = 30
+			Eve = 30
+			Moho = 30
+			Minmus = 30
+			Mun = 30
+			Kerbin = 30
+			Sun = 30
+		}
+		CONTRACTS
+		{
+		}
+	}
+	SCENARIO
+	{
+		name = SentinelScenario
+		scene = 7, 8, 5
+		NextSpawnTime = 25946.364074581918
+	}
+	SCENARIO
+	{
+		name = CommNetScenario
+		scene = 7, 8, 5, 6
+	}
+	SCENARIO
+	{
+		name = DeployedScience
+		scene = 7, 8, 5, 6
+		ScienceTimeDelay = 60
+		DataSendFailedTimeDelay = 600
+		SCIENCECLUSTERS
+		{
+		}
+		DIMINISHINGRETURNS
+		{
+			ENTRY
+			{
+				ExpCount = 1
+				Rate = 1
+			}
+			ENTRY
+			{
+				ExpCount = 2
+				Rate = 0.200000003
+			}
+			ENTRY
+			{
+				ExpCount = 3
+				Rate = 0.349999994
+			}
+			ENTRY
+			{
+				ExpCount = 4
+				Rate = 0.449999988
+			}
+			ENTRY
+			{
+				ExpCount = 5
+				Rate = 0.5
+			}
+		}
+		SEISMICENERGY
+		{
+			MinimumEnergyRequired = 3000
+			SeismicScienceProcessingDelay = 3
+			ENTRY
+			{
+				BodyName = Moho
+				Energy = 2.02E+09
+			}
+			ENTRY
+			{
+				BodyName = Eve
+				Energy = 9.78000036E+10
+			}
+			ENTRY
+			{
+				BodyName = Gilly
+				Energy = 1000000
+			}
+			ENTRY
+			{
+				BodyName = Kerbin
+				Energy = 4.1840001E+10
+			}
+			ENTRY
+			{
+				BodyName = Mun
+				Energy = 782000000
+			}
+			ENTRY
+			{
+				BodyName = Minmus
+				Energy = 21200000
+			}
+			ENTRY
+			{
+				BodyName = Duna
+				Energy = 3.62E+09
+			}
+			ENTRY
+			{
+				BodyName = Ike
+				Energy = 223000000
+			}
+			ENTRY
+			{
+				BodyName = Dres
+				Energy = 258000000
+			}
+			ENTRY
+			{
+				BodyName = Laythe
+				Energy = 2.3600001E+10
+			}
+			ENTRY
+			{
+				BodyName = Vall
+				Energy = 2.48999987E+09
+			}
+			ENTRY
+			{
+				BodyName = Tylo
+				Energy = 3.38999992E+10
+			}
+			ENTRY
+			{
+				BodyName = Bop
+				Energy = 29900000
+			}
+			ENTRY
+			{
+				BodyName = Pol
+				Energy = 8660000
+			}
+			ENTRY
+			{
+				BodyName = Eeloo
+				Energy = 894000000
+			}
+		}
+	}
+	SCENARIO
+	{
+		name = DiscoverableObjects
+		scene = 7, 8, 5
+	}
+	FLIGHTSTATE
+	{
+		version = 1.12.5
+		UT = 0
+		activeVessel = -1
+		mapViewFiltering = -1026
+		commNetUIModeTracking = Network
+		commNetUIModeFlight = Path
+	}
+	LoaderInfo
+	{
+		ModuleManager v4.2.3.0 = True
+		ClickThroughBlocker v2.1.10.21 = False
+		0Harmony v2.2.1.0 = True
+		HarmonyInstallChecker v2.2.1.0 = True
+		ToolbarControl v0.1.9.11 = False
+		AutoAGL v1.0.0.0 = False
+		B9PartSwitch v2.20.0.0 / vv2.20.0 = False
+		BetterBurnTime v1.0.0.0 = False
+		BetterTimeWarpCont v2.3.13.0 / v2.3.13 = False
+		Chatterer v0.9.99.2788 = False
+		DistantObject v0.0.0.0 = True
+		KSPe.Light.DOE v2.4.2.9 = False
+		Atmosphere v2.2.1.0 = False
+		CelestialShadows v2.2.1.0 = False
+		CityLights v2.2.1.0 = False
+		EVEManager v2.2.1.0 = False
+		PartFX v2.2.1.0 = False
+		PQSManager v2.2.1.0 = False
+		ShaderLoader v2.2.1.0 = False
+		Terrain v2.2.1.0 = False
+		TextureConfig v2.2.1.0 = False
+		Utils v2.2.1.0 = False
+		_BuildManager v2.2.1.0 = False
+		ForScience v1.6.0.0 / v1.6.0 = False
+		IndicatorLights v1.0.0.0 = False
+		Kopernicus.Parser v1.0.0.0 = False
+		ModularFlightIntegrator v1.0.0.0 / v1.2.10.0 = True
+		Kopernicus v1.0.0.0 / v1.12.197.0 = False
+		Grass v0.0.0.0 = False
+		ParallaxQualityLibrary v1.0.0.0 = False
+		ParallaxOptimized v1.0.0.0 = False
+		PersistentRotationUpgraded v1.9.1.9 = False
+		PlanetShine v0.2.6.6 = False
+		ReentryParticleEffectRenewed v1.8.1.0 = False
+		Restock v0.1.0.0 = False
+		RocketSoundEnhancement.Unity v1.0.0.0 = False
+		RocketSoundEnhancement v0.9.8.18123 / v0.9.8 = False
+		SafeChute v2.1.19.0 / v2.1.19 = False
+		scatterer v0.859.0.0 = False
+		Shabby v0.3.0.0 / v0.3.0 = False
+		SmokeScreen v2.8.14.0 = False
+		KSP_Log v1.2.0.0 / v1.2.0 = False
+		ButtonManager v1.0.1.1 = False
+		KSP_ColorPicker v1.1.0.5 = False
+		KSP_PartHighlighter v1.1.0.10 = False
+		SpaceTuxUtility v1.0.1.3 = False
+		VesselModuleSave v1.0.1.2 = False
+		SystemHeat v0.1.0.0 = False
+		TooManyOrbits v1.1.6.6 = False
+		BetterTracking v1.0.7.0 / v7.0 = False
+		BetterTracking.Unity v1.0.7.0 = False
+		Trajectories v2.4.5.3 = False
+		TUFX v1.0.7.1 = False
+		Waterfall v0.0.0.0 = False
+		WaypointManager v2.8.3.5 / v2.8.1 = False
+		000_ClickThroughBlocker = True
+		000_Harmony = True
+		001_ToolbarControl = True
+		AutoAGL = False
+		B9PartSwitch = True
+		BetterBurnTime = False
+		BetterTimeWarp = False
+		Chatterer = False
+		CommunityDeltaVMaps = True
+		CommunityResourcePack = False
+		DistantObject = True
+		EnvironmentalVisualEnhancements = False
+		ForScience = False
+		IndicatorLights = False
+		Kopernicus = True
+		ModularFlightIntegrator = True
+		Parallax = False
+		Parallax_StockTextures = False
+		PersistentRotation = False
+		PlanetShine = False
+		ReentryParticleEffectRenewed = False
+		ReStock = True
+		ReStockPlus = True
+		RocketSoundEnhancement = False
+		RocketSoundEnhancementDefault = False
+		SafeChute = False
+		Scatterer = False
+		ScattererAtmosphereCache = False
+		Shabby = False
+		SHED = False
+		SmokeScreen = False
+		SpaceTuxLibrary = False
+		StockVolumetricClouds = False
+		SystemHeat = False
+		SystemHeatConverters = False
+		SystemHeatFissionEngines = False
+		SystemHeatFissionReactors = False
+		SystemHeatHarvesters = False
+		TooManyOrbits = False
+		TrackingStationEvolved = False
+		Trajectories = False
+		TUFX = False
+		UtilityWeight = False
+		Waterfall = True
+		WaterfallRestock = True
+		WaypointManager = False
+		ModuleManager.4.2.3.dll = True
+		ModuleManager.ConfigCache = True
+		ModuleManager.ConfigSHA = True
+		ModuleManager.Physics = True
+		ModuleManager.TechTree = True
+		TUFX-Blackrack.cfg = False
+		Parsek v0.1.0.0 = False
+		Parsek = True
+		ClickThroughBlocker v2.1.10.22 = True
+		ToolbarControl v0.1.9.14 = True
+		Parsek v0.2.0.0 = False
+		HideEmptyTechTreeNodes v1.0.0.0 = True
+		Kopernicus.Parser v1.0.0.0 / v1.0.0.0+9a7a10ac9205dc25195bd032e7544e8da69155d9 = False
+		SharpDX v4.2.0.0 / v4.2.0+8e5df9f17b1d328c595a9df5851dbb2537b55621 / v4.2.0 = True
+		SharpDX.DXGI v4.2.0.0 / v4.2.0+8e5df9f17b1d328c595a9df5851dbb2537b55621 / v4.2.0 = True
+		SharpDX.Direct3D11 v4.2.0.0 / v4.2.0+8e5df9f17b1d328c595a9df5851dbb2537b55621 / v4.2.0 = True
+		KSPTextureLoader v1.0.26.0 / v1.0.26+8db179cd065ad62a43e7ecabf883a2cb5efc5836 = False
+		Kopernicus v1.0.239.0 / v1.0.239+9a7a10ac9205dc25195bd032e7544e8da69155d9 / v1.12.239.0 = False
+		Parsek v0.4.0.0 = False
+		CommunityTechTree = True
+		HideEmptyTechTreeNodes = True
+		KSPTextureLoader = True
+		ProbesBeforeCrew = True
+		Parsek v0.8.0.0 = False
+		Parsek v0.10.0.0 = False
+		B9PartSwitch v2.21.0.4 = True
+		Kopernicus.Parser v1.0.0.0 / v1.0.0.0+c6aba7e1a4a2b5235ccb9350e6af094c021d0fc4 = True
+		KSPTextureLoader v1.0.35.0 / v1.0.35+8cd1ceadab334317d8c3f03d85ea12791a176b4b = True
+		Kopernicus v1.0.246.0 / v1.0.246+c6aba7e1a4a2b5235ccb9350e6af094c021d0fc4 / v1.12.246.0 = True
+		0_MultipleModuleInPartAPI v1.0.0.0 / v1.0.0+7969fdc50bf4e350193abe5ba2e89533b12ca02f = True
+		KSPCommunityFixes v1.41.0.0 / v1.41.1+7969fdc50bf4e350193abe5ba2e89533b12ca02f / v1.41.1.0 = True
+		Parsek v0.10.1.0 = True
+		Waterfall v0.11.0.0 / v0.11.0+6be4f897ad86577c6ce2c17e6da0848b14d5250a = True
+		KSPCommunityFixes = True
+		StockWaterfallEffects = True
+		Restock v1.0.0.0 / v1.0.0+7f266364f4d5f763ed815d920b99e1b449d29ef2 = True
+		KSPe.Light.DOE v2.5.5.2 = True
+		RestockWaterfallExpansion = True
+	}
+	ROSTER
+	{
+		KERBAL
+		{
+			name = Jebediah Kerman
+			gender = Male
+			type = Crew
+			trait = Pilot
+			brave = 0.5
+			dumb = 0.5
+			badS = True
+			veteran = True
+			tour = False
+			state = Available
+			inactive = False
+			inactiveTimeEnd = 0
+			gExperienced = 0
+			outDueToG = False
+			ToD = 0
+			idx = -1
+			extraXP = 0
+			hasHelmetOn = True
+			hasNeckRingOn = True
+			hasVisorDown = False
+			lightR = 1
+			lightG = 0.5176
+			lightB = 0
+			completedFirstEVA = True
+			suit = Default
+			hero = True
+			EVACHUTE
+			{
+				name = ModuleEvaChute
+				isEnabled = True
+				chuteYawRateAtMaxSpeed = 1
+				chuteMaxSpeedForYawRate = 50
+				chuteYawRateAtMinSpeed = 1
+				chuteMinSpeedForYawRate = 1
+				chuteRollRate = 1
+				chutePitchRate = 1
+				chuteDefaultForwardPitch = 9
+				semiDeployedChuteForwardPitch = 25
+				chutePitchRateDivisorWhenTurning = 1
+				chuteRollRateDivisorWhenPitching = 1
+				chuteYawRateDivisorWhenPitching = 1
+				persistentState = STOWED
+				animTime = 0
+				minAirPressureToOpen = 0.0399999991
+				deployAltitude = 1000
+				spreadAngle = 7
+				automateSafeDeploy = 0
+				stagingEnabled = False
+				EVENTS
+				{
+				}
+				ACTIONS
+				{
+					DeployAction
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					CutAction
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+				}
+				UPGRADESAPPLIED
+				{
+				}
+			}
+			INVENTORY
+			{
+				name = ModuleInventoryPart
+				isEnabled = True
+				stagingEnabled = True
+				inventory = evaChute,evaJetpack
+				EVENTS
+				{
+				}
+				ACTIONS
+				{
+				}
+				STOREDPARTS
+				{
+					STOREDPART
+					{
+						slotIndex = 0
+						partName = evaChute
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaChute
+							cid = 4294804548
+							uid = 0
+							mid = 0
+							persistentId = 1745237533
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 0
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.00400000019
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaChute
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 10
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = False
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+						}
+					}
+					STOREDPART
+					{
+						slotIndex = 1
+						partName = evaJetpack
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaJetpack
+							cid = 4294804610
+							uid = 0
+							mid = 0
+							persistentId = 2138154800
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 2
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.0199999996
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaJetpack
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 17
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							RESOURCE
+							{
+								name = EVA Propellant
+								amount = 5
+								maxAmount = 5
+								flowState = True
+								isTweakable = False
+								hideFlow = False
+								isVisible = True
+								flowMode = Both
+							}
+						}
+					}
+				}
+				UPGRADESAPPLIED
+				{
+				}
+			}
+			CAREER_LOG
+			{
+				flight = 1
+				0 = ExitVessel,Kerbin
+				0 = Land,Kerbin
+				0 = Flight,Kerbin
+				0 = Recover
+			}
+			FLIGHT_LOG
+			{
+				flight = 1
+			}
+		}
+		KERBAL
+		{
+			name = Bill Kerman
+			gender = Male
+			type = Crew
+			trait = Engineer
+			brave = 0.5
+			dumb = 0.800000012
+			badS = False
+			veteran = True
+			tour = False
+			state = Available
+			inactive = False
+			inactiveTimeEnd = 0
+			gExperienced = 0
+			outDueToG = False
+			ToD = 0
+			idx = -1
+			extraXP = 0
+			hasHelmetOn = False
+			hasNeckRingOn = False
+			hasVisorDown = False
+			lightR = 1
+			lightG = 0.5176
+			lightB = 0
+			completedFirstEVA = False
+			suit = Default
+			hero = True
+			INVENTORY
+			{
+				inventory = evaChute,evaJetpack
+				STOREDPARTS
+				{
+					STOREDPART
+					{
+						slotIndex = 0
+						partName = evaChute
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaChute
+							cid = 4294776602
+							uid = 0
+							mid = 0
+							persistentId = 0
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 0
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.00400000019
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaChute
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = False
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = ShipEffectsCollisions
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+						}
+					}
+					STOREDPART
+					{
+						slotIndex = 1
+						partName = evaJetpack
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaJetpack
+							cid = 4294776702
+							uid = 0
+							mid = 0
+							persistentId = 0
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 2
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.0199999996
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaJetpack
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = ShipEffectsCollisions
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							RESOURCE
+							{
+								name = EVA Propellant
+								amount = 5
+								maxAmount = 5
+								flowState = True
+								isTweakable = False
+								hideFlow = False
+								isVisible = True
+								flowMode = Both
+							}
+						}
+					}
+				}
+			}
+			CAREER_LOG
+			{
+				flight = 0
+			}
+			FLIGHT_LOG
+			{
+				flight = 0
+			}
+		}
+		KERBAL
+		{
+			name = Bob Kerman
+			gender = Male
+			type = Crew
+			trait = Scientist
+			brave = 0.300000012
+			dumb = 0.100000001
+			badS = False
+			veteran = True
+			tour = False
+			state = Available
+			inactive = False
+			inactiveTimeEnd = 0
+			gExperienced = 0
+			outDueToG = False
+			ToD = 0
+			idx = -1
+			extraXP = 0
+			hasHelmetOn = False
+			hasNeckRingOn = False
+			hasVisorDown = False
+			lightR = 1
+			lightG = 0.5176
+			lightB = 0
+			completedFirstEVA = False
+			suit = Default
+			hero = True
+			INVENTORY
+			{
+				inventory = evaChute,evaJetpack
+				STOREDPARTS
+				{
+					STOREDPART
+					{
+						slotIndex = 0
+						partName = evaChute
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaChute
+							cid = 4294776602
+							uid = 0
+							mid = 0
+							persistentId = 0
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 0
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.00400000019
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaChute
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = False
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = ShipEffectsCollisions
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+						}
+					}
+					STOREDPART
+					{
+						slotIndex = 1
+						partName = evaJetpack
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaJetpack
+							cid = 4294776702
+							uid = 0
+							mid = 0
+							persistentId = 0
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 2
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.0199999996
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaJetpack
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = ShipEffectsCollisions
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							RESOURCE
+							{
+								name = EVA Propellant
+								amount = 5
+								maxAmount = 5
+								flowState = True
+								isTweakable = False
+								hideFlow = False
+								isVisible = True
+								flowMode = Both
+							}
+						}
+					}
+				}
+			}
+			CAREER_LOG
+			{
+				flight = 0
+			}
+			FLIGHT_LOG
+			{
+				flight = 0
+			}
+		}
+		KERBAL
+		{
+			name = Valentina Kerman
+			gender = Female
+			type = Crew
+			trait = Pilot
+			brave = 0.550000012
+			dumb = 0.400000006
+			badS = True
+			veteran = True
+			tour = False
+			state = Available
+			inactive = False
+			inactiveTimeEnd = 0
+			gExperienced = 0
+			outDueToG = False
+			ToD = 0
+			idx = -1
+			extraXP = 0
+			hasHelmetOn = False
+			hasNeckRingOn = False
+			hasVisorDown = False
+			lightR = 1
+			lightG = 0.5176
+			lightB = 0
+			completedFirstEVA = False
+			suit = Default
+			hero = True
+			INVENTORY
+			{
+				inventory = evaChute,evaJetpack
+				STOREDPARTS
+				{
+					STOREDPART
+					{
+						slotIndex = 0
+						partName = evaChute
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaChute
+							cid = 4294884662
+							uid = 0
+							mid = 0
+							persistentId = 0
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 0
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.00400000019
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaChute
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = False
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+						}
+					}
+					STOREDPART
+					{
+						slotIndex = 1
+						partName = evaJetpack
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaJetpack
+							cid = 4294884724
+							uid = 0
+							mid = 0
+							persistentId = 0
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 2
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.0199999996
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaJetpack
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							RESOURCE
+							{
+								name = EVA Propellant
+								amount = 5
+								maxAmount = 5
+								flowState = True
+								isTweakable = False
+								hideFlow = False
+								isVisible = True
+								flowMode = Both
+							}
+						}
+					}
+				}
+			}
+			CAREER_LOG
+			{
+				flight = 0
+			}
+			FLIGHT_LOG
+			{
+				flight = 0
+				0 = Flight,Kerbin
+				0 = Land,Kerbin
+			}
+		}
+		KERBAL
+		{
+			name = Verhat Kerman
+			gender = Female
+			type = Applicant
+			trait = Engineer
+			brave = 0.0300757755
+			dumb = 0.9535653
+			badS = True
+			veteran = False
+			tour = False
+			state = Available
+			inactive = False
+			inactiveTimeEnd = 0
+			gExperienced = 0
+			outDueToG = False
+			ToD = 128319.39794311524
+			idx = -1
+			extraXP = 0
+			hasHelmetOn = False
+			hasNeckRingOn = False
+			hasVisorDown = False
+			lightR = 1
+			lightG = 0.5176
+			lightB = 0
+			completedFirstEVA = False
+			suit = Default
+			hero = False
+			INVENTORY
+			{
+				inventory = evaChute,evaJetpack
+				STOREDPARTS
+				{
+					STOREDPART
+					{
+						slotIndex = 0
+						partName = evaChute
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaChute
+							cid = 4294776602
+							uid = 0
+							mid = 0
+							persistentId = 0
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 0
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.00400000019
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaChute
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = False
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = ShipEffectsCollisions
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+						}
+					}
+					STOREDPART
+					{
+						slotIndex = 1
+						partName = evaJetpack
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaJetpack
+							cid = 4294776702
+							uid = 0
+							mid = 0
+							persistentId = 0
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 2
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.0199999996
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaJetpack
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = ShipEffectsCollisions
+								isEnabled = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							RESOURCE
+							{
+								name = EVA Propellant
+								amount = 5
+								maxAmount = 5
+								flowState = True
+								isTweakable = False
+								hideFlow = False
+								isVisible = True
+								flowMode = Both
+							}
+						}
+					}
+				}
+			}
+			CAREER_LOG
+			{
+				flight = 0
+			}
+			FLIGHT_LOG
+			{
+				flight = 0
+			}
+		}
+	}
+	MESSAGESYSTEM
+	{
+		flash = False
+		MESSAGE
+		{
+			title = World First Milestones
+			message = The recent accomplishments of our space program have attracted contributions from numerous organizations!~n~nWe have performed an EVA test at home.~n<color=#b4d455><sprite="CurrencySpriteAsset" name="Funds" tint=1> 1,920 </color>~n~n We have recovered our first crew from a mission.~n <color=#b4d455><sprite="CurrencySpriteAsset" name="Funds" tint=1>  960 </color>~n~n We have broken a speed record of 25m/s.~n <color=#b4d455><sprite="CurrencySpriteAsset" name="Funds" tint=1>  5,760 </color><color=#e0d503><sprite="CurrencySpriteAsset" name="Reputation" tint=1> 1 </color>~n~n We have launched our first vessel.~n <color=#b4d455><sprite="CurrencySpriteAsset" name="Funds" tint=1>  960 </color>~n~n We have broken a speed record of 80m/s.~n <color=#b4d455><sprite="CurrencySpriteAsset" name="Funds" tint=1>  5,760 </color><color=#6dcff6><sprite="CurrencySpriteAsset" name="Science" tint=1> 1 </color><color=#e0d503><sprite="CurrencySpriteAsset" name="Reputation" tint=1> 1 </color>~n~n We have broken an altitude record of 500m.~n <color=#b4d455><sprite="CurrencySpriteAsset" name="Funds" tint=1>  5,760 </color><color=#e0d503><sprite="CurrencySpriteAsset" name="Reputation" tint=1> 1 </color>~n~n We have entered orbit.~n <color=#b4d455><sprite="CurrencySpriteAsset" name="Funds" tint=1>  7,200 </color><color=#e0d503><sprite="CurrencySpriteAsset" name="Reputation" tint=1> 1 </color>~n~n We have entered orbit.~n <color=#b4d455><sprite="CurrencySpriteAsset" name="Funds" tint=1>  7,200 </color><color=#e0d503><sprite="CurrencySpriteAsset" name="Reputation" tint=1> 1 </color>~n~n We have recovered our first crew from a mission.~n <color=#b4d455><sprite="CurrencySpriteAsset" name="Funds" tint=1>  480 </color>~n~n We have entered orbit.~n <color=#b4d455><sprite="CurrencySpriteAsset" name="Funds" tint=1>  7,200 </color><color=#e0d503><sprite="CurrencySpriteAsset" name="Reputation" tint=1> 1 </color>~n~n We have entered orbit.~n <color=#b4d455><sprite="CurrencySpriteAsset" name="Funds" tint=1>  7,200 </color><color=#e0d503><sprite="CurrencySpriteAsset" name="Reputation" tint=1> 1 </color>~n~n We have entered orbit.~n <color=#b4d455><sprite="CurrencySpriteAsset" name="Funds" tint=1>  7,200 </color><color=#e0d503><sprite="CurrencySpriteAsset" name="Reputation" tint=1> 1 </color>~n~n We have entered orbit.~n <color=#b4d455><sprite="CurrencySpriteAsset" name="Funds" tint=1>  7,200 </color><color=#e0d503><sprite="CurrencySpriteAsset" name="Reputation" tint=1> 1 </color>~n~n We have entered orbit.~n <color=#b4d455><sprite="CurrencySpriteAsset" name="Funds" tint=1>  7,200 </color><color=#e0d503><sprite="CurrencySpriteAsset" name="Reputation" tint=1> 1 </color>~n~n We have entered orbit.~n <color=#b4d455><sprite="CurrencySpriteAsset" name="Funds" tint=1>  7,200 </color><color=#e0d503><sprite="CurrencySpriteAsset" name="Reputation" tint=1> 1 </color>~n
+			color = 3
+			icon = 6
+			read = False
+		}
+	}
+	SCENARIO
+	{
+		name = ParsekScenario
+		scene = 7, 5, 8, 6
+		gameStateEventCount = 6
+		routeStateFloorUT = 450.25
+		ledgerHeldThroughUT = 66001.25
+		saveStamp = ce091e649a5c49bd8f592c9078467c9f
+		parsekSaveFormat = 2
+		parsekWrittenBy = 1.0.4.0
+		RECORDING_TREE
+		{
+			id = a10e0000000000000000000000000001
+			treeName = Golden Lander
+			rootRecordingId = a10e0000000000000000000000000011
+			treeFormatVersion = 0
+			recordingSchemaGeneration = 4
+			autoGeneratedRootGroupId = a5951b20cbd34ded8e9af9b6ebb84f72
+			autoGeneratedDebrisGroupId = 871ab3b179d248e1b76f863025bcf5f0
+			RECORDING
+			{
+				recordingId = a10e0000000000000000000000000011
+				vesselName = Golden Lander
+				treeId = a10e0000000000000000000000000001
+				treeOrder = 0
+				vesselPersistentId = 3100000
+				recordedVesselGuid = dfa6e6abe518dea6d1e9a6e13ee8a6e0
+				explicitStartUT = 100
+				explicitEndUT = 160
+				childBranchPointId = a10e00000000000000000000000000b1
+				recordingFormatVersion = 1
+				recordingSchemaGeneration = 4
+				ghostSnapshotMode = Separate
+				sidecarEpoch = 1
+				precHash = 1353922073a27ec1
+				vesselHash = d005885b3ca3b105
+				ghostHash = 13b6ca5b90ab0dde
+				loopPlayback = False
+				loopIntervalSeconds = 0
+				splitRuleVersion = 4
+				splitPending = True
+				startSituation = Prelaunch
+				launchSiteName = LaunchPad
+				lastResIdx = -1
+				pointCount = 4
+			}
+			RECORDING
+			{
+				recordingId = a10e0000000000000000000000000012
+				vesselName = Golden Lander
+				treeId = a10e0000000000000000000000000001
+				treeOrder = 1
+				vesselPersistentId = 3100000
+				recordedVesselGuid = dfa6e6abe518dea6d1e9a6e13ee8a6e0
+				explicitStartUT = 160
+				explicitEndUT = 170
+				terminalState = 0
+				parentBranchPointId = a10e00000000000000000000000000b1
+				tOrbInc = 28.5
+				tOrbEcc = 0.003
+				tOrbSma = 705000
+				tOrbLan = 92
+				tOrbArgPe = 47
+				tOrbMna = 0.18
+				tOrbEpoch = 170
+				tOrbBody = Kerbin
+				recordingFormatVersion = 1
+				recordingSchemaGeneration = 4
+				ghostSnapshotMode = AliasVessel
+				sidecarEpoch = 1
+				precHash = 23e44e62fc5405d3
+				vesselHash = b9cd13aec1620e49
+				loopPlayback = False
+				loopIntervalSeconds = 0
+				parentRecordingId = a10e0000000000000000000000000011
+				splitRuleVersion = 4
+				splitPending = True
+				splitCommitEnd = True
+				lastResIdx = -1
+				pointCount = 2
+				CREW_END_STATES
+				{
+					ENTRY
+					{
+						name = Jebediah Kerman
+						state = 0
+					}
+				}
+			}
+			RECORDING
+			{
+				recordingId = a10e0000000000000000000000000013
+				vesselName = Golden Lander Debris
+				treeId = a10e0000000000000000000000000001
+				treeOrder = 2
+				vesselPersistentId = 1273743488
+				recordedVesselGuid = 1b08726570d21a083f6f0819ac6d0818
+				explicitStartUT = 160
+				explicitEndUT = 170
+				terminalState = 4
+				parentBranchPointId = a10e00000000000000000000000000b1
+				recordingFormatVersion = 1
+				recordingSchemaGeneration = 4
+				sidecarEpoch = 1
+				precHash = 54e804a6600d1ab3
+				loopPlayback = False
+				loopIntervalSeconds = 0
+				parentRecordingId = a10e0000000000000000000000000011
+				splitRuleVersion = 4
+				splitPending = True
+				splitCommitEnd = True
+				lastResIdx = -1
+				pointCount = 2
+				isDebris = True
+				parentAnchorRecordingId = a10e0000000000000000000000000011
+			}
+			RECORDING
+			{
+				recordingId = a10e0000000000000000000000000014
+				vesselName = Golden Lander
+				treeId = a10e0000000000000000000000000001
+				treeOrder = 3
+				vesselPersistentId = 3100000
+				recordedVesselGuid = dfa6e6abe518dea6d1e9a6e13ee8a6e0
+				explicitStartUT = 160
+				explicitEndUT = 175
+				terminalState = 0
+				parentBranchPointId = a10e00000000000000000000000000b1
+				tOrbInc = 28.6
+				tOrbEcc = 0.002
+				tOrbSma = 710000
+				tOrbLan = 92
+				tOrbArgPe = 47
+				tOrbMna = 0.18
+				tOrbEpoch = 175
+				tOrbBody = Kerbin
+				recordingFormatVersion = 1
+				recordingSchemaGeneration = 4
+				ghostSnapshotMode = AliasVessel
+				sidecarEpoch = 1
+				precHash = 454d4384105b5fc6
+				vesselHash = 11e52f45a0ef9f0c
+				loopPlayback = False
+				loopIntervalSeconds = 0
+				parentRecordingId = a10e0000000000000000000000000011
+				splitRuleVersion = 4
+				splitPending = True
+				splitCommitEnd = True
+				lastResIdx = -1
+				pointCount = 2
+				mergeState = CommittedProvisional
+			}
+			BRANCH_POINT
+			{
+				id = a10e00000000000000000000000000b1
+				ut = 160
+				type = 4
+				parentId = a10e0000000000000000000000000011
+				childId = a10e0000000000000000000000000012
+				childId = a10e0000000000000000000000000013
+				childId = a10e0000000000000000000000000014
+				splitCause = DECOUPLE
+				decouplerPartId = 3100001
+				rewindPointId = rp_c30a0000000000000000000000000031
+			}
+		}
+		RECORDING_TREE
+		{
+			id = b20f0000000000000000000000000002
+			treeName = Golden Rover
+			rootRecordingId = b20f0000000000000000000000000021
+			treeFormatVersion = 0
+			recordingSchemaGeneration = 4
+			autoGeneratedRootGroupId = a304c7713a2b4d91ac193768fa60dd8b
+			RECORDING
+			{
+				recordingId = b20f0000000000000000000000000021
+				vesselName = Golden Rover Mk2
+				treeId = b20f0000000000000000000000000002
+				treeOrder = 0
+				vesselPersistentId = 3200000
+				recordedVesselGuid = 64cd286b26d863cd912bcd66fe29cd65
+				explicitStartUT = 500
+				explicitEndUT = 560
+				terminalState = 1
+				terrainHeightAtEnd = 68.5
+				recordingFormatVersion = 1
+				recordingSchemaGeneration = 4
+				ghostSnapshotMode = AliasVessel
+				sidecarEpoch = 1
+				precHash = 88837e3345bfa438
+				vesselHash = d448c0e9d9c02eff
+				loopPlayback = True
+				loopIntervalSeconds = 600
+				splitRuleVersion = 4
+				splitPending = True
+				splitCommitEnd = True
+				startSituation = Prelaunch
+				launchSiteName = LaunchPad
+				lastResIdx = -1
+				pointCount = 3
+			}
+		}
+		MISSION
+		{
+			id = d9179d9f4d274b659197b3230e6e3ffc
+			treeId = a10e0000000000000000000000000001
+			name = Golden Mun Mission
+			loopPlayback = False
+			loopIntervalSeconds = 10
+			loopTimeUnit = Sec
+			loopAnchorUT = NaN
+			collapsed = False
+			selectionSchemaGeneration = 1
+		}
+		MISSION
+		{
+			id = 8190a468e1d64f21bb4ee761eeabdc4a
+			treeId = a10e0000000000000000000000000001
+			name = Golden Mun Mission (no debris)
+			loopPlayback = False
+			loopIntervalSeconds = 10
+			loopTimeUnit = Sec
+			loopAnchorUT = NaN
+			collapsed = False
+			selectionSchemaGeneration = 1
+			excludedInterval = a10e0000000000000000000000000013@160
+		}
+		MISSION
+		{
+			id = 5db906b03b324f7f91751aaaef9909ae
+			treeId = b20f0000000000000000000000000002
+			name = Golden Rover
+			loopPlayback = True
+			loopIntervalSeconds = 600
+			loopTimeUnit = Sec
+			loopAnchorUT = 500
+			collapsed = False
+			selectionSchemaGeneration = 1
+		}
+		VESSEL_NAMES
+		{
+			nextSeq = 2
+			DECISION
+			{
+				seq = 1
+				guid = 64cd286b26d863cd912bcd66fe29cd65
+				name = Golden Rover Mk2
+				prior = Golden Rover
+				covered = b20f0000000000000000000000000021
+				source = ParsekRename
+				ut = 0
+				CAPTURED
+				{
+					leg = b20f0000000000000000000000000021
+					name = Golden Rover
+				}
+			}
+			LINK
+			{
+				guid = e60c0000000000000000000000000061
+				to = 64cd286b26d863cd912bcd66fe29cd65
+				kind = Spawn
+			}
+			DOCK_ABSORB
+			{
+				rootUid = 7100
+				guid = 42d86aa46c3743d8ca6dd8445d6fd845
+			}
+		}
+		KERBAL_SLOTS
+		{
+			SLOT
+			{
+				owner = Jebediah Kerman
+				trait = Pilot
+				CHAIN_ENTRY
+				{
+					name = Jedlong Kerman
+				}
+			}
+			SLOT
+			{
+				owner = Bill Kerman
+				trait = Engineer
+				permanentlyGone = True
+			}
+		}
+		RESCUE_PLACED_KERBALS
+		{
+			ENTRY
+			{
+				name = Bob Kerman
+				vesselPid = 3300000
+			}
+		}
+		CREW_REPLACEMENTS
+		{
+			ENTRY
+			{
+				original = Jebediah Kerman
+				replacement = Jedlong Kerman
+			}
+		}
+		FOLDERS
+		{
+			FOLDER
+			{
+				id = a5951b20cbd34ded8e9af9b6ebb84f72
+				name = Golden Lander
+				rec = a10e0000000000000000000000000011
+				rec = a10e0000000000000000000000000012
+				rec = a10e0000000000000000000000000014
+			}
+			FOLDER
+			{
+				id = 871ab3b179d248e1b76f863025bcf5f0
+				name = Golden Lander / Debris
+				parent = a5951b20cbd34ded8e9af9b6ebb84f72
+				hidden = True
+				rec = a10e0000000000000000000000000013
+			}
+			FOLDER
+			{
+				id = a304c7713a2b4d91ac193768fa60dd8b
+				name = Golden Rover
+				parent = a5951b20cbd34ded8e9af9b6ebb84f72
+				rec = b20f0000000000000000000000000021
+			}
+		}
+		MILESTONE_STATE
+		{
+			id = 11b24830237a45ae82488010d2b96afb
+			lastReplayedIdx = 5
+		}
+		GAME_STATE
+		{
+			LEDGER
+			{
+				version = 0
+				recordingSchemaGeneration = 4
+				takeBackFromCseq = 168001
+				timelineBreak = 168004 68005.25 v68006_Kind
+				timelineBreak = 168008 68009.25 v68010_Kind
+				allowNegativeLocked = 1
+				GAME_ACTION
+				{
+					ut = 0
+					type = 20
+					actionId = act_f80e0000000000200000000000000000
+					cseq = 7
+					initialFunds = 25000
+				}
+				GAME_ACTION
+				{
+					ut = 0
+					type = 21
+					actionId = act_f80e0000000000210000000000000000
+					cseq = 8
+					initialScience = 5
+				}
+				GAME_ACTION
+				{
+					ut = 0
+					type = 22
+					actionId = act_f80e0000000000220000000000000000
+					cseq = 9
+					initialReputation = 0
+				}
+				GAME_ACTION
+				{
+					ut = 50
+					type = 5
+					actionId = act_f80e0000050000050000000000000000
+					cseq = 10
+					contractId = d40b0000-0000-0000-0000-000000000041
+					contractType = AchieveOrbit
+					contractTitle = Golden Orbit
+					advanceFunds = 1000
+					deadlineAbsUT = 99999
+				}
+				GAME_ACTION
+				{
+					ut = 60
+					type = 1
+					actionId = act_f80e0000060000010000000000000000
+					cseq = 11
+					nodeId = basicRocketry
+					cost = 5
+				}
+				GAME_ACTION
+				{
+					ut = 70
+					type = 15
+					actionId = act_f80e0000070000150000000000000000
+					cseq = 12
+					facilityId = SpaceCenter/LaunchPad
+					toLevel = 2
+					facilityCost = 2000
+				}
+				GAME_ACTION
+				{
+					ut = 80
+					type = 12
+					actionId = act_f80e0000080000120000000000000000
+					cseq = 13
+					kerbalName = Bill Kerman
+					hireCost = 1500
+				}
+				GAME_ACTION
+				{
+					ut = 99
+					type = 3
+					actionId = act_f80e0000099000030000000000000000
+					recordingId = a10e0000000000000000000000000011
+					cseq = 14
+					fundsSpent = 8000
+					fundsSpendingSource = 0
+					dedupKey = VesselBuild:a10e0000000000000000000000000011
+				}
+				GAME_ACTION
+				{
+					ut = 100
+					type = 11
+					actionId = act_f80e0000100000110000000000000000
+					recordingId = a10e0000000000000000000000000011
+					cseq = 15
+					kerbalName = Jebediah Kerman
+					kerbalRole = Pilot
+					startUT = 100
+					endUT = 400
+					endState = 0
+					xpGained = 0
+				}
+				GAME_ACTION
+				{
+					ut = 130
+					type = 0
+					actionId = act_f80e0000130000000000000000000000
+					recordingId = a10e0000000000000000000000000011
+					cseq = 16
+					subjectId = mysteryGoo@KerbinFlyingLow
+					experimentId = mysteryGoo
+					body = Kerbin
+					situation = FlyingLow
+					scienceAwarded = 3
+					method = 0
+					transmitScalar = 1
+					subjectMaxValue = 13
+				}
+				GAME_ACTION
+				{
+					ut = 165
+					type = 4
+					actionId = act_f80e0000165000040000000000000000
+					recordingId = a10e0000000000000000000000000011
+					cseq = 17
+					milestoneId = FirstLaunch
+					milestoneFundsAwarded = 800
+					milestoneRepAwarded = 1
+					milestoneSciAwarded = 0
+				}
+				GAME_ACTION
+				{
+					ut = 330
+					type = 10
+					actionId = act_c30a0000000000000000000000000034
+					recordingId = a10e0000000000000000000000000012
+					cseq = 18
+					nominalPenalty = 2
+					repPenaltySource = 2
+				}
+				GAME_ACTION
+				{
+					ut = 400
+					type = 6
+					actionId = act_f80e0000400000060000000000000000
+					recordingId = a10e0000000000000000000000000012
+					cseq = 19
+					contractId = d40b0000-0000-0000-0000-000000000041
+					fundsReward = 6000
+					repReward = 5
+					scienceReward = 2
+				}
+				GAME_ACTION
+				{
+					ut = 560
+					type = 2
+					actionId = act_f80e0000560000020000000000000000
+					recordingId = b20f0000000000000000000000000021
+					cseq = 20
+					fundsAwarded = 3000
+					fundsSource = 2
+					dedupKey = VesselRecovery:b20f0000000000000000000000000021
+				}
+				GAME_ACTION
+				{
+					ut = 600
+					type = 9
+					actionId = act_f80e0000600000090000000000000000
+					recordingId = b20f0000000000000000000000000021
+					cseq = 21
+					nominalRep = 3
+					repSource = 2
+				}
+				PROGRESS_SEED
+				{
+					captured = True
+					node = Kerbin/Landing
+					RECORD
+					{
+						id = RecordsAltitude
+						paidCount = 2
+					}
+				}
+			}
+			PARSEK_GAME_STATE
+			{
+				version = 1
+				GAME_STATE_EVENT
+				{
+					ut = 50
+					type = 1
+					key = d40b0000-0000-0000-0000-000000000041
+					detail = title=Golden Orbit;deadline=99999
+					cseq = 1
+				}
+				GAME_STATE_EVENT
+				{
+					ut = 60
+					type = 6
+					key = basicRocketry
+					detail = cost=5
+					valBefore = 5
+					cseq = 2
+				}
+				GAME_STATE_EVENT
+				{
+					ut = 70
+					type = 11
+					key = SpaceCenter/LaunchPad
+					detail = level=1
+					valAfter = 0.5
+					cseq = 3
+				}
+				GAME_STATE_EVENT
+				{
+					ut = 80
+					type = 8
+					key = Bill Kerman
+					detail = trait=Engineer
+					cseq = 4
+				}
+				GAME_STATE_EVENT
+				{
+					ut = 165
+					type = 18
+					key = FirstLaunch
+					detail = funds=800;rep=1;sci=0
+					recordingId = a10e0000000000000000000000000011
+					cseq = 5
+				}
+				GAME_STATE_EVENT
+				{
+					ut = 400
+					type = 2
+					key = d40b0000-0000-0000-0000-000000000041
+					detail = funds=6000;rep=5;sci=2
+					recordingId = a10e0000000000000000000000000012
+					cseq = 6
+				}
+				CONTRACT_SNAPSHOT
+				{
+					guid = d40b0000-0000-0000-0000-000000000041
+					ut = 50
+					CONTRACT
+					{
+						guid = d40b0000-0000-0000-0000-000000000041
+						type = AchieveOrbit
+						state = Active
+						funds_reward = 6000
+					}
+				}
+				SCIENCE_SUBJECTS
+				{
+					ORIGINALS
+					{
+						SUBJECT
+						{
+							id = crewReport@KerbinSrfLandedLaunchPad
+							science = 5
+						}
+					}
+				}
+			}
+			PARSEK_MILESTONES
+			{
+				version = 1
+				MILESTONE
+				{
+					id = 11b24830237a45ae82488010d2b96afb
+					startUT = 0
+					endUT = 1200
+					recordingId = 
+					committed = True
+					lastReplayedIdx = 5
+					GAME_STATE_EVENT
+					{
+						ut = 50
+						type = 1
+						key = d40b0000-0000-0000-0000-000000000041
+						detail = title=Golden Orbit;deadline=99999
+						cseq = 1
+					}
+					GAME_STATE_EVENT
+					{
+						ut = 60
+						type = 6
+						key = basicRocketry
+						detail = cost=5
+						valBefore = 5
+						cseq = 2
+					}
+					GAME_STATE_EVENT
+					{
+						ut = 70
+						type = 11
+						key = SpaceCenter/LaunchPad
+						detail = level=1
+						valAfter = 0.5
+						cseq = 3
+					}
+					GAME_STATE_EVENT
+					{
+						ut = 80
+						type = 8
+						key = Bill Kerman
+						detail = trait=Engineer
+						cseq = 4
+					}
+					GAME_STATE_EVENT
+					{
+						ut = 165
+						type = 18
+						key = FirstLaunch
+						detail = funds=800;rep=1;sci=0
+						recordingId = a10e0000000000000000000000000011
+						cseq = 5
+					}
+					GAME_STATE_EVENT
+					{
+						ut = 400
+						type = 2
+						key = d40b0000-0000-0000-0000-000000000041
+						detail = funds=6000;rep=5;sci=2
+						recordingId = a10e0000000000000000000000000012
+						cseq = 6
+					}
+				}
+			}
+			BASELINES
+			{
+				PARSEK_BASELINE
+				{
+					ut = 9
+					funds = 25000
+					science = 5
+					reputation = 0
+					scienceKnown = True
+					reputationKnown = True
+					TECH_IDS
+					{
+						id = start
+					}
+					FACILITY_LEVELS
+					{
+						SpaceCenter/LaunchPad = 0
+						SpaceCenter/VehicleAssemblyBuilding = 0
+					}
+					BUILDING_INTACT
+					{
+						SpaceCenter/LaunchPad/Facility = True
+					}
+					ACTIVE_CONTRACTS
+					{
+						CONTRACT
+						{
+							guid = d40b0000-0000-0000-0000-000000000041
+							state = Active
+						}
+					}
+					CREW_ROSTER
+					{
+						CREW
+						{
+							name = Jebediah Kerman
+							status = Available
+							trait = Pilot
+						}
+						CREW
+						{
+							name = Bill Kerman
+							status = Available
+							trait = Engineer
+						}
+					}
+				}
+			}
+			PENDING_SCIENCE
+			{
+				SUBJECT
+				{
+					subjectId = mysteryGoo@KerbinFlyingLow
+					science = 3
+					subjectMaxValue = 13
+					captureUT = 130
+					reasonKey = ScienceTransmission
+					recordingId = a10e0000000000000000000000000011
+					scienceGainMultiplier = 1
+				}
+			}
+		}
+		REWIND_POINTS
+		{
+			POINT
+			{
+				rewindPointId = rp_c30a0000000000000000000000000031
+				branchPointId = a10e00000000000000000000000000b1
+				ut = 160
+				quicksaveFilename = rp_c30a0000000000000000000000000031.sfs
+				sessionProvisional = False
+				createdRealTime = 2026-11-04T09:59:00.0000000Z
+				focusSlotIndex = 0
+				CHILD_SLOT
+				{
+					slotIndex = 0
+					originChildRecordingId = a10e0000000000000000000000000012
+					controllable = True
+				}
+				CHILD_SLOT
+				{
+					slotIndex = 1
+					originChildRecordingId = a10e0000000000000000000000000013
+					controllable = False
+					disabled = True
+					disabledReason = uncontrollable debris
+				}
+				PID_SLOT_MAP
+				{
+					pid = 3100000
+					slot = 0
+				}
+				PID_SLOT_MAP
+				{
+					pid = 3100050
+					slot = 1
+				}
+				ROOT_PART_PID_MAP
+				{
+					pid = 3100010
+					slot = 0
+				}
+				ROOT_PART_PID_MAP
+				{
+					pid = 3100060
+					slot = 1
+				}
+			}
+		}
+		RECORDING_SUPERSEDES
+		{
+			ENTRY
+			{
+				relationId = rsr_c30a0000000000000000000000000032
+				oldRecordingId = a10e0000000000000000000000000012
+				newRecordingId = a10e0000000000000000000000000014
+				ut = 160
+				createdRealTime = 2026-11-04T10:00:00.0000000Z
+			}
+		}
+		LEDGER_TOMBSTONES
+		{
+			ENTRY
+			{
+				tombstoneId = tomb_c30a0000000000000000000000000033
+				actionId = act_c30a0000000000000000000000000034
+				retiringRecordingId = a10e0000000000000000000000000014
+				ut = 330
+				createdRealTime = 2026-11-04T10:00:01.0000000Z
+			}
+		}
+		REFLY_SESSION_MARKER
+		{
+			sessionId = sess_e70d0000000000000000000000000071
+			treeId = a10e0000000000000000000000000001
+			activeReFlyRecordingId = a10e0000000000000000000000000014
+			originChildRecordingId = a10e0000000000000000000000000012
+			supersedeTargetId = a10e0000000000000000000000000012
+			rewindPointId = rp_c30a0000000000000000000000000031
+			selectedRootPartPersistentId = 62007
+			invokedUT = 160
+			rewindPointUT = 61009.25
+			invokedRealTime = v61010_InvokedRealTime
+			inPlaceContinuation = true
+			preSessionBranchPointIdsPresent = true
+			preSessionBranchPointId = v61013_PreSessionBranchPointIds0
+			preSessionBranchPointId = v61014_PreSessionBranchPointIds1
+			INVOKE_HOLD
+			{
+				pid = 62017
+				launchGuid = v61018_LaunchGuid
+				recordingId = v61019_RecordingId
+				firstClaimUT = 61020.25
+				evidence = v61021_Evidence
+				flyingRecordingId = v61023_FlyingRecordingIds0
+				flyingRecordingId = v61024_FlyingRecordingIds1
+			}
+			INVOKE_HOLD
+			{
+				pid = 62026
+				launchGuid = v61027_LaunchGuid
+				recordingId = v61028_RecordingId
+				firstClaimUT = 61029.25
+				evidence = v61030_Evidence
+				flyingRecordingId = v61032_FlyingRecordingIds0
+				flyingRecordingId = v61033_FlyingRecordingIds1
+			}
+			SKIPPED_RECOVERY
+			{
+				guid = v61036_LaunchGuid
+				ut = 61037.25
+				vessel = v61038_VesselName
+				pid = 62039
+			}
+			SKIPPED_RECOVERY
+			{
+				guid = v61041_LaunchGuid
+				ut = 61042.25
+				vessel = v61043_VesselName
+				pid = 62044
+			}
+		}
+		MERGE_JOURNAL
+		{
+			journalId = mj_e70d0000000000000000000000000072
+			sessionId = sess_e70d0000000000000000000000000071
+			treeId = a10e0000000000000000000000000001
+			phase = Supersede
+			startedUT = 61049.25
+			startedRealTime = v61050_StartedRealTime
+			lossSwapVariant = B
+		}
+		STOCK_ACTION_INTENT_MARKER
+		{
+			intentId = 0000ee7f-1234-5678-0102-030405060708
+			action = KscMarkerFly
+			targetVesselPersistentId = 62057
+			sourceScene = SpaceCenter
+			capturedRealtime = 61059.5
+			capturedUT = 61060.25
+			processSessionId = 0000ee85-1234-5678-0102-030405060708
+		}
+		SWITCH_SEGMENT_SESSION
+		{
+			sessionId = 0000ee86-1234-5678-0102-030405060708
+			treeId = v61063_TreeId
+			parentRecordingId = v61064_ParentRecordingId
+			activeSegmentRecordingId = v61065_ActiveSegmentRecordingId
+			sourceVesselPersistentId = 62066
+			focusedVesselPersistentId = 62067
+			switchUT = 61068.25
+			entryReason = MapSwitchTo
+			intentId = 0000ee8e-1234-5678-0102-030405060708
+			committedTreeId = v61074_CommittedTreeId
+			preSessionBranchPointIdsPresent = true
+			preSessionBranchPointId = v61072_PreSessionBranchPointIds0
+			preSessionBranchPointId = v61073_PreSessionBranchPointIds1
+		}
+		ROUTE_EVENT_LOG
+		{
+			EVENT
+			{
+				type = RouteDispatched
+				ut = 64634.25
+				seq = 65635
+				routeId = v64636_RouteId
+				routeCycleId = v64637_RouteCycleId
+				routeStopIndex = 65638
+				resource = v64640_key0|64641.25
+				resource = v64642_key1|64643.25
+				requestedResource = v64645_key0|64646.25
+				requestedResource = v64647_key1|64648.25
+				routeOriginVesselPid = 65711
+				routeSendOnce = True
+				routeEndpointReason = v64713_RouteEndpointReason
+				routeHoldKind = DestinationFull
+				routeHoldShortfall = 64715.25
+				ROUTE_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 7720b1a374166aa7f6f7dc60fe39cfdb49cda9b5f0bedd4c77929ecb32c2872a
+						partName = v64667_PartName
+						variantName = v64668_VariantName
+						quantity = 65669
+						slotsTaken = 65670
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64672_key0
+								amount = 64674.25
+								maxAmount = 64675.25
+							}
+							RESOURCE
+							{
+								name = v64676_key1
+								amount = 64678.25
+								maxAmount = 64679.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart32
+						}
+					}
+					ITEM
+					{
+						identityHash = a6c9860854f03fb2c41fa850fa85dc989b966f12d4a1c88aaeb896b58b1eead7
+						partName = v64652_PartName
+						variantName = v64653_VariantName
+						quantity = 65654
+						slotsTaken = 65655
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64657_key0
+								amount = 64659.25
+								maxAmount = 64660.25
+							}
+							RESOURCE
+							{
+								name = v64661_key1
+								amount = 64663.25
+								maxAmount = 64664.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart31
+						}
+					}
+				}
+				ROUTE_REQUESTED_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = c122fd8c07029bea651566fb43611f688c9ec9e6198bbcec1e4bbb9aff536e1d
+						partName = v64683_PartName
+						variantName = v64684_VariantName
+						quantity = 65685
+						slotsTaken = 65686
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64688_key0
+								amount = 64690.25
+								maxAmount = 64691.25
+							}
+							RESOURCE
+							{
+								name = v64692_key1
+								amount = 64694.25
+								maxAmount = 64695.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart33
+						}
+					}
+					ITEM
+					{
+						identityHash = d1904d428d96ef64bcf8cf60a2111df71227bd1bd3a02eedadeee0ad52bab335
+						partName = v64698_PartName
+						variantName = v64699_VariantName
+						quantity = 65700
+						slotsTaken = 65701
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64703_key0
+								amount = 64705.25
+								maxAmount = 64706.25
+							}
+							RESOURCE
+							{
+								name = v64707_key1
+								amount = 64709.25
+								maxAmount = 64710.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart34
+						}
+					}
+				}
+			}
+			EVENT
+			{
+				type = RouteCargoDebited
+				ut = 64717.25
+				seq = 65718
+				routeId = v64719_RouteId
+				routeCycleId = v64720_RouteCycleId
+				routeStopIndex = 65721
+				resource = v64723_key0|64724.25
+				resource = v64725_key1|64726.25
+				requestedResource = v64728_key0|64729.25
+				requestedResource = v64730_key1|64731.25
+				routeOriginVesselPid = 65794
+				routeSendOnce = True
+				routeEndpointReason = v64796_RouteEndpointReason
+				routeHoldKind = FundsShort
+				routeHoldShortfall = 64798.25
+				ROUTE_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 375b318b42d7b3eebcc805810a6cedfbb36b1c79a76e708fbeb7981f68fe2d09
+						partName = v64750_PartName
+						variantName = v64751_VariantName
+						quantity = 65752
+						slotsTaken = 65753
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64755_key0
+								amount = 64757.25
+								maxAmount = 64758.25
+							}
+							RESOURCE
+							{
+								name = v64759_key1
+								amount = 64761.25
+								maxAmount = 64762.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart36
+						}
+					}
+					ITEM
+					{
+						identityHash = 6f3484ab245301edde1832c6ad7f73fb8fd3fbaf51180e1edd4360b5293219ff
+						partName = v64735_PartName
+						variantName = v64736_VariantName
+						quantity = 65737
+						slotsTaken = 65738
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64740_key0
+								amount = 64742.25
+								maxAmount = 64743.25
+							}
+							RESOURCE
+							{
+								name = v64744_key1
+								amount = 64746.25
+								maxAmount = 64747.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart35
+						}
+					}
+				}
+				ROUTE_REQUESTED_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 07c14633078cd2402d5eb24b36b4cd927b15a661dc5770d5bd0b367f8659445f
+						partName = v64781_PartName
+						variantName = v64782_VariantName
+						quantity = 65783
+						slotsTaken = 65784
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64786_key0
+								amount = 64788.25
+								maxAmount = 64789.25
+							}
+							RESOURCE
+							{
+								name = v64790_key1
+								amount = 64792.25
+								maxAmount = 64793.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart38
+						}
+					}
+					ITEM
+					{
+						identityHash = 620db588cd0f790e627e2b11e24a490e2b606d7fb012a5ad3a136ecdbd7d2507
+						partName = v64766_PartName
+						variantName = v64767_VariantName
+						quantity = 65768
+						slotsTaken = 65769
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64771_key0
+								amount = 64773.25
+								maxAmount = 64774.25
+							}
+							RESOURCE
+							{
+								name = v64775_key1
+								amount = 64777.25
+								maxAmount = 64778.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart37
+						}
+					}
+				}
+			}
+			EVENT
+			{
+				type = RouteCargoDelivered
+				ut = 64800.25
+				seq = 65801
+				routeId = v64802_RouteId
+				routeCycleId = v64803_RouteCycleId
+				routeStopIndex = 65804
+				resource = v64806_key0|64807.25
+				resource = v64808_key1|64809.25
+				requestedResource = v64811_key0|64812.25
+				requestedResource = v64813_key1|64814.25
+				routeOriginVesselPid = 65877
+				routeSendOnce = True
+				routeEndpointReason = v64879_RouteEndpointReason
+				routeHoldKind = OriginLacksCargo
+				routeHoldShortfall = 64881.25
+				ROUTE_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 6720cd7f352bdf653faf4f925f15c83597839b608f1197cb90b53161b61802a4
+						partName = v64833_PartName
+						variantName = v64834_VariantName
+						quantity = 65835
+						slotsTaken = 65836
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64838_key0
+								amount = 64840.25
+								maxAmount = 64841.25
+							}
+							RESOURCE
+							{
+								name = v64842_key1
+								amount = 64844.25
+								maxAmount = 64845.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart40
+						}
+					}
+					ITEM
+					{
+						identityHash = 8bf21fcc00ef225c3b25fcfb22bddbe9f04ccccc2ab5bb6b27b6cc84080159f5
+						partName = v64818_PartName
+						variantName = v64819_VariantName
+						quantity = 65820
+						slotsTaken = 65821
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64823_key0
+								amount = 64825.25
+								maxAmount = 64826.25
+							}
+							RESOURCE
+							{
+								name = v64827_key1
+								amount = 64829.25
+								maxAmount = 64830.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart39
+						}
+					}
+				}
+				ROUTE_REQUESTED_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = b7fdabfbe5d78a1941af74fa818e9ed11b116132b998fc421db404054de133a8
+						partName = v64864_PartName
+						variantName = v64865_VariantName
+						quantity = 65866
+						slotsTaken = 65867
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64869_key0
+								amount = 64871.25
+								maxAmount = 64872.25
+							}
+							RESOURCE
+							{
+								name = v64873_key1
+								amount = 64875.25
+								maxAmount = 64876.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart42
+						}
+					}
+					ITEM
+					{
+						identityHash = f44045e0f74b89db621411f1a03721b142d6915e38a8b41a6262fa17f078ca2a
+						partName = v64849_PartName
+						variantName = v64850_VariantName
+						quantity = 65851
+						slotsTaken = 65852
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64854_key0
+								amount = 64856.25
+								maxAmount = 64857.25
+							}
+							RESOURCE
+							{
+								name = v64858_key1
+								amount = 64860.25
+								maxAmount = 64861.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart41
+						}
+					}
+				}
+			}
+			EVENT
+			{
+				type = RoutePaused
+				ut = 64883.25
+				seq = 65884
+				routeId = v64885_RouteId
+				routeCycleId = v64886_RouteCycleId
+				routeStopIndex = 65887
+				resource = v64889_key0|64890.25
+				resource = v64891_key1|64892.25
+				requestedResource = v64894_key0|64895.25
+				requestedResource = v64896_key1|64897.25
+				routeOriginVesselPid = 65960
+				routeSendOnce = True
+				routeEndpointReason = v64962_RouteEndpointReason
+				routeHoldKind = EndpointLost
+				routeHoldShortfall = 64964.25
+				ROUTE_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 7709127d8c89d6a2a40cc8a8491d8b67f711d89a550f85d4be02e6ca84b44ee2
+						partName = v64916_PartName
+						variantName = v64917_VariantName
+						quantity = 65918
+						slotsTaken = 65919
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64921_key0
+								amount = 64923.25
+								maxAmount = 64924.25
+							}
+							RESOURCE
+							{
+								name = v64925_key1
+								amount = 64927.25
+								maxAmount = 64928.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart44
+						}
+					}
+					ITEM
+					{
+						identityHash = 77df5c54ea4447aa340cb9475c1d35b41c1ed69f60ffbc6aa56e9a719f3e9ca5
+						partName = v64901_PartName
+						variantName = v64902_VariantName
+						quantity = 65903
+						slotsTaken = 65904
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64906_key0
+								amount = 64908.25
+								maxAmount = 64909.25
+							}
+							RESOURCE
+							{
+								name = v64910_key1
+								amount = 64912.25
+								maxAmount = 64913.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart43
+						}
+					}
+				}
+				ROUTE_REQUESTED_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = c403a3a8dc199cb59723c373bc811949b7a4533d64ad5665e7470c99db3d3455
+						partName = v64947_PartName
+						variantName = v64948_VariantName
+						quantity = 65949
+						slotsTaken = 65950
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64952_key0
+								amount = 64954.25
+								maxAmount = 64955.25
+							}
+							RESOURCE
+							{
+								name = v64956_key1
+								amount = 64958.25
+								maxAmount = 64959.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart46
+						}
+					}
+					ITEM
+					{
+						identityHash = e4d6ccbb47e26d4f92459c266f68a0e09c4277b2a060275ad285b5415cfa466a
+						partName = v64932_PartName
+						variantName = v64933_VariantName
+						quantity = 65934
+						slotsTaken = 65935
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64937_key0
+								amount = 64939.25
+								maxAmount = 64940.25
+							}
+							RESOURCE
+							{
+								name = v64941_key1
+								amount = 64943.25
+								maxAmount = 64944.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart45
+						}
+					}
+				}
+			}
+			EVENT
+			{
+				type = RouteEndpointLost
+				ut = 64966.25
+				seq = 65967
+				routeId = v64968_RouteId
+				routeCycleId = v64969_RouteCycleId
+				routeStopIndex = 65970
+				resource = v64972_key0|64973.25
+				resource = v64974_key1|64975.25
+				requestedResource = v64977_key0|64978.25
+				requestedResource = v64979_key1|64980.25
+				routeOriginVesselPid = 66043
+				routeSendOnce = True
+				routeEndpointReason = v65045_RouteEndpointReason
+				routeHoldKind = SourcesStale
+				routeHoldShortfall = 65047.25
+				ROUTE_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 9dfe92cb034448cfb836325c8b310474bb1cadd836e9d3b59179aa5db8ba125e
+						partName = v64999_PartName
+						variantName = v65000_VariantName
+						quantity = 66001
+						slotsTaken = 66002
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v65004_key0
+								amount = 65006.25
+								maxAmount = 65007.25
+							}
+							RESOURCE
+							{
+								name = v65008_key1
+								amount = 65010.25
+								maxAmount = 65011.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart48
+						}
+					}
+					ITEM
+					{
+						identityHash = a534eda24cc1f6b7fdc3392649608f0d433fc1a8adc0132a65a35845822a85be
+						partName = v64984_PartName
+						variantName = v64985_VariantName
+						quantity = 65986
+						slotsTaken = 65987
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64989_key0
+								amount = 64991.25
+								maxAmount = 64992.25
+							}
+							RESOURCE
+							{
+								name = v64993_key1
+								amount = 64995.25
+								maxAmount = 64996.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart47
+						}
+					}
+				}
+				ROUTE_REQUESTED_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 9bd75da7d817a1f32eb03782e03887fd7345aa8131697a50612941aca5f14168
+						partName = v65030_PartName
+						variantName = v65031_VariantName
+						quantity = 66032
+						slotsTaken = 66033
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v65035_key0
+								amount = 65037.25
+								maxAmount = 65038.25
+							}
+							RESOURCE
+							{
+								name = v65039_key1
+								amount = 65041.25
+								maxAmount = 65042.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart50
+						}
+					}
+					ITEM
+					{
+						identityHash = ebabbe83389dc8fd0eef9b6ba57c54094680e8af44dd9bfdbf18adfd6197f07e
+						partName = v65015_PartName
+						variantName = v65016_VariantName
+						quantity = 66017
+						slotsTaken = 66018
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v65020_key0
+								amount = 65022.25
+								maxAmount = 65023.25
+							}
+							RESOURCE
+							{
+								name = v65024_key1
+								amount = 65026.25
+								maxAmount = 65027.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart49
+						}
+					}
+				}
+			}
+			EVENT
+			{
+				type = RouteCargoPickedUp
+				ut = 65049.25
+				seq = 66050
+				routeId = v65051_RouteId
+				routeCycleId = v65052_RouteCycleId
+				routeStopIndex = 66053
+				resource = v65055_key0|65056.25
+				resource = v65057_key1|65058.25
+				requestedResource = v65060_key0|65061.25
+				requestedResource = v65062_key1|65063.25
+				routeOriginVesselPid = 66126
+				routeSendOnce = True
+				routeEndpointReason = v65128_RouteEndpointReason
+				routeHoldKind = WaitingForPartner
+				routeHoldShortfall = 65130.25
+				ROUTE_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 3b72a09ac3199bc8d395efb561a060c8f53db350ccb45800902e50856d32562e
+						partName = v65067_PartName
+						variantName = v65068_VariantName
+						quantity = 66069
+						slotsTaken = 66070
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v65072_key0
+								amount = 65074.25
+								maxAmount = 65075.25
+							}
+							RESOURCE
+							{
+								name = v65076_key1
+								amount = 65078.25
+								maxAmount = 65079.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart51
+						}
+					}
+					ITEM
+					{
+						identityHash = 579740a23b5417e4e0db04c5550d1791f64251414d7d9e995674515ce330861c
+						partName = v65082_PartName
+						variantName = v65083_VariantName
+						quantity = 66084
+						slotsTaken = 66085
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v65087_key0
+								amount = 65089.25
+								maxAmount = 65090.25
+							}
+							RESOURCE
+							{
+								name = v65091_key1
+								amount = 65093.25
+								maxAmount = 65094.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart52
+						}
+					}
+				}
+				ROUTE_REQUESTED_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 47099b2753a7ac4571bba7b26832e767b4a6ce1124bd142b11c9c4e2f73fb620
+						partName = v65098_PartName
+						variantName = v65099_VariantName
+						quantity = 66100
+						slotsTaken = 66101
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v65103_key0
+								amount = 65105.25
+								maxAmount = 65106.25
+							}
+							RESOURCE
+							{
+								name = v65107_key1
+								amount = 65109.25
+								maxAmount = 65110.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart53
+						}
+					}
+					ITEM
+					{
+						identityHash = f46a5afabaf534720d6d19cdf85c74425182b40369cebb63ced729b67e17ceb7
+						partName = v65113_PartName
+						variantName = v65114_VariantName
+						quantity = 66115
+						slotsTaken = 66116
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v65118_key0
+								amount = 65120.25
+								maxAmount = 65121.25
+							}
+							RESOURCE
+							{
+								name = v65122_key1
+								amount = 65124.25
+								maxAmount = 65125.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart54
+						}
+					}
+				}
+			}
+			EVENT
+			{
+				type = RouteResumed
+				ut = 65132.25
+				seq = 66133
+				routeId = v65134_RouteId
+				routeCycleId = v65135_RouteCycleId
+				routeStopIndex = 66136
+				resource = v65138_key0|65139.25
+				resource = v65140_key1|65141.25
+				requestedResource = v65143_key0|65144.25
+				requestedResource = v65145_key1|65146.25
+				routeOriginVesselPid = 66209
+				routeSendOnce = True
+				routeEndpointReason = v65211_RouteEndpointReason
+				routeHoldKind = DestinationFull
+				routeHoldShortfall = 65213.25
+				ROUTE_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 89284ab4240e3a769584e8e4c446e41ae245619c01a93c7f256695595e20144e
+						partName = v65150_PartName
+						variantName = v65151_VariantName
+						quantity = 66152
+						slotsTaken = 66153
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v65155_key0
+								amount = 65157.25
+								maxAmount = 65158.25
+							}
+							RESOURCE
+							{
+								name = v65159_key1
+								amount = 65161.25
+								maxAmount = 65162.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart55
+						}
+					}
+					ITEM
+					{
+						identityHash = f48ed0224a7d74258e4a5e9d47123c07802d33d818b34be102bbb6f1651fe31f
+						partName = v65165_PartName
+						variantName = v65166_VariantName
+						quantity = 66167
+						slotsTaken = 66168
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v65170_key0
+								amount = 65172.25
+								maxAmount = 65173.25
+							}
+							RESOURCE
+							{
+								name = v65174_key1
+								amount = 65176.25
+								maxAmount = 65177.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart56
+						}
+					}
+				}
+				ROUTE_REQUESTED_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 46d5633d00e3a71f90f66b25e2f515c9e131196e50d36e932e2a7894b6d178e7
+						partName = v65196_PartName
+						variantName = v65197_VariantName
+						quantity = 66198
+						slotsTaken = 66199
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v65201_key0
+								amount = 65203.25
+								maxAmount = 65204.25
+							}
+							RESOURCE
+							{
+								name = v65205_key1
+								amount = 65207.25
+								maxAmount = 65208.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart58
+						}
+					}
+					ITEM
+					{
+						identityHash = 49743b083db34ea50b94ca83aedb0d1802881f8ad75a70e5c37cfb5586a959b5
+						partName = v65181_PartName
+						variantName = v65182_VariantName
+						quantity = 66183
+						slotsTaken = 66184
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v65186_key0
+								amount = 65188.25
+								maxAmount = 65189.25
+							}
+							RESOURCE
+							{
+								name = v65190_key1
+								amount = 65192.25
+								maxAmount = 65193.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart57
+						}
+					}
+				}
+			}
+			EVENT
+			{
+				type = RouteHeld
+				ut = 65215.25
+				seq = 66216
+				routeId = v65217_RouteId
+				routeCycleId = v65218_RouteCycleId
+				routeStopIndex = 66219
+				resource = v65221_key0|65222.25
+				resource = v65223_key1|65224.25
+				requestedResource = v65226_key0|65227.25
+				requestedResource = v65228_key1|65229.25
+				routeOriginVesselPid = 66292
+				routeSendOnce = True
+				routeEndpointReason = v65294_RouteEndpointReason
+				routeHoldKind = FundsShort
+				routeHoldShortfall = 65296.25
+				ROUTE_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 6890544fb51a1010c6ebbb28cb315e6f9985f18b250006ec2841377ae6f787fd
+						partName = v65248_PartName
+						variantName = v65249_VariantName
+						quantity = 66250
+						slotsTaken = 66251
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v65253_key0
+								amount = 65255.25
+								maxAmount = 65256.25
+							}
+							RESOURCE
+							{
+								name = v65257_key1
+								amount = 65259.25
+								maxAmount = 65260.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart60
+						}
+					}
+					ITEM
+					{
+						identityHash = e8dd95e1e67722cbc6b428bd93bdd71ba05504ebe2ddfe0f986b371aef46929c
+						partName = v65233_PartName
+						variantName = v65234_VariantName
+						quantity = 66235
+						slotsTaken = 66236
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v65238_key0
+								amount = 65240.25
+								maxAmount = 65241.25
+							}
+							RESOURCE
+							{
+								name = v65242_key1
+								amount = 65244.25
+								maxAmount = 65245.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart59
+						}
+					}
+				}
+				ROUTE_REQUESTED_INVENTORY_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 1400cf7a37768ae9753b0046dc4a3e884bce52f4c7441ec0d5ed93339529de75
+						partName = v65279_PartName
+						variantName = v65280_VariantName
+						quantity = 66281
+						slotsTaken = 66282
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v65284_key0
+								amount = 65286.25
+								maxAmount = 65287.25
+							}
+							RESOURCE
+							{
+								name = v65288_key1
+								amount = 65290.25
+								maxAmount = 65291.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart62
+						}
+					}
+					ITEM
+					{
+						identityHash = a233152969250d1c33ac9ef46e818b2b029fd680935b021ac36366d35e860086
+						partName = v65264_PartName
+						variantName = v65265_VariantName
+						quantity = 66266
+						slotsTaken = 66267
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v65269_key0
+								amount = 65271.25
+								maxAmount = 65272.25
+							}
+							RESOURCE
+							{
+								name = v65273_key1
+								amount = 65275.25
+								maxAmount = 65276.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart61
+						}
+					}
+				}
+			}
+		}
+		RETIRED_ROUTE_CARGO
+		{
+			ROW
+			{
+				type = RouteCargoDelivered
+				ut = 64001.25
+				cutoffUT = 64002.25
+				routeId = v64003_RouteId
+				cycleId = v64004_CycleId
+				stopIndex = 65005
+				endpointPid = 65006
+				endpointGuid = v64007_EndpointGuid
+				endpointRootUid = 65008
+				actualPid = 65009
+				TIP
+				{
+					tree = v64017_TreeId
+					rec = v64018_RecordingId
+					chain = v64019_ChainId
+					captureUT = 64020.25
+					fingerprint = v64021_Fingerprint
+				}
+				TIP
+				{
+					tree = v64023_TreeId
+					rec = v64024_RecordingId
+					chain = v64025_ChainId
+					captureUT = 64026.25
+					fingerprint = v64027_Fingerprint
+				}
+				RESOURCE
+				{
+					name = v64011_key0
+					amount = 64012.25
+				}
+				RESOURCE
+				{
+					name = v64013_key1
+					amount = 64014.25
+				}
+			}
+			ROW
+			{
+				type = RouteCargoDelivered
+				ut = 64039.25
+				cutoffUT = 64040.25
+				routeId = v64041_RouteId
+				cycleId = v64042_CycleId
+				stopIndex = 65043
+				endpointPid = 65044
+				endpointGuid = v64045_EndpointGuid
+				endpointRootUid = 65046
+				actualPid = 65047
+				TIP
+				{
+					tree = v64055_TreeId
+					rec = v64056_RecordingId
+					chain = v64057_ChainId
+					captureUT = 64058.25
+					fingerprint = v64059_Fingerprint
+				}
+				TIP
+				{
+					tree = v64061_TreeId
+					rec = v64062_RecordingId
+					chain = v64063_ChainId
+					captureUT = 64064.25
+					fingerprint = v64065_Fingerprint
+				}
+				RESOURCE
+				{
+					name = v64049_key0
+					amount = 64050.25
+				}
+				RESOURCE
+				{
+					name = v64051_key1
+					amount = 64052.25
+				}
+			}
+			WATERMARK
+			{
+				tree = v64029_TreeId
+				rec = v64030_RecordingId
+				chain = v64031_ChainId
+				captureUT = 64032.25
+				fingerprint = v64033_Fingerprint
+				lowestCutoffUT = 64034.25
+			}
+			WATERMARK
+			{
+				tree = v64067_TreeId
+				rec = v64068_RecordingId
+				chain = v64069_ChainId
+				captureUT = 64070.25
+				fingerprint = v64071_Fingerprint
+				lowestCutoffUT = 64072.25
+			}
+			CAPTURE
+			{
+				tree = v64035_TreeId
+				rec = v64036_RecordingId
+				fingerprint = v64037_Fingerprint
+				captureUT = 64038.25
+			}
+			CAPTURE
+			{
+				tree = v64073_TreeId
+				rec = v64074_RecordingId
+				fingerprint = v64075_Fingerprint
+				captureUT = 64076.25
+			}
+		}
+		ROUTES
+		{
+			ROUTE
+			{
+				id = v63001_Id
+				name = Golden Fuel Run
+				isKscOrigin = True
+				isHarvestOrigin = True
+				transitDuration = 63255.25
+				dispatchInterval = 63256.25
+				cadenceMultiplier = 64257
+				dispatchWindowEpochUT = 63259.25
+				dispatchWindowPeriod = 63260.25
+				nextDispatchUT = 63261.25
+				currentCycleStartUT = 63263.25
+				nextEligibilityCheckUT = 63265.25
+				pendingDeliveryUT = 63268.25
+				currentSegmentIndex = 64266
+				pendingStopIndex = 64269
+				linkedRouteId = v63270_LinkedRouteId
+				lastConsumedPartnerCycle = 64271
+				status = InTransit
+				preMissingStatus = WaitingForResources
+				pauseAfterCurrentCycle = True
+				sendOnceArmed = True
+				createdUT = 63272.25
+				completedCycles = 64277
+				skippedCycles = 64278
+				dispatchPriority = 64258
+				lastHoldKind = FundsShort
+				lastHoldDetail = v63280_LastHoldDetail
+				lastHoldShortfall = 63281.25
+				lastHoldUT = 63282.25
+				lastPartialDeliverySummary = v63283_LastPartialDeliverySummary
+				lastPartialDeliveryUT = 63284.25
+				lastPartialDeliveryCycleId = v63285_LastPartialDeliveryCycleId
+				backingMissionTreeId = v63286_BackingMissionTreeId
+				dockMemberRecordingId = v63525_DockMemberRecordingId
+				recordedDockUT = 63523.25
+				recordedOriginUndockUT = 63524.25
+				loopAnchorUT = 63526.25
+				lastObservedLoopCycleIndex = 163527
+				windowAnchorCycleIndex = 163528
+				reaimWindowBasisEngaged = True
+				HARVEST_CAP
+				{
+					resource = v63212_Resource
+					recorded = 63213.25
+					cap = 63214.25
+				}
+				HARVEST_CAP
+				{
+					resource = v63216_Resource
+					recorded = 63217.25
+					cap = 63218.25
+				}
+				EXCLUDED_INTERVALS
+				{
+					excludedInterval = v63288_ExcludedIntervalKeys0
+					excludedInterval = v63289_ExcludedIntervalKeys1
+				}
+				CREATION_TREE_RECORDINGS
+				{
+					id = v63291_CreationTreeRecordingIds0
+					id = v63292_CreationTreeRecordingIds1
+				}
+				RECORDING_IDS
+				{
+					id = v63003_RecordingIds0
+					id = v63004_RecordingIds1
+				}
+				SOURCE_REFS
+				{
+					SOURCE
+					{
+						recordingId = v63008_RecordingId
+						treeId = v63009_TreeId
+						treeOrder = 64010
+						recordingFormatVersion = 64011
+						recordingSchemaGeneration = 64012
+						sidecarEpoch = 64013
+						startUT = 63014.25
+						endUT = 63015.25
+						routeProofHash = v63016_RouteProofHash
+					}
+					SOURCE
+					{
+						recordingId = v63018_RecordingId
+						treeId = v63019_TreeId
+						treeOrder = 64020
+						recordingFormatVersion = 64021
+						recordingSchemaGeneration = 64022
+						sidecarEpoch = 64023
+						startUT = 63024.25
+						endUT = 63025.25
+						routeProofHash = v63026_RouteProofHash
+					}
+				}
+				ORIGIN
+				{
+					vesselPersistentId = 64028
+					rootPartUId = 64029
+					launchGuid = 00000001432107650908070605040302
+					bodyName = v63030_BodyName
+					latitude = 63031.25
+					longitude = 63032.25
+					altitude = 63033.25
+					isSurface = True
+				}
+				STOP
+				{
+					connectionKind = Grapple
+					segmentIndexBefore = 64118
+					deliveryOffsetSeconds = 63119.25
+					recordedDockUT = 63120.25
+					lastFiredCycleIndex = 163121
+					ENDPOINT
+					{
+						vesselPersistentId = 64038
+						rootPartUId = 64039
+						launchGuid = 00000002432107650908070605040302
+						bodyName = v63040_BodyName
+						latitude = 63041.25
+						longitude = 63042.25
+						altitude = 63043.25
+						isSurface = True
+					}
+					DELIVERY_MANIFEST
+					{
+						v63047_key0 = 63048.25
+						v63049_key1 = 63050.25
+					}
+					INVENTORY_DELIVERY_MANIFEST
+					{
+						ITEM
+						{
+							identityHash = cfcaed2db93dbfd21e67120588010d0b1c6ac302e2070c76d126ffe0341f4ff8
+							partName = v63054_PartName
+							variantName = v63055_VariantName
+							quantity = 64056
+							slotsTaken = 64057
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63059_key0
+									amount = 63061.25
+									maxAmount = 63062.25
+								}
+								RESOURCE
+								{
+									name = v63063_key1
+									amount = 63065.25
+									maxAmount = 63066.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart1
+							}
+						}
+						ITEM
+						{
+							identityHash = d75236a1b351d8bf625f581a3cb561a7b633c7ba3e4e1f8dc93db00434ced899
+							partName = v63069_PartName
+							variantName = v63070_VariantName
+							quantity = 64071
+							slotsTaken = 64072
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63074_key0
+									amount = 63076.25
+									maxAmount = 63077.25
+								}
+								RESOURCE
+								{
+									name = v63078_key1
+									amount = 63080.25
+									maxAmount = 63081.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart2
+							}
+						}
+					}
+					PICKUP_MANIFEST
+					{
+						v63083_key0 = 63084.25
+						v63085_key1 = 63086.25
+					}
+					INVENTORY_PICKUP_MANIFEST
+					{
+						ITEM
+						{
+							identityHash = 154ca065046535078e97b83bf8852b83c59f2b81ea6849271c6b862d38a5f6b9
+							partName = v63105_PartName
+							variantName = v63106_VariantName
+							quantity = 64107
+							slotsTaken = 64108
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63110_key0
+									amount = 63112.25
+									maxAmount = 63113.25
+								}
+								RESOURCE
+								{
+									name = v63114_key1
+									amount = 63116.25
+									maxAmount = 63117.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart4
+							}
+						}
+						ITEM
+						{
+							identityHash = 2283d6d8cc15be4b1a415ef8276e4130867ad7c63289a221f5af209e0ef79973
+							partName = v63090_PartName
+							variantName = v63091_VariantName
+							quantity = 64092
+							slotsTaken = 64093
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63095_key0
+									amount = 63097.25
+									maxAmount = 63098.25
+								}
+								RESOURCE
+								{
+									name = v63099_key1
+									amount = 63101.25
+									maxAmount = 63102.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart3
+							}
+						}
+					}
+				}
+				STOP
+				{
+					connectionKind = Unknown
+					segmentIndexBefore = 64204
+					deliveryOffsetSeconds = 63205.25
+					recordedDockUT = 63206.25
+					lastFiredCycleIndex = 163207
+					ENDPOINT
+					{
+						vesselPersistentId = 64124
+						rootPartUId = 64125
+						launchGuid = 00000003432107650908070605040302
+						bodyName = v63126_BodyName
+						latitude = 63127.25
+						longitude = 63128.25
+						altitude = 63129.25
+						isSurface = True
+					}
+					DELIVERY_MANIFEST
+					{
+						v63133_key0 = 63134.25
+						v63135_key1 = 63136.25
+					}
+					INVENTORY_DELIVERY_MANIFEST
+					{
+						ITEM
+						{
+							identityHash = 3b47c843fb569868a29a2d813e370cce343280d0a41ee49ece205aaaa4d3e5d1
+							partName = v63140_PartName
+							variantName = v63141_VariantName
+							quantity = 64142
+							slotsTaken = 64143
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63145_key0
+									amount = 63147.25
+									maxAmount = 63148.25
+								}
+								RESOURCE
+								{
+									name = v63149_key1
+									amount = 63151.25
+									maxAmount = 63152.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart5
+							}
+						}
+						ITEM
+						{
+							identityHash = 627468b531c0e40ed5668de99b4d18c4d731de01e667ecd5707cfb52fe2c013c
+							partName = v63155_PartName
+							variantName = v63156_VariantName
+							quantity = 64157
+							slotsTaken = 64158
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63160_key0
+									amount = 63162.25
+									maxAmount = 63163.25
+								}
+								RESOURCE
+								{
+									name = v63164_key1
+									amount = 63166.25
+									maxAmount = 63167.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart6
+							}
+						}
+					}
+					PICKUP_MANIFEST
+					{
+						v63169_key0 = 63170.25
+						v63171_key1 = 63172.25
+					}
+					INVENTORY_PICKUP_MANIFEST
+					{
+						ITEM
+						{
+							identityHash = 4e8bcb8c7727c2a363f722b4e18277113964d79f16ff8d588feedd9c9c21d37f
+							partName = v63191_PartName
+							variantName = v63192_VariantName
+							quantity = 64193
+							slotsTaken = 64194
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63196_key0
+									amount = 63198.25
+									maxAmount = 63199.25
+								}
+								RESOURCE
+								{
+									name = v63200_key1
+									amount = 63202.25
+									maxAmount = 63203.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart8
+							}
+						}
+						ITEM
+						{
+							identityHash = 920280dbff59647ddfd07477ca04e0316db55518c36a86d9bcab69a72162cd1e
+							partName = v63176_PartName
+							variantName = v63177_VariantName
+							quantity = 64178
+							slotsTaken = 64179
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63181_key0
+									amount = 63183.25
+									maxAmount = 63184.25
+								}
+								RESOURCE
+								{
+									name = v63185_key1
+									amount = 63187.25
+									maxAmount = 63188.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart7
+							}
+						}
+					}
+				}
+				COST_MANIFEST
+				{
+					v63220_key0 = 63221.25
+					v63222_key1 = 63223.25
+				}
+				INVENTORY_COST_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 3af099e15b5c66877fb357b9d9e5f566c648c1b9919f88b439abba405fb999e8
+						partName = v63227_PartName
+						variantName = v63228_VariantName
+						quantity = 64229
+						slotsTaken = 64230
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v63232_key0
+								amount = 63234.25
+								maxAmount = 63235.25
+							}
+							RESOURCE
+							{
+								name = v63236_key1
+								amount = 63238.25
+								maxAmount = 63239.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart9
+						}
+					}
+					ITEM
+					{
+						identityHash = 86c94b07eb3da150f57459f898ad0cd0a5dbb5056de169c75961c514e2af4f7e
+						partName = v63242_PartName
+						variantName = v63243_VariantName
+						quantity = 64244
+						slotsTaken = 64245
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v63247_key0
+								amount = 63249.25
+								maxAmount = 63250.25
+							}
+							RESOURCE
+							{
+								name = v63251_key1
+								amount = 63253.25
+								maxAmount = 63254.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart10
+						}
+					}
+				}
+				ADOPTED_ENDPOINT_PARTS
+				{
+					ENDPOINT_PARTS
+					{
+						rootPartUId = 64532
+						vesselPersistentId = 64533
+						launchGuid = 00000004432107650908070605040302
+						adoptedUT = 63534.25
+						uid = 64536
+						uid = 64537
+					}
+					ENDPOINT_PARTS
+					{
+						rootPartUId = 64539
+						vesselPersistentId = 64540
+						launchGuid = 00000005432107650908070605040302
+						adoptedUT = 63541.25
+						uid = 64543
+						uid = 64544
+					}
+				}
+			}
+			ROUTE
+			{
+				id = v63545_Id
+				name = Golden Ore Run
+				isKscOrigin = True
+				isHarvestOrigin = True
+				transitDuration = 63799.25
+				dispatchInterval = 63800.25
+				cadenceMultiplier = 64801
+				dispatchWindowEpochUT = 63803.25
+				dispatchWindowPeriod = 63804.25
+				nextDispatchUT = 63805.25
+				currentCycleStartUT = 63807.25
+				nextEligibilityCheckUT = 63809.25
+				pendingDeliveryUT = 63812.25
+				currentSegmentIndex = 64810
+				pendingStopIndex = 64813
+				linkedRouteId = v63814_LinkedRouteId
+				lastConsumedPartnerCycle = 64815
+				status = SourceChanged
+				preMissingStatus = Paused
+				pauseAfterCurrentCycle = True
+				sendOnceArmed = True
+				createdUT = 63816.25
+				completedCycles = 64821
+				skippedCycles = 64822
+				dispatchPriority = 64802
+				lastHoldKind = EndpointLost
+				lastHoldDetail = v63824_LastHoldDetail
+				lastHoldShortfall = 63825.25
+				lastHoldUT = 63826.25
+				lastPartialDeliverySummary = v63827_LastPartialDeliverySummary
+				lastPartialDeliveryUT = 63828.25
+				lastPartialDeliveryCycleId = v63829_LastPartialDeliveryCycleId
+				backingMissionTreeId = v63830_BackingMissionTreeId
+				dockMemberRecordingId = v64069_DockMemberRecordingId
+				recordedDockUT = 64067.25
+				recordedOriginUndockUT = 64068.25
+				loopAnchorUT = 64070.25
+				lastObservedLoopCycleIndex = 164071
+				windowAnchorCycleIndex = 164072
+				reaimWindowBasisEngaged = True
+				HARVEST_CAP
+				{
+					resource = v63756_Resource
+					recorded = 63757.25
+					cap = 63758.25
+				}
+				HARVEST_CAP
+				{
+					resource = v63760_Resource
+					recorded = 63761.25
+					cap = 63762.25
+				}
+				EXCLUDED_INTERVALS
+				{
+					excludedInterval = v63832_ExcludedIntervalKeys0
+					excludedInterval = v63833_ExcludedIntervalKeys1
+				}
+				CREATION_TREE_RECORDINGS
+				{
+					id = v63835_CreationTreeRecordingIds0
+					id = v63836_CreationTreeRecordingIds1
+				}
+				RECORDING_IDS
+				{
+					id = v63547_RecordingIds0
+					id = v63548_RecordingIds1
+				}
+				SOURCE_REFS
+				{
+					SOURCE
+					{
+						recordingId = v63552_RecordingId
+						treeId = v63553_TreeId
+						treeOrder = 64554
+						recordingFormatVersion = 64555
+						recordingSchemaGeneration = 64556
+						sidecarEpoch = 64557
+						startUT = 63558.25
+						endUT = 63559.25
+						routeProofHash = v63560_RouteProofHash
+					}
+					SOURCE
+					{
+						recordingId = v63562_RecordingId
+						treeId = v63563_TreeId
+						treeOrder = 64564
+						recordingFormatVersion = 64565
+						recordingSchemaGeneration = 64566
+						sidecarEpoch = 64567
+						startUT = 63568.25
+						endUT = 63569.25
+						routeProofHash = v63570_RouteProofHash
+					}
+				}
+				ORIGIN
+				{
+					vesselPersistentId = 64572
+					rootPartUId = 64573
+					launchGuid = 00000006432107650908070605040302
+					bodyName = v63574_BodyName
+					latitude = 63575.25
+					longitude = 63576.25
+					altitude = 63577.25
+					isSurface = True
+				}
+				STOP
+				{
+					connectionKind = Grapple
+					segmentIndexBefore = 64662
+					deliveryOffsetSeconds = 63663.25
+					recordedDockUT = 63664.25
+					lastFiredCycleIndex = 163665
+					ENDPOINT
+					{
+						vesselPersistentId = 64582
+						rootPartUId = 64583
+						launchGuid = 00000007432107650908070605040302
+						bodyName = v63584_BodyName
+						latitude = 63585.25
+						longitude = 63586.25
+						altitude = 63587.25
+						isSurface = True
+					}
+					DELIVERY_MANIFEST
+					{
+						v63591_key0 = 63592.25
+						v63593_key1 = 63594.25
+					}
+					INVENTORY_DELIVERY_MANIFEST
+					{
+						ITEM
+						{
+							identityHash = 01f8913258bd47feaa8a79f8ed7dd4e5bc4fe1f99926846be5335c176941aca5
+							partName = v63613_PartName
+							variantName = v63614_VariantName
+							quantity = 64615
+							slotsTaken = 64616
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63618_key0
+									amount = 63620.25
+									maxAmount = 63621.25
+								}
+								RESOURCE
+								{
+									name = v63622_key1
+									amount = 63624.25
+									maxAmount = 63625.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart12
+							}
+						}
+						ITEM
+						{
+							identityHash = 1167f8c6627e5d62a882ea45ef53449e1fcb3e71fe593b6f8ae3c4d4baa045ea
+							partName = v63598_PartName
+							variantName = v63599_VariantName
+							quantity = 64600
+							slotsTaken = 64601
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63603_key0
+									amount = 63605.25
+									maxAmount = 63606.25
+								}
+								RESOURCE
+								{
+									name = v63607_key1
+									amount = 63609.25
+									maxAmount = 63610.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart11
+							}
+						}
+					}
+					PICKUP_MANIFEST
+					{
+						v63627_key0 = 63628.25
+						v63629_key1 = 63630.25
+					}
+					INVENTORY_PICKUP_MANIFEST
+					{
+						ITEM
+						{
+							identityHash = 2272aaa010dbafa1da78a7a8d836d2eb533b52554ffe74052501a9b24d18abb0
+							partName = v63649_PartName
+							variantName = v63650_VariantName
+							quantity = 64651
+							slotsTaken = 64652
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63654_key0
+									amount = 63656.25
+									maxAmount = 63657.25
+								}
+								RESOURCE
+								{
+									name = v63658_key1
+									amount = 63660.25
+									maxAmount = 63661.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart14
+							}
+						}
+						ITEM
+						{
+							identityHash = baed74f601dd688623e17dffa299abcc230294813c15efbf41337b3a107ec194
+							partName = v63634_PartName
+							variantName = v63635_VariantName
+							quantity = 64636
+							slotsTaken = 64637
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63639_key0
+									amount = 63641.25
+									maxAmount = 63642.25
+								}
+								RESOURCE
+								{
+									name = v63643_key1
+									amount = 63645.25
+									maxAmount = 63646.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart13
+							}
+						}
+					}
+				}
+				STOP
+				{
+					connectionKind = Unknown
+					segmentIndexBefore = 64748
+					deliveryOffsetSeconds = 63749.25
+					recordedDockUT = 63750.25
+					lastFiredCycleIndex = 163751
+					ENDPOINT
+					{
+						vesselPersistentId = 64668
+						rootPartUId = 64669
+						launchGuid = 00000008432107650908070605040302
+						bodyName = v63670_BodyName
+						latitude = 63671.25
+						longitude = 63672.25
+						altitude = 63673.25
+						isSurface = True
+					}
+					DELIVERY_MANIFEST
+					{
+						v63677_key0 = 63678.25
+						v63679_key1 = 63680.25
+					}
+					INVENTORY_DELIVERY_MANIFEST
+					{
+						ITEM
+						{
+							identityHash = 9731e5cfb1144df4922e595fc82b7d76bf08309c5196df4ec9aa806264b720b4
+							partName = v63684_PartName
+							variantName = v63685_VariantName
+							quantity = 64686
+							slotsTaken = 64687
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63689_key0
+									amount = 63691.25
+									maxAmount = 63692.25
+								}
+								RESOURCE
+								{
+									name = v63693_key1
+									amount = 63695.25
+									maxAmount = 63696.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart15
+							}
+						}
+						ITEM
+						{
+							identityHash = f62ef39b9f00d832d60ff2eed72d3572efb0dd2ea9657cc2f3205e83578249c5
+							partName = v63699_PartName
+							variantName = v63700_VariantName
+							quantity = 64701
+							slotsTaken = 64702
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63704_key0
+									amount = 63706.25
+									maxAmount = 63707.25
+								}
+								RESOURCE
+								{
+									name = v63708_key1
+									amount = 63710.25
+									maxAmount = 63711.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart16
+							}
+						}
+					}
+					PICKUP_MANIFEST
+					{
+						v63713_key0 = 63714.25
+						v63715_key1 = 63716.25
+					}
+					INVENTORY_PICKUP_MANIFEST
+					{
+						ITEM
+						{
+							identityHash = 36411c990b0f46d479cf91e917964b9d924fe87abea3b305643321f318078053
+							partName = v63720_PartName
+							variantName = v63721_VariantName
+							quantity = 64722
+							slotsTaken = 64723
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63725_key0
+									amount = 63727.25
+									maxAmount = 63728.25
+								}
+								RESOURCE
+								{
+									name = v63729_key1
+									amount = 63731.25
+									maxAmount = 63732.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart17
+							}
+						}
+						ITEM
+						{
+							identityHash = f9909e4265b6e15842053d20918cb96622dc088b90a240cf7a230c3a4f866a6c
+							partName = v63735_PartName
+							variantName = v63736_VariantName
+							quantity = 64737
+							slotsTaken = 64738
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v63740_key0
+									amount = 63742.25
+									maxAmount = 63743.25
+								}
+								RESOURCE
+								{
+									name = v63744_key1
+									amount = 63746.25
+									maxAmount = 63747.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart18
+							}
+						}
+					}
+				}
+				COST_MANIFEST
+				{
+					v63764_key0 = 63765.25
+					v63766_key1 = 63767.25
+				}
+				INVENTORY_COST_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 4ab2bcacbcafd1fca4ca791a378c0fb219202e16dab29a752f11bede5b084db8
+						partName = v63786_PartName
+						variantName = v63787_VariantName
+						quantity = 64788
+						slotsTaken = 64789
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v63791_key0
+								amount = 63793.25
+								maxAmount = 63794.25
+							}
+							RESOURCE
+							{
+								name = v63795_key1
+								amount = 63797.25
+								maxAmount = 63798.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart20
+						}
+					}
+					ITEM
+					{
+						identityHash = e5f90a10d87786d7987a620f648e93d87d35486ccf4d7441a8aebd8be0af3c3d
+						partName = v63771_PartName
+						variantName = v63772_VariantName
+						quantity = 64773
+						slotsTaken = 64774
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v63776_key0
+								amount = 63778.25
+								maxAmount = 63779.25
+							}
+							RESOURCE
+							{
+								name = v63780_key1
+								amount = 63782.25
+								maxAmount = 63783.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart19
+						}
+					}
+				}
+				ADOPTED_ENDPOINT_PARTS
+				{
+					ENDPOINT_PARTS
+					{
+						rootPartUId = 65076
+						vesselPersistentId = 65077
+						launchGuid = 00000009432107650908070605040302
+						adoptedUT = 64078.25
+						uid = 65080
+						uid = 65081
+					}
+					ENDPOINT_PARTS
+					{
+						rootPartUId = 65083
+						vesselPersistentId = 65084
+						launchGuid = 0000000a432107650908070605040302
+						adoptedUT = 64085.25
+						uid = 65087
+						uid = 65088
+					}
+				}
+			}
+		}
+		DORMANT_ROUTES
+		{
+			ROUTE
+			{
+				id = v64089_Id
+				name = Golden Dormant Run
+				isKscOrigin = True
+				isHarvestOrigin = True
+				transitDuration = 64343.25
+				dispatchInterval = 64344.25
+				cadenceMultiplier = 65345
+				dispatchWindowEpochUT = 64347.25
+				dispatchWindowPeriod = 64348.25
+				nextDispatchUT = 64349.25
+				currentCycleStartUT = 64351.25
+				nextEligibilityCheckUT = 64353.25
+				pendingDeliveryUT = 64356.25
+				currentSegmentIndex = 65354
+				pendingStopIndex = 65357
+				linkedRouteId = v64358_LinkedRouteId
+				lastConsumedPartnerCycle = 65359
+				status = EndpointLost
+				preMissingStatus = MissingSourceRecording
+				pauseAfterCurrentCycle = True
+				sendOnceArmed = True
+				createdUT = 64360.25
+				completedCycles = 65365
+				skippedCycles = 65366
+				dispatchPriority = 65346
+				lastHoldKind = WaitingForPartner
+				lastHoldDetail = v64368_LastHoldDetail
+				lastHoldShortfall = 64369.25
+				lastHoldUT = 64370.25
+				lastPartialDeliverySummary = v64371_LastPartialDeliverySummary
+				lastPartialDeliveryUT = 64372.25
+				lastPartialDeliveryCycleId = v64373_LastPartialDeliveryCycleId
+				backingMissionTreeId = v64374_BackingMissionTreeId
+				dockMemberRecordingId = v64613_DockMemberRecordingId
+				recordedDockUT = 64611.25
+				recordedOriginUndockUT = 64612.25
+				loopAnchorUT = 64614.25
+				lastObservedLoopCycleIndex = 164615
+				windowAnchorCycleIndex = 164616
+				reaimWindowBasisEngaged = True
+				HARVEST_CAP
+				{
+					resource = v64300_Resource
+					recorded = 64301.25
+					cap = 64302.25
+				}
+				HARVEST_CAP
+				{
+					resource = v64304_Resource
+					recorded = 64305.25
+					cap = 64306.25
+				}
+				EXCLUDED_INTERVALS
+				{
+					excludedInterval = v64376_ExcludedIntervalKeys0
+					excludedInterval = v64377_ExcludedIntervalKeys1
+				}
+				CREATION_TREE_RECORDINGS
+				{
+					id = v64379_CreationTreeRecordingIds0
+					id = v64380_CreationTreeRecordingIds1
+				}
+				RECORDING_IDS
+				{
+					id = v64091_RecordingIds0
+					id = v64092_RecordingIds1
+				}
+				SOURCE_REFS
+				{
+					SOURCE
+					{
+						recordingId = v64096_RecordingId
+						treeId = v64097_TreeId
+						treeOrder = 65098
+						recordingFormatVersion = 65099
+						recordingSchemaGeneration = 65100
+						sidecarEpoch = 65101
+						startUT = 64102.25
+						endUT = 64103.25
+						routeProofHash = v64104_RouteProofHash
+					}
+					SOURCE
+					{
+						recordingId = v64106_RecordingId
+						treeId = v64107_TreeId
+						treeOrder = 65108
+						recordingFormatVersion = 65109
+						recordingSchemaGeneration = 65110
+						sidecarEpoch = 65111
+						startUT = 64112.25
+						endUT = 64113.25
+						routeProofHash = v64114_RouteProofHash
+					}
+				}
+				ORIGIN
+				{
+					vesselPersistentId = 65116
+					rootPartUId = 65117
+					launchGuid = 0000000b432107650908070605040302
+					bodyName = v64118_BodyName
+					latitude = 64119.25
+					longitude = 64120.25
+					altitude = 64121.25
+					isSurface = True
+				}
+				STOP
+				{
+					connectionKind = Grapple
+					segmentIndexBefore = 65206
+					deliveryOffsetSeconds = 64207.25
+					recordedDockUT = 64208.25
+					lastFiredCycleIndex = 164209
+					ENDPOINT
+					{
+						vesselPersistentId = 65126
+						rootPartUId = 65127
+						launchGuid = 0000000c432107650908070605040302
+						bodyName = v64128_BodyName
+						latitude = 64129.25
+						longitude = 64130.25
+						altitude = 64131.25
+						isSurface = True
+					}
+					DELIVERY_MANIFEST
+					{
+						v64135_key0 = 64136.25
+						v64137_key1 = 64138.25
+					}
+					INVENTORY_DELIVERY_MANIFEST
+					{
+						ITEM
+						{
+							identityHash = 232e26dd12487d1c38d95a3c9cc81a9de275b76d62bec7264b99a75a4c7d8944
+							partName = v64157_PartName
+							variantName = v64158_VariantName
+							quantity = 65159
+							slotsTaken = 65160
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v64162_key0
+									amount = 64164.25
+									maxAmount = 64165.25
+								}
+								RESOURCE
+								{
+									name = v64166_key1
+									amount = 64168.25
+									maxAmount = 64169.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart22
+							}
+						}
+						ITEM
+						{
+							identityHash = 50464257915bc17fe8d81a28cf43747708159ef4c6dc8f1d1278ab89e6c7364a
+							partName = v64142_PartName
+							variantName = v64143_VariantName
+							quantity = 65144
+							slotsTaken = 65145
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v64147_key0
+									amount = 64149.25
+									maxAmount = 64150.25
+								}
+								RESOURCE
+								{
+									name = v64151_key1
+									amount = 64153.25
+									maxAmount = 64154.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart21
+							}
+						}
+					}
+					PICKUP_MANIFEST
+					{
+						v64171_key0 = 64172.25
+						v64173_key1 = 64174.25
+					}
+					INVENTORY_PICKUP_MANIFEST
+					{
+						ITEM
+						{
+							identityHash = 25d4afe64f82005a9e84d24c62bcb54b82a6a41b26fecc425ec461f8f04c4792
+							partName = v64193_PartName
+							variantName = v64194_VariantName
+							quantity = 65195
+							slotsTaken = 65196
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v64198_key0
+									amount = 64200.25
+									maxAmount = 64201.25
+								}
+								RESOURCE
+								{
+									name = v64202_key1
+									amount = 64204.25
+									maxAmount = 64205.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart24
+							}
+						}
+						ITEM
+						{
+							identityHash = ab5cc4474b4abf675336448237a52a5efaaea67a690f8d163e18917e3f4f4103
+							partName = v64178_PartName
+							variantName = v64179_VariantName
+							quantity = 65180
+							slotsTaken = 65181
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v64183_key0
+									amount = 64185.25
+									maxAmount = 64186.25
+								}
+								RESOURCE
+								{
+									name = v64187_key1
+									amount = 64189.25
+									maxAmount = 64190.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart23
+							}
+						}
+					}
+				}
+				STOP
+				{
+					connectionKind = Unknown
+					segmentIndexBefore = 65292
+					deliveryOffsetSeconds = 64293.25
+					recordedDockUT = 64294.25
+					lastFiredCycleIndex = 164295
+					ENDPOINT
+					{
+						vesselPersistentId = 65212
+						rootPartUId = 65213
+						launchGuid = 0000000d432107650908070605040302
+						bodyName = v64214_BodyName
+						latitude = 64215.25
+						longitude = 64216.25
+						altitude = 64217.25
+						isSurface = True
+					}
+					DELIVERY_MANIFEST
+					{
+						v64221_key0 = 64222.25
+						v64223_key1 = 64224.25
+					}
+					INVENTORY_DELIVERY_MANIFEST
+					{
+						ITEM
+						{
+							identityHash = 7985913aaa0d86eb4598af491c2dd3e3e547a5cd94bebe808aa0db8426ee6572
+							partName = v64228_PartName
+							variantName = v64229_VariantName
+							quantity = 65230
+							slotsTaken = 65231
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v64233_key0
+									amount = 64235.25
+									maxAmount = 64236.25
+								}
+								RESOURCE
+								{
+									name = v64237_key1
+									amount = 64239.25
+									maxAmount = 64240.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart25
+							}
+						}
+						ITEM
+						{
+							identityHash = 8abfc0c402df5f161696c58b6aece1bc826d3f0b0ecc6738229e7f448274255f
+							partName = v64243_PartName
+							variantName = v64244_VariantName
+							quantity = 65245
+							slotsTaken = 65246
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v64248_key0
+									amount = 64250.25
+									maxAmount = 64251.25
+								}
+								RESOURCE
+								{
+									name = v64252_key1
+									amount = 64254.25
+									maxAmount = 64255.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart26
+							}
+						}
+					}
+					PICKUP_MANIFEST
+					{
+						v64257_key0 = 64258.25
+						v64259_key1 = 64260.25
+					}
+					INVENTORY_PICKUP_MANIFEST
+					{
+						ITEM
+						{
+							identityHash = 3fe96a9777b63d6d031042cbcd58a81e0ecfed09cd4051e21963fcf4aadc8f79
+							partName = v64279_PartName
+							variantName = v64280_VariantName
+							quantity = 65281
+							slotsTaken = 65282
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v64284_key0
+									amount = 64286.25
+									maxAmount = 64287.25
+								}
+								RESOURCE
+								{
+									name = v64288_key1
+									amount = 64290.25
+									maxAmount = 64291.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart28
+							}
+						}
+						ITEM
+						{
+							identityHash = e627974a10388499d59676a23ad4c2ed21922f7498297ad128d214a47a4ac2f8
+							partName = v64264_PartName
+							variantName = v64265_VariantName
+							quantity = 65266
+							slotsTaken = 65267
+							STORED_RESOURCES
+							{
+								RESOURCE
+								{
+									name = v64269_key0
+									amount = 64271.25
+									maxAmount = 64272.25
+								}
+								RESOURCE
+								{
+									name = v64273_key1
+									amount = 64275.25
+									maxAmount = 64276.25
+								}
+							}
+							STOREDPART
+							{
+								partName = fillPart27
+							}
+						}
+					}
+				}
+				COST_MANIFEST
+				{
+					v64308_key0 = 64309.25
+					v64310_key1 = 64311.25
+				}
+				INVENTORY_COST_MANIFEST
+				{
+					ITEM
+					{
+						identityHash = 692824d4fa07c42d304de1e655f0fe3785e1bed518a8c2e4f98af9643e65f932
+						partName = v64315_PartName
+						variantName = v64316_VariantName
+						quantity = 65317
+						slotsTaken = 65318
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64320_key0
+								amount = 64322.25
+								maxAmount = 64323.25
+							}
+							RESOURCE
+							{
+								name = v64324_key1
+								amount = 64326.25
+								maxAmount = 64327.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart29
+						}
+					}
+					ITEM
+					{
+						identityHash = 74ee80b2ddba8e8af7b389f5aa13d6054a37e08395422c443e58006c55d61596
+						partName = v64330_PartName
+						variantName = v64331_VariantName
+						quantity = 65332
+						slotsTaken = 65333
+						STORED_RESOURCES
+						{
+							RESOURCE
+							{
+								name = v64335_key0
+								amount = 64337.25
+								maxAmount = 64338.25
+							}
+							RESOURCE
+							{
+								name = v64339_key1
+								amount = 64341.25
+								maxAmount = 64342.25
+							}
+						}
+						STOREDPART
+						{
+							partName = fillPart30
+						}
+					}
+				}
+				ADOPTED_ENDPOINT_PARTS
+				{
+					ENDPOINT_PARTS
+					{
+						rootPartUId = 65620
+						vesselPersistentId = 65621
+						launchGuid = 0000000e432107650908070605040302
+						adoptedUT = 64622.25
+						uid = 65624
+						uid = 65625
+					}
+					ENDPOINT_PARTS
+					{
+						rootPartUId = 65627
+						vesselPersistentId = 65628
+						launchGuid = 0000000f432107650908070605040302
+						adoptedUT = 64629.25
+						uid = 65631
+						uid = 65632
+					}
+				}
+			}
+		}
+		DISMISSED_ROUTE_CANDIDATES
+		{
+			treeId = a10e0000000000000000000000000001
+		}
+		PROMPTED_ROUTE_CANDIDATES
+		{
+			treeId = b20f0000000000000000000000000002
+		}
+		STOCK_POOL_REFERENCE
+		{
+			SCIENCE
+			{
+				lastWritten = 70004.25
+				pendingAdjust = 70005.25
+				lastPatchUT = 70006.25
+				row = v70008_key0 70010.25 70011.25
+				row = v70012_key1 70014.25 70015.25
+				takenBack = v70017_key0 70018.25
+				takenBack = v70019_key1 70020.25
+			}
+			REPUTATION
+			{
+				lastWritten = 70025.25
+				lastPatchUT = 70027.25
+				row = v70029_key0 70031.25 70032.25
+				row = v70033_key1 70035.25 70036.25
+				takenBack = v70038_key0 70039.25
+				takenBack = v70040_key1 70041.25
+			}
+			SCIENCE
+			{
+				lastWritten = 70046.25
+				pendingAdjust = 70047.25
+				lastPatchUT = 70048.25
+				row = v70050_key0 70052.25 70053.25
+				row = v70054_key1 70056.25 70057.25
+				takenBack = v70059_key0 70060.25
+				takenBack = v70061_key1 70062.25
+			}
+		}
+		REWIND_VESSEL_HOLDS
+		{
+			HOLD
+			{
+				vesselName = v65012_VesselName
+				INVOKE_HOLD
+				{
+					pid = 66004
+					launchGuid = v65005_LaunchGuid
+					recordingId = v65006_RecordingId
+					firstClaimUT = 65007.25
+					evidence = v65008_Evidence
+					flyingRecordingId = v65010_FlyingRecordingIds0
+					flyingRecordingId = v65011_FlyingRecordingIds1
+				}
+				VESSEL
+				{
+					pid = b9fc7ca7c2834c7db5f289793a5e1056
+					name = Held Ship
+				}
+			}
+			HOLD
+			{
+				vesselName = v65023_VesselName
+				INVOKE_HOLD
+				{
+					pid = 66015
+					launchGuid = v65016_LaunchGuid
+					recordingId = v65017_RecordingId
+					firstClaimUT = 65018.25
+					evidence = v65019_Evidence
+					flyingRecordingId = v65021_FlyingRecordingIds0
+					flyingRecordingId = v65022_FlyingRecordingIds1
+				}
+				VESSEL
+				{
+					pid = 5e415d65491d42f3be79317659cc08c8
+					name = Held Ship
+				}
+			}
+			REVERT_LAUNCH
+			{
+				pid = 66026
+				guid = v65027_Guid
+				rec = v65029_RecordingIds0
+				rec = v65030_RecordingIds1
+				CHAIN
+				{
+					tree = v65033_TreeId
+					chain = v65034_ChainId
+				}
+				CHAIN
+				{
+					tree = v65036_TreeId
+					chain = v65037_ChainId
+				}
+			}
+			REVERT_LAUNCH
+			{
+				pid = 66039
+				guid = v65040_Guid
+				rec = v65042_RecordingIds0
+				rec = v65043_RecordingIds1
+				CHAIN
+				{
+					tree = v65046_TreeId
+					chain = v65047_ChainId
+				}
+				CHAIN
+				{
+					tree = v65049_TreeId
+					chain = v65050_ChainId
+				}
+			}
+		}
+		PLAYBACK_REPLAY_SCOPE
+		{
+			inScope = v67002_recordingsInReplayScope0
+			inScope = v67003_recordingsInReplayScope1
+			seenBeforeActivation = v67005_recordingsSeenBeforeActivation0
+			seenBeforeActivation = v67006_recordingsSeenBeforeActivation1
+		}
+		REMOVED_REPLAY_FLAGS
+		{
+			FLAG
+			{
+				body = v71003_BodyName
+				radius = 71004.25
+				lat = 71005.25
+				lon = 71006.25
+				alt = 71007.25
+				removedUT = 71008.25
+				name = v71009_FlagName
+				source = v71010_Source
+			}
+			FLAG
+			{
+				body = v71012_BodyName
+				radius = 71013.25
+				lat = 71014.25
+				lon = 71015.25
+				alt = 71016.25
+				removedUT = 71017.25
+				name = v71018_FlagName
+				source = v71019_Source
+			}
+		}
+	}
+}

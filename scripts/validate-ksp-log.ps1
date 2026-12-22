@@ -14,11 +14,16 @@
 #   -NoRecordingRun  suppress REC-001,REC-003 (a recording-free scenario has no
 #                    Recording started/stopped lines). Orthogonal to -KilledRun;
 #                    both may be passed and the suppressed sets union.
+#   -RecordingEndsInBackground  suppress REC-003 only (a run that records live but
+#                    whose recording ends as a background recording nothing stops,
+#                    e.g. a switch away from the recorded vessel before the quit;
+#                    REC-001 stays mandatory). Unions with the other two.
 param(
     [string]$LogPath,
     [switch]$NoBuild,
     [switch]$KilledRun,
-    [switch]$NoRecordingRun
+    [switch]$NoRecordingRun,
+    [switch]$RecordingEndsInBackground
 )
 
 $ErrorActionPreference = "Stop"
@@ -75,6 +80,7 @@ $env:PARSEK_LIVE_KSP_LOG_PATH = $resolvedLogPath
 $suppressRules = [System.Collections.Generic.List[string]]::new()
 if ($KilledRun) { @("SES-000", "SES-001", "REC-001", "REC-003") | ForEach-Object { $suppressRules.Add($_) } }
 if ($NoRecordingRun) { @("REC-001", "REC-003") | ForEach-Object { if (-not $suppressRules.Contains($_)) { $suppressRules.Add($_) } } }
+if ($RecordingEndsInBackground) { if (-not $suppressRules.Contains("REC-003")) { $suppressRules.Add("REC-003") } }
 
 $suppressWasSet = $false
 $exitCode = 0
@@ -82,7 +88,7 @@ try {
     if ($suppressRules.Count -gt 0) {
         $env:PARSEK_LIVE_SUPPRESS_RULES = ($suppressRules -join ",")
         $suppressWasSet = $true
-        Write-Host "Suppressing marker-pairing rules: $($env:PARSEK_LIVE_SUPPRESS_RULES) (KilledRun=$KilledRun NoRecordingRun=$NoRecordingRun)"
+        Write-Host "Suppressing marker-pairing rules: $($env:PARSEK_LIVE_SUPPRESS_RULES) (KilledRun=$KilledRun NoRecordingRun=$NoRecordingRun RecordingEndsInBackground=$RecordingEndsInBackground)"
     }
     else {
         # Neither run-shape switch: NO suppression is legitimate for this invocation.
@@ -91,7 +97,7 @@ try {
         # validation. Clear it unconditionally before invoking dotnet so a clean-run
         # validation can never inherit a stale suppression.
         if (Test-Path Env:\PARSEK_LIVE_SUPPRESS_RULES) {
-            Write-Warning "Ambient PARSEK_LIVE_SUPPRESS_RULES=$($env:PARSEK_LIVE_SUPPRESS_RULES) present with no -KilledRun/-NoRecordingRun; clearing it before validation."
+            Write-Warning "Ambient PARSEK_LIVE_SUPPRESS_RULES=$($env:PARSEK_LIVE_SUPPRESS_RULES) present with no -KilledRun/-NoRecordingRun/-RecordingEndsInBackground; clearing it before validation."
             Remove-Item Env:\PARSEK_LIVE_SUPPRESS_RULES -ErrorAction SilentlyContinue
         }
     }

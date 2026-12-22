@@ -85,8 +85,12 @@ namespace Parsek
         /// and registers an upgrade step for <see cref="Save"/>; an additive key does not. The
         /// self-versioned stores (recordings, trees, sidecars, ledger, game-state store,
         /// milestones, mission selection) keep their own rows below.
+        /// 2: folders by id (owner rules 2026-12-07): the <c>FOLDERS</c> node replaces the
+        /// recordings' <c>recordingGroup</c> names, the trees' auto folder names (now ids),
+        /// <c>GROUP_HIERARCHY</c> and <c>HIDDEN_GROUPS</c>; step 1 -> 2 is
+        /// <see cref="RecordingGroupStore.UpgradeScenarioNodeToFolders"/>.
         /// </summary>
-        internal const int CurrentSaveFormat = 1;
+        internal const int CurrentSaveFormat = 2;
         internal const string SaveFormatKey = "parsekSaveFormat";
         internal const string WrittenByKey = "parsekWrittenBy";
 
@@ -125,10 +129,49 @@ namespace Parsek
             Ledger, GameStateStoreFormat, Milestones, MissionSelection,
         };
 
-        // Upgrade steps per format name, ordered by From. Empty while every Current equals its
-        // Baseline; a format bump adds its step here in the same commit.
+        // Upgrade steps per format name, ordered by From; a format bump adds its step here in
+        // the same commit.
         private static readonly Dictionary<string, List<SaveFormatUpgradeStep>> steps =
-            new Dictionary<string, List<SaveFormatUpgradeStep>>(StringComparer.Ordinal);
+            new Dictionary<string, List<SaveFormatUpgradeStep>>(StringComparer.Ordinal)
+            {
+                ["save"] = new List<SaveFormatUpgradeStep>
+                {
+                    new SaveFormatUpgradeStep
+                    {
+                        From = 1,
+                        Description = "folders by id: FOLDERS replaces recordingGroup names, tree auto "
+                            + "folder names, GROUP_HIERARCHY and HIDDEN_GROUPS",
+                        UpgradeNode = RecordingGroupStore.UpgradeScenarioNodeToFolders,
+                    },
+                },
+                // Recording format and PSK0 trajectory 1 -> 2 (design-recorder-format-step.md 6.2):
+                // the column layout. Both are decode branches (the RECORDING node keeps its shape,
+                // TrajectorySidecarBinary.Read dispatches on the header), so the delegates are null.
+                // A layout step keeps the recording's own layout: a v1 recording is read through
+                // the v1 branch and written back in v1, never upgraded (owner rulings 2026-12-01:
+                // old recordings are immutable), except that an optimizer merge with a newer-layout
+                // recording writes the merged recording in the newer layout.
+                ["recording-format"] = new List<SaveFormatUpgradeStep>
+                {
+                    new SaveFormatUpgradeStep
+                    {
+                        From = 1,
+                        Description = "column trajectory layout; a v1 recording keeps its own layout "
+                            + "(decode branch, no node change)",
+                        UpgradeNode = null,
+                    },
+                },
+                ["trajectory-binary"] = new List<SaveFormatUpgradeStep>
+                {
+                    new SaveFormatUpgradeStep
+                    {
+                        From = 1,
+                        Description = "PSK0 column layout (TrajectorySidecarV2); a header-1 file is "
+                            + "read through the v1 branch and kept",
+                        UpgradeNode = null,
+                    },
+                },
+            };
 
         private static readonly Dictionary<string, int> currentOverridesForTesting =
             new Dictionary<string, int>(StringComparer.Ordinal);
@@ -208,10 +251,12 @@ namespace Parsek
                 failure = "no-upgrade-path";
                 return false;
             }
+            int nodeSteps = 0;
             for (int i = 0; i < path.Count; i++)
             {
                 if (path[i].UpgradeNode == null)
                     continue;
+                nodeSteps++;
                 bool ok;
                 try
                 {
@@ -231,6 +276,18 @@ namespace Parsek
                         $"{(path[i].From + 1).ToString(CultureInfo.InvariantCulture)}: {failure}");
                     return false;
                 }
+            }
+            if (nodeSteps == 0)
+            {
+                // Every step is a decode branch (a layout the reader keeps, e.g. a v1 recording's
+                // trajectory layout): the node is unchanged and the data keeps its own number, so
+                // nothing was upgraded. It fires once per such recording per load, so it is rate
+                // limited on one key per format (an old career holds hundreds of v1 recordings).
+                ParsekLog.VerboseRateLimited(Tag, "kept-decode-branch-" + format.Name,
+                    $"Kept {format.Name} {context ?? ""} at {from.ToString(CultureInfo.InvariantCulture)} " +
+                    $"(current {format.Current.ToString(CultureInfo.InvariantCulture)}): " +
+                    $"{path.Count.ToString(CultureInfo.InvariantCulture)} decode-branch step(s), no node change");
+                return true;
             }
             ParsekLog.Info(Tag,
                 $"Upgraded {format.Name} {context ?? ""} from {from.ToString(CultureInfo.InvariantCulture)} " +
@@ -339,6 +396,32 @@ namespace Parsek
                     break;
             }
             return c;
+        }
+
+        /// <summary>
+        /// The PARSEK node OnLoad reads: for an Upgradable save-wide stamp, a copy brought to the
+        /// current shape through the <see cref="Save"/> steps (stamped current); for every other
+        /// class, or when the upgrade fails, <paramref name="node"/> itself (the readers keep a
+        /// fallback for the older shape, and a Newer node is never rewritten). Never changes
+        /// <paramref name="node"/>.
+        /// </summary>
+        internal static ConfigNode UpgradeScenarioNodeForLoad(ConfigNode node, SaveFormatClass classification)
+        {
+            if (node == null || classification != SaveFormatClass.Upgradable)
+                return node;
+            int? stored = ParseStored(node.GetValue(SaveFormatKey));
+            if (!stored.HasValue)
+                return node;
+            ConfigNode copy = node.CreateCopy();
+            if (!TryUpgradeNode(Save, stored.Value, copy, "PARSEK node", out string failure))
+            {
+                ParsekLog.Warn(Tag,
+                    $"PARSEK node upgrade from parsekSaveFormat={stored.Value.ToString(CultureInfo.InvariantCulture)} " +
+                    $"failed ({failure}); loading the node as written through the older-shape readers");
+                return node;
+            }
+            copy.SetValue(SaveFormatKey, Save.Current.ToString(CultureInfo.InvariantCulture), true);
+            return copy;
         }
 
         // ---------------------------------------------------------------- registry internals

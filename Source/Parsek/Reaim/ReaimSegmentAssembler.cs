@@ -187,6 +187,18 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
+        /// The path predicate of the departure anchor: a transfer that did not leave from a
+        /// heliocentric parking orbit departs from the launch body's centre
+        /// (<see cref="DepartureAnchorMode.LaunchCenter"/>), and that path never carries the
+        /// park-end synthesis, so the resolver applies no capture shift to its arrival conics
+        /// (shift 0 on every window). The descent trigger's build-time shift reads the same
+        /// predicate (<c>MissionLoopUnitBuilder</c>), so the trigger and the drawn conics
+        /// agree on the path. Pure.
+        /// </summary>
+        internal static bool DepartsFromLaunchBodyCenter(bool departedFromHeliocentricPark)
+            => !departedFromHeliocentricPark;
+
+        /// <summary>
         /// The pure departure-anchor decision (the override-vs-no-override DECISION, headlessly testable).
         /// Does NOT touch Unity: the resolver reconstructs the LAN-rotated park Orbit and evaluates r1 / vel
         /// at <see cref="DepartureAnchorDecision.ParkEvalUT"/> at the call site (Orbit / CelestialBody are
@@ -207,7 +219,7 @@ namespace Parsek.Reaim
             bool departedFromHeliocentricPark, double parkInclinationDeg,
             double parkReplayUT, double recordedDepartureUT, double launchBodyOrbitPeriodSeconds)
         {
-            if (!departedFromHeliocentricPark)
+            if (DepartsFromLaunchBodyCenter(departedFromHeliocentricPark))
                 return new DepartureAnchorDecision
                 {
                     Mode = DepartureAnchorMode.LaunchCenter,
@@ -362,7 +374,8 @@ namespace Parsek.Reaim
             double transferRenderStartUT, double transferRenderEndUT,
             double parkDeltaLonDeg = 0.0,
             double captureRetimeShiftSeconds = 0.0, string targetBody = null,
-            double arrivalRestitchRotationDeg = 0.0)
+            double arrivalRestitchRotationDeg = 0.0,
+            bool includePredictedArrivalSegments = false)
         {
             if (memberSegments == null || string.IsNullOrEmpty(commonAncestor))
                 return null;
@@ -415,8 +428,11 @@ namespace Parsek.Reaim
                     // compose in either order. Gated on non-zero values + a non-null targetBody, so the
                     // direct path (0 / 0 / null) leaves every segment byte-identical. Mutually exclusive
                     // with the park-rephase below (park is commonAncestor, capture is targetBody).
+                    // includePredictedArrivalSegments (the orbit-arrival turn, OrbitArrivalTurn): an
+                    // orbit arrival ends on its predicted tail, so a turned window turns that tail too;
+                    // the S4 landing path keeps the recorded-only filter (false, byte-identical).
                     bool isArrivalChainSeg = !string.IsNullOrEmpty(targetBody)
-                        && !s.isPredicted && s.bodyName == targetBody
+                        && (!s.isPredicted || includePredictedArrivalSegments) && s.bodyName == targetBody
                         && s.startUT >= recordedArrivalUT - 1.0;
                     if (isArrivalChainSeg
                         && (captureRetimeShiftSeconds != 0.0 || arrivalRestitchRotationDeg != 0.0))

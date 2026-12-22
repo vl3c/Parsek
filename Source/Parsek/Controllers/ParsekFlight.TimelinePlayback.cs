@@ -294,10 +294,11 @@ namespace Parsek
             watchMode.TransferWatchToNextSegment(nextIndex);
 
         /// <summary>Called by policy to exit watch mode.</summary>
-        internal void ExitWatchModeFromPolicy() => watchMode.ExitWatchModePreservingLineage();
+        internal void ExitWatchModeFromPolicy(string endReason = null) =>
+            watchMode.ExitWatchModePreservingLineage(endReason: endReason);
 
-        internal void ExitWatchModePreservingLineage(bool skipCameraRestore = false) =>
-            watchMode.ExitWatchModePreservingLineage(skipCameraRestore);
+        internal void ExitWatchModePreservingLineage(bool skipCameraRestore = false, string endReason = null) =>
+            watchMode.ExitWatchModePreservingLineage(skipCameraRestore, endReason);
 
         /// <summary>Called by policy to start the watch-mode hold timer at recording end.</summary>
         internal void StartWatchHoldFromPolicy(
@@ -305,6 +306,17 @@ namespace Parsek
             double pendingActivationUT = double.NaN,
             float holdMaxRealTime = -1f) =>
             watchMode.StartWatchHold(holdUntilRealTime, pendingActivationUT, holdMaxRealTime);
+
+        /// <summary>Called by policy to start the watch-end countdown on the hold it just started.</summary>
+        internal void StartEndCountdownFromPolicy(string reason, int index, string recordingId, uint spawnedPid) =>
+            watchMode.StartEndCountdown(reason, index, recordingId, spawnedPid);
+
+        /// <summary>
+        /// Called by the far watch before it ends itself: an end spawn's countdown hands the
+        /// vessel over first, so the far watch ends through its end-spawn path instead.
+        /// </summary>
+        internal bool TryCompleteEndSpawnCountdownFromFarWatch(string by) =>
+            watchMode != null && watchMode.TryCompleteEndSpawnCountdownEarly(by, skipCameraRestore: true);
 
         private static float GetCurrentWarpRateSafe()
         {
@@ -536,11 +548,7 @@ namespace Parsek
         /// Route-specific narrowing stays inside the playback engine.
         /// </summary>
         internal static bool RecordingEligibleForSessionSuppressedRenderCarveOut(Recording rec)
-        {
-            return rec != null
-                && rec.MergeState != MergeState.NotCommitted
-                && !string.IsNullOrWhiteSpace(rec.RecordingId);
-        }
+            => GhostPlaybackLogic.IsSessionSuppressedRenderCarveOutEligible(rec);
 
         /// <summary>The flight scene's ghost CommNet manager (in-game tests); null before the first tick.</summary>
         internal GhostCommNetManager GhostCommNet => ghostCommNet;
@@ -554,7 +562,8 @@ namespace Parsek
             RecordingTree focusTree,
             string focusedRecordingId,
             ReFlySessionMarker marker,
-            IPlaybackCatalog catalog)
+            IPlaybackCatalog catalog,
+            bool drawCoastArc = true)
         {
             return new RelativeAnchorResolverContext(
                 focusTree,
@@ -566,7 +575,8 @@ namespace Parsek
                 bodyWorldRotationResolver: ParsekFlightPlaybackHost.ResolveAnchorResolverBodyWorldRotation,
                 orbitalCheckpointPoseResolver: TryResolveOrbitalCheckpointAnchorPose,
                 tryResolveLiveAnchorTransform: TryGetLiveAnchorTransformDelegate(),
-                tryResolveLiveLaunchMatchedAnchorPose: TryResolveLiveLaunchMatchedAnchorPoseForResolver);
+                tryResolveLiveLaunchMatchedAnchorPose: TryResolveLiveLaunchMatchedAnchorPoseForResolver,
+                coastArcBodies: drawCoastArc ? CoastArcBodies : null);
         }
 
         // Logistics route live-anchor bind (Step 1): resolves the LIVE pose of an
@@ -614,6 +624,9 @@ namespace Parsek
             {
                 return null;
             }
+            // A station ladder route's start station stands where the recording had it at the
+            // drawn UT, not where the live one is (StartStationPhase; identity otherwise).
+            instance.Positioner.ApplyStartStationLead(anchorRec.VesselPersistentId, ut, ref pose.worldPos);
 
             // Step 1 (the live-bind pose) is all that happens here. The resolver stamps
             // the live-bind ledger (RelativeAnchorResolver.RecordLiveBoundAnchor) on the

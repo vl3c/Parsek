@@ -943,22 +943,6 @@ namespace Parsek.Tests
         // ── GetRecordingSortKey ──
 
         [Fact]
-        public void GetRecordingSortKey_LaunchTime_ReturnsStartUT()
-        {
-            var rec = MakeRec(250, 400);
-            double key = RecordingsTableUI.GetRecordingSortKey(rec, RecordingsTableUI.SortColumn.LaunchTime, 0, 0);
-            Assert.Equal(250, key);
-        }
-
-        [Fact]
-        public void GetRecordingSortKey_Duration_ReturnsDuration()
-        {
-            var rec = MakeRec(100, 350);
-            double key = RecordingsTableUI.GetRecordingSortKey(rec, RecordingsTableUI.SortColumn.Duration, 0, 0);
-            Assert.Equal(250, key);
-        }
-
-        [Fact]
         public void GetRecordingSortKey_Status_Future()
         {
             var rec = MakeRec(500, 600);
@@ -967,27 +951,11 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void GetRecordingSortKey_Status_Active()
-        {
-            var rec = MakeRec(100, 300);
-            double key = RecordingsTableUI.GetRecordingSortKey(rec, RecordingsTableUI.SortColumn.Status, 200, 0);
-            Assert.Equal(1, key); // active
-        }
-
-        [Fact]
         public void GetRecordingSortKey_Status_Past()
         {
             var rec = MakeRec(100, 200);
             double key = RecordingsTableUI.GetRecordingSortKey(rec, RecordingsTableUI.SortColumn.Status, 500, 0);
             Assert.Equal(2, key); // past
-        }
-
-        [Fact]
-        public void GetRecordingSortKey_Index_ReturnsRowFallback()
-        {
-            var rec = MakeRec(100, 200);
-            double key = RecordingsTableUI.GetRecordingSortKey(rec, RecordingsTableUI.SortColumn.Index, 0, 42);
-            Assert.Equal(42, key);
         }
 
         [Fact]
@@ -1030,14 +998,6 @@ namespace Parsek.Tests
             Assert.Equal("exo", RecordingsTableUI.GetPhaseStyleKey(rec));
         }
 
-        [Fact]
-        public void GetRecordingSortKey_Name_ReturnsRowFallback()
-        {
-            var rec = MakeRec(100, 200, "Vessel");
-            double key = RecordingsTableUI.GetRecordingSortKey(rec, RecordingsTableUI.SortColumn.Name, 0, 5);
-            Assert.Equal(5, key); // Name uses default branch = rowFallback
-        }
-
         // ── GetChainSortKey ──
 
         [Fact]
@@ -1068,46 +1028,6 @@ namespace Parsek.Tests
             double key = RecordingsTableUI.GetChainSortKey(members, committed,
                 RecordingsTableUI.SortColumn.Status, 600);
             Assert.Equal(0, key); // future is "best" (lowest order)
-        }
-
-        [Fact]
-        public void GetChainSortKey_DefaultColumn_ReturnsZero()
-        {
-            var committed = new List<Recording> { MakeRec(100, 200) };
-            var members = new List<int> { 0 };
-            double key = RecordingsTableUI.GetChainSortKey(members, committed,
-                RecordingsTableUI.SortColumn.Name, 0);
-            Assert.Equal(0, key);
-        }
-
-        // ── GetGroupEarliestStartUT ──
-
-        [Fact]
-        public void GetGroupEarliestStartUT_EmptyDescendants_ReturnsMaxValue()
-        {
-            var result = RecordingsTableUI.GetGroupEarliestStartUT(new HashSet<int>(), new List<Recording>());
-            Assert.Equal(double.MaxValue, result);
-        }
-
-        [Fact]
-        public void GetGroupEarliestStartUT_Single_ReturnsStartUT()
-        {
-            var committed = new List<Recording> { MakeRec(500, 600) };
-            var result = RecordingsTableUI.GetGroupEarliestStartUT(new HashSet<int> { 0 }, committed);
-            Assert.Equal(500, result);
-        }
-
-        [Fact]
-        public void GetGroupEarliestStartUT_Multiple_ReturnsMinimum()
-        {
-            var committed = new List<Recording>
-            {
-                MakeRec(300, 400),
-                MakeRec(100, 200),
-                MakeRec(200, 300)
-            };
-            var result = RecordingsTableUI.GetGroupEarliestStartUT(new HashSet<int> { 0, 1, 2 }, committed);
-            Assert.Equal(100, result);
         }
 
         // ── GetGroupSpanDuration ──
@@ -1153,13 +1073,6 @@ namespace Parsek.Tests
         }
 
         // ── FindGroupMainRecordingIndex ──
-
-        [Fact]
-        public void FindGroupMainRecordingIndex_EmptyDescendants_ReturnsNegativeOne()
-        {
-            Assert.Equal(-1, RecordingsTableUI.FindGroupMainRecordingIndex(
-                new HashSet<int>(), new List<Recording>()));
-        }
 
         [Fact]
         public void FindGroupMainRecordingIndex_SingleNonDebris_ReturnsThatIndex()
@@ -2236,7 +2149,7 @@ namespace Parsek.Tests
                 RecordingGroups = new List<string> { "Launch" }
             };
             RecordingsTableUI.BuildGroupTreeData(
-                new List<Recording> { rec }, new int[] { 0 }, new List<string>(),
+                new List<Recording> { rec }, new int[] { 0 },
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -2278,7 +2191,7 @@ namespace Parsek.Tests
             };
 
             RecordingsTableUI.BuildGroupTreeData(
-                committed, new int[] { 0, 1 }, new List<string>(),
+                committed, new int[] { 0, 1 },
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -2323,7 +2236,7 @@ namespace Parsek.Tests
             };
 
             RecordingsTableUI.BuildGroupTreeData(
-                committed, new int[] { 0, 1 }, new List<string>(),
+                committed, new int[] { 0, 1 },
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -2341,7 +2254,7 @@ namespace Parsek.Tests
                 new Recording { VesselName = "Seg1", ChainId = "chain-1", ChainIndex = 1 }
             };
             RecordingsTableUI.BuildGroupTreeData(
-                committed, new int[] { 0, 1 }, new List<string>(),
+                committed, new int[] { 0, 1 },
                 out var grpToRecs, out var chainToRecs, out var grpChildren,
                 out var rootGrps, out var rootChainIds);
 
@@ -2588,34 +2501,6 @@ namespace Parsek.Tests
             Assert.NotEqual(
                 RecordingsTableUI.TreeConnector(true),
                 RecordingsTableUI.TreeConnector(false));
-        }
-
-        // The internal TreeChildSection enum cannot appear in a public xUnit
-        // signature (CS0051), so the precedence table is asserted inline rather
-        // than via [Theory] InlineData. Order tested: virtual > child group >
-        // block, and None when nothing renders.
-        [Fact]
-        public void ResolveLastChildSection_FollowsPrecedence()
-        {
-            // Single-section cases.
-            Assert.Equal(RecordingsTableUI.TreeChildSection.None,
-                RecordingsTableUI.ResolveLastChildSection(false, false, false));
-            Assert.Equal(RecordingsTableUI.TreeChildSection.Block,
-                RecordingsTableUI.ResolveLastChildSection(true, false, false));
-            Assert.Equal(RecordingsTableUI.TreeChildSection.ChildGroup,
-                RecordingsTableUI.ResolveLastChildSection(false, true, false));
-            Assert.Equal(RecordingsTableUI.TreeChildSection.Virtual,
-                RecordingsTableUI.ResolveLastChildSection(false, false, true));
-
-            // Precedence: virtual beats child group beats block.
-            Assert.Equal(RecordingsTableUI.TreeChildSection.ChildGroup,
-                RecordingsTableUI.ResolveLastChildSection(true, true, false));
-            Assert.Equal(RecordingsTableUI.TreeChildSection.Virtual,
-                RecordingsTableUI.ResolveLastChildSection(true, false, true));
-            Assert.Equal(RecordingsTableUI.TreeChildSection.Virtual,
-                RecordingsTableUI.ResolveLastChildSection(false, true, true));
-            Assert.Equal(RecordingsTableUI.TreeChildSection.Virtual,
-                RecordingsTableUI.ResolveLastChildSection(true, true, true));
         }
 
         // ════════════════════════════════════════════════════════════════

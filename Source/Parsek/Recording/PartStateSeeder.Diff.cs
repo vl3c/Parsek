@@ -19,6 +19,7 @@ namespace Parsek
             clone.deployedFairings = new HashSet<uint>(source.deployedFairings ?? new HashSet<uint>());
             clone.jettisonedShrouds = new HashSet<uint>(source.jettisonedShrouds ?? new HashSet<uint>());
             clone.parachuteStates = new Dictionary<uint, int>(source.parachuteStates ?? new Dictionary<uint, int>());
+            clone.realChuteCanopyStates = new Dictionary<ulong, int>(source.realChuteCanopyStates ?? new Dictionary<ulong, int>());
             clone.extendedDeployables = new HashSet<uint>(source.extendedDeployables ?? new HashSet<uint>());
             clone.brokenDeployables = new HashSet<uint>(source.brokenDeployables ?? new HashSet<uint>());
             clone.activeConverterParts = new HashSet<uint>(source.activeConverterParts ?? new HashSet<uint>());
@@ -41,6 +42,10 @@ namespace Parsek
             clone.lastThrottle = new Dictionary<ulong, float>(source.lastThrottle ?? new Dictionary<ulong, float>());
             clone.activeRcsKeys = new HashSet<ulong>(source.activeRcsKeys ?? new HashSet<ulong>());
             clone.lastRcsThrottle = new Dictionary<ulong, float>(source.lastRcsThrottle ?? new Dictionary<ulong, float>());
+            clone.rcsNozzleStates = new Dictionary<ulong, RcsNozzleMaskState>();
+            if (source.rcsNozzleStates != null)
+                foreach (var kv in source.rcsNozzleStates)
+                    if (kv.Value != null) clone.rcsNozzleStates[kv.Key] = kv.Value.Clone();
             clone.allEngineKeys = new HashSet<ulong>(source.allEngineKeys ?? new HashSet<ulong>());
             return clone;
         }
@@ -74,13 +79,16 @@ namespace Parsek
         /// <param name="partNamesByPid">Map from part persistentId to part name for event logging.</param>
         /// <param name="ut">The UT to stamp on every emitted event.</param>
         /// <param name="logTag">Log subsystem tag.</param>
+        /// <param name="label">What the two states straddle, as the log lines name it; null logs
+        /// nothing (the caller logs its own line per event).</param>
         /// <returns>The reconciling PartEvents (may be empty, never null).</returns>
         internal static List<PartEvent> EmitDiffEvents(
             PartTrackingSets before,
             PartTrackingSets after,
             Dictionary<uint, string> partNamesByPid,
             double ut,
-            string logTag)
+            string logTag,
+            string label = "Rails-span")
         {
             var events = new List<PartEvent>();
             if (before == null || after == null) return events;
@@ -188,6 +196,7 @@ namespace Parsek
 
             // --- parachutes: routed through the same 4-state transition table the poll uses ---
             DiffParachutes(before, after, Emit);
+            DiffRealChuteCanopies(before, after, Emit);
 
             // --- module-keyed deployable families (all speak DeployableExtended/Retracted) ---
 
@@ -225,15 +234,15 @@ namespace Parsek
             DiffEngines(before, after, Emit);
             DiffRcs(before, after, Emit);
 
-            if (events.Count > 0)
+            if (events.Count > 0 && label != null)
             {
                 ParsekLog.Info(logTag,
-                    $"Rails-span reconcile: {events.Count} event(s) at " +
+                    $"{label} reconcile: {events.Count} event(s) at " +
                     $"UT={ut.ToString("F2", CultureInfo.InvariantCulture)}");
                 for (int i = 0; i < events.Count; i++)
                 {
                     ParsekLog.Verbose(logTag,
-                        $"Rails-span event: {events[i].eventType} pid={events[i].partPersistentId} " +
+                        $"{label} event: {events[i].eventType} pid={events[i].partPersistentId} " +
                         $"midx={events[i].moduleIndex} part='{events[i].partName}' " +
                         $"val={events[i].value.ToString("F2", CultureInfo.InvariantCulture)}");
                 }
@@ -311,6 +320,37 @@ namespace Parsek
                 foreach (var kvp in before.parachuteStates) Consider(kvp.Key);
             if (after.parachuteStates != null)
                 foreach (var kvp in after.parachuteStates) Consider(kvp.Key);
+        }
+
+        /// <summary>The per-canopy twin of <see cref="DiffParachutes"/> (canopy index as moduleIndex).</summary>
+        private static void DiffRealChuteCanopies(
+            PartTrackingSets before, PartTrackingSets after,
+            System.Action<uint, int, PartEventType, float> emit)
+        {
+            var keys = new List<ulong>();
+            var seen = new HashSet<ulong>();
+            if (before.realChuteCanopyStates != null)
+                foreach (var kvp in before.realChuteCanopyStates) if (seen.Add(kvp.Key)) keys.Add(kvp.Key);
+            if (after.realChuteCanopyStates != null)
+                foreach (var kvp in after.realChuteCanopyStates) if (seen.Add(kvp.Key)) keys.Add(kvp.Key);
+            if (keys.Count == 0) return;
+            keys.Sort();
+
+            int StateOf(Dictionary<ulong, int> map, ulong key)
+            {
+                if (map != null && map.TryGetValue(key, out int state)) return state;
+                return FlightRecorder.ParachuteStateStowed;
+            }
+
+            for (int i = 0; i < keys.Count; i++)
+            {
+                PartEventType? type = FlightRecorder.ClassifyParachuteTransitionEvent(
+                    StateOf(before.realChuteCanopyStates, keys[i]),
+                    StateOf(after.realChuteCanopyStates, keys[i]));
+                if (!type.HasValue) continue;
+                FlightRecorder.DecodeEngineKey(keys[i], out uint pid, out int canopy);
+                emit(pid, canopy, type.Value, 0f);
+            }
         }
 
         private static void DiffAnimateHeat(
@@ -401,11 +441,20 @@ namespace Parsek
             {
                 foreach (ulong key in after.activeRcsKeys)
                 {
-                    if (before.activeRcsKeys != null && before.activeRcsKeys.Contains(key)) continue;
                     FlightRecorder.DecodeEngineKey(key, out uint pid, out int midx);
+                    int mask = SeededRcsNozzleMask(after, key);
+                    if (before.activeRcsKeys != null && before.activeRcsKeys.Contains(key))
+                    {
+                        // Firing on both sides: only a changed lit-nozzle set needs a word.
+                        if (mask != 0 && mask != SeededRcsNozzleMask(before, key))
+                            emit(pid, midx, PartEventType.RCSNozzles, mask);
+                        continue;
+                    }
                     float power = 0f;
                     if (after.lastRcsThrottle != null)
                         after.lastRcsThrottle.TryGetValue(key, out power);
+                    if (mask != 0)
+                        emit(pid, midx, PartEventType.RCSNozzles, mask);
                     emit(pid, midx, PartEventType.RCSActivated, power);
                 }
             }
