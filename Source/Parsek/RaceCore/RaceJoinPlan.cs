@@ -93,7 +93,7 @@ namespace Parsek
             : base(link, saveName, sharedFolderPath, look)
         {
             StartsOver = startsOver;
-            Late = view.Folders.Players.Exists(p => p.HasLaunched && p.PlayerId != link.PlayerId);
+            Late = view.Folders.Players.Exists(p => p.HasShared && p.PlayerId != link.PlayerId);
             noRetakes = view.Race.NoRetakes;
             Mods = RaceModDiff.Compare(view.Race.ModList, install.ModList);
             MissingPartSets = Array.FindAll(link.PartSets, set => Array.IndexOf(install.PartSets, set) < 0);
@@ -121,17 +121,22 @@ namespace Parsek
             : new[] { new KeyValuePair<string, byte[]>(SharedPlayerPath, PlayerFile) };
 
         /// <summary>
-        /// By the rules every game uses, over the records that are there now. A folder a sync program
-        /// fills shows a rival's record only later; the same rules then move the later of the two.
+        /// By the rules every game uses, over the records that are there now, and nobody who was first or
+        /// is flying from the site may have it: a joiner has nothing to lose yet, so he never starts as
+        /// the second one at a site, also when no other is free. A folder a sync program fills shows a
+        /// rival's record only later; the same rules then move the later of the two.
         /// </summary>
         internal override bool HasSeat(IRaceSharedFolder shared)
         {
             if (StartsOver)
                 return true;
             List<PlayerManifest> ignored;
-            RaceClash clash = RaceSlots.ResolveClashes(
-                RaceSlots.RacePlayers(RacePlayerFolders.Read(shared, Link.RaceId).Players, out ignored), Link.PlayerId);
-            return !ignored.Exists(p => p.PlayerId == Link.PlayerId) && (clash == null || clash.MoveToSlot < 0);
+            List<PlayerManifest> seated = RaceSlots.RacePlayers(RacePlayerFolders.Read(shared, Link.RaceId).Players, out ignored);
+            if (ignored.Exists(p => p.PlayerId == Link.PlayerId))
+                return false;
+            int own = seated.FindIndex(p => p.PlayerId == Link.PlayerId);
+            return own < 0 || seated.FindIndex(p => p.SiteSlot == Link.SiteSlot && p.PlayerId != Link.PlayerId
+                && (p.HasShared || seated.IndexOf(p) < own)) < 0;
         }
 
         /// <summary>
@@ -203,7 +208,7 @@ namespace Parsek
             PlayerManifest sameName = RaceSlots.WhoHasName(folders.Players, displayName, null);
             if (sameName != null)
                 return Refuse(RaceSetupReasons.With(RaceSetupReasons.With(RaceSetupReasons.DisplayNameTaken, sameName.PlayerId),
-                    sameName.HasLaunched ? null : RaceSetupReasons.NothingShared), out reason);
+                    sameName.HasShared ? null : RaceSetupReasons.NothingShared), out reason);
             if (folders.IsFull)
                 return Refuse(RaceSetupReasons.RaceFull, out reason);
             if (folders.StillArriving && !request.JoinAnyway)
@@ -216,8 +221,10 @@ namespace Parsek
             int look = request.Look ?? RaceSlots.FirstFreeLook(seated);
             if (!RaceSlots.FreeLooks(seated).Contains(look))
                 return Refuse(RaceSetupReasons.LookTaken, out reason);
-            player = new PlayerManifest(RaceIds.NewPlayerId(), displayName, look, RaceSlots.FirstFreeSlot(seated), utcNow,
-                view.Race.RaceId);
+            int slot = RaceSlots.FirstFreeSlot(seated);
+            if (slot < 0)
+                return Refuse(RaceSetupReasons.RaceFull, out reason);
+            player = new PlayerManifest(RaceIds.NewPlayerId(), displayName, look, slot, utcNow, view.Race.RaceId);
             reason = null;
             return true;
         }

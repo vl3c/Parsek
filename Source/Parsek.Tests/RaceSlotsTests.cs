@@ -14,10 +14,10 @@ namespace Parsek.Tests
     {
         private static readonly DateTime Start = new DateTime(2026, 12, 22, 18, 0, 0, DateTimeKind.Utc);
 
-        private static PlayerManifest P(char id, int slot, int look, int minute, string name = null, bool launched = false)
+        private static PlayerManifest P(char id, int slot, int look, int minute, string name = null, bool shared = false)
         {
             return new PlayerManifest(InMemoryRaceFolder.PlayerId(id), name ?? "Player " + id, look, slot,
-                Start.AddMinutes(minute), hasLaunched: launched);
+                Start.AddMinutes(minute), hasShared: shared);
         }
 
         private static string Ids(IEnumerable<PlayerManifest> players)
@@ -33,12 +33,12 @@ namespace Parsek.Tests
                 .Select(rest => new[] { p }.Concat(rest).ToArray()));
         }
 
-        private static RaceClash Clash(PlayerManifest[] players, char id)
+        private static RaceClash Clash(PlayerManifest[] players, char id, bool launched = false)
         {
             RaceClash first = null;
             foreach (PlayerManifest[] order in Orders(players))
             {
-                RaceClash c = RaceSlots.ResolveClashes(order, InMemoryRaceFolder.PlayerId(id));
+                RaceClash c = RaceSlots.ResolveClashes(order, InMemoryRaceFolder.PlayerId(id), launched);
                 Assert.NotNull(c);
                 if (first == null)
                     first = c;
@@ -105,12 +105,12 @@ namespace Parsek.Tests
 
         // A record that comes late with an early join time (a slow clock, a stalled sync) is the one left out.
         [Fact]
-        public void FiveFolders_WhoeverHasLaunchedKeepsTheSeat()
+        public void FiveFolders_WhoeverHasSharedKeepsTheSeat()
         {
             PlayerManifest[] players =
             {
-                P('a', 0, 0, 1, launched: true), P('b', 1, 1, 2, launched: true), P('c', 2, 2, 3),
-                P('d', 3, 3, 4, launched: true), P('e', 3, 3, 0),
+                P('a', 0, 0, 1, shared: true), P('b', 1, 1, 2, shared: true), P('c', 2, 2, 3),
+                P('d', 3, 3, 4, shared: true), P('e', 3, 3, 0),
             };
             foreach (PlayerManifest[] order in Orders(players))
             {
@@ -118,12 +118,60 @@ namespace Parsek.Tests
                 Assert.Equal("eabd", Ids(RaceSlots.RacePlayers(order, out ignored)));
                 Assert.Equal("c", Ids(ignored));
             }
-            players[2] = P('c', 2, 2, 3, launched: true);
+            players[2] = P('c', 2, 2, 3, shared: true);
             foreach (PlayerManifest[] order in Orders(players))
             {
                 List<PlayerManifest> ignored;
                 Assert.Equal("abcd", Ids(RaceSlots.RacePlayers(order, out ignored)));
                 Assert.Equal("e", Ids(ignored));
+            }
+        }
+
+        // The creator's PC clock runs an hour fast and he has shared nothing; everybody else has.
+        [Fact]
+        public void TheCreator_IsAlwaysSeated_WhateverHisClockSays()
+        {
+            PlayerManifest[] players =
+            {
+                P('a', 0, 0, 60), P('b', 1, 1, 1, shared: true), P('c', 2, 2, 2, shared: true),
+                P('d', 3, 3, 3, shared: true), P('e', 3, 3, 4, shared: true),
+            };
+            foreach (PlayerManifest[] order in Orders(players))
+            {
+                List<PlayerManifest> ignored;
+                Assert.Equal("bcda", Ids(RaceSlots.RacePlayers(order, out ignored)));
+                Assert.Equal("e", Ids(ignored));
+            }
+        }
+
+        // The others are the same with and without his record, so its arrival takes nobody's seat.
+        [Fact]
+        public void ACreatorNotThereYet_HasHisSeatKept()
+        {
+            PlayerManifest[] players = { P('b', 1, 1, 1), P('c', 2, 2, 2), P('d', 3, 3, 3), P('e', 3, 3, 4) };
+            foreach (PlayerManifest[] order in Orders(players))
+            {
+                List<PlayerManifest> ignored;
+                Assert.Equal("bcd", Ids(RaceSlots.RacePlayers(order, out ignored)));
+                Assert.Equal("e", Ids(ignored));
+            }
+        }
+
+        // Five records of one join time, the creator's id the last, and every way they can have shared.
+        [Fact]
+        public void EqualClocks_AndEveryArrivalOrder_GiveTheSameSeats()
+        {
+            for (int code = 0; code < 32; code++)
+            {
+                PlayerManifest[] players = "abcde".Select((id, i) =>
+                    P(id, id == 'e' ? 0 : Math.Min(i + 1, 3), i % 4, 0, shared: ((code >> i) & 1) != 0)).ToArray();
+                string left = Ids(players.Where(p => p.SiteSlot != 0).OrderBy(p => p.HasShared ? 0 : 1).Skip(3));
+                foreach (PlayerManifest[] order in Orders(players))
+                {
+                    List<PlayerManifest> ignored, seats = RaceSlots.RacePlayers(order, out ignored);
+                    Assert.Equal("abcde".Replace(left, ""), Ids(seats));
+                    Assert.Equal(left, Ids(ignored));
+                }
             }
         }
 
@@ -136,7 +184,13 @@ namespace Parsek.Tests
             foreach (char other in "abd")
                 Assert.Equal(-1, Clash(players, other).MoveToSlot);
 
-            players[2] = P('c', 1, 2, 1, launched: true);
+            // Launched and not shared yet: only his own PC knows, and only his own move ends.
+            Assert.Equal(-1, Clash(players, 'c', launched: true).MoveToSlot);
+            Assert.True(Clash(players, 'c', launched: true).LaterAtSite);
+            foreach (char other in "abd")
+                Assert.Equal(-1, Clash(players, other).MoveToSlot);
+
+            players[2] = P('c', 1, 2, 1, shared: true);
             Assert.Equal(-1, Clash(players, 'c').MoveToSlot);
             Assert.True(Clash(players, 'c').LaterAtSite);
             // Nor does the earlier one, who has not launched.
@@ -153,23 +207,23 @@ namespace Parsek.Tests
             Assert.Equal(3, Clash(players, 'c').MoveToSlot);
         }
 
-        // Every way four players can have chosen, each launched or not: all PCs settle on the same
-        // sites, nobody who launched moves, and no mover lands on another player's site.
+        // Every way four players can have chosen, each having shared or not: all PCs settle on
+        // the same sites, nobody who shared moves, and no mover lands on another player's site.
         [Fact]
         public void EveryChoiceOfSites_Settles()
         {
             for (int code = 0; code < 4 * 4 * 4 * 16; code++)
             {
                 PlayerManifest[] players = Enumerable.Range(0, 4).Select(i => P((char)('a' + i),
-                    i == 0 ? 0 : (code >> (2 * i - 2)) & 3, i, 0, launched: ((code >> (6 + i)) & 1) != 0)).ToArray();
+                    i == 0 ? 0 : (code >> (2 * i - 2)) & 3, i, 0, shared: ((code >> (6 + i)) & 1) != 0)).ToArray();
                 List<PlayerManifest> settled = RaceSlots.Settle(players.Reverse());
                 Assert.Equal(settled.Select(p => p.SiteSlot), RaceSlots.Settle(players).Select(p => p.SiteSlot));
                 for (int i = 0; i < 4; i++)
                 {
                     int now = settled[i].SiteSlot;
                     Assert.True(now == players[i].SiteSlot
-                        || (!players[i].HasLaunched && now != 0 && settled.Count(p => p.SiteSlot == now) == 1), code.ToString());
-                    if (!players[i].HasLaunched)
+                        || (!players[i].HasShared && now != 0 && settled.Count(p => p.SiteSlot == now) == 1), code.ToString());
+                    if (!players[i].HasShared)
                         Assert.DoesNotContain(settled.Take(i), p => p.SiteSlot == now);
                 }
             }
@@ -191,7 +245,7 @@ namespace Parsek.Tests
             Assert.Equal("bc", Ids(seats));
             Assert.Empty(ignored);
             Assert.Equal(2, RaceSlots.FirstFreeSlot(seats));
-            RaceClash own = RaceSlots.ResolveClashes(seats, InMemoryRaceFolder.PlayerId('b'));
+            RaceClash own = RaceSlots.ResolveClashes(seats, InMemoryRaceFolder.PlayerId('b'), false);
             Assert.Null(own.SameSiteAs);
             Assert.False(own.LookChanged);
             Assert.Null(RaceSlots.WhoHasName(seats, "Ana", InMemoryRaceFolder.PlayerId('b')));
@@ -243,7 +297,7 @@ namespace Parsek.Tests
             {
                 PlayerManifest[] players = Enumerable.Range(0, 4)
                     .Select(i => P((char)('a' + i), i, (code >> (2 * i)) & 3, 0)).ToArray();
-                int[] looks = players.Select(p => RaceSlots.ResolveClashes(players.Reverse(), p.PlayerId).Look).ToArray();
+                int[] looks = players.Select(p => RaceSlots.ResolveClashes(players.Reverse(), p.PlayerId, false).Look).ToArray();
                 Assert.Equal(4, looks.Distinct().Count());
                 Assert.Equal(players[0].Look, looks[0]);
             }
@@ -252,7 +306,7 @@ namespace Parsek.Tests
         [Fact]
         public void APlayerWithoutASeat_HasNoClash()
         {
-            Assert.Null(RaceSlots.ResolveClashes(new[] { P('a', 0, 0, 0) }, InMemoryRaceFolder.PlayerId('e')));
+            Assert.Null(RaceSlots.ResolveClashes(new[] { P('a', 0, 0, 0) }, InMemoryRaceFolder.PlayerId('e'), false));
         }
 
         [Theory]

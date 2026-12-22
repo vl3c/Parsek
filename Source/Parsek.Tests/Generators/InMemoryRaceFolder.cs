@@ -149,6 +149,7 @@ namespace Parsek.Tests.Generators
             node.AddValue("noRetakes", "False");
             node.AddValue("siteTableId", RaceFormat.SiteTableKerbinEquator1);
             node.AddNode("DIFFICULTY").AddValue("preset", "Normal");
+            node.AddNode("PART_SETS");
             return node;
         }
 

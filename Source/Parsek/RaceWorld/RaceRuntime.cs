@@ -58,7 +58,10 @@ namespace Parsek
         /// Reads the shared folder now, on the calling thread. For the automation seam only: a folder
         /// a sync program keeps online can hold the read for seconds (design 15.9).
         /// </summary>
-        /// <param name="hasLaunched">This player has launched in the loaded save, so his site is settled.</param>
+        /// <param name="hasLaunched">
+        /// This player has launched in the loaded save, so he does not move any more. No other PC knows
+        /// it before he shares, so it changes nobody's seat.
+        /// </param>
         internal RaceStatus ReadStatus(bool hasLaunched)
         {
             return ReadStatus(Session.HasFolder ? RaceSharedFolder.Open(Session.Local.SharedFolderPath) : null, hasLaunched);
@@ -78,20 +81,18 @@ namespace Parsek
             status.PlayersReason = folders.ListReason;
             status.Refused = folders.Refused;
             status.OtherRace = folders.OtherRace;
-            List<PlayerManifest> players = folders.Players;
-            for (int i = 0; i < players.Count; i++)
-            {
-                if (players[i].PlayerId == Session.Link.PlayerId)
-                    players[i] = OwnNow(players[i], hasLaunched);
-            }
-            status.Seats = RaceSlots.RacePlayers(players, out status.Ignored);
+            // The seats by what lies in the folder alone, as every PC reads it.
+            status.Seats = RaceSlots.RacePlayers(folders.Players, out status.Ignored);
+            int own = status.Seats.FindIndex(p => p.PlayerId == Session.Link.PlayerId);
+            if (own >= 0)
+                status.Seats[own] = OwnNow(status.Seats[own]);
             if (!folders.IsFull)
             {
                 List<PlayerManifest> settled = RaceSlots.Settle(status.Seats);
                 status.FreeSlot = RaceSlots.FirstFreeSlot(settled);
                 status.FreeLooks = RaceSlots.FreeLooks(settled);
             }
-            status.Clash = RaceSlots.ResolveClashes(status.Seats, Session.Link.PlayerId);
+            status.Clash = RaceSlots.ResolveClashes(status.Seats, Session.Link.PlayerId, hasLaunched);
             status.NameTaken = Session.DisplayName != null
                 && RaceSlots.WhoHasName(status.Seats, Session.DisplayName, Session.Link.PlayerId) != null;
             return status;
@@ -101,11 +102,11 @@ namespace Parsek
         /// This player's join record brought up to date: the site is the save's own (the race mark),
         /// the name and look are the ones chosen last.
         /// </summary>
-        private PlayerManifest OwnNow(PlayerManifest record, bool hasLaunched)
+        private PlayerManifest OwnNow(PlayerManifest record)
         {
             return record.AsNow(Session.DisplayName ?? record.DisplayName,
                 Session.Look >= 0 ? Session.Look : record.Look,
-                Session.Link.SiteSlot, hasLaunched || record.HasLaunched);
+                Session.Link.SiteSlot, record.HasShared);
         }
 
         private string ReadFolderState(IRaceSharedFolder shared)

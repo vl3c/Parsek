@@ -6269,7 +6269,7 @@ the race gate says that very race is active. It never overwrites: a save or a ra
 a refusal. A step that fails removes what the create had written.
 
 A join does the same with `ParsekRaceSetup.Join`: the new save is whole (the race's copy of
-`race.cfg` byte for byte, `own/player.cfg`, `local.cfg` with `FIRST_IMPORT_DONE = False`) before
+`race.cfg` byte for byte, `own/player.cfg`, `local.cfg` with `firstImportDone = False`) before
 `players/<player id>/player.cfg` takes the seat, its one shared write. It then reads the players
 again: when somebody who joined at the same moment has that seat, everything is undone and the join
 is tried again with what is free now, three times at most (`seat-taken` after the third). Starting

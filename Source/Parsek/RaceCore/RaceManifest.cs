@@ -47,11 +47,12 @@ namespace Parsek
         internal readonly DateTime JoinedRealTime;
 
         /// <summary>
-        /// Not in the file: the player has launched, as far as this PC can tell. Of another player
-        /// that is a standing he has shared (<see cref="RacePlayerFolders"/>), of this PC's own
-        /// player what the save holds.
+        /// Not in the file: the player has shared a standing (<see cref="RacePlayerFolders"/>). It is
+        /// read from the shared folder for every player, this PC's own too, because the seats go by it
+        /// and every PC has to give the same ones. That somebody launched and has not shared is known
+        /// to his own PC only and never belongs here.
         /// </summary>
-        internal readonly bool HasLaunched;
+        internal readonly bool HasShared;
 
         /// <summary>
         /// The race the record was written for; null when the file does not say. Two races made in one
@@ -60,9 +61,9 @@ namespace Parsek
         internal readonly string RaceId;
 
         internal PlayerManifest(string playerId, string displayName, int look, int siteSlot, DateTime joinedRealTime,
-            string raceId = null, bool hasLaunched = false)
+            string raceId = null, bool hasShared = false)
         {
-            HasLaunched = hasLaunched;
+            HasShared = hasShared;
             RaceId = raceId;
             PlayerId = playerId;
             DisplayName = displayName;
@@ -72,9 +73,9 @@ namespace Parsek
         }
 
         /// <summary>The same join brought up to date.</summary>
-        internal PlayerManifest AsNow(string displayName, int look, int siteSlot, bool hasLaunched)
+        internal PlayerManifest AsNow(string displayName, int look, int siteSlot, bool hasShared)
         {
-            return new PlayerManifest(PlayerId, displayName, look, siteSlot, JoinedRealTime, RaceId, hasLaunched);
+            return new PlayerManifest(PlayerId, displayName, look, siteSlot, JoinedRealTime, RaceId, hasShared);
         }
     }
 
@@ -174,8 +175,14 @@ namespace Parsek
                 reason = RaceLinkCodec.MissingPrefix + NodeDifficulty;
                 return false;
             }
+            // Without it a race with extra parts would read as one with none.
             ConfigNode sets = node.GetNode(NodePartSets);
-            m.PartSets = sets != null ? sets.GetValues(KeySet) : new string[0];
+            if (sets == null)
+            {
+                reason = RaceLinkCodec.MissingPrefix + NodePartSets;
+                return false;
+            }
+            m.PartSets = sets.GetValues(KeySet);
             m.ParsekVersion = node.GetValue(KeyParsekVersion);
             m.ModList = node.GetNode(NodeModList);
             manifest = m;

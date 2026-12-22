@@ -399,6 +399,62 @@ namespace Parsek.Tests
             Assert.DoesNotContain(plan.SharedPlayerPath, shared.Files.Keys);
         }
 
+        // The creator's clock runs hours fast and he has shared nothing, and somebody else takes the
+        // last site at the same moment: five records, two of them at site 3.
+        [Theory]
+        [InlineData("2026-12-22T19:30:04Z", false, "seat-taken")]
+        [InlineData("2026-12-22T19:30:06Z", false, null)]
+        [InlineData("2026-12-22T19:30:06Z", true, "seat-taken")]
+        public void TheLastSeatTakenTwice_GoesToOne(string joined, bool rivalShared, string expected)
+        {
+            InMemoryRaceFolder shared = RaceJoinPlanTests.Shared(creator: false)
+                .WithPlayer(InMemoryRaceFolder.PlayerCfg(RaceJoinPlanTests.CreatorId, "Vera", 2, 0, "2026-12-22T23:00:00Z"));
+            Arrive(shared, 'a', 1, "2026-12-22T18:40:00Z");
+            shared.WithPlayer(InMemoryRaceFolder.PlayerCfg(InMemoryRaceFolder.PlayerId('b'), "Bob", 1, 2, "2026-12-22T18:41:00Z"));
+            RaceJoinPlan plan = RaceJoinPlanTests.Plan(RaceJoinPlanTests.Request(), shared);
+            Assert.Equal(3, plan.Link.SiteSlot);
+            Arrive(shared, 'c', 3, joined);
+            if (rivalShared)
+                shared.With("players/" + InMemoryRaceFolder.PlayerId('c') + "/standings/00001.pstd", "x");
+            Assert.Equal(expected, Run(plan, new RaceSetupRunTests.FakeSave(), shared));
+            Assert.Equal(expected == null, shared.Files.ContainsKey(plan.SharedPlayerPath));
+            if (expected == null)
+                return;
+            // The second try finds no seat and says that.
+            RaceJoinView view;
+            RaceJoinPlan again;
+            string reason;
+            Assert.True(RaceJoinView.TryRead(shared, out view, out reason), reason);
+            Assert.False(RaceJoinPlan.TryBuild(RaceJoinPlanTests.Request(), view, RaceJoinPlanTests.Install(), n => false, out again, out reason));
+            Assert.Equal("race-full", reason);
+        }
+
+        // The same with the creator's record not there: his seat is kept, so there is no free site either.
+        [Fact]
+        public void TheLastSeatTakenTwice_WhileTheCreatorIsStillArriving()
+        {
+            InMemoryRaceFolder shared = RaceJoinPlanTests.Shared(creator: false);
+            Arrive(shared, 'a', 1, "2026-12-22T18:40:00Z");
+            Arrive(shared, 'b', 2, "2026-12-22T18:41:00Z");
+            RaceJoinRequest anyway = RaceJoinPlanTests.Request();
+            anyway.JoinAnyway = true;
+            RaceJoinPlan plan = RaceJoinPlanTests.Plan(anyway, shared);
+            Arrive(shared, 'c', 3, "2026-12-22T19:30:04Z");
+            Assert.Equal("seat-taken", Run(plan, new RaceSetupRunTests.FakeSave(), shared));
+            Assert.DoesNotContain(plan.SharedPlayerPath, shared.Files.Keys);
+        }
+
+        // An earlier join time does not help against somebody who is already flying from the site.
+        [Fact]
+        public void ASiteSomebodyFliesFrom_IsNotShared_EvenByAnEarlierJoin()
+        {
+            InMemoryRaceFolder shared = RaceJoinPlanTests.Shared();
+            RaceJoinPlan plan = RaceJoinPlanTests.Plan(RaceJoinPlanTests.Request(), shared);
+            Arrive(shared, 'a', 1, "2026-12-22T20:00:00Z");
+            shared.With("players/" + InMemoryRaceFolder.PlayerId('a') + "/standings/00001.pstd", "x");
+            Assert.Equal("seat-taken", Run(plan, new RaceSetupRunTests.FakeSave(), shared));
+        }
+
         [Fact]
         public void StartingOver_WritesNothingToTheSharedFolder()
         {

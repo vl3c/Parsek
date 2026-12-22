@@ -123,6 +123,10 @@ namespace Parsek.Tests
             string reason;
             Assert.False(Read(node, out reason));
             Assert.Equal("missing:DIFFICULTY", reason);
+            node = InMemoryRaceFolder.RaceCfg();
+            node.RemoveNode("PART_SETS");
+            Assert.False(Read(node, out reason));
+            Assert.Equal("missing:PART_SETS", reason);
         }
 
         [Theory]

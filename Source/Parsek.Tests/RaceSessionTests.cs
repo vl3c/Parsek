@@ -308,6 +308,8 @@ namespace Parsek.Tests
             Assert.Equal(PlayerId('a'), status.Clash.SameSiteAs);
             Assert.True(status.Clash.LaterAtSite);
             Assert.Equal(1, status.Clash.MoveToSlot);
+            Assert.Equal(-1, RaceSession.Open(Link(), WholeLocal()).Runtime.ReadStatus(Shared()
+                .WithPlayer(PlayerCfg(PlayerId('a'), " vera", 1, 2, "2026-12-22T18:00:00Z")).WithPlayer(PlayerCfg()), true).Clash.MoveToSlot);
             Assert.Equal(0, status.Clash.Look);
             Assert.True(status.Clash.LookChanged);
             Assert.True(status.NameTaken);
@@ -346,6 +348,31 @@ namespace Parsek.Tests
             Assert.Equal(-1, status.FreeSlot);
             Assert.Empty(status.FreeLooks);
             Assert.Null(status.Clash);
+        }
+
+        // c has launched in his own save and shared nothing; d has shared. All five PCs read the same
+        // folder and have to name the same four players, c's own too.
+        [Fact]
+        public void FivePlayers_OneLaunchNotShared_EveryPcGivesTheSameSeats()
+        {
+            InMemoryRaceFolder shared = Shared().With("players/" + PlayerId('d') + "/standings/00001.pstd", "x");
+            for (int i = 0; i < 5; i++)
+                shared.WithPlayer(PlayerCfg(PlayerId((char)('a' + i)), "P" + i, i % 4, i, "2026-12-22T18:0" + i + ":00Z"));
+            // The fifth joined at the same moment as d and was given the same site.
+            shared.WithPlayer(PlayerCfg(PlayerId('e'), "P4", 3, 3, "2026-12-22T18:01:30Z"));
+            for (int i = 0; i < 5; i++)
+            {
+                ConfigNode mark = RaceLinkCodecTests.BuildLinkNode();
+                mark.SetValue("playerId", PlayerId((char)('a' + i)));
+                mark.SetValue("siteSlot", Math.Min(i, 3).ToString());
+                RaceLink link;
+                string reason;
+                Assert.True(RaceLinkCodec.TryRead(mark, out link, out reason), reason);
+                RaceStatus status = RaceSession.Open(link, new InMemoryRaceFolder()).Runtime.ReadStatus(shared, i == 2);
+                Assert.Equal("a:0:0 b:1:1 e:3:3 d:3:3", Seats(status));
+                Assert.Equal(PlayerId('c'), Assert.Single(status.Ignored).PlayerId);
+                Assert.Equal(i == 2, status.Clash == null);
+            }
         }
 
         [Fact]

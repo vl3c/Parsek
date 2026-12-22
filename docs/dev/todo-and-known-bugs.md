@@ -4198,11 +4198,20 @@ Decided in it:
 - **All or nothing.** The save first, then the one shared write, `players/<id>/player.cfg`. Then the
   players are read again; when somebody who joined at the same moment holds that seat, everything is
   undone and the join runs again with what is free now, three times at most.
+- **Who has a seat is `RaceSlots.RacePlayers`:** the player at site 0 always (the creator; his seat
+  is kept while his record is not there, and a fast clock costs him nothing), then whoever has
+  shared, then join time, then player id. Shared means `standings/` holds a file; a listing that
+  fails counts as shared. All of it lies in the shared folder, so every PC seats the same four, and a
+  late record with an early join time never pushes out a player who has shared.
 - **Of two on one site the later one moves before his first launch** (owner, 2026-12-22). The rule
-  is `RaceSlots.Settle`: launched players first, then join time, then player id, so every PC gets
-  the same answer; `moveToSlot` of `RaceCommand action=status` tells it.
-- **A late record with an early join time never pushes out a player who has launched.** Launched
-  means `standings/` holds a file; a listing that fails counts as launched.
+  is `RaceSlots.Settle`: join time, then player id; whoever has shared stays. A launch that is not
+  shared yet is known to the player's own PC only: it ends his own move and changes no seat.
+  `moveToSlot` of `RaceCommand action=status` tells it.
+- **A join never ends as the second player at a site.** Somebody who was there first, or who has
+  shared from it, keeps it: the joiner is undone (`seat-taken`) and tries the next free site, and
+  with none left he is refused (`race-full`).
+- **A `race.cfg` without `PART_SETS` is refused** (`race-unreadable missing:PART_SETS`): it would read
+  as a race with no extra parts.
 - **A player folder that does not read keeps its seat**, and so does a creator whose record has not
   come. A join is then refused (`players-arriving`) unless the player says to join anyway, and site 0
   is never handed out.
@@ -4214,7 +4223,7 @@ Decided in it:
 - **Install differences are told by name** and refuse nothing, except Making History when the race
   uses the other launch sites.
 
-Owed: R1-27 moves a seated player's own mark to `moveToSlot`; R3E-18 narrows "launched" to a standing
+Owed: R1-27 moves a seated player's own mark to `moveToSlot`; R3E-18 narrows "shared" to a standing
 that lists a flight; once standings carry a look block, starting over must take the name, look and
 site from the newest standing, not from `player.cfg`; the in-game proof, lane RACE-1 (T-13).
 
