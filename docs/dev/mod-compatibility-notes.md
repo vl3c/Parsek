@@ -178,6 +178,33 @@ come out at f squared. The ghost builder never reads the snapshot's `mirror`, wi
 (`skins=scaled`) on the `modded-parts` install is owed, and the fork that install does not carry
 needs an install of its own.
 
+## Part modules of Station Parts Expansion Redux, Near Future and SystemHeat
+Parts whose motion or glow runs on the mod's own PartModule (todo MOD-PART-MODULE-REPLAY). The modules are matched by name and read by reflection, with no reference to a mod assembly; `ModPartModuleTable` (`Source/Parsek/Recording/ModPartModuleTable.cs`) holds everything that differs between them. Field names, clips and rates come from the decompiled mods (Station Parts Expansion Redux 2.0.11, Near Future Solar 1.3.3, Electrical 2.0.1, Spacecraft 1.4.6, Aeronautics 2.1.2, Launch Vehicles 2.2.2, SystemHeat 0.9.1, read 2026-12-21).
+
+| Module | Recorded as | On the ghost |
+| --- | --- | --- |
+| `ModuleDeployableHabitat` | `Deployed`: DeployableExtended / DeployableRetracted | its `DeployAnimationName` clip, from time 1 (stowed) to time 0 (deployed) |
+| `ModuleDeployableCentrifuge` | the same, and `Rotating`: ModuleSpinStarted / ModuleSpinStopped | the clip, and ring and counterweight turning with their ramp (rates by part name) |
+| `ModuleCurvedSolarPanel` | `SavedState` EXTENDED / RETRACTED: the deploy events | clip `PanelsExtend` |
+| `ModuleMultiJettison` | `isJettisoned` or not `fairingEnabled`: ShroudJettisoned | every `AeroshellPanel` hidden |
+| `ModuleAdvancedColorChanger` | `animState`: LightOn / LightOff | the cabin material white or black |
+| `ModuleSystemHeatColorAnimator` on a part with `ModuleSystemHeatRadiator` | its scalar, in three levels: ThermalAnimationHot / Medium / Cold | the radiator's emissive materials, on the ramp stock heat animations use |
+| `ModuleDeployableEngine` | nothing | clip `ShroudOpen` opens on the recorded ignition, closes on the shutdown |
+| `ModuleMultiStateEngine` | nothing | clip `OpenJet` / `ReverseThrust` moves when the other engine mode starts |
+| `WBIPropSpinner` | nothing | the rotor turns while the engine runs; blurred disc from 30% recorded power |
+
+Recording. Both recorders cache the table's modules where they cache engines (`ModPartModulePoll.Cache`) and poll them each physics frame; a vessel without one has no cache and pays one null check, so stock recordings are unchanged. A state between the two ends (EXTENDING, BROKEN) writes nothing. The first module of a family on a part owns it, and only when no stock module of the family is on the part. A habitat's own state replaces a `ModuleAnimateGeneric` on the same part. A module without the expected field logs `Mod part module <name> on '<part>' ... has no <field>` once (Warn, rate-limited) and is not recorded.
+
+Spin. `ModuleSpinStarted` (49) and `ModuleSpinStopped` (50) are additive event types: no format bump, and an older Parsek ignores them (the centrifuge stands). Value 1 means the recorder saw the switch and the ghost ramps from it; value 0 is a start seed, a split seed or a change across a rails span, already at full rate. The angle is a function of the playback time, never recorded. The mod does not save the angle, so the ghost's is not the real ship's.
+
+SystemHeat and stock radiators. SystemHeat renames `ModuleActiveRadiator` on stock radiators. Parsek never read that module (and decompiled stock `ModuleActiveRadiator` draws nothing), and the folding stays on stock's `ModuleDeployableRadiator`, so deploy, retract and sun tracking replay as before. Only SystemHeat's own glow was missing.
+
+Adding a module: a mod part that deploys on its own module is one Deploy row in `ModPartModuleTable.Rows` (module name, state field, the state texts when they are not True / False, clip field or clip name, which end is deployed). The recorders, seeds and ghost builder need no change.
+
+Known gaps. Adjustable base legs (`ModuleAdjustableLeg`) replay at the part's default length: how `LegExtension` and `ExtenderMin` / `ExtenderMax` place the leg is not known, and the foot follows the terrain. Values that change continuously are not recorded: storage fill colours, capacitor charge, the hologram, RCS nozzle glow (`ModuleRCSEmissive`), gimbal actuators (`ModuleAdvancedLookAtConstraint`), the old reactor glow, the small lights of heat sinks and exchangers, fuel lights painted by SystemHeat, and lights linked to another module (`ModuleScalarLinkedLight`). A broken curved panel keeps its last pose. The cabin light is plain white. A propeller's spin axis is taken from the thin side of its blurred disc (a disc of another shape logs a line and the rotor stands), it starts and stops at once, and a hovering rotor under 30% is not blurred. A centrifuge part not in the list of six deploys and does not turn. Ghosts drawn in the Space Center scene deploy and glow and do not turn, like running drills.
+
+**Status:** xUnit-proven (`ModPartModuleTests`, both recorders over stand-in modules). In-game cells `ModPartModules` (6, FLIGHT, each skips without its mod) are written. Not flown: no harness install carries these mods. To check in the first flight: that the colour animator's scalar is its 0 to 1 glow, and that the deploy clips run at speed 1.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 

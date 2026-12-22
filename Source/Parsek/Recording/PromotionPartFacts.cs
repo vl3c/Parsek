@@ -63,6 +63,8 @@ namespace Parsek
 
         internal bool hasWheelDamage;
         internal bool hasShroud;
+        /// <summary>A covered module of <see cref="ModPartModuleTable"/> with a spin.</summary>
+        internal bool hasModSpin;
         internal bool hasFairing;
 
         // The module of each per-module family the snapshot reader has an opinion on, when its

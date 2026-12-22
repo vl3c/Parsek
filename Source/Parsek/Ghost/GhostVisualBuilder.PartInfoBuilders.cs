@@ -602,6 +602,10 @@ namespace Parsek
                     sampledStates, modelNodeTransform, persistentId, partName, "AnimationGroup", logUnresolved: true);
             }
 
+            // A mod's own deploy clip (ModPartModuleTable); null on a part without one.
+            if (deployableInfo == null)
+                deployableInfo = TryBuildModPartDeploy(prefab, modelNodeTransform, persistentId, partName);
+
             // Detect standalone ModuleAnimateGeneric deploy animations (e.g. science/inflatable parts).
             // Fixed stock animTime endpoints, never endpoint scoring: an inflatable's model rest
             // pose is the inflated one.
@@ -615,6 +619,10 @@ namespace Parsek
                 if (deployableInfo != null)
                     StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "AnimateGeneric", 1f, 1f, 1f);
             }
+
+            // A mod's engine shroud or mode clip, which follows the recorded engine events.
+            if (deployableInfo == null && !hasStandaloneAnimateGenericDeploy)
+                deployableInfo = TryBuildModEngineClip(prefab, modelRoot, modelNodeTransform, persistentId, partName);
 
             // Detect ModuleAeroSurface visual transforms (airbrakes/control surfaces).
             if (deployableInfo == null && hasAeroSurfaceDeploy)
@@ -1632,6 +1640,8 @@ namespace Parsek
                 }
             }
 
+            AppendModPartShroud(prefab, cloneMap, persistentId, partName, ghostJettisonTransforms);
+
             if (ghostJettisonTransforms.Count > 0)
             {
                 return new JettisonGhostInfo
@@ -1664,7 +1674,8 @@ namespace Parsek
                 if (val != null && val.Equals("True", System.StringComparison.OrdinalIgnoreCase))
                     return true;
             }
-            return false;
+            return PartStateSeeder.ReadSavedModPartState(partNode, ModPartStateFamily.Shroud, false)
+                == ModPartStateRead.On;
         }
 
         /// <summary>

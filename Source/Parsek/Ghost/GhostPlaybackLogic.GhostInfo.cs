@@ -208,6 +208,12 @@ namespace Parsek
                     loopsApplied++;
                 }
 
+                if (baseline.modSpinning.HasValue
+                    && ApplyModSpinBaseline(state, pid, baseline.modSpinning.Value))
+                {
+                    loopsApplied++;
+                }
+
                 // S6, applied AFTER any pose so the hide is not undone by ApplyDeployableState's
                 // own un-hide. The two are mutually exclusive on a well-formed snapshot (the
                 // parser sets at most one), but ordering it this way makes a malformed node that

@@ -162,6 +162,7 @@ namespace Parsek
             var roboticStates = new Dictionary<ulong, TransientPartState>();
             var converterStates = new Dictionary<ulong, TransientPartState>();
             var wheelDamageStates = new Dictionary<ulong, TransientPartState>();
+            var modSpinStates = new Dictionary<ulong, TransientPartState>();
             var evaJetpackStates = new Dictionary<ulong, TransientPartState>();
             var evaRagdollStates = new Dictionary<ulong, TransientPartState>();
 
@@ -321,6 +322,15 @@ namespace Parsek
                         wheelDamageStates[key] = BuildTransientState(
                             evt, active: false, value: 0f, seedEventType: PartEventType.WheelRepaired);
                         break;
+                    // Value 0: the tail's ghost turns at full rate (or stands) from its first frame.
+                    case PartEventType.ModuleSpinStarted:
+                        modSpinStates[key] = BuildTransientState(
+                            evt, active: true, value: 0f, seedEventType: PartEventType.ModuleSpinStarted);
+                        break;
+                    case PartEventType.ModuleSpinStopped:
+                        modSpinStates[key] = BuildTransientState(
+                            evt, active: false, value: 0f, seedEventType: PartEventType.ModuleSpinStopped);
+                        break;
                     case PartEventType.RoboticMotionStarted:
                     case PartEventType.RoboticPositionSample:
                     case PartEventType.RoboticMotionStopped:
@@ -439,6 +449,8 @@ namespace Parsek
                 converterStates, seeds, splitUT, ref visualStateOffSeeds);
             visualStateSeeds += AppendReversibleStateSeeds(
                 wheelDamageStates, seeds, splitUT, ref visualStateOffSeeds);
+            visualStateSeeds += AppendReversibleStateSeeds(
+                modSpinStates, seeds, splitUT, ref visualStateOffSeeds);
             visualStateSeeds += AppendReversibleStateSeeds(
                 evaJetpackStates, seeds, splitUT, ref visualStateOffSeeds);
             visualStateSeeds += AppendReversibleStateSeeds(
@@ -615,6 +627,10 @@ namespace Parsek
                 // repaired in the head span would otherwise spawn its tail ghost broken.
                 case PartEventType.WheelBroken:
                 case PartEventType.WheelRepaired:
+                // A mod part's own spin: a switch, both directions seed (a tail's snapshot is the
+                // launch-time one).
+                case PartEventType.ModuleSpinStarted:
+                case PartEventType.ModuleSpinStopped:
                 // S4: the jetpack POSE and the ragdoll FLAG are both reversible two-state signals,
                 // so both directions seed. The THRUST pair is deliberately absent - it follows the
                 // RCS rule (active-direction only, and even that is momentary), so it is not a
@@ -704,6 +720,9 @@ namespace Parsek
                 case PartEventType.WheelBroken:
                 case PartEventType.WheelRepaired:
                     return 14;
+                case PartEventType.ModuleSpinStarted:
+                case PartEventType.ModuleSpinStopped:
+                    return 15;
                 default:
                     return 0;
             }

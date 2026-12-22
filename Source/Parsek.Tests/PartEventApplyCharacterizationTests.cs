@@ -352,7 +352,10 @@ namespace Parsek.Tests
         }
 
         private static readonly HashSet<PartEventType> PinnedApartFromTheDigest =
-            new HashSet<PartEventType> { PartEventType.RCSNozzles };
+            new HashSet<PartEventType>
+            {
+                PartEventType.RCSNozzles, PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped,
+            };
 
         /// <summary>
         /// RCSNozzles (48): the RCS arm, on a ghost with no RCS state, reports no-family-state on
@@ -383,6 +386,31 @@ namespace Parsek.Tests
             }
             AssertTranscript(expected.ToArray());
         }
+
+        /// <summary>The mod spin pair (49, 50), on a ghost with nothing to turn, reports
+        /// no-family-state on its own surface.</summary>
+        [UnityEntryFact]
+        public void ModuleSpin_OneEventOnAnEmptyLiveGhost_TalliesTheModuleSpinArm()
+        {
+            var expected = new List<string>();
+            foreach (PartEventType type in new[] { PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped })
+            {
+                var state = new GhostPlaybackState
+                {
+                    ghost = FakeLiveGhost(),
+                    logicalPartIds = new HashSet<uint> { 100000u, 101111u },
+                };
+                Apply(type.ToString(), 9, Rec(Evt(100.0, type, 100000u, 1f)), 100.0, state);
+                expected.Add("CALL " + type + " #9 ut=100 transient=True cursor=0 transitions=null logical=2");
+                expected.Add("LOG [Parsek][VERBOSE][Flight] Applied 1 part events for ghost #9 (evtIdx now 1)");
+                expected.Add("LOG [Parsek][VERBOSE][GhostPartEvents] apply family=" + type
+                    + " surface=module-spin rec=9 pid=100000 applied=0 skipped=1 reason=no-family-state");
+                expected.Add("RET cursor=1 transitions=null logical=2");
+                expected.Add("KEYS Flight|part-events-9");
+            }
+            AssertTranscript(expected.ToArray());
+        }
+
         // ------------------------------------------------------------------
         // The extracted units, driven directly
         // ------------------------------------------------------------------

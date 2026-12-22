@@ -61,6 +61,7 @@ namespace Parsek
                 SeedLadders(p, sets, logTag);
                 SeedAnimationGroupsAndSurfaces(p, sets, logTag);
                 SeedAnimateGeneric(p, cargo, sets, logTag);
+                ModPartModulePoll.SeedPart(p, sets, logTag);
                 SeedConverters(p, sets, logTag);
                 SeedWheelDamage(p, sets, logTag);
                 // The v.isEVA gate MIRRORS both pollers (FlightRecorder.CheckEvaState and the BG
@@ -87,7 +88,7 @@ namespace Parsek
                 $"ladders={sets.deployedLadders.Count} animGroups={sets.deployedAnimationGroups.Count} " +
                 $"animGeneric={sets.deployedAnimateGenericModules.Count} heat={sets.animateHeatLevels.Count} " +
                 $"engines={sets.activeEngineKeys.Count} rcs={sets.activeRcsKeys.Count} " +
-                $"converters={sets.activeConverterParts.Count} damagedWheels={sets.damagedWheelParts.Count} " +
+                $"converters={sets.activeConverterParts.Count} damagedWheels={sets.damagedWheelParts.Count} spinning={(sets.spinningParts != null ? sets.spinningParts.Count : 0)} " +
                 $"evaJetpack={sets.jetpackDeployedParts.Count} evaRagdoll={sets.ragdollParts.Count}");
         }
 
@@ -489,7 +490,7 @@ namespace Parsek
             PartTrackingSets sets, string logTag)
         {
             // Delegate to FlightRecorder's canonical exclusion check (avoids duplication)
-            if (FlightRecorder.HasDedicatedAnimateHandler(p)) return;
+            if (FlightRecorder.HasDedicatedAnimateHandler(p) || ModPartModulePoll.OwnsDeploy(p)) return;
 
             for (int m = 0; m < p.Modules.Count; m++)
             {
@@ -696,6 +697,8 @@ namespace Parsek
             // busted mesh at spawn too; the seed keeps the split reducer and the loop-cycle replay
             // honest, exactly like the broken-deployable seed above.
             EmitFromUintSet(sets.damagedWheelParts, PartEventType.WheelBroken);
+            // Value 0: already at full rate, so the ghost does not ramp up at the start.
+            EmitFromUintSet(sets.spinningParts, PartEventType.ModuleSpinStarted);
             // S4: a recording that starts with the kerbal's pack already out, or already tumbling.
             EmitFromUintSet(sets.jetpackDeployedParts, PartEventType.EvaJetpackDeployed);
             EmitFromUintSet(sets.ragdollParts, PartEventType.EvaRagdollStarted);
@@ -1198,6 +1201,8 @@ namespace Parsek
         public HashSet<ulong> deployedAeroSurfaceModules = new HashSet<ulong>();
         public HashSet<ulong> deployedControlSurfaceModules = new HashSet<ulong>();
         public HashSet<ulong> deployedRobotArmScannerModules = new HashSet<ulong>();
+        /// <summary>Pids whose own spin module turns (<see cref="PartEventType.ModuleSpinStarted"/>).</summary>
+        public HashSet<uint> spinningParts = new HashSet<uint>();
         public Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
         public HashSet<ulong> activeEngineKeys = new HashSet<ulong>();
         public Dictionary<ulong, float> lastThrottle = new Dictionary<ulong, float>();

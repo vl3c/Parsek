@@ -190,13 +190,15 @@ namespace Parsek.Tests
             { typeof(RcsGhostInfo), "currentPower:Reset nozzleMask:Reset recordedNozzles:Built partPersistentId:Built moduleIndex:Built particleSystems:Built kspEmitters:Built particleBaselines:Built emissionCurve:Built speedCurve:Built emissionScale:Built speedScale:Built fxRules:Built activeNozzles:Built maskUsable:Built mappedNozzleMask:Built kspEmitterNozzles:Built fxRuleNozzles:Built particleThrusters:Built" },
             { typeof(AudioGhostInfo), "currentPower:Reset partPersistentId:Built moduleIndex:Built selectionOrder:Built priorityClass:Built audioSource:Built clip:Built volumeCurve:Built pitchCurve:Built" },
             { typeof(RoboticGhostInfo), "currentValue:Restored builtValue:Built active:Reset lastUpdateUT:Reset hasSegment:Reset steeringAngleDegrees:Reset segStartUT:BehindFlag segStartValue:BehindFlag segEndUT:BehindFlag segEndValue:BehindFlag followerReposeLogged:LogOnce rotorSpinLogged:LogOnce interpolationLogged:LogOnce partPersistentId:Built moduleIndex:Built moduleName:Built servoTransform:Built axisLocal:Built stowedPos:Built stowedRot:Built visualMode:Built poseAngleOffsetDegrees:Built spawnValue:Built hasSnapshotBaseline:Built wheelRadius:Built servoAttachConfig:Built hasSnapshotGeometryPose:Built snapshotGeometryPos:Built snapshotGeometryRot:Built followers:Built transformConstraints:Built nestedServos:Built pistonSlaves:Built pistonBaseLocalPos:Built" },
-            { typeof(DeployableGhostInfo), "transitionActive:Reset transitionDurationSeconds:Reset transitionEventUT:Reset transitionStartUT:BehindFlag transitionStartFraction:BehindFlag transitionTargetFraction:BehindFlag clipLengthSeconds:Restored surfaceClipAngleDeg:Restored builtSurfaceDeployedRots:Reset builtSurfaceClipLengthSeconds:BehindFlag builtSurfaceClipAngleDeg:BehindFlag deployFraction:InGame currentDeployed:InGame breakSubtreeHidden:InGame partPersistentId:Built transforms:Built lookAtConstraints:Built colors:Built breakSubtreeRoot:Built extendMotionSeconds:Built retractMotionSeconds:Built surfaceComposition:Built snapsOnEvent:Built" },
+            { typeof(DeployableGhostInfo), "transitionActive:Reset transitionDurationSeconds:Reset transitionEventUT:Reset transitionStartUT:BehindFlag transitionStartFraction:BehindFlag transitionTargetFraction:BehindFlag clipLengthSeconds:Restored surfaceClipAngleDeg:Restored builtSurfaceDeployedRots:Reset builtSurfaceClipLengthSeconds:BehindFlag builtSurfaceClipAngleDeg:BehindFlag deployFraction:InGame currentDeployed:InGame breakSubtreeHidden:InGame partPersistentId:Built transforms:Built lookAtConstraints:Built colors:Built breakSubtreeRoot:Built extendMotionSeconds:Built retractMotionSeconds:Built surfaceComposition:Built snapsOnEvent:Built engineClip:Built engineClipModuleIndex:Built engineRunMask:Reset" },
             { typeof(WheelDamageGhostInfo), "damaged:InGame partPersistentId:Built damagedTransforms:Built undamagedTransforms:Built" },
             { typeof(GimbalGhostInfo), "currentDeflection:Reset lookAtDeflection:InGame partPersistentId:Built gimbalTransforms:Built neutralRotations:Built gimbalRangeDegrees:Built lookAtConstraints:Built" },
             { typeof(ControlSurfaceGhostInfo), "currentDeflection:Reset partPersistentId:Built surfaceTransforms:Built neutralRotations:Built rangeDegrees:Built ignorePitch:Built ignoreYaw:Built ignoreRoll:Built" },
             { typeof(SunTrackingGhostInfo), "currentAngleDegrees:Reset hasAimed:Reset partPersistentId:Built pivotTransform:Built neutralRotation:Built axisLocal:Built" },
             { typeof(ConverterLoopGhostInfo), "active:InGame activeSinceUT:InGame partPersistentId:Built transforms:Built clipLengthSeconds:Built followsDeploy:Built" },
-            { typeof(SynthesizedMotionGhostInfos), "gimbals:Built controlSurfaces:Built sunTrackers:Built converterLoops:Built" },
+            { typeof(SynthesizedMotionGhostInfos), "gimbals:Built controlSurfaces:Built sunTrackers:Built converterLoops:Built modSpins:Built" },
+            { typeof(ModSpinGhostInfo), "spinning:Reset engineRunMask:Reset spawnSpinning:InGame blurred:InGame partPersistentId:Built bodies:Built followsEngine:Built standardBlades:Built blurredBlades:Built" },
+            { typeof(ModSpinBody), "segmentStartUT:Reset segmentStartAngle:Reset segmentStartRate:Reset segmentTargetRate:Reset writtenAngle:Written t:Built restRotation:Built axisLocal:Built posedByClip:Built degreesPerSecond:Built acceleration:Built" },
             { typeof(LightGhostInfo), "level:InGame lensFlareWritten:Written lensFlareWrittenOn:Written partPersistentId:Built lights:Built lensMaterials:Built lensOnColor:Built flareMaterials:Built stockDriven:Built onIntensities:Built brightenSpeed:Built dimSpeed:Built animationDim:Built waterfallFx:Built" },
             { typeof(WaterfallLightFxSet), "appliedLight:Redriven appliedAir:Redriven airInput:Redriven drives:Built roots:Built materials:Built usesAir:Built controllerLightDriven:Built controllerLightAuthoredIntensity:Built" },
             { typeof(WaterfallLightFxDrive), "written:Redriven lastValue:Redriven lastDrawn:Redriven renderer:Built material:Built property:Built testIntensity:Built initial:Built steps:Built" },
@@ -487,13 +489,18 @@ namespace Parsek.Tests
                     gimbals = new List<GimbalGhostInfo> { Filled<GimbalGhostInfo>() },
                     controlSurfaces = new List<ControlSurfaceGhostInfo> { Filled<ControlSurfaceGhostInfo>() },
                     sunTrackers = new List<SunTrackingGhostInfo> { Filled<SunTrackingGhostInfo>() },
+                    modSpins = new List<ModSpinGhostInfo> { Filled<ModSpinGhostInfo>() },
                 },
             };
 
             state.engineInfos[1].smokeTrailFades.Add(Filled<GhostSmokeTrailFade>());
 
+            state.synthesizedMotionInfos.modSpins[0].bodies.Add(Filled<ModSpinBody>());
+
             GhostPlaybackLogic.ResetHandedOverNumbers(state);
 
+            AssertResetFields(state.synthesizedMotionInfos.modSpins[0], new ModSpinGhostInfo());
+            AssertResetFields(state.synthesizedMotionInfos.modSpins[0].bodies[0], new ModSpinBody());
             AssertResetFields(state.engineInfos[1], new EngineGhostInfo());
             AssertResetFields(state.engineInfos[1].smokeTrailFades[0], new GhostSmokeTrailFade());
             AssertResetFields(state.rcsInfos[1], new RcsGhostInfo());

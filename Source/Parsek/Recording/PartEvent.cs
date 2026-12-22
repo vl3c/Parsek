@@ -146,7 +146,25 @@ namespace Parsek
         /// the lit nozzles share the recorded mean. No mask (an older recording, a module of one
         /// nozzle or more than 24) draws every nozzle at the mean, as before.
         /// </summary>
-        RCSNozzles = 48
+        RCSNozzles = 48,
+
+        // ------------------------------------------------------------------
+        // Mod part spin (members 49-50, explicit and append-only; additive, no schema bump, the
+        // P8 forward-compat argument above applies: an older build carries the raw int and its
+        // applier leaves it unhandled, so its ghost's centrifuge stands still).
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// A part's own spin module (Station Parts Expansion Redux's centrifuge <c>Rotating</c>)
+        /// was switched on. One event per start, never sampled angles: the ghost derives the angle
+        /// from the UT. <c>value</c> 1 = the recorder saw the start, so the parts ramp up from it;
+        /// 0 = already turning at full rate (a start seed, a split seed, a reconcile after rails).
+        /// Not a RoboticMotionStarted: a split parks every robotic servo, and a converter event
+        /// means a running ISRU or drill to the mission Log.
+        /// </summary>
+        ModuleSpinStarted = 49,
+        /// <summary>The spin was switched off: <c>value</c> 1 ramps down from the event, 0 = already stopped.</summary>
+        ModuleSpinStopped = 50
     }
 
     /// <summary>

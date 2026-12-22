@@ -1,0 +1,390 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The ghost half of <see cref="ModPartModuleTable"/>: what a supported mod module moves,
+    /// hides or lights, resolved from the part prefab by the names the table gives. Every builder
+    /// answers "nothing" on a part without one of the modules, and a name the model lacks costs
+    /// that one visual and one log line.
+    /// </summary>
+    internal static partial class GhostVisualBuilder
+    {
+        /// <summary>Whether any builder of this file has something to do on the part.</summary>
+        internal static bool HasModPartVisualModule(Part prefab)
+        {
+            for (int i = 0; prefab != null && prefab.Modules != null && i < prefab.Modules.Count; i++)
+            {
+                string name = prefab.Modules[i] != null ? prefab.Modules[i].moduleName : null;
+                if (IsModPartVisualModuleName(name)) return true;
+            }
+            return false;
+        }
+
+        internal static bool IsModPartVisualModuleName(string name)
+            => ModPartModuleTable.TryGetRow(name, out _)
+                || ModPartModuleTable.TryGetEngineClipRow(name, out _)
+                || string.Equals(name, ModPartModuleTable.PropSpinnerModuleName, StringComparison.Ordinal);
+
+        /// <summary>The owning row of a family on the prefab, with its module.</summary>
+        private static bool TryFindModPartModule(
+            Part prefab, ModPartStateFamily family, out PartModule module, out ModPartModuleRow row)
+        {
+            module = null;
+            row = null;
+            List<string> names = ModPartModulePoll.ModuleNames(prefab);
+            bool stockDeploy = family == ModPartStateFamily.Deploy && FlightRecorder.HasDedicatedAnimateHandler(prefab);
+            for (int m = 0; m < names.Count; m++)
+            {
+                if (!ModPartModuleTable.TryGetOwningRow(names, m, stockDeploy, out row) || row.family != family) continue;
+                module = prefab.Modules[m];
+                return true;
+            }
+            row = null;
+            return false;
+        }
+
+        /// <summary>
+        /// A deploy row's clip, sampled at the row's own two ends (a Station Parts habitat is
+        /// DEPLOYED at time 0). The recorder writes the event when the module says the motion is
+        /// over, so the event marks the end of it.
+        /// </summary>
+        private static DeployableGhostInfo TryBuildModPartDeploy(
+            Part prefab, Transform modelNode, uint persistentId, string partName)
+        {
+            if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row))
+                return null;
+            string clip = ResolveModPartClipName(row, module);
+            DeployableGhostInfo info = ResolveSampledStatesToDeployableInfo(
+                SampleModPartClipStates(prefab, clip, row.StowedTime, row.deployedTime),
+                modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
+            if (info != null)
+                StampEndMarkedDeployMotion(info, partName, persistentId, row.moduleName, 1f, 1f, 1f);
+            else
+                LogModPartMiss(partName, persistentId, row.moduleName, $"clip '{clip ?? "<none>"}' moves nothing");
+            return info;
+        }
+
+        /// <summary>The clip a deploy row plays: the module's own config field, else the row's name.</summary>
+        internal static string ResolveModPartClipName(ModPartModuleRow row, object module)
+        {
+            string fromField = row.clipField != null ? ModPartMember.ReadText(module, row.clipField) : null;
+            return string.IsNullOrEmpty(fromField) ? row.clipName : fromField;
+        }
+
+        /// <summary>
+        /// An engine row's clip (<see cref="ModEngineClipRow"/>): the ghost plays it from the
+        /// recorded engine events, from the event on. A mode clip needs a second engine module.
+        /// </summary>
+        private static DeployableGhostInfo TryBuildModEngineClip(
+            Part prefab, Transform modelRoot, Transform modelNode, uint persistentId, string partName)
+        {
+            for (int m = 0; prefab.Modules != null && m < prefab.Modules.Count; m++)
+            {
+                string name = prefab.Modules[m] != null ? prefab.Modules[m].moduleName : null;
+                if (!ModPartModuleTable.TryGetEngineClipRow(name, out ModEngineClipRow row)) continue;
+                string clip = null;
+                for (int c = 0; clip == null && c < row.clipNames.Length; c++)
+                    if (ModelHoldsClip(modelRoot, row.clipNames[c])) clip = row.clipNames[c];
+                int engine = row.secondMode ? ResolveSecondEngineIndex(prefab) : -1;
+                DeployableGhostInfo info = clip == null || (row.secondMode && engine < 0)
+                    ? null
+                    : ResolveSampledStatesToDeployableInfo(SampleModPartClipStates(prefab, clip, 0f, 1f),
+                        modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
+                if (info == null)
+                {
+                    LogModPartMiss(partName, persistentId, row.moduleName,
+                        $"no engine clip (clip='{clip ?? "<none>"}' secondEngine={engine})");
+                    return null;
+                }
+                info.engineClip = row.secondMode ? EngineClipLink.EngineModule : EngineClipLink.AnyEngine;
+                info.engineClipModuleIndex = engine;
+                ParsekLog.VerboseRateLimited("GhostVisual", $"mod-engine-clip-{partName}",
+                    $"    Engine clip '{partName}' pid={persistentId}: module={row.moduleName} clip='{clip}' " +
+                    $"link={info.engineClip} engine={engine}", 60.0);
+                return info;
+            }
+            return null;
+        }
+
+        private static int ResolveSecondEngineIndex(Part prefab)
+        {
+            string secondId = null;
+            var ids = new List<string>();
+            for (int m = 0; m < prefab.Modules.Count; m++)
+            {
+                if (prefab.Modules[m] is ModuleEngines engine) ids.Add(engine.engineID);
+                else if (prefab.Modules[m] is MultiModeEngine multi) secondId = multi.secondaryEngineID;
+            }
+            return ResolveSecondEngineIndex(ids, secondId);
+        }
+
+        /// <summary>Pure: the recorder's engine ordinal of a part's second mode: the engine stock's
+        /// MultiModeEngine names, else the second engine; -1 when there is only one.</summary>
+        internal static int ResolveSecondEngineIndex(IList<string> engineIds, string secondaryEngineId)
+        {
+            int named = string.IsNullOrEmpty(secondaryEngineId) ? -1 : engineIds.IndexOf(secondaryEngineId);
+            return named >= 0 ? named : engineIds.Count > 1 ? 1 : -1;
+        }
+
+        /// <summary>A Shroud row's panels join the part's jettison transforms, which the
+        /// ShroudJettisoned event hides.</summary>
+        private static void AppendModPartShroud(
+            Part prefab, Dictionary<Transform, Transform> cloneMap, uint persistentId, string partName,
+            List<Transform> jettisonTransforms)
+        {
+            if (!ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Shroud)) return;
+            int added = 0;
+            List<Transform> panels = FindTransformsRecursive(
+                prefab.transform, ModPartModuleTable.MultiJettisonPanelTransformName);
+            for (int i = 0; i < panels.Count; i++)
+            {
+                if (!cloneMap.TryGetValue(panels[i], out Transform ghost) || ghost == null
+                    || jettisonTransforms.Contains(ghost)) continue;
+                jettisonTransforms.Add(ghost);
+                added++;
+            }
+            if (added == 0)
+                LogModPartMiss(partName, persistentId, ModPartModuleTable.MultiJettisonModuleName,
+                    "no shroud panel on the ghost model");
+            else
+                ParsekLog.VerboseRateLimited("GhostVisual", $"mod-shroud-{partName}",
+                    $"    Mod shroud '{partName}' pid={persistentId}: panels={added}", 60.0);
+        }
+
+        /// <summary>
+        /// A HeatGlow row's glow: the same cold / medium / hot emissive ramp a ModuleAnimateHeat
+        /// part without colour keys uses, on the part's own emissive materials.
+        /// </summary>
+        private static HeatGhostInfo TryBuildModPartGlow(
+            Part prefab, Transform modelNode, string partName, uint persistentId)
+        {
+            if (!ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.HeatGlow)) return null;
+            List<HeatMaterialState> materials = BuildHeatMaterialStates(modelNode, partName, persistentId, null);
+            if (materials == null)
+            {
+                LogModPartMiss(partName, persistentId, ModPartModuleTable.SystemHeatColorAnimatorModuleName,
+                    "no emissive material");
+                return null;
+            }
+            ParsekLog.VerboseRateLimited("GhostVisual", $"mod-glow-{partName}",
+                $"    Mod glow '{partName}' pid={persistentId}: materials={materials.Count}", 60.0);
+            return new HeatGhostInfo { partPersistentId = persistentId, materialStates = materials };
+        }
+
+        /// <summary>A Light row's lamp: black off, white on (its colour curve is not read).</summary>
+        private static void AppendModPartLight(
+            Part prefab, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap,
+            uint persistentId, string partName, ref List<ColorChangerGhostInfo> infos)
+        {
+            if (!TryFindModPartModule(prefab, ModPartStateFamily.Light, out _, out ModPartModuleRow row)) return;
+            var materials = new List<ColorChangerMaterialState>();
+            Transform ghost = ResolveModPartTransform(row.transformName, modelRoot, modelNode, cloneMap, out _);
+            Renderer[] renderers = ghost != null ? ghost.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
+            for (int r = 0; r < renderers.Length; r++)
+            {
+                Material[] slots = renderers[r].sharedMaterials;
+                bool wrote = false;
+                for (int s = 0; s < slots.Length; s++)
+                {
+                    if (slots[s] == null || !slots[s].HasProperty(row.shaderProperty)) continue;
+                    slots[s] = GhostAssetOwner.CopyMaterial(slots[s], renderers[r]);
+                    slots[s].SetColor(row.shaderProperty, Color.black);
+                    materials.Add(new ColorChangerMaterialState
+                    {
+                        material = slots[s], offColor = Color.black, onColor = Color.white,
+                    });
+                    wrote = true;
+                }
+                if (wrote) renderers[r].sharedMaterials = slots;
+            }
+            if (materials.Count == 0)
+            {
+                LogModPartMiss(partName, persistentId, row.moduleName,
+                    $"no {row.shaderProperty} material under '{row.transformName}'");
+                return;
+            }
+            if (infos == null) infos = new List<ColorChangerGhostInfo>();
+            infos.Add(new ColorChangerGhostInfo
+            {
+                partPersistentId = persistentId, shaderProperty = row.shaderProperty,
+                isCabinLight = true, materials = materials,
+            });
+            ParsekLog.VerboseRateLimited("GhostVisual", $"mod-light-{partName}",
+                $"    Mod light '{partName}' pid={persistentId}: module={row.moduleName} materials={materials.Count}", 60.0);
+        }
+
+        /// <summary>The part's turning transforms: a centrifuge's by the table, a propeller's by its module.</summary>
+        private static void BuildModPartSpins(
+            Part prefab, uint persistentId, string partName, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, DeployableGhostInfo deployable,
+            ref SynthesizedMotionGhostInfos synth)
+        {
+            var spins = new List<ModSpinGhostInfo>();
+            if (TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out _, out ModPartModuleRow row)
+                && row.spinField != null)
+            {
+                ModSpinGhostInfo spin = BuildCentrifugeSpin(
+                    prefab, persistentId, partName, modelRoot, modelNode, cloneMap, deployable, row);
+                if (spin != null) spins.Add(spin);
+            }
+            for (int m = 0; m < prefab.Modules.Count; m++)
+            {
+                PartModule module = prefab.Modules[m];
+                if (module == null || !string.Equals(
+                    module.moduleName, ModPartModuleTable.PropSpinnerModuleName, StringComparison.Ordinal)) continue;
+                ModSpinGhostInfo spin = BuildPropSpin(module, persistentId, partName, modelRoot, modelNode, cloneMap);
+                if (spin != null) spins.Add(spin);
+            }
+            if (spins.Count == 0) return;
+            if (synth == null) synth = new SynthesizedMotionGhostInfos();
+            synth.modSpins = spins;
+        }
+
+        private static ModSpinGhostInfo BuildCentrifugeSpin(
+            Part prefab, uint persistentId, string partName, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, DeployableGhostInfo deployable, ModPartModuleRow row)
+        {
+            string name = prefab.partInfo != null ? prefab.partInfo.name : partName;
+            if (!ModPartModuleTable.TryGetSpinPart(name, out ModSpinBodyRow[] bodies))
+            {
+                LogModPartMiss(partName, persistentId, row.moduleName, "no spin transforms are known for this part");
+                return null;
+            }
+            var info = new ModSpinGhostInfo { partPersistentId = persistentId };
+            for (int b = 0; b < bodies.Length; b++)
+            {
+                Transform t = ResolveModPartTransform(bodies[b].transformName, modelRoot, modelNode, cloneMap, out _);
+                if (t == null)
+                {
+                    LogModPartMiss(partName, persistentId, row.moduleName,
+                        $"no spin transform '{bodies[b].transformName}'");
+                    continue;
+                }
+                var body = new ModSpinBody
+                {
+                    t = t, restRotation = t.localRotation, axisLocal = Vector3.forward,
+                    degreesPerSecond = bodies[b].degreesPerSecond, acceleration = bodies[b].acceleration,
+                };
+                // A transform the deploy clip also turns spins from its deployed pose.
+                for (int i = 0; deployable != null && deployable.transforms != null && i < deployable.transforms.Count; i++)
+                {
+                    if (deployable.transforms[i].t != t) continue;
+                    body.restRotation = deployable.transforms[i].deployedRot;
+                    body.posedByClip = true;
+                }
+                info.bodies.Add(body);
+            }
+            if (info.bodies.Count == 0) return null;
+            ParsekLog.VerboseRateLimited("GhostVisual", $"mod-spin-{partName}",
+                $"    Mod spin '{partName}' pid={persistentId}: module={row.moduleName} bodies={info.bodies.Count}", 60.0);
+            return info;
+        }
+
+        private static ModSpinGhostInfo BuildPropSpin(
+            PartModule module, uint persistentId, string partName, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap)
+        {
+            var info = new ModSpinGhostInfo { partPersistentId = persistentId, followsEngine = true };
+            info.standardBlades = ResolveModPartTransforms(
+                ModPartMember.ReadText(module, "standardBladesName"), modelRoot, modelNode, cloneMap);
+            string blurredName = ModPartMember.ReadText(module, "blurredRotorName");
+            info.blurredBlades = ResolveModPartTransforms(blurredName, modelRoot, modelNode, cloneMap);
+            // Without a disc to show, the blades stay.
+            if (info.blurredBlades == null) info.standardBlades = null;
+            SetModPartTransformsActive(info.blurredBlades, false);
+
+            string rotorName = ModPartMember.ReadText(module, "rotorTransformName");
+            Transform rotor = ResolveModPartTransform(rotorName, modelRoot, modelNode, cloneMap, out Transform source);
+            Transform disc = string.IsNullOrEmpty(blurredName) ? null : FindTransformRecursive(modelRoot, blurredName);
+            if (rotor == null || !ModPartMember.TryReadFloat(module, "rotorRPM", out float rpm))
+                LogModPartMiss(partName, persistentId, module.moduleName, $"no rotor '{rotorName ?? "<none>"}' or no rate");
+            else if (!TryResolveDiscAxis(source, disc, out Vector3 axis))
+                LogModPartMiss(partName, persistentId, module.moduleName, "the blurred disc gives no spin axis");
+            else
+                info.bodies.Add(new ModSpinBody
+                {
+                    t = rotor, restRotation = rotor.localRotation, axisLocal = axis,
+                    degreesPerSecond = ResolvePropDegreesPerSecond(
+                        rpm, ModPartMember.ReadText(module, "mirrorRotation")),
+                });
+
+            if (info.bodies.Count == 0 && info.blurredBlades == null) return null;
+            ParsekLog.VerboseRateLimited("GhostVisual", $"mod-prop-{partName}",
+                $"    Mod propeller '{partName}' pid={persistentId}: bodies={info.bodies.Count} " +
+                $"blades={(info.standardBlades != null ? info.standardBlades.Count : 0)} " +
+                $"blurred={(info.blurredBlades != null ? info.blurredBlades.Count : 0)}", 60.0);
+            return info;
+        }
+
+        /// <summary>Pure: <c>WBIPropSpinner</c>'s rate, rotorRPM * 60 degrees per second, turned round when mirrored.</summary>
+        internal static float ResolvePropDegreesPerSecond(float rotorRpm, string mirrorRotation)
+            => rotorRpm * 60f * (string.Equals(mirrorRotation, "True", StringComparison.OrdinalIgnoreCase) ? -1f : 1f);
+
+        /// <summary>
+        /// The rotor's spin axis in its own frame: the thin axis of the blurred disc's mesh, which
+        /// lies in the plane the blades sweep. The module's own axis is not known to Parsek.
+        /// </summary>
+        private static bool TryResolveDiscAxis(Transform rotor, Transform disc, out Vector3 axis)
+        {
+            axis = Vector3.zero;
+            MeshFilter mesh = disc != null ? disc.GetComponentInChildren<MeshFilter>(true) : null;
+            if (rotor == null || mesh == null || mesh.sharedMesh == null) return false;
+            Vector3 size = Vector3.Scale(mesh.sharedMesh.bounds.size, mesh.transform.lossyScale);
+            if (!TryPickDiscAxis(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z), out int thin)) return false;
+            Vector3 local = Vector3.zero;
+            local[thin] = 1f;
+            axis = rotor.InverseTransformDirection(mesh.transform.TransformDirection(local)).normalized;
+            return true;
+        }
+
+        /// <summary>Pure: a disc's axis (0 x, 1 y, 2 z): the one thinner than half of both others,
+        /// which themselves are alike. False for any other shape.</summary>
+        internal static bool TryPickDiscAxis(float x, float y, float z, out int axis)
+        {
+            float[] s = { x, y, z };
+            axis = x <= y && x <= z ? 0 : y <= z ? 1 : 2;
+            float a = s[(axis + 1) % 3], b = s[(axis + 2) % 3];
+            float small = Math.Min(a, b), large = Math.Max(a, b);
+            return small > 0f && s[axis] < 0.5f * small && large < 1.5f * small;
+        }
+
+        private static void SetModPartTransformsActive(List<Transform> transforms, bool active)
+        {
+            for (int i = 0; transforms != null && i < transforms.Count; i++)
+                transforms[i].gameObject.SetActive(active);
+        }
+
+        private static Transform ResolveModPartTransform(
+            string name, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap,
+            out Transform source)
+        {
+            source = string.IsNullOrEmpty(name) ? null : FindTransformRecursive(modelRoot, name);
+            return source != null
+                ? ResolveGhostTransformForPrefabTransform(source, modelRoot, modelNode, cloneMap) : null;
+        }
+
+        private static List<Transform> ResolveModPartTransforms(
+            string name, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            var result = new List<Transform>();
+            List<Transform> sources = FindTransformsRecursive(modelRoot, name);
+            for (int i = 0; i < sources.Count; i++)
+            {
+                Transform ghost = ResolveGhostTransformForPrefabTransform(sources[i], modelRoot, modelNode, cloneMap);
+                if (ghost != null) result.Add(ghost);
+            }
+            return result.Count > 0 ? result : null;
+        }
+
+        private static void LogModPartMiss(string partName, uint persistentId, string moduleName, string reason)
+            => ParsekLog.VerboseRateLimited("GhostVisual", $"mod-part-miss-{partName}-{moduleName}-{reason}",
+                string.Format(CultureInfo.InvariantCulture,
+                    "    Mod part module {0} on '{1}' pid={2}: {3}; the ghost does not draw it",
+                    moduleName, partName, persistentId, reason), 60.0);
+    }
+}

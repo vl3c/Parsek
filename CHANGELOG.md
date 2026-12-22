@@ -52,6 +52,8 @@ Not released yet.
   the case size, textures and canopy models you picked in the VAB. (REALCHUTE-SUPPORT)
 - **Parts you resize with TweakScale now keep their size on replays,** with either version of the
   mod; their engine plumes grow or shrink the way that version does it. (TWEAKSCALE-SUPPORT)
+- **Station Parts, Near Future and SystemHeat parts move and glow on replays:** habitats inflate,
+  centrifuges turn, curved panels unfold, radiators glow. (MOD-PART-MODULE-REPLAY)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
 - **A probe dropped from a fast ship no longer starts its ghost a few hundred metres away,** and far
