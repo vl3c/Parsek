@@ -101,7 +101,7 @@ namespace Parsek.Reaim
         }
     }
 
-    internal static class ReaimClassifier
+    internal static partial class ReaimClassifier
     {
         /// <summary>
         /// The missing-heliocentric-leg decline, verbatim. Hoisted to a constant so the

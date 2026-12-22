@@ -287,7 +287,7 @@ namespace Parsek.Tests
             var rec = new Recording();
             rec.TrackSections.Add(new TrackSection { environment = env, startUT = 50.0, endUT = endUT });
             var list = new List<Recording> { null, rec };
-            Assert.Equal(found, MoonLaunchPlanner.HasAirOrGroundPartAfter(list, new[] { 0, 1, 7 }, 100.0));
+            Assert.Equal(found, MissionLoopUnitBuilder.HasAirOrGroundPartAfter(list, new[] { 0, 1, 7 }, 100.0));
         }
 
         private static OrbitSegment Seg(string body, double from, double to)
@@ -305,7 +305,7 @@ namespace Parsek.Tests
         {
             string[] names = bodies.Split(' ');
             var segs = names.Select((b, i) => Seg(b, i * 1000.0, (i + 1) * 1000.0)).ToList();
-            MoonLaunchShape s = MoonLaunchPlanner.Classify(segs, new MoonLaunchBodies());
+            MoonLaunchShape s = ReaimClassifier.ClassifyMoonLaunch(segs, new MoonLaunchBodies());
             Assert.Equal(found, s.Found);
             Assert.Equal(reason, s.Reason);
             if (!found) return;

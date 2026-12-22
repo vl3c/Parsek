@@ -357,7 +357,8 @@ to 20).
 
 | Piece | Where |
 |---|---|
-| The rules: read the vessel's whole line as moon, planet, Sun, target; decline with a reason; the schedule | `Reaim/MoonLaunchTiming.cs` |
+| Read the vessel's whole line as moon, planet, Sun, target | `Reaim/ReaimClassifier.MoonLaunch.cs` |
+| The declines, the per-window offsets and the schedule | `Reaim/MoonLaunchTiming.cs` |
 | The builder's half, one log line per build | `Missions/MissionLoopUnitBuilder.MoonLaunch.cs` |
 | Launch and departure of window k: `k * cadence` plus an offset that lands on a whole moon orbit; window 0 has offset 0 | `ReaimWindowPlanner.ReaimWindowSchedule.MoonLaunch`, read by the resolver, the window digest, the span clock (`LoopUnit.MoonLaunch`, `PhaseAnchorForCycle`), the falls and the Missions countdown |
 

@@ -39,7 +39,7 @@ namespace Parsek
             if (plan.Supported)
             {
                 memberIndex = transferMemberIndex;
-                shape = MoonLaunchPlanner.Classify(
+                shape = ReaimClassifier.ClassifyMoonLaunch(
                     LineSegmentsUpTo(committed, memberIndices, memberIndex, out lineStartUT), bodyInfo);
             }
             else
@@ -48,10 +48,10 @@ namespace Parsek
                 {
                     int idx = memberIndices[m];
                     if (idx < 0 || idx >= committed.Count || committed[idx]?.OrbitSegments == null
-                        || !MoonLaunchPlanner.Classify(committed[idx].OrbitSegments, bodyInfo).Found)
+                        || !ReaimClassifier.ClassifyMoonLaunch(committed[idx].OrbitSegments, bodyInfo).Found)
                         continue;
                     memberIndex = idx;
-                    shape = MoonLaunchPlanner.Classify(
+                    shape = ReaimClassifier.ClassifyMoonLaunch(
                         LineSegmentsUpTo(committed, memberIndices, idx, out lineStartUT), bodyInfo);
                 }
             }
@@ -72,7 +72,7 @@ namespace Parsek
                     moonPeriod, bodyInfo.RotationPeriod(shape.LaunchMoon),
                     extraction.Constraints, out groundLaunch);
             if (decline == null
-                && MoonLaunchPlanner.HasAirOrGroundPartAfter(committed, memberIndices, shape.MoonExitUT))
+                && HasAirOrGroundPartAfter(committed, memberIndices, shape.MoonExitUT))
                 decline = MoonLaunchPlanner.DeclineAirOrGround;
             if (decline == null)
             {
@@ -114,6 +114,33 @@ namespace Parsek
                 transferMemberIndex = memberIndex;
             }
             return sched;
+        }
+
+        /// <summary>
+        /// True when any member was recorded in air, near the ground or on it after
+        /// <paramref name="moonExitUT"/>: such a part is drawn over a body's turning ground, which a
+        /// launch moved by whole moon orbits does not line up (the timing constraints do not always
+        /// name it). Pure.
+        /// </summary>
+        internal static bool HasAirOrGroundPartAfter(
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, double moonExitUT)
+        {
+            for (int m = 0; m < memberIndices.Count; m++)
+            {
+                int idx = memberIndices[m];
+                List<TrackSection> sections = idx >= 0 && idx < committed.Count
+                    ? committed[idx]?.TrackSections : null;
+                for (int t = 0; sections != null && t < sections.Count; t++)
+                {
+                    SegmentEnvironment env = sections[t].environment;
+                    if (sections[t].endUT > moonExitUT + 1.0
+                        && (env == SegmentEnvironment.Atmospheric || env == SegmentEnvironment.Approach
+                            || env == SegmentEnvironment.SurfaceMobile
+                            || env == SegmentEnvironment.SurfaceStationary))
+                        return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>

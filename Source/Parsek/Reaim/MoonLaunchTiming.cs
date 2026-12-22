@@ -103,7 +103,7 @@ namespace Parsek.Reaim
         }
     }
 
-    /// <summary>The recorded moon departure of a moon launch (<see cref="MoonLaunchPlanner.Classify"/>).</summary>
+    /// <summary>The recorded moon departure of a moon launch (<see cref="ReaimClassifier.ClassifyMoonLaunch"/>).</summary>
     internal struct MoonLaunchShape
     {
         /// <summary>True when the flight starts at a moon of the planet it leaves the Sun-side SOI of.</summary>
@@ -127,76 +127,6 @@ namespace Parsek.Reaim
         internal const string DeclineAirOrGround = "air-or-ground-part-after-the-moon";
         internal const string DeclineOtherBody = "timed-to-";
         internal const string DeclineSchedule = "no-schedule: ";
-
-        /// <summary>
-        /// Reads a vessel line's recorded orbit segments as a moon launch: a run at a moon, then that
-        /// moon's planet, then a flight <see cref="ReaimClassifier.Classify"/> supports from the planet.
-        /// Refused with a reason: a moon of a moon, a return to the launch moon, another moon before the
-        /// Sun leg, and every reason the planet flight itself refuses with. A flight that does not start
-        /// at a moon answers Found = false with a null reason. Pure.
-        /// </summary>
-        internal static MoonLaunchShape Classify(IReadOnlyList<OrbitSegment> lineSegments, IBodyInfo bodyInfo)
-        {
-            var shape = new MoonLaunchShape { MoonExitUT = double.NaN };
-            if (lineSegments == null || bodyInfo == null)
-                return shape;
-            var segs = new List<OrbitSegment>(lineSegments.Count);
-            for (int i = 0; i < lineSegments.Count; i++)
-                if (!lineSegments[i].isPredicted && !string.IsNullOrEmpty(lineSegments[i].bodyName))
-                    segs.Add(lineSegments[i]);
-            if (segs.Count == 0)
-                return shape;
-            segs.Sort((a, b) => a.startUT.CompareTo(b.startUT));
-
-            string moon = segs[0].bodyName;
-            string planet = bodyInfo.ReferenceBodyName(moon);
-            string star = string.IsNullOrEmpty(planet) ? null : bodyInfo.ReferenceBodyName(planet);
-            if (string.IsNullOrEmpty(planet) || string.IsNullOrEmpty(star))
-                return shape; // starts at a planet (or the star): not a moon launch
-            shape.LaunchMoon = moon;
-            if (!string.IsNullOrEmpty(bodyInfo.ReferenceBodyName(star)))
-            {
-                shape.Reason = "starts at a moon of a moon";
-                return shape;
-            }
-
-            int first = 0;
-            while (first < segs.Count && segs[first].bodyName == moon)
-                first++;
-            if (first >= segs.Count || segs[first].bodyName != planet)
-            {
-                shape.Reason = "never leaves the moon for its planet";
-                return shape;
-            }
-            bool sunSeen = false;
-            for (int i = first; i < segs.Count; i++)
-            {
-                string b = segs[i].bodyName;
-                if (b == star)
-                    sunSeen = true;
-                if (b == moon)
-                {
-                    shape.Reason = "comes back to the launch moon";
-                    return shape;
-                }
-                if (!sunSeen && b != planet)
-                {
-                    shape.Reason = "passes " + b + " before leaving the planet";
-                    return shape;
-                }
-            }
-
-            ReaimMissionPlan plan = ReaimClassifier.Classify(segs.GetRange(first, segs.Count - first), bodyInfo);
-            if (!plan.Supported)
-            {
-                shape.Reason = plan.Reason;
-                return shape;
-            }
-            shape.Found = true;
-            shape.MoonExitUT = segs[first].startUT;
-            shape.Plan = plan;
-            return shape;
-        }
 
         /// <summary>
         /// Why a moon launch keeps today's look, or null when it may be timed to the moon.
@@ -238,33 +168,6 @@ namespace Parsek.Reaim
                     return DeclineOtherBody + c.BodyName;
             }
             return null;
-        }
-
-        /// <summary>
-        /// True when any member was recorded in air, near the ground or on it after
-        /// <paramref name="moonExitUT"/>: such a part is drawn over a body's turning ground, which a
-        /// launch moved by whole moon orbits does not line up (the timing constraints do not always
-        /// name it). Pure.
-        /// </summary>
-        internal static bool HasAirOrGroundPartAfter(
-            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, double moonExitUT)
-        {
-            for (int m = 0; m < memberIndices.Count; m++)
-            {
-                int idx = memberIndices[m];
-                List<TrackSection> sections = idx >= 0 && idx < committed.Count
-                    ? committed[idx]?.TrackSections : null;
-                for (int t = 0; sections != null && t < sections.Count; t++)
-                {
-                    SegmentEnvironment env = sections[t].environment;
-                    if (sections[t].endUT > moonExitUT + 1.0
-                        && (env == SegmentEnvironment.Atmospheric || env == SegmentEnvironment.Approach
-                            || env == SegmentEnvironment.SurfaceMobile
-                            || env == SegmentEnvironment.SurfaceStationary))
-                        return true;
-                }
-            }
-            return false;
         }
 
         /// <summary>The one line a build logs about a flight that starts at a moon: timed to it, or not
