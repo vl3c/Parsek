@@ -668,6 +668,16 @@ approachWindowSeconds      = 200000
 # entire approach. B19 flight 4 measured a single frame taking 27,596 game s on a body
 # three orders of magnitude smaller than Kerbin.
 approachMaxWarpFactor      = 5
+# COAST NATIVE LEAD, re-armed 2026-12-22 with B22's values: the native warp runs to 10,000 s
+# before each sphere of influence (floor 4,120) and to 30 s before the timed correction,
+# instead of 100,000 s before both. Flown once, 2026-10-11_1701: 207 s faster, identical
+# corrections (1.97 / 21.00 m/s). It was dropped then because its Kerbin arrival periapsis,
+# 119.7 km, sat 17 km above two plain flights (102.1 / 101.6 km). The lane without
+# the lead has since arrived at 116.2 km (2026-12-03_2338, after transferNodeWaitWarp
+# below), so its arrival moves with any timing change, and all of them clear this lane's
+# 80 km floor and 90 km park limit.
+soiNativeLeadSeconds       = 10000
+triggerNativeLeadSeconds   = 30
 flybyWarpFactor            = 3
 flybyMaxWarpFactor         = 4
 nodeArrivalMarginSeconds   = 15

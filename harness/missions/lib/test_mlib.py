@@ -12078,10 +12078,14 @@ class ApproachLatchNativeWarpTests(unittest.TestCase):
         # start in the target parent's orbit (B24 / B25 and the lanes that fly their
         # machines) joined on 2026-12-21, once the arrival look let the warp resume on
         # the target approach, their only crossing (TARGET_APPROACH_ONLY).
-        self.assertEqual(["B20-moho-orbit.toml", "B21-eeloo-orbit.toml",
+        # B19 and B29, dropped in 2026-10 for an arrival outside two plain flights, were
+        # re-armed on 2026-12-22: flights without it have since moved about as far.
+        self.assertEqual(["B19-dres-orbit.toml", "B20-moho-orbit.toml",
+                          "B21-eeloo-orbit.toml",
                           "B22-jool-orbit.toml", "B24-gilly-orbit.toml",
                           "B25-laythe-orbit.toml", "B26-laythe-vall-transfer.toml",
                           "B28-laythe-jool-return.toml",
+                          "B29-jool-kerbin-return.toml",
                           "B30-mun-minmus-transfer.toml",
                           "B33-tylo-orbit.toml", "B34-bop-orbit.toml",
                           "B35-pol-orbit.toml", "B37-eve-gilly-continuation.toml",
