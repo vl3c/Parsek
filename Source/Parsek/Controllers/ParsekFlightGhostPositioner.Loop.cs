@@ -592,7 +592,7 @@ namespace Parsek
                 CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
                 double alt = body != null ? body.GetAltitude(ghostPos) : 0;
 
-                host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+                host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
                 {
                     ghost = ghost,
                     mode = ParsekFlight.GhostPosMode.Relative,
@@ -722,7 +722,7 @@ namespace Parsek
                 }
 
                 CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
-                host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+                host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
                 {
                     ghost = ghost,
                     mode = ParsekFlight.GhostPosMode.Relative,

@@ -176,7 +176,7 @@ namespace Parsek
             // only when the line emits.
             ParsekLog.VerboseRateLimited("Playback", $"landing-turn-section|{traj.RecordingId}",
                 CultureInfo.InvariantCulture,
-                $"Landing-turned re-aim ghost placed on its recorded section: rec={ShortRecordingId(traj.RecordingId)} " +
+                $"Landing-turned re-aim ghost placed on its recorded section: rec={ParsekFlightPlaybackLane.ShortRecordingId(traj.RecordingId)} " +
                 $"ut={ut:F2} section={sectionIdx} [{section.startUT:F2},{section.endUT:F2}] " +
                 $"body={reaimed.LandingTurnBody} frames={frames.Count} source={frameSource}",
                 5.0);
@@ -293,7 +293,7 @@ namespace Parsek
                     out Vector3d worldPos, out double fraction))
             {
                 ParsekLog.VerboseRateLimited("Playback", "tail-slide-failed|" + (traj.RecordingId ?? "<no-rec>"),
-                    "Predicted tail slide unresolved: rec=" + ShortRecordingId(traj.RecordingId)
+                    "Predicted tail slide unresolved: rec=" + ParsekFlightPlaybackLane.ShortRecordingId(traj.RecordingId)
                     + " ut=" + ut.ToString("F2", CultureInfo.InvariantCulture)
                     + "; ghost held at the predicted path's start", 5.0);
                 return;
@@ -322,7 +322,7 @@ namespace Parsek
             ParsekLog.VerboseRateLimited("Playback", "tail-slide|" + (traj.RecordingId ?? "<no-rec>"),
                 string.Format(CultureInfo.InvariantCulture,
                     "Predicted tail slide: rec={0} vessel=\"{1}\" ut={2:F2} lastPointUT={3:F2} tailStartUT={4:F2} gap={5:F1}s fraction={6:F3} startVelocity={7}",
-                    ShortRecordingId(traj.RecordingId),
+                    ParsekFlightPlaybackLane.ShortRecordingId(traj.RecordingId),
                     traj.VesselName ?? "?",
                     ut,
                     lastPointUT,
@@ -473,7 +473,7 @@ namespace Parsek
                 ParsekLog.VerboseRateLimited("Playback", "orbit-tail-planet-turn|" + (recordingId ?? "<no-rec>"),
                     string.Format(CultureInfo.InvariantCulture,
                         "Loop orbit tail turned with the planet: rec={0} ut={1:F2} shiftSeconds={2:F2} turnDeg={3:F4} body={4}{5}",
-                        ShortRecordingId(recordingId), ut, planetTurnSeconds,
+                        ParsekFlightPlaybackLane.ShortRecordingId(recordingId), ut, planetTurnSeconds,
                         planetTurn.AngleRad * (180.0 / Math.PI), segment.bodyName ?? "<none>",
                         riderTurn ? " rider=landing-turn" : ""),
                     5.0);
@@ -625,7 +625,7 @@ namespace Parsek
             }
 
             // Register for LateUpdate re-positioning after FloatingOrigin shift
-            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = ghost,
                 mode = ParsekFlight.GhostPosMode.Orbit,
@@ -666,7 +666,7 @@ namespace Parsek
         {
             if (ghost == null || body == null || body.bodyTransform == null)
                 return;
-            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = ghost,
                 mode = ParsekFlight.GhostPosMode.SinglePoint,
@@ -790,7 +790,7 @@ namespace Parsek
         /// controllable ghost.
         /// </summary>
         internal Quaternion ResolveFinalAttitude(
-            ParsekFlight.GhostPosEntry entry, Vector3d targetPosition, Quaternion targetRotation)
+            ParsekFlightPlaybackLane.GhostPosEntry entry, Vector3d targetPosition, Quaternion targetRotation)
         {
             CelestialBody body = entry.mode == ParsekFlight.GhostPosMode.Orbit
                 ? entry.orbitBody
@@ -812,7 +812,7 @@ namespace Parsek
             return host.PlaybackHost.AttitudeSeams.ResolveLive(entry.ghost, frame);
         }
 
-        internal static Vector3d ResolveOrbitContinuityOffset(ParsekFlight.GhostPosEntry entry, double playbackUT)
+        internal static Vector3d ResolveOrbitContinuityOffset(ParsekFlightPlaybackLane.GhostPosEntry entry, double playbackUT)
         {
             if (!entry.hasOrbitContinuityOffset)
                 return Vector3d.zero;

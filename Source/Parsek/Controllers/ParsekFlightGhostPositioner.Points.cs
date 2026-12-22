@@ -127,7 +127,7 @@ namespace Parsek
 
             // What LateUpdate redraws this pair from. The arc below is marked on it and drawn from
             // it, so the two passes cannot be told different things.
-            var entry = new ParsekFlight.GhostPosEntry
+            var entry = new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = ghost,
                 mode = ParsekFlight.GhostPosMode.PointInterp,
@@ -317,7 +317,7 @@ namespace Parsek
             entry.anchorSectionIndex = hasLookupKey ? sectionIndex : -1;
             entry.hasRecordedGroundClearance = hasInterpClearance;
             entry.recordedGroundClearance = interpClearance;
-            host.AddOrReplaceGhostPosEntry(entry);
+            host.Lane.AddOrReplaceGhostPosEntry(entry);
 
             interpResult = new InterpolationResult(
                 Vector3.Lerp(before.velocity, after.velocity, t),
@@ -373,7 +373,7 @@ namespace Parsek
         /// entry, so LateUpdate draws the same, and returns the position LateUpdate's own method
         /// gives for it. False leaves the entry on the straight line.
         /// </summary>
-        internal bool TryPlaceOnCoastArc(ref ParsekFlight.GhostPosEntry entry, CoastArcScope scope,
+        internal bool TryPlaceOnCoastArc(ref ParsekFlightPlaybackLane.GhostPosEntry entry, CoastArcScope scope,
             int cachedIndex, TrajectoryPoint before, TrajectoryPoint after, out Vector3d position)
         {
             position = Vector3d.zero;
@@ -390,7 +390,7 @@ namespace Parsek
         /// it stands, joined by the coast arc or the straight line. Update (for the arc) and
         /// LateUpdate both call it.
         /// </summary>
-        internal static Vector3d ResolvePointPairPosition(in ParsekFlight.GhostPosEntry entry)
+        internal static Vector3d ResolvePointPairPosition(in ParsekFlightPlaybackLane.GhostPosEntry entry)
         {
             Vector3d posBefore = entry.bodyBefore.GetWorldSurfacePosition(
                 entry.latBefore, entry.lonBefore, entry.altBefore);
@@ -513,7 +513,7 @@ namespace Parsek
         /// transformation in the steady state.
         /// </para>
         /// </summary>
-        internal bool TryComputeLateUpdateSplineWorldPosition(in ParsekFlight.GhostPosEntry e, out Vector3d worldPos)
+        internal bool TryComputeLateUpdateSplineWorldPosition(in ParsekFlightPlaybackLane.GhostPosEntry e, out Vector3d worldPos)
         {
             if (!allowSplinePositioningForPlayback(
                     false,
@@ -601,7 +601,7 @@ namespace Parsek
             }
 
             // Register for LateUpdate re-positioning after FloatingOrigin shift
-            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = ghost,
                 mode = ParsekFlight.GhostPosMode.SinglePoint,
@@ -657,7 +657,7 @@ namespace Parsek
                 ghost.SetActive(true);
 
             // Register for LateUpdate re-positioning after FloatingOrigin shift
-            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = ghost,
                 mode = ParsekFlight.GhostPosMode.Surface,

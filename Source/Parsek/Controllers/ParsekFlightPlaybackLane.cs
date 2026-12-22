@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -33,5 +35,147 @@ namespace Parsek
         // Cleared in the same Cleanup hooks as the other per-session log state.
         internal readonly HashSet<string> unknownFrameTagWarned =
             new HashSet<string>(StringComparer.Ordinal);
+
+        // One ghost's last positioning inputs (ParsekFlight's floating-origin correction).
+        internal struct GhostPosEntry
+        {
+            public GameObject ghost;
+            public ParsekFlight.GhostPosMode mode;
+            public string recordingId;
+            public int recordingIndex;
+            public bool hasRecordingIndex;
+
+            // PointInterp fields
+            public CelestialBody bodyBefore;
+            public CelestialBody bodyAfter;
+            public double latBefore, lonBefore, altBefore;
+            public double latAfter, lonAfter, altAfter;
+            public float t;
+            public double pointUT;
+            public double pointDeltaTimeSeconds;
+            // The pair is drawn on its coast arc (CoastArc); LateUpdate rebuilds the arc from
+            // the two positions it re-reads.
+            public bool coastArc;
+            public Quaternion interpolatedRot;
+            public Vector3 velocityBefore;
+            public Vector3 velocityAfter;
+
+            // SinglePoint fields (also used body/lat/lon/alt from "before")
+            // (uses bodyBefore, latBefore, lonBefore, altBefore, pointUT, interpolatedRot)
+
+
+            // Orbit fields
+            public long orbitCacheKey;
+            public double orbitUT;
+            public Vector3d orbitContinuityOffset;
+            public bool hasOrbitContinuityOffset;
+            public double orbitContinuityAnchorUT;
+            public double orbitContinuityBlendSeconds;
+
+            // Orbital rotation fields (Phase: orbital-rotation)
+            public Quaternion orbitFrameRot;       // Orbital-frame-relative rotation from segment
+            public bool hasOrbitFrameRot;          // True if segment has rotation data
+            public CelestialBody orbitBody;        // Body reference for radial-out computation in LateUpdate
+            public Vector3 orbitAngularVelocity;   // Vessel-local angular velocity (rad/s)
+            public bool isSpinning;                // True if above spin threshold
+            public double orbitSegmentStartUT;     // Segment start UT for computing dt
+            public Quaternion boundaryWorldRot;    // Pre-computed boundary world rotation (for spinning case)
+
+            // Surface fields
+            public Quaternion surfaceRot; // body-relative rotation
+
+            // The placement's recorded ground clearance (origin height above the PQS
+            // terrain when recorded) for a sample recorded on the ground; read by the
+            // terrain floor (ResolveGroundedGhostClearance). false = no such sample.
+            public bool hasRecordedGroundClearance;
+            public double recordedGroundClearance;
+
+            // Relative fields
+            public uint anchorVesselId;           // anchor vessel PID for re-lookup in LateUpdate
+            public double relDx, relDy, relDz;    // interpolated offset (meters)
+            public Quaternion relativeRot;         // interpolated relative rotation
+            public string relativeBodyName;        // body name for altitude computation
+            public ParsekFlight.RelativeAnchorPoseSnapshot relativeRecordedAnchorPose;
+            public string relativeAnchorRecordingId;
+            public bool relativeLoopLiveAnchor;     // true only for loop playback's explicit live-PID contract
+            // A station-locked loop's docking ship drawn against the live station (looped station
+            // dock step 5): the LateUpdate reapply re-reads the station by pid plus this guid.
+            public bool relativeStationApproach;
+            public string relativeStationApproachGuid;
+            // The loop turn-back the recorded anchor pose was resolved with (todo
+            // LOOP-BODY-FIXED-PHASE-MISMATCH), so the LateUpdate re-resolve turns it the same way.
+            public LoopTurnBack relativeLoopTurnBack;
+
+            // Phase 1-3 lookup key for LateUpdate re-evaluation (design doc
+            // §6.1 / §6.2 / §6.3 / §6.4 / §7.1 / §8 / §18 Phase 1-3 + Phase 4).
+            // The LateUpdate FloatingOrigin re-positioning recomputes the
+            // ghost's world position from lat/lon/alt. Without re-evaluation
+            // here, two regressions return:
+            //   1. Phase 2+3 anchor ε would snap back to the un-corrected
+            //      lerp position (LateUpdate must re-add ε every late frame).
+            //      Phase 3 makes ε time-varying along a both-end lerp interval
+            //      (§6.4), so caching a single Vector3d at registration time
+            //      would freeze the lerp progression for every late-frame
+            //      within the segment.
+            //   2. Phase 1+4 spline positioning would be discarded — the raw
+            //      latBefore/After lerp would overwrite the spline-positioned
+            //      transform every LateUpdate. The same lookup key drives the
+            //      spline re-eval and the anchor re-add, so both are stored
+            //      together. An empty recordingId or negative sectionIndex
+            //      means the registration-time guards (no recording context
+            //      passed in, or both gates closed) skipped both paths.
+            public string anchorRecordingId;
+            public int anchorSectionIndex;
+
+            // True when the placement showed a controllable ghost's ALIGNED attitude (nose along
+            // the orbital velocity); false for the recorded attitude. Set by each placement site,
+            // read only by the final writer's seam ease (GhostAttitudeSeams).
+            public bool attitudeAligned;
+            // The aligned placement's coast run, segment and pre-turn target
+            // (design-ghost-attitude-seams.md 5), read by the same seam ease.
+            public GhostCoastPlacement coast;
+        }
+
+        internal readonly List<GhostPosEntry> ghostPosEntries = new List<GhostPosEntry>();
+        internal int ghostPreCullReapplyFrame = -1;
+        internal int ghostLateUpdateReapplyFrame = -1;
+
+        internal void AddOrReplaceGhostPosEntry(GhostPosEntry entry)
+        {
+            if (entry.ghost == null)
+                return;
+
+            int removed = 0;
+            for (int i = ghostPosEntries.Count - 1; i >= 0; i--)
+            {
+                if (ghostPosEntries[i].ghost != entry.ghost)
+                    continue;
+
+                ghostPosEntries.RemoveAt(i);
+                removed++;
+            }
+
+            if (removed > 0)
+            {
+                ParsekLog.VerboseRateLimited(
+                    "Playback",
+                    "ghost-pos-entry-replaced|" + (entry.recordingId ?? "<no-rec>"),
+                    "Ghost position reapply entry replaced: recording="
+                    + ShortRecordingId(entry.recordingId)
+                    + " mode=" + entry.mode
+                    + " removed=" + removed.ToString(CultureInfo.InvariantCulture)
+                    + " reason=same-frame-latest-position-wins",
+                    5.0);
+            }
+
+            ghostPosEntries.Add(entry);
+        }
+
+        internal static string ShortRecordingId(string recordingId)
+        {
+            if (string.IsNullOrEmpty(recordingId))
+                return "-";
+            return recordingId.Length <= 8 ? recordingId : recordingId.Substring(0, 8);
+        }
     }
 }

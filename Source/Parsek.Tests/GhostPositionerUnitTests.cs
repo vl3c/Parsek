@@ -538,10 +538,10 @@ namespace Parsek.Tests
         [Fact]
         public void ShortRecordingId_TruncatesToEight()
         {
-            Assert.Equal("-", ParsekFlightGhostPositioner.ShortRecordingId(null));
-            Assert.Equal("-", ParsekFlightGhostPositioner.ShortRecordingId(""));
-            Assert.Equal("abc", ParsekFlightGhostPositioner.ShortRecordingId("abc"));
-            Assert.Equal("12345678", ParsekFlightGhostPositioner.ShortRecordingId("123456789abc"));
+            Assert.Equal("-", ParsekFlightPlaybackLane.ShortRecordingId(null));
+            Assert.Equal("-", ParsekFlightPlaybackLane.ShortRecordingId(""));
+            Assert.Equal("abc", ParsekFlightPlaybackLane.ShortRecordingId("abc"));
+            Assert.Equal("12345678", ParsekFlightPlaybackLane.ShortRecordingId("123456789abc"));
         }
 
         [Fact]

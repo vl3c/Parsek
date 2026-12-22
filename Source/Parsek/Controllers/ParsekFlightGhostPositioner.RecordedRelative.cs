@@ -101,13 +101,6 @@ namespace Parsek
             return result.WithSurfaceVelocity(surfaceVelocity, GhostSurfaceVelocitySource.Positions);
         }
 
-        internal static string ShortRecordingId(string recordingId)
-        {
-            if (string.IsNullOrEmpty(recordingId))
-                return "-";
-            return recordingId.Length <= 8 ? recordingId : recordingId.Substring(0, 8);
-        }
-
         internal static string BuildRecordedRelativeOffsetAppliedLog(
             int recordingFormatVersion,
             double dx,
@@ -415,7 +408,7 @@ namespace Parsek
             CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
             double alt = body != null ? body.GetAltitude(ghostPos) : 0;
 
-            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = ghost,
                 mode = ParsekFlight.GhostPosMode.Relative,
@@ -474,7 +467,7 @@ namespace Parsek
                 "Playback",
                 key,
                 $"Recorded Relative local-offset spike corrected: recording=#{recordingIndex} " +
-                $"recordingId={ShortRecordingId(target.RecordingId)} " +
+                $"recordingId={ParsekFlightPlaybackLane.ShortRecordingId(target.RecordingId)} " +
                 $"sectionIndex={target.SectionIndex} bracketIndex={indexBefore} " +
                 $"anchorRec={target.AnchorRecordingId ?? "(missing)"} " +
                 $"correctedBefore={correctedBefore} beforeDeviation={beforeSpikeDeviationMeters.ToString("F2", CultureInfo.InvariantCulture)}m " +
@@ -572,7 +565,7 @@ namespace Parsek
 
             CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
             altitude = body != null ? body.GetAltitude(ghostPos) : 0.0;
-            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = ghost,
                 mode = ParsekFlight.GhostPosMode.Relative,
@@ -614,9 +607,9 @@ namespace Parsek
             return string.Format(CultureInfo.InvariantCulture,
                 "RELATIVE sample held beside its anchor: recordingId={0} sectionIndex={1} " +
                 "anchorRec={2} playbackUT={3:F2} heldSeconds={4:F2} offset=({5:F2},{6:F2},{7:F2})",
-                ShortRecordingId(target.RecordingId),
+                ParsekFlightPlaybackLane.ShortRecordingId(target.RecordingId),
                 target.SectionIndex,
-                ShortRecordingId(target.AnchorRecordingId),
+                ParsekFlightPlaybackLane.ShortRecordingId(target.AnchorRecordingId),
                 playbackUT,
                 heldSeconds,
                 dx, dy, dz);
@@ -703,7 +696,7 @@ namespace Parsek
                     ParsekLog.Warn("Playback",
                         $"RELATIVE recorded-anchor fallback to body-fixed primary: " +
                         $"recording #{recordingIndex} \"{trajectory?.VesselName}\" " +
-                        $"recordingId={ShortRecordingId(target.RecordingId)} " +
+                        $"recordingId={ParsekFlightPlaybackLane.ShortRecordingId(target.RecordingId)} " +
                         $"anchorRec={target.AnchorRecordingId ?? "(missing)"} " +
                         $"frames={target.Section.bodyFixedFrames.Count} " +
                         $"sectionUT=[{target.Section.startUT:F1},{target.Section.endUT:F1}]");

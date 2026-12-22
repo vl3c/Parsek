@@ -96,9 +96,9 @@ namespace Parsek
             if (ParsekFlight.ShouldProcessGhostPositionReapply(phase))
                 host.Positioner.BeginAttitudeFrame();
             int skippedNonReFlyPreCull = 0;
-            for (int i = 0; i < host.ghostPosEntries.Count; i++)
+            for (int i = 0; i < host.Lane.ghostPosEntries.Count; i++)
             {
-                var e = host.ghostPosEntries[i];
+                var e = host.Lane.ghostPosEntries[i];
                 if (e.ghost == null || !e.ghost.activeSelf) continue;
                 if (!ParsekFlight.ShouldProcessGhostPositionReapply(phase))
                 {
@@ -135,7 +135,7 @@ namespace Parsek
             LogSkippedNonReFlyCameraPreCull("reapply", PreCullReapplySkipKey, skippedNonReFlyPreCull);
         }
 
-        private void ReapplyPointInterpEntry(ref ParsekFlight.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
+        private void ReapplyPointInterpEntry(ref ParsekFlightPlaybackLane.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
         {
             if (e.bodyBefore == null || e.bodyAfter == null) return;
 
@@ -211,7 +211,7 @@ namespace Parsek
                 phase);
         }
 
-        private void ReapplySinglePointEntry(ref ParsekFlight.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
+        private void ReapplySinglePointEntry(ref ParsekFlightPlaybackLane.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
         {
             if (e.bodyBefore == null) return;
             Vector3d pos = e.bodyBefore.GetWorldSurfacePosition(
@@ -223,7 +223,7 @@ namespace Parsek
                 phase);
         }
 
-        private void ReapplyOrbitEntry(ref ParsekFlight.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
+        private void ReapplyOrbitEntry(ref ParsekFlightPlaybackLane.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
         {
             Orbit orbit;
             if (host.Lane.orbitCache.TryGetValue(e.orbitCacheKey, out orbit))
@@ -316,7 +316,7 @@ namespace Parsek
             }
         }
 
-        private void ReapplyCheckpointPointEntry(ref ParsekFlight.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
+        private void ReapplyCheckpointPointEntry(ref ParsekFlightPlaybackLane.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
         {
             if (e.bodyBefore == null || e.bodyAfter == null) return;
             Vector3d posBefore = e.bodyBefore.GetWorldSurfacePosition(
@@ -410,7 +410,7 @@ namespace Parsek
             ApplyGhostReapplyTransform(e, targetPos, targetRot, phase);
         }
 
-        private void ReapplySurfaceEntry(ref ParsekFlight.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
+        private void ReapplySurfaceEntry(ref ParsekFlightPlaybackLane.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
         {
             if (e.bodyBefore == null) return;
             Vector3d surfacePos = e.bodyBefore.GetWorldSurfacePosition(
@@ -422,7 +422,7 @@ namespace Parsek
                 phase);
         }
 
-        private void ReapplyRelativeEntry(ref ParsekFlight.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
+        private void ReapplyRelativeEntry(ref ParsekFlightPlaybackLane.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
         {
             Vector3d anchorPos = Vector3d.zero;
             Quaternion anchorRotation = Quaternion.identity;
@@ -515,7 +515,7 @@ namespace Parsek
             }
         }
         private void ApplyGhostReapplyTransform(
-            ParsekFlight.GhostPosEntry entry,
+            ParsekFlightPlaybackLane.GhostPosEntry entry,
             Vector3d targetPosition,
             Quaternion targetRotation,
             ParsekFlight.GhostPositionReapplyPhase phase)
@@ -569,7 +569,7 @@ namespace Parsek
             return pivot != null && pivot.IsChildOf(ghostRoot) ? pivot : null;
         }
 
-        internal static string ResolveGhostPosEntryRecordingId(ParsekFlight.GhostPosEntry entry)
+        internal static string ResolveGhostPosEntryRecordingId(ParsekFlightPlaybackLane.GhostPosEntry entry)
         {
             if (!string.IsNullOrEmpty(entry.recordingId)) return entry.recordingId;
             if (!string.IsNullOrEmpty(entry.anchorRecordingId)) return entry.anchorRecordingId;
@@ -578,7 +578,7 @@ namespace Parsek
         }
 
         private static void TraceGhostPositionReapply(
-            ParsekFlight.GhostPosEntry entry,
+            ParsekFlightPlaybackLane.GhostPosEntry entry,
             ParsekFlight.GhostPositionReapplyPhase phase,
             Vector3d before,
             Vector3d after)
@@ -701,9 +701,9 @@ namespace Parsek
             int skippedNonReFlyPreCull = 0;
             int groundedHeld = 0;
             double groundedMaxDelta = 0.0;
-            for (int i = 0; i < host.ghostPosEntries.Count; i++)
+            for (int i = 0; i < host.Lane.ghostPosEntries.Count; i++)
             {
-                var e = host.ghostPosEntries[i];
+                var e = host.Lane.ghostPosEntries[i];
                 if (e.ghost == null || !e.ghost.activeSelf) continue;
                 if (!ParsekFlight.ShouldProcessGhostPositionReapply(phase))
                 {
@@ -1621,7 +1621,7 @@ namespace Parsek
                 string reason;
                 reasonsThisFrame.TryGetValue(kvp.Key, out reason);
                 ParsekLog.Info("ReFlySettle",
-                    $"Anchor ghost visibility hold engaged: anchorRec={ParsekFlightGhostPositioner.ShortRecordingId(kvp.Key)} " +
+                    $"Anchor ghost visibility hold engaged: anchorRec={ParsekFlightPlaybackLane.ShortRecordingId(kvp.Key)} " +
                     $"ghosts={kvp.Value.ToString(CultureInfo.InvariantCulture)} " +
                     $"reason={reason ?? "(none)"} frame={frame.ToString(CultureInfo.InvariantCulture)}");
             }
@@ -1639,7 +1639,7 @@ namespace Parsek
                 int startFrame = holdStartFrameByAnchor[anchorId];
                 int heldFrames = Math.Max(0, frame - startFrame);
                 ParsekLog.Info("ReFlySettle",
-                    $"Anchor ghost visibility hold released: anchorRec={ParsekFlightGhostPositioner.ShortRecordingId(anchorId)} " +
+                    $"Anchor ghost visibility hold released: anchorRec={ParsekFlightPlaybackLane.ShortRecordingId(anchorId)} " +
                     $"heldFrames={heldFrames.ToString(CultureInfo.InvariantCulture)} " +
                     $"frame={frame.ToString(CultureInfo.InvariantCulture)}");
                 holdStartFrameByAnchor.Remove(anchorId);
@@ -3649,7 +3649,7 @@ namespace Parsek
 
             s.ghost.transform.position = pos;
             s.ghost.transform.rotation = s.body.bodyTransform.rotation * s.surfaceRelativeRotation;
-            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = s.ghost,
                 mode = ParsekFlight.GhostPosMode.SinglePoint,
@@ -3840,7 +3840,7 @@ namespace Parsek
 
         private bool HasGhostPosEntryThisFrame(GameObject ghost)
         {
-            var entries = host.ghostPosEntries;
+            var entries = host.Lane.ghostPosEntries;
             for (int i = 0; i < entries.Count; i++)
                 if (ReferenceEquals(entries[i].ghost, ghost))
                     return true;
@@ -3982,7 +3982,7 @@ namespace Parsek
             state.ghost.transform.position = pos;
             ParsekFlightGhostPositioner.StampPositionedThisFrame(state);
             state.ghost.transform.rotation = h.Body.bodyTransform.rotation * h.SurfaceRelativeRotation;
-            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = state.ghost,
                 mode = ParsekFlight.GhostPosMode.SinglePoint,
@@ -4370,7 +4370,7 @@ namespace Parsek
 
             // Same FloatingOrigin reapply every playback ghost registers, keyed by body
             // lat/lon/alt so a shift between Update and render cannot displace the ghost.
-            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = s.ghost,
                 mode = ParsekFlight.GhostPosMode.SinglePoint,

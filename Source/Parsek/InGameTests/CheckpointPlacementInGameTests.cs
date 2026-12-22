@@ -242,7 +242,7 @@ namespace Parsek.InGameTests
             {
                 ParsekLog.TestObserverForTesting = priorObserver;
                 ParsekLog.VerboseOverrideForTesting = priorVerbose;
-                flight.ghostPosEntries.RemoveAll(e => e.ghost == ghost);
+                flight.Lane.ghostPosEntries.RemoveAll(e => e.ghost == ghost);
                 for (int k = 0; k < checkpoints.Count; k++)
                     flight.Lane.orbitCache.Remove(ParsekFlightGhostPositioner.BuildCheckpointOrbitCacheKey(index, 0, k));
                 UnityEngine.Object.Destroy(ghost);
