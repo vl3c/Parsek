@@ -448,6 +448,11 @@ default = "process"
 reason = "the spawn carry's path cache, keyed on the seed's elements, the start UT, the boundary suppressions and every body's constants and position at the start UT; a path depends on nothing else, so no load makes an entry wrong"
 
 [[type]]
+name = "Parsek.LoopTurnBack"
+default = "process"
+reason = "the composed drawn-with key of a live anchor vessel, keyed by its pid; a key's text depends on nothing else, so no load makes an entry wrong"
+
+[[type]]
 name = "Parsek.OrbitClearance"
 default = "process"
 reason = "per-body deletion altitude bisected once from the body's pressure curve; celestial bodies do not change inside a KSP process"
@@ -999,6 +1004,7 @@ hingePistonTransformsField = "process: reflection cache of a stock field"
 hingePistonTransformsFieldResolved = "process: resolve-once latch for that reflection cache"
 animationRestSampleCache = "process: prefab-derived animation rest-state sample cache, cleared with ClearAnimateHeatCache"
 nozzleGlowSampleCache = "process: prefab-derived nozzle glow clip sample cache, cleared with ClearAnimateHeatCache"
+modClipSampleCache = "process: prefab-derived mod part clip sample cache, cleared with ClearAnimateHeatCache"
 colorChangerWritesOnlyWhileRamping = "process: resolve-once latch of whether KSPCommunityFixes patches ModuleColorChanger.Update"
 cachedExplosionPuffTexture = "process: the generated lumpy puff texture the hand-built explosion's smoke and fire share, built once"
 waterfallLightFxPlanCache = "process: the Waterfall light effect plan per part name, parsed once from prefab config, cleared with ClearAnimateHeatCache"
@@ -1278,6 +1284,13 @@ reason = "Replace installs the save's departures on a cold load (LoadUnrecordedD
 prelaunchSnapshot = "process: the Revert-to-editor target's departures; mirrors stock FlightDriver.PreLaunchState, which survives an F9, as ParsekScenario.prelaunchEntryLedgerActionIds does"
 
 [[type]]
+name = "Parsek.RewatchStockNotices"
+reason = "the open stock notice source of a Mission Rewatch (design-mission-rewatch.md 16)"
+[type.fields]
+sourceDepth = "scoped: opened around one stock call by RewatchStockNoticeSourcePatch, closed by its Finalizer"
+sourceName = "scoped: opened around one stock call by RewatchStockNoticeSourcePatch, closed by its Finalizer"
+
+[[type]]
 name = "Parsek.RewatchReturnMainBodyPatch"
 default = "scene"
 reason = "the frame number of a rewatch return's scene request: valid for that one frame only, cleared by the first FixedUpdate of a later frame"
@@ -1293,3 +1306,9 @@ name = "Parsek.RelativeAnchorCoastArc"
 reason = "which line each Relative section was measured from, derived from the recording"
 [type.fields]
 verdicts = "process: weak table keyed by a section's frame list; a load builds new lists"
+
+[[type]]
+name = "Parsek.ParsekTimeFormat"
+reason = "the calendar is read live on every call; only the log latch is kept"
+[type.fields]
+loggedModLengths = "process: the mod formatter's lengths last written to the log, so each calendar is logged once"

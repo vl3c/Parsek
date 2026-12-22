@@ -648,15 +648,8 @@ namespace Parsek.Tests.Logistics
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string path = Path.Combine(projectRoot, "Source", "Parsek", fileName);
             Assert.True(File.Exists(path), $"{fileName} not found at {path}");
-            // Normalize line endings and drop // comments so a comment never satisfies a gate.
-            var lines = ParsekScenarioSourceFiles.ReadText(path).Replace("\r\n", "\n").Split('\n');
-            for (int i = 0; i < lines.Length; i++)
-            {
-                int c = lines[i].IndexOf("//", StringComparison.Ordinal);
-                if (c >= 0)
-                    lines[i] = lines[i].Substring(0, c);
-            }
-            return string.Join("\n", lines);
+            // Normalize line endings and drop comments so a comment never satisfies a gate.
+            return SourceScanText.StripCSharpComments(ParsekScenarioSourceFiles.ReadText(path).Replace("\r\n", "\n"));
         }
 
         // The signature through its brace-matched body, braces counted over the comment-blanked,

@@ -177,7 +177,7 @@ namespace Parsek.Tests
         // ------------------------------------------------------------------ source gates
 
         private static string StrippedSource(string rel)
-            => FrozenSource.StripComments(File.ReadAllText(Path.Combine(OptimizerRepeatPassSweepTests.RepoRoot(), rel)));
+            => FrozenSource.StripComments(SourceTextCache.ReadAllText(Path.Combine(OptimizerRepeatPassSweepTests.RepoRoot(), rel)));
 
         // Design 5.4 reader audit, the commit callers: every production call of the tree commit
         // entry point, with the kind it passes, pinned. The three ending rewrites (owner rulings
@@ -196,7 +196,9 @@ namespace Parsek.Tests
             {
                 string rel = path.Substring(src.Length + 1).Replace('\\', '/');
                 if (rel.StartsWith("InGameTests/", StringComparison.Ordinal)) continue;
-                string text = FrozenSource.StripComments(File.ReadAllText(path));
+                string raw = SourceTextCache.ReadAllText(path);
+                if (!SourceScanText.HoldsAny(raw, "CommitTree(")) continue;
+                string text = FrozenSource.StripComments(raw);
                 foreach (Match m in call.Matches(text))
                 {
                     string args = Regex.Replace(m.Groups[1].Value, @"\s+", " ").Trim();
@@ -222,7 +224,9 @@ namespace Parsek.Tests
             {
                 string rel = path.Substring(src.Length + 1).Replace('\\', '/');
                 if (rel.StartsWith("InGameTests/", StringComparison.Ordinal)) continue;
-                string text = FrozenSource.StripComments(File.ReadAllText(path));
+                string raw = SourceTextCache.ReadAllText(path);
+                if (!SourceScanText.HoldsAny(raw, "CommitTree(clone")) continue;
+                string text = FrozenSource.StripComments(raw);
                 if (text.Contains("RecordingTree.DeepClone(") && text.Contains("CommitTree(clone"))
                     Assert.DoesNotContain("CommitTree(clone)", text);
             }

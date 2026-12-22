@@ -382,11 +382,13 @@ namespace Parsek.Tests
         {
             List<MissionVesselRow> passive = Rows(DockUndockTree("Ship", stationKeepsIdentity: false),
                 new[] { "station", "stationAfter" }, out _, out _);
+            Assert.NotEmpty(passive);
             Assert.All(AllRows(passive), r => Assert.Equal(r.OwnerHeadId, r.InteractHeadId));
 
             Built b = BuildLikeTheWindow(InterbodyTrees(), DunaTreeId);
-            Assert.All(AllRows(b.Rows).Where(r => r.OwnerHeadId != DunaHead),
-                r => Assert.Equal(r.OwnerHeadId, r.InteractHeadId));
+            List<MissionVesselRow> unstitched = AllRows(b.Rows).Where(r => r.OwnerHeadId != DunaHead).ToList();
+            Assert.NotEmpty(unstitched);
+            Assert.All(unstitched, r => Assert.Equal(r.OwnerHeadId, r.InteractHeadId));
         }
 
         // ------------------------------------------------- stored keys: none moves

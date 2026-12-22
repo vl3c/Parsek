@@ -233,6 +233,38 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "merge-journal-finisher-gave-up" }, recalcs.ToArray());
         }
 
+        // catches: the state a failed attempt changed surviving into the next stage and past the
+        // give-up. Here the retry cuts the old recording, points the marker's supersede target at
+        // the TIP and stamps the provisional before the slot lookup throws, so without the restore
+        // the marker the player's session keeps would name the TIP (or HEAD) instead of nothing.
+        [Fact]
+        public void Finisher_RetryFailsPastTheSplit_GivesUp_MarkerAndRowsAsTheLoadReadThem()
+        {
+            var origin = SpanningOrigin("rec_origin", 8.0, 34.0, 53.0);
+            var provisional = Provisional("rec_prov", TerminalState.Orbiting);
+            provisional.ParentBranchPointId = "bp_missing";
+            provisional.SupersedeTargetId = "rec_origin";
+            InstallTree("tree_1", new[] { origin, provisional });
+            var marker = Marker("rec_origin", "rec_prov");
+            marker.RewindPointUT = 34.0;
+            var scenario = InstallScenario(marker);
+            scenario.ActiveMergeJournal = Journal(MergeJournal.Phases.TreeMerge);
+
+            bool completed = MergeJournalOrchestrator.RunFinisher();
+
+            Assert.False(completed);
+            // The retry really did get past the split: HEAD and TIP are both there.
+            Assert.Contains(RecordingStore.CommittedRecordings, r => r.ChainIndex == 1);
+            Assert.Null(marker.SupersedeTargetId);
+            Assert.Equal("rec_origin", provisional.SupersedeTargetId);
+            Assert.Equal(MergeState.NotCommitted, provisional.MergeState);
+            Assert.Empty(scenario.RecordingSupersedes);
+            Assert.Empty(scenario.LedgerTombstones);
+            // Each failed stage undid its own rows, so the give-up finds none left to remove.
+            Assert.Contains(logLines, l => l.Contains("[MergeJournal]")
+                && l.Contains("Finisher gave up sess=sess_fb") && l.Contains("rowsRemoved=0"));
+        }
+
         [Fact]
         public void Finisher_GivesUpAfterFinalize_KeepsTheSessionRewindPointsLikeACompletedMerge()
         {

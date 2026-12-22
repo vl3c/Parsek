@@ -417,6 +417,7 @@ namespace Parsek.Tests
         {
             PassiveFirst(BurnThenCoast(settle: false), out string a, out int firstA);
             PassiveFirst(BurnThenCoast(settle: true), out string b, out int firstB);
+            Assert.NotNull(a);
             Assert.Equal(a, b);
             Assert.Equal(firstA, firstB);
         }
@@ -478,8 +479,8 @@ namespace Parsek.Tests
 
         private static string Source(params string[] parts) =>
             Regex.Replace(
-                File.ReadAllText(Path.Combine(
-                    new[] { SyntheticRecordingTests.ResolveProjectRoot(), "Source", "Parsek" }.Concat(parts).ToArray())),
+                SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                    new[] { SyntheticRecordingTests.ResolveProjectRoot(), "Source", "Parsek" }.Concat(parts).ToArray()))),
                 @"//[^\r\n]*", string.Empty);
 
         private static List<string> CallArguments(string text, string method)

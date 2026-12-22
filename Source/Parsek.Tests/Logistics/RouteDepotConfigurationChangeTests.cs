@@ -707,7 +707,7 @@ namespace Parsek.Tests.Logistics
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string full = Path.Combine(root, "Source", "Parsek", relPath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(full), "missing source file " + full);
-            return File.ReadAllText(full);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(full));
         }
 
         // catches: the button applying on the click again (no confirm), or the dialog's Update

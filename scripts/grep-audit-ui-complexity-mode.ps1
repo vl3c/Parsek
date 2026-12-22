@@ -24,6 +24,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "grep-audit-lib.ps1")
 
 if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
     $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -105,6 +106,7 @@ $repoRootFull = (Resolve-Path $RepoRoot).Path -replace '\\', '/'
 
 $files = Get-ChildItem -Path $sourceRoot -Recurse -Filter *.cs -File
 foreach ($file in $files) {
+    if (-not (Test-GrepAuditFileHoldsToken $file.FullName $patterns)) { continue }
     $fullPath = $file.FullName -replace '\\', '/'
     # Relative to repo root so allowlist entries can be written as e.g.
     # Source/Parsek/UI/ParsekUI.cs
@@ -113,11 +115,11 @@ foreach ($file in $files) {
         $rel = $rel.Substring($repoRootFull.Length).TrimStart('/')
     }
 
-    $lines = Get-Content -LiteralPath $file.FullName
+    $lines = [System.IO.File]::ReadAllLines($file.FullName)
     for ($i = 0; $i -lt $lines.Length; $i++) {
         $text = $lines[$i]
         foreach ($pat in $patterns) {
-            if ($text -clike "*$pat*") {
+            if ($text.Contains($pat)) {
                 $hitsTotal++
                 if (-not (Test-Allowed $rel)) {
                     $lineNum = $i + 1

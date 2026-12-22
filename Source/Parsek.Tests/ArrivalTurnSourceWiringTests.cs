@@ -399,7 +399,9 @@ namespace Parsek.Tests
                 string rel = path.Substring(root.Length + 1).Replace('\\', '/');
                 if (rel.StartsWith("bin/") || rel.StartsWith("obj/") || rel.StartsWith("InGameTests/"))
                     continue;
-                string code = CodeOnly(SourceTextCache.ReadAllText(path));
+                string raw = SourceTextCache.ReadAllText(path);
+                if (!SourceScanText.HoldsAny(raw, ClockFunctions)) continue;
+                string code = CodeOnly(raw);
                 foreach (string fn in ClockFunctions)
                 {
                     foreach (string callText in FindCalls(code, fn))

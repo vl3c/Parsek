@@ -36,7 +36,7 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(projectRoot, "Parsek", "UI", "SettingsWindowUI.cs");
             Assert.True(File.Exists(path), $"SettingsWindowUI.cs not found at {path}");
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         // The section draw AND its trailing separator must both sit inside the gate.

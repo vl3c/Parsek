@@ -79,7 +79,7 @@ namespace Parsek
                 SupersedeVersion = EffectiveState.CurrentSupersedeStateVersion(),
                 NameVersion = DisplayNames.Version,
                 MissionSignature = vesselNamingSignature,
-                KerbinTime = ReadKerbinTimeSafe(),
+                Calendar = ParsekTimeFormat.Calendar,
                 TreesFingerprint = TreesFingerprint(trees, live),
             };
 
@@ -232,18 +232,6 @@ namespace Parsek
         {
             ParsekFlight flight = parentUI != null ? parentUI.Flight : null;
             return ReferenceEquals(flight, null) ? null : flight.ActiveTreeForSerialization;
-        }
-
-        private static bool ReadKerbinTimeSafe()
-        {
-            try
-            {
-                return ParsekTimeFormat.UseKerbinTime;
-            }
-            catch (System.Exception)
-            {
-                return false;
-            }
         }
 
         internal (MissionStructure structure, MissionThroughLineView view) GetMissionViewForTesting(RecordingTree tree)

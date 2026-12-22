@@ -34,14 +34,15 @@ must NEVER read as "zero rows" (parsed=False, and with a block declared the
 evaluator raises a named mismatch).
 """
 
+import functools
 import gzip
 import importlib.util
 import os
 import re
-import tomllib
 import unittest
 
 import saveparse
+from _fixture_corpus import load_toml
 
 LIB_DIR = os.path.dirname(os.path.abspath(__file__))
 HARNESS_ROOT = os.path.dirname(LIB_DIR)
@@ -68,12 +69,18 @@ def _read(path):
         return fh.read()
 
 
+@functools.lru_cache(maxsize=None)
+def _committed_snapshot(path):
+    """The parsed snapshot (frozen) of one committed fixture save, parsed once: three
+    sweeps read every fixture."""
+    return saveparse.parse_parsek_scenario(_read(path))
+
+
 def load_spec(name):
     """One committed scenario spec, so a cell can assert against the REAL
     declared window rather than a literal of its own (which would stay green
     when the committed spec drifts)."""
-    with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-        return tomllib.load(fh)
+    return load_toml(os.path.join(SCENARIOS_DIR, name))
 
 
 # ---------------------------------------------------------------------------
@@ -4863,7 +4870,7 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     def test_recorded_fixtures_carry_their_pinned_payload(self):
         for name, want in sorted(self.RECORDED_FIXTURES.items()):
             path = os.path.join(FIXTURE_SAVES_DIR, name, "persistent.sfs")
-            snap = saveparse.parse_parsek_scenario(_read(path))
+            snap = _committed_snapshot(path)
             obs = saveparse.observed_structure_facets(snap)
             structure = obs["recordings"]["structure"]
             with self.subTest(fixture=name):
@@ -4954,7 +4961,7 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     def test_every_persistent_sfs_parses_with_pinned_counts(self):
         for name, has_scenario in sorted(self.EXPECTED_SCENARIO_PRESENCE.items()):
             path = os.path.join(FIXTURE_SAVES_DIR, name, "persistent.sfs")
-            snap = saveparse.parse_parsek_scenario(_read(path))
+            snap = _committed_snapshot(path)
             with self.subTest(fixture=name):
                 self.assertTrue(snap.parsed, "%s: %s" % (name, snap.error))
                 self.assertEqual(has_scenario, snap.scenario_found, name)
@@ -5029,7 +5036,7 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             path = os.path.join(FIXTURE_SAVES_DIR, name, "persistent.sfs")
             if not os.path.isfile(path):
                 continue
-            snap = saveparse.parse_parsek_scenario(_read(path))
+            snap = _committed_snapshot(path)
             if snap.parsed and snap.scenario_found:
                 readings[name] = snap.ghost_chain_nodes
         self.assertTrue(readings)
@@ -5905,8 +5912,7 @@ class InFlightCopyCensusTests(unittest.TestCase):
     def test_the_v3c_spec_windows_pass_on_the_doubled_save(self):
         # The flight's red: trees 3 > 2, recordings 7 > 4, Orbiting 3 > 2,
         # Destroyed 2 > 1, JointBreak 2 > 1 - every one of them the attempt's copy.
-        with open(os.path.join(SCENARIOS_DIR, "V3C-flight-arrival-companion.toml"), "rb") as fh:
-            spec = tomllib.load(fh)
+        spec = load_toml(os.path.join(SCENARIOS_DIR, "V3C-flight-arrival-companion.toml"))
         exp = spec["expectations"]
         snap = saveparse.parse_parsek_scenario(
             _census_save(V3C_INJECTED, V3C_COMMITTED_V3, V3C_ATTEMPT_V3))

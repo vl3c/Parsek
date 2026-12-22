@@ -74,11 +74,11 @@ namespace Parsek.Tests
             Assert.DoesNotContain("rec.OrbitSegments,", head);
             Assert.Contains("out Vector3d anchored, turnBack, anchorSegments))",
                 MethodBody(headPublish, "internal static PolylineHeadPoint ComputeLegHead("));
-            Assert.Contains("p.turnBackSeconds, p.turnBack, p.anchorSegments);", headPublish);
+            Assert.Contains("p.turnBackSeconds, p.turnBack, p.anchorSegments,", headPublish);
 
             Assert.Contains("TryAnchorLegToConicSeam(rec, leg, body, scaledXform, turnBack, anchorSegments);",
                 ReadCode("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.LegDraw.cs"));
-            Assert.Contains("turnBack: turnBack, anchorSegments: anchorSegments);",
+            Assert.Contains("turnBack: turnBack, anchorSegments: anchorSegments, inSpaceHeadUT: inSpaceHeadUT);",
                 ReadCode("Source", "Parsek", "MapRender", "TracedPathTreatment.cs"));
 
             string poly = ReadCode("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.cs");
@@ -86,8 +86,8 @@ namespace Parsek.Tests
             Assert.Contains("anchorSegments = SelectLegAnchorSegments( memberLandingTurnSegs, memberLandingTurnBody, leg.bodyName),", poly);
             Assert.Contains("GhostMapPresence.ResolveLandingTurnedMapOrbitSegments( recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,", poly);
             Assert.Contains("GhostMapPresence.ResolveLandingTurnedMapOrbitSegments( member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,", poly);
-            Assert.Contains("turnBack: p.turnBack, anchorSegments: p.anchorSegments) : TryDrawLeg(", poly);
-            Assert.Contains("seamSpinSeconds: p.seamSpinSeconds, anchorSegments: p.anchorSegments);", poly);
+            Assert.Contains("turnBack: p.turnBack, anchorSegments: p.anchorSegments, inSpaceHeadUT: inSpaceUT) : TryDrawLeg(", poly);
+            Assert.Contains("seamSpinSeconds: p.seamSpinSeconds, anchorSegments: p.anchorSegments, inSpaceHeadUT: inSpaceUT);", poly);
         }
 
     }

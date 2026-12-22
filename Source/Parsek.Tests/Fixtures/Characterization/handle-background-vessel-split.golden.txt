@@ -12,6 +12,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=null
+    cachedModPartModules=null
     cachedRcsModules=null
     cachedRoboticModules=null
     currentAnchorCandidate=
@@ -93,6 +94,7 @@
     loggedRcsModuleKeys=count=0
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
+    modClipLevels=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -106,6 +108,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -157,6 +160,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=null
+    cachedModPartModules=null
     cachedRcsModules=null
     cachedRoboticModules=null
     currentAnchorCandidate=
@@ -238,6 +242,7 @@
     loggedRcsModuleKeys=count=0
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
+    modClipLevels=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -251,6 +256,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -282,6 +288,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=null
+    cachedModPartModules=null
     cachedRcsModules=null
     cachedRoboticModules=null
     currentAnchorCandidate=
@@ -363,6 +370,7 @@
     loggedRcsModuleKeys=count=0
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
+    modClipLevels=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -376,6 +384,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -406,6 +415,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=null
+    cachedModPartModules=null
     cachedRcsModules=null
     cachedRoboticModules=null
     currentAnchorCandidate=
@@ -487,6 +497,7 @@
     loggedRcsModuleKeys=count=0
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
+    modClipLevels=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -500,6 +511,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -531,6 +543,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=null
+    cachedModPartModules=null
     cachedRcsModules=null
     cachedRoboticModules=null
     currentAnchorCandidate=
@@ -612,6 +625,7 @@
     loggedRcsModuleKeys=count=0
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
+    modClipLevels=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -625,6 +639,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -676,6 +691,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=null
+    cachedModPartModules=null
     cachedRcsModules=null
     cachedRoboticModules=null
     currentAnchorCandidate=
@@ -757,6 +773,7 @@
     loggedRcsModuleKeys=count=0
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
+    modClipLevels=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -770,6 +787,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN

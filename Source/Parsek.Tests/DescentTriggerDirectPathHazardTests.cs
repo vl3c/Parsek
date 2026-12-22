@@ -541,10 +541,10 @@ namespace Parsek.Tests
                 ReaimSegmentAssembler.DecideDepartureAnchor(false, 0.0, 1.0, 1.0, 1.0).Mode);
 
             string root = FixtureCorpus.RepoRoot();
-            string builder = SourceTextCache.ReadAllText(
-                Path.Combine(root, "Source", "Parsek", "Missions", "MissionLoopUnitBuilder.cs"));
-            string assembler = SourceTextCache.ReadAllText(
-                Path.Combine(root, "Source", "Parsek", "Reaim", "ReaimSegmentAssembler.cs"));
+            string builder = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(
+                Path.Combine(root, "Source", "Parsek", "Missions", "MissionLoopUnitBuilder.cs")));
+            string assembler = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(
+                Path.Combine(root, "Source", "Parsek", "Reaim", "ReaimSegmentAssembler.cs")));
             Assert.Contains("ReaimSegmentAssembler.DepartsFromLaunchBodyCenter(\n", builder.Replace("\r\n", "\n"));
             Assert.Contains("if (DepartsFromLaunchBodyCenter(departedFromHeliocentricPark))", assembler);
             Assert.Contains("DescentTrigger.DecideDirectPathTrigger(", builder);
