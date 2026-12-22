@@ -37,6 +37,12 @@ namespace Parsek.Reaim
         /// <summary>The transfer's psi this window turned the piece's inertial data by.</summary>
         internal double TurnDeg => turnDeg;
 
+        /// <summary>The body whose conics <paramref name="traj"/> hands out already turned with the
+        /// arrival (orbit segments and section checkpoints alike); null for every other
+        /// trajectory. A drawer that would turn a conic with the planet leaves these as they are.</summary>
+        internal static string TurnedConicBodyOf(IPlaybackTrajectory traj)
+            => (traj as ReaimedPieceTrajectory)?.targetBody;
+
         // === Turned surface ===
         public List<OrbitSegment> OrbitSegments => segments;
         public bool HasOrbitSegments => segments != null && segments.Count > 0;
