@@ -18,6 +18,10 @@ namespace Parsek.InGameTests
     /// warp, never Parsek's own propagation. The escape cell uses the fixture's own saved ship
     /// (<c>mun-escape-probe-stack</c>, leaving the Mun 900 s after the save); the two Mun
     /// encounter cells add an unloaded single-part vessel through stock's <c>Game.AddVessel</c>.</para>
+    /// <para>Two more cells hold the loss rule (owner ruling 2026-12-22, "Lost, as in normal warp"):
+    /// a ship whose path hits the Mun is gone after the warp and after the jump, and a ship that
+    /// dips to 15 km over Kerbin lives through both, because stock's thick-air rule does not run at
+    /// the Space Center.</para>
     /// </summary>
     public class OtherShipsClockJumpInGameTests
     {
@@ -38,6 +42,9 @@ namespace Parsek.InGameTests
         /// exit up to one tick early (measured, scenario RW-26: 20 s here), worth up to 17 km after
         /// 40000 s.</summary>
         private const double PositionToleranceMeters = 50000.0;
+        /// <summary>Undeflected distance that ends on the ground of the Mun, about 13000 s in.</summary>
+        private const double ImpactOffsetMeters = 1000.0;
+        private const double PastTheImpactSeconds = 20000.0;
         /// <summary>1000x.</summary>
         private const int WarpRateIndex = 5;
         private const float WarpTimeoutSeconds = 90f;
@@ -71,17 +78,110 @@ namespace Parsek.InGameTests
             yield return RunEncounterCell("inside", "epoch-shift", EncounterLeadSeconds, "Mun");
         }
 
-        private static IEnumerator RunEncounterCell(string cell, string jumpKind, double jumpSeconds, string expectedBody)
+        [InGameTest(Category = Category, Scene = GameScenes.SPACECENTER,
+            Description = "An unloaded ship on its way into the Mun is lost in the forward jump, as rails warp loses it")]
+        public IEnumerator ForwardJumpLosesAShipThatHitsTheMun()
         {
-            AvailablePart info = PartLoader.getPartInfoByName(ProbePart);
             CelestialBody mun = FlightGlobals.GetBodyByName("Mun");
-            if (info == null || info.partPrefab == null || mun == null || mun.orbit == null)
+            if (!ProbePartExists() || mun == null || mun.orbit == null)
             {
                 InGameAssert.Skip("No stock Mun or no part named " + ProbePart + " on this install");
                 yield break;
             }
 
-            ProtoVessel probe = AddEncounterProbe(cell, mun);
+            double t0 = Planetarium.GetUniversalTime();
+            List<KeyValuePair<Vessel, Orbit>> world = SnapshotUnloadedOrbits();
+            bool goneByWarp, goneByJump;
+            ProtoVessel probe = AddProbe("impact warp", EncounterOrbit(mun, ImpactOffsetMeters));
+            try
+            {
+                yield return new WaitForSecondsRealtime(0.5f);
+                InGameAssert.IsFalse(IsGone(probe), "the ship must exist before the warp");
+                float deadline = Time.realtimeSinceStartup + WarpTimeoutSeconds;
+                TimeWarp.SetRate(WarpRateIndex, true);
+                while (Planetarium.GetUniversalTime() < t0 + PastTheImpactSeconds)
+                {
+                    InGameAssert.IsTrue(Time.realtimeSinceStartup < deadline,
+                        "rails warp did not reach the target UT in time");
+                    yield return new WaitForFixedUpdate();
+                }
+                goneByWarp = IsGone(probe);
+            }
+            finally
+            {
+                TimeWarp.SetRate(0, true);
+                RestoreWorld(t0, world);
+                RemoveProbe(probe);
+            }
+
+            yield return new WaitForSecondsRealtime(FrameShiftSettleSeconds);
+            t0 = Planetarium.GetUniversalTime();
+            probe = AddProbe("impact jump", EncounterOrbit(mun, ImpactOffsetMeters));
+            try
+            {
+                yield return new WaitForSecondsRealtime(0.5f);
+                InGameAssert.IsFalse(IsGone(probe), "the ship must exist before the jump");
+                TimeJumpManager.ExecuteForwardJump(t0 + PastTheImpactSeconds);
+                // Read before the next fixed update, so stock's own check cannot stand in.
+                goneByJump = IsGone(probe);
+            }
+            finally
+            {
+                RestoreWorld(t0, world);
+                RemoveProbe(probe);
+            }
+            ParsekLog.Info(Tag, string.Format(IC,
+                "clock jump against warp: cell=impact kind=forward jump={0:F0} goneByWarp={1} goneByJump={2}",
+                PastTheImpactSeconds, goneByWarp, goneByJump));
+            InGameAssert.IsTrue(goneByWarp, "stock's rails warp at the Space Center did not remove a ship under the "
+                + "ground: then the jump must not either (TimeJumpManager.ShipLosses.cs)");
+            InGameAssert.IsTrue(goneByJump, "the jump kept a ship that rails warp loses");
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.SPACECENTER,
+            Description = "An unloaded ship that dips to 15 km over Kerbin lives through a forward jump at the Space Center, as through rails warp")]
+        public IEnumerator ForwardJumpKeepsAShipInThickAirAtTheSpaceCenter()
+        {
+            CelestialBody kerbin = FlightGlobals.GetBodyByName("Kerbin");
+            if (!ProbePartExists() || kerbin == null || !kerbin.atmosphere)
+            {
+                InGameAssert.Skip("No stock Kerbin or no part named " + ProbePart + " on this install");
+                yield break;
+            }
+            // High point 300 km now, low point 15 km (well over 1 kPa) after about 1100 s, then every 2200 s.
+            double low = kerbin.Radius + 15000.0, high = kerbin.Radius + 300000.0;
+            var orbit = new Orbit(0.0, (high - low) / (high + low), (high + low) / 2.0, 0.0, 0.0, Math.PI,
+                Planetarium.GetUniversalTime(), kerbin);
+            yield return RunProbeCell("air", AddProbe("air", orbit), "forward", 6000.0, "Kerbin");
+        }
+
+        private static bool ProbePartExists()
+        {
+            AvailablePart info = PartLoader.getPartInfoByName(ProbePart);
+            return info != null && info.partPrefab != null;
+        }
+
+        private static bool IsGone(ProtoVessel probe)
+        {
+            return probe == null || probe.vesselRef == null || probe.vesselRef.state == Vessel.State.DEAD;
+        }
+
+        private static IEnumerator RunEncounterCell(string cell, string jumpKind, double jumpSeconds, string expectedBody)
+        {
+            CelestialBody mun = FlightGlobals.GetBodyByName("Mun");
+            if (!ProbePartExists() || mun == null || mun.orbit == null)
+            {
+                InGameAssert.Skip("No stock Mun or no part named " + ProbePart + " on this install");
+                yield break;
+            }
+
+            yield return RunProbeCell(cell, AddProbe(cell, EncounterOrbit(mun, EncounterOffsetMeters)),
+                jumpKind, jumpSeconds, expectedBody);
+        }
+
+        private static IEnumerator RunProbeCell(
+            string cell, ProtoVessel probe, string jumpKind, double jumpSeconds, string expectedBody)
+        {
             InGameAssert.IsNotNull(probe, "could not add the encounter vessel");
             try
             {
@@ -183,20 +283,25 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>
-        /// A Kerbin orbit that, with no Mun gravity, passes <see cref="EncounterOffsetMeters"/>
+        /// A Kerbin orbit that, with no Mun gravity, passes <paramref name="offsetMeters"/>
         /// outside the Mun at the lead time: a slow transfer whose real path meets the sphere
-        /// about 6000 s earlier and swings round the Mun at about 550 km height.
+        /// about 6000 s earlier and swings round the Mun (at about 550 km height for
+        /// <see cref="EncounterOffsetMeters"/>).
         /// </summary>
-        private static ProtoVessel AddEncounterProbe(string cell, CelestialBody mun)
+        private static Orbit EncounterOrbit(CelestialBody mun, double offsetMeters)
         {
             double now = Planetarium.GetUniversalTime();
             double passUT = now + EncounterLeadSeconds;
             Vector3d munPos = mun.orbit.getRelativePositionAtUT(passUT);
             Vector3d munVel = mun.orbit.getOrbitalVelocityAtUT(passUT);
             var orbit = new Orbit();
-            orbit.UpdateFromStateVectors(munPos + munPos.normalized * EncounterOffsetMeters,
+            orbit.UpdateFromStateVectors(munPos + munPos.normalized * offsetMeters,
                 munVel * EncounterSpeedFraction, mun.referenceBody, passUT);
+            return orbit;
+        }
 
+        private static ProtoVessel AddProbe(string cell, Orbit orbit)
+        {
             uint flightId = ShipConstruction.GetUniqueFlightID(HighLogic.CurrentGame.flightState);
             ConfigNode partNode = ProtoVessel.CreatePartNode(ProbePart, flightId);
             ConfigNode vesselNode = ProtoVessel.CreateVesselNode(

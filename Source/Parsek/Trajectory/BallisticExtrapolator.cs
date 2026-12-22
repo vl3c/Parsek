@@ -2740,6 +2740,23 @@ namespace Parsek
             return periapsisUT <= endUT + OrbitEpsilon;
         }
 
+        /// <summary>
+        /// Pure: the first UT in [<paramref name="startUT"/>, <paramref name="endUT"/>] where the
+        /// conic comes down through <paramref name="altitude"/> above the body's datum. False when
+        /// it does not, or is already below it at the start.
+        /// </summary>
+        internal static bool TryFindDescentThroughAltitude(
+            OrbitSegment conic, ExtrapolationBody body, double altitude, double startUT, double endUT, out double ut)
+        {
+            ut = double.NaN;
+            if (body == null
+                || !TwoBodyOrbit.TryCreateFromSegment(conic, body.GravitationalParameter, out TwoBodyOrbit orbit)
+                || !TryFindDescendingRadiusCrossingUT(orbit, startUT, endUT, body.Radius + altitude, out double crossingUT))
+                return false;
+            ut = Math.Min(crossingUT, endUT);
+            return true;
+        }
+
         private static bool TryFindDescendingRadiusCrossingUT(
             TwoBodyOrbit orbit,
             double startUT,

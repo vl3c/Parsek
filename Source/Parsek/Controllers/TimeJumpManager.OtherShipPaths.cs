@@ -12,8 +12,8 @@ namespace Parsek
         NoSphereChange,
         /// <summary>The path crosses one or more sphere-of-influence boundaries and goes on.</summary>
         SphereChanges,
-        /// <summary>The path reaches the ground, or air in which stock deletes an on-rails ship,
-        /// before the target UT.</summary>
+        /// <summary>The path reaches the ground, or air in which stock deletes an on-rails ship
+        /// (where the scene has that rule), before the target UT.</summary>
         EndsInAirOrGround,
         /// <summary>The path could not be followed to the target UT.</summary>
         NotFollowed,
@@ -24,7 +24,8 @@ namespace Parsek
     {
         internal JumpPathVerdict Verdict;
         /// <summary>The conic after each sphere change, in order; <c>startUT</c> is the UT of the
-        /// change. Set only for <see cref="JumpPathVerdict.SphereChanges"/>.</summary>
+        /// change. For <see cref="JumpPathVerdict.EndsInAirOrGround"/> the changes before the
+        /// end; null when there is none.</summary>
         internal List<OrbitSegment> Changes;
         /// <summary>Why the path ends or could not be followed (null otherwise).</summary>
         internal string Reason;
@@ -32,15 +33,21 @@ namespace Parsek
         /// <see cref="JumpPathVerdict.NotFollowed"/>).</summary>
         internal string EndBody;
         internal double EndUT;
+        /// <summary>The end is stock's 1 kPa line, not the ground.</summary>
+        internal bool EndsInAir;
+        /// <summary>Sea level stood in for a ground height that could not be read.</summary>
+        internal bool GroundHeightUnknown;
         internal int SamplesSpent;
     }
 
-    /// <summary>One sphere change of one ship, in the jump's own time order.</summary>
-    internal struct JumpSphereChange
+    /// <summary>One sphere change or the loss of one ship, in the jump's own time order.</summary>
+    internal struct JumpShipEvent
     {
         internal int Ship;
+        internal double UT;
+        internal bool Lost;
+        /// <summary>The conic after a sphere change (unset for a loss).</summary>
         internal OrbitSegment Conic;
-        internal double UT => Conic.startUT;
     }
 
     internal static partial class TimeJumpManager
@@ -51,6 +58,18 @@ namespace Parsek
         internal const int OtherShipPathSampleBudget = 2 * EscapeTrajectoryTerminal.SpawnCarryMaxChildEntrySamples;
         internal const string OtherShipBudgetSpentReason = "search-budget-spent";
         private const int OtherShipLogLinesPerJump = 20;
+
+        /// <summary>The followed ships of one jump with their paths and fates, index by index.</summary>
+        private sealed class OtherShipPlans
+        {
+            internal List<Vessel> Ships;
+            internal readonly List<JumpPathPlan> Plans = new List<JumpPathPlan>();
+            internal readonly List<ShipPathEndFate> Fates = new List<ShipPathEndFate>();
+            internal int Unloaded, Holding, Samples;
+
+            internal int Count(JumpPathVerdict verdict) => Plans.FindAll(p => p.Verdict == verdict).Count;
+            internal int Count(ShipPathEndFate fate) => Fates.FindAll(f => f == fate).Count;
+        }
 
         /// <summary>
         /// Pure: follows one ship's orbit from <paramref name="fromUT"/> to
@@ -67,28 +86,63 @@ namespace Parsek
                 plan.Reason = OtherShipBudgetSpentReason;
                 return plan;
             }
+            OrbitSegment start = WithEpochNotAfter(orbit, bodies, fromUT);
             EscapeSpawnConicResolution path = EscapeTrajectoryTerminal.ResolveAtUT(
-                WithEpochNotAfter(orbit, bodies, fromUT), bodies, targetUT, fromUT,
+                start, bodies, targetUT, fromUT,
                 Math.Min(sampleBudget, EscapeTrajectoryTerminal.SpawnCarryMaxChildEntrySamples));
             plan.SamplesSpent = path.SamplesSpent;
-            if (!path.Resolved)
+            plan.GroundHeightUnknown = path.GroundHeightUnknown;
+            plan.Changes = path.SphereChanges;
+            if (path.Resolved)
+            {
+                plan.Verdict = path.SphereChanges != null && path.SphereChanges.Count > 0
+                    ? JumpPathVerdict.SphereChanges
+                    : JumpPathVerdict.NoSphereChange;
+                plan.EndUT = targetUT;
+            }
+            else
             {
                 plan.Verdict = path.RefusalReason == EscapeTrajectoryTerminal.RefusalImpactsBeforeSpawn
                     ? JumpPathVerdict.EndsInAirOrGround
                     : JumpPathVerdict.NotFollowed;
                 plan.Reason = path.RefusalReason;
-                plan.EndBody = path.BodyName;
                 plan.EndUT = path.RefusalUT;
-                return plan;
             }
-            if (path.SphereChanges == null || path.SphereChanges.Count == 0)
-            {
-                plan.Verdict = JumpPathVerdict.NoSphereChange;
-                return plan;
-            }
-            plan.Verdict = JumpPathVerdict.SphereChanges;
-            plan.Changes = path.SphereChanges;
+            if (plan.Verdict != JumpPathVerdict.NotFollowed)
+                EndAtTheAirLine(start, bodies, fromUT, ref plan);
+            if (plan.Verdict == JumpPathVerdict.NotFollowed || plan.Verdict == JumpPathVerdict.EndsInAirOrGround)
+                plan.EndBody = path.BodyName;
             return plan;
+        }
+
+        /// <summary>
+        /// Pure: moves the end of a path to where its last conic comes down through stock's 1 kPa
+        /// line. The walk itself ends such a path at the low point, but stock deletes the ship at
+        /// the line, and a target between the two is already past it.
+        /// </summary>
+        private static void EndAtTheAirLine(
+            OrbitSegment start, IReadOnlyDictionary<string, ExtrapolationBody> bodies, double fromUT, ref JumpPathPlan plan)
+        {
+            bool changed = plan.Changes != null && plan.Changes.Count > 0;
+            OrbitSegment conic = changed ? plan.Changes[plan.Changes.Count - 1] : start;
+            if (conic.bodyName == null || !bodies.TryGetValue(conic.bodyName, out ExtrapolationBody body)
+                || body == null || !(body.DeletionAltitude > 0.0))
+                return;
+            if (BallisticExtrapolator.TryFindDescentThroughAltitude(
+                    conic, body, body.DeletionAltitude, changed ? conic.startUT : fromUT, plan.EndUT, out double lineUT))
+            {
+                plan.Verdict = JumpPathVerdict.EndsInAirOrGround;
+                plan.Reason = EscapeTrajectoryTerminal.RefusalImpactsBeforeSpawn;
+                plan.EndUT = lineUT;
+                plan.EndsInAir = true;
+            }
+            else if (plan.Verdict == JumpPathVerdict.EndsInAirOrGround)
+            {
+                // Already below the line where the conic starts.
+                plan.EndsInAir = BallisticExtrapolator.TryPropagate(
+                        conic, body.GravitationalParameter, plan.EndUT, out Vector3d position, out _)
+                    && position.magnitude < body.Radius + body.DeletionAltitude;
+            }
         }
 
         /// <summary>
@@ -136,25 +190,36 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: every sphere change of every followed ship in time order (changes at one UT keep
-        /// the ship order), so the clock only ever moves forward while they are applied.
+        /// Pure: every sphere change and every loss of every followed ship in time order (events
+        /// at one UT keep the ship order), so the clock only ever moves forward while they are
+        /// applied. A ship that is kept although its path ends keeps its old orbit whole.
         /// </summary>
-        internal static List<JumpSphereChange> OrderSphereChanges(IReadOnlyList<JumpPathPlan> plans)
+        internal static List<JumpShipEvent> OrderShipEvents(
+            IReadOnlyList<JumpPathPlan> plans, IReadOnlyList<ShipPathEndFate> fates)
         {
-            var ordered = new List<JumpSphereChange>();
+            var ordered = new List<JumpShipEvent>();
             for (int i = 0; i < plans.Count; i++)
             {
-                if (plans[i].Verdict != JumpPathVerdict.SphereChanges || plans[i].Changes == null)
+                bool lost = fates[i] == ShipPathEndFate.Lost;
+                if (!lost && plans[i].Verdict != JumpPathVerdict.SphereChanges)
                     continue;
-                foreach (OrbitSegment conic in plans[i].Changes)
+                if (plans[i].Changes != null)
                 {
-                    int at = ordered.Count;
-                    while (at > 0 && ordered[at - 1].UT > conic.startUT)
-                        at--;
-                    ordered.Insert(at, new JumpSphereChange { Ship = i, Conic = conic });
+                    foreach (OrbitSegment conic in plans[i].Changes)
+                        InsertByUT(ordered, new JumpShipEvent { Ship = i, UT = conic.startUT, Conic = conic });
                 }
+                if (lost)
+                    InsertByUT(ordered, new JumpShipEvent { Ship = i, UT = plans[i].EndUT, Lost = true });
             }
             return ordered;
+        }
+
+        private static void InsertByUT(List<JumpShipEvent> ordered, JumpShipEvent e)
+        {
+            int at = ordered.Count;
+            while (at > 0 && ordered[at - 1].UT > e.UT)
+                at--;
+            ordered.Insert(at, e);
         }
 
         internal static string FormatShipSphereChange(
@@ -167,11 +232,11 @@ namespace Parsek
         }
 
         internal static string FormatShipPathLeftToStock(
-            string jumpKind, uint pid, string name, string body, JumpPathPlan plan)
+            string jumpKind, uint pid, string name, string body, JumpPathPlan plan, ShipPathEndFate fate)
         {
             return string.Format(ic,
-                "Time jump ({0}): ship pid={1} name={2} body={3} left on its old orbit verdict={4} reason={5} endBody={6} endUT={7:F1}",
-                jumpKind, pid, name, body, plan.Verdict, plan.Reason ?? "(none)", plan.EndBody ?? "(none)", plan.EndUT);
+                "Time jump ({0}): ship pid={1} name={2} body={3} left on its old orbit verdict={4} fate={5} reason={6} endBody={7} endUT={8:F1}",
+                jumpKind, pid, name, body, plan.Verdict, fate, plan.Reason ?? "(none)", plan.EndBody ?? "(none)", plan.EndUT);
         }
 
         /// <summary>
@@ -190,62 +255,49 @@ namespace Parsek
         /// target's. The caller sets the target clock right after.</para>
         /// <para>Loaded ships are the jump's own business (placed, kept or epoch-shifted) and are
         /// not touched; ghost map vessels and the camera drone are not real ships.</para>
+        /// <para>A ship whose path ends in air or ground on the way is lost at that UT where stock's
+        /// rails warp would lose it (<see cref="DecideShipPathEnd"/>), and one message names every
+        /// lost ship.</para>
         /// </summary>
         private static void CarryUnloadedShipsAcrossJump(string jumpKind, double fromUT, double targetUT)
         {
             var timer = Stopwatch.StartNew();
+            var lost = new List<JumpShipLoss>();
             try
             {
-                List<Vessel> ships = CollectShipsToFollow(targetUT, out int unloaded, out int holding);
-                var plans = new List<JumpPathPlan>(ships.Count);
-                int samples = 0, noChange = 0, changing = 0, ending = 0, notFollowed = 0, lines = 0;
-                if (ships.Count > 0)
+                bool airKills = StockAirKillsNow();
+                OtherShipPlans plans = PlanOtherShips(jumpKind, fromUT, targetUT, airKills, includeLoaded: false);
+                int lines = 0;
+                for (int i = 0; i < plans.Plans.Count; i++)
                 {
-                    if (!IncompleteBallisticSceneExitFinalizer.TryBuildExtrapolationBodies(
-                            "time-jump", fromUT, out Dictionary<string, ExtrapolationBody> bodies))
-                    {
-                        ParsekLog.Warn(Tag, string.Format(ic,
-                            "Time jump ({0}): no body table, {1} unloaded ship(s) not followed", jumpKind, ships.Count));
-                        return;
-                    }
-                    foreach (Vessel v in ships)
-                    {
-                        JumpPathPlan plan = PlanShipPathAcrossJump(
-                            TimeJumpReference.SegmentFromOrbit(v.orbit, v.orbit.referenceBody.name, 0.0, v.orbit.epoch, targetUT),
-                            bodies, fromUT, targetUT, OtherShipPathSampleBudget - samples);
-                        samples += plan.SamplesSpent;
-                        plans.Add(plan);
-                        switch (plan.Verdict)
-                        {
-                            case JumpPathVerdict.SphereChanges: changing++; break;
-                            case JumpPathVerdict.EndsInAirOrGround:
-                                ending++;
-                                HandleShipPathEnd(jumpKind, v, plan, ++lines <= OtherShipLogLinesPerJump);
-                                break;
-                            case JumpPathVerdict.NotFollowed:
-                                notFollowed++;
-                                if (++lines <= OtherShipLogLinesPerJump)
-                                    ParsekLog.Info(Tag, FormatShipPathLeftToStock(jumpKind, v.persistentId,
-                                        Recording.ResolveLocalizedName(v.vesselName), v.orbit.referenceBody.name, plan));
-                                break;
-                            default: noChange++; break;
-                        }
-                    }
+                    bool left = plans.Plans[i].Verdict == JumpPathVerdict.NotFollowed
+                        || (plans.Plans[i].Verdict == JumpPathVerdict.EndsInAirOrGround
+                            && plans.Fates[i] != ShipPathEndFate.Lost);
+                    if (left && ++lines <= OtherShipLogLinesPerJump)
+                        LogShipLeftToStock(jumpKind, plans.Ships[i], plans.Plans[i], plans.Fates[i]);
                 }
 
                 int applied = 0;
-                List<JumpSphereChange> changes = OrderSphereChanges(plans);
-                foreach (JumpSphereChange change in changes)
+                List<JumpShipEvent> events = OrderShipEvents(plans.Plans, plans.Fates);
+                for (int i = 0; i < events.Count; i++)
                 {
-                    if (ApplySphereChange(jumpKind, ships[change.Ship], change.Conic, applied < OtherShipLogLinesPerJump))
+                    JumpShipEvent e = events[i];
+                    bool log = i < OtherShipLogLinesPerJump;
+                    if (e.Lost)
+                        ApplyShipLoss(jumpKind, plans.Ships[e.Ship], plans.Plans[e.Ship], lost, log);
+                    else if (ApplySphereChange(jumpKind, plans.Ships[e.Ship], e.Conic, log))
                         applied++;
                 }
 
+                int losing = plans.Count(ShipPathEndFate.Lost);
                 ParsekLog.Info(Tag, string.Format(ic,
                     "Time jump ({0}): other ships T0={1:F1} target={2:F1} unloaded={3} holding={4} followed={5} noChange={6} " +
-                    "changing={7} changesApplied={8}/{9} ending={10} notFollowed={11} samples={12} ms={13:F0}",
-                    jumpKind, fromUT, targetUT, unloaded, holding, ships.Count, noChange, changing, applied,
-                    changes.Count, ending, notFollowed, samples, timer.Elapsed.TotalMilliseconds));
+                    "changing={7} changesApplied={8}/{9} airKills={10} ending={11} lost={12}/{13} notFollowed={14} samples={15} ms={16:F0}",
+                    jumpKind, fromUT, targetUT, plans.Unloaded, plans.Holding, plans.Plans.Count,
+                    plans.Count(JumpPathVerdict.NoSphereChange), plans.Count(JumpPathVerdict.SphereChanges),
+                    applied, events.Count - losing, airKills, plans.Count(JumpPathVerdict.EndsInAirOrGround),
+                    lost.Count, losing, plans.Count(JumpPathVerdict.NotFollowed), plans.Samples,
+                    timer.Elapsed.TotalMilliseconds));
             }
             catch (Exception ex)
             {
@@ -253,14 +305,53 @@ namespace Parsek
                 ParsekLog.Error(Tag, string.Format(ic,
                     "Time jump ({0}): following the unloaded ships failed: {1}: {2}", jumpKind, ex.GetType().Name, ex.Message));
             }
+            string message = BuildLossMessage(lost);
+            if (message != null)
+                ParsekLog.ScreenMessage(message, LossMessageSeconds);
         }
 
         /// <summary>
-        /// The unloaded real ships in space whose sphere may change before
-        /// <paramref name="targetUT"/>, in the order the search budget is spent.
+        /// Follows every ship whose sphere may change or whose path may end before
+        /// <paramref name="targetUT"/> and decides the fate of each; changes nothing.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static List<Vessel> CollectShipsToFollow(double targetUT, out int unloaded, out int holding)
+        private static OtherShipPlans PlanOtherShips(
+            string jumpKind, double fromUT, double targetUT, bool airKills, bool includeLoaded)
+        {
+            var result = new OtherShipPlans();
+            result.Ships = CollectShipsToFollow(targetUT, includeLoaded, out result.Unloaded, out result.Holding);
+            if (result.Ships.Count == 0)
+                return result;
+            if (!IncompleteBallisticSceneExitFinalizer.TryBuildExtrapolationBodies(
+                    "time-jump", fromUT, out Dictionary<string, ExtrapolationBody> bodies))
+            {
+                ParsekLog.Warn(Tag, string.Format(ic,
+                    "Time jump ({0}): no body table, {1} ship(s) not followed", jumpKind, result.Ships.Count));
+                return result;
+            }
+            SetStockKillRules(bodies, airKills);
+            foreach (Vessel v in result.Ships)
+            {
+                JumpPathPlan plan = PlanShipPathAcrossJump(
+                    TimeJumpReference.SegmentFromOrbit(v.orbit, v.orbit.referenceBody.name, 0.0, v.orbit.epoch, targetUT),
+                    bodies, fromUT, targetUT, OtherShipPathSampleBudget - result.Samples);
+                result.Samples += plan.SamplesSpent;
+                result.Plans.Add(plan);
+                result.Fates.Add(DecideShipPathEnd(plan, v.vesselType,
+                    () => IsHeldFromLoss(v, "time jump " + jumpKind)));
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// The unloaded real ships in space whose sphere may change or whose path may end before
+        /// <paramref name="targetUT"/>, in the order the search budget is spent.
+        /// <paramref name="includeLoaded"/> adds the loaded ones around the flown ship, for a
+        /// jump that runs once the flight is left.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static List<Vessel> CollectShipsToFollow(
+            double targetUT, bool includeLoaded, out int unloaded, out int holding)
         {
             unloaded = 0;
             holding = 0;
@@ -269,7 +360,7 @@ namespace Parsek
             for (int i = 0; all != null && i < all.Count; i++)
             {
                 Vessel v = all[i];
-                if (v == null || v.loaded || v.state == Vessel.State.DEAD || v.LandedOrSplashed)
+                if (v == null || (v.loaded && (!includeLoaded || v.isActiveVessel)) || v.state == Vessel.State.DEAD || v.LandedOrSplashed)
                     continue;
                 if (v.orbitDriver == null || v.orbit == null || v.orbit.referenceBody == null)
                     continue;
@@ -292,17 +383,11 @@ namespace Parsek
             return ships;
         }
 
-        /// <summary>
-        /// A ship whose path reaches the ground or thick air inside the jump. Open owner question
-        /// (2026-12-22): today it is only logged and stock moves the ship along its old orbit, as
-        /// before. The recommended answer, the ship lost as under rails warp with one message
-        /// naming it, belongs here; <paramref name="plan"/> names the body and the UT.
-        /// </summary>
-        private static void HandleShipPathEnd(string jumpKind, Vessel v, JumpPathPlan plan, bool log)
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void LogShipLeftToStock(string jumpKind, Vessel v, JumpPathPlan plan, ShipPathEndFate fate)
         {
-            if (log)
-                ParsekLog.Info(Tag, FormatShipPathLeftToStock(jumpKind, v.persistentId,
-                    Recording.ResolveLocalizedName(v.vesselName), v.orbit.referenceBody.name, plan));
+            ParsekLog.Info(Tag, FormatShipPathLeftToStock(jumpKind, v.persistentId,
+                Recording.ResolveLocalizedName(v.vesselName), v.orbit.referenceBody.name, plan, fate));
         }
 
         /// <summary>

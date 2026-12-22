@@ -163,8 +163,8 @@ Not released yet.
 
 - **Fast-forwarding in orbit no longer turns your orbit with the planet or drops nearby ships:**
   ships carry on along their orbits. (FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS)
-- **A time jump no longer makes your other ships miss a planet or moon on their way:** they arrive
-  or leave as they do under time warp. (CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI)
+- **A time jump treats your other ships like time warp:** they no longer miss a planet or moon, and
+  one that hits it is lost, with a warning and a message. (CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI)
 
 ### Supply routes
 

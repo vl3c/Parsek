@@ -74,6 +74,14 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void FailedCheck_ReadsAsNotHeld_UnlessTheCallerDestroysOnTheAnswer()
+        {
+            ClaimedVesselDisposalGate.ChainsOverrideForTesting = () => throw new InvalidOperationException("broken");
+            Assert.False(ClaimedVesselDisposalGate.IsHeldLive(StationPid, null, "test", out _));
+            Assert.True(ClaimedVesselDisposalGate.IsHeldLive(StationPid, null, "test", out _, failureMeansHeld: true));
+        }
+
+        [Fact]
         public void StationClaimedByAFutureDock_IsHeld_BeforeTheTipSpawns()
         {
             var chains = StationDockChains();

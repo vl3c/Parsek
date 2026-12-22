@@ -31,8 +31,13 @@ namespace Parsek
 
         /// <summary>The conic the vessel is on after each sphere-of-influence change before the
         /// target UT, in order; its <c>startUT</c> is the UT of the change. Null when there is
-        /// none, or the path was refused.</summary>
+        /// none, or the path was refused for another reason than an impact; a path that ends in
+        /// the air or on the ground lists the changes before its end.</summary>
         internal List<OrbitSegment> SphereChanges;
+
+        /// <summary>The ground height could not be read somewhere on the path and sea level
+        /// stood in for it, so an impact on the ground is a guess.</summary>
+        internal bool GroundHeightUnknown;
 
         /// <summary>Encounter-search samples this call spent (0 for a path read from the cache).</summary>
         internal int SamplesSpent;
@@ -238,6 +243,9 @@ namespace Parsek
                 return resolution;
             }
 
+            resolution.GroundHeightUnknown =
+                extrapolated.failureReason == ExtrapolationFailureReason.PqsUnavailable;
+
             // The encounter search spent its sample budget before the spawn UT (a long carry
             // over many revolutions): a missed encounter would leave the vessel on the wrong
             // conic, so the path is refused rather than guessed.
@@ -256,6 +264,8 @@ namespace Parsek
                 resolution.RefusalReason = RefusalImpactsBeforeSpawn;
                 resolution.RefusalUT = extrapolated.terminalUT;
                 resolution.BodyName = extrapolated.terminalBodyName;
+                resolution.SphereChanges = CollectSphereChanges(
+                    terminal, extrapolated.segments, extrapolated.terminalUT, out _, out _);
                 return resolution;
             }
 
@@ -267,31 +277,8 @@ namespace Parsek
                 return resolution;
             }
 
-            List<OrbitSegment> segments = extrapolated.segments;
-            int transitions = 0;
-            List<OrbitSegment> sphereChanges = null;
-            OrbitSegment chosen = terminal;
-            if (segments != null)
-            {
-                for (int i = 0; i < segments.Count; i++)
-                {
-                    OrbitSegment seg = segments[i];
-                    if (seg.startUT > spawnUT)
-                        break;
-                    // The first conic can already be past a change: a start on a boundary leaves
-                    // no zero-length conic before it.
-                    string previousBody = i > 0 ? segments[i - 1].bodyName : terminal.bodyName;
-                    if (!string.Equals(seg.bodyName, previousBody, StringComparison.Ordinal))
-                    {
-                        if (i > 0)
-                            transitions++;
-                        if (sphereChanges == null)
-                            sphereChanges = new List<OrbitSegment>();
-                        sphereChanges.Add(seg);
-                    }
-                    chosen = seg;
-                }
-            }
+            List<OrbitSegment> sphereChanges = CollectSphereChanges(
+                terminal, extrapolated.segments, spawnUT, out int transitions, out OrbitSegment chosen);
 
             resolution.Resolved = true;
             resolution.SoiTransitions = transitions;
@@ -309,6 +296,39 @@ namespace Parsek
             resolution.Segment = chosen;
             resolution.BodyName = chosen.bodyName;
             return resolution;
+        }
+
+        /// <summary>
+        /// Pure: the conics of <paramref name="segments"/> that begin a new sphere by
+        /// <paramref name="untilUT"/> (null when none does), the number of transitions between two
+        /// of them, and the conic the vessel is on at that UT.
+        /// </summary>
+        private static List<OrbitSegment> CollectSphereChanges(
+            OrbitSegment terminal, List<OrbitSegment> segments, double untilUT,
+            out int transitions, out OrbitSegment chosen)
+        {
+            transitions = 0;
+            chosen = terminal;
+            List<OrbitSegment> sphereChanges = null;
+            for (int i = 0; segments != null && i < segments.Count; i++)
+            {
+                OrbitSegment seg = segments[i];
+                if (seg.startUT > untilUT)
+                    break;
+                // The first conic can already be past a change: a start on a boundary leaves
+                // no zero-length conic before it.
+                string previousBody = i > 0 ? segments[i - 1].bodyName : terminal.bodyName;
+                if (!string.Equals(seg.bodyName, previousBody, StringComparison.Ordinal))
+                {
+                    if (i > 0)
+                        transitions++;
+                    if (sphereChanges == null)
+                        sphereChanges = new List<OrbitSegment>();
+                    sphereChanges.Add(seg);
+                }
+                chosen = seg;
+            }
+            return sphereChanges;
         }
 
         /// <summary>
@@ -458,7 +478,9 @@ namespace Parsek
                         .Append('|').Append(b.SphereOfInfluence.ToString("R", ic))
                         .Append('|').Append(b.AtmosphereDepth.ToString("R", ic))
                         .Append('|').Append(b.DeletionAltitude.ToString("R", ic))
-                        .Append('|').Append(b.MaxTerrainAltitude.ToString("R", ic));
+                        .Append('|').Append(b.MaxTerrainAltitude.ToString("R", ic))
+                        // The lowest ground: a caller may judge an ocean body by its sea floor.
+                        .Append('|').Append(b.SurfaceFloorAltitude.ToString("R", ic));
                     if (b.ParentFrameState != null)
                     {
                         b.ParentFrameState(startUT, out Vector3d p, out Vector3d v);

@@ -9,8 +9,8 @@ namespace Parsek.Tests
     /// <summary>
     /// Unloaded ships across a clock jump (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI): the pure
     /// decisions of <c>TimeJumpManager.OtherShipPaths.cs</c>. A ship whose sphere of influence
-    /// changes inside the skipped time is carried through the change; every other ship is left
-    /// to stock. The orbits are the ones lane SOI-4 flies against a real rails warp.
+    /// changes inside the skipped time is carried through the change, one whose path ends on the way
+    /// is lost where stock's rails warp loses it; every other ship is left to stock. The orbits are the ones lane SOI-4 flies against a real rails warp.
     /// </summary>
     [Collection("Sequential")]
     public class TimeJumpOtherShipPathTests : IDisposable
@@ -120,17 +120,26 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void PathThatHitsTheMunInsideTheJump_IsReportedAndNotMoved()
+        public void PathThatHitsTheMunInsideTheJump_EntersTheSphereAndEndsOnTheGround()
         {
             JumpPathPlan plan = TimeJumpManager.PlanShipPathAcrossJump(
-                MunFlyBy(1000.0), KerbinSystem(), T0, T0 + 40000.0, FullBudget);
+                MunFlyBy(1000.0), StockKillSystem(airKills: false), T0, T0 + 40000.0, FullBudget);
 
-            // Owner question open: the entry before the impact is not applied on its own.
             Assert.Equal(JumpPathVerdict.EndsInAirOrGround, plan.Verdict);
-            Assert.Null(plan.Changes);
+            Assert.False(plan.EndsInAir);
+            Assert.False(plan.GroundHeightUnknown);
             Assert.Equal("Mun", plan.EndBody);
-            Assert.InRange(plan.EndUT - T0, 10000.0, 16000.0);
-            Assert.Empty(TimeJumpManager.OrderSphereChanges(new[] { plan }));
+            OrbitSegment inTheSphere = Assert.Single(plan.Changes);
+            Propagate(inTheSphere, MunMu, plan.EndUT, out Vector3d atEnd, out _);
+            Assert.InRange(atEnd.magnitude - 200000.0, -1.0, 1.0);
+
+            // Lost: the sphere entry first, at its own UT, then the end.
+            List<JumpShipEvent> events = TimeJumpManager.OrderShipEvents(new[] { plan }, new[] { ShipPathEndFate.Lost });
+            Assert.Equal(new[] { false, true }, events.ConvertAll(e => e.Lost));
+            Assert.Equal(new[] { inTheSphere.startUT, plan.EndUT }, events.ConvertAll(e => e.UT));
+
+            // Kept: the old orbit stays whole.
+            Assert.Empty(TimeJumpManager.OrderShipEvents(new[] { plan }, new[] { ShipPathEndFate.KeptHeld }));
         }
 
         [Fact]
@@ -143,6 +152,225 @@ namespace Parsek.Tests
             Assert.Equal("Mun", Assert.Single(plan.Changes).bodyName);
         }
 
+        // ---- where stock's rails warp loses a ship, per scene ----
+
+        [Fact]
+        public void LowPassThroughThickAir_IsLostInFlight_AndLivesAtTheSpaceCenter()
+        {
+            OrbitSegment ship = KerbinOrbit(15000.0);
+
+            JumpPathPlan inFlight = TimeJumpManager.PlanShipPathAcrossJump(
+                ship, StockKillSystem(airKills: true), T0, T0 + 6000.0, FullBudget);
+            Assert.Equal(JumpPathVerdict.EndsInAirOrGround, inFlight.Verdict);
+            Assert.True(inFlight.EndsInAir);
+            Assert.Equal("Kerbin", inFlight.EndBody);
+            // At the 1 kPa line on the way down, not at the low point.
+            Propagate(ship, KerbinMu, inFlight.EndUT, out Vector3d position, out Vector3d velocity);
+            Assert.InRange(position.magnitude - 625000.0, -1.0, 1.0);
+            Assert.True(Vector3d.Dot(position, velocity) < 0.0);
+
+            JumpPathPlan atSpaceCenter = TimeJumpManager.PlanShipPathAcrossJump(
+                ship, StockKillSystem(airKills: false), T0, T0 + 6000.0, FullBudget);
+            Assert.Equal(JumpPathVerdict.NoSphereChange, atSpaceCenter.Verdict);
+        }
+
+        [Fact]
+        public void LowPassThroughThinAir_LivesInFlightToo()
+        {
+            JumpPathPlan plan = TimeJumpManager.PlanShipPathAcrossJump(
+                KerbinOrbit(26000.0), StockKillSystem(airKills: true), T0, T0 + 6000.0, FullBudget);
+            Assert.Equal(JumpPathVerdict.NoSphereChange, plan.Verdict);
+        }
+
+        [Fact]
+        public void JumpEndingBetweenTheAirLineAndTheLowPoint_IsLost_AndBeforeTheLineIsNot()
+        {
+            OrbitSegment ship = KerbinOrbit(15000.0);
+            Dictionary<string, ExtrapolationBody> bodies = StockKillSystem(airKills: true);
+            double lineUT = TimeJumpManager.PlanShipPathAcrossJump(ship, bodies, T0, T0 + 6000.0, FullBudget).EndUT;
+
+            JumpPathPlan past = TimeJumpManager.PlanShipPathAcrossJump(ship, bodies, T0, lineUT + 5.0, FullBudget);
+            Assert.Equal(JumpPathVerdict.EndsInAirOrGround, past.Verdict);
+            Assert.True(past.EndsInAir);
+            Assert.InRange(past.EndUT, lineUT - 0.01, lineUT + 0.01);
+
+            JumpPathPlan before = TimeJumpManager.PlanShipPathAcrossJump(ship, bodies, T0, lineUT - 5.0, FullBudget);
+            Assert.Equal(JumpPathVerdict.NoSphereChange, before.Verdict);
+        }
+
+        [Fact]
+        public void PathIntoTheGround_IsLostInEveryScene_InFlightAlreadyAtTheAirLine()
+        {
+            OrbitSegment ship = KerbinOrbit(-50000.0);
+            JumpPathPlan inFlight = TimeJumpManager.PlanShipPathAcrossJump(
+                ship, StockKillSystem(airKills: true), T0, T0 + 6000.0, FullBudget);
+            JumpPathPlan atSpaceCenter = TimeJumpManager.PlanShipPathAcrossJump(
+                ship, StockKillSystem(airKills: false), T0, T0 + 6000.0, FullBudget);
+
+            Assert.True(inFlight.EndsInAir);
+            Assert.Equal(JumpPathVerdict.EndsInAirOrGround, atSpaceCenter.Verdict);
+            Assert.False(atSpaceCenter.EndsInAir);
+            Assert.True(inFlight.EndUT < atSpaceCenter.EndUT);
+        }
+
+        [Theory]
+        [InlineData(-200.0, false)]
+        [InlineData(-2000.0, true)]
+        public void AtTheSpaceCenter_TheSeaFloorIsTheGround(double periapsisAltitude, bool ends)
+        {
+            JumpPathPlan plan = TimeJumpManager.PlanShipPathAcrossJump(
+                KerbinOrbit(periapsisAltitude), StockKillSystem(airKills: false, kerbinGround: -1000.0),
+                T0, T0 + 6000.0, FullBudget);
+            Assert.Equal(ends ? JumpPathVerdict.EndsInAirOrGround : JumpPathVerdict.NoSphereChange, plan.Verdict);
+        }
+
+        [Fact]
+        public void GroundHeightThatCannotBeRead_KeepsTheShip()
+        {
+            JumpPathPlan plan = TimeJumpManager.PlanShipPathAcrossJump(
+                MunFlyBy(1000.0), KerbinSystem(), T0, T0 + 40000.0, FullBudget);
+
+            Assert.Equal(JumpPathVerdict.EndsInAirOrGround, plan.Verdict);
+            Assert.True(plan.GroundHeightUnknown);
+            Assert.Equal(ShipPathEndFate.KeptGroundUnknown,
+                TimeJumpManager.DecideShipPathEnd(plan, VesselType.Probe, () => false));
+        }
+
+        [Theory]
+        [InlineData((int)JumpPathVerdict.EndsInAirOrGround, VesselType.Ship, false, (int)ShipPathEndFate.Lost)]
+        [InlineData((int)JumpPathVerdict.EndsInAirOrGround, VesselType.Debris, false, (int)ShipPathEndFate.Lost)]
+        [InlineData((int)JumpPathVerdict.EndsInAirOrGround, VesselType.EVA, false, (int)ShipPathEndFate.Lost)]
+        [InlineData((int)JumpPathVerdict.EndsInAirOrGround, VesselType.Ship, true, (int)ShipPathEndFate.KeptHeld)]
+        [InlineData((int)JumpPathVerdict.EndsInAirOrGround, VesselType.SpaceObject, false, (int)ShipPathEndFate.KeptSpaceObject)]
+        [InlineData((int)JumpPathVerdict.EndsInAirOrGround, VesselType.Unknown, false, (int)ShipPathEndFate.KeptSpaceObject)]
+        [InlineData((int)JumpPathVerdict.NotFollowed, VesselType.Ship, false, (int)ShipPathEndFate.None)]
+        [InlineData((int)JumpPathVerdict.SphereChanges, VesselType.Ship, false, (int)ShipPathEndFate.None)]
+        [InlineData((int)JumpPathVerdict.NoSphereChange, VesselType.Ship, false, (int)ShipPathEndFate.None)]
+        public void OnlyAShipWhosePathSurelyEndsAndNoFutureFlightHoldsIsLost(
+            int verdict, VesselType type, bool held, int fate)
+        {
+            var plan = new JumpPathPlan { Verdict = (JumpPathVerdict)verdict };
+            Assert.Equal((ShipPathEndFate)fate, TimeJumpManager.DecideShipPathEnd(plan, type, () => held));
+        }
+
+        [Fact]
+        public void WithNoHeldRuleInstalled_EveryShipIsKept()
+        {
+            var saved = TimeJumpManager.ShipHeldRule;
+            try
+            {
+                TimeJumpManager.ShipHeldRule = null;
+                Assert.True(TimeJumpManager.IsHeldFromLoss(null, "time jump test"));
+                Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("time jump test: no held-ship rule installed, ship kept"));
+
+                TimeJumpManager.ShipHeldRule = (v, site) => site == "held";
+                Assert.True(TimeJumpManager.IsHeldFromLoss(null, "held"));
+                Assert.False(TimeJumpManager.IsHeldFromLoss(null, "free"));
+            }
+            finally
+            {
+                TimeJumpManager.ShipHeldRule = saved;
+            }
+        }
+
+        [Fact]
+        public void TheStartupAddonInstallsTheGateAsTheRule_AndAFailedReadHolds()
+        {
+            var saved = TimeJumpManager.ShipHeldRule;
+            try
+            {
+                TimeJumpManager.ShipHeldRule = null;
+                Parsek.Patches.ClaimedVesselJumpHoldInstaller.Install();
+                Assert.NotNull(TimeJumpManager.ShipHeldRule);
+                string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.GetFullPath(
+                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "Parsek",
+                        "Patches", "ClaimedVesselJumpHoldInstaller.cs"))));
+                Assert.Contains("ClaimedVesselDisposalGate.IsHeldLive(v, site, out _, failureMeansHeld: true)", source);
+                Assert.Contains("[KSPAddon(KSPAddon.Startup.Instantly, true)]", source);
+            }
+            finally
+            {
+                TimeJumpManager.ShipHeldRule = saved;
+            }
+        }
+
+        [Fact]
+        public void UnknownGroundDoesNotSaveAShipFromTheAir_AndTheHoldIsAskedOnlyWhenItMatters()
+        {
+            var inAir = new JumpPathPlan
+            {
+                Verdict = JumpPathVerdict.EndsInAirOrGround, EndsInAir = true, GroundHeightUnknown = true,
+            };
+            Assert.Equal(ShipPathEndFate.Lost, TimeJumpManager.DecideShipPathEnd(inAir, VesselType.Ship, () => false));
+
+            var lives = new JumpPathPlan { Verdict = JumpPathVerdict.SphereChanges };
+            TimeJumpManager.DecideShipPathEnd(lives, VesselType.Ship, () => throw new InvalidOperationException());
+        }
+
+        [Fact]
+        public void StockKillRules_TakeTheAirLineAwayOnlyOutsideFlight()
+        {
+            var body = new ExtrapolationBody { DeletionAltitude = 25000.0 };
+            TimeJumpManager.SetStockKillRules(body, true, -1400.0, FlatGround(-3.0));
+            Assert.Equal(25000.0, body.DeletionAltitude);
+            Assert.Equal(-1400.0, body.SurfaceFloorAltitude);
+
+            TimeJumpManager.SetStockKillRules(body, false, -1400.0, FlatGround(-3.0));
+            Assert.Equal(0.0, body.DeletionAltitude);
+        }
+
+        // ---- what the player reads ----
+
+        [Fact]
+        public void LossTexts_NameEveryShipOnce_AndLeaveEmptyDebrisOut()
+        {
+            var losses = new List<JumpShipLoss>
+            {
+                Loss("Relay 3", "Kerbin"),
+                Loss("Kerbal X Debris", "Kerbin", VesselType.Debris),
+                Loss("Tug", "Mun", VesselType.Ship, crew: 2),
+                Loss("Bob Kerman", "Mun", VesselType.EVA, crew: 1),
+            };
+            Assert.Equal("Will be lost on the way: Relay 3 (hits Kerbin), Tug with its crew (hits Mun), " +
+                "Bob Kerman (hits Mun).\n\n", TimeJumpManager.BuildLossWarning(losses));
+            Assert.Equal("Lost on the way: Relay 3 (hit Kerbin), Tug with its crew (hit Mun), Bob Kerman (hit Mun)",
+                TimeJumpManager.BuildLossMessage(losses));
+        }
+
+        [Fact]
+        public void LossTexts_SayNothingWhenNothingNamedIsLost()
+        {
+            var debris = new List<JumpShipLoss> { Loss("Kerbal X Debris", "Kerbin", VesselType.Debris) };
+            Assert.Equal("", TimeJumpManager.BuildLossWarning(debris));
+            Assert.Null(TimeJumpManager.BuildLossMessage(debris));
+            Assert.Null(TimeJumpManager.BuildLossMessage(new List<JumpShipLoss>()));
+            Assert.True(TimeJumpManager.IsNamedLoss(Loss("Pod Debris", "Kerbin", VesselType.Debris, crew: 1)));
+        }
+
+        [Fact]
+        public void LossTexts_CountTheShipsPastTheFifth()
+        {
+            var losses = new List<JumpShipLoss>();
+            for (int i = 1; i <= 7; i++)
+                losses.Add(Loss("S" + i, "Mun"));
+            string message = TimeJumpManager.BuildLossMessage(losses);
+            Assert.EndsWith("S5 (hit Mun) and 2 more", message);
+            Assert.DoesNotContain("S6", message);
+        }
+
+        /// <summary>The three confirm dialogs that precede a jump list the losses first.</summary>
+        [Theory]
+        [InlineData("Controllers/WarpToTimeController.cs", "targetUT, runsAtSpaceCenter: true) + message;")]
+        [InlineData("UI/RecordingsTableUI.RewindColumns.cs", "leadTarget, runsAtSpaceCenter: false) + string.Format(")]
+        [InlineData("UI/MissionsWindowUI.Interact.cs", "previewTarget, runsAtSpaceCenter: false) + string.Format(")]
+        public void EveryJumpDialogListsTheLossesFirst(string file, string call)
+        {
+            string path = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "Parsek", file));
+            Assert.Contains("message = TimeJumpManager.LossWarningBeforeJump(" + call,
+                SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)));
+        }
+
         [Fact]
         public void SpentBudget_LeavesTheShip_AndDoesNotPoisonALaterFullWalk()
         {
@@ -151,6 +379,7 @@ namespace Parsek.Tests
             JumpPathPlan none = TimeJumpManager.PlanShipPathAcrossJump(ship, KerbinSystem(), T0, T0 + 40000.0, 0);
             Assert.Equal(JumpPathVerdict.NotFollowed, none.Verdict);
             Assert.Equal(TimeJumpManager.OtherShipBudgetSpentReason, none.Reason);
+            Assert.Equal(ShipPathEndFate.None, TimeJumpManager.DecideShipPathEnd(none, VesselType.Ship, () => false));
 
             JumpPathPlan tooLittle = TimeJumpManager.PlanShipPathAcrossJump(ship, KerbinSystem(), T0, T0 + 40000.0, 3);
             Assert.Equal(JumpPathVerdict.NotFollowed, tooLittle.Verdict);
@@ -198,7 +427,7 @@ namespace Parsek.Tests
                 Changes(50.0, 100.0, 500.0),
             };
 
-            List<JumpSphereChange> ordered = TimeJumpManager.OrderSphereChanges(plans);
+            List<JumpShipEvent> ordered = TimeJumpManager.OrderShipEvents(plans, new ShipPathEndFate[3]);
 
             Assert.Equal(new[] { 50.0, 100.0, 100.0, 400.0, 500.0 }, ordered.ConvertAll(c => c.UT));
             Assert.Equal(new[] { 2, 0, 2, 0, 2 }, ordered.ConvertAll(c => c.Ship));
@@ -213,9 +442,15 @@ namespace Parsek.Tests
                 "sma=6398896 ecc=0.71452 inc=0.084", change);
 
             string left = TimeJumpManager.FormatShipPathLeftToStock("epoch-shift", 7, "Tug", "Kerbin",
-                new JumpPathPlan { Verdict = JumpPathVerdict.EndsInAirOrGround, Reason = "hit", EndBody = "Mun", EndUT = 12.34 });
+                new JumpPathPlan { Verdict = JumpPathVerdict.EndsInAirOrGround, Reason = "hit", EndBody = "Mun", EndUT = 12.34 },
+                ShipPathEndFate.KeptHeld);
             Assert.Equal("Time jump (epoch-shift): ship pid=7 name=Tug body=Kerbin left on its old orbit " +
-                "verdict=EndsInAirOrGround reason=hit endBody=Mun endUT=12.3", left);
+                "verdict=EndsInAirOrGround fate=KeptHeld reason=hit endBody=Mun endUT=12.3", left);
+
+            string lost = TimeJumpManager.FormatShipLost("forward", 7, Loss("Tug", "Mun", VesselType.Ship, crew: 2),
+                new JumpPathPlan { EndUT = 12.34 }, gone: true);
+            Assert.Equal("Time jump (forward): ship pid=7 name=Tug type=Ship crew=2 lost at UT=12.3 body=Mun " +
+                "cause=ground gone=True", lost);
         }
 
         /// <summary>
@@ -278,6 +513,35 @@ namespace Parsek.Tests
                 munPosition * (1.0 + offset / munPosition.magnitude), munVelocity * 0.4, KerbinMu, passUT,
                 out BallisticExtrapolator.TwoBodyOrbit orbit));
             return BallisticExtrapolator.CreateSegmentStoredFrame(orbit, "Kerbin", passUT, passUT);
+        }
+
+        private static JumpShipLoss Loss(string name, string body, VesselType type = VesselType.Probe, int crew = 0)
+        {
+            return new JumpShipLoss { Name = name, Body = body, Type = type, CrewCount = crew };
+        }
+
+        /// <summary>A Kerbin ellipse with its high point (300 km) at <see cref="T0"/>.</summary>
+        private static OrbitSegment KerbinOrbit(double periapsisAltitude)
+        {
+            double low = 600000.0 + periapsisAltitude, high = 900000.0;
+            return Elements("Kerbin", 0.0, (high - low) / (high + low), (high + low) / 2.0, 0.0, 0.0, Math.PI, T0);
+        }
+
+        private static TerrainAltitudeResolver FlatGround(double height)
+        {
+            return (double latitude, double longitude, out double altitude) => { altitude = height; return true; };
+        }
+
+        /// <summary><see cref="KerbinSystem"/> under the end rules stock has in the scene.</summary>
+        private static Dictionary<string, ExtrapolationBody> StockKillSystem(bool airKills, double kerbinGround = 0.0)
+        {
+            Dictionary<string, ExtrapolationBody> bodies = KerbinSystem();
+            foreach (ExtrapolationBody body in bodies.Values)
+            {
+                double ground = body.Name == "Kerbin" ? kerbinGround : 0.0;
+                TimeJumpManager.SetStockKillRules(body, airKills, ground, FlatGround(ground));
+            }
+            return bodies;
         }
 
         private static Vector3d StateAroundKerbin(OrbitSegment munOrbit, double ut, out Vector3d velocity)
