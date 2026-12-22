@@ -25,6 +25,11 @@ namespace Parsek
         internal const string CopyDirName = "copy";
         /// <summary>The sibling of the return points' root where a point the recovery gave up is kept (6.4); nothing reads it.</summary>
         internal const string KeptDirName = "RewatchKept";
+        /// <summary>
+        /// Where a put-back makes its files ready before it swaps them in, relative to the save
+        /// folder: a rename needs both ends on one drive, and <c>saves</c> may be a link to another.
+        /// </summary>
+        internal const string StagingRelativeDir = "Parsek/RewatchStaging";
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
 
         /// <summary>Test seam: the directory that holds every return point (null = the game's).</summary>
@@ -96,7 +101,8 @@ namespace Parsek
                 throw new IOException("only the marker's swap backup is there");
             if (!File.Exists(tmp))
                 return;
-            RewatchMarker m = ReadMarkerFile(tmp);
+            bool held;
+            RewatchMarker m = ReadMarkerFile(tmp, out held);
             if (m == null && Directory.Exists(Path.Combine(pointDir, CopyDirName)))
                 throw new IOException("the marker's temp file is unreadable beside a copy");
             if (m == null || (m.Phase != RewatchMarkerPhase.Restoring && m.Phase != RewatchMarkerPhase.Skipped))
@@ -108,20 +114,30 @@ namespace Parsek
 
         internal static RewatchMarker ReadMarker(string pointDir)
         {
-            return ReadMarkerFile(Path.Combine(pointDir, MarkerFileName));
+            bool held;
+            return ReadMarker(pointDir, out held);
         }
 
-        private static RewatchMarker ReadMarkerFile(string path)
+        /// <summary>The marker, or null; <paramref name="held"/>: another program still held its file after the tries.</summary>
+        internal static RewatchMarker ReadMarker(string pointDir, out bool held)
         {
+            return ReadMarkerFile(Path.Combine(pointDir, MarkerFileName), out held);
+        }
+
+        private static RewatchMarker ReadMarkerFile(string path, out bool held)
+        {
+            held = false;
             if (!File.Exists(path))
                 return null;
             try
             {
-                ConfigNode root = ConfigNode.Load(path);
+                ConfigNode root = null;
+                FileIOUtils.RetryWhileHeld(last => root = ConfigNode.Load(path), new FileIOUtils.HeldFileBudget());
                 return RewatchMarker.FromNode(root);
             }
             catch (Exception ex)
             {
+                held = FileIOUtils.IsHeldFile(ex);
                 ParsekLog.Warn(RewatchDecisions.Tag, "marker unreadable file=" + Path.GetFileName(Path.GetDirectoryName(path)) + "/" + MarkerFileName
                     + " " + ex.GetType().Name);
                 return null;
@@ -136,11 +152,44 @@ namespace Parsek
             return Path.Combine(Path.Combine(saveDir, "Parsek"), "rewatch-skipped-" + startedUtcTicks.ToString(ic) + ".txt");
         }
 
-        /// <summary>The recovery gave this return point up at some start: by its marker, or by the note in the save folder.</summary>
+        /// <summary>
+        /// The note for a return point given up while its marker could not be read, relative to the
+        /// save folder. With no start to name, it holds the moment of the give-up and speaks for
+        /// every visit started before it; the next visit deletes it.
+        /// </summary>
+        internal const string UndatedSkipNoteRelativePath = "Parsek/rewatch-skipped.txt";
+        private const string UndatedSkipNoteKey = "givenUpUtcTicks=";
+
+        /// <summary>The recovery gave this return point up at some start: by its marker, or by a note in the save folder.</summary>
         internal static bool IsSkipped(string saveDir, RewatchMarker marker)
         {
             return marker != null && (marker.Phase == RewatchMarkerPhase.Skipped
-                || File.Exists(SkipNotePath(saveDir, marker.StartedUtcTicks)));
+                || File.Exists(SkipNotePath(saveDir, marker.StartedUtcTicks))
+                || UndatedSkipNoteCovers(saveDir, marker.StartedUtcTicks));
+        }
+
+        /// <summary>
+        /// The undated note speaks for a visit started at <paramref name="startedUtcTicks"/>
+        /// (<c>long.MinValue</c>: not known). One that cannot be read does: a skip keeps the copy.
+        /// </summary>
+        internal static bool UndatedSkipNoteCovers(string saveDir, long startedUtcTicks)
+        {
+            string path = Path.Combine(saveDir, UndatedSkipNoteRelativePath);
+            if (!File.Exists(path))
+                return false;
+            try
+            {
+                string text = File.ReadAllText(path);
+                int at = text.IndexOf(UndatedSkipNoteKey, StringComparison.Ordinal);
+                long givenUp;
+                return at < 0 || !long.TryParse(text.Substring(at + UndatedSkipNoteKey.Length).Trim(), NumberStyles.Integer, ic, out givenUp)
+                    || startedUtcTicks <= givenUp;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(RewatchDecisions.Tag, "recovery: the skip note could not be read " + ex.GetType().Name + ": " + ex.Message);
+                return true;
+            }
         }
 
         /// <summary>
@@ -150,12 +199,17 @@ namespace Parsek
         /// the save can be rewatched again; a crash between the two leaves the phase, and the
         /// next start only moves. When the marker cannot be written a note in the save folder
         /// stands for it: going on playing needs that folder writable, so a save that can be
-        /// played on can also record the skip. Returns the kept directory's name, or null while
-        /// it is still in the root. Never throws.
+        /// played on can also record the skip. <paramref name="noteInSave"/> is false for a save
+        /// folder that is gone: a note would make it anew. Returns the kept directory's name, or
+        /// null while it is still in the root. With <paramref name="final"/> false nothing took the
+        /// skip (<paramref name="held"/>: because another program held the note), so the save must
+        /// not open. Never throws.
         /// </summary>
-        internal static string GiveUp(string saveDir, string pointDir, RewatchMarker marker, string reason)
+        internal static string GiveUp(string saveDir, string pointDir, RewatchMarker marker, string reason,
+            out bool final, out bool held, bool noteInSave = true)
         {
             string recorded = null;
+            held = false;
             if (marker.Phase == RewatchMarkerPhase.Skipped)
                 recorded = "marker";
             else
@@ -172,33 +226,57 @@ namespace Parsek
                     marker.Phase = was;
                     ParsekLog.Warn(RewatchDecisions.Tag, "recovery: the skip could not be written to the marker folder="
                         + Path.GetFileName(pointDir) + " " + ex.GetType().Name + ": " + ex.Message);
-                    recorded = WriteSkipNote(saveDir, marker.StartedUtcTicks) ? "note" : null;
+                    string note = SkipNotePath(saveDir, marker.StartedUtcTicks);
+                    if (noteInSave && (File.Exists(note) || WriteSkipNote(note,
+                        "recoverySkipped startedUtcTicks=" + marker.StartedUtcTicks.ToString(ic), out held)))
+                        recorded = "note";
                 }
             }
+            DeleteStaging(saveDir);
             string kept = MoveToKept(pointDir, marker.StartedUtcTicks);
             string line = "recovery: skip is final folder=" + Path.GetFileName(pointDir) + " reason=" + reason
                 + " recorded=" + (recorded ?? "none") + " keptAs=" + (kept ?? "-");
-            if (recorded == null && kept == null)
-                ParsekLog.Warn(RewatchDecisions.Tag, line + ": nothing could be written; the next start judges the folder again");
+            final = recorded != null || kept != null;
+            if (!final)
+                ParsekLog.Warn(RewatchDecisions.Tag, line + ": nothing could be written; the save does not open until something can");
             else
                 ParsekLog.Info(RewatchDecisions.Tag, line);
             return kept;
         }
 
-        private static bool WriteSkipNote(string saveDir, long startedUtcTicks)
+        /// <summary>
+        /// <see cref="GiveUp"/> for a return point whose marker cannot be read: the directory is
+        /// moved, or else the undated note is written. The marker may read again at a later
+        /// start, so with neither (<paramref name="final"/> false) the save must not open.
+        /// </summary>
+        internal static string GiveUpUnread(string saveDir, string pointDir, out bool final, out bool held)
         {
+            long now = DateTime.UtcNow.Ticks;
+            held = false;
+            // No marker says when the visit started: the kept name carries the moment it was given up.
+            string kept = MoveToKept(pointDir, now);
+            // A save folder that is gone takes no note: that would make it anew.
+            bool noted = kept == null && Directory.Exists(saveDir) && WriteSkipNote(Path.Combine(saveDir, UndatedSkipNoteRelativePath),
+                "recoverySkipped " + UndatedSkipNoteKey + now.ToString(ic), out held);
+            final = kept != null || noted;
+            ParsekLog.Warn(RewatchDecisions.Tag, "recovery: folder=" + Path.GetFileName(pointDir)
+                + " given up with no readable marker recorded=" + (noted ? "note" : "none") + " keptAs=" + (kept ?? "-")
+                + (final ? "" : ": nothing could be written; the save does not open until something can"));
+            return kept;
+        }
+
+        private static bool WriteSkipNote(string path, string text, out bool held)
+        {
+            held = false;
             try
             {
-                string path = SkipNotePath(saveDir, startedUtcTicks);
-                if (!File.Exists(path))
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(path));
-                    File.WriteAllText(path, "recoverySkipped startedUtcTicks=" + startedUtcTicks.ToString(ic));
-                }
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(path, text);
                 return true;
             }
             catch (Exception ex)
             {
+                held = FileIOUtils.IsHeldFile(ex);
                 ParsekLog.Warn(RewatchDecisions.Tag, "recovery: the skip note could not be written "
                     + ex.GetType().Name + ": " + ex.Message);
                 return false;
@@ -213,7 +291,7 @@ namespace Parsek
         }
 
         // One rename on the same volume, so the point is whole in one place or the other.
-        private static string MoveToKept(string pointDir, long startedUtcTicks)
+        internal static string MoveToKept(string pointDir, long startedUtcTicks)
         {
             try
             {
@@ -239,7 +317,8 @@ namespace Parsek
 
         /// <summary>
         /// Every file under <paramref name="saveDir"/>, relative with forward slashes; files under
-        /// <c>Backup/</c> are listed by name and size only. With <paramref name="hash"/> the other
+        /// <c>Backup/</c> are listed by name and size only, and a put-back's own staging folder is
+        /// not listed. With <paramref name="hash"/> the other
         /// files carry their SHA-1.
         /// </summary>
         internal static List<RewatchFileEntry> ListFolder(string saveDir, bool hash)
@@ -253,6 +332,8 @@ namespace Parsek
             for (int i = 0; i < files.Length; i++)
             {
                 string rel = files[i].Substring(full.Length).TrimStart('\\', '/').Replace('\\', '/');
+                if (rel.StartsWith(StagingRelativeDir + "/", StringComparison.OrdinalIgnoreCase))
+                    continue;
                 var fi = new FileInfo(files[i]);
                 bool backup = RewatchMarker.IsBackupPath(rel);
                 list.Add(new RewatchFileEntry
@@ -339,14 +420,15 @@ namespace Parsek
         /// <summary>
         /// The content check of 6.2 and 6.4 (11.19): does a save-folder file still hold the
         /// return point's bytes for its marker entry? An older marker carries each file's entry
-        /// SHA-1 and the file is hashed against it. A newer marker carries none: the file is
-        /// compared byte for byte with its copy, which must exist with the recorded size (a
-        /// copy missing or resized throws, the return point is damaged and the restore keeps
-        /// the marker). Counts what it hashed and compared for the summary line.
-        /// With <see cref="JudgeUnreadableFrom"/> (the recovery's decision) a file that cannot be
-        /// read, on either side, is tried again for a moment and then judged by size and date:
-        /// another program holding one file open for a second must not decide the player's save.
-        /// Without it (the restore) the read failure is thrown.
+        /// SHA-1 and the file is hashed against it. A newer marker carries only the career file's:
+        /// any other file is compared byte for byte with its copy. A copy that is missing or
+        /// resized cannot be compared with, so the file is judged by size and date: a file with
+        /// the recorded date needs no copy. Counts what it hashed and compared for the summary line.
+        /// A file that cannot be read, on either side, is tried again for a moment: another
+        /// program holding one file open for a second must not decide the player's save. After
+        /// that the recovery's decision (<see cref="ForRecoveryDecision"/>) judges it by size and
+        /// date, and the restore reads it as different, so its copy is put back. The decision also
+        /// reads other bytes under the recorded size and date as damage, not as a change.
         /// </summary>
         internal sealed class ContentCheck
         {
@@ -356,30 +438,46 @@ namespace Parsek
             internal long HashedBytes;
             internal int ComparedFiles;
             internal long ComparedBytes;
-            /// <summary>The visit's start, to judge an unreadable file by its date; null throws instead.</summary>
-            internal long? JudgeUnreadableFrom;
+            /// <summary>The recovery's decision: a file that cannot be read, or whose bytes are not
+            /// those of its recorded size and date, is judged by its date.</summary>
+            internal bool ForRecoveryDecision;
             internal int Unreadable;
             internal string FirstUnreadable;
+            /// <summary>Files judged by size and date because their copy is missing or resized, or
+            /// because they or their copy hold other bytes under the recorded size and date.</summary>
+            internal int DamagedCopies;
+            private readonly long startedUtcTicks;
             private int retriesLeft = UnreadableRetriesPerPass;
 
-            internal ContentCheck(string saveDir, string pointDir)
+            internal ContentCheck(string saveDir, string pointDir, long startedUtcTicks)
             {
                 this.saveDir = saveDir;
+                this.startedUtcTicks = startedUtcTicks;
                 copyDir = Path.Combine(pointDir, CopyDirName);
             }
 
             internal bool SameAsReturnPoint(RewatchFileEntry m, RewatchFileEntry c)
             {
-                if (JudgeUnreadableFrom == null)
-                    return ReadAndCompare(m, c);
                 for (int attempt = 1; ; attempt++)
                 {
                     try
                     {
-                        return ReadAndCompare(m, c);
+                        if (ReadAndCompare(m, c))
+                            return true;
+                        if (!ForRecoveryDecision || !RewatchRecovery.HasRecordedSizeAndDate(m, c))
+                            return false;
+                        DamagedCopies++;
+                        ParsekLog.Verbose(RewatchDecisions.Tag, "other bytes under the recorded size and date path=" + m.Path
+                            + "; damaged, not changed before the visit");
+                        return true;
                     }
-                    catch (Exception ex) when (!(ex is RewatchCopyDamagedException)
-                        && (ex is IOException || ex is UnauthorizedAccessException))
+                    catch (RewatchCopyDamagedException ex)
+                    {
+                        DamagedCopies++;
+                        ParsekLog.Verbose(RewatchDecisions.Tag, ex.Message + "; the save's own file is judged by size and date");
+                        return RewatchRecovery.IsUnreadableFileUnchanged(m, c, startedUtcTicks);
+                    }
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                     {
                         if (attempt < UnreadableAttemptsPerFile && retriesLeft > 0)
                         {
@@ -390,7 +488,7 @@ namespace Parsek
                         Unreadable++;
                         if (FirstUnreadable == null)
                             FirstUnreadable = m.Path + " (" + ex.GetType().Name + ")";
-                        return RewatchRecovery.IsUnreadableFileUnchanged(m, c, JudgeUnreadableFrom.Value);
+                        return ForRecoveryDecision && RewatchRecovery.IsUnreadableFileUnchanged(m, c, startedUtcTicks);
                     }
                 }
             }
@@ -424,11 +522,12 @@ namespace Parsek
             IList<RewatchFileEntry> current, long trustBefore, ContentCheck check,
             Dictionary<string, bool> earlier, Dictionary<string, RewatchFileEntry> earlierStat, HashSet<string> recheck)
         {
-            var listed = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
+            StringComparer paths = RewatchRestorePlan.PathComparerFor(markerFiles);
+            var listed = new Dictionary<string, RewatchFileEntry>(paths);
             for (int i = 0; i < markerFiles.Count; i++)
                 if (markerFiles[i] != null && !string.IsNullOrEmpty(markerFiles[i].Path))
                     listed[RewatchRestorePlan.Norm(markerFiles[i].Path)] = markerFiles[i];
-            var same = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            var same = new Dictionary<string, bool>(paths);
             for (int i = 0; i < current.Count; i++)
             {
                 RewatchFileEntry c = current[i];
@@ -463,14 +562,14 @@ namespace Parsek
         /// <summary>
         /// The recovery's full compare (6.4): every listed file present with its recorded size
         /// has its content checked (no size and time prefilter; a file that cannot be read is
-        /// judged by size and date), then the plan. Throws <see cref="RewatchCopyDamagedException"/>
-        /// on a damaged copy, and on a folder that cannot be listed.
+        /// judged by size and date, and so is one whose copy is damaged), then the plan. Throws on
+        /// a folder that cannot be listed.
         /// </summary>
         internal static RewatchRestorePlan PlanFull(string saveDir, string pointDir, RewatchMarker marker,
             out List<RewatchFileEntry> current, out ContentCheck check)
         {
             current = ListFolder(saveDir, hash: false);
-            check = new ContentCheck(saveDir, pointDir) { JudgeUnreadableFrom = marker.StartedUtcTicks };
+            check = new ContentCheck(saveDir, pointDir, marker.StartedUtcTicks) { ForRecoveryDecision = true };
             Dictionary<string, bool> same = CheckContent(marker.Files, current, long.MinValue, check, null, null, null);
             return RewatchRestorePlan.Compute(marker.Files, current, long.MinValue, SameFrom(same),
                 visitStartedUtcTicks: marker.StartedUtcTicks);
@@ -488,8 +587,10 @@ namespace Parsek
         /// <summary>
         /// Copies <paramref name="saveDir"/> into <c>pointDir/copy/</c> (every file but the
         /// contents of <c>Backup/</c>, whose names are only listed) and returns the listing:
-        /// each file's path, size and last write time, no digest (11.19: the copy itself is the
-        /// reference the restore compares with). Each copy is checked to have the listed size.
+        /// each file's path, size and last write time, and a digest for the career file only (11.19:
+        /// the copy itself is the reference the restore compares the others with). Each copy is
+        /// checked to have the listed size and is never read-only; the copies of the files a visit
+        /// rewrites are flushed to the disk, because they are the ones a crash needs.
         /// Throws on an I/O failure (the caller discards the partial copy).
         /// </summary>
         internal static List<RewatchFileEntry> CopyFolder(string saveDir, string pointDir, out CopyStats stats)
@@ -498,7 +599,7 @@ namespace Parsek
             List<RewatchFileEntry> listing = ListFolder(saveDir, hash: false);
             string copyDir = Path.Combine(pointDir, CopyDirName);
             if (Directory.Exists(copyDir))
-                Directory.Delete(copyDir, true);
+                DeleteTree(copyDir);
             Directory.CreateDirectory(copyDir);
             for (int i = 0; i < listing.Count; i++)
             {
@@ -511,15 +612,62 @@ namespace Parsek
                 if (!string.IsNullOrEmpty(dstDir))
                     Directory.CreateDirectory(dstDir);
                 File.Copy(src, dst, true);
+                FileIOUtils.ClearReadOnly(dst);
                 long copied = new FileInfo(dst).Length;
                 if (copied != f.Size)
                     throw new IOException(string.Format(ic, "copy size differs path={0} listed={1} copy={2}",
                         f.Path, f.Size, copied));
+                if (IsRewrittenByEveryVisit(f.Path))
+                    FileIOUtils.TryFlushFileToDisk(dst, RewatchDecisions.Tag);
+                if (RewatchRestorePlan.IsCareerFile(f.Path))
+                    f.Sha1 = Sha1Of(src);
                 stats.Files++;
                 stats.Bytes += f.Size;
             }
             stats.Digest = RewatchMarker.ShortListingDigest(listing);
             return listing;
+        }
+
+        /// <summary>Pure: the files every visit writes: the career file, its load-list entry and Parsek's mirrors.</summary>
+        internal static bool IsRewrittenByEveryVisit(string path)
+        {
+            string p = RewatchRestorePlan.Norm(path);
+            return RewatchRestorePlan.IsCareerFile(p)
+                || string.Equals(p, "persistent.loadmeta", StringComparison.OrdinalIgnoreCase)
+                || p.StartsWith("Parsek/GameState/", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Windows refuses to delete a read-only file, and a return point made before its copies
+        // were cleared of the flag may hold some: then the flags go first.
+        private static void DeleteTree(string dir)
+        {
+            try
+            {
+                Directory.Delete(dir, true);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                if (!Directory.Exists(dir))
+                    return;
+                foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
+                    FileIOUtils.ClearReadOnly(f);
+                Directory.Delete(dir, true);
+            }
+        }
+
+        private static void DeleteStaging(string saveDir)
+        {
+            string dir = Path.Combine(saveDir, StagingRelativeDir);
+            try
+            {
+                if (Directory.Exists(dir))
+                    DeleteTree(dir);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(RewatchDecisions.Tag, "put-back staging folder could not be deleted " + ex.GetType().Name + ": "
+                    + ex.Message + "; the next put-back deletes it");
+            }
         }
 
         /// <summary>Deletes a return point (copy and marker). Never throws.</summary>
@@ -528,7 +676,7 @@ namespace Parsek
             try
             {
                 if (Directory.Exists(pointDir))
-                    Directory.Delete(pointDir, true);
+                    DeleteTree(pointDir);
                 ParsekLog.Verbose(RewatchDecisions.Tag, "return point discarded reason=" + (reason ?? "(none)")
                     + " dir=" + Path.GetFileName(pointDir));
             }
@@ -554,6 +702,13 @@ namespace Parsek
                 marker.RecoveryRule = RewatchMarker.CurrentRecoveryRule;
                 marker.Files.Clear();
                 WriteMarker(pointDir, marker);
+                // An older give-up's note must not speak for this visit.
+                string oldNote = Path.Combine(saveDir, UndatedSkipNoteRelativePath);
+                if (File.Exists(oldNote))
+                {
+                    FileIOUtils.ClearReadOnly(oldNote);
+                    File.Delete(oldNote);
+                }
                 string saved = entrySave != null ? entrySave() : null;
                 if (entrySave != null && string.IsNullOrEmpty(saved))
                 {
@@ -600,28 +755,48 @@ namespace Parsek
             /// <summary>Files compared byte for byte with their copy (a marker with no entry digests).</summary>
             internal int ComparedFiles;
             internal long ComparedBytes;
+            /// <summary>Needed files whose copy is missing, resized or wrong: left as they are, named in the log.</summary>
+            internal int Damaged;
+            /// <summary>Files that refused the change and were left behind (only with <c>finishAnyway</c>).</summary>
+            internal int LeftBehind;
+            /// <summary>The first file that refused the change, or null.</summary>
+            internal string ProblemPath;
+            /// <summary>That file is in use or locked, rather than failing for another reason (a full disk).</summary>
+            internal bool ProblemHeld;
             internal string Problem;
         }
+
+        internal const string ProblemCareerCopyDamaged = "career-copy-damaged";
+        internal const string ProblemFilesRefused = "files-refused";
 
         /// <summary>
         /// 6.2 over a marker that is Ready or Restoring: phase Restoring; list the folder by
         /// size and last write time, check the content of only the files the size and time
-        /// prefilter cannot vouch for (<see cref="RewatchRestorePlan.NeedsHash"/>; a byte
-        /// comparison with the copy, or a hash against an older marker's entry digest,
-        /// <see cref="ContentCheck"/>), plan; copy back what is missing or differs (each source
-        /// copy must have its recorded size), delete what the marker does not list and the visit
-        /// wrote (an older extra is left alone; a listed <c>Backup/</c> name that is gone is a
-        /// Warn only); verify: every file copied back is
-        /// checked again against the copy, every other file listed again by size and time (and
-        /// checked again when the prefilter does not vouch for it and it changed since the plan);
-        /// on a clean verify phase Restored, then (with <paramref name="discardOnSuccess"/>) the
-        /// copy and the marker are deleted, else the caller deletes them later. A mismatch after
-        /// the restore, or a damaged copy, keeps the marker for the next start's recovery.
-        /// <paramref name="logPrefix"/> heads the one summary line (<c>Return restore</c>, or the
-        /// recovery's own).
+        /// prefilter cannot vouch for (<see cref="RewatchRestorePlan.NeedsHash"/>,
+        /// <see cref="ContentCheck"/>), plan. Then, in this order:
+        /// <list type="number">
+        /// <item>every copy the plan needs is checked. A damaged copy of the career file ends it
+        /// here with nothing touched (<see cref="ProblemCareerCopyDamaged"/>); any other damaged
+        /// copy is named in the log and its file left as it is;</item>
+        /// <item>the needed files are copied into the staging folder and checked again;</item>
+        /// <item>every file but the career file is swapped in by a rename, the visit's own files
+        /// are deleted (an older extra is left alone; a listed <c>Backup/</c> name that is gone is
+        /// a Warn only), and the result is compared with the return point;</item>
+        /// <item>only when all of that worked, the career file is swapped in, by a rename too. So
+        /// at every moment it is one whole file, and it is the player's own only when everything
+        /// else is.</item>
+        /// </list>
+        /// Then phase Restored, and (with <paramref name="discardOnSuccess"/>) the copy and the
+        /// marker are deleted, else the caller deletes them later. A file another program holds is
+        /// tried again for a moment (<see cref="FileIOUtils.RetryWhileHeld"/>); one that still
+        /// refuses keeps the marker and the outcome names it. With <paramref name="finishAnyway"/>
+        /// such a file is left behind instead and the career file goes in all the same: the
+        /// outcome is then Ok with <c>LeftBehind</c> set, the phase stays Restoring, and the caller
+        /// closes the point. <paramref name="logPrefix"/> heads the one summary line
+        /// (<c>Return restore</c>, or the recovery's own).
         /// </summary>
         internal static RestoreOutcome Restore(string saveDir, string pointDir, string logPrefix,
-            bool discardOnSuccess = true)
+            bool discardOnSuccess = true, bool finishAnyway = false)
         {
             var sw = Stopwatch.StartNew();
             var outcome = new RestoreOutcome();
@@ -641,56 +816,61 @@ namespace Parsek
             }
             try
             {
-                marker.Phase = RewatchMarkerPhase.Restoring;
-                WriteMarker(pointDir, marker);
+                var budget = new FileIOUtils.HeldFileBudget();
+                // A marker that already says so needs no write, which a full disk would refuse.
+                if (marker.Phase != RewatchMarkerPhase.Restoring)
+                {
+                    marker.Phase = RewatchMarkerPhase.Restoring;
+                    FileIOUtils.RetryWhileHeld(last => WriteMarker(pointDir, marker), budget);
+                }
+                DeleteStaging(saveDir);
 
                 long trustBefore = RewatchRestorePlan.StatTrustBefore(marker.StartedUtcTicks);
-                var listed = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
+                StringComparer paths = RewatchRestorePlan.PathComparerFor(marker.Files);
+                var listed = new Dictionary<string, RewatchFileEntry>(paths);
                 for (int i = 0; i < marker.Files.Count; i++)
                     if (marker.Files[i] != null && !string.IsNullOrEmpty(marker.Files[i].Path))
                         listed[RewatchRestorePlan.Norm(marker.Files[i].Path)] = marker.Files[i];
-                var check = new ContentCheck(saveDir, pointDir);
+                var check = new ContentCheck(saveDir, pointDir, marker.StartedUtcTicks);
                 List<RewatchFileEntry> current = ListFolder(saveDir, hash: false);
-                var planStat = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
+                var planStat = new Dictionary<string, RewatchFileEntry>(paths);
                 for (int i = 0; i < current.Count; i++)
                     planStat[RewatchRestorePlan.Norm(current[i].Path)] = current[i];
                 Dictionary<string, bool> planSame = CheckContent(marker.Files, current, trustBefore, check, null, null, null);
                 RewatchRestorePlan plan = RewatchRestorePlan.Compute(marker.Files, current, trustBefore, SameFrom(planSame),
                     visitStartedUtcTicks: marker.StartedUtcTicks);
-                string copyDir = Path.Combine(pointDir, CopyDirName);
-                for (int i = 0; i < plan.Restore.Count; i++)
-                {
-                    RewatchFileEntry m;
-                    string src = listed.TryGetValue(plan.Restore[i], out m)
-                        ? CopyPathChecked(copyDir, m) : Path.Combine(copyDir, plan.Restore[i]);
-                    string dst = Path.Combine(saveDir, plan.Restore[i]);
-                    string dstDir = Path.GetDirectoryName(dst);
-                    if (!string.IsNullOrEmpty(dstDir))
-                        Directory.CreateDirectory(dstDir);
-                    File.Copy(src, dst, true);
-                }
-                for (int i = 0; i < plan.Delete.Count; i++)
-                {
-                    string p = Path.Combine(saveDir, plan.Delete[i]);
-                    if (File.Exists(p))
-                        File.Delete(p);
-                }
-                for (int i = 0; i < plan.BackupMissing.Count; i++)
-                    ParsekLog.Warn(RewatchDecisions.Tag, "listed backup gone during the visit path=" + plan.BackupMissing[i]);
-
-                outcome.Restored = plan.Restore.Count;
-                outcome.Deleted = plan.Delete.Count;
                 outcome.Unchanged = plan.Unchanged.Count;
                 outcome.BackupMissing = plan.BackupMissing.Count;
+                outcome.StatOnly = plan.StatOnly;
+
+                var pass = new PutBackPass(saveDir, pointDir, folder, listed, paths, budget);
+                if (!pass.CheckCopies(plan.Restore) || !pass.Stage(plan.Restore))
+                {
+                    outcome.Problem = ProblemCareerCopyDamaged;
+                    outcome.ProblemPath = RewatchRestorePlan.CareerFileName;
+                    ParsekLog.Error(RewatchDecisions.Tag, "Return restore failed folder=" + folder
+                        + " problem=" + outcome.Problem + "; nothing was changed, marker kept");
+                    return outcome;
+                }
+                string career = plan.Restore.Find(RewatchRestorePlan.IsCareerFile);
+                for (int i = 0; i < plan.Restore.Count; i++)
+                    if (!string.Equals(plan.Restore[i], career, StringComparison.Ordinal))
+                        pass.SwapIn(plan.Restore[i]);
+                for (int i = 0; i < plan.Delete.Count; i++)
+                    pass.Delete(plan.Delete[i]);
+                for (int i = 0; i < plan.BackupMissing.Count; i++)
+                    ParsekLog.Warn(RewatchDecisions.Tag, "listed backup gone during the visit path=" + plan.BackupMissing[i]);
 
                 // Verify: every file copied back is checked again (against the copy, or an older
                 // marker's digest); every other file is listed again and keeps its plan-time
                 // answer only while its size and time did not move since. A copied-back file
-                // that the size and time prefilter would vouch for (File.Copy keeps the time) is
-                // still checked: NeedsHash below is asked only for files not copied back.
-                var copiedBack = new HashSet<string>(plan.Restore, StringComparer.OrdinalIgnoreCase);
+                // that the size and time prefilter would vouch for (a copy and a rename keep the
+                // time) is still checked: NeedsHash below is asked only for files not copied back.
+                // The career file is still to come; a file already known as damaged or refused is
+                // counted there, not here.
+                var copiedBack = new HashSet<string>(plan.Restore, paths);
                 List<RewatchFileEntry> after = ListFolder(saveDir, hash: false);
-                var verifySame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+                var verifySame = new Dictionary<string, bool>(paths);
                 for (int i = 0; i < after.Count; i++)
                 {
                     RewatchFileEntry a = after[i];
@@ -698,7 +878,7 @@ namespace Parsek
                     RewatchFileEntry m;
                     if (!copiedBack.Contains(key) || !listed.TryGetValue(key, out m) || m.IsBackupName)
                         continue;
-                    if (a.Size != m.Size)
+                    if (a.Size != m.Size || !pass.SwappedIn.Contains(key))
                         continue;
                     verifySame[key] = check.SameAsReturnPoint(m, a);
                 }
@@ -711,47 +891,83 @@ namespace Parsek
                     SameFrom(verifySame), copiedBack, marker.StartedUtcTicks);
                 // Counted after the restore, so the number says the files are still there.
                 outcome.LeftAlone = verifyPlan.LeftAlone.Count;
-                outcome.Verified = verifyPlan.Restore.Count == 0 && verifyPlan.Delete.Count == 0;
-                outcome.StatOnly = plan.StatOnly;
+                Predicate<string> knownDifferent = p => pass.Damaged.Contains(p) || pass.Refused.Contains(p)
+                    || (career != null && RewatchRestorePlan.IsCareerFile(p));
+                verifyPlan.Restore.RemoveAll(knownDifferent);
+                verifyPlan.Delete.RemoveAll(knownDifferent);
+                bool restVerified = verifyPlan.Restore.Count == 0 && verifyPlan.Delete.Count == 0;
+                if (career != null && (finishAnyway || (restVerified && pass.Refused.Count == 0)))
+                    pass.SwapInCareer(career);
+                bool careerBack = career == null || pass.SwappedIn.Contains(career);
+
+                outcome.Restored = pass.SwappedIn.Count;
+                outcome.Deleted = pass.DeletedCount;
+                outcome.Damaged = pass.Damaged.Count;
+                outcome.ProblemPath = pass.ProblemPath;
+                outcome.ProblemHeld = pass.ProblemHeld;
+                outcome.Verified = restVerified && careerBack && pass.Refused.Count == 0;
                 outcome.HashedFiles = check.HashedFiles;
                 outcome.HashedBytes = check.HashedBytes;
                 outcome.ComparedFiles = check.ComparedFiles;
                 outcome.ComparedBytes = check.ComparedBytes;
                 ParsekLog.Info(RewatchDecisions.Tag, string.Format(ic,
-                    "{0} folder={1} restored={2} deleted={3} unchanged={4} verified={5} statOnly={6} hashed={7} hashedBytes={8} compared={9} comparedBytes={10} ms={11} leftAlone={12}",
+                    "{0} folder={1} restored={2} deleted={3} unchanged={4} verified={5} statOnly={6} hashed={7} hashedBytes={8} compared={9} comparedBytes={10} ms={11} leftAlone={12} damaged={13} refused={14} waits={15}",
                     logPrefix ?? "Return restore", folder, outcome.Restored, outcome.Deleted, outcome.Unchanged,
                     outcome.Verified, outcome.StatOnly, check.HashedFiles, check.HashedBytes, check.ComparedFiles,
-                    check.ComparedBytes, sw.ElapsedMilliseconds, outcome.LeftAlone));
+                    check.ComparedBytes, sw.ElapsedMilliseconds, outcome.LeftAlone, outcome.Damaged, pass.Refused.Count,
+                    FileIOUtils.HeldFileBudget.MaxWaits - budget.WaitsLeft));
                 if (outcome.LeftAlone > 0)
                     ParsekLog.Info(RewatchDecisions.Tag, string.Format(ic,
                         "restore left alone folder={0} files={1}: not in the return point and older than the visit, first={2}",
                         folder, outcome.LeftAlone, verifyPlan.FirstLeftAlone()));
                 if (outcome.Restored + outcome.Deleted > 0)
                     ParsekLog.Verbose(RewatchDecisions.Tag, "restore first changed paths: " + plan.FirstChanged());
-                if (!outcome.Verified)
-                {
+                if (!restVerified)
                     ParsekLog.Error(RewatchDecisions.Tag, string.Format(ic,
                         "Return restore re-digest mismatch folder={0} stillDifferent={1} first={2}; marker kept",
                         folder, verifyPlan.Restore.Count + verifyPlan.Delete.Count, verifyPlan.FirstChanged()));
-                    outcome.Problem = "redigest-mismatch";
+                if (!outcome.Verified && !(finishAnyway && careerBack))
+                {
+                    outcome.Problem = pass.Refused.Count > 0 ? ProblemFilesRefused : "redigest-mismatch";
+                    if (pass.Refused.Count > 0)
+                        ParsekLog.Error(RewatchDecisions.Tag, string.Format(ic,
+                            "Return restore failed folder={0} files that refused the change={1} first={2} held={3}: {4}; career file put back={5}, marker kept",
+                            folder, pass.Refused.Count, pass.ProblemPath, pass.ProblemHeld, pass.ProblemText, careerBack));
+                    return outcome;
+                }
+                if (!outcome.Verified)
+                {
+                    outcome.LeftBehind = pass.Refused.Count + verifyPlan.Restore.Count + verifyPlan.Delete.Count;
+                    outcome.Ok = true;
+                    ParsekLog.Warn(RewatchDecisions.Tag, string.Format(ic,
+                        "Return restore finished without every file folder={0} leftBehind={1} first={2}; the career file is back",
+                        folder, outcome.LeftBehind, pass.ProblemPath ?? verifyPlan.FirstChanged(1)));
                     return outcome;
                 }
 
                 marker.Phase = RewatchMarkerPhase.Restored;
-                WriteMarker(pointDir, marker);
-                if (!discardOnSuccess)
+                try
                 {
-                    outcome.Ok = true;
-                    return outcome;
+                    FileIOUtils.RetryWhileHeld(last => WriteMarker(pointDir, marker), budget);
+                }
+                catch (Exception ex)
+                {
+                    // The save is back, but a marker left Restoring would put it back again later. A
+                    // full disk refuses the write, not the delete, and a point with no marker is swept.
+                    ParsekLog.Warn(RewatchDecisions.Tag, "Return restore: the finished marker could not be written folder=" + folder
+                        + " " + ex.GetType().Name + ": " + ex.Message + "; the marker is deleted instead");
+                    FileIOUtils.RetryWhileHeld(last => File.Delete(Path.Combine(pointDir, MarkerFileName)), budget);
                 }
                 // The save is back and the marker says so: a copy that cannot be deleted now
                 // (another program holds one of its files) is swept at the next start.
                 outcome.Ok = true;
+                if (!discardOnSuccess)
+                    return outcome;
                 try
                 {
                     string copy = Path.Combine(pointDir, CopyDirName);
                     if (Directory.Exists(copy))
-                        Directory.Delete(copy, true);
+                        DeleteTree(copy);
                 }
                 catch (Exception ex)
                 {
@@ -767,7 +983,183 @@ namespace Parsek
                 ParsekLog.Error(RewatchDecisions.Tag, "Return restore failed folder=" + folder + " "
                     + ex.GetType().Name + ": " + ex.Message + "; marker kept");
                 outcome.Problem = "restore-threw";
+                outcome.ProblemHeld = FileIOUtils.IsHeldFile(ex);
                 return outcome;
+            }
+            finally
+            {
+                DeleteStaging(saveDir);
+            }
+        }
+
+        /// <summary>
+        /// The file steps of one put-back, in the order <see cref="Restore"/> runs them. No step
+        /// throws for one file: a damaged copy goes to <see cref="Damaged"/>, a file that refuses
+        /// the change to <see cref="Refused"/>, and the pass goes on, so the next try has less to do.
+        /// </summary>
+        private sealed class PutBackPass
+        {
+            private readonly string saveDir;
+            private readonly string copyDir;
+            private readonly string stagingDir;
+            private readonly string folder;
+            private readonly Dictionary<string, RewatchFileEntry> listed;
+            private readonly FileIOUtils.HeldFileBudget budget;
+            internal readonly HashSet<string> Damaged;
+            internal readonly HashSet<string> Refused;
+            internal readonly HashSet<string> SwappedIn;
+            internal int DeletedCount;
+            internal string ProblemPath;
+            internal bool ProblemHeld;
+            internal string ProblemText;
+
+            internal PutBackPass(string saveDir, string pointDir, string folder,
+                Dictionary<string, RewatchFileEntry> listed, StringComparer paths, FileIOUtils.HeldFileBudget budget)
+            {
+                this.saveDir = saveDir;
+                this.folder = folder;
+                this.listed = listed;
+                this.budget = budget;
+                copyDir = Path.Combine(pointDir, CopyDirName);
+                stagingDir = Path.Combine(saveDir, StagingRelativeDir);
+                Damaged = new HashSet<string>(paths);
+                Refused = new HashSet<string>(paths);
+                SwappedIn = new HashSet<string>(paths);
+            }
+
+            /// <summary>Every needed copy exists with its recorded size. False when the career file's does not.</summary>
+            internal bool CheckCopies(List<string> needed)
+            {
+                bool careerWhole = true;
+                for (int i = 0; i < needed.Count; i++)
+                {
+                    try
+                    {
+                        CopyPathChecked(copyDir, listed[needed[i]]);
+                    }
+                    catch (RewatchCopyDamagedException ex)
+                    {
+                        careerWhole &= NoteDamaged(needed[i], ex.Message);
+                    }
+                }
+                return careerWhole;
+            }
+
+            /// <summary>The needed files made ready in the staging folder. False when the career file's
+            /// copy turns out not to be the career (its digest).</summary>
+            internal bool Stage(List<string> needed)
+            {
+                bool careerWhole = true;
+                for (int i = 0; i < needed.Count; i++)
+                {
+                    string key = needed[i];
+                    if (Damaged.Contains(key))
+                        continue;
+                    RewatchFileEntry m = listed[key];
+                    string staged = Path.Combine(stagingDir, key);
+                    try
+                    {
+                        FileIOUtils.RetryWhileHeld(last =>
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(staged));
+                            File.Copy(Path.Combine(copyDir, m.Path), staged, true);
+                        }, budget);
+                        FileIOUtils.ClearReadOnly(staged);
+                        long size = new FileInfo(staged).Length;
+                        if (size != m.Size)
+                            throw new IOException(string.Format(ic, "staged size differs recorded={0} staged={1}", m.Size, size));
+                        if (!string.IsNullOrEmpty(m.Sha1)
+                            && !string.Equals(Sha1Of(staged), m.Sha1, StringComparison.OrdinalIgnoreCase))
+                            careerWhole &= NoteDamaged(key, "return point copy differs from its recorded digest path=" + m.Path);
+                    }
+                    catch (Exception ex)
+                    {
+                        NoteRefused(key, ex);
+                    }
+                }
+                return careerWhole;
+            }
+
+            internal void SwapIn(string key)
+            {
+                if (Damaged.Contains(key) || Refused.Contains(key))
+                    return;
+                string dst = Path.Combine(saveDir, key);
+                try
+                {
+                    FileIOUtils.RetryWhileHeld(last =>
+                    {
+                        FileIOUtils.ClearReadOnly(dst);
+                        // Asks quietly whether the file is free; the last try swaps whatever the answer.
+                        if (!last && File.Exists(dst))
+                            using (new FileStream(dst, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+                        FileIOUtils.SafeMove(Path.Combine(stagingDir, key), dst, RewatchDecisions.Tag);
+                    }, budget);
+                    SwappedIn.Add(key);
+                }
+                catch (Exception ex)
+                {
+                    NoteRefused(key, ex);
+                }
+            }
+
+            /// <summary>The last step: the career file, read back against its copy once it is in.</summary>
+            internal void SwapInCareer(string key)
+            {
+                SwapIn(key);
+                if (!SwappedIn.Contains(key))
+                    return;
+                bool same = false;
+                try
+                {
+                    FileIOUtils.RetryWhileHeld(last => same = FilesEqual(Path.Combine(saveDir, key),
+                        Path.Combine(copyDir, listed[key].Path)), budget);
+                    if (!same)
+                        throw new IOException("the career file does not read back as its copy");
+                }
+                catch (Exception ex)
+                {
+                    SwappedIn.Remove(key);
+                    NoteRefused(key, ex);
+                }
+            }
+
+            internal void Delete(string key)
+            {
+                string p = Path.Combine(saveDir, key);
+                try
+                {
+                    FileIOUtils.RetryWhileHeld(last =>
+                    {
+                        FileIOUtils.ClearReadOnly(p);
+                        if (File.Exists(p))
+                            File.Delete(p);
+                    }, budget);
+                    DeletedCount++;
+                }
+                catch (Exception ex)
+                {
+                    NoteRefused(key, ex);
+                }
+            }
+
+            private bool NoteDamaged(string key, string message)
+            {
+                Damaged.Add(key);
+                ParsekLog.Warn(RewatchDecisions.Tag, message + " folder=" + folder + "; "
+                    + (RewatchRestorePlan.IsCareerFile(key) ? "the career file cannot be put back"
+                        : "this file stays as it is, the rest is put back"));
+                return !RewatchRestorePlan.IsCareerFile(key);
+            }
+
+            private void NoteRefused(string key, Exception ex)
+            {
+                Refused.Add(key);
+                if (ProblemPath != null)
+                    return;
+                ProblemPath = key;
+                ProblemHeld = FileIOUtils.IsHeldFile(ex);
+                ProblemText = ex.GetType().Name + ": " + ex.Message;
             }
         }
 

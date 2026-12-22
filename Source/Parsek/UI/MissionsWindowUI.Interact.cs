@@ -542,8 +542,9 @@ namespace Parsek
             string missionName = mission != null ? mission.Name : "mission";
             string label = string.Format(ic, "next launch of \"{0}\"", missionName);
             double previewNow = Planetarium.GetUniversalTime();
-            double previewDelta = TimeJumpManager.ApplyJumpLead(relaunchUT, previewNow) - previewNow;
-            string message = string.Format(ic,
+            double previewTarget = TimeJumpManager.ApplyJumpLead(relaunchUT, previewNow);
+            double previewDelta = previewTarget - previewNow;
+            string message = TimeJumpManager.LossWarningBeforeJump(previewTarget, runsAtSpaceCenter: false) + string.Format(ic,
                 "Fast-forward to just before \"{0}\" next launch at {1}?\n\nTime will advance by {2}.",
                 missionName, KSPUtil.PrintDateCompact(relaunchUT, true),
                 ParsekTimeFormat.FormatSpanWords(previewDelta));

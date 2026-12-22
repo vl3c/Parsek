@@ -1,0 +1,108 @@
+schema = 1
+id = "WTT-3-timeline-warp-from-flight-keeps-course"
+tier = "operator"
+# =====================================================================================
+# WTT-3: "WARP TO TIME" PRESSED IN FLIGHT, 25 s AFTER A LAUNCH, KEEPS THE FLIGHT AS IT IS.
+# LIVE-PROVEN 2026-12-22 on its first flight (build d18f8d5a9).
+# =====================================================================================
+#
+# WHAT IT PROVES (todo WARP-TO-TIME-LEAVES-FLIGHT-UNSAVED). In flight the button leaves for the
+# Space Center and warps there. Stock's `HighLogic.LoadScene` saves nothing and
+# `SpaceCenterMain.Start` reads persistent.sfs, so before the fix the ships and the clock went
+# back to the last autosave (here the launch: a Flea on the pad at UT ~600), although the
+# confirm dialog had judged the ship in the air. The fix writes persistent.sfs first.
+#
+# THE FLIGHT (`fresh-sandbox`, stock-minimal, nothing recorded): a warp to UT 600, the stock
+# Jumping Flea on the pad, its booster lit through its part button (no throttle, no kRPC), 25 s
+# at 1x, so it is in the air, on its way up or down, and stock's `ClearToSave` is not CLEAR. Stock's 300 s
+# autosave does not run in between. Then the press to Y1 D1 1:00 (UT 3600), confirmed.
+#
+# THE THREE READS.
+#   (1) the dialog: `Time jump (preview): ... willBeLost=1 warned=True`, the Flea's own path ends
+#       on the ground.
+#   (2) the clock on arrival: `ExecuteAtKsc: ... currentUT=62x` or later. Before the fix it read ~600.
+#   (3) the jump loses the ship the dialog named: `ship pid=... name=Jumping Flea ... lost at
+#       UT=... body=Kerbin cause=ground gone=True`. Before the fix the Flea stood on the pad again.
+#
+# PRE-REGISTERED READINGS. (1) and (2) right and no (3): stock removed the falling Flea by itself
+# between the arrival and the jump (`crashed through terrain`), or placed it on the ground; read
+# its lines after `ExecuteAtKsc`, the save half is proven all the same. `willBeLost=0`: the
+# booster never lit (read the PartAction reply).
+#
+# NOT COVERED: a live recording with autoMerge off (the Merge / Discard dialog after the save),
+# and a save that fails (unit tests, WarpToTimeRequestTests).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"). 1 No other lane presses the
+# button in flight. 2-3 One wait of 25 s at 1x, the ascent itself. 4-5 No coasts. 6 Every seam step
+# answers or the run is driver INVALID by name. 7 No recording: count 0. 8 Tier: operator until
+# the first green flight. 9 Measure with tools/flight_efficiency.py after it.
+# =====================================================================================
+description = "Timeline Warp to time pressed in flight on fresh-sandbox, 25 s after a Jumping Flea's launch: persistent.sfs is written before the Space Center load, so the warp starts from the press UT and loses the falling Flea its confirm dialog named, instead of going back to the launch save."
+instanceProfile = "stock-minimal"
+tags = ["WTT3", "timeline", "warp-to-time", "time-jump", "scene-exit", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "600", maxRate = "100" },                        expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2" },   expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "625", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "wtt3-before-press" },                        expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "1", minute = "0", confirm = "warp" }, expect = "OK" },
+  # The Space Center load holds this step at the safe point until it settles.
+  { cmd = "MissionMark",    args = { label = "wtt3-warped" },                              expect = "OK", budget = 300 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D14 = ["kerbin", "sandbox", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=wtt3-before-press ut=6[2-9][0-9]\\.",
+  "uiaction warp pressed window=timeline date=Y1 D1 1:00 targetUT=3600\\.0 plan=forward rewindKind=[a-z-]+ inFlight=true",
+  "Time jump \\(preview\\): target=3600\\.0 atSpaceCenter=True followed=[1-9][0-9]* willBeLost=1 warned=True",
+  "uiaction warp window=timeline date=Y1 D1 1:00 targetUT=3600\\.0 plan=forward rewindKind=[a-z-]+ confirm=warp pending=false deferredKsc=true",
+  # The write, then the load, then the warp from the press UT (~600 before the fix).
+  "MISSIONMARK label=wtt3-before-press ut=[\\s\\S]*SafeWritePersistent: persistent\\.sfs written dest=SPACECENTER[\\s\\S]*Flight warp: persistent\\.sfs written, loading the Space Center clearToSave=[A-Z_]+[\\s\\S]*ExecuteAtKsc: Y1 D1 1:00 -> targetUT=3600\\.0 currentUT=6[2-9][0-9]\\.[0-9] plan=ForwardOnly",
+  "Time jump \\(forward\\): ship pid=[0-9]+ name=Jumping Flea type=[A-Za-z]+ crew=[0-9]+ lost at UT=[0-9.]+ body=Kerbin cause=ground gone=True",
+  "MISSIONMARK label=wtt3-warped ut=36[0-9]{2}\\.",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Flight warp cancelled: ",
+  "Deferred flight warp dropped: ",
+  "Deferred flight warp not run: ",
+  "uiaction rejected reason=warp-",
+]
+
+[runtime]
+# LoadGame 300, the scene steps 120 to 300, the inert steps at 60.
+budgetSeconds = 2400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

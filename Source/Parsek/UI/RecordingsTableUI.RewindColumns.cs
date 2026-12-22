@@ -711,7 +711,7 @@ namespace Parsek
             double leadTarget = TimeJumpManager.ApplyJumpLead(rec.StartUT, now);
             double delta = leadTarget - now;
             string launchDate = KSPUtil.PrintDateCompact(rec.StartUT, true);
-            string message = string.Format(ic,
+            string message = TimeJumpManager.LossWarningBeforeJump(leadTarget, runsAtSpaceCenter: false) + string.Format(ic,
                 "Fast-forward to just before \"{0}\" launch at {1}?\n\nTime will advance by {2}.",
                 rec.VesselName, launchDate, ParsekTimeFormat.FormatSpanWords(delta));
 

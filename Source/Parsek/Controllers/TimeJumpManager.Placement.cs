@@ -900,6 +900,7 @@ namespace Parsek
                 OrbitPhysicsManager.HoldVesselUnpack(PlacementArmHoldFixedUpdates);
 
                 NotifyRecorder(recorder, t0, t1);
+                CarryUnloadedShipsAcrossJump("placement", t0, t1);
                 Planetarium.SetUniversalTime(t1);
                 ArmTimeJumpLaunchAutoRecordSuppression("placement", t0);
                 ConverterJumpPolicy.Apply(t0, t1, "placement");

@@ -179,7 +179,7 @@ namespace Parsek.Tests
                 null, true, new List<string> { OrbiterGuid }, stored));
         }
 
-        // Outside FLIGHT stock deletes nothing on its own: a stored vessel is live.
+        // Outside FLIGHT a stored vessel counts as live.
         [Fact]
         public void LiveLookup_OutsideFlight_EitherListCounts()
         {
