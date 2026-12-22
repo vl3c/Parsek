@@ -7,7 +7,7 @@ namespace Parsek
     // Mission periodicity (launch-window phase-locked looping). See
     // docs/dev/design-mission-periodicity.md. This is the PURE math heart of the
     // feature: it turns the trimmed member set of a looping Mission (the same
-    // MissionLoopUnitBuilder.ComputeTrimmedMemberWindows output the span clock + cadence
+    // MissionMemberWindows.ComputeTrimmedMemberWindows output the span clock + cadence
     // already use) into the ordered list of phase constraints the included config imposes,
     // and (Phase 1) solves that list for the recurrence period P + the next faithful launch
     // window. No Unity calls, no shared mutable state, no recording mutation: all live-body

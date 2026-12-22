@@ -7,6 +7,7 @@ namespace Parsek
     internal partial class WatchModeController
     {
         internal static Func<float> RealtimeNow = GetRealtimeSafe;
+        internal static Func<float> UnpausedFrameSecondsNow = GetUnpausedFrameSecondsSafe;
         internal static Func<double> CurrentUTNow = GetCurrentUTSafe;
         internal static Func<float> CurrentWarpRateNow = GetCurrentWarpRateSafe;
 
@@ -205,6 +206,42 @@ namespace Parsek
             try
             {
                 return ReadUnityTimeCore();
+            }
+            catch (System.Security.SecurityException)
+            {
+                return 0f;
+            }
+            catch (MethodAccessException)
+            {
+                return 0f;
+            }
+            catch (MissingMethodException)
+            {
+                return 0f;
+            }
+        }
+
+        /// <summary>
+        /// Pure: the real seconds one frame adds to a wait the player watches. Unity's scaled clock runs
+        /// at the physics warp rate, so the unscaled frame is read; none in the pause menu (time scale 0);
+        /// and at most a second, so a game that stood still in the background does not run the wait out.
+        /// </summary>
+        internal static float UnpausedFrameSeconds(float timeScale, float unscaledFrameSeconds)
+        {
+            return timeScale > 0f ? Math.Min(unscaledFrameSeconds, 1f) : 0f;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float ReadUnpausedFrameSecondsCore()
+        {
+            return UnpausedFrameSeconds(Time.timeScale, Time.unscaledDeltaTime);
+        }
+
+        private static float GetUnpausedFrameSecondsSafe()
+        {
+            try
+            {
+                return ReadUnpausedFrameSecondsCore();
             }
             catch (System.Security.SecurityException)
             {

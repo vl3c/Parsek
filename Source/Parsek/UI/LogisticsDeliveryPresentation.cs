@@ -137,12 +137,18 @@ namespace Parsek
             internal DeliveryRow(
                 IReadOnlyDictionary<string, double> actual,
                 IReadOnlyDictionary<string, double> requested,
-                double ut)
+                double ut,
+                int count = 1)
             {
                 Actual = actual;
                 Requested = requested;
                 Ut = ut;
+                Count = count;
             }
+
+            /// <summary>How many deliveries of this cargo the row stands for (folded runs), the
+            /// last of them at <see cref="Ut"/>.</summary>
+            internal int Count { get; }
 
             /// <summary>Post-clamp delivered manifest for this cycle.</summary>
             internal IReadOnlyDictionary<string, double> Actual { get; }
@@ -203,7 +209,7 @@ namespace Parsek
             double latestUt = 0.0;
             foreach (DeliveryRow row in rows)
             {
-                summary.RowCount++;
+                summary.RowCount += row.Count;
 
                 if (!haveLatest || row.Ut > latestUt)
                 {
@@ -220,7 +226,7 @@ namespace Parsek
                     {
                         double prev;
                         summary.CumulativeTotal.TryGetValue(kv.Key, out prev);
-                        summary.CumulativeTotal[kv.Key] = prev + kv.Value;
+                        summary.CumulativeTotal[kv.Key] = prev + kv.Value * row.Count;
                     }
                 }
             }
