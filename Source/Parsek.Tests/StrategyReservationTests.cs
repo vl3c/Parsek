@@ -219,6 +219,50 @@ namespace Parsek.Tests
             Assert.Equal(StrategyActivationBlockKind.SlotNeeded, d.Kind);
         }
 
+        // A one-shot strategy (Bail-Out Grant, Sell-Out) switches itself off a frame after it
+        // was switched on; both rows can carry one UT, captured on first, off second.
+        [Fact]
+        public void Activation_OneShotStrategyOnThenOffAtOneUt_HoldsNoSlotAfterwards()
+        {
+            GameAction on = On(200.0, "Bail"), off = Off(200.0, "Bail"), later = On(300.0, "B");
+            on.CaptureSequence = on.Sequence = 1; off.CaptureSequence = off.Sequence = 2; later.CaptureSequence = later.Sequence = 3;
+            // Two slots: A (now) and B (later) fit.
+            var d = Activate(Index(on, off, later), "A", new string[0], 2);
+            Assert.False(d.Blocked, "kind=" + d.Kind + " count=" + d.CountAtOverflow + " limit=" + d.LimitAtOverflow
+                + " at=" + (d.Entry == null ? "-" : d.Entry.Key));
+        }
+
+        // The control: the same rows with the off one frame later are allowed.
+        [Fact]
+        public void Activation_OffOneFrameLater_Allowed()
+        {
+            Assert.False(Activate(Index(On(200.0, "Bail"), Off(200.02, "Bail"), On(300.0, "B")), "A", new string[0], 2).Blocked);
+        }
+
+        // At one UT with other strategies: what is switched off frees its slot first, then the
+        // one-shot takes and frees one, then the activation that stays. The input order is mixed.
+        [Fact]
+        public void Activation_OneShotBesideOtherRowsAtOneUt_TakesOnlyItsOwnMoment()
+        {
+            GameAction on = On(200.0, "Bail"), off = Off(200.0, "Bail");
+            on.CaptureSequence = on.Sequence = 1; off.CaptureSequence = off.Sequence = 2;
+            Assert.False(Activate(Index(On(200.0, "A2"), off, On(200.0, "Z"), on, Off(200.0, "C")),
+                "A", new[] { "C" }, 3).Blocked);
+            Assert.Equal(StrategyActivationBlockKind.SlotNeeded,
+                Activate(Index(On(200.0, "A2"), off, On(200.0, "Z"), on, Off(200.0, "C")),
+                    "A", new[] { "C" }, 2).Kind);
+        }
+
+        // Switched off, then on again at one UT: it stays on and keeps its slot.
+        [Fact]
+        public void Activation_OffThenOnAtOneUt_KeepsTheSlot()
+        {
+            GameAction off = Off(200.0, "C"), on = On(200.0, "C");
+            off.CaptureSequence = off.Sequence = 1; on.CaptureSequence = on.Sequence = 2;
+            Assert.Equal(StrategyActivationBlockKind.SlotNeeded,
+                Activate(Index(on, off, On(300.0, "B")), "A", new[] { "C" }, 2).Kind);
+        }
+
         [Fact]
         public void Activation_SameUtDeactivationAndActivation_DeactivationFirst()
         {
