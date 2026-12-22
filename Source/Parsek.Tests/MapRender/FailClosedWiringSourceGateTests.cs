@@ -28,7 +28,7 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(root, "Parsek", "MapRender", fileName);
             Assert.True(File.Exists(path), $"Source file not found at {path}");
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         private static string StripLineComments(string source)

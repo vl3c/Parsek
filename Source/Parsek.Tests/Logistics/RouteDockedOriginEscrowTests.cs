@@ -681,7 +681,7 @@ namespace Parsek.Tests.Logistics
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string text = File.ReadAllText(Path.Combine(root, repoRelative));
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, repoRelative)));
             // Line comments read as code to a substring scan; drop them.
             return Regex.Replace(text, @"//[^\n]*", string.Empty);
         }

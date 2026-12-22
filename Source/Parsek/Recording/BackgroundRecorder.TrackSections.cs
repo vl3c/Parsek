@@ -12,8 +12,11 @@ namespace Parsek
         /// <summary>
         /// Handles a background vessel's environment transition: classifies the raw environment,
         /// feeds the hysteresis, and on a confirmed transition activates high-fidelity sampling,
-        /// captures the boundary point, closes the current BG track section, opens a new Absolute
-        /// section, and seeds the boundary point. Gated on a non-null hysteresis. Runs strictly
+        /// captures the boundary point, closes the current BG track section, opens the next one in
+        /// the SAME reference frame, and seeds the boundary point. While
+        /// <c>isRelativeMode</c> holds, every sample is written as metres from the anchor, so an
+        /// Absolute section here would read those metres as latitude / longitude / altitude.
+        /// Gated on a non-null hysteresis. Runs strictly
         /// below the packed/on-rails early-return in <see cref="OnBackgroundPhysicsFrame"/> (the
         /// eccentric-orbit invariant, §S16).
         /// </summary>
@@ -42,9 +45,25 @@ namespace Parsek
 
                     // Capture boundary point before closing (#283)
                     TrajectoryPoint? boundaryPoint = GetLastBackgroundFrame(state);
+                    if (!state.isRelativeMode)
+                    {
+                        CloseBackgroundTrackSection(state, ut);
+                        StartBackgroundTrackSection(state, newEnv, ReferenceFrame.Absolute, ut);
+                        SeedBackgroundBoundaryPoint(state, boundaryPoint);
+                        return;
+                    }
+
+                    List<TrajectoryPoint> bodyFixed = state.currentTrackSection.bodyFixedFrames;
+                    TrajectoryPoint? bodyFixedBoundary = bodyFixed != null && bodyFixed.Count > 0
+                        ? bodyFixed[bodyFixed.Count - 1]
+                        : (TrajectoryPoint?)null;
                     CloseBackgroundTrackSection(state, ut);
-                    StartBackgroundTrackSection(state, newEnv, ReferenceFrame.Absolute, ut);
-                    SeedBackgroundBoundaryPoint(state, boundaryPoint);
+                    StartBackgroundTrackSection(state, newEnv, ReferenceFrame.Relative, ut);
+                    ApplyBackgroundCurrentAnchorToTrackSection(state);
+                    if (boundaryPoint.HasValue)
+                        AddFrameToActiveTrackSection(state, boundaryPoint.Value, bodyFixedBoundary);
+                    // The boundary point is the previous sample; the section needs its own now.
+                    ForceNextBackgroundTrajectorySample(state, ut, "environment-transition-relative");
                 }
             }
         }

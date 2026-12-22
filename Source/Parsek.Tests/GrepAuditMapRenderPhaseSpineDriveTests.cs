@@ -94,8 +94,9 @@ namespace Parsek.Tests
             var violations = new List<string>();
             foreach (string path in Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories))
             {
+                if (!SourceScanText.HoldsAny(SourceTextCache.ReadAllText(path), ForbiddenTokens)) continue;
                 int lineNumber = 0;
-                foreach (string line in File.ReadLines(path))
+                foreach (string line in SourceTextCache.ReadAllLines(path))
                 {
                     lineNumber++;
                     foreach (string token in ForbiddenTokens)

@@ -33,12 +33,20 @@ namespace Parsek.Tests
     /// it completes (format in <see cref="TestShardTally.Render"/>): the case count
     /// of the whole assembly and of this shard and the shard's classes. The script
     /// compares the reports of all shards, so a case no shard ran fails the run.
+    ///
+    /// With PARSEK_TEST_ONLY_CLASS=NAME (a full class name) discovery visits that one
+    /// class. The dev scripts that run a single test (analyze-recordings.ps1,
+    /// validate-ksp-log.ps1, inject-recordings.ps1) set it: `dotnet test --filter`
+    /// discovers the whole assembly before it filters, which cost each of them far more
+    /// than the test. The filter still decides what runs. A name the assembly does not
+    /// hold, or one set together with a shard, throws at discovery.
     /// </summary>
     public sealed class TestShardFramework : XunitTestFramework
     {
         internal const string ShardVariable = "PARSEK_TEST_SHARD";
         internal const string ReportVariable = "PARSEK_TEST_SHARD_REPORT";
         internal const string WeightsVariable = "PARSEK_TEST_SHARD_WEIGHTS";
+        internal const string OnlyClassVariable = "PARSEK_TEST_ONLY_CLASS";
 
         public TestShardFramework(IMessageSink messageSink)
             : base(messageSink)
@@ -48,6 +56,9 @@ namespace Parsek.Tests
         protected override ITestFrameworkDiscoverer CreateDiscoverer(IAssemblyInfo assemblyInfo)
         {
             string spec = Environment.GetEnvironmentVariable(ShardVariable);
+            string onlyClass = Environment.GetEnvironmentVariable(OnlyClassVariable);
+            if (!string.IsNullOrEmpty(onlyClass))
+                return CreateOnlyClassDiscoverer(assemblyInfo, onlyClass, spec);
             if (string.IsNullOrEmpty(spec))
                 return base.CreateDiscoverer(assemblyInfo);
 
@@ -66,6 +77,39 @@ namespace Parsek.Tests
                 assemblyInfo, SourceInformationProvider, DiagnosticMessageSink, tally, weights);
             return new ReportingDiscoverer(
                 discoverer, tally, Environment.GetEnvironmentVariable(ReportVariable));
+        }
+
+        internal ITestFrameworkDiscoverer CreateOnlyClassDiscoverer(
+            IAssemblyInfo assemblyInfo, string onlyClass, string shardSpec)
+        {
+            if (!string.IsNullOrEmpty(shardSpec))
+                throw new ArgumentException(OnlyClassVariable + " and " + ShardVariable + " are both set");
+            if (assemblyInfo.GetType(onlyClass) == null)
+                throw new ArgumentException(OnlyClassVariable + "=" + onlyClass + ": no such class in the assembly");
+            return new OnlyClassDiscoverer(
+                assemblyInfo, SourceInformationProvider, DiagnosticMessageSink, onlyClass);
+        }
+
+        /// <summary>Stock discovery of one class; no other type is looked at.</summary>
+        private sealed class OnlyClassDiscoverer : XunitTestFrameworkDiscoverer
+        {
+            private readonly string className;
+
+            public OnlyClassDiscoverer(
+                IAssemblyInfo assemblyInfo,
+                ISourceInformationProvider sourceProvider,
+                IMessageSink diagnosticMessageSink,
+                string className)
+                : base(assemblyInfo, sourceProvider, diagnosticMessageSink)
+            {
+                this.className = className;
+            }
+
+            protected override bool IsValidTestClass(ITypeInfo type)
+            {
+                return string.Equals(type.Name, className, StringComparison.Ordinal)
+                    && base.IsValidTestClass(type);
+            }
         }
 
         /// <summary>Stock discovery per class, forwarding only this shard's cases.</summary>

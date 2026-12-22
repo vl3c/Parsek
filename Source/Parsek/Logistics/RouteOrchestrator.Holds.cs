@@ -162,7 +162,7 @@ namespace Parsek.Logistics
             detail = HeldRowDetail(route, kind, detail);
 
             if (els == null)
-                els = RouteEventLog.RowsForRoute(route.Id);
+                els = RouteEventLog.StoredRowsForRoute(route.Id);
 
             if (IsHoldReasonRecordedInOpenEpisode(els, route.Id, kind, detail))
             {
@@ -267,11 +267,13 @@ namespace Parsek.Logistics
             return recorded;
         }
 
-        // The route rows that close a hold episode: a run went out, the route paused or
+        // The route rows that close a hold episode: a run went out (a table of folded runs
+        // ends with one, and its UT is that run's), the route paused or
         // was activated, or it stopped on a lost endpoint.
         private static bool IsHoldEpisodeBoundary(RouteEventType type)
         {
             return type == RouteEventType.RouteDispatched
+                || type == RouteEventType.RouteRunTable
                 || type == RouteEventType.RoutePaused
                 || type == RouteEventType.RouteResumed
                 || type == RouteEventType.RouteEndpointLost;

@@ -663,6 +663,93 @@ namespace Parsek.Display
                 headUT, headUT, headUT, run.RunDataEndUT);
 
         /// <summary>
+        /// PURE (design-map-lines-by-section.md 3.8): is this traced leg of the run drawn where each
+        /// of its samples was in space, instead of glued to the turning planet? Yes for a coast on
+        /// one orbit of the head's group (<see cref="MapLineGroups.IsCoastOnOneOrbit"/>) that its own
+        /// recording's conics (<paramref name="ownSegs"/>) do not bracket: the conic anchor
+        /// (<see cref="IsRunLegAnchorCandidate"/>) places one they do. No with no group.
+        /// </summary>
+        internal static bool DecideLegInSpace(ForwardRunWindow run, List<OrbitSegment> ownSegs,
+            string bodyName, double legStartUT, double legEndUT)
+            => run.Group != null
+               && MapLineGroups.IsCoastOnOneOrbit(run.Group, bodyName, legStartUT, legEndUT)
+               && !IsRunLegAnchorCandidate(ownSegs, bodyName, legStartUT, legEndUT);
+
+        /// <summary>The role of the run made of <paramref name="members"/> on its line, with
+        /// <paramref name="headPiece"/> from <see cref="MapLinePieces.FindHeadPiece"/>.</summary>
+        internal static MapLineRunRole ResolveLineRunRole(IReadOnlyList<MapLinePiece> pieces, int headPiece,
+            IReadOnlyList<(int index, Recording rec)> members, double headUT)
+        {
+            if (headPiece < 0 || members == null || members.Count == 0) return MapLineRunRole.OwnPiecesOnly;
+            if (RunHoldsRecording(members, pieces[headPiece].RecordingId)) return MapLineRunRole.HoldsHead;
+            bool ahead = false;
+            for (int i = 0; i < members.Count; i++)
+            {
+                Recording rec = members[i].rec;
+                if (rec == null) continue;
+                if (rec.StartUT > headUT) ahead = true;
+                else if (headUT <= rec.EndUT) return MapLineRunRole.OwnPiecesOnly;
+            }
+            return ahead ? MapLineRunRole.NotReached : MapLineRunRole.OwnPiecesOnly;
+        }
+
+        /// <summary>
+        /// Adds to <paramref name="members"/> (the run that holds the head) the committed
+        /// recordings of the pieces drawn ahead of <paramref name="headPiece"/>
+        /// (<see cref="MapLinePieces.NextDrawnPiece"/>), and keeps the members in run order (by
+        /// start). A piece already in the run is passed over; one no longer committed, or replayed
+        /// on a loop clock, ends the walk: it is not flown at this head.
+        /// </summary>
+        internal static void AddLinePiecesAhead(IReadOnlyList<MapLinePiece> pieces, int headPiece, double stopUT,
+            IReadOnlyList<Recording> committed, GhostPlaybackLogic.LoopUnitSet loopUnits,
+            List<(int index, Recording rec)> members)
+        {
+            int own = members.Count;
+            for (int at = MapLinePieces.NextDrawnPiece(pieces, headPiece, stopUT); at >= 0;
+                 at = MapLinePieces.NextDrawnPiece(pieces, at, stopUT))
+            {
+                if (RunHoldsRecording(members, pieces[at].RecordingId)) continue;
+                int index = CommittedIndexOf(committed, pieces[at].RecordingId);
+                if (index < 0
+                    || (loopUnits != null && loopUnits.IsMember(index))
+                    || IsOnOwnOrSyncedLoopClock(committed[index], index, committed, loopUnits))
+                    break;
+                members.Add((index, committed[index]));
+            }
+            if (members.Count > own) members.Sort(MembersByStart);
+        }
+
+        private static readonly Comparison<(int index, Recording rec)> MembersByStart =
+            (a, b) => a.rec.StartUT.CompareTo(b.rec.StartUT);
+
+        private static int CommittedIndexOf(IReadOnlyList<Recording> committed, string recordingId)
+        {
+            for (int i = 0; committed != null && i < committed.Count; i++)
+                if (committed[i] != null
+                    && string.Equals(committed[i].RecordingId, recordingId, StringComparison.Ordinal))
+                    return i;
+            return -1;
+        }
+
+        internal static bool RunHoldsRecording(IReadOnlyList<(int index, Recording rec)> members, string recordingId)
+        {
+            for (int i = 0; i < members.Count; i++)
+                if (members[i].rec != null
+                    && string.Equals(members[i].rec.RecordingId, recordingId, StringComparison.Ordinal))
+                    return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Is <paramref name="member"/> one of the recordings the run of <paramref name="rec"/>
+        /// collected for itself (its own, or its chain's, <see cref="CollectChainRunMembers"/>), not a
+        /// piece taken from further along the line? Pure.
+        /// </summary>
+        internal static bool IsOwnRunMember(Recording member, Recording rec)
+            => ReferenceEquals(member, rec)
+               || (rec.IsChainRecording && string.Equals(member.ChainId, rec.ChainId, StringComparison.Ordinal));
+
+        /// <summary>
         /// The order the forward pass asks a chain run's members for the head's group (design
         /// 2.6): the first member whose span holds <paramref name="headUT"/>, then every other
         /// member in run order. Clear-and-fill into <paramref name="candidates"/>; pure and

@@ -31,9 +31,11 @@ namespace Parsek
         {
             hiddenNames = null;
             List<B9ModuleSelection> selections = GhostB9Subtypes.Resolve(partConfig, partNode);
-            if (selections.Count == 0) return selections;
+            HashSet<string> disabled = GhostB9Subtypes.DisabledTransformNames(partConfig, selections);
+            if (selections.Count == 0 && disabled.Count == 0) return selections;
             HashSet<string> hidden = GhostB9Subtypes.HiddenTransformNames(
                 selections, DescendantTransformNames(modelRoot));
+            hidden.UnionWith(disabled);
             // The ghost's hide filter also matches a renderer's ancestors above the model root,
             // which B9 never touches: a B9 name equal to the model root's or an ancestor's would
             // hide the whole part, so those names are left out.
@@ -86,6 +88,66 @@ namespace Parsek
                 $"  Part '{partName}' pid={persistentId}: B9 TRANSFORM offsets applied={applied} " +
                 $"matchedNotCloned={matchedNotCloned} ({GhostB9Subtypes.Describe(selections)})", 60.0);
             return applied;
+        }
+
+        /// <summary>
+        /// Puts the shown subtypes' textures and material floats on the cloned renderers' first
+        /// material (B9 writes <c>renderer.material</c>). A renderer's property belongs to the first
+        /// module that changes it, as B9's aspect lock has it; within a module the last rule wins.
+        /// Whether a texture is replaced reads the prefab's material. Returns the values written.
+        /// </summary>
+        internal static int ApplyB9MaterialRules(
+            List<B9ModuleSelection> selections, Transform modelRoot,
+            Dictionary<Transform, Transform> cloneMap, string partName, uint persistentId)
+        {
+            bool any = false;
+            for (int i = 0; selections != null && i < selections.Count; i++) any |= selections[i].MaterialRules.Count > 0;
+            if (!any || modelRoot == null || cloneMap == null) return 0;
+
+            int written = 0, renderers = 0, missing = 0;
+            var path = new List<string>();
+            var owner = new Dictionary<string, int>();
+            foreach (Renderer source in modelRoot.GetComponentsInChildren<Renderer>(true))
+            {
+                Material original = source != null ? source.sharedMaterial : null;
+                if (original == null || !cloneMap.TryGetValue(source.transform, out Transform clone) || clone == null) continue;
+                Renderer ghost = clone.GetComponent<Renderer>();
+                Material[] slots = ghost != null ? ghost.sharedMaterials : null;
+                if (slots == null || slots.Length == 0 || slots[0] == null) continue;
+                path.Clear();
+                for (Transform t = source.transform; t != null && t != modelRoot; t = t.parent) path.Add(t.name);
+                owner.Clear();
+                Material copy = null;
+                for (int m = 0; m < selections.Count; m++)
+                {
+                    foreach (B9MaterialRule rule in selections[m].MaterialRules)
+                    {
+                        if (!rule.Picks(path) || !original.HasProperty(rule.ShaderProperty)) continue;
+                        Texture texture = null;
+                        if (rule.TexturePath != null)
+                        {
+                            Texture old = original.GetTexture(rule.ShaderProperty);
+                            if (old == null || !rule.ReplacesTexture(old.name)) continue;
+                            texture = GameDatabase.Instance.GetTexture(rule.TexturePath, rule.IsNormalMap);
+                            if (texture == null) { missing++; continue; }
+                        }
+                        if (owner.TryGetValue(rule.ShaderProperty, out int first) && first != m) continue;
+                        owner[rule.ShaderProperty] = m;
+                        if (copy == null) copy = GhostAssetOwner.CopyMaterial(slots[0], ghost);
+                        if (texture != null) copy.SetTexture(rule.ShaderProperty, texture);
+                        else copy.SetFloat(rule.ShaderProperty, rule.Value);
+                        written++;
+                    }
+                }
+                if (copy == null) continue;
+                slots[0] = copy;
+                ghost.sharedMaterials = slots;
+                renderers++;
+            }
+            ParsekLog.VerboseRateLimited("GhostVisual", $"b9-materials-{partName}",
+                $"  Part '{partName}' pid={persistentId}: B9 material values written={written} on {renderers} renderer(s), " +
+                $"textures not found={missing} ({GhostB9Subtypes.Describe(selections)})", 60.0);
+            return written;
         }
 
         /// <summary>The read-only skin record of the part's B9 modules.</summary>

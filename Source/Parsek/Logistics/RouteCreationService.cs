@@ -61,7 +61,8 @@ namespace Parsek.Logistics
             internal double IntervalSeconds;
 
             /// <summary>With a trim choice the analysis refused: the analysis reason
-            /// (<see cref="RouteAnalysisResult.TrimRefusalReason"/>, else its status) behind
+            /// (<see cref="RouteAnalysisResult.TrimRefusalReason"/>, else its status), or the
+            /// loop refusal (<see cref="RouteTrimRefusals.LoopNotBuildable"/>), behind
             /// <see cref="RejectReason"/> = <see cref="RouteTrimRefusals.NotEligible"/>.</summary>
             internal string TrimRefusalDetail;
         }
@@ -171,6 +172,21 @@ namespace Parsek.Logistics
                 return new RouteCreateOutcome
                 {
                     RejectReason = outcome.RejectReason,
+                    IntervalSeconds = intervalSeconds
+                };
+            }
+
+            string loopRefusal = trimmed ? RouteTrimService.LoopUnitRefusal(candidate.Tree, outcome.Route, trim) : null;
+            if (loopRefusal != null)
+            {
+                ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "CreatePausedFromCandidate rejected tree={0} {1} reason={2} detail={3}",
+                    RouteIds.Short(candidate.Tree.Id), RouteTrimChoice.Describe(trim),
+                    RouteTrimRefusals.NotEligible, loopRefusal));
+                return new RouteCreateOutcome
+                {
+                    RejectReason = RouteTrimRefusals.NotEligible,
+                    TrimRefusalDetail = loopRefusal,
                     IntervalSeconds = intervalSeconds
                 };
             }

@@ -304,7 +304,8 @@ namespace Parsek
             var info = new GhostSplashInfo();
             if (state?.ghost == null || state.logicalPartIds == null || state.logicalPartIds.Count == 0)
                 return info;
-            Dictionary<uint, string> names = ReadSnapshotPartNames(GhostVisualBuilder.GetGhostSnapshot(traj));
+            Dictionary<uint, string> names = ReadSnapshotPartNames(
+                GhostVisualBuilder.GetGhostSnapshot(traj), out Dictionary<uint, float> partScales);
             var parts = new List<GhostSplashPart>(state.logicalPartIds.Count);
             var offsets = new List<Vector3>(state.logicalPartIds.Count);
             var sizes = new List<Vector3>(state.logicalPartIds.Count);
@@ -315,6 +316,8 @@ namespace Parsek
                 if (t == null) continue;
                 names.TryGetValue(pid, out string name);
                 GhostPlaybackLogic.GhostSplashBox box = GhostPlaybackLogic.ResolveSplashPartBox(name);
+                if (partScales.TryGetValue(pid, out float partScale))
+                    box = GhostPlaybackLogic.ScaleSplashBox(box, partScale);
                 bool kerbal = GhostPlaybackLogic.IsSplashKerbalPartName(name);
                 var part = new GhostSplashPart
                 {
@@ -338,9 +341,12 @@ namespace Parsek
             return info;
         }
 
-        private static Dictionary<uint, string> ReadSnapshotPartNames(ConfigNode snapshot)
+        // partScales holds only the parts resized with a resize mod.
+        private static Dictionary<uint, string> ReadSnapshotPartNames(
+            ConfigNode snapshot, out Dictionary<uint, float> partScales)
         {
             var names = new Dictionary<uint, string>();
+            partScales = new Dictionary<uint, float>();
             ConfigNode[] partNodes = snapshot?.GetNodes("PART");
             if (partNodes == null) return names;
             for (int i = 0; i < partNodes.Length; i++)
@@ -352,6 +358,8 @@ namespace Parsek
                     continue;
                 names[pid] = GhostVisualBuilder.TryExtractPartName(
                     partNodes[i].GetValue("name") ?? partNodes[i].GetValue("part"));
+                float partScale = GhostPartScale.ResolveFactor(partNodes[i]);
+                if (partScale != 1f) partScales[pid] = partScale;
             }
             return names;
         }

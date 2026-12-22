@@ -45,17 +45,21 @@ namespace Parsek.Tests
         private static Dictionary<string, string> sourcesCache;
 
         /// <summary>
-        /// The normalized mod source, read and normalized once per test process (the tree
-        /// does not change under a test run); each caller gets its own dictionary.
+        /// The normalized text of the mod files whose raw text holds <paramref name="name"/>
+        /// (normalizing only puts spaces over comments, so no other file can name it).
         /// </summary>
-        private static Dictionary<string, string> AllSources()
+        private static IEnumerable<KeyValuePair<string, string>> SourcesNaming(string name)
         {
+            Dictionary<string, string> raw;
             lock (sourcesLock)
             {
                 if (sourcesCache == null)
                     sourcesCache = ReadAllSources();
-                return new Dictionary<string, string>(sourcesCache, StringComparer.Ordinal);
+                raw = sourcesCache;
             }
+            foreach (var kv in raw)
+                if (SourceScanText.HoldsAny(kv.Value, name))
+                    yield return new KeyValuePair<string, string>(kv.Key, Normalize(kv.Value));
         }
 
         private static Dictionary<string, string> ReadAllSources()
@@ -67,7 +71,7 @@ namespace Parsek.Tests
                 string rel = f.Substring(root.Length + 1).Replace('\\', '/');
                 if (rel.StartsWith("bin/", StringComparison.Ordinal) || rel.StartsWith("obj/", StringComparison.Ordinal))
                     continue;
-                result[rel] = Normalize(SourceTextCache.ReadAllText(f));
+                result[rel] = SourceTextCache.ReadAllText(f);
             }
             Assert.True(result.Count > 100, "source walk found only " + result.Count + " files");
             return result;
@@ -97,7 +101,7 @@ namespace Parsek.Tests
             var callRe = new Regex(@"(?<![A-Za-z0-9_])" + name + @"\s*\(");
             var declRe = new Regex(@"(void|>|bool|string|double|int)\s+" + name + @"\s*\($");
             var methodRe = new Regex(@"(?:internal|private|public|protected)\s+(?:static\s+)?[\w<>,\s\[\]\?]+?\s(\w+)\s*\(");
-            foreach (var kv in AllSources())
+            foreach (var kv in SourcesNaming(name))
             {
                 string src = kv.Value;
                 foreach (Match m in callRe.Matches(src))
@@ -145,7 +149,7 @@ namespace Parsek.Tests
         [Fact]
         public void LiveUt_ComesFromTheLiveClock_AndTheMethodNeverSeesTheWalk()
         {
-            string src = AllSources()["GameActions/FacilityStatePatcher.cs"];
+            string src = Normalize(SourceTextCache.ReadAllText(Path.Combine(SourceRoot(), "GameActions", "FacilityStatePatcher.cs")));
             int start = src.IndexOf("internal static void PatchLiveDestructionState()", StringComparison.Ordinal);
             Assert.True(start >= 0, "PatchLiveDestructionState declaration not found");
             int open = src.IndexOf('{', start);

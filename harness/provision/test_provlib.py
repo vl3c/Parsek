@@ -224,6 +224,76 @@ class ModdedRealchuteProfileTests(unittest.TestCase):
                              "modded-realchute differs from modded-restock at %r" % key)
 
 
+class ModdedPartsProfileTests(unittest.TestCase):
+    """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-27) is modded-restock
+    plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
+
+    ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
+             "nearfutureelectrical", "nearfuturesolar", "nearfuturepropulsion",
+             "nearfuturespacecraft", "nearfutureconstruction", "nearfuturelaunchvehicles",
+             "nearfutureaeronautics", "nearfutureexploration", "dmagicorbitalscience"]
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_modded_parts_adds_exactly_the_part_mod_pins(self):
+        mr = self._load("modded-restock.toml")
+        mp = self._load("modded-parts.toml")
+        n = len(mr["optionalMods"])
+        self.assertEqual(mr["optionalMods"], mp["optionalMods"][:n])
+        added = mp["optionalMods"][n:]
+        self.assertEqual(self.ADDED, [o["pin"] for o in added])
+        self.assertTrue(all(o["required"] for o in added))
+        # What the packs need from the dev install.
+        for name in ("B9PartSwitch", "KSPCommunityFixes", "ModuleManager.4.2.3.dll"):
+            self.assertIn(name, mp["devSourcedMods"])
+
+    def test_modded_parts_matches_modded_restock_everywhere_else(self):
+        mr = self._load("modded-restock.toml")
+        mp = self._load("modded-parts.toml")
+        self.assertEqual("modded-parts", mp["name"])
+        self.assertEqual("automation/modded-parts", mp["instanceDir"])
+        for key in set(mr) | set(mp):
+            if key in ("name", "instanceDir", "optionalMods"):
+                continue
+            self.assertEqual(mr.get(key), mp.get(key),
+                             "modded-parts differs from modded-restock at %r" % key)
+
+
+class ModdedPlanetsProfileTests(unittest.TestCase):
+    """modded-planets (todo PLANET-MOD-SUPPORT-PRIORITY, lane OPM-1) is modded-compat plus
+    EXACTLY the pinned planet pack and calendar mod, appended after modded-compat's own optional mods, so a
+    red lane there can only be about those two."""
+
+    ADDED = [("OuterPlanetsMod", "outerplanetsmod"), ("Kronometer", "kronometer")]
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_modded_planets_adds_exactly_the_planet_pack_and_calendar_pins(self):
+        mc = self._load("modded-compat.toml")
+        pl = self._load("modded-planets.toml")
+        n = len(mc["optionalMods"])
+        self.assertEqual(mc["optionalMods"], pl["optionalMods"][:n])
+        added = pl["optionalMods"][n:]
+        self.assertEqual(self.ADDED, [(o["name"], o["pin"]) for o in added])
+        self.assertTrue(all(o["required"] for o in added))
+        self.assertIn("Kopernicus", pl["devSourcedMods"])
+
+    def test_modded_planets_matches_modded_compat_everywhere_else(self):
+        mc = self._load("modded-compat.toml")
+        pl = self._load("modded-planets.toml")
+        self.assertEqual("modded-planets", pl["name"])
+        self.assertEqual("automation/modded-planets", pl["instanceDir"])
+        for key in set(mc) | set(pl):
+            if key in ("name", "instanceDir", "optionalMods"):
+                continue
+            self.assertEqual(mc.get(key), pl.get(key),
+                             "modded-planets differs from modded-compat at %r" % key)
+
+
 class C1CareerProfileTests(unittest.TestCase):
     """c1-career mirrors V's play install for the lanes that replay his career
     (RFF-1 / RFF-2 on the operator-local fixture parsek-c1): modded-compat minus
@@ -2990,6 +3060,35 @@ class Sf9InstallSkipShellTests(unittest.TestCase):
             self.assertEqual(ctx.component_extra["krpc"]["installedDlls"], {"KRPC.Core.dll": sha})
             self.assertEqual(ctx.component_inventories["krpc"],
                              [{"rel": "GameData/kRPC/KRPC.Core.dll", "sha256": sha}])
+
+    def test_doc_files_a_killed_run_left_parked_are_restored_not_drift(self):
+        import provision  # puts harness/lib on the path
+        import krpcdocs
+        import tempfile
+        with tempfile.TemporaryDirectory() as um:
+            ctx = self._ctx(um)
+            folder = os.path.join(ctx.instance_dir, "GameData", "kRPC")
+            os.makedirs(folder, exist_ok=True)
+            rels, shas = [], {}
+            for name, data in (("KRPC.Core.dll", b"krpc-core"), ("KRPC.Core.xml", b"<doc/>")):
+                with open(os.path.join(folder, name), "wb") as fh:
+                    fh.write(data)
+                shas[name] = provision.sha256_file(os.path.join(folder, name))
+                rels.append({"rel": "GameData/kRPC/" + name, "sha256": shas[name]})
+            ctx.prior_complete = True
+            ctx.prior_manifest = {
+                "components": {"krpc": {"sha256": "SHA_KRPC", "installedDlls": {
+                    "KRPC.Core.dll": shas["KRPC.Core.dll"]}}},
+                "componentInventories": {"krpc": rels}}
+            self.assertEqual(1, krpcdocs.park(ctx.instance_dir))
+            drift = []
+            provision._verify_inventories(ctx, {"componentInventories": {"krpc": rels}}, drift)
+            self.assertTrue(drift, "a parked doc file is drift until INSTALL restores it")
+            provision._install_stack(ctx, ["krpc"])
+            drift = []
+            provision._verify_inventories(ctx, {"componentInventories": {"krpc": rels}}, drift)
+            # PluginData/settings.cfg is the stamp INSTALL re-writes, tolerated either way.
+            self.assertEqual([], drift)
 
     def test_moved_pin_forces_reextract_not_skip(self):
         import provision

@@ -1197,7 +1197,7 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Patches", "VesselRenameCapturePatch.cs");
-            string src = File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(path));
             int start = src.IndexOf("static bool Prefix(Vessel __instance, string newVesselName", StringComparison.Ordinal);
             Assert.True(start > 0);
             int end = src.IndexOf("static void Postfix(Vessel __instance, AcceptState __state)", start, StringComparison.Ordinal);

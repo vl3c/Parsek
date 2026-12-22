@@ -427,9 +427,18 @@ namespace Parsek.Tests
                 transforms = new List<DeployableTransformState>(),
                 clipLengthSeconds = 6f,
             };
+            // An end-marked part beside it gives the look-ahead a horizon; without one the pass
+            // returns before it looks at any event.
+            var endMarked = EndMarkedInfo(6f);
+            endMarked.partPersistentId = Pid + 1u;
             var state = StateWith(startMarked);
-            var rec = RecWith(Evt(100.0, PartEventType.DeployableExtended), Evt(100.0, PartEventType.GearDeployed, 5u));
+            state.deployableInfos[endMarked.partPersistentId] = endMarked;
+            var rec = RecWith(Evt(100.0, PartEventType.DeployableExtended), Evt(100.0, PartEventType.GearDeployed, 5u),
+                Evt(100.0, PartEventType.DeployableExtended, Pid + 1u));
             GhostPlaybackLogic.ArmUpcomingEndMarkedDeployMotions(0, state, rec, 97.0);
+            Assert.True(endMarked.transitionActive);
+            Assert.False(startMarked.transitionActive);
+            GhostPlaybackLogic.ArmUpcomingEndMarkedDeployMotions(0, state, rec, 100.0);
             Assert.False(startMarked.transitionActive);
         }
 

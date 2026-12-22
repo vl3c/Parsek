@@ -20,6 +20,49 @@ namespace Parsek
             => new B9TransformModifier { Name = Name, PositionOffset = PositionOffset, ScaleOffset = ScaleOffset };
     }
 
+    /// <summary>One material change of a SUBTYPE: a texture (a <c>TEXTURE</c> node, on its own or
+    /// inside a <c>MATERIAL</c>) or a <c>FLOAT</c> of a <c>MATERIAL</c>, on the renderers its
+    /// transform names pick.</summary>
+    internal sealed class B9MaterialRule
+    {
+        /// <summary>The renderers on a matched transform (<c>transform</c>).</summary>
+        internal List<B9NameMatcher> Transforms;
+        /// <summary>The renderers on and below a matched transform (<c>baseTransform</c>).</summary>
+        internal List<B9NameMatcher> BaseTransforms;
+        internal string ShaderProperty;
+        /// <summary>The new texture's url; null for a float.</summary>
+        internal string TexturePath;
+        internal bool IsNormalMap;
+        /// <summary>When set, only a texture of this name (its last path part) is replaced.</summary>
+        internal string CurrentTexture;
+        internal float Value;
+
+        /// <summary>Pure: whether a renderer is picked. <paramref name="path"/> is its transform's name,
+        /// then its parents' up to, and without, the part's model root. No name at all picks every one.</summary>
+        internal bool Picks(IList<string> path)
+        {
+            if (Transforms.Count == 0 && BaseTransforms.Count == 0) return true;
+            for (int i = 0; i < path.Count; i++)
+            {
+                if (i == 0 && Any(Transforms, path[i])) return true;
+                if (Any(BaseTransforms, path[i])) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Pure: B9's <c>currentTexture</c> filter over the texture's full name.</summary>
+        internal bool ReplacesTexture(string textureName)
+            => string.IsNullOrEmpty(CurrentTexture) || (textureName != null && string.Equals(
+                textureName.Substring(textureName.LastIndexOf('/') + 1), CurrentTexture, StringComparison.Ordinal));
+
+        private static bool Any(List<B9NameMatcher> matchers, string name)
+        {
+            for (int i = 0; i < matchers.Count; i++)
+                if (matchers[i].Match(name)) return true;
+            return false;
+        }
+    }
+
     /// <summary>
     /// The subtype one <c>ModuleB9PartSwitch</c> module of a part shows, and what the ghost
     /// takes from it: its <c>TRANSFORM</c> offsets and the <c>transform</c> enable lists of
@@ -38,8 +81,9 @@ namespace Parsek
         /// snapshot names a subtype the config does not have; the default is shown).</summary>
         internal string ResolutionPath;
         /// <summary>False when the shown subtype also carries rules the ghost does not model
-        /// (<c>TEXTURE</c>, <c>MATERIAL</c>, <c>MODULE</c>).</summary>
+        /// (<c>MODULE</c>, a <c>COLOR</c> of a <c>MATERIAL</c>).</summary>
         internal bool Modelled;
+        internal readonly List<B9MaterialRule> MaterialRules = new List<B9MaterialRule>();
         internal readonly List<B9TransformModifier> TransformModifiers = new List<B9TransformModifier>();
         /// <summary>The <c>transform</c> names the shown subtype enables.</summary>
         internal readonly List<B9NameMatcher> CurrentTransforms = new List<B9NameMatcher>();
@@ -122,12 +166,15 @@ namespace Parsek
     /// a SUBTYPE of the module; otherwise the first subtype with the highest
     /// <c>defaultSubtypePriority</c>, B9's default for a module without tanks. A snapshot node is
     /// matched to a config module by <c>moduleID</c> (B9's <c>CustomPartModule</c> routing), and a
-    /// module without one takes the snapshot's B9 node at its own position. Texture, material and
-    /// module-data rules are not modelled: a subtype carrying any is reported unmodelled.
+    /// module without one takes the snapshot's B9 node at its own position. The shown subtype's
+    /// textures and material floats go on the first material of the renderers they pick
+    /// (<c>TextureSwitchInfo</c>, <c>MaterialModifierInfo</c>). Module-data rules and material colours
+    /// are not modelled: a subtype carrying any is reported unmodelled.
     /// </summary>
     internal static class GhostB9Subtypes
     {
         internal const string ModuleName = "ModuleB9PartSwitch";
+        internal const string DisableModuleName = "ModuleB9DisableTransform";
         internal const string SubtypeNodeName = "SUBTYPE";
         internal const string SubtypeKey = "currentSubtype";
         internal const string ModuleIdKey = "moduleID";
@@ -135,7 +182,6 @@ namespace Parsek
         internal const string PathDefault = "default";
         internal const string PathSnapshotUnknown = "snapshot-unknown";
 
-        private static readonly string[] UnmodelledSubtypeNodes = { "TEXTURE", "MATERIAL", "MODULE" };
         private static readonly char[] ScaleSplit = { ',', '\t', ' ' };
 
         /// <summary>The shown subtype of every B9 module of the part config, in config order.
@@ -178,6 +224,7 @@ namespace Parsek
                     B9TransformModifier mod = ParseTransformModifier(t);
                     if (mod != null) sel.TransformModifiers.Add(mod);
                 }
+                AddMaterialRules(current, sel.MaterialRules);
                 for (int s = 0; s < subtypes.Length; s++)
                 {
                     foreach (ConfigNode t in subtypes[s].GetNodes("TRANSFORM"))
@@ -210,6 +257,26 @@ namespace Parsek
                 if (!IsTransformShown(modules, name)) hidden.Add(name);
             }
             return hidden;
+        }
+
+        /// <summary>The transforms the part's <c>ModuleB9DisableTransform</c> modules switch off for
+        /// good. B9 does it when the prefab loads, so a shown subtype that lists the name switches it
+        /// back on.</summary>
+        internal static HashSet<string> DisabledTransformNames(ConfigNode partConfig, List<B9ModuleSelection> modules)
+        {
+            var disabled = new HashSet<string>(StringComparer.Ordinal);
+            foreach (ConfigNode module in ModuleNodes(partConfig, DisableModuleName))
+            {
+                foreach (string value in module.GetValues("transform"))
+                {
+                    string name = Trimmed(value);
+                    bool shown = name == null;
+                    for (int i = 0; !shown && modules != null && i < modules.Count; i++)
+                        shown = AnyMatch(modules[i].CurrentTransforms, name);
+                    if (!shown) disabled.Add(name);
+                }
+            }
+            return disabled;
         }
 
         /// <summary>B9's enable rule for one transform name, ANDed over modules.</summary>
@@ -328,9 +395,56 @@ namespace Parsek
 
         private static bool HasUnmodelledRules(ConfigNode subtype)
         {
-            for (int i = 0; i < UnmodelledSubtypeNodes.Length; i++)
-                if (subtype.HasNode(UnmodelledSubtypeNodes[i])) return true;
+            if (subtype.HasNode("MODULE")) return true;
+            foreach (ConfigNode m in subtype.GetNodes("MATERIAL"))
+                if (m.HasNode("COLOR")) return true;
             return false;
+        }
+
+        /// <summary>The subtype's material changes in B9's order: its TEXTURE nodes, then each
+        /// MATERIAL's FLOATs and TEXTUREs. A node without what it must name is left out.</summary>
+        private static void AddMaterialRules(ConfigNode subtype, List<B9MaterialRule> into)
+        {
+            foreach (ConfigNode t in subtype.GetNodes("TEXTURE")) AddTextureRule(t, t, into);
+            foreach (ConfigNode m in subtype.GetNodes("MATERIAL"))
+            {
+                foreach (ConfigNode f in m.GetNodes("FLOAT"))
+                {
+                    string property = Trimmed(f.GetValue("shaderProperty"));
+                    string value = f.GetValue("value");
+                    if (property == null || value == null || !TryFloat(value, out float v)) continue;
+                    into.Add(new B9MaterialRule
+                    {
+                        Transforms = Matchers(m, "transform"), BaseTransforms = Matchers(m, "baseTransform"),
+                        ShaderProperty = property, Value = v,
+                    });
+                }
+                foreach (ConfigNode t in m.GetNodes("TEXTURE")) AddTextureRule(t, m, into);
+            }
+        }
+
+        private static void AddTextureRule(ConfigNode texture, ConfigNode names, List<B9MaterialRule> into)
+        {
+            string path = Trimmed(texture.GetValue("texture"));
+            if (path == null) return;
+            bool normal = string.Equals(Trimmed(texture.GetValue("isNormalMap")), "true", StringComparison.OrdinalIgnoreCase);
+            into.Add(new B9MaterialRule
+            {
+                Transforms = Matchers(names, "transform"), BaseTransforms = Matchers(names, "baseTransform"),
+                ShaderProperty = Trimmed(texture.GetValue("shaderProperty")) ?? (normal ? "_BumpMap" : "_MainTex"),
+                TexturePath = path, IsNormalMap = normal, CurrentTexture = Trimmed(texture.GetValue("currentTexture")),
+            });
+        }
+
+        private static List<B9NameMatcher> Matchers(ConfigNode node, string key)
+        {
+            var list = new List<B9NameMatcher>();
+            foreach (string name in node.GetValues(key))
+            {
+                B9NameMatcher m = B9NameMatcher.Parse(Trimmed(name));
+                if (m != null) list.Add(m);
+            }
+            return list;
         }
 
         private static int IndexOfSubtype(ConfigNode[] subtypes, string name)
@@ -371,12 +485,12 @@ namespace Parsek
             return index < snapModules.Count ? snapModules[index] : null;
         }
 
-        private static List<ConfigNode> ModuleNodes(ConfigNode part)
+        private static List<ConfigNode> ModuleNodes(ConfigNode part, string moduleName = ModuleName)
         {
             var list = new List<ConfigNode>();
             if (part == null) return list;
             foreach (ConfigNode m in part.GetNodes("MODULE"))
-                if (m != null && m.GetValue("name") == ModuleName) list.Add(m);
+                if (m != null && m.GetValue("name") == moduleName) list.Add(m);
             return list;
         }
 

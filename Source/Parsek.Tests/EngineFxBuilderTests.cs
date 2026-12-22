@@ -370,8 +370,8 @@ namespace Parsek.Tests
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             var code = new System.Text.StringBuilder();
-            foreach (string line in System.IO.File.ReadAllLines(System.IO.Path.Combine(
-                root, "Source", "Parsek", "Ghost", "EngineFxBuilder.cs")))
+            foreach (string line in SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "Ghost", "EngineFxBuilder.cs"))).Split('\n'))
             {
                 string trimmed = line.Trim();
                 if (!trimmed.StartsWith("//")) code.Append(trimmed).Append(' ');
@@ -546,7 +546,7 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string path = System.IO.Path.Combine(root, "Source", "Parsek", "Ghost", "EngineFxBuilder.cs");
             var code = new List<string>();
-            foreach (string line in System.IO.File.ReadAllLines(path))
+            foreach (string line in SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)).Split('\n'))
             {
                 string trimmed = line.Trim();
                 if (!trimmed.StartsWith("//"))
@@ -555,8 +555,8 @@ namespace Parsek.Tests
 
             // The trail's fade component reads the ACTIVE vessel's density, so it must be stripped
             // with its thresholds captured.
-            string setup = System.IO.File.ReadAllText(System.IO.Path.Combine(
-                root, "Source", "Parsek", "Ghost", "GhostVisualBuilder.FxSetup.cs"));
+            string setup = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "Ghost", "GhostVisualBuilder.FxSetup.cs")));
             Assert.Contains("case \"FXFadeByPressure\":", setup);
             Assert.Contains("CapturePressureFade(behaviours[i] as FXFadeByPressure, smokeFadeSink);", setup);
 
@@ -712,9 +712,9 @@ namespace Parsek.Tests
         [Fact]
         public void TryBuildEngineFx_NamesNoPartButTheRapier()
         {
-            string source = System.IO.File.ReadAllText(System.IO.Path.Combine(
+            string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
-                "Source", "Parsek", "Ghost", "EngineFxBuilder.cs"));
+                "Source", "Parsek", "Ghost", "EngineFxBuilder.cs")));
             var comparisons = System.Text.RegularExpressions.Regex.Matches(
                 source, @"string\.Equals\(\s*partName,\s*""([^""]+)""");
             Assert.NotEmpty(comparisons);

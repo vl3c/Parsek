@@ -1349,7 +1349,10 @@ def pinned_release_artifacts(pins: Dict) -> List[PinnedArtifact]:
 # the dev GameData: its release zip is fetched through the same shared artifact cache
 # as the stack zips (content-addressed by the committed sha256, re-hashed on every use)
 # and extracted into the instance GameData at INSTALL. The pins table carries
-# ``kind = "gamedata-mod"`` and the ``gamedataFolders`` the zip installs.
+# ``kind = "gamedata-mod"`` and the ``gamedataFolders`` the zip installs: folder names,
+# plus the name of a bare ``.dll`` that sits directly in GameData
+# (``999_Scale_Redist.dll``). A zip's other content (a bundled copy of a mod the profile
+# gets elsewhere) stays in the zip.
 # ---------------------------------------------------------------------------
 
 PINNED_MOD_KIND = "gamedata-mod"
@@ -1400,6 +1403,47 @@ def validate_pinned_mod_pin(key: str, pin: Optional[Dict]) -> Optional[str]:
     return None
 
 
+def is_bare_gamedata_file(name: str) -> bool:
+    """True when a ``gamedataFolders`` entry names a file directly in GameData, not a
+    folder. Only a ``.dll`` qualifies: KSP loads a loose assembly there, and that is the
+    one loose file a mod release ships at that level."""
+    return (name or "").lower().endswith(".dll")
+
+
+def pinned_mod_conflicts(pins: Dict, profile: Dict) -> List[str]:
+    """Why this profile's pinned mods cannot be installed side by side, one line per
+    clash (empty == fine). Every GameData entry has ONE owner: a name two pins declare
+    would be extracted twice (the second deleting the first), and a name the profile also
+    copies from the dev install, or that the stack / stock payload owns, would be
+    overwritten. Case-insensitive, as the instance's file system is."""
+    owners: Dict[str, str] = {}
+    for name in (profile or {}).get("devSourcedMods", []) or []:
+        owners[name.lower()] = "devSourcedMods"
+    for opt in (profile or {}).get("optionalMods", []) or []:
+        if not (opt or {}).get("pin") and opt.get("name"):
+            owners[opt["name"].lower()] = "optionalMods (dev copy)"
+    out: List[str] = []
+    for _name, key in profile_pinned_mods(profile):
+        folders = ((pins or {}).get(key) or {}).get("gamedataFolders")
+        for folder in folders if isinstance(folders, list) else []:
+            low = str(folder).lower()
+            owner = base_gamedata_exclusion_reason(str(folder)) or owners.get(low)
+            if owner is not None:
+                out.append("GameData/%s of pin [%s] is already owned by %s" % (folder, key, owner))
+            else:
+                owners[low] = "pin [%s]" % key
+    return out
+
+
+def pinned_mod_missing_entries(plan: Sequence[Tuple[str, str]],
+                               gamedata_folders: Sequence[str]) -> List[str]:
+    """The declared entries an install plan (``plan_pinned_mod_install``) writes nothing
+    for: a wrong name in the pin, which must abort rather than leave a part of the mod
+    (a bare DLL the rest needs) silently uninstalled."""
+    present = {dest.split("/")[1] for _entry, dest in plan}
+    return [f for f in (gamedata_folders or ()) if f not in present]
+
+
 def pinned_mod_artifacts(pins: Dict, profile: Dict) -> List[PinnedArtifact]:
     """The release zips DOWNLOAD fetches for THIS profile's pinned optional mods (a
     profile that names none fetches none, so stock-minimal never touches them)."""
@@ -1427,8 +1471,9 @@ def plan_pinned_mod_install(names: Sequence[str], gamedata_folders: Sequence[str
                             ) -> List[Tuple[str, str]]:
     """``(zip_entry, dest_relpath)`` for a pinned mod's zip: entries under
     ``GameData/<folder>/`` land as-is and a bare-rooted ``<folder>/...`` is wrapped
-    under ``GameData/``, for each declared folder only. Directory entries and anything
-    outside the declared folders (a README at the zip root, a second mod bundled in)
+    under ``GameData/``, for each declared folder only; a declared bare DLL
+    (``is_bare_gamedata_file``) lands directly in GameData. Directory entries and anything
+    outside the declared names (a README at the zip root, a second mod bundled in)
     are skipped. The orchestrator still runs ``gamedata_dest_escapes`` on each dest."""
     folders = tuple(gamedata_folders or ())
     out: List[Tuple[str, str]] = []
@@ -1444,8 +1489,8 @@ def plan_pinned_mod_install(names: Sequence[str], gamedata_folders: Sequence[str
 
 
 def pinned_mod_entry_stays_in_folder(rel: str, gamedata_folders: Sequence[str]) -> bool:
-    """True when ``rel`` (a zip entry relative to GameData, forward slashes) names a file
-    INSIDE one of the declared folders: no ``..`` / ``.`` / empty segment anywhere, no
+    """True when ``rel`` (a zip entry relative to GameData, forward slashes) IS a declared
+    bare DLL, or names a file INSIDE one of the declared folders: no ``..`` / ``.`` / empty segment anywhere, no
     absolute or drive path, and the normalized path still starts with ``<folder>/``. So
     ``PersistentRotation/../kRPC/x`` is refused even though it starts with a declared
     folder, which is what keeps a pinned zip from writing into another mod's folder."""
@@ -1455,7 +1500,11 @@ def pinned_mod_entry_stays_in_folder(rel: str, gamedata_folders: Sequence[str]) 
     segments = rel.split("/")
     if any(seg in ("", ".", "..") for seg in segments):
         return False
-    if len(segments) < 2 or segments[0] not in tuple(gamedata_folders or ()):
+    if segments[0] not in tuple(gamedata_folders or ()):
+        return False
+    if is_bare_gamedata_file(segments[0]):
+        return len(segments) == 1
+    if len(segments) < 2:
         return False
     norm = posixpath.normpath(rel)
     return norm.startswith(segments[0] + "/")

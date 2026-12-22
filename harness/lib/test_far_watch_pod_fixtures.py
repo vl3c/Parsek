@@ -16,8 +16,9 @@ import importlib.util
 import math
 import os
 import re
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 HARNESS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILDER = os.path.join(HARNESS_ROOT, "tools", "build_far_watch_pod_fixtures.py")
@@ -69,8 +70,7 @@ def _orbit(vessel_text):
 
 
 def _spec(path):
-    with open(path, "rb") as fh:
-        return tomllib.load(fh)
+    return load_toml(path)
 
 
 def _steps(spec):

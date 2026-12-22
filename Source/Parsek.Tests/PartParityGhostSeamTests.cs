@@ -165,7 +165,9 @@ namespace Parsek.Tests
             {
                 string rel = file.Substring(src.Length + 1).Replace('\\', '/');
                 if (rel.StartsWith("InGameTests/", StringComparison.Ordinal)) continue;
-                string text = WithoutBuilders(PartParityStateRulesTests.StripComments(File.ReadAllText(file)));
+                string raw = SourceTextCache.ReadAllText(file);
+                if (!SourceScanText.HoldsAny(raw, "PartEventType.")) continue;
+                string text = WithoutBuilders(PartParityStateRulesTests.StripComments(raw));
                 if (Regex.IsMatch(text, InlineDecoupleOrDeath)) offenders.Add(rel);
             }
             Assert.True(offenders.Count == 0, string.Join("\n", offenders));
@@ -299,8 +301,9 @@ namespace Parsek.Tests
             Assert.Equal(2, Regex.Matches(frame, @"DriveLaunchDustSurface\(").Count);
             // A surface at zero strength stops its emitter before any build.
             string one = Body(text, "private static void DriveLaunchDustSurface(");
-            Assert.True(one.IndexOf("if (fxScale <= 0f)", StringComparison.Ordinal)
-                < one.IndexOf("GhostVisualBuilder.TryBuildLaunchDust(", StringComparison.Ordinal));
+            int zeroStrength = one.IndexOf("if (fxScale <= 0f)", StringComparison.Ordinal);
+            Assert.True(zeroStrength >= 0
+                && zeroStrength < one.IndexOf("GhostVisualBuilder.TryBuildLaunchDust(", StringComparison.Ordinal));
             Assert.Contains("lazyBuildCount >= GhostPlayback.MaxLazyReentryBuildsPerFrame", one);
             // Each engine casts its own thrust axis for its own reach on stock's layers, classified
             // by stock's rule; a pad hit is counted and raises no dust.
@@ -324,8 +327,8 @@ namespace Parsek.Tests
             Assert.Empty(Regex.Matches(frame, @"ParsekLog\.").Cast<Match>());
             Assert.Single(Regex.Matches(one, @"ParsekLog\.").Cast<Match>());
             string log = Body(text, "private static void LogLaunchDustOnChange(");
-            Assert.True(log.IndexOf("if (signature == state.launchDustLogSignature) return;", StringComparison.Ordinal)
-                < log.IndexOf("ParsekLog.VerboseRateLimited(", StringComparison.Ordinal));
+            int unchanged = log.IndexOf("if (signature == state.launchDustLogSignature) return;", StringComparison.Ordinal);
+            Assert.True(unchanged >= 0 && unchanged < log.IndexOf("ParsekLog.VerboseRateLimited(", StringComparison.Ordinal));
             Assert.DoesNotContain("UpdateLaunchDust(", Read("Ghost", "GhostPlaybackEngine.ReentryFx.cs"));
         }
 
@@ -465,7 +468,8 @@ namespace Parsek.Tests
             // used now goes through the fallback, which tries the kept stock copy first.
             string fx = Read("Ghost", "GhostVisualBuilder.TransientFx.cs");
             string fallback = Body(fx, "internal static GameObject SpawnFallbackExplosionFx(");
-            Assert.True(fallback.IndexOf("StockExplosionPrefabCache.TrySpawn(", StringComparison.Ordinal)
+            int stockCopy = fallback.IndexOf("StockExplosionPrefabCache.TrySpawn(", StringComparison.Ordinal);
+            Assert.True(stockCopy >= 0 && stockCopy
                 < fallback.IndexOf("SpawnExplosionFx(worldPosition, vesselLength, power)", StringComparison.Ordinal));
             Assert.Contains("GhostVisualBuilder.SpawnFallbackExplosionFx(worldPos, power, vesselLength);",
                 Read("Ghost", "GhostPlaybackEngine.SpawnDestroy.cs"));
@@ -478,7 +482,9 @@ namespace Parsek.Tests
             string src = Path.Combine(Root(), "Source", "Parsek");
             foreach (string file in Directory.GetFiles(src, "*.cs", SearchOption.AllDirectories))
             {
-                direct += Regex.Matches(PartParityStateRulesTests.StripComments(File.ReadAllText(file)),
+                string raw = SourceTextCache.ReadAllText(file);
+                if (!SourceScanText.HoldsAny(raw, "SpawnExplosionFx(")) continue;
+                direct += Regex.Matches(PartParityStateRulesTests.StripComments(raw),
                     @"\bSpawnExplosionFx\(").Count;
             }
             Assert.Equal(2, direct);   // its declaration and the fallback's last resort
@@ -506,8 +512,12 @@ namespace Parsek.Tests
             int notes = 0;
             string src = Path.Combine(Root(), "Source", "Parsek");
             foreach (string file in Directory.GetFiles(src, "*.cs", SearchOption.AllDirectories))
-                notes += Regex.Matches(PartParityStateRulesTests.StripComments(File.ReadAllText(file)),
+            {
+                string raw = SourceTextCache.ReadAllText(file);
+                if (!SourceScanText.HoldsAny(raw, "GhostTransientFxRecord.Note(")) continue;
+                notes += Regex.Matches(PartParityStateRulesTests.StripComments(raw),
                     @"GhostTransientFxRecord\.Note\(").Count;
+            }
             Assert.Equal(5, notes);
         }
 

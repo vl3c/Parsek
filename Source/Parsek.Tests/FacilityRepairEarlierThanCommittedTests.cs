@@ -559,7 +559,8 @@ namespace Parsek.Tests
                 && l.Contains("Allowing facility repair: '" + Vab + "'")
                 && l.Contains("cost=0: ") && l.Contains("laterRowFree=true"));
             Assert.Empty(dialogs);
-            Assert.DoesNotContain(logLines, l => l.Contains("Blocking facility repair"));
+            // The allow line is the only thing the patch says.
+            Assert.Single(logLines, l => l.Contains("[FacilityRepairPatch]"));
         }
 
         // ================================================================
