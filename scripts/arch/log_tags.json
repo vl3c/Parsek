@@ -2802,12 +2802,12 @@
   },
   "RaceSitesInGame": {
    "levels": {
-    "INFO": 8
+    "INFO": 9
    },
    "modules": {
-    "InGameTests": 8
+    "InGameTests": 9
    },
-   "sites": 8
+   "sites": 9
   },
   "ReFlySession": {
    "levels": {
@@ -4253,7 +4253,7 @@
  "totals": {
   "forwarders": 75,
   "nonLiteralSites": 235,
-  "sites": 12642,
+  "sites": 12643,
   "tags": 362
  }
 }

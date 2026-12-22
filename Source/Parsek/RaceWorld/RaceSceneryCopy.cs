@@ -29,16 +29,20 @@ namespace Parsek
         }
 
         public override void OnUpdateFinished()
-            => Show(sphere != null && sphere.target != null
+            => Show(this != null && sphere != null && sphere.target != null
                 && Vector3.Distance(sphere.target.transform.position, transform.position) < visibleRange);
 
         public override void OnSphereActive() => OnUpdateFinished();
 
         public override void OnSphereInactive() => Show(false);
 
+        // A scene change resets the sphere without calling it inactive.
+        public override void OnSphereReset() => Show(false);
+
         private void Show(bool show)
         {
-            if (show == shown)
+            // The sphere may still hold a destroyed copy until it reads its parts again.
+            if (show == shown || this == null)
                 return;
             shown = show;
             foreach (Renderer r in renderers)

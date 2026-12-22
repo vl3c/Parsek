@@ -255,11 +255,15 @@ namespace Parsek.InGameTests
                 // The physics engine takes a new shape in at its next step.
                 yield return new WaitForFixedUpdate();
                 yield return new WaitForFixedUpdate();
-                CheckPadSurface(world, null, pad.facilityTransform.Find(pad.spawnPoints[0].spawnTransformURL), home);
+                Vector2d real = CheckPadSurface(world, null, pad.facilityTransform.Find(pad.spawnPoints[0].spawnTransformURL), home);
                 Transform copyPad = copy.transform.Find(PathUnder(pad.facilityTransform, city.transform));
                 Transform copyPoint = copyPad != null ? copyPad.Find(pad.spawnPoints[0].spawnTransformURL) : null;
                 InGameAssert.IsTrue(copyPoint != null, "the copy's launch point");
-                CheckPadSurface(world, copy.transform, copyPoint, site);
+                Vector2d copied = CheckPadSurface(world, copy.transform, copyPoint, site);
+                double off = LaunchAreaGeometry.SurfaceDistanceMeters(copied.x, copied.y, real.x,
+                    SitePlacementMath.LongitudeEast(real.y, site.LongitudeShift - home.LongitudeShift), world.Radius);
+                ParsekLog.Info(Tag, "CopyIsInert: the copy's launch point is " + F(off) + " m from the real one's, turned");
+                InGameAssert.IsTrue(off < 1.0, "the copy's launch point is " + F(off) + " m from the real one's, turned");
             }
             finally
             {
@@ -287,7 +291,7 @@ namespace Parsek.InGameTests
 
         /// <summary>The launch point of a copy (null: of the real space center) at its site's pad, and the surface under it as a ray at
         /// the ground layer sees it, which is how Parsek finds the ground for a spawn or a dust cloud.</summary>
-        private static void CheckPadSurface(CelestialBody world, Transform copy, Transform point, SiteRow site)
+        private static Vector2d CheckPadSurface(CelestialBody world, Transform copy, Transform point, SiteRow site)
         {
             world.GetLatLonAlt(point.position, out double latitude, out double longitude, out double altitude);
             double beside = LaunchAreaGeometry.SurfaceDistanceMeters(latitude, longitude,
@@ -306,9 +310,13 @@ namespace Parsek.InGameTests
                 }
             ParsekLog.Info(Tag, "CopyIsInert: " + whose + " slot=" + site.Slot + " launchPointBeside=" + F(beside)
                 + " altitude=" + F(altitude) + " surface=" + F(surface) + " hit=" + hitName);
-            InGameAssert.IsTrue(beside < 2.0, whose + "'s launch point is " + F(beside) + " m from the pad of site " + site.Slot);
+            InGameAssert.IsTrue(beside < LaunchPointBesideMeters, whose + "'s launch point is " + F(beside) + " m from the pad of site " + site.Slot);
             InGameAssert.IsTrue(Math.Abs(surface - altitude) < 5.0, whose + "'s pad surface lies at " + F(surface)
                 + " m, its launch point at " + F(altitude));
+            InGameAssert.IsTrue(altitude > site.GroundHeightMeters
+                && altitude < site.GroundHeightMeters + LaunchPointAboveGround,
+                whose + "'s launch point is not on the ground at " + F(site.GroundHeightMeters) + " m: " + F(altitude));
+            return new Vector2d(latitude, longitude);
         }
 
         // The point stock's own test would also take for the footprint's centre: the same sideways

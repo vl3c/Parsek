@@ -696,6 +696,8 @@ Logging (tag `RaceSites`, design section 10):
   - One behaviour of our own is on the copy, `RaceSceneryCopy`, a terrain part without work per vertex: it
     draws the copy only within the range stock draws the KSC in. Without it a copy on the far side of Kerbin
     would show through the planet from orbit, where no terrain is drawn.
+  - Stock's launch point lies 1.8 m from the table's pad, so the 2 m above would test nothing but luck: the
+    test compares the copy's launch point with the real one's, turned, within 1 m.
   - `Build` takes the site the real space center stands at, so it can run before or after the move.
 - **Registers:** headless pins; `scripts/grep-audit-*` none.
 - **Size:** M. **Depends on:** R2-04 (shares `SitePlacementMath` angle correction).
