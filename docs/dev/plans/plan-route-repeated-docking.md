@@ -8,8 +8,8 @@ delivering stations). PR 5 DONE as PR #3311, flown green on the PC on 2026-12-18
 `bdock-redock-transfer-recorded` from RDK-0 `2026-12-18_2039`, RDK-1 `2026-12-18_2053` and RDK-2
 `2026-12-18_2008` (as built: Ore 75 / 30 on `station-pair-lko`, net 45; see PR 5 below). Index:
 `docs/dev/supply-routes-index.md`. Found while building PR 6
-(filed by #3296): ROUTE-VISIT-ORIGIN-REDOCK-SPAN (a mid-tree depot origin with two docks builds no
-route) and ROUTE-VISIT-EARLY-DOCK-RENDER (a skipped dock before the first stop may not render like a
+(filed by #3296): ROUTE-VISIT-ORIGIN-REDOCK-SPAN (a mid-tree depot origin with two docks built no
+route; fixed 2026-12-21) and ROUTE-VISIT-EARLY-DOCK-RENDER (a skipped dock before the first stop may not render like a
 middle stop).
 Not built from this plan: the fold of a re-dock into a START-DOCKED (M1) origin (it stays a stop at
 the depot, as before), and D6 (traced, the decision is open: see PR 5 and later below). Written as analysis and plan, rev 1, 2026-12-17. The four owner questions were answered on

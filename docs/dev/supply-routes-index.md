@@ -149,8 +149,8 @@ Open:
 
 - `ROUTES-FINISH-1-0-6`: the 1.0.6 list (above).
 - `ROUTE-DOCKED-TIME-IN-RUN`: instant docks; plan above, paused.
-- `ROUTE-VISIT-ORIGIN-REDOCK-SPAN`: a depot origin docked to twice before leaving builds no route
-  (`origin-span-mismatch`); filed with #3296. Its lane needs a fixture whose transport docks twice
+- ~~`ROUTE-VISIT-ORIGIN-REDOCK-SPAN`~~: a depot origin docked to twice before leaving built no route
+  (`origin-span-mismatch`); filed with #3296, fixed 2026-12-21 (73af523d). Its lane is owed and needs a fixture whose transport docks twice
   at its depot origin (none committed).
 - ~~`ROUTE-VISIT-EARLY-DOCK-RENDER`~~: fixed 2026-12-21, the second docked stretch kept 2026-12-22.
 - `ROUTE-REDOCK-STATION-LEG-DRAWN`: the station's leg between two docks at it is drawn over the real

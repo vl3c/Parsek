@@ -155,7 +155,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 
 | Task | Todo | Content | State |
 |---|---|---|---|
-| T6.1 | `ROUTE-VISIT-ORIGIN-REDOCK-SPAN` | A route from a depot the transport docked to twice before leaving cannot be created; the fix owes a fixture and a lane. | open, low; sequence step R11 |
+| ~~T6.1~~ | ~~`ROUTE-VISIT-ORIGIN-REDOCK-SPAN`~~ | A route from a depot the transport docked to twice before leaving could not be created. | FIXED 2026-12-21 by the station-ghost fix (73af523d: the depot's own line is cut in every new Default route), pinned 2026-12-22 with recorded-shape ids; owed: a recorded flight that docks twice at its depot origin, and a lane on it; sequence step R11 |
 | ~~T6.2~~ | `ROUTE-VISIT-EARLY-DOCK-RENDER` | A dock skipped before the first stop, or on a one-stop route, may not draw like a middle stop. | FIXED 2026-12-21 with `ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST` (one cause); sequence step R11; no lane yet |
 | T6.3 | `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` | The forward jump in low orbit turned loaded ships' orbits, the active vessel's included (confirmed by code and decompile read; characterization cell). Fixed per vessel: an orbit that holds stays on rails under the unpack hold and stock places it at its first fixed update; vessels already on rails before the jump too. Gates T5.10 and steers T1.5 and T3.3. Owner Q7: yes, in 1.0.6. | DONE, PR #3332 |
 | ~~T6.4~~ | D6 | Multi-stop middle-stop part mask never un-hides on a unit-set change and is not in `BuildSignature` (#3177 review). | FIXED 2026-12-22: the ghost remembers what the mask hid and shows it again, and the signature carries the mask when there is one; sequence step R11 |
