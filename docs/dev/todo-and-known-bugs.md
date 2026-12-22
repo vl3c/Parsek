@@ -69,7 +69,7 @@ First flights 2026-12-22: PP-26 PASS (run `2026-12-22_0358`, 23 stowed cases, no
 - `EveryDeployingPartOpensAndFolds`: the Universal Storage parts load without that mod, but the clip `Take 001` of `dmUSPresTemp` is in Universal Storage's own bay model, so neither the real part nor the ghost can move. The cell now leaves a part out when no model of its prefab carries the clip, with a log line. The 30 parts before it opened and folded.
 - `dmSIGINT.End` with its shroud thrown drew no dish on the real part and one on the ghost. The sweep pressed `ModuleJettison.Jettison`, a button the mod switches off; the mod's own button (`DMSIGINT.jettison`) also shows the dish it hides under the shroud. The ghost was right. The sweep now presses the mod's button (`PartParityStateDriver.FindShroudOwner`).
 
-Second flight with both corrections: PP-27 PASS (run `2026-12-22_0423`), 5 of 5 cells, 31 parts open and fold, `dmUSPresTemp` left out with its log line, and the signals dish matches stowed and with its shroud thrown.
+Second flight with both corrections: PP-27 PASS (run `2026-12-22_0423`), 5 of 5 cells, 31 parts open and fold, `dmUSPresTemp` left out with its log line, and the signals dish matches stowed and with its shroud thrown. Again PASS on the final build, with the start seed of a bay whose sensors disagree (run `2026-12-22_0452`, 273 s).
 
 Not proven: the Universal Storage bay clip `Take 001` and the door's timing at both ends (read from the mod's code; the bay models are on no install of this PC), and the motion between two end poses, which no picture compares.
 
