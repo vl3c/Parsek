@@ -32,6 +32,8 @@ Also 2026-12-22 (**PR 3449 MERGED WITH MAIN'S PR 3445, PR 3450 AND PR 3452 (919 
 
 Also 2026-12-22 (**PR 3449: RVR-26 LIVE-PROVEN, MERGED WITH MAIN'S PR 3437 (915 scenarios, 734 live-proven, 4 not yet green)**): the counts below are each branch's own.
 
+Also 2026-12-22 (**FLIGHT GHOST CENSUS BUILT, REPORT-ONLY ON EIGHT LANES, READING RUNS OWED (scenario and status counts unchanged)**, branch `claude/project-thread-75fbhs`, plan `plans/flight-ghost-census.md`). The mod writes a `[GhostCensus]` line while `ghostRenderTracing` is on: every recording a clock puts on screen, whether it is drawn, with how many of its parts, and the reason when it is not. `harness/lib/flightcensus.py` reads it into the new `flightCensus` row (7d2), and GS-8, GS-9, GS-12, GS-13, LDL-1, V12, V22M and V23M declare the block without `gating`. A ghost that never spawns, or spawns without its parts, now shows in a log. First reading run LDL-1 `2026-12-22_2323`: PASS, no mismatch, and it found todo FAR-GHOST-KEEPS-DROPPED-STAGES.
+
 Also 2026-12-22 (**PR 3449 MERGED WITH MAIN'S PR 3443 (914 scenarios, 733 live-proven, 5 not yet green)**): the counts below are each branch's own.
 
 Also 2026-12-22 (**ROUTE OFFERS AND SMALL FIXES MERGED WITH MAIN (913 scenarios, 732 live-proven, 5 not yet green)**): the counts below are each branch's own.
@@ -7960,6 +7962,11 @@ lines + live status CLI (`harness/status.py`). Full forensics per finding:
   `PARSEK-FAIL(ghost-lifecycle)` only for specs on `GHOSTLIFE_ARMED_SPECS`
   (empty as shipped - `GS-4-kerbalx-rewind-watch` is the first DECLARER and
   stays report-only until its reading run).
+  The `flightCensus` row (7d2, `harness/lib/flightcensus.py`) joined
+  report-only 2026-12-22: the `[GhostCensus]` lines, which name a ghost that
+  should be on screen and is not (`missing`, `vessels`, `partsWhole`,
+  `allowedSkipReasons`); gates as `PARSEK-FAIL(flight-census)` only for specs on
+  `FLIGHTCENSUS_ARMED_SPECS` (`test_flightcensus.py`, empty as shipped).
 - In-game: 593 runtime tests / 105 categories (autorun-able), H5 invariants,
   log-contract tests. Counted mechanically by
   `hlib.parse_ingame_test_declarations` over `Source/Parsek`, not by hand

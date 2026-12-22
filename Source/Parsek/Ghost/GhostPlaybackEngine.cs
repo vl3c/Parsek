@@ -496,15 +496,18 @@ namespace Parsek
 
             frameFlags = flags;
             loopTurnBackCache.BeginFrame();
+            BeginGhostCensusFrame(trajectories.Count);
             for (int i = 0; i < trajectories.Count; i++)
             {
                 trajectoriesIterated++;
+                censusEntryIndex = i;
                 UpdatePlaybackEntry(
                     i, trajectories[i], flags[i], trajectories, ctx,
                     suppressGhosts, suppressVisualFx, ref ghostsProcessed);
             }
             EndLoopTurnBackScope();
             frameFlags = null;
+            EmitGhostCensusForFrame(trajectories, ctx);
 
             CompletePlaybackFrame(
                 trajectories, flags, ctx, engineIterTraceEnabled, ghostsProcessed, trajectoriesIterated);

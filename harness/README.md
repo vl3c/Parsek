@@ -48,6 +48,12 @@ Everything the harness fetches or generates lives UNDER `harness/`:
   ceiling, `minSweepDeg` rendered-rotation floor, `resolvedLines` window, per
   `rotRef` `refs`); REPORT-ONLY unless armed via
   `GHOSTLIFE_ARMED_SPECS` - empty as shipped),
+  + `flightcensus.py`, the flight-scene ghost census behind the `flightCensus`
+  row (`[expectations.flightCensus]`: the mod's `[GhostCensus]` lines name every
+  recording a clock puts on screen with its state, its visible parts and the
+  reason when it is not drawn; keys `missing`, `vessels`, `partsWhole`,
+  `allowedSkipReasons`; REPORT-ONLY unless armed via `FLIGHTCENSUS_ARMED_SPECS`;
+  docs/dev/plans/flight-ghost-census.md),
   + `partparity.py`, the pure part ghost parity verifier behind the
   `partParity` row (docs/dev/design-part-ghost-parity.md sections 5, 6, 10):
   run.py's harvest leg MOVES each `<instance>/parsek-partparity/<label>/` a
@@ -3769,6 +3775,8 @@ added here in the same commit.
 `CommittedBatchTallySourceSyncTests` walks `Source/Parsek` to keep each spec's pinned `BATCH_COMPLETE v1 total=N ... skipped=S` tally in step with the C# `[InGameTest]` attributes it counts - adding an in-game test to ANY category a committed spec pins reds locally (since the 2026-09-07 multi-category lanes LT-1 / LT-2 that is nearly every category, `MultiCategoryBatchWiringGroupTests` reds alongside for a constituent of those two), and an attribute spelling the parse does not model also reds.
 
 `test_shared_boot.SeamLiteralTests` reads four files under `Source/Parsek/TestCommands/` for the `FlushAndQuit stay=` argument and the three log lines the shared boot cuts KSP.log at (`recv id=`, `flushandquit: saved=`, `flushandquit stay=menu: main menu settled`).
+
+`test_flightcensus.ProducerPinTests` reads `Source/Parsek/Ghost/FlightGhostCensus.cs` for the `[GhostCensus]` tag, the field names and order of its two lines, the state words and the hide reasons.
 
 `test_doc_spec_sync.py` reads `docs/dev`.
 
