@@ -6356,9 +6356,9 @@ named in a row owns the detail.
 
 | Id | Capability | Unblocks | Todo |
 |---|---|---|---|
-| C1 | Ledger oracle with route action types and a rewind-cutoff model (lifts the L4 deferral for route lanes) | gating funds on every IR / IC lane | HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND |
+| C1 | Ledger oracle with route action types and a rewind-cutoff model (lifts the L4 deferral for route lanes) | gating funds on every IR / IC lane | HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND (closed 2026-12-22: routes write no ledger rows) |
 | C2 | Mid-run route read-back seam (status, cursor, completed cycles, endpoint ids; no pending credit since routes carry no money). DONE 2026-10-24 as `ListHandles kind=routes` (branch `claude/project-thread-3jm6oa`) | IR-1, IR-2, IR-4, IR-6 | HARNESS-ROUTE-STATE-READBACK-SEAM |
-| C3 | Career twin of `bdock-recorded` (route window + Rewind Points on a career save) | IR-3, IR-4, IC-2 | FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS |
+| C3 | Career twin of `bdock-recorded` (route window + Rewind Points on a career save) | IR-3, IR-4, IC-2 | FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS (closed 2026-12-22: a sandbox host serves) |
 | C4 | Route fixture carrying a launch quicksave | IR-7 | ROUTE-REWIND-TO-LAUNCH-UNREACHABLE-ON-COMMITTED-FIXTURES (existing) |
 | C5 | Dispatchable moon and inter-body routes: `interbody-route-recorded`'s Mun route first, then Minmus and Duna / Ike station routes, and a career twin | IR-5, IC-1, IC-3 | FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH |
 | C6 | Route lanes on real warp (`WarpToUT`) and route ticking observed at the KSC and in the TS | IR-6 | covered by IR-6 itself |
@@ -6436,9 +6436,9 @@ unless its status says otherwise; the todo entry named in a row owns the detail.
 | Id | Capability | Todo |
 |---|---|---|
 | TC-1 | Verbs: `Quickload`, `Revert`, ~~`ReFlyRevert`~~ (DONE 2026-10-07, branch `refly-revert-verb`: `ReFlyRevert choice=discard\|retry\|cancel target=launch\|prelaunch`, the stock Esc menu into Parsek's Re-Fly revert dialog; consumer QL-5), `RunInvariantReport`, ~~`ReadVesselResources`~~ (DONE 2026-10-16, branch `claude/project-thread-81f9wc`: tank totals by pid or by the vessel a recording spawned, a summed expectation, the end-snapshot compare and a part-uid collision count; consumer RC-1), ~~scene-agnostic `WarpToUT`~~ (DONE 2026-10-07, branch `scene-wait`: FLIGHT / Space Center / Tracking Station, post-load physics hold deferred; a `maxRate=1` wait ignores TIMEWARP locks) | HARNESS-VERBS-FOR-TIMELINE-OPS |
-| TC-2 | Resource oracle (~~`resourceq.py`~~ DONE 2026-10-16: sidecar decode and dock-window conservation; `[expectations.world.vessels]`) + in-game `ResourceConservation` | HARNESS-RESOURCE-ORACLE-AND-INVARIANT-RULES |
-| TC-3 | Analyzer INV13 crew conservation, INV14 vessel identity (baseline, then gate) | HARNESS-RESOURCE-ORACLE-AND-INVARIANT-RULES |
-| TC-4 | Rewind-aware ledger oracle (L4). ORACLE DONE 2026-10-17 (branch `claude/career-rewind-ledger-tlmab9`): `timeline = "rewind-aware"` compares the AVAILABLE pools at the produced save's clock (careerSave `universalTime`, analyzer v5), with `attempt` / `retiredAttempts` / `onceKey` labels. LIVE-PROVEN `2026-10-17_0930` by `L8-career-repeated-rewinds` (three Rewind-to-Launch in a career, final pools exact); the route action types are the open half | HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND |
+| TC-2 | Resource oracle (~~`resourceq.py`~~ DONE 2026-10-16: sidecar decode and dock-window conservation; `[expectations.world.vessels]`) + in-game `ResourceConservation` | HARNESS-RESOURCE-ORACLE-AND-INVARIANT-RULES (closed 2026-12-22, the rest not worth building) |
+| TC-3 | Analyzer INV13 crew conservation, INV14 vessel identity (baseline, then gate) | HARNESS-RESOURCE-ORACLE-AND-INVARIANT-RULES (closed 2026-12-22, a wish) |
+| TC-4 | Rewind-aware ledger oracle (L4). ORACLE DONE 2026-10-17 (branch `claude/career-rewind-ledger-tlmab9`): `timeline = "rewind-aware"` compares the AVAILABLE pools at the produced save's clock (careerSave `universalTime`, analyzer v5), with `attempt` / `retiredAttempts` / `onceKey` labels. LIVE-PROVEN `2026-10-17_0930` by `L8-career-repeated-rewinds` (three Rewind-to-Launch in a career, final pools exact); the route half is moot since routes write no ledger rows | HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND |
 | TC-5 | Mission action: deploy drills (converters already start / stop through `set_converters`) | MINING-ISRU-UNTESTED-END-TO-END |
 | TC-6 | Fixtures: `minmus-miner-landed`; career save with a rewind point and a launch quicksave; crewed Mun landing with a rewind point; docking fixture with a launch quicksave; science-bg-pad; dominance and foreign-cargo shapes; re-harvested `bdock-recorded` | several (see each lane) |
 
