@@ -312,7 +312,7 @@ namespace Parsek
         {
             var node = new ConfigNode();
             AddIfSet(node, KeySharedFolderPath, local.SharedFolderPath);
-            node.AddValue(KeyDisplayName, local.DisplayName);
+            AddIfSet(node, KeyDisplayName, local.DisplayName);
             node.AddValue(KeyLook, Text(local.Look));
             AddIfSet(node, KeyLastSyncRealTime, local.LastSyncRealTime);
             AddIfSet(node, KeyLastStandingDigest, local.LastStandingDigest);

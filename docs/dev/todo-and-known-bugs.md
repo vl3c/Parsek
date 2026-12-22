@@ -5117,7 +5117,20 @@ after the name, on the Continue page already; the Join page (R1-17) and the Spac
 (R4-09) use the same member. The rule that needs it, scoring a flight the test tools flew, is R6-01.
 
 Gates: `RaceManifestWriteTests`, `RaceCreatePlanTests`, `RaceSaveListingTests`,
-`FormatGoldenRaceTests`, `GrepAuditTests.RaceTestGame_*`. Lane RACE-1 reads it in the game.
+`FormatGoldenRaceTests`, `GrepAuditTests.RaceTestGame_*`. Owed: the first flight of lane
+RACE-1-setup-create-join (T-13, authored 2026-12-22), which reads it in the game.
+
+## MP-RACE-SET-FOLDER: a running race's shared folder can be named again [BUILT 2026-12-22, branch `mp/t-13-race-1-lane`; multiplayer T-12, design 6.1, 7.2; no player-visible change: only the seam verb `RaceCommand action=set-folder` reaches it until the Settings section (R1-18)]
+
+What: `RaceWorld/RacePlayerSettings.TrySetFolder` checks the path with the setup dialog's rules, wants
+a folder that takes a write and holds this very race, and writes `local.cfg` whole in place of the old
+one. The running session uses the folder at once. Whatever is refused changes nothing.
+
+Left for R1-18: an empty folder (the race moves there), a folder without `race.cfg` that holds this
+player's own record, the name and the look.
+
+Gates: `RacePlayerSettingsTests`, `RaceFolderWriteTests`, `TestCommandRaceCommandTests`, harness
+`RaceCommandSourceSyncTests`. Owed: the first flight of lane RACE-1-setup-create-join (T-13).
 
 ## MP-RACE-JOIN: a player joins a race, or starts over in his seat [BUILT 2026-12-22, branch `mp/r1-11-join-race`; multiplayer R1-11, design 6.1 to 6.5, 7.2 to 7.4; no player-visible change: only the seam verb `RaceSetup action=join` reaches it until the setup dialog (R1-15)]
 

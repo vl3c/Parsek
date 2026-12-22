@@ -6200,12 +6200,24 @@ are driver-gate, the arg reasons driver-arg. Pure half `TestCommandSetVesselOrbi
 **Why.** A race lane has to read what Parsek made of the save's race mark, this PC's race settings
 and the shared folder without a window to look at.
 
-**Grammar.** `cmd=RaceCommand action=status`. `action=` required (`missing-arg`), exact and
-case-sensitive (`unknown-action`); both are driver-arg. `status` is the only action; `set-folder`
-(T-12) and `sync`, `offline`, `online` (T-19) are planned. The first action that changes anything
-takes the verb off `NonMutatingVerbs` and makes its hlib tail role world-mutating.
+**Grammar.** `cmd=RaceCommand action=status`, or `cmd=RaceCommand action=set-folder path=<absolute
+path>`. `action=` required (`missing-arg`), exact and case-sensitive (`unknown-action`); both are
+driver-arg, and so is `missing-arg path`. `sync`, `offline` and `online` are planned (T-19).
+SINGLE-PHASE, `RequiresGameLoaded`, default 60 s budget. World-mutating tail role, because
+`set-folder` writes; `recording` post-mission role.
 
-**Behavior.** Read-only and SINGLE-PHASE, `RequiresGameLoaded`, default 60 s budget. It reads the
+**`set-folder`.** In a running race it names the shared folder again, as the player will in Settings
+(R1-18), through the same checks (`RacePlayerSettings.TrySetFolder`): the path rules, a folder that
+takes a write, and this very race in it. It writes this save's `Parsek/Race/local.cfg` whole in
+place of the old one and touches nothing shared. The session uses the new folder at once. OK
+payload: `action raceId folder` (`ok`) `changed` (whether it is another path than before); the log
+line is `racecommand set-folder:` and the same fields. REJECTED: `racecommand-no-race` (no race
+runs), `other-race`, and `RaceSetup`'s words for the rest (`folder-path-unsafe`,
+`folder-characters`, `folder-path-too-long`, `folder-missing`, `folder-not-writable`,
+`folder-no-race`, `race-unreadable`, `race-format-newer`, `file-not-readable`, `race-frozen`).
+ERROR: `local-not-written <why>`. In a spec `path` takes `${raceShared}` only.
+
+**`status`.** Read-only. It reads the
 shared folder's `race.cfg` and each `players/<player id>/player.cfg` once, on the main thread, and
 writes nothing. A save that is no race answers OK with `mark=false`. No path is printed: a path
 holds the player's PC user name.
@@ -6238,8 +6250,8 @@ OK payload, in this order; a field with nothing to say reads `none`:
 This player's own seat shows the save's site and the name and look he has now, not the ones of
 his join record. The log line is `racecommand status:` and the same fields as `key=value`. Pure
 half `TestCommandRaceCommand`, applier `ParsekTestCommandAddon.RaceCommand.cs`, xUnit
-`TestCommandRaceCommandTests` and `RaceSessionTests`, mirrored by `RaceCommandSourceSyncTests`
-(`RACECOMMAND_ACTIONS`, `validate_race_command_step`).
+`TestCommandRaceCommandTests`, `RaceSessionTests` and `RacePlayerSettingsTests`, mirrored by `RaceCommandSourceSyncTests`
+(`RACECOMMAND_*`, `validate_race_command_step`).
 
 #### RaceSetup (additive; a multiplayer race created or joined with its save)
 

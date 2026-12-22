@@ -358,7 +358,7 @@ namespace Parsek.TestCommands
         void MenusKey(ParsedCommand cmd);
         // ----- SetVesselOrbit (a non-active orbiting vessel moved off its orbit on rails, and back) -----
         void SetVesselOrbit(ParsedCommand cmd);
-        // ----- RaceCommand (the multiplayer race of the loaded save: status; read-only) -----
+        // ----- RaceCommand (the multiplayer race of the loaded save: status, set-folder) -----
         void RaceCommand(ParsedCommand cmd);
         // ----- RaceSetup (create a multiplayer race and the save it is played in, through the
         // Space Center's quit to the main menu and stock's own new-game calls) -----

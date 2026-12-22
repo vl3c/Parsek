@@ -20477,10 +20477,27 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
         for name in ("MissingArgReason", "UnknownActionReason"):
             self.assertEqual("driver-arg", hlib.classify_seam_refusal_subkind(consts[name]))
 
-    def test_roles_follow_the_read_only_action(self):
-        self.assertEqual(("status",), hlib.RACECOMMAND_ACTIONS,
-                         "an action that changes anything makes RaceCommand world-mutating")
-        self.assertEqual(hlib.TAIL_ROLE_INERT, hlib.SEAM_VERB_TAIL_ROLE["RaceCommand"])
+        self.assertEqual(set(hlib.RACECOMMAND_ACTIONS), set(hlib.RACECOMMAND_ACTION_KEYS))
+        self.assertEqual({v for k, v in consts.items() if k.endswith("Key") and k != "ActionKey"},
+                         {k for keys in hlib.RACECOMMAND_ACTION_KEYS.values() for k in keys})
+        self.assertEqual(consts["PathKey"], hlib.RACE_FOLDER_ARG_BY_VERB["RaceCommand"])
+        self.assertEqual(consts["NoRaceReason"], hlib.RACECOMMAND_NO_RACE_REASON)
+
+    def test_the_set_folder_reasons_mirror_the_c_sharp(self):
+        def consts(*parts):
+            with open(os.path.join(PARSEK_SOURCE_DIR, *parts), encoding="utf-8-sig") as fh:
+                return dict(re.findall(r'internal const string (\w+) = "([^"]*)";', fh.read()))
+        self.assertEqual((hlib.RACECOMMAND_NO_RACE_REASON,
+                          consts("RaceWorld", "RaceSession.cs")["ReasonOtherRace"]),
+                         hlib.RACECOMMAND_REASONS)
+        self.assertEqual(consts("RaceWorld", "RacePlayerSettings.cs")["LocalNotWritten"],
+                         hlib.RACECOMMAND_ERROR_REASON)
+        for reason in hlib.RACECOMMAND_REASONS:
+            self.assertEqual("driver-gate", hlib.classify_seam_refusal_subkind(reason))
+        # An ERROR names no refusal: the verb acted and failed.
+        self.assertEqual("", hlib.classify_seam_refusal_subkind(hlib.RACECOMMAND_ERROR_REASON))
+    def test_the_role_is_the_changing_actions(self):
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE["RaceCommand"])
         self.assertFalse(hlib.post_mission_step_gates("RaceCommand"))
 
     def test_the_step_check(self):
@@ -20490,6 +20507,18 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
         self.assertIn("unknown-action", check(3, {"action": "Status"})[0])
         self.assertIn("args.folder", check(3, {"action": "status", "folder": "x"})[0])
 
+        self.assertIn("args.path: RaceCommand does not read it",
+                      check(3, {"action": "status", "path": "${raceShared}"})[0])
+        over = {"action": "set-folder", "path": "${raceShared}"}
+        self.assertEqual([], check(3, over))
+        self.assertIn("args.path: RaceCommand action=set-folder REQUIRES it",
+                      check(3, {"action": "set-folder"})[0])
+        # Only the folder the harness staged, and only in a spec that stages one.
+        self.assertEqual([], hlib.race_shared_arg_problems("s", "RaceCommand", over, True))
+        self.assertIn("must be ${raceShared}", hlib.race_shared_arg_problems(
+            "s", "RaceCommand", dict(over, path="C:/x"), True)[0])
+        self.assertIn("needs a [fixture.race] block", hlib.race_shared_arg_problems(
+            "s", "RaceCommand", over, False)[0])
 
 class RaceSetupSourceSyncTests(unittest.TestCase):
     """`RaceSetup`. Reads OUTSIDE harness/: the verb, its keys and tokens of the comment-stripped

@@ -9,7 +9,7 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// The pure half of the <c>RaceCommand</c> seam verb (<see cref="TestCommandRaceCommand"/>): the
-    /// action parse and the payload and log line of <c>action=status</c>.
+    /// action parse and the payloads and log lines of its actions.
     /// </summary>
     [Collection("Sequential")]
     public class TestCommandRaceCommandTests : System.IDisposable
@@ -27,6 +27,7 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData("status", null)]
+        [InlineData("set-folder", null)]
         [InlineData(null, "missing-arg")]
         [InlineData("", "missing-arg")]
         [InlineData("Status", "unknown-action")]
@@ -44,13 +45,23 @@ namespace Parsek.Tests
             Assert.Equal("status", payload[0].Value);
             Assert.All(payload, f => Assert.False(string.IsNullOrEmpty(f.Value), f.Key));
             Assert.Equal(payload.Count, payload.Select(f => f.Key).Distinct().Count());
-            return TestCommandRaceCommand.FormatStatusLine(payload);
+            return TestCommandRaceCommand.FormatLine(payload);
         }
 
         private static RaceSession Session(ConfigNode local)
         {
             return RaceSession.Open(RaceSessionTests.Link(),
                 new InMemoryRaceFolder().With("local.cfg", local).With("race.cfg", RaceCfg()));
+        }
+
+        [Fact]
+        public void SetFolder_SaysWhichRaceAndWhetherItChanged_AndNoPath()
+        {
+            Assert.Equal("racecommand set-folder: raceId=" + RaceId + " folder=ok changed=true",
+                TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildSetFolderPayload(Session(LocalCfg()), true)));
+            Assert.Equal("ERROR", TestCommandRaceCommand.SetFolderVerdict("local-not-written io:IOException"));
+            foreach (string refused in new[] { "racecommand-no-race", "missing-arg path", "other-race", "folder-missing" })
+                Assert.Equal("REJECTED", TestCommandRaceCommand.SetFolderVerdict(refused));
         }
 
         private const string Marked = "racecommand status: mark=true active=true reason=race raceId=" + RaceId

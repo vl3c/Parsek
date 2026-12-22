@@ -109,7 +109,8 @@ namespace Parsek
                 Session.Link.SiteSlot, record.HasShared);
         }
 
-        private string ReadFolderState(IRaceSharedFolder shared)
+        /// <summary>What <see cref="RaceStatus.Folder"/> says of a folder that has a usable location.</summary>
+        internal string ReadFolderState(IRaceSharedFolder shared)
         {
             byte[] bytes;
             ConfigNode node;

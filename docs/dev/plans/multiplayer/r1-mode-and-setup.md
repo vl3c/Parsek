@@ -1411,9 +1411,10 @@ Singleplayer / Multiplayer before the career type selection".
   how the ruling "typed or pasted in the setup window and in Settings" is met: the field is reached
   from Settings, and it is the same field. A name or look change writes `local.cfg` and goes out
   with the player's next standing; `player.cfg` is a write-once join record and is not touched
-  (2026-12-22). `local.cfg` exists already and R1-10's ports only create files, so this task adds the
-  replacing write to `IRaceFolder` (temporary file, then a swap, the old file whole until then), with
-  `RaceFreeze` asked first. The folder field uses R1-10's reason words. Nothing else is offered: mode,
+  (2026-12-22). `local.cfg` exists already, so it is written through `IRaceFolder.SafeWriteOver`
+  (temporary file, then a swap, the old file whole until then, `RaceFreeze` asked first), which T-12
+  added together with `RacePlayerSettings.TrySetFolder`: the same race in another folder, with its
+  refusals. This task adds the other cases to that class. The folder field uses R1-10's reason words. Nothing else is offered: mode,
   end date, "no retakes" and shared launch sites are fixed for good after Create, and the creator is a
   player like the others (owner, 2026-11-15). R4-09 adds the Sync now button (calling `RequestSyncNow`)
   and the sync status text to this section (OV-40); rivals' times are R4.

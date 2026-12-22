@@ -66,6 +66,28 @@ namespace Parsek
                 && TryWriteNewFile(path, bytes, null, out reason);
         }
 
+        public bool SafeWriteOver(string relativePath, byte[] bytes, out string reason)
+        {
+            string path, frozen;
+            if (!TryResolve(root, relativePath, out path, out reason))
+                return false;
+            if (!RaceFreeze.WritesAllowed(out frozen))
+            {
+                reason = RaceReadReasons.FrozenPrefix + frozen;
+                return false;
+            }
+            try
+            {
+                FileIOUtils.SafeWriteBytes(bytes, path, "Race");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                reason = ReasonOf(ex);
+                return false;
+            }
+        }
+
         /// <summary>
         /// Writes a file that must not exist yet, for both race folders: a temporary file beside it,
         /// flushed to the disk, then a rename, which the file system refuses when the name is taken

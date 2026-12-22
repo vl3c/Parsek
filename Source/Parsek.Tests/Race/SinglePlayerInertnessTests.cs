@@ -189,7 +189,7 @@ namespace Parsek.Tests.Race
                     Invoke = v =>
                     {
                         Assert.Null(RaceRuntime.Current);
-                        Assert.EndsWith(" session=false", TestCommandRaceCommand.FormatStatusLine(
+                        Assert.EndsWith(" session=false", TestCommandRaceCommand.FormatLine(
                             TestCommandRaceCommand.BuildStatusPayload(RaceGate.HasRaceMark, RaceGate.IsRaceActive,
                                 RaceGate.CurrentReason, RaceGate.CurrentLink, null, null)));
                     },
