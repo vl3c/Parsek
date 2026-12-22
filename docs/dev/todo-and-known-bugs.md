@@ -21,6 +21,429 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## PROJECT-REVIEW-2026-12-22: the whole-project review and what it filed [FILED 2026-12-22 on the owner's request; tracking entry, OPEN until the small items are done or dropped]
+
+- 28 areas were read at main 43cb1a1 and the serious findings checked again, many with a failing headless test. Nothing was flown, no fix was built. The write-ups (`findings/`), the second checks (`verify/`, they win where the two differ) and one failing-test patch per tested id are kept on the owner's PC in `docs/handoff/project-review-2026-12-22/`. "Test `X`" below is `verify/X.patch`, which fails on main. Paths are under `Source/Parsek`, line numbers are about, at 43cb1a1.
+- Filed as entries: CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI, DOCK-MARK-SURVIVES-UNDONE-DOCK, CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED, TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING, BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE, LEFT-SHIP-CRASH-PREDICTED-LATE, SAVE-LOCKED-FILE-DROPS-FLIGHT, LOAD-UNREADABLE-FILE-DROPS-RECORDING, FOLDER-NAME-DOUBLE-SLASH, REFLY-DIALOG-ESC-LOCKS-CONTROLS, MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS, TS-FLY-SKIPS-SCENE-SETUP, LOOK-AT-SHIP-STOPS-ITS-RECORDING, FLY-INTENT-EXPIRES-ON-SLOW-LOAD, SPAWN-BELOW-ZERO-ALTITUDE, CREWLESS-EVA-SPAWN, SPAWN-BOX-IGNORES-ROTATION, ROUTE-SHORT-PART-PICKUP, LOOP-TIMED-FROM-REPLACED-ATTEMPT, SPLIT-FILES-FALSE-VESSEL-BUILD, ONE-DEATH-PENALTY-PER-FLIGHT, PRE-PARSEK-SCIENCE-FORGOTTEN, CLEANUP-RECOVERY-PAYS-PLAYER, CONTRACT-CLOSE-SKIPS-CLEANUP, WARP-LOSES-DEADLINE-PENALTY, REWIND-LOSES-OPEN-CREW-XP, REWATCH-COPY-EDGE-CASES, MISSING-MOD-DISABLES-REWIND-POINT, REWIND-SAVES-REREAD-EACH-MINUTE, CONTRACT-SNAPSHOTS-LEFT-BEHIND, REWIND-FAILURE-LEFTOVERS, SECOND-REFLY-SHOWS-FIRST-ATTEMPT, DATE-LINE-LONGITUDE-AVERAGED, CUT-BRINGS-BACK-REMOVED-PARTS, EDIT-FIELD-CLICK-AWAY, LOGISTICS-LOCKS-CAMERA, TIMELINE-ROWS-NOT-FOUND, PLAYER-TEXTS-DEVELOPER-WORDS, WATCH-CAMERA-ON-NEWEST-COPY, MAP-COPY-BOOKKEEPING, MAP-COPIES-ON-NEWEST-ORBIT, REAIM-MAP-LEG-TURN-LEFTOVERS, TS-MARKER-CLICK-DOES-NOT-FOCUS, LOOP-RESET-KEEPS-OLD-COLOURS, PER-FRAME-COSTS-2026-12-22, RECORDINGS-WINDOW-SLOW-REFLY.
+- Wrong or intended, do not file again: REC1-4 (stock puts the saved throttle back at unpack), GUI-10 (a refused jump says nothing: the no-message-for-a-no-op rule), REC4-5's player impact (no reader shows it; `RecordingFinalizationCacheApplier.cs` 797 is worth a test). Already accepted: REC2-4 (see PART-ACTION-RECORDING-COVERAGE).
+- Correction to LAUNCH-SITE-WOUND-LONGITUDE (done v12, a frozen file): the 2,686 fixture longitudes "outside 180" are metres of Relative sections, not degrees; no wound longitude is known. Its wrap is harmless; do not extend it.
+
+Small items, listed only here ("once" = read once, not checked again):
+
+- Recording and saving
+  - FLT-2 / REC1-1 / ARC-2: an F5 while recording leaves out time-jump, held-part and breakage events, so an F9 loses them; `ParsekFlight.FlushRecorderIntoActiveTreeForSerialization`, `ParkedSplitSaveOverlay`. Trap: a resume must then write a HeldPartReleased. Tests.
+  - REC1-2: every part loss recomputes the predicted end; `FlightRecorder.PartEvents.cs`.
+  - REC1-3 (once), FLT-5 (once): the part poll and the post-switch watch allocate each physics frame; `FlightRecorder.Sampling.cs`, `ParsekFlightPostSwitchAutoRecord.cs`.
+  - REC1-5: a load that resumes a lander standing on an airless body writes a short orbit through the ground; `FlightRecorder.StartRecording.cs` 246.
+  - REC2-3: a piece of the flown ship is recorded twice when a background ship breaks in the same frame; `BackgroundRecorder.SplitDetection.cs`. Test.
+  - REC2-5: crash fragments of a background ship skip the size filter; ruled 2026-12-12: same size limit, a dropped or crewed piece is always kept, new flights only.
+  - REC2-6: the rest of an undocked background ship has no start snapshot: a plain sphere ghost; `TryBuildAndAttachParentContinuation`.
+  - REC3-4 / REC4-4: merging two old-rule rows drops the second row's end biome, situation and route windows; `RecordingOptimizer.MergeInto`. Tests.
+  - REC3-5, GAP4-5 (once): an unknown branch type (Test) or ledger enum value of a newer save is written back as a known one; `RecordingTree`, `GameAction.TryParseEnum`.
+  - GAP3-1 (once): `BuildEngineIntervals` and split rule 4's `EngineFirings` use an unstable sort, so a burn across a seam can read as off. Fix the Mission Profile only: split rule 4 is frozen, so its half waits for a version 5.
+  - GAP3-2 (once): discarding an unchanged switch segment also deletes other ships' separations; `SwitchSegmentAttempts.CollectSessionAuthoredBranchPointIds`.
+  - GAP3-3 (once): each commit merges rows it then keeps unchanged; `TreeCommitService.ApplySessionMergeToRecordings`.
+  - SCN-1: a held vessel's stand-in ghost can show the shape from an older rewind; `ClaimedVesselHoldGhost.rewindSaveVessels`. Test. SCN-2: a throw in an in-session load skips the restore loop. SCN-3: the hydration repair forgets `VesselSnapshotGivenAway`; Test. SCN-4: pairwise id search on load. SCN-5 (once): five summaries on the wrong method.
+- Ghosts, map and Tracking Station
+  - GPE1-5: an old loop crash explodes when warp drops; no overshoot check (engine, `ParsekKSC`). Test. GPE1-6: the watch host counts mission members in the Auto loop queue; `TryGetLoopSchedule`. Test.
+  - GPE2-5, PAT-3, PAT-6 (once): one recording that throws stops the ghosts after it (flight, Space Center) or breaks the Tracking Station (`GhostTrackingStationInitPatch.Prefix`). No known trigger. Tests for the first two.
+  - ARC-1: the Tracking Station lifts the historical gate for every mission during a Re-Fly; `GhostMapPresence.SourceResolution.cs` 2565, use `IsInReFlySessionTree`. Test, reach not shown.
+  - PAT-2: a Space Center ghost beyond 25 km is toggled every frame. PAT-4: a loop whose parts are all missing is rebuilt and logged every frame. Both `ParsekKSC.cs`.
+  - PAT-5: map Switch-To through the dialog skips `SetNeutralControls`; `MapFocusObjectOnSelectPatch.ArmIntentAndSwitchTo`. PAT-7: the crash check does not wait 10 s after an error; `PredictedCrashReconcilerHost`.
+  - STA-2: docking mode on the map drops the watch control lock; add FLIGHTUIMODE to both `WatchModeController` masks. STA-3: Esc does not close the Tracking Station ghost popup; `UpdateSelectedGhostPopup`.
+  - Log noise and garbage: GPE1-1, GPE1-4, MAP2-5, REC2-7, PERF-8, and once: GPE1-7, GPE2-3, GPE2-4, MAP1-6.
+- Career, rewind and routes
+  - GAP1-3: a one-shot strategy can count as active for good after a rewind and block a slot; `StrategyReservationPredicates.EvaluateActivation`. Test.
+  - GAP4-3 (once): experience banked in a lab is not recorded, so a rewind removes it; `ExtractJustArchivedCareerEntries`.
+  - LED2-3: `SuppressionGuard` does not restore the outer guard; Test. LED2-5: a mod contract parameter's failure penalty is not recorded. LED2-6: the facility poll at subscribe never finds a change.
+  - RWD2-5: the merge balance check is quadratic. PERF-4 (once): a re-flyable separation writes and checks a whole save in one frame.
+  - The eight route findings LOG1-1 to LOG1-4 and LOG2-1 to LOG2-4 are filed by the supply route PRs that fix them. GAP4-1 (once): the window never shows "station off its recorded orbit"; `ApplyStationOffOrbitHold` writes to a struct copy, pass it by `ref`.
+  - W11 of `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`: a drifting mission loop stops for good after launch 8192; `MissionPeriodicity.MaxScheduleSteps`.
+- Windows and upkeep
+  - GUI-6: Timeline, Test Runner and Mission Profile open taller than the screen at a high UI Scale. GUI-7 (once): Recordings, Timeline and Missions redo all work on every GUI event. GUI-11: greyed "Warp to Next Spawn" gives no or a wrong reason; `SpawnControlUI.cs` 597. GUI-12 (once): sorting by Phase, Launch site or # leaves the folders unsorted. GUI-13 (once): a second Diagnostics Report shows old sizes. GUI-14 (once): leftovers. GAP4-4 (once): a dead kerbal no recording lost shows as Available; `BuildRosterKerbal`.
+  - ARC-3 (once): the old flight preview can never start; see DEAD-CODE-TEST-ONLY-METHODS-PARKED. ARC-4 (once): this file and `autotest-status.md` need a scripted rotation. Refactors: `findings/ARC.md`.
+
+---
+
+## CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI: a clock jump makes every other ship miss a planet or moon on its way [FILED 2026-12-22 from the project review, finding WAT-1; time jump, high]
+
+- What: Warp to time, Fast-Forward or a mission's Warp to past a ship's next sphere change leaves it on its old orbit. An encounter is missed, an escape comes too late, and the wrong orbit is saved.
+- Cause: `TimeJumpManager.ExecuteForwardJump` (about 476), `ExecuteJump` (about 299) and `TimeJumpManager.Placement.cs` (about 903) handle `VesselsLoaded` only. Stock looks only inside the last physics tick.
+- Proof: by reading. Flight: fixture `mun-escape-probe-stack` unloaded during a Space Center jump past its exit (about UT 1317), against a rails warp.
+- Fix (M): before the clock moves, carry each unloaded UPDATE-mode ship that fails the existing hold gate through its patches with `EscapeTrajectoryTerminal.ResolveAtUT`, set the final orbit and fire `onVesselSOIChanged`. A path that hits ground or thick air keeps today's behaviour with a log line until the owner rules (recommended: lost as under warp, with one message).
+
+---
+
+## DOCK-MARK-SURVIVES-UNDONE-DOCK: dock with an earlier mission's ship, undo it with a revert or F9, and after a later rewind that ship never comes back [FILED 2026-12-22 from the project review, finding GAP1-2; rewind, docking, high]
+
+- Cause: the dock writes `TerminalSpawnSupersededByRecordingId` on the committed ship at once. The in-session load restores the other spawn fields from the save but not this one (`ParsekScenario.cs`, about 1965-2070), so the mark names a recording that is gone, and the next save keeps it.
+- Proof: test `GAP1-2` (revert and F9, both red).
+- Fix (S): read a mark whose recording no longer exists as no mark (do not rewrite the committed row; a held or unreadable recording still counts as existing), and add the `LoadReconcilePolicy` row. Trap: when the save has no mark but the recording it names is still committed, keep it, or two ships appear.
+
+---
+
+## CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED: grabbing a heavier ship with the claw is not recorded as a docking [FILED 2026-12-22 from the project review, finding GAP1-1; docking, high]
+
+- What: the tug's recording breaks off at the grab with no Docked ending. Leaving the scene can later place a second tug; committing in flight marks its living crew Dead.
+- Cause: when the other ship is dominant, stock `ModuleGrappleNode.Grapple` switches focus before it couples (a port does the opposite). `ParsekFlight.OnVesselSwitchComplete` moves the recorder to the background, so `OnPartCouple` finds none ("no dock merge armed").
+- Proof: by reading; the second tug needs a flight: a claw tug that has dropped a stage grabs a heavier derelict, then Space Center.
+- Fix (M): a scope around `Grapple` that makes the switch handler return early; the kerbal grab switches earlier and needs it too. First step: close an absorbed background ship in `OnPartCouple` whatever the recorder state (shared with TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING).
+
+---
+
+## TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING: when two other ships dock near you, your own recording ends [FILED 2026-12-22 from the project review, finding REC2-2; docking, high, rare]
+
+- What: a kerbal is outside while the tug drifts into a port. His recording ends Docked and the rest is stored as the station's.
+- Cause: `ParsekFlightSplitBrancher.OnPartCouple` (about 2688) treats "not the target" as "I am the one absorbed".
+- Proof: test `REC2-2`.
+- Fix (S): return with a log line when neither vessel is the recorded one, in both branches. Untested: `V3-fixes-UNTESTED.patch`. Left: the absorbed background ship gets no Docked ending.
+
+---
+
+## BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE: a ship recorded beside another one jumps around near sea level on replay [FILED 2026-12-22 from the project review, finding REC2-1; background recorder, high for the recording it hits]
+
+- What: it happens to an undocked half, or a ship a kerbal left, whose engine starts or stops within about 2.3 km of an earlier member of the flight. Staged parts are safe. Player saves may already hold such rows.
+- Cause: `BackgroundRecorder.HandleBackgroundEnvironmentTransition` (`TrackSections.cs`) always opens the new section Absolute while metres are still written into latitude and longitude.
+- Proof: test `REC2-1`.
+- Fix (S): keep the frame while `isRelativeMode` is true, apply the current anchor and seed both frame lists (`V3-fixes-UNTESTED.patch`). New flights only: saved rows are never rewritten (ruling 2026-12-03). If a scan of real saves finds a bad row, correct it at playback only, recognised by its exactly equal first point.
+
+---
+
+## LEFT-SHIP-CRASH-PREDICTED-LATE: a ship left falling over an airless body is recorded as crashing one orbit too late, or as orbiting Kerbin [FILED 2026-12-22 from the project review, findings REC4-1 and REC4-1b; scene-exit prediction, medium-high]
+
+- What: (a) the crash comes one full orbit after the exit. (b) Fly to the Mun, capture and deorbit in one scene visit, then leave: the ending reads Orbiting Kerbin, and after a rewind a real ship with crew can be placed there.
+- Cause: (a) `IncompleteBallisticSceneExitFinalizer.TryShortCircuitSolverPredictedImpact` (about 2868) takes the patch's end as the crash time. (b) `PatchedConicSnapshot` walks past a Final patch into the old one stock leaves linked.
+- Proof: tests `REC4-1`, `REC4-1b`. The spawn is by reading; flight: do (b), leaving over 30 s before impact.
+- Fix: stop the walk after a Final transition (S). Drop the shortcut and give the extrapolator the first patch that goes below the ground, on any body (S-M).
+
+---
+
+## SAVE-LOCKED-FILE-DROPS-FLIGHT: one recording file that cannot be written leaves the whole flight in progress out of the save [FILED 2026-12-22 from the project review, finding REC3-1; save, medium-high, rare; offered to the owner's external agent 2026-12-22]
+
+- What: nothing is lost in the session, but F5 then F9, or a crash after an autosave, loses the recording of every vessel of that flight up to the save. A member that loaded without its file makes every later save do the same.
+- Cause: `EnsureRecordingFilesCurrentForSave` returns false and `WriteActiveTreeNode` / `SavePendingTreeNode` (`ParsekScenario.Save.cs`) return before writing the tree.
+- Proof: test `REC3-1`.
+- Fix: retry a sharing violation in `SidecarFileCommitBatch.Apply` as `FileIOUtils.SaveConfigNodeInPlace` does (S), and write the node anyway with the failed member's last good epoch and hashes, as the committed path does (M; only this covers the repeating form).
+
+---
+
+## LOAD-UNREADABLE-FILE-DROPS-RECORDING: a file that cannot be read for a moment during a load drops that recording for good [FILED 2026-12-22 from the project review, finding REC3-2; load, medium, rare; offered to the owner's external agent 2026-12-22]
+
+- Cause: `DropFailedSidecarHydrationRecordings` (`ParsekScenario.TreeLoad.cs`, about 453) drops the member and the next save no longer names it. UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD (done v12) fixed committed missions only.
+- Proof: test `REC3-2`.
+- Fix (M): keep the dropped member's node verbatim beside the tree and write it back, or set the whole active tree aside as the committed path does.
+
+---
+
+## FOLDER-NAME-DOUBLE-SLASH: a mission or folder name with // in it is cut off on the next load [FILED 2026-12-22 from the project review, finding REC3-3; saves, low-medium; offered to the owner's external agent 2026-12-22]
+
+- What: one mission renamed "Mun // 1" is enough: its three folders all come back as "Mun". No recording is lost.
+- Cause: stock's ConfigNode reader cuts a value at `//`; `RecordingGroupStore.IsInvalidGroupName` (about 793) allows it.
+- Proof: test `REC3-3`. Fix (S): refuse `//` there, and check the other typed names that are saved.
+
+---
+
+## REFLY-DIALOG-ESC-LOCKS-CONTROLS: Esc on the "Revert during Re-Fly" dialog leaves the ship with every control locked [FILED 2026-12-22 from the project review, findings RWD2-1 and RWD2-2; Re-Fly, dialogs, high, narrow trigger]
+
+- What: the game runs on with no controls, no pause menu, no quicksave; the way out is Alt+F12's lock clear. The Seal confirmation leaks its lock too. "Continue Flying" leaves the game paused with no menu until Esc.
+- Cause: `ReFlyRevertDialog.Show` and `UnfinishedFlightSealHandler` (about 246-290) lock all controls and set no `OnDismiss`; stock's Esc runs no button callback (by reading, stock included). `RevertInterceptor.CancelHandler` (about 667) only logs.
+- Fix (S): set `popup.OnDismiss` in both (clear the lock and the visible flag, run cancel) as `MergeDialog.cs` 349 does, clear the lock when the popup is null, and call `PauseMenu.Close()` in the cancel handler. A scene change leaks both locks too.
+
+---
+
+## MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS: Esc out of the merge dialog after "Space Center" leaves the running flight without KSP's vessel id tables [FILED 2026-12-22 from the project review, finding STA-1; scene exit, low-medium]
+
+- What: during a Re-Fly, Space Center from the pause menu, then Esc on the dialog. Parsek stops placing the icons of existing map ghosts, and a route may not find its depot by id.
+- Cause: stock `PauseMenu.saveAndExit` clears the persistentId tables before the scene load that `SceneExitInterceptor` blocks; nothing refills them.
+- Proof: by reading; the look on the map needs a flight.
+- Fix (S): refill the three tables from `FlightGlobals.Vessels` whenever the dialog ends with the player still in flight.
+
+---
+
+## TS-FLY-SKIPS-SCENE-SETUP: flying a ship from the Tracking Station skips the flight scene's timeline setup [FILED 2026-12-22 from the project review, finding FLT-1; flight entry, medium-high]
+
+- What: in that flight a ship a later mission needs can turn real too early and be changed (rewind before its first mission's end, Fly another orbiting ship, warp past it). Held ships have no stand-in ghost, reserved crew are not swapped.
+- Cause: `ParsekFlight.OnFlightReady` starts the Fly segment (about 2630) and then returns at `ShouldIgnoreFlightReadyReset` (2633) or `ShouldKeepStoppedTreeAcrossFlightReadyReset` (2645), before the ghost chains, rewind holds, scene-entry vessel id and crew swap.
+- Proof: by reading. Cheapest check: `ListHandles kind=chains` should read `evaluated=false` in FLY-3 / FLY-4 / FLY-5.
+- Fix (S-M): one method for those steps, run once per scene on every exit, never ghosting the player's own ship.
+
+---
+
+## LOOK-AT-SHIP-STOPS-ITS-RECORDING: a ship you only looked at stops being recorded in the background after the next load [FILED 2026-12-22 from the project review, finding FLT-3; vessel switch, medium]
+
+- What: switch to a background ship of the same flight, change nothing, switch back. After F9 or a scene change its later landing, crash or docking is not recorded.
+- Cause: the switch stamps an ending on the ship's recording (`ParsekFlightSwitchContinuation.cs`, about 1156-1255). `SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt` does not take it back, and a recording with an ending is left out when the background map is rebuilt.
+- Proof: test `FLT-3`. SWITCH-ASKS-MERGE-FOR-AN-UNCHANGED-VESSEL (done v11) promises the opposite.
+- Fix (S): keep the stamped recording's id and former ending on `SwitchSegmentSession` and restore them in the scoped discard before `RebuildBackgroundMap`.
+
+---
+
+## FLY-INTENT-EXPIRES-ON-SLOW-LOAD: when a load takes over 10 seconds, Fly on a ship no mission owns may record nothing [FILED 2026-12-22 from the project review, finding FLT-4; flight entry, medium on slow installs]
+
+- Cause: `StockActionIntentMarker` (about 85) drops the Fly click after 10 s of real time, and nothing else arms a recording for a ship in orbit.
+- Proof: by reading. Flight: a slow steam-mirror Fly on an unrecorded ship.
+- Fix (S): with nothing recording and no fresh rollout, arm the existing first-change watch at the end of the scene-entry steps (after TS-FLY-SKIPS-SCENE-SETUP), or start the clock at the load.
+
+---
+
+## SPAWN-BELOW-ZERO-ALTITUDE: a lander left in a deep basin of the Mun, Vall or Eeloo comes back in the air and falls [FILED 2026-12-22 from the project review, findings CRW-1 and CRW-3; vessel spawn, medium-high, few places]
+
+- Cause: stock `TerrainAltitude(lat, lon)` returns 0 for ground below zero altitude unless `allowNegative` is passed. Landed reads without it: `VesselSpawner.EndOfRecording.cs` about 760, 1296, 1386, 1898; `VesselGhoster.cs` 1630; the end-height capture in `ParsekFlightMergeFlow.cs` 1855 and `ParsekFlight.TerminalOrbit.cs` 1133. `IncompleteBallisticSceneExitFinalizer.cs` 2786 has the same gap, so ABANDONED-STAGE-L7's fix never works in the game and a predicted crash ends at height 0.
+- Proof: tests `CRW-1`, `CRW-3`. Flight: a multi-part lander near 35.34, -76.64 on the Mun, rewind, warp past its end.
+- Fix (S): pass `true` in all of them, through one helper.
+
+---
+
+## CREWLESS-EVA-SPAWN: a kerbal's EVA whose kerbal is dead or aboard another ship at its end is spawned empty and broken [FILED 2026-12-22 from the project review, area CRW; vessel spawn, medium-low]
+
+- Until now only a "still open" line inside the closed GC5-ORBITING-EVA-SPAWN-USES-STALE-SURFACE-POINT (done v10).
+- Cause: `VesselSpawner.cs` (about 415-422) and `VesselSpawner.Respawn.cs` (101-115) strip the kerbal, and an EVA is exempt from the no-crew-left guard. Stock `KerbalEVA.OnStart` then reads crew 0 of an empty list.
+- Proof: test `CRW-EVA`; the spawn needs a flight.
+- Fix (S-M): refuse before the load and settle as `TryAbandonEvaSpawnForGapDeadKerbal` does.
+
+---
+
+## SPAWN-BOX-IGNORES-ROTATION: a plane or rover can come back inside a craft parked in front of or behind it [FILED 2026-12-22 from the project review, finding CRW-2; vessel spawn, low-medium]
+
+- Cause: `SpawnCollisionDetector.ResolveSpawnOverlapBox` (about 1243) turns the test box along local up and ignores the recorded rotation. The 5 m padding covers rovers; two Mallards nose to tail are missed at about 21.5 to 27 m.
+- Proof: by reading. Flight: a second Mallard parked 24 m behind a recorded landing.
+- Fix (S-M): use the spawn's world rotation for the box, and a cube when it is unknown.
+
+---
+
+## ROUTE-SHORT-PART-PICKUP: a route that finds fewer stored parts than recorded still delivers them all [FILED 2026-12-22 from the project review, area LOG2; supply routes, medium]
+
+- Was "Left open (b)" inside the struck ROUTE-DOCKED-ORIGIN-IGNORES-ESCROW. `RouteDeliveryPlanner.PrepareDelivery` (about 202-288) holds back resources only, and `RoutePickupSourceGate.TryBuildReservations` reserves resources only.
+- Proof: by reading. Fix (M): one new optional key on the delivery row with the parts delivered, then hold parts back as `ComputeCycleSupplyDeficit` does for resources; a row without the key reads as delivered in full. Partial (S): hold the pickup row's missing parts back at their last delivery.
+
+---
+
+## LOOP-TIMED-FROM-REPLACED-ATTEMPT: after a Re-Fly the loop timing, the Missions tab and the Mission Log still use the replaced attempt [FILED 2026-12-22 from the project review, findings MIS-1 and MIS-2; missions, low-medium]
+
+- What: a looped mission waits for minutes when the lost attempt was the longest part. The tab still says Destroyed; the log shows a second Launch and the old crash.
+- Cause: `MissionLoopUnitBuilder.ComputeTrimmedMemberWindows`, `MissionStructureBuilder.Build` and `MissionEventDigest` (about 181, 408) do not drop superseded recordings.
+- Proof: tests `MIS-1`, `MIS-2` (fixture `refly-split-crewed-merged`).
+- Fix (M): skip ids of supersede rows (not a running Re-Fly's suppression) in the windows and put the supersede version in `BuildSignature`; one shared filter step for the UI readers. Traps: do not renumber interval keys, and do not filter inside `Build` (routes derive saved keys from it). After the merge show only the flight that counts with one row "Flown again from here", as the Mission Profile does (`docs/dev/design-mission-profile.md`, ruling 2026-11-22).
+
+---
+
+## SPLIT-FILES-FALSE-VESSEL-BUILD: a flight cut into pieces can be charged a vessel build that never happened [FILED 2026-12-22 from the project review, finding LED1-1; career, medium]
+
+- What: funds lost before the cut (a 3,000 contract penalty) are filed again as a build cost. After a rewind the player can spend 3,000 less until the commit time.
+- Cause: `CommittedListOptimizer.cs` 799 (and `RecordingTreeSplitter.cs` 783) copy `PreLaunchFunds` to the second half; `LedgerOrchestrator.CommitRows.cs` (about 761) files the difference for any recording.
+- Proof: test `LED1-1`. Fix (S): file it only for the recording that starts the launch.
+
+---
+
+## ONE-DEATH-PENALTY-PER-FLIGHT: when two kerbals die at different moments of one flight, only one reputation loss is recorded [FILED 2026-12-22 from the project review, finding LED1-2; career, medium]
+
+- What: a Re-Fly that saves both gives back only one loss. A kerbal who dies on a background ship gets no row at all (by reading).
+- Cause: `KerbalDeathRepPenalty` files one row per recording; stock charges per kerbal.
+- Proof: test `LED1-2`. Fix: one row per captured loss, keyed by its capture sequence (S); tag a background death with its own recording (M).
+
+---
+
+## PRE-PARSEK-SCIENCE-FORGOTTEN: science a subject had before Parsek can be left out, so a repeat pays a little too much [FILED 2026-12-22 from the project review, finding LED1-3; career, low]
+
+- Cause: after a rewind, once the clock passes a committed row, `LedgerOrchestrator.BuildCommittedScienceSubjectCredits` starts the subject at 0.
+- Proof: test `LED1-3`. Fix (S): start from `PreLedgerSubjectSeed.ResolveStart`.
+
+---
+
+## CLEANUP-RECOVERY-PAYS-PLAYER: when Parsek clears its own duplicate ship, stock pays the player for recovering it [FILED 2026-12-22 from the project review, finding LED2-1; career, low-medium, rare]
+
+- Cause: `ShipConstruction.RecoverVesselFromFlight` at `ParsekFlightSpawnHost.cs` 1017 and 1169 and `VesselSpawner.EndOfRecording.cs` 966; Parsek refuses the ledger rows, so the money stays as an untagged adjustment.
+- Proof: by reading; the trigger is not shown (a variant of lane SWL-1).
+- Fix (S-M): remove the ship with `ClaimedVesselRemoval`.
+
+---
+
+## CONTRACT-CLOSE-SKIPS-CLEANUP: a contract the timeline completes after a rewind keeps its test part unlocked and its tourists in the roster [FILED 2026-12-22 from the project review, finding LED2-2; career, medium]
+
+- Cause: `KspStatePatcher` files the contract without stock's `OnFinished`, so `PartTest.RemoveExperimentalPart` and the tourist clean-up never run.
+- Proof: test `LED2-2` (part test); tourists by reading. Flight: a variant of CT-2 that reads ExpParts after the completion.
+- Fix (S-M): one end step beside `ContractAcceptEffects`: remove the experimental part once, clear idle tourists. Traps: a held tourist stays Assigned (ruling 2026-10-25); do not call `OnFinished` whole.
+
+---
+
+## WARP-LOSES-DEADLINE-PENALTY: a contract that expires in the same warp tick as another contract or a committed row is never charged [FILED 2026-12-22 from the project review, finding LED2-4; career, medium]
+
+- What: warping at the Space Center or Tracking Station, two 5,000 penalties cost only 5,000.
+- Cause: an injected deadline fail moves no pool because stock should charge it, but the patch removes the contract from stock's list first (`BuildCurrentContractRemovalKeys`).
+- Proof: test `LED2-4` (ledger half). Fix (S): leave a live Active contract alone when its only end is an injected deadline. Waiting one frame is not enough.
+
+---
+
+## REWIND-LOSES-OPEN-CREW-XP: after a plain rewind, crew still out on a committed flight lose their unbanked experience [FILED 2026-12-22 from the project review, finding GAP4-2; career, medium, read once]
+
+- What: a Mun landing and a flag count for nothing when the crew comes home after the rewind.
+- Cause: experience is captured only at a vessel recovery (`GameStateRecorder.Handlers.cs`, about 2720), and spawned crew are restored by name only.
+- Proof: by reading; the loss needs a flight. Fix (M): at commit store the open flight-log entries of crew still aboard (new optional key), and add the missing ones at the spawn.
+
+---
+
+## REWATCH-COPY-EDGE-CASES: a Rewatch can fail to put the save back, and then undo later play at every start [FILED 2026-12-22 from the project review, findings WAT-2 to WAT-5; rewatch, save safety, medium, rare]
+
+- WAT-2: two files whose names differ only by capitals (Linux) are mixed up; the leave fails and the save stays at the rewound world. WAT-3: a brace in a file name becomes a bracket in the marker, so every leave fails. WAT-4: a missing or damaged copy can never succeed, yet it is tried at every start and puts the career back each time. WAT-5: a read-only file blocks later rewatches (Windows, not run).
+- Where: `RewatchMarker.cs` (about 75, 277-305, 509), `RewatchReturnPoint.cs` (`Restore`, `CopyFolder`).
+- Proof: tests `WAT-2`, `WAT-3`, `WAT-4`.
+- Fix (S): in `Prepare` read the marker back and refuse the rewatch when paths differ or only capitals tell two apart; before the first write of a restore check every copy and give up as damaged; clear read-only on copies. The locked-file case stays with REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START.
+
+---
+
+## MISSING-MOD-DISABLES-REWIND-POINT: one look at the Recordings window with a part mod missing disables its rewind points for good [FILED 2026-12-22 from the project review, finding RWD1-1; Re-Fly, medium]
+
+- Cause: the gate marks the point Corrupted for missing parts and the save keeps it, also after the mod is back. The mark itself is by design (7.29).
+- Proof: test `RWD1-1`. Fix (S): refuse with the reason but do not mark; keep the mark for a damaged file. Points already marked need a re-check.
+
+---
+
+## REWIND-SAVES-REREAD-EACH-MINUTE: with the Recordings or Timeline window open rewind saves are read again each minute [FILED 2026-12-22 from the project review, finding RWD1-2; performance, low-medium]
+
+- Measured: 104 to 211 ms per 1.7 MB save (mono, cloud).
+- Proof: test `RWD1-2`. Fix (S): keep a passed result until the scene unloads or the file changes; keep 60 s for failures.
+
+---
+
+## CONTRACT-SNAPSHOTS-LEFT-BEHIND: contract progress saved with a removed rewind point stays in the save [FILED 2026-12-22 from the project review, finding RWD1-3; rewind, career, medium, rare]
+
+- What: a contract reinstated later can get a discarded flight's progress.
+- Cause: only `RewindPointReaper.cs` 171 purges. Missing at `TreeDiscardPurge.cs` 355, `LoadTimeSweep.cs` 997, `MergeDialog.ReFlyDiscard.cs` 1632, `RewindPointAuthor.cs` 806.
+- Proof: test `RWD1-3`. Fix (S): `PurgeContractSnapshotsForRewindPoint` at those four through one helper.
+
+---
+
+## REWIND-FAILURE-LEFTOVERS: a rewind or Re-Fly that fails half way can leave the wrong world as the save [FILED 2026-12-22 from the project review, findings RWD1-4, RWD1-5 and RWD1-6; rewind, medium, rare]
+
+- RWD1-4: an exception in the rewind load leaves the rewind armed, so the next load rewinds again (`ParsekScenario.RewindLoad.cs` 546; test `RWD1-4`, no real trigger known). Fix: guard it and the deferred recalculation, end the rewind in a `finally`.
+- RWD1-5: a rewound save that could not be written is ignored (`RewindLauncher.cs` 867, `RevertInterceptor.cs` 590). Missing is the retry of REWIND-SAVE-LOCKED-BY-OTHER-PROGRAM; whether to refuse the rewind after it is an open owner question (recommended: refuse with a message; a Discard is never refused).
+- RWD1-6: a Re-Fly that fails after its load leaves no session, no message on a timeout, and stock saves the older world (`RewindInvoker.PostLoad.cs` 305-350, `RewindInvoker.StripActivate.cs` 40-68). Fix (S): one failure exit with the message and the recalculation; wait in seconds, not 300 frames.
+
+---
+
+## SECOND-REFLY-SHOWS-FIRST-ATTEMPT: flying an Unfinished Flight a second time can show the first attempt's ghost beside the live ship [FILED 2026-12-22 from the project review, finding RWD2-4; Re-Fly, medium]
+
+- Cause: `EffectiveState.EnqueuePidPeerSiblings` (about 2954) compares with `InvokedUT`, the clock after a wait of varying length.
+- Proof: test `RWD2-4` for the rule. Fix (S): use `RewindPointUT` when it is finite and above 0.
+
+---
+
+## DATE-LINE-LONGITUDE-AVERAGED: a ghost's map icon sweeps round the planet for one sample when its path crosses longitude 180 [FILED 2026-12-22 from the project review, finding REC4-3; map, merge, low-medium]
+
+- What: +179.7 and -179.7 average to 0. A merge seam there stores the wrong point for good.
+- Where: `GhostMapPlacementResolver.cs` 489, `SessionMerger.cs` 1920, `RecordingOptimizer.cs` 1807 (point rebuilt later, only EndBiome at risk), `RecordingOptimizer.TailTrim.cs` 1206, `ParachuteDescentPlanner.cs` 385, `SpawnCollisionDetector.cs` 1046 and 1121.
+- Proof: test `REC4-3`. Fix (S): one shared longitude lerp at all seven. Not for the metre offsets of Relative sections.
+
+---
+
+## CUT-BRINGS-BACK-REMOVED-PARTS: after a flight is cut, a part a kerbal removed or moved shows again on the ghost [FILED 2026-12-22 from the project review, finding REC4-2; ghosts, low-medium]
+
+- Cause: `RecordingOptimizer.SeedEvents.cs` (34-47) does not carry InventoryPartRemoved to the second half, which keeps the first snapshot.
+- Proof: test `REC4-2`. Fix (S): seed Removed for each part whose last state is removed. Do not seed Placed blindly: a part whose first event is Placed is hidden.
+
+---
+
+## EDIT-FIELD-CLICK-AWAY: clicking inside a name you are editing closes the field, and opening a loop period changes its value [FILED 2026-12-22 from the project review, findings GUI-1 and GUI-2; windows, medium]
+
+- Cause: the click-away test compares window coordinates with a rect taken inside the scroll view, on every event. The Missions and Settings period boxes commit the rounded display text: 45 s becomes 48 s.
+- Proof: test `GUI-2`; GUI-1 by reading.
+- Fix: one helper that captures on Repaint and tests in screen space (M); start the box with `FormatLoopPeriodEditStartText` or skip an unchanged commit (S).
+
+---
+
+## LOGISTICS-LOCKS-CAMERA: the camera stays locked after a scene change made with the mouse over the Logistics window [FILED 2026-12-22 from the project review, finding GUI-3; windows, medium]
+
+- What: it stays locked until Logistics is opened again and the mouse leaves it.
+- Cause: `ParsekUI.Cleanup` (about 2033) releases every window's lock except those of Logistics and the Test Runner.
+- Proof: test `GUI-3`. Fix (S): loop over `ParsekWindowSet`.
+
+---
+
+## TIMELINE-ROWS-NOT-FOUND: Timeline range presets hide Space Center actions, and the jump from Kerbals does not find flights with several legs [FILED 2026-12-22 from the project review, findings GUI-4 and GUI-5; Timeline, medium]
+
+- Cause: `TimelineWindowUI.ApplyTimeRangePreset` clamps to bounds taken from recordings only. Kerbals rows pass the last leg's id, but the Timeline has a row for the first leg only; filters and ranges hide it too.
+- Proof: tests `GUI-4`, `GUI-5`. Fix (S-M): do not clamp presets; for the jump resolve the mission's launch row, go to Overview with Recordings on and no range, scroll by measured rows.
+
+---
+
+## PLAYER-TEXTS-DEVELOPER-WORDS: many refusals and hovers name internal things or give advice that no longer exists [FILED 2026-12-22 from the project review, findings GUI-8 and GUI-9; texts, medium, read once]
+
+- Examples: "merge as Immutable", "Rewind Point slot", raw reason tokens, "fixed 200 km watch range". The user guide has eight stale statements. The tables of current and proposed texts are in `findings/GUI.md`.
+- Fix (M, one PR, texts only): check against `TooltipEchoBudgetTests`, tests that pin old texts and harness log contracts.
+
+---
+
+## WATCH-CAMERA-ON-NEWEST-COPY: while you watch an older copy of an overlapping loop, a vessel change ties the camera to the newest copy [FILED 2026-12-22 from the project review, findings GAP2-1 and GAP2-2; watch, low-medium]
+
+- What: the view turns with the other ghost and can go black when that one is hidden (needs a flight). The Watching box always shows the newest copy's distance.
+- Cause: `WatchModeController.OnVesselSwitchComplete` (about 5217) and `DrawWatchModeOverlay` (about 1181) read `ghostStates[watchedRecordingIndex]`.
+- Proof: by reading. Flight: `kerbin-splashdown-overlap-loop`, an older copy past 190 km. Fix (S): `FindWatchedGhostState()` and `ResolveWatchedStateReadOnly()`.
+
+---
+
+## MAP-COPY-BOOKKEEPING: copies of an overlapping mission loop lose their label, can leak, and can break the map camera [FILED 2026-12-22 from the project review, findings MAP1-1, MAP1-2 and MAP1-5; map, medium]
+
+- MAP1-5 (by reading): when the map is focused on an older copy that ends, `RemoveOverlapInstance` (`GhostMapPresence.OverlapInstances.cs` 740) calls `Die()` without `RetargetPlanetariumCameraOffDyingGhost`. GHOST-MAP-SINGLE-REMOVAL-CAMERA-NRE (done v12) saw stock's map throw every frame for that.
+- MAP1-1, MAP1-2: a removed row leaks its copies, and an inserted row makes the copies lose their recording. Tests `MAP1-1`, `MAP1-2`.
+- Fix (S): the retarget call; destroy the copies first in `HandleCommittedRecordingRemoving`; add the shifted copies when the pid index is rebuilt.
+
+---
+
+## MAP-COPIES-ON-NEWEST-ORBIT: older copies of a looped mission are drawn on the newest copy's orbit [FILED 2026-12-22 from the project review, finding MAP1-3; map, medium]
+
+- Cause: `ShadowRenderDriver.RunFrame` seeds every copy at the shared time, and `GhostOrbitLinePatch.cs` (547-592) applies it to copies too.
+- Proof: by reading. Flight: V17M, compare each copy's body and orbit with its own cycle time. Fix: skip that seed for copies (S), or seed at each copy's own time.
+
+---
+
+## REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet a map line can be drawn off its orbit or for the previous window [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
+
+- MAP2-1: `ResolveLandingTurnedMapOrbitSegments` returns nothing for an orbit arrival, so a burn between two target orbits is anchored to the unturned ones. MAP2-2: the anchor slides a long leg on a tilted orbit. MAP2-3: two caches key a window by number only, so a loop turned off and on shows the old path.
+- Left from REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS: the 3D ghost of an orbit arrival stands still during the capture burn.
+- Proof: tests `MAP2-1`, `MAP2-2`, `MAP2-3`. Fix: return the turned list for every turned window and turn the leg before anchoring (one change); put the `ReaimWindowDigest` digest in both keys.
+
+---
+
+## TS-MARKER-CLICK-DOES-NOT-FOCUS: clicking a looping ghost's plain marker in the Tracking Station does not move the camera [FILED 2026-12-22 from the project review, finding PAT-1; Tracking Station, medium]
+
+- Cause: `ParsekTrackingStation.OnAtmosphericMarkerClicked` (about 1393) passes the live time, which is outside a replayed flight.
+- Proof: by reading. Flight: click the marker of a loop in its launch phase. Fix (S): keep the last drawn marker position per recording and focus on that.
+
+---
+
+## LOOP-RESET-KEEPS-OLD-COLOURS: a looping ghost starts its next run with lit cabin lights and a charred heat shield [FILED 2026-12-22 from the project review, findings GPE2-1 and GPE2-2; ghosts, medium]
+
+- Cause: `ResetForLoopCycle` clears the state but writes no material. GPE2-2 (ReStock's scanner screen): `CollectGhostOwnedMaterials` misses deploy-driven colours, so the reentry build disconnects them.
+- Proof: tests `GPE2-1`, `GPE2-2` (apply one; they share a helper). Fix (S): call `ResetColorChangersToBuild` in the baseline reapply before the snapshot baselines and drop the seam's own call (`GhostSeamHandoverTests` pins the order); list those materials too.
+
+---
+
+## PER-FRAME-COSTS-2026-12-22: work done every frame that grows with the career's size [FILED 2026-12-22 from the project review, findings PERF-1, 2, 3, 5, 6, 7, MAP1-4, MAP2-4, GPE1-2 and GPE1-3; performance, medium]
+
+Median ms at 500 / 1000 recordings (mono, cloud box; the owner's PC may differ 1 to 3 times, his career has about 540). See `verify/V9.md`.
+
+| id | ms | when | fix |
+|---|---|---|---|
+| PERF-2 | 6.2 / 24, twice in the Tracking Station | map, all rows chain pieces | `CommittedChainIndexScope` around the walk and the marker pass |
+| PERF-7 | 5.4 / 21, 4 per second | Tracking Station | the same scope around the tick, cached inactive map |
+| MAP2-4 | 4.4 / 11.7 | map after a rewind | test "not started" first, hash only on change |
+| GPE1-2 | 3.6 at 100 members, 14 at 200 | one looped mission | scan once per unit per frame |
+| PERF-5 | 1.3 / 6 | flight | tree-by-id dictionary per pass |
+| PERF-6 | +1.6 / +4.5 from 12 to 28 sections | flight | cache the activation start, not StartUT / EndUT |
+| PERF-1, MAP1-4 | 1.4 / 2.9, 511 / 1023 KB; 10 Auto loops 4.1 / 6.2 | flight | compare before formatting; resolve the queue once |
+| GPE1-3 | 1.3 / 2.3, 65 KB | a mission loops | cache the signature on `StateVersion` |
+| PERF-3 | 0.6 / 1.2, 96 / 192 KB | Space Center, 50 supersede rows | read the cached inactive ids |
+
+---
+
+## RECORDINGS-WINDOW-SLOW-REFLY: with an Unfinished Flight open, the Recordings window can take seconds per frame in a large career [FILED 2026-12-22 from the project review, finding RWD2-3; performance, high, size is an estimate]
+
+- Synthetic measure: one `ComputeMembers` takes 67 / 221 ms at 500 / 1000 recordings with one rewind point; `DrawGroupTree` runs it per folder: about 7 s a frame at 500 (derived). Check a real save first.
+- Cause: `UnfinishedFlightsGroup.ComputeMembers` is not cached and rebuilds an index of all recordings per recording and rewind point.
+- Fix (S): compute the members once per draw, grouped by tree, and build the index once per call.
+
+---
+
 ## B17L-PARK-ON-RAILS: the Duna landing lane waits its parking orbit out at 4x physics warp instead of on rails [FILED 2026-12-21 from the owner watching run `2026-12-21_2208` ("i think it wanted to go in on-rails warp"); low; harness; OPEN]
 
 - The B5 mission machine's PARK phase holds its dwell under physics warp by policy (`park_physics_warp`): the dwell reads the angular velocity, and the physics frames are the recorded parked coverage. `B17L-duna-direct-landing` declares `parkDwellSeconds = 5700`, so the dwell is about 24 minutes of wall time.
@@ -1417,7 +1840,7 @@ Finding B4 of the review (a `[` / `]` step during the next-ship countdown always
 
 ## REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START: a save file held by another program while a rewatch puts the save back leaves the restore to the next start [FILED 2026-12-16 from the last review of PR 3255; read from the code, never seen in a log; rewatch, save safety, low]
 
-The recovery's compare tries a file it cannot read again (`RewatchReturnPoint.ContentCheck`), but `RewatchReturnPoint.Restore` itself does not: one file held exclusively for a moment while it reads, copies or deletes throws, the marker is kept in phase Restoring, and the next start restores again, over anything the player did in between (`docs/dev/design-mission-rewatch.md` 6.4, Limits). Fix: a short retry on the reads inside `Restore`, as the compare has, would narrow it. Whether an unfinished restore should be tried again at all once the player has played on is open; the owner has not ruled on it.
+The recovery's compare tries a file it cannot read again (`RewatchReturnPoint.ContentCheck`), but `RewatchReturnPoint.Restore` itself does not: one file held exclusively for a moment while it reads, copies or deletes throws, the marker is kept in phase Restoring, and the next start restores again, over anything the player did in between (`docs/dev/design-mission-rewatch.md` 6.4, Limits). Fix: a short retry on the reads inside `Restore`, as the compare has, would narrow it. Whether an unfinished restore should be tried again at all once the player has played on is open; the owner has not ruled on it. A copy that can never be restored is REWATCH-COPY-EDGE-CASES (WAT-4, 2026-12-22).
 
 ## ~~FAR-WATCH-POLE-GHOST-ENDS-WATCH~~: watching a ghost at rest near a pole of a slowly turning body ended the watch, and left a Rewatch [FILED 2026-12-15 from the watch / Rewatch code review (finding A1), FIXED 2026-12-15, branch `watch-review-drone` (1.0.5); design `docs/dev/design-far-watch.md` 6.3 step 4; xUnit `CameraDroneHoldableStateTests`; far watch, rewatch, medium]
 
@@ -4148,7 +4571,7 @@ VESSEL-SWITCH-266-UNREACHABLE-FOR-FAR-SWITCH (`docs/dev/done/todo-and-known-bugs
 says, or a Case A merge on a too-young segment (`insufficient-data`) always decides the tree
 first.
 
-## DEAD-CODE-TEST-ONLY-METHODS-PARKED: 773 methods the game never runs, 117 of them really dead and kept alive only by their own tests [FILED 2026-11-14 for refactor plan item 21, branch `item21-test-only-methods`, measured at main 24abf0dba (Debug). PARKED (owner 2026-11-14 21:07Z); the really-dead subset APPROVED FOR REMOVAL as the final change of this refactor pass (owner 2026-11-14 21:16Z); ~~really-dead subset REMOVED~~ 2026-11-15 (item 25, branch `item25-remove-dead-methods`); the rest stays PARKED; dead code, no product change]
+## DEAD-CODE-TEST-ONLY-METHODS-PARKED: the methods the game never runs and only tests keep alive (117 of 773 removed 2026-11-15) [FILED 2026-11-14 for refactor plan item 21, branch `item21-test-only-methods`, measured at main 24abf0dba (Debug). PARKED (owner 2026-11-14 21:07Z); the really-dead subset APPROVED FOR REMOVAL as the final change of this refactor pass (owner 2026-11-14 21:16Z); ~~really-dead subset REMOVED~~ 2026-11-15 (item 25, branch `item25-remove-dead-methods`); the rest stays PARKED; dead code, no product change]
 
 The uncalled-code fixpoint (`scripts/arch/ilanalysis.py`, README "Code facts") leaves 773
 methods the roots do not reach (17,333 instructions): 282 hook-named, and 491 others, which is
@@ -4195,6 +4618,8 @@ Also for that pass: the manual flight preview branch of `ParsekFlightPlaybackHos
 `previewRecording`, only ever set to null at `ParsekFlightPlaybackHost.cs:730`, and the preview end and
 frame code that reads it around lines 755-818). It is a dead BRANCH inside live methods, so the uncalled
 fixpoint does not list it (found 2026-11-28 while closing GHOST-PREVIEW-EXPLODES-IN-WATER).
+Project review 2026-12-22 (ARC-3): the whole preview is unreachable, its map marker and tail lift too; the
+list now holds 733 methods, 338 of them hook-named and 395 against the bound of 396.
 
 ## ARCH-COLD-RESET-HOLDERS: save-scoped statics are reset field by field, so a new field can be forgotten [FILED 2026-11-14 for refactor plan item 15 ("B1", as corrected by the 2026-11-11 architecture review), branch `item15-cold-reset-holders`. IN PROGRESS; refactor, no product change]
 
@@ -4811,7 +5236,7 @@ raw gate passes the scenario the netted gate holds.
 Left open: (a) a route whose OWN docked origin and OWN later pickup are the same vessel is gated
 per provenance (cost and pickup each against the full tank, not their sum); the delivery cap now
 keeps that conservation-safe, but the gate can still dispatch a cycle that comes up short.
-(b) Inventory: no delivery row carries its stored-part actuals, so the cap covers resources only;
+(b) (open as ROUTE-SHORT-PART-PICKUP since 2026-12-22) Inventory: no delivery row carries its stored-part actuals, so the cap covers resources only;
 a short stored-part pickup still delivers the recorded parts. (c) Live proof: AUTHORED 2026-11-16 (branch route-escrow-ingame), NOT YET FLOWN. Two
 `RouteEscrowContention` FLIGHT cells gated by H60: `docked-origin-holds` (a docked-origin
 competitor on the depot the multi-stop holder reserved at holds with `source-reserved:` from the
@@ -8751,7 +9176,8 @@ Open items, highest leverage first:
     DETECTED sheds route through `CloseParentRecording`, which discards the
     parent's `loadedState` so the stale key dies unemitted; the residual
     manifests only for undetected sheds, and becomes a genuine tail artifact
-    only when the vessel then stays on rails until commit.
+    only when the vessel then stays on rails until commit. (Failing test of the
+    stale shutdown: `REC2-4.patch` of PROJECT-REVIEW-2026-12-22.)
   - ~~FIXED 2026-08-11 (M5b)~~ **Departed-part keys rotted in the tracking sets.**
     The M5 guard makes a departed booster's burnout UNOBSERVABLE, so its key never
     left `activeEngineKeys` - and the terminal emit
@@ -9594,7 +10020,7 @@ A 2026-06-10 online sweep of what KSP players actually fly (stock career contrac
 
 **Coverage run 2 (2026-07-07, branch `claude/m-mis-10-coverage-gaps-q2j54e`) - automated tests for the two highest-risk cells.** Both #3 and #4 flipped AUTO-NONE -> AUTO-PARTIAL (see the table); the OBSERVATIONAL cells stay PENDING-OPERATOR and the runbook labels (`mmis10-offkerbin`, `mmis10-claw`) are unchanged. Findings from the investigation (none are observed breaks):
 
-- **Claw couple routing CONFIRMED shared with dock (no defect):** KSP's claw (`ModuleGrappleNode`, via `Part.Couple`) fires the same `GameEvents.onPartCouple` Parsek subscribes to (`ParsekFlight.cs:1200`), and `ParsekFlight.OnPartCouple` has no docking-port / module-type filter, so a claw grab takes the identical tree dock-merge path (`HandleTreeDockMerge` -> `CreateMergeBranch(BranchPointType.Dock, ...)` -> `BuildMergeBranchData`). The sweep's "records as a Dock-equivalent branch point" claim holds by construction; now pinned in `ClawCoupleRecordingTests`.
+- **Claw couple routing CONFIRMED shared with dock (no defect):** KSP's claw (`ModuleGrappleNode`, via `Part.Couple`) fires the same `GameEvents.onPartCouple` Parsek subscribes to (`ParsekFlight.cs:1200`), and `ParsekFlight.OnPartCouple` has no docking-port / module-type filter, so a claw grab takes the identical tree dock-merge path (`HandleTreeDockMerge` -> `CreateMergeBranch(BranchPointType.Dock, ...)` -> `BuildMergeBranchData`). The sweep's "records as a Dock-equivalent branch point" claim holds by construction; now pinned in `ClawCoupleRecordingTests`. (2026-12-22: not when the grabbed ship is the heavier one, see CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED.)
 - **Cosmetic gap, filed for awareness (not fixed):** `BranchPoint.cs:49` lists `"CLAW"` as an intended `MergeCause` value, but `ParsekFlight.GetMergeCauseForBranchType` (`ParsekFlight.cs:5143`) only ever emits `"DOCK"` / `"BOARD"` - a claw grab records `MergeCause="DOCK"`. Purely cosmetic today (nothing branches on a CLAW cause); differentiating it later is a conscious contract change against the pins in `ClawCoupleRecordingTests`. (Update, claw-producer merge: the CONNECTION KIND half of this finding is superseded - the live path now stamps `RouteConnectionKind.Grapple` via `ConnectionProducerClassifier`; the `ClawCoupleRecordingTests` DockingPort pin exercises the `BuildMergeBranchData` default-parameter fallback, which is unchanged. The `MergeCause="DOCK"` half still holds.)
 - **PotatoRoid ghost MESH contribution is prefab-dependent (reported, not asserted):** stock asteroids build their procedural mesh at runtime via `ModuleAsteroid`, so the PotatoRoid prefab may contribute no static mesh to a ghost. `ClawCoupleInGameTest.ClawedAsteroidSnapshot_SurvivesGhostVisualBuild` hard-asserts the part RESOLVES (`skippedPrefab == 0`) and the build survives, and logs whether the asteroid contributed a mesh - the operator run should eyeball whether a grabbed-asteroid ghost looks acceptable without the rock. (Update 2026-11-15, ROCK-GHOST-PREFAB-MESH: the ghost now builds the rock stock's own generator makes from the recorded seed, and the cell asserts its bounds against stock's rock.)
 - **Periodicity/scheduler Kerbin-assumption audit came back clean:** the extraction + zero-drift scheduler production path has NO home-body hardcoding - `LaunchBodyName` derives purely from the earliest recorded surface/orbit body (`MissionPeriodicity.cs:414`), `FlightGlobalsBodyInfo` reads all periods live off `CelestialBody`, and every `"Kerbin"` literal in production is a codec/deserialization fallback, a UI day-length constant, or a KSC-specific classifier. One deliberate design-scoped gate noted: logistics route origin proof requires a NAMED Kerbin launch site (`RouteAnalysisEngine.IsKscOriginRecording`, `RouteAnalysisEngine.cs:835-840`, mirrored in `RouteBuilder`), so an off-Kerbin PAD-origin supply route classifies as undocked-start (M1 workflow gate) rather than KSC-origin - logistics-roadmap territory, not a missions-path bug.
