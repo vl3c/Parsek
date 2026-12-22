@@ -66,7 +66,7 @@ Small items, listed only here ("once" = read once, not checked again):
   - Log noise and garbage: GPE1-1, GPE1-4, MAP2-5, REC2-7, PERF-8, and once: GPE1-7, GPE2-3, GPE2-4, MAP1-6.
 - Career, rewind and routes
   - GAP1-3: a one-shot strategy can count as active for good after a rewind and block a slot; `StrategyReservationPredicates.EvaluateActivation`. Test.
-  - GAP4-3 (once): experience banked in a lab is not recorded, so a rewind removes it; `ExtractJustArchivedCareerEntries`.
+  - ~~GAP4-3 (once): experience banked in a lab is not recorded, so a rewind removes it; `ExtractJustArchivedCareerEntries`.~~ DONE 2026-12-22: the recovery takes every career-log run since the kerbal's last recovery or death, so a lab's entries get a row with the recovery's own. `CrewFlightLogSnapshotTests.Recovery_TakesEveryEntryArchivedSinceTheLastFinishedFlight`. A kerbal who died and respawned keeps his old level in one case (known limit, not touched).
   - LED2-3: `SuppressionGuard` does not restore the outer guard; Test. LED2-5: a mod contract parameter's failure penalty is not recorded. LED2-6: the facility poll at subscribe never finds a change.
   - RWD2-5: the merge balance check is quadratic. PERF-4 (once): a re-flyable separation writes and checks a whole save in one frame.
   - The eight route findings LOG1-1 to LOG1-4 and LOG2-1 to LOG2-4 are filed by the supply route PRs that fix them. GAP4-1 (once): the window never shows "station off its recorded orbit"; `ApplyStationOffOrbitHold` writes to a struct copy, pass it by `ref`.
@@ -332,13 +332,13 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## REWIND-LOSES-OPEN-CREW-XP: after a plain rewind, crew still out on a committed flight lose their unbanked experience [FILED 2026-12-22 from the project review, finding GAP4-2; career, medium, VALIDATED 2026-12-22 by reading, not built]
+## ~~REWIND-LOSES-OPEN-CREW-XP: after a plain rewind, crew still out on a committed flight lose their unbanked experience~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, finding GAP4-2; career, medium]
 
-- What: a Mun landing and a flag count for nothing when the crew comes home after the rewind.
-- Cause: a kerbal's open flight log is only in the roster (stock `ProtoCrewMember`, node `FLIGHT_LOG`). The rewind loads the roster of the launch. `VesselSpawner.CrewRoster` restores crew by name only, stock never copies a ship's log back to its crew (`ModuleTripLogger`, `VesselRecovery`), and Parsek writes an experience row only at a recovery.
-- State shown: `mun-landing-recorded` and `duna-one-recorded` hold crew with open, unbanked entries up to a landing. The loss itself needs a flight.
-- Fix (M, needs one new optional save key, so not built in the review batch): at commit store, per kerbal aboard at the end, the open entries (flight number, kind, body); at the spawn, once the kerbal is aboard, add the entries his live open log lacks, never a duplicate and never to a log already banked. An old save has no key and stays as today. The ship snapshot's own trip log is no substitute: it holds no flags and is wrong for a kerbal who changed ships.
-- Proof owed: unit tests of the merge rule, and a lane that lands, commits, rewinds, warps to the spawn, recovers and reads the kerbal's career log.
+- Cause: a kerbal's open flight log is only in the roster (stock `ProtoCrewMember`, node `FLIGHT_LOG`), and the rewind loads the roster of the launch.
+- Built: every recorded vessel snapshot carries one optional node, `PARSEK_CREW_FLIGHT_LOG`, with each kerbal's open entries at that moment (`CrewFlightLogSnapshot`, the way `PARSEK_CREW_INVENTORY` already travels). Both spawn primitives give a seated kerbal the entries his live open log lacks, under that log's own flight number, never twice, and nothing when his career log already holds one of them. An empty open log is first raised to the recorded flight number. No node (an older recording): as before. Log: `[CrewFlightLog] Restore: '<name>' outcome=`.
+- With the entries back, stock's own checks at the recovery (the "returned from" world firsts, a tourist's trip) read them too, as they would have without the rewind.
+- Kept as it was: a seat flown by a stand-in and spawned with the original gives nothing (the deeds are the stand-in's), and a level-up in a lab before the recorded end is lost with the rewind when no recovery recorded it.
+- Tests: `CrewFlightLogSnapshotTests` (the live capture and roster read are source-gated only). Flight owed, a new lane: land on the Mun, plant a flag, commit, rewind, warp to the spawn, recover, and read the kerbal's career log.
 
 ---
 

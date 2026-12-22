@@ -165,6 +165,9 @@ An older build opening a save from a newer one keeps what it cannot read and wri
   A branch point's type number and the enum numbers of a ledger row are held the same way
   (`BranchPoint.UnknownTypeNumber`, `GameAction.AddEnum`): they read as the default (Undock, member 0)
   with one Warn, and the save writes the original number back.
+- **Optional nodes in a recorded vessel snapshot** (`PARSEK_CREW_INVENTORY`, `PARSEK_CREW_FLIGHT_LOG`)
+  are additive: an older build and stock `ProtoVessel` ignore them, and a snapshot without the node
+  spawns as it did before the node existed.
 
 ### 4.1 Damaged data is held too (crash safety, owner ruling 2026-12-05)
 

@@ -83,8 +83,7 @@ Not released yet.
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
 - **Esc now closes the ghost popup in the Tracking Station,** which came straight back.
 - **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
-- **A part a kerbal held before an F5 still shows in the replay after an F9,** and so does a part
-  that broke before it. (FLT-2)
+- **A part a kerbal held before an F5 still shows in the replay after an F9.** (FLT-2)
 - **A part a kerbal took off the ship no longer comes back on its ghost** later in the same flight.
   (CUT-BRINGS-BACK-REMOVED-PARTS)
 - **A ghost's map icon no longer sweeps round the planet** when its path crosses longitude 180.
@@ -195,6 +194,10 @@ Not released yet.
 
 ### Space Center and career
 
+- **Kerbals still out on a mission when you rewind keep the experience they had earned on it** once
+  their ship is back and you recover it. (REWIND-LOSES-OPEN-CREW-XP)
+- **Experience a kerbal banked in a lab is no longer lost by a later rewind** once he is recovered.
+  (GAP4-3)
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
   a reserved kerbal is also freed on time while you are in flight.
 - **No more "Kept your earned reputation" message for a tiny rounding difference** when a
