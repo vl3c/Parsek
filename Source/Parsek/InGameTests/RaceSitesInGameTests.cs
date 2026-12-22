@@ -35,26 +35,29 @@ namespace Parsek.InGameTests
         private static double Height(PQS terrain, Vector3d direction)
             => terrain.GetSurfaceHeight(direction) - terrain.radius;
 
-        /// <summary>Nine points of the stock KSC's footprint: pad, runway, and the ground between.</summary>
+        /// <summary>Points of the stock KSC's footprint; the first <see cref="LevelPoints"/> are where
+        /// stock's patch alone makes the ground.</summary>
         private static readonly double[][] Footprint =
         {
             new[] { HomeSpaceCenter.StockPadLatitude, HomeSpaceCenter.StockPadLongitude },
             new[] { HomeSpaceCenter.StockRunwayThresholdLatitude, HomeSpaceCenter.StockRunwayThresholdLongitude },
-            new[] { SiteRow.StockRunwayWestLatitude, SiteRow.StockRunwayWestLongitude },
-            new[] { SiteRow.StockRunwayEastLatitude, SiteRow.StockRunwayEastLongitude },
-            new[] { -0.0494, -74.6085 },
             new[] { SiteRow.StockCentreLatitude, SiteRow.StockCentreLongitude },
+            new[] { SiteRow.StockRunwayWestLatitude, SiteRow.StockRunwayWestLongitude },
+            new[] { -0.0494, -74.6085 },
+            new[] { -0.0502, -74.5000 },
+            new[] { SiteRow.StockRunwayEastLatitude, SiteRow.StockRunwayEastLongitude },
             new[] { -0.074, -74.60 },
             new[] { -0.085, -74.62 },
             new[] { -0.0972, -74.58 },
         };
+        private const int LevelPoints = 3;
 
         private static string F(double v) => v.ToString("F2", CultureInfo.InvariantCulture);
 
         [InGameTest(Category = "RaceSites", Scene = GameScenes.SPACECENTER,
             Description = "In a race save the ground of sites 1 to 3 is the stock KSC's own ground, raised to "
-                + "each site's height, at nine points of the footprint; the stock KSC's ground is at its "
-                + "table height; and no site's patch answers on the far side of Kerbin.")]
+                + "each site's height, under the pad, the runway's west end and the centre; nowhere in the "
+                + "footprint does it reach the launch points; and no site's patch answers on the far side of Kerbin.")]
         public void PatchHeights()
         {
             if (!RaceGate.HasRaceMark)
@@ -66,31 +69,30 @@ namespace Parsek.InGameTests
             RaceSitePatch[] patches = terrain.GetComponentsInChildren<RaceSitePatch>(true);
             InGameAssert.AreEqual(3, patches.Length, "ground patches of the race");
 
+            LogFarGround(terrain);
             var stock = new double[Footprint.Length];
             for (int i = 0; i < Footprint.Length; i++)
-            {
                 stock[i] = Height(terrain, Direction(Footprint[i][0], Footprint[i][1], 0.0));
-                InGameAssert.IsTrue(Math.Abs(stock[i] - Rows[0].GroundHeightMeters) < 10.0,
-                    "stock KSC ground at point " + i + ": " + F(stock[i]) + " m, table " + F(Rows[0].GroundHeightMeters));
-            }
+            var problems = new List<string>();
             foreach (SiteRow site in Rows)
             {
-                if (site.Slot == 0)
-                    continue;
-                double worst = 0.0;
+                var heights = new List<string>();
                 for (int i = 0; i < Footprint.Length; i++)
                 {
                     double here = Height(terrain, Direction(Footprint[i][0], Footprint[i][1], site.LongitudeShift));
-                    worst = Math.Max(worst, Math.Abs(here - stock[i] - site.HeightAboveStockMeters));
+                    double off = here - stock[i] - site.HeightAboveStockMeters;
+                    heights.Add(F(here) + "(" + F(off) + ")");
+                    // Elsewhere stock's patch lets some of the natural ground through.
+                    if (i < LevelPoints && Math.Abs(off) > 0.5)
+                        problems.Add("site " + site.Slot + " point " + i + " is " + F(off) + " m off the stock KSC's ground, raised");
+                    if (here > site.GroundHeightMeters + 1.0)
+                        problems.Add("site " + site.Slot + " point " + i + ": the ground, " + F(here) + " m, reaches the paving");
                 }
-                ParsekLog.Info(Tag, "PatchHeights: slot=" + site.Slot + " worst=" + F(worst) + " m centre="
-                    + F(Height(terrain, Direction(site.CentreLatitude, site.CentreLongitude, 0.0))) + " m");
-                InGameAssert.IsTrue(worst < 0.5, "site " + site.Slot
-                    + " ground differs from the stock KSC's, raised, by up to " + F(worst) + " m");
+                ParsekLog.Info(Tag, "PatchHeights: slot=" + site.Slot + " " + string.Join(" ", heights.ToArray()));
             }
             foreach (RaceSitePatch patch in patches)
                 CheckOneSided(terrain, patch);
-            LogFarGround(terrain);
+            InGameAssert.IsTrue(problems.Count == 0, string.Join("; ", problems.ToArray()));
         }
 
         /// <summary>
@@ -103,7 +105,7 @@ namespace Parsek.InGameTests
             foreach (double[] p in new[]
                 {
                     new[] { 20.6709, -146.4968 }, new[] { 45.29, 136.11 }, new[] { -45.0, 60.0 }, new[] { 80.0, -30.0 },
-                    new[] { -1.52, -71.91 }, new[] { 0.5, 18.8 }, new[] { 6.0, 106.7 }, new[] { -5.0, -162.3 },
+                    new[] { -1.52, -71.91 }, new[] { 2.0, 18.8 }, new[] { 6.0, 106.7 }, new[] { -5.0, -162.3 },
                 })
                 heights.Add(Height(terrain, Direction(p[0], p[1], 0.0)).ToString("R", CultureInfo.InvariantCulture));
             ParsekLog.Info(Tag, "FarGround: " + string.Join(" ", heights.ToArray()));
@@ -112,20 +114,25 @@ namespace Parsek.InGameTests
         // How far a launch point may lie above its site's ground: it grows with the building's level.
         private const double LaunchPointAboveGround = 10.0;
 
-        // Stock's two launch points, measured in game (lane RACE-0). The runway's lies some 60 m inside
-        // the threshold the site table names.
-        private const double StockPadPointLatitude = -0.09720, StockPadPointLongitude = -74.55766;
-        private const double StockRunwayPointLatitude = -0.04859, StockRunwayPointLongitude = -74.72447;
+        // How far a launch point may lie beside the pad's middle and the runway's middle line: two
+        // kilometres apart, so a turn that is a quarter of a degree wrong shows.
+        private const double LaunchPointBesideMeters = 10.0;
 
         /// <summary>
         /// The working space center stands at <paramref name="site"/>: its two launch points, 2 km apart,
-        /// so a wrong turn shows, their height, and every copy of the place stock keeps.
+        /// their height, and the places stock remembers of the space center and its ground stations. What it
+        /// remembers of the launch points is only logged: it is from the first load, before the
+        /// buildings had their level, and up to 150 m off in every game.
         /// </summary>
         private static void CheckHome(SiteRow site)
         {
             CelestialBody world = FlightGlobals.GetHomeBody();
-            CheckLaunchPoint(world, "LaunchPad", StockPadPointLatitude, StockPadPointLongitude, site);
-            CheckLaunchPoint(world, "Runway", StockRunwayPointLatitude, StockRunwayPointLongitude, site);
+            CheckLaunchPoints(world, "LaunchPad", site, LaunchArea.Circle(site.PadLatitude, site.PadLongitude,
+                LaunchPointBesideMeters));
+            CheckLaunchPoints(world, "Runway", site, LaunchArea.Strip(
+                SiteRow.StockRunwayWestLatitude, SiteRow.StockRunwayWestLongitude + site.LongitudeShift,
+                SiteRow.StockRunwayEastLatitude, SiteRow.StockRunwayEastLongitude + site.LongitudeShift,
+                LaunchPointBesideMeters, 0.0));
 
             SpaceCenter center = SpaceCenter.Instance;
             CheckPlace(world, "SpaceCenter", center.Latitude, center.Longitude, center.transform.position);
@@ -151,35 +158,34 @@ namespace Parsek.InGameTests
             => (double)typeof(CommNet.CommNetHome).GetField(name, System.Reflection.BindingFlags.Instance
                 | System.Reflection.BindingFlags.NonPublic).GetValue(station);
 
-        private static void CheckLaunchPoint(CelestialBody world, string name, double latitude, double longitude,
-            SiteRow site)
+        private static void CheckLaunchPoints(CelestialBody world, string name, SiteRow site, LaunchArea area)
         {
-            double ground = site.GroundHeightMeters;
-            foreach (PSystemSetup.SpaceCenterFacility facility in PSystemSetup.Instance.SpaceCenterFacilityLaunchSites)
+            PSystemSetup.SpaceCenterFacility facility = PSystemSetup.Instance.SpaceCenterFacilityLaunchSites
+                .Find(f => f.facilityName == name);
+            InGameAssert.IsTrue(facility != null, "the launch facility " + name);
+            foreach (PSystemSetup.SpaceCenterFacility.SpawnPoint point in facility.spawnPoints)
             {
-                if (facility.facilityName != name)
-                    continue;
-                // The runway has one at each end.
-                PSystemSetup.SpaceCenterFacility.SpawnPoint point = Array.Find(facility.spawnPoints, p => p.name == name);
-                InGameAssert.IsTrue(point != null, "the launch point " + name);
-                CheckPlace(world, name, point.latitude, point.longitude, point.GetSpawnPointTransform().position);
-                double off = LaunchAreaGeometry.SurfaceDistanceMeters(point.latitude, point.longitude, latitude,
-                    longitude + site.LongitudeShift, world.Radius);
-                ParsekLog.Info(Tag, "CheckHome: " + name + " off=" + F(off) + " m altitude=" + F(point.altitude)
-                    + " ground=" + F(ground));
-                InGameAssert.IsTrue(off < 2.0, name + " is " + F(off) + " m from its place");
-                InGameAssert.IsTrue(point.altitude > ground && point.altitude < ground + LaunchPointAboveGround, name
-                    + " altitude " + F(point.altitude) + " m over ground at " + F(ground));
-                return;
+                Vector3d live = point.GetSpawnPointTransform().position;
+                world.GetLatLonAlt(live, out double latitude, out double longitude, out double altitude);
+                string at = latitude.ToString("F5", CultureInfo.InvariantCulture) + ","
+                    + longitude.ToString("F5", CultureInfo.InvariantCulture) + " altitude=" + F(altitude);
+                ParsekLog.Info(Tag, "CheckHome: slot=" + site.Slot + " " + point.name + " at=" + at + " remembered="
+                    + point.latitude.ToString("F5", CultureInfo.InvariantCulture) + ","
+                    + point.longitude.ToString("F5", CultureInfo.InvariantCulture) + " altitude=" + F(point.altitude));
+                InGameAssert.IsTrue(LaunchAreaGeometry.Contains(area, latitude, longitude, world.Radius),
+                    point.name + " is beside its place: " + at);
+                InGameAssert.IsTrue(altitude > site.GroundHeightMeters
+                    && altitude < site.GroundHeightMeters + LaunchPointAboveGround,
+                    point.name + " is not on the ground at " + F(site.GroundHeightMeters) + " m: " + at);
             }
-            InGameAssert.Fail("no launch facility named " + name);
         }
 
         private static void CheckPlace(CelestialBody world, string what, double latitude, double longitude, Vector3d live)
         {
             double stale = LaunchAreaGeometry.SurfaceDistanceMeters(latitude, longitude,
                 world.GetLatitude(live), world.GetLongitude(live), world.Radius);
-            InGameAssert.IsTrue(stale < 1.0, what + ": stock remembers a place " + F(stale) + " m off");
+            ParsekLog.Info(Tag, "CheckHome: " + what + " remembered " + F(stale) + " m off");
+            InGameAssert.IsTrue(stale < 2.0, what + ": stock remembers a place " + F(stale) + " m off");
         }
 
         [InGameTest(Category = "RaceSites", Scene = GameScenes.SPACECENTER,

@@ -14,10 +14,11 @@ namespace Parsek
     /// <para>Only the three numbers stock places it by are changed. Stock places it from them again
     /// whenever it starts Kerbin's terrain (<c>PQSCity.OnPostSetup</c>), so the next scene builds
     /// around the new place, and writing the old numbers back puts it back to the bit (spike S4b).
-    /// What stock keeps besides them is copies of the place, each read once: the space center's own
-    /// latitude and longitude, the launch points', and those of its ground stations. They are read
-    /// again here and, because launch points come and go with their scene, once more in the
-    /// built scene.</para>
+    /// What stock keeps besides them is copies of the place: the space center's own latitude and
+    /// longitude, the launch points', and those of its ground stations. They are turned and raised by
+    /// the same amount. Reading them from the objects again would be wrong in two ways: launch
+    /// points have no object while a scene is changing, and in a flight near another planet the
+    /// objects' positions are rounded to hundreds of metres.</para>
     /// </summary>
     internal sealed partial class RaceSitesWorld
     {
@@ -30,9 +31,12 @@ namespace Parsek
         private Vector3 stockRadial;
         private double stockRadiusOffset;
         private float stockFinalAngle;
+        private SiteRow standingAt;
 
-        // The space center moved, here or back, and no built scene has read its places since.
-        private bool placesStale;
+        // What rides the space center, so that the way back turns exactly what the way there did.
+        private readonly List<PSystemSetup.SpaceCenterFacility.SpawnPoint> launchPoints =
+            new List<PSystemSetup.SpaceCenterFacility.SpawnPoint>();
+        private readonly List<CommNetHome> stations = new List<CommNetHome>();
 
         public string MoveHome(SiteRow home)
         {
@@ -46,14 +50,21 @@ namespace Parsek
                 || found.randomizeOnSphere || found.reorientInitialUp != Vector3.up)
                 return "space-center-placed-another-way";
 
+            // Checked before anything changes, so the copies are turned all or not at all.
+            foreach (FieldInfo field in PlaceFields)
+                if (field == null)
+                    return "place-copy-unreachable";
+
             city = found;
+            standingAt = home;
+            CollectPlaces(found);
             stockRadial = found.repositionRadial;
             stockRadiusOffset = found.repositionRadiusOffset;
             stockFinalAngle = found.reorientFinalAngle;
 
             SitePlacementMath.TurnEast(stockRadial.x, stockRadial.z, home.LongitudeShift, out double x, out double z);
-            PlaceCity(new Vector3((float)x, stockRadial.y, (float)z), stockRadiusOffset + home.HeightAboveStockMeters,
-                (float)SitePlacementMath.CityAngle(stockFinalAngle, home));
+            PlaceCity(city, new Vector3((float)x, stockRadial.y, (float)z), stockRadiusOffset + home.HeightAboveStockMeters,
+                (float)SitePlacementMath.CityAngle(stockFinalAngle, home), home.LongitudeShift, home.HeightAboveStockMeters);
             return null;
         }
 
@@ -61,94 +72,79 @@ namespace Parsek
         {
             if (city == null)
                 return;
-            PlaceCity(stockRadial, stockRadiusOffset, stockFinalAngle);
+            PQSCity moved = city;
             city = null;
+            PlaceCity(moved, stockRadial, stockRadiusOffset, stockFinalAngle, -standingAt.LongitudeShift,
+                -standingAt.HeightAboveStockMeters);
         }
 
-        private void PlaceCity(Vector3 radial, double radiusOffset, float finalAngle)
+        private void PlaceCity(PQSCity city, Vector3 radial, double radiusOffset, float finalAngle,
+            double degreesEast, double metersUp)
         {
-            placesStale = true;
-            // First of all the numbers: with them right, the next terrain start puts right what
-            // breaks below.
             city.repositionRadial = radial;
             city.repositionRadiusOffset = radiusOffset;
             city.reorientFinalAngle = finalAngle;
-            // The Tracking Station and the editors start no terrain.
+            TurnPlaces(degreesEast, metersUp);
+            // Last, because stock reads some of the copies from the objects in it. Needed for the
+            // Tracking Station and the editors, which start no terrain.
             city.Orientate();
             ParsekLog.Verbose(MoveTag, string.Format(CultureInfo.InvariantCulture,
                 "Space center placed: radial={0:F1},{1:F1},{2:F1} offset={3:F2} angle={4:F4}",
                 radial.x, radial.y, radial.z, radiusOffset, finalAngle));
-            ReadPlaces(city, "request");
         }
 
-        public void RereadPlaces(string scene)
-        {
-            // While it is away, in every scene: stock reads some of them again on its own, and a
-            // launch point it could not find then stays unset.
-            if (!placesStale && city == null)
-                return;
-            CelestialBody world = FlightGlobals.GetHomeBody();
-            PQSCity standing = city != null ? city : FindCity(world != null ? world.pqsController : null);
-            if (standing != null && ReadPlaces(standing, scene))
-                placesStale = false;
-        }
+        // Private in stock, which writes each only from the objects.
+        private static readonly FieldInfo CenterLatitude = Place(typeof(SpaceCenter), "latitude");
+        private static readonly FieldInfo CenterLongitude = Place(typeof(SpaceCenter), "longitude");
+        private static readonly FieldInfo CenterNormal = Place(typeof(SpaceCenter), "srfNVector");
+        private static readonly FieldInfo StationLongitude = Place(typeof(CommNetHome), "lon");
+        private static readonly FieldInfo StationAltitude = Place(typeof(CommNetHome), "alt");
+        private static readonly FieldInfo[] PlaceFields =
+            { CenterLatitude, CenterLongitude, CenterNormal, StationLongitude, StationAltitude };
 
-        /// <summary>Reads every copy of the place again; false when a launch point has no object yet.</summary>
-        private static bool ReadPlaces(PQSCity standing, string when)
+        private static FieldInfo Place(Type type, string name)
+            => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private void CollectPlaces(PQSCity city)
         {
-            int read = 0, missing = 0;
+            launchPoints.Clear();
             PSystemSetup setup = PSystemSetup.Instance;
             if (setup != null)
                 foreach (PSystemSetup.SpaceCenterFacility facility in setup.SpaceCenterFacilityLaunchSites)
-                    foreach (PSystemSetup.SpaceCenterFacility.SpawnPoint point in facility.spawnPoints)
-                    {
-                        // Stock marks a point it cannot find as having no place.
-                        if (facility.facilityTransform == null
-                            || facility.facilityTransform.Find(point.spawnTransformURL) == null)
-                        {
-                            missing++;
-                            continue;
-                        }
-                        point.SetSpawnPointLatLonAlt();
-                        read++;
-                    }
+                    // A mod may list a launch site that stands elsewhere.
+                    if (facility.facilityTransform != null && facility.facilityTransform.IsChildOf(city.transform))
+                        launchPoints.AddRange(facility.spawnPoints);
+            stations.Clear();
+            stations.AddRange(city.GetComponentsInChildren<CommNetHome>(true));
+        }
+
+        private void TurnPlaces(double degreesEast, double metersUp)
+        {
+            foreach (PSystemSetup.SpaceCenterFacility.SpawnPoint point in launchPoints)
+            {
+                point.longitude = SitePlacementMath.LongitudeEast(point.longitude, degreesEast);
+                point.altitude += metersUp;
+            }
 
             SpaceCenter center = SpaceCenter.Instance;
-            // Stock's own reader; it does nothing else.
-            if (center != null)
-                center.Start();
-
-            int stations = 0;
-            foreach (CommNetHome station in standing.GetComponentsInChildren<CommNetHome>(true))
+            if (center != null && center.cb != null)
             {
-                ReadStation(station);
-                stations++;
+                double longitude = SitePlacementMath.LongitudeEast((double)CenterLongitude.GetValue(center), degreesEast);
+                CenterLongitude.SetValue(center, longitude);
+                CenterNormal.SetValue(center,
+                    center.cb.GetRelSurfaceNVector((double)CenterLatitude.GetValue(center), longitude));
+            }
+
+            foreach (CommNetHome station in stations)
+            {
+                StationLongitude.SetValue(station,
+                    SitePlacementMath.LongitudeEast((double)StationLongitude.GetValue(station), degreesEast));
+                StationAltitude.SetValue(station, (double)StationAltitude.GetValue(station) + metersUp);
             }
             ParsekLog.Verbose(MoveTag, string.Format(CultureInfo.InvariantCulture,
-                "Places read: when={0} launchPoints={1} missing={2} stations={3} center={4}", when, read, missing, stations,
-                center != null ? center.Latitude.ToString("F4", CultureInfo.InvariantCulture) + ","
+                "Places turned: east={0:F4} up={1:F1} launchPoints={2} stations={3} center={4}", degreesEast, metersUp,
+                launchPoints.Count, stations.Count, center != null ? center.Latitude.ToString("F4", CultureInfo.InvariantCulture) + ","
                     + center.Longitude.ToString("F4", CultureInfo.InvariantCulture) : "none"));
-            return missing == 0 && read > 0;
-        }
-
-        // Stock reads a ground station's place when a network is built (CommNetHome.CreateNode) and
-        // keeps it in fields only its own class can reach.
-        private static void ReadStation(CommNetHome station)
-        {
-            CelestialBody world = station.GetComponentInParent<CelestialBody>();
-            Transform at = station.nodeTransform != null ? station.nodeTransform : station.transform;
-            world.GetLatLonAlt(at.position, out double latitude, out double longitude, out double altitude);
-            WriteStation(station, "lat", latitude);
-            WriteStation(station, "lon", longitude);
-            WriteStation(station, "alt", altitude);
-        }
-
-        private static void WriteStation(CommNetHome station, string name, double value)
-        {
-            FieldInfo field = typeof(CommNetHome).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
-            if (field == null)
-                throw new MissingFieldException(nameof(CommNetHome), name);
-            field.SetValue(station, value);
         }
 
         public bool LowerCamera(double meters)

@@ -2793,21 +2793,21 @@
    "levels": {
     "INFO": 4,
     "VERBOSE": 3,
-    "WARN": 4
+    "WARN": 3
    },
    "modules": {
-    "RaceWorld": 11
+    "RaceWorld": 10
    },
-   "sites": 11
+   "sites": 10
   },
   "RaceSitesInGame": {
    "levels": {
-    "INFO": 6
+    "INFO": 7
    },
    "modules": {
-    "InGameTests": 6
+    "InGameTests": 7
    },
-   "sites": 6
+   "sites": 7
   },
   "ReFlySession": {
    "levels": {

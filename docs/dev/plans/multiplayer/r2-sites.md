@@ -542,8 +542,10 @@ Logging (tag `RaceSites`, design section 10):
     site's. `RaceSitePatch` refuses points on the far side. Stock's own patch keeps doing it, as in
     every game.
   - **The ground is compared with the stock KSC's, not with one number.** The stock ground is not flat
-    to 0.5 m over the whole footprint, so `PatchHeights` asks that each site's nine points equal the
-    stock KSC's nine, raised by the site's height, within 0.5 m.
+    to 0.5 m over the whole footprint, so `PatchHeights` asks that the pad, the runway's west end and
+    the centre equal the stock KSC's, raised by the site's height, within 0.5 m. Elsewhere stock's patch
+    lets some of the natural ground through (7 m off at site 1's worst point, first flight 2026-12-22);
+    there the ground may not reach the paving, and each point is logged.
   - A failed step takes back what stood before it and leaves stock Kerbin; the next scene request tries
     again. The file that names `PQSCity` and `SpaceCenter` is R2-04's, so R2-03 needs no
     `race-no-writer` line.
@@ -601,17 +603,21 @@ Logging (tag `RaceSites`, design section 10):
   - **The stock numbers are read at each move**, because every apply starts from stock Kerbin, and dropped
     when they are written back. There is no baseline to check a restore against; `StockRestored` checks
     the numbers and the launch points in the game.
-  - **A launch point that has no object at the request is left alone.** Stock's `SetSpawnPointLatLonAlt`
-    marks one it cannot find as having no place. The second read, 5 frames into the built scene,
-    completes it, after a move back too.
+  - **The copies of the place are turned, not read again**, so there is one step, at the request, and no
+    second one in the built scene. The space center's latitude and longitude, the launch points' and the
+    ground stations' get the site's shift in longitude and rise in height, and the same taken off on the
+    way back. Reading them from the objects fails twice: launch points have no object while a scene
+    changes, and a flight near another planet rounds the space center's position to hundreds of metres
+    (the origin is at the vessel), which stock never meets because it reads it once, on Kerbin.
   - **The camera's 55.5 m** (S4b, once): `SpaceCenterCamera2.Update` returns while a dialog holds the
     camera, and the one after a recovery does, so lowering its height changed nothing on screen until the
     dialog was closed. The code now has the camera place itself at once. The lowering is asked for from
     the first frame of the scene until the camera is there, not 15 frames in, so the jump is not seen.
   - S4b's 55, 363 and 488 m are 0.8 of the height differences: the space center object is scaled by 0.8,
     and `altitudeInitial` is counted in its scale too.
-  - The site table's runway threshold is some 60 m from the point where stock sets a vessel down.
-    `HomeSiteMoved` compares the launch points with stock's measured ones, turned to the site.
+  - The runway's launch point depends on the building's level, and what stock remembers of it is from the
+    first load, up to 150 m off, in every game. `HomeSiteMoved` therefore asks that the live points lie
+    within 10 m of the pad's middle and of the runway's middle line.
 
 #### R2-05 Parsek's own home position follows the home site
 

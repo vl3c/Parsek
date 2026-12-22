@@ -19,12 +19,6 @@ namespace Parsek
         string MoveHome(SiteRow home);
         void MoveHomeBack();
 
-        /// <summary>
-        /// Reads the places stock remembers of the space center again, once the scene's objects
-        /// exist: nothing at all while the space center has never moved.
-        /// </summary>
-        void RereadPlaces(string scene);
-
         /// <summary>Lowers the Space Center's camera; false while there is none to lower.</summary>
         bool LowerCamera(double meters);
     }

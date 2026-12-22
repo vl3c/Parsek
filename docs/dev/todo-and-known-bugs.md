@@ -4964,8 +4964,8 @@ Decided in it:
   `PQSMod_MapDecalTangent.OnVertexBuildHeight` has no such test, so about 13 to 16 km from a space center
   the altitude above ground would have been the opposite site's.
 - **The move is three numbers.** Stock places its KSC object from them at every terrain start. Its copies
-  of the place (`SpaceCenter`, the launch points, `CommNetHome`) are read again at the request and once in
-  the built scene, where the launch points exist again.
+  of the place (`SpaceCenter`, the launch points, `CommNetHome`) are turned by the same amount; reading them
+  from the objects again is wrong in a flight near another planet, by hundreds of metres.
 - **The Space Center camera** is lowered in every scene at a higher site, and placed at once: its own update
   does not run while the dialog after a recovery holds it.
 - **A refusal changes nothing.** An unknown site table logs `action=Refuse`; turning the load back is
