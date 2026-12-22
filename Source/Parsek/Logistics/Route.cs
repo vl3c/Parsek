@@ -373,19 +373,6 @@ namespace Parsek.Logistics
         public HashSet<string> ExcludedIntervalKeys = new HashSet<string>();
 
         /// <summary>
-        /// (M-MIS-9-R1) Recording ids of EVERY recording in the source tree at
-        /// route creation, captured by <c>RouteBuilder.BuildRoute</c> and
-        /// persisted by <see cref="RouteCodec"/>. This is the creation-time
-        /// known-recording union: it contains the post-undock legs while
-        /// post-creation branches (re-fly forks, switch-fly continuations)
-        /// mint NEW ids outside it. It is a creation-time fact that cannot be
-        /// re-derived from the tree later; nothing reads it at runtime today.
-        /// Empty set = no snapshot (degenerate or pre-field route).
-        /// </summary>
-        public HashSet<string> CreationTreeRecordingIds =
-            new HashSet<string>(StringComparer.Ordinal);
-
-        /// <summary>
         /// Runtime-only cache (M-MIS-9; NOT serialized, <see cref="RouteCodec"/>
         /// untouched) of composition-interval keys auto-excluded by
         /// <see cref="RouteBackingMission.BuildMission"/> against post-creation
