@@ -262,7 +262,8 @@ As built, P1 differs from its row in one point and leaves two things to later st
   the recorded launch sections and must then delete `DrawsRecordedLaunchBeforeAnchor`, or copy 0 launches
   unturned.
 - P5 must hand the window's segments to the map vessel of the early second ghost, still seeded from the
-  recorded ones (`CreateOverlapInstanceVessel`, `RefreshOverlapCopyOrbit`), and to the Space Center,
+  recorded ones (`CreateOverlapInstanceVessel`, `RefreshOverlapCopyOrbit`), to its polyline, which asks for the
+  primary's window (`GhostTrajectoryPolylineRenderer.cs`), and to the Space Center,
   which never asks the resolver.
 
 Waits on: S2's parking-path arrival hold edits the same block of `MissionLoopUnitBuilder.cs`, so P2
