@@ -1373,8 +1373,10 @@ namespace Parsek
 
         /// <summary>
         /// Where a Landed ship is put at one walkback spot. The ground is the collider the ray
-        /// hit, <paramref name="colliderAlt"/>, and never lies below the sea on a body with one
-        /// (<paramref name="ocean"/>; the ray passes through water). The recorded altitude stands
+        /// hit, <paramref name="colliderAlt"/>; the ray passes through water, so for a ship still
+        /// above the sea (<paramref name="ocean"/>) it is the sea level. A ship under water, or
+        /// wading, rests on the sea floor and is Landed there (stock <c>Vessel.updateSituation</c>
+        /// tests Landed before Splashed), and stays on it. The recorded altitude stands
         /// from the height at which the ship's lowest part is out of the ground up to
         /// <see cref="WalkbackSurfaceSnapThresholdMeters"/> above that. Below it the ship is
         /// lifted to its standing height (<see cref="ResolveStandingRootHeight"/>); above it the
@@ -1390,18 +1392,20 @@ namespace Parsek
             bool hit = !double.IsNaN(colliderAlt);
             double ground = hit ? colliderAlt : terrainAlt;
             string groundSource = hit ? "collider" : "terrain, no collider hit";
-            if (ocean && ground < 0.0)
-            {
-                ground = 0.0;
-                groundSource = "sea level";
-            }
-
             double standing = ResolveStandingRootHeight(recordedClearance, lowestPartBelowRoot, out _);
             double needed = Math.Max(lowestPartBelowRoot, standing - WalkbackSurfaceClearanceMeters);
             if (!hit)
             {
                 standing = Math.Max(standing, UndergroundSafetyFloorMeters);
                 needed = Math.Max(needed, UndergroundSafetyFloorMeters);
+            }
+
+            bool standsOnSeaFloor = recordedAlt < 0.0
+                || recordedAlt - ground <= needed + WalkbackSurfaceSnapThresholdMeters;
+            if (ocean && ground < 0.0 && !standsOnSeaFloor)
+            {
+                ground = 0.0;
+                groundSource = "sea level";
             }
 
             double height = recordedAlt - ground;

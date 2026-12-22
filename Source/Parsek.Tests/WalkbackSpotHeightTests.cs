@@ -177,6 +177,22 @@ namespace Parsek.Tests
             Assert.Equal(expected, spot.Altitude, 6);
         }
 
+        // Stock lands a hull that touches the sea floor. Lifted to the surface, it would come
+        // back above the craft it walks away from and sink onto it.
+        [Theory]
+        [InlineData(-40.0, -60.0, 20.0, 19.5, -40.0)]  // a sub at rest, its root under water
+        [InlineData(-20.0, -60.0, 20.0, 19.5, -39.5)]  // the same sub still on its way down
+        [InlineData(-0.9, -1.5, 0.6, 0.5, -0.9)]      // a rover wading, its root under water
+        [InlineData(0.4, -0.8, 1.2, 1.1, 0.4)]        // a rover wading, its root over it
+        public void ShipOnTheSeaFloor_StaysOnIt(
+            double recordedAlt, double floor, double clearance, double below, double expected)
+        {
+            WalkbackSpot spot = VesselSpawner.ResolveLandedWalkbackSpot(
+                recordedAlt, floor, floor - 0.5, true, clearance, below);
+            Assert.Equal(expected, spot.Altitude, 6);
+            Assert.Equal(floor, spot.Ground);
+        }
+
         [Theory]
         [InlineData(1.0, 0.0, 100.5, 102.0)]     // a rover: the 2 m floor
         [InlineData(20.0, 19.0, 102.0, 120.5)]   // a rocket: 2 m would bury it

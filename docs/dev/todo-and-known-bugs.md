@@ -352,7 +352,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 - Was: `VesselSpawner.TryWalkbackForEndOfRecordingSpawn` put a landed spawn whose root part was over 5 m above the ground at root = ground + 1 m. That hit any craft still coming down at the clear spot, not only tall ones: the Kerbal X lander of `mun-landing-recorded` went 1.9 m into the ground, the Mallard 1 m. Stock does not always lift it out: a landed ship of two or more parts can skip `Vessel.CheckGroundCollision` (stock `Vessel.GoOffRails`).
 - Built (`VesselSpawner.ResolveLandedWalkbackSpot`): the recorded altitude stands from the height that keeps the lowest part out of the ground up to 5 m above it. A ship below that is lifted, and one still coming down is put down (left in the air it falls, todo 311), both to the height it stands at (`ResolveStandingRootHeight`): the clearance recorded at the end of the flight plus 0.5 m when it fits the ship's shape, else the lowest part 1 m above the ground. The recorded clearance alone is not safe: three fixture rovers have their own top stored as the ground.
-- Over the sea the ground is the sea level, not the sea floor. Where the ray hits nothing the ship is only ever lifted, since the bare terrain can lie 19 m under a runway.
+- For a ship still above the sea the ground is the sea level; one resting on the sea floor (a sub, a wading rover: stock calls both Landed) stays on the floor. Where the ray hits nothing the ship is only ever lifted, since the bare terrain can lie 19 m under a runway.
 
 ---
 
