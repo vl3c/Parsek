@@ -137,8 +137,7 @@ namespace Parsek
             {
                 LoopStationApproachPlan before = FindApproachPlanForCarrier(previous, kv.Key);
                 LoopStationApproachPlan after = FindApproachPlanForCarrier(current, kv.Key);
-                string difference = before == null ? "no plan before" : before.FirstDifference(after);
-                if (difference == null)
+                if (before != null && before.IsSameApproach(after))
                 {
                     kept++;
                     continue;
@@ -146,7 +145,8 @@ namespace Parsek
                 if (drop == null)
                     drop = new List<string>();
                 drop.Add(kv.Key);
-                firstDrop = firstDrop ?? difference;
+                firstDrop = firstDrop
+                    ?? (before == null ? "no plan before" : before.FirstDifference(after));
                 dropped++;
             }
             if (drop != null)
