@@ -4312,8 +4312,9 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (the one rule that finds the live vessel which IS a recorded launch identity, read
         # by Missions' live lock and the Ghost / Controllers live approach): 11.
         # The multiplayer branch adds SafeFileId.cs (the id check under every sidecar path)
-        # and HomeSpaceCenter.cs (the KSC pad / runway position): 13.
-        self.assertEqual(self.by_name["Core"]["files"], 13)
+        # and HomeSpaceCenter.cs (the KSC pad / runway position): 13, then LaunchArea.cs (the
+        # launch-area shape test the Ghost and Controllers launch-site rules call): 14.
+        self.assertEqual(self.by_name["Core"]["files"], 14)
 
     def test_kernel_files_resolve_to_core(self):
         kernel = [
@@ -4329,6 +4330,7 @@ class RealTreeSmokeTests(unittest.TestCase):
             "Core/PlaybackTrajectoryBoundsResolver.cs",
             "Core/SafeFileId.cs",
             "Core/HomeSpaceCenter.cs",
+            "Core/LaunchArea.cs",
             "Core/LiveStationIdentity.cs",
         ]
         for name in kernel:
