@@ -21,6 +21,10 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## SPLIT-RULE-V4-ENCOUNTER-COST: the version 4 encounter test costs about 32 ms per orbit line at commit [FILED 2026-12-22 from the test suite profile; low; recorder, commit time; OPEN]
+
+`SplitRuleV4.TryEncounter` (`Source/Parsek/Recording/SplitRuleV4.Facts.cs`) walks one period in fixed steps and at every step rebuilds each child body's conic and its orientation terms, although they do not change inside the call. Measured on mono in the test process, not in the game. Fix: compute each child's constant terms once before the step loop, keeping the arithmetic order so every result stays bit-identical; the version 4 oracle tables (`SplitRuleV4Phase0Tests`) are the check.
+
 ## STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD: a loop rebuild 5 s before a looped dock drops the approach's memory although the approach reads the same [FILED 2026-12-22 from lane LSD-11 `2026-12-22_0045`; low; looped replays; OPEN]
 
 When the rails warp ended, `unit set replaced: kept 0 station approach runtime(s) whose approach is unchanged, dropped 1`, and the approach started again with `stretch None->Final`; the plan lines before and after print the same values (two decimals). The flight before it kept the memory at the same rebuild. Seen effect: the dock line's `maxSeamJump=` restarts at 0; the ship's place did not move (3.26 m before the dock, 0.67 m at it). A station lost earlier in that cycle would also be trusted again. Next: the drop line now names the first value that differs (`LoopStationApproachPlan.FirstDifference`), so the next LSD-11 flight that drops it says which one; then fix that value or its tolerance.

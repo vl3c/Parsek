@@ -1215,8 +1215,8 @@ namespace Parsek.Tests
             // start could land before its recording's StartUT.
             foreach (string file in new[] { "FlightRecorder.cs", "FlightRecorder.PartEvents.cs" })
             {
-                string text = SourceTextCache.ReadAllText(System.IO.Path.Combine(
-                    RepoRootForSource(), "Source", "Parsek", "Recording", file));
+                string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                    RepoRootForSource(), "Source", "Parsek", "Recording", file)));
                 int counts = CountOccurrences(text, "evaThrustFrameCounts.Clear();");
                 int starts = CountOccurrences(text, "evaThrustRunStartUTs.Clear();");
                 Assert.True(counts > 0, file + " no longer clears the frame counts");
@@ -1697,8 +1697,8 @@ namespace Parsek.Tests
         {
             // Source pin: the puff gate reads state.visualFxSuppressed during the walk, so
             // ApplyFrameVisuals and the hidden prime must write it before ApplyPartStateForFrame.
-            string text = SourceTextCache.ReadAllText(System.IO.Path.Combine(
-                RepoRootForSource(), "Source", "Parsek", "Ghost", "GhostPlaybackEngine.InRangeRender.cs"));
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                RepoRootForSource(), "Source", "Parsek", "Ghost", "GhostPlaybackEngine.InRangeRender.cs")));
             int frame = text.IndexOf("private void ApplyFrameVisuals(", StringComparison.Ordinal);
             Assert.True(frame > 0);
             int write = text.IndexOf("state.visualFxSuppressed = suppressVisualFx;", frame, StringComparison.Ordinal);
@@ -1765,8 +1765,8 @@ namespace Parsek.Tests
             // Both the state's own clear and the loop cycle's flag reset.
             foreach (string file in new[] { "GhostPlaybackState.cs", "GhostPlaybackLogic.Visibility.cs" })
             {
-                string text = SourceTextCache.ReadAllText(System.IO.Path.Combine(
-                    RepoRootForSource(), "Source", "Parsek", "Ghost", file));
+                string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                    RepoRootForSource(), "Source", "Parsek", "Ghost", file)));
                 Assert.Contains("evaJetpackPuffBurstWalkUT = double.NaN;", text);
             }
         }
@@ -1817,8 +1817,8 @@ namespace Parsek.Tests
         {
             // Source pin: the EVA arm of ApplyOnePartEvent hands on the walk's transient flag, the
             // event's UT and the playback UT, which the puff burst's catch-up checks need.
-            string text = SourceTextCache.ReadAllText(System.IO.Path.Combine(
-                RepoRootForSource(), "Source", "Parsek", "Ghost", "GhostPlaybackLogic.PartEvents.cs"));
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                RepoRootForSource(), "Source", "Parsek", "Ghost", "GhostPlaybackLogic.PartEvents.cs")));
             Assert.Contains("state, evt.eventType, allowTransientEffects, evt.ut, currentUT,", text);
             Assert.Contains("trajectoryStartUT = rec.StartUT;", text);
         }

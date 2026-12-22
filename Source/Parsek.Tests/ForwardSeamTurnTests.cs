@@ -264,10 +264,10 @@ namespace Parsek.Tests
         public void SourceGate_TheForwardPassTurnsItsLegs_AndOnlyItsLegs()
         {
             string displayDir = Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek", "Display");
-            string main = SourceTextCache.ReadAllText(Path.Combine(displayDir,
-                GhostTrajectoryPolylineRendererSourceFiles.MainFileName));
-            string legDraw = SourceTextCache.ReadAllText(Path.Combine(displayDir,
-                GhostTrajectoryPolylineRendererSourceFiles.LegDraw));
+            string main = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(displayDir,
+                GhostTrajectoryPolylineRendererSourceFiles.MainFileName)));
+            string legDraw = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(displayDir,
+                GhostTrajectoryPolylineRendererSourceFiles.LegDraw)));
 
             string run = Body(main, "private void DecideForwardWindowForRecording(");
             int seam = run.IndexOf("double legSeamUT = ResolveForwardLegSeamUT(", StringComparison.Ordinal);

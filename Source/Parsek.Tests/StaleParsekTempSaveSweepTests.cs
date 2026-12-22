@@ -132,8 +132,8 @@ namespace Parsek.Tests
         [Fact]
         public void ColdLoad_CallsTheSweep_ProtectingThePendingReFlyTemp()
         {
-            string text = ParsekScenarioSourceFiles.ReadAll(
-                ParsekScenarioOnLoadCharacterizationTests.ParsekSourceRoot());
+            string text = SourceScanText.StripCSharpComments(ParsekScenarioSourceFiles.ReadAll(
+                ParsekScenarioOnLoadCharacterizationTests.ParsekSourceRoot()));
             int start = text.IndexOf("void LoadExternalFiles(", StringComparison.Ordinal);
             Assert.True(start >= 0, "LoadExternalFiles not found");
             int next = text.IndexOf("SweepStaleParsekTempSaves(", start, StringComparison.Ordinal);

@@ -158,7 +158,7 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            return File.ReadAllText(Path.Combine(root, "Source", "Parsek", "TestCommands", "PartParitySweepRunner.cs"));
+            return SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(root, "Source", "Parsek", "TestCommands", "PartParitySweepRunner.cs")));
         }
 
         private static string Body(string src, string signature)
@@ -178,9 +178,11 @@ namespace Parsek.Tests
             Assert.Contains("CheckHost(ctx, \"before wave ", Body(src, "private static IEnumerator RunWaves("));
             string wave = Body(src, "private static IEnumerator RunWave(");
             Assert.Contains("CheckHost(ctx, \"after case \"", wave);
+            Assert.Contains("FinishCase(ctx, wc)", wave);
             Assert.True(wave.IndexOf("FinishCase(ctx, wc)", StringComparison.Ordinal)
                         < wave.IndexOf("CheckHost(ctx, \"after case \"", StringComparison.Ordinal));
             // A stopped wave deletes its inflight (no process died) and still tears down.
+            Assert.Contains("if (ctx.HostDamage != null)", wave);
             Assert.True(wave.IndexOf("if (ctx.HostDamage != null)", StringComparison.Ordinal)
                         < wave.IndexOf("TearDownWave(ctx, wave)", StringComparison.Ordinal));
             Assert.Contains("CheckHost(ctx, \"spawn wait\")", Body(src, "internal static IEnumerator WaitReady("));

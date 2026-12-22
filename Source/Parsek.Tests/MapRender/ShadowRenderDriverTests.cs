@@ -342,7 +342,7 @@ namespace Parsek.Tests
                 path = Path.Combine(root, "Parsek", "MapRender", fileName);
             }
             Assert.True(File.Exists(path), $"Source file not found at {path}");
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         // Strips trailing // line comments so the doc prose (which legitimately names SkipOverlap /
@@ -574,7 +574,7 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(root, "Parsek", fileName);
             Assert.True(File.Exists(path), $"Source file not found at {path}");
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         // GhostMapPresence is one partial class split across GhostMapPresence.cs and the
@@ -589,12 +589,12 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(root, "Parsek", "Ghost", "GhostMapPresence.cs");
             Assert.True(File.Exists(path), $"Source file not found at {path}");
-            var sb = new System.Text.StringBuilder(File.ReadAllText(path));
+            var sb = new System.Text.StringBuilder(SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)));
             string[] partials = Directory.GetFiles(
                 Path.GetDirectoryName(path), "GhostMapPresence.*.cs");
             Array.Sort(partials, StringComparer.Ordinal);
             foreach (string partial in partials)
-                sb.Append('\n').Append(File.ReadAllText(partial));
+                sb.Append('\n').Append(SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(partial)));
             return sb.ToString();
         }
     }

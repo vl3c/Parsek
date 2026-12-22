@@ -574,8 +574,8 @@ namespace Parsek.Tests.Logistics
         {
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(
-                root, "Source", "Parsek", "UI", "RouteTrimWindowUI.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "UI", "RouteTrimWindowUI.cs")));
             src = System.Text.RegularExpressions.Regex.Replace(src, @"//[^\n]*", "");
             Assert.Contains("new TooltipEchoBox(TooltipEchoBox.DefaultSpacing, TooltipEchoBox.SingleLine);", src);
             int body = src.IndexOf("private void DrawWindow(int windowID)", StringComparison.Ordinal);
@@ -605,8 +605,8 @@ namespace Parsek.Tests.Logistics
 
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(
-                root, "Source", "Parsek", "UI", "RouteTrimWindowUI.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "UI", "RouteTrimWindowUI.cs")));
             src = System.Text.RegularExpressions.Regex.Replace(src, @"//[^\n]*", "");
             int body = src.IndexOf("private void DrawButtons()", StringComparison.Ordinal);
             Assert.True(body >= 0, "DrawButtons not found");

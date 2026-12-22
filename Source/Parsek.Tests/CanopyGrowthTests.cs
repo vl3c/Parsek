@@ -87,6 +87,7 @@ namespace Parsek.Tests
             float a = GhostPlaybackLogic.CanopyStageProgressAt(101.7, 100.0, 4f, out _);
             float b = GhostPlaybackLogic.CanopyStageProgressAt(101.7, 100.0, 4f, out _);
             Assert.Equal(a, b);
+            Assert.Equal(0.425f, a, 1e-4f);
         }
 
         [Fact]

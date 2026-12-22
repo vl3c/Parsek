@@ -249,6 +249,8 @@ namespace Parsek.Tests
             LedgerOrchestrator.RecalculateAndPatchForClockAdvance(1000.5, "ksc-clock");
 
             Assert.DoesNotContain(logLines, l => l.Contains("Clock-crossing reached"));
+            // The walk ran and reached the row; only the crossing is absent.
+            Assert.Equal(900.0, LedgerOrchestrator.Funds.GetRunningBalance(), 1);
         }
 
         [Fact]
@@ -261,6 +263,8 @@ namespace Parsek.Tests
             LedgerOrchestrator.RecalculateAndPatchForLiveTimelineEvent(1300.0, "ksc-spending");
 
             Assert.DoesNotContain(logLines, l => l.Contains("Clock-crossing reached"));
+            // The walk ran and reached the row; only the crossing is absent.
+            Assert.Equal(900.0, LedgerOrchestrator.Funds.GetRunningBalance(), 1);
         }
 
         [Fact]
@@ -274,6 +278,8 @@ namespace Parsek.Tests
             LedgerOrchestrator.RecalculateAndPatchForClockAdvance(1300.0, "ksc-clock");
 
             Assert.DoesNotContain(logLines, l => l.Contains("Clock-crossing reached"));
+            // The walk ran and reached the row; only the crossing is absent.
+            Assert.Equal(900.0, LedgerOrchestrator.Funds.GetRunningBalance(), 1);
         }
 
         // ================================================================

@@ -939,7 +939,7 @@ namespace Parsek.Tests
 
             foreach (string file in EnumerateParsekSourceFiles())
             {
-                string raw = SourceTextCache.ReadAllText(file);
+                string raw = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(file));
                 if (!SourceScanText.HoldsAny(raw, calls)) continue;
                 string src = StripLineComments(raw);
                 List<int[]> wrapperBodies = FindMethodBodySpans(src, wrapperDeclarations);
