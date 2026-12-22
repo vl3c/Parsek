@@ -68,6 +68,9 @@ Downloads are CKAN lifetime totals (section 6).
 | 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | Replays draw the default colour or model variant | Small for B9, medium each for the rest, large for Textures Unlimited |
 | 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | Replays draw the part's default shape, not the tank, fairing or wing the player built | Medium to hard each; only if players ask |
 
+Not ranked, candidates only (parked 2026-12-22): the career mods Contract Configurator (contracts
+across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown) and Strategia.
+
 ## 4. What each one needs
 
 1. TweakScale. Built 2026-12-22 (todo TWEAKSCALE-SUPPORT), flown green. The replay reads the
