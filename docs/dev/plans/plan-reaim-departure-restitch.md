@@ -122,12 +122,14 @@ One answer for every reader:
   launch turn for a window. It already rides the loop unit into every clock call: flight
   (`GhostPlaybackEngine.LoopUnits.cs:194`), map, Tracking Station, KSC (`ParsekKSC.cs:1288`), the
   watch, the Missions countdown (`MissionsWindowUI.Periodicity.cs:412`), the render manifest and the
-  route clock (`RouteLoopClock.cs:366`). Rename it `WindowTurnSource`. Its arrival answer must stay 0
+  route clock (`RouteLoopClock.cs:366`). The class and its argument keep their names (built in P3):
+  `Logistics/RouteLoopClock.cs` names both, so a rename is an edit there. Its arrival answer must stay 0
   for an orbit arrival, whose clock does not wait (`ApplyArrivalTurnToHold`, `:190`).
 - The turn is applied in one place, `ComputePerLoopLaunchAdvanceSeconds` (`SpanClock.cs:1235`), which
   the capped, overlap and first-instance advances all build on.
 
-Five traps, each a build requirement:
+Five traps, each a build requirement (1 closed by P1, 3 by P2's decision, 2, 4 and 5 by P3, each with a
+test that reds when its fix is taken out):
 
 1. (Fixed by P1.) The resolver picks the window from the live time WITHOUT the launch advance
    (`TryResolveWindowEntry`, `ReaimPlaybackResolver.cs:469`). While copy N+1 is already launching, it
@@ -136,16 +138,20 @@ Five traps, each a build requirement:
    cycle of the copy being drawn, the early second ghost included. This has to land first.
 2. Pad-snapped units (duna, moho, eve3) need the hold switched on. Their raw advance must be exactly
    0 there, not `Off_N mod day`, whose rounding can read as nearly a whole day. A declined window then
-   keeps its clock bit for bit.
+   keeps its clock bit for bit. Measured: of the 20 committed units that may turn, 10 are pad-snapped
+   (all Duna, Moho and Eve units and the interbody route's) and 10 hold already.
 3. `LaunchHoldEngaged` is also read as "this loop's cycles are not uniform": such units get no
    separate falling copies past the span (`GhostPlaybackLogic.LoopFalls.cs:104`,
    `GhostPlaybackEngine.LoopFalls.cs:412`, `ParsekKSC.cs:1572`). Switching the hold on must not change
-   those: a unit with a fall past its span declines the launch turn (`fall-past-span`) at first.
+   those: a unit with a fall past its span declines the launch turn (`fall-past-span`) at first. Of the
+   10 committed pad-snapped units only 2 have uniform cycles today, and neither falls past its span.
 4. The first copy may not launch while the real first flight is still going
    (`ComputeFirstInstanceLaunchAdvanceSeconds`, `:1378`), which can shorten its advance. A shortened
    advance with a full turn would put the ascent off the orbit, so when `phaseAnchorUT - spanEndUT`
    is under one day, window 0 declines (`no-room-before-first`). No fixture that turns is close: the
-   least is moho with 434,542 s.
+   least is moho with 434,542 s. Built: the builder stamps `DepartureTurnNoRoomBeforeFirst` on the plan
+   once the anchor has settled, and the resolver refuses window 0 where it builds the window
+   (`OrbitDepartureTurn.DeclineWindowBeforeSolve`), so the drawing and the clock read one answer.
 5. The early-launch branch of `ComputeSpanLoopFrame` runs only when the CURRENT window's advance is
    above 0 (`GhostPlaybackLogic.SpanClock.cs:1770`). With trap 2 a declined window's advance is exactly
    0, so when the NEXT window turns, its early launch would be skipped: no ghost until the nominal
@@ -255,7 +261,7 @@ Each is one PR, playback unchanged until P5.
 |---|---|---|
 | P1 (built 2026-12-22, todo REAIM-WINDOW-PICK-IGNORES-EARLY-LAUNCH) | The resolver answers by the drawn copy's cycle: `ResolveForFrame`, `TryResolveWindowSegments` and the piece twins take the cycle, called from `ParsekFlightPlaybackHost.cs:2601` and `:2642` and `GhostMapPresence.OrbitLines.cs:79` to `:175`; the early second ghost asks for its own cycle | primary and secondary in the borrow window get windows N and N+1; before the anchor, window 0; every other frame reads the same entry as before |
 | P2 (built 2026-12-22) | The unit decision (section 6) and its log line; plan fields in the window digest; no solve yet | one cell per row of section 6, a census over the fixtures (`OrbitDepartureTurnEligibilityTests`: 20 of 23 re-aimed units eligible, duna-park `solar-park`, eve-orbit and eve-gilly `launch-moon`) |
-| P3 | The source answers both turns; the advance formula in `ComputePerLoopLaunchAdvanceSeconds`; raw advance exactly 0 on pad-snapped units; traps 2 to 5 of section 3. No unit carries a nonzero turn yet | a declined window followed by a turned one launches early and matches the countdown; every reader gives the same launch time for a fake turn (extend `ArrivalTurnSourceWiringTests`, `RouteLoopClockHoldArgWiringTests`); zero turn is bit-identical on all fixtures |
+| P3 (built 2026-12-22, switch `OrbitDepartureTurn.DepartureTurnSwitch` off) | The source answers both turns; the advance formula in `ComputePerLoopLaunchAdvanceSeconds`; raw advance exactly 0 on pad-snapped units; traps 2 to 5 of section 3. No unit carries a nonzero turn yet: `ReaimPlaybackResolver.WindowDecision.DepartureTurnDeg` is 0 until P5 solves it | a declined window followed by a turned one launches early and matches the countdown; every reader gives the same launch time for a fake turn (extend `ArrivalTurnSourceWiringTests`, `RouteLoopClockHoldArgWiringTests`); zero turn is bit-identical on all fixtures (`DepartureTurnClockTests`: an oracle worked out from the unit's numbers alone, windows 0 to 20, roomy and tight units) |
 | P4 | Earlier pieces and dropped stages of the launch side, behind a switch that is off; the map line's anchor for turned launch orbits (the launch twin of `ResolveLandingTurnedMapOrbitSegments`, `GhostMapPresence.OrbitLines.cs:122`) and the flight ghost's recorded launch sections (twin of `TryFindLandingTurnSection`, because a window's own `TrackSections` are empty) | turned conic meets the body-fixed samples at the moved clock, per fixture hand-off |
 | P5 | Switch on: `BuildWindowSegments` calls the live solve, `ReplaceHeliocentricLeg` turns launch-body segments, decline = today | declined windows bit-identical; the fixture table through the resolver; in-game cell beside `OrbitArrivalTurnInGameTest` for the sign on the live frame |
 | P6 | Lanes | below |
@@ -272,10 +278,13 @@ As built, P1 differs from its row in one point and leaves two things to later st
   which never asks the resolver.
 
 Waits on: S2's parking-path arrival hold edits the same block of `MissionLoopUnitBuilder.cs`, so P2
-and P3 come after it lands. Nothing in `Source/Parsek/Logistics/` should need an edit: `RouteLoopClock`
-passes the source and the hold arguments on whole. Needed from its owner: a route whose launch moves
-earlier inside an unchanged cadence must keep its cursors; add a cell to `RouteReservedCadenceTests` or
-say it is covered.
+and P3 come after it lands. The route's DELIVERY clock needs no edit: `RouteLoopClock`
+passes the source and the hold arguments on whole, and a turned unit's docks keep their instants and
+cursors (`DepartureTurnClockTests.ARoutesDeliveries_KeepTheirInstantsAndCursors`). One Logistics reader
+does not follow: the Logistics window's next-launch countdown works out `anchor + k * cadence` itself
+(`RouteOrchestrator.LoopClock.cs:229`), so it names the nominal start, up to a launch-planet day after the
+ship leaves. It already does on every launch-hold route (todo ROUTE-COUNTDOWN-IGNORES-EARLY-LAUNCH).
+Fix it before or with P5, which gives the pad-snapped routes an early launch too.
 
 Proving lanes, no new flight needed:
 

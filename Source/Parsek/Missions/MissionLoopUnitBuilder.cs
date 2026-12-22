@@ -714,7 +714,7 @@ namespace Parsek
             if (reaimPlan.HasValue)
                 reaimPlan = StampDepartureTurn(
                     mission, tree, committed, memberIndices, departureExtraction, bodyInfo, reaimPlan.Value,
-                    transferMemberIndex, spanStartUT, spanEndUT, fallMembers);
+                    transferMemberIndex, spanStartUT, spanEndUT, phaseAnchorUT, fallMembers);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the
@@ -741,6 +741,8 @@ namespace Parsek
             Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys =
                 BuildReaimMemberKeys(committed, memberArray, reaimPlan, reaimSchedule);
             Recording laterPieceTransfer = ResolveLaterPieceTransfer(committed, transferMemberIndex, reaimPlan);
+            bool unturnedLaunchIsAligned = EngageDepartureTurnClock(
+                reaimPlan, bodyInfo, ref launchHoldEngaged, ref launchHoldRotationPeriod, ref launchHoldSoiExitUT);
             unit = new GhostPlaybackLogic.LoopUnit(
                 ownerIndex, memberArray, spanStartUT, spanEndUT, effectiveCadence, phaseAnchorUT,
                 effectiveOverlapCadence, memberWindowByIndex, relaunchSchedule, reaimPlan, reaimSchedule,
@@ -762,10 +764,11 @@ namespace Parsek
                 reaimMemberKeys,
                 unreservedCadenceSeconds,
                 unreservedPhaseAnchorUT,
-                // Only a landing-turn unit carries one (every clock reader forwards it); a null
-                // source keeps every hold, launch advance and countdown as it was.
-                arrivalTurnSource: BuildLandingArrivalTurnSource(
-                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys),
+                // Only a unit that turns its landing or its launch carries one (every clock reader
+                // forwards it); a null source keeps every hold, launch advance and countdown as it was.
+                arrivalTurnSource: BuildWindowTurnSource(
+                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys,
+                    unturnedLaunchIsAligned),
                 // Only an engaged parking-path descent unit carries one: its trigger and loiter
                 // clamps read each window's applied capture shift (W1 landings PR A3).
                 descentCaptureShiftSource: BuildDescentCaptureShiftSource(
@@ -797,7 +800,7 @@ namespace Parsek
         private static ReaimMissionPlan StampDepartureTurn(
             Mission mission, RecordingTree tree, IReadOnlyList<Recording> committed, List<int> memberIndices,
             in ConstraintExtraction extraction, IBodyInfo bodyInfo, ReaimMissionPlan plan, int transferMemberIndex,
-            double spanStartUT, double spanEndUT, int fallMembers)
+            double spanStartUT, double spanEndUT, double phaseAnchorUT, int fallMembers)
         {
             var members = new List<Recording>(memberIndices.Count);
             for (int m = 0; m < memberIndices.Count; m++)
@@ -833,15 +836,44 @@ namespace Parsek
             };
             plan.DepartureTurnDecline = Parsek.Reaim.OrbitDepartureTurn.DecideEligibility(inputs, out string detail);
             plan.DepartureTurnEligible = plan.DepartureTurnDecline == null;
+            plan.DepartureTurnNoRoomBeforeFirst = plan.DepartureTurnEligible
+                && !Parsek.Reaim.OrbitDepartureTurn.FirstCopyHasRoom(phaseAnchorUT, spanEndUT, inputs.LaunchDaySeconds);
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim",
                     $"MissionLoopUnit: mission='{mission.Name}' departure turn " +
                     (plan.DepartureTurnEligible
-                        ? $"ELIGIBLE ({plan.LaunchBody}->{plan.TargetBody})"
+                        ? $"ELIGIBLE ({plan.LaunchBody}->{plan.TargetBody})" +
+                          (plan.DepartureTurnNoRoomBeforeFirst
+                              ? $", window 0 keeps today's departure reason={Parsek.Reaim.OrbitDepartureTurn.ReasonNoRoomBeforeFirst}"
+                              : "")
                         : $"not eligible reason={plan.DepartureTurnDecline}" +
                           (detail != null ? $" at={detail}" : "") +
                           $" ({plan.LaunchBody}->{plan.TargetBody}): today's departure look"));
             return plan;
+        }
+
+        /// <summary>
+        /// Switches the launch hold on for a pad-snapped unit whose launches may turn
+        /// (plan-reaim-departure-restitch.md section 3, trap 2): the snap left it off because a whole
+        /// number of launch-planet days needs no early launch, but a turned window does. Runs after
+        /// every hold-room check, which must read the hold as the snap left it: counting a launch day
+        /// there would cost a tight unit its arrival hold. Returns true when the unit is pad-snapped,
+        /// so a window with no turn launches at its nominal start exactly
+        /// (<see cref="GhostPlaybackLogic.ArrivalTurnSource.UnturnedLaunchIsAligned"/>). Changes
+        /// nothing, and returns false, for a unit that already holds, may not turn, or while the
+        /// switch is off. Pure.
+        /// </summary>
+        private static bool EngageDepartureTurnClock(
+            ReaimMissionPlan? reaimPlan, IBodyInfo bodyInfo,
+            ref bool launchHoldEngaged, ref double launchHoldRotationPeriod, ref double launchHoldSoiExitUT)
+        {
+            if (!Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn || launchHoldEngaged
+                || !reaimPlan.HasValue || !reaimPlan.Value.DepartureTurnEligible)
+                return false;
+            launchHoldEngaged = true;
+            launchHoldRotationPeriod = bodyInfo.RotationPeriod(reaimPlan.Value.LaunchBody);
+            launchHoldSoiExitUT = reaimPlan.Value.RecordedSoiExitUT;
+            return true;
         }
 
         // The end UT of each loiter cut, the form the landing-rider rule reads (null: no cut).
@@ -868,23 +900,30 @@ namespace Parsek
         /// no multiple up to the bound fits (today's cadence and look kept). Pure apart from the log.
         /// </summary>
         /// <summary>
-        /// The arrival turn source of a landing-turn unit (W1 landings PR E1): the transfer
+        /// The window turn source of a landing-turn unit (W1 landings PR E1), and of a departure-turn
+        /// unit while <see cref="Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn"/>: the transfer
         /// member's id, recorded segments and re-aim cache key, answering each window's angle from
         /// that window's ONE cached entry (<see cref="Parsek.Reaim.ReaimPlaybackResolver.TryGetWindowDecision"/>,
         /// the entry the flight render and the map draw the turned arrival from), so the drawn turn
         /// and the clock's extra wait never disagree. A declined, faithful or failed window answers
-        /// 0 (today's hold). Null for every unit the plan did not stamp landing-turn eligible, so
-        /// every other clock is byte-identical. Pure apart from the resolver's cache.
+        /// 0 (today's hold, today's launch). Each end answers only for a unit that turns it: a
+        /// launch-only unit's arrival answer stays 0, because an orbit arrival is turned in the
+        /// drawing and its clock waits for nothing. Null for every other unit, so its clock is
+        /// byte-identical. Pure apart from the resolver's cache.
         /// </summary>
-        internal static GhostPlaybackLogic.ArrivalTurnSource BuildLandingArrivalTurnSource(
+        internal static GhostPlaybackLogic.ArrivalTurnSource BuildWindowTurnSource(
             IReadOnlyList<Recording> committed,
             int transferMemberIndex,
             ReaimMissionPlan? reaimPlan,
             ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule,
-            Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys)
+            Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys,
+            bool unturnedLaunchIsAligned = false)
         {
-            if (!reaimPlan.HasValue || !reaimSchedule.HasValue
-                || !Parsek.Reaim.ReaimPlaybackResolver.ShouldSolveLandingTurn(reaimPlan.Value))
+            if (!reaimPlan.HasValue || !reaimSchedule.HasValue)
+                return null;
+            bool landing = Parsek.Reaim.ReaimPlaybackResolver.ShouldSolveLandingTurn(reaimPlan.Value);
+            bool launch = Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn && reaimPlan.Value.DepartureTurnEligible;
+            if (!landing && !launch)
                 return null;
             if (committed == null || transferMemberIndex < 0 || transferMemberIndex >= committed.Count)
                 return null;
@@ -897,15 +936,20 @@ namespace Parsek
             IReadOnlyList<OrbitSegment> segments = tm.OrbitSegments;
             ReaimMissionPlan plan = reaimPlan.Value;
             ReaimWindowPlanner.ReaimWindowSchedule schedule = reaimSchedule.Value;
-            return new GhostPlaybackLogic.ArrivalTurnSource(memberId, segments, key,
-                window => Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetWindowDecision(
+            Parsek.Reaim.ReaimPlaybackResolver.WindowDecision Decision(long window)
+                => Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetWindowDecision(
                         key, segments, plan, schedule, window,
                         out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision)
                     && decision.Reaimed
-                    ? decision.OrbitArrivalTurnDeg
-                    : 0.0,
-                targetBody: plan.TargetBody,
-                turnedRiderIds: plan.LandingTurnRiderIds);
+                    ? decision
+                    : default(Parsek.Reaim.ReaimPlaybackResolver.WindowDecision);
+            return new GhostPlaybackLogic.ArrivalTurnSource(memberId, segments, key,
+                landing ? window => Decision(window).OrbitArrivalTurnDeg : (Func<long, double>)null,
+                targetBody: landing ? plan.TargetBody : null,
+                turnedRiderIds: landing ? plan.LandingTurnRiderIds : null,
+                launchTurnDegreesForWindow: launch
+                    ? window => Decision(window).DepartureTurnDeg : (Func<long, double>)null,
+                unturnedLaunchIsAligned: unturnedLaunchIsAligned);
         }
 
         /// <summary>

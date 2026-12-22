@@ -8,8 +8,8 @@ namespace Parsek.Reaim
     /// docs/dev/plans/plan-reaim-departure-restitch.md section 6, step P2; todo
     /// REAIM-SOI-EDGE-DEPARTURE-JUMP), the launch-side twin of
     /// <see cref="OrbitArrivalTurn.DecideEligibility"/>. A turned window turns every orbit of the
-    /// unit about the launch planet by psiD and launches psiD / 360 of a day earlier, so data stored
-    /// as latitude and longitude follows with the planet. A unit is admitted only when that carries
+    /// unit about the launch planet by psiD and launches when the planet stands psiD further round
+    /// (up to a day early, never late), so data stored as latitude and longitude follows with it. A unit is admitted only when that carries
     /// everything it draws there: whatever stays where it is (a live station, a moon) or is drawn on
     /// the repaid clock (body-fixed data after the ship has left) would stand psiD off the rest.
     /// Stored data only, one reason per row of the plan's table. Pure.
@@ -48,6 +48,42 @@ namespace Parsek.Reaim
         /// <summary>How far an orbit segment's end may sit from the recorded SOI exit and still carry
         /// the exit state, and the slack on "before / after the exit".</summary>
         internal const double ExitSlackSeconds = 1.0;
+
+        // ---- the switch and the window decline that needs no solve ----
+        /// <summary>The first copy has less than one launch-planet day between the recorded flight's
+        /// end and its nominal start, so its early launch could be cut short
+        /// (<see cref="GhostPlaybackLogic.ComputeFirstInstanceLaunchAdvanceSeconds"/>) under a full
+        /// turn: the climb would leave the pad beside the turned orbit.</summary>
+        internal const string ReasonNoRoomBeforeFirst = "no-room-before-first";
+
+        /// <summary>Off until the drawing turns with the clock
+        /// (plan-reaim-departure-restitch.md, P5): no unit's launch moves and no solve reads the
+        /// stamp.</summary>
+        internal const bool DepartureTurnSwitch = false;
+
+        /// <summary>Test-only: turns the departure turn on.</summary>
+        internal static bool SwitchOnForTesting;
+
+        internal static bool IsSwitchOn => DepartureTurnSwitch || SwitchOnForTesting;
+
+        /// <summary>
+        /// True when the first copy's early launch always fits: a whole launch-planet day between
+        /// <paramref name="spanEndUT"/> and <paramref name="phaseAnchorUT"/>, since an advance is
+        /// under one day. Pure.
+        /// </summary>
+        internal static bool FirstCopyHasRoom(double phaseAnchorUT, double spanEndUT, double launchDaySeconds)
+            => phaseAnchorUT - spanEndUT >= Math.Abs(launchDaySeconds);
+
+        /// <summary>
+        /// Why window <paramref name="window"/> keeps today's departure before any solve, null when
+        /// it may turn: the unit's own decline, or no room before the first copy. Pure.
+        /// </summary>
+        internal static string DeclineWindowBeforeSolve(ReaimMissionPlan plan, long window)
+        {
+            if (!plan.DepartureTurnEligible)
+                return plan.DepartureTurnDecline ?? "not-decided";
+            return window == 0 && plan.DepartureTurnNoRoomBeforeFirst ? ReasonNoRoomBeforeFirst : null;
+        }
 
         internal struct EligibilityInputs
         {
