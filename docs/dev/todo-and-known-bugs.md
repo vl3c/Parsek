@@ -4965,6 +4965,23 @@ Gates: `RaceCreatePlanTests`, `RaceSetupRunTests`, `RaceFolderCheckTests`, `Race
 `RaceManifestWriteTests`, `RaceDifficultyTests`, `RaceFolderWriteTests`, `TestCommandRaceSetupTests`,
 harness `RaceSetupSourceSyncTests`. Owed: the in-game proof, lane RACE-1 (T-13).
 
+## MP-RACE-CALENDAR: the race's dates are shown in its creator's calendar, a planet pack's too [BUILT 2026-12-22, branch `mp/r4-01-calendar-ladder`; multiplayer R4-01, design 6.6; no player-visible change until the board (R4-07, R4-10)]
+
+What: `race.cfg` and the race mark carry `calendar`, read from `ParsekTimeFormat.Calendar` when the
+race is created: `KERBIN`, `EARTH`, or a mod's lengths of a minute, an hour, a day and a year in whole
+seconds (`60 3600 36000 15768000`). `RaceCore/RaceCalendar.cs` writes and reads it, and the install
+check refuses a race whose calendar it cannot read (`calendar-unknown`).
+
+Decided in it:
+
+- **Dates are compared as seconds of game time**, never through a calendar, so neither the race's
+  calendar nor a player's own clock setting can change who is first.
+- **The lengths travel in the file**, not the name of a mod: a player without the creator's calendar
+  mod still reads the same days. Equal lengths are one text, stock's name first.
+- The day number and the time of day land with their first reader, the message text (R4-07).
+
+Gates: `RaceCalendarTests`, `RaceInstallCheckTests`, harness `RaceSetupSourceSyncTests`.
+
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 
 `tools/campaign_runner.py` stages each CS lane from the previous lane's fresh save instead of its

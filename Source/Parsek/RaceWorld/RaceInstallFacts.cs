@@ -14,7 +14,7 @@ namespace Parsek
         private const string RestockPlusFolder = "ReStockPlus";
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static RaceInstall Read(Game.Modes mode, GameParameters parameters)
+        internal static RaceInstall Read(Game.Modes mode, GameParameters parameters, GameCalendar calendar)
         {
             string root = KSPUtil.ApplicationRootPath;
             return new RaceInstall
@@ -24,7 +24,7 @@ namespace Parsek
                 Difficulty = ReadDifficulty(parameters.Flight, parameters.Difficulty, parameters.Career,
                     parameters.CustomParams<GameParameters.AdvancedParams>(), parameters.CustomParams<CommNetParams>()),
                 PartSets = ReadPartSets(Path.Combine(root, "GameData")),
-                KerbinDays = GameSettings.KERBIN_TIME,
+                Calendar = calendar,
                 ParsekVersion = typeof(RaceInstallFacts).Assembly.GetName().Version.ToString(3),
                 ModList = ReadMods(),
                 SavesRootLength = Path.GetFullPath(Path.Combine(root, "saves")).Length,

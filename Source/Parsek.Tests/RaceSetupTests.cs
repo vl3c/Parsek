@@ -37,7 +37,7 @@ namespace Parsek.Tests
                 GameMode = "CAREER",
                 Difficulty = difficulty,
                 PartSets = new[] { "making-history", "restock-plus" },
-                KerbinDays = true,
+                Calendar = GameCalendar.StockKerbin,
                 ParsekVersion = "1.0.3",
                 ModList = mods,
                 SavesRootLength = 40,
@@ -419,17 +419,16 @@ namespace Parsek.Tests
         [Fact]
         public void DateRuleAndMakingHistory()
         {
-            var race = new RaceManifest { DateUnit = "SECOND" };
+            var race = new RaceManifest { DateUnit = "SECOND", Calendar = "KERBIN" };
             Assert.Null(RaceInstallCheck.Check(race, false));
             race.AlternateSites = true;
             Assert.Equal("making-history-missing", RaceInstallCheck.Check(race, false));
             Assert.Null(RaceInstallCheck.Check(race, true));
             race.DateUnit = "DAY";
             Assert.Equal("date-unit-not-second", RaceInstallCheck.Check(race, true));
-            string reason;
-            Assert.False(RaceCalendar.TryAcceptDateRule("second", out reason));
-            Assert.True(RaceCalendar.TryAcceptDateRule("SECOND", out reason));
-            Assert.Null(reason);
+            race.DateUnit = "SECOND";
+            race.Calendar = "MARS";
+            Assert.Equal("calendar-unknown", RaceInstallCheck.Check(race, true));
         }
     }
 }

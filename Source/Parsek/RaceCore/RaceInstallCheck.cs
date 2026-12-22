@@ -11,7 +11,7 @@ namespace Parsek
         internal static string Check(RaceManifest race, bool hasMakingHistory)
         {
             string reason;
-            if (!RaceCalendar.TryAcceptDateRule(race.DateUnit, out reason))
+            if (!RaceCalendar.TryAcceptDateRule(race.DateUnit, race.Calendar, out reason))
                 return reason;
             return race.AlternateSites && !hasMakingHistory ? RaceSetupReasons.MakingHistoryMissing : null;
         }

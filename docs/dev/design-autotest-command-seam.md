@@ -6264,7 +6264,8 @@ a refusal. A step that fails removes what the create had written.
 
 - REJECTED, nothing happened: `race-name-empty|too-long|characters`,
   `display-name-empty|too-long|characters`, `look-invalid`, `mode-unsupported`, `end-date-past`,
-  `part-set-unknown`, `making-history-missing`, `date-unit-not-second`, `file-not-readable`,
+  `part-set-unknown`, `making-history-missing`, `date-unit-not-second`, `calendar-unknown`,
+  `file-not-readable`,
   `folder-path-unsafe`, `folder-characters`, `folder-path-too-long`, `folder-missing`,
   `folder-not-writable`, `folder-unreadable`, `folder-has-race`, `folder-has-players`,
   `install-unreadable`, `save-path-too-long`, `save-name-unusable`, `save-exists`, `race-frozen`.
