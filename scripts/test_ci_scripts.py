@@ -94,6 +94,52 @@ class ShardTests(unittest.TestCase):
             self.assertEqual(sorted(flat), sorted(set(names)), count)
             self.assertEqual(len(flat), len(set(flat)), count)
 
+    def test_weighted_shards_are_disjoint_cover_every_class_and_are_even(self):
+        names = ["m%d.C%d" % (i % 7, i) for i in range(50)]
+        weights = {"m0.C0": 20.0, "m1.C1": 20.0, "m2.C2": 11.0, "gone.Class": 99.0}
+        for count in (1, 2, 3, 5):
+            parts = [shard.shard_classes(names, i, count, weights, 0.5, {count: 4.0}) for i in range(1, count + 1)]
+            self.assertEqual(sorted(n for p in parts for n in p), sorted(names), count)
+        loads = [sum(weights.get(n, 0.5) for n in p) + (4.0 if i == 2 else 0.0)
+                 for i, p in enumerate(shard.shard_classes(names, i, 3, weights, 0.5, {3: 4.0}) for i in (1, 2, 3))]
+        self.assertLessEqual(max(loads) - min(loads), 0.5, loads)
+
+    def test_the_committed_weights_split_the_real_suite_completely(self):
+        root = os.path.dirname(os.path.dirname(SHARD_SCRIPT))
+        with open(os.path.join(root, "scripts", "harness-shard-weights.txt"), encoding="utf-8") as f:
+            weights, default, extra = shard.parse_weights(f.read())
+        self.assertGreater(len(weights), 50)
+        self.assertLessEqual(set(extra), {1, 2, 3})
+        names = list(weights) + ["new_module.Class%d" % i for i in range(20)]
+        parts = [shard.shard_classes(names, i, 3, weights, default, extra) for i in (1, 2, 3)]
+        self.assertEqual(sorted(n for p in parts for n in p), sorted(names))
+
+    def test_weights_files_parse_and_round_trip(self):
+        text = "# a comment\n\ndefault 0.25\nshard 3 12.5\nm.A 3.0  # trailing\n"
+        self.assertEqual(shard.parse_weights(text), ({"m.A": 3.0}, 0.25, {3: 12.5}))
+        written = shard.render_weights({"m.A": 3.0, "m.B": 0.1, "m.C": 0.3}, {3: 12.5})
+        self.assertEqual(shard.parse_weights(written), ({"m.A": 3.0}, 0.2, {3: 12.5}))
+        with self.assertRaises(ValueError):
+            shard.parse_weights("m.A three seconds\n")
+
+    def test_a_run_writes_the_weights_it_measured_and_reads_them_back(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._suite_dir(tmp)
+            path = os.path.join(tmp, "weights.txt")
+            with open(path, "w") as f:
+                f.write("shard 2 7\n")
+            code, _out, err = self._run(["-s", tmp, "--shard", "1/1", "-q", "--write-weights", path])
+            self.assertEqual(code, 0, err)
+            with open(path) as f:
+                self.assertEqual(shard.parse_weights(f.read())[2], {2: 7.0})
+            listed = []
+            for i in (1, 2):
+                code, out, err = self._run(["-s", tmp, "--shard", "%d/2" % i, "--list", "--weights", path])
+                self.assertEqual(code, 0 if out else 2, err)
+                listed += out.split()
+            self.assertEqual(len(listed), 8)
+            self.assertEqual(len(set(listed)), 8)
+
     def test_bad_shard_arguments_are_refused(self):
         for text in ("0/3", "4/3", "1/0", "x/3", "3"):
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
