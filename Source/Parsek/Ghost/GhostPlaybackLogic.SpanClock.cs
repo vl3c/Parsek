@@ -1505,6 +1505,25 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The recorded UT of a phase the arrival hold has been applied to: the ship waits ON
+        /// <paramref name="arrivalHoldAtUT"/>, the first instant of the target planet's leg, and never
+        /// before it. Legs are half-open, so a clock standing one rounding step short reads as the Sun leg
+        /// for the whole wait: the ship stands still in space, the planet moves on by its own speed times
+        /// the wait, and the ship jumps onto it at the end. Taking a loiter cut and the span start off and
+        /// putting them back does round that way, for a few in a hundred missions with a cut. Bit for
+        /// bit the plain mapping everywhere else. Both copies of the loop clock read their time here. Pure.
+        /// </summary>
+        internal static double RecordedUTPastArrivalHold(
+            double cutPhase, double holdPhasePos, double holdSeconds, double arrivalHoldAtUT,
+            double spanStartUT, IReadOnlyList<LoopCut> loiterCuts)
+        {
+            double recordedUT = DecompressSpanUT(spanStartUT + cutPhase, loiterCuts);
+            return holdSeconds > 0.0 && cutPhase >= holdPhasePos && recordedUT < arrivalHoldAtUT
+                ? arrivalHoldAtUT
+                : recordedUT;
+        }
+
+        /// <summary>
         /// Effective-span phase -&gt; compressed-span phase under an M4b loiter EXTENSION of
         /// <paramref name="extLen"/> seconds inserted at compressed-span phase position
         /// <paramref name="insertPos"/> (the start of the phasing run's LAST recorded rev). Unlike
@@ -1931,7 +1950,7 @@ namespace Parsek
             double clampedPhase = phaseFromLaunch >= effectiveSpan ? effectiveSpan : phaseFromLaunch;
             double afterSoi = ApplyArrivalHoldToPhase(clampedPhase, soiExitPhasePos, effectiveLaunchAdvance);
             double cutPhase = ApplyArrivalHoldToPhase(afterSoi, holdPhasePos, hold);
-            loopUT = DecompressSpanUT(spanStartUT + cutPhase, loiterCuts);
+            loopUT = RecordedUTPastArrivalHold(cutPhase, holdPhasePos, hold, arrivalHoldAtUT, spanStartUT, loiterCuts);
             isInInterCycleTail = (phaseFromLaunch >= effectiveSpan);
             return new SpanLoopFrame(true, loopUT, cycleIndex, isInInterCycleTail, hasSecondary, secondaryLoopUT, secondaryCycleIndex);
         }
@@ -2549,7 +2568,8 @@ namespace Parsek
             double secAfterSoi = ApplyArrivalHoldToPhase(secClampedPhase, secSoiExitPhasePos, advNext);
             double secHoldPhasePos = hold > 0.0 ? CompressSpanUT(arrivalHoldAtUT, loiterCuts) - spanStartUT : double.NaN;
             double secCutPhase = ApplyArrivalHoldToPhase(secAfterSoi, secHoldPhasePos, hold);
-            return DecompressSpanUT(spanStartUT + secCutPhase, loiterCuts);
+            return RecordedUTPastArrivalHold(
+                secCutPhase, secHoldPhasePos, hold, arrivalHoldAtUT, spanStartUT, loiterCuts);
         }
 
         /// <summary>

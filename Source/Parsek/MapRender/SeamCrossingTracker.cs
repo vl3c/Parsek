@@ -543,9 +543,15 @@ namespace Parsek.MapRender
             bool useFrom = Usable(fromSoi) && (!Usable(toSoi) || fromSoi <= toSoi);
             c.SoiBody = useFrom ? c.FromBody : c.ToBody;
             c.SoiMeters = useFrom ? fromSoi : toSoi;
+            // One live instant for both sides. They differ where the clock waited between the two frames
+            // (a landing waits on the first instant of its planet's leg while the planet moves on). The orbit
+            // around the outer body is a place in space at the live instant of its own frame; the other one
+            // rides with its body, so that body is taken where it was then. A ship that waits on the outer
+            // orbit has been left behind by then, and reads the jump it is about to make.
+            c.Shift = useFrom ? s.Shift : st.Drawn.Shift;
             if (!Usable(c.SoiMeters)
                 || !geometry.TryGapMeters(st.Drawn.Conic, recordedUT + st.Drawn.ReadShift,
-                    s.Conic, recordedUT + s.ReadShift, recordedUT + s.Shift, out c.GapMeters)
+                    s.Conic, recordedUT + s.ReadShift, recordedUT + c.Shift, out c.GapMeters)
                 || !IsFinite(c.GapMeters))
             {
                 c.Verdict = VerdictUnmeasured;

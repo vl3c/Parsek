@@ -155,7 +155,8 @@ namespace Parsek.Tests
                 }
             }
 
-            List<string> seam = required.Where(p => p.StartsWith("seam-crossing ", StringComparison.Ordinal)).ToList();
+            // The arrival's own crossing (V3L, V3L2) is held by ArrivalHoldSeamTests.
+            List<string> seam = required.Where(p => p.StartsWith("seam-crossing ", StringComparison.Ordinal) && !p.Contains(" from=Sun ")).ToList();
             if (seam.Count > 0)
             {
                 Assert.Equal(2, seam.Count);
@@ -237,7 +238,7 @@ namespace Parsek.Tests
                     .Cast<Match>().Select(m => double.Parse(m.Groups[1].Value, IC)).ToArray();
                 double end = Assert.Single(warps);
                 double start = Regex.Matches(spec, @"\n  \{ cmd = ""WarpToUT"", +args = \{ ut = ""([0-9.]+)"", maxRate = ""10000"" \}")
-                    .Cast<Match>().Select(m => double.Parse(m.Groups[1].Value, IC)).Single();
+                    .Cast<Match>().Select(m => double.Parse(m.Groups[1].Value, IC)).Last();
                 Assert.InRange(Live(0, 44439568.684) - start, 120.0, 180.0);
                 Assert.InRange(end - Live(0, 44440787.090), 120.0, 180.0);
             }

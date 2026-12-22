@@ -248,7 +248,8 @@ deorbit later, one earlier):
 - **Arrival flex point #1: ARRIVAL HOLD (the deorbit shifts LATER).** Insert dead time at
   the heliocentric->capture boundary. This is the exact INVERSE of a loiter cut: a loiter
   cut REMOVES recorded-span time, the hold INSERTS it, so the entire in-SOI replay
-  (including the deorbit) starts LATER in live time. The ghost waits at SOI arrival. It is
+  (including the deorbit) starts LATER in live time. The ghost waits at SOI arrival, on the first
+  instant of the target planet's leg, so it moves on with the planet while it waits. It is
   CONTINUOUS (any hold W in `[0, T_rot)`) and POSITION-CONTINUOUS (a hold is a wait, never
   a teleport). Implemented as pure helpers in Phase 3a:
   `GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds` (the minimal forward W that aligns

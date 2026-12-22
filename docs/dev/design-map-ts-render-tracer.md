@@ -1004,8 +1004,14 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     the ghost left first; `no-geometry`.
   - The clock an orbit is read on is told from its epoch: moved by the shift, it is read at the live
     instant; still the recorded one (a map vessel's first frame, before the icon drive), at the
-    recorded instant. The bodies always stand where they are at the live instant. An epoch that is
-    neither is never guessed.
+    recorded instant. An epoch that is neither is never guessed.
+  - ONE LIVE INSTANT for the bodies, and the `liveUT=` printed: the change's recorded instant on the clock
+    of the frame drawn around the OUTER body (the one whose sphere is not the measure). The two frames'
+    clocks differ where the loop waits between them. A looped landing waits on the first instant of its
+    planet's leg, and at 10000x the first frame there can be hundreds of seconds into the wait; read then,
+    the planet has moved on from the ship's last place around the Sun, and a clean crossing read
+    `verdict=jump ratio=0.0616` (V3L2 `2026-12-22_2233`). A ship that waits on the OUTER orbit is left
+    behind by its planet for real, and still reads the jump.
   - A flight goes on when the recorded clock has not run back and either its offset from the live clock
     is the same, whatever the launch token, or the loop's own token is (a hold moves the offset). An
     `r` token counts restarts per map vessel, so it names no launch on another one. Ghosts that left the

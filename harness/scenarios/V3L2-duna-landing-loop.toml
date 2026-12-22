@@ -16,7 +16,12 @@
 #     logs as a same-body jump of its follow target (forbidden below: it is kept out of
 #     maxGhostDevM, and the flight tracer's large-delta row is not a Tier-C anomaly, so
 #     neither of those would red). maxGhostDevM ties the drawn ghost to that target;
-#   - the map draws the arrival, the edge hold and the park of window 0 with no map anomaly.
+#   - the map draws the arrival, the edge hold and the park of window 0 with no map anomaly;
+#   - the ship waits 12,252.8 s where it enters Duna's space, on Duna's leg, and moves on with Duna
+#     (added 2026-12-22, NOT YET FLOWN; todo REAIM-ARRIVAL-WAIT-READS-AS-JUMP). Flight `2026-12-22_2233`
+#     read `verdict=jump ratio=0.0616` there: the census took Duna 383 s after the ship's last Sun
+#     frame. Both are now read at one instant, so the crossing is clean at any warp; the 50x steps draw
+#     frames on both sides of each end of the wait for the anomaly sweep.
 #
 # WHAT IT DOES NOT PROVE: the Kerbin departures (tracers off there, as V3L: the known
 # one-frame map blinks MAP-LINE-BLINK-POLYLINE-HANDOFF-ONE-FRAME), the Tracking Station,
@@ -43,7 +48,7 @@
 #   at Kerbin's SOI edge   24379341.0       44035644.8
 #   Kerbin departure       24396034.5       44049110.3
 #   Duna SOI entry         28781317.9       48434393.6
-#   leaves the edge        28793571.8       48459439.1
+#   leaves the edge        28793570.7       48459438.0
 #   deorbit row starts     28831386.5       48497253.8
 #   touchdown              28834855.6       48500722.9
 #   span end               28834976.8       48500844.1
@@ -79,7 +84,13 @@ steps = [
   { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "true" }, expect = "OK" },
   # The heliocentric coast and the seam census.
   { cmd = "WarpToUT", args = { ut = "28770000", maxRate = "100000" }, expect = "OK", budget = 300 },
-  # SOI entry, the held turn and the capture burn's start.
+  # Both ends of the wait beside Duna at 50x, 300 s to each side: the SOI entry 28,781,317.9 (the census reads
+  # the crossing there) and the instant the ship flies on, 28,793,570.7.
+  { cmd = "WarpToUT", args = { ut = "28781018", maxRate = "10000" },  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "28781618", maxRate = "50" },     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "28793270", maxRate = "10000" },  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "28793870", maxRate = "50" },     expect = "OK", budget = 120 },
+  # The way in to the capture burn's start.
   { cmd = "WarpToUT", args = { ut = "28825466", maxRate = "10000" },  expect = "OK", budget = 240 },
   # The capture's 115 s conic between two recorded stretches, slow enough to be a phase of
   # its own on the map (header, MAP-LINE-BLINK-POLYLINE-HANDOFF-ONE-FRAME).
@@ -134,6 +145,8 @@ required = [
   "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=1 psi=112\\.53",
   "re-aim later piece=[0-9]+ id=3d48ea63d91b4ef484fdb9936a438474 window=0 turned with the arrival",
   "\\[MapRenderTrace\\] seam-endpoint summary evaluated=1 outsideSoi=0",
+  # The edge itself: the ship waits ON Duna, so the crossing is clean at any warp (ArrivalHoldSeamTests flies these steps).
+  "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Sun to=Duna verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
   # The watch beside the ghost at Duna.
   # Entered while the orbit row plays between its conics (FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS),
   # then handed on to the deorbit row and the reentry row.
@@ -153,6 +166,7 @@ forbidden = [
   "window=[01] window not turned: drawn as recorded",
   "reaim window fell back faithful: member=[\\w-]+",
   "seam-endpoint summary evaluated=[0-9]+ outsideSoi=[1-9]",
+  "from=Sun to=Duna verdict=(jump|unmeasured)",
   "maxGhostDevM=[0-9]{5,}",
   "drone follow target jumped kind=SameBody",
   "FORCED FAITHFUL",

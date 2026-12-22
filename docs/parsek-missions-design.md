@@ -99,7 +99,7 @@ Turn Loop on with a period >= the span: one shared span clock sweeps `[earliest 
 | UT0 | The recorded launch UT = the trimmed mission's span start (earliest included member start). |
 | Constraint | A phase requirement one included segment imposes: `Rotation(B)` (a surface segment must sit over its ground spot and connect to its inertial orbit) or `Orbital(C)` (an SOI entry must reach body C where C will be). |
 | Re-aim | For cross-parent (interplanetary) missions where faithful recurrence is effectively centuries away, replacing the recorded heliocentric transfer with a per-window Lambert-solved transfer that intercepts the target every synodic window. `Source/Parsek/Reaim/` |
-| Arrival hold | Loop-clock dead time inserted at the heliocentric-to-capture boundary so the in-SOI replay (and the deorbit) starts later in live time, aligning the landing-site rotation phase. The inverse of a loiter cut. |
+| Arrival hold | Loop-clock dead time inserted at the heliocentric-to-capture boundary so the in-SOI replay (and the deorbit) starts later in live time, aligning the landing-site rotation phase. The inverse of a loiter cut. The ship waits ON the first instant of the target planet's leg, at the edge of its sphere, and moves on with the planet, never on the Sun leg before it (`GhostPlaybackLogic.RecordedUTPastArrivalHold`, read by both copies of the clock). |
 | Zero-drift schedule | A non-uniform relaunch schedule for drifting multi-constraint configs, anchored on the tightest constraint, so error never accumulates. `MissionPeriodicity.TryBuildRelaunchSchedule` |
 
 Design-concept to implementation-class mapping (names diverge):

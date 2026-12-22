@@ -100,8 +100,8 @@
 #   launch                   158,799,044.6            173,487,221.6
 #   at Kerbin's SOI edge     158,902,893.6            173,591,070.6
 #   departure                158,907,176.3            173,603,884.3
-#   Eve SOI entry            161,881,250.9            176,577,958.9
-#   leaves the edge          161,888,498.2            176,586,221.5
+#   Eve SOI entry            161,881,251.9            176,577,959.9
+#   leaves the edge          161,888,496.8            176,586,220.1
 #   stage 56492f04 released  161,950,449.9            176,648,173.2
 #   stage 339541bd released  161,950,511.8            176,648,235.1
 #   descent piece starts     161,950,672.7            176,648,395.9
@@ -115,7 +115,7 @@
 #
 # STEPS 13 TO 16, THE SLOW PASS (window 0 only): 100000x to 161,870,000 (11,250 s before
 # the SOI entry: the census reads the heliocentric leg against its Eve successor), 10000x
-# to 161,950,300 (through the SOI entry and the held W', about 200 s a frame), then 100x to
+# to 161,950,300 (about 200 s a frame) with 600 s at 50x around each end of the wait, then 100x to
 # 161,951,800 (stage releases, descent start, touchdown and span end at about 2 s a frame,
 # the touchdown drawn on roughly 500 frames where W1E's 100000x stepped over it). What the
 # tracers judge there: line-blink across the hand-off to the descent polyline and at the
@@ -127,6 +127,12 @@
 # before the departure and long after the parking-orbit leg of THE KNOWN DEPARTURE BLINK, and stay on,
 # so D0 - 60 to D0 + 60 at 1x reads the ghost's crossing from the turned escape to the Sun leg
 # (`seam-crossing ... verdict=clean`; before the turn a jump with a ratio near 1).
+#
+# THE EVE EDGE (added 2026-12-22, NOT YET FLOWN; todo REAIM-ARRIVAL-WAIT-READS-AS-JUMP). The ship waits
+# 7,244.8 s where it enters Eve's space, on Eve's leg, and moves on with Eve. Flight `2026-12-22_2225`
+# read `verdict=jump ratio=0.0357` there: the census took Eve 276 s after the ship's last Sun frame. Both
+# are now read at one instant, so the crossing is clean at any warp; the 50x steps draw frames on both
+# sides of each end of the wait, where the anomaly sweep reads an icon jump or a line blink.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 no committed lane flies
 # this fixture, nothing to reuse; 2 every wait is an explicit-UT WarpToUT, no idle step;
@@ -176,7 +182,12 @@ steps = [
   # Window 0's heliocentric coast, the seam census: 2.96e6 s.
   { cmd = "WarpToUT", args = { ut = "161870000", maxRate = "100000" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                            expect = "OK" },
-  # SOI entry 161,881,250.9 and the held W' to 161,888,498.2: 80,300 s at 10000x.
+  # Both ends of the wait beside Eve at 50x, 300 s to each side: the SOI entry 161,881,251.9 (the census reads
+  # the crossing there) and the instant the ship flies on, 161,888,496.8. The rest of 80,300 s at 10000x.
+  { cmd = "WarpToUT", args = { ut = "161880950", maxRate = "10000" },  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "161881550", maxRate = "50" },     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "161888200", maxRate = "10000" },  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "161888800", maxRate = "50" },     expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "161950300", maxRate = "10000" },  expect = "OK", budget = 180 },
   # Stage drops 161,950,450 / 161,950,512, descent 161,950,673, touchdown 161,951,668.3,
   # span end 161,951,762.3: 1,500 s at 100x.
@@ -225,6 +236,8 @@ required = [
   "departure turn engaged member=[\\w-]+ window=0 psiD=-71\\.5[0-9]{2} left=0\\.[12][0-9] advance=428[0-9]\\.[0-9]",
   "departure turn engaged member=[\\w-]+ window=1 psiD=145\\.9[0-9]{2} left=[0-9.]+ advance=128[0-9]{2}\\.[0-9]",
   "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Kerbin to=Sun verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
+  # The other edge: the ship waits ON Eve, so the crossing is clean at any warp (ArrivalHoldSeamTests flies these steps).
+  "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Sun to=Eve verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
   "seam-crossing census crossings=1 measured=1 jumps=0 phaseLocked=0 clean=1 unmeasured=0",
   # The Sun -> Eve seam census at window 0 (evaluated=1 is the anti-vacuity floor).
   "\\[MapRenderTrace\\] seam-endpoint summary evaluated=1 outsideSoi=0",
@@ -235,6 +248,7 @@ forbidden = [
   "landing turn declined: member=[\\w-]+",
   "departure turn declined: member=[\\w-]+",
   "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Eve verdict=(jump|unmeasured)",
   "window=[01] window not turned: drawn as recorded",
   "reaim window fell back faithful: member=[\\w-]+",
   "seam-endpoint summary evaluated=[0-9]+ outsideSoi=[1-9]",
