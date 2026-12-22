@@ -1217,33 +1217,32 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Detects a captured patched-conic tail that re-enters an atmospheric
-        /// body. KSP's patched-conic chain for an off-scene / on-rails vessel
-        /// carries no atmosphere or IMPACT transition, so a sub-orbital arc whose
-        /// periapsis sits below the surface is snapshotted as a CLOSED ellipse that
-        /// runs underground. This finds the first segment whose periapsis is below
+        /// Detects a captured patched-conic tail that falls to a body. KSP's
+        /// patched-conic chain for an off-scene / on-rails vessel carries no
+        /// atmosphere or ground event (stock never assigns the IMPACT transition), so
+        /// a sub-orbital arc is snapshotted as a CLOSED ellipse that runs underground
+        /// and ends one period later, and a hyperbola into a moon runs on to the
+        /// patches behind it. This finds the first segment whose periapsis is below
         /// the body's periapsis floor (<see cref="ExtrapolationBody.PeriapsisFloorAltitude"/>:
         /// the deletion altitude or the highest terrain) and returns the UT of its
-        /// descending crossing of the atmosphere boundary (or the segment start,
-        /// when the segment already begins inside the atmosphere), so the caller
-        /// can clip the predicted segments there and hand the atmospheric descent
-        /// to the ballistic extrapolator (which terminates at the ground impact or,
-        /// above the ground, at the first low point under the deletion altitude).
+        /// descending crossing of the clip boundary: the atmosphere top, or the
+        /// highest terrain on a body without air (the segment start, when the segment
+        /// already begins at or below it). The caller clips the predicted segments
+        /// there and hands the descent to the ballistic extrapolator (which
+        /// terminates at the ground impact, at the first low point under the deletion
+        /// altitude, or goes on past peaks it does not hit).
         /// A segment whose periapsis lies between the floor and the atmosphere top
         /// is a stock orbit and is not clipped (owner ruling Q3).
-        /// Airless bodies are intentionally skipped: their patched-conic chain
-        /// ends at an IMPACT patch and is handled by the solver-impact
-        /// short-circuit, so they never leak a closed sub-surface ellipse here.
         /// Genuine coasts (periapsis above the floor) return false.
         /// </summary>
-        internal static bool TryFindAtmosphericReentryClip(
+        internal static bool TryFindFallToBodyClip(
             IReadOnlyList<OrbitSegment> segments,
             IReadOnlyDictionary<string, ExtrapolationBody> bodies,
             out int clipSegmentIndex,
-            out double atmosphereEntryUT)
+            out double clipUT)
         {
             clipSegmentIndex = -1;
-            atmosphereEntryUT = double.NaN;
+            clipUT = double.NaN;
             if (segments == null || segments.Count == 0 || bodies == null)
                 return false;
 
@@ -1252,12 +1251,13 @@ namespace Parsek
                 OrbitSegment segment = segments[i];
                 if (string.IsNullOrEmpty(segment.bodyName)
                     || !bodies.TryGetValue(segment.bodyName, out ExtrapolationBody body)
-                    || body == null
-                    || !body.HasAtmosphere)
+                    || body == null)
                     continue;
 
-                double boundaryRadius = body.Radius + body.AtmosphereDepth;
                 double floorRadius = body.Radius + body.PeriapsisFloorAltitude;
+                double boundaryRadius = body.HasAtmosphere
+                    ? body.Radius + body.AtmosphereDepth
+                    : floorRadius;
                 double periapsisRadius = segment.semiMajorAxis * (1.0 - segment.eccentricity);
                 // Owner ruling Q3: a conic whose low point stays above the periapsis floor
                 // (deletion altitude / highest terrain) keeps orbiting like a stock unloaded
@@ -1270,16 +1270,16 @@ namespace Parsek
                 if (!TwoBodyOrbit.TryCreateFromSegment(segment, body.GravitationalParameter, out TwoBodyOrbit orbit))
                     continue;
 
-                // The segment may already begin at or below the atmosphere boundary
+                // The segment may already begin at or below the clip boundary
                 // (KSP can capture a patch that starts on the descending arc rather
-                // than at apoapsis). The whole segment is then a re-entry: clip at
+                // than at apoapsis). The whole segment is then the fall: clip at
                 // its start so the ballistic extrapolator takes the descent from
                 // there. Otherwise clip at the in-segment descending crossing.
                 double startRadius = Magnitude(orbit.GetPositionAtUT(segment.startUT));
                 if (startRadius <= boundaryRadius + OrbitEpsilon)
                 {
                     clipSegmentIndex = i;
-                    atmosphereEntryUT = segment.startUT;
+                    clipUT = segment.startUT;
                     return true;
                 }
 
@@ -1287,7 +1287,7 @@ namespace Parsek
                         orbit, segment.startUT, segment.endUT, boundaryRadius, out double crossingUT))
                 {
                     clipSegmentIndex = i;
-                    atmosphereEntryUT = crossingUT;
+                    clipUT = crossingUT;
                     return true;
                 }
             }

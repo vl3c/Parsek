@@ -257,6 +257,10 @@ Finalization must ignore KSP maneuver nodes. A maneuver node is an editor/planni
 
 Landed behavior detects maneuver-node boundaries in `PatchedConicSnapshot` with `EncounteredManeuverNode`. When a stock patched-conic tail is node-contaminated, `IncompleteBallisticSceneExitFinalizer` discards that tail and falls back to current-state propagation through Parsek's conic/ballistic path. The old `StoppedBeforeManeuver` terminal behavior is retired because it turned a hypothetical UI node into a real terminal boundary.
 
+The snapshot also ends at the first patch whose end transition is `Final`. Stock reuses its patch objects between solver passes and links a patch to the next one before it knows whether there is one, so behind a Final patch hangs whatever an earlier prediction left there (an escape to Kerbin from before a capture burn). The summary line says `endedAtFinalPatch=`.
+
+A captured patch whose low point is under the periapsis floor is a fall: stock's patches carry no ground or atmosphere event (a closed one simply ends one period later). `BallisticExtrapolator.TryFindFallToBodyClip` cuts the chain at the first such patch, on its way down through the atmosphere top or, on a body without air, through the height of the highest terrain, and the extrapolator takes the descent from there. The end of a stock patch is never read as the crash.
+
 ### Active Recorder Refresh
 
 The active recorder attempts the highest-fidelity cache:

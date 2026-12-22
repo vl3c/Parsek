@@ -238,7 +238,7 @@ namespace Parsek.Tests
             {
                 MakeSegment("Kerbin", sma, ecc, meanAnomalyAtEpoch: Math.PI, epoch: 0.0, startUT: 0.0, endUT: 3000.0)
             };
-            Assert.False(BallisticExtrapolator.TryFindAtmosphericReentryClip(
+            Assert.False(BallisticExtrapolator.TryFindFallToBodyClip(
                 segments, new Dictionary<string, ExtrapolationBody> { ["Kerbin"] = kerbin }, out _, out _));
 
             // And an extrapolation through it never ends it early.
@@ -262,7 +262,7 @@ namespace Parsek.Tests
                 MakeSegment("Kerbin", sma, ecc, meanAnomalyAtEpoch: Math.PI, epoch: 0.0, startUT: 0.0, endUT: 3000.0)
             };
 
-            Assert.True(BallisticExtrapolator.TryFindAtmosphericReentryClip(
+            Assert.True(BallisticExtrapolator.TryFindFallToBodyClip(
                 segments, new Dictionary<string, ExtrapolationBody> { ["Kerbin"] = kerbin },
                 out int clipIndex, out double entryUT));
             Assert.Equal(0, clipIndex);

@@ -109,12 +109,15 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## LEFT-SHIP-CRASH-PREDICTED-LATE: a ship left falling over an airless body is recorded as crashing one orbit too late, or as orbiting Kerbin [FILED 2026-12-22 from the project review, findings REC4-1 and REC4-1b; scene-exit prediction, medium-high]
+## ~~LEFT-SHIP-CRASH-PREDICTED-LATE: a ship left falling over an airless body is recorded as crashing one orbit too late, or as orbiting Kerbin [FILED 2026-12-22 from the project review, findings REC4-1 and REC4-1b; scene-exit prediction, medium-high]~~ DONE 2026-12-22 (branch `claude/review-endings`; xUnit; flight owed)
 
 - What: (a) the crash comes one full orbit after the exit. (b) Fly to the Mun, capture and deorbit in one scene visit, then leave: the ending reads Orbiting Kerbin, and after a rewind a real ship with crew can be placed there.
 - Cause: (a) `IncompleteBallisticSceneExitFinalizer.TryShortCircuitSolverPredictedImpact` (about 2868) takes the patch's end as the crash time. (b) `PatchedConicSnapshot` walks past a Final patch into the old one stock leaves linked.
 - Proof: tests `REC4-1`, `REC4-1b`. The spawn is by reading; flight: do (b), leaving over 30 s before impact.
 - Fix: stop the walk after a Final transition (S). Drop the shortcut and give the extrapolator the first patch that goes below the ground, on any body (S-M).
+- Built: `PatchedConicSnapshot` stops after a patch that ends Final (confirmed in decompiled stock: `PatchedConics._CalculatePatch` links the next patch first and nothing unlinks it; `StaleStockPatchChainTests` runs stock's own code). The shortcut is gone: `BallisticExtrapolator.TryFindFallToBodyClip` now also clips a patch that dips under the highest terrain of an airless body, on any patch of the chain, and the extrapolator finds the ground. A pass that hits nothing goes on in the extrapolator.
+- New flights only; a saved recording keeps its ending.
+- Flight owed (no lane: it needs a new flown mission from low Kerbin orbit to a Mun deorbit in one scene visit): do (b), leave over 30 s before the impact, and read `SnapshotPatchedConicChain: ... lastBody=Mun ... endedAtFinalPatch=True`, `clipped re-entering predicted orbit ... at highest-terrain ... body=Mun` and `Terminal reason=surface-impact: body=Mun` in KSP.log.
 
 ---
 

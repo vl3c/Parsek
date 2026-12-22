@@ -1348,82 +1348,183 @@ namespace Parsek.Tests
             Assert.False(handled);
         }
 
-        [Fact]
-        public void TryShortCircuitSolverPredictedImpact_AirlessBodyImpact_ReturnsDestroyedTerminalUt()
+        // ---- a fall to a body without air (todo LEFT-SHIP-CRASH-PREDICTED-LATE) ----
+
+        private const double MunMu = 6.5138398e10;
+        private const double MunRadius = 200000.0;
+        private const double KerbinMu = 3.5316e12;
+
+        private static Dictionary<string, ExtrapolationBody> MunAndKerbin(double groundAltitude = 0.0)
         {
-            var bodies = new Dictionary<string, ExtrapolationBody>
+            TerrainAltitudeResolver ground = (double lat, double lon, out double alt) =>
+            {
+                alt = groundAltitude;
+                return true;
+            };
+            return new Dictionary<string, ExtrapolationBody>
             {
                 ["Mun"] = new ExtrapolationBody
                 {
                     Name = "Mun",
-                    Radius = 200000.0,
-                    AtmosphereDepth = 0.0
-                }
-            };
-            var segments = new List<OrbitSegment>
-            {
-                new OrbitSegment
-                {
-                    bodyName = "Mun",
-                    startUT = 150.0,
-                    endUT = 320.0,
-                    semiMajorAxis = 180000.0,
-                    eccentricity = 0.0
-                }
-            };
-
-            bool shortCircuited = IncompleteBallisticSceneExitFinalizer.TryShortCircuitSolverPredictedImpact(
-                "scene-exit-mun-impact",
-                segments,
-                bodies,
-                out double terminalUT);
-
-            Assert.True(shortCircuited);
-            Assert.Equal(320.0, terminalUT);
-            Assert.Contains(logLines, l =>
-                l.Contains("[Parsek][INFO][PatchedSnapshot]") &&
-                l.Contains("scene-exit-mun-impact") &&
-                l.Contains("solver-predicted impact short-circuit"));
-        }
-
-        // The solver-impact short-circuit is intentionally airless-only. A
-        // re-entering orbit on an atmospheric body is handled separately by
-        // BallisticExtrapolator.TryFindAtmosphericReentryClip (clip at atmosphere
-        // entry + ballistic descent), exercised by
-        // TryCompleteFinalizationFromPatchedSnapshot_SuborbitalReentry_* below.
-        [Fact]
-        public void TryShortCircuitSolverPredictedImpact_AtmosphericBody_ReturnsFalse()
-        {
-            var bodies = new Dictionary<string, ExtrapolationBody>
-            {
+                    GravitationalParameter = MunMu,
+                    Radius = MunRadius,
+                    SphereOfInfluence = 2429559.1,
+                    MaxTerrainAltitude = 7061.0,
+                    TerrainBelowDatum = true,
+                    MinTerrainAltitude = -250.0,
+                    TerrainAltitude = ground
+                },
                 ["Kerbin"] = new ExtrapolationBody
                 {
                     Name = "Kerbin",
+                    GravitationalParameter = KerbinMu,
                     Radius = 600000.0,
-                    AtmosphereDepth = 70000.0
+                    AtmosphereDepth = 70000.0,
+                    SphereOfInfluence = 84159286.0,
+                    TerrainAltitude = ground
                 }
             };
-            var segments = new List<OrbitSegment>
+        }
+
+        /// <summary>
+        /// The closed patch stock predicts for a ship at <paramref name="altitude"/> over the Mun
+        /// with the given speeds: it starts at the ship and ends one whole period later.
+        /// </summary>
+        private static OrbitSegment ClosedMunPatch(
+            double startUT, double altitude, double horizontalSpeed, double verticalSpeed)
+        {
+            double r = MunRadius + altitude;
+            double h = r * horizontalSpeed;
+            double energy = (horizontalSpeed * horizontalSpeed + verticalSpeed * verticalSpeed) / 2.0 - MunMu / r;
+            double a = -MunMu / (2.0 * energy);
+            double p = h * h / MunMu;
+            double e = Math.Sqrt(1.0 - p / a);
+            double trueAnomaly = Math.Atan2(verticalSpeed * h / MunMu, p / r - 1.0);
+            double ecc = 2.0 * Math.Atan2(
+                Math.Sqrt(1.0 - e) * Math.Sin(trueAnomaly / 2.0),
+                Math.Sqrt(1.0 + e) * Math.Cos(trueAnomaly / 2.0));
+            return new OrbitSegment
+            {
+                bodyName = "Mun",
+                startUT = startUT,
+                endUT = startUT + 2.0 * Math.PI * Math.Sqrt(a * a * a / MunMu),
+                epoch = startUT,
+                semiMajorAxis = a,
+                eccentricity = e,
+                meanAnomalyAtEpoch = ecc - e * Math.Sin(ecc),
+                isPredicted = true
+            };
+        }
+
+        /// <summary>An inbound flyby of the Mun and the Kerbin patch stock appends behind its exit.</summary>
+        private static OrbitSegment[] MunFlybyThenKerbin(double semiMajorAxis, double eccentricity)
+        {
+            const double exitUT = 10335.0;
+            return new[]
             {
                 new OrbitSegment
                 {
-                    bodyName = "Kerbin",
-                    startUT = 100.0,
-                    endUT = 240.0,
-                    semiMajorAxis = 650000.0,
-                    eccentricity = 0.2
+                    bodyName = "Mun", startUT = 0.0, endUT = exitUT, epoch = 0.0,
+                    semiMajorAxis = semiMajorAxis, eccentricity = eccentricity,
+                    meanAnomalyAtEpoch = -2.2645592, isPredicted = true
+                },
+                new OrbitSegment
+                {
+                    bodyName = "Kerbin", startUT = exitUT, endUT = exitUT + 75000.0, epoch = exitUT,
+                    semiMajorAxis = 8000000.0, eccentricity = 0.3, meanAnomalyAtEpoch = 1.0, isPredicted = true
                 }
             };
+        }
 
-            bool shortCircuited = IncompleteBallisticSceneExitFinalizer.TryShortCircuitSolverPredictedImpact(
-                "scene-exit-kerbin-entry",
-                segments,
-                bodies,
-                out double terminalUT);
+        private static IncompleteBallisticFinalizationResult FinalizePatches(
+            Dictionary<string, ExtrapolationBody> bodies, params OrbitSegment[] patches)
+        {
+            var rec = new Recording { RecordingId = "airless-fall", ExplicitEndUT = patches[0].startUT };
+            var snapshot = new PatchedConicSnapshotResult
+            {
+                FailureReason = PatchedConicSnapshotFailureReason.None,
+                CapturedPatchCount = patches.Length,
+                Segments = patches.ToList()
+            };
+            Assert.True(IncompleteBallisticSceneExitFinalizer.TryCompleteFinalizationFromPatchedSnapshotForTesting(
+                rec, snapshot, bodies,
+                (out BallisticStateVector s) => { s = default(BallisticStateVector); return false; },
+                null, out IncompleteBallisticFinalizationResult result));
+            return result;
+        }
 
-            Assert.False(shortCircuited);
-            Assert.True(double.IsNaN(terminalUT));
-            Assert.DoesNotContain(logLines, l => l.Contains("scene-exit-kerbin-entry"));
+        // catches: the crash of a falling ship dated at the end of stock's closed patch, one whole
+        // orbit after the ground (REC4-1).
+        [Fact]
+        public void AirlessFall_ClosedPatch_EndsAtTheGroundNotOneOrbitLater()
+        {
+            // 20 km up, 350 m/s across, 60 m/s up: the ground after 313 s, the patch 20 minutes later.
+            OrbitSegment fall = ClosedMunPatch(1000.0, 20000.0, 350.0, 60.0);
+            Assert.True(fall.endUT > 2000.0);
+
+            IncompleteBallisticFinalizationResult result = FinalizePatches(MunAndKerbin(), fall);
+
+            Assert.Equal(TerminalState.Destroyed, result.terminalState);
+            Assert.InRange(result.terminalUT, 1300.0, 1330.0);
+            Assert.All(result.appendedOrbitSegments, s => Assert.True(s.endUT <= result.terminalUT + 1e-6));
+            Assert.Contains(logLines, l => l.Contains("[Extrapolator]")
+                && l.Contains("clipped re-entering predicted orbit for 'airless-fall' at highest-terrain")
+                && l.Contains("body=Mun"));
+        }
+
+        // catches: ground below the datum read as the datum, which ends the fall too early (CRW-3).
+        [Fact]
+        public void AirlessFall_OntoGroundBelowTheDatum_EndsLater()
+        {
+            OrbitSegment fall = ClosedMunPatch(1000.0, 20000.0, 350.0, 60.0);
+            double atDatum = FinalizePatches(MunAndKerbin(), fall).terminalUT;
+            IncompleteBallisticFinalizationResult deep = FinalizePatches(MunAndKerbin(-200.0), fall);
+            Assert.Equal(TerminalState.Destroyed, deep.terminalState);
+            Assert.InRange(deep.terminalUT, atDatum + 0.3, atDatum + 3.0);
+        }
+
+        // A fall that starts under the highest peak has no arc above the clip boundary to keep.
+        [Fact]
+        public void AirlessFall_StartingBelowTheHighestTerrain_EndsAtTheGround()
+        {
+            IncompleteBallisticFinalizationResult result =
+                FinalizePatches(MunAndKerbin(), ClosedMunPatch(1000.0, 3000.0, 300.0, 0.0));
+            Assert.Equal(TerminalState.Destroyed, result.terminalState);
+            Assert.InRange(result.terminalUT, 1055.0, 1085.0);
+        }
+
+        // catches: a hyperbola into the Mun drawn on past it because the last patch is Kerbin's.
+        // The hyperbola is the one the mun-landing-recorded-v4 fixture recorded.
+        [Fact]
+        public void AirlessFall_HyperbolaFollowedByAnotherBodysPatch_EndsAtTheMun()
+        {
+            IncompleteBallisticFinalizationResult result =
+                FinalizePatches(MunAndKerbin(), MunFlybyThenKerbin(-697372.7, 1.1009256));
+            Assert.Equal(TerminalState.Destroyed, result.terminalState);
+            Assert.InRange(result.terminalUT, 4000.0, 5168.0);
+            Assert.All(result.appendedOrbitSegments, s => Assert.Equal("Mun", s.bodyName));
+        }
+
+        // Mirror: a flyby that clears the highest terrain keeps stock's chain, Kerbin patch included.
+        [Fact]
+        public void AirlessFlyby_AboveTheHighestTerrain_KeepsStocksPatches()
+        {
+            IncompleteBallisticFinalizationResult result =
+                FinalizePatches(MunAndKerbin(), MunFlybyThenKerbin(-697372.7, 1.32));
+            Assert.NotEqual(TerminalState.Destroyed, result.terminalState);
+            Assert.Contains(result.appendedOrbitSegments, s => s.bodyName == "Kerbin");
+            Assert.DoesNotContain(logLines, l => l.Contains("clipped re-entering"));
+        }
+
+        // Mirror: an orbit whose low point is under the highest peaks but over the ground it
+        // passes is handed to the extrapolator and does not end in a crash.
+        [Fact]
+        public void AirlessOrbit_LowPointUnderTheHighestPeakButOverItsGround_IsNotACrash()
+        {
+            OrbitSegment low = ClosedMunPatch(1000.0, 20000.0, 535.0, 0.0);
+            double periapsisAltitude = low.semiMajorAxis * (1.0 - low.eccentricity) - MunRadius;
+            Assert.InRange(periapsisAltitude, 500.0, 7000.0);
+            Assert.NotEqual(TerminalState.Destroyed, FinalizePatches(MunAndKerbin(), low).terminalState);
         }
 
         [Fact]
