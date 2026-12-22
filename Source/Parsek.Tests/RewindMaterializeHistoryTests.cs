@@ -934,6 +934,10 @@ namespace Parsek.Tests
                 "BuildInvokeHoldExcludedPids(stripResult)",
                 "liveWorld: true",
                 "ParsekScenario.ApplyUnrecordedWorldVessels(",
+                "RecalculateLedgerAfterInvokeLoad(retireCutoffUT)");
+            AssertInOrder(
+                MethodBodyOf(ReadParsekSource("Rewind", "RewindInvoker.StripActivate.cs"),
+                    "private static void RecalculateLedgerAfterInvokeLoad("),
                 "LedgerOrchestrator.RecalculateAndPatch(");
         }
 

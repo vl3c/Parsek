@@ -985,7 +985,9 @@ tool readability.
   whose rewind fails this way shows only the R9 message: `InitiateRewind(rec, out
   damagedSaveAnnounced)` tells `RewatchSession.TryStart` the message was posted, and it skips
   its own `Rewatch could not start: the launch save did not load` (kept for every other
-  refused rewind; `RewatchSession.ShouldPostRewindRefusedMessage`). The GUI inventory
+  refused rewind; `RewatchSession.ShouldPostRewindRefusedMessage`). Since 2026-12-22 the out
+  parameter is `refusalAnnounced`: a rewind stopped by a save file in use also posts its own
+  message (`RewindLauncher.SaveFileInUseMessage`, todo REWIND-FAILURE-LEFTOVERS). The GUI inventory
   (`docs/dev/design-gui-inventory.md`) counts the new message in the same PR (90 -> 91 when this
   was written; 99 -> 100 at the build, 2026-12-09).
 - **Disk full on write:** `SafeWriteBytes` leaves the destination untouched and throws; the

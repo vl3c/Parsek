@@ -41,7 +41,7 @@ namespace Parsek
                 {
                     ParsekLog.Error(InvokeTag,
                         $"Invocation failed: strip threw: {ex.Message}");
-                    ShowUserError($"Rewind failed: post-load strip error ({ex.Message})");
+                    FailAfterLoad($"Rewind failed: post-load strip error ({ex.Message})", retireCutoffUT);
                     return;
                 }
 
@@ -50,7 +50,7 @@ namespace Parsek
                     ParsekLog.Error(InvokeTag,
                         $"Activate failed: selected vessel not present on reload " +
                         $"rp={rp.RewindPointId} slot={slotIdx}");
-                    ShowUserError("Rewind failed: selected vessel not present in quicksave");
+                    FailAfterLoad("Rewind failed: selected vessel not present in quicksave", retireCutoffUT);
                     return;
                 }
 
@@ -63,7 +63,7 @@ namespace Parsek
                 {
                     ParsekLog.Error(InvokeTag,
                         $"Activate failed: SetActiveVessel threw: {ex.Message}");
-                    ShowUserError($"Rewind failed: could not activate vessel ({ex.Message})");
+                    FailAfterLoad($"Rewind failed: could not activate vessel ({ex.Message})", retireCutoffUT);
                     return;
                 }
 
@@ -163,7 +163,7 @@ namespace Parsek
                 {
                     ParsekLog.Error(InvokeTag,
                         $"Invocation failed: atomic marker write threw: {ex.Message}");
-                    ShowUserError($"Rewind failed: marker write error ({ex.Message})");
+                    FailAfterLoad($"Rewind failed: marker write error ({ex.Message})", retireCutoffUT);
                     return;
                 }
 
@@ -254,48 +254,7 @@ namespace Parsek
                 }
 
                 // Step 5: post-atomic ledger recalc.
-                // Pass `double.MaxValue` as the cutoff so every action in
-                // the reconciled ledger applies, and — critically — so
-                // `bypassPatchDeferral` flips true inside `RecalculateAndPatch`.
-                // Without that bypass, `LedgerOrchestrator` skips tech-tree
-                // patching when no cutoff is supplied, and the live KSP R&D
-                // state stays at the OLD RP quicksave's pre-rewind tech set.
-                // Tech unlocks made after the RP would silently disappear,
-                // violating the design's "career state sticks" rule (§2.3
-                // of the rewind-staging design doc). `double.MaxValue`
-                // means "no time filter" — the full ledger walks and every
-                // tech unlock re-applies to KSP's R&D after the quicksave's
-                // old state overwrote it.
-                //
-                // Rewind read-back divergence guard (audit rec #1): arm the guard with the
-                // two economy witnesses immediately before the recalc that PatchAll runs.
-                // E_before = the pre-rewind live career parked on the context before
-                // LoadGame; E_rp = the live economy NOW (post-load = the loaded quicksave /
-                // OLD at-RP economy). The floor = min(E_before, E_rp); the recalc target is
-                // flagged (and optionally aborted) only when it drops below that floor. The
-                // finally clears the guard so it never stays armed past this boundary, even
-                // if the recalc throws — it must never leak onto an ordinary recalc patch.
-                EconomySnapshot eBefore =
-                    RewindInvokeContext.ReadbackPreRewind ?? new EconomySnapshot();
-                EconomySnapshot eRp = EconomySnapshot.Capture();
-                RewindReadbackGuard.Arm(eBefore, eRp);
-                try
-                {
-                    // The cutoff is a horizon, not a clock: contract deadlines are judged
-                    // at the session's own UT (design section 2.12 Rule 3), so a deadline
-                    // still ahead of the session does not read as expired.
-                    LedgerOrchestrator.RecalculateAndPatch(
-                        double.MaxValue, deadlineClockUT: retireCutoffUT);
-                }
-                catch (Exception ex)
-                {
-                    ParsekLog.Warn(InvokeTag,
-                        $"Post-invoke ledger recalculate threw (non-fatal): {ex.Message}");
-                }
-                finally
-                {
-                    RewindReadbackGuard.Clear();
-                }
+                RecalculateLedgerAfterInvokeLoad(retireCutoffUT);
 
                 ParsekLog.Info(InvokeTag,
                     $"Invocation complete: sess={sessionId} rp={rp.RewindPointId} " +
@@ -349,6 +308,56 @@ namespace Parsek
                 // in the save root is user-visible clutter.
                 TryDeleteTemp(tempPath);
                 RewindInvokeContext.Clear();
+            }
+        }
+
+        /// <summary>
+        /// The career recalculation after a Re-Fly's load, for a started Re-Fly (step 5) and for
+        /// one that failed after its load (<see cref="FailAfterLoad"/>).
+        /// </summary>
+        private static void RecalculateLedgerAfterInvokeLoad(double retireCutoffUT)
+        {
+            // Pass `double.MaxValue` as the cutoff so every action in
+            // the reconciled ledger applies, and — critically — so
+            // `bypassPatchDeferral` flips true inside `RecalculateAndPatch`.
+            // Without that bypass, `LedgerOrchestrator` skips tech-tree
+            // patching when no cutoff is supplied, and the live KSP R&D
+            // state stays at the OLD RP quicksave's pre-rewind tech set.
+            // Tech unlocks made after the RP would silently disappear,
+            // violating the design's "career state sticks" rule (§2.3
+            // of the rewind-staging design doc). `double.MaxValue`
+            // means "no time filter" — the full ledger walks and every
+            // tech unlock re-applies to KSP's R&D after the quicksave's
+            // old state overwrote it.
+            //
+            // Rewind read-back divergence guard (audit rec #1): arm the guard with the
+            // two economy witnesses immediately before the recalc that PatchAll runs.
+            // E_before = the pre-rewind live career parked on the context before
+            // LoadGame; E_rp = the live economy NOW (post-load = the loaded quicksave /
+            // OLD at-RP economy). The floor = min(E_before, E_rp); the recalc target is
+            // flagged (and optionally aborted) only when it drops below that floor. The
+            // finally clears the guard so it never stays armed past this boundary, even
+            // if the recalc throws — it must never leak onto an ordinary recalc patch.
+            EconomySnapshot eBefore =
+                RewindInvokeContext.ReadbackPreRewind ?? new EconomySnapshot();
+            EconomySnapshot eRp = EconomySnapshot.Capture();
+            RewindReadbackGuard.Arm(eBefore, eRp);
+            try
+            {
+                // The cutoff is a horizon, not a clock: contract deadlines are judged
+                // at the session's own UT (design section 2.12 Rule 3), so a deadline
+                // still ahead of the session does not read as expired.
+                LedgerOrchestrator.RecalculateAndPatch(
+                    double.MaxValue, deadlineClockUT: retireCutoffUT);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(InvokeTag,
+                    $"Post-invoke ledger recalculate threw (non-fatal): {ex.Message}");
+            }
+            finally
+            {
+                RewindReadbackGuard.Clear();
             }
         }
 

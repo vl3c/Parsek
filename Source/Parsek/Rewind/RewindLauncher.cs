@@ -570,12 +570,13 @@ namespace Parsek
 
         /// <summary>
         /// <see cref="InitiateRewind(Recording)"/>, also telling the caller whether a failure
-        /// already posted the damaged-save screen message (<see cref="RewindSaveDamagedMessage"/>),
-        /// so a caller with its own failure message shows one message per click (ruling R9).
+        /// already posted its own screen message (<see cref="RewindSaveDamagedMessage"/> or
+        /// <see cref="SaveFileInUseMessage"/>), so a caller with its own failure message shows one
+        /// message per click (ruling R9).
         /// </summary>
-        internal static bool InitiateRewind(Recording rec, out bool damagedSaveAnnounced)
+        internal static bool InitiateRewind(Recording rec, out bool refusalAnnounced)
         {
-            return InitiateRewind(rec, out damagedSaveAnnounced, allowBeforeReinstall: false);
+            return InitiateRewind(rec, out refusalAnnounced, allowBeforeReinstall: false);
         }
 
         /// <summary>
@@ -584,9 +585,9 @@ namespace Parsek
         /// other rewind to a launch save dated before the latest reinstall is refused here too,
         /// whatever gate the caller read (owner ruling 7).
         /// </summary>
-        internal static bool InitiateRewind(Recording rec, out bool damagedSaveAnnounced, bool allowBeforeReinstall)
+        internal static bool InitiateRewind(Recording rec, out bool refusalAnnounced, bool allowBeforeReinstall)
         {
-            damagedSaveAnnounced = false;
+            refusalAnnounced = false;
             if (!allowBeforeReinstall && rec != null && IsLaunchRewindBeforeReinstall(rec))
             {
                 if (!RecordingStore.SuppressLogging)
@@ -630,6 +631,14 @@ namespace Parsek
                 return false;
             }
 
+            // Before the live Re-Fly session ends and before the rewind is armed: refused here,
+            // nothing has changed.
+            if (RefuseWhileSaveFileInUse("Rewind"))
+            {
+                refusalAnnounced = true;
+                return false;
+            }
+
             // A plain rewind taken while a Re-Fly session is live ends that session here, before
             // the rewind is armed and before the load (operator ruling 2026-09-24; the reasons
             // it cannot wait for the rewind's OnLoad are on the callee).
@@ -646,7 +655,7 @@ namespace Parsek
                 preProcessOwner: owner,
                 supersedeAuditOwner: owner,
                 messageLabel: "Rewind",
-                damagedSaveAnnounced: out damagedSaveAnnounced);
+                refusalAnnounced: out refusalAnnounced);
             if (!loaded)
                 UndoLiveTreeDropAfterFailedRewind(droppedLiveTreeId, droppedTreeRestored, "Rewind");
             return loaded;
@@ -732,18 +741,21 @@ namespace Parsek
         /// relation exists).</param>
         /// <param name="messageLabel">Message-text prefix for the adjusted-UT / failure logs
         /// ("Rewind" vs "Warp-to-game-start"); the subsystem tag stays "Rewind" either way.</param>
-        /// <param name="damagedSaveAnnounced">True only when the load failed on a damaged
-        /// compressed save and <see cref="RewindSaveDamagedMessage"/> was posted.</param>
+        /// <param name="refusalAnnounced">True only when the rewind stopped with its own screen
+        /// message: a damaged compressed save (<see cref="RewindSaveDamagedMessage"/>), or a save
+        /// file another program holds (<see cref="SaveFileInUseMessage"/>).</param>
         private static bool ExecuteRewindSaveLoad(
             string saveFileName,
             Recording preProcessOwner,
             Recording supersedeAuditOwner,
             string messageLabel,
-            out bool damagedSaveAnnounced)
+            out bool refusalAnnounced)
         {
-            damagedSaveAnnounced = false;
+            refusalAnnounced = false;
             string tempCopyName = null;
             double rewindSaveOwnUT = double.NaN;
+            bool sceneLoadRequested = false;
+            var replayScopeBefore = new PlaybackScopeTracker.ScopeCopy();
             // The OnLoad this load leads to does NOT read the rewind save's scenario node:
             // SpaceCenterMain.Start reloads persistent.sfs from disk, so the RP list it
             // restores is whatever the last persistent write held. Carry the in-memory
@@ -861,10 +873,23 @@ namespace Parsek
 
                 // The Space Center start reloads persistent.sfs, not CurrentGame: put the rewind
                 // game there so the rewind lands in the rewind save's own world.
-                WriteRewindGameAsPersistent(game, messageLabel);
+                WriteRewindGameAsPersistent(game, messageLabel, out bool saveFileInUse);
+                if (saveFileInUse)
+                {
+                    // Taken between the check at the click and this write. Nothing of the rewind
+                    // is on disk or in the live game yet, so it stops here (owner ruling
+                    // 2026-12-22) instead of landing in the newest world with the clock wound back.
+                    PreRewindWorldCapture.Drop("save file in use");
+                    ClaimedVesselHoldGhost.DropRewindSaveVessels("save file in use");
+                    ResetRewindFlags();
+                    AnnounceSaveFileInUse(messageLabel);
+                    refusalAnnounced = true;
+                    return false;
+                }
 
                 HighLogic.CurrentGame = game;
                 HighLogic.LoadScene(GameScenes.SPACECENTER);
+                sceneLoadRequested = true;
 
                 if (!RecordingStore.SuppressLogging)
                     ParsekLog.Info("Rewind",
@@ -886,7 +911,7 @@ namespace Parsek
                         $"Rewind save damaged: name={saveFileName} reason={damaged.Reason}. {messageLabel} not started; " +
                         $"the file is kept. Flags reset: IsRewinding={RewindContext.IsRewinding}");
                 ParsekLog.ScreenMessage(RewindSaveDamagedMessage, 5f);
-                damagedSaveAnnounced = true;
+                refusalAnnounced = true;
                 return false;
             }
             catch (Exception ex)
@@ -904,6 +929,11 @@ namespace Parsek
                         $"{messageLabel} failed: {ex.Message}. " +
                         $"Flags reset: IsRewinding={RewindContext.IsRewinding}, RewindUT={RewindContext.RewindUT}, RewindAdjustedUT={RewindContext.RewindAdjustedUT}");
                 return false;
+            }
+            finally
+            {
+                if (!sceneLoadRequested)
+                    PlaybackScopeTracker.RestoreAfterAbandonedRewind(replayScopeBefore);
             }
         }
 
@@ -959,7 +989,10 @@ namespace Parsek
                 return false;
             }
 
-            // Same live Re-Fly session end as InitiateRewind.
+            // Same save file check and live Re-Fly session end as InitiateRewind.
+            if (RefuseWhileSaveFileInUse("Warp-to-game-start"))
+                return false;
+
             MergeDialog.TryDiscardLiveReFlySessionForRewind(
                 ParsekFlight.Instance?.ActiveTreeForSerialization, "Warp-to-game-start",
                 out string droppedLiveTreeId, out bool droppedTreeRestored);
@@ -982,7 +1015,7 @@ namespace Parsek
                 preProcessOwner: null,
                 supersedeAuditOwner: null,
                 messageLabel: "Warp-to-game-start",
-                damagedSaveAnnounced: out _);
+                refusalAnnounced: out _);
             if (!loaded)
                 UndoLiveTreeDropAfterFailedRewind(droppedLiveTreeId, droppedTreeRestored, "Warp-to-game-start");
             return loaded;
@@ -1006,6 +1039,33 @@ namespace Parsek
         /// (design-recorder-format-step.md 8.5, ruling R9).
         /// </summary>
         internal const string RewindSaveDamagedMessage = "Cannot rewind: the saved game for this launch is damaged";
+
+        /// <summary>
+        /// The on-screen message of a rewind that stopped because another program holds the save
+        /// file (owner ruling 2026-12-22: "Retry briefly, then stop").
+        /// </summary>
+        internal const string SaveFileInUseMessage =
+            "Cannot rewind: the save file is in use by another program. Try again in a moment.";
+
+        private static void AnnounceSaveFileInUse(string messageLabel)
+        {
+            ParsekLog.Error("Rewind",
+                $"{messageLabel} refused: persistent.sfs is held by another program; the game stays as it is");
+            ParsekLog.ScreenMessage(SaveFileInUseMessage, 5f);
+        }
+
+        /// <summary>
+        /// The check at the top of both rewind entry points: the rewind has to overwrite
+        /// persistent.sfs for the Space Center to load its world, so a file still held after a
+        /// short wait refuses the click, with one message, before anything is changed.
+        /// </summary>
+        private static bool RefuseWhileSaveFileInUse(string messageLabel)
+        {
+            if (FileIOUtils.WaitUntilWritable(ResolvePersistentSavePath(), "Rewind"))
+                return false;
+            AnnounceSaveFileInUse(messageLabel);
+            return true;
+        }
 
         /// <summary>
         /// The save folder LoadGame reads: the test save root when one is set

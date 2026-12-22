@@ -1145,6 +1145,8 @@ Final log: `[Rewind] Info: Strip stripped=[<indices>] selected=<idx> ghostsGuard
 
 If the stripper returns `SelectedPid == 0u` (selected vessel not present on reload), `ConsumePostLoad` toasts an error and aborts — the quicksave is stale relative to the RP's expectations.
 
+**One failure exit (todo REWIND-FAILURE-LEFTOVERS, 2026-12-22).** Every failure after the load (the flight never became ready, no strip, an unusable strip result, a failed marker write, a throw) goes through `RewindInvoker.FailAfterLoad`: one screen message, an Error log line, and the career recalculation a started Re-Fly runs, because the loaded world holds the rewind point's older career and the game saves it soon after. The wait for the selected vessel gives up only when both 300 frames and 10 s have passed. A failed Re-Fly applies no vessel holds and does not go back to the save from before it.
+
 ### 6.10 Atomic provisional + marker write
 
 File: `RewindInvoker.cs:463` (`AtomicMarkerWrite`).

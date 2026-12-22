@@ -381,11 +381,13 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## REWIND-FAILURE-LEFTOVERS: a rewind or Re-Fly that fails half way can leave the wrong world as the save [FILED 2026-12-22 from the project review, findings RWD1-4, RWD1-5 and RWD1-6; rewind, medium, rare]
+## REWIND-FAILURE-LEFTOVERS: a rewind or Re-Fly that fails half way can leave the wrong world as the save [FILED 2026-12-22 from the project review, findings RWD1-4, RWD1-5 and RWD1-6; three parts built 2026-12-22, OPEN for the Discard Re-Fly retry; rewind, medium, rare]
 
-- RWD1-4: an exception in the rewind load leaves the rewind armed, so the next load rewinds again (`ParsekScenario.RewindLoad.cs` 546; test `RWD1-4`, no real trigger known). Fix: guard it and the deferred recalculation, end the rewind in a `finally`.
-- RWD1-5: a rewound save that could not be written is ignored (`RewindLauncher.cs` 867, `RevertInterceptor.cs` 590). Missing is the retry of REWIND-SAVE-LOCKED-BY-OTHER-PROGRAM; whether to refuse the rewind after it is an open owner question (recommended: refuse with a message; a Discard is never refused).
-- RWD1-6: a Re-Fly that fails after its load leaves no session, no message on a timeout, and stock saves the older world (`RewindInvoker.PostLoad.cs` 305-350, `RewindInvoker.StripActivate.cs` 40-68). Fix (S): one failure exit with the message and the recalculation; wait in seconds, not 300 frames.
+- Built, RWD1-5 (owner ruling 2026-12-22, "Retry briefly, then stop"): a rewind first checks that it can write `persistent.sfs` (`RewindLauncher.RefuseWhileSaveFileInUse`, 10 tries of 25 ms). Held to the end, it stops before anything changes, with one message. A file taken between that check and the write stops it too, and everything but an already ended live Re-Fly is put back. Any other write failure goes on as before.
+- Built, RWD1-6: every failure after a Re-Fly's load takes one exit (`RewindInvoker.FailAfterLoad`): a message and the career recalculation. The wait for the flight is over after 300 frames and 10 s, both. Still so after such a failure: no vessel holds, and no way back to the save from before the Re-Fly.
+- Built, RWD1-4: a throw in the rewind load's career recalculation is logged and the load goes on, so the rewind always ends. No real trigger known; the deferred recalculation is left as it is.
+- To do, after the supply route PR that changes `RevertInterceptor.cs`: the same retry for the rewound save of a Discard Re-Fly (about line 590). A Discard is never refused.
+- Tests: `RewindFailureExitTests`, `ParsekScenarioOnLoadStepOrderTests.RewindRecalcFault`. No lane holds the save file or breaks a load; the normal paths are in the rewind and Re-Fly lanes.
 
 ---
 
