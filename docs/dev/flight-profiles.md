@@ -24,8 +24,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 186 |
 | seam-only lanes | 725 |
-| LIVE-PROVEN date in status row | 789 |
-| no LIVE-PROVEN date | 122 |
+| LIVE-PROVEN date in status row | 790 |
+| no LIVE-PROVEN date | 121 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -122,7 +122,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | MFL | 1 | - | - | 1 | - | - | 1 |
 | MINE | 15 | - | 15 | - | - | - | 15 |
 | MMV | 1 | - | 1 | - | - | - | 1 |
-| MRW | 20 | - | - | 20 | - | 10 | 19 |
+| MRW | 20 | - | - | 20 | - | 10 | 20 |
 | MS | 1 | - | 1 | - | - | - | 1 |
 | MV | 1 | - | - | 1 | - | - | 1 |
 | OC | 2 | - | 1 | 1 | - | - | 2 |
@@ -468,7 +468,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 4 | 1 | 1 | V 2, B 1, OPM 1 |
 | Sun | 12 | - | 8 | TP 6, V 4, ASR 1, WL 1 |
-| (none derived) | 186 | 9 | 159 | H 62, RVR 22, S 9, CS 8, GUI 7, IR 7, VN 7, L 5, CN 4 +39 |
+| (none derived) | 186 | 9 | 160 | H 62, RVR 22, S 9, CS 8, GUI 7, IR 7, VN 7, L 5, CN 4 +39 |
 
 ## Lanes per timeline operation
 
@@ -1986,7 +1986,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | MRW-18-rewatch-return-terrain-steam-mods | operator | mun9-c1 | seam | Kerbin, Mun | save, warp | - | LIVE-PROVEN 2026-12-22 |
 | MRW-19-rewatch-put-back-held-file | operator | b1-pad-craft | b1_pad_hop | - | reload, save, scene-change | - | LIVE-PROVEN 2026-12-22 |
 | MRW-2-rewatch-ends-by-itself | operator | b1-pad-craft | b1_pad_hop | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-01 |
-| MRW-20-rewatch-played-on-keeps-both | operator | b1-pad-craft | b1_pad_hop | - | reload, save, scene-change | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| MRW-20-rewatch-played-on-keeps-both | operator | b1-pad-craft | b1_pad_hop | - | reload, save, scene-change | - | LIVE-PROVEN 2026-12-22 |
 | MRW-3-rewatch-mission-only | operator | b1-pad-craft | b1_pad_hop | Kerbin | save, warp, scene-change, vessel-switch | - | LIVE-PROVEN 2026-12-01 |
 | MRW-4-rewatch-crash-recovery | operator | b1-pad-craft | b1_pad_hop | - | reload, save, scene-change | - | LIVE-PROVEN 2026-12-01 |
 | MRW-5-rewatch-jump | operator | b2-lko-craft | b4_reentry | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-02 |

@@ -3,7 +3,7 @@ id = "MRW-20-rewatch-played-on-keeps-both"
 # =====================================================================================
 # A SAVE PLAYED ON AFTER A CRASHED REWATCH IS NEVER OVERWRITTEN.
 #
-# AUTHORED 2026-12-22, NEVER FLOWN (tag `pending-flight`; todo REWATCH-PUT-BACK-KEEP-BOTH,
+# LIVE-PROVEN 2026-12-22 (tag `pending-flight`; todo REWATCH-PUT-BACK-KEEP-BOTH,
 # docs/dev/design-mission-rewatch.md 6.4).
 #
 # THE CASE: KSP dies mid-rewatch, the player takes Parsek out, plays the rewound save for a
@@ -43,9 +43,9 @@ id = "MRW-20-rewatch-played-on-keeps-both"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch crash recovery over a save played on without Parsek, on b1-pad-craft (two boots): B1's pad hop, Rewatch op=start then op=abandon quits mid-rewatch; run.py raises the save's clock by 600 s between the boots; boot 2's main menu leaves the played save alone, makes the save from before the rewatch a save of its own and says so, and the played save opens at its own clock. NEVER FLOWN."
+description = "Mission Rewatch crash recovery over a save played on without Parsek, on b1-pad-craft (two boots): B1's pad hop, Rewatch op=start then op=abandon quits mid-rewatch; run.py raises the save's clock by 600 s between the boots; boot 2's main menu leaves the played save alone, makes the save from before the rewatch a save of its own and says so, and the played save opens at its own clock."
 instanceProfile = "stock-minimal"
-tags = ["MRW-20", "rewatch", "two-boot", "relaunch", "crash-recovery", "pending-flight"]
+tags = ["MRW-20", "rewatch", "two-boot", "relaunch", "crash-recovery"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/b1-pad-craft"
