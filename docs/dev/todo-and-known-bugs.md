@@ -4927,7 +4927,7 @@ in FLIGHT and TRACKSTATION; lanes H44 and S1.6 (both passed on 2026-12-22), GC-4
 V23T. Plan note: P3-04 says the positioner calls `GhostMapPresence.FindBodyByName`; it has its own
 `FindBodyByName(List<CelestialBody>, string)`, and the forwarder stays for the presence partials.
 
-## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466) R2-03 (#3473) and R2-04 (branch `mp/r2-04-move-home`), design 7.3; open for the items at the end]
+## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466), R2-03 (#3473), R2-04 (#3474), R2-06 (#3479) and R2-07 (branch `mp/r2-07-copies-at-sites`), design 7.3; open for the items at the end]
 
 What: at every scene request `ParsekRaceBoot` compares the sites that stand with the ones the game
 being entered wants and logs `[RaceSites] Reconcile: scene=.. applied=.. wanted=.. action=..`
@@ -4973,12 +4973,13 @@ Decided in it:
 
 - **A scenery copy (R2-06, `RaceWorld/RaceScenery.cs`)** is the KSC at its top level with every stock
   behaviour, tag and trigger taken off. It is drawn only as near as stock draws the real one: above the
-  height where Kerbin's terrain is drawn, nothing would hide a copy on the far side. Only the in-game test
-  builds one so far; R2-07 stands them at the sites.
+  height where Kerbin's terrain is drawn, nothing would hide a copy on the far side. R2-07
+  stands one at every site but the player's (`RaceSitesWorld.Scenery.cs`), site 0 included when the player is
+  elsewhere, whether or not a seat is taken.
 
 Open: the coordinates of sites 1 to 3 are the survey's spots that spikes S4b and S5 flew, until S1b
 picks the final ones. Owed on the PC: one look at the log of a race save and of a single-player save, and
-the in-game categories `RaceSites` and `RaceSitesStock` (never flown; lanes RACE-9 and SITES-2).
+the in-game categories `RaceSites`, `RaceSitesFlight` and `RaceSitesStock` (never flown; lanes RACE-9, RACE-10 and SITES-2).
 
 ## MP-SNAPSHOT-UNPACK-LIMIT: a snapshot file cannot unpack to more than its header says [DONE 2026-12-22, multiplayer R3E-30, branch `mp/r3e-30-unpack-limit`; no player-visible change]
 

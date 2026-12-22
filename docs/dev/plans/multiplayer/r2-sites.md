@@ -724,6 +724,13 @@ Logging (tag `RaceSites`, design section 10):
   R2-06 for each; `RaceSitesStock.NoCopiesWhenStock` (single-player save, SITES-2). The
   `Sites applied` line reports copy count and milliseconds (S5's numbers, pinned loosely in
   SITES-1's logContract).
+- **As built** (todo id `MP-RACE-SITES`):
+  - Steps `build-copies` (last of apply) and `destroy-copies` (first of restore), in
+    `RaceWorld/RaceSitesWorld.Scenery.cs`. No terrain restart: stock starts the terrain after the request.
+  - Each copy logs its own `Scenery copy built:` line with its cost; the `Sites applied` line has the total ms.
+  - `CopiesPresent` took over R2-06's `CopyIsInert`: apply is the caller now, and what is checked is what stands.
+  - `RaceSitesFlight.CraftStandsOnEachCopy` puts the craft on every copy's pad. No flight into a copy's building:
+    stock's damage goes to a `DestructibleBuilding`, and `CopiesPresent` finds none on a copy.
 - **Registers:** lifetimes; CLAUDE.md entry (copies, the allowlist and why).
 - **Size:** M (S in code). **Depends on:** R2-06. **Spike:** S5, done.
 - **Checks S5 leaves to it:** the copies beside a MOVED space center, one of them at site 0 on the
