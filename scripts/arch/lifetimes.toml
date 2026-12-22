@@ -798,6 +798,7 @@ overlapScheduleByIndex = "process: the overlap schedules resolved this frame by 
 overlapScheduleFrame = "process: the frame overlapScheduleByIndex was filled in"
 lastOverlapSweepGameSeconds = "scene: the game seconds the last overlap sweep spanned, written by every sweep; zeroed by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
 keptHiddenRateKeys = "process: map icons step 10, the composed rate key of each committed index's kept-hidden log line, built once per index; each entry is a pure function of its index, so no load or list shift makes it wrong"
+mapLoopUnits = "scene: the loop units of the latest map lifecycle pass, read by the conic seeds for a member's phasing knob; every lifecycle pass overwrites it before it seeds a conic, cleared by RemoveAllGhostVessels and by ResetForTesting"
 placedModePassKeys = "scoped: the key list RunFlightMapPlacedModePass reuses each frame; taken out of the field for the pass and handed back empty in its finally"
 
 [[type]]

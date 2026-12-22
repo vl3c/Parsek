@@ -39,6 +39,7 @@ namespace Parsek.Tests
             { "partEventIndex", Decision.Reset },
             { "loopPartMaskCursor", Decision.Reset },
             { "loopPartMaskGeneration", Decision.Reset },
+            { "loopPartMaskHiddenPids", Decision.Reset },
             { "loopCycleIndex", Decision.Reset },
             { "fallClockOffsetUT", Decision.Reset },
             { "recordedEndCopy", Decision.Reset },

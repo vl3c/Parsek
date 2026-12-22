@@ -213,7 +213,7 @@ Ownership:
 - `VesselPersistentId = 0` means unknown legacy/test identity. Cache application still requires `RecordingId` to match, and when both sides have a nonzero vessel PID, those PIDs must match too.
 - The cache payload is copied into the target `Recording` only when a consumer finalizes that recording.
 
-No `Recording` field is needed for the cache itself. Applying a cache reuses existing persisted fields: `OrbitSegments`, `ExplicitEndUT`, `TerminalStateValue`, terminal orbit fields, `TerminalPosition`, and `TerrainHeightAtEnd`. A chute descent also carries its points in the cache (`PredictedDescentPoints`), copied by both background cache copies.
+No `Recording` field is needed for the cache itself. Applying a cache reuses existing persisted fields: `OrbitSegments`, `ExplicitEndUT`, `TerminalStateValue`, terminal orbit fields, `TerminalPosition`, and `TerrainHeightAtEnd` (the bare ground's height above sea level; builds up to 1.0.5 cached the vessel's height above the ground instead, which `TerrainCorrector.StoredTerrainIsHeightAboveGround` detects at playback). A chute descent also carries its points in the cache (`PredictedDescentPoints`), copied by both background cache copies.
 
 ### Persisted markers of a predicted ending
 

@@ -243,17 +243,18 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A loop's body-fixed continuity anchor on an orbit-only body, turned back by the replay
-        /// offset like the recorded stretch it ends (ResolveBodyFixedTurnBackOnlySeconds), so the
-        /// offset it measures against the conic is the original flight's. Identity outside a loop
-        /// and for every other body.
+        /// A loop's body-fixed continuity anchor, turned like the recorded stretch it ends
+        /// (ResolveBodyFixedShiftSeconds: the replay offset on an orbit-only body, else the phasing
+        /// knob's shift, which the ground-ending tail turn carries too), so the offset it measures
+        /// against the conic is the original flight's. Identity outside a loop and, without a
+        /// retimed coast, on every other body.
         /// </summary>
         private Vector3d TurnContinuityAnchorBack(string bodyName, Vector3d anchorWorld)
         {
             if (!activeLoopTurnBack.IsActive)
                 return anchorWorld;
             CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
-            double shift = ResolveBodyFixedTurnBackOnlySeconds(body);
+            double shift = ResolveBodyFixedShiftSeconds(body);
             if (shift == 0.0
                 || !GhostPlaybackLogic.TryResolveTailPlanetTurn(body, shift, out GhostPlaybackLogic.TailPlanetTurn turn))
                 return anchorWorld;

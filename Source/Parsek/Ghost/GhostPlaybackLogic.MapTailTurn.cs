@@ -17,12 +17,10 @@ namespace Parsek
     // the body's surface frame. Phase, shape and the segment's UT bounds are untouched.
     //
     // The turn carries the map's body-fixed shift on the segment's body
-    // (MapBodyFixedShiftSeconds: the polyline leg longitude's turn-back alone, never the M4b
-    // phasing knob), so the conic, the polyline fill and the plain markers agree. On the fall's
-    // own body that shift is 0: every replay set holding the recording counts its ground
-    // ending's body as surface-coupled. A replay drawn with the knob therefore keeps the
-    // knob's offset between the map and the flight mesh, as every looped body-fixed map leg
-    // does (todo LOOP-MAP-POLYLINE-PHASING-KNOB).
+    // (MapBodyFixedShiftSeconds, the polyline leg longitude's and the flight mesh's), so the
+    // conic, the polyline fill, the plain markers and the mesh agree. On the fall's own body
+    // that shift is the phasing knob's alone: every replay set holding the recording counts its
+    // ground ending's body as surface-coupled.
     //
     // Only an Orbit built for display takes the turn. Stored segments, cache identities and
     // the comparisons against recorded segments keep reading the raw segment.
@@ -31,12 +29,13 @@ namespace Parsek
         /// <summary>
         /// The longitude shift (seconds of spin, the
         /// <see cref="TrajectoryMath.FrameTransform.ShiftLongitudeDegrees"/> argument) the map
-        /// draws a recorded body-fixed point on <paramref name="bodyName"/> at: the loop turn-back
-        /// alone (<see cref="LoopTurnBack.TurnBackOnlyFor"/>), never the phasing knob. The
-        /// polyline leg longitude and the map's conic turn both read it. Pure.
+        /// draws a recorded body-fixed point on <paramref name="bodyName"/> at: the flight
+        /// positioner's (<see cref="LoopTurnBack.BodyFixedShiftFor"/>), the whole replay offset on
+        /// an orbit-only body and the phasing knob's shift on any other. The polyline leg
+        /// longitude and the map's conic turn both read it. Pure.
         /// </summary>
         internal static double MapBodyFixedShiftSeconds(LoopTurnBack turnBack, string bodyName)
-            => turnBack.TurnBackOnlyFor(bodyName);
+            => turnBack.BodyFixedShiftFor(bodyName);
 
         /// <summary>
         /// The R4b turn seconds (drawn UT minus live UT plus <see cref="MapBodyFixedShiftSeconds"/>)

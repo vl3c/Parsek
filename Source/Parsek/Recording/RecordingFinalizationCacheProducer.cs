@@ -38,6 +38,8 @@ namespace Parsek
         double Longitude { get; }
         double Altitude { get; }
         double HeightFromTerrain { get; }
+        // The bare ground (PQS) height above sea level under the vessel; NaN when unknown.
+        double GroundAltitude { get; }
         bool IsEva { get; }
         Quaternion SurfaceRelativeRotation { get; }
         Vessel RawVessel { get; }
@@ -1143,7 +1145,11 @@ namespace Parsek
                     ? SurfaceSituation.Splashed
                     : SurfaceSituation.Landed
             };
-            cache.TerrainHeightAtEnd = vessel.HeightFromTerrain;
+            // The bare ground, as the ghost tail lift and the landed-ghost floor read it again at
+            // playback. Not altitude - HeightFromTerrain: that ray also stops on placed grounds
+            // (3 m above the bare ground at the launch pad), which would sink the ghost by it.
+            double ground = vessel.GroundAltitude;
+            cache.TerrainHeightAtEnd = IsFinite(ground) ? ground : (double?)null;
             cache.TailStartsAtUT = refreshUT;
             return Accept(cache);
         }
@@ -1777,6 +1783,9 @@ namespace Parsek
             public double Longitude => vessel.longitude;
             public double Altitude => vessel.altitude;
             public double HeightFromTerrain => vessel.heightFromTerrain;
+            public double GroundAltitude => vessel.mainBody != null && vessel.mainBody.pqsController != null
+                ? LiveGround.ReadAltitude(vessel.mainBody, vessel.latitude, vessel.longitude)
+                : double.NaN;
             public bool IsEva => vessel.isEVA;
             public Quaternion SurfaceRelativeRotation => vessel.srfRelRotation;
             public Vessel RawVessel => vessel;

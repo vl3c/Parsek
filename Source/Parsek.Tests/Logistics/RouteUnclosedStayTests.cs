@@ -362,6 +362,129 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(1600.0, r.HarvestStartUT);
         }
 
+        // A ship with its own rover (T + 12) docked to a depot with a side ship (201 + 202) from
+        // 1000 to 1500, B's window left open; extra undocks and the vessel after each are given.
+        private static RouteAnalysisResult MineAroundUndocks(uint[] afterB,
+            (double ut, string from, string to, uint[] parts)[] extra, params RouteHarvestWindow[] drills)
+            => MineAroundUndocks(afterB, extra, null, drills);
+
+        // backgroundCause: B's undock stored as the background recorder does, a joint break with that cause.
+        private static RouteAnalysisResult MineAroundUndocks(uint[] afterB,
+            (double ut, string from, string to, uint[] parts)[] extra, string backgroundCause, RouteHarvestWindow[] drills)
+        {
+            RouteConnectionWindow b = RouteTrimTests.LoadAtB(undockUT: double.NaN);
+            RouteConnectionWindow a = RouteTrimTests.DeliverAtA();
+            b.TransportPartPersistentIds = new List<uint> { T, 12u };
+            b.EndpointPartPersistentIds = new List<uint> { 201u, 202u };
+            a.TransportPartPersistentIds = new List<uint> { T };
+            RecordingTree tree = RouteTrimTests.BuildKscShuttleTree(withStages: false, startWindow: b, deliveryWindow: a);
+            if (backgroundCause != null)
+            {
+                BranchPoint undock = tree.BranchPoints.Find(bp => bp.Id == "undockB-bp");
+                undock.Type = BranchPointType.JointBreak;
+                undock.SplitCause = backgroundCause;
+            }
+            if (afterB != null)
+                tree.Recordings["transit"].RouteRunManifest = new RouteRunCargoManifest
+                {
+                    TransportPartPersistentIds = new List<uint>(afterB),
+                };
+            foreach (var e in extra)
+            {
+                // The line goes on in a new leg after the undock; the old leg ends there.
+                Recording leg = tree.Recordings[e.from];
+                int next = leg.ChainIndex + 1;
+                foreach (Recording r in tree.Recordings.Values)
+                    if (r.ChainId == leg.ChainId && r.ChainIndex >= next)
+                        r.ChainIndex++;
+                Recording after = RouteTrimTests.Leg(e.to, 20, leg.ChainId, next, e.ut, leg.EndUT);
+                var snapshot = new ConfigNode("VESSEL");
+                foreach (uint pid in e.parts ?? new uint[0])
+                    snapshot.AddNode("PART").AddValue("persistentId", pid.ToString());
+                after.GhostVisualSnapshot = snapshot;
+                leg.ExplicitEndUT = e.ut;
+                tree.AddOrReplaceRecording(after);
+                foreach (BranchPoint bp in tree.BranchPoints)
+                    for (int i = 0; i < bp.ParentRecordingIds.Count; i++)
+                        if (bp.ParentRecordingIds[i] == e.from)
+                            bp.ParentRecordingIds[i] = e.to;
+                tree.BranchPoints.Add(Bp("bp-" + e.to, BranchPointType.Undock, e.ut, e.from, e.to));
+            }
+            foreach (RouteHarvestWindow w in drills)
+                foreach (Recording r in tree.Recordings.Values)
+                    if (r.ChainId == "C0" && r.StartUT <= w.StartUT && w.StartUT < r.EndUT)
+                        (r.RouteHarvestWindows = r.RouteHarvestWindows ?? new List<RouteHarvestWindow>()).Add(w);
+            return RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
+                new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } });
+        }
+
+        // catches: the stay at B stretched to the ship's own rover leaving it at 2200, so the
+        // drill at 1600 read as docked and the route was refused.
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(false, false)]   // the undock at B with no part list cannot be judged: refused
+        public void MiningStart_ShipDropsItsRoverAfterTheDrill_TheStayEndsAtTheRealUndock(bool known, bool legal)
+        {
+            RouteAnalysisResult r = MineAroundUndocks(known ? new uint[] { T, 12u } : null,
+                new[] { (2200.0, "transit", "transit2", new uint[] { T }) }, DrillAt("h-free", 1600.0, 2000.0));
+
+            Assert.True(legal == r.IsEligible, $"{r.Status} {r.TrimRefusalReason}");
+            if (legal)
+                Assert.Equal(1600.0, r.HarvestStartUT);
+            else
+                Assert.Equal(RouteAnalysisEngine.TrimRefusal.NoContributingHarvest, r.TrimRefusalReason);
+        }
+
+        // The mirror: the ship's rover, or the depot's side ship, leaving during the stay does not
+        // end it, also when the real undock left no parts to read.
+        [Theory]
+        [InlineData(new uint[] { T, 201u, 202u }, true)]
+        [InlineData(new uint[] { T, 12u, 201u }, true)]
+        [InlineData(new uint[] { T, 201u, 202u }, false)]
+        public void MiningStart_SomethingElseLeavesDuringTheStay_StillDocked(uint[] docked, bool known)
+        {
+            RouteAnalysisResult r = MineAroundUndocks(known ? new uint[] { T } : null,
+                new[] { (1050.0, "dockedB", "dockedB2", docked) }, DrillAt("h-docked", 1100.0, 1400.0));
+
+            Assert.False(r.IsEligible, "a drill at the depot read as mined");
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.NoContributingHarvest, r.TrimRefusalReason);
+        }
+
+        // catches: the undock of a ship the player was not flying, stored as a joint break with
+        // the cause UNDOCK, not read, so the stay never ended and the drill after it was refused.
+        [Theory]
+        [InlineData("UNDOCK", true, true)]
+        [InlineData("UNDOCK", false, true)]      // no part list: still an undock
+        [InlineData("DECOUPLE", true, false)]
+        public void MiningStart_UndockOfAnUnfocusedShip_EndsTheStay(string cause, bool known, bool legal)
+        {
+            RouteAnalysisResult r = MineAroundUndocks(known ? new uint[] { T, 12u } : null,
+                new (double, string, string, uint[])[0], cause, new[] { DrillAt("h-free", 1600.0, 2000.0) });
+
+            Assert.True(legal == r.IsEligible, $"{r.Status} {r.TrimRefusalReason}");
+        }
+
+        // The open dock joined ship 1+2 to vessel 5+6; the cell gives the transport's vessel after an
+        // undock and the later dock's transport.
+        [Theory]
+        [InlineData(new uint[] { 1, 2 }, new uint[] { 1, 2 }, 2)]          // the ship alone
+        [InlineData(new uint[] { 5, 6 }, new uint[] { 5, 6 }, 2)]          // the other vessel alone
+        [InlineData(new uint[] { 1, 5, 6 }, new uint[] { 1 }, 1)]          // the ship's rover left
+        [InlineData(new uint[] { 1, 2, 5 }, new uint[] { 1, 2 }, 1)]       // the depot's side ship left
+        [InlineData(new uint[] { 1, 2, 5 }, new uint[] { 1, 2, 5 }, 2)]    // left with a piece of the depot
+        [InlineData(new uint[] { 1, 2, 5 }, null, 1)]
+        [InlineData(new uint[] { 9 }, new uint[] { 1 }, 0)]
+        [InlineData(null, new uint[] { 1 }, 0)]
+        public void ReadStayAfterUndock_ReadsThePartLists(uint[] after, uint[] carrier, int expected)
+        {
+            Assert.Equal((RouteAnalysisEngine.StayAfterUndock)expected, RouteAnalysisEngine.ReadStayAfterUndock(
+                Sides(new uint[] { 1, 2 }, new uint[] { 5, 6 }),
+                carrier == null ? null : new List<uint>(carrier),
+                after == null ? null : new List<uint>(after)));
+            Assert.Equal(RouteAnalysisEngine.StayAfterUndock.Unknown, RouteAnalysisEngine.ReadStayAfterUndock(
+                Sides(null, new uint[] { 5 }), null, new List<uint> { 5 }));
+        }
+
         // The mirror: a payload the ship docked to and carried to the delivery is part of the
         // ship, so what it mines with the payload aboard is mined.
         [Fact]
@@ -455,6 +578,64 @@ namespace Parsek.Tests.Logistics
         {
             RouteConnectionWindow open = Sides(new uint[] { 1, 2 }, new uint[] { 5, 6 });
             Assert.Equal(expected, RouteAnalysisEngine.CameFromOpenDock(open, Sides(carrier, new uint[] { 7 })));
+        }
+
+        // catches: a pair read as never parted although a part of the ship is on the other side of
+        // the later dock (it left a module on the station and the station was flown back to it).
+        [Theory]
+        [InlineData(new uint[] { 2, 5, 6 }, new uint[] { 1 }, true)]
+        [InlineData(new uint[] { 1, 5, 6 }, new uint[] { 7 }, false)]   // the control: another vessel
+        [InlineData(new uint[] { 1, 5, 6 }, null, false)]               // the later dock's far side unread
+        public void CameFromOpenDock_PartOfTheShipOnTheOtherSide_Parted(uint[] carrier, uint[] far, bool expected)
+        {
+            RouteConnectionWindow open = Sides(new uint[] { 1, 2 }, new uint[] { 5, 6 });
+            Assert.Equal(expected, RouteAnalysisEngine.CameFromOpenDock(open, Sides(carrier, far)));
+        }
+
+        // The ship (T and a module) docks at the station and leaves the module there, so its undock
+        // cannot be booked: the module is on the station's side. The station then flies the re-dock.
+        // catches: the route offered with its one stop at the player's own ship, paid by the station.
+        [Fact]
+        public void ModuleLeftOnTheStation_StationFliesTheRedock_IsRefusedNotAStopAtTheShip()
+        {
+            const uint module = 101u;
+            const uint shipPid = 7000u;
+            RouteConnectionWindow a = Window("w-a", 9001u, 201u, 100.0, double.NaN, 500.0, 0.0, 0.0, 500.0);
+            a.TransportPartPersistentIds = new List<uint> { T, module };
+            ConfigNode ship = Snapshot(T);
+            ConfigNode station = Snapshot(201u, module);
+            Assert.False(RouteProofCapture.CompleteRouteConnectionWindowAtUndock(a, 200.0, ship, station));
+            Assert.False(a.IsComplete);
+
+            RouteConnectionWindow b = Window("w-b", shipPid, T, 300.0, 400.0, 500.0, 400.0, 0.0, 100.0);
+            b.TransportPartPersistentIds = new List<uint> { 201u, module };
+            BranchPoint redock = Bp("bp-dockB", BranchPointType.Dock, 300.0, "stationLeg", "dockedB");
+            redock.ParentRecordingIds.Add("shipLeg");
+            RecordingTree tree = Tree("dockedB", new[]
+                {
+                    Rec("root", 0.0, 100.0),
+                    Rec("dockedA", 100.0, 200.0, "bp-dockA", window: a),
+                    Rec("shipLeg", 200.0, 300.0, "bp-undockA"),
+                    Rec("stationLeg", 200.0, 300.0, "bp-undockA"),
+                    Rec("dockedB", 300.0, 400.0, "bp-dockB", window: b),
+                },
+                Bp("bp-dockA", BranchPointType.Dock, 100.0, "root", "dockedA"),
+                Bp("bp-undockA", BranchPointType.Undock, 200.0, "dockedA", "shipLeg", "stationLeg"),
+                redock);
+
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
+
+            Assert.True(r.Status == RouteAnalysisStatus.UntrackedCargoGain,
+                $"{r.Status} stop at {r.Stops?[0].EndpointAtDock.VesselPersistentId}");
+            Assert.Equal("w-a", r.ConnectionWindow.WindowId);
+        }
+
+        private static ConfigNode Snapshot(params uint[] parts)
+        {
+            var vessel = new ConfigNode("VESSEL");
+            foreach (uint part in parts)
+                vessel.AddNode("PART").AddValue("persistentId", part.ToString());
+            return vessel;
         }
 
         // catches: an open window with no part lists of its own read as proof of anything.
