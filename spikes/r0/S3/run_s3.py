@@ -241,7 +241,7 @@ def main(argv):
             saves = os.path.join(instance, "saves")
             for name in os.listdir(saves):
                 sfs = os.path.join(saves, name, "persistent.sfs")
-                if "S3-NODLC" in name.upper() and os.path.isfile(sfs):
+                if name in ("s3-dressed", "SPIKE-S3-NODLC") and os.path.isfile(sfs):
                     shutil.copy2(sfs, os.path.join(dest, "SPIKE-S3-NODLC", "persistent.sfs"))
     finally:
         sets_out(instance, dest)

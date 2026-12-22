@@ -293,13 +293,22 @@ namespace Parsek.InGameTests.Spikes.S3
             return n;
         }
 
+        /// <summary>The inside-view prefab as ProtoCrewMember.Spawn finds it (decompiled): an expansion's own bundle.</summary>
+        private static GameObject IvaPrefab(ProtoCrewMember.KerbalSuit suit, string iva)
+        {
+            string path = "Kerbals/IVA/" + iva + ".prefab";
+            if (suit == ProtoCrewMember.KerbalSuit.Vintage) return Expansions.Missions.MissionsUtils.MEPrefab(path);
+            if (suit == ProtoCrewMember.KerbalSuit.Future) return Expansions.Serenity.SerenityUtils.SerenityPrefab(path);
+            return AssetBase.GetPrefab(iva);
+        }
+
         private static void LogKerbal(string label, ProtoCrewMember p, HashSet<string> aboard)
         {
             if (p == null) return;
             string eva = p.GetKerbalEVAPartName();
             bool evaFound = PartLoader.getPartInfoByName(eva) != null;
             string iva = p.GetKerbalIVAName();
-            bool ivaFound = AssetBase.GetPrefab(iva) != null;
+            bool ivaFound = IvaPrefab(p.suit, iva) != null;
             bool isAboard = aboard.Contains(p.name);
             ParsekLog.Info(Tag, SpikeS3Format.Line("roster",
                 "label", label, "name", p.name, "type", p.type.ToString(),
@@ -793,8 +802,9 @@ namespace Parsek.InGameTests.Spikes.S3
                 "parts", SpikeS3Format.I(run.Parts), "found", SpikeS3Format.I(run.Found),
                 "fallbacks", SpikeS3Format.I(run.Fallbacks),
                 "sharedChanged", SpikeS3Format.I(run.SharedChanged),
-                "textureBad", SpikeS3Format.I(run.TextureBad)));
+                "textureBad", SpikeS3Format.I(run.TextureBad), "threw", SpikeS3Format.I(run.Threw)));
             InGameAssert.IsTrue(run.Found > 0, "no EVA part resolved");
+            InGameAssert.IsTrue(run.Threw == 0, run.Threw + " lookup(s) or build(s) threw (see ghost threw lines)");
             InGameAssert.IsTrue(run.SharedChanged == 0, run.SharedChanged + " prefab shared material(s) changed");
             InGameAssert.IsTrue(run.TextureBad == 0, run.TextureBad + " part(s) did not take the swapped texture");
         }

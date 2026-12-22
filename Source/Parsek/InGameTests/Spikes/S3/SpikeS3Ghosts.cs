@@ -32,7 +32,7 @@ namespace Parsek.InGameTests.Spikes.S3
 
         internal sealed class Run
         {
-            internal int Parts, Found, Fallbacks, SharedChanged, TextureBad;
+            internal int Parts, Found, Fallbacks, SharedChanged, TextureBad, Threw;
             internal readonly List<GameObject> Kept = new List<GameObject>();      // row A, one per part
             internal readonly List<Material> Owned = new List<Material>();         // swapped copies
             internal readonly List<GameObject> Dressed = new List<GameObject>();   // row B
@@ -80,7 +80,9 @@ namespace Parsek.InGameTests.Spikes.S3
         internal static void MeasurePart(Run run, SpikeS3KerbalModel m)
         {
             run.Parts++;
-            AvailablePart ap = GhostVisualBuilder.ResolveAvailablePart(m.EvaPart);
+            AvailablePart ap = null;
+            try { ap = GhostVisualBuilder.ResolveAvailablePart(m.EvaPart); }
+            catch (Exception ex) { LogThrow("resolve", m.EvaPart, ex); run.Threw++; }
             bool found = ap != null && ap.partPrefab != null;
             string source = found ? (ap.partUrl + "|" + ap.configFileFullName) : null;
             Roles roles = found ? RolesOf(ap.partPrefab) : new Roles();
@@ -97,7 +99,12 @@ namespace Parsek.InGameTests.Spikes.S3
             for (int i = 0; i < SpikeS3Format.BuildsPerPart; i++)
             {
                 var sw = Stopwatch.StartNew();
-                GameObject g = Build(m.EvaPart, run.NextPid++);
+                GameObject g = null;
+                try { g = Build(m.EvaPart, run.NextPid++); }
+                catch (Exception ex)
+                {
+                    if (i == 0) { LogThrow("build", m.EvaPart, ex); run.Threw++; }
+                }
                 sw.Stop();
                 plain.Add(sw.Elapsed.TotalMilliseconds);
                 if (g == null)
@@ -164,6 +171,10 @@ namespace Parsek.InGameTests.Spikes.S3
                 SpikeS3Format.Max(swap), SpikeS3Format.Median(both), stats.Materials, stats.Renderers,
                 stats.Matched, stats.SharedBefore, textureOk, unchanged, swapPath);
         }
+
+        private static void LogThrow(string step, string part, Exception ex)
+            => ParsekLog.Warn(Tag, "ghost threw: step=" + step + " part=" + part + " "
+                + ex.ToString().Replace("\r", "").Replace("\n", " <- "));
 
         /// <summary>Row B: the two Default parts dressed in each test set, plus an undressed pair.</summary>
         internal static void BuildDressed(Run run)
@@ -256,6 +267,9 @@ namespace Parsek.InGameTests.Spikes.S3
             if (g == null) return;
             g.transform.position = pos;
             g.transform.rotation = rot;
+            // The stand-in sphere is 12 m wide and would hide the whole row.
+            if (g.name.StartsWith("ParsekSpikeS3Sphere_", StringComparison.Ordinal))
+                g.transform.localScale = Vector3.one * 0.8f;
             foreach (Collider c in g.GetComponentsInChildren<Collider>(true)) c.enabled = false;
             g.SetActive(true);
         }

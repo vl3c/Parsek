@@ -26,7 +26,7 @@ steps = [
   { cmd = "StockScreen", args = { screen = "astronaut", act = "open" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "s3-ac-phase1" }, expect = "OK" },
   { cmd = "RunTests", args = { category = "SpikeS3Picker" }, expect = "OK", budget = 300 },
-  { cmd = "StockScreen", args = { screen = "astronaut", act = "close" }, expect = "OK" },
+  # No close step: starting a test batch closes the Astronaut Complex by itself.
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Kerbal X" }, expect = "OK", budget = 180 },
   { cmd = "LaunchFromEditor", expect = "OK", budget = 240 },
   { cmd = "CaptureScreenshot", args = { label = "s3-flight-phase1" }, expect = "OK" },
@@ -72,11 +72,12 @@ required = [
   "\\[Spike\\] patch summary: applied=1 failed=0 ",
   "expansions: MakingHistory=true Serenity=true ",
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=SpikeS3 ",
-  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS3Dress1 ",
-  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS3Picker ",
-  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS3Iva ",
-  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS3Ghost ",
-  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS3Dress2 ",
+  # The totals add up over the batches of one KSP process, so only the first one is exact.
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[1-9][0-9]* failed=0 skipped=0 category=SpikeS3Dress1 ",
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[1-9][0-9]* failed=0 skipped=0 category=SpikeS3Picker ",
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[1-9][0-9]* failed=0 skipped=0 category=SpikeS3Iva ",
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[1-9][0-9]* failed=0 skipped=0 category=SpikeS3Ghost ",
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[1-9][0-9]* failed=0 skipped=0 category=SpikeS3Dress2 ",
 ]
 batchVacuityOptOut = true
 batchVacuityOptOutReason = "R0 spike: one process asks every question in turn; each category has its own BATCH_COMPLETE pin"

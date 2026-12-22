@@ -48,7 +48,8 @@ required = [
   "\\[Spike\\] patch summary: applied=1 failed=0 ",
   "expansions: MakingHistory=false Serenity=false ",
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=SpikeS3 ",
-  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS3Ghost ",
+  # The totals add up over the batches of one KSP process, so only the first one is exact.
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[1-9][0-9]* failed=0 skipped=0 category=SpikeS3Ghost ",
 ]
 batchVacuityOptOut = true
 batchVacuityOptOutReason = "R0 spike: one process asks every question in turn; each category has its own BATCH_COMPLETE pin"
