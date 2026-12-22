@@ -8,8 +8,10 @@ namespace Parsek.InGameTests
 {
     /// <summary>
     /// The rival-lane in-game cells (category <c>RaceRivalLane</c>, FLIGHT). This part holds the
-    /// landed ghost map vessel cell: it calls <see cref="GhostMapVessels.BuildLanded"/> the way
-    /// the rival map presence will, and is the caller that keeps that member live until then.
+    /// cell of a rival ghost standing on the ground: a map vessel built on a carrier orbit whose pose
+    /// the lane's provider gives (<see cref="GhostMapVessels.RegisterForeignPoseProvider"/>), the way
+    /// the rival map presence will do it. It is never a LANDED vessel: stock re-positions one from
+    /// its own latitude and longitude and idles its orbit driver, so the lane's pose would not hold.
     /// </summary>
     public partial class RaceRivalLane
     {
@@ -26,7 +28,7 @@ namespace Parsek.InGameTests
         private const double LandedNearMeters = 200.0;
 
         [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
-            Description = "A landed ghost map vessel (GhostMapVessels.BuildLanded) built 40 m from a landed active vessel: registered in the guard set at onVesselCreate, LANDED one-part 'Ghost: ' marker, never loaded and never unpacked while it sits there, absent from a real save, removed afterwards")]
+            Description = "A foreign lane's ghost standing on the ground 40 m from a landed active vessel: registered in the guard set at onVesselCreate, a one-part 'Ghost: ' marker placed at the pose its lane gives, never LANDED, never loaded and never unpacked while it stands there, absent from a real save, removed afterwards")]
         public IEnumerator LandedMapVesselIsInert()
         {
             if (HighLogic.CurrentGame == null || HighLogic.CurrentGame.flightState == null)
@@ -60,6 +62,7 @@ namespace Parsek.InGameTests
             double lon = active.longitude;
             double alt = active.altitude;
             var owner = new GhostMapVesselOwner("race-rival-lane-test", "landed-witness-" + suffix);
+            var lane = new ForeignGhostPoseWitness(owner, body, lat, lon, alt);
             string saveSlot = LandedSaveSlotPrefix + suffix;
 
             int createFired = 0;
@@ -75,15 +78,16 @@ namespace Parsek.InGameTests
 
             Vessel ghost = null;
             uint pid = 0u;
+            IForeignGhostPose priorProvider = GhostMapVessels.RegisterForeignPoseProvider(lane);
+            Action cleanUp = () => CleanUpLandedGhost(ghost, pid, onCreate, saveSlot, lane, priorProvider);
             try
             {
-                // 1. Build: registered when onVesselCreate fires, a LANDED one-part marker.
-                bool built = GhostMapVessels.BuildLanded(
-                    body, lat, lon, alt, ghostName, VesselType.Ship, owner,
+                // 1. Build: registered when onVesselCreate fires, a one-part marker, not LANDED.
+                bool built = lane.TryBuildVessel(ghostName, Planetarium.GetUniversalTime(),
                     "RaceRivalLane.LandedMapVesselIsInert", out GhostMapVesselLoad load);
-                InGameAssert.IsTrue(built, "BuildLanded must load a landed ghost map vessel next to the active vessel");
+                InGameAssert.IsTrue(built, "The lane's map vessel must load next to the active vessel");
                 ghost = load.Vessel;
-                InGameAssert.IsNotNull(ghost, "BuildLanded must hand back the loaded vessel");
+                InGameAssert.IsNotNull(ghost, "The build must hand back the loaded vessel");
                 pid = ghost.persistentId;
                 InGameAssert.AreEqual(1, createFired, "ProtoVessel.Load must fire onVesselCreate exactly once for the landed ghost");
                 InGameAssert.IsTrue(registeredAtCreate,
@@ -99,14 +103,13 @@ namespace Parsek.InGameTests
                     "The landed ghost ProtoVessel must hold exactly one part");
                 InGameAssert.AreEqual(LandedPartName, pv.protoPartSnapshots[0].partName,
                     "The landed ghost's one part must be the sensorBarometer marker");
-                InGameAssert.AreEqual(Vessel.Situations.LANDED, ghost.situation, "The landed ghost must be LANDED");
-                InGameAssert.IsTrue(ghost.Landed, "The landed ghost must report Landed");
+                AssertHoldsNoSurfaceState(ghost, "at the build");
                 InGameAssert.IsFalse(object.ReferenceEquals(FlightGlobals.ActiveVessel, ghost),
                     "Building the landed ghost must not change the active vessel");
             }
             catch
             {
-                CleanUpLandedGhost(ghost, pid, onCreate, saveSlot);
+                cleanUp();
                 throw;
             }
 
@@ -127,7 +130,7 @@ namespace Parsek.InGameTests
                 }
                 catch
                 {
-                    CleanUpLandedGhost(ghost, pid, onCreate, saveSlot);
+                    cleanUp();
                     throw;
                 }
             }
@@ -141,13 +144,18 @@ namespace Parsek.InGameTests
                     "The landed ghost must sit inside the unpack range of the active vessel (distance={0:F1} m)", distance));
                 InGameAssert.IsFalse(everLoaded, string.Format(CultureInfo.InvariantCulture,
                     "KSP must never load the landed ghost (distance={0:F1} m, frames={1})", distance, frames));
+                AssertHoldsNoSurfaceState(ghost, "after the watch");
+                InGameAssert.IsTrue(lane.Asked > 0, "The placement pass must ask the lane where its ghost is");
+                InGameAssert.IsTrue(GhostIconPlacement.TryGetLatest(pid, out GhostIconPlacement placement)
+                        && placement.Mode == GhostIconMode.Placed,
+                    "The ghost must be shown at the pose its lane gives (mode Placed)");
                 InGameAssert.IsFalse(everUnpacked, "The landed ghost must never go off rails");
                 InGameAssert.AreEqual(0, ghost.parts != null ? ghost.parts.Count : 0,
                     "An unloaded landed ghost must have no live part");
             }
             catch
             {
-                CleanUpLandedGhost(ghost, pid, onCreate, saveSlot);
+                cleanUp();
                 throw;
             }
 
@@ -160,7 +168,7 @@ namespace Parsek.InGameTests
             }
             catch
             {
-                CleanUpLandedGhost(ghost, pid, onCreate, saveSlot);
+                cleanUp();
                 throw;
             }
             yield return null;
@@ -191,7 +199,7 @@ namespace Parsek.InGameTests
             }
             finally
             {
-                CleanUpLandedGhost(ghost, pid, onCreate, saveSlot);
+                cleanUp();
             }
 
             // 4. The cleanup removed it.
@@ -199,25 +207,27 @@ namespace Parsek.InGameTests
             InGameAssert.IsFalse(GhostMapVessels.TryGetForeignOwner(pid, out _), "The cleanup must drop the landed ghost's owner");
         }
 
-        // Removes the test's landed ghost the way the ghost removers do (Die inside a teardown
-        // scope, then unregister), removes the event handler and deletes the scratch save slot.
-        // Never throws.
+        // A ghost standing on the ground holds no stock landed state: GhostMapSituationPolicy
+        // answers from the orbit, so FLYING under an atmosphere and SUB_ORBITAL on an airless body.
+        private static void AssertHoldsNoSurfaceState(Vessel ghost, string label)
+        {
+            InGameAssert.IsTrue(
+                ghost.situation == Vessel.Situations.FLYING || ghost.situation == Vessel.Situations.SUB_ORBITAL,
+                label + ": the ghost must be FLYING or SUB_ORBITAL, was " + ghost.situation);
+            InGameAssert.IsFalse(ghost.LandedOrSplashed, label + ": the ghost must not be landed or splashed");
+        }
+
+        // Removes the test's ghost the way the ghost removers do, puts the pose provider slot back,
+        // removes the event handler and deletes the scratch save slot. Never throws.
         private static void CleanUpLandedGhost(
-            Vessel ghost, uint pid, EventData<Vessel>.OnEvent onCreate, string saveSlot)
+            Vessel ghost, uint pid, EventData<Vessel>.OnEvent onCreate, string saveSlot,
+            IForeignGhostPose lane, IForeignGhostPose priorProvider)
         {
             GameEvents.onVesselCreate.Remove(onCreate);
-            if (ghost != null)
-            {
-                GhostMapVessels.BeginTeardown();
-                try { ghost.Die(); }
-                catch (Exception ex)
-                {
-                    ParsekLog.Warn(LandedTag, "RaceRivalLane landed ghost cleanup: Die() threw: " + ex.Message);
-                }
-                finally { GhostMapVessels.EndTeardown(); }
-            }
-            if (pid != 0u)
-                GhostMapVessels.Unregister(pid);
+            ForeignGhostPoseWitness.RemoveVessel(ghost, pid, LandedTag);
+            GhostMapVessels.UnregisterForeignPoseProvider(lane);
+            if (priorProvider != null)
+                GhostMapVessels.RegisterForeignPoseProvider(priorProvider);
             try
             {
                 // SaveGame writes <slot>.sfs and <slot>.loadmeta; the helper deletes both.

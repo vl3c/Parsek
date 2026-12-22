@@ -534,6 +534,13 @@ default = "process"
 reason = "hidden-id cache keyed on RecordingStore.StateVersion and the tree count"
 
 [[type]]
+name = "Parsek.LaunchSiteExclusionZones"
+reason = "the runtime read of the stock launch sites and its cache"
+[type.fields]
+cachedRuntimeCircles = "process: a cache of stock site positions keyed on the home center's version, dropped at the main menu"
+cachedRuntimeCirclesHomeVersion = "process: the version key of cachedRuntimeCircles, dropped with it"
+
+[[type]]
 name = "Parsek.RewindPointDiskUsage"
 default = "process"
 reason = "disk-usage snapshot with a 10 s time-to-live"
@@ -771,6 +778,7 @@ reason = "the ghost map vessel guard state"
 Pids = "scene: guard set of live ghost map vessels; each own-timeline teardown (UnregisterAllOwnTimeline) drops the own pids and keeps every pid a foreign lane owns, so it ends a teardown empty only while no foreign owner exists (always, in single player)"
 teardownDepth = "scoped: depth counter, back to 0 at the end of each teardown"
 foreignOwners = "scene: owner of a non-own ghost map pid; empty in single player; the own-timeline teardown keeps every entry, so only Unregister of that pid (the owning lane's own removal) or ResetForTesting drops one"
+foreignPoseProvider = "scene: the foreign lane that answers where its ghosts are; null in single player; its lane unregisters it, and RemoveAllGhostVessels(sceneTeardown: true) clears it at every scene exit"
 
 [[type]]
 name = "Parsek.WatchModeController"
@@ -1296,3 +1304,9 @@ name = "Parsek.RelativeAnchorCoastArc"
 reason = "which line each Relative section was measured from, derived from the recording"
 [type.fields]
 verdicts = "process: weak table keyed by a section's frame list; a load builds new lists"
+
+[[type]]
+name = "Parsek.RaceGate"
+reason = "the multiplayer race gate: one answer for the whole process, about whichever game is loaded"
+[type.fields]
+current = "process: the race gate's decision; recomputed at every scene request and again after the load, cleared at every main menu return, never owned by a load"

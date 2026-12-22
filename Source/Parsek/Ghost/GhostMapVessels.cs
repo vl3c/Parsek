@@ -19,6 +19,12 @@ namespace Parsek
     /// (<see cref="TryLoadGhostProtoVessel"/>: build, pre-register, load, harden), the part
     /// hardening, the orbit-driver identity, the removal and the save strip. It never composes
     /// a vessel name (the caller passes the finished name) and runs no per-tick pass.
+    /// A foreign lane that has ghosts registers one pose provider here
+    /// (<see cref="RegisterForeignPoseProvider"/>); the icon placement pass asks it where such a
+    /// ghost is, as it asks the committed recording for an own ghost. A foreign ghost standing on
+    /// the ground is therefore an ordinary orbit-built vessel placed at its pose, never a LANDED
+    /// one: stock re-positions a LANDED packed vessel from its own latitude and longitude every
+    /// tick and puts its orbit driver in IDLE, so the placed pose would not hold.
     /// </summary>
     internal static class GhostMapVessels
     {
@@ -42,6 +48,12 @@ namespace Parsek
         /// </summary>
         private static readonly Dictionary<uint, GhostMapVesselOwner> foreignOwners =
             new Dictionary<uint, GhostMapVesselOwner>();
+
+        /// <summary>
+        /// Where a foreign lane's ghosts are, or null. One slot: a scene has one foreign lane.
+        /// Null in single player. Cleared by the scene teardown of the own ghosts.
+        /// </summary>
+        private static IForeignGhostPose foreignPoseProvider;
 
         /// <summary>
         /// How many Parsek ghost ProtoVessel <c>Die()</c> calls are on the stack right now.
@@ -138,6 +150,67 @@ namespace Parsek
             return foreignOwners.TryGetValue(pid, out owner);
         }
 
+        /// <summary>
+        /// Makes <paramref name="provider"/> the one that answers for the foreign lanes' ghosts
+        /// and returns the one it replaces (null when the slot was free), so a caller that only
+        /// borrows the slot can put it back. The lane that registers also unregisters
+        /// (<see cref="UnregisterForeignPoseProvider"/>).
+        /// </summary>
+        internal static IForeignGhostPose RegisterForeignPoseProvider(IForeignGhostPose provider)
+        {
+            IForeignGhostPose replaced = foreignPoseProvider;
+            foreignPoseProvider = provider;
+            ParsekLog.Verbose(Tag, string.Format(ic,
+                "Foreign ghost pose provider registered: provider={0} replaced={1}",
+                DescribeProvider(provider), DescribeProvider(replaced)));
+            return replaced;
+        }
+
+        /// <summary>
+        /// Frees the slot when <paramref name="provider"/> holds it. A lane disposed after another
+        /// one took the slot, or after the scene teardown cleared it, changes nothing.
+        /// </summary>
+        internal static void UnregisterForeignPoseProvider(IForeignGhostPose provider)
+        {
+            bool held = provider != null && ReferenceEquals(foreignPoseProvider, provider);
+            if (held)
+                foreignPoseProvider = null;
+            ParsekLog.Verbose(Tag, string.Format(ic,
+                "Foreign ghost pose provider unregistered: provider={0} held={1}",
+                DescribeProvider(provider), held));
+        }
+
+        /// <summary>The scene teardown: no provider outlives the scene it was made in.</summary>
+        internal static void ClearForeignPoseProvider(string reason)
+        {
+            if (foreignPoseProvider == null)
+                return;
+            ParsekLog.Verbose(Tag, string.Format(ic,
+                "Foreign ghost pose provider cleared: provider={0} reason={1}",
+                DescribeProvider(foreignPoseProvider), reason ?? "(none)"));
+            foreignPoseProvider = null;
+        }
+
+        private static string DescribeProvider(IForeignGhostPose provider)
+        {
+            return provider == null ? "(none)" : provider.GetType().Name;
+        }
+
+        /// <summary>
+        /// Where the foreign ghost <paramref name="pid"/> is at <paramref name="ut"/>, from its
+        /// lane's provider. False for an own-timeline pid (the provider is never asked), for a
+        /// foreign pid with no provider registered, and when the provider has no answer. Asked
+        /// every frame for every ghost map vessel that needs a pose: for an own ghost it is one
+        /// lookup in <see cref="foreignOwners"/> and allocates nothing.
+        /// </summary>
+        internal static bool TryGetForeignPose(uint pid, double ut, out ForeignGhostPose pose)
+        {
+            pose = default(ForeignGhostPose);
+            return foreignOwners.TryGetValue(pid, out GhostMapVesselOwner owner)
+                && foreignPoseProvider != null
+                && foreignPoseProvider.TryGetPose(owner, ut, out pose);
+        }
+
         /// <summary>Test seam: registers <paramref name="pid"/> under a foreign lane's owner.</summary>
         internal static void RegisterForeignForTesting(uint pid, string laneId, string recordingId)
         {
@@ -184,13 +257,14 @@ namespace Parsek
             get { return Pids.Count; }
         }
 
-        /// <summary>Reset the guard set, its owner record, the teardown depth and the body
-        /// lookup seam for testing.</summary>
+        /// <summary>Reset the guard set, its owner record, the foreign pose provider, the teardown
+        /// depth and the body lookup seam for testing.</summary>
         internal static void ResetForTesting()
         {
             teardownDepth = 0;
             Pids.Clear();
             foreignOwners.Clear();
+            foreignPoseProvider = null;
             FindBodyByNameForTesting = null;
         }
 
@@ -652,255 +726,6 @@ namespace Parsek
                 if (bodies[i].name == bodyName || bodies[i].bodyName == bodyName) return bodies[i];
             return null;
         }
-
-        // ------------------------------------------------------------------
-        // Landed variant
-        // ------------------------------------------------------------------
-
-        /// <summary>
-        /// Builds a LANDED ghost map vessel named <paramref name="vesselName"/> (finished by the
-        /// caller, prefix included) at <paramref name="lat"/> / <paramref name="lon"/> /
-        /// <paramref name="alt"/> on <paramref name="body"/>: the same one-part
-        /// <c>sensorBarometer</c> marker as <see cref="TryLoadGhostProtoVessel"/>, registered
-        /// under <paramref name="owner"/> before <c>ProtoVessel.Load</c>, hardened, with its
-        /// orbit driver identity normalized and its load ranges zeroed. It relies on the same guards
-        /// as the orbit build: <see cref="GhostMapLoadPolicy"/> keeps it unloaded inside physics
-        /// range, <c>GhostVesselLoadPatch</c> refuses <c>GoOffRails</c>, and
-        /// <c>GhostVesselLoadedInertPatch</c> disables its colliders if a load gets past both. Invalid input is refused before anything is built
-        /// (one Warn line). On success <paramref name="load"/> carries the vessel and one Info
-        /// line is written; on failure the ProtoVessel is unregistered and removed.
-        /// </summary>
-        internal static bool BuildLanded(
-            CelestialBody body,
-            double lat,
-            double lon,
-            double alt,
-            string vesselName,
-            VesselType vtype,
-            GhostMapVesselOwner owner,
-            string logContext,
-            out GhostMapVesselLoad load)
-        {
-            load = default(GhostMapVesselLoad);
-            string context = string.IsNullOrEmpty(logContext) ? "(none)" : logContext;
-            string refusal = ClassifyLandedRefusal(
-                !object.ReferenceEquals(body, null), lat, lon, alt, vesselName);
-            if (refusal != null)
-            {
-                ParsekLog.Warn(Tag, string.Format(ic,
-                    "BuildLanded refused: reason={0} name='{1}' body={2} lat={3:R} lon={4:R} alt={5:R} vtype={6} owner={7} for {8}",
-                    refusal, vesselName ?? "(null)", VesselSnapshotOps.DescribeBodyForLog(body),
-                    lat, lon, alt, vtype, DescribeOwner(owner), context));
-                return false;
-            }
-            return BuildLandedCore(body, lat, lon, alt, vesselName, vtype, owner, context, out load);
-        }
-
-        /// <summary>
-        /// Pure input check for <see cref="BuildLanded"/>: null when the inputs can build a
-        /// landed marker, otherwise the refusal token (<c>no-body</c>, <c>no-name</c>,
-        /// <c>lat-invalid</c> for a non-finite latitude or one outside [-90, 90],
-        /// <c>lon-invalid</c>, <c>alt-invalid</c> for a non-finite value), first match wins.
-        /// </summary>
-        internal static string ClassifyLandedRefusal(
-            bool hasBody, double lat, double lon, double alt, string vesselName)
-        {
-            if (!hasBody) return "no-body";
-            if (string.IsNullOrEmpty(vesselName)) return "no-name";
-            if (double.IsNaN(lat) || double.IsInfinity(lat) || lat < -90.0 || lat > 90.0)
-                return "lat-invalid";
-            if (double.IsNaN(lon) || double.IsInfinity(lon)) return "lon-invalid";
-            if (double.IsNaN(alt) || double.IsInfinity(alt)) return "alt-invalid";
-            return null;
-        }
-
-        // The live half of BuildLanded. Kept out of line so a headless caller of the refusal
-        // path never JITs the game types it names (the Release JIT would inline it back).
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool BuildLandedCore(
-            CelestialBody body,
-            double lat,
-            double lon,
-            double alt,
-            string vesselName,
-            VesselType vtype,
-            GhostMapVesselOwner owner,
-            string context,
-            out GhostMapVesselLoad load)
-        {
-            load = default(GhostMapVesselLoad);
-            FlightState flightState = HighLogic.CurrentGame != null
-                ? HighLogic.CurrentGame.flightState
-                : null;
-            string bodyLabel = VesselSnapshotOps.DescribeBodyForLog(body);
-            if (flightState == null)
-            {
-                ParsekLog.Warn(Tag, string.Format(ic,
-                    "BuildLanded refused: reason=no-flight-state name='{0}' body={1} owner={2} for {3}",
-                    vesselName, bodyLabel, DescribeOwner(owner), context));
-                return false;
-            }
-            if (!LiveVesselSnapshot.TryResolveBodyIndex(body, out int bodyIndex))
-            {
-                ParsekLog.Warn(Tag, string.Format(ic,
-                    "BuildLanded refused: reason=body-index-unresolved name='{0}' body={1} owner={2} for {3}",
-                    vesselName, bodyLabel, DescribeOwner(owner), context));
-                return false;
-            }
-
-            ProtoVessel pv = null;
-            try
-            {
-                ConfigNode partNode = ProtoVessel.CreatePartNode("sensorBarometer", 0);
-                ConfigNode discovery = ProtoVessel.CreateDiscoveryNode(
-                    DiscoveryLevels.Owned, UntrackedObjectClass.C,
-                    double.PositiveInfinity, double.PositiveInfinity);
-                ConfigNode vesselNode = BuildLandedGhostVesselNode(
-                    vesselName, vtype, bodyIndex, lat, lon, alt,
-                    FlightGlobals.GetUniquepersistentId(),
-                    Guid.NewGuid().ToString("N"),
-                    Planetarium.GetUniversalTime(),
-                    partNode, discovery);
-
-                pv = new ProtoVessel(vesselNode, HighLogic.CurrentGame);
-
-                // Registered before Load: Load fires onVesselCreate, and every guard must see
-                // the pid as a ghost during that cascade.
-                Register(pv.persistentId, owner);
-                flightState.protoVessels.Add(pv);
-                pv.Load(flightState);
-
-                if (pv.vesselRef == null)
-                {
-                    ParsekLog.Error(Tag, string.Format(ic,
-                        "BuildLanded: vesselRef is null after Load for name='{0}' pid={1} body={2} for {3}",
-                        vesselName, pv.persistentId, bodyLabel, context));
-                    RemoveGhostProtoVessel(pv, nullSafeFlightState: false);
-                    return false;
-                }
-
-                Vessel v = pv.vesselRef;
-                HardenGhostVesselPartPhysics(v, context);
-                NormalizeGhostOrbitDriverTargetIdentity(v, context);
-                // Zero load ranges, as the orbit build: a ghost map vessel is never loaded.
-                GhostMapLoadPolicy.ApplyNeverLoadRanges(v, context);
-
-                // The vessel's own map icon only: a landed vessel has no orbit to draw, and
-                // apsis markers of the surface placeholder orbit would be meaningless.
-                bool rendererForceEnabled = false;
-                if (v.orbitRenderer != null)
-                {
-                    v.orbitRenderer.drawIcons = OrbitRendererBase.DrawIcons.OBJ;
-                    if (!v.orbitRenderer.enabled)
-                    {
-                        rendererForceEnabled = true;
-                        v.orbitRenderer.enabled = true;
-                        ParsekLog.Verbose(Tag, string.Format(ic,
-                            "Force-enabled OrbitRenderer for landed ghost '{0}'", vesselName));
-                    }
-                }
-
-                if (v.vesselType != vtype)
-                {
-                    ParsekLog.Verbose(Tag, string.Format(ic,
-                        "Landed ghost vessel type overridden by KSP: {0} -> {1}, restoring to {0}",
-                        vtype, v.vesselType));
-                    v.vesselType = vtype;
-                }
-
-                string state = string.Format(ic,
-                    "sit={0} landed={1} loaded={2} packed={3} registered={4}",
-                    v.situation, v.Landed, v.loaded, v.packed, IsVesselRegistered(v));
-                load = new GhostMapVesselLoad(v, pv, vtype, vesselName, state, rendererForceEnabled);
-
-                ParsekLog.Info(Tag, string.Format(ic,
-                    "Created landed ghost map vessel: name='{0}' pid={1} body={2} lat={3:R} lon={4:R} alt={5:R} " +
-                    "vtype={6} owner={7} {8} rendererForceEnabled={9} for {10}",
-                    vesselName, v.persistentId, bodyLabel, lat, lon, alt, vtype,
-                    DescribeOwner(owner), state, rendererForceEnabled, context));
-                return true;
-            }
-            catch (Exception ex)
-            {
-                if (pv != null)
-                    RemoveGhostProtoVessel(pv, nullSafeFlightState: true);
-                ParsekLog.Error(Tag, string.Format(ic,
-                    "BuildLanded failed for name='{0}' body={1} for {2}: {3}",
-                    vesselName, bodyLabel, context, ParsekLog.DescribeException(ex)));
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Pure: the VESSEL node of a landed ghost map vessel. The keys are the ones stock
-        /// <c>ProtoVessel.CreateVesselNode</c> writes, set for a vessel resting at
-        /// <paramref name="lat"/> / <paramref name="lon"/> / <paramref name="alt"/>:
-        /// <c>sit</c> LANDED with <c>landed</c> True, the canonical surface ORBIT tuple on
-        /// <paramref name="bodyIndex"/> (<see cref="VesselSnapshotOps.WriteCanonicalSurfaceOrbitValues"/>),
-        /// <c>rot</c> the identity surface-relative rotation (<c>VESSEL.rot</c> loads as
-        /// <c>srfRelRotation</c>; the marker's attitude is never shown), and the orbit build's
-        /// settings: <c>vesselSpawning</c> False, <c>prst</c> True, <c>cln</c> False, plus
-        /// <c>skipGroundPositioning</c> True so KSP never moves the marker onto terrain. Every
-        /// number is written with the invariant culture. <paramref name="vesselName"/> is
-        /// written as given.
-        /// </summary>
-        internal static ConfigNode BuildLandedGhostVesselNode(
-            string vesselName,
-            VesselType vtype,
-            int bodyIndex,
-            double lat,
-            double lon,
-            double alt,
-            uint persistentId,
-            string launchGuid,
-            double ut,
-            ConfigNode partNode,
-            ConfigNode discoveryNode)
-        {
-            var node = new ConfigNode("VESSEL");
-            node.AddValue("pid", launchGuid ?? string.Empty);
-            node.AddValue("name", vesselName ?? string.Empty);
-            node.AddValue("type", vtype.ToString());
-            node.AddValue("persistentId", persistentId.ToString(ic));
-            node.AddValue("sit", "LANDED");
-            node.AddValue("landed", "True");
-            node.AddValue("skipGroundPositioning", "True");
-            node.AddValue("vesselSpawning", "False");
-            node.AddValue("landedAt", string.Empty);
-            node.AddValue("splashed", "False");
-            node.AddValue("alt", alt.ToString("R", ic));
-            node.AddValue("lat", lat.ToString("R", ic));
-            node.AddValue("lon", lon.ToString("R", ic));
-            node.AddValue("hgt", "-1");
-            node.AddValue("nrm", "0,1,0");
-            node.AddValue("rot", "0,0,0,1");
-            node.AddValue("met", "0");
-            node.AddValue("lct", ut.ToString("R", ic));
-            node.AddValue("root", "0");
-            node.AddValue("PQSMin", "0");
-            node.AddValue("PQSMax", "0");
-            node.AddValue("altDispState", "DEFAULT");
-            node.AddValue("prst", "True");
-            node.AddValue("cln", "False");
-
-            ConfigNode orbitNode = node.AddNode("ORBIT");
-            VesselSnapshotOps.WriteCanonicalSurfaceOrbitValues(orbitNode, bodyIndex);
-
-            if (partNode != null)
-                node.AddNode(partNode);
-            if (discoveryNode != null)
-                node.AddNode(discoveryNode);
-            node.AddNode("ACTIONGROUPS");
-            EnsureDefensiveVesselNodes(node);
-            return node;
-        }
-
-        private static string DescribeOwner(GhostMapVesselOwner owner)
-        {
-            if (owner.IsOwnTimeline) return "own";
-            return string.Format(ic, "lane={0}/recording={1}",
-                owner.LaneId, owner.RecordingId ?? "(none)");
-        }
     }
 
     /// <summary>
@@ -926,6 +751,46 @@ namespace Parsek
 
         /// <summary>True for the own timeline (no lane).</summary>
         public bool IsOwnTimeline => LaneId == null;
+    }
+
+    /// <summary>
+    /// A foreign lane's answer to "where is this ghost of yours", for the map icon: what the
+    /// committed recording answers for an own ghost.
+    /// </summary>
+    internal interface IForeignGhostPose
+    {
+        /// <summary>
+        /// The pose of <paramref name="owner"/>'s ghost at the live <paramref name="ut"/>. False
+        /// when the lane does not know the ghost. Called every frame in FLIGHT and the Tracking
+        /// Station, so it must not allocate.
+        /// </summary>
+        bool TryGetPose(GhostMapVesselOwner owner, double ut, out ForeignGhostPose pose);
+    }
+
+    /// <summary>One answer of <see cref="IForeignGhostPose"/>. Fields, not properties.</summary>
+    internal struct ForeignGhostPose
+    {
+        /// <summary>
+        /// <see cref="GhostIconPoseKind.Recorded"/>: the icon stands at <see cref="BodyRelative"/>
+        /// (on the pad, in the air, on the ground).
+        /// <see cref="GhostIconPoseKind.Tail"/>: the ghost is on the orbit its map vessel was
+        /// built on, so stock's icon and line stay on that orbit; the pose is used when the orbit
+        /// cannot be shown (under the ground or in an atmosphere).
+        /// <see cref="GhostIconPoseKind.BeforeStart"/>: nothing is drawn.
+        /// <see cref="GhostIconPoseKind.PastEnd"/>: no pose; the icon shows only on the vessel's
+        /// orbit, when that orbit can be shown. Any other kind reads as a refusal.
+        /// </summary>
+        public GhostIconPoseKind Kind;
+
+        /// <summary>The body the pose is on, for a recorded or tail pose.</summary>
+        public CelestialBody Body;
+
+        /// <summary>The position minus the body's centre, in the world axes of this frame (they
+        /// turn with a body in its inverse-rotation regime, so it is computed on every call).</summary>
+        public Vector3d BodyRelative;
+
+        /// <summary>The recorded-clock instant the pose was sampled at.</summary>
+        public double SampleUT;
     }
 
     /// <summary>

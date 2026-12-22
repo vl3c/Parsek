@@ -137,6 +137,7 @@ namespace Parsek
         // Chain-loop unit follower: per-frame count of unit members hidden because the shared span
         // clock selected a different member (or a gap, or the clock failed). See UpdateUnitMemberPlayback.
         private int frameSkipMissionLoopUnitInactive;
+        private int frameSkipHostFiltered;
         // Bug #460: per-frame counter of overlap-ghost iterations. Incremented once per
         // iteration of the inner `for` loop in `UpdateExpireAndPositionOverlaps` (before any
         // continue / remove), so it reflects total overlap dispatch work regardless of whether
@@ -1398,6 +1399,7 @@ namespace Parsek
             frameSkipChainShadowed = 0;
             frameSkipChainBridgeHeld = 0;
             frameSkipMissionLoopUnitInactive = 0;
+            frameSkipHostFiltered = 0;
             frameMaxSpawnTicks = 0;
             // Bug #460: reset overlap-iteration counter so the mainLoop breakdown's
             // `meanPerDispatch` denominator reflects only this frame's overlap dispatch work.
@@ -1685,6 +1687,7 @@ namespace Parsek
             frameSkipChainShadowed = 0;
             frameSkipChainBridgeHeld = 0;
             frameSkipMissionLoopUnitInactive = 0;
+            frameSkipHostFiltered = 0;
             frameMaxSpawnTicks = 0;
             // Bug #450: mirror the production per-frame reset at UpdatePlayback's head so
             // test seams see a clean heaviest-spawn latch.

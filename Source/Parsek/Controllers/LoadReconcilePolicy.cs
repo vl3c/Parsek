@@ -123,6 +123,10 @@ namespace Parsek
         /// against the loaded save's clock; a save played on while Parsek was uninstalled arms a
         /// <c>GAP_TAKEOVER</c> (docs/dev/design-uninstall-gap-takeover.md).</summary>
         UninstallGapDetection,
+        /// <summary><c>RaceLink</c>: the race mark (design 6.1, 15.7), read by
+        /// <c>ParsekRaceScenario.OnLoad</c> from the race scenario module's own node in the loaded
+        /// save, never from the PARSEK node. Absent from every single-player save.</summary>
+        RaceLink,
     }
 
     /// <summary>What a load does with one category today.</summary>
@@ -556,7 +560,8 @@ namespace Parsek
 
         /// <summary>
         /// The categories OnLoad consumes in its prologue (<c>LoadCrewAndGroupState</c>,
-        /// <c>LoadRewindStagingState</c> and the rewind carries), before the revert detector runs.
+        /// <c>LoadRewindStagingState</c> and the rewind carries), before the revert detector runs,
+        /// and the race mark, which another scenario module's OnLoad reads without any load kind.
         /// </summary>
         internal static bool IsConsumedEarly(LoadStateCategory category)
         {
@@ -580,6 +585,7 @@ namespace Parsek
                 case LoadStateCategory.PlaybackReplayScope:
                 case LoadStateCategory.RemovedReplayFlags:
                 case LoadStateCategory.RescueAcceptDeferrals:
+                case LoadStateCategory.RaceLink:
                     return true;
                 case LoadStateCategory.UntaggedLedgerRowsAfterCutoff:
                 case LoadStateCategory.PendingScience:
@@ -656,6 +662,7 @@ namespace Parsek
                 case LoadStateCategory.RestoredWorldCarry: return DecideRestoredWorldCarry(kind);
                 case LoadStateCategory.LiveOnlyLedgerRows: return DecideLiveOnlyLedgerRows(kind);
                 case LoadStateCategory.UninstallGapDetection: return DecideUninstallGapDetection(kind);
+                case LoadStateCategory.RaceLink: return DecideRaceLink(kind);
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
         }
@@ -1566,6 +1573,32 @@ namespace Parsek
                 case LoadKind.QuickloadFlight:
                 case LoadKind.InSessionOther:
                     return Today(LoadReconcileAction.Save, RescueAcceptDeferralsFromSave);
+            }
+            throw UnknownKind(kind);
+        }
+
+        internal const string RaceLinkFromSave =
+            "ParsekRaceScenario.OnLoad reads the mark from the loaded save's race scenario node "
+            + "(RaceLinkCodec.TryRead): identity that never changes after creation; every load takes "
+            + "the loaded save's copy (design 15.7)";
+
+        // Design 15.7: the mark holds only the race's identity and choices, fixed when the save
+        // is created, so no load kind needs memory's copy, a carry or a reconcile. The race
+        // scenario module's OnLoad sees no load kind at all: one cell for every kind. A load while
+        // Parsek is inert (a backup hold, a load fault, the teleport test mode) takes the save's
+        // copy too: held verbatim, and written back as loaded by OnSave.
+        private static LoadReconcileDecision DecideRaceLink(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                case LoadKind.PlainRewind:
+                case LoadKind.ReFlyStart:
+                case LoadKind.DiscardReFly:
+                case LoadKind.StockRevert:
+                case LoadKind.QuickloadFlight:
+                case LoadKind.InSessionOther:
+                    return Today(LoadReconcileAction.Save, RaceLinkFromSave);
             }
             throw UnknownKind(kind);
         }

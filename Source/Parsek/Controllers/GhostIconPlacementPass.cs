@@ -29,7 +29,10 @@ namespace Parsek
     /// or a resolver refusal other than "not started", is Fallback (the plain marker draws); before
     /// the recording starts or loop-hidden is Hidden. Runs in FLIGHT (map open or not) and the
     /// TRACKSTATION. A ghost the pass cannot map to a recording keeps the classifier's own
-    /// decision: Conic, or Fallback off the conic.</para>
+    /// decision: Conic, or Fallback off the conic. A foreign lane's ghost has no committed
+    /// recording: its pose comes from that lane's provider
+    /// (<see cref="GhostMapVessels.TryGetForeignPose"/>) and everything after the pose is the
+    /// same.</para>
     /// </summary>
     [DefaultExecutionOrder(-45)]
     [KSPAddon(KSPAddon.Startup.Instantly, true /* once */)]
@@ -707,9 +710,48 @@ namespace Parsek
             }
         }
 
-        private PoseResolution ResolvePose(
+        /// <summary>
+        /// PURE apart from the provider call: the pose a foreign lane gives for its ghost, as the
+        /// resolution an own recording would give. False for an own ghost and for a foreign one
+        /// nobody answers for; both then take the committed-recording path. A recorded or tail pose
+        /// with no body or a position that is not finite, and any kind outside the contract, is a
+        /// refusal, so the writer never sees it.
+        /// </summary>
+        internal static bool TryResolveForeignPose(uint pid, double ut, out PoseResolution pose)
+        {
+            pose = default(PoseResolution);
+            if (!GhostMapVessels.TryGetForeignPose(pid, ut, out ForeignGhostPose answer))
+                return false;
+            pose.Kind = GhostIconPoseKind.Refused;
+            switch (answer.Kind)
+            {
+                case GhostIconPoseKind.BeforeStart:
+                case GhostIconPoseKind.PastEnd:
+                    pose.Kind = answer.Kind;
+                    return true;
+                case GhostIconPoseKind.Recorded:
+                case GhostIconPoseKind.Tail:
+                    double radius = answer.BodyRelative.magnitude;
+                    if (ReferenceEquals(answer.Body, null) || double.IsNaN(radius) || double.IsInfinity(radius))
+                        return true;
+                    pose.Kind = answer.Kind;
+                    pose.Source = answer.Kind == GhostIconPoseKind.Tail
+                        ? GhostMapPlacementResolver.PlacementSource.OrbitTail
+                        : GhostMapPlacementResolver.PlacementSource.Samples;
+                    pose.Body = answer.Body;
+                    pose.BodyRelative = answer.BodyRelative;
+                    pose.SampleUT = answer.SampleUT;
+                    return true;
+                default:
+                    return true;
+            }
+        }
+
+        internal PoseResolution ResolvePose(
             Vessel v, uint pid, int frame, double ut, GhostPlaybackLogic.LoopUnitSet loopUnits, bool flight)
         {
+            if (TryResolveForeignPose(pid, ut, out PoseResolution foreign))
+                return foreign;
             var pose = new PoseResolution { Kind = GhostIconPoseKind.Refused };
             // An overlap instance replays its own cycle, which the per-recording sample clock below
             // does not know: it keeps the classifier's own decision (Conic, or Fallback with its

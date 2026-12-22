@@ -3863,6 +3863,21 @@ refreshes. That is the ballistic extrapolator's FORECAST of where an unpowered p
 if the recording stopped at that moment, not the recording's terminal: the committed recording
 finalized `terminal=Splashed`, and the produced save holds `Splashed 1`, `Destroyed 0`.
 
+## MP-HOST-FILTERED-SKIP: a neutral skip reason for an entry its host leaves out, `HostFiltered` [BUILT 2026-12-22, branch `mp/r3w-01-host-filtered-skip`; multiplayer R3W-01; no player-visible change, no host sets it until R3W-09]
+
+`GhostPlaybackSkipReason.HostFiltered = 20` (token `host-filtered`): the engine counts the skip and
+destroys a live ghost in the slot, and reports nothing about the flight. `PlaybackDisabled` could not
+serve: it is the player hiding a ghost and still reports the hidden past-end completion. The enum is
+never saved; 20 was free on main (d3bea0520) and on `multiplayer` (9f2caeade).
+
+The frame summary line prints `hostFiltered=N` only when N is not 0, so the committed-recording host's
+line keeps its exact text. There is no per-entry cause in the flags: `skipReasonDetail`, which the plan
+names, was removed with PLAYBACK-ZERO-GHOST-SPIKES-1207 because nothing read it. The filtering lane logs
+its own cause when its decision changes (R3W-07).
+
+Gate: `GhostPlaybackSkipReasonTests` (its `EveryReason_HasADistinctValueAndToken` also reds when a merge
+of main puts a second member on 20).
+
 ## MP-R0B-P2C: the playback engine writes its diagnostics through a sink and reads a shareable spawn budget [FILED 2026-11-16 by the multiplayer plan `docs/dev/plans/multiplayer/r0b-prep-playback.md`, prerefactor P2c (tasks P2c-01 to P2c-04); single-player behavior unchanged; architecture work, no defect]
 
 So a second `GhostPlaybackEngine` can later run beside the player's own, the engine stops
@@ -4021,6 +4036,29 @@ remain. Proof: three cells in
 `GhostMapPresenceTests` pinning the order through `ResolveBodyFixedPrimaryAnchorPid`. Owed on
 the PC: in-game `GhostMap`, lanes H44 and S1.6.
 
+## MP-FOREIGN-MAP-POSE: a foreign lane's ghost shows its map icon where its lane says it is [DONE 2026-12-22, multiplayer R3W-33, branch `mp/r3w-33-foreign-map-pose`; no change in single player; the PC runs below are owed]
+
+The icon placement pass finds a ghost's pose through its committed recording, and a rival's ghost has
+none, so off a drawable orbit (pad, ascent, below the atmosphere top, landed) it was always refused
+and shown nowhere. `GhostMapVessels` now holds one pose provider (`IForeignGhostPose`, registered and
+unregistered by the lane, cleared by `RemoveAllGhostVessels(sceneTeardown: true)` at every scene
+exit). `GhostIconPlacementPass.ResolvePose` asks it first, for a pid with a foreign owner only: for an
+own ghost that is one lookup in the empty owner table and no allocation. The answer (before start,
+recorded, on the orbit tail, past the end; a body and a position) goes through the same mode rules,
+Placed writer and record as an own pose; an answer with no body or a position that is not finite is a
+refusal, and a foreign ghost with no provider is refused as before.
+
+`GhostMapVessels.BuildLanded` (R3W-17) is deleted with its node builder, its refusal check and
+`GhostMapVesselsLandedTests`. A LANDED vessel cannot hold a placed pose: stock `ProtoVessel.Load` puts
+its orbit driver in IDLE, so the icon drive that re-applies the pose never runs, and
+`VesselPrecalculate.SetLandedPosRot` re-positions it from its own latitude and longitude every tick
+(decompiled KSP 1.12.5). Without the landed state it needs a real orbit to propagate, which is
+`TryLoadGhostProtoVessel` on a carrier orbit, as the own whole-life ghosts are built. The unused
+builder was reachable from one in-game test only.
+
+Proof: `ForeignGhostPoseTests`. Owed on the PC: the new GhostMap cell `ForeignPoseIsDrawn` (S1.6,
+H44's scene skip) and `RaceRivalLane.LandedMapVesselIsInert`, rebuilt on the orbit build.
+
 ## MP-P3-GHOST-MAP-VESSELS, P3-04 as built: the ghost ProtoVessel mechanics live in `GhostMapVessels` [DONE 2026-11-17, branch `mp/p3-04-proto-mechanics-to-service`; refactor, no product change; part of the P3 track of `docs/dev/plans/multiplayer/r0b-prep-map-watch-codec.md`]
 
 Moved verbatim from `GhostMapPresence.ProtoVesselLifecycle.cs` / `.TargetingAndSelection.cs` into
@@ -4051,6 +4089,35 @@ pids. Owed on the PC: in-game `GhostMap`, `MapPresence`, `MapRender`, `MapView`,
 in FLIGHT and TRACKSTATION; lanes H44, S1.6, GC-4, GUI-9, CN-5, RF-7M, RF-8, FAR-1, V14T, V21T,
 V23T. Plan note: P3-04 says the positioner calls `GhostMapPresence.FindBodyByName`; it has its own
 `FindBodyByName(List<CelestialBody>, string)`, and the forwarder stays for the presence partials.
+
+## MP-RIVAL-FLIGHT: a rival's flight as the ghost engine reads it, `RivalFlight` [BUILT 2026-12-22, branch `mp/r3w-02-rival-flight`; multiplayer R3W-02, design 15.5; no player-visible change, nothing plays it until R3W-09]
+
+What: `RaceWorld/RivalFlight.cs` (first file of the module `RaceWorld`) implements
+`IPlaybackTrajectory` for one flight of another player. The header comes from the rival's tree file
+at construction; the payload (points, segments, sections, part events, ghost snapshot) is attached
+once. It is sealed, not a `Recording`, and has no conversion to one.
+
+Decided in it:
+
+- **Id.** `IPlaybackTrajectory.RecordingId` answers `<recording id>/<player id>`; the bare id is
+  `Header.RecordingId`. A copied save carries the same recording ids, and playback looks ids up in the
+  own store and per-recording caches (`RecordedRelativeAnchorPoseResolver.TryFindFocusRecording`, the
+  smoothing splines).
+- **Coast holes.** `CoastBridgePlayback` bridges a `Recording` only. `RivalCoastHoles` runs the same
+  pure scan at attach and puts the bridges into the flight's own `OrbitSegments`, which every
+  positioner and map reader already uses. A hole with no fitting conic keeps the straight line only
+  where that line stays out of the body; the rest is a not-drawn window (`IsNotDrawnAt`). An own ghost
+  still draws the line there.
+- **Relative sections** are refused at attach.
+
+Owed: R3W-04 flattens relative stretches BEFORE attaching (so a hole beside a docking can be bridged)
+and passes `CoastBridgePlayback.LiveBodies`; R3W-07 skips on `IsNotDrawnAt`; R3W-18 must read it too
+for the map.
+
+Gates: `RivalFlightTests`; `TrajectoryRecordingCastGateTests` lists every production cast back to a
+`Recording` with what a rival gets there (accepted losses: a part held in hand, nozzle glow carried
+over from an earlier piece of the flight, a placed ground part before its first sample). In-game
+cell `RaceRivalLane.RivalFlightFromOwnRecording`, never flown.
 
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 

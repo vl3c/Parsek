@@ -410,10 +410,14 @@ namespace Parsek
         /// teardown (<paramref name="sceneTeardown"/>, the addons' OnDestroy) or an application
         /// quit: the KnowledgeBase may already be half destroyed there, so a retarget would NRE
         /// with Parsek frames on the stack. The quit is covered earlier from
-        /// <c>ParsekHarmony.OnApplicationQuit</c>.
+        /// <c>ParsekHarmony.OnApplicationQuit</c>. A scene teardown also frees the foreign pose
+        /// provider, with or without own ghosts; a rewind inside the scene keeps it.
         /// </summary>
         internal static void RemoveAllGhostVessels(string reason, bool sceneTeardown = false)
         {
+            if (sceneTeardown)
+                GhostMapVessels.ClearForeignPoseProvider(reason);
+
             int chainCount = vesselsByChainPid.Count;
             int indexCount = vesselsByRecordingIndex.Count;
             int overlapInstanceCount = overlapInstanceVessels.Count;
