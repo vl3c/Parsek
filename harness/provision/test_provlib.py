@@ -3061,6 +3061,35 @@ class Sf9InstallSkipShellTests(unittest.TestCase):
             self.assertEqual(ctx.component_inventories["krpc"],
                              [{"rel": "GameData/kRPC/KRPC.Core.dll", "sha256": sha}])
 
+    def test_doc_files_a_killed_run_left_parked_are_restored_not_drift(self):
+        import provision  # puts harness/lib on the path
+        import krpcdocs
+        import tempfile
+        with tempfile.TemporaryDirectory() as um:
+            ctx = self._ctx(um)
+            folder = os.path.join(ctx.instance_dir, "GameData", "kRPC")
+            os.makedirs(folder, exist_ok=True)
+            rels, shas = [], {}
+            for name, data in (("KRPC.Core.dll", b"krpc-core"), ("KRPC.Core.xml", b"<doc/>")):
+                with open(os.path.join(folder, name), "wb") as fh:
+                    fh.write(data)
+                shas[name] = provision.sha256_file(os.path.join(folder, name))
+                rels.append({"rel": "GameData/kRPC/" + name, "sha256": shas[name]})
+            ctx.prior_complete = True
+            ctx.prior_manifest = {
+                "components": {"krpc": {"sha256": "SHA_KRPC", "installedDlls": {
+                    "KRPC.Core.dll": shas["KRPC.Core.dll"]}}},
+                "componentInventories": {"krpc": rels}}
+            self.assertEqual(1, krpcdocs.park(ctx.instance_dir))
+            drift = []
+            provision._verify_inventories(ctx, {"componentInventories": {"krpc": rels}}, drift)
+            self.assertTrue(drift, "a parked doc file is drift until INSTALL restores it")
+            provision._install_stack(ctx, ["krpc"])
+            drift = []
+            provision._verify_inventories(ctx, {"componentInventories": {"krpc": rels}}, drift)
+            # PluginData/settings.cfg is the stamp INSTALL re-writes, tolerated either way.
+            self.assertEqual([], drift)
+
     def test_moved_pin_forces_reextract_not_skip(self):
         import provision
         import tempfile

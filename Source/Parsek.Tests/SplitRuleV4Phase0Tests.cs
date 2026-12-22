@@ -153,7 +153,7 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ fixture helpers
 
-        internal static void LoadSnapshots(string saveDir)
+        internal static void LoadSnapshots(string saveDir, bool withoutParts = false)
         {
             string dir = Path.Combine(saveDir, "Parsek", "Recordings");
             foreach (Recording rec in RecordingStore.CommittedRecordings.ToList())
@@ -161,7 +161,7 @@ namespace Parsek.Tests
                 string v = Path.Combine(dir, rec.RecordingId + "_vessel.craft");
                 string g = Path.Combine(dir, rec.RecordingId + "_ghost.craft");
                 if (!File.Exists(v) && !File.Exists(g)) continue;
-                try { FixtureCorpus.LoadSnapshotSidecars(rec, v, g); }
+                try { FixtureCorpus.LoadSnapshotSidecars(rec, v, g, withoutParts); }
                 catch (Exception) { }
             }
         }
@@ -171,13 +171,16 @@ namespace Parsek.Tests
         internal static List<RecordingTree> Trees()
             => RecordingStore.CommittedTrees.GroupBy(t => t.Id).Select(g => g.First()).ToList();
 
-        /// <summary>Loads a fixture fresh, with snapshots, optionally forced to a version and
+        /// <summary>Loads a fixture fresh, with snapshots but without their parts (the version 4
+        /// judgment reads a snapshot's ORBIT; stored rows and versions 1 to 3 read none of it, and
+        /// reading the snapshots is most of a load; a caller that compares whole snapshots asks for the
+        /// parts), optionally forced to a version and
         /// optimized.</summary>
-        internal static bool Load(string saveDir, int forceVersion)
+        internal static bool Load(string saveDir, int forceVersion, bool snapshots = true, bool withoutParts = true)
         {
             OptimizerRepeatPassSweepTests.Reset();
             if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0) return false;
-            LoadSnapshots(saveDir);
+            if (snapshots) LoadSnapshots(saveDir, withoutParts);
             if (forceVersion > 0)
             {
                 RecordingOptimizer.ForceSplitRuleVersionForTesting(RecordingStore.CommittedRecordings.ToList(), forceVersion);
@@ -659,7 +662,7 @@ namespace Parsek.Tests
                 bool any = false;
                 foreach (int version in new[] { 0, RecordingOptimizer.SplitRuleVersionPassRules, RecordingOptimizer.SplitRuleVersionBurnCuts })
                 {
-                    if (!Load(dir, version)) continue;
+                    if (!Load(dir, version, snapshots: version == RecordingOptimizer.SplitRuleVersionPassRules)) continue;
                     any = true;
                     string label = version == 0 ? "committed" : "v" + version;
                     if (!counts.TryGetValue(label, out int[] c)) counts[label] = c = new int[4];

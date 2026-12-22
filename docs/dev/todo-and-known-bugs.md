@@ -21,6 +21,18 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## HARNESS-LANE-BOOT-COST: every lane pays about 60 s outside its own work [FILED 2026-12-21; three parts built and flown 2026-12-22, no tier uses the shared boot yet; test harness, medium]
+
+- Measured (December 2026 runs): KSP boot 31 s, each verifier `dotnet test` 18 s, an injected or ledger-seeded lane 15 to 19 s more before launch.
+- Built: kRPC's documentation XML hidden for the boot (`harness/lib/krpcdocs.py`, expected 4 s a boot); the three `dotnet test` scripts discover only the class they run (`PARSEK_TEST_ONLY_CLASS`); several lanes in one KSP process behind `run.py --shared-boot`, default off (`harness/lib/sharedboot.py`).
+- Also fixed there: a verifier script whose test filter matched nothing exited 0 and read as a pass; the scripts now fail on it.
+- Flown 2026-12-22 on the PC, two other KSPs running: the analyzer and log verifiers took 8.5 s and 8.2 s (18.0 and 17.4 in December). Eight lanes in one KSP all PASS in both orders, with the same recording counts shared and alone and no leak suspect: 317 s and 258 s of wall, 16 to 26 s for a lane that joins the running KSP against 59 to 102 s alone. KSP's working set peaked at 3.96 GB with no steady growth.
+- The first try timed out on 9 of 14 menu returns. The menu was up in about 1 s, but its "main menu settled" line, where the harness cuts KSP.log, stayed in stock's write buffer; the seam now flushes the log at that line.
+- By design VN-7 flies again alone when an earlier lane of the boot printed a line it forbids.
+- Owed: a boot time on a quiet PC, then a wider shared-boot flight over the eligible lanes (`docs/dev/plans/plan-harness-shared-boot.md` section 8) before a tier uses the flag.
+
+---
+
 ## PROJECT-REVIEW-2026-12-22: the whole-project review and what it filed [FILED 2026-12-22 on the owner's request; tracking entry, OPEN until the small items are done or dropped]
 
 - 28 areas were read at main 43cb1a1 and the serious findings checked again, many with a failing headless test. Nothing was flown, no fix was built. The write-ups (`findings/`), the second checks (`verify/`, they win where the two differ) and one failing-test patch per tested id are kept on the owner's PC in `docs/handoff/project-review-2026-12-22/`. "Test `X`" below is `verify/X.patch`, which fails on main. Paths are under `Source/Parsek`, line numbers are about, at 43cb1a1.
@@ -82,30 +94,41 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED: grabbing a heavier ship with the claw is not recorded as a docking [FILED 2026-12-22 from the project review, finding GAP1-1; docking, high]
+## ~~CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED: grabbing a heavier ship with the claw is not recorded as a docking~~ DONE 2026-12-22 (branch `claude/review-docking`) [FILED 2026-12-22 from the project review, finding GAP1-1; docking, high]
 
-- What: the tug's recording breaks off at the grab with no Docked ending. Leaving the scene can later place a second tug; committing in flight marks its living crew Dead.
+- What: the tug's recording breaks off at the grab with no Docked ending, and the joined ship gets a new recording of its own that is not linked to the tug's. Leaving the scene can later place a second tug; committing in flight marks its living crew Dead.
 - Cause: when the other ship is dominant, stock `ModuleGrappleNode.Grapple` switches focus before it couples (a port does the opposite). `ParsekFlight.OnVesselSwitchComplete` moves the recorder to the background, so `OnPartCouple` finds none ("no dock merge armed").
-- Proof: by reading; the second tug needs a flight: a claw tug that has dropped a stage grabs a heavier derelict, then Space Center.
-- Fix (M): a scope around `Grapple` that makes the switch handler return early; the kerbal grab switches earlier and needs it too. First step: close an absorbed background ship in `OnPartCouple` whatever the recorder state (shared with TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING).
+- Proof: `DKN-1-claw-grabs-heavier-ship`, 2026-12-22: red on the old code 7efd68940 (`onPartCouple: no dock merge armed`, the tug's recording ended still orbiting), PASS attempt 1 on the fix d9665771b (`claw grab in progress`, `Tree merge created: type=Dock`). The later placing of a second tug stays by reading: the flight report does not mention it.
+- Built: `ClawGrabScope`, open for the length of stock's `Grapple` call (from `KerbalEVA.OnGrapple` for a grabbed kerbal), names who is about to absorb whom; `OnVesselSwitchComplete` keeps the recorder when the focus moves from the recorded ship to that absorber, and `OnPartCouple`, in the same call, arms the usual merge. Both directions covered: your claw grabs a bigger ship, a bigger claw ship grabs yours. Tests `CoupleEventRecordedVesselTests`.
+- Not flown: a claw grabbing the recorded kerbal. It is by reading of stock code and unit tests, and no lane covers it.
 
 ---
 
-## TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING: when two other ships dock near you, your own recording ends [FILED 2026-12-22 from the project review, finding REC2-2; docking, high, rare]
+## ~~TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING: when two other ships dock near you, your own recording ends~~ DONE 2026-12-22 (branch `claude/review-docking`) [FILED 2026-12-22 from the project review, finding REC2-2; docking, high, rare]
 
 - What: a kerbal is outside while the tug drifts into a port. His recording ends Docked and the rest is stored as the station's.
 - Cause: `ParsekFlightSplitBrancher.OnPartCouple` (about 2688) treats "not the target" as "I am the one absorbed".
-- Proof: test `REC2-2`.
-- Fix (S): return with a log line when neither vessel is the recorded one, in both branches. Untested: `V3-fixes-UNTESTED.patch`. Left: the absorbed background ship gets no Docked ending.
+- Proof: test `REC2-2`; `DKN-2-two-other-ships-dock`, 2026-12-22: red on the old code 7efd68940 (the watching ship's recording ended Docked), PASS attempt 1 on the fix d9665771b (`neither ship is the recorded vessel`).
+- Built: `OnPartCouple` returns with a log line when both ships are known and neither is the recorded one (`ParsekFlight.IsCoupleBetweenOtherVessels`), for a running and an already stopped recorder; a second couple while a merge is pending still moves that merge. Tests `CoupleEventRecordedVesselTests`.
+- The absorbed ship's own missing ending is BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING.
 
 ---
 
-## BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE: a ship recorded beside another one jumps around near sea level on replay [FILED 2026-12-22 from the project review, finding REC2-1; background recorder, high for the recording it hits]
+## ~~BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE: a ship recorded beside another one jumps around near sea level on replay~~ DONE 2026-12-22 (branch `claude/review-docking`) [FILED 2026-12-22 from the project review, finding REC2-1; background recorder, high for the recording it hits]
 
 - What: it happens to an undocked half, or a ship a kerbal left, whose engine starts or stops within about 2.3 km of an earlier member of the flight. Staged parts are safe. Player saves may already hold such rows.
 - Cause: `BackgroundRecorder.HandleBackgroundEnvironmentTransition` (`TrackSections.cs`) always opens the new section Absolute while metres are still written into latitude and longitude.
-- Proof: test `REC2-1`.
-- Fix (S): keep the frame while `isRelativeMode` is true, apply the current anchor and seed both frame lists (`V3-fixes-UNTESTED.patch`). New flights only: saved rows are never rewritten (ruling 2026-12-03). If a scan of real saves finds a bad row, correct it at playback only, recognised by its exactly equal first point.
+- Proof: test `REC2-1`; `DKN-3-undocked-half-enters-atmosphere`, 2026-12-22: red on the old code 7efd68940 (`env=Atmospheric ref=Absolute source=Background`, saved rows with metres as latitude and longitude), PASS attempt 1 on the fix d9665771b (`env=Atmospheric ref=Relative source=Background`).
+- Built: `HandleBackgroundEnvironmentTransition` opens the next section in the same frame, sets its anchor, seeds the metres and their body-fixed copy, and forces a sample. Tests `BackgroundEnvironmentFrameTests`. New flights only: saved rows are never rewritten (ruling 2026-12-03).
+- Why no committed recording shows it: of 735 `.prec` files, 35 background Relative sections have no parent anchor; 27 are orbit coasts with no environment change, 8 are rover undocks that change to a surface environment, where the landing rule leaves Relative mode in the same tick.
+
+---
+
+## BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING: when two background ships of your flight dock with each other, the one that is absorbed gets no Docked ending [FILED 2026-12-22 while fixing TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING; docking, medium, rare, by reading]
+
+- What: its recording stays open though the ship is gone. A commit later can end it as orbiting, so a second copy can be placed, or as Destroyed, which marks living crew Dead. Older than that fix, not made worse by it.
+- Cause: `ParsekFlightSplitBrancher.OnPartCouple` closes only a merge the recorded ship is part of, and stock removes the absorbed ship without `onVesselWillDestroy`.
+- Fix (M): close the absorbed member with a Docked ending at the couple and carry its crew to the ship that took it. Open case: a member absorbed by a ship of no recording needs a claim on that ship. First step: read the endings in the produced save of a DKN-2 variant whose tug and station are both in the tree.
 
 ---
 
@@ -521,9 +544,12 @@ Not proven: the Universal Storage bay clip `Take 001` and the door's timing at b
 - Tests: `StructureListFormatterTests`, `MissionRewatchFinishTests` (clock, three-line title, box height), `MissionPhaseAnalyzerTests` (durations), `MissionProfileFixtureTests` (re-pinned cells, the Earth calendar), `MissionProfileWindowTests` (signature).
 - Pictures: GUI-4 `2026-12-22_0214` and GUI-1 `_0218`, no Time cell clipped; none of them holds a time of a year or more, so the longest form is only measured by the column width. To undo it, revert its one commit.
 
-## SPLIT-RULE-V4-ENCOUNTER-COST: the version 4 encounter test costs about 32 ms per orbit line at commit [FILED 2026-12-22 from the test suite profile; low; recorder, commit time; OPEN]
+## ~~SPLIT-RULE-V4-ENCOUNTER-COST~~: the version 4 encounter test costs about 32 ms per orbit line at commit [FILED and FIXED 2026-12-22 from the test suite profile, PR 3416; xUnit; low; recorder, commit time]
 
-`SplitRuleV4.TryEncounter` (`Source/Parsek/Recording/SplitRuleV4.Facts.cs`) walks one period in fixed steps and at every step rebuilds each child body's conic and its orientation terms, although they do not change inside the call. Measured on mono in the test process, not in the game. Fix: compute each child's constant terms once before the step loop, keeping the arithmetic order so every result stays bit-identical; the version 4 oracle tables (`SplitRuleV4Phase0Tests`) are the check.
+- Cause: `SplitRuleV4.TryEncounter` walks one period in 4,001 steps and rebuilt each child body's conic and orientation terms at every one, although they do not change inside the call.
+- Fix: those terms are computed once per call (`ConicMotion`), and a child is propagated only at a step where the ship is within its reach (`EncounterChild.Near` / `Far`: the child's distance range widened by its SOI); a closed coast that never comes within any child's reach skips the walk. The arithmetic order is unchanged, so every answer is the same to the last bit.
+- Check: `SplitRuleV4EncounterReferenceTests` compares the answers bit for bit with the plain form, coasts that only just meet a child included, and the version 4 tables of `SplitRuleV4Phase0Tests` are unchanged.
+- The rest of those tests' time was copying ship snapshots; the sweeps now load them without their parts.
 
 ## STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD: a loop rebuild 5 s before a looped dock drops the approach's memory although the approach reads the same [FILED 2026-12-22 from lane LSD-11 `2026-12-22_0045`; low; looped replays; OPEN]
 
@@ -533,11 +559,14 @@ When the rails warp ended, `unit set replaced: kept 0 station approach runtime(s
 
 What was seen: `StationApproach` lines `Lead->HandOver loopUT=7918.37 ... seamJump=1341778.88m`, then `HandOver->Final ... seamJump=11228.12m`, `handOverGap=1351843.73m` on the frame lines; the ship was back at the station's port for the dock (3.29 m). Cause: the approach's body-fixed samples (the hand-over's base pose) belong to sections anchored to a live vessel with no recording, and the loop turn-back never turned a sample whose anchor is on the live clock, so they took the phasing shift alone. That is right only when the launch is timed to the planet's rotation (LSD-1, a pad launch). This launch is timed to the stations: Kerbin had turned 196 deg more since the recording, while the coast before the approach is drawn in space. The same rule turned the map line and the map icon of those sections. Fix: the live station a loop unit is timed to meet (its approach plan's station, and the station ladder's start station) counts as drawn turned (`GhostPlaybackLogic.MapLockedStations`, keys `TurnBackAnchorKey` / `LoopTurnBack.LiveAnchorKey`), so flight, map, Tracking Station and Space Center draw the stretch beside it where the recording had it in space, on a body the loop never lands on. Any other live anchor keeps the old rule.
 
-## B17L-PARK-ON-RAILS: the Duna landing lane waits its parking orbit out at 4x physics warp instead of on rails [FILED 2026-12-21 from the owner watching run `2026-12-21_2208` ("i think it wanted to go in on-rails warp"); low; harness; OPEN]
+## ~~B17L-PARK-ON-RAILS~~: the Duna landing lane waits its parking orbit out at 4x physics warp instead of on rails [FILED 2026-12-21 from the owner watching run `2026-12-21_2208` ("i think it wanted to go in on-rails warp"); low; harness; FIXED 2026-12-22, flown green `2026-12-22_0047`]
 
 - The B5 mission machine's PARK phase holds its dwell under physics warp by policy (`park_physics_warp`): the dwell reads the angular velocity, and the physics frames are the recorded parked coverage. `B17L-duna-direct-landing` declares `parkDwellSeconds = 5700`, so the dwell is about 24 minutes of wall time.
 - On rails the lane would be about 20 minutes shorter and its park row would be the on-rails checkpoints a player's own park records.
-- To do: an opt-in spec key for a rails-warped park dwell (the stability gate read before the warp and again after it, back to 1x before the deorbit), set in B17L, then one flight of the lane. The dwell is a fixed time, so at another capture altitude it is not one revolution (run 3 parked at 864 km, about 0.6 of a revolution); size it from the orbit at the same time.
+- Built: the opt-in spec key `parkDwellOnRails` (B5 machine, B17's schema; absent = the physics warp as before), set in B17L. The park proves its stability at 1x, one rails warp runs to 15 s before the end of the dwell, and the exit gate is read again off rails before the deorbit.
+- First flight `2026-12-21_2309` INVALID(autopilot-flake): on attempt 2 the rails wait worked (up to 1000x, a clean arrival, the park stable after it), then `landing-touchdown-timeout`: the fall from the 1156 km park takes about 4300 s against a 4000 s limit. `descentTimeoutSeconds` is 8000 now: half an orbit from the highest park the gate lets through (1500 km) is about 6330 s, plus the last fall through the air. Attempt 1 under-burned at the capture, before the park.
+- Second flight PASS on attempt 2 (`2026-12-22_0047`): 875 km park, 5698 s waited on rails at up to 1000x, landed 3530 s after the park, 1268 s of wall time (2601 s for the last flight under physics warp). Attempt 1 (`2026-12-22_0028`) was INVALID(mission): it parked at 1220 km, waited it out on rails the same way, and the lander ran out of fuel 50 m above the ground.
+- Left as is: a capture that parks near 1200 km or higher can leave the DD1 short of fuel for the landing, and the lane then retries. The dwell is a fixed time, so at another capture altitude it is not one revolution (run 3 parked at 864 km, about 0.6 of a revolution); size it from the orbit at the same time.
 
 ## ~~PROFILE-RESULT-COLUMN~~: the Mission Profile's last column, Orbit / result, mostly repeated the row's name [FILED 2026-12-21 from the owner's Mission Rewatch of "Duna 4 - CL Test 1" ("I'm not sure if the last column with orbit / result brings any value - the entry title text is rather clear about what is going on"); FIXED 2026-12-21, owner ruling 2026-12-22 (card); branch `claude/project-thread-69p761` (1.0.6); xUnit; UI, low]
 
