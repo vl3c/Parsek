@@ -50,6 +50,9 @@ namespace Parsek
         public string Id;
         public double UT;
         public BranchPointType Type;
+        // The type number a newer build wrote that this one does not define: Type then reads as
+        // Undock, and the save writes this number back (save-format policy section 4).
+        public int? UnknownTypeNumber;
         public List<string> ParentRecordingIds = new List<string>();
         public List<string> ChildRecordingIds = new List<string>();
 

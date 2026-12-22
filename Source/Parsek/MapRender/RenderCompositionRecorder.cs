@@ -1525,7 +1525,7 @@ namespace Parsek.MapRender
         internal static void NoteDescentPhaseEvent(
             int memberIndex, long cycleIndex, double currentUT, string phaseToken,
             double triggerUT, double entryUT, double rotResidualDeg, double headUT,
-            double captureShiftSeconds = double.NaN)
+            double captureShiftSeconds = double.NaN, double siteAlignOffsetSeconds = double.NaN)
         {
             if (!IsEnabled)
                 return;
@@ -1537,11 +1537,15 @@ namespace Parsek.MapRender
             // window's applied shift on a parking-path unit, the build value elsewhere). Omitted when
             // the caller passed none, so the verifier falls back to the plan unit's build shift.
             bool hasShift = !double.IsNaN(captureShiftSeconds) && !double.IsInfinity(captureShiftSeconds);
+            // detailF = the S4 site-align offset in this window's triggerUT and residual (0 where the
+            // arrival chain was not turned). Omitted when the caller passed none; the verifier reads
+            // an absent key as 0.
+            bool hasOffset = !double.IsNaN(siteAlignOffsetSeconds) && !double.IsInfinity(siteAlignOffsetSeconds);
             manifest.AppendClockEventIfChanged(
                 RenderCompositionManifest.ClockDescentPhase,
                 memberIndex, cycleIndex, currentUT,
                 triggerUT, entryUT, rotResidualDeg, phaseToken,
-                hasHead, headUT, hasShift, captureShiftSeconds);
+                hasHead, headUT, hasShift, captureShiftSeconds, hasOffset, siteAlignOffsetSeconds);
         }
 
         /// <summary>
