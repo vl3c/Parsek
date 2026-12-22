@@ -377,9 +377,10 @@ required = [
   "ENGAGED re-aim Kerbin->Dres via Sun",
   # THE MID-COURSE BEND (S8, plan-reaim-transfer-plane.md, owner ruling 2026-12-22). Window 0
   # flies two arcs: the mid-transfer jump and every later one are on the second.
-  # NOT FLOWN: the numbers are ReaimResolverStockOrbitTests' headless build of window 0, held coarse;
+  # NOT FLOWN: the numbers are ReaimResolverStockOrbitTests' headless build of window 0, held coarse, with
+  # both ends turned (T5: the first arc starts at the turned SOI exit, 0.04 degrees off the ship's course);
   # pin them exactly from the first green run.
-  "transfer plane: member=bc4a3a6d361549d2a7cdd9d4eb5574c1 window=0 legs=two reason=fold-smaller foldUT=34[45][0-9]{5}\\.[0-9] mid=[34]\\.[0-9]{2} arrive=[34]\\.[0-9]{2} depart=0\\.[0-9]{2}",
+  "transfer plane: member=bc4a3a6d361549d2a7cdd9d4eb5574c1 window=0 legs=two reason=fold-smaller foldUT=3448[0-9]{4}\\.[0-9] mid=4\\.[01][0-9] arrive=4\\.[01][0-9] depart=0\\.0[0-9]",
   # Tilt disposition at 5 deg -- the lane's headline.
   "tilt-correction inc-before=13.1958 bound=5.5000 targetInc=5.0000 incAch=3.6426 inc-after=NaN state=retained reason=unreachable-plane",
   # The arrival geometry: the re-aimed conic reaches Dres, to the metre.
@@ -421,8 +422,8 @@ required = [
   # the loop starts that much before its anchor (31,222,080.7), and
   # the ghost crosses Kerbin's SOI edge without a jump: before the turn the same step reads
   # verdict=jump with a ratio near 1.
-  "departure turn engaged member=[0-9a-f]{32} window=0 psiD=-129\\.3[0-9]{2} left=38\\.9[0-9] advance=46[78][0-9]\\.[0-9]",
-  "startloopplayback initiated: mission=.* relaunchUt=312174[0-9]{2}\\.",
+  "departure turn engaged member=[0-9a-f]{32} window=0 psiD=-134\\.0[0-9]{2} left=0\\.0[0-9] advance=496[0-9]\\.[0-9]",
+  "startloopplayback initiated: mission=.* relaunchUt=312171[0-9]{2}\\.",
   "seam-crossing pid=\\d+ recId=[0-9a-f]{32} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
   "seam-crossing census crossings=1 measured=1 jumps=0 phaseLocked=0 clean=1 unmeasured=0",
 ]

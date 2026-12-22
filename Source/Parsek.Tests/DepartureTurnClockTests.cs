@@ -691,7 +691,7 @@ namespace Parsek.Tests
             if (turns == null)
             {
                 Assert.Equal(20 * ((int)Windows + 1), asked);
-                Assert.Equal(asked - 1, turned); // the one committed window that declines is Dres 18
+                Assert.Equal(asked, turned); // with one arc Dres window 18 declines; its fold turns it
             }
         }
 

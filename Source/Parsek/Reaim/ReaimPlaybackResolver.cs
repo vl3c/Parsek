@@ -945,25 +945,24 @@ namespace Parsek.Reaim
                             $"reason={arriveDecline} ({arriveDetail ?? "<none>"}) - today's arrival look this window");
                 }
             }
-            bool arrivalTurned = arriveDecline == null;
 
             // DEPARTURE TURN (OrbitDepartureTurn, todo REAIM-SOI-EDGE-DEPARTURE-JUMP): re-solve the leg
             // from the recorded SOI exit turned by psiD, with the arrival's turn (when this window has
-            // one) read from the same solve, so both ends meet the drawn orbits. The solves above ran
-            // unchanged: a window that declines keeps their conic, arrival turn and clock bit for bit.
+            // one) and the fold (todo REAIM-TRANSFER-PLANE-KINK) read from the same solve, so both ends
+            // meet the drawn orbits. The solves above ran unchanged: a window that declines keeps their
+            // conics, arrival turn and clock bit for bit.
             string engagedLine = ApplyDepartureTurn(
                 memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,
-                progradeWanted, usedCandidateIndex, centreTiltRepinned, arrivalTurned,
+                progradeWanted, usedCandidateIndex, centreTiltRepinned, ref arriveDecline, ref shell,
                 ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT, ref departureTurnDeg);
+            bool arrivalTurned = arriveDecline == null;
 
             OrbitSegment transferSeg = ReaimOrbitSegmentConverter.ToSegment(transferOrbit, plan.CommonAncestor);
             // Shift the transfer's epoch from the absolute departure into recorded-span time so the
             // segment's phase matches the recorded-span playback clock: at recorded-span
             // RecordedDepartureUT the orbit sits where it was at absolute departureUT.
             transferSeg = ReaimSegmentAssembler.ShiftInTime(transferSeg, shift);
-            // The departure solve draws one arc, so its leg replaces a folded one whole.
-            OrbitSegment? secondArc = engagedLine != null
-                ? null : SecondArcSegment(shell, plan.CommonAncestor, shift);
+            OrbitSegment? secondArc = SecondArcSegment(shell, plan.CommonAncestor, shift);
 
             // Heliocentric-PARK re-phase (departure-side render). A two-burn departure escapes into a
             // Sun-inertial PARKING orbit BEFORE the trans-target burn. That park renders verbatim at its
@@ -1197,8 +1196,17 @@ namespace Parsek.Reaim
             }
             return SolveShellLive(launchBody, targetBody, departureUT, tofSeconds, prograde,
                 entryPos, entryVel, RecordedExitVelocity(plan, launchBody), centreTiltRepinned,
-                FoldPolicyForTesting ?? (ShouldSolveLandingTurn(plan)
-                    ? OrbitArrivalTurn.ShippedLandingFoldPolicy : OrbitArrivalTurn.ShippedFoldPolicy), out live);
+                FoldPolicyOf(plan), out live);
+        }
+
+        // What this unit's windows may fold: an orbit arrival, a landing, or (an arrival no turn
+        // covers) none.
+        private static TransferFoldPolicy FoldPolicyOf(ReaimMissionPlan plan)
+        {
+            if (FoldPolicyForTesting != null)
+                return FoldPolicyForTesting.Value;
+            return ShouldSolveLandingTurn(plan)
+                ? OrbitArrivalTurn.ShippedLandingFoldPolicy : OrbitArrivalTurn.ShippedFoldPolicy;
         }
 
         // The recorded escape's launch-body-relative velocity (.xzy) at the recorded SOI exit; zero
@@ -1272,7 +1280,8 @@ namespace Parsek.Reaim
                 OrbitArrivalTurn.ShellResult shell = OrbitArrivalTurn.SolveShell(inputs);
                 if (shell.Folded)
                 {
-                    string refusal = BuildFold(inputs, shell, parent, arrivalUT, soi, ref live);
+                    string refusal = BuildFold(shell.StartPos, shell.V1, shell.HingePos, shell.HingeVelOut,
+                        shell.R2, parent, departureUT, shell.FoldUT, arrivalUT, soi, out live.First, out live.Second);
                     if (refusal != null)
                     {
                         live = default(LiveShell);
@@ -1316,25 +1325,25 @@ namespace Parsek.Reaim
             return orbit;
         }
 
-        // The two stock conics of a folded leg into live.First / live.Second. Null when they stand,
-        // else why the window keeps one arc: they do not meet at the fold or the second does not end
-        // at the shell point (within the endpoint tolerance), or the assembler could not store them
-        // apart.
-        private static string BuildFold(in OrbitArrivalTurn.ShellInputs i, in OrbitArrivalTurn.ShellResult shell,
-            CelestialBody parent, double arrivalUT, double targetSoi, ref LiveShell live)
+        // The two stock conics of a folded leg from r1 to r2. Null when they stand, else why the window
+        // keeps one arc: they do not meet at the fold or the second does not end at the shell point
+        // (within the endpoint tolerance), or the assembler could not store them apart.
+        private static string BuildFold(Vector3d r1, Vector3d v1, Vector3d hingePos, Vector3d hingeVelOut,
+            Vector3d r2, CelestialBody parent, double departureUT, double foldUT, double arrivalUT,
+            double targetSoi, out Orbit first, out Orbit second)
         {
-            live.First = StockConic(i.R1, shell.V1, parent, i.DepartureUT);
-            live.Second = StockConic(shell.HingePos, shell.HingeVelOut, parent, shell.FoldUT);
-            double foldGap = (live.First.getRelativePositionAtUT(shell.FoldUT)
-                - live.Second.getRelativePositionAtUT(shell.FoldUT)).magnitude;
-            double endGap = (live.Second.getRelativePositionAtUT(arrivalUT).xzy - shell.R2).magnitude;
+            first = StockConic(r1, v1, parent, departureUT);
+            second = StockConic(hingePos, hingeVelOut, parent, foldUT);
+            double foldGap = (first.getRelativePositionAtUT(foldUT)
+                - second.getRelativePositionAtUT(foldUT)).magnitude;
+            double endGap = (second.getRelativePositionAtUT(arrivalUT).xzy - r2).magnitude;
             if (!OrbitArrivalTurn.EndpointWithinTolerance(foldGap, targetSoi)
                 || !OrbitArrivalTurn.EndpointWithinTolerance(endGap, targetSoi))
                 return OrbitArrivalTurn.FoldGateReason(OrbitArrivalTurn.ReasonEndpoint);
             return ReaimSegmentAssembler.FoldRefusal(
-                ReaimOrbitSegmentConverter.ToSegment(live.First, parent.bodyName),
-                ReaimOrbitSegmentConverter.ToSegment(live.Second, parent.bodyName),
-                parent.bodyName, shell.FoldUT, i.DepartureUT, arrivalUT);
+                ReaimOrbitSegmentConverter.ToSegment(first, parent.bodyName),
+                ReaimOrbitSegmentConverter.ToSegment(second, parent.bodyName),
+                parent.bodyName, foldUT, departureUT, arrivalUT);
         }
 
         // Live (Unity-bound) S4 arrival re-stitch rotation for one window: the signed spin-axis angle

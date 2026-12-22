@@ -1,12 +1,12 @@
 # Plan: the transfer plane of looped interplanetary missions (track S, step S8)
 
-Status 2026-12-22: steps T1 to T4 BUILT, not flown. A looped flight whose arrival stays in orbit
-folds its Sun leg where that makes the largest corner smaller; landings keep one arc until step T5,
-which waits for step S3's P2 / P3. The owner ruled on the mid-course corner (section 7). Todo
+Status 2026-12-22: steps T1 to T5 BUILT, not flown. A looped flight whose arrival turns, into orbit
+or to a landing, folds its Sun leg where that makes the largest corner smaller, and the same solve turns
+its departure (step T5, `OrbitDepartureTurn.SolveJoint`). The owner ruled on the mid-course corner
+(section 7). Todo
 REAIM-TRANSFER-PLANE-KINK; weaknesses W7 and W6 of
 `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`. It builds on the arrival turn
-(`OrbitArrivalTurn`, in the tree) and the departure turn (`plan-reaim-departure-restitch.md`, step
-S3, on its own branch).
+(`OrbitArrivalTurn`) and the departure turn (`plan-reaim-departure-restitch.md`, step S3).
 
 ## 1. The fault and the answer
 
@@ -145,17 +145,89 @@ this run.
    cannot hop between passes.
 5. Take the folded leg only when its largest corner is smaller than the one-arc leg's. Otherwise, or
    with no fold, or when a gate of either turn fails: one arc, as step S3 draws it, with a logged reason.
+   Two arcs that turn an end one arc leaves unturned are taken whatever their corners. A window whose
+   fold fails never loses its departure turn: no jump comes before a small corner.
 
 The rule is a pure function of the window, so every reader gets the same answer from the cached entry.
 A Duna window under step 2 is bit-identical to a build without the fold.
 
 ## 5. How it composes with the two turns
 
-The fold hands both turns ordinary departure and arrival velocities, so neither needs a new idea. In
-`OrbitArrivalTurn.SolveLeg` and `OrbitDepartureTurn.SolveLeg` the one Lambert call becomes the folded
-solve; psiA, psiD, their gates and the clock rules stay.
+The fold hands both turns ordinary departure and arrival velocities, so neither needs a new idea. psiA,
+psiD, their gates and the clock rules stay.
 
-Windows 0 to 20 whose end is left at the planet's centre (it keeps the jump):
+As built (T5): the centre solve and the arrival's own solve run first and print their lines. Then
+`OrbitDepartureTurn.SolveJoint` solves one arc with both ends turned, and, where section 4 asks for it,
+`OrbitArrivalTurn.TryFold` with the first arc starting at the turned SOI exit; section 4 picks. The
+joint answer replaces the leg, both turns and the `transfer plane:` line. Both ends declined: the
+arrival's own answer stands, bit for bit. A mission that turns at one end only gets that end's own
+answer, bit for bit: an arrival that may not turn (a moon mission, a station) never folds, and a
+departure that may not turn (a pass by the Mun) leaves the fold of T4 as it was.
+
+### Measured together
+
+`JointTransferResolverTests`: the real resolver on stock `Orbit` objects, read back from the drawn
+segments, windows 0 to 20. "Jumps" are windows with a jump of one SOI radius at the launch edge / at
+the target edge. Bends are degrees, median / largest, the whole angle between the ship's direction and
+the leg's (section 2's corners are the up/down part). The seven missions that may turn at both ends:
+
+| Fixture | Build | Jumps | Bend at the launch edge | Bend at the fold | Bend at the target edge | Largest bend of a window |
+|---|---|---|---|---|---|---|
+| duna-direct | departure alone | 0 / 0 | 0.6 / 0.8 | - | 0.4 / 0.7 | 0.6 / 0.8 |
+| | fold alone | 21 / 0 | 113.8 / 179.2 | - | 0.4 / 0.7 | 113.8 / 179.2 |
+| | both (0 folded) | 0 / 0 | 0.6 / 0.8 | - | 0.4 / 0.7 | 0.6 / 0.8 |
+| duna-direct-landing | departure alone | 0 / 0 | 0.6 / 0.8 | - | 0.5 / 0.7 | 0.6 / 0.8 |
+| | fold alone | 21 / 0 | 113.9 / 179.2 | - | 0.4 / 0.7 | 113.9 / 179.2 |
+| | both (0 folded) | 0 / 0 | 0.6 / 0.8 | - | 0.5 / 0.7 | 0.6 / 0.8 |
+| eve3-landing-stock | departure alone | 0 / 0 | 21.8 / 31.7 | - | 25.4 / 38.3 | 28.1 / 38.3 |
+| | fold alone (T4: no landing folds) | 21 / 0 | 86.4 / 156.5 | - | 25.1 / 37.7 | 86.4 / 156.5 |
+| | both (20 folded) | 0 / 0 | 0.2 / 0.5 | 2.0 / 2.1 | 2.0 / 24.1 | 2.1 / 24.1 |
+| moho-orbit | departure alone | 0 / 8 | 33.4 / 47.0 | - | 40.2 / 116.3 | 40.2 / 116.3 |
+| | fold alone | 21 / 0 | 106.8 / 175.8 | 6.2 / 7.4 | 5.8 / 16.9 | 106.8 / 175.8 |
+| | both (20 folded) | 0 / 0 | 0.0 / 11.7 | 6.2 / 7.5 | 5.9 / 16.4 | 6.2 / 16.4 |
+| eeloo-orbit | departure alone | 0 / 0 | 20.4 / 67.1 | - | 16.0 / 24.2 | 24.2 / 67.1 |
+| | fold alone | 21 / 0 | 74.1 / 175.2 | 5.0 / 12.8 | 8.3 / 24.2 | 74.1 / 175.2 |
+| | both (15 folded) | 0 / 0 | 0.0 / 15.6 | 5.0 / 12.8 | 8.4 / 24.2 | 8.5 / 24.2 |
+| jool-orbit | departure alone | 0 / 7 | 6.7 / 41.4 | - | 14.4 / 153.8 | 35.4 / 153.8 |
+| | fold alone | 21 / 0 | 92.0 / 176.9 | 1.2 / 1.9 | 1.1 / 5.0 | 92.0 / 176.9 |
+| | both (19 folded) | 0 / 0 | 0.0 / 2.1 | 1.2 / 1.9 | 1.1 / 5.0 | 1.7 / 5.0 |
+| dres-orbit | departure alone | 1 / 0 | 54.7 / 92.7 | - | 29.9 / 44.9 | 54.7 / 92.7 |
+| | fold alone | 21 / 0 | 85.8 / 167.4 | 4.3 / 6.0 | 4.0 / 19.2 | 85.8 / 167.4 |
+| | both (19 folded) | 0 / 0 | 0.0 / 11.8 | 4.3 / 6.0 | 4.1 / 19.2 | 4.3 / 19.2 |
+
+| 147 windows of those seven | Departure alone | Fold alone | Both |
+|---|---|---|---|
+| No jump at either edge | 131 | 0 | 147 |
+| Every bend at most 10 degrees | 47 | 3 | 133 |
+| Every bend at most 30 degrees | 93 | 19 | 147 |
+
+- In no window is the largest bend over either feature's alone. One bend of it can be: in 8 windows the
+  arrival bends 1 to 7 degrees more than with the departure turn alone, and the departure far less.
+- Dres window 18, the one the departure turn declines (straight up out of Kerbin's plane), turns when
+  folded: `reason=fold-turns-departure`. No window of these missions declines now.
+- Landings fold: Eve 3 goes from 28 to 2 degrees (median of the largest bend) with the wait at the edge,
+  the dropped stages and the touchdown following the drawn turn through the same source. Duna landings
+  keep one arc, `corners-small`.
+
+The other five missions keep one feature's own answer:
+
+| Fixture | Why | Jumps | Launch edge | Fold | Target edge |
+|---|---|---|---|---|---|
+| duna-one | the arrival may not turn (`landing`) | 0 / 21 | 1.3 / 5.8 | - | 83.7 / 171.9 |
+| duna-ike | the arrival may not turn (`moon`) | 0 / 21 | 0.6 / 0.8 | - | 105.0 / 170.9 |
+| eve-orbit | the departure may not turn (`launch-moon`) | 21 / 0 (21 / 17 without the fold) | 85.9 / 175.9 (85.9 / 113.5) | 2.0 / 2.1 | 1.7 / 14.3 (82.3 / 101.1) |
+| eve-gilly | neither end | 21 / 21 | 85.6 / 113.5 | - | 89.2 / 102.2 |
+| duna-park | neither end | 21 / 21 | 102.5 / 178.6 | - | 75.9 / 166.3 |
+
+On eve-orbit the departure keeps its jump, and the angle across it is larger with the fold than without
+in 10 of 21 windows (window 0: 108 to 137, at most 176) and smaller in 9: the rule there weighs only the
+up/down corner, because a departure that is not turned points any way round. The fold takes the arrival
+jump away in 17. T4 already did this; T5 does not change it.
+
+### By the solve alone
+
+Windows 0 to 20 whose end is left at the planet's centre (it keeps the jump), whether or not the product
+lets that mission turn there:
 
 | Fixture | Arrival today | Arrival folded | Departure (S3, one arc) | Departure folded |
 |---|---|---|---|---|
@@ -213,13 +285,19 @@ corner at all).
 
 ## 7. What the player sees
 
-- A looped ship leaves its launch planet level, along the planets' plane, as it was flown.
+- A looped ship leaves its launch planet level, along the planets' plane, as it was flown, with no jump
+  at the edge of the planet's space. (A flight that passes the Mun on its way out still jumps there.)
 - Part way to a tilted planet its line has one small corner: about 2 degrees for Eve, 1 for Jool, 4 to 6
   for Moho, Dres and Eeloo, at most 13.
-- It arrives without the jump at the edge of the planet's sphere in every window measured, and mostly
-  without a visible kink (Eeloo arrivals often keep 10 to 24 degrees).
+- It arrives without the jump at the edge of the planet's sphere in every window measured of the
+  missions whose arrival turns, and mostly without a visible kink: 133 of 147 windows have no bend over
+  10 degrees, none is over 24 (Eeloo arrivals keep 10 to 24 in 10 of 21).
+- Landings too: a looped Eve landing meets its planet with a bend of 2 degrees, not 25, and still comes
+  down on its recorded spot.
 - Duna loops look as they do now, except windows where the line stood steeply.
-- Launch, arrival, landing and delivery times do not change. No recording changes. No new UI.
+- Arrival and delivery times do not change. The launch time of a folded window moves with its departure
+  turn (still up to a day early), a landing by as much as the drawn arrival turn moves (Eve 3: 42 s in
+  window 0). No recording changes. No new UI.
 
 OWNER RULING 2026-12-22 (18:05Z): option A. A looped flight to a tilted planet may bend slightly in
 mid-course where that makes the path smoother. The options he chose from:
@@ -233,8 +311,9 @@ mid-course where that makes the path smoother. The options he chose from:
 ## 8. Is a second segment per window worth it
 
 Yes, for tilted targets. It costs one more orbit segment per folded window, at most 171 more Lambert
-solves once per window (cached), and changes in four production places. It removes the
-largest corner left after S3 and the last 32 arrival jumps of missions whose arrival turns. For Duna alone it would not be.
+solves for each scan, two scans in a window that turns at both ends (cached), and changes in four
+production places. It removes the largest corner left after S3 and the last 32 arrival jumps of missions
+whose arrival turns. For Duna alone it would not be.
 
 ## 9. Build steps
 
@@ -243,31 +322,34 @@ largest corner left after S3 and the last 32 arrival jumps of missions whose arr
 | T1 (built) | Two-arc overload of `ReplaceHeliocentricLeg` with the `fold-too-small` test; `IsLegSupersededByReaimedConic` over the union. No caller passes a second arc | assembler cells: gap 0 at the fold, one-arc output bit-identical; a burn leg across the fold is hidden | none |
 | T2 (built) | The folded solve inside `OrbitArrivalTurn` and the rule of section 4, behind a switch that ships off; the 60 / 80 comment | fixture windows through the product's own solve, same counts as section 5 | none |
 | T3 (built) | Resolver: second stock orbit, endpoint accept on the fold and on the SECOND arc's end (a miss is solved again as one arc, `reason=fold-<which>`), one log line per window (below) | `ReaimResolverStockOrbitTests`: the real build headless on stock `Orbit` objects, zero-inclination round trip; worst gap 0.0 m at the fold, 13 m at the arrival | M2: the Moho cell folds its first window |
-| T4 (built, not flown) | Switch on for orbit arrivals (`OrbitArrivalTurn.ShippedFoldPolicy`; landings `ShippedLandingFoldPolicy = Never`); the drawn line of the first arc ends at the fold | the shipped policy per fixture, the line bound over 21 windows, each new lane pin against the line the code writes | V11A, V10, V12A, V13A, V8 |
-| T5 | The same solve in `OrbitDepartureTurn`, and landings | S3's fixture cells, `LandingTurnTests` | S3's lanes, V3L2, one Eve 3 landing lane |
-
-T1 to T4 do not wait for S3. T5 waits for S3's P2 / P3. Until then a folded window changes the
-arrival only, and the departure still jumps as today.
+| T4 (built, not flown) | Switch on for orbit arrivals (`OrbitArrivalTurn.ShippedFoldPolicy`; landings `ShippedLandingFoldPolicy`, on since T5); the drawn line of the first arc ends at the fold | the shipped policy per fixture, the line bound over 21 windows, each new lane pin against the line the code writes | V11A, V10, V12A, V13A, V8 |
+| T5 (built, not flown) | Both ends and the fold in one solve (`OrbitDepartureTurn.SolveJoint`, applied by `ReaimPlaybackResolver.ApplyDepartureTurn`); landings fold (`ShippedLandingFoldPolicy = WhereSmaller`) | `JointTransferResolverTests` (section 5's tables, Moho window 0, a fold that fails keeps the departure turn, one-end missions bit-identical), `DepartureTurnResolverTests` with and without the fold, `DepartureTurnClockTests` with the solved turn, `DepartureTurnLaneSyncTests` | V10, V12A, V13A, V11A, V3L, V3L2 |
 
 Log line for T3, so a lane can prove it: `transfer plane: member=<id> window=<k> legs=two|one
 reason=<..> foldUT=<ut> mid=<deg> arrive=<deg> depart=<deg>` (Info, tag `Reaim`). `reason` is
-`fold-turns-arrival`, `fold-smaller`, `corners-small`, `fold-off` (landings), the fold's refusal, or why
-no turn applies.
+`fold-turns-arrival`, `fold-turns-departure`, `fold-smaller`, `corners-small`, `one-arc-smaller`, the
+fold's refusal (`fold-too-small`, `fold-<gate>`), or why no turn applies. The line speaks of the drawn leg:
+`depart` is the bend left after the departure turn where the window has one.
 
-Folded windows of the six orbit fixtures as shipped, of windows 0 to 20: Eve 20, Moho 20, Dres 19, Jool
-19, Eeloo 15, Duna 0 (bit-identical to the build without the fold). Missions with a moon part, a Sun
-park or a landing keep one arc.
+Folded windows as shipped, of windows 0 to 20: Eve 20, Eve 3 landing 20, Moho 20, Dres 19, Jool 19,
+Eeloo 15, Duna 0 (bit-identical to the build without the fold). Missions with a moon part or a Sun park
+keep one arc.
 
 What each lane must prove:
 
 - V11A (Moho window 0, today `centre(vinf-latitude)`): `legs=two`, `arriveAnchor=shell`, the arrival seam
   census `outsideSoi=0` read on the second arc, no `icon-jump` and no `line-blink` across the fold. Its
-  mid-transfer jump (4,584,797) is on the first arc, so the lane now also plays the fold (5,497,171)
+  mid-transfer jump (4,584,797) is on the first arc, so the lane now also plays the fold (5,497,743)
   with the clock running and stops once on the second arc, where the census can read.
-- V10, V12A, V13A (window 0 folds in the model): `legs=two` and the same census and trace rows. Their
-  `tilt-correction` and `departUT=` tokens should stand, because the centre solve still runs.
+- V10, V12A, V13A (window 0 folds in the model): `legs=two` and the same census and trace rows, V10 and
+  V12A with the clean crossing of Kerbin's edge onto the first arc. Their `tilt-correction` and
+  `departUT=` tokens should stand, because the centre solve still runs.
 - V8 (Eve): `arriveAnchor=shell` on a window that declines today.
-- V3L2 (Duna) and V3L (Eve 3): `legs=one reason=fold-off` and every pinned token unchanged.
+- V3L (Eve 3): `legs=two reason=fold-smaller` in windows 0 and 1, both edges clean, both dropped stages
+  turned with the ship, no anomaly across the fold (passed at 100000x) and down to the touchdown.
+- V3L2 (Duna): `legs=one reason=corners-small` and every other token unchanged.
+- To pin from the first green runs: `foldUT`, `mid`, `arrive`, `depart` of each lane, and the `psiD`,
+  `left` and `advance` of V10, V12A and V3L.
 
 ## 10. Not covered
 

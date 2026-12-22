@@ -41,6 +41,7 @@ namespace Parsek.Tests
         private static void Reset()
         {
             OrbitDepartureTurn.SwitchOffForTesting = false;
+            ReaimPlaybackResolver.FoldPolicyForTesting = null;
             ReaimPlaybackResolver r = ReaimPlaybackResolver.Shared;
             r.ResetForTesting();
             r.BuilderOverrideForTesting = null;
@@ -97,7 +98,9 @@ namespace Parsek.Tests
             @"departure turn engaged member=(\S+) window=(\d+) psiD=(-?[0-9.]+) left=([0-9.]+) advance=([0-9.]+)$");
 
         // today / left: the bend at Kerbin's SOI edge in the plan's section 7 table, windows 0 and 9.
-        // within30: how many of the 21 windows end within 30 degrees (section 5).
+        // within30: how many of the 21 windows end within 30 degrees (section 5). The table is the one-arc
+        // leg's; every other check runs again on what ships, where a folded leg starts on its first arc and
+        // ends on its second (JointTransferResolverTests holds those numbers).
         [Theory]
         [InlineData("duna-direct-recorded", 81, 1, 161, 0, 21, null)]
         [InlineData("duna-direct-landing-recorded", -1, -1, -1, -1, 21, null)]
@@ -110,6 +113,15 @@ namespace Parsek.Tests
         public void EveryWindow_TurnsTheLaunchSide_AsThePlansTableSays(
             string fixture, int today0, int left0, int today9, int left9, int within30, string declined)
         {
+            CheckEveryWindow(fixture, today0, left0, today9, left9, within30, declined, folds: false);
+            CheckEveryWindow(fixture, today0, left0, today9, left9, within30, declined, folds: true);
+        }
+
+        private void CheckEveryWindow(
+            string fixture, int today0, int left0, int today9, int left9, int within30, string declined, bool folds)
+        {
+            ReaimPlaybackResolver.FoldPolicyForTesting = folds ? (TransferFoldPolicy?)null : TransferFoldPolicy.Never;
+            ReaimPlaybackResolver.Shared.ResetForTesting();
             using (var stock = new StockReaimBodies())
             {
                 Loop loop = Load(fixture);
@@ -168,9 +180,10 @@ namespace Parsek.Tests
                         Assert.Equal(recordedLaunch[i].startUT, drawnLaunch[i].startUT);
                         Assert.Equal(recordedLaunch[i].endUT, drawnLaunch[i].endUT);
                     }
-                    OrbitSegment leg = Assert.Single(a.Segments, s => s.bodyName == "Sun");
+                    List<OrbitSegment> legs = a.Segments.Where(s => s.bodyName == "Sun").ToList();
+                    Assert.InRange(legs.Count, 1, folds ? 2 : 1);
                     double exitUT = plan.RecordedSoiExitUT;
-                    Vector3d start = At(leg, sun, exitUT);
+                    Vector3d start = At(legs[0], sun, exitUT);
                     Vector3d shipOut = kerbin.orbit.getRelativePositionAtUT(exitUT - shift)
                         + At(ReaimSegmentAssembler.RotateLanForParkRephase(plan.ParkingOrbit, psi), kerbin, exitUT);
                     double gap = (start - shipOut).magnitude;
@@ -179,19 +192,19 @@ namespace Parsek.Tests
                     if (a.Decision.OrbitArrivalTurnDeg != 0.0)
                     {
                         double entryUT = plan.RecordedArrivalUT;
-                        Vector3d end = At(leg, sun, entryUT);
+                        Vector3d end = At(legs[legs.Count - 1], sun, entryUT);
                         Vector3d shipIn = target.orbit.getRelativePositionAtUT(entryUT - shift)
                             + At(ReaimSegmentAssembler.RotateLanForParkRephase(plan.ArrivalLeg, a.Decision.OrbitArrivalTurnDeg), target, entryUT);
                         arriveGap = (end - shipIn).magnitude;
                     }
-                    if (w == 0 && today0 >= 0) { Assert.InRange(today, today0 - 1.0, today0 + 1.0); Assert.InRange(left, left0 - 1.0, left0 + 1.0); }
-                    if (w == 9 && today9 >= 0) { Assert.InRange(today, today9 - 1.0, today9 + 1.0); Assert.InRange(left, left9 - 1.0, left9 + 1.0); }
+                    if (!folds && w == 0 && today0 >= 0) { Assert.InRange(today, today0 - 1.0, today0 + 1.0); Assert.InRange(left, left0 - 1.0, left0 + 1.0); }
+                    if (!folds && w == 9 && today9 >= 0) { Assert.InRange(today, today9 - 1.0, today9 + 1.0); Assert.InRange(left, left9 - 1.0, left9 + 1.0); }
                     table.AppendLine(string.Format(IC, "{0} w{1:D2} psiD={2:F2} today={3:F1} left={4:F1} advance={5:F0} gap={6:F1}m arrivePsi={7:F2} arriveGap={8:F0}m",
                         fixture, w, psi, today, left, clock, gap, a.Decision.OrbitArrivalTurnDeg, arriveGap));
                 }
                 output.WriteLine(table.ToString());
-                Assert.Equal(declined ?? "", string.Join(";", declines));
-                Assert.Equal(within30, small);
+                Assert.Equal(folds ? "" : declined ?? "", string.Join(";", declines));
+                if (!folds) Assert.Equal(within30, small);
             }
         }
 
@@ -202,9 +215,12 @@ namespace Parsek.Tests
         // catches: a declined window that differs from today's anywhere (a segment, a turn, a re-time).
         // Every window of every re-aimed loop the committed saves build: the units that may not turn, and
         // the eligible units' own declined windows.
-        [Fact]
-        public void ADeclinedWindow_IsTodaysBitForBit()
+        [Theory]
+        [InlineData(false, 1, 62)] // one arc: Dres window 18 leaves Kerbin too steeply to turn
+        [InlineData(true, 0, 63)]  // as shipped: the fold turns it
+        public void ADeclinedWindow_IsTodaysBitForBit(bool folds, int expectedWindowDeclines, int expectedTurned)
         {
+            ReaimPlaybackResolver.FoldPolicyForTesting = folds ? (TransferFoldPolicy?)null : TransferFoldPolicy.Never;
             int unitDeclines = 0, windowDeclines = 0, turned = 0;
             foreach (string fx in new[] { "duna-park-recorded", "eve-orbit-recorded", "eve-gilly-recorded",
                 "dres-orbit-recorded", "duna-direct-recorded", "eve3-landing-stock" })
@@ -236,8 +252,8 @@ namespace Parsek.Tests
                 }
             }
             Assert.Equal(63, unitDeclines);
-            Assert.Equal(1, windowDeclines);
-            Assert.Equal(62, turned);
+            Assert.Equal(expectedWindowDeclines, windowDeclines);
+            Assert.Equal(expectedTurned, turned);
         }
 
         private static IEnumerable<string> Bits(Answer a)

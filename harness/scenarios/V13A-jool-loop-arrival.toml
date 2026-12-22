@@ -273,7 +273,7 @@ required = [
   # flies two arcs: the mid-transfer jump and every later one are on the second.
   # NOT FLOWN: the numbers are ReaimResolverStockOrbitTests' headless build of window 0, held coarse;
   # pin them exactly from the first green run.
-  "transfer plane: member=ddcc6d007ff54a9c8246c7958011883a window=0 legs=two reason=fold-smaller foldUT=37[0-9]{6}\\.[0-9] mid=0\\.[0-9]{2} arrive=0\\.[0-9]{2} depart=0\\.[0-9]{2}",
+  "transfer plane: member=ddcc6d007ff54a9c8246c7958011883a window=0 legs=two reason=fold-smaller foldUT=371[67][0-9]{4}\\.[0-9] mid=0\\.[0-9]{2} arrive=0\\.[0-9]{2} depart=0\\.0[0-9]",
   # ARMED off PASS 1's own bytes (run `2026-08-17_2107`). THE TILT LINE, whole, as V12A
   # arms its own: the solved conic's 1.6174 sits below the 1.8040 bound so the
   # excessive-tilt gate never opened -- state=noop, incAch NaN, inc-after == inc-before.

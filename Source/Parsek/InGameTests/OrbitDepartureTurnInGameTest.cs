@@ -135,6 +135,7 @@ namespace Parsek.InGameTests
 
                 string reason = ReaimPlaybackResolver.SolveDepartureTurn(
                     kerbin, duna, dep, tof, true, exitPos, exitVel, false, Vector3d.zero, Vector3d.zero, repinned,
+                    false, TransferFoldPolicy.Never,
                     out ReaimPlaybackResolver.DepartureTurnSolution solution, out string solveDetail);
                 if (reason != null)
                 {

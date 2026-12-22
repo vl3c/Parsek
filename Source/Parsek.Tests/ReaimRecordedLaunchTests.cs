@@ -35,6 +35,7 @@ namespace Parsek.Tests
         private static void Reset()
         {
             ReaimPlaybackResolver.Shared.ResetForTesting();
+            ReaimPlaybackResolver.Shared.BuilderOverrideForTesting = null;
             GhostPlaybackLogic.ResetForTesting();
             OptimizerRepeatPassSweepTests.Reset();
             ParsekLog.ResetTestOverrides();

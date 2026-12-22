@@ -1,7 +1,9 @@
 # Plan: the departure restitch of looped interplanetary missions (track S, step S3)
 
 Status 2026-12-22: BUILT, steps P1 to P5, and switched ON (`OrbitDepartureTurn.DepartureTurnSwitch`);
-the proving lanes of P6 are written, not flown. Section 5 is answered (owner ruling 2026-12-22, option
+the proving lanes of P6 are written, not flown. Where the arrival turns too, the Sun leg may also bend in
+mid-course (step S8's T5, `plan-reaim-transfer-plane.md` section 5): sections 2 and 5 measure the turn
+with one arc, section 7 what ships. Section 5 is answered (owner ruling 2026-12-22, option
 A). Todo REAIM-SOI-EDGE-DEPARTURE-JUMP, weakness W1 of
 `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`.
 
@@ -80,7 +82,9 @@ Bend per window, today -> after, degrees:
 
 What is left after the turn is the up-down part of the direction. It is large where the solved leg is
 tilted steeply out of the planets' plane, which happens when the transfer spans close to 180 degrees
-(weakness W7, step S8). S8 shrinks these numbers without a change here. The bend comes out larger
+(weakness W7, step S8). S8's mid-course bend, built 2026-12-22, removes it on missions whose arrival also
+turns: 0.0 to 0.2 degrees in the median window, at most 15.6, and Dres window 18 turns. The bend here (one
+arc) is what the others keep. The bend comes out larger
 than today's in 7 windows, by 4.6 degrees in jool window 6 and under 1.6 in the others, without the jump.
 
 A second leftover: the recorded escape keeps its speed (862 m/s at the edge in duna-direct, where
@@ -190,6 +194,11 @@ Order of answers for a window:
 4. A window that takes another time-of-flight candidate declines both ends (`tof-candidate`), as the
    arrival does now. None of the 231 windows measured does.
 
+5. Built with S8's T5: an arrival that may turn is also solved with a leg folded in mid-course
+   (`OrbitDepartureTurn.SolveJoint`), and that leg is drawn when it turns an end this one does not or its
+   largest corner is smaller. If the fold fails, answer 1 or 3 stands with the reason on the `transfer
+   plane:` line.
+
 ## 5. The leftover bend
 
 Owner ruling 2026-12-22 (card, 18:03Z, "No jump, short wait at the edge"): option A. Every window
@@ -246,10 +255,11 @@ when it is today.
 | Mission | First window | Tenth window (number 9) |
 |---|---|---|
 | Kerbin to Duna | today: 84,000 km jump, escape 81 degrees off. After: no jump, 1 degree | 161 degrees off -> under 1 |
-| Kerbin to Eve, tilted Eve 3 flight | 129 degrees off -> no jump, a bend of 11 | 30 -> 30: no jump, the same bend |
-| Kerbin to Eve, flat orbit | 108 degrees off -> no jump, a bend of 65, all of it up or down | 102 -> 62 |
-| Kerbin to Moho | 104 -> no jump, a bend of 38 | 68 -> 12 |
-| Kerbin to Eeloo | 169 -> no jump, a bend of 10 | 52 -> 39 |
+| Kerbin to Eve, tilted Eve 3 landing | 129 degrees off -> no jump, under 1; 1 in mid-course | 30 -> under 1; 2 in mid-course |
+| Kerbin to Eve past the Mun | unchanged at Kerbin (`launch-moon`): the jump stays | the same |
+| Kerbin to Moho | 104 -> no jump, under 1; 7 in mid-course | 68 -> 12, one arc |
+| Kerbin to Eeloo | 169 -> no jump, under 1; 12 in mid-course | 52 -> under 1; 3 in mid-course |
+| Kerbin to Dres | 119 -> no jump, under 1; 4 in mid-course | 87 -> under 1; 4 in mid-course |
 
 Rules in plain words:
 
@@ -321,10 +331,10 @@ re-aimed change only within a step of 600 s, so each lane crosses D0 at 1x. Bend
 
 | Lane | Unit | What it adds |
 |---|---|---|
-| V10-dres-loop-arrival | launch hold, 119 -> 39 | 1x across D0 = 31,276,743 |
-| V12A-eeloo-loop-arrival | launch hold, 169 -> 10 | 1x across D0 = 54,007,648 |
+| V10-dres-loop-arrival | launch hold, 119 -> 0 (39 with one arc) | 1x across D0 = 31,276,743 |
+| V12A-eeloo-loop-arrival | launch hold, 169 -> 0 (10 with one arc) | 1x across D0 = 54,007,648 |
 | V2-loop-arrival-dwell | pad-snapped, duna-direct, 81 -> 1 | nothing to fly: its departure dwell already crosses D0 at 1x with the map traced |
-| V3L-eve3-landing-loop | pad-snapped, Eve, 129 -> 11 | 1x across D0 = 158,907,176, tracers on earlier; windows 0 and 1 both turned |
+| V3L-eve3-landing-loop | pad-snapped, Eve, 129 -> 0 (11 with one arc) | 1x across D0 = 158,907,176, tracers on earlier; windows 0 and 1 both turned |
 | V3L2-duna-landing-loop | pad-snapped, Duna landing | windows 0 and 1 turned at both ends; warp targets and the later pieces' psi moved |
 | V3R-flight-arrival-reaim | duna-direct in flight | the engaged line only |
 | M2-periodicity-solver | - | the in-game cell |
@@ -345,6 +355,6 @@ re-aimed change only within a step of 600 s, so each lane crosses D0 at 1x. Bend
 
 ## 9. Not covered
 
-- The bend of section 5 and the speed change at the edge.
+- The bend of section 5 on missions whose arrival does not turn, and the speed change at the edge.
 - What the two-body model leaves out: the live solve reads stock orbits. The arrival turn's live cell
   met the same model to rounding; the launch side's live cell is written, not flown.

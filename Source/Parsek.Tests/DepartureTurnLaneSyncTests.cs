@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using Parsek.MapRender;
 using Parsek.Reaim;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Parsek.Tests
 {
@@ -21,10 +22,13 @@ namespace Parsek.Tests
     public class DepartureTurnLaneSyncTests : IDisposable
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+        private readonly ITestOutputHelper output;
         private readonly List<string> lines = new List<string>();
 
-        public DepartureTurnLaneSyncTests()
+        public DepartureTurnLaneSyncTests(ITestOutputHelper output)
         {
+            this.output = output;
+            ReaimPlaybackResolver.FoldPolicyForTesting = null;
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = l => lines.Add(l);
             ReaimPlaybackResolver.Shared.ResetForTesting();
@@ -108,14 +112,23 @@ namespace Parsek.Tests
                 GhostPlaybackLogic.LoopUnit unit = Unit(fixture, loopAnchorUT, out Recording transfer);
                 List<string> engaged = required.Where(p => p.StartsWith("departure turn engaged ", StringComparison.Ordinal)).ToList();
                 Assert.Equal(windows, engaged.Count);
+                // The arrival's own lines: one arc or two, and the turn the first solve printed.
+                List<string> planes = required.Where(p => p.StartsWith("transfer plane:", StringComparison.Ordinal)
+                    || p.Contains(" turn engaged: psi=")).ToList();
                 double launch0 = double.NaN;
                 for (int w = 0; w < windows; w++)
                 {
                     string line = EngagedLine(unit, transfer, w, out double launchUT);
+                    output.WriteLine(line + " launchUT=" + launchUT.ToString("R", IC));
+                    foreach (string l in lines.Where(l => (l.Contains("transfer plane:") || l.Contains(" turn engaged: psi="))
+                            && l.Contains(" window=" + w.ToString(IC) + " ")))
+                        output.WriteLine(l);
                     Assert.True(Regex.IsMatch(line, engaged[w]), line + "\n" + engaged[w]);
                     if (w == 0)
                         launch0 = launchUT;
                 }
+                foreach (string p in planes)
+                    Assert.True(lines.Any(l => Regex.IsMatch(l, p)), p + "\nagainst\n" + string.Join("\n", lines.Where(l => l.Contains("transfer plane:") || l.Contains(" turn engaged: psi="))));
                 foreach (string p in required.Where(p => p.Contains(" relaunchUt=")))
                 {
                     string line = "startloopplayback initiated: mission='m' tree=t relaunchUt=" + launch0.ToString("R", IC) + " nowUt=1";
@@ -150,6 +163,41 @@ namespace Parsek.Tests
             string declined = Assert.Single(forbidden, p => p.Contains("departure turn declined"));
             Assert.Contains("member=", declined);
             Assert.DoesNotContain(required, p => Regex.IsMatch(p, @"departure turn declined"));
+        }
+
+        // The slow pass of the Eve landing lane brackets what it was sized to see: the entry and the held
+        // wait at speed, then both dropped stages, the descent, the touchdown and the span end at 100x.
+        [Fact]
+        public void TheEveLandingLane_WatchesTheDescentAtSlowWarp()
+        {
+            string spec = ReadSpec("V3L-eve3-landing-loop.toml");
+            using (new StockReaimBodies())
+            {
+                GhostPlaybackLogic.LoopUnit unit = Unit("eve3-landing-stock", 149661400.0, out Recording transfer);
+                double Live(int window, double loopUT)
+                {
+                    double from = unit.ReaimSchedule.Value.DepartureUTForWindow(window) + 1.0;
+                    Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, from, loopUT, out double live), window + " " + loopUT.ToString("R", IC) + " from " + from.ToString("R", IC));
+                    return live;
+                }
+                for (int w = 0; w < 2; w++)
+                {
+                    Assert.True(ReaimPlaybackResolver.Shared.TryGetWindowDecision(
+                        unit.ResolveReaimMemberKey(transfer.RecordingId, transfer.OrbitSegments), transfer.OrbitSegments,
+                        unit.ReaimPlan.Value, unit.ReaimSchedule.Value, w, out ReaimPlaybackResolver.WindowDecision d));
+                    output.WriteLine("window " + w.ToString(IC) + " drawn psi=" + d.OrbitArrivalTurnDeg.ToString("F3", IC) + " depart="
+                        + d.DepartureTurnDeg.ToString("F3", IC) + " " + string.Join(" ", new[] { 44377615.535, 44377616.535,
+                            44439568.684, 44439630.544, 44439791.417, 44440787.090, 44440881.0 }
+                            .Select(ut => Live(w, ut).ToString("F1", IC))));
+                }
+                double[] warps = Regex.Matches(spec, @"\n  \{ cmd = ""WarpToUT"", +args = \{ ut = ""([0-9.]+)"", maxRate = ""100"" \}")
+                    .Cast<Match>().Select(m => double.Parse(m.Groups[1].Value, IC)).ToArray();
+                double end = Assert.Single(warps);
+                double start = Regex.Matches(spec, @"\n  \{ cmd = ""WarpToUT"", +args = \{ ut = ""([0-9.]+)"", maxRate = ""10000"" \}")
+                    .Cast<Match>().Select(m => double.Parse(m.Groups[1].Value, IC)).Single();
+                Assert.InRange(Live(0, 44439568.684) - start, 120.0, 180.0);
+                Assert.InRange(end - Live(0, 44440787.090), 120.0, 180.0);
+            }
         }
 
         private static string Crossing(string verdict, string why, double ratio)

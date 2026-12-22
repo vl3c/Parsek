@@ -13,8 +13,13 @@ namespace Parsek.Reaim
         /// <summary>What <see cref="SolveDepartureTurn"/> hands the window build on a turned window.</summary>
         internal struct DepartureTurnSolution
         {
-            /// <summary>The Sun leg between the turned SOI exit and the arrival point.</summary>
+            /// <summary>The Sun leg between the turned SOI exit and the arrival point, up to the fold
+            /// when <see cref="Second"/> is set.</summary>
             public Orbit Transfer;
+            /// <summary>The second arc of a folded leg, from <c>Solve.FoldUT</c> on; else null.</summary>
+            public Orbit Second;
+            /// <summary>The pure solve's own answer.</summary>
+            public OrbitDepartureTurn.Result Solve;
             /// <summary>The turn of the launch-side orbits (psiD).</summary>
             public double DepartPsiDeg;
             /// <summary>The arrival turn that built this leg's end; 0 when the arrival is not turned.</summary>
@@ -23,22 +28,25 @@ namespace Parsek.Reaim
             public double ResidualDeg;
         }
 
-        // The window build's departure step: on a turned window replaces the leg, its arrival turn and
-        // its SOI entry by the joint solve's and returns the engaged line (logged once the window's
-        // segments are assembled); on any other window changes nothing, logs the reason and returns null.
-        private static string ApplyDepartureTurn(
+        // The window build's departure step: on a turned window replaces the leg (both arcs of a folded
+        // one), its arrival turn, that turn's reason and its SOI entry by the joint solve's and returns
+        // the engaged line (logged once the window's segments are assembled); on any other window
+        // changes nothing, logs the reason and returns null.
+        internal static string ApplyDepartureTurn(
             string memberId, long windowIndex, ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule, CelestialBody launchBody, CelestialBody targetBody,
             double departureUT, double tofSeconds, bool prograde, int usedCandidateIndex,
-            bool centreTiltRepinned, bool arrivalTurned,
+            bool centreTiltRepinned, ref string arriveDecline, ref LiveShell shell,
             ref Orbit transferOrbit, ref double arrivalTurnDeg, ref double soiEntryUT, ref double departureTurnDeg)
         {
             if (!OrbitDepartureTurn.IsSwitchOn)
                 return null;
             var ic = CultureInfo.InvariantCulture;
+            // Why one arc does not turn this window's arrival: the fold may be all that turned it above.
+            string oneArcDecline = shell.Shell.Folded ? shell.Shell.OneArcReason : arriveDecline;
             string decline = TrySolveDepartureTurn(
                 windowIndex, plan, launchBody, targetBody, departureUT, tofSeconds, prograde,
-                usedCandidateIndex, centreTiltRepinned, arrivalTurned,
+                usedCandidateIndex, centreTiltRepinned, oneArcDecline == null,
                 out DepartureTurnSolution turn, out string detail);
             if (decline != null)
             {
@@ -51,11 +59,25 @@ namespace Parsek.Reaim
             }
             transferOrbit = turn.Transfer;
             departureTurnDeg = turn.DepartPsiDeg;
-            if (arrivalTurned)
-                arrivalTurnDeg = turn.ArrivePsiDeg;
-            else
-                soiEntryUT = ReaimTransferSynthesizer.FirstSampleInTargetSoi(
+            bool arrivalTurned = turn.Solve.ArrivalTurned;
+            arriveDecline = arrivalTurned ? null : oneArcDecline;
+            arrivalTurnDeg = turn.ArrivePsiDeg;
+            soiEntryUT = arrivalTurned
+                ? departureUT + tofSeconds
+                : ReaimTransferSynthesizer.FirstSampleInTargetSoi(
                     transferOrbit, targetBody, departureUT, departureUT + tofSeconds);
+            shell.First = turn.Transfer;
+            shell.Second = turn.Second;
+            if (turn.Solve.PlaneReason != null)
+            {
+                // What is drawn, for the window's transfer plane line and the second arc's bounds.
+                shell.Shell.Folded = turn.Solve.Folded;
+                shell.Shell.FoldUT = turn.Solve.FoldUT;
+                shell.Shell.PlaneReason = turn.Solve.PlaneReason;
+                shell.Shell.MidDeg = turn.Solve.MidDeg;
+                shell.Shell.ArriveDeg = turn.Solve.ArriveDeg;
+                shell.Shell.DepartDeg = turn.Solve.DepartDeg;
+            }
             ParsekLog.Verbose("ReaimPlayback",
                 $"member={memberId} window={windowIndex.ToString(ic)} departure turn solved: {detail}" +
                 (arrivalTurned ? $" arrivePsi={arrivalTurnDeg.ToString("F3", ic)}deg" : ""));
@@ -69,7 +91,7 @@ namespace Parsek.Reaim
         private static string TrySolveDepartureTurn(
             long windowIndex, ReaimMissionPlan plan, CelestialBody launchBody, CelestialBody targetBody,
             double departureUT, double tofSeconds, bool prograde, int usedCandidateIndex,
-            bool centreTiltRepinned, bool arrivalTurned,
+            bool centreTiltRepinned, bool oneArcTurnsArrival,
             out DepartureTurnSolution solution, out string detail)
         {
             solution = default(DepartureTurnSolution);
@@ -86,12 +108,17 @@ namespace Parsek.Reaim
                     out Vector3d exitPos, out Vector3d exitVel, out detail))
                 return OrbitDepartureTurn.ReasonExitState;
             Vector3d entryPos = Vector3d.zero, entryVel = Vector3d.zero;
-            if (arrivalTurned && !TryRecordedState(plan.ArrivalLeg, plan.TargetBody, targetBody,
+            bool arrivalMayTurn = plan.OrbitArrivalTurnEligible || ShouldSolveLandingTurn(plan);
+            if (arrivalMayTurn && !TryRecordedState(plan.ArrivalLeg, plan.TargetBody, targetBody,
                     plan.RecordedArrivalUT, out entryPos, out entryVel, out detail))
-                return OrbitArrivalTurn.ReasonEntryState;
+            {
+                if (oneArcTurnsArrival)
+                    return OrbitArrivalTurn.ReasonEntryState;
+                arrivalMayTurn = false;
+            }
             return SolveDepartureTurn(launchBody, targetBody, departureUT, tofSeconds, prograde,
-                exitPos, exitVel, arrivalTurned, entryPos, entryVel, centreTiltRepinned,
-                out solution, out detail);
+                exitPos, exitVel, oneArcTurnsArrival, entryPos, entryVel, centreTiltRepinned,
+                arrivalMayTurn, FoldPolicyOf(plan), out solution, out detail);
         }
 
         // A recorded leg's body-relative state at one instant, in the synthesizer's .xzy frame.
@@ -124,12 +151,15 @@ namespace Parsek.Reaim
         /// <summary>
         /// The live half of the departure turn, shared by the window build and its in-game cell
         /// (<c>OrbitDepartureTurnInGameTest</c>): reads the bodies in ONE synchronous pass in the
-        /// synthesizer's .xzy frame, runs <see cref="OrbitDepartureTurn.Solve"/> and builds the stock
-        /// conic, which must end where the solve says. <paramref name="exitPos"/> /
+        /// synthesizer's .xzy frame, runs <see cref="OrbitDepartureTurn.SolveJoint"/> and builds the
+        /// stock conic, or both of a folded leg, which must end where the solve says; a fold the stock
+        /// conics do not confirm is solved again as one arc. <paramref name="exitPos"/> /
         /// <paramref name="exitVel"/> are the recorded escape's launch-planet-relative state at its SOI
         /// exit, <paramref name="entryPos"/> / <paramref name="entryVel"/> the recorded arrival's
         /// target-relative state at its SOI entry (read only with <paramref name="turnArrival"/>, which
-        /// says today's own solve turned this window's arrival). An arrival that turned on a re-pinned
+        /// says today's own one-arc solve turned this window's arrival, or with
+        /// <paramref name="arrivalMayTurn"/>, which says the unit's arrival may turn, so the leg may fold
+        /// where <paramref name="fold"/> allows). An arrival that turned on a re-pinned
         /// window already kept the solver's plane, so only an unturned one is re-pinned again. Null on
         /// a turned window, else the first failing reason.
         /// </summary>
@@ -137,6 +167,7 @@ namespace Parsek.Reaim
             CelestialBody launchBody, CelestialBody targetBody, double departureUT, double tofSeconds,
             bool prograde, Vector3d exitPos, Vector3d exitVel,
             bool turnArrival, Vector3d entryPos, Vector3d entryVel, bool centreTiltRepinned,
+            bool arrivalMayTurn, TransferFoldPolicy fold,
             out DepartureTurnSolution solution, out string detail)
         {
             var ic = CultureInfo.InvariantCulture;
@@ -153,7 +184,7 @@ namespace Parsek.Reaim
                 double arrivalUT = departureUT + tofSeconds;
                 Orbit launchOrbit = launchBody.orbit;
                 Orbit targetOrbit = targetBody.orbit;
-                OrbitDepartureTurn.Result r = OrbitDepartureTurn.Solve(new OrbitDepartureTurn.Inputs
+                var inputs = new OrbitDepartureTurn.Inputs
                 {
                     Mu = parent.gravParameter,
                     LaunchPos = launchOrbit.getRelativePositionAtUT(departureUT).xzy,
@@ -171,17 +202,34 @@ namespace Parsek.Reaim
                     EntryVel = entryVel,
                     CentreTiltRepinned = centreTiltRepinned && !turnArrival,
                     LaunchPositionAtUT = t => launchOrbit.getRelativePositionAtUT(t).xzy,
+                    TargetPositionAtUT = t => targetOrbit.getRelativePositionAtUT(t).xzy,
                     Solver = ReaimTransferSynthesizer.TransferSolver,
-                });
+                    ArrivalMayTurn = arrivalMayTurn,
+                    Fold = fold,
+                };
+                OrbitDepartureTurn.Result r = OrbitDepartureTurn.SolveJoint(inputs);
+                Orbit orbit = null, second = null;
+                if (r.Folded)
+                {
+                    string refusal = BuildFold(r.R1, r.V1, r.HingePos, r.HingeVelOut, r.R2, parent, departureUT,
+                        r.FoldUT, arrivalUT, targetBody.sphereOfInfluence, out orbit, out second);
+                    if (refusal != null)
+                    {
+                        orbit = second = null;
+                        inputs.Fold = TransferFoldPolicy.Never;
+                        r = OrbitDepartureTurn.SolveJoint(inputs);
+                        r.PlaneReason = refusal;
+                    }
+                }
                 if (!r.Turned)
                 {
                     detail = r.Detail;
                     return r.Reason;
                 }
-                var orbit = new Orbit();
-                orbit.UpdateFromStateVectors(r.R1.xzy, r.V1.xzy, parent, departureUT);
+                if (orbit == null)
+                    orbit = StockConic(r.R1, r.V1, parent, departureUT);
                 double departGap = (orbit.getRelativePositionAtUT(departureUT).xzy - r.R1).magnitude;
-                double arriveGap = (orbit.getRelativePositionAtUT(arrivalUT).xzy - r.EndPos).magnitude;
+                double arriveGap = ((second ?? orbit).getRelativePositionAtUT(arrivalUT).xzy - r.EndPos).magnitude;
                 detail =
                     $"departStep={r.DepartStepDeg.ToString("F5", ic)}deg departGap={departGap.ToString("F1", ic)}m " +
                     $"arriveGap={arriveGap.ToString("F1", ic)}m endMissSoi={r.EndMissSoi.ToString("F4", ic)} " +
@@ -192,8 +240,10 @@ namespace Parsek.Reaim
                     || !OrbitArrivalTurn.EndpointWithinTolerance(arriveGap, targetBody.sphereOfInfluence))
                     return OrbitDepartureTurn.ReasonEndpoint;
                 solution.Transfer = orbit;
+                solution.Second = second;
+                solution.Solve = r;
                 solution.DepartPsiDeg = r.DepartPsiDeg;
-                solution.ArrivePsiDeg = turnArrival ? r.ArrivePsiDeg : 0.0;
+                solution.ArrivePsiDeg = r.ArrivalTurned ? r.ArrivePsiDeg : 0.0;
                 solution.ResidualDeg = r.ResidualDeg;
                 return null;
             }

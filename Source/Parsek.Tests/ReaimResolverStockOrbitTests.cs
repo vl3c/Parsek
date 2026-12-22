@@ -32,6 +32,8 @@ namespace Parsek.Tests
         public ReaimResolverStockOrbitTests(ITestOutputHelper output)
         {
             this.output = output;
+            OrbitDepartureTurn.SwitchOffForTesting = false;
+            ReaimPlaybackResolver.Shared.BuilderOverrideForTesting = null;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
             RecordingStore.SuppressLogging = true;
@@ -50,6 +52,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            OrbitDepartureTurn.SwitchOffForTesting = false;
             ReaimPlaybackResolver.BodyLookupForTesting = null;
             ReaimPlaybackResolver.FoldPolicyForTesting = null;
             ReaimPlaybackResolver.Shared.ResetForTesting();
@@ -152,7 +155,8 @@ namespace Parsek.Tests
 
         // Windows 0 to 20 of each recorded flight, built with one arc and with option A: arrivals one
         // arc leaves at the planet's centre (none with option A), windows with two arcs, windows whose
-        // largest corner is at most 10 degrees. Option B folds the first number and nothing else.
+        // largest corner is at most 10 degrees. Option B folds the first number and nothing else. The fold
+        // alone, with the launch end on the planet's centre: JointTransferResolverTests holds both ends.
         [Theory]
         [InlineData("duna-direct-recorded", 0, 0, 21)]
         [InlineData("eve-orbit-recorded", 17, 20, 19)]
@@ -163,6 +167,7 @@ namespace Parsek.Tests
         [InlineData("dres-orbit-recorded", 0, 19, 19)]
         public void RecordedFlights_AsPlaybackStoresThem(string fixture, int oneArcDeclines, int twoArcs, int smallCorners)
         {
+            OrbitDepartureTurn.SwitchOffForTesting = true;
             Subject s = Load(fixture);
             ReaimMissionPlan p = s.Plan;
             var lines = new List<string>();
@@ -258,12 +263,13 @@ namespace Parsek.Tests
             }
         }
 
-        // What playback ships: an arrival that stays in orbit folds, a landing keeps one arc.
+        // What playback ships: an arrival that stays in orbit and a landing both fold where the corner of
+        // one arc is large, and a small one (Duna) keeps one arc.
         [Theory]
-        [InlineData("moho-orbit-recorded", true)]
-        [InlineData("eve3-landing-stock", false)]
-        [InlineData("duna-direct-landing-recorded", false)]
-        public void TheShippedPolicy_FoldsOrbitArrivalsOnly(string fixture, bool orbitArrival)
+        [InlineData("moho-orbit-recorded", true, OrbitArrivalTurn.PlaneFoldTurnsArrival)]
+        [InlineData("eve3-landing-stock", false, OrbitArrivalTurn.PlaneFoldSmaller)]
+        [InlineData("duna-direct-landing-recorded", false, OrbitArrivalTurn.PlaneCornersSmall)]
+        public void TheShippedPolicy_FoldsOrbitArrivalsAndLandings(string fixture, bool orbitArrival, string reason)
         {
             Subject s = Load(fixture);
             Assert.Equal(orbitArrival, s.Plan.OrbitArrivalTurnEligible);
@@ -271,10 +277,9 @@ namespace Parsek.Tests
             var lines = new List<string>();
             List<OrbitSegment> shipped = Build(s, 0, null, lines);
             output.WriteLine(lines.Single(l => l.Contains("transfer plane:")));
-            Assert.Equal(orbitArrival ? "two" : "one", Token(lines, "transfer plane:", "legs"));
-            if (!orbitArrival) Assert.Equal(OrbitArrivalTurn.PlaneFoldOff, Token(lines, "transfer plane:", "reason"));
-            Assert.Equal(Bits(Build(s, 0, orbitArrival ? TransferFoldPolicy.WhereSmaller : TransferFoldPolicy.Never, lines)),
-                Bits(shipped));
+            Assert.Equal(reason, Token(lines, "transfer plane:", "reason"));
+            Assert.Equal(reason == OrbitArrivalTurn.PlaneCornersSmall ? "one" : "two", Token(lines, "transfer plane:", "legs"));
+            Assert.Equal(Bits(Build(s, 0, TransferFoldPolicy.WhereSmaller, lines)), Bits(shipped));
         }
 
         // The lanes that loop these recordings, against the lines the code writes: every fold or arrival
@@ -366,6 +371,7 @@ namespace Parsek.Tests
                 int first = segs.FindIndex(x => x.bodyName == "Sun");
                 if (segs[first + 1].bodyName != "Sun") continue;
                 two++;
+                AssertReadersSeeBothArcs(s, segs, first, segs[first].endUT);
                 Assert.Equal(segs[first].endUT, Bound(segs[first].startUT, segs[first].endUT), 3);
                 Assert.Equal(segs[first + 1].endUT, Bound(segs[first + 1].startUT, segs[first + 1].endUT), 3);
                 ReaimPlaybackResolver.Shared.ResetForTesting(); // the widening with no window to ask

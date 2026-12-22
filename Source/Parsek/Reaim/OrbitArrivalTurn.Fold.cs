@@ -30,8 +30,8 @@ namespace Parsek.Reaim
         /// bend in mid-course where that makes the path smoother).</summary>
         internal const TransferFoldPolicy ShippedFoldPolicy = TransferFoldPolicy.WhereSmaller;
 
-        /// <summary>The same for a landing, whose extra wait follows psi: one arc until step T5.</summary>
-        internal const TransferFoldPolicy ShippedLandingFoldPolicy = TransferFoldPolicy.Never;
+        /// <summary>The same for a landing, whose extra wait follows the folded leg's own psi.</summary>
+        internal const TransferFoldPolicy ShippedLandingFoldPolicy = TransferFoldPolicy.WhereSmaller;
 
         /// <summary>A turned window whose every corner is at most this keeps one arc.</summary>
         internal const double KeepOneArcDeg = 5.0;
@@ -90,6 +90,7 @@ namespace Parsek.Reaim
                 return one;
             }
             folded.PlaneReason = one.Turned ? PlaneFoldSmaller : PlaneFoldTurnsArrival;
+            folded.OneArcReason = one.Reason;
             return folded;
         }
 
@@ -131,13 +132,18 @@ namespace Parsek.Reaim
         // NaN (no recorded state to compare with) is left out of the largest corner.
         private static double LargestCorner(in ShellResult r)
         {
-            double worst = r.MidDeg;
-            if (r.ArriveDeg > worst) worst = r.ArriveDeg;
-            if (r.DepartDeg > worst) worst = r.DepartDeg;
+            return LargestCorner(r.MidDeg, r.ArriveDeg, r.DepartDeg);
+        }
+
+        internal static double LargestCorner(double midDeg, double arriveDeg, double departDeg)
+        {
+            double worst = midDeg;
+            if (arriveDeg > worst) worst = arriveDeg;
+            if (departDeg > worst) worst = departDeg;
             return worst;
         }
 
-        private static double LatitudeGap(Vector3d vinf, Vector3d recorded)
+        internal static double LatitudeGap(Vector3d vinf, Vector3d recorded)
         {
             return TryBearing(vinf, out _, out double a) && TryBearing(recorded, out _, out double b)
                 ? Math.Abs(a - b)
@@ -145,9 +151,10 @@ namespace Parsek.Reaim
         }
 
         // The folded solve: the hinge once on the centre points, then the usual shell passes with
-        // its direction held (it cannot hop between passes), then the arrival gates of one arc.
-        // The tilt rule does not apply: its subject, one steep plane, is what the fold removes.
-        private static bool TryFold(in ShellInputs i, in ShellResult one, out ShellResult f, out string refusal)
+        // its direction held (it cannot hop between passes), then the arrival gates of one arc and,
+        // where the departure turns too, its gates. The tilt rule does not apply: its subject, one
+        // steep plane, is what the fold removes. f starts as a copy of one.
+        internal static bool TryFold(in ShellInputs i, in ShellResult one, out ShellResult f, out string refusal)
         {
             f = one;
             Vector3d sweepNormal = Vector3d.Cross(i.R1, i.LaunchVelocity) * (i.Prograde ? 1.0 : -1.0);
@@ -165,16 +172,32 @@ namespace Parsek.Reaim
                 return false;
             }
 
+            double exitBearing = 0.0, psiD = 0.0, psiDBuilt = 0.0;
+            if (i.TurnDeparture)
+            {
+                if (!TryBearing(i.ExitVel, out exitBearing, out _)
+                    || !TryBearing(hinge.Legs.V1 - i.LaunchVelocity, out double departBearing, out double departLat)
+                    || Math.Abs(departLat) > DepartureGates.MaxVinfLatitudeDeg)
+                {
+                    refusal = FoldGateReason(DepartureGates.ReasonVinfLatitude);
+                    return false;
+                }
+                psiD = Wrap180(departBearing - exitBearing);
+            }
+
             double psi = Wrap180(centreBearing - entryVelBearing), psiBuilt = psi;
             f.CentreVinfLatitudeDeg = centreLat;
             f.FirstPsiDeg = psi;
-            Vector3d r2 = i.TargetPos;
+            Vector3d r1 = i.R1, r2 = i.TargetPos;
             BrokenPlaneTransfer.Legs legs = hinge.Legs;
             for (int pass = 0; pass < ShellPasses; pass++)
             {
                 psiBuilt = psi;
                 r2 = i.TargetPos + RotateAboutPole(i.EntryPos, psiBuilt);
-                if (!BrokenPlaneTransfer.TrySolve(i.Solver, i.Mu, i.R1, r2, i.TofSeconds, sweepNormal,
+                psiDBuilt = psiD;
+                if (i.TurnDeparture)
+                    r1 = i.R1 + RotateAboutPole(i.ExitPos, psiDBuilt);
+                if (!BrokenPlaneTransfer.TrySolve(i.Solver, i.Mu, r1, r2, i.TofSeconds, sweepNormal,
                         hinge.HingeDir, out legs)
                     || !TryBearing(legs.V2 - i.TargetVel, out double b, out _))
                 {
@@ -183,6 +206,14 @@ namespace Parsek.Reaim
                 }
                 psi = Wrap180(b - entryVelBearing);
                 f.LastStepDeg = Math.Abs(Wrap180(psi - psiBuilt));
+                if (!i.TurnDeparture)
+                    continue;
+                if (!TryBearing(legs.V1 - i.LaunchVelocity, out double d, out _))
+                {
+                    refusal = FoldGateReason(DepartureGates.ReasonVinfLatitude);
+                    return false;
+                }
+                psiD = Wrap180(d - exitBearing);
             }
             if (legs.BendDeg < MinFoldBendDeg)
             {
@@ -190,7 +221,7 @@ namespace Parsek.Reaim
                 return false;
             }
             double foldUT = i.DepartureUT + legs.HingeSeconds;
-            if (!BallisticExtrapolator.TwoBodyOrbit.TryCreate(i.R1.xzy, legs.V1.xzy, i.Mu, i.DepartureUT, out var first)
+            if (!BallisticExtrapolator.TwoBodyOrbit.TryCreate(r1.xzy, legs.V1.xzy, i.Mu, i.DepartureUT, out var first)
                 || !BallisticExtrapolator.TwoBodyOrbit.TryCreate(legs.HingePos.xzy, legs.HingeVelOut.xzy, i.Mu, foldUT, out var second)
                 || ReaimTransferSynthesizer.IsRetrogradeTransfer(first.Inclination * 180.0 / Math.PI) != !i.Prograde
                 || ReaimTransferSynthesizer.IsRetrogradeTransfer(second.Inclination * 180.0 / Math.PI) != !i.Prograde)
@@ -201,6 +232,9 @@ namespace Parsek.Reaim
 
             f.PsiDeg = psiBuilt;
             f.R2 = r2;
+            f.StartPos = r1;
+            f.DepartPsiDeg = psiDBuilt;
+            f.DepartStepDeg = Math.Abs(Wrap180(psiD - psiDBuilt));
             f.V1 = legs.V1;
             f.V2 = legs.V2;
             f.IncDeg = second.Inclination * 180.0 / Math.PI;
@@ -218,6 +252,22 @@ namespace Parsek.Reaim
             {
                 refusal = FoldGateReason(ReasonInsideEntryRadius);
                 return false;
+            }
+            f.MinExitRadiusRatio = double.NaN;
+            if (i.TurnDeparture)
+            {
+                if (!(Vector3d.Dot(r1 - i.R1, legs.V1 - i.LaunchVelocity) > 0.0))
+                {
+                    refusal = FoldGateReason(DepartureGates.ReasonNotOutbound);
+                    return false;
+                }
+                f.MinExitRadiusRatio = DepartureGates.MinExitRatio(first, second, foldUT,
+                    i.DepartureUT, i.TofSeconds, i.LaunchPositionAtUT, i.ExitPos.magnitude);
+                if (f.MinExitRadiusRatio < 1.0 - DepartureGates.OutsideRadiusMargin)
+                {
+                    refusal = FoldGateReason(DepartureGates.ReasonInsideExitRadius);
+                    return false;
+                }
             }
 
             f.Turned = true;

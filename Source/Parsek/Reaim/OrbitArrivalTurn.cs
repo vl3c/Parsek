@@ -401,6 +401,14 @@ namespace Parsek.Reaim
             public Vector3d ExitVel;
             /// <summary>Which windows may fold (default: none).</summary>
             public TransferFoldPolicy Fold;
+            /// <summary>The folded leg starts on the launch planet's SOI shell too
+            /// (<see cref="OrbitDepartureTurn"/>): at the recorded exit point <see cref="ExitPos"/>
+            /// turned about the pole. False: at its centre <see cref="R1"/>. The one-arc solve here
+            /// reads none of the three.</summary>
+            public bool TurnDeparture;
+            public Vector3d ExitPos;
+            /// <summary>Launch planet centre position (parent-relative) at any UT.</summary>
+            public Func<double, Vector3d> LaunchPositionAtUT;
         }
 
         internal struct ShellResult
@@ -432,7 +440,15 @@ namespace Parsek.Reaim
             /// <summary>Angle (degrees) between the shell conic's plane and the plane the tilt
             /// guard re-pins to (the target's orbit plane through r1). NaN when degenerate.</summary>
             public double RepinPlaneAngleDeg;
-            /// <summary>True: the leg is two arcs. The first leaves R1 with V1, the second leaves
+            /// <summary>Folded only: where the first arc starts, the turn that put it there (0 when
+            /// the departure is not turned), how far one more pass would move that turn, and the
+            /// closest sampled approach to the launch planet after the start over |rExit|.</summary>
+            public Vector3d StartPos;
+            public double DepartPsiDeg, DepartStepDeg, MinExitRadiusRatio;
+            /// <summary>Folded only: why one arc does not turn this window's arrival, null when it
+            /// does.</summary>
+            public string OneArcReason;
+            /// <summary>True: the leg is two arcs. The first leaves StartPos with V1, the second leaves
             /// <see cref="HingePos"/> at <see cref="FoldUT"/> with <see cref="HingeVelOut"/> and
             /// arrives with V2; IncDeg and EndpointGapMeters are the second arc's.</summary>
             public bool Folded;
