@@ -213,6 +213,9 @@ namespace Parsek
                     $"but exempt during warp (orbital ghost)", 5.0);
             }
 
+            if (state != null)
+                state.hiddenByZone = shouldHideMesh;
+
             if (shouldHideMesh)
             {
                 if (state != null && state.ghost != null && state.ghost.activeSelf)
