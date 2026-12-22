@@ -123,10 +123,22 @@ namespace Parsek.Tests
             return casts;
         }
 
+        /// <summary>Every method <paramref name="m"/> names, in IL order, with the opcode of the
+        /// instruction right before the call: <c>ldnull</c> there is a null last argument, the
+        /// shape an omitted optional reference parameter compiles to.</summary>
+        internal static IEnumerable<KeyValuePair<MethodBase, OpCode>> NamedMethodsWithLastPush(MethodBase m)
+        {
+            var pushes = new List<OpCode>();
+            List<MethodBase> named = Scan(m, new List<FieldWrite>(), skipMissingAssemblies: true, pushes: pushes).ToList();
+            return named.Select((callee, i) => new KeyValuePair<MethodBase, OpCode>(callee, pushes[i]));
+        }
+
         // Records the method's field writes and returns every method it names.
         private static IEnumerable<MethodBase> Scan(MethodBase m, List<FieldWrite> writes,
-            bool skipMissingAssemblies = false, List<Type> casts = null)
+            bool skipMissingAssemblies = false, List<OpCode> pushes = null,
+            List<Type> casts = null)
         {
+            OpCode previous = OpCodes.Nop;
             var named = new List<MethodBase>();
             byte[] il = m.GetMethodBody()?.GetILAsByteArray();
             if (il == null) return named;
@@ -163,7 +175,7 @@ namespace Parsek.Tests
                 // A chain of addresses that ends in ldfld loaded a member of a struct field.
                 if (op == OpCodes.Ldfld)
                     writes.RemoveRange(writes.Count - addresses, addresses);
-                addresses = op == OpCodes.Ldflda || op == OpCodes.Ldsflda ? addresses + 1 : 0;
+                addresses = op == OpCodes.Ldflda ? addresses + 1 : op == OpCodes.Ldsflda ? 1 : 0;
                 if (op.OperandType == OperandType.InlineField
                     && (op == OpCodes.Stfld || op == OpCodes.Stsfld || op == OpCodes.Ldflda || op == OpCodes.Ldsflda))
                 {
@@ -172,7 +184,11 @@ namespace Parsek.Tests
                 }
                 else if (op.OperandType == OperandType.InlineMethod)
                 {
-                    try { named.Add(m.Module.ResolveMethod(token, typeArgs, methodArgs)); }
+                    try
+                    {
+                        named.Add(m.Module.ResolveMethod(token, typeArgs, methodArgs));
+                        pushes?.Add(previous);
+                    }
                     catch (System.IO.FileNotFoundException) when (skipMissingAssemblies) { }
                 }
                 else if (casts != null && (op == OpCodes.Isinst || op == OpCodes.Castclass))
@@ -180,6 +196,7 @@ namespace Parsek.Tests
                     try { casts.Add(m.Module.ResolveType(token, typeArgs, methodArgs)); }
                     catch (System.IO.FileNotFoundException) when (skipMissingAssemblies) { }
                 }
+                previous = op;
             }
             return named;
         }
