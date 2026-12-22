@@ -1306,6 +1306,16 @@ namespace Parsek
 
             if (walkbackBody != null)
             {
+                // The tip spawns with the attitude recorded at the point it walked back to unless its
+                // end pose names one, and at the altitude the shared rule gives there.
+                Func<Quaternion, Quaternion?> attitudeAt = candidateRotation =>
+                    VesselSpawner.ResolveSpawnWorldRotation(
+                        tipRecording,
+                        vesselSnapshot,
+                        new TrajectoryPoint { bodyName = walkbackBody.name, rotation = candidateRotation },
+                        walkbackBody);
+                Func<double, double, double, Quaternion?, double> altitudeAt = VesselSpawner.BuildWalkbackAltitudeRule(
+                    tipRecording, -1, walkbackBody, walkPoints, "chain-tip-walkback");
                 var walkResult = SpawnCollisionDetector.WalkbackAlongTrajectorySubdividedDetailed(
                     walkPoints,
                     walkbackBody.Radius,
@@ -1313,21 +1323,14 @@ namespace Parsek
                     (lat, lon, alt) => walkbackBody.GetWorldSurfacePosition(lat, lon, alt),
                     (pos, candidateUT, candidateRotation) =>
                     {
-                        // The tip spawns with the attitude recorded at the point it walked back to
-                        // unless its end pose names one.
-                        var candidate = new TrajectoryPoint
-                        {
-                            bodyName = walkbackBody.name,
-                            rotation = candidateRotation,
-                        };
-                        var candidateBox = new SpawnBox(spawnBox.Local, VesselSpawner.ResolveSpawnWorldRotation(
-                            tipRecording, vesselSnapshot, candidate, walkbackBody));
+                        var candidateBox = new SpawnBox(spawnBox.Local, attitudeAt(candidateRotation));
                         var (ov, _, _, _) = SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
                             pos, candidateBox, SpawnCollisionPadding,
                             spawningRecording: tipRecording, site: "chain-tip-walkback",
                             candidateUT: candidateUT);
                         return ov;
-                    });
+                    },
+                    (lat, lon, alt, candidateRotation) => altitudeAt(lat, lon, alt, attitudeAt(candidateRotation)));
 
                 if (!walkResult.found)
                 {

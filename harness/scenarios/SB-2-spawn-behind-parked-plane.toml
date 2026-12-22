@@ -14,7 +14,8 @@ id = "SB-2-spawn-behind-parked-plane"
 # The cell counts part pairs whose colliders overlap by 0.1 m or more in the first frame, and
 # the parts destroyed over the next 6 s. Both must be 0.
 #
-# RED ON THE OLD CODE, flown 2026-12-22 on 6889e9293e: the spawn box stood on the plane's tail
+# RED ON THE OLD CODE, flown 2026-12-22 on build 6889e9293e
+# (run 2026-12-22_1307_SB-2-spawn-behind-parked-plane): the spawn box stood on the plane's tail
 # whatever the craft's attitude, so it reached 8 m behind the cockpit on the heading the cell
 # picks. `endpointCheckBlocked=False`, `penetratingPairs=21` (up to 1.04 m deep), 25 parts
 # destroyed within 6 s. The box now follows the recorded attitude; the flight on that code is owed.

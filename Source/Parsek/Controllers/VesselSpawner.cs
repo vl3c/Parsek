@@ -526,20 +526,28 @@ namespace Parsek
         internal const double UndergroundSafetyFloorMeters = 2.0;
 
         /// <summary>
-        /// Trigger threshold for walkback-to-surface snapping. If a walkback trajectory
-        /// candidate is more than this many metres above the raycast-detected surface at
-        /// its (lat, lon), we snap it down to surface + clearance — otherwise trust the
-        /// recorded altitude. Guards against spawning a diagonally-descending vessel in
-        /// mid-air.
+        /// How far above its standing height, less <see cref="WalkbackSurfaceClearanceMeters"/>, a
+        /// walkback spot keeps its recorded altitude; above that the ship was still coming down
+        /// and is put on the ground (<see cref="ResolveLandedWalkbackAltitude"/>).
         /// </summary>
         internal const double WalkbackSurfaceSnapThresholdMeters = 5.0;
 
         /// <summary>
-        /// Clearance above the raycast-detected surface when snapping a walkback candidate
-        /// down to the ground. KSP's Vessel.CheckGroundCollision will fire on load and
-        /// further adjust via getLowestPoint(), so we only need a small breathing-room.
+        /// The least height of a walked-back ship's root part above the ground, and the air left
+        /// under its lowest part when no recorded clearance is usable. Stock does not seat the
+        /// ship afterwards: a landed one of two or more parts can skip
+        /// <c>Vessel.CheckGroundCollision</c> (see <see cref="ResolveSpawnPosition"/>), so the
+        /// height must be right here (<see cref="ResolveStandingRootHeight"/>).
         /// </summary>
         internal const double WalkbackSurfaceClearanceMeters = 1.0;
+
+        /// <summary>Air left over the recorded clearance: the ground at the spot is rougher or
+        /// steeper than the ground it was recorded on.</summary>
+        internal const double WalkbackRecordedClearanceMarginMeters = 0.5;
+
+        /// <summary>How far over the ship's lowest part position the recorded clearance may lie:
+        /// room for a long tank standing on its end, whose position is its middle.</summary>
+        internal const double WalkbackClearanceAboveShapeMeters = 4.0;
 
         /// <summary>
         /// Part-collider layer mask used by the walkback raycast. Matches KSP's
@@ -561,15 +569,10 @@ namespace Parsek
         private const double WalkbackRaycastOriginOffsetMeters = 1000.0;
 
         /// <summary>
-        /// Maximum raycast distance. Covers the offset + a margin for deep valleys.
-        /// Combined with <see cref="WalkbackRaycastOriginOffsetMeters"/> this gives a
-        /// practical altitude ceiling of ~1500 m above surface for walkback candidates
-        /// (above that, the ray won't reach the surface and <see cref="TryFindSurfaceAltitudeViaRaycast"/>
-        /// returns NaN, falling back to the PQS safety floor via
-        /// <see cref="ClampAltitudeForLanded"/>). This is fine for the walkback's target
-        /// use case — LANDED terminal trajectories where the final descent happens in
-        /// the last few hundred meters. Higher-altitude sub-orbital walkback candidates
-        /// degrade gracefully to PQS-based clamping.
+        /// Maximum raycast distance: the ray reaches 1500 m below the altitude it is started for.
+        /// A walkback starts it for the terrain height, so it reaches the ground from any recorded
+        /// altitude; it misses only where the ground is not loaded, and
+        /// <see cref="ClampAltitudeForLanded"/> then keeps the recorded altitude.
         /// </summary>
         private const float WalkbackRaycastMaxDistanceMeters = 2500f;
 

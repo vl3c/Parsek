@@ -1246,83 +1246,30 @@ namespace Parsek
                     $"end-of-recording #{index} ({rec.VesselName})");
 
             // Every candidate is checked against the active vessel too (todo
-            // GC9-SPAWN-IGNORES-ACTIVE-VESSEL), the same rule as the endpoint check.
-            var walkResult = SpawnCollisionDetector.WalkbackAlongTrajectorySubdivided(
+            // GC9-SPAWN-IGNORES-ACTIVE-VESSEL), the same rule as the endpoint check, and at the
+            // altitude the ship is put at there, never at the recorded one.
+            Func<double, double, double, Quaternion?, double> altitudeAt =
+                BuildWalkbackAltitudeRule(rec, index, body, walkPoints, "walkback");
+            var walkResult = SpawnCollisionDetector.WalkbackAlongTrajectorySubdividedDetailed(
                 walkPoints,
                 body.Radius,
                 SpawnCollisionDetector.DefaultWalkbackStepMeters,
                 (lat, lon, alt) => body.GetWorldSurfacePosition(lat, lon, alt),
-                (worldPos, candidateUT) =>
+                (worldPos, candidateUT, candidateRotation) =>
                 {
                     var (ov, _, _, _) = SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
                         worldPos, spawnBox, 5f, exemptVesselPid,
                         spawningRecording: rec, site: "end-of-recording-walkback",
                         candidateUT: candidateUT);
                     return ov;
-                });
+                },
+                (lat, lon, alt, candidateRotation) => altitudeAt(lat, lon, alt, spawnBox.WorldRotation));
 
             if (walkResult.found)
             {
-                walkLat = walkResult.lat;
-                walkLon = walkResult.lon;
-                walkAlt = walkResult.alt;
-
-                // For LANDED terminals: the walkback may return a mid-descent trajectory
-                // point where the vessel was 10-50m in the air (approaching the landing
-                // spot from a diagonal). Trusting that altitude would spawn the vessel in
-                // mid-air and let it fall. Fix: top-down Physics.Raycast at the walkback
-                // (lat, lon) to find the true surface (including mesh objects like the
-                // Island Airfield runway), and clamp the candidate altitude to
-                // surface + small clearance when it's notably higher.
-                //
-                // The raycast uses the same layer mask as KSP's Vessel.GetHeightFromSurface
-                // (default + terrain + buildings), so it hits both PQS terrain AND placed
-                // colliders correctly. Falls back to the PQS safety floor if the raycast
-                // misses (e.g., target area not loaded).
-                if (rec.TerminalStateValue == TerminalState.Landed
-                    && IsAnchoredGroundPartSnapshot(rec.VesselSnapshot))
-                {
-                    walkAlt = SeatPlacedGroundPartSpawnAltitude(rec, body, walkLat, walkLon, walkAlt,
-                        index, "walkback");
-                }
-                else if (rec.TerminalStateValue == TerminalState.Landed)
-                {
-                    double raycastSurface = TryFindSurfaceAltitudeViaRaycast(body, walkLat, walkLon, walkAlt);
-                    if (!double.IsNaN(raycastSurface))
-                    {
-                        double above = walkAlt - raycastSurface;
-                        // Snap when the candidate is well above the surface (mid-descent
-                        // trajectory point) OR below the surface (physics glitch / recorded
-                        // alt ended up under the real mesh). Review finding: the original
-                        // `above > threshold` check silently passed negative values through.
-                        if (above > WalkbackSurfaceSnapThresholdMeters || above < 0)
-                        {
-                            double snapped = raycastSurface + WalkbackSurfaceClearanceMeters;
-                            ParsekLog.Info("Spawner",
-                                $"Walkback altitude snapping to surface for #{index} ({rec.VesselName}): " +
-                                $"walkAlt={walkAlt.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} " +
-                                $"raycastSurface={raycastSurface.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} " +
-                                $"above={above.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}m " +
-                                $"-> snapping to {snapped.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} " +
-                                $"(raycast=surface + {WalkbackSurfaceClearanceMeters}m)");
-                            walkAlt = snapped;
-                        }
-                        // else: trusted — happy path, no log. Walkback substep spam.
-                    }
-                    else
-                    {
-                        double pqsTerrain = LiveGround.ReadAltitude(body, walkLat, walkLon);
-                        ParsekLog.VerboseRateLimited("Spawner", $"walkback-pqs-fallback-{index}",
-                            $"Walkback raycast missed for #{index} ({rec.VesselName}) — " +
-                            $"falling back to PQS safety floor (pqsTerrain={pqsTerrain.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)})");
-                        walkAlt = ClampAltitudeForLanded(walkAlt, pqsTerrain, index, rec.VesselName);
-                    }
-                }
-                else if (rec.TerminalStateValue == TerminalState.Splashed)
-                {
-                    walkAlt = ResolveSplashedSpawnAltitude(walkAlt,
-                        body.TerrainAltitude(walkLat, walkLon, true), index, rec.VesselName, "walkback");
-                }
+                walkLat = walkResult.point.latitude;
+                walkLon = walkResult.point.longitude;
+                walkAlt = walkResult.point.altitude;
 
                 ParsekLog.Info("Spawner",
                     $"TryWalkbackForEndOfRecordingSpawn: found clear position for #{index} ({rec.VesselName}) " +
@@ -1341,6 +1288,102 @@ namespace Parsek
                 $"Spawn ABANDONED for #{index} ({rec.VesselName}): entire trajectory overlaps " +
                 $"with loaded vessels — walkback exhausted");
             return false;
+        }
+
+        /// <summary>
+        /// The altitude rule of a surface spawn that walks back: (lat, lon, recorded altitude,
+        /// world attitude) to the altitude the ship is put at there. The walkback asks it for
+        /// every spot BEFORE it tests the spot, so what was tested is what is spawned: a ship that
+        /// came down on a diagonal is 20 m up where its recording is clear of a craft parked at
+        /// its landing spot, and on the ground there it may be inside it. Shared by the
+        /// end-of-recording and the chain-tip walkback. A Splashed end takes
+        /// <see cref="ResolveSplashedSpawnAltitude"/>, a placed ground part its seat, any other
+        /// Landed end <see cref="ResolveLandedWalkbackAltitude"/>.
+        /// </summary>
+        internal static Func<double, double, double, Quaternion?, double> BuildWalkbackAltitudeRule(
+            Recording rec, int index, CelestialBody body, List<TrajectoryPoint> walkPoints, string site)
+        {
+            if (rec == null || body == null || !IsSurfaceTerminal(rec.TerminalStateValue))
+                return (lat, lon, alt, attitude) => alt;
+            if (rec.TerminalStateValue == TerminalState.Splashed)
+                return (lat, lon, alt, attitude) => ResolveSplashedSpawnAltitude(alt,
+                    body.TerrainAltitude(lat, lon, true), index, rec.VesselName, site);
+            if (IsAnchoredGroundPartSnapshot(rec.VesselSnapshot))
+                return (lat, lon, alt, attitude) =>
+                    SeatPlacedGroundPartSpawnAltitude(rec, body, lat, lon, alt, index, site);
+
+            List<Vector3> parts = SpawnCollisionDetector.ReadPartPositions(rec.VesselSnapshot);
+            double endAltitude = walkPoints != null && walkPoints.Count > 0
+                ? walkPoints[walkPoints.Count - 1].altitude
+                : double.NaN;
+            double recordedClearance =
+                PlacedGroundPartClearanceSourceAltitude(rec, endAltitude) - rec.TerrainHeightAtEnd;
+            return (lat, lon, alt, attitude) =>
+            {
+                double pqsTerrain = LiveGround.ReadAltitude(body, lat, lon);
+                // The ray starts from the ground, not from the recorded altitude: from high up on
+                // the descent it ends before the ground and the ship would be left in the air.
+                double surface = TryFindSurfaceAltitudeViaRaycast(body, lat, lon, Math.Min(alt, pqsTerrain));
+                if (double.IsNaN(surface))
+                {
+                    ParsekLog.VerboseRateLimited("Spawner", $"walkback-pqs-fallback-{index}",
+                        $"Walkback raycast missed for #{index} ({rec.VesselName}) - " +
+                        $"falling back to PQS safety floor (pqsTerrain={pqsTerrain.ToString("F1", CultureInfo.InvariantCulture)})");
+                    return ClampAltitudeForLanded(alt, pqsTerrain, index, rec.VesselName);
+                }
+                double standing = ResolveStandingRootHeight(recordedClearance,
+                    SpawnCollisionDetector.LowestPartBelowRoot(
+                        parts, attitude, (Vector3)body.GetSurfaceNVector(lat, lon)),
+                    out string source);
+                double resolved = ResolveLandedWalkbackAltitude(alt, surface, standing);
+                if (resolved != alt)
+                    ParsekLog.VerboseRateLimited("Spawner", $"walkback-snap-{index}",
+                        string.Format(CultureInfo.InvariantCulture,
+                            "Walkback spot of #{0} ({1}) goes to the ground: alt={2:F1} surface={3:F1} " +
+                            "standingRootHeight={4:F1} ({5}) -> {6:F1}",
+                            index, rec.VesselName, alt, surface, standing, source, resolved));
+                return resolved;
+            };
+        }
+
+        /// <summary>
+        /// How high above the ground the root part of a landed ship stands, with a little air
+        /// under the ship; never under <see cref="WalkbackSurfaceClearanceMeters"/>. The root of
+        /// an upright rocket is its pod, so "1 m above the ground" would bury the rest (todo
+        /// WALKBACK-SNAPS-TALL-SHIP-DOWN). The clearance recorded at the end of the flight is
+        /// taken when the ship's own shape allows it: not less than
+        /// <paramref name="lowestPartBelowRoot"/> and not far over it, since the stored ground
+        /// height can be the bare terrain under a runway or the top of the ship itself (three
+        /// rovers of the fixture saves). Otherwise the lowest part goes
+        /// <see cref="WalkbackSurfaceClearanceMeters"/> above the ground. Pure.
+        /// </summary>
+        internal static double ResolveStandingRootHeight(
+            double recordedClearance, double lowestPartBelowRoot, out string source)
+        {
+            // A NaN clearance fails both comparisons.
+            bool recorded = recordedClearance >= lowestPartBelowRoot
+                && recordedClearance <= lowestPartBelowRoot + WalkbackClearanceAboveShapeMeters;
+            source = recorded ? "recorded clearance" : "lowest part";
+            return Math.Max(WalkbackSurfaceClearanceMeters, recorded
+                ? recordedClearance + WalkbackRecordedClearanceMarginMeters
+                : lowestPartBelowRoot + WalkbackSurfaceClearanceMeters);
+        }
+
+        /// <summary>
+        /// The altitude of a Landed walkback spot with ground at <paramref name="surfaceAlt"/>:
+        /// the recorded one while the ship stands or rolls there, else the ground plus
+        /// <paramref name="standingRootHeight"/>. "Stands" is up to
+        /// <see cref="WalkbackSurfaceClearanceMeters"/> under the standing height (0 for a ship
+        /// whose root is at the ground) and up to <see cref="WalkbackSurfaceSnapThresholdMeters"/>
+        /// above that. Pure.
+        /// </summary>
+        internal static double ResolveLandedWalkbackAltitude(
+            double alt, double surfaceAlt, double standingRootHeight)
+        {
+            double overLowest = alt - surfaceAlt - (standingRootHeight - WalkbackSurfaceClearanceMeters);
+            return overLowest >= 0.0 && overLowest <= WalkbackSurfaceSnapThresholdMeters
+                ? alt
+                : surfaceAlt + standingRootHeight;
         }
 
         /// <summary>
@@ -1494,7 +1537,9 @@ namespace Parsek
             }
             if (alt > 0.0)
             {
-                ParsekLog.Verbose("Spawner", string.Format(ic,
+                // The walkback asks once per sub-step.
+                ParsekLog.VerboseRateLimited("Spawner",
+                    "splashed-above|" + (site ?? "(none)") + "|" + index.ToString(ic), string.Format(ic,
                     "Clamped altitude for SPLASHED spawn #{0} ({1}): {2:F1} -> 0 (above-sea-level, site={3})",
                     index, vesselName, alt, site ?? "(none)"));
                 return 0.0;
@@ -1506,7 +1551,8 @@ namespace Parsek
                 if (alt < floor)
                 {
                     double raised = Math.Min(floor, 0.0);
-                    ParsekLog.Verbose("Spawner", string.Format(ic,
+                    ParsekLog.VerboseRateLimited("Spawner",
+                        "splashed-floor|" + (site ?? "(none)") + "|" + index.ToString(ic), string.Format(ic,
                         "Clamped altitude for SPLASHED spawn #{0} ({1}): {2:F1} -> {3:F1} " +
                         "(below-sea-floor, seaFloor={4:F1}, site={5})",
                         index, vesselName, alt, raised, seaFloorAltitude, site ?? "(none)"));

@@ -987,7 +987,9 @@ namespace Parsek
         /// <summary>
         /// Subdivided walkback whose overlap predicate also receives the candidate's recorded UT
         /// and rotation (the rotation of the point it returns), for a spawn that takes the
-        /// attitude recorded at the point it walked back to.
+        /// attitude recorded at the point it walked back to. <paramref name="spawnAltitude"/>
+        /// (lat, lon, recorded altitude, rotation) gives the altitude the spawn is put at there:
+        /// the spot is tested, and returned, at that altitude. Null keeps the recorded one.
         /// </summary>
         internal static (bool found, TrajectoryPoint point, Vector3d worldPos)
             WalkbackAlongTrajectorySubdividedDetailed(
@@ -995,7 +997,8 @@ namespace Parsek
                 double bodyRadius,
                 float stepMeters,
                 Func<double, double, double, Vector3d> latLonAltToWorldPos,
-                Func<Vector3d, double, Quaternion, bool> isOverlapping)
+                Func<Vector3d, double, Quaternion, bool> isOverlapping,
+                Func<double, double, double, Quaternion, double> spawnAltitude = null)
         {
             if (points == null || points.Count == 0)
             {
@@ -1016,6 +1019,8 @@ namespace Parsek
             // last point, so this is a safe base case.
             int last = points.Count - 1;
             var lastPt = points[last];
+            if (spawnAltitude != null)
+                lastPt.altitude = spawnAltitude(lastPt.latitude, lastPt.longitude, lastPt.altitude, lastPt.rotation);
             Vector3d lastWorldPos = latLonAltToWorldPos(lastPt.latitude, lastPt.longitude, lastPt.altitude);
             if (!isOverlapping(lastWorldPos, lastPt.ut, lastPt.rotation))
             {
@@ -1065,14 +1070,18 @@ namespace Parsek
                     double lon = TrajectoryMath.LerpLongitudeDegrees(segEnd.longitude, segStart.longitude, t);
                     double alt = segEnd.altitude + (segStart.altitude - segEnd.altitude) * t;
                     double ut = segEnd.ut + (segStart.ut - segEnd.ut) * t;
+                    Quaternion rotation = SlerpQuaternionManaged(segEnd.rotation, segStart.rotation, (float)t);
+                    if (spawnAltitude != null)
+                        alt = spawnAltitude(lat, lon, alt, rotation);
                     Vector3d worldPos = latLonAltToWorldPos(lat, lon, alt);
                     totalSubStepsChecked++;
-                    bool overlaps = isOverlapping(worldPos, ut,
-                        SlerpQuaternionManaged(segEnd.rotation, segStart.rotation, (float)t));
+                    bool overlaps = isOverlapping(worldPos, ut, rotation);
 
                     if (!overlaps)
                     {
                         TrajectoryPoint interpolatedPoint = InterpolateTrajectoryPoint(segEnd, segStart, (float)t);
+                        if (spawnAltitude != null)
+                            interpolatedPoint.altitude = alt;
                         ParsekLog.Info(Tag,
                             string.Format(IC,
                                 "WalkbackSubdivided: cleared at segment [{0}↔{1}] step {2}/{3} lat={4} lon={5} alt={6} (total sub-steps checked={7})",

@@ -226,6 +226,23 @@ namespace Parsek.Tests
             Assert.Contains("walkPt = walkPoints[validIdx];", chainWalk);
         }
 
+        [Fact]
+        public void Wiring_BothWalkbacks_TestEachSpotAtTheAltitudeTheySpawnAt()
+        {
+            string eor = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "VesselSpawner.EndOfRecording.cs")));
+            string ghoster = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
+            string eorWalk = ExtractMethodBody(eor, "internal static bool TryWalkbackForEndOfRecordingSpawn(");
+            string chainWalk = ExtractMethodBody(ghoster, "private uint TryWalkbackSpawn(");
+            foreach (string walk in new[] { eorWalk, chainWalk })
+            {
+                Assert.Contains("BuildWalkbackAltitudeRule(", walk);
+                Assert.Matches(new Regex(@"\(lat, lon, alt, candidateRotation\) => altitudeAt\(lat, lon, alt, "), walk);
+            }
+            // Nothing moves the ship after its spot was tested.
+            Assert.Single(Regex.Matches(eorWalk, @"walkAlt = walkResult\.point\.altitude;"));
+            Assert.Equal(2, Regex.Matches(eorWalk, @"walkAlt = ").Count);
+        }
+
         // ---- Splashed spawns keep their recorded depth (owner ruling 2026-11-17), on every path ----
 
         [Fact]
@@ -273,8 +290,10 @@ namespace Parsek.Tests
             string walk = ExtractMethodBody(eor, "internal static bool TryWalkbackForEndOfRecordingSpawn(");
             string endpoint = ExtractMethodBody(eor, "internal static void ResolveSpawnPosition(");
             string refloor = ExtractMethodBody(eor, "internal static double ReFloorNudgedSurfaceSpawnAltitude(");
-            Assert.Contains("ResolveSplashedSpawnAltitude(walkAlt,\n                        body.TerrainAltitude(walkLat, walkLon, true)",
-                walk.Replace("\r", ""));
+            string rule = ExtractMethodBody(eor, "double> BuildWalkbackAltitudeRule(");
+            Assert.Contains("ResolveSplashedSpawnAltitude(alt,\n                    body.TerrainAltitude(lat, lon, true)",
+                rule.Replace("\r", ""));
+            Assert.Contains("BuildWalkbackAltitudeRule(", walk);
             Assert.DoesNotContain("walkAlt > 0", walk);
             Assert.Contains("TryReadSeaFloorAltitude(endpointBodyName, lat, lon)", endpoint);
             Assert.Contains("ResolveSplashedSpawnAltitude(alt, seaFloor,", endpoint);

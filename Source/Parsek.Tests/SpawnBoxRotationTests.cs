@@ -266,6 +266,219 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "duna-park-recorded: Merger Kerman beside Kerbal X clear" }, changed);
         }
 
+        // --- the walkback: a spot is tested at the height the ship is put at ---
+
+        /// <summary>A landed craft on flat ground, and how its walkback puts it down.</summary>
+        private sealed class Landing
+        {
+            public Craft Craft;
+            public double EndAlt, Clearance;
+            public double Lowest => LowestBelowRoot(Craft);
+            public double Surface => EndAlt - Clearance;
+            public double Standing => VesselSpawner.ResolveStandingRootHeight(Clearance, Lowest, out _);
+            public double Put(double alt) => VesselSpawner.ResolveLandedWalkbackAltitude(alt, Surface, Standing);
+        }
+
+        private static double LowestBelowRoot(Craft c)
+            => SpawnCollisionDetector.LowestPartBelowRoot(
+                SpawnCollisionDetector.ReadPartPositions(c.Rec.VesselSnapshot), c.Rot, c.Up);
+
+        private static double RecordedClearance(Craft c)
+            => c.Rec.TerminalPosition.Value.altitude - c.Rec.TerrainHeightAtEnd;
+
+        /// <summary>A craft of our own on the equator, part positions in metres, Y up.</summary>
+        private static Craft Built(string name, params Vector3[] parts)
+        {
+            var node = new ConfigNode("VESSEL");
+            foreach (Vector3 p in parts)
+                node.AddNode("PART").AddValue("position", string.Format(IC, "{0:R},{1:R},{2:R}", p.x, p.y, p.z));
+            return new Craft
+            {
+                Fixture = "built", Name = name, Body = "Kerbin", Rec = new Recording { VesselName = name, VesselSnapshot = node },
+                Root = new Vector3d(600070, 0, 0), Up = Vector3.right,
+                Rot = TrajectoryMath.PureAngleAxis(-90f, Vector3.forward),
+            };
+        }
+
+        private static Landing LandingOf(string craft)
+        {
+            if (craft == "Mallard")
+                // Recorded afloat; the same plane on its wheels.
+                return new Landing { Craft = Get("air-circuit-recorded", "Mallard"), EndAlt = 70, Clearance = 2.5 };
+            if (craft == "flat lander")
+                return new Landing
+                {
+                    Craft = Built(craft, Vector3.zero, new Vector3(8, 0, 0), new Vector3(-8, 0, 0),
+                        new Vector3(0, 0, 8), new Vector3(0, 0, -8), new Vector3(6, -1, 6), new Vector3(-6, -1, -6)),
+                    EndAlt = 70, Clearance = 1.6,
+                };
+            if (craft == "rocket")
+                return new Landing
+                {
+                    Craft = Built(craft, Vector3.zero, new Vector3(0, -6, 0), new Vector3(0, -14, 0), new Vector3(0, -19, 0)),
+                    EndAlt = 90, Clearance = 20,
+                };
+            string[] fixture = craft.Split('/');
+            Craft c = Get(fixture[0], fixture[1]);
+            return new Landing { Craft = c, EndAlt = c.Rec.TerminalPosition.Value.altitude, Clearance = RecordedClearance(c) };
+        }
+
+        private static Vector3d ToWorld(double radius, double lat, double lon, double alt)
+        {
+            double a = lat * Math.PI / 180.0, o = lon * Math.PI / 180.0;
+            return new Vector3d(Math.Cos(a) * Math.Cos(o), Math.Sin(a), Math.Cos(a) * Math.Sin(o)) * (radius + alt);
+        }
+
+        /// <summary>A straight descent of 400 m along the ground at <paramref name="degrees"/>,
+        /// nose first, ending where the craft stands; 90 is straight down from 300 m.</summary>
+        private static List<TrajectoryPoint> Descent(Landing l, float degrees)
+        {
+            double radius = BodyRadius[l.Craft.Body];
+            Vector3 forward = l.Craft.Axis(Vector3.up);
+            forward -= l.Craft.Up * Vector3.Dot(forward, l.Craft.Up);
+            if (forward.magnitude < 0.1f) forward = Vector3.Cross(l.Craft.Up, Vector3.up);
+            forward = forward.normalized;
+            var points = new List<TrajectoryPoint>();
+            for (int i = 0; i <= 20; i++)
+            {
+                double back = degrees >= 90f ? 0.0 : (20 - i) * 20.0;
+                double rise = degrees >= 90f ? (20 - i) * 15.0 : back * Math.Tan(degrees * Math.PI / 180.0);
+                Vector3d at = l.Craft.Root - (Vector3d)forward * back;
+                Vector3d n = at / at.magnitude;
+                points.Add(new TrajectoryPoint
+                {
+                    ut = i, bodyName = l.Craft.Body, rotation = l.Craft.Rot, altitude = l.EndAlt + rise,
+                    latitude = Math.Asin(n.y) * 180.0 / Math.PI, longitude = Math.Atan2(n.z, n.x) * 180.0 / Math.PI,
+                });
+            }
+            return points;
+        }
+
+        /// <summary>The walkback of <paramref name="l"/> with its twin parked on its landing spot.
+        /// Returns whether a spot was found, its altitude, and the ship standing there.</summary>
+        private static bool Walk(Landing l, float degrees, bool lowerAfterTheTest, out double alt, out Craft placed)
+        {
+            double radius = BodyRadius[l.Craft.Body];
+            Craft parked = At(l.Craft, ToWorld(radius, Lat(l.Craft), Lon(l.Craft), l.EndAlt));
+            SpawnBox box = NewBox(l.Craft);
+            var result = SpawnCollisionDetector.WalkbackAlongTrajectorySubdividedDetailed(
+                Descent(l, degrees), radius, SpawnCollisionDetector.DefaultWalkbackStepMeters,
+                (la, lo, al) => ToWorld(radius, la, lo, al),
+                (Vector3d pos, double ut, Quaternion rot) => Blocks(box, At(l.Craft, pos), parked),
+                lowerAfterTheTest ? (Func<double, double, double, Quaternion, double>)null : (la, lo, al, rot) => l.Put(al));
+            alt = lowerAfterTheTest ? l.Put(result.point.altitude) : result.point.altitude;
+            placed = At(l.Craft, ToWorld(radius, result.point.latitude, result.point.longitude, alt));
+            return result.found;
+        }
+
+        private static double Lat(Craft c) => Math.Asin(c.Root.y / c.Root.magnitude) * 180.0 / Math.PI;
+        private static double Lon(Craft c) => Math.Atan2(c.Root.z, c.Root.x) * 180.0 / Math.PI;
+        private static Craft At(Craft c, Vector3d root) => c.MovedBy((Vector3)(root - c.Root));
+
+        [Theory]
+        [InlineData("Mallard", 20f)]
+        [InlineData("Mallard", 45f)]
+        [InlineData("Mallard", 60f)]
+        [InlineData("flat lander", 20f)]
+        [InlineData("flat lander", 45f)]
+        [InlineData("flat lander", 60f)]
+        public void DiagonalDescentOntoAParkedTwin_IsPutClearOfIt_OnTheGround(string craft, float degrees)
+        {
+            Landing l = LandingOf(craft);
+            Craft parked = At(l.Craft, ToWorld(BodyRadius["Kerbin"], Lat(l.Craft), Lon(l.Craft), l.EndAlt));
+
+            Assert.True(Walk(l, degrees, false, out double alt, out Craft placed));
+            Assert.False(Blocks(NewBox(placed), placed, parked), "the spot it stands on is clear of the parked craft");
+            Assert.InRange(alt - l.Surface, l.Lowest, l.Standing + VesselSpawner.WalkbackSurfaceSnapThresholdMeters);
+
+            // The retired order, box tested up in the air and the ship lowered after it. On a
+            // shallow descent the ship is still low where it clears, so only the steep ones hit.
+            Assert.True(Walk(l, degrees, true, out _, out Craft lowered));
+            if (degrees >= 45f)
+                Assert.True(Meets(NewBox(lowered), 0f, PartRadius,
+                    parked.PartOffsets().Select(p => (Vector3)(parked.Root - lowered.Root) + p)), "premise: the old order puts it inside");
+        }
+
+        [Fact]
+        public void SplashedDiagonalDescentOntoAParkedTwin_IsTestedAtTheWaterline()
+        {
+            Craft plane = Get("air-circuit-recorded", "Mallard");
+            var l = new Landing { Craft = plane, EndAlt = 0, Clearance = 2.5 };
+            double radius = BodyRadius["Kerbin"];
+            Craft parked = At(plane, ToWorld(radius, Lat(plane), Lon(plane), 0));
+            var result = SpawnCollisionDetector.WalkbackAlongTrajectorySubdividedDetailed(
+                Descent(l, 45f), radius, SpawnCollisionDetector.DefaultWalkbackStepMeters,
+                (la, lo, al) => ToWorld(radius, la, lo, al),
+                (Vector3d pos, double ut, Quaternion rot) => Blocks(NewBox(plane), At(plane, pos), parked),
+                (la, lo, al, rot) => VesselSpawner.ResolveSplashedSpawnAltitude(al, -900, 0, "Mallard", "walkback"));
+            Assert.True(result.found);
+            Assert.Equal(0.0, result.point.altitude);
+            Craft placed = At(plane, result.worldPos);
+            Assert.False(Blocks(NewBox(placed), placed, parked));
+        }
+
+        [Theory]
+        [InlineData("Mallard")]
+        [InlineData("rocket")]
+        public void StraightDescentOntoAParkedTwin_FindsNoSpot_RatherThanOneInsideIt(string craft)
+        {
+            Assert.False(Walk(LandingOf(craft), 90f, false, out _, out _));
+        }
+
+        [Theory]
+        [InlineData("rocket")]
+        [InlineData("mun-landing-recorded/Kerbal X")]
+        [InlineData("duna-direct-landing-recorded/DD1 Duna Direct Probe")]
+        [InlineData("Mallard")]
+        public void WalkedBackShip_StandsOnItsLowestPart_NotOnItsRoot(string craft)
+        {
+            Landing l = LandingOf(craft);
+            // Coming down 30 m up: its lowest part ends over the ground, by less than 2 m.
+            double lowest = l.Put(l.EndAlt + 30) - l.Lowest - l.Surface;
+            Assert.InRange(lowest, 0.5, 2.0 + l.Clearance - l.Lowest);
+            // Where it stood or rolled, its recorded altitude is kept.
+            Assert.Equal(l.EndAlt, l.Put(l.EndAlt));
+            // A recorded altitude that would bury it is raised.
+            Assert.Equal(l.Surface + l.Standing, l.Put(l.EndAlt - 1.5));
+        }
+
+        [Fact]
+        public void StandingRootHeight_TakesARecordedClearanceOnlyWhenTheShapeAllowsIt()
+        {
+            string source;
+            Assert.Equal(20.5, VesselSpawner.ResolveStandingRootHeight(20.0, 19.0, out source), 6);
+            Assert.Equal("recorded clearance", source);
+            // Bare terrain under a runway, the ship's own top read as ground, nothing recorded.
+            foreach (double clearance in new[] { 33.0, -0.62, 18.0, double.NaN })
+            {
+                Assert.Equal(20.0, VesselSpawner.ResolveStandingRootHeight(clearance, 19.0, out source), 6);
+                Assert.Equal("lowest part", source);
+            }
+            // A kerbal, or an attitude nobody knows: 1 m, as before.
+            Assert.Equal(1.0, VesselSpawner.ResolveStandingRootHeight(0.26, 0.0, out _), 6);
+            Assert.Equal(0.0, SpawnCollisionDetector.LowestPartBelowRoot(
+                new List<Vector3> { new Vector3(0, -19, 0) }, null, Vector3.up));
+        }
+
+        [Fact]
+        public void EveryLandedFixtureCraft_KeepsItsRecordedHeight_AndIsNeverPutUnderTheGround()
+        {
+            int recorded = 0;
+            foreach (Craft c in LandedEnds())
+            {
+                if (c.Rec.TerminalStateValue != TerminalState.Landed || !c.Rec.TerminalPosition.HasValue) continue;
+                double low = LowestBelowRoot(c), clearance = RecordedClearance(c);
+                double standing = VesselSpawner.ResolveStandingRootHeight(clearance, low, out string source);
+                string where = c.Fixture + "/" + c.Name;
+                Assert.True(standing >= low + 0.5, where);
+                if (source != "recorded clearance") continue;
+                recorded++;
+                Assert.True(standing <= Math.Max(1.0, clearance + 0.5), where);
+                Assert.True(VesselSpawner.ResolveLandedWalkbackAltitude(clearance, 0.0, standing) == clearance, where);
+            }
+            Assert.True(recorded >= 30, "with a usable recorded clearance: " + recorded);
+        }
+
         // --- the attitude ---
 
         [Fact]

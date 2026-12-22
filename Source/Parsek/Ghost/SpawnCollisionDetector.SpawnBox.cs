@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Parsek
@@ -86,6 +87,33 @@ namespace Parsek
             worldRotation = Quaternion.identity;
             worldCenter = (Vector3)spawnWorldPos;
             halfExtents = Vector3.one * ((float)Math.Sqrt(x * x + y * y + z * z) + padding);
+        }
+
+        /// <summary>The part positions of a snapshot in the root part's axes; empty without one.</summary>
+        internal static List<Vector3> ReadPartPositions(ConfigNode vesselSnapshot)
+        {
+            var positions = new List<Vector3>();
+            if (vesselSnapshot == null)
+                return positions;
+            foreach (var part in ParsePartPositions(vesselSnapshot.GetNodes("PART"), vesselSnapshot))
+                positions.Add(part.localPos);
+            return positions;
+        }
+
+        /// <summary>
+        /// How far the lowest part's position lies below the root part along <paramref name="up"/>
+        /// at this attitude; 0 when the root is the lowest or the attitude is unknown. Pure.
+        /// </summary>
+        internal static double LowestPartBelowRoot(
+            List<Vector3> partPositions, Quaternion? worldRotation, Vector3 up)
+        {
+            double lowest = 0.0;
+            if (partPositions == null || !worldRotation.HasValue)
+                return lowest;
+            for (int i = 0; i < partPositions.Count; i++)
+                lowest = Math.Max(lowest, -(double)Vector3.Dot(
+                    TrajectoryMath.PureRotateVector(worldRotation.Value, partPositions[i]), up));
+            return lowest;
         }
     }
 }
