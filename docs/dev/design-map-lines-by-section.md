@@ -8,7 +8,7 @@ patch clip and the full stay), their nine lanes flown green on the step 6 build 
 step 7 BUILT 2026-12-04 (forward arcs from the head, the stay ellipse with no stock line, the
 leg-less entry) and its fix-up flown green 2026-12-05 with FRM-3 live-proven, step 8 (docs and
 test pins) 2026-12-05 (7.4). Shipped in PRs #3021, #3025, #3031 and #3038 and the step 8 docs PR.
-2.6 (the line runs across branch points) and 3.8 BUILT 2026-12-21, lanes FRM-5 (Tracking Station) and FRM-6 (flight map) not green yet.
+2.6 (the line runs across branch points) and 3.8 BUILT 2026-12-21, lanes FRM-5 (Tracking Station) and FRM-6 (flight map) green 2026-12-22.
 Todo MAP-LINES-BY-PROFILE-SECTION (closed). Owner ruling of 2026-12-03
 (`design-mission-profile.md` 4.10). It replaced the draw-window clause of
 `design-map-ts-render-architecture.md` Appendix A ("a later orbit or transfer appears only once the
@@ -1748,7 +1748,7 @@ gets no map vessel (`GhostMapPresence` declines `isDebris`), and no lane shows t
 case.
 
 FRM-5-map-line-across-eva (2026-12-21; first flight `2026-12-22_0113` found todo TS-EVA-HIDES-SHIP) and its
-flight-map twin FRM-6-flight-map-line-across-eva (2026-12-22, same marks and clauses): FRM-3's host with the preset `eva-coast-map`, its
+flight-map twin FRM-6-flight-map-line-across-eva (2026-12-22, same marks and clauses), green `_0222` / `_0228`: FRM-3's host with the preset `eva-coast-map`, its
 Mun flight with a kerbal out and back in during the Kerbin transfer, so the ship is three recordings.
 At a mark before, during and after the EVA the ship's run stops at the transfer group's end
 (`drawStop=16778.3`) with the transfer ahead as an arc, and the ship's and the kerbal's own short legs

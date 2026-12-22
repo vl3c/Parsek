@@ -22,8 +22,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 182 |
 | seam-only lanes | 700 |
-| LIVE-PROVEN date in status row | 758 |
-| no LIVE-PROVEN date | 124 |
+| LIVE-PROVEN date in status row | 760 |
+| no LIVE-PROVEN date | 122 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -77,7 +77,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | FLG | 2 | - | 2 | - | - | - | 2 |
 | FLY | 6 | - | 6 | - | - | - | 6 |
 | FORGE | 10 | - | - | 10 | - | 9 | 5 |
-| FRM | 6 | - | - | 6 | - | - | 4 |
+| FRM | 6 | - | - | 6 | - | - | 6 |
 | FW | 32 | - | - | 32 | - | - | 32 |
 | FXC | 1 | - | - | 1 | - | - | 1 |
 | FXR | 1 | - | - | 1 | - | - | 1 |
@@ -441,7 +441,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 591 | 150 | 516 | RF 30, RW 28, FW 27, V 27, B 25, QL 25, EVA 20, GUI 19 +131 |
+| Kerbin | 591 | 150 | 518 | RF 30, RW 28, FW 27, V 27, B 25, QL 25, EVA 20, GUI 19 +131 |
 | Mun | 96 | 15 | 85 | RW 24, V 8, FW 7, B 5, CS 5, MRW 5, RSQ 5, TP 4, SOI 3 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -1444,8 +1444,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FRM-2-map-draws-no-passed-segments | operator | gloops-airshow +inj passed-segm... | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-01 |
 | FRM-3-map-lines-by-section | operator | gloops-airshow +inj profile-sec... | seam | Kerbin, Mun | warp | - | LIVE-PROVEN 2026-12-05 |
 | FRM-4-measured-stay-ellipse | operator | gloops-airshow +inj measured-st... | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-06 |
-| FRM-5-map-line-across-eva | operator | gloops-airshow +inj eva-coast-map | seam | Kerbin | warp | - | FLOWN ONCE 2026-12-22 (_0113), PARSEK-FAI... |
-| FRM-6-flight-map-line-across-eva | operator | gloops-airshow +inj eva-coast-map | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| FRM-5-map-line-across-eva | operator | gloops-airshow +inj eva-coast-map | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-22 |
+| FRM-6-flight-map-line-across-eva | operator | gloops-airshow +inj eva-coast-map | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-22 |
 
 ### FW (32)
 

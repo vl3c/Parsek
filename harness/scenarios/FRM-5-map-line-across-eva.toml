@@ -54,12 +54,13 @@ id = "FRM-5-map-line-across-eva"
 #
 # STATUS: AUTHORED 2026-12-21. First flight `2026-12-22_0113` PARSEK-FAIL(expectations): before
 # and after the EVA as pinned, during it the ship was hidden from the Tracking Station (todo
-# TS-EVA-HIDES-SHIP, a real defect, fixed on PR 3399). Re-flight owed. FRM-6 is its flight-map twin.
+# TS-EVA-HIDES-SHIP, a real defect, fixed on PR 3399). LIVE-PROVEN
+# `2026-12-22_0222` PASS attempt 1. FRM-6 is its flight-map twin.
 # =====================================================================================
 tier = "operator"
 description = "Map line across an EVA (design-map-lines-by-section.md 2.6 / 3.8, todo MAP-LINE-ENDS-AT-EVA): on gloops-airshow plus the eva-coast-map preset (one non-looped Mun flight with a kerbal out and back in during the Kerbin transfer, so the ship is three recordings), booted into the Tracking Station, at a mark before, during and after the EVA the ship's forward line runs on to the Mun's sphere of influence, and the ship's and the kerbal's short legs are drawn on that same transfer."
 instanceProfile = "stock-minimal"
-tags = ["FRM-5", "map-render", "tracking-station", "injected-recordings", "regression"]
+tags = ["FRM-5", "map-render", "tracking-station", "injected-recordings", "regression", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"

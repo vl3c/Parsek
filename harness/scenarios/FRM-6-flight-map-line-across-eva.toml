@@ -20,12 +20,12 @@ id = "FRM-6-flight-map-line-across-eva"
 # 2 explicit-UT WarpToUT waits; 3 71 s of 1x; 4/5 not applicable; 6 retry "once"; 7 count
 # pinned to the preset's 4; 8 operator, as FRM-5; 9 flight_efficiency.py after the first green.
 #
-# STATUS: AUTHORED 2026-12-22, never flown.
+# STATUS: AUTHORED 2026-12-22, LIVE-PROVEN the same day, `2026-12-22_0228` PASS attempt 1.
 # =====================================================================================
 tier = "operator"
 description = "FRM-5 on the flight scene's map (design-map-lines-by-section.md 2.6 / 3.8, todo MAP-LINE-ENDS-AT-EVA): on gloops-airshow plus the eva-coast-map preset, with the capsule on the pad and map view on, at a mark before, during and after the EVA the ghost ship's forward line runs on to the Mun's sphere of influence, and the ship's and the kerbal's short legs are drawn on that same transfer."
 instanceProfile = "stock-minimal"
-tags = ["FRM-6", "map-render", "scene-map", "injected-recordings", "regression"]
+tags = ["FRM-6", "map-render", "scene-map", "injected-recordings", "regression", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"

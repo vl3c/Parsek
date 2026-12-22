@@ -45,7 +45,7 @@ id = "MRW-14-rewatch-camera-mun-return"
 #      class afresh, so it is the first reading after the SOI turn or the drop into the air).
 #   4. The held far watch camera never moves with no set point.
 #   5. An automatic switch keeps the view on screen (`view=carried`, re-pinned 2026-12-21, todo
-#      WATCH-AUTO-MODE-SWITCH-TURNS-VIEW, not flown yet; it used to ease to the mode's saved view).
+#      WATCH-AUTO-MODE-SWITCH-TURNS-VIEW, flown green 2026-12-22_0235; it used to ease to the mode's saved view).
 #   5b. The picture's up direction eases with it: the first frame after the switch moves it by
 #      under 3 degrees of a large roll (todo WATCH-MODE-EASE-SNAPS-ROLL, 2026-12-16).
 #   6. The watch warp cap reads the lander's descent start from the path recorded beside the
