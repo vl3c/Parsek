@@ -519,6 +519,40 @@ namespace Parsek
             return (float)d;
         }
 
+        /// <summary>
+        /// Pure: whether linking a part gives its vessel stock's linked type. Stock types a
+        /// landed part with no controller <c>DeployedScienceController</c> when its module starts
+        /// (<c>ModuleGroundSciencePart.OnStart</c>), which gives it a map marker of its own, and
+        /// types it back to <c>DeployedSciencePart</c> when its controller links it
+        /// (<c>ModuleGroundExpControl.SetDeployedSciencePartVesselType</c>). Stock's scan skips a
+        /// part that already names a controller, so a part this restore links needs the same
+        /// step. The controller's own vessel keeps its type, and so does any other type.
+        /// </summary>
+        internal static bool ShouldRetypeLinkedPart(uint partPid, uint controllerPid, VesselType current)
+        {
+            return partPid != controllerPid && current == VesselType.DeployedScienceController;
+        }
+
+        /// <summary>Stock's own steps for a linked part's vessel, on a loaded or unloaded one.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void RetypeLinkedPartVesselCore(uint partPid, uint controllerPid, Vessel v)
+        {
+            if (v == null || !ShouldRetypeLinkedPart(partPid, controllerPid, v.vesselType))
+                return;
+            v.vesselType = VesselType.DeployedSciencePart;
+            if (!v.loaded && v.protoVessel != null)
+                v.protoVessel.vesselType = VesselType.DeployedSciencePart;
+            if (v.orbitRenderer != null)
+                v.orbitRenderer.RefreshMapObject();
+            if (KSP.UI.Screens.KSCVesselMarkers.fetch != null)
+                KSP.UI.Screens.KSCVesselMarkers.fetch.RefreshMarkers();
+            GameEvents.onVesselRename.Fire(
+                new GameEvents.HostedFromToAction<Vessel, string>(v, v.vesselName, v.vesselName));
+            ParsekLog.Verbose(Tag, string.Format(ic,
+                "Linked part's vessel typed as a station part: part={0} controller={1} vessel='{2}' pid={3} loaded={4}",
+                partPid, controllerPid, v.vesselName, v.persistentId, v.loaded));
+        }
+
         /// <summary>Points a part's ground-science module at <paramref name="controllerPid"/>
         /// with the distance stock writes for a linked part: the live module when the part is
         /// loaded, its stored module values otherwise.</summary>
@@ -535,6 +569,7 @@ namespace Parsek
                     module.ControlUnitId = controllerPid;
                     module.DistanceToController = distance;
                     linked = true;
+                    RetypeLinkedPartVesselCore(partPid, controllerPid, part.vessel);
                 }
             }
             if (FlightGlobals.FindUnloadedPart(partPid, out ProtoPartSnapshot pps) && pps?.modules != null)
@@ -549,6 +584,7 @@ namespace Parsek
                     values.SetValue(GroundScienceClusterCopy.ControlUnitIdKey, text, true);
                     values.SetValue(GroundScienceClusterCopy.DistanceToControllerKey, distanceText, true);
                     linked = true;
+                    RetypeLinkedPartVesselCore(partPid, controllerPid, pps.pVesselRef?.vesselRef);
                 }
             }
             return linked;

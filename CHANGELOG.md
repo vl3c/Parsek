@@ -124,6 +124,8 @@ Not released yet.
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
 - **A rewatch no longer shows KSP's messages about science sent, contracts or world firsts,** also
   not in the mailbox; that progress is undone when you leave. (REWATCH-SCIENCE-NOTICES)
+- **No more grey marker in the middle of the view after a kerbal has placed science parts,** with
+  the KSP Community Fixes mod installed. (REWATCH-MARKER-OVER-KERBAL)
 - **With Parallax, no more freeze near the ground when a watched ship returns to a planet,** as at
   Kerbin's parachutes after a trip to Duna. (REWATCH-RETURN-TERRAIN-REBUILD)
 - **No short hitch in flight when the clock passes the deadline of a contract done long ago,**
