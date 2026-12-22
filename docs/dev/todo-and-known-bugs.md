@@ -506,7 +506,13 @@ Small items, listed only here ("once" = read once, not checked again):
 
 - What: game-actions design 9.4 keeps a stand-in who was used in a recording (retired) and deletes an unused one. `KerbalsModule.IsKerbalInAnyRecording` answers from the crew names of the snapshots, where a stand-in's seat carries his owner's name, so a stand-in who flew and lived reads as unused. `ApplyToRoster` then deletes him when the owner is free again, and `CrewReservationManager.CleanUpReplacement` removes him, when he is at home, at every spawn that seats his owner (`Removed replacement '<name>' (was unused)`). While the owner is held he is made again under the same name with new random stats; his banked experience comes back from the ledger.
 - Not this entry any more: a stand-in ABOARD a ship. That one was deleted too, with his seat, and is kept since the review follow-up of REWIND-CREW-XP-LOST-TO-STAND-IN. What is left is a stand-in at the complex: his ship was recovered, or its end is still ahead (he then comes back in it with the new random stats).
-- Fix (S): count the names of the seat record as used, in the crew names the walk reads and in `CleanUpReplacement`. It changes who is retired in existing careers, so read a real save with it first.
+- NOT BUILT, 2026-12-22 (read on branch `claude/review-standin-flown`): the fix (count the names of the seat record as used, in the crew names the walk reads and in `CleanUpReplacement`) is small, but what it does to a career is a choice for Vlad. Facts:
+  - A retired stand-in is there for good: greyed in the crew dialog, never offered, and refused by the Astronaut Complex's dismiss button (`KerbalDismissalPatch`, `ReservedRetired`). In a career he also fills a crew place and raises the next hire's price (`StandInSeatCount` counts only an owner with his ACTIVE stand-in as one; pinned by `OwnerBackInHisSeat_DisplacedStandInStillCounts`). One more such kerbal for every stand-in who ever flew.
+  - It reaches back: a stand-in deleted long ago is made again, with new random stats, at the first recalculation (`ApplyToRoster_DisplacedRetiredStandIn_IsStillRecreated`), so an old career would show kerbals the player saw leave.
+  - Today retirement hardly ever happens: a seat the recorder mapped back never carries the stand-in's name, so only a recording from before the seat record can retire one.
+  - Fixtures: of 1419 snapshot files one save holds a seat record, `bdock-relative-recorded` (sandbox; Eliemy, Wilfred and Maurod for Bill, Bob and Val). All three cover a held owner today, so nobody changes; all three would be retired once the owners are free. No committed career holds one.
+  - More visible since STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL: the stand-in now comes back in his ship, and is deleted after he is recovered while his owner is free.
+- Options: (A) retire him, as design 9.4 says, with the costs above. (B) Retire him, but do not count him against the crew limit, let the player dismiss him, and do not make again one who is already gone. (C) He becomes an ordinary crew member when he has flown and come home: a free kerbal, which design 9.4 meant to avoid. (D) Leave it, and correct design 9.4 to say a stand-in is removed once he is home. Suggested: B, or D if a vanished stand-in bothers nobody.
 
 ---
 
@@ -641,8 +647,6 @@ Red before the fix, in xUnit: the played-on, new-game, odd-date, brace, second-K
 - V20M's runs of 2026-08-27 had read this defect on every copy (`body=Jool sma=590325785`, 36 of 41 created on another orbit) and filed it as an instrument limit (TIMEJUMP-CANNOT-OBSERVE-LIVE-FRAME-OVERLAP-PROTOS-ON-LONG-PITCH-SUBJECTS, done v11).
 
 ---
-
-## REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet a map line can be drawn off its orbit [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
 
 ## ~~REAIM-WINDOW-PICK-IGNORES-EARLY-LAUNCH~~: a looped flight to another planet that launches early reads the previous window until its nominal launch time [FOUND and FIXED 2026-12-22 by step P1 of `docs/dev/plans/plan-reaim-departure-restitch.md`; branch `claude/s3-p1-window-1797937154` (1.0.6); xUnit `ReaimWindowForCopyTests`; nothing visible today; re-aim, map, flight, low]
 
