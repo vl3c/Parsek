@@ -309,6 +309,9 @@ class RoverRouteSpecFixtureSyncTests(unittest.TestCase):
              # IR-13 (2026-11-06) boots H58's route rows and Rewind-to-Launch, then IR-2's
              # Kerbal X launch and stock revert, inside the go-back's 15 s window.
              "IR-13-route-window-revert-retires-window-row.toml",
+             # IR-14 (2026-12-22) boots IR-2's launch and revert with the route switched on
+             # only after the launch, then H58's rewind with it paused only after the save.
+             "IR-14-route-on-off-back-to-save.toml",
              # IR-6T (2026-11-23, test-gap batch 4) is IR-6's Tracking Station half: the
              # same route warped across cycles with the Tracking Station open.
              "IR-6T-route-warp-in-tracking-station.toml",

@@ -79,6 +79,8 @@ namespace Parsek
                 routeSourceIds, RecordingStore.CommittedTrees, PendingTreeSlot.PendingTree,
                 PendingTreeSlot.SavedPendingTreeDuringActiveRestore,
                 CommittedTreeRestoreAttempt.CommittedTreeRestoreAttemptTreeId);
+            // A recording kept although its files could not be read is held whole the same way.
+            routeSourceIds = HoldUnreadableKeptRecordingsForOptimizer(routeSourceIds, recordings);
 
             // Gap 5 (todo COMMITTED-ROW-IMMUTABILITY-GAPS): a row of split rules 1 to 3 keeps
             // every refusal its player settings make, so undoing a setting later never lets a
@@ -135,6 +137,40 @@ namespace Parsek
             // Flush all dirty recordings to disk so the crash window after
             // commit+optimize is closed (data no longer lives only in RAM).
             RecordingStore.FlushDirtyCommittedFiles();
+        }
+
+        /// <summary>
+        /// Adds to the held ids (a merge, split or trim skips them) every recording a restore
+        /// kept although its files could not be read (<see cref="Recording.SidecarUnreadableKept"/>):
+        /// while marked its files are the only copy of its data and its write is skipped, so a
+        /// merge into it or of it, a split or a trim would lose data. Returns <paramref name="heldIds"/> unchanged when there is none, else a copy
+        /// with them added. One Info line naming them.
+        /// </summary>
+        internal static HashSet<string> HoldUnreadableKeptRecordingsForOptimizer(
+            HashSet<string> heldIds, IReadOnlyList<Recording> recordings)
+        {
+            List<string> kept = null;
+            for (int i = 0; recordings != null && i < recordings.Count; i++)
+            {
+                Recording rec = recordings[i];
+                if (rec == null || !rec.SidecarUnreadableKept || string.IsNullOrEmpty(rec.RecordingId))
+                    continue;
+                if (kept == null)
+                    kept = new List<string>();
+                kept.Add(rec.RecordingId);
+            }
+            if (kept == null)
+                return heldIds;
+            var result = heldIds != null
+                ? new HashSet<string>(heldIds, StringComparer.Ordinal)
+                : new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < kept.Count; i++)
+                result.Add(kept[i]);
+            ParsekLog.Info("RecordingStore",
+                $"Optimization pass: {kept.Count.ToString(CultureInfo.InvariantCulture)} recording(s) held whole " +
+                $"because their files could not be read at load [{ParsekScenario.FormatUnwritableIds(kept)}] - " +
+                "no split, merge or trim until a load reads them");
+            return result;
         }
 
         /// <summary>
