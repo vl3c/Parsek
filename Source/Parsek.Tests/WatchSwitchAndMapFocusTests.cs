@@ -213,7 +213,8 @@ namespace Parsek.Tests
         public void RewatchJump_CarriesTheFocus_AndAFreshEntryForgetsIt()
         {
             string jump = WatchBody("internal bool TransferRewatchToRecording(string recordingId, string via = \"next-ship\")");
-            Assert.Contains("{ bool playerHeldMapFocus = TrackPlayerMapFocus(); host.EnterWatchMode(idx); "
+            Assert.Contains("{ bool playerHeldMapFocus = TrackPlayerMapFocus(); enteringForLostWatch = string.Equals(via, RewatchSession.LostWatchVia, StringComparison.Ordinal); "
+                + "try { host.EnterWatchMode(idx); } finally { enteringForLostWatch = false; } "
                 + "if (IsWatchingGhost && watchedRecordingIndex == idx) KeepMapFocusAcrossHandOver(playerHeldMapFocus); }", jump);
 
             string enter = WatchBody("internal void EnterWatchMode(int index)");

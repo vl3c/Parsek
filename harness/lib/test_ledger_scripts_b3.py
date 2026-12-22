@@ -16,12 +16,11 @@ Runnable with the stdlib runner only (NO pytest, NO KSP, NO network)::
 """
 
 import os
-import tomllib
 import unittest
 
 import hlib
 import oracle
-
+from _fixture_corpus import load_toml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HARNESS_ROOT = os.path.dirname(HERE)
@@ -42,8 +41,7 @@ def _career(funds=None, science=None, reputation=None, subject=None, contracts=N
 
 
 def _load_spec(name):
-    with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-        return tomllib.load(fh)
+    return load_toml(os.path.join(SCENARIOS_DIR, name))
 
 
 def _spec_manifest(spec):

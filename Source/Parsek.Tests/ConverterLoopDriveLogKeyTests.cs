@@ -62,7 +62,7 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string path = Path.Combine(root, "Source", "Parsek", "Ghost", "GhostPlaybackLogic.SynthesizedMotion.cs");
             Assert.True(File.Exists(path), "Source file not found at " + path);
-            string text = File.ReadAllText(path);
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
 
             Assert.Contains("ConverterLoopDriveRateKey(state.vesselName)", text);
             Assert.DoesNotContain("\"converter-loop-drive\",", text);

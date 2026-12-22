@@ -890,8 +890,8 @@ namespace Parsek.Tests
         private static void AssertRunnerRollbackWiring()
         {
             string root = OptimizerRepeatPassSweepTests.RepoRoot();
-            string text = SourceTextCache.ReadAllText(Path.Combine(
-                root, "Source", "Parsek", "InGameTests", "InGameTestRunner.cs")).Replace("\r\n", "\n");
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                root, "Source", "Parsek", "InGameTests", "InGameTestRunner.cs"))).Replace("\r\n", "\n");
             int prep = text.IndexOf(
                 "onWipeStart: () => wipePerformed = true);", StringComparison.Ordinal);
             Assert.True(prep >= 0, "runner no longer arms wipePerformed from onWipeStart");

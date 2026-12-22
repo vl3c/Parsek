@@ -262,7 +262,9 @@ class HealthNoteTests(unittest.TestCase):
         self.assertTrue(any("never hit" in n and "GUI.DoToggle" in n for n in notes))
 
     def test_a_patched_and_hit_funnel_is_silent(self):
-        self.assertEqual([], gtv.health_notes(dump([node("window")])))
+        body = dump([node("window")],
+                    funnels=[{"name": "GUI.DoToggle", "patched": True, "hits": 1}])
+        self.assertEqual([], gtv.health_notes(body))
 
     def test_an_inert_rect_rule_is_reported_as_unverified_nesting(self):
         # Not a failure - a zero-size carrier group is ordinary GUILayout - but at
@@ -286,7 +288,10 @@ class HealthNoteTests(unittest.TestCase):
         self.assertTrue(any("m00=1.5" in n for n in notes), notes)
 
     def test_an_identity_matrix_and_a_zero_inert_count_are_silent(self):
-        self.assertEqual([], gtv.health_notes(dump([node("window")])))
+        body = dump([node("window")],
+                    guiMatrix={"identity": True, "m00": 1, "m11": 1, "m03": 0, "m13": 0})
+        body["counts"]["rectRuleInert"] = 0
+        self.assertEqual([], gtv.health_notes(body))
 
     def test_a_non_object_dump_is_reported_not_raised(self):
         self.assertEqual(["the dump is not a JSON object"], gtv.health_notes([1, 2]))

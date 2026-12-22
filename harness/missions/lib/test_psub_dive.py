@@ -756,7 +756,9 @@ class SchemaTests(unittest.TestCase):
         import hlib
         with open(os.path.join(_MISSIONS, "psub_dive.schema.toml"), "rb") as fh:
             schema = tomllib.load(fh)
-        for path in sorted(glob.glob(os.path.join(_HARNESS, "scenarios", "SUB-*.toml"))):
+        paths = sorted(glob.glob(os.path.join(_HARNESS, "scenarios", "SUB-*.toml")))
+        self.assertTrue(paths, "no committed SUB-*.toml spec")
+        for path in paths:
             with open(path, "rb") as fh:
                 spec = tomllib.load(fh)
             self.assertEqual("psub_dive", spec["driver"]["mission"], path)

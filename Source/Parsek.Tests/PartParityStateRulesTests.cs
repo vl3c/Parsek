@@ -826,7 +826,7 @@ namespace Parsek.Tests
         public void TheDedicatedHandlerMirror_IsTheRecordersList()
         {
             string text = string.Join("\n", Directory.GetFiles(RecordingDir(), "FlightRecorder*.cs")
-                .Select(f => StripComments(File.ReadAllText(f))));
+                .Select(f => StripComments(SourceTextCache.ReadAllText(f))));
             string body = MethodBody(text, "internal static bool HasDedicatedAnimateHandler(Part p)");
             Assert.True(body != null, "FlightRecorder.HasDedicatedAnimateHandler moved; this cell is vacuous");
             var types = System.Text.RegularExpressions.Regex.Matches(body, @"FindModuleImplementing<(?:\w+\.)*(\w+)>")

@@ -356,6 +356,42 @@ class MainTests(TempDirTestCase):
         self.assertIn("Parsek.Tests.SlowTests\t12.400", text)
         self.assertIn("Parsek.Tests.Outer+Inner\t1.100", text)
 
+    def recheck_script(self, body):
+        path = os.path.join(self.dir, "recheck.sh")
+        with open(path, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("#!/bin/bash\n" + body)
+        os.chmod(path, 0o755)
+        return path
+
+    def test_recheck_clears_a_test_that_is_fast_on_its_own(self):
+        slow = '<assemblies><assembly><collection><test name="A.B.slow(n: 1)" type="A.B" time="%s" result="%s"/>' \
+               '</collection></assembly></assemblies>'
+        first = self.write("first.xml", slow % ("61.0", "Pass"))
+        for time, result, expected in (("1.2", "Pass", 0), ("10.0", "Pass", 0), ("12.5", "Pass", 1), ("0.1", "Fail", 1)):
+            second = self.write("second.xml", slow % (time, result))
+            args = os.path.join(self.dir, "args.txt")
+            script = self.recheck_script(
+                'echo "$CLOUD_TEST_NO_BUILD $CLOUD_TEST_SHARDS $1 $2 $3" > "%s"\ncp "%s" "$4"\n' % (args, second))
+            code, out = self.run_main([first, "--budget", "10", "--recheck", script])
+            self.assertEqual(expected, code, (time, result, out))
+            with open(args, encoding="utf-8") as handle:
+                self.assertEqual("1 1 -method A.B.slow -xml", handle.read().strip())
+            self.assertIn("within it on their own" if expected == 0 else "FAIL: 1 tests", out)
+
+    def test_recheck_without_results_leaves_the_test_over_the_budget(self):
+        first = self.write("r.xml", XUNIT)
+        code, out = self.run_main([first, "--budget", "10", "--recheck", self.recheck_script("exit 2\n")])
+        self.assertEqual(1, code)
+        self.assertIn("gave no results", out)
+        self.assertIn("did not run or did not pass", out)
+
+    def test_recheck_is_not_run_when_nothing_is_over_the_budget(self):
+        marker = os.path.join(self.dir, "ran")
+        code, _out = self.run_main([self.write("r.xml", XUNIT), "--budget", "1000",
+                                    "--recheck", self.recheck_script('touch "%s"\n' % marker)])
+        self.assertEqual(0, code)
+        self.assertFalse(os.path.exists(marker))
+
     def test_allowlist_without_budget_is_a_usage_error(self):
         with self.assertRaises(SystemExit):
             with redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):

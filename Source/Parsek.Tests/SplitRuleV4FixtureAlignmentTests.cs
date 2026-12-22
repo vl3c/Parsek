@@ -35,6 +35,7 @@ namespace Parsek.Tests
         private static readonly CultureInfo Ic = CultureInfo.InvariantCulture;
         private readonly ITestOutputHelper output;
         private readonly List<string> logLines = new List<string>();
+        private readonly EncounterMemo memo;
 
         public SplitRuleV4FixtureAlignmentTests(ITestOutputHelper output)
         {
@@ -47,10 +48,12 @@ namespace Parsek.Tests
             MissionCompositionBuilder.SuppressLogging = true;
             DockEventGraph.SuppressLogging = true;
             OptimizerRepeatPassSweepTests.Reset();
+            memo = new EncounterMemo();
         }
 
         public void Dispose()
         {
+            memo.Dispose();
             OptimizerRepeatPassSweepTests.Reset();
             RecordingStore.SuppressLogging = false;
             MissionStructureListBuilder.SuppressLogging = false;
@@ -335,6 +338,76 @@ namespace Parsek.Tests
             output.WriteLine(report.ToString());
         }
 
+        /// <summary>One walk over every fixture save, loaded with its snapshots and forced to
+        /// version 3, then loaded again and forced to version 4 (every row pending, the commit's
+        /// marker: the commit's pass) and passed a second time (a later load): the pass times,
+        /// the judgment summaries of the two version-4 passes and the row counts.</summary>
+        private sealed class PassWalk
+        {
+            internal int Fixtures, JudgedLines;
+            internal double V3Ms, V4Ms, V4SecondMs, JudgedMs;
+            internal readonly List<KeyValuePair<double, string>> JudgmentMs = new List<KeyValuePair<double, string>>();
+            /// <summary>What R8 asserts of a save, one line per breach.</summary>
+            internal readonly List<string> SummaryProblems = new List<string>();
+            /// <summary>Fixture folder name, rows after the version-3 pass, rows after the
+            /// version-4 pass, in inventory order.</summary>
+            internal readonly List<(string Name, int V3, int V4)> Rows = new List<(string, int, int)>();
+        }
+
+        private static PassWalk passWalk;
+
+        /// <summary>The walk, run once per test process by whichever of its two cells comes first.
+        /// Counts, times and strings only, so no loaded recording outlives it; a walk that throws
+        /// is not kept, so both cells throw. The judgment runs outside the encounter memo: its
+        /// time is one of the numbers R8 reports.</summary>
+        private PassWalk Version3AgainstVersion4Walk()
+            => passWalk ?? (passWalk = EncounterMemo.Bypass(WalkVersion3AgainstVersion4));
+
+        private PassWalk WalkVersion3AgainstVersion4()
+        {
+            var walk = new PassWalk();
+            foreach (string saveDir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
+            {
+                OptimizerRepeatPassSweepTests.Reset();
+                if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0) continue;
+                SplitRuleV4Phase0Tests.LoadSnapshots(saveDir);
+                walk.Fixtures++;
+                RecordingOptimizer.ForceSplitRuleVersionForTesting(RecordingStore.CommittedRecordings.ToList(), RecordingOptimizer.SplitRuleVersionBurnCuts);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                CommittedListOptimizer.RunOptimizationPass();
+                walk.V3Ms += clock.Elapsed.TotalMilliseconds;
+                int v3Rows = RecordingStore.CommittedRecordings.Count;
+
+                Assert.True(LoadAndPassTimed(saveDir, out double first));
+                walk.V4Ms += first;
+                walk.Rows.Add((Path.GetFileName(saveDir.TrimEnd('/', '\\')), v3Rows, RecordingStore.CommittedRecordings.Count));
+                List<string> summaries = logLines.Where(l => l.Contains("Split rules v4: judged lines=")).ToList();
+                if (summaries.Count > 1)
+                    walk.SummaryProblems.Add(Rel(saveDir) + ": " + summaries.Count + " judgment summaries in one pass");
+                if (summaries.Count == 1)
+                {
+                    Match m = Regex.Match(summaries[0], @"judged lines=(\d+) .* ms=([0-9.]+)");
+                    if (m.Success)
+                    {
+                        walk.JudgedLines += int.Parse(m.Groups[1].Value, Ic);
+                        double ms = double.Parse(m.Groups[2].Value, Ic);
+                        walk.JudgedMs += ms;
+                        walk.JudgmentMs.Add(new KeyValuePair<double, string>(ms, Rel(saveDir)));
+                    }
+                    else walk.SummaryProblems.Add(Rel(saveDir) + ": unread summary " + summaries[0]);
+                }
+
+                logLines.Clear();
+                clock.Restart();
+                CommittedListOptimizer.RunOptimizationPass();
+                walk.V4SecondMs += clock.Elapsed.TotalMilliseconds;
+                if (logLines.Any(l => l.Contains("Split rules v4: judged lines=")))
+                    walk.SummaryProblems.Add(Rel(saveDir) + ": the second pass judged again");
+            }
+            OptimizerRepeatPassSweepTests.Reset();
+            return walk;
+        }
+
         // R8 (design 7.1, 11.4): the pass time on every fixture save, forced to version 3,
         // forced to version 4 (every row pending, the commit's marker: the commit's pass), and
         // a second version-4 pass (nothing pending: a later load). The judgment's own time is
@@ -346,47 +419,14 @@ namespace Parsek.Tests
         [Fact]
         public void R8_PassTime_ForcedVersion3AgainstVersion4AndASecondPass()
         {
-            double v3 = 0, v4 = 0, v4Second = 0, judged = 0;
-            int fixtures = 0, judgedLines = 0;
-            var slowest = new List<KeyValuePair<double, string>>();
-            foreach (string saveDir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
-            {
-                OptimizerRepeatPassSweepTests.Reset();
-                if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0) continue;
-                SplitRuleV4Phase0Tests.LoadSnapshots(saveDir);
-                fixtures++;
-                RecordingOptimizer.ForceSplitRuleVersionForTesting(RecordingStore.CommittedRecordings.ToList(), RecordingOptimizer.SplitRuleVersionBurnCuts);
-                var clock = System.Diagnostics.Stopwatch.StartNew();
-                CommittedListOptimizer.RunOptimizationPass();
-                v3 += clock.Elapsed.TotalMilliseconds;
-
-                Assert.True(LoadAndPassTimed(saveDir, out double first));
-                v4 += first;
-                List<string> summaries = logLines.Where(l => l.Contains("Split rules v4: judged lines=")).ToList();
-                Assert.True(summaries.Count <= 1, Rel(saveDir) + ": " + summaries.Count + " judgment summaries in one pass");
-                if (summaries.Count == 1)
-                {
-                    Match m = Regex.Match(summaries[0], @"judged lines=(\d+) .* ms=([0-9.]+)");
-                    Assert.True(m.Success, summaries[0]);
-                    judgedLines += int.Parse(m.Groups[1].Value, Ic);
-                    double ms = double.Parse(m.Groups[2].Value, Ic);
-                    judged += ms;
-                    slowest.Add(new KeyValuePair<double, string>(ms, Rel(saveDir)));
-                }
-
-                logLines.Clear();
-                clock.Restart();
-                CommittedListOptimizer.RunOptimizationPass();
-                v4Second += clock.Elapsed.TotalMilliseconds;
-                Assert.DoesNotContain(logLines, l => l.Contains("Split rules v4: judged lines="));
-            }
-            OptimizerRepeatPassSweepTests.Reset();
-            Assert.True(fixtures >= 50, "fixtures=" + fixtures);
+            PassWalk walk = Version3AgainstVersion4Walk();
+            Assert.True(walk.SummaryProblems.Count == 0, string.Join("; ", walk.SummaryProblems));
+            Assert.True(walk.Fixtures >= 50, "fixtures=" + walk.Fixtures);
             var report = new StringBuilder();
             report.AppendLine(string.Format(Ic,
                 "R8 over {0} fixture saves: pass forced v3 {1:F0} ms, forced v4 {2:F0} ms (judgment {3:F0} ms over {4} lines), second v4 pass {5:F0} ms",
-                fixtures, v3, v4, judged, judgedLines, v4Second));
-            foreach (KeyValuePair<double, string> k in slowest.OrderByDescending(k => k.Key).Take(5))
+                walk.Fixtures, walk.V3Ms, walk.V4Ms, walk.JudgedMs, walk.JudgedLines, walk.V4SecondMs));
+            foreach (KeyValuePair<double, string> k in walk.JudgmentMs.OrderByDescending(k => k.Key).Take(5))
                 report.AppendLine(string.Format(Ic, "  judgment {0:F1} ms  {1}", k.Key, k.Value));
             output.WriteLine(report.ToString());
             SplitRuleV4Phase0Tests.WriteScratch("r8-pass-time", report);
@@ -404,21 +444,12 @@ namespace Parsek.Tests
         [Fact]
         public void RowCounts_ForcedVersion3AgainstVersion4_EveryFixtureWithItsSnapshots()
         {
+            PassWalk walk = Version3AgainstVersion4Walk();
             var report = new StringBuilder();
-            int fixtures = 0, changed = 0;
+            int changed = 0;
             var v4Counts = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (string saveDir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
+            foreach ((string name, int v3, int v4) in walk.Rows)
             {
-                OptimizerRepeatPassSweepTests.Reset();
-                if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0) continue;
-                SplitRuleV4Phase0Tests.LoadSnapshots(saveDir);
-                fixtures++;
-                RecordingOptimizer.ForceSplitRuleVersionForTesting(RecordingStore.CommittedRecordings.ToList(), RecordingOptimizer.SplitRuleVersionBurnCuts);
-                CommittedListOptimizer.RunOptimizationPass();
-                int v3 = RecordingStore.CommittedRecordings.Count;
-                Assert.True(LoadAndPass(saveDir, force: true));
-                int v4 = RecordingStore.CommittedRecordings.Count;
-                string name = Path.GetFileName(saveDir.TrimEnd('/', '\\'));
                 v4Counts[name] = v4;
                 if (v3 != v4)
                 {
@@ -426,11 +457,10 @@ namespace Parsek.Tests
                     report.AppendLine(string.Format(Ic, "  {0} {1} -> {2}", name, v3, v4));
                 }
             }
-            OptimizerRepeatPassSweepTests.Reset();
-            Assert.True(fixtures >= 50, "fixtures=" + fixtures);
+            Assert.True(walk.Fixtures >= 50, "fixtures=" + walk.Fixtures);
             foreach (Lane lane in Lanes)
                 Assert.True(v4Counts.ContainsKey(lane.Host), lane.Host + " is not in the fixture inventory");
-            report.Insert(0, string.Format(Ic, "row counts with snapshots over {0} fixture saves, {1} change (forced v3 -> forced v4):\n", fixtures, changed));
+            report.Insert(0, string.Format(Ic, "row counts with snapshots over {0} fixture saves, {1} change (forced v3 -> forced v4):\n", walk.Fixtures, changed));
             output.WriteLine(report.ToString());
             SplitRuleV4Phase0Tests.WriteScratch("row-counts-v3-v4", report);
         }

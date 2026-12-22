@@ -273,12 +273,12 @@ namespace Parsek.Tests
             int stash = body.IndexOf("StashInertGameModeNode(node", StringComparison.Ordinal);
             int firstDrop = body.IndexOf("PreParsekBackup.DropUnusedAutomationFault(", StringComparison.Ordinal);
             int firstReturn = body.IndexOf("return;", gate, StringComparison.Ordinal);
-            Assert.True(firstDrop > stash && firstDrop < firstReturn,
+            Assert.True(stash >= 0 && firstDrop > stash && firstDrop < firstReturn,
                 "the inert / held return must drop an unused fault");
 
             int attempt = body.IndexOf("PreParsekBackup.MaybeBackupOnFirstColdContact()", StringComparison.Ordinal);
             int secondDrop = body.IndexOf("PreParsekBackup.DropUnusedAutomationFault(", firstDrop + 1, StringComparison.Ordinal);
-            Assert.True(secondDrop > attempt,
+            Assert.True(attempt >= 0 && secondDrop > attempt,
                 "a load that skips the cold backup attempt must drop an unused fault");
         }
 
@@ -286,12 +286,12 @@ namespace Parsek.Tests
         public void SeamArmsTheFault_OnlyAfterEveryRefusal()
         {
             string path = Path.Combine(RepoRoot(), "Source", "Parsek", "TestCommands", "ParsekTestCommandAddon.cs");
-            string prepared = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            string prepared = SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
             int arm = prepared.IndexOf("PreParsekBackup.ArmAutomationFaultForNextAttempt(", StringComparison.Ordinal);
             int routeFailed = prepared.IndexOf("route == LoadRoute.Failed", StringComparison.Ordinal);
             int focusRefusal = prepared.IndexOf("TestCommandLoadGame.DecideFocus(", StringComparison.Ordinal);
             Assert.True(arm >= 0, "the seam must arm the fault");
-            Assert.True(arm > routeFailed && arm > focusRefusal,
+            Assert.True(routeFailed >= 0 && focusRefusal >= 0 && arm > routeFailed && arm > focusRefusal,
                 "the fault is armed after the last refusal, so a refused load arms nothing");
             Assert.Equal(arm, prepared.LastIndexOf("PreParsekBackup.ArmAutomationFaultForNextAttempt(", StringComparison.Ordinal));
         }

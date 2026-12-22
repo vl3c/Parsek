@@ -1933,9 +1933,15 @@ namespace Parsek.Tests
                 Assert.Equal("3,854 m", ProfileLabels.Distance(3854));
                 Assert.Equal("1,022", ProfileLabels.DeltaV(1022.4));
                 Assert.Equal("0.1\u00B0", ProfileLabels.Inclination(0.1));
-                Assert.Equal("3m 52s", ProfileLabels.Duration(232.9));
-                Assert.Equal("2h 26m", ProfileLabels.Duration(2 * 3600 + 26 * 60 + 59));
-                Assert.Equal("4d 2h", ProfileLabels.Duration(4 * 21600 + 2 * 3600 + 5));
+                Assert.Equal("3m 52s", ProfileLabels.Duration(232.9, GameCalendar.StockKerbin));
+                Assert.Equal("2h 26m", ProfileLabels.Duration(2 * 3600 + 26 * 60 + 59, GameCalendar.StockKerbin));
+                Assert.Equal("4d 2h", ProfileLabels.Duration(4 * 21600 + 2 * 3600 + 5, GameCalendar.StockKerbin));
+                Assert.Equal("3d 0h", ProfileLabels.Duration(3 * 21600, GameCalendar.StockKerbin));
+                Assert.Equal("425d 5h", ProfileLabels.Duration(426 * 21600.0 - 1, GameCalendar.StockKerbin));
+                Assert.Equal("1y 0d", ProfileLabels.Duration(426 * 21600.0, GameCalendar.StockKerbin));
+                Assert.Equal("2y 371d", ProfileLabels.Duration(1223 * 21600.0 + 6678, GameCalendar.StockKerbin));
+                Assert.Equal("23h 59m", ProfileLabels.Duration(86399, GameCalendar.StockEarth));
+                Assert.Equal("1y 1d", ProfileLabels.Duration(366 * 86400.0 + 5, GameCalendar.StockEarth));
                 Assert.Equal("Approach burns (3)", ProfileLabels.BurnLabel(ProfileBurnKind.Approach, 3));
             }
             finally

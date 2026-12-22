@@ -476,7 +476,7 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            return File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Ghost", name)).Replace("\r\n", "\n");
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Ghost", name))).Replace("\r\n", "\n");
         }
 
         [Fact]
@@ -509,11 +509,11 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek"));
-            string points = File.ReadAllText(Path.Combine(root, "Controllers", "ParsekFlightGhostPositioner.Points.cs"));
+            string points = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Controllers", "ParsekFlightGhostPositioner.Points.cs")));
             Assert.Matches(@"interpResult = interpResult\.WithSurfaceVelocity\(\s*\w+,\s*GhostSurfaceVelocitySource\.Positions\)", points);
-            string positioner = File.ReadAllText(Path.Combine(root, "Controllers", "ParsekFlightGhostPositioner.cs"));
+            string positioner = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Controllers", "ParsekFlightGhostPositioner.cs")));
             Assert.Contains("state.SetInterpolated(interpResult);", positioner);
-            string driver = File.ReadAllText(Path.Combine(root, "TestCommands", "PartParityFxDriver.cs"));
+            string driver = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "TestCommands", "PartParityFxDriver.cs")));
             Assert.Contains("state.lastInterpolatedSurfaceVelocity = (Vector3)wc.Real.srf_velocity;", driver);
             Assert.Contains("state.lastInterpolatedSurfaceVelocitySource = GhostSurfaceVelocitySource.Positions;", driver);
         }
