@@ -442,10 +442,19 @@ namespace Parsek.Tests
         {
             WatchTheIdTables(loadGame);
 
+            string copy = Path.Combine(saveDir, "Parsek_Rewind_probe.sfs");
+            File.WriteAllText(copy, "staged");
+            Type stagedType = typeof(RevertInterceptor).GetNestedType("StagedRewindPoint", BindingFlags.NonPublic);
+            object staged = Activator.CreateInstance(stagedType, nonPublic: true);
+            stagedType.GetField("Path", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(staged, copy);
+            stagedType.GetField("LoadName", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(staged, "Parsek_Rewind_probe");
+
             Assert.False((bool)typeof(RevertInterceptor).GetMethod("TryLoadGameAndAssign", S)
-                .Invoke(null, new object[] { null, "Parsek_Rewind_probe", "rp_ids", "sess_ids" }));
+                .Invoke(null, new[] { staged, "rp_ids", "sess_ids" }));
 
             Assert.Equal(new[] { "clear", "refill" }, IdTableSteps);
+            Assert.False(File.Exists(copy));
         }
 
         // By the time the write finds the file held, a Re-Fly under way has ended: the message says so.

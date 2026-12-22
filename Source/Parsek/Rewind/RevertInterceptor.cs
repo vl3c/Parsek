@@ -859,25 +859,6 @@ namespace Parsek
             }
         }
 
-        private static void TryDeleteTemp(string tempPath)
-        {
-            if (string.IsNullOrEmpty(tempPath)) return;
-            try
-            {
-                if (File.Exists(tempPath))
-                {
-                    File.Delete(tempPath);
-                    ParsekLog.Verbose(SessionTag,
-                        $"DiscardReFly: deleted staging temp '{tempPath}'");
-                }
-            }
-            catch (Exception ex)
-            {
-                ParsekLog.Warn(SessionTag,
-                    $"DiscardReFly: staging temp delete threw '{tempPath}': {ex.GetType().Name}: {ex.Message}");
-            }
-        }
-
         /// <summary>
         /// The copy of the rewind point's quicksave in the save root, open for reading until the
         /// load. <see cref="Dispose"/> closes it, then deletes it (Windows does not delete a file
@@ -895,6 +876,25 @@ namespace Parsek
                 Hold = null;
                 TryDeleteTemp(Path);
                 Path = null;
+            }
+
+            internal static void TryDeleteTemp(string tempPath)
+            {
+                if (string.IsNullOrEmpty(tempPath)) return;
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                        ParsekLog.Verbose(SessionTag,
+                            $"DiscardReFly: deleted staging temp '{tempPath}'");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn(SessionTag,
+                        $"DiscardReFly: staging temp delete threw '{tempPath}': {ex.GetType().Name}: {ex.Message}");
+                }
             }
         }
 
@@ -931,7 +931,7 @@ namespace Parsek
                 // A copy that failed half way never handed its path over.
                 string saveRoot = RewindInvoker.ResolveStagingSaveRoot(out _, out _);
                 if (!string.IsNullOrEmpty(saveRoot))
-                    TryDeleteTemp(Path.Combine(saveRoot, "Parsek_Rewind_" + stagingId + ".sfs"));
+                    StagedRewindPoint.TryDeleteTemp(Path.Combine(saveRoot, "Parsek_Rewind_" + stagingId + ".sfs"));
                 return ex;
             }
         }

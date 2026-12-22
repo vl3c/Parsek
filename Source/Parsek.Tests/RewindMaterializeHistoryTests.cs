@@ -961,7 +961,7 @@ namespace Parsek.Tests
             AssertInOrder(
                 MethodBodyOf(ReadParsekSource("Rewind", "RevertInterceptor.cs"),
                     "internal static void DiscardReFlyHandler("),
-                "TryLoadGameAndAssign(tempPath, tempLoadName, rpId, sessionId, stagedHold)",
+                "TryLoadGameAndAssign(staged, rpId, sessionId)",
                 "ParsekScenario.ParkRestoredWorldSaveInventory(",
                 "RewindSpawnScope.RestoredWorldContextDiscardReFly",
                 "WriteRewindPointGameAsPersistent(");
