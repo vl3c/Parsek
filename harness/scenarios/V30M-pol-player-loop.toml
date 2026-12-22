@@ -41,7 +41,8 @@ id = "V30M-pol-player-loop"
 #   `seam-endpoint summary evaluated=2 outsideSoi=0`; saveParse read 1 recording, 410
 #   points, every rewind facet 0.
 # =====================================================================================
-tier = "operator"
+# NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
+tier = "nightly"
 description = "THE POL REPLAY LANE (G9, coverage wave 11): V16M's player-loop shape, one cycle, on `pol-orbit-recorded` (B35 run `2026-09-25_2357`, a Jool-rooted recording captured around Pol). Arms loop playback, jumps across the replayed Jool->Pol seam and into the replayed park, dwells, and requires V16M's two replay witnesses on Pol: the ghost's map orbit line drawn in Pol's frame and the seam-endpoint census with every replayed SOI-entry endpoint inside Pol's sphere. Claims D14 `pol`."
 instanceProfile = "stock-minimal"
 tags = ["V30", "player-loop", "loop-playback", "pol", "jool", "same-parent", "moon",

@@ -1488,12 +1488,12 @@ class Cl3SpecValidationTests(unittest.TestCase):
         self.assertEqual("autopilot", self.spec["driver"]["kind"])
         self.assertEqual(cl3.MISSION_NAME, self.spec["driver"]["mission"])
 
-    def test_the_id_matches_the_filename_and_the_tier_is_operator(self):
+    def test_the_id_matches_the_filename_and_the_tier_is_nightly(self):
         self.assertEqual("CL-4-refly-crew-standin", self.spec["id"])
         self.assertEqual(
             self.spec["id"] + ".toml", os.path.basename(SPEC_PATH))
-        self.assertEqual("operator", self.spec["tier"])
-        self.assertIn("operator", hlib.TIERS)
+        self.assertEqual("nightly", self.spec["tier"])
+        self.assertIn("nightly", hlib.TIERS)
 
     def test_the_tags_say_flown_and_no_longer_claim_pending_flight(self):
         # `--tag` is a REAL selector, so the tag has to track the record in BOTH
