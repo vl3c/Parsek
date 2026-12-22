@@ -2014,6 +2014,11 @@ namespace Parsek
                 if (kv.Value != null)
                     vesselPidToRecordingIndex[kv.Value.persistentId] = kv.Key;
             }
+            foreach (var kv in overlapInstanceVessels)
+            {
+                if (kv.Value != null)
+                    vesselPidToRecordingIndex[kv.Value.persistentId] = kv.Key.recIdx;
+            }
 
             if (flightChainMapOwner.Count > 0)
             {

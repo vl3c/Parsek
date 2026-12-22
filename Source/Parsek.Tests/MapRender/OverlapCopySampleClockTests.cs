@@ -537,11 +537,14 @@ namespace Parsek.Tests.MapRender
             GhostMapPresence.ReindexPresenceAfterInsert(2);
             Assert.True(Copies.ContainsKey((4, 5L)));
             AssertPidIndexAgrees(3);
+            AssertPidsFindTheirRecording();
             GhostMapPresence.ReindexPresenceAfterDelete(1);
             Assert.True(Copies.ContainsKey((3, 5L)));
             AssertPidIndexAgrees(3);
+            AssertPidsFindTheirRecording();
             GhostMapPresence.ReindexPresenceAfterDelete(3);
             AssertPidIndexAgrees(2);
+            AssertPidsFindTheirRecording();
 
             GhostMapPresence.RemoveAllGhostVessels("test", sceneTeardown: true);
             AssertPidIndexAgrees(0);
@@ -551,6 +554,15 @@ namespace Parsek.Tests.MapRender
             AddCopy(8, 800.0);
             GhostMapPresence.ResetBetweenTestRuns("test");
             AssertPidIndexAgrees(0);
+        }
+
+        // The map spine, the ghost menu and the focus read a pid's recording through this lookup, so a
+        // copy that loses its entry when the committed list shifts is no longer driven at all.
+        private static void AssertPidsFindTheirRecording()
+        {
+            Assert.NotEmpty(Copies);
+            foreach (var kv in Copies)
+                Assert.Equal(kv.Key.Item1, GhostMapPresence.FindRecordingIndexByVesselPid(kv.Value.persistentId));
         }
 
         private static Vessel WithPid(uint pid)
