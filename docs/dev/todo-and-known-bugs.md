@@ -227,11 +227,10 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## SPLIT-FILES-FALSE-VESSEL-BUILD: a flight cut into pieces can be charged a vessel build that never happened [FILED 2026-12-22 from the project review, finding LED1-1; career, medium]
+## ~~SPLIT-FILES-FALSE-VESSEL-BUILD: a flight cut into pieces can be charged a vessel build that never happened~~ DONE 2026-12-22 (FILED 2026-12-22 from the project review, finding LED1-1; career, medium)
 
-- What: funds lost before the cut (a 3,000 contract penalty) are filed again as a build cost. After a rewind the player can spend 3,000 less until the commit time.
-- Cause: `CommittedListOptimizer.cs` 799 (and `RecordingTreeSplitter.cs` 783) copy `PreLaunchFunds` to the second half; `LedgerOrchestrator.CommitRows.cs` (about 761) files the difference for any recording.
-- Proof: test `LED1-1`. Fix (S): file it only for the recording that starts the launch.
+- Built: `LedgerOrchestrator.IsLaterChainPiece` (a chain id and an index above 0) files no build row for a later piece of a cut flight; the first piece starts the launch and keeps its row. `PreLaunchFunds` stays copied to the pieces (a reader of the value is not fooled, only the ledger row was wrong). Rows already in a save are left as they are (earned value and committed rows are never rewritten).
+- Proof: `SplitPieceBuildCostTests`. Mod-only, no flight owed. Log: `CreateVesselCostActions: no vessel build for '<id>' - piece N of chain ...`.
 
 ---
 

@@ -770,10 +770,29 @@ namespace Parsek
                     recordingId, startUT, rec, ledgerActions, out adoptionContext);
             }
 
+            // Only the piece a launch starts on paid for the ship. A later piece of a chain (an
+            // optimizer or Re-Fly split) carries a copy of the launch's PreLaunchFunds, so the
+            // difference to its first point is whatever the flight earned or lost since.
+            if (buildCost > 0 && IsLaterChainPiece(rec))
+            {
+                ParsekLog.Verbose(Tag,
+                    $"CreateVesselCostActions: no vessel build for '{recordingId}' - piece " +
+                    $"{rec.ChainIndex.ToString(CultureInfo.InvariantCulture)} of chain '{rec.ChainId}' starts no launch " +
+                    $"(preLaunch={rec.PreLaunchFunds.ToString("F0", CultureInfo.InvariantCulture)}, " +
+                    $"first={firstFunds.ToString("F0", CultureInfo.InvariantCulture)})");
+                buildCost = 0;
+            }
+
             AddVesselBuildCostActions(result, recordingId, startUT, rec, firstFunds, buildCost, adoptionCandidate);
             consumesAwaitingStockPayout = AddVesselRecoveryCostActions(result, recordingId, endUT, rec);
 
             return result;
+        }
+
+        /// <summary>True for a chain piece after the first: it continues a flight and starts no launch.</summary>
+        internal static bool IsLaterChainPiece(Recording rec)
+        {
+            return rec != null && !string.IsNullOrEmpty(rec.ChainId) && rec.ChainIndex > 0;
         }
 
         private static void AddVesselBuildCostActions(

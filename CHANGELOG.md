@@ -151,6 +151,8 @@ Not released yet.
   instead of being dropped at every later merge. (MILESTONE-WATERMARK-AT-PREDICTED-TAIL-END)
 - **An award earned in the flight you are flying is no longer lost** when another flight is merged
   first, for example after a rewind. (WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE)
+- **A flight that Parsek splits into pieces is no longer charged a second launch cost** when it
+  lost funds on the way, for example to a contract penalty. (SPLIT-FILES-FALSE-VESSEL-BUILD)
 
 ### Rewind
 

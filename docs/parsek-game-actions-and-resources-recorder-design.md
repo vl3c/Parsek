@@ -2821,7 +2821,7 @@ Edge cases and gaps discovered by simulating concrete KSP gameplay scenarios aga
 
 ### 15.1 ~~Critical Gaps~~ Resolved
 
-**~~Vessel build cost not captured.~~** FIXED (v0.4). `LedgerOrchestrator.CreateVesselCostActions` injects vessel build cost at commit time from `Recording.PreLaunchFunds` delta as a `FundsSpending` with `source=VESSEL_BUILD`.
+**~~Vessel build cost not captured.~~** FIXED (v0.4). `LedgerOrchestrator.CreateVesselCostActions` injects vessel build cost at commit time from `Recording.PreLaunchFunds` delta as a `FundsSpending` with `source=VESSEL_BUILD`. Only the piece that starts the launch files one: a later piece of a flight the optimizer or a Re-Fly cut carries the same `PreLaunchFunds`, and what the flight lost before the cut is no build cost (`IsLaterChainPiece`).
 
 **~~Vessel recovery funds not captured.~~** FIXED (v0.4). `CreateVesselCostActions` also handles recovery — when `rec.TerminalStateValue == TerminalState.Recovered`, recovery funds are created from trajectory data.
 
