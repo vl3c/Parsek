@@ -115,12 +115,10 @@ SHARD_GC_PARAMS="nursery-size=64m,soft-heap-limit=1536m"
 # balances the rest by the measured class times in scripts/test-shard-weights.txt.
 #
 # Memory: every shard is a whole mono process, and what a shard holds grows
-# with the tests it runs, so N shards together take more than one serial run:
-# measured on 4 cores, two shards peak at 3.3 to 3.8 GB each (6.7 GB
-# together) and three at about 3.1 + 1.3 + 3.2 GB (7.1 GB), against 5.2 to
-# 5.7 GB serial. The heap limit barely moves it (1g, 1536m and 2g within
-# 0.1 GB a shard; no limit at all 0.6 GB more), so the shards keep the 64 MB
-# nursery and a 1536m limit. Walls and the CI
+# with the tests it runs. Measured 2026-12-22 on 4 cores: two shards peak at
+# 1.4 + 2.0 GB (3.1 GB together, 178 s) and three at 1.1 + 1.7 + 1.2 GB (3.8 GB,
+# 116 s). Before the fixture sweeps got cheaper it was 6.7 and 7.1 GB. The
+# shards keep the 64 MB nursery and a 1536m limit. Walls and the CI
 # choice of N in docs/dev/todo-and-known-bugs.md (TEST-SUITE-SLOW-FIXTURE-SWEEPS)
 # and .github/workflows/tests.yml. A caller's own MONO_GC_PARAMS wins, as in
 # the serial run.
