@@ -307,7 +307,7 @@ went.
 | R3W-01 | Neutral skip reason for host-filtered entries | S | P2c-03 | - | - | - | no | - | merged #3412 |
 | R3W-02 | `RivalFlight` value type | S | P2c-01, P12-01 | - | - | - | in-game | - | merged #3406 |
 | R3W-03 | Header loader from the tree file | S | R3W-02, R3E-01 | - | - | - | in-game | - | 2 (being built) |
-| R3W-04 | Payload loader and the flattening of relati... | M | R3W-02, P6-05, R3E-30 | - | S10a, S10b (measure the drift bound; built without them) | - | in-game | - | 0 (in review) |
+| R3W-04 | Payload loader and the flattening of relati... | M | R3W-02, P6-05, R3E-30 | - | S10a, S10b (measure the drift bound; built without them) | - | in-game | - | 0 (in review, #3470) |
 | R3W-05 | `RivalStore` | M | R3W-03, R3E-04, T-16 | - | - | - | in-game | - | 5 |
 | R3W-06 | `RivalPlaybackPolicy` | S | P2c-03, R3W-02 | - | - | - | in-game | - | merged #3446 |
 | R3W-07 | Rival frame: flags and the open queue (pure) | S | R3W-01, R3W-02 | - | - | - | in-game | - | merged #3446 |
