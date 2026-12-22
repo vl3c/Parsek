@@ -15,6 +15,8 @@ S:"an inert load makes no backup attempt"
 C:InSessionStagedStateHandoff.Drop
 C:SaveFileLoadIntent.Clear
 S:"inert-game-mode"
+C:DiscardReFlyLoadIntent.Clear
+S:"inert-game-mode"
 C:RescueAcceptDeferrals.Clear
 S:"inert-game-mode"
 A:inertGameModePassthroughNode
@@ -506,6 +508,7 @@ A:loadedSaveUTForRoutes
 C:KerbalsModule.ReadLoadedSaveUT
 C:Logistics.RouteLoadReconcile.ReconcileAtInSessionLoad
 C:Logistics.RouteLoadReconcile.ResolveCutoffUT
+C:Logistics.RouteLoadReconcile.ResolveSavedRouteNode
 C:ParsekLog.Error
 S:$"Route reconcile at in-session load threw {ex.GetType().Name}: {ex.Message}; "
 S:$"routes left as they were (kind={refinedLoadKind})"

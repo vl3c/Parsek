@@ -519,7 +519,7 @@ namespace Parsek.Tests.Logistics
             });
 
             List<RouteNearMiss> nearMisses =
-                RouteCandidateFinder.DeriveNearMisses(new List<RecordingTree> { tree });
+                NearMissDerivation.Derive(new List<RecordingTree> { tree });
 
             Assert.Contains(logLines, l => l.Contains("[Route]")
                 && l.Contains("DeriveNearMisses: trees=1") && l.Contains("notSealed=0"));
@@ -541,7 +541,7 @@ namespace Parsek.Tests.Logistics
             });
 
             List<RouteNearMiss> nearMisses =
-                RouteCandidateFinder.DeriveNearMisses(new List<RecordingTree> { tree });
+                NearMissDerivation.Derive(new List<RecordingTree> { tree });
 
             RouteNearMiss nm = Assert.Single(nearMisses);
             Assert.True(nm.NotSealed);

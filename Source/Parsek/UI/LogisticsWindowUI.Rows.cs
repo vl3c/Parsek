@@ -214,7 +214,8 @@ namespace Parsek
             GUILayout.BeginHorizontal();
             GUILayout.Space(MissionsWindowUI.InteractCellInset);
             LogisticsRoutePresentation.ArmedLine1 line1 =
-                LogisticsRoutePresentation.ResolveArmedLine1(sendingOnce, pausingAfterRun, route.Status);
+                LogisticsRoutePresentation.ResolveArmedLine1(
+                    sendingOnce, pausingAfterRun, RouteOrchestrator.IsSendRunLaunched(route));
             switch (line1)
             {
                 case LogisticsRoutePresentation.ArmedLine1.Cancel:
