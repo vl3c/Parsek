@@ -3994,6 +3994,20 @@ Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the de
 and the no-tree answer of the three reads). Owed on the PC: in-game `GhostPlayback` and
 `Pipeline-Anchor`, lanes S1.4 and H11.
 
+## MP-A5-TRAJECTORY-STYLE, R5-03 as built: the ghost playback engine takes build options and a style per trajectory [DONE 2026-12-22, branch `mp/r5-03-engine-build-options`; seam only, no product change]
+
+The engine's last constructor takes two optional sources after `catalog`:
+`IGhostBuildOptionsSource` (`Ghost/GhostBuildOptions.cs`) and `IPlaybackStyleSource`
+(`Core/PlaybackTrajectoryStyle.cs`, which also holds the style: a color and a label prefix; null is
+no style). The player's own engine passes neither, so its ghosts are built and coloured as before.
+
+The options are asked once, when a build begins, and stay on `PendingGhostVisualBuild` for the
+frames the build takes. A dropped or unloaded build is never resumed (`DestroyGhostResources` frees
+it), so the next one begins anew and asks again; a ghost handed over at a chain seam keeps the
+options it was built with. The style is asked only when the fallback sphere is made. Neither is
+asked per frame (`PlaybackTrajectoryStyleTests` gates it over the IL). Nothing implements the two
+sources yet: the rival lane does (plan R3W-15, R5-09), and R5-04 is the style's next reader.
+
 ## MP-P2A-PLAYBACK-CATALOG, P2a-07 as built: the map's body-fixed anchor pid lookup reads the catalog [DONE 2026-11-16, branch `mp/p2a-07-map-state-vectors-catalog`; refactor, no product change; part of MP-P2A-PLAYBACK-CATALOG above]
 
 `GhostMapPresence.TryFindRecordingByIdForBodyFixedAnchorPid` (`GhostMapPresence.StateVectors.cs`,

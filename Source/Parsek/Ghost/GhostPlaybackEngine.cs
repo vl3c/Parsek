@@ -45,6 +45,10 @@ namespace Parsek
         // and reset once per frame by whoever passed it in, never by an engine.
         private readonly GhostSpawnFrameBudget spawnBudget;
         private readonly bool ownsSpawnBudget;
+        // How this engine's ghosts are built and coloured, each asked only while a ghost's visuals
+        // are being built, never per frame. Null (the player's own engine): the plain look.
+        private readonly IGhostBuildOptionsSource buildOptionsSource;
+        private readonly IPlaybackStyleSource styleSource;
         private bool ghostAudioPaused;
 
         #region Ghost state
@@ -448,12 +452,16 @@ namespace Parsek
         /// <summary>
         /// <paramref name="catalog"/>: the timeline whose recordings the engine may resolve by
         /// id; the other constructors pass the player's own.
+        /// <paramref name="buildOptionsSource"/> and <paramref name="styleSource"/> null: every
+        /// ghost is built as its snapshot says and carries no style.
         /// </summary>
         internal GhostPlaybackEngine(
             IGhostPositioner positioner,
             IGhostPlaybackDiagnosticsSink diagnostics,
             GhostSpawnFrameBudget sharedSpawnBudget,
-            IPlaybackCatalog catalog)
+            IPlaybackCatalog catalog,
+            IGhostBuildOptionsSource buildOptionsSource = null,
+            IPlaybackStyleSource styleSource = null)
         {
             if (diagnostics == null)
                 throw new ArgumentNullException(nameof(diagnostics));
@@ -462,6 +470,8 @@ namespace Parsek
             this.positioner = positioner;
             this.diagnostics = diagnostics;
             this.catalog = catalog;
+            this.buildOptionsSource = buildOptionsSource;
+            this.styleSource = styleSource;
             ownsSpawnBudget = sharedSpawnBudget == null;
             spawnBudget = sharedSpawnBudget ?? new GhostSpawnFrameBudget();
             ParsekLog.Info("Engine", "GhostPlaybackEngine created");
@@ -469,6 +479,10 @@ namespace Parsek
                 ParsekLog.Info("Engine",
                     $"GhostPlaybackEngine draws on a shared spawn budget " +
                     $"(used {spawnBudget.Used}/{spawnBudget.MaxPerFrame}); the caller resets it each frame");
+            if (buildOptionsSource != null || styleSource != null)
+                ParsekLog.Info("Engine",
+                    $"GhostPlaybackEngine asks per ghost: buildOptions={buildOptionsSource != null} " +
+                    $"style={styleSource != null}");
         }
 
         internal static bool HasLoadedGhostVisuals(GhostPlaybackState state)
