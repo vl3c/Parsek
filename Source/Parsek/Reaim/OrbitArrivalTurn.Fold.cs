@@ -88,6 +88,25 @@ namespace Parsek.Reaim
             return folded;
         }
 
+        /// <summary>
+        /// The one line per window that says how many arcs its Sun leg has and why: legs, reason,
+        /// the fold instant (live time at the window's departure) and the corners in mid-course, at
+        /// the target and at the launch planet, in degrees. A window that never reached the solve
+        /// (an arrival the turn does not cover, a park round the Sun, another flight time) has one
+        /// arc, its arrival's reason and no numbers. Pure.
+        /// </summary>
+        internal static string FormatTransferPlaneLine(string memberId, long window, in ShellResult r, string arriveDecline)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            bool solved = !string.IsNullOrEmpty(r.PlaneReason);
+            Func<double, string, string> f = (v, format) => (solved ? v : double.NaN).ToString(format, ic);
+            return "transfer plane: member=" + memberId + " window=" + window.ToString(ic)
+                + " legs=" + (r.Folded ? "two" : "one")
+                + " reason=" + (solved ? r.PlaneReason : arriveDecline)
+                + " foldUT=" + f(r.FoldUT, "F1") + " mid=" + f(r.MidDeg, "F2")
+                + " arrive=" + f(r.ArriveDeg, "F2") + " depart=" + f(r.DepartDeg, "F2");
+        }
+
         // Null when the fold is to be tried, else why the one-arc answer stands.
         private static string KeepOneArcReason(TransferFoldPolicy policy, in ShellResult one)
         {

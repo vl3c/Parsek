@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 406
+bound = 399
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -346,13 +346,6 @@ keys = [
     "Parsek.ReFlyAutoSealPreviewResult::FormatHumanReadable()",
     "Parsek.ReFlyInvokeHold::Classify(System.Collections.Generic.IReadOnlyList`1<System.ValueTuple`2<uint32,string>>,System.Collections.Generic.ICollection`1<uint32>,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyList`1<Parsek.GameAction>,float64,int32&)",
     "Parsek.ReFlyRevertDialog::Show(Parsek.ReFlySessionMarker,System.Action,System.Action,System.Action)",
-    "Parsek.Reaim.BrokenPlaneTransfer::ArcDeg(Vector3d,Vector3d)",
-    "Parsek.Reaim.BrokenPlaneTransfer::MeanAnomaly(float64,float64)",
-    "Parsek.Reaim.BrokenPlaneTransfer::Rotate(Vector3d,Vector3d,float64,float64)",
-    "Parsek.Reaim.BrokenPlaneTransfer::TryArc(Vector3d,Vector3d,Vector3d,Vector3d&,float64&)",
-    "Parsek.Reaim.BrokenPlaneTransfer::TryChooseHinge(Parsek.Reaim.ITransferSolver,float64,Vector3d,Vector3d,float64,Vector3d,Vector3d,float64,Parsek.Reaim.BrokenPlaneTransfer/Choice&)",
-    "Parsek.Reaim.BrokenPlaneTransfer::TrySolve(Parsek.Reaim.ITransferSolver,float64,Vector3d,Vector3d,float64,Vector3d,Vector3d,Parsek.Reaim.BrokenPlaneTransfer/Legs&)",
-    "Parsek.Reaim.BrokenPlaneTransfer::TryUnit(Vector3d,Vector3d&)",
     "Parsek.Reaim.OrbitDepartureTurn::AngleDeg(Vector3d,Vector3d)",
     "Parsek.Reaim.OrbitDepartureTurn::Solve(Parsek.Reaim.OrbitDepartureTurn/Inputs&)",
     "Parsek.Reaim.OrbitDepartureTurn::SolveLeg(Parsek.Reaim.OrbitDepartureTurn/Inputs&,Vector3d,Vector3d,Vector3d&,Vector3d&,Parsek.BallisticExtrapolator/TwoBodyOrbit&,string&)",

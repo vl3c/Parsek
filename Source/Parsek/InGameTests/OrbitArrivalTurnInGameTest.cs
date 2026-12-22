@@ -20,8 +20,15 @@ namespace Parsek.InGameTests
     // arrival is a synthetic inbound SOI entry built from each window's centre v-infinity and turned
     // 70 degrees about Duna's pole, so the solve has to turn it back (psi near +70).
     //
-    // ONE SUMMARY LINE (Info, tag ReaimE2E):
+    // THE FOLDED TRANSFER (docs/dev/plans/plan-reaim-transfer-plane.md). The same cell then solves the
+    // recorded Moho flight's first window with a mid-course corner allowed and reads the two arcs back
+    // as stored segments through stock Orbit: they meet at the fold and the second ends on the turned
+    // SOI entry. The first arc lies in Kerbin's own plane, inclination 0, where stock's node is not
+    // defined, and that round trip is what the live check adds.
+    //
+    // TWO SUMMARY LINES (Info, tag ReaimE2E):
     //   orbit-arrival turn Kerbin->Duna: windows=5 turned=5 worstGapKm=.. worstChainGapKm=.. | per window
+    //   folded transfer Kerbin->Moho: legs=2 foldGapKm=.. endGapKm=.. mid=.. firstInc=.. |
     public class OrbitArrivalTurnInGameTest
     {
         internal const int Windows = 5;
@@ -30,6 +37,69 @@ namespace Parsek.InGameTests
         internal const double DunaCadence = 19653075.766896;
         internal const double SyntheticTurnDeg = -70.0;
         internal const double ChainGapLimitMeters = 1000.0;
+        internal const double MohoD0 = 3361722.05233201;
+        internal const double MohoRecordedTof = 2446149.5876669968;
+
+        internal struct FoldReading
+        {
+            internal string Reason;
+            internal double FoldGapMeters, EndGapMeters, MidDeg, FirstIncDeg;
+        }
+
+        // A synthetic recorded entry: inbound on the SOI sphere along the centre v-infinity, offset
+        // sideways by a fifth of the SOI, then turned away by SyntheticTurnDeg. Level drops the
+        // approach into the target's equator plane, the way a flight that corrected its plane arrives.
+        private static Vector3d SyntheticEntry(Orbit centre, CelestialBody target, double arr, bool level,
+            out Vector3d entryVel)
+        {
+            Vector3d vinf = centre.getOrbitalVelocityAtUT(arr).xzy - target.orbit.getOrbitalVelocityAtUT(arr).xzy;
+            if (level)
+                vinf = new Vector3d(vinf.x, 0.0, vinf.z).normalized * vinf.magnitude;
+            Vector3d vinfHat = vinf.normalized;
+            Vector3d side = Vector3d.Cross(vinfHat, new Vector3d(0.0, 1.0, 0.0)).normalized;
+            Vector3d entryPos = (-0.95 * vinfHat + 0.2 * side).normalized * (0.98 * target.sphereOfInfluence);
+            entryVel = OrbitArrivalTurn.RotateAboutPole(vinf, SyntheticTurnDeg);
+            return OrbitArrivalTurn.RotateAboutPole(entryPos, SyntheticTurnDeg);
+        }
+
+        // The folded transfer of the recorded Moho flight's first window, read back from its stored arcs.
+        internal static FoldReading ReadFoldedMohoTransfer(CelestialBody kerbin, CelestialBody moho)
+        {
+            var reading = new FoldReading { FoldGapMeters = double.NaN, EndGapMeters = double.NaN };
+            if (!ReaimTransferSynthesizer.TrySynthesizeTransfer(
+                    kerbin, moho, MohoD0, MohoRecordedTof, prograde: true,
+                    out Orbit centre, out _, out _, out string failReason, out bool repinned))
+            {
+                reading.Reason = "centre synthesis failed: " + failReason;
+                return reading;
+            }
+            double arr = MohoD0 + MohoRecordedTof;
+            Vector3d entryPos = SyntheticEntry(centre, moho, arr, true, out Vector3d entryVel);
+            string reason = ReaimPlaybackResolver.SolveShellLive(
+                kerbin, moho, MohoD0, MohoRecordedTof, true, entryPos, entryVel, Vector3d.zero, repinned,
+                TransferFoldPolicy.WhereSmaller, out ReaimPlaybackResolver.LiveShell live);
+            if (reason != null || !live.Shell.Folded)
+            {
+                reading.Reason = (reason ?? "one arc") + " (" + live.Shell.PlaneReason + ")";
+                return reading;
+            }
+            CelestialBody parent = kerbin.referenceBody;
+            Orbit first = StoredAndRead(live.First, parent), second = StoredAndRead(live.Second, parent);
+            double fold = live.Shell.FoldUT;
+            reading.FoldGapMeters = (first.getRelativePositionAtUT(fold) - second.getRelativePositionAtUT(fold)).magnitude;
+            reading.EndGapMeters = (second.getRelativePositionAtUT(arr).xzy - moho.orbit.getRelativePositionAtUT(arr).xzy
+                - OrbitArrivalTurn.RotateAboutPole(entryPos, live.Shell.PsiDeg)).magnitude;
+            reading.MidDeg = Vector3d.Angle(first.getOrbitalVelocityAtUT(fold), second.getOrbitalVelocityAtUT(fold));
+            reading.FirstIncDeg = first.inclination;
+            return reading;
+        }
+
+        private static Orbit StoredAndRead(Orbit orbit, CelestialBody parent)
+        {
+            OrbitSegment s = ReaimOrbitSegmentConverter.ToSegment(orbit, parent.bodyName);
+            return new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
+                s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, parent);
+        }
 
         [InGameTest(Category = "Periodicity", Scene = GameScenes.SPACECENTER,
             Description = "Orbit-arrival turn on five Kerbin->Duna loop windows: the live shell solve turns each window, its stock conic ends on the turned SOI entry, and the recorded arrival turned by psi starts within 1 km of the conic's end (REAIM-SOI-EDGE-ARRIVAL-JUMP)")]
@@ -63,18 +133,14 @@ namespace Parsek.InGameTests
                     continue;
                 }
 
-                // A synthetic recorded entry: inbound on the SOI sphere along the centre v-infinity,
-                // offset sideways by a fifth of the SOI, then turned away by SyntheticTurnDeg.
-                Vector3d vinf = centre.getOrbitalVelocityAtUT(arr).xzy - duna.orbit.getOrbitalVelocityAtUT(arr).xzy;
-                Vector3d vinfHat = vinf.normalized;
-                Vector3d side = Vector3d.Cross(vinfHat, new Vector3d(0.0, 1.0, 0.0)).normalized;
-                Vector3d entryPos = (-0.95 * vinfHat + 0.2 * side).normalized * (0.98 * soi);
-                entryPos = OrbitArrivalTurn.RotateAboutPole(entryPos, SyntheticTurnDeg);
-                Vector3d entryVel = OrbitArrivalTurn.RotateAboutPole(vinf, SyntheticTurnDeg);
+                Vector3d entryPos = SyntheticEntry(centre, duna, arr, false, out Vector3d entryVel);
 
                 string reason = ReaimPlaybackResolver.SolveShellLive(
-                    kerbin, duna, dep, DunaRecordedTof, true, entryPos, entryVel, repinned,
-                    out Orbit shell, out double psi, out string shellDetail);
+                    kerbin, duna, dep, DunaRecordedTof, true, entryPos, entryVel, Vector3d.zero, repinned,
+                    TransferFoldPolicy.Never, out ReaimPlaybackResolver.LiveShell live);
+                Orbit shell = live.First;
+                double psi = live.Shell.PsiDeg;
+                string shellDetail = live.Detail;
                 if (reason != null)
                 {
                     firstFail = firstFail ?? $"w{k.ToString(ic)} {reason} ({shellDetail})";
@@ -116,6 +182,25 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(worstChainGap <= ChainGapLimitMeters,
                 $"the turned recorded arrival must start where the shell conic ends (worst {worstChainGap.ToString("F0", ic)} m); " +
                 "a gap near twice the SOI radius times sin(psi/2) means the turn's sign is wrong in the live frame");
+
+            CelestialBody moho = FlightGlobals.Bodies.Find(b => b.bodyName == "Moho");
+            if (moho == null || moho.referenceBody != kerbin.referenceBody)
+            {
+                InGameAssert.Skip("Moho not in FlightGlobals.Bodies beside Kerbin (non-stock pack)");
+                return;
+            }
+            FoldReading folded = ReadFoldedMohoTransfer(kerbin, moho);
+            ParsekLog.Info("ReaimE2E",
+                $"folded transfer {kerbin.bodyName}->{moho.bodyName}: legs={(folded.Reason == null ? "2" : "1")} " +
+                $"foldGapKm={(folded.FoldGapMeters / 1000.0).ToString("F3", ic)} " +
+                $"endGapKm={(folded.EndGapMeters / 1000.0).ToString("F3", ic)} mid={folded.MidDeg.ToString("F2", ic)} " +
+                $"firstInc={folded.FirstIncDeg.ToString("F6", ic)} | {folded.Reason ?? "<none>"}");
+            InGameAssert.IsTrue(folded.Reason == null,
+                "the recorded Moho flight's first window must solve as two arcs: " + (folded.Reason ?? "<none>"));
+            InGameAssert.IsTrue(folded.FoldGapMeters <= ChainGapLimitMeters && folded.EndGapMeters <= ChainGapLimitMeters,
+                $"the two stored arcs must meet at the fold ({folded.FoldGapMeters.ToString("F0", ic)} m) and end on the turned SOI entry ({folded.EndGapMeters.ToString("F0", ic)} m)");
+            InGameAssert.IsTrue(folded.FirstIncDeg < 0.001,
+                $"the first arc must stay in Kerbin's own plane (inclination {folded.FirstIncDeg.ToString("R", ic)} deg)");
         }
     }
 }
