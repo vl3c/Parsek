@@ -443,11 +443,12 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## WATCH-CAMERA-ON-NEWEST-COPY: while you watch an older copy of an overlapping loop, a vessel change ties the camera to the newest copy [FILED 2026-12-22 from the project review, findings GAP2-1 and GAP2-2; watch, low-medium]
+## ~~WATCH-CAMERA-ON-NEWEST-COPY: while you watch an older copy of an overlapping loop, a vessel change ties the camera to the newest copy~~ DONE 2026-12-22 (branch `claude/review-small-b`, a flight owed) [FILED 2026-12-22 from the project review, findings GAP2-1 and GAP2-2; watch, low-medium]
 
-- What: the view turns with the other ghost and can go black when that one is hidden (needs a flight). The Watching box always shows the newest copy's distance.
-- Cause: `WatchModeController.OnVesselSwitchComplete` (about 5217) and `DrawWatchModeOverlay` (about 1181) read `ghostStates[watchedRecordingIndex]`.
-- Proof: by reading. Flight: `kerbin-splashdown-overlap-loop`, an older copy past 190 km. Fix (S): `FindWatchedGhostState()` and `ResolveWatchedStateReadOnly()`.
+- Cause: `WatchModeController.OnVesselSwitchComplete` and `DrawWatchModeOverlay` read `ghostStates[watchedRecordingIndex]`, the row's newest launch.
+- Built: both read `ResolveWatchedStateReadOnly()`. `FindWatchedGhostState()` was not used in the handler: it adopts another launch and retargets by itself. While the camera waits on its anchor (the hold at an end, or the wait for the next launch's ghost) a ship change puts it back on that anchor.
+- Tests: `WatchVesselSwitchRetargetTests` (the box by its source: OnGUI does not run headless).
+- Owed, a flight: a ship change (an undock is enough) while an older copy is watched, on an overlapping loop such as FW-30's or `kerbin-splashdown-overlap-loop`, and a look at the box's distance.
 
 ---
 
