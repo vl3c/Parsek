@@ -591,7 +591,7 @@ namespace Parsek
             // DISCARD-REFLY-LANDS-ON-PERSISTENT-NOT-THE-REWIND-POINT). A failed write falls back
             // to the old landing rather than strand the player in an ended session.
             bool persistentWritten = WriteRewindPointGameAsPersistent(
-                loadGameHook != null, rpId, sessionId);
+                loadGameHook != null, rpId, sessionId, landedRouteState);
             // Without the write the scene lands in the session's last persistent.sfs, whose own
             // node holds the routes of that world.
             if (!persistentWritten && loadGameHook == null)
@@ -818,7 +818,7 @@ namespace Parsek
         /// happen; the caller dispatches the scene anyway.
         /// </summary>
         private static bool WriteRewindPointGameAsPersistent(
-            bool loadWasStubbed, string rpId, string sessionId)
+            bool loadWasStubbed, string rpId, string sessionId, ConfigNode landedRouteState)
         {
             var seam = DiscardReFlyWritePersistentForTesting;
             if (seam != null)
@@ -865,6 +865,10 @@ namespace Parsek
                         "- the scene will reload the session's last persistent.sfs");
                     return false;
                 }
+                // The carried node's routes are the abandoned session's; a cold load of this file
+                // needs the rewind point's own (RouteLoadReconcile.ReconcileColdLoadAfterDiscard).
+                if (landedRouteState != null)
+                    targetParsekNode.AddNode(landedRouteState.CreateCopy());
                 string result = GamePersistence.SaveGame(
                     game, "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
                 if (string.IsNullOrEmpty(result))
@@ -953,6 +957,8 @@ namespace Parsek
             string landedSavedAtUT = target.GetValue(SavedAtUTStamp.Key);
             target.ClearData();
             live.CopyTo(target);
+            // An earlier discard's route copy describes that discard's landing, not this one's.
+            target.RemoveNodes(Logistics.RouteStore.SavedRouteStateNodeName);
             if (!string.IsNullOrEmpty(landedSavedAtUT))
                 target.SetValue(SavedAtUTStamp.Key, landedSavedAtUT, true);
             target.RemoveNodes(StockPoolReference.NodeName);

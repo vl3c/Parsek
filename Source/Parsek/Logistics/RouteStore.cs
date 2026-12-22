@@ -29,6 +29,14 @@ namespace Parsek.Logistics
         private const string StateFloorValueName = "routeStateFloorUT";
 
         /// <summary>
+        /// The <see cref="CopySavedRouteState"/> copy, also as Discard Re-fly writes it into the
+        /// Parsek node of persistent.sfs: the file holds the rewind point's world around the
+        /// abandoned session's routes, and a cold load of it (a crash before the next save, which
+        /// drops the node) needs the rewind point's to reconcile them.
+        /// </summary>
+        internal const string SavedRouteStateNodeName = "SAVED_ROUTE_STATE";
+
+        /// <summary>
         /// The UT the route state (this store's loop positions, and the route
         /// event log up to it) is settled through when that UT lies ahead of the clock; NaN
         /// otherwise. Only the go-back rewind creates one: its route reconcile keys on the rewind
@@ -1297,7 +1305,7 @@ namespace Parsek.Logistics
         {
             if (parent == null)
                 return null;
-            var copy = new ConfigNode("SAVED_ROUTE_STATE");
+            var copy = new ConfigNode(SavedRouteStateNodeName);
             ConfigNode routes = parent.GetNode(RoutesParentNodeName);
             if (routes != null)
                 copy.AddNode(routes.CreateCopy());

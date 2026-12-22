@@ -1137,7 +1137,7 @@ namespace Parsek.Logistics
             return false;
         }
 
-        private static bool HasResourceStorage(Dictionary<string, ResourceAmount> resources)
+        internal static bool HasResourceStorage(Dictionary<string, ResourceAmount> resources)
         {
             if (resources == null)
                 return false;

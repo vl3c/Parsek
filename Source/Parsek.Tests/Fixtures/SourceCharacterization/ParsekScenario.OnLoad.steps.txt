@@ -146,6 +146,7 @@ call ParsekScenario.TakeLoadDroppedRecordingIds
 call LedgerOrchestrator.OnKspLoad
 phase routes
 call RouteStore.LoadRoutesFrom
+call RouteLoadReconcile.ReconcileColdLoadAfterDiscard
 call RouteStore.RevalidateSources
 phase route-loop-reconcile
 call RouteTreeGuard.BoundTreeIds

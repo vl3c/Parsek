@@ -2165,8 +2165,9 @@ namespace Parsek
                 double pruneCutoffUT = ResolveRevertPruneCutoff(
                     revertKind, loadedUT, editorBoundaryUT, out pruneInclusive);
                 // Route events are not ledger rows: the in-session route reconcile below
-                // retires the reverted flight's route events at this cutoff (raised to the
-                // revert save's route state floor).
+                // retires the reverted flight's at the loaded save's own clock (raised to the
+                // save's route state floor); this cutoff stands in only when that clock is
+                // unreadable (RouteLoadReconcile.ResolveCutoffUT).
                 int prunedOrphans = PruneRevertedFlightLedgerRows(
                     pruneCutoffUT, pruneInclusive, revertKind);
                 revertPruneCutoffUTForRoutes = pruneCutoffUT;
@@ -2600,6 +2601,7 @@ namespace Parsek
             // a stale Active status.
             ctx.Phase = "routes";
             RouteStore.LoadRoutesFrom(node);
+            RouteLoadReconcile.ReconcileColdLoadAfterDiscard(node, coldLoadedSaveUT);
             RouteStore.RevalidateSources("OnLoad");
             // The last save-scoped store has loaded: a throw from here on no longer holds the
             // save (HoldSaveAfterColdLoadFault), the stores are this save's.

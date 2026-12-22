@@ -439,6 +439,95 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(5060.0, Assert.Single(RouteEventLog.Events).UT);
         }
 
+        // persistent.sfs as the discard writes it (RevertInterceptor.WriteRewindPointGameAsPersistent):
+        // the rewind point's file with the session's Parsek node in it and the rewind point's
+        // routes beside them.
+        private static ConfigNode DiscardedFile(ConfigNode rewindPointNode)
+        {
+            ConfigNode copy = RouteStore.CopySavedRouteState(rewindPointNode);
+            Assert.Null(RevertInterceptor.SpliceLiveParsekScenarioNode(rewindPointNode, SessionAutosaveNode()));
+            rewindPointNode.AddNode(copy);
+            return rewindPointNode;
+        }
+
+        private static bool ColdLoad(ConfigNode file)
+        {
+            RouteStore.LoadRoutesFrom(file);
+            return RouteLoadReconcile.ReconcileColdLoadAfterDiscard(file, SaveUT);
+        }
+
+        // catches: the game stopped after a discard and before the next save. The file it cold
+        // loads holds the rewind point's world and the abandoned session's routes: a route the
+        // session activated kept running, the runs it flew were not flown again, and their rows
+        // stayed. The cold load must land where the discard's own load does.
+        [Fact]
+        public void ColdLoadOfTheDiscardedFile_LandsWhereTheDiscardDoes()
+        {
+            Route route = AddNewRoute();
+            Route off = AddNewRoute("route-off");
+            InstallLoop();
+            Assert.True(RouteOrchestrator.TryActivate(route, 4750.0));   // docks at 4900, 5200, 5500
+            var env = new EligibleEnv();
+            for (double ut = 4751.0; ut < SaveUT; ut += 10.0)
+                RouteOrchestrator.Tick(ut, env);
+            Assert.Equal(1, route.CompletedCycles);
+            ConfigNode rewindPoint = SessionAutosaveNode();
+            // The Re-Fly session: two more runs, the other route switched on, a route made.
+            Assert.True(RouteOrchestrator.TryActivate(off, 5010.0));
+            RunsFlown(5600.0);
+            Assert.Equal(3, route.CompletedCycles);
+            Assert.True(off.CompletedCycles > 0);
+            AddNewRoute("route-new").CreatedUT = 5590.0;
+            ConfigNode file = DiscardedFile(rewindPoint);
+
+            DiscardReFlyLoadIntent.Arm(RevertTarget.Launch, "sess-discard", SaveUT,
+                file.GetNode(RouteStore.SavedRouteStateNodeName));
+            LandDiscard(file);
+            string landed = SessionAutosaveNode().ToString();
+            RouteStore.ResetForTesting();
+            Assert.True(ColdLoad(file));
+
+            Assert.Equal(landed, SessionAutosaveNode().ToString());
+            Assert.Equal(RouteStatus.Paused, Live("route-off").Status);
+            Assert.Equal(1, Live().CompletedCycles);
+            Assert.All(RouteEventLog.Events, e => Assert.True(e.UT <= SaveUT));
+            // Made after the rewind point, so it waits for its own time; it is not lost.
+            Assert.Equal("route-new", Assert.Single(RouteStore.DormantRoutes).Id);
+            Assert.Equal(2, RunsFlown(5580.0));
+        }
+
+        // The mirror: every other save carries no copy, so its own routes stand, and the next
+        // save after the landing writes none.
+        [Fact]
+        public void ColdLoadOfAnyOtherSave_KeepsItsRoutes()
+        {
+            Route route = AddNewRoute();
+            InstallLoop();
+            Assert.True(RouteOrchestrator.TryActivate(route, 4900.0));
+            RunsFlown(5400.0);
+            ConfigNode save = SessionAutosaveNode();
+            Assert.False(save.HasNode(RouteStore.SavedRouteStateNodeName));
+
+            Assert.False(ColdLoad(save));
+
+            Assert.Equal(2, Live().CompletedCycles);
+            Assert.Equal(save.ToString(), SessionAutosaveNode().ToString());
+        }
+
+        // catches: an earlier discard's copy carried into the file of a later way back, whose
+        // world is another.
+        [Fact]
+        public void Splice_DropsAnEarlierDiscardsRouteCopy()
+        {
+            ConfigNode live = SessionAutosaveNode();
+            live.AddNode(RouteStore.CopySavedRouteState(ParsekNode(AddNewRoute())));
+            ConfigNode target = ParsekNode();
+
+            Assert.Null(RevertInterceptor.SpliceLiveParsekScenarioNode(target, live));
+
+            Assert.False(target.HasNode(RouteStore.SavedRouteStateNodeName));
+        }
+
         // catches: a copy outliving its discard. Any other load, a failed dispatch and a save
         // change drop it with the intent.
         [Fact]

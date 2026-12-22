@@ -998,6 +998,34 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// The cold load of a persistent.sfs a Discard Re-fly wrote and no later save replaced (the
+        /// game stopped before one): the routes just read from <paramref name="loadedNode"/> are
+        /// the abandoned session's, so they go through the reconcile the discard's own load runs,
+        /// keyed to the file's clock and the copy of the rewind point's routes the file carries
+        /// (<see cref="RouteStore.SavedRouteStateNodeName"/>). A file without one is left alone. A
+        /// throw keeps the routes as read. Returns whether it ran.
+        /// </summary>
+        internal static bool ReconcileColdLoadAfterDiscard(ConfigNode loadedNode, double loadedSaveUT)
+        {
+            ConfigNode landed = loadedNode?.GetNode(RouteStore.SavedRouteStateNodeName);
+            if (landed == null)
+                return false;
+            ParsekLog.Info(LogTag,
+                "Route reconcile at cold load: the save was written by a Discard Re-fly and not saved since; " +
+                $"its routes go back to the rewind point's at loadedSaveUT={loadedSaveUT.ToString("R", IC)}");
+            try
+            {
+                ReconcileAtInSessionLoad(LoadKind.DiscardReFly, loadedSaveUT, loadedSaveUT, landed);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Error(LogTag,
+                    $"Route reconcile at cold load threw {ex.GetType().Name}: {ex.Message}; routes left as read");
+            }
+            return true;
+        }
+
+        /// <summary>
         /// The Re-Fly start's route cutoff: the bundle's retire cutoff
         /// (<paramref name="cutoffUT"/>, the post-load clock), raised to the UT the RP
         /// quicksave's route copy describes (<paramref name="loadedRouteStateUT"/>, its clock

@@ -701,6 +701,28 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// The Discard Re-fly's file carries the rewind point's route state beside the session's
+        /// node, and the cold load reads it between the route load and the source check.
+        /// </summary>
+        [Fact]
+        public void DiscardFile_CarriesTheRewindPointsRoutes_AndTheColdLoadReadsThem()
+        {
+            string write = Collapse(PreparedMethodBody(InterceptorPath, "private static bool WriteRewindPointGameAsPersistent("));
+            int splice = IndexOrFail(write, "SpliceLiveParsekScenarioNode(targetParsekNode, liveParsekNode)");
+            int add = IndexOrFail(write, "targetParsekNode.AddNode(landedRouteState.CreateCopy());");
+            Assert.True(splice < add && add < IndexOrFail(write, "GamePersistence.SaveGame("));
+            Assert.Contains("loadGameHook != null, rpId, sessionId, landedRouteState);",
+                Collapse(PreparedMethodBody(InterceptorPath, "internal static void DiscardReFlyHandler(")));
+
+            string onLoad = Collapse(PreparedMethodBody(ScenarioPath, "public override void OnLoad(ConfigNode node)"));
+            int routes = IndexOrFail(onLoad, "RouteStore.LoadRoutesFrom(node);");
+            int reconcile = IndexOrFail(onLoad,
+                "RouteLoadReconcile.ReconcileColdLoadAfterDiscard(node, coldLoadedSaveUT);");
+            Assert.True(routes < reconcile
+                && reconcile < onLoad.IndexOf("RouteStore.RevalidateSources(", routes, StringComparison.Ordinal));
+        }
+
+        /// <summary>
         /// The Discard Re-fly writes the loaded rewind-point game to persistent.sfs after the
         /// load-failure return and before the scene request (the scene start reloads that file),
         /// and puts a detached tree back committed before it arms the scene exit that drops the

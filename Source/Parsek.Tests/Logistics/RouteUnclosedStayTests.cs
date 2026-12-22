@@ -292,6 +292,98 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(RouteStartKind.Harvest, r.StartKind);
         }
 
+        // The mining start of a flight that loaded at B from 1000 and undocked at 1500 with B's
+        // window left open, its only dock before the delivery at A.
+        private static RouteAnalysisResult MineAroundOpenStay(bool open, bool otherShipLeaves,
+            bool carriedOn, params RouteHarvestWindow[] drills)
+            => MineAroundOpenStay(open, otherShipLeaves, carriedOn, false, drills);
+
+        private static RouteAnalysisResult MineAroundOpenStay(bool open, bool otherShipLeaves,
+            bool carriedOn, bool rock, RouteHarvestWindow[] drills)
+        {
+            RouteConnectionWindow b = RouteTrimTests.LoadAtB(undockUT: open ? double.NaN : RouteTrimTests.StartUndockUT);
+            RouteConnectionWindow a = RouteTrimTests.DeliverAtA();
+            if (rock)
+            {
+                b.TransferKind = RouteConnectionKind.Grapple;
+                b.DockEndpointResources = null;
+            }
+            if (carriedOn)
+            {
+                b.TransportPartPersistentIds = new List<uint> { T };
+                b.EndpointPartPersistentIds = new List<uint> { 201u };
+                a.TransportPartPersistentIds = new List<uint> { T, 201u };
+                a.EndpointPartPersistentIds = new List<uint> { 202u };
+            }
+            RecordingTree tree = RouteTrimTests.BuildKscShuttleTree(withStages: false, startWindow: b, deliveryWindow: a);
+            if (otherShipLeaves)
+                tree.BranchPoints.Add(Bp("bp-other", BranchPointType.Undock, 1050.0, "dockedB", "other"));
+            foreach (RouteHarvestWindow w in drills)
+            {
+                Recording leg = tree.Recordings[w.StartUT < RouteTrimTests.StartUndockUT ? "dockedB" : "transit"];
+                (leg.RouteHarvestWindows = leg.RouteHarvestWindows ?? new List<RouteHarvestWindow>()).Add(w);
+            }
+            return RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
+                new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } });
+        }
+
+        private static RouteHarvestWindow DrillAt(string id, double start, double end)
+            => new RouteHarvestWindow
+            {
+                WindowId = id, StartUT = start, EndUT = end, BodyName = "Mun", SituationAtOpen = 1,
+                StartTransportResources = Ore(0.0), EndTransportResources = Ore(10.0),
+            };
+
+        // catches: Ore taken on while docked at B read as mined, and so free on every run,
+        // because B's window has no undock (another ship left B, or an EVA split the stay).
+        [Theory]
+        [InlineData(false, false)]   // control: the undock is on the window
+        [InlineData(true, false)]
+        [InlineData(true, true)]     // another ship leaving B does not end this ship's stay
+        public void MiningStart_DrillDuringAnOpenDock_IsNotMining(bool open, bool otherShipLeaves)
+        {
+            RouteAnalysisResult r = MineAroundOpenStay(open, otherShipLeaves, false, DrillAt("h-docked", 1100.0, 1400.0));
+
+            Assert.Equal(RouteAnalysisStatus.NoDeliveryManifest, r.Status);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.NoContributingHarvest, r.TrimRefusalReason);
+        }
+
+        // The mirror: a drill after the undock the tree holds is mining, and the start is that
+        // drill, not the docked one.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void MiningStart_DrillAfterAnOpenDock_StartsThere(bool open)
+        {
+            RouteAnalysisResult r = MineAroundOpenStay(open, open, false,
+                DrillAt("h-docked", 1100.0, 1400.0), DrillAt("h-free", 1600.0, 2000.0));
+
+            Assert.True(r.IsEligible, $"{r.Status} {r.TrimRefusalReason}");
+            Assert.Equal(1600.0, r.HarvestStartUT);
+        }
+
+        // The mirror: a payload the ship docked to and carried to the delivery is part of the
+        // ship, so what it mines with the payload aboard is mined.
+        [Fact]
+        public void MiningStart_DrillWithACarriedPayload_IsMining()
+        {
+            RouteAnalysisResult r = MineAroundOpenStay(true, false, true, DrillAt("h-carried", 1100.0, 1400.0));
+
+            Assert.True(r.IsEligible, $"{r.Status} {r.TrimRefusalReason}");
+            Assert.Equal(1100.0, r.HarvestStartUT);
+        }
+
+        // The mirror: a grabbed rock (no tanks) is what the drill mines, not a depot.
+        [Fact]
+        public void MiningStart_DrillOnAGrabbedRock_IsMining()
+        {
+            RouteAnalysisResult r = MineAroundOpenStay(true, false, false, true,
+                new[] { DrillAt("h-rock", 1100.0, 1400.0) });
+
+            Assert.True(r.IsEligible, $"{r.Status} {r.TrimRefusalReason}");
+            Assert.Equal(1100.0, r.HarvestStartUT);
+        }
+
         // catches: a dock with no undock and no time passing without a word (it cannot be
         // placed before or after the loop).
         [Fact]

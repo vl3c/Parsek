@@ -1011,7 +1011,9 @@ namespace Parsek
                     return Today(LoadReconcileAction.Save,
                         "RouteStore.LoadRoutesFrom on the cold path replaces the routes, the route event log "
                         + "(ROUTE_EVENT_LOG) and the retired route cargo with the save's own PARSEK node's, then "
-                        + "RevalidateSources; rows of the reserved route types in the save's ledger are kept verbatim as unreadable");
+                        + "RevalidateSources; rows of the reserved route types in the save's ledger are kept verbatim as unreadable. "
+                        + "A save a Discard Re-fly wrote and nothing replaced (SAVED_ROUTE_STATE) runs that load's reconcile "
+                        + "on them (RouteLoadReconcile.ReconcileColdLoadAfterDiscard)");
                 case LoadKind.PlainRewind:
                     return Today(LoadReconcileAction.ReconcileAtCutoff,
                         "ParsekScenario.HandleRewindOnLoad -> RouteLoadReconcile.ReconcileAtGoBackRewind: "
