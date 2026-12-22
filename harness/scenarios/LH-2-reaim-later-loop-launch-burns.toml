@@ -7,19 +7,26 @@ id = "LH-2-reaim-later-loop-launch-burns"
 #
 # THE FLIGHT. dres-orbit-recorded waits 8,438,952 s in a 770 km parking orbit; the loop cuts
 # 1,574 whole revolutions of it (8,436,247.8 s, the largest effect in the committed saves).
-# A far watch follows the ghost of loop 1 from about 55 s before its first burn above the air to
-# 30 s after the transfer burn, across the cut.
+# A far watch follows the ghost of loop 1 from its first parking orbit to 30 s after the transfer
+# burn, across the cut.
 #
 # WHAT IT PROVES, by the follow-target jump check the far watch runs on every tick (it reads the
 # ghost's position from the recording, FarWatchDecisions.IsFollowTargetJump: farther than the
 # last velocity allows by 1000 m + 50 dt^2) and by maxGhostDevM (that position against the ghost
 # the engine DREW, an independent read of the same place):
-#   - the parking burns of loop 1 are drawn (`re-aim ghost drawn on its recorded launch ...
-#     cycle=1` at 570 to 626 km). Before the fix a window held orbits only: no position there,
-#     `follow tick wrote nothing why=no-position` (forbidden);
+#   - the burn between loop 1's parking orbits is drawn (`re-aim ghost drawn on its recorded
+#     launch ... cycle=1` at 700 to 702 km). Before the fix a window held orbits only: no position
+#     there, `follow tick wrote nothing why=no-position` (forbidden);
 #   - every hand-off orbit -> samples -> orbit after the cut is continuous. Without the shift the
-#     samples are 2,736 km off the orbit: a SameBody jump (forbidden) at T+10702, T+10721,
-#     T+11299 and T+11690.
+#     samples are 2,736 km off the orbit: a SameBody jump (forbidden) at T+11299 and T+11690.
+#
+# WHERE THE GHOST STAYS ON ITS ORBIT, AND NO LINE COMES. The ship also flew two stretches under
+# physics with no engine lit, recorded UT 1087 to 1242 (it turned to its burn heading) and the 19 s
+# after the cut. The orbit is the same before and after, so the window's assembly joins it
+# (TrajectoryMath.CoalesceSameOrbitFragments) and the ghost coasts on it, within 12.8 m and 2.7 m
+# of the samples. The first version of this lane took the first of the two for a burn and asked for
+# its line; that was the only red of the flight 2026-12-22_2049 (first line at loopUT 1684.80).
+# Pinned by ReaimRecordedLaunchTests.ASampledCoastOnOneOrbit_StaysOnTheWindowsOrbit_....
 #
 # RED ON 866be813e4: there the drawn ghost is shifted, but the position the far watch reads
 # (ParsekFlightGhostPositioner.TryResolvePlaybackWorldPosition) is not, so it logs the SameBody
@@ -40,11 +47,11 @@ id = "LH-2-reaim-later-loop-launch-burns"
 #   launches: loop 0 31203593.905, loop 1 54002885.749, loop 2 76780628.167
 #   loop 1            offset from launch   recorded UT              altitude    ship to ghost
 #   far watch start        1003.0          1029.240                 543 km      1464 km
-#   burn 1 (samples)       1060.9- 1216.1  1087.176-1242.296        570-627 km  1515-1628 km
-#   burn 2                 1657.9- 1690.2  1684.154-1716.454        700 km      1811 km
+#   coast by samples       1060.9- 1216.1  1087.176-1242.296        570-627 km  1515-1628 km
+#   burn between orbits    1657.9- 1690.2  1684.154-1716.454        700-702 km  1811 km
 #   coast by samples       2056.7- 2678.1  2082.916-2704.316        742-770 km  1923-1959 km
 #   THE CUT                2678.1          2704.316 -> 8438952.146  770 km      1959 km
-#   samples               10702.3-10721.3  8446976.387-8446995.407  770 km      1765 km
+#   coast by samples      10702.3-10721.3  8446976.387-8446995.407  770 km      1765 km
 #   transfer burn         11299.4-11690.3  8447573.467-8447964.407  770-850 km  1516-1291 km
 #   last target           11720.0          8447994.070              876 km      1286 km
 #   The ghost is never nearer to the pad than 769.8 km (T+5980): no hand-back at 150 km.
@@ -62,14 +69,14 @@ id = "LH-2-reaim-later-loop-launch-burns"
 #     watch needs no tracer and a ship at Kerbin. eeloo (299 km) and moho (1,295 km) have the same
 #     shape and a smaller effect.
 #   2 / 3 no idle waits, minimal dwell - applied: explicit offsets, 58 s lead for the far start.
-#   4 burns: no live burn, a replay; 10x over burn 1 and the transfer burn, 50x between, 1000x over
-#     the 8,012 s parked coast.
+#   4 burns: no live burn, a replay; 10x over the two burns, 50x between, 1000x over the 8,012 s
+#     parked coast.
 #   5 / 6 not applicable: no mission.
 #   7 tight count - the 5 recordings load as 6 (V9, V10: the ascent split); nothing records.
-#   8 / 9 owed after the first green flight. Expected about 3 min of flight, V3L2's shape.
+#   8 / 9 owed after the first green flight. The red flight took 282 s.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-22, NEVER FLOWN (todos REAIM-CUT-PARKING-BURN-OFF-ORBIT, REAIM-LOOP-CLIMB-NOT-IN-WINDOW). Loop 1 of the looped Kerbin -> Dres flight on dres-orbit-recorded, far-watched from a Jumping Flea on the pad through its parking burns, the 8,436,248 s cut of its parking orbit and the transfer burn after it: the ghost is drawn on its recorded launch in a later loop, and the watch's follow target never jumps on Kerbin (2,736 km off the orbit without the fix). Needs a build whose position read carries the draw's shift (after 866be813e4)."
+description = "AUTHORED 2026-12-22, NOT YET GREEN: 2026-12-22_2049 red on one line this spec asked for wrongly, corrected since, everything else matched (todos REAIM-CUT-PARKING-BURN-OFF-ORBIT, REAIM-LOOP-CLIMB-NOT-IN-WINDOW). Loop 1 of the looped Kerbin -> Dres flight on dres-orbit-recorded, far-watched from a Jumping Flea on the pad through the burn between its parking orbits, the 8,436,248 s cut of its parking orbit and the transfer burn after it: the ghost is drawn on its recorded launch in a later loop, and the watch's follow target never jumps on Kerbin (2,736 km off the orbit without the fix). Needs a build whose position read carries the draw's shift (after 866be813e4)."
 instanceProfile = "stock-minimal"
 tags = ["loop-playback", "reaim", "launch-hold", "loiter-cut", "interplanetary", "dres", "far-watch", "editor-route", "pending-flight"]
 
@@ -91,20 +98,21 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "f0c17a694f214fe7a759ea255ef4634a" }, label = "loop0", expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "${loop0.relaunchUt+5}" }, expect = "OK", budget = 300 },
   { cmd = "StartLoopPlayback", args = { tree = "f0c17a694f214fe7a759ea255ef4634a" }, label = "loop1", expect = "OK", budget = 300 },
-  # In orbit, a minute before the first burn above the air.
+  # In the first parking orbit.
   { cmd = "TimeJump", args = { ut = "${loop1.relaunchUt+1000}" }, expect = "OK", budget = 300 },
   # A far start is refused while the ship is still settling after a jump.
   { cmd = "WarpToUT", args = { ut = "${loop1.relaunchUt+1003}", maxRate = "1" }, expect = "OK", budget = 60 },
   # Row 1 is the ship above the air. By tree the start took row 0, the ascent, over since T+198.
   { cmd = "FarWatch", args = { op = "start", index = "1", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                                          expect = "OK" },
-  # Burn 1.
-  { cmd = "WarpToUT", args = { ut = "${loop1.relaunchUt+1230}", maxRate = "10" },        expect = "OK", budget = 240 },
-  # Burn 2, the sampled coast and the cut.
+  # The coast by samples, then the burn between the two parking orbits.
+  { cmd = "WarpToUT", args = { ut = "${loop1.relaunchUt+1640}", maxRate = "50" },        expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "${loop1.relaunchUt+1700}", maxRate = "10" },        expect = "OK", budget = 120 },
+  # The second coast by samples and the cut.
   { cmd = "WarpToUT", args = { ut = "${loop1.relaunchUt+2700}", maxRate = "50" },        expect = "OK", budget = 240 },
   # What is left of the parking orbit.
   { cmd = "WarpToUT", args = { ut = "${loop1.relaunchUt+10660}", maxRate = "1000" },     expect = "OK", budget = 240 },
-  # The first samples after the cut (19 s), then the transfer burn.
+  # The 19 s coast by samples after the cut, then the transfer burn.
   { cmd = "WarpToUT", args = { ut = "${loop1.relaunchUt+10740}", maxRate = "10" },       expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${loop1.relaunchUt+11280}", maxRate = "50" },       expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${loop1.relaunchUt+11720}", maxRate = "10" },       expect = "OK", budget = 240 },
@@ -127,9 +135,9 @@ required = [
   "missionconfig applied:",
   "ENGAGED re-aim Kerbin->Dres via Sun",
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' launch parking orbit cut by 843624[78]\\.[0-9]s: recorded samples after it shifted to stay on their orbit until soiExit=8490936\\.[0-9]",
-  # Loop 1's first burn above the air, at the recording's own altitude. The recording id is
+  # The burn between loop 1's parking orbits, at the recording's own altitude. The recording id is
   # new on every load (the ascent split's second half).
-  "\\[Reaim\\] re-aim ghost drawn on its recorded launch: rec=[0-9a-f-]{32,36} cycle=1 loopUT=1[012][0-9]{2}\\.[0-9]{2} sinceStart=(8[6-9][0-9]|9[0-9]{2}|10[01][0-9])\\.[0-9]s section=[0-9]+ body=Kerbin alt=(5[6-9][0-9]|6[0-2][0-9])[0-9]{3}",
+  "\\[Reaim\\] re-aim ghost drawn on its recorded launch: rec=[0-9a-f-]{32,36} cycle=1 loopUT=1(68[4-9]|69[0-9]|70[0-9]|71[0-6])\\.[0-9]{2} sinceStart=14[5-9][0-9]\\.[0-9]s section=[0-9]+ body=Kerbin alt=70[0-2][0-9]{3}",
   # The transfer burn after the cut.
   "\\[Reaim\\] re-aim ghost drawn on its recorded launch: rec=[0-9a-f-]{32,36} cycle=1 loopUT=8447[5-9][0-9]{2}\\.[0-9]{2} sinceStart=[0-9]+\\.[0-9]s section=[0-9]+ body=Kerbin alt=(7[6-9][0-9]|8[0-5][0-9])[0-9]{3}",
   "\\[Engine\\] launch side after a cut parking orbit: #[0-9]+ rec=[0-9a-f-]{32,36} cycle=1 bodyFixedShift=-843624[78]\\.[0-9]s keeps the recorded samples on their orbit",
