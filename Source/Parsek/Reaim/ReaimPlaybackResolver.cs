@@ -8,7 +8,7 @@ namespace Parsek.Reaim
     // reaim-interplanetary-transfers.md, Phase 3c). Called once per frame per re-aim loop member from
     // the trajectory-substitution seam (flight) and the map / Tracking Station orbit path, and on
     // demand by the span clock and the route delivery clock. The caller names the window by the copy
-    // it draws (GhostPlaybackLogic.ResolveDrawnReaimWindow); the resolver synthesizes that window's heliocentric transfer (live Lambert + PatchedConics),
+    // it draws (GhostPlaybackLogic.ResolveReaimWindow); the resolver synthesizes that window's heliocentric transfer (live Lambert + PatchedConics),
     // assembles the recorded-span OrbitSegment list, wraps it in a ReaimedTrajectory, and CACHES the
     // result by (member, plan digest, window) so the expensive Lambert/CalculatePatch run happens once
     // per window (never on the per-frame hot path). A reader that never drew the window (a cold route
@@ -362,7 +362,7 @@ namespace Parsek.Reaim
         /// <see cref="ReaimedTrajectory"/> when the window's transfer synthesizes, or
         /// <paramref name="inner"/> (the recorded trajectory) on a window miss or a negative
         /// <paramref name="window"/>. Never returns null. <paramref name="window"/> is the drawn copy's
-        /// (<see cref="GhostPlaybackLogic.ResolveDrawnReaimWindow"/>); <paramref name="windowIndex"/> is
+        /// (<see cref="GhostPlaybackLogic.ResolveReaimWindow"/>); <paramref name="windowIndex"/> is
         /// that window again, or -1 when it is negative or the member is never re-aimed.
         /// <paramref name="member"/> is the unit's key for this member (computed from
         /// <paramref name="inner"/>'s segments when the unit was built).
@@ -404,7 +404,7 @@ namespace Parsek.Reaim
                 return new ReaimedTrajectory(inner, resolved.Segments, retimedPartEvents,
                     resolved.OrbitArrivalTurnDeg, plan.TargetBody,
                     LandingTurnSectionsBody(plan, resolved.OrbitArrivalTurnDeg, resolved.CaptureShiftSeconds),
-                    resolved.RecordedArrivalUT);
+                    resolved.RecordedArrivalUT, plan.RecordedSoiExitUT, resolved.DepartureTurnDeg);
             }
             return inner;
         }
@@ -433,7 +433,7 @@ namespace Parsek.Reaim
         /// (keep the faithful recorded segments) on a window miss or a negative window. Shared by the flight
         /// engine (which wraps the list in a <see cref="ReaimedTrajectory"/>) AND the map-presence /
         /// tracking-station orbit path (which searches the list at the recorded-span effUT). Both take
-        /// <paramref name="window"/> from the drawn copy (<see cref="GhostPlaybackLogic.ResolveDrawnReaimWindow"/>),
+        /// <paramref name="window"/> from the drawn copy (<see cref="GhostPlaybackLogic.ResolveReaimWindow"/>),
         /// so flight and map resolve the IDENTICAL window. Cached by (member, digest, window)
         /// so the live Lambert / CalculatePatch solve runs only when the window advances.
         /// <paramref name="windowIndex"/> is <paramref name="window"/> again, or -1 when it is negative or
@@ -469,10 +469,10 @@ namespace Parsek.Reaim
             if (!member.Eligible)
                 return false;
 
-            // The caller asks by the drawn copy's window (GhostPlaybackLogic.ResolveDrawnReaimWindow);
+            // The caller asks by the drawn copy's window (GhostPlaybackLogic.ResolveReaimWindow);
             // the resolver never maps a UT to a window itself.
             if (window < 0)
-                return false; // no copy of the loop, or one drawn from the recording
+                return false; // no copy of the loop
             windowIndex = window;
             return TryGetOrBuildEntry(member, memberSegments, plan, schedule, window, out entry);
         }

@@ -2588,14 +2588,7 @@ namespace Parsek
                 GhostPlaybackLogic.LoopUnit unit = kv.Value;
                 if (!unit.IsReaim || unit.MemberIndices == null)
                     continue;
-                long window = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, currentUT);
-                if (window < 0 && GhostPlaybackLogic.DrawsRecordedLaunchBeforeAnchor(unit, currentUT)
-                    && GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT) >= 0)
-                    ParsekLog.VerboseRateLimited("Reaim",
-                        "first-copy-" + unit.OwnerIndex.ToString(CultureInfo.InvariantCulture),
-                        "re-aim unit owner=" + unit.OwnerIndex.ToString(CultureInfo.InvariantCulture)
-                            + " window=0 drawn from the recording: the first copy launched before the loop anchor, untilAnchor="
-                            + (unit.PhaseAnchorUT - currentUT).ToString("F0", CultureInfo.InvariantCulture) + "s", 5.0);
+                long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
 
                 for (int m = 0; m < unit.MemberIndices.Length; m++)
                 {
@@ -2645,7 +2638,7 @@ namespace Parsek
 
         /// <summary>
         /// Pick for <see cref="ResolveCopyTrajectory"/>. The copy's window comes from its own cycle
-        /// (<see cref="GhostPlaybackLogic.ResolveDrawnReaimWindow"/>); the same window as the slot's
+        /// (<see cref="GhostPlaybackLogic.ResolveReaimWindow"/>); the same window as the slot's
         /// hands the slot's object back, a copy of no window (the first run's kept fall) the recording.
         /// </summary>
         internal static IPlaybackTrajectory SelectReaimCopyTrajectory(
@@ -2653,8 +2646,8 @@ namespace Parsek
         {
             if (slotTraj == null || !unit.IsReaim)
                 return slotTraj;
-            long slotWindow = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, currentUT);
-            long window = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, currentUT, copyCycle);
+            long slotWindow = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
+            long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT, copyCycle);
             if (window == slotWindow)
                 return slotTraj;
 
@@ -2703,7 +2696,7 @@ namespace Parsek
                 return 0;
             Parsek.Reaim.ReaimMemberKey transferKey = unit.ResolveReaimMemberKey(
                 unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments);
-            long window = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, currentUT);
+            long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
             int substituted = 0;
             for (int k = 0; k < set.TurnedIndices.Length; k++)
             {

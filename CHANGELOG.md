@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **A looped flight to another planet now shows its climb from the pad and its launch burns** on
+  every run, not only the first. (REAIM-LOOP-CLIMB-NOT-IN-WINDOW)
 - **The Tracking Station no longer shows ghosts of ships that docked, undocked or flew on later,**
   or that you terminated or recovered. (TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS)
 - **A rewatch or rewind no longer shows a ship's map icon before that ship has separated.**

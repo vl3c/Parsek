@@ -266,13 +266,11 @@ Each is one PR, playback unchanged until P5.
 | P5 | Switch on: `BuildWindowSegments` calls the live solve, `ReplaceHeliocentricLeg` turns launch-body segments, decline = today | declined windows bit-identical; the fixture table through the resolver; in-game cell beside `OrbitArrivalTurnInGameTest` for the sign on the live frame |
 | P6 | Lanes | below |
 
-As built, P1 differs from its row in one point and leaves two things to later steps:
+Notes on what is built:
 
-- `GhostPlaybackLogic.ResolveReaimWindow` answers window 0 before the anchor, but readers draw through
-  `ResolveDrawnReaimWindow`, which keeps the recording there: a window's flight trajectory has no climb
-  on the four one-recording missions (first segment 152.6 to 198.5 s after liftoff). P4 gives the window
-  the recorded launch sections and must then delete `DrawsRecordedLaunchBeforeAnchor`, or copy 0 launches
-  unturned.
+- P1 kept the recording for copy 0 before the anchor, because a window's flight trajectory had no climb.
+  P4 gave every window its recorded launch (live, todo REAIM-LOOP-CLIMB-NOT-IN-WINDOW:
+  `ReaimedTrajectory.DrawnSourceAt`) and deleted that rule, so copy 0 launches on window 0.
 - P5 must hand the window's segments to the map vessel of the early second ghost, still seeded from the
   recorded ones (`CreateOverlapInstanceVessel`, `RefreshOverlapCopyOrbit`), to its polyline, which asks for the
   primary's window (`GhostTrajectoryPolylineRenderer.cs`), and to the Space Center,

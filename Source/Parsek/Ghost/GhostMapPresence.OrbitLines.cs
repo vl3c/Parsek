@@ -32,7 +32,7 @@ namespace Parsek
         // of a re-aim unit (the resolver's heliocentric pre-check leaves launch / arrival / debris
         // members on the faithful path, since only the inertial-fixed heliocentric leg needs re-aiming).
         // The window is the drawn copy's at the LIVE <paramref name="liveCurrentUT"/>
-        // (GhostPlaybackLogic.ResolveDrawnReaimWindow, the SAME one the flight engine takes), and the returned list is in recorded-span time, so
+        // (GhostPlaybackLogic.ResolveReaimWindow, the SAME one the flight engine takes), and the returned list is in recorded-span time, so
         // the caller searches it at the recorded-span effUT exactly as it would the recorded list.
         // Recording overload (tracking-station path).
         internal static List<OrbitSegment> ResolveEffectiveMapOrbitSegments(
@@ -79,7 +79,7 @@ namespace Parsek
                 return recorded;
             if (!unit.IsReaim)
                 return recorded;
-            long drawnWindow = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, liveCurrentUT, copyCycle);
+            long drawnWindow = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
             if (Parsek.Reaim.ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
                     unit.ResolveReaimMemberKey(recordingId, recorded),
                     recorded, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
@@ -130,7 +130,7 @@ namespace Parsek
             Parsek.Reaim.ReaimMissionPlan plan = unit.ReaimPlan.Value;
             if (!Parsek.Reaim.ReaimPlaybackResolver.ShouldSolveLandingTurn(plan))
                 return null;
-            long drawnWindow = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, liveCurrentUT);
+            long drawnWindow = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT);
             Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
             Parsek.Reaim.ReaimPlaybackResolver resolver = Parsek.Reaim.ReaimPlaybackResolver.Shared;
             List<OrbitSegment> turnedPiece = ResolveLandingTurnedPieceSegments(

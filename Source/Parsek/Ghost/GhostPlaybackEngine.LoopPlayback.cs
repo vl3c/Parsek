@@ -1493,6 +1493,18 @@ namespace Parsek
             bool suppressFx,
             string callsite)
         {
+            // The early second ghost of a re-aim loop is placed here: where its window borrows the
+            // recorded launch, it is placed as the recording is (RenderInRangeGhost's twin is
+            // PositionFromOrbit's not-found exit).
+            IPlaybackTrajectory source = Reaim.ReaimedTrajectory.DrawnSourceAt(traj, loopUT);
+            if (!ReferenceEquals(source, traj))
+            {
+                bool launchUsedBodyFixed = PositionLoopAtPlaybackUT(
+                    index, source, state, loopUT, suppressFx, callsite);
+                GhostPlaybackLogic.LogRecordedLaunchDraw(source, state, loopUT);
+                return launchUsedBodyFixed;
+            }
+
             // Parent-anchored gate is ParentAnchorRecordingId != null ALONE (shared with the
             // non-loop path via IsParentAnchoredBodyFixedPrimaryCandidate). Both genuine debris and
             // controlled-decoupled children (the continuing upper stage of a staged rocket, etc.)

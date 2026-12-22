@@ -60,9 +60,11 @@ namespace Parsek
 
             if (!foundSegment)
             {
-                // No segment covers the UT. A landing-turned re-aim window names the member's own
-                // recorded sections there; anything else leaves the model where it is.
-                TryPositionLandingTurnSection(index, traj, state, ut);
+                // No segment covers the UT. A re-aim window flies its recorded launch there, and a
+                // landing-turned one names the member's own recorded sections; anything else leaves
+                // the model where it is.
+                if (!TryPositionRecordedLaunch(index, traj, state, ut))
+                    TryPositionLandingTurnSection(index, traj, state, ut);
                 return;
             }
 
@@ -114,6 +116,33 @@ namespace Parsek
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// A re-aim window's ghost on the launch side, where none of its assembled segments covers
+        /// the UT (todo REAIM-LOOP-CLIMB-NOT-IN-WINDOW): the climb from the pad and the burns between
+        /// the parking orbits, drawn from the wrapped recording
+        /// (<see cref="Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt"/>) exactly as the recording draws
+        /// them. False, placing nothing, everywhere else.
+        /// </summary>
+        private bool TryPositionRecordedLaunch(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut)
+        {
+            IPlaybackTrajectory source = Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(traj, ut);
+            if (ReferenceEquals(source, traj) || state?.ghost == null)
+                return false;
+            double priorBodyFixedShiftSeconds = activeBodyFixedShiftSeconds;
+            activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
+            try
+            {
+                InterpolateAndPositionEntryCore(index, source, state, ut);
+            }
+            finally
+            {
+                activeBodyFixedShiftSeconds = priorBodyFixedShiftSeconds;
+            }
+            GhostPlaybackLogic.LogRecordedLaunchDraw(source, state, ut);
+            return true;
         }
 
         /// <summary>

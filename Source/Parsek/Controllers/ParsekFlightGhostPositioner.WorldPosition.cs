@@ -57,6 +57,8 @@ namespace Parsek
             worldPos = Vector3d.zero;
             if (traj == null)
                 return false;
+            // A re-aim window's climb and launch burns are drawn from its recording.
+            traj = Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(traj, playbackUT);
 
             int cachedIndex = state != null ? state.playbackIndex : 0;
             if (GhostPlaybackEngine.ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(

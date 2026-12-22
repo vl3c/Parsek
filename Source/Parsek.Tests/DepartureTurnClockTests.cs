@@ -518,7 +518,7 @@ namespace Parsek.Tests
                         }
                     }
                     yield return MissionsWindowUI.ComputeNextRelaunchUT(u, ut);
-                    yield return u.IsReaim ? GhostPlaybackLogic.ResolveDrawnReaimWindow(u, ut) : -1;
+                    yield return u.IsReaim ? GhostPlaybackLogic.ResolveReaimWindow(u, ut) : -1;
                     foreach (int i in u.MemberIndices)
                     {
                         if (i < 0 || i >= b.Committed.Count)
