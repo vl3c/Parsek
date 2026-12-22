@@ -238,6 +238,26 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Identify_CoastHole_DeclinesOnlyWhereTheTurnWouldLoseTheBridge()
+        {
+            // A recorded conic across the hole: nothing to bridge, the piece turns.
+            List<Recording> line = LandingLine(out Recording tm);
+            line[1].OrbitSegments[0] = Seg("Duna", 1540.0, 1580.0);
+            line[1].TrackSections.Add(Frames(ReferenceFrame.Absolute, "Duna", 1520.0, 1540.0));
+            line[1].TrackSections.Add(Frames(ReferenceFrame.Absolute, "Duna", 1580.0, 1600.0));
+            Assert.Null(Identify(line, tm).Decline);
+            // A body-fixed piece is not substituted, so it keeps its bridge and does not decline.
+            line = LandingLine(out tm);
+            line[2].TrackSections.Insert(0, Frames(ReferenceFrame.Absolute, "Duna", 1600.0, 1620.0));
+            line[2].TrackSections[1] = Frames(ReferenceFrame.Absolute, "Duna", 1700.0, 2000.0);
+            Assert.True(OrbitArrivalTurn.HasUnrecordedCoastAfter(line[2], Arr));
+            Assert.Null(Identify(line, tm).Decline);
+            // A hole wholly before the arrival is not the turn's business.
+            Assert.False(OrbitArrivalTurn.HasUnrecordedCoastAfter(line[2], 1700.0));
+            Assert.False(OrbitArrivalTurn.HasUnrecordedCoastAfter(null, Arr));
+        }
+
+        [Fact]
         public void Identify_ReflyLine_TurnsEveryPiece()
         {
             List<Recording> line = ReflyLine(out Recording tm);
@@ -301,6 +321,14 @@ namespace Parsek.Tests
                     List<Recording> l = ReflyLine(out _);
                     l[1].TrackSections.Add(Frames(ReferenceFrame.Absolute, "Duna", 5000.0, 5100.0,
                         SegmentEnvironment.Atmospheric));
+                    return l;
+                }, null),
+                (OrbitArrivalTurn.ReasonPieceCoastHole, () =>
+                {
+                    List<Recording> l = LandingLine(out _);
+                    l[1].OrbitSegments[0] = Seg("Duna", 1500.0, 1520.0);
+                    l[1].TrackSections.Add(Frames(ReferenceFrame.Absolute, "Duna", 1520.0, 1540.0));
+                    l[1].TrackSections.Add(Frames(ReferenceFrame.Absolute, "Duna", 1580.0, 1600.0));
                     return l;
                 }, null),
                 (OrbitArrivalTurn.ReasonPredictedGroundTail, () =>
@@ -1066,6 +1094,14 @@ namespace Parsek.Tests
             Assert.Equal(piece.OrbitSegments[piece.OrbitSegments.Count - 1].longitudeOfAscendingNode + 45.0,
                 anchor[anchor.Count - 1].longitudeOfAscendingNode, 6);
 
+            // The flight scene's substitution reads the same link: it swaps the piece alone.
+            var trajectories = u.Committed.Select(r => (IPlaybackTrajectory)r).ToList();
+            Assert.Equal(1, ParsekFlightPlaybackHost.SubstituteLaterPieces(u.Unit, ut, trajectories));
+            Assert.IsType<ReaimedPieceTrajectory>(trajectories[pieceIdx]);
+            for (int i = 0; i < trajectories.Count; i++)
+                if (i != pieceIdx)
+                    Assert.Same(u.Committed[i], trajectories[i]);
+
             // Switched off, no piece list is offered: the leg keeps the recorded conics (as drawn).
             OrbitArrivalTurn.LandingPieceSwitchOffForTesting = true;
             OrbitArrivalTurnFixtureTests.LoadedUnit off = OrbitArrivalTurnFixtureTests.BuildUnit("eve3-landing-stock",
@@ -1074,6 +1110,8 @@ namespace Parsek.Tests
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { off.Unit.OwnerIndex, off.Unit } },
                 off.Unit.MemberIndices.ToDictionary(i => i, i => off.Unit.OwnerIndex));
             Recording offPiece = off.Committed[pieceIdx];
+            trajectories = off.Committed.Select(r => (IPlaybackTrajectory)r).ToList();
+            Assert.Equal(0, ParsekFlightPlaybackHost.SubstituteLaterPieces(off.Unit, ut, trajectories));
             Assert.Null(GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
                 pieceIdx, pieceId, offPiece.OrbitSegments, ut, offUnits, out string offBody));
             Assert.Null(offBody);

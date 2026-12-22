@@ -185,6 +185,11 @@ namespace Parsek.Reaim
         internal const string ReasonPieceNotLater = "piece-not-later";
         internal const string ReasonPieceUnlinked = "piece-unlinked";
         internal const string ReasonPieceFence = "piece-fence";
+        /// <summary>A piece the turn would substitute holds an unrecorded coast (a hole between two
+        /// in-space sections with nothing recorded in it). Playback bridges such a hole from the
+        /// recording itself, which a substituted trajectory does not carry, so the turned piece would
+        /// be drawn as a straight chord across it.</summary>
+        internal const string ReasonPieceCoastHole = "piece-coast-hole";
 
         /// <summary>A body-fixed turn closer to 0 than this (degrees) is 0: the landing's
         /// <c>W' - W</c> is the turn's own wait up to floating-point noise.</summary>
@@ -234,7 +239,7 @@ namespace Parsek.Reaim
         /// no earlier than 1 s before the transfer member ends); reached from the transfer member
         /// forward along the line with no fence (<see cref="LaterPieceForwardStep"/>); no data on a
         /// moon of the target; no data off the destination system; no Relative section after the
-        /// arrival; for a parked-ship re-fly, no Landed / Splashed or other non-orbit ending and no
+        /// arrival; no unrecorded coast in a piece that would be substituted; for a parked-ship re-fly, no Landed / Splashed or other non-orbit ending and no
         /// atmosphere, surface or approach section; for a landing, no ground-ending predicted tail
         /// (the playback turns that one with the planet already). Pure.
         /// </summary>
@@ -339,6 +344,9 @@ namespace Parsek.Reaim
                         return ReasonRelativeSection;
                 }
             }
+            if ((use == LaterPieceUse.ParkedRefly || HoldsInertialDataAfter(p, target, arr, refOf))
+                && HasUnrecordedCoastAfter(p, arr))
+                return ReasonPieceCoastHole;
             if (use == LaterPieceUse.Landing)
                 return HasGroundEndingPredictedTailAfter(p, arr) ? ReasonPredictedGroundTail : null;
 
@@ -364,6 +372,24 @@ namespace Parsek.Reaim
                 }
             }
             return null;
+        }
+
+        /// <summary>True when a hole of <paramref name="p"/> after <paramref name="arr"/> passes every
+        /// stored-data check of the coast bridge. With no body constants the scan stops there
+        /// (<c>body-unavailable</c>), so this may name a hole the bridge would later refuse. Pure.</summary>
+        internal static bool HasUnrecordedCoastAfter(Recording p, double arr)
+        {
+            if (p == null)
+                return false;
+            List<UnrecordedCoastBridge.HoleResult> holes =
+                UnrecordedCoastBridge.Scan(p.TrackSections, p.OrbitSegments, null);
+            for (int h = 0; h < holes.Count; h++)
+            {
+                if (holes[h].EndUT > arr
+                    && string.Equals(holes[h].DeclineReason, UnrecordedCoastBridge.DeclineBodyUnavailable, StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>The pieces of <paramref name="set"/> named by <paramref name="indices"/> as

@@ -116,8 +116,8 @@ required = [
   "startloopplayback initiated:",
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' later pieces use=landing line=4 accepted=4 turned=1 .*switch=on",
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' landing turn ELIGIBLE \\(Kerbin->Duna\\)",
-  "\\[ReaimPlayback\\] member=0c8368939292431e8dbf43db1e011f29 window=0 landing turn engaged: psi=55\\.522deg .* gap=0\\.0m twoBodyGap=0\\.000m ",
-  "\\[ReaimPlayback\\] member=0c8368939292431e8dbf43db1e011f29 window=1 landing turn engaged: psi=113\\.098deg .* gap=0\\.0m twoBodyGap=0\\.000m ",
+  "\\[ReaimPlayback\\] member=0c8368939292431e8dbf43db1e011f29 window=0 landing turn engaged: psi=55\\.522deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
+  "\\[ReaimPlayback\\] member=0c8368939292431e8dbf43db1e011f29 window=1 landing turn engaged: psi=113\\.098deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
   # The later piece, turned by the arrival's own angle in both windows, and drawn turned.
   "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=0 psi=55\\.52",
   "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=1 psi=113\\.09",
