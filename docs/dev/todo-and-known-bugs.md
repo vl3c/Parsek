@@ -5158,15 +5158,37 @@ Decided in it:
 - **An own compressor.** `DeflateStream` gives other bytes with another zlib: 35 of 716 fixture ghosts
   came out different on Linux. A file's name is the hash of its bytes. `PortableDeflate` is about 2 %
   larger. The save's own files are written as before.
-- **What a rival's loader refuses is not written** (`RacePayloadLimits`): such a flight holds back its
-  mission with a reason. A flight with neither snapshot does too (`no-ghost`).
+- **What a rival's loader refuses is not written.** `RacePayloadLimits` is the one set of limits, and
+  `RivalFlightLoader` reads it too. Such a flight holds back its mission with a reason. A flight with
+  neither snapshot does too (`no-ghost`). The load budget (20 million) is split: a craft may have 400
+  different parts, and the trajectory gets the rest.
 
-Gates: `PublicGhostProjectionTests`, `PortableDeflateTests`, `SnapshotSidecarCodecTests`,
-`RaceExportSourceTests`. In-game cell `RaceExchange.SharedFilesAreDerivedInSteps`, never flown (lane
+Gates: `PublicGhostProjectionTests`, `PublicPayloadRoundTripTests` (every fixture flight through the real
+loader), `PortableDeflateTests`, `SnapshotSidecarCodecTests`, `RaceExportSourceTests`. In-game cell `RaceExchange.SharedFilesAreDerivedInSteps`, never flown (lane
 RACE-9; its save needs a committed flight or the cell skips itself).
 
-Owed: R3W-04's loader reads its limits from `RacePayloadLimits` instead of its own constants, once both
-are on one branch.
+Owed: R3E-04 drives `RaceExportSource.Derive` some milliseconds a frame and writes the files. Nothing in
+the game calls it yet but the in-game cell.
+
+## MP-PUBLIC-TRAJECTORY: the path of a flight as rivals get it [BUILT 2026-12-22, branch `mp/r3e-03-public-payload`; multiplayer R3E-26, design 4.3, 6.1, 7.6; no player-visible change: nothing writes it anywhere until R3E-04]
+
+What: `PublicTrajectoryJob` decodes the save's `.prec`, `PublicTrajectoryProjection` takes out what is
+private, and the job encodes a new file. `PublicRecording.PrecName` is its name.
+
+- **No funds, science or reputation**, in the flat points and in both sample lists of every section. All
+  are zeroed before the encode, because the writer leaves out flat points that its reader can rebuild.
+- **Always layout 2 and save counter 0.** A flight that was saved again has other bytes at home and the
+  same file outside. The save's own file is only read.
+- **Text of events** stays for the five kinds a replay reads (time jump, flag taken down, teleport, held
+  part twice). A crew transfer's text names the kerbal, so it goes; the event stays. A flag keeps who
+  planted it (design 7.6).
+- **Held back, with a reason:** a value that is no number or above 1e18, an orbit stock cannot solve
+  (`StockOrbitLimits`, also for the orbit after the end in the tree file: `bad-orbit`), a sample without a
+  body, over 5000 sections and orbits, no sample at all, and a flight dearer to load than a rival's Parsek
+  pays for (`LoadWork`, never less than the loader's own count).
+
+Gates: `PublicTrajectoryProjectionTests`, `PublicPayloadRoundTripTests` (the loaded flight plays as the one
+loaded from the save's own files; every number field of every row is judged alike by writer and loader).
 
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 

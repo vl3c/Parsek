@@ -118,7 +118,7 @@ namespace Parsek.Tests
             ConfigNode[] ownParts = ((IPlaybackTrajectory)own).GhostVisualSnapshot.GetNodes("PART");
             ConfigNode[] sharedParts = ((IPlaybackTrajectory)shared).GhostVisualSnapshot.GetNodes("PART");
             string[] place = { "name", "persistentId", "parent", "position", "rotation" };
-            Func<ConfigNode, string> partOf = p => string.Join("|", place.Select(p.GetValue));
+            Func<ConfigNode, string> partOf = p => string.Join("|", place.Select(k => p.GetValue(k)));
             return ownParts.Select(partOf).SequenceEqual(sharedParts.Select(partOf)) ? null : "parts";
         }
 
