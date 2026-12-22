@@ -1,0 +1,131 @@
+schema = 1
+id = "EVA-22-flag-credit-after-rewind"
+# NIGHTLY (seam lane on a recorded fixture). AUTHORED 2026-12-22, NEVER FLOWN (todo
+# REWIND-LOSES-OPEN-CREW-XP, project review GAP4-2). Every token is read from the source and
+# from EVA-1's, EVA-7's, TSS-2's and CI-7's logs.
+#
+# THE STORY (ordinary play): a kerbal plants a flag on a recorded flight, the flight is
+# committed with him still out, the player rewinds to before it and lets it replay, and then
+# recovers the kerbal. Stock keeps a deed of the running flight only on his roster entry
+# (FLIGHT_LOG) and turns it into experience at the recovery; the rewind loads the roster of
+# the launch, so the flag was gone and he came home without it. The recording's vessel snapshot
+# now carries his open entries and the spawn gives back the ones he lacks.
+#
+# HOST AND ACTS. EVA-7's host, boot hygiene, recording and rewind (its header is the authority):
+#   ACT 1  Jeb steps out of the landed capsule, a recording starts on him (its rewind save holds
+#          his log WITHOUT the flag: Land, Flight, Suborbit, Orbit of Kerbin), he plants a flag
+#          (KerbalEVA.flagPlant_OnLeave adds PlantFlag,Kerbin before the name dialog), commit.
+#   ACT 2  Rewind-to-Launch (the Space Center, UT ~1262), then the Tracking Station and a rails
+#          warp past the EVA's end: Jeb is spawned there as himself.
+#   ACT 3  back at the Space Center he is recovered through the Tracking Station, and the
+#          recovery's own line names the entries his career log took.
+#
+# WHY THE TRACKING STATION AND NOT THE SPACE CENTER: the Space Center's spawn seats his stand-in
+# instead (EVA-7: `Snapshot swap: 'Jebediah Kerman' -> 'Mitcal Kerman'`), and a deed is never
+# credited to another kerbal, so there the line reads `outcome=NotAboard` and Jeb gets nothing
+# (todo REWIND-CREW-XP-LOST-TO-STAND-IN). The Tracking Station and the flight spawn seat him.
+#
+# RED ON THE OLD CODE: 0336111a2 (the commit before the fix, 5b5b17e29) prints no
+# `[CrewFlightLog]` line, so the ACT 2 token below (`outcome=Added`) is the expected red. The
+# ACT 3 token reads what stock archived; its `career log took entries=` line was added with this
+# lane, so it is missing on any older build whatever the outcome.
+#
+# FIRST-FLIGHT READINGS: (1) `spawnedPid` of rec9 in c1 is Jeb's (the fixture holds rec0..rec8);
+# (2) UT 1500 lies past the EVA's end (save UT 1276.6 plus the plant, under a minute); (3) a red
+# on `tsrecover-not-recoverable` means Jeb was not LANDED at the spawn.
+#
+# FAST-LANE CHECKLIST: (1) no lane rewinds, spawns and recovers a crewed ship in one flight; a
+# Mun landing (KSS-1's 1279 s) adds nothing, the flag is a deed the log of the launch lacks;
+# (2) the one wait is WarpToUT to an explicit UT on rails; (3)-(5) no dwell, burn or coast;
+# (6) retry once, the EVA verbs have a ragdoll flake history; (7) count exact, derived; (8)
+# nightly, EVA-7's class (about 2 min); (9) flight_efficiency.py owed on the first green flight.
+
+tier = "nightly"
+description = "A flag a kerbal planted on a committed flight still counts when he comes home after a rewind: on kerbin-splashdown-recorded Jeb steps out of his landed capsule, plants a flag on a recording, commit, Rewind-to-Launch, the Tracking Station spawns him at the recording's end with his open flight log given back, and his recovery archives the flag into his career log."
+instanceProfile = "stock-minimal"
+tags = ["eva", "crew", "flag-plant", "experience", "rewind-to-launch", "spawn", "recover",
+        "tracking-station", "EVA-22"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
+injectedRecordings = "none"
+craft              = []
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  # ACT 0: boot hygiene (EVA-7).
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
+  # LOAD-BEARING: `career log took entries=` is Verbose.
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  # ACT 1: the recorded flag.
+  { cmd = "EvaExit",    args = { release = "true" },                         expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "PlantFlag",                                                       expect = "OK", budget = 180 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  # ACT 2: rewind to before the flag, then the EVA's end in the Tracking Station.
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "eva22-rewound" },                 expect = "OK" },
+  { cmd = "GoToTrackingStation",                                             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "1500" },                              expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "eva22-spawned-${c1.count}-${c1.rec9spawned}-${c1.rec9spawnedPid}-end" }, expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                            expect = "OK", budget = 120 },
+  # ACT 3: Jeb comes home.
+  { cmd = "TrackingStationRecover", args = { pid = "${c1.rec9spawnedPid}" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+# EVA-7's cells plus the flag and the Tracking Station; no registry cell names crew experience.
+D7  = ["flag-plant"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's nine (EVA-6 / EVA-7 measured rec0..rec8) plus the kerbal.
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required = [
+  "evaexit complete",
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  "plantflag complete flagSite=[^\\r\\n]* body=Kerbin",
+  "committree committed=true",
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  # THE SUBJECT: Jeb's own spawn gives back what the rewound roster lacks.
+  "MISSIONMARK label=eva22-rewound [\\s\\S]*\\[CrewFlightLog\\] Restore: 'Jebediah Kerman' outcome=Added recorded=[0-9]+ open=[0-9]+ \\((?:SpawnAtPosition|RespawnVessel)\\)[\\s\\S]*?Tracking-station handoff spawned #[0-9]+ \"Jebediah Kerman\" pid=([0-9]+) [\\s\\S]*?MISSIONMARK label=eva22-spawned-10-true-\\1-end ",
+  # The recovery archives the flag: stock's career log, read right after stock wrote it.
+  "MISSIONMARK label=eva22-spawned-10-true-([0-9]+)-end [\\s\\S]*ExperienceGained: 'Jebediah Kerman' career log took entries=[^\\r\\n]*[0-9]+,PlantFlag,Kerbin[^\\r\\n]*[0-9]+,Recover,[\\s\\S]*tsrecover complete pid=\\1 vessel=Jebediah Kerman ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Parsek\\]\\[WARN\\]\\[CrewFlightLog\\]",
+  # His stand-in in his seat: the deed would reach nobody.
+  "\\[CrewFlightLog\\] Restore: 'Jebediah Kerman' outcome=NotAboard",
+  "tsrecover rejected",
+  "invokerewindtolaunch refused",
+  "Spawn ABANDONED",
+  "Spawn FAILED",
+  "Spawn RETIRED",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
