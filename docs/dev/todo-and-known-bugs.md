@@ -812,6 +812,18 @@ Not measured: a Kerbal Konstructs site that is a runway, a site pack with many s
 
 Next step when it resumes: rank 3, one test install with Simple Construction and a lane for a build at a base followed by a rewind.
 
+## RESEARCHBODIES-SUPPORT: support ResearchBodies, planets hidden until they are found [IN PROGRESS, owner go 2026-12-22 ("ResearchBodies yeah, we should support that also"), branch `claude/project-thread-w1jplc` (1.0.6); mods, career, medium]
+
+What breaks without support, from the mod's source (version 1.13.0): a replayed flight finds the planet it orbits and is paid and billed for it; after a rewind the mod forgets what was found while the flights that found it stay on the timeline; its science (reason `None`) and research bills (`Progression`) reach the ledger as nameless adjustments, so finding or researching a planet again after a rewind counts twice; its two-level Observatory was filed as level 3 and set again on every recalculation, firing stock's upgrade events each time.
+
+Built: the discovery fence and the money scope (`Patches/ResearchBodiesPatches.cs`, `GameActions/ModMoneyScope.cs`, `LiveOnlyIncome.DecideAbsorb` for costs and refunds) and the facility level count (`StockFacilityLevels.LevelCountOf`). Rule and details: `docs/dev/mod-compatibility-notes.md` "ResearchBodies", ledger design 3.15 item 9. xUnit `ModMoneyTests`, `ResearchBodiesPatchTests`, `ModFacilityLevelTests`.
+
+Left: found planets and research coming back at their own date after a rewind (the shared mod progress row of the SCANsat work), the test install and its lane.
+
+Accepted: the money stays on the timeline when a Re-Fly replaces the flight that found the planet, like all mission and mod income; finding it again is not paid twice.
+
+---
+
 ## KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND: opening a Kerbal Konstructs launch site is paid again after a rewind to before the purchase [FILED 2026-12-22 from the code reading for LAUNCH-SITE-MOD-SUPPORT-PRIORITY, not flown; career, mods, small]
 
 Kerbal Konstructs charges a site's opening cost with `Funding.AddFunds(-OpenCost, TransactionReasons.Cheating)` (`src/UI/BaseManager.cs`, `BaseBossFlight.cs`). Parsek files every change under that reason as a Cheat row (`LiveOnlyIncome`, owner ruling 2026-12-07) and keeps it across a rewind, while the mod's own record of the open site is in its scenario node and rolls back. So after a rewind to before the purchase the money leaves again when the clock reaches it, the site is closed, and opening it again is a second payment. It also shows on the Timeline as a cheat. Only careers, and only sites with a cost.

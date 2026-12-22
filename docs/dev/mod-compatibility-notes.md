@@ -80,6 +80,28 @@ and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1). 
 - **Hangars are not supported** (owner ruling 2026-12-16): a stored ship leaves the world without an
   event Parsek could record.
 
+## ResearchBodies (planets hidden until found)
+Supported from 1.0.6 (todo RESEARCHBODIES-SUPPORT; read from the source of version 1.13.0). The mod
+keeps, per planet, found or hidden plus a research percentage (scenario `ResearchBodies`, node
+`RBGameSettings`), and shows it through stock's `CelestialBody.DiscoveryInfo` level and the map node
+icons. No GameEvent announces a change.
+
+- **Replays do not find planets.** `ResearchBodiesController.CheckVesselsSOI` walks every vessel at each
+  scene start and `onVesselSOIChanged` hears every one; both end in `ProcessVesselToSOI`. A ghost map
+  vessel carries its recorded type, so without the fence a replay would find the planet it orbits, be
+  paid for it, and be billed for research every month it stays (`ResearchBodiesGhostDiscoveryFencePatch`,
+  the watch camera's vessel included).
+- **Money.** Science is paid under `TransactionReasons.None`, research bills and refunds under
+  `Progression`. `ModMoneyScope` names both after the planet and they are counted once across a rewind
+  (ledger design 3.15, item 9, "Money of a supported mod").
+- **Never set a hidden planet above 10%.** `SetIndividualBodyDiscoveryLevel` calls itself without end
+  for a body with `isResearched` false and `researchState` above 10, which kills the game
+  (`ResearchBodiesProgress.Of` marks any researched planet found).
+- **The Observatory has two levels**, not three (`StockFacilityLevels.LevelCountOf`).
+- **The telescope needs no part work**: its mesh has no moving part.
+- **Not Parsek's**: the mod reads `lastTimeCheckedSOIs` from another node than it writes, so its weekly
+  check starts again at each load.
+
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods to support next (paused 2026-12-16) and the per-mod
 gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).
