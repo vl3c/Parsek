@@ -84,8 +84,8 @@ window, dialog, overlay, message or control.
   compared in screen space). Escape cancels the edit, except in the three loop period boxes
   (Recordings, Missions, Settings), where it only takes the keyboard off the field. The Missions and
   Settings period boxes open with the exact stored value and an unchanged text writes nothing.
-- Timeline: a preset keeps its real range, only the `Custom` sliders are held inside the recorded
-  span. A jump from Kerbals lands on the flight's start row (`TimelineRecordingJump.Resolve`) and
+- Timeline: a preset keeps its real range, only the `Custom` sliders are held inside the span
+  of the flights and the rows (2026-12-22: Space Center rows before the first flight included). A jump from Kerbals lands on the flight's start row (`TimelineRecordingJump.Resolve`) and
   opens the view, the `Recordings` filter or the range only when they hide that row.
 - First-open heights are cut to the room under the window's top edge
   (`WideWindowLayout.CapFirstOpenHeight`): Recordings, Timeline, Kerbals, Structure, Mission
