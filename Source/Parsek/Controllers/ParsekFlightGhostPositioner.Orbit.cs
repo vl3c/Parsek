@@ -772,15 +772,7 @@ namespace Parsek
         /// </summary>
         internal void BeginAttitudeFrame()
         {
-            GameObject watched = null;
-            WatchModeController watch = host.WatchMode;
-            if (watch != null && watch.IsWatchingGhost && host.Engine != null
-                && host.Engine.TryGetGhostState(watch.WatchedRecordingIndex, out GhostPlaybackState ws)
-                && ws != null)
-            {
-                watched = ws.ghost;
-            }
-            lane.AttitudeSeams.BeginLiveFrame(watched);
+            lane.AttitudeSeams.BeginLiveFrame(lane.Watch.WatchedGhostObject);
         }
 
         /// <summary>

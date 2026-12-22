@@ -69,13 +69,11 @@ namespace Parsek
             Vector3d predictedVsActual = ghostWorld - predictedWorld;
             // Parent ghost world position (rendered) so we can log the
             // RENDERED parent-vs-debris distance on screen. Looked up via
-            // the engine's recordingId mapping; returns false when the
+            // the lane's recordingId mapping; returns false when the
             // parent ghost hasn't materialized yet (in which case the
             // distance fields stay NaN in the log).
-            Vector3d parentGhostWorld = Vector3d.zero;
-            bool parentGhostFound = host.engine != null
-                && host.engine.TryGetGhostWorldByRecordingId(
-                    traj.ParentAnchorRecordingId, out parentGhostWorld);
+            bool parentGhostFound = lane.GhostWorlds.TryGetGhostWorldByRecordingId(
+                traj.ParentAnchorRecordingId, out Vector3d parentGhostWorld);
             double renderedParentDist = parentGhostFound
                 ? (ghostWorld - parentGhostWorld).magnitude
                 : double.NaN;

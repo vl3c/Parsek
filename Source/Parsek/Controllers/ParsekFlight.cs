@@ -942,7 +942,8 @@ namespace Parsek
         // The playback state of this scene's own engine (ParsekFlightPlaybackLane): what the
         // positioner and the playback host share per engine. Created on first use.
         private ParsekFlightPlaybackLane lane;
-        internal ParsekFlightPlaybackLane Lane => lane ?? (lane = new ParsekFlightPlaybackLane());
+        internal ParsekFlightPlaybackLane Lane =>
+            lane ?? (lane = new ParsekFlightPlaybackLane(this, this));
 
         // The IGhostPositioner the engine is built with: ghost placement and the positioning caches
         // only it reads (ParsekFlightGhostPositioner). Created on first use; holds this host and its lane.

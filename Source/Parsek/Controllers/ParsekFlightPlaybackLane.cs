@@ -11,6 +11,17 @@ namespace Parsek
     // from one engine to the next.
     internal sealed class ParsekFlightPlaybackLane
     {
+        // The watch and the ghosts the positioner asks about: this lane's own, never null on a lane
+        // that positions ghosts.
+        internal readonly IGhostLaneWatch Watch;
+        internal readonly IGhostWorldLookup GhostWorlds;
+
+        internal ParsekFlightPlaybackLane(IGhostLaneWatch watch, IGhostWorldLookup ghostWorlds)
+        {
+            Watch = watch;
+            GhostWorlds = ghostWorlds;
+        }
+
         // Cache to avoid reconstructing Orbit objects every frame
         internal Dictionary<long, Orbit> orbitCache = new Dictionary<long, Orbit>();
         // The elements each orbitCache entry was built from (same keys); a key whose segment

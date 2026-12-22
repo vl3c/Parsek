@@ -65,8 +65,8 @@ as before, and never ease.
   on a ghost's first frame, or after a ghost was not written for over 1 s. Tracks are pruned
   5 s after their last write.
 - **Watch hand-off.** At LateUpdate start `ParsekFlightGhostPositioner.BeginAttitudeFrame` reads
-  the watched ghost through `WatchModeController.WatchedRecordingIndex` and the engine's ghost
-  state (primary copy) and passes it to `GhostAttitudeSeams.BeginLiveFrame`. A change from A notes a pending hand-off; the next watched ghost's first frame
+  the watched ghost through its lane's `Watch.WatchedGhostObject` (for the own lane
+  `WatchModeController.WatchedRecordingIndex` and the engine's ghost state, primary copy) and passes it to `GhostAttitudeSeams.BeginLiveFrame`. A change from A notes a pending hand-off; the next watched ghost's first frame
   accepts it within the time and distance limits and same body, else logs the refusal.
 - **What is not touched.** `ComputeOrbitalRotation` itself, `TryComputeOrbitalCheckpointAnchorPose`
   and `Rendering/ProductionAnchorWorldFrameResolver.cs` produce the ANCHOR poses Relative
