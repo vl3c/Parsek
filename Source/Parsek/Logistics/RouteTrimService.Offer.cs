@@ -219,8 +219,6 @@ namespace Parsek.Logistics
             private int choiceBudget;
             private int buildBudget;
 
-            /// <summary>How many choices the last sweep tried.</summary>
-            internal int TriedThisSweep => ChoicesPerSweep - choiceBudget;
             internal int Count => entries.Count;
 
             /// <summary>The window hands in <see cref="SearchOffer"/>.</summary>
