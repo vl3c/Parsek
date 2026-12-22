@@ -3,6 +3,14 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-21, the mission elapsed time (owner report 2026-12-21, todo
+MISSION-CLOCK-YEARS-DAYS; built as the recommended option, owner's final word pending): no window, column or
+control joins or goes. The Time cells of the Mission Log and the Mission Profile count years and
+days above the clock (`T+2y 371d 1:51:18`, was `T+7339:51:18`) and are 130 wide (were 110 and 100);
+the Mission Rewatch box and the `Warping to ...` message count years above days (was
+`T+1223d 1:51:18`); the Profile's durations read `2y 371d` from a year on. The rewatch box takes a
+third title line (box 94 tall) when the vessel and the clock do not fit one line together.
+
 SURFACE CHANGE 2026-12-18, the pre-Parsek backup folder (owner ruling V 2026-12-18, "Parsek stays
 off in backups"): one message text joins, no producer: `This is the pre-Parsek backup of <save>.
 Parsek stays off in it so it stays as it was.` (`This is a pre-Parsek backup save. ...` when the
@@ -26,6 +34,13 @@ at `ParsekKeyBindings.TOGGLE_MENUS`), so stock draws, captures, applies and rese
 stored install-wide in `PluginData/settings.cfg`. No Parsek-drawn window, overlay, dialog or
 screen message: the window, dialog and message populations do not change. The stock Settings row
 is the owner's explicit exception to the no-new-UI-surfaces rule, not a precedent.
+
+SURFACE CHANGE 2026-12-21, the Mission Profile's last column (owner report 2026-12-21, todo
+PROFILE-RESULT-COLUMN; built as the recommended option, owner's final word pending): the `Orbit / result`
+column (190 wide) leaves the Profile window; the `Element` column takes its width and the window
+stays 1160 x 640. Its text is in the row's hover: the burn hovers gained the encounter's periapsis,
+the burn group hovers the orbit after, the transfer hovers the orbit they arrive in, the dock
+hovers which ship was absorbed and the placed part hovers its outcome.
 
 BEHAVIOUR CHANGE 2026-12-14, the window layout memory (owner request 2026-12-14 18:33Z, todo
 PARSEK-WINDOW-LAYOUT-ON-HIDE; 1.0.5). The player rule: hiding the Parsek windows with the toolbar
@@ -618,8 +633,11 @@ not these lines.
   (`T- 2d 4h`, `T- 5m 30s`), `T+ ` once the moment is behind, ` (!)` appended when warned, in
   `ParsekUI.CountdownTextColor` (#ffcc66). The Missions summary, the Logistics `Next` cell, the
   Real Spawn Control `Spawns` column, the Timeline's first row after
-  now and the Recordings Status of a flight still ahead all read it. The Log's `T+h:mm:ss`
-  elapsed clock is a different thing (time since the mission's first event) and keeps its form.
+  now and the Recordings Status of a flight still ahead all read it. The Log's and the
+  Profile's elapsed clock is a different thing (time since the mission's first event): `T+h:mm:ss`
+  under a day, then `T+40d h:mm:ss`, then `T+2y 371d h:mm:ss`, seconds always kept
+  (`StructureTimeFormatter.FormatElapsed`). The Mission Rewatch clock splits years and days the
+  same way and drops the hours under an hour (`RewatchDecisions.FormatMissionClock`, `T+3:00`).
 - One cross-link spelling, `Go to` (the Missions partner rows, the Logistics route, the
   Timeline rows). The one exception is the Missions bar's `Route` (owner request 2026-12-12),
   named for what it opens beside `Profile` and `Log`.
@@ -1499,10 +1517,10 @@ no complexity gate, are drawn by `ParsekUI.DrawStructureWindowIfOpen` and releas
 
 | instance | title | opened by | rows | Time cell | empty state | seam token |
 |---|---|---|---|---|---|---|
-| Mission Log | `Parsek - Log: <mission>` (bare `Parsek - Log` untargeted) | the Missions tab `Log` (`OpenForMission`) | one per mission event (`MissionStructureListBuilder`) | first row the date, later rows `T+h:mm:ss` since it | `This mission has no recorded flight.` | `structure` (`op=target mission=`) |
+| Mission Log | `Parsek - Log: <mission>` (bare `Parsek - Log` untargeted) | the Missions tab `Log` (`OpenForMission`) | one per mission event (`MissionStructureListBuilder`) | first row the date, later rows `T+h:mm:ss` since it (`T+2y 371d h:mm:ss` past a day or a year) | `This mission has no recorded flight.` | `structure` (`op=target mission=`) |
 | Route History | `Parsek - Route History: <route>` | a route's Interact `Log` (`ParsekUI.OpenRouteHistoryWindow` -> `OpenForRoute`) | one per row of the route's event log (`RouteEventLog`, `RouteHistoryBuilder`; a run a rewind retired is absent) | every row its own date | `No runs yet.` | `routehistory` (`op=target route=`) |
 
-Columns: `Time` 110, `Event` expand, `Location` 185, `Vessel` 160, plus a reserved scrollbar
+Columns: `Time` 130, `Event` expand, `Location` 185, `Vessel` 160, plus a reserved scrollbar
 gutter; first-open width 900. ONE dark body box holds the pinned header row and the
 forced-vertical-bar scroll view of rows; the row labels are the shared table cell style with the
 vertical padding dropped. A long Event cell is shortened and carried whole as its tooltip, read
@@ -1597,11 +1615,12 @@ first opens, 1160 x 640, floor 480 x 160. Read-only, no complexity gate (both mo
 `ParsekUI.DrawStructureWindowIfOpen` after the two Log instances, released in `ParsekUI.Cleanup`,
 not in the Basic close set. Design: `docs/dev/design-mission-profile.md` sections 2 and 10.2.
 
-Columns: `Time` 100 (the launch date on the first line row, `T+h:mm:ss` after), `Element` expand
+Columns: `Time` 130 (the launch date on the first line row, `T+2y 371d h:mm:ss` after, years and
+days only once reached), `Element` expand
 (depth indent, then a caret on phases and vessel lines, then the label; the Summary block,
 the line headers and each line's main phases bold), `Location` 150, `Duration` 80, `Spent` 74 (in the house orange
-`StatusColorKind.Orange` #ff9940 when it holds a figure, the `~` estimate included), `Left` 74,
-`Orbit / result` 190. Rows are `MissionProfileBuilder.BuildProfile`'s: the Summary block, then
+`StatusColorKind.Orange` #ff9940 when it holds a figure, the `~` estimate included), `Left` 74
+(an `Orbit / result` column stood last until 2026-12-21; its text is in the hover). Rows are `MissionProfileBuilder.BuildProfile`'s: the Summary block, then
 one vessel line per vessel with its phases and events. Every cell carries the row's hover
 sentence, read in the single-line strip above `Close`. Carets: `Collapse this element.` /
 `Expand this element.`; collapse state lives in the window per mission, cleared on open. Empty
@@ -1894,7 +1913,7 @@ pointer parked off the map carries icons and no label text.
 
 | surface | draw site | scene | interaction | what only it carries |
 |---|---|---|---|---|
-| Watch Mode overlay | `WatchModeController`, called from `ParsekFlight.OnGUI`; position, drag and click block in `Controllers/WatchOverlayBox.cs` | FLIGHT | LEFT drag moves the box (right drag stays the camera's), a double-click puts it back at the default spot; while the pointer is over it the box holds its own `ALLBUTCAMERAS` lock `ParsekWatchOverlay` (the `ParsekUiScale.DecideLock` rule), freed on watch exit, under the pause menu, whenever the box is not drawn and on scene change | the ghost-to-vessel distance and the `[Horizon]` / `[Free]` camera mode; during a Mission Rewatch (design-mission-rewatch.md 11.17) the title reads `Rewatching: <mission>, <vessel>, T+<time>` (no distance: there is no ship) and the hint `[ ] vessel  |  V camera  |  F forward  |  Esc leave` (`warp held: mission ends in N s  |  Esc leave` in the end approach), and the box is not drawn under the entry curtain, during the end countdown and the leave, or while F2 hides the UI; a 300 wide box (50 tall, 72 with a wrapped title, +18 with the far-watch clause) whose default spot is centred in the LEFT half of the screen but never left of stock's time-warp widget (x >= 250 x `UI_SCALE_TIME` + 20, scaled-root units); the dragged spot is kept in `settings.cfg` (`watchOverlayX` / `watchOverlayY`, scaled-root units, written on drag end) and the whole box is clamped onto the screen at every draw |
+| Watch Mode overlay | `WatchModeController`, called from `ParsekFlight.OnGUI`; position, drag and click block in `Controllers/WatchOverlayBox.cs` | FLIGHT | LEFT drag moves the box (right drag stays the camera's), a double-click puts it back at the default spot; while the pointer is over it the box holds its own `ALLBUTCAMERAS` lock `ParsekWatchOverlay` (the `ParsekUiScale.DecideLock` rule), freed on watch exit, under the pause menu, whenever the box is not drawn and on scene change | the ghost-to-vessel distance and the `[Horizon]` / `[Free]` camera mode; during a Mission Rewatch (design-mission-rewatch.md 11.17) the title reads `Rewatching: <mission>, <vessel>, T+<time>` (no distance: there is no ship) and the hint `[ ] vessel  |  V camera  |  F forward  |  Esc leave` (`warp held: mission ends in N s  |  Esc leave` in the end approach), and the box is not drawn under the entry curtain, during the end countdown and the leave, or while F2 hides the UI; a 300 wide box (50 tall, 72 with a two-line title, 94 with a rewatch's three-line one: mission, vessel, clock; +18 with the far-watch clause) whose default spot is centred in the LEFT half of the screen but never left of stock's time-warp widget (x >= 250 x `UI_SCALE_TIME` + 20, scaled-root units); the dragged spot is kept in `settings.cfg` (`watchOverlayX` / `watchOverlayY`, scaled-root units, written on drag end) and the whole box is clamped onto the screen at every draw |
 | Currency reservation tooltip | `CurrencyReservationOverlay.OnGUI` | SPACECENTER + FLIGHT + EDITOR (EDITOR added 2026-10-24, owner ruling) | hover only | the Total / Reserved split, the `Short by` overdraw and the `Debt` line on the stock funds / science widgets, on Parsek's opaque window background (2026-12-09); the stock bar shows only Available. Reputation is deliberately undecorated. Unconditional |
 | Stock-control annotations (the D1 exception) | Harmony patches: `Patches/RnDStockDecorationPatches.cs`, `PartPurchaseBlockPatches.cs`, `AstronautComplexDecorationPatches.cs`, `CrewDialogReservationPatches.cs`, `FlightCrewReservationPatches.cs`, `MissionControlStockUiPatches.cs`, `StrategyReservationPatch.cs`, `FacilityMenuDecorationPatch.cs` / `FacilityRepairBlock.cs` / `FacilityRebuildBlock.cs`, `ClaimedVesselDisposalPatches.cs` / `ClaimedVesselLaunchSitePatches.cs` (a vessel a committed future flight holds, `ClaimedVesselDisposalGate`); refresh host `StockUiOverlayController`; marks from `StockUiDecorationQuery`, text from `ReservationExplanation` | R&D, Mission Control, Administration, the facility menus (SPACECENTER); the Astronaut Complex and the VAB / SPH crew dialog in any scene that opens them; the flight crew portraits and hatch dialog | the tint, row labels and greyed buttons are always visible; the explanation is in the stock hover tooltip, description or reason field | a tinted R&D node icon; greyed Research / part Purchase / hire / dismiss / Accept / Cancel / Activate / facility Upgrade, Repair and Rebuild buttons, the Tracking Station's and the Space Center vessel marker's Fly / Recover (and Delete), the launch-site dialog's go-to / proceed and the Alarm Clock app's Switch To for a held vessel, and a held kerbal's EVA / Transfer in flight; the stock row label of a kerbal (`Reserved ...`, `Lost ...`, `Stand-in for <owner>`, retired stand-in) or of a contract (a committed completion on an Active contract); the reservation explanation appended to the stock tooltip, description or reason. Every click-blocked control carries a mark read from the same predicate, and a refused click raises `Action Blocked` with the same text. No Parsek-drawn box, badge or panel. Text and colour are one convention: every block reason is one participle-first sentence with the exact date (`Researched on Y1, D06, 14:05, blocked by timeline until then.`; a kerbal reads `Reserved by timeline for 'Mun Lander' until ...`) in stock's own reason orange `#f97306`, including the Mission Control detail panel; the Mission Control row status (`- Accepted on Y1, D03`, the detail panel's date form without the time) is the one blue `#8fd3ff` mark, an informational fact. A crew hover's bold title carries no date (`Reserved`, `Hired later`; the caption under it does). The VAB / SPH crew dialog's greyed row shows its status (`Reserved until Y1, D07`) in place of the trait line; the trait stays in stock's hover title. A dismissal refusal names the flight and its date (`Flown in 'Kerbal X' until ...`, `Retired after standing in for <owner> in 'X' until ...`, `Kept as a stand-in for <owner>, reserved by timeline for 'X' until ...`). A Research button the live science pool covers but later research on the timeline holds back is greyed over the click gate's own predicate (stock never greys it for science) with `Reserved for later research, blocked by timeline. Needs N science, M free.`; a plain shortage stays stock's. No stock text names the mod (the unmarked dismiss lock reads `Kept on the roster`) |
 | Ghost map markers (flight map) | `MapMarkerRenderer` via `ParsekFlightMapMarkers.DrawMapMarkers` | FLIGHT map | LEFT click falls through to stock; RIGHT click toggles a sticky label | a marker for a ghost with no ProtoVessel; `ParsekFlightMapMarkers.DrawMapMarkers` decides absence through its skip conditions |

@@ -21,11 +21,25 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~MISSION-CLOCK-YEARS-DAYS~~: the Mission Profile showed `T+7655:51:18` and the rewatch box `T+1223d`, with the hours cut off, on a mission of over two years [FILED 2026-12-21 from the owner's Mission Rewatch of "Duna 4 - CL Test 1" ("lets consider (undecided yet) if we should put a normal readable mission elapsed time (years, days etc.)"); FIXED 2026-12-21, built as the recommended option, owner's final word pending; branch `rw-prof` (1.0.6); xUnit; UI, low]
+
+- Cause: `StructureTimeFormatter.FormatElapsed` left hours unbounded and `RewatchDecisions.FormatMissionClock` left days unbounded. The box also lost the clock itself: `<vessel>, <clock>` did not fit the 300-unit box, the label wraps, and the wrapped part fell outside its 22-unit line (the owner's screenshot reads `Duna 4 - CL Test 1 Lander, T+1224d`).
+- Fix: both split days and years through one helper (`ElapsedCalendar.Prefix`) in the player's calendar and keep the clock to the second: `T+5:00:00`, `T+40d 0:00:00`, `T+2y 371d 1:51:18`, zero parts kept. The Profile's durations read `2y 371d` from a year on. `Missions` is a headless module, so the calendar is handed in as numbers (`MissionProfileRequest.SecondsPerDay` / `DaysPerYear`); the day length joined both windows' change signatures, so switching KSP's calendar re-splits an open window. Time columns 130 wide. `BuildOverlayTitleLines` gives the clock its own third line when the vessel with the clock does not fit.
+- Tests: `StructureListFormatterTests`, `MissionRewatchFinishTests` (clock, three-line title, box height), `MissionPhaseAnalyzerTests` (durations), `MissionProfileFixtureTests` (re-pinned cells, the Earth calendar), `MissionProfileWindowTests` (signature).
+- Owed: the pictures of GUI-4 and GUI-1 (Time cells at 130). To undo it, revert its one commit.
+
 ## B17L-PARK-ON-RAILS: the Duna landing lane waits its parking orbit out at 4x physics warp instead of on rails [FILED 2026-12-21 from the owner watching run `2026-12-21_2208` ("i think it wanted to go in on-rails warp"); low; harness; OPEN]
 
 - The B5 mission machine's PARK phase holds its dwell under physics warp by policy (`park_physics_warp`): the dwell reads the angular velocity, and the physics frames are the recorded parked coverage. `B17L-duna-direct-landing` declares `parkDwellSeconds = 5700`, so the dwell is about 24 minutes of wall time.
 - On rails the lane would be about 20 minutes shorter and its park row would be the on-rails checkpoints a player's own park records.
 - To do: an opt-in spec key for a rails-warped park dwell (the stability gate read before the warp and again after it, back to 1x before the deorbit), set in B17L, then one flight of the lane. The dwell is a fixed time, so at another capture altitude it is not one revolution (run 3 parked at 864 km, about 0.6 of a revolution); size it from the orbit at the same time.
+
+## ~~PROFILE-RESULT-COLUMN~~: the Mission Profile's last column, Orbit / result, mostly repeated the row's name [FILED 2026-12-21 from the owner's Mission Rewatch of "Duna 4 - CL Test 1" ("I'm not sure if the last column with orbit / result brings any value - the entry title text is rather clear about what is going on"); FIXED 2026-12-21, built as the recommended option, owner's final word pending; branch `rw-prof` (1.0.6); xUnit; UI, low]
+
+- Fix: the column left the window (`MissionProfileWindowUI`) and Element takes its 190 units; the window size is unchanged. `MissionProfileRow.Result` stays in the builder, so the column can come back in three lines.
+- What only the column said moved into the existing hovers: the periapsis of a burn's encounter, the orbit after a burn group, the orbit a transfer arrives in, which ship a dock absorbed, an orbit phase that ends on an escape, a fall or an encounter, and a placed part's outcome.
+- Checked: a throwaway sweep over every committed fixture save (3237 profile rows, 1688 with a result) found no number or word of a result missing from its row's hover. Kept as tests: `MissionProfileFixtureTests.EveryResult_IsSaidByItsRowsHover` and `Hovers_CarryTheNumbersTheResultColumnShowed`, `MissionProfileWindowTests.Window_DrawsNoResultColumn` and `GalleryMunReturn_HoversSayEveryResult`.
+- Owed: the pictures of GUI-4 and GUI-1 without the column. To undo it, revert its one commit.
 
 ## TEST-ROUTEHOLD-CLOCK-ORDER-FLAKE: `StationLoopCancelTests.RouteHold_ClockChangesWithTheStation_ResumesAtTheNextDueWindowOnce` failed once in CI [FILED 2026-12-21 from CI on PR 3386 head 45c3f62f2 (run 50822480703, xUnit on the PC runner: 1 of 52336 failed, `Assert.Equal() Expected: 13 Actual: 2` on `route.SkippedCycles` after the 8000 tick); OPEN; tests, low]
 

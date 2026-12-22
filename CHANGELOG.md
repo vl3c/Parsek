@@ -89,6 +89,8 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **Long missions now count years and days** (`T+2y 371d 1:51:18`) in the Mission Log, the
+  Mission Profile and the rewatch box, not thousands of hours or days. (MISSION-CLOCK-YEARS-DAYS)
 - **Switching away from a probe of your mission no longer swaps it for a copy on another path,**
   so its correction burns stay done. (TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT)
 - **A looped mission to another planet no longer jumps millions of km at each planet after its
@@ -105,6 +107,8 @@ Not released yet.
   small to be recorded. (QUICKLOAD-TRIM-DROPS-CHILDLESS-BRANCH-POINT)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
+- **The Mission Profile no longer has the Orbit / result column:** hover a row to read its orbit
+  or landing, and long names get more room. (PROFILE-RESULT-COLUMN)
 - **The Mission Profile shows each EVA and each placed ground part as one row,** instead of
   repeating the kerbal's name or the part two or three times. (PROFILE-EVA-ONE-ROW)
 - **A looped trip to Moho or Eeloo now draws its transfer ending on the planet** in every window,
