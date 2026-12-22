@@ -1310,3 +1310,11 @@ name = "Parsek.RaceGate"
 reason = "the multiplayer race gate: one answer for the whole process, about whichever game is loaded"
 [type.fields]
 current = "process: the race gate's decision; recomputed at every scene request and again after the load, cleared at every main menu return, never owned by a load"
+
+[[type]]
+name = "Parsek.RaceFreeze"
+reason = "the multiplayer race freeze: the rewatch's answer, and the freeze as last logged"
+[type.fields]
+rewatchRunning = "process: installed once by the race host at the game's start"
+loggedReason = "process: the freeze's reason in the log's last line; it follows the race gate and the rewatch, which outlive a load"
+frozenSince = "process: when that freeze began, a stopwatch reading"

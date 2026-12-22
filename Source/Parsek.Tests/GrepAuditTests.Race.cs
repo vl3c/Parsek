@@ -1802,6 +1802,10 @@ namespace Parsek.Tests
                 "the same log line, which prints both answers"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceScenario.cs", "HasRaceMark",
                 "compares the loaded mark with the one decided at the scene request; identity, not activity"),
+            new RaceGateReader("Source/Parsek/RaceCore/RaceFreeze.cs", "HasRaceMark",
+                "the freeze's inert reason is a race save whose race is not active, so it needs both answers"),
+            new RaceGateReader("Source/Parsek/RaceCore/RaceFreeze.cs", "IsRaceActive",
+                "the other half of the same reason; alone it would also freeze the main menu, where a race is created"),
         };
 
         private const string RaceGateFile = "Source/Parsek/RaceCore/RaceGate.cs";
@@ -1887,6 +1891,91 @@ namespace Parsek.Tests
                 new RaceGateReader("Source/Parsek/UI/E.cs", "HasRaceMark", " "),
                 new RaceGateReader("Source/Parsek/UI/Gone.cs", "HasRaceMark", "gone"),
             }).ToArray());
+        }
+
+        // ------------------------------------------------------------------ the freeze gate (R1-25)
+
+        /// <summary>A write of a file: a write member of a race folder port through any receiver
+        /// (<c>IRaceFolder</c>, the shared folder's), <c>FileIOUtils</c>, and the raw System.IO
+        /// writers. A node's own <c>.Save(</c> is not on it (the scenario's children save into
+        /// memory), so a race file is written through <c>FileIOUtils</c>, never by
+        /// <c>ConfigNode.Save(path)</c>.</summary>
+        private static readonly Regex RaceFileWrite = new Regex(
+            @"\.\s*@?(?:SafeWrite\w*|SafeMove|Move|Delete|CreateDirectory)\s*\("
+            + @"|(?<![A-Za-z0-9_])FileIOUtils\s*\.\s*[A-Za-z_]\w*"
+            + @"|(?<![A-Za-z0-9_])File\s*\.\s*(?:Write|Append|Create|Copy|Replace|Open)\w*\s*\("
+            + @"|(?<![A-Za-z0-9_])new\s+(?:[A-Za-z_.]*\.)?(?:StreamWriter|FileStream|BinaryWriter)\s*\(",
+            RegexOptions.CultureInvariant);
+
+        /// <summary>The ask: a call whose answer is used. The host's bare statement, which only logs
+        /// a change, is not one.</summary>
+        private static readonly Regex RaceFreezeAsk = new Regex(
+            @"(?:[!(=&|?:]|(?<![A-Za-z0-9_])return)\s*(?:Parsek\s*\.\s*)?RaceFreeze\s*\.\s*WritesAllowed\s*\(",
+            RegexOptions.CultureInvariant);
+
+        /// <summary>Every write in a race file that never asks <c>RaceFreeze.WritesAllowed</c>.</summary>
+        internal static List<string> RaceFreezeViolations(IEnumerable<RaceFile> files)
+        {
+            var violations = new List<string>();
+            foreach (RaceFile f in files)
+            {
+                if (RaceFreezeAsk.IsMatch(f.MaskedText)) continue;
+                foreach (Match m in RaceFileWrite.Matches(f.MaskedText))
+                    violations.Add(f.Rel + ":" + (f.MaskedText.Take(m.Index).Count(c => c == '\n') + 1) + ": [no-freeze] "
+                        + Regex.Replace(m.Value, @"[\s(]", ""));
+            }
+            violations.Sort(StringComparer.Ordinal);
+            return violations;
+        }
+
+        [Fact]
+        public void RaceFreeze_EveryRaceFileThatWritesAsksFirst()
+        {
+            RaceScanResult scan = RaceSourceScan(ResolveRepoRoot());
+            RaceRequireNotVacuous(scan, "race-freeze", RaceMinTypeReferences, true);
+            List<string> violations = RaceFreezeViolations(scan.Files);
+            Assert.True(violations.Count == 0,
+                "a race file writes a file and never asks RaceFreeze.WritesAllowed (plan R1-25): the write would "
+                + "be lost at the end of a Mission Rewatch, or leave a save Parsek is off in\n"
+                + string.Join("\n", violations));
+        }
+
+        [Fact]
+        public void RaceFreeze_PlantedWriterThatDoesNotAsk_IsRed()
+        {
+            string temp = RaceTempCopy();
+            try
+            {
+                Assert.Empty(RaceFreezeViolations(RaceSourceScan(temp).Files));
+                const string writer = "Source/Parsek/RaceWorld/PlantedWriter.cs";
+                RacePlant(temp, writer, "class PlantedWriter { void W(IRaceFolder f) { f.SafeWrite(\"a\", null); } }");
+                Assert.Equal(new[] { writer + ":2: [no-freeze] .SafeWrite" },
+                    RaceFreezeViolations(RaceSourceScan(temp).Files).ToArray());
+                RacePlant(temp, writer, "class Ask { bool A() { string r; return RaceFreeze.WritesAllowed(out r); } }");
+                Assert.Empty(RaceFreezeViolations(RaceSourceScan(temp).Files));
+            }
+            finally
+            {
+                RaceDeleteTemp(temp);
+            }
+        }
+
+        [Theory]
+        [InlineData("FileIOUtils.SafeWriteBytes(b, p, t);", 1)]
+        [InlineData("port.Move(a, b); port.Delete(a);", 2)]
+        [InlineData("System.IO.File.WriteAllText(p, t);", 1)]
+        [InlineData("File.Open(p, FileMode.Create); Directory.CreateDirectory(p);", 2)]
+        [InlineData("using (var w = new System.IO.StreamWriter(p)) { }", 1)]
+        [InlineData("port.SafeWrite(a, b); RaceFreeze.WritesAllowed(out _);", 1)]
+        [InlineData("port.SafeWrite(a, b); string s = \"!RaceFreeze.WritesAllowed(\"; // !RaceFreeze.WritesAllowed(", 1)]
+        [InlineData("if (!RaceFreeze.WritesAllowed(out r)) return; port.SafeWrite(a, b);", 0)]
+        [InlineData("bool ok = RaceFreeze\n.WritesAllowed(out r); port.SafeWrite(a, b);", 0)]
+        [InlineData("handler.Save(node); port.TryRead(a); port.Exists(a); File.ReadAllText(p); x.MoveNext();", 0)]
+        [InlineData("string s = \"File.Delete(p)\"; // port.Delete(a)", 0)]
+        public void RaceFreeze_WhatCountsAsAWriteAndAsAnAsk(string body, int expected)
+        {
+            RaceFile f = RaceLexFile("Source/Parsek/RaceWorld/A.cs", "RaceWorld", "class A { void M() {\n" + body + "\n} }");
+            Assert.Equal(expected, RaceFreezeViolations(new[] { f }).Count);
         }
 
         [Fact]
