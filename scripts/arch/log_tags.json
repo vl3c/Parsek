@@ -2791,23 +2791,23 @@
   },
   "RaceSites": {
    "levels": {
-    "INFO": 4,
-    "VERBOSE": 3,
-    "WARN": 3
+    "INFO": 5,
+    "VERBOSE": 5,
+    "WARN": 4
    },
    "modules": {
-    "RaceWorld": 10
+    "RaceWorld": 14
    },
-   "sites": 10
+   "sites": 14
   },
   "RaceSitesInGame": {
    "levels": {
-    "INFO": 7
+    "INFO": 8
    },
    "modules": {
-    "InGameTests": 7
+    "InGameTests": 8
    },
-   "sites": 7
+   "sites": 8
   },
   "ReFlySession": {
    "levels": {
@@ -4253,7 +4253,7 @@
  "totals": {
   "forwarders": 75,
   "nonLiteralSites": 235,
-  "sites": 12637,
+  "sites": 12642,
   "tags": 362
  }
 }
