@@ -25,7 +25,7 @@ namespace Parsek
         internal string Node;
         internal int EntryCost;
         internal string ValuesHash;
-        /// <summary>As <see cref="GameplayValues.Group.Entry"/> writes them.</summary>
+        /// <summary>As <see cref="GameplayValues.ValueGroup.Entry"/> writes them.</summary>
         internal string[] Modules;
         internal readonly Dictionary<string, string> Variants = new Dictionary<string, string>(StringComparer.Ordinal);
     }
@@ -75,7 +75,7 @@ namespace Parsek
             }
             match.ExtraModules.AddRange(left.Select(NameOf));
 
-            foreach (GameplayValues.Group variant in seen.Variants)
+            foreach (GameplayValues.ValueGroup variant in seen.Variants)
             {
                 string known;
                 if (!version.Variants.TryGetValue(variant.Name, out known) || known != variant.Hash)

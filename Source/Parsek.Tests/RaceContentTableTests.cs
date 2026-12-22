@@ -263,12 +263,12 @@ namespace Parsek.Tests
                             values.Part.Add(value);
                         else if (key == "module")
                         {
-                            values.Modules.Add(new GameplayValues.Group(value.Split('/')[0]));
+                            values.Modules.Add(new GameplayValues.ValueGroup(value.Split('/')[0]));
                             hashes.Add(value);
                         }
                         else if (key == "variant")
                         {
-                            values.Variants.Add(new GameplayValues.Group(value.Split('|')[0]));
+                            values.Variants.Add(new GameplayValues.ValueGroup(value.Split('|')[0]));
                             hashes.Add(value.Replace('|', '/'));
                         }
                         else

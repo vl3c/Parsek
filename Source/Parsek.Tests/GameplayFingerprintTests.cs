@@ -125,7 +125,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheHashIsPinnedUnderAnyCulture()
         {
-            Assert.Equal("9f86d081884c7d65", GameplayFingerprint.HashOf(new[] { "test" }));
+            Assert.Equal("9f86d081884c7d65", GameplayValues.ValueGroup.HashOf(new[] { "test" }));
             string here = Print(Part);
             CultureInfo before = Thread.CurrentThread.CurrentCulture;
             try

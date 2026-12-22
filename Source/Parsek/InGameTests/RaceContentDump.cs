@@ -56,13 +56,13 @@ namespace Parsek.InGameTests
                 entryCost.ToString(CultureInfo.InvariantCulture), values.Hash);
             foreach (string line in values.Part)
                 Add("value", line);
-            foreach (GameplayValues.Group module in values.Modules.OrderBy(m => m.Entry, StringComparer.Ordinal))
+            foreach (GameplayValues.ValueGroup module in values.Modules.OrderBy(m => m.Entry, StringComparer.Ordinal))
             {
                 Add("module", module.Entry);
                 foreach (string line in module.Lines)
                     Add("moduleValue", line);
             }
-            foreach (GameplayValues.Group variant in values.Variants)
+            foreach (GameplayValues.ValueGroup variant in values.Variants)
             {
                 Add("variant", variant.Name, variant.Hash);
                 foreach (string line in variant.Lines)

@@ -14,12 +14,12 @@ namespace Parsek
     internal sealed class GameplayValues
     {
         /// <summary>A module or a variant: its name and its lines, none for a module of which only the presence counts.</summary>
-        internal sealed class Group
+        internal sealed class ValueGroup
         {
             internal readonly string Name;
             internal readonly List<string> Lines = new List<string>();
 
-            internal Group(string name)
+            internal ValueGroup(string name)
             {
                 Name = name;
             }
@@ -27,16 +27,26 @@ namespace Parsek
             /// <summary>The name, and behind a slash the hash of the lines when there are any.</summary>
             internal string Entry => Lines.Count == 0 ? Name : Name + "/" + Hash;
 
-            internal string Hash => GameplayFingerprint.HashOf(Lines);
+            internal string Hash => HashOf(Lines);
+
+            /// <summary>The first 16 hex digits of the lines' SHA-256.</summary>
+            internal static string HashOf(IEnumerable<string> lines)
+            {
+                using (SHA256 sha = SHA256.Create())
+                {
+                    byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(string.Join("\n", lines)));
+                    return string.Concat(hash.Take(8).Select(b => b.ToString("x2", CultureInfo.InvariantCulture)));
+                }
+            }
         }
 
         internal readonly List<string> Part = new List<string>();
         /// <summary>In the part's order, one per <c>MODULE</c>, those of <see cref="GameplayFingerprint.NotCounted"/> left out.</summary>
-        internal readonly List<Group> Modules = new List<Group>();
+        internal readonly List<ValueGroup> Modules = new List<ValueGroup>();
         /// <summary>Only the variants that change a value.</summary>
-        internal readonly List<Group> Variants = new List<Group>();
+        internal readonly List<ValueGroup> Variants = new List<ValueGroup>();
 
-        internal string Hash => GameplayFingerprint.HashOf(Part);
+        internal string Hash => ValueGroup.HashOf(Part);
     }
 
     /// <summary>
@@ -160,9 +170,9 @@ namespace Parsek
             return values;
         }
 
-        private static GameplayValues.Group ReadModule(string name, ConfigNode module)
+        private static GameplayValues.ValueGroup ReadModule(string name, ConfigNode module)
         {
-            var group = new GameplayValues.Group(name);
+            var group = new GameplayValues.ValueGroup(name);
             ModuleKeys keys;
             if (!ByModule.TryGetValue(name, out keys))
                 return group;
@@ -186,11 +196,11 @@ namespace Parsek
         }
 
         // Each value is a change to the part's own, so a zero says nothing.
-        private static void AddVariants(List<GameplayValues.Group> into, ConfigNode[] variants, string prefix, params string[] keys)
+        private static void AddVariants(List<GameplayValues.ValueGroup> into, ConfigNode[] variants, string prefix, params string[] keys)
         {
             foreach (ConfigNode variant in variants)
             {
-                var group = new GameplayValues.Group(prefix + Clean(variant.GetValue("name")));
+                var group = new GameplayValues.ValueGroup(prefix + Clean(variant.GetValue("name")));
                 AddValues(group.Lines, variant, keys);
                 group.Lines.RemoveAll(l => l.EndsWith("=0", StringComparison.Ordinal));
                 if (group.Lines.Count > 0)
@@ -236,16 +246,6 @@ namespace Parsek
         internal static string Clean(string name)
         {
             return RaceCfgText.CleanValue(name ?? "").Replace('|', '_').Replace(',', '_');
-        }
-
-        /// <summary>The first 16 hex digits of the lines' SHA-256.</summary>
-        internal static string HashOf(IEnumerable<string> lines)
-        {
-            using (SHA256 sha = SHA256.Create())
-            {
-                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(string.Join("\n", lines)));
-                return string.Concat(hash.Take(8).Select(b => b.ToString("x2", CultureInfo.InvariantCulture)));
-            }
         }
     }
 }
