@@ -799,9 +799,11 @@ Two further facts a reader of this design needs about what shipped:
    manifest carried planUnits 1, dwells 0, cycles 0 and no findings, with three
    defined-unevaluable reasons: the verifier stayed quiet, as this risk requires.
    The KSC subjects that can carry a composition reading are Kerbin-ROOTED (V22K).
-4. **Map renders one instance of an overlapping mission.** Per-instance
-   composition is flight-mesh territory; the manifest's overlap coverage is
-   the primary/secondary boundary machinery only, stated in RC-CYCLE.
+4. **An overlapping mission has one map ghost per live copy.** Dwells, chains
+   and transitions are per pid, so each copy reads on its own; a dwell's
+   `openLoopUT` / `closeLoopUT` stay the unit's span clock, not the copy's own
+   instant (`headUT` is). The manifest's overlap RULES cover the
+   primary/secondary boundary machinery only, stated in RC-CYCLE.
 5. **Plan capture on units rebuilt mid-dwell** (route status change, window
    advance): the plan section is per builder signature, so a rebuild appends
    a new plan record; the verifier treats a mid-cycle plan change as a cycle

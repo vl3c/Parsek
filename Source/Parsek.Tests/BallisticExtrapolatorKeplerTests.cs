@@ -335,6 +335,37 @@ namespace Parsek.Tests
             AssertVectorRelative(expectedVelocity, actualVelocity, 1e-8, "velocity at epoch");
         }
 
+        /// <summary>
+        /// An orbit exactly in the reference plane has no ascending node, so its angles are
+        /// measured from +x along the motion. A clockwise one (inclination 180) came back
+        /// mirrored: a ship passing on the inside of a moon left its sphere on the wrong side
+        /// (found by the fly-by cell of todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI).
+        /// </summary>
+        [Theory]
+        [InlineData(1.0, 0.0)]
+        [InlineData(1.0, 2.4)]
+        [InlineData(1.2, 2.4)]
+        [InlineData(1.2, 5.1)]
+        [InlineData(1.8, 0.7)]
+        [InlineData(1.8, 3.9)]
+        public void OrbitExactlyInTheReferencePlane_KeepsItsStateBothWaysRound(double speedFactor, double angle)
+        {
+            const double mu = 6.5138398e10, radius = 2.0e6, epoch = 500.0;
+            double speed = speedFactor * Math.Sqrt(mu / radius);
+            foreach (double sense in new[] { 1.0, -1.0 })
+            {
+                var position = new Vector3d(radius * Math.Cos(angle), radius * Math.Sin(angle), 0.0);
+                var velocity = new Vector3d(-sense * speed * Math.Sin(angle), sense * speed * Math.Cos(angle), 0.0);
+
+                Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(
+                    position, velocity, mu, epoch, out BallisticExtrapolator.TwoBodyOrbit orbit));
+                orbit.GetStateAtUT(epoch, out Vector3d positionBack, out Vector3d velocityBack);
+
+                Assert.InRange(Mag(positionBack - position), 0.0, 0.01);
+                Assert.InRange(Mag(velocityBack - velocity), 0.0, 1e-5);
+            }
+        }
+
         [Fact]
         public void GetPositionAtUT_AgreesExactlyWithGetStateAtUT()
         {

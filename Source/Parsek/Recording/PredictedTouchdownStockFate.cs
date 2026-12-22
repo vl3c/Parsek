@@ -780,7 +780,9 @@ namespace Parsek
         /// (<c>Game.Updated</c>), so a craft deleted since the last save is still "stored"
         /// there. An empty live list in FLIGHT is a scene transient (the active vessel is always
         /// in it), so it answers unknown. Elsewhere (Space Center, Tracking Station, editor)
-        /// stock deletes nothing on its own, and a vessel in either list is live.</para>
+        /// a vessel in either list is live. By stock's code one that goes under the terrain is
+        /// deleted there too (<c>CheckKill</c>'s second half) and reads live until the next save
+        /// rebuilds the stored list.</para>
         /// <para>Ghost map vessels never match: <c>ProtoVessel.CreateVesselNode</c> gives each a
         /// fresh guid, never a recorded launch guid.</para>
         /// </summary>

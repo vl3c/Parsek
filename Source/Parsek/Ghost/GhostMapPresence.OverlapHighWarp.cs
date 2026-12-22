@@ -31,6 +31,12 @@ namespace Parsek
         /// </summary>
         private static double lastOverlapSweepUT = double.NaN;
 
+        /// <summary>
+        /// Game seconds the last sweep spanned: what its collapse gate read, kept so the marker
+        /// draw asks the same question (<see cref="MayMarkOverlapCopyOffLine"/>).
+        /// </summary>
+        private static double lastOverlapSweepGameSeconds;
+
         // Per-sweep collapse tallies for the one shared-key summary line.
         private static int overlapCollapseRecordings;
         private static int overlapCollapseRepointed;
@@ -186,6 +192,15 @@ namespace Parsek
                 currentUT, scheduleStartUT, playbackStartUT, duration, cycleDuration, lastCycle);
             double newestShift = currentUT - newestEffUT;
 
+            if (keepCycle != NoOverlapCycle)
+            {
+                double keptEffUT = GhostPlaybackLogic.ComputeOverlapCyclePlaybackUT(
+                    currentUT, scheduleStartUT, playbackStartUT, duration, cycleDuration, keepCycle);
+                RefreshOverlapCopyOrbit(
+                    recIdx, rec, keepCycle, keptEffUT, currentUT - keptEffUT,
+                    liveLaunchMatchedAnchorOfActiveMember);
+            }
+
             int repointed = 0;
             int rebuilt = 0;
             if (repointFromCycle != NoOverlapCycle)
@@ -306,8 +321,8 @@ namespace Parsek
             ghostIconDrivePropagation.Remove(pid);
             ApplyOrbitToVessel(vessel, segment, logContext, loopEpochShiftSeconds, rec);
 
-            overlapInstanceVessels.Remove((recIdx, fromCycle));
-            overlapInstanceVessels[(recIdx, toCycle)] = vessel;
+            DropOverlapCopy(recIdx, fromCycle);
+            StoreOverlapCopy(recIdx, toCycle, vessel);
 
             ParsekLog.VerboseRateLimited(Tag, "overlap-repoint-" + recIdx,
                 string.Format(ic,

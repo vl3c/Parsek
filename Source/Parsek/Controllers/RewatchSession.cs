@@ -158,6 +158,7 @@ namespace Parsek
                 GhostRecordingIndexForPid, RecordingTreeIdAt, WatchedBodyName);
             RewatchHooks.InstallFinish(() => IsInVisitFlight, RequestPauseMenuExit, OnApplicationQuit,
                 ReadOverlayFacts);
+            RewatchHooks.InstallPutBackGate(RewatchPutBackGate.AllowMenuLoad);
             RewatchHooks.InstallInteraction(() => RewatchDecisions.BlocksVesselInteraction(state));
             InstallJumpHooks();
             RewatchHooks.InstallNextShip(MemberLineEndUT);
@@ -322,10 +323,14 @@ namespace Parsek
         /// one call. A load in the visit that is not the rewatch's own (the Timeline's Warp to
         /// time, a pause-menu exit, any other caller) would load the rewound save and leave the
         /// session running, so it is refused and the visit leaves instead, from the next Update;
-        /// while the save could not be put back nothing loads. False refuses the load.
+        /// while the save could not be put back nothing loads. With no session a save a crashed
+        /// rewatch left waits for its put-back (<see cref="RewatchPutBackGate"/>). False refuses the load.
         /// </summary>
         internal static bool AllowSceneLoad(string destination)
         {
+            if (state == RewatchState.Idle && RewatchPutBackGate.WaitingCount > 0
+                && !RewatchPutBackGate.AllowSceneLoad(destination, ReadSaveFolderCore()))
+                return false;
             bool own = ownSceneLoadExpected != null
                 && string.Equals(ownSceneLoadExpected, destination, StringComparison.Ordinal);
             if (own)
@@ -1886,6 +1891,7 @@ namespace Parsek
 
         internal static void ResetForTesting()
         {
+            RewatchPutBackGate.ResetForTesting();
             ResetForColdLoad();
             hasLastReturn = false;
             lastRestored = 0;
