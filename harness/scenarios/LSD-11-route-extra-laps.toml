@@ -53,9 +53,12 @@ tier = "operator"
 #   Ore: 75 a run: A 150 -> 75, B 75 -> 150.
 #   Recordings: the fixture's 7; this lane records nothing.
 #
-# WATCH ITEMS (not verified here): the ship drawn on its coast during the extra lap (no log
-# line witnesses its place; the clock is pinned by the headless cells); the seam jump at the
-# hand-over (`maxSeamJump=` on the dock line).
+#   Drawing: the dock line's largest seam jump is under 1000 m (`maxSeamJump=`). The first
+#        flight (`2026-12-21_2251`) read 1351843.73m: the ship jumped 196 deg of Kerbin's turn
+#        away for the 20 s hand-over (todo LOOPED-DOCK-APPROACH-BODY-FIXED-JUMP, fixed).
+#
+# WATCH ITEM (not verified here): the ship drawn on its coast during the extra lap (no log
+# line witnesses its place; the clock is pinned by the headless cells).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: PHC-0's recorded flight is the host; no flight here.
@@ -168,7 +171,7 @@ required = [
   "(?s)loadgame player-load: firing onGameStatePostLoad save=[^ \\r\\n]* name=lsd11-mid (?:(?!MISSIONMARK label=lsd11-near ).)*?station ladder schedule: [^\\r\\n]* coast=\\[3067\\.13\\.\\.7788\\.39 lap=1925\\.4[0-9]s recorded=2 extra=-1\\.\\.30\\] [^\\r\\n]* base=\\[cycle=0 rung=2 laps=1 ut=1469[2-8]\\.[0-9]+\\] firstCycle=0 firstLaunch=1469[2-8]\\.[0-9]{2} firstRung=2 firstLaps=1 ",
   # 5. THE DOCK one coast lap later than the recorded run length, at Station B's port, next to
   # the player; the cargo in the same run on the loaded path.
-  "(?s)MISSIONMARK label=lsd11-near (?:(?!MISSIONMARK label=lsd11-ran ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=LiveApproach origin=(?:skewed-clock|window-end) dockUT=8394\\.93 [^\\r\\n]*? ghostToStation=[0-9]\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=lsd11-near (?:(?!MISSIONMARK label=lsd11-ran ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=LiveApproach origin=(?:skewed-clock|window-end) dockUT=8394\\.93 [^\\r\\n]*? ghostToStation=[0-9]\\.[0-9]{2}m [^\\r\\n]*maxSeamJump=[0-9]{1,3}\\.[0-9]{2}m ",
   "(?s)MISSIONMARK label=lsd11-near (?:(?!MISSIONMARK label=lsd11-ran ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=2206[1-6]\\.[0-9]+",
   "(?s)MISSIONMARK label=lsd11-near (?:(?!MISSIONMARK label=lsd11-ran ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:75|74\\.9[0-9]*|75\\.0[0-9]*) written=(?:75|74\\.9[0-9]*|75\\.0[0-9]*) [^\\r\\n]* path=loaded ",
   # 6. Ore conserved: A 75, B 150.

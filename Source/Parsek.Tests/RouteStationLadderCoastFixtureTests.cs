@@ -311,6 +311,76 @@ namespace Parsek.Tests
             Assert.Equal(dock, dockAfterLoad, 6);
         }
 
+        // catches: a stretch flown beside the live destination drawn over the ground it flew over
+        // instead of where it was in space. The first LSD-11 flight jumped 1342 km there for the
+        // 20 s hand-over: the launch is phased to the stations, so the planet has turned 196
+        // degrees more than the recording had, and the coast before the approach is drawn in
+        // space. Also the map's own body-fixed shift not carrying a run's extra laps.
+        [Fact]
+        public void ApproachBesideTheLiveStation_IsDrawnWhereTheRecordingHadItInSpace()
+        {
+            F.Loaded f = F.Load(Fixture, TreeId);
+            StationLiveOrbit o = f.Source.Live[StationBPid];
+            o.Elements.meanAnomalyAtEpoch += -78.0 * Math.PI / 180.0;
+            f.Source.Live[StationBPid] = o;
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                o.Elements, StationMeetingPointTests.Kerbin.GravParameter, out BallisticExtrapolator.TwoBodyOrbit station));
+            Route route = PhasingRoute(f);
+            route.LoopAnchorUT = 13110.0;
+            GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
+                new List<Mission> { RouteBackingMission.BuildMission(route, 13110.0) },
+                new[] { f.Tree }, f.Committed, 30.0, f.Source);
+            GhostPlaybackLogic.LoopUnit unit = Assert.Single(set.UnitsByOwner.Values);
+            LadderLaunch run = Launch(unit.RelaunchSchedule, 0);
+            Assert.Equal(1L, run.Laps);
+            int tug = F.IndexOf(f, TugToB);
+            Assert.Equal(tug, unit.StationApproach.CarrierIndex);
+            Assert.False(unit.StationApproach.IsReanchored);
+            double extra = unit.RelaunchSchedule.LadderExtraSeconds(0);
+            var list = f.Committed.Cast<IPlaybackTrajectory>().ToList();
+            var cache = new LoopTurnBackBodiesCache();
+            cache.BeginFrame();
+            LoopTurnBackBodies bodies = GhostPlaybackLogic.ResolveLoopTurnBackBodies(cache, tug, list, set);
+            Assert.True(bodies.IsOrbitOnly("Kerbin"));
+
+            var kerbin = StationMeetingPointTests.Kerbin;
+            double worst = 0.0, worstKnobOnly = 0.0;
+            for (int s = unit.StationApproach.SectionIndex; s <= unit.StationApproach.RunLastSectionIndex; s++)
+            {
+                TrackSection section = f.Committed[tug].TrackSections[s];
+                Assert.True(string.IsNullOrEmpty(section.anchorRecordingId));
+                string key = GhostPlaybackLogic.TurnBackAnchorKey(section);
+                foreach (TrajectoryPoint p in section.bodyFixedFrames)
+                {
+                    double live = run.LaunchUT + (p.ut - unit.SpanStartUT) + extra;
+                    double knob = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(tug, live, p.ut, set);
+                    Assert.Equal(extra, knob, 6);
+                    double shift = new LoopTurnBack(live - p.ut, bodies).AnchoredShiftFor(key, p.bodyName, knob);
+                    Assert.Equal(live - p.ut, shift, 9);
+                    worst = Math.Max(worst, Gap(p, shift, live));
+                    worstKnobOnly = Math.Max(worstKnobOnly, Gap(p, knob, live));
+                }
+            }
+            // The recorded offset at the meeting plus the launch's 1.2 s miss.
+            Assert.True(worst < 6000.0, "worst gap " + worst);
+            Assert.True(worstKnobOnly > 1000000.0, "the knob-only gap " + worstKnobOnly);
+
+            // Another live vessel the loop is not timed to meet keeps the old rule.
+            var other = new TrackSection { referenceFrame = ReferenceFrame.Relative, anchorVesselId = 77u };
+            Assert.Equal(5.0, new LoopTurnBack(9999.0, bodies).AnchoredShiftFor(
+                GhostPlaybackLogic.TurnBackAnchorKey(other), "Kerbin", 5.0));
+
+            double Gap(TrajectoryPoint p, double shift, double live)
+            {
+                Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(station.GetPositionAtUT(live),
+                    kerbin, live, out double lat, out double lon, out double alt));
+                Vector3d st = TrajectoryMath.BoundaryFrame.BodyFixedCartesian(lat, lon, alt, kerbin.Radius);
+                Vector3d ship = TrajectoryMath.BoundaryFrame.BodyFixedCartesian(p.latitude,
+                    p.longitude - shift * 360.0 / kerbin.RotationPeriod, p.altitude, kerbin.Radius);
+                return (ship - st).magnitude;
+            }
+        }
+
         // catches: the return dock of a round trip read from a stop before the destination, from
         // another station, or from a surface stop.
         [Fact]

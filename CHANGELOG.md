@@ -174,6 +174,8 @@ Not released yet.
   with extra laps of a coast it flew, else at once for its first stop. (ROUTES-FINISH-1-0-6)
 - **A route ship flying from one station to another now docks at the destination's port,** not
   a few hundred metres away. (ROUTE-APPROACH-ANCHORED-TO-START-STATION)
+- **A looped ship on its way to dock at a real station no longer jumps far away for 20 seconds**
+  minutes before the dock. (LOOPED-DOCK-APPROACH-BODY-FIXED-JUMP)
 - **A route from the pad to a station that waits for its station to line up now shows when it looks
   again** in its Next column, instead of "No run scheduled".
 - **A looped landing route to another planet delivers when its ship lands,** no longer up to a
