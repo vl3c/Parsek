@@ -137,6 +137,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Waits while another program holds <paramref name="path"/>, within the budget of
+        /// <see cref="TryWait"/>. True once it is free (or missing), false when it is still held at
+        /// the cap.
+        /// </summary>
+        internal static bool WaitUntilFree(string path, ref int localWaitedMs)
+        {
+            while (IsHeldByAnotherProgram(path))
+            {
+                if (!TryWait(ref localWaitedMs))
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>
         /// True when <paramref name="path"/> exists but cannot be opened for reading for any
         /// reason (held, access denied, a cloud file whose provider is not running): its bytes may
         /// be whole, so a failed read of it proves nothing about them.

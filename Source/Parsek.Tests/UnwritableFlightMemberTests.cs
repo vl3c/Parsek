@@ -123,7 +123,7 @@ namespace Parsek.Tests
                 .First(r => r.GetValue("recordingId") == id);
         }
 
-        private static void WriteActiveTreeNode(ConfigNode node, RecordingTree tree)
+        internal static void WriteActiveTreeNode(ConfigNode node, RecordingTree tree)
         {
             typeof(ParsekScenario).GetMethod("WriteActiveTreeNode",
                     System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
@@ -208,6 +208,97 @@ namespace Parsek.Tests
             Assert.DoesNotContain(saved.GetNodes("RECORDING_TREE"), n => ParsekScenario.IsPendingTreeNode(n));
             Assert.Contains(logLines, l => l.Contains("SavePendingTreeIfAny: skipped pending tree 'Mun Flight'")
                 && l.Contains("share an id with a committed recording"));
+        }
+
+        // The real shape of lane QL-20's first flight: another program holds the file so that it
+        // cannot even be opened, and the currency check, which reads before anything is written,
+        // threw and ended the whole save. A real no-sharing handle over the whole save.
+        [Theory]
+        [InlineData("active", true)]
+        [InlineData("active", false)]
+        [InlineData("pending", true)]
+        [InlineData("pending", false)]
+        [InlineData("committed", false)]
+        public void FileHeldWithNoSharing_TheSaveStillHoldsTheFlight(string writer, bool recordedMore)
+        {
+            RecordingTree tree = Flight();
+            ConfigNode Write()
+            {
+                if (writer != "active")
+                    return Save();
+                var node = new ConfigNode("PARSEK");
+                SidecarLockRetry.BeginScope("save"); // SaveTreeRecordings' scope, which calls this writer
+                try { WriteActiveTreeNode(node, tree); }
+                finally { SidecarLockRetry.EndScope(); }
+                return node;
+            }
+            if (writer == "pending")
+                PendingTreeSlot.StashPendingTree(tree, PendingTreeState.Limbo);
+            else if (writer == "committed")
+                Assert.True(TreeCommitService.CommitTree(tree));
+            string firstHash = SavedRecording(Write(), "rec_fairing").GetValue("precHash");
+            Assert.False(string.IsNullOrEmpty(firstHash));
+            Recording fairing = tree.Recordings["rec_fairing"];
+            if (recordedMore)
+            {
+                AddPoints(fairing, 3);
+                fairing.MarkFilesDirty();
+            }
+            SidecarVerifiedStamps.ResetForTesting();
+            int waits = 0;
+            SidecarLockRetry.WaitForTesting = ms => waits++;
+
+            // Linux refuses the open but not the rename; Windows refuses both.
+            string heldPath = TrajectoryPath("rec_fairing");
+            SidecarFileCommitBatch.BeforeFileOperationForTesting = (op, source, destination, backup) =>
+            {
+                if (source == heldPath || destination == heldPath)
+                    throw new IOException("Sharing violation", unchecked((int)0x80070020));
+            };
+
+            ConfigNode held;
+            using (new FileStream(heldPath, FileMode.Open, FileAccess.Read, FileShare.None))
+                held = Write();
+            SidecarFileCommitBatch.BeforeFileOperationForTesting = null;
+
+            Assert.Equal(new[] { "rec_booster", "rec_fairing", "rec_rocket" }, SavedIds(held));
+            Assert.Equal(firstHash, SavedRecording(held, "rec_fairing").GetValue("precHash"));
+            Assert.InRange(waits, 1, SidecarLockRetry.BudgetMs / SidecarLockRetry.RetryWaitMs);
+            if (writer != "committed")
+                Assert.Contains(logLines, l => l.Contains(
+                    "written from memory with 1 recording(s) whose files could not be written [rec_fairing]"));
+
+            ConfigNode free = Write();
+            Assert.Equal(recordedMore, SavedRecording(free, "rec_fairing").GetValue("precHash") != firstHash);
+            Assert.False(fairing.FilesDirty);
+        }
+
+        // A hold that ends within the wait: the check goes on as if nothing had happened, and a
+        // recording with nothing new is not rewritten.
+        [Fact]
+        public void FileHeldForAMoment_TheCheckWaits_AndNothingIsRewritten()
+        {
+            PendingTreeSlot.StashPendingTree(Flight(), PendingTreeState.Limbo);
+            string firstHash = SavedRecording(Save(), "rec_fairing").GetValue("precHash");
+            int epoch = PendingTreeSlot.PendingTree.Recordings["rec_fairing"].SidecarEpoch;
+            SidecarVerifiedStamps.ResetForTesting();
+            FileStream holder = new FileStream(
+                TrajectoryPath("rec_fairing"), FileMode.Open, FileAccess.Read, FileShare.None);
+            int waits = 0;
+            SidecarLockRetry.WaitForTesting = ms =>
+            {
+                waits++;
+                holder?.Dispose();
+                holder = null;
+            };
+            ConfigNode saved;
+            try { saved = Save(); }
+            finally { holder?.Dispose(); }
+
+            Assert.Equal(1, waits);
+            Assert.Equal(firstHash, SavedRecording(saved, "rec_fairing").GetValue("precHash"));
+            Assert.Equal(epoch, PendingTreeSlot.PendingTree.Recordings["rec_fairing"].SidecarEpoch);
+            Assert.DoesNotContain(logLines, l => l.Contains("written from memory with"));
         }
 
         // The repeating form: a recording that came back from a load with no file of its own.

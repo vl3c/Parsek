@@ -691,6 +691,73 @@ namespace Parsek.Tests
             AssertFairingPointsAfterAColdLoadOf(Save(), 5);
         }
 
+        // A committed flight resumed in place, its save torn by a crash: the committed copy reads
+        // its bytes from the retained version, the resumed one waits for its torn file and is flown
+        // on. The merge replaces the committed row, so the committed trajectory goes under the new
+        // flying, whether or not a save comes before the merge.
+        [Theory]
+        [InlineData(1, false, false)]
+        [InlineData(4, false, false)]
+        [InlineData(1, true, false)]
+        [InlineData(4, true, false)]
+        [InlineData(1, false, true)]
+        [InlineData(4, true, true)]
+        public void ResumedCommittedFlight_TornFileFlownOnAndMerged_KeepsTheCommittedData(
+            int splitRules, bool snapshots, bool saveBeforeMerge)
+        {
+            RecordingTree first = UnwritableFlightMemberTests.Flight();
+            if (snapshots)
+            {
+                first.Recordings["rec_fairing"].VesselSnapshot = Snapshot("Fairing Debris");
+                first.Recordings["rec_fairing"].GhostVisualSnapshot = Snapshot("Fairing Debris");
+            }
+            Assert.True(TreeCommitService.CommitTree(first));
+            foreach (Recording r in first.Recordings.Values)
+                r.SplitRuleVersion = splitRules;
+            ConfigNode save = Save();
+            RecordingTree attempt = RecordingTree.DeepClone(first);
+            CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(first, "test");
+            UnwritableFlightMemberTests.AddPoints(attempt.Recordings["rec_fairing"], 3);
+            attempt.Recordings["rec_fairing"].MarkFilesDirty();
+            UnwritableFlightMemberTests.WriteActiveTreeNode(save, attempt);
+            FreshStore();
+            File.WriteAllBytes(TrajectoryPath("rec_fairing"), new byte[] { 1, 2, 3 });
+
+            SidecarVersionResolution.BeginColdLoad(save);
+            ParsekScenario.LoadRecordingTrees(save, RecordingStore.CommittedRecordings);
+            RecordingTree committed = Assert.Single(RecordingStore.CommittedTrees);
+            Assert.Equal(4, committed.Recordings["rec_fairing"].Points.Count);
+            CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(committed, "test");
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(save));
+            SidecarVersionResolution.End("test");
+            RecordingTree live = PendingTreeSlot.PendingTree;
+            Assert.True(live.Recordings["rec_fairing"].SidecarUnreadableKept);
+            PendingTreeSlot.PopPendingTree();
+            foreach (string id in new[] { "rec_fairing", "rec_rocket" })
+            {
+                for (int i = 0; i < 3; i++)
+                    live.Recordings[id].Points.Add(new TrajectoryPoint
+                    {
+                        ut = 300.0 + 10 * i, bodyName = "Kerbin", rotation = new UnityEngine.Quaternion(0, 0, 0, 1),
+                    });
+                live.Recordings[id].MarkFilesDirty();
+            }
+            if (saveBeforeMerge)
+                UnwritableFlightMemberTests.WriteActiveTreeNode(new ConfigNode("PARSEK"), live);
+
+            Assert.True(TreeCommitService.CommitTree(live));
+            ConfigNode merged = Save();
+            FreshStore();
+            SidecarVersionResolution.BeginColdLoad(merged);
+            ParsekScenario.LoadRecordingTrees(merged, RecordingStore.CommittedRecordings);
+            SidecarVersionResolution.End("test");
+
+            double[] uts = Assert.Single(RecordingStore.CommittedTrees).Recordings.Values
+                .Where(r => r.VesselPersistentId == 13u).SelectMany(r => r.Points).Select(p => p.ut)
+                .Distinct().OrderBy(ut => ut).ToArray();
+            Assert.Equal(new[] { 100.0, 110.0, 120.0, 130.0, 300.0, 310.0, 320.0 }, uts);
+        }
+
         // A file that exists but cannot be opened for another reason than a hold (access denied, a
         // cloud file not downloaded) proves nothing about its bytes: it is never settled as gone.
         [Fact]

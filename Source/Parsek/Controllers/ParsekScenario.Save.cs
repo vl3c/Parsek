@@ -317,6 +317,17 @@ namespace Parsek
                     $"is current through its named sidecar version(s) (head: {currentReason ?? "<none>"}); not rewritten");
                 return true;
             }
+            // Nothing new to write and a file another program holds: its bytes are most likely
+            // the ones memory names, so nothing is rewritten; the caller names the last good files.
+            if (!filesCurrent && !rec.FilesDirty && !rec.SidecarEpochAdvancePending
+                && string.Equals(currentReason, RecordingSidecarStore.HeldByAnotherProgramReason, StringComparison.Ordinal))
+            {
+                ParsekLog.Warn("Scenario",
+                    $"OnSave: recording '{rec.VesselName ?? "<unnamed>"}' id={rec.RecordingId ?? "<none>"} " +
+                    $"treeKind={treeKind} not checked: its file is still held by another program at the wait cap; " +
+                    "not rewritten");
+                return false;
+            }
             // SidecarEpochAdvancePending: an out-of-band flush rewrote the content under a
             // preserved epoch; the skip-when-current fast path would keep that epoch
             // forever, so this save rewrites with the epoch advanced (the .sfs written

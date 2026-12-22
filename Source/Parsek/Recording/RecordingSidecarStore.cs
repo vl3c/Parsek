@@ -332,19 +332,7 @@ namespace Parsek
                 // from where that starts on (a predicted ending a takeover would have dropped,
                 // a tail a quickload would have cut) is cut first, as the session would have
                 // cut it had the files been in memory.
-                double memoryStartUT = EarliestPayloadUT(rec);
-                if (!double.IsNaN(memoryStartUT))
-                {
-                    ParsekScenario.TrimRecordingPastUT(scratch, memoryStartUT);
-                    scratch.Points.RemoveAll(p => p.ut >= memoryStartUT);
-                }
-                itemsFromFiles = PayloadSizeForUnreadableKeep(scratch);
-                rec.Points.InsertRange(0, scratch.Points);
-                rec.OrbitSegments.InsertRange(0, scratch.OrbitSegments);
-                rec.TrackSections.InsertRange(0, scratch.TrackSections);
-                rec.PartEvents.InsertRange(0, scratch.PartEvents);
-                rec.FlagEvents.InsertRange(0, scratch.FlagEvents);
-                rec.SegmentEvents.InsertRange(0, scratch.SegmentEvents);
+                itemsFromFiles = PutTrajectoryUnder(rec, scratch);
             }
             TakeSnapshotsOrRetire(rec, scratch, vesselPath, ghostPath, retireUnreadable: snapshotUnreadable);
             if (snapshotUnreadable)
@@ -354,6 +342,53 @@ namespace Parsek
             }
             ClearSidecarLoadFailure(rec);
             return UnreadableKeepOutcome.Read;
+        }
+
+        /// <summary>
+        /// Puts the trajectory of <paramref name="earlier"/> (cut where <paramref name="rec"/>'s own
+        /// data starts, so it is changed) in front of what <paramref name="rec"/> holds. Returns the
+        /// number of items put there.
+        /// </summary>
+        private static int PutTrajectoryUnder(Recording rec, Recording earlier)
+        {
+            double memoryStartUT = EarliestPayloadUT(rec);
+            if (!double.IsNaN(memoryStartUT))
+            {
+                ParsekScenario.TrimRecordingPastUT(earlier, memoryStartUT);
+                earlier.Points.RemoveAll(p => p.ut >= memoryStartUT);
+            }
+            rec.Points.InsertRange(0, earlier.Points);
+            rec.OrbitSegments.InsertRange(0, earlier.OrbitSegments);
+            rec.TrackSections.InsertRange(0, earlier.TrackSections);
+            rec.PartEvents.InsertRange(0, earlier.PartEvents);
+            rec.FlagEvents.InsertRange(0, earlier.FlagEvents);
+            rec.SegmentEvents.InsertRange(0, earlier.SegmentEvents);
+            return PayloadSizeForUnreadableKeep(earlier);
+        }
+
+        /// <summary>
+        /// The committed recording <paramref name="rec"/> is a copy of (a committed flight resumed
+        /// in place), when it holds its trajectory; else null. One that itself waits for its files
+        /// reads them again first.
+        /// </summary>
+        internal static Recording FindWholeCommittedCopy(Recording rec)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.RecordingId) || string.IsNullOrEmpty(rec.TreeId))
+                return null;
+            List<RecordingTree> trees = RecordingStore.CommittedTrees;
+            for (int i = 0; i < trees.Count; i++)
+            {
+                if (trees[i]?.Recordings == null
+                    || !string.Equals(trees[i].Id, rec.TreeId, StringComparison.Ordinal)
+                    || !trees[i].Recordings.TryGetValue(rec.RecordingId, out Recording copy)
+                    || copy == null || ReferenceEquals(copy, rec))
+                    continue;
+                if (copy.SidecarUnreadableKept)
+                    ReadUnreadableKeepAgain(copy, settleLosses: false, out _, out _);
+                if (!copy.SidecarLoadFailed && !double.IsNaN(EarliestPayloadUT(copy)))
+                    return copy;
+            }
+            return null;
         }
 
         /// <summary><see cref="ReadUnreadableKeepAgain(Recording, string, string, string, bool, out string, out int, out bool)"/>
@@ -370,11 +405,18 @@ namespace Parsek
 
         /// <summary>
         /// A kept recording whose named trajectory is gone is about to be written with what memory
-        /// holds: it takes the snapshots its files still hold, and a snapshot that does not decode
-        /// is retired, so no later load fails on it. Then the mark is cleared.
+        /// holds. When it continues a committed recording that is whole, that one's trajectory goes
+        /// under the new data, because the merge replaces the committed row with this one. It takes
+        /// the snapshots its files still hold (else the committed ones), and a snapshot that does
+        /// not decode is retired, so no later load fails on it. Then the mark is cleared. Returns
+        /// true when a committed copy gave its data.
         /// </summary>
-        internal static void GiveUpLostTrajectoryOfUnreadableKeep(Recording rec, string vesselPath, string ghostPath)
+        internal static bool GiveUpLostTrajectoryOfUnreadableKeep(Recording rec, string vesselPath, string ghostPath)
         {
+            Recording committedCopy = FindWholeCommittedCopy(rec);
+            Recording committedData = committedCopy != null ? Recording.DeepClone(committedCopy) : null;
+            if (committedData != null)
+                PutTrajectoryUnder(rec, committedData);
             var scratch = new Recording { RecordingId = rec.RecordingId, GhostSnapshotMode = rec.GhostSnapshotMode };
             try
             {
@@ -389,8 +431,11 @@ namespace Parsek
                     ParsekLog.Warn("RecordingStore",
                         $"Snapshots of kept recording {rec.RecordingId} not read: ex={FormatExceptionForSidecarLog(ex)}");
             }
+            if (committedData != null)
+                TakeSnapshotsOrRetire(rec, committedData, vesselPath, ghostPath, retireUnreadable: false);
             ClearSidecarLoadFailure(rec);
             rec.MarkFilesDirty();
+            return committedData != null;
         }
 
         private static void TakeSnapshotsOrRetire(
@@ -413,9 +458,9 @@ namespace Parsek
 
         /// <summary><see cref="GiveUpLostTrajectoryOfUnreadableKeep(Recording, string, string)"/> over
         /// the recording's own files in the current save.</summary>
-        internal static void GiveUpLostTrajectoryOfUnreadableKeep(Recording rec)
+        internal static bool GiveUpLostTrajectoryOfUnreadableKeep(Recording rec)
         {
-            GiveUpLostTrajectoryOfUnreadableKeep(rec,
+            return GiveUpLostTrajectoryOfUnreadableKeep(rec,
                 RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildVesselSnapshotRelativePath(rec.RecordingId)),
                 RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildGhostSnapshotRelativePath(rec.RecordingId)));
         }
@@ -490,15 +535,15 @@ namespace Parsek
                 return false;
             }
 
+            bool fromCommittedCopy = GiveUpLostTrajectoryOfUnreadableKeep(rec, vesselPath, ghostPath);
             if (!RecordingStore.SuppressLogging)
             {
                 ParsekLog.Warn("RecordingStore",
                     $"SaveRecordingFiles: recording {rec.RecordingId} kept although its files could not be read " +
                     $"(reason='{reason ?? "<none>"}') was recorded into since, and no file holds the bytes its save " +
                     $"named in a readable form (now '{reasonNow ?? "<none>"}'): writing what " +
-                    "memory holds; the unreadable file is kept as a retained version");
+                    $"memory holds (committedCopyUnderIt={fromCommittedCopy}); the unreadable file is kept as a retained version");
             }
-            GiveUpLostTrajectoryOfUnreadableKeep(rec, vesselPath, ghostPath);
             return true;
         }
 
@@ -1577,6 +1622,10 @@ namespace Parsek
                 rec, prec.ReadPath, vessel.ReadPath, ghost.ReadPath, out reason);
         }
 
+        /// <summary>The currency check's reason for a file still held by another program at the
+        /// wait cap: nothing is known about its bytes.</summary>
+        internal const string HeldByAnotherProgramReason = "held-by-another-program";
+
         internal static bool AreRecordingFilesCurrentAtPaths(
             Recording rec, string precPath, string vesselPath, string ghostPath, out string reason)
         {
@@ -1594,8 +1643,32 @@ namespace Parsek
                 return false;
             }
 
+            // A file another program holds cannot be checked: wait for it like the write and the
+            // load do. Read before it is free, the trajectory probe throws, which would end the
+            // whole save.
+            int lockWaitedMs = 0;
+            if (!SidecarLockRetry.WaitUntilFree(precPath, ref lockWaitedMs)
+                || !SidecarLockRetry.WaitUntilFree(vesselPath, ref lockWaitedMs)
+                || !SidecarLockRetry.WaitUntilFree(ghostPath, ref lockWaitedMs))
+            {
+                reason = HeldByAnotherProgramReason;
+                return false;
+            }
+
             TrajectorySidecarProbe trajectoryProbe;
-            if (!TryProbeTrajectorySidecar(precPath, out trajectoryProbe))
+            bool probed;
+            try
+            {
+                probed = TryProbeTrajectorySidecar(precPath, out trajectoryProbe);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                reason = ex is IOException io && SidecarLockRetry.IsSharingOrLockViolation(io)
+                    ? HeldByAnotherProgramReason
+                    : "trajectory-unreadable:" + ex.GetType().Name;
+                return false;
+            }
+            if (!probed)
             {
                 reason = "trajectory-invalid";
                 return false;

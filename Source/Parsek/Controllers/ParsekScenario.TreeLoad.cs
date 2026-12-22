@@ -708,6 +708,12 @@ namespace Parsek
                 || string.Equals(reasonNow, "trajectory-missing", StringComparison.Ordinal))
                 return "left:" + (reasonNow ?? "<none>");
 
+            // New data over a lost trajectory: the committed copy's goes under it, so the merge,
+            // which replaces the committed row, never shortens it.
+            if (recordedSince && outcome == RecordingSidecarStore.UnreadableKeepOutcome.Gone)
+                return RecordingSidecarStore.GiveUpLostTrajectoryOfUnreadableKeep(rec)
+                    ? "from-committed-copy-and-new-data"
+                    : "kept-new-data-only";
             if (committedCopy != null && !committedCopy.SidecarLoadFailed
                 && TakeLostPayloadFrom(rec, committedCopy))
                 return "from-committed-copy";

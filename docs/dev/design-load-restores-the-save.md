@@ -490,8 +490,9 @@ recording from it, or in the hydration repair when both name the same trajectory
 **The commit settles every kept recording** (`SettleUnreadableKeptRecordings`, called by
 `TreeCommitService.CommitTree`), because a committed tree that names an unreadable file is set
 aside whole on every cold load. It reads the files again. Read: the recording is whole. Still
-held: it stays marked. Its bytes gone for good: it takes the data of the committed copy when the
-flight continues a committed one, else keeps only what was recorded since, else (nothing
+held: it stays marked. Its bytes gone for good: when the flight continues a committed one, the
+committed copy's trajectory goes back into it, under what was recorded since (the merge replaces
+the committed row, so it must never be shorter); a save before the merge does the same. Else it keeps only what was recorded since, else (nothing
 recorded since, not the root) leaves the tree, which is what every load did with it before. Not kept, as before: the tree's root
 (still drops the whole tree, an open owner decision) and active recording, a never-committed
 Re-Fly provisional, and a schema or format mismatch.
@@ -499,7 +500,9 @@ Re-Fly provisional, and a schema or format mismatch.
 **A file another program holds is waited for** (`SidecarLockRetry`). A load reads a recording
 again when its read failed on such a file problem and one of its files is held (an open with the
 readers' share mode fails with a sharing or lock violation); a write retries a rename that failed
-that way (4.4's batch, below). Each wait is 25 ms and all the waits of one `OnLoad` or one
+that way (4.4's batch, below); and the save's currency check, which reads every recording it has
+not verified yet, waits for a held file before it reads. A recording with nothing new whose file
+is still held at the cap is not rewritten. Each wait is 25 ms and all the waits of one `OnLoad` or one
 `SaveTreeRecordings` share a 250 ms cap, since both run on the game's main thread.
 
 **An unwritable file never drops a flight in progress from the save** (todo
