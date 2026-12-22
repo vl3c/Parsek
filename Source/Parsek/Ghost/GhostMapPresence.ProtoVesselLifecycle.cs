@@ -2071,7 +2071,7 @@ namespace Parsek
                 // GhostCreated trace, which read own-timeline state (the suppressed-icon set).
                 if (!GhostMapVessels.TryLoadGhostProtoVessel(
                         orbit,
-                        BuildGhostProtoVesselName(traj.VesselName),
+                        ComposeGhostVesselName(traj.VesselName, null),
                         ResolveVesselType(traj.VesselSnapshot, traj.RecordingId),
                         GhostMapVesselOwner.OwnTimeline,
                         logContext,

@@ -90,7 +90,7 @@ namespace Parsek
 
         /// <summary>
         /// Re-applies one engine's position entries: <paramref name="lane"/> is that engine's state and
-        /// <paramref name="positioner"/> the one built on it, whose attitude seams and catalog the
+        /// <paramref name="positioner"/> the one built on it, whose attitude seams and lane catalog the
         /// re-apply uses.
         /// </summary>
         internal void ApplyGhostPosEntries(
@@ -854,8 +854,7 @@ namespace Parsek
             }
 
             host.Positioner.ClearOrbitPlaybackCaches();
-            host.Lane.loggedOrbitSegments.Clear();
-            host.Lane.loggedOrbitRotationSegments.Clear();
+            host.Lane.ClearIndexKeyedState("preview-stop", -1);
         }
 
         internal void UpdatePlayback()
@@ -2839,7 +2838,7 @@ namespace Parsek
                 focusTree,
                 focusedRecordingId,
                 marker,
-                RecordingPlaybackCatalog.Own,
+                host.Lane.Catalog,
                 // The recorder's own anchor poses stay on the straight line.
                 drawCoastArc: false);
 
@@ -3061,16 +3060,10 @@ namespace Parsek
 
             // Clear ParsekFlight-local state (positioning, proximity, diagnostics)
             host.Positioner.ClearOrbitPlaybackCaches();
-            host.Lane.loggedOrbitSegments.Clear();
-            host.Lane.loggedOrbitRotationSegments.Clear();
+            host.Lane.ClearForTeardown(reason);
             host.nearbySpawnCandidates.Clear();
             host.proximityVelocitySamples.Clear();
             host.notifiedSpawnRecordingIds.Clear();
-            host.Lane.loggedRelativeStart.Clear();
-            host.Lane.loggedRecordedRelativeStart.Clear();
-            host.Lane.loggedRelativeBodyFixedPrimaryStart?.Clear();
-            host.Lane.loggedAnchorNotFound.Clear();
-            host.Lane.unknownFrameTagWarned.Clear();
             ClearGhostSkipReasonLogState();
         }
 

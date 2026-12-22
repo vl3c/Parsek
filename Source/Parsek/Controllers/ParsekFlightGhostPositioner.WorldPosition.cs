@@ -63,7 +63,7 @@ namespace Parsek
                     traj,
                     playbackUT,
                     out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic retireDiagnostic,
-                    catalog))
+                    lane.Catalog))
             {
                 LogPlaybackWorldPositionParentAnchoredDebrisBodyFixedFailClosed(
                     traj,
@@ -80,7 +80,7 @@ namespace Parsek
                     traj,
                     playbackUT,
                     out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic,
-                    catalog);
+                    lane.Catalog);
             bool authoredGapHasShadow =
                 skipRecordedRelativeResolverForAuthoredFrameGap
                 && diagnostic.BodyFixedFramesCoverUT;

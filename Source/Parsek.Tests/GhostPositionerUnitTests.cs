@@ -594,8 +594,8 @@ namespace Parsek.Tests
         [Fact]
         public void ClearOrbitPlaybackCaches_ClearsOnlyThePositionersOwnLane()
         {
-            var own = new ParsekFlightPlaybackLane(null, null);
-            var other = new ParsekFlightPlaybackLane(null, null);
+            var own = new ParsekFlightPlaybackLane(null, null, null);
+            var other = new ParsekFlightPlaybackLane(null, null, null);
             foreach (ParsekFlightPlaybackLane lane in new[] { own, other })
             {
                 lane.orbitCache[40000] = null;
@@ -623,6 +623,11 @@ namespace Parsek.Tests
             // The attitude seams are the lane's too; the playback host is the own engine's.
             Assert.Contains("lane.AttitudeSeams", source);
             Assert.DoesNotMatch(@"\bhost\s*\??\.\s*PlaybackHost\b", source);
+            // So is the catalog: the own timeline is named once, by the static tail-lift lookup's
+            // fallback for a caller that has no lane.
+            Assert.Contains("lane.Catalog", source);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(
+                FarWatchSource.Strip(source), @"\bRecordingPlaybackCatalog\b"));
             // So are the watch and the ghost lookup: the host's name the own engine's indices.
             Assert.DoesNotMatch(@"\bhost\s*\??\.\s*([wW]atchMode|[eE]ngine|ApplyZoneRenderingImpl)\b", source);
         }
@@ -658,7 +663,7 @@ namespace Parsek.Tests
         {
             var watch = new FakeWatch();
             IGhostPositioner positioner =
-                new ParsekFlightGhostPositioner(null, new ParsekFlightPlaybackLane(watch, null));
+                new ParsekFlightGhostPositioner(null, new ParsekFlightPlaybackLane(watch, null, null));
             var state = new GhostPlaybackState();
             var rec = new Recording { RecordingId = "zone" };
 
@@ -679,7 +684,7 @@ namespace Parsek.Tests
         public void AttitudeFrame_TakesTheWatchedGhostFromTheLanesWatch()
         {
             var watch = new FakeWatch();
-            var positioner = new ParsekFlightGhostPositioner(null, new ParsekFlightPlaybackLane(watch, null));
+            var positioner = new ParsekFlightGhostPositioner(null, new ParsekFlightPlaybackLane(watch, null, null));
 
             // The seams then read Unity's clock, which the test host does not have.
             Record.Exception(() => positioner.BeginAttitudeFrame());
@@ -731,6 +736,15 @@ namespace Parsek.Tests
             }
         }
 
+        // The Re-Fly anchor candidates are this scene's own engine's, resolved in its lane's timeline.
+        [Fact]
+        public void PlaybackHost_ResolvesAnchorCandidatesThroughTheLanesCatalog()
+        {
+            string host = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlightPlaybackHost.cs"));
+            Assert.Matches(@"BuildFlightRelativeAnchorResolverContext\([^;]*\bhost\.Lane\.Catalog\b", host);
+            Assert.DoesNotContain("RecordingPlaybackCatalog", host);
+        }
+
         // The map, the far watch and the late-update pass read the host's lane: a positioner built
         // with any other lane would fill caches and entries nothing re-applies.
         [Fact]
@@ -752,7 +766,8 @@ namespace Parsek.Tests
         [Fact]
         public void FocusTree_FindsCommittedThenPending()
         {
-            var positioner = new ParsekFlightGhostPositioner(null, null);
+            var positioner = new ParsekFlightGhostPositioner(
+                null, new ParsekFlightPlaybackLane(null, null, RecordingPlaybackCatalog.Own));
             Assert.False(positioner.TryFindRelativeAnchorFocusTree(null, out var tree));
             Assert.Null(tree);
             Assert.False(positioner.TryFindRelativeAnchorFocusTree("r1", out tree));
@@ -773,7 +788,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void FocusTree_AsksThePositionersCatalog_NotTheStore()
+        public void FocusTree_AsksTheLanesCatalog_NotTheStore()
         {
             // The store holds r1 in a committed tree; the fake catalog holds only r2.
             var stored = new RecordingTree { Id = "c" };
@@ -782,7 +797,8 @@ namespace Parsek.Tests
             var catalogTree = new RecordingTree { Id = "f" };
             catalogTree.Recordings["r2"] = new Recording { RecordingId = "r2" };
             var fake = new FakeTreeCatalog(catalogTree);
-            var positioner = new ParsekFlightGhostPositioner(null, null, fake);
+            var positioner = new ParsekFlightGhostPositioner(
+                null, new ParsekFlightPlaybackLane(null, null, fake));
 
             Assert.True(positioner.TryFindRelativeAnchorFocusTree("r2", out var tree));
             Assert.Same(catalogTree, tree);
@@ -793,14 +809,16 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void FocusTree_NullCatalogReadsTheOwnTimeline()
+        public void OwnLane_ReadsThePlayersTimeline()
         {
             var committed = new RecordingTree { Id = "c" };
             committed.Recordings["r1"] = new Recording { RecordingId = "r1" };
             RecordingStore.CommittedTrees.Add(committed);
 
-            var positioner = new ParsekFlightGhostPositioner(null, null, null);
-            Assert.True(positioner.TryFindRelativeAnchorFocusTree("r1", out var tree));
+            var flight = (ParsekFlight)System.Runtime.Serialization.FormatterServices
+                .GetUninitializedObject(typeof(ParsekFlight));
+            Assert.Same(RecordingPlaybackCatalog.Own, flight.Lane.Catalog);
+            Assert.True(flight.Positioner.TryFindRelativeAnchorFocusTree("r1", out var tree));
             Assert.Same(committed, tree);
         }
 
