@@ -370,15 +370,10 @@ namespace Parsek.Tests
             "ResolveSpanLoopFrameArrivalHold", "ResolvePerLoopArrivalHold", "LogSpanLoopLaunchAdvance",
         };
 
-        // Calls that deliberately take no turn: file -> function -> count. The one is the resolver's own
-        // log line, written inside the build of the window whose turn it reports: it reads the unturned
-        // advance and adds that turn itself (asking the source there would ask for the window being built).
+        // Calls that deliberately take no hold: file -> function -> count. None: the re-aim resolver is
+        // asked by window (GhostPlaybackLogic.ResolveReaimWindow) and calls no clock itself.
         private static readonly Dictionary<string, Dictionary<string, int>> Exempt =
-            new Dictionary<string, Dictionary<string, int>>
-            {
-                ["Reaim/ReaimPlaybackResolver.Departure.cs"] =
-                    new Dictionary<string, int> { ["ComputePerLoopLaunchAdvanceSeconds"] = 1 },
-            };
+            new Dictionary<string, Dictionary<string, int>>();
 
         private static readonly HashSet<string> DeclarationReturnTypes = new HashSet<string>
         {
