@@ -12134,6 +12134,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         # Priority register C4 (2026-09-23, `d5-debris`): the two D5 debris lanes on
         # the kx machine's close-cut opt-in.
         "GS-10-kerbalx-debris-ttl.toml": "calibration-discipline - AUTHORED 2026-09-23 (D5 staging-debris-ttl: GS-7's crash lane with round 1's close cut, the kx machine's impactCutAtLastBoosterDrop opt-in); operator tier is GS-7's cadence (a 12-minute crash + rewind + watch flight), and the discipline is recorded in its status row, not a debt",
+        "FLY-7-ts-fly-slow-load.toml": "tier=operator by the calibration discipline (expected red until the slow-load rule is fixed), NOT debt; todo FLY-INTENT-EXPIRES-ON-SLOW-LOAD: FLY-3's Tracking Station Fly on an orbiting ship in no tree with the FLIGHT load held for 15 s of real time (`loadStallSeconds`); the click must still open a segment; AUTHORED 2026-12-22, NEVER FLOWN; owed: the first flight",
         "SOI-5-clock-jump-crew-loss-career.toml": "tier=operator by the calibration discipline (stock's rails warp is the lane's own truth and nobody has measured it), NOT debt; todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI: on `fresh-career` at the Space Center, a pod with one kerbal hits the Mun under a rails warp and then in a forward clock jump, the death reports and the reputation taken compared; flown 2026-12-22 (build 1130ec69b), the jump cost what the warp cost (2 reports, 20 reputation each), and green on its re-flight that day (build d18f8d5a9)",
         "SOI-4-clock-jump-other-ships.toml": "tier=operator by the calibration discipline (what stock's rails warp makes of the same ship is the lane's own truth and nobody has measured it), NOT debt; todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI: at the Space Center on `mun-escape-probe-stack`, the real forward and epoch-shift clock jumps past an unloaded ship's Mun exit, over a Mun fly-by and into one, over an impact on the Mun and through thick air over Kerbin, each compared with a rails warp over the same time by the ClockJumpOtherShips batch; LIVE-PROVEN 2026-12-22 (build d18f8d5a9); owed: the ordinary promotion call",
         "SOI-3-bg-probe-mun-exit-on-rails.toml": "tier=operator by the calibration discipline (whether the decoupled probe is packed when it crosses and how many recordings the commit leaves are stock physics and Parsek behaviour nobody has measured on this by-construction host, first run is a reading), NOT debt; test gap batch 3 (2026-11-20): a BACKGROUND vessel crossing the Mun SOI exit ON RAILS, the probe core decoupled off the Kerbal X stack on `mun-escape-probe-stack` and rails-warped across, gated on the on-rails background SOI line, the same pid's Mun and Kerbin checkpoint closes touching at one UT, and the BgSoiCrossingPlayback batch; AUTHORED 2026-11-20, NEVER FLOWN; owed: the first flight, then the ordinary promotion call; FIRST GREEN FLIGHT 2026-11-21 (`2026-11-21_1138`, runner run b3-flights-4); owed: the ordinary promotion call",
@@ -22728,6 +22729,20 @@ class SwitchClickFlySourceSyncTests(unittest.TestCase):
         for reason in hlib.SWITCHCLICK_FLY_ERROR_REASONS:
             self.assertNotIn(reason, hlib._SEAM_REFUSAL_SUBKINDS, reason)
         self.assertNotIn("site-not-implemented", hlib._SEAM_REFUSAL_SUBKINDS)
+
+    def test_the_load_stall_mirrors_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandSimulateSwitchClick.FlySites.cs")
+        self.assertIn('LoadStallArgKey = "%s";' % hlib.SWITCHCLICK_LOAD_STALL_KEY, text)
+        self.assertIn('LoadStallArgInvalidReason = "%s";'
+                      % hlib.SWITCHCLICK_LOAD_STALL_INVALID_REASON, text)
+        self.assertIn("MaxLoadStallSeconds = %s;" % hlib.SWITCHCLICK_LOAD_STALL_VALUES[-1], text)
+        self.assertEqual("1", hlib.SWITCHCLICK_LOAD_STALL_VALUES[0])
+        self.assertEqual("driver-arg", hlib._SEAM_REFUSAL_SUBKINDS[
+            hlib.SWITCHCLICK_LOAD_STALL_INVALID_REASON])
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.SimulateSwitchClickFly.cs")
+        # Held inside stock's own load request, after the read of the armed intent.
+        listener = applier[applier.index("void OnFlyClickSceneLoadRequested("):]
+        self.assertLess(listener.index("IsSiteIntentFor("), listener.index("StallFlyClickLoad();"))
 
     def test_the_budget_mirrors_the_c_sharp(self):
         text = self._source("TestCommands", "TestCommandDispatcher.cs")

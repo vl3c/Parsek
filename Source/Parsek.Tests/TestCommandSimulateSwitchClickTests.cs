@@ -76,6 +76,26 @@ namespace Parsek.Tests
             Assert.Equal(site, back);
         }
 
+        [Theory]
+        [InlineData("ts", null, true, 0)]
+        [InlineData("map", null, true, 0)]
+        [InlineData("ts", "15", true, 15)]
+        [InlineData("ksc", "60", true, 60)]
+        [InlineData("map", "15", false, 0)]  // the map site switches in place: nothing to hold
+        [InlineData("ts", "0", false, 0)]
+        [InlineData("ts", "61", false, 0)]
+        [InlineData("ts", "-5", false, 0)]
+        [InlineData("ts", "1.5", false, 0)]
+        [InlineData("ts", " 15", false, 0)]
+        [InlineData("ts", "", false, 0)]
+        public void ParseLoadStall_WholeSecondsOnTheFlySitesOnly(
+            string siteToken, string raw, bool ok, int expected)
+        {
+            Assert.True(TestCommandSimulateSwitchClick.TryParseSite(siteToken, out SwitchClickSite site));
+            Assert.Equal(ok, TestCommandSimulateSwitchClick.TryParseLoadStall(site, raw, out int seconds));
+            Assert.Equal(expected, seconds);
+        }
+
         [Fact]
         public void FlySites_AreTsAndKsc()
         {

@@ -271,7 +271,8 @@ Small items, listed only here ("once" = read once, not checked again):
 
 - Cause: `StockActionIntentMarker` (about 85) drops the Fly click after 10 s of real time, and nothing else arms a recording for a ship in orbit.
 - Checked 2026-12-22: the code path is real, but no lane or doc says how long click to flight takes on a real install, so it is not proven that it ever happens. The intent lines now print it: `ageS=` on `intent kept-armed on OnLoad` and on `cleared: ... reason=...`.
-- Flight: a steam-mirror Tracking Station Fly on an unrecorded ship in orbit. `reason=stale-intent ageS=<over 10>` and no recording prove it.
+- Read again after PRs 3419 to 3428: still reachable. The age is checked at `ParsekScenario.OnLoad` and again at the consume; only a ship in orbit or in the air is hit (a landed one starts recording at its take-off, click or not).
+- Flight: lane `FLY-7-ts-fly-slow-load` (FLY-3 with the flight load held 15 s by the test command, `loadStallSeconds`), authored, never flown. Expected red on 7f21d8fad: `cleared: ... action=TrackingStationFly ... reason=stale-intent ageS=<over 15>` and 0 recordings. It proves the rule, not that a player's load takes that long: for that, read `ageS=` on `intent kept-armed on OnLoad` in a steam-mirror log.
 - If proven: start the clock at the load (S). Arming the first-change watch at every flight entry would also start recordings on plain loads, so not that.
 
 ---
