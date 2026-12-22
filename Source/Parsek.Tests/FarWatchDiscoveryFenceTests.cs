@@ -68,7 +68,7 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Patches", "FarWatchDiscoveryFencePatches.cs");
-            string src = File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             Assert.Contains("typeof(Contracts.Templates.RecoverAsset), \"DiscoverAsset\"", src);
             Assert.Contains("typeof(DiscoveryInfo), \"SetLevel\"", src);
             // Each prefix reads the drone first: no drone, stock runs untouched.

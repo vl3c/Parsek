@@ -161,10 +161,10 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek"));
             string text = StripLineComments(ParsekFlightGhostPositionerSourceFiles.ReadAll(sourceDir));
             Assert.Equal(1, Regex.Matches(text, @"new Orbit\(").Count);
-            Assert.Equal(1, Regex.Matches(text, @"host\.orbitCache\[[^\]]+\]\s*=").Count);
-            Assert.Equal(1, Regex.Matches(text, @"host\.orbitCacheSources\[[^\]]+\]\s*=").Count);
-            Assert.Contains("OrbitCacheElements.IsCurrent(host.orbitCacheSources, cacheKey, segment)", text);
-            Assert.Contains("host.orbitCacheSources?.Clear();", text);
+            Assert.Equal(1, Regex.Matches(text, @"lane\.orbitCache\[[^\]]+\]\s*=").Count);
+            Assert.Equal(1, Regex.Matches(text, @"lane\.orbitCacheSources\[[^\]]+\]\s*=").Count);
+            Assert.Contains("OrbitCacheElements.IsCurrent(lane.orbitCacheSources, cacheKey, segment)", text);
+            Assert.Contains("lane.orbitCacheSources?.Clear();", text);
         }
 
         // A resolve-only reader shares the engine's orbit cache key, so it must resolve the
@@ -191,7 +191,7 @@ namespace Parsek.Tests
         {
             string path = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", file));
-            string text = StripLineComments(File.ReadAllText(path));
+            string text = StripLineComments(SourceTextCache.ReadAllText(path));
             MatchCollection calls = Regex.Matches(text, @"Positioner\.TryResolvePlaybackWorldPosition\(([^;]*)\)");
             Assert.Equal(expectedCalls, calls.Count);
             foreach (Match call in calls)
@@ -203,15 +203,6 @@ namespace Parsek.Tests
         }
 
         private static string StripLineComments(string source)
-        {
-            var lines = source.Split('\n');
-            for (int i = 0; i < lines.Length; i++)
-            {
-                int c = lines[i].IndexOf("//", StringComparison.Ordinal);
-                if (c >= 0)
-                    lines[i] = lines[i].Substring(0, c);
-            }
-            return string.Join("\n", lines);
-        }
+            => SourceScanText.StripCSharpComments(source);
     }
 }

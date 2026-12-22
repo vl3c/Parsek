@@ -51,7 +51,6 @@ import math
 import os
 import re
 import sys
-import tomllib
 import unittest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -64,6 +63,8 @@ if _HERE not in sys.path:
 # through the same pure module, so a declaration this suite accepts is one the
 # staged run can apply.
 import savepatch  # noqa: E402
+import _fixture_corpus as corpus  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 FIXTURE_DIR = os.path.join(_HARNESS, "fixtures", "saves", "rover-route-recorded")
 FIXTURE_SFS = os.path.join(FIXTURE_DIR, "persistent.sfs")
@@ -386,11 +387,8 @@ class RoverRouteSpecFixtureSyncTests(unittest.TestCase):
         # The reverse direction: every committed spec whose PARSED staging key
         # names this fixture, whether SPECS lists it or not.
         cls.on_disk = []
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             staged = (spec.get("fixture", {}) or {}).get("saveTemplate")
             if staged == cls.FIXTURE_PATH:
                 cls.on_disk.append(name)
@@ -497,8 +495,7 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
         cls.text = {}
         for name in cls.MATRIX:
             path = os.path.join(SCENARIOS_DIR, name)
-            with open(path, "rb") as fh:
-                cls.spec[name] = tomllib.load(fh)
+            cls.spec[name] = load_toml(path)
             with open(path, "r", encoding="utf-8") as fh:
                 cls.text[name] = fh.read()
         with open(FIXTURE_SFS, "r", encoding="utf-8", newline="") as fh:
@@ -1141,9 +1138,7 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
         """The matrix design: the driver is the CONTROL and the liveState block is
         the variable. A lane that quietly changed a step would be measuring
         something RVR-2's green run does not underwrite."""
-        with open(os.path.join(SCENARIOS_DIR, "RVR-2-rover-route-create.toml"),
-                  "rb") as fh:
-            base = tomllib.load(fh)["driver"]["steps"]
+        base = load_toml(os.path.join(SCENARIOS_DIR, "RVR-2-rover-route-create.toml"))["driver"]["steps"]
         for name in self.MATRIX:
             steps = self.spec[name]["driver"]["steps"]
             self.assertEqual(len(base), len(steps), name)

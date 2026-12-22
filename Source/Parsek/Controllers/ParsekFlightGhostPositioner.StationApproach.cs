@@ -284,7 +284,7 @@ namespace Parsek
                     Quaternion localRot = TrajectoryMath.ComputeRelativeLocalRotation(drawnRot, stationRot);
                     string bodyName = state.lastInterpolatedBodyName;
                     CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
-                    var entry = new ParsekFlight.GhostPosEntry
+                    var entry = new ParsekFlightPlaybackLane.GhostPosEntry
                     {
                         ghost = ghost,
                         mode = ParsekFlight.GhostPosMode.Relative,
@@ -302,7 +302,7 @@ namespace Parsek
                         relativeStationApproach = true,
                         relativeStationApproachGuid = frame.StationGuid,
                     };
-                    host.AddOrReplaceGhostPosEntry(entry);
+                    lane.AddOrReplaceGhostPosEntry(entry);
                     ghost.transform.position = drawnPos;
                     StampPositionedThisFrame(state);
                     ghost.transform.rotation = ResolveFinalAttitude(entry, drawnPos, drawnRot);

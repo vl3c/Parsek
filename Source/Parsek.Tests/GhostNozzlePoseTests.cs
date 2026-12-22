@@ -448,7 +448,7 @@ namespace Parsek.Tests
         {
             string dir = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost"));
-            string nozzle = File.ReadAllText(Path.Combine(dir, "GhostVisualBuilder.NozzleGlow.cs")).Replace("\r\n", "\n");
+            string nozzle = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(dir, "GhostVisualBuilder.NozzleGlow.cs")));
             Assert.Contains("if (!throttle.affectTime)\n                    {\n" +
                 "                        if (throttle.animWrapMode != (int)WrapMode.Loop) continue;\n" +
                 "                        plan.spins = true;", nozzle);

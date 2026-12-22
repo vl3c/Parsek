@@ -171,9 +171,9 @@ namespace Parsek.Tests
         [Fact]
         public void EnsureBackgroundRecorderAttached_StartsInPhysicsMembersAfterTheOnRailsPass()
         {
-            string src = ParsekFlightSourceFiles.ReadAll(System.IO.Path.Combine(
+            string src = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadAll(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory,
-                "..", "..", "..", "..", "..", "Source", "Parsek"));
+                "..", "..", "..", "..", "..", "Source", "Parsek")));
             int attach = src.IndexOf("internal void EnsureBackgroundRecorderAttached(", StringComparison.Ordinal);
             Assert.True(attach >= 0);
             int end = src.IndexOf("void OnVesselSituationChange(", attach, StringComparison.Ordinal);
@@ -195,9 +195,9 @@ namespace Parsek.Tests
             // Relative exit; in a FixedUpdate callback that vessel is one physics tick behind
             // the UT. It must run only when the active recorder's boundary-check deferral
             // says the callback is not such a step, and before the fixed-step sample skip.
-            string src = SourceTextCache.ReadAllText(System.IO.Path.Combine(
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory,
-                "..", "..", "..", "..", "..", "Source", "Parsek", "Recording", "BackgroundRecorder.cs"));
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Recording", "BackgroundRecorder.cs")));
             int start = src.IndexOf("public void OnBackgroundPhysicsFrame(", StringComparison.Ordinal);
             Assert.True(start >= 0);
             int end = src.IndexOf("private static void UpdateBackgroundSampleInterval(", start, StringComparison.Ordinal);

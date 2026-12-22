@@ -34,10 +34,7 @@ import os
 import re
 import unittest
 
-try:
-    import tomllib
-except ImportError:  # pragma: no cover - Python < 3.11
-    import tomli as tomllib  # type: ignore
+from _fixture_corpus import load_toml
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _HARNESS = os.path.dirname(_HERE)
@@ -64,8 +61,7 @@ def _load_builder():
 
 
 def _spec(name):
-    with open(os.path.join(SCENARIOS, name), "rb") as fh:
-        return tomllib.load(fh)
+    return load_toml(os.path.join(SCENARIOS, name))
 
 
 def _read(path):
@@ -190,8 +186,7 @@ class PreParsekSpecWiringTests(unittest.TestCase):
         # library rule), so the whole pin rests on one manifest row. Dropping that row
         # would leave the spec pinning a value the run can no longer produce - a red on
         # a flight instead of here.
-        with open(os.path.join(_HARNESS, "fixtures", "shared-ships.toml"), "rb") as fh:
-            manifest = tomllib.load(fh)
+        manifest = load_toml(os.path.join(_HARNESS, "fixtures", "shared-ships.toml"))
         ships = (manifest.get("ships", {}) or {}).get(UNTOUCHED)
         self.assertTrue(ships, "%s declares no shared craft, so PPB-1's "
                                "craftDirsMirrored=1 pin cannot be satisfied" % UNTOUCHED)

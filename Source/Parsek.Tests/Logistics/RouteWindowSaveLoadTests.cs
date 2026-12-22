@@ -569,7 +569,7 @@ namespace Parsek.Tests.Logistics
             ConfigNode saved = SaveNow();
             RouteEventLog.Add(Ev(RouteEventType.RoutePaused, 1455.0));
 
-            List<RouteEvent> read = RouteEventLog.ReadSavedEvents(saved);
+            IReadOnlyList<RouteEvent> read = RouteEventLog.ReadSavedEvents(saved);
 
             Assert.Single(read);
             Assert.Equal(1452.0, read[0].UT);

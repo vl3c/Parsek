@@ -286,7 +286,7 @@ namespace Parsek.Tests
             // renderer's enabled flag.
             string path = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", "GhostPlaybackLogic.EngineRcsFx.cs");
-            string src = System.IO.File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             int start = src.IndexOf("internal static void RestoreAllRcsEmissions(", StringComparison.Ordinal);
             Assert.True(start >= 0);
             int end = src.IndexOf("internal static List<(ulong key, float power)> CollectDeferredEnginePowerRestores", start, StringComparison.Ordinal);

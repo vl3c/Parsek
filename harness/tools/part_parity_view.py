@@ -129,7 +129,10 @@ SEVERITY: Dict[str, int] = {pp.VERDICT_FAIL: 5, pp.VERDICT_WARN: 4, pp.VERDICT_E
 SKIN_BASE = "base"
 SKIN_VARIANT = "variant"
 SKIN_B9 = "b9"
-_SKIN_KIND_ORDER = {SKIN_BASE: 0, SKIN_VARIANT: 1, SKIN_B9: 2}
+SKIN_SCALED = "scaled"
+_SKIN_KIND_ORDER = {SKIN_BASE: 0, SKIN_VARIANT: 1, SKIN_B9: 2, SKIN_SCALED: 3}
+# GhostPartScaleFields.ModuleName (the resize module of a skins=scaled case).
+PART_SCALE_MODULE = "TweakScale"
 B9_MODULE = "ModuleB9PartSwitch"
 TRIGGER_MAX_PHRASES = 2
 
@@ -1405,10 +1408,13 @@ def skin_kind(row: Dict, is_first: bool) -> str:
     """``base`` for a part's first case in manifest order (skin ordinal 0: the C# sorts
     a part's cases by ordinal, base, then the ModulePartVariants VARIANTs, then the
     B9 SUBTYPEs), ``b9`` for a case requesting a ModuleB9PartSwitch subtype, else
-    ``variant``."""
+    ``variant``. A ``skins=scaled`` sweep has no base case, so a case requesting a size is
+    ``scaled`` wherever it stands."""
+    proof = row.get("skinProof") or {}
+    if proof.get("module") == PART_SCALE_MODULE and _blank(proof.get("requested")) is not None:
+        return SKIN_SCALED
     if is_first:
         return SKIN_BASE
-    proof = row.get("skinProof") or {}
     if proof.get("module") == B9_MODULE and _blank(proof.get("requested")) is not None:
         return SKIN_B9
     return SKIN_VARIANT

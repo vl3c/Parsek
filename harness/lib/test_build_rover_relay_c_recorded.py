@@ -61,7 +61,6 @@ import importlib.util
 import os
 import re
 import sys
-import tomllib
 import unittest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -74,6 +73,7 @@ if _HERE not in sys.path:
 # through the same pure module, so a declaration this suite accepts is one the
 # staged run can apply.
 import savepatch  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 FIXTURE_DIR = os.path.join(_HARNESS, "fixtures", "saves", "rover-relay-c-recorded")
 FIXTURE_SFS = os.path.join(FIXTURE_DIR, "persistent.sfs")
@@ -661,8 +661,7 @@ class RoverRelayCEndpointMatrixTests(unittest.TestCase):
         cls.text = {}
         for name in cls.MATRIX:
             path = os.path.join(SCENARIOS_DIR, name)
-            with open(path, "rb") as fh:
-                cls.spec[name] = tomllib.load(fh)
+            cls.spec[name] = load_toml(path)
             with open(path, "r", encoding="utf-8") as fh:
                 cls.text[name] = fh.read()
         with open(os.path.join(FIXTURE_DIR, "persistent.sfs"),
@@ -946,9 +945,7 @@ class RoverRelayCEndpointMatrixTests(unittest.TestCase):
     def test_rvr9_is_rvr7_with_only_the_clock_moved(self):
         """The lane's whole argument is that it differs from RVR-7 in ONE
         argument, so a divergence cannot be attributed to anything else."""
-        with open(os.path.join(SCENARIOS_DIR, "RVR-7-rover-relay-c-dispatch.toml"),
-                  "rb") as fh:
-            rvr7 = tomllib.load(fh)
+        rvr7 = load_toml(os.path.join(SCENARIOS_DIR, "RVR-7-rover-relay-c-dispatch.toml"))
         rvr9 = self.spec["RVR-9-rover-relay-c-surface-cadence.toml"]
         self.assertEqual([], savepatch.declared_live_state(rvr9["fixture"]))
         a = [dict(s) for s in rvr7["driver"]["steps"]]
@@ -1007,8 +1004,7 @@ class RouteConservationSpecTests(unittest.TestCase):
     def setUpClass(cls):
         cls.builder = _load_builder()
         cls.lines = cls.builder.read_lines(FIXTURE_SFS)
-        with open(os.path.join(SCENARIOS_DIR, cls.SPEC), "rb") as fh:
-            cls.spec = tomllib.load(fh)
+        cls.spec = load_toml(os.path.join(SCENARIOS_DIR, cls.SPEC))
         b = cls.builder
         records = {r["pid"]: r for r in b.vessel_records(cls.lines)}
         cls.tank = {}

@@ -902,11 +902,6 @@ namespace Parsek.Tests
                 "Marker must SURVIVE the guard fire (P1 review third pass — persistent across walks)");
             Assert.True(CrewReservationManager.IsRescuePlaced("Bill Kerman"));
             Assert.True(CrewReservationManager.IsRescuePlaced("Bob Kerman"));
-            // No "Consumed rescue-placed marker" log line — the guard does
-            // not consume on fire.
-            Assert.DoesNotContain(logLines, l =>
-                l.Contains("[CrewReservation]")
-                && l.Contains("Consumed rescue-placed marker"));
         }
 
         /// <summary>

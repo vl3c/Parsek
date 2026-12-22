@@ -452,7 +452,7 @@ namespace Parsek.Tests
         [Fact]
         public void LaunchAutoRecord_UsesCustomToastWithoutGenericStartToast()
         {
-            string source = ParsekFlightSourceFiles.ReadText(FindParsekFlightSource());
+            string source = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(FindParsekFlightSource()));
             string methodBody = ExtractMethodBody(source, "void OnVesselSituationChange");
 
             AssertCustomToastSuppressesGenericStart(
@@ -464,7 +464,7 @@ namespace Parsek.Tests
         [Fact]
         public void PostSwitchFreshAutoRecord_UsesCustomToastWithoutGenericStartToast()
         {
-            string source = ParsekFlightSourceFiles.ReadText(FindParsekFlightSource());
+            string source = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(FindParsekFlightSource()));
             string methodBody = ExtractMethodBody(source, "private bool TryStartPostSwitchAutoRecord");
 
             AssertCustomToastSuppressesGenericStart(
@@ -476,7 +476,7 @@ namespace Parsek.Tests
         [Fact]
         public void EvaFromPadAutoRecord_UsesCustomToastWithoutGenericStartToast()
         {
-            string source = ParsekFlightSourceFiles.ReadText(FindParsekFlightSource());
+            string source = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(FindParsekFlightSource()));
             string methodBody = ExtractMethodBody(source, "internal void HandleDeferredAutoRecordEva");
 
             AssertCustomToastSuppressesGenericStart(
@@ -549,7 +549,7 @@ namespace Parsek.Tests
         [Fact]
         public void OnFlightReady_ChecksTheStoppedTreeKeep_AfterTheLiveSkip_BeforeTheReset()
         {
-            string src = ParsekFlightSourceFiles.ReadText(FindParsekFlightSource());
+            string src = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(FindParsekFlightSource()));
             int method = src.IndexOf("void OnFlightReady()", StringComparison.Ordinal);
             int live = src.IndexOf("ShouldIgnoreFlightReadyReset(", method, StringComparison.Ordinal);
             int keep = src.IndexOf("ShouldKeepStoppedTreeAcrossFlightReadyReset(", method, StringComparison.Ordinal);
