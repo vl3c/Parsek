@@ -48,7 +48,7 @@ Lambert" ruling still holds.
 | Work | Where | Next |
 |---|---|---|
 | Dropped stages turn with a looped landing ship (W1 riders) | MERGED, PR #3358 | the PARSEK-FAIL (anomaly) of lane W1E-eve3-landing-loop flown 2026-12-20 on an earlier head is still to be read and filed if it is real |
-| Fixture T5.0f, two stations with a whole-lap phasing coast | MERGED, PR #3359 (fixture `station-phasing-recorded`) | the direct-hop flight for T2.5: lane `PHC-1-station-direct-coast-record` flown green `2026-12-22_0559`, fixture `station-direct-recorded` follows with its route lane |
+| Fixture T5.0f, two stations with a whole-lap phasing coast | MERGED, PR #3359 (fixture `station-phasing-recorded`) | the direct-hop flight for T2.5: lane `PHC-1-station-direct-coast-record` flown green `2026-12-22_0559`, fixture `station-direct-recorded` committed, its route lane follows |
 | Close `SPLIT-RULE-MUTATIONS-UNCAUGHT` (docs only) | MERGED, PR #3361 | nothing |
 | A two-station route's ghost docks a few hundred metres off the destination port | todo `ROUTE-APPROACH-ANCHORED-TO-START-STATION` | its own thread; fix and lane |
 | A faithful looped Eve mission's map icons jump after a short time jump | todo `V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP` | its own thread; lane V8F red on main since #3298 |
