@@ -11990,6 +11990,10 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
             "duna-park-recorded, the launch-held loop's first copy on the pad at relaunchUt "
             "+ 5 s and EnterWatchMode on the tree OK. Owes the tier call by measured "
             "p50, not a human call",
+        "RF-23-second-refly-hides-first-attempt.toml":
+            "operator by the reading-run discipline; LIVE-PROVEN 2026-12-22 on its first flight "
+            "(todo SECOND-REFLY-SHOWS-FIRST-ATTEMPT): a second Re-Fly of slot 0 of "
+            "refly-autopilot-recorded hides the merged first attempt; red on 1130ec69b",
         "RF-22-sealed-slot-refused.toml":
             "operator by the reading-run discipline; AUTHORED 2026-11-30, NEVER FLOWN "
             "(todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER): the interaction seal at the "

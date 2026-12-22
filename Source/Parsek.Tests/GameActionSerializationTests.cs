@@ -1303,6 +1303,50 @@ namespace Parsek.Tests
                 l.Contains("Unknown action type id '9999'"));
         }
 
+        // GAP4-5: a ledger row whose source list grew in a newer build keeps that build's number,
+        // instead of being saved as the first known value (save-format policy section 4).
+        [Theory]
+        [InlineData(GameActionType.FundsEarning, "fundsSource")]
+        [InlineData(GameActionType.FundsSpending, "fundsSpendingSource")]
+        [InlineData(GameActionType.StrategyScienceDebit, "conversionSource")]
+        [InlineData(GameActionType.ReputationEarning, "repSource")]
+        [InlineData(GameActionType.ReputationPenalty, "repPenaltySource")]
+        [InlineData(GameActionType.KerbalAssignment, "endState")]
+        [InlineData(GameActionType.ScienceEarning, "method")]
+        [InlineData(GameActionType.ScienceLabEarning, "method")]
+        [InlineData(GameActionType.StockPoolAdjustment, "adjustPool")]
+        [InlineData(GameActionType.StrategyActivate, "sourceResource")]
+        [InlineData(GameActionType.StrategyActivate, "targetResource")]
+        public void UnknownEnumNumberOfANewerSave_IsWrittenBackUnchanged(GameActionType type, string key)
+        {
+            var first = new ConfigNode("L");
+            new GameAction { Type = type, UT = 5 }.SerializeInto(first);
+            ConfigNode node = first.GetNode("GAME_ACTION");
+            Assert.True(node.HasValue(key));
+            node.SetValue(key, "99");
+
+            GameAction read = GameAction.DeserializeFrom(node);
+            var second = new ConfigNode("L");
+            read.SerializeInto(second);
+            Assert.Equal("99", second.GetNode("GAME_ACTION").GetValue(key));
+        }
+
+        // A value this build sets on such a row later is this build's own, and is what is saved.
+        [Fact]
+        public void UnknownEnumNumber_IsDroppedOnceTheFieldIsSet()
+        {
+            var first = new ConfigNode("L");
+            new GameAction { Type = GameActionType.FundsEarning, UT = 5 }.SerializeInto(first);
+            ConfigNode node = first.GetNode("GAME_ACTION");
+            node.SetValue("fundsSource", "99");
+            GameAction read = GameAction.DeserializeFrom(node);
+            read.FundsSource = FundsEarningSource.Strategy;
+            var second = new ConfigNode("L");
+            read.SerializeInto(second);
+            Assert.Equal(((int)FundsEarningSource.Strategy).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                second.GetNode("GAME_ACTION").GetValue("fundsSource"));
+        }
+
         // ================================================================
         // Helper
         // ================================================================
