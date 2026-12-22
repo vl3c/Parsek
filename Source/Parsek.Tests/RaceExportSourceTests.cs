@@ -231,6 +231,99 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("SaveBranchPoint"));
         }
 
+        // ------------------------------------------------------------------ the shared files
+
+        [Fact]
+        public void AFlightWithoutALook_HoldsItsMission_AndEitherSnapshotIsOne()
+        {
+            Recording none = Rec("none"), alias = Rec("alias"), own = Rec("own"), vesselOnly = Rec("vessel-only");
+            none.GhostSnapshotHash = null;
+            alias.GhostSnapshotMode = GhostSnapshotMode.AliasVessel;
+            alias.VesselSnapshotHash = vesselOnly.VesselSnapshotHash = own.VesselSnapshotHash = "aa00aa00aa00aa00";
+            vesselOnly.GhostSnapshotHash = null;
+            AddTree("bad", none);
+            AddTree("good", alias, own, vesselOnly);
+            PublicState state = Snapshot();
+            Assert.Equal("bad:no-ghost", Held(state));
+            Assert.Equal("alias aa00aa00aa00aa00 True|own " + Hash + " False|vessel-only aa00aa00aa00aa00 True",
+                string.Join("|", state.Recordings.Select(r => r.Id + " " + r.GhostHash + " " + r.GhostFromVessel)));
+        }
+
+        [Fact]
+        public void ThePass_NamesEveryFile_Once_AndTriesAFailedOneAgain()
+        {
+            string save = Path.Combine(Path.GetTempPath(), "parsek-pass-" + Guid.NewGuid().ToString("N"));
+            string folder = Path.Combine(save, "Parsek", "Recordings");
+            Directory.CreateDirectory(folder);
+            RecordingPaths.SaveRootOverrideForTesting = save;
+            try
+            {
+                foreach (string id in new[] { "a", "b" })
+                {
+                    Recording rec = Rec(id);
+                    rec.Points.Add(new TrajectoryPoint { ut = 10, altitude = 5, bodyName = "Kerbin", funds = 7 });
+                    TrajectorySidecarV2.Write(Path.Combine(folder, id + ".prec"), rec, 1);
+                    SnapshotSidecarCodec.Write(Path.Combine(folder, id + "_ghost.craft"), VesselSnapshotBuilder.ProbeShip("Ship", 7).Build());
+                    rec.PrecHash = SidecarContentHash.ComputeFile(Path.Combine(folder, id + ".prec"));
+                    rec.GhostSnapshotHash = SidecarContentHash.ComputeFile(Path.Combine(folder, id + "_ghost.craft"));
+                    AddTree("t-" + id, rec);
+                }
+                string hidden = Path.Combine(folder, "b_ghost.craft");
+                File.Move(hidden, hidden + ".away");
+
+                var source = new RaceExportSource();
+                var look = new StandingLook { DisplayName = "Vera" };
+                Assert.All(source.Snapshot().Shared.Recordings, r => Assert.Null(r.PrecName ?? r.GhostName));
+                var files = new List<string>();
+                Action<PublicPayloadJob> note = job => files.Add(RaceFileNames.Payload(job.Id, job.Name, job.Suffix));
+                PublicPayloadPass pass = source.Derive(note);
+                int steps = 0;
+                while (pass.Step())
+                    steps++;
+                Assert.False(pass.Step());
+                Assert.True(steps > 20, steps + " steps");
+                PublicState state = source.Snapshot().Shared;
+                PublicRecording a = Assert.Single(state.Recordings);
+                Assert.Equal("t-b:file-missing", Held(state));
+                Assert.Equal(3, files.Count);
+                Assert.Equal(new[] { "a." + a.PrecName + ".prec", "a." + a.GhostName + "_ghost.craft" }, files.Take(2));
+                Assert.Single(logLines, l => l.Contains("[INFO][RaceExport] payloads derived: files=3 failed=1 "));
+                Assert.All(files, f => { RaceFileName parsed; string why; Assert.True(RaceFileNames.TryParse(f, out parsed, out why), f); });
+                string digest = PublicStateDigest.Compute(state, look);
+
+                // The next pass has the one that failed left to do, and none when nothing changed.
+                File.Move(hidden + ".away", hidden);
+                files.Clear();
+                pass = source.Derive(note);
+                while (pass.Step()) { }
+                Assert.Equal("b", Assert.Single(files).Substring(0, 1));
+                state = source.Snapshot().Shared;
+                Assert.Empty(state.NotReadyTrees);
+                Assert.Equal(2, state.Recordings.Count(r => r.PrecName != null && r.GhostName != null));
+                Assert.False(source.Derive(note).Step());
+                Assert.NotEqual(digest, PublicStateDigest.Compute(state, look));
+
+                // Saved again with nothing new flown: other bytes at home, the same file and digest outside.
+                digest = PublicStateDigest.Compute(state, look);
+                Recording again = RecordingStore.CommittedRecordings.Single(r => r.RecordingId == "a");
+                TrajectorySidecarV2.Write(Path.Combine(folder, "a.prec"), again, 2);
+                again.PrecHash = SidecarContentHash.ComputeFile(Path.Combine(folder, "a.prec"));
+                pass = source.Derive(null);
+                while (pass.Step()) { }
+                Assert.Equal(digest, PublicStateDigest.Compute(source.Snapshot().Shared, look));
+                Assert.Equal(a.PrecName, source.Snapshot().Shared.Recordings[0].PrecName);
+                Assert.NotEqual(a.PrecHash, source.Snapshot().Shared.Recordings[0].PrecHash);
+
+                Scenario(new ReFlySessionMarker { SessionId = "s", TreeId = "t-a", ActiveReFlyRecordingId = "x", OriginChildRecordingId = "a" });
+                Assert.Null(source.Derive(note));
+            }
+            finally
+            {
+                RecordingPaths.SaveRootOverrideForTesting = null;
+                Directory.Delete(save, true);
+            }
+        }
+
         // ------------------------------------------------------------------ names
 
         [Fact]

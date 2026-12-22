@@ -152,4 +152,92 @@ namespace Parsek
             Finish(SnapshotSidecarCodec.AssembleFile(shared, deflate.ToArray()));
         }
     }
+
+    /// <summary>
+    /// The trajectory file: the recording's own, whatever its layout, without what is private
+    /// (<see cref="PublicTrajectoryProjection"/>), in the one layout a race shares
+    /// (<see cref="RaceFormat.RecordingLayout"/>) and with no save's number in its header, so one flight
+    /// has one file however often the game was saved.
+    /// </summary>
+    internal sealed class PublicTrajectoryJob : PublicPayloadJob
+    {
+        internal PublicTrajectoryJob(string id, string sourceHash)
+            : base(SidecarKind.Prec, id, sourceHash)
+        {
+        }
+
+        internal override string Suffix => RaceFileNames.TrajectorySuffix;
+
+        protected override string ReasonUnreadable => PublicTrajectoryProjection.ReasonUnreadable;
+
+        protected override IEnumerator<bool> Steps()
+        {
+            string path = SourcePath(RecordingPaths.BuildTrajectoryRelativePath(Id));
+            if (path == null)
+                yield break;
+            yield return true;
+
+            TrajectorySidecarProbe probe;
+            if (!TrajectorySidecarBinary.TryProbe(path, out probe) || !probe.Supported)
+            {
+                Fail(ReasonUnreadable, probe.FailureReason);
+                yield break;
+            }
+            if (probe.RecordingId != Id)
+            {
+                Fail(ReasonUnreadable, "the file names another recording");
+                yield break;
+            }
+            var flight = new RecordingTrajectoryPayload();
+            if (probe.FormatVersion == TrajectorySidecarV2.FormatVersion)
+            {
+                // TrajectorySidecarV2.Decode, a piece at a time.
+                byte[] file = File.ReadAllBytes(path);
+                TrajectorySidecarV2.V2Header header = TrajectorySidecarV2.ParseHeader(file, TrajectorySidecarV2.MaxBodyBytes);
+                byte[] ownBody = TrajectorySidecarV2.InflateAndVerify(file, header);
+                yield return true;
+                TrajectorySidecarV2.ParseBody(ownBody, flight);
+                yield return true;
+                TrajectorySidecarV2.ApplyFlatRule(flight, header);
+            }
+            else
+                TrajectorySidecarBinary.Decode(path, probe, flight);
+            yield return true;
+
+            PublicTrajectoryProjection.TakeOutPrivate(flight);
+            string reason = PublicTrajectoryProjection.ReasonNotShared(flight);
+            if (reason != null)
+            {
+                Fail(reason, null);
+                yield break;
+            }
+            yield return true;
+
+            // The writer takes a recording. This one is never committed: it only carries the lists.
+            var carrier = new Recording
+            {
+                RecordingId = Id,
+                Points = flight.Points,
+                OrbitSegments = flight.OrbitSegments,
+                PartEvents = flight.PartEvents,
+                FlagEvents = flight.FlagEvents,
+                SegmentEvents = flight.SegmentEvents,
+                TrackSections = flight.TrackSections,
+            };
+            TrajectorySidecarV2.WritePlan plan = TrajectorySidecarV2.PlanWrite(carrier);
+            yield return true;
+            byte[] body = TrajectorySidecarV2.EncodeBody(carrier, plan);
+            if (body.Length > TrajectorySidecarV2.MaxBodyBytes)
+            {
+                Fail(ReasonTooLarge, null);
+                yield break;
+            }
+            yield return true;
+
+            var deflate = new PortableDeflate(body);
+            while (!Compressed(deflate))
+                yield return true;
+            Finish(TrajectorySidecarV2.AssembleFile(0, Id, plan.HeaderFlags, body, deflate.ToArray()));
+        }
+    }
 }

@@ -21,7 +21,8 @@ namespace Parsek
             Row(text, "LOOK", look.DisplayName, Number(look.Look), Number(look.SiteSlot));
             foreach (PublicRecording rec in state.Recordings)
                 Row(text, "REC", rec.Id, rec.TreeId, Number(rec.StartUT), Number(rec.EndUT), rec.VesselName,
-                    rec.PrecHash, rec.GhostName ?? "from " + rec.GhostHash, Number(rec.Format), Number(rec.Generation));
+                    rec.PrecName ?? "from " + rec.PrecHash, rec.GhostName ?? "from " + rec.GhostHash,
+                    Number(rec.Format), Number(rec.Generation));
             foreach (PublicTree tree in state.Trees)
                 Row(text, "TREE", tree.Id, tree.Name, tree.Proof);
             return RaceHash.Proof256(Encoding.UTF8.GetBytes(text.ToString()));

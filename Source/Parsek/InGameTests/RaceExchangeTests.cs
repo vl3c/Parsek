@@ -91,7 +91,7 @@ namespace Parsek.InGameTests
             }
             PublicState state = source.Snapshot().Shared;
             foreach (PublicRecording rec in state.Recordings)
-                InGameAssert.IsTrue(rec.GhostName != null, "a flight without its ghost's name: " + rec.Id);
+                InGameAssert.IsTrue(rec.PrecName != null && rec.GhostName != null, "a flight without its files' names: " + rec.Id);
             foreach (PublicTreeNotReady held in state.NotReadyTrees)
                 ParsekLog.Info(Tag, "SharedFilesAreDerivedInSteps: held tree " + held.TreeId + " " + held.Reason);
             InGameAssert.IsTrue(first.Count > 0, "no file was derived");

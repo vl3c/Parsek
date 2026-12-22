@@ -13,9 +13,9 @@ namespace Parsek.Tests
     {
         private static readonly StandingLook Look = new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 2 };
 
-        private static PublicRecording Rec(string id, double end = -12.5, string name = "Ship", string ghostName = null)
+        private static PublicRecording Rec(string id, double end = -12.5, string name = "Ship", string ghostName = null, string precName = null)
         {
-            return new PublicRecording(id, "t1", -1000000.25, end, name, "00ff00ff00ff00ff", "11ff00ff00ff00ff", true, ghostName, 2, 4);
+            return new PublicRecording(id, "t1", -1000000.25, end, name, "00ff00ff00ff00ff", precName, "11ff00ff00ff00ff", true, ghostName, 2, 4);
         }
 
         private static PublicState State(PublicRecording[] recs, string treeName = "Trip", params PublicTreeNotReady[] held)
@@ -66,6 +66,7 @@ namespace Parsek.Tests
                 PublicStateDigest.Compute(State(new[] { Rec("a") }), new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 3 }),
                 PublicStateDigest.Compute(State(new[] { Rec("a", ghostName: "11ff00ff00ff00ff") }), Look),
                 PublicStateDigest.Compute(State(new[] { Rec("a", ghostName: "22ff00ff00ff00ff") }), Look),
+                PublicStateDigest.Compute(State(new[] { Rec("a", precName: "00ff00ff00ff00ff") }), Look),
                 // One field's text never reads as the next one's.
                 PublicStateDigest.Compute(State(new[] { Rec("a", name: "Ship 16:00ff00ff00ff00ff") }), Look),
             };
@@ -89,7 +90,7 @@ namespace Parsek.Tests
             Func<Type, string> fields = type => string.Join(" ", type
                 .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Select(f => f.Name));
             Assert.Equal("Recordings Trees NotReadyTrees FrontierUT", fields(typeof(PublicState)));
-            Assert.Equal("Id TreeId StartUT EndUT VesselName PrecHash GhostHash GhostFromVessel GhostName Format Generation", fields(typeof(PublicRecording)));
+            Assert.Equal("Id TreeId StartUT EndUT VesselName PrecHash PrecName GhostHash GhostFromVessel GhostName Format Generation", fields(typeof(PublicRecording)));
             Assert.Equal("Id Name Bytes Name64 Proof", fields(typeof(PublicTree)));
             Assert.Equal("TreeId Reason", fields(typeof(PublicTreeNotReady)));
             Assert.Equal("DisplayName Look SiteSlot", fields(typeof(StandingLook)));

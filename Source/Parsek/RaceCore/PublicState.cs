@@ -13,6 +13,9 @@ namespace Parsek
         internal readonly string VesselName;
         /// <summary>With <see cref="Id"/>, the key of the trajectory bytes the save itself holds.</summary>
         internal readonly string PrecHash;
+        /// <summary>The name of the shared trajectory file; null until its bytes were derived
+        /// (<c>PublicPayloadPass</c>).</summary>
+        internal readonly string PrecName;
         /// <summary>With <see cref="Id"/>, the key of the snapshot bytes the save itself holds.</summary>
         internal readonly string GhostHash;
         /// <summary>The ghost looks like the craft, so the save holds the craft's snapshot alone.</summary>
@@ -25,7 +28,7 @@ namespace Parsek
         internal readonly int Generation;
 
         internal PublicRecording(string id, string treeId, double startUT, double endUT, string vesselName,
-            string precHash, string ghostHash, bool ghostFromVessel, string ghostName, int format, int generation)
+            string precHash, string precName, string ghostHash, bool ghostFromVessel, string ghostName, int format, int generation)
         {
             Id = id;
             TreeId = treeId;
@@ -33,6 +36,7 @@ namespace Parsek
             EndUT = endUT;
             VesselName = vesselName;
             PrecHash = precHash;
+            PrecName = precName;
             GhostHash = ghostHash;
             GhostFromVessel = ghostFromVessel;
             GhostName = ghostName;

@@ -5010,12 +5010,44 @@ Decided in it:
 - **When the first recording of a mission is not shared**, the earliest shared one is written as the
   root: the reader drops a tree whose root is missing.
 
-Owed: which reader keys R3W-03 needs beyond this list; `PROOFS` (R3E-03 / R3E-26);
+Owed: which reader keys R3W-03 needs beyond this list; `PROOFS` (R3E-04);
 `recordedVesselGuid` and `vesselPersistentId` (R3E-25).
 
 Gates: `RaceExportSourceTests` (a fully filled recording and the largest career fixture against a
 second copy of the key list; every key the save writes is named shared or private),
 `PublicStateDigestTests`, `OwnMirrorTests`.
+
+## MP-PUBLIC-GHOST: the look of a flight as rivals get it [BUILT 2026-12-22, branch `mp/r3e-03-public-payload`; multiplayer R3E-03, design 4.3, 6.3, 7.6; no player-visible change: nothing writes it anywhere until R3E-04]
+
+What: `PublicGhostProjection` makes the shared `_ghost.craft` from the snapshot the ghost is drawn
+from. `PublicPayloadJob` does it in small steps, `PublicPayloadPass` runs the jobs of every flight
+without a name, `PublicPayloadNames` keeps the names, and `RaceExportSource` says them
+(`PublicRecording.GhostName`). `PortableDeflate` compresses.
+
+Decided in it:
+
+- **A list of what is kept, not of what is cut.** The keys the ghost builder reads, one list for all
+  modules (it finds many by the class of the prefab's module, which a mod may rename), plus the fields
+  in `ModPartModuleTable` for those modules. Every module stays with its name: the n-th of a name in the
+  snapshot is the n-th of the prefab. A new snapshot reader in `Ghost/` must add its key;
+  `PublicGhostProjectionTests` reds when the fixtures hold the key.
+- **The craft's name is not in the file.** It can be a kerbal's, the ghost is not built from it, and a
+  renamed craft keeps its file.
+- **The source is the save's file with the hash the recording names**, never the snapshot in memory,
+  which play changes. A ghost that equals its craft has no file, so the craft's is read.
+- **Text to text.** Stock's `ConfigNode` reader takes 30 ms for a large craft in one piece.
+- **An own compressor.** `DeflateStream` gives other bytes with another zlib: 35 of 716 fixture ghosts
+  came out different on Linux. A file's name is the hash of its bytes. `PortableDeflate` is about 2 %
+  larger. The save's own files are written as before.
+- **What a rival's loader refuses is not written** (`RacePayloadLimits`): such a flight holds back its
+  mission with a reason. A flight with neither snapshot does too (`no-ghost`).
+
+Gates: `PublicGhostProjectionTests`, `PortableDeflateTests`, `SnapshotSidecarCodecTests`,
+`RaceExportSourceTests`. In-game cell `RaceExchange.SharedFilesAreDerivedInSteps`, never flown (lane
+RACE-9; its save needs a committed flight or the cell skips itself).
+
+Owed: R3W-04's loader reads its limits from `RacePayloadLimits` instead of its own constants, once both
+are on one branch.
 
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 

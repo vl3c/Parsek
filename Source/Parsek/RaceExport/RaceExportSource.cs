@@ -85,7 +85,7 @@ namespace Parsek
             string ghostHash;
             bool ghostFromVessel = GhostSource(rec, out ghostHash);
             return new PublicRecording(rec.RecordingId, tree.Id, rec.StartUT, rec.EndUT,
-                names.OfVessel(rec, rec.VesselName), rec.PrecHash, ghostHash, ghostFromVessel,
+                names.OfVessel(rec, rec.VesselName), rec.PrecHash, Names.Of(SidecarKind.Prec, rec.RecordingId, rec.PrecHash), ghostHash, ghostFromVessel,
                 Names.Of(GhostKind(ghostFromVessel), rec.RecordingId, ghostHash),
                 RaceFormat.RecordingLayout, RecordingSchema.CurrentRecordingSchemaGeneration);
         }
@@ -142,7 +142,8 @@ namespace Parsek
                     : !SidecarContentHash.IsWellFormed(rec.PrecHash) ? ReasonNoTrajectory
                     : double.IsNaN(span) || double.IsInfinity(span) ? ReasonBadTime
                     : ghostHash == null ? ReasonNoGhost
-                    : Names.FailureOf(ghostKind, rec.RecordingId, ghostHash);
+                    : Names.FailureOf(SidecarKind.Prec, rec.RecordingId, rec.PrecHash)
+                    ?? Names.FailureOf(ghostKind, rec.RecordingId, ghostHash);
                 if (reason != null)
                     return reason;
             }

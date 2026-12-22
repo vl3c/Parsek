@@ -251,7 +251,14 @@ namespace Parsek
         /// header flags byte and the body.</summary>
         internal static byte[] AssembleFile(int sidecarEpoch, string recordingId, byte headerFlags, byte[] body)
         {
-            byte[] compressed = Compress(body);
+            return AssembleFile(sidecarEpoch, recordingId, headerFlags, body, Compress(body));
+        }
+
+        /// <summary><see cref="AssembleFile(int, string, byte, byte[])"/> around a Deflate stream of the
+        /// body that the caller made. The caller keeps the body under <see cref="MaxBodyBytes"/>.</summary>
+        internal static byte[] AssembleFile(
+            int sidecarEpoch, string recordingId, byte headerFlags, byte[] body, byte[] compressed)
+        {
             using (var stream = new MemoryStream())
             using (var writer = new BinaryWriter(stream, Encoding.UTF8))
             {

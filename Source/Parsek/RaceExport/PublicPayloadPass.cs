@@ -31,6 +31,8 @@ namespace Parsek
             this.derived = derived;
             foreach (PublicRecording rec in state.Recordings)
             {
+                if (rec.PrecName == null)
+                    waiting.Enqueue(new PublicTrajectoryJob(rec.Id, rec.PrecHash));
                 if (rec.GhostName == null)
                     waiting.Enqueue(new PublicGhostJob(rec.Id, rec.GhostFromVessel, rec.GhostHash));
             }
