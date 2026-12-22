@@ -74,7 +74,8 @@ Not built here:
     `KerbalRoster.GetNewKerbal` wears (suit, combo id, texture paths).
   - **S3b** The two replacement sets: built on the base suit or the slim suit; per gender;
     shipped art or a runtime recolor; what shows in EVA, in IVA and on the crew portrait
-    when only `SuitTexturePath` / `NormalTexturePath` / `SpritePath` are set.
+    when only `SuitTexturePath` / `NormalTexturePath` / `SpritePath` are set. (Inside view and
+    portrait: answered from the code on 2026-12-23, they never show it, see 3.2.)
   - **S3c** A save made with a DLC suit, loaded on a machine without the DLC: what `suit`,
     `ComboId` and the texture paths read after load (does `ComboId` survive the stock
     fallback to Default).
@@ -152,6 +153,15 @@ Not built here:
   `SetDefaultTextures`. Both work on `helmetMesh`, `bodyMesh`, `neckringMesh` (public
   `SkinnedMeshRenderer` fields) through `Renderer.material`, so a live EVA kerbal gets
   instance materials. A dress by texture path therefore works on EVA without a combo entry.
+- Inside a cockpit and on the crew portrait nothing reads the paths. `Kerbal.Start` calls the
+  virtual `Kerbal.SetupKerbalModel`, which writes `textureStandard` or `textureVeteran` of the
+  inside-view prefab to the material of every `textureTargets` renderer; the only callers of
+  `get_SuitTexturePath` in the assembly are `KerbalEVA.OnStart`, `KerbalEVA.SetNewTextures` and
+  `HelmetSuitPickerWindow.SetExtraCombo`. So no dress, a stock combo entry included, shows a
+  custom set there; Parsek paints those materials itself, after `SetupKerbalModel` (R5-11).
+- `SetNewTextures` sets the texture scale to (1, -1), so a texture made in memory must be stored
+  upside down against the prefab's own, and a missing normal map path makes it use the default
+  normal map at that flipped scale: always give both.
 - `SuitCombos` reads every `SUITCOMBOS` / `SUITCOMBO` node in `GameDatabase` (required:
   `name`, `displayName`, `suitType`, `gender`); the stock picker
   (`HelmetSuitPickerWindow.SetExtraCombo` / `SetDefaultCombo`) writes `suit`,
@@ -604,6 +614,11 @@ Lands only with R3W-26 (watching a live rival ghost).
   `RACE_LOOK_DRESS` marker, 9.5). Logs: `[RaceLooks] Dress pass: look=N resolution=R
   dressed=N kept=N skipped=N` (Info, once per load); `[RaceLooks] Dressed <name> look=N
   on=added|hired|rescued` (Verbose, bounded by the hires of a session).
+- **Inside view (added 2026-12-23).** Where the look is a replacement set, a postfix on
+  `Kerbal.SetupKerbalModel` (`Patches/`, applied only through the race gate) writes the set's
+  main and normal texture to the materials of `textureTargets` for a race kerbal, so the cockpit
+  and the portrait match the EVA suit. An installed stock suit needs nothing: stock picks its
+  inside-view model from `suit`. Proof: a FLIGHT cell reading the seated kerbal's materials.
 - **Proof:** xUnit through R5-10. In-game `RaceLooks` (SPACECENTER; each cell skips with a
   stated reason through `RaceGate` unless the save is a race save; hosted by T-29's RACE-9,
   which stages a race): `NewRaceSaveStartingCrewDressed`; `HiredApplicantDressed`;
@@ -625,8 +640,7 @@ Lands only with R3W-26 (watching a live rival ghost).
   same change if T-29 has already pinned `RaceLooks`.
 - **Size:** M. **Depends on:** R1-03, R1-08, R1-09, R5-08, R5-10, R5-12, S3 (not R1-10 or R1-11,
   OV-54). **PC:** yes. **S3:** S3a, S3b (the replacement dress writes texture
-  paths; if S3b shows IVA or the portrait ignore them, the dress also writes a combo id and
-  needs question 10.1 answered (a)), S3c.
+  paths), S3c.
 - **Risk:** medium; a wrong predicate dresses a tourist or applicant, or misses a Crew
   kerbal, which the truth tables and `ForeignSuitRedressedAtLoad` guard.
 
@@ -906,8 +920,8 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
    `SUITCOMBOS`: every save, single player too, lists two extra suits in the Astronaut Complex
    picker (since the race suit is locked, owner, 2026-11-15, a race player no longer picks a suit,
    so this option only lists them). (b) No: Parsek applies them only to race kerbals and rival
-   ghosts, and single-player saves see nothing new. Recommendation: (b), if S3b shows the
-   texture-path dress shows in EVA, IVA and the portrait; else (a). Note: (a) puts a race item into
+   ghosts, and single-player saves see nothing new. Recommendation: (b). (a) gains the race
+   nothing: stock shows a listed set outside the cockpit only (3.2). Note: (a) puts a race item into
    every single-player save, which design section 0 (and 15.8) rule out unless the owner allows it;
    (a) is therefore open only with the owner's explicit permission, not as a fallback the plan can
    take by itself.

@@ -1792,11 +1792,13 @@ Q-19 and Q-20, section 13):
   is the fallback if the recolor looks wrong.
 - Offer: Parsek applies the sets itself, only to race kerbals and rival ghosts. They are not
   stock suit entries (`SUITCOMBOS` configuration), because such an entry under `GameData`
-  shows in the stock suit picker of every save, single player included. This holds if S3
-  shows the applied texture in EVA, IVA and the portrait; if it does not, the sets have to
-  become stock suit entries, which puts a race item into every save and needs the owner's
-  permission. With the suit locked, a race player never picks a suit, so what stays open
-  under Q-19 is only whether single-player saves may list the two sets in their picker.
+  shows in the stock suit picker of every save, single player included.
+- Inside the cockpit and on the crew portraits Parsek paints the set itself. Stock never does,
+  for a stock suit entry either: `Kerbal.SetupKerbalModel` gives every kerbal inside a cockpit
+  the plain texture of its suit model, and only `KerbalEVA` and the picker read the custom
+  texture of a kerbal (decompiled, KSP 1.12.5). So a stock suit entry would gain the race
+  nothing, and what stays open under Q-19 is only whether single-player saves may list the
+  two sets in their picker.
 
 **Applying the look.**
 
@@ -3448,7 +3450,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | Setup lives in Controllers (`ParsekRaceSetup`) behind an interface the UI declares; the UI does not create a save through the `RaceWorld` facade | 7.2, 15.4 |
 | The race world is reconciled at every scene load request against the loaded game's mark, not only on the way to the main menu | 7.1, 15.7 |
 | The whole-save isolation lane compares the two saves under a canonical comparison in which only listed time values may differ, each with a written reason; byte identity is proven headless (question Q-13) | 6.4, 11 |
-| The replacement suit sets are applied only to race kerbals and rival ghosts, not listed in the stock suit picker, if spike S3 shows the applied texture in EVA, IVA and the portrait (question Q-19; with the race picker blocked, what is open is only a listing in single-player saves) | 7.4 |
+| The replacement suit sets are applied only to race kerbals and rival ghosts, not listed in the stock suit picker; Parsek paints the cockpit and the portrait itself, which stock does for no custom set (question Q-19; with the race picker blocked, what is open is only a listing in single-player saves) | 7.4 |
 | The first board of a session is compared with what the player was last told, so a first lost while the game was closed is announced once, at the next Space Center or Tracking Station; the load itself posts nothing (which changes are announced is the owner's, Q-14 and Q-16, 13.A) | 7.8 |
 | What the race content table compares: the tree nodes (id, cost, parents, any-or-all, hidden when empty), each counted part's node and, in Career with the entry purchase bypass off, its entry cost, the part upgrades a part names, the experiment values and the body science multipliers, and each counted part's gameplay values; an extra branch with no counted part and a counted part this install lacks are not differences | 7.2 |
 | The gameplay values are a fixed list (mass, cost, crew, resource capacities, engine curves, torque, antenna power, generator and converter rates, heat limits, crash tolerance, drag fields, module types); cosmetic fields never count; a variant that changes values has its own fingerprint; a module another mod adds is not in it | 7.2 |
@@ -3539,8 +3541,8 @@ The questions the owner has answered are in 13.A.
   - Q-19 (S3): do the two replacement suit sets appear in the stock suit picker? Since the
     race suit is locked (13.A), the suit choice is blocked in a race save, so what is still
     open is only whether every single-player save may list the two sets. Recommended: no, they
-    are applied only to race kerbals and rival ghosts, if S3 shows the applied texture in
-    EVA, IVA and the portrait; otherwise yes (7.4, 12).
+    are applied only to race kerbals and rival ghosts. A listing would not help the race: stock
+    shows a listed set outside the cockpit only, so Parsek paints the inside anyway (7.4, 12).
   - Q-20 (S3): where does the replacement suit art come from? Recommended: Parsek recolors
     the player's own base suit in memory at load; drawn art only if that looks wrong (7.4).
 - *Asked at the end.*
@@ -3975,8 +3977,8 @@ flag in, and an inert Parsek means no race activity, while the mark and what fol
 is no third predicate. The replacement suit sets of 7.4 follow the same rule as working reading:
 Parsek applies them only to race kerbals and rival ghosts, and they are not listed in the stock
 suit picker, which would show them in every single-player save (the race suit choice is blocked,
-7.4); whether that listing is allowed is still to be asked (open: question Q-19, section 13; it
-depends on spike S3 showing the applied suit in EVA, IVA and the portrait). The proof is
+7.4); whether that listing is allowed is still to be asked (open: question Q-19, section 13; the
+race does not need it). The proof is
 mechanical: the existing unit suite, the harness lanes and the architecture ratchets must be
 unchanged by the multiplayer code while no race save is loaded, and one test pins that a
 single-player save's output is byte-identical with the feature compiled in.
