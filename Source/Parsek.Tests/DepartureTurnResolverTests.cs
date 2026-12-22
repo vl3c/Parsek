@@ -251,6 +251,96 @@ namespace Parsek.Tests
 
         private static string B(double v) => BitConverter.DoubleToInt64Bits(v).ToString("X16", IC) + " ";
 
+        // catches: the early second ghost's map orbit seeded with the first ghost's window: the two copies
+        // stand in windows N and N+1, turned by different angles. No committed unit is so tight that the
+        // previous copy still flies at the next launch, so the copy's cycle is named here;
+        // DepartureTurnClockTests holds when a tight unit shows a second copy.
+        [Theory]
+        [InlineData("duna-direct-recorded")]
+        [InlineData("eeloo-orbit-recorded")]
+        public void TheEarlyCopy_IsDrawnWithItsOwnWindow(string fixture)
+        {
+            using (new StockReaimBodies())
+            {
+                Loop loop = Load(fixture);
+                GhostPlaybackLogic.LoopUnit unit = loop.U.Unit;
+                int index = loop.U.TransferMemberIndex;
+                var set = new GhostPlaybackLogic.LoopUnitSet(
+                    new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [unit.OwnerIndex] = unit },
+                    unit.MemberIndices.ToDictionary(m => m, m => unit.OwnerIndex));
+                OrbitSegment recorded = loop.Transfer.OrbitSegments.Where(s => s.bodyName == loop.U.Plan.LaunchBody)
+                    .OrderBy(s => s.startUT).First();
+                double loopUT = 0.5 * (recorded.startUT + recorded.endUT);
+                for (long n = 1; n <= 5; n++)
+                {
+                    // In flight on window n - 1.
+                    double now = unit.PhaseAnchorUT + (n - 1) * unit.CadenceSeconds + 1000.0;
+                    Answer first = loop.Ask(n - 1), second = loop.Ask(n);
+                    Assert.Same(first.Segments, GhostMapPresence.ResolveEffectiveMapOrbitSegments(index, loop.Transfer, now, set));
+                    List<OrbitSegment> own = GhostMapPresence.ResolveCopyWindowSegments(index, loop.Transfer, now, set, n);
+                    Assert.Same(second.Segments, own);
+                    Assert.True(GhostMapPresence.TrySelectCopyWindowSegment(own, loopUT, recorded, out OrbitSegment seed));
+                    Assert.Equal(0.0, OrbitArrivalTurn.Wrap180(seed.longitudeOfAscendingNode
+                        - recorded.longitudeOfAscendingNode - second.Decision.DepartureTurnDeg), 6);
+                    Assert.True(Math.Abs(second.Decision.DepartureTurnDeg - first.Decision.DepartureTurnDeg) > 0.01);
+                }
+            }
+        }
+
+        // catches: a second ghost seeded from the recorded list inside its own window's trim gap, and a
+        // copy that flies the recorded list losing its ghost.
+        [Fact]
+        public void TheEarlyCopysOrbit_IsItsOwnListsOrNone()
+        {
+            var recorded = new OrbitSegment { bodyName = "Kerbin", startUT = 0, endUT = 100, semiMajorAxis = 1 };
+            var own = new List<OrbitSegment>
+            {
+                new OrbitSegment { bodyName = "Kerbin", startUT = 0, endUT = 40, semiMajorAxis = 2 },
+                new OrbitSegment { bodyName = "Sun", startUT = 60, endUT = 100, semiMajorAxis = 3 },
+            };
+            Assert.True(GhostMapPresence.TrySelectCopyWindowSegment(null, 50, recorded, out OrbitSegment seed));
+            Assert.Equal(1, seed.semiMajorAxis);
+            Assert.True(GhostMapPresence.TrySelectCopyWindowSegment(own, 20, recorded, out seed));
+            Assert.Equal(2, seed.semiMajorAxis);
+            Assert.False(GhostMapPresence.TrySelectCopyWindowSegment(own, 50, recorded, out _));
+        }
+
+        // catches: the Space Center drawing the early launch and then clearing it in the same frame, or
+        // clearing it on the frame the previous copy's own window hides that member.
+        [Fact]
+        public void TheSpaceCenter_DrawsTheEarlyLaunchBeforeItsTeardowns()
+        {
+            string ksc = SourceTextCache.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "Parsek", "Controllers", "ParsekKSC.cs")));
+            int draw = ksc.IndexOf("keepOverlapCopies = UpdateEarlyLaunchCopyKsc(", StringComparison.Ordinal);
+            int teardown = ksc.IndexOf("DestroyUnitMemberKscGhostIfActive(i, rec, keepOverlapCopies);", StringComparison.Ordinal);
+            Assert.True(draw > 0 && teardown > draw);
+            Assert.DoesNotContain("DestroyUnitMemberKscGhostIfActive(i, rec);", ksc.Substring(draw, ksc.IndexOf("bool UpdateEarlyLaunchCopyKsc(", StringComparison.Ordinal) - draw));
+        }
+
+        // catches: the in-game cell reading a frame or a sign wrong before it costs a flight. Its
+        // measurement runs here on the stock classes, with the world frame and Kerbin standing anywhere.
+        [Theory]
+        [InlineData(0.0, 0.0)]
+        [InlineData(137.0, 0.0)]
+        [InlineData(211.0, 74.0)]
+        public void TheInGameCell_MeasuresNoJump(double worldFrameDeg, double planetDeg)
+        {
+            using (var stock = new StockReaimBodies(worldFrameDeg))
+            {
+                CelestialBody kerbin = stock["Kerbin"];
+                Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, planetDeg, ref kerbin.BodyFrame);
+                var m = InGameTests.OrbitDepartureTurnInGameTest.MeasureWindows(kerbin, stock["Duna"], 1.0);
+                output.WriteLine(m.Detail);
+                Assert.Null(m.FirstFail);
+                Assert.Equal(5, m.Turned);
+                Assert.InRange(m.WorstGapMeters, 0.0, 1000.0);
+                Assert.InRange(m.WorstFrameDeg, 0.0, 1e-3);
+                Assert.InRange(m.WorstLaunchMeters, 0.0, 100.0);
+                Assert.True(InGameTests.OrbitDepartureTurnInGameTest.MeasureWindows(kerbin, stock["Duna"], -1.0).WorstLaunchMeters > 1e6);
+            }
+        }
+
         // catches: a state read in one frame and used in another. Stock turns its world frame with the
         // launch planet, so a solve that mixes frames gives another turn at another hour.
         [Fact]
