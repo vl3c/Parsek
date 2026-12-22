@@ -77,6 +77,7 @@ SURFACE_PARAMS = {
 # landedSurfaceClassMark is B13's alone (the return lanes leave LANDED-SETTLE for
 # EVA, not for a surface commit), so it is pinned OFF here.
 PLAIN_PARAMS = dict(B13_PARAMS, **RETURN_PARAMS, **DEPART_PARAMS, **SURFACE_PARAMS, parkDwellSeconds=180,
+                    landedDwellSeconds=120,
                     landedSurfaceClassMark=False)
 PARAMS = dict(PLAIN_PARAMS, **CAREER_PARAMS)
 

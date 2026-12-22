@@ -305,7 +305,7 @@ landingProgressMinDropMeters = 5000
 landedSituations           = ["LANDED", "SPLASHED"]
 landedMaxVerticalSpeedMps  = 1.0
 landedMaxHorizontalSpeedMps = 0.5
-# The touchdown only has to be proven settled (B13 holds 120 s as its recorded coverage).
+# The touchdown only has to be proven settled, as on B13 / B14.
 landedDwellSeconds         = 30
 landedDebounceFrames       = 3
 landedTimeoutSeconds       = 600
