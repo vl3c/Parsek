@@ -188,11 +188,15 @@ namespace Parsek
             satelliteTestResets += reset;
         }
 
-        internal static void ResetRateLimitsForTesting()
+        /// <summary>Forgets every rate-limit and on-change key, so the next line of each prints
+        /// again: a shared harness boot gives each lane the log a fresh process would.</summary>
+        internal static void ResetRateLimits()
         {
             rateLimitStateByKey.Clear();
             onChangeStateByIdentity.Clear();
         }
+
+        internal static void ResetRateLimitsForTesting() => ResetRateLimits();
 
         internal static void ResetTestOverrides()
         {

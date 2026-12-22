@@ -29,6 +29,15 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-10 | modded-restock | `pp10` (effects in the air) | no |
 | PP-16 | modded-realchute | `pp16` (RealChute canopies in the air over KSC) | no, never flown |
 | PP-17 | modded-realchute | `pp17`, `pp17st`, `pp17rd` (RealChute parts stowed, every skin) | no, never flown |
+| PP-18 | modded-parts | `pp18tank`, `pp18rad`, `pp18lit0`, `pp18lit`, `pp18sol0`, `pp18sol`, `pp18whl0`, `pp18whl`, `pp18eng` (parts resized with TweakScale) | no |
+| PP-20 | modded-parts | `pp20` (Station Parts Expansion Redux, stowed, every skin) | no |
+| PP-21 | modded-parts | `pp21` (Near Future Construction, Launch Vehicles and Spacecraft, stowed, every skin) | no |
+| PP-22 | modded-parts | `pp22` (Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat, stowed, every skin) | no |
+| PP-23 | modded-parts | `pp23` (Station Parts Expansion Redux, deployed states) | no |
+| PP-24 | modded-parts | `pp24` (Near Future Construction, Launch Vehicles and Spacecraft, deployed states) | no |
+| PP-25 | modded-parts | `pp25` (Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat, deployed states) | no |
+| PP-26 | modded-parts | `pp26` (DMagic Orbital Science, stowed, every skin) | no |
+| PP-27 | modded-parts | `pp27` (DMagic Orbital Science, deployed states) | no |
 | FXC-1 | stock-minimal | screenshots only (reentry, splash) | no |
 | SPL-1 | stock-minimal | screenshots only (splash) | no |
 
@@ -71,10 +80,10 @@ Why some lanes stay report-only (2026-12-11):
   `... write` re-pins a baseline (README "The part parity baseline").
 - `python tools/archive_results.py --from results` - back-fills the archive.
 
-Regenerating everything: `python tools/parity_regen.py run --provision`, about 351
+Regenerating everything: `python tools/parity_regen.py run --provision`, about 767
 minutes on one copy (stock-minimal about 171, modded-compat about 71, modded-restock
-about 29, from each lane's last measured wall; modded-realchute about 80 and PP-12 are
-estimated from their budgets, PP-12's rig measured about 22 minutes), about half with
+about 29, from each lane's last measured wall; modded-realchute about 80, modded-parts
+about 416 and PP-12 are estimated from their budgets, PP-12's rig measured about 22 minutes), about half with
 `--slots 2`.
 
 ## Where outputs live

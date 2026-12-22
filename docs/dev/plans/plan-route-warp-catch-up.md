@@ -370,7 +370,7 @@ route); it gets the full review.
   now expects every run of the warp flown and held (`skippedCycles` equal to the runs in the
   interval, computed from the measured period, not 688), no `warp jump=` line, the tank unchanged.
 - IR-6T (Tracking Station twin): same re-pin.
-- IR-6b `IR-6b-route-warp-runs-folded`, AUTHORED 2026-12-22, not flown. Not on IR-6's host: its
+- IR-6b `IR-6b-route-warp-runs-folded`, FLOWN GREEN `2026-12-22_0502`. Not on IR-6's host: its
   destination has six inventory slots and a run takes three, so two runs fit, and a warp of at most
   three runs keeps ordinary rows. On `bdock-redock-transfer-recorded` with the origin's Ore tanks
   full and the destination's empty (new `liveState` words `full` / `empty`), five runs of 45 Ore

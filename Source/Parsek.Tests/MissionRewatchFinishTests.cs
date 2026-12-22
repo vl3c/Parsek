@@ -91,10 +91,21 @@ namespace Parsek.Tests
         [InlineData(3723.0, 21600, "T+1:02:03")]
         [InlineData(3 * 21600 + 3723.0, 21600, "T+3d 1:02:03")]
         [InlineData(3 * 21600 + 3723.0, 86400, "T+19:02:03")]
+        [InlineData(-45.0, 21600, "T-0:45")]
+        [InlineData(180.0, 21600, "T+3:00")]
+        [InlineData(5 * 3600.0, 21600, "T+5:00:00")]
+        [InlineData(40 * 21600.0, 21600, "T+40d 0:00:00")]
+        // The owner's Duna rewatch: day 1223 of a 426-day year (2026-12-21).
+        [InlineData(1223 * 21600.0 + 6678, 21600, "T+2y 371d 1:51:18")]
+        [InlineData(2 * 426 * 21600.0 + 6678, 21600, "T+2y 0d 1:51:18")]
+        [InlineData(426 * 21600.0 - 1, 21600, "T+425d 5:59:59")]
+        [InlineData(426 * 21600.0, 21600, "T+1y 0d 0:00:00")]
+        [InlineData(365 * 86400.0 - 1, 86400, "T+364d 23:59:59")]
+        [InlineData(365 * 86400.0, 86400, "T+1y 0d 0:00:00")]
         [InlineData(double.NaN, 21600, "T+?")]
         public void MissionClock_CountsFromTheLaunchInThePlayersCalendar(double elapsed, int day, string expected)
         {
-            Assert.Equal(expected, RewatchDecisions.FormatMissionClock(elapsed, day));
+            Assert.Equal(expected, RewatchDecisions.FormatMissionClock(elapsed, GameCalendar.Stock(day == 21600)));
         }
 
         [Fact]
@@ -110,6 +121,38 @@ namespace Parsek.Tests
                 RewatchDecisions.BuildOverlayTitleLines(null, "Lander", "T-0:05", measure, 10f));
             Assert.Equal(new[] { "Rewatching: Mun Express, T+0:00" },
                 RewatchDecisions.BuildOverlayTitleLines("Mun Express", "", "T+0:00", measure, 300f));
+        }
+
+        // catches: a long vessel name wrapping the mission clock out of its 22 px line (the
+        // owner's Duna rewatch, 2026-12-21: the box read "Duna 4 - CL Test 1 Lander, T+1224d"
+        // and the hours were gone).
+        [Fact]
+        public void OverlayTitle_ThreeLinesWhenVesselAndClockDoNotFitOne()
+        {
+            Func<string, float> measure = t => t.Length * 7f;
+            const string vessel = "Duna 4 - CL Test 1 Lander", clock = "T+2y 371d 1:51:18";
+            string both = vessel + ", " + clock;
+            Assert.Equal(new[] { "Rewatching: Duna 4 - CL Test 1", vessel, clock },
+                RewatchDecisions.BuildOverlayTitleLines("Duna 4 - CL Test 1", vessel, clock, measure, measure(both) - 1f));
+            Assert.Equal(new[] { "Rewatching: Duna 4 - CL Test 1", both },
+                RewatchDecisions.BuildOverlayTitleLines("Duna 4 - CL Test 1", vessel, clock, measure, measure(both)));
+            // No vessel name: nothing to split.
+            Assert.Equal(new[] { "Rewatching: Duna 4 - CL Test 1", clock },
+                RewatchDecisions.BuildOverlayTitleLines("Duna 4 - CL Test 1", "", clock, measure, 10f));
+        }
+
+        // catches: a box that does not grow with its title lines (the third line drawn over the
+        // hint, or outside the background), for the rewatch box and the near / far Watching box,
+        // which share one draw.
+        [Fact]
+        public void OverlayBox_HeightAndHintFollowTheLineCount()
+        {
+            string body = MissionProfileFixtureTests.MethodBody("Controllers", "WatchModeController.cs",
+                "internal void DrawWatchModeOverlay()");
+            Assert.Contains("float titleH = 22f * titleLines.Length;", body);
+            Assert.Contains("float boxH = titleH + 28f", body);
+            Assert.Contains("overlayBox.Resolve(boxW, boxH)", body);
+            Assert.Contains("float hintY = y + 5 + titleH;", body);
         }
 
         [Fact]

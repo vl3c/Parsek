@@ -152,7 +152,7 @@ namespace Parsek.Tests
         {
             OptimizerRepeatPassSweepTests.Reset();
             if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0) return false;
-            SplitRuleV4Phase0Tests.LoadSnapshots(saveDir);
+            SplitRuleV4Phase0Tests.LoadSnapshots(saveDir, withoutParts: true);
             if (force)
             {
                 RecordingOptimizer.ForceSplitRuleVersionForTesting(RecordingStore.CommittedRecordings.ToList(), SplitRuleV4.Version);
@@ -279,7 +279,7 @@ namespace Parsek.Tests
                 foreach (RecordingTree t in RecordingStore.CommittedTrees) templateTrees.Add(t.Id);
             OptimizerRepeatPassSweepTests.Reset();
             Assert.True(OptimizerRepeatPassSweepTests.LoadFixture(HostDir(host)) > 0, host);
-            SplitRuleV4Phase0Tests.LoadSnapshots(HostDir(host));
+            SplitRuleV4Phase0Tests.LoadSnapshots(HostDir(host), withoutParts: true);
             List<Recording> flown = RecordingStore.CommittedRecordings.Where(r => !templateTrees.Contains(r.TreeId)).ToList();
             Assert.NotEmpty(flown);
             RecordingOptimizer.ForceSplitRuleVersionForTesting(flown, version);
@@ -370,7 +370,7 @@ namespace Parsek.Tests
             {
                 OptimizerRepeatPassSweepTests.Reset();
                 if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0) continue;
-                SplitRuleV4Phase0Tests.LoadSnapshots(saveDir);
+                SplitRuleV4Phase0Tests.LoadSnapshots(saveDir, withoutParts: true);
                 walk.Fixtures++;
                 RecordingOptimizer.ForceSplitRuleVersionForTesting(RecordingStore.CommittedRecordings.ToList(), RecordingOptimizer.SplitRuleVersionBurnCuts);
                 var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -472,7 +472,7 @@ namespace Parsek.Tests
             ms = 0;
             OptimizerRepeatPassSweepTests.Reset();
             if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0) return false;
-            SplitRuleV4Phase0Tests.LoadSnapshots(saveDir);
+            SplitRuleV4Phase0Tests.LoadSnapshots(saveDir, withoutParts: true);
             RecordingOptimizer.ForceSplitRuleVersionForTesting(RecordingStore.CommittedRecordings.ToList(), SplitRuleV4.Version);
             foreach (Recording r in RecordingStore.CommittedRecordings) r.SplitPending = true;
             foreach (RecordingTree t in RecordingStore.CommittedTrees) SplitRuleV4.MarkCommitEnds(t, null);

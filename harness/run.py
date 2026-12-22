@@ -59,9 +59,11 @@ import leaseio  # noqa: E402  (copy-lease file I/O; pure decisions live in lib/l
 import leases  # noqa: E402  (the copy-lease contract: one thread owns one install copy)
 import parallel  # noqa: E402  (exclusive-lane detection and the window-mode resolution)
 import oracle  # noqa: E402
+import krpcdocs  # noqa: E402  (hides kRPC's doc XML from the boot: about 4 s a boot)
 import provlib  # noqa: E402
 import rendercompose  # noqa: E402  (the M-A7 pure sibling behind the renderCompose row)
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]])
+import sharedboot  # noqa: E402
 import slotrun  # noqa: E402  (install-slot decisions: ports, runner token, launch args, report)
 import slots  # noqa: E402  (the install-slot contract shared with provision and the runner)
 import samplingq  # noqa: E402  (the recording-sampling measures behind the saveParse row's sampling block)
@@ -214,10 +216,14 @@ RP_SIDECAR_BY_PRESET = {
     "profile-sections-map": None,
     # FRM-4's Kerbin parking orbit flown as physics points only: one committed tree, no RP.
     "measured-stay-map": None,
+    # FRM-5's Mun flight with an EVA in its transfer coast: one committed tree, no RP.
+    "eva-coast-map": None,
     # PLH-1's placed part whose recording starts before its first sample: one committed tree, no RP.
     "placed-part-hold": None,
     # PLH-2's placed part whose recording ends Landed just above the terrain: one committed tree, no RP.
     "placed-part-spawn": None,
+    # OPM-1's orbiters of Sarnus, Urlum and Eeloo: three committed single-recording trees, no RP.
+    "outer-planets": None,
 }
 INJECTION_PRESETS = tuple(RP_SIDECAR_BY_PRESET)
 
@@ -1550,6 +1556,33 @@ def stamp_krpc_ports(instance_dir: str, rpc_port: int, stream_port: int, logger)
                 % (rpc_port, stream_port, slotrun.instance_slot_name(instance_dir) or "-",
                    "replaced" if have is not None else "absent before"))
     return True
+
+
+def park_krpc_docs(instance_dir: str, logger) -> int:
+    """Hide kRPC's documentation XML from the boot (``krpcdocs``: kRPC's service scan
+    walks it once per procedure). Never raises: a failure is one Warn and a boot a
+    few seconds slower."""
+    try:
+        count = krpcdocs.park(instance_dir)
+    except Exception as exc:  # noqa: BLE001 - see the docstring
+        logger.warn("Preflight", "kRPC docs not parked (%s: %s); the boot scans them"
+                    % (type(exc).__name__, exc))
+        return 0
+    logger.verbose("Preflight", "kRPC docs parked files=%d" % count)
+    return count
+
+
+def restore_krpc_docs(instance_dir: str, logger) -> int:
+    """Put them back: provisioning inventories the folder. Never raises; a file left
+    parked is restored by the next attempt's teardown or the next provision."""
+    try:
+        count = krpcdocs.restore(instance_dir)
+    except Exception as exc:  # noqa: BLE001 - see the docstring
+        logger.warn("Preflight", "kRPC docs not restored (%s: %s); the next lane or "
+                                 "provision restores them" % (type(exc).__name__, exc))
+        return 0
+    logger.verbose("Preflight", "kRPC docs restored files=%d" % count)
+    return count
 
 
 def read_ksp_screen_values(instance_dir: str) -> Dict[str, str]:
@@ -3234,7 +3267,7 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
                run_id: Optional[str] = None,
                boot_watch: Optional[BootWatch] = None,
                hold_plan: Optional["watchlane.HoldPlan"] = None,
-               relaunch_fn=None) -> DriveResult:
+               relaunch_fn=None, stay_after_flush: bool = False) -> DriveResult:
     """Drive the spec's steps. With ``hold_plan`` (run.py --hold) the drive stops
     BEFORE the hold point with KSP left running, the run budget is not enforced,
     and a setup step that misses its expect or outwaits its step wait starts the
@@ -3243,7 +3276,10 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
     A met step declaring ``relaunchAfter`` (a two-boot lane) ends the boot: the drive
     waits for KSP to exit (or kills it), sets the boot's logs aside and calls
     ``relaunch_fn`` for the next boot's process and boot watch, then drives the next
-    step against it (``_relaunch_between_boots``)."""
+    step against it (``_relaunch_between_boots``).
+
+    ``stay_after_flush`` (run.py --shared-boot, a lane another one follows in this KSP):
+    the closing FlushAndQuit saves and stays, and the drive returns with KSP running."""
     result = DriveResult()
     steps = (spec.get("driver", {}) or {}).get("steps", []) or []
     commands_path = os.path.join(instance_dir, "parsek-test-commands.txt")
@@ -3314,6 +3350,8 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
         for k, v in list(args.items()):
             if v == hlib.RUN_SAVE_TOKEN:
                 args[k] = run_save_name
+        if stay_after_flush and verb == "FlushAndQuit":
+            args[sharedboot.STAY_ARG] = sharedboot.STAY_FLUSH
         record_step = {"id": step_id, "cmd": verb, "expect": step.get("expect", "OK")}
         result.steps_with_ids.append(record_step)
 
@@ -3548,6 +3586,8 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
         # Every step was setup (no FlushAndQuit, no holdBefore): hold after the last.
         result.hold_reached = True
         logger.info("Hold", "hold point reached after the last step (%s)" % hold_plan.source)
+        return result
+    if stay_after_flush:
         return result
     deadline = runtime.now() + 30.0
     while runtime.now() < deadline:
@@ -5376,27 +5416,31 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
                 attempt: int, prior_boot_crashed: bool, logger: HarnessLogger,
                 run_ordinal: int = 1, defer_post_quit: bool = False,
                 wait_for_prior_ksp: bool = False,
-                hold: Optional["HoldContext"] = None):
+                hold: Optional["HoldContext"] = None,
+                shared: Optional["SharedLane"] = None):
     """One attempt. Returns its result dict, or, with ``defer_post_quit`` (the
     pipelined selection loop), a ``_DeferredAttempt`` whose ``finish(logger)`` runs
     everything after KSP exited (verifier chain, classify, result + artifact
     writes) over a private copy of the lane's artifacts, so the caller can stage
     and boot the next lane meanwhile. Admission, staging, launch, drive and the
-    teardown resets in the finally stay here, serial, either way."""
+    teardown resets in the finally stay here, serial, either way.
+
+    ``shared`` (run.py --shared-boot, always with ``defer_post_quit``): the lane flies in
+    the session's live KSP when there is one, and may leave its own running."""
     scenario_id = spec.get("id")
     profile = spec.get("instanceProfile")
     started = utcnow_iso()
     start_wall = runtime.now()
     run_id = _make_run_id(scenario_id, attempt, run_ordinal, logger)
 
-    def _refuse(verdict, admission):
+    def _refuse(verdict, admission, extra=None):
         # A pre-launch refusal reads nothing from the instance after this point, so
         # deferring it only moves its result write onto the post-quit worker (the
         # one writer of results/ while the next lane flies).
         if defer_post_quit:
             return _DeferredAttempt(run_id, None, lambda lg: _terminal_result(
                 spec, profile, attempt, started, start_wall, runtime, verdict,
-                admission=admission, logger=lg, run_id=run_id),
+                admission=admission, logger=lg, run_id=run_id, result_extra=extra),
                 fail=lambda lg, exc: _post_quit_failure(lg, exc, admission))
         # A hold refused before launch is still a hold run: tagged, so no flake /
         # coverage / index reader counts its INVALID.
@@ -5479,7 +5523,9 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
         # the backstop for the KSPs no lockfile knows about (a manual launch, an
         # orphan from a killed run). It cannot bind a pid to a directory, so the
         # message must not claim it did.
-        zombie_pid = runtime.ksp_running(instance_dir)
+        # A lane joining a shared boot: the live KSP is this selection's own.
+        joined = shared.join(instance_dir, logger) if shared is not None else None
+        zombie_pid = None if joined is not None else runtime.ksp_running(instance_dir)
         if zombie_pid is not None and defer_post_quit and wait_for_prior_ksp:
             # Pipelined: this preflight now runs seconds after the previous lane's
             # KSP was killed, where the serial path first spent its verifier chain
@@ -5523,9 +5569,11 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
         # either already accepts a connection: a mission would otherwise drive
         # whatever listens there (another copy's KSP).
         rpc_port, stream_port = slotrun.krpc_ports_for_instance(instance_dir)
-        stamp_krpc_ports(instance_dir, rpc_port, stream_port, logger)
-        busy_ports = [p for p in (rpc_port, stream_port)
-                      if runtime.port_accepts(DEFAULT_RPC_HOST, p)]
+        busy_ports = []
+        if joined is None:
+            stamp_krpc_ports(instance_dir, rpc_port, stream_port, logger)
+            busy_ports = [p for p in (rpc_port, stream_port)
+                          if runtime.port_accepts(DEFAULT_RPC_HOST, p)]
         if busy_ports:
             logger.warn("Preflight", "port-busy: kRPC port(s) %s on %s already accept a "
                                      "connection; refusing before %s (INVALID %s)"
@@ -5541,7 +5589,19 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
             mission_ctx.rpc_port, mission_ctx.stream_port = rpc_port, stream_port
 
         # ---- STAGE -------------------------------------------------------
-        staged, run_save_name, stage_subkind = stage_fixture(spec, instance_dir, runtime, logger)
+        try:
+            staged, run_save_name, stage_subkind = stage_fixture(spec, instance_dir, runtime,
+                                                                 logger)
+        except OSError as exc:
+            if joined is None:
+                raise
+            # The live KSP can hold a file of the last lane's save open.
+            logger.warn("Stage", "staging beside the live KSP failed (%s: %s)"
+                        % (type(exc).__name__, exc))
+            staged, run_save_name, stage_subkind = False, "", "staging"
+        if not staged and joined is not None:
+            verdict, extra = shared.staging_failed(joined, stage_subkind, logger)
+            return _refuse(verdict, admission_rec, extra)
         if not staged:
             reason = {
                 "spec-invalid": "staged target escaped saves/ (containment guard)",
@@ -5601,6 +5661,8 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
         env.pop("PARSEK_ANALYZER_BASELINE_MODE", None)  # never set at KSP launch
         run_budget = float((spec.get("runtime", {}) or {}).get("budgetSeconds", 600))
         exe = runtime.resolve_exe(instance_dir)
+        if joined is None:
+            park_krpc_docs(instance_dir, logger)
         # The boot-stall watchdog's stale-log baseline: KSP truncates KSP.log at
         # boot, so the file as it stands BEFORE the launch is the previous run's.
         ksp_log_path = os.path.join(instance_dir, "KSP.log")
@@ -5624,25 +5686,32 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
                 env[slotrun.RETURN_FOREGROUND_ENV] = str(fg[0])
             return runtime.launch(exe, launch_args, env, instance_dir)
 
-        proc = spaced_launch(umbrella_root, runtime, logger, _launch_now)
+        proc = (joined.proc if joined is not None
+                else spaced_launch(umbrella_root, runtime, logger, _launch_now))
+        if shared is not None and joined is None:
+            shared.launched(proc, run_id, instance_dir)
         limits_fn = getattr(runtime, "boot_watchdog_limits", None)
         boot_limits = limits_fn() if callable(limits_fn) else hlib.BootWatchdogLimits()
         on_ready = None
         if _CTX.window_mode != slotrun.WINDOW_NORMAL:
             def on_ready(p=proc, path=ksp_log_path):
                 apply_window_mode(p, path, runtime, logger)
-        boot_watch = BootWatch(ksp_log_path, boot_log_baseline, runtime.now(), boot_limits,
-                               on_ready=on_ready)
-        logger.info("Launch", "launch exe=%s pid=%s env=[TEST_COMMANDS=1 AUTORUN=%s EXIT=%s ISOLATED=%s RENDER_MANIFEST=%s] batchIsolated=%s budget=%ds"
-                    % (exe, proc.pid, env.get("PARSEK_AUTORUN_TESTS", "unset"),
-                       env.get("PARSEK_AUTORUN_EXIT", "0"),
-                       env.get("PARSEK_AUTORUN_ISOLATED", "0"),
-                       env.get("PARSEK_RENDER_MANIFEST", "0"),
-                       hlib.spec_batch_isolated(spec), int(run_budget)))
-        logger.info("Launch", "launch args=%s window=%s desktopId=%s returnForeground=%s"
-                    % (" ".join(launch_args), _CTX.window_mode,
-                       env.get(slotrun.DESKTOP_ID_ENV, "-"),
-                       env.get(slotrun.RETURN_FOREGROUND_ENV, "-")))
+        boot_watch = None if joined is not None else BootWatch(
+            ksp_log_path, boot_log_baseline, runtime.now(), boot_limits, on_ready=on_ready)
+        if joined is not None:
+            logger.info("Launch", "no launch: joining boot=%s pid=%s as its lane %d budget=%ds"
+                        % (joined.boot_id, proc.pid, len(joined.lanes), int(run_budget)))
+        else:
+            logger.info("Launch", "launch exe=%s pid=%s env=[TEST_COMMANDS=1 AUTORUN=%s EXIT=%s ISOLATED=%s RENDER_MANIFEST=%s] batchIsolated=%s budget=%ds"
+                        % (exe, proc.pid, env.get("PARSEK_AUTORUN_TESTS", "unset"),
+                           env.get("PARSEK_AUTORUN_EXIT", "0"),
+                           env.get("PARSEK_AUTORUN_ISOLATED", "0"),
+                           env.get("PARSEK_RENDER_MANIFEST", "0"),
+                           hlib.spec_batch_isolated(spec), int(run_budget)))
+            logger.info("Launch", "launch args=%s window=%s desktopId=%s returnForeground=%s"
+                        % (" ".join(launch_args), _CTX.window_mode,
+                           env.get(slotrun.DESKTOP_ID_ENV, "-"),
+                           env.get(slotrun.RETURN_FOREGROUND_ENV, "-")))
 
         # Two-boot lanes: a later boot of THIS attempt, launched exactly as the first
         # (same env, args, launch spacing and window handling) with no staging.
@@ -5664,7 +5733,8 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
                            run_budget, mission_ctx=mission_ctx, run_id=run_id,
                            boot_watch=boot_watch,
                            hold_plan=hold.plan if hold is not None else None,
-                           relaunch_fn=_relaunch)
+                           relaunch_fn=_relaunch,
+                           stay_after_flush=shared is not None and shared.stay)
         if drive.proc is not None:
             proc = drive.proc
         # A multi-boot drive whose KSP is down: stitch the boots' logs into one now, so
@@ -5693,8 +5763,16 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
         # out of the shared instance, then hand them to the caller's worker; the
         # next lane may stage over the instance as soon as this returns.
         if defer_post_quit:
-            post_quit_copy = _take_post_quit_copy(run_id, instance_dir, run_save_name,
-                                                  start_wall, runtime, logger)
+            post_quit_copy = None
+            shared_end = None
+            if shared is not None:
+                post_quit_copy, shared_end = shared.finish_lane(
+                    drive, lambda: _take_post_quit_copy(run_id, instance_dir, run_save_name,
+                                                        start_wall, runtime, logger),
+                    logger)
+            else:
+                post_quit_copy = _take_post_quit_copy(run_id, instance_dir, run_save_name,
+                                                      start_wall, runtime, logger)
             if post_quit_copy is not None:
                 def _finish_on_copy(lg):
                     try:
@@ -5702,7 +5780,7 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
                             spec, profile, attempt, started, start_wall, runtime,
                             admission_rec, drive, run_save_name, post_quit_copy.root,
                             prior_boot_crashed, seed_capture, run_id, lg,
-                            post_quit_copy=post_quit_copy)
+                            post_quit_copy=post_quit_copy, shared_end=shared_end)
                     finally:
                         shutil.rmtree(post_quit_copy.root, ignore_errors=True)
                 return _DeferredAttempt(
@@ -5717,7 +5795,7 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
                 lambda lg: _verify_classify_finish(
                     spec, profile, attempt, started, start_wall, runtime, admission_rec,
                     drive, run_save_name, instance_dir, prior_boot_crashed, seed_capture,
-                    run_id, lg),
+                    run_id, lg, shared_end=shared_end),
                 in_place=True,
                 fail=lambda lg, exc: _post_quit_failure(lg, exc, admission_rec),
                 ksp_killed=bool(drive.killed_pids))
@@ -5738,6 +5816,253 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
         restore_ksp_screen_settings(instance_dir, logger, "teardown")
         # And the stock gameplay settings a `kspSettings` lane moved.
         restore_ksp_gameplay_settings(instance_dir, logger, "teardown")
+        # And kRPC's documentation files, hidden for the boot.
+        restore_krpc_docs(instance_dir, logger)
+
+
+# ---------------------------------------------------------------------------
+# Shared boot (run.py --shared-boot, harness/lib/sharedboot.py): several lanes in one KSP.
+# ---------------------------------------------------------------------------
+
+
+class SharedBoot:
+    """One live KSP process and the lanes it has flown."""
+
+    def __init__(self, proc, boot_id: str, instance_dir: str, key: Tuple):
+        self.proc = proc
+        self.boot_id = boot_id
+        self.instance_dir = instance_dir
+        self.key = key
+        self.lanes: List[str] = []
+        self.prefix: Optional[bytes] = None
+        self.next_start = 0
+        self.log_name = "KSP.log"
+
+    def read_log(self) -> bytes:
+        try:
+            with open(os.path.join(self.instance_dir, self.log_name), "rb") as fh:
+                return fh.read()
+        except OSError:
+            return b""
+
+
+class SharedLaneEnd:
+    """What the post-quit work needs to know about a lane that shared its boot."""
+
+    def __init__(self, boot: SharedBoot, index: int, error: str,
+                 log_slice: Optional["sharedboot.LogSlice"], earlier: bytes):
+        self.boot_id = boot.boot_id
+        self.index = index
+        self.after = list(boot.lanes[:index - 1])
+        self.error = error
+        self.log_slice = log_slice
+        self.earlier = earlier
+
+    def record(self) -> Dict:
+        return {"boot": self.boot_id, "index": self.index, "after": self.after}
+
+
+class SharedSession:
+    """The selection's shared-boot state: at most one live KSP between lanes."""
+
+    def __init__(self, per_boot: int, runtime: Runtime):
+        self.per_boot = per_boot
+        self.runtime = runtime
+        self.boot: Optional[SharedBoot] = None
+        # Lanes whose shared flight was provisional: scenario id -> its sharedBoot record.
+        # They are queued again and fly alone.
+        self.owed: Dict[str, Dict] = {}
+        self.undecided: Set[str] = set()
+
+    def lane(self, spec: Dict, following: Optional[Dict]) -> Optional["SharedLane"]:
+        """How this lane flies: None = alone, as without the flag. ``following`` is the
+        next lane in the queue when it has not flown yet."""
+        if spec.get("id") in self.owed or sharedboot.ineligible_reason(spec):
+            return None
+        key = sharedboot.boot_key(spec)
+        flown = len(self.boot.lanes) if self.boot is not None and self.boot.key == key else 0
+        stay = (following is not None and following.get("id") not in self.owed
+                and not sharedboot.ineligible_reason(following)
+                and sharedboot.boot_key(following) == key and flown + 1 < self.per_boot)
+        if not stay and not flown:
+            return None
+        return SharedLane(self, spec, key, stay)
+
+    def close(self, reason: str, logger) -> bool:
+        """End the live KSP, if any. It sits at the main menu with nothing to save."""
+        boot, self.boot = self.boot, None
+        if boot is None:
+            return False
+        if self.runtime.poll_exit(boot.proc) is not None:
+            return False
+        logger.info("SharedBoot", "closing KSP pid=%s boot=%s after %d lane(s): %s"
+                    % (getattr(boot.proc, "pid", "?"), boot.boot_id, len(boot.lanes), reason))
+        self.runtime.kill_tree(boot.proc)
+        _wait_for_killed_exit(boot.proc, self.runtime, logger, "SharedBoot")
+        return True
+
+
+class SharedLane:
+    """One lane of a shared boot, as run_attempt sees it."""
+
+    def __init__(self, session: SharedSession, spec: Dict, key: Tuple, stay: bool):
+        self.session = session
+        self.spec = spec
+        self.key = key
+        self.stay = stay
+
+    def join(self, instance_dir: str, logger) -> Optional[SharedBoot]:
+        """The live boot this lane flies in, or None when it must launch its own."""
+        boot = self.session.boot
+        if boot is None:
+            return None
+        if boot.key != self.key or os.path.normpath(boot.instance_dir) != os.path.normpath(
+                instance_dir):
+            self.session.close("the next lane needs another boot", logger)
+            return None
+        if self.session.runtime.poll_exit(boot.proc) is not None:
+            logger.warn("SharedBoot", "KSP of boot=%s exited while idle at the main menu; "
+                                      "launching a new one" % boot.boot_id)
+            self.session.boot = None
+            return None
+        boot.lanes.append(self.spec.get("id"))
+        return boot
+
+    def launched(self, proc, run_id: str, instance_dir: str) -> None:
+        self.session.boot = SharedBoot(proc, run_id, instance_dir, self.key)
+        self.session.boot.lanes.append(self.spec.get("id"))
+
+    def staging_failed(self, boot: SharedBoot, subkind: str, logger
+                       ) -> Tuple["hlib.Verdict", Dict]:
+        """A joining lane could not be staged beside the live KSP: end the boot and let the
+        lane stage again alone, where a real fixture fault refuses it as always."""
+        error = "staging failed beside the live KSP (%s)" % (subkind or "staging")
+        end = SharedLaneEnd(boot, len(boot.lanes), error, None, b"")
+        self.session.close(error, logger)
+        return _judge_shared_lane(self.spec, hlib.Verdict(
+            hlib.VERDICT_INVALID, subkind or "staging", False, error), end, logger)
+
+    def finish_lane(self, drive: "DriveResult", take_copy, logger
+                    ) -> Tuple[Optional[_PostQuitCopy], SharedLaneEnd]:
+        """Copy the lane's outputs, bring the game back to the main menu (or end the boot),
+        and cut the lane's own log into the copy. Any fault ends the boot and makes the
+        lane provisional; it never stops the selection."""
+        session, boot = self.session, self.session.boot
+        index = len(boot.lanes)
+        error = "" if _drive_all_met(drive) else "the drive did not complete"
+        if error:
+            session.close("lane %s: %s" % (self.spec.get("id"), error), logger)
+        copy = take_copy()
+        if copy is None:
+            error = error or "the post-quit copy failed"
+        if self.stay and not error:
+            error = _return_to_menu(boot, session.runtime, logger)
+        log = boot.read_log()
+        if boot.prefix is None:
+            boot.prefix = sharedboot.boot_prefix(log)
+            boot.next_start = len(boot.prefix or b"")
+        start = boot.next_start
+        cut = None
+        if boot.prefix is not None:
+            cut = sharedboot.slice_log(log, boot.prefix, start, index, boot.boot_id,
+                                       last=not self.stay)
+        if cut is None:
+            error = error or "the lane's part of KSP.log could not be cut out"
+        # Without a clean cut the evidence is the boot plus everything since the last lane.
+        data = cut.data if cut is not None else (boot.prefix or b"") + log[start:]
+        if copy is not None:
+            try:
+                with open(os.path.join(copy.root, boot.log_name), "wb") as fh:
+                    fh.write(data)
+            except OSError as exc:
+                error = error or "writing the lane's log failed (%s)" % exc
+        end = SharedLaneEnd(boot, index, error, cut, log[len(boot.prefix or b""):start])
+        if self.stay and not error:
+            boot.next_start = sharedboot.settled_end(log, start)
+        else:
+            session.close("lane %s was the boot's last%s"
+                          % (self.spec.get("id"), " (%s)" % error if error else ""), logger)
+        (logger.warn if error else logger.info)(
+            "SharedBoot", "lane end boot=%s lane=%d id=%s stay=%s logBytes=%d%s"
+            % (boot.boot_id, index, self.spec.get("id"), self.stay, len(data),
+               " error=%s" % error if error else ""))
+        return copy, end
+
+
+def _drive_all_met(drive: "DriveResult") -> bool:
+    """Every step answered as expected and nothing was killed or died."""
+    if (drive.killed or drive.boot_hung or drive.boot_crashed or drive.batch_crashed
+            or drive.killed_pids or drive.stopped_at_step is not None
+            or drive.unresolved_handle is not None):
+        return False
+    ev = hlib.evaluate_response_stream(drive.response_lines, drive.steps_with_ids)
+    return bool(ev.steps) and all(s.met for s in ev.steps)
+
+
+def _return_to_menu(boot: SharedBoot, runtime: Runtime, logger) -> str:
+    """Send the harness's own ``FlushAndQuit stay=menu`` and wait until the game sits at the
+    main menu, the command is closed in the journal and the log line is on disk. Returns ""
+    or what went wrong."""
+    root = boot.instance_dir
+    with open(os.path.join(root, CHANNEL_FILES[0]), "a", encoding="utf-8") as fh:
+        fh.write(format_command_line(sharedboot.BOUNDARY_STEP_ID, "FlushAndQuit",
+                                     {sharedboot.STAY_ARG: sharedboot.STAY_MENU}) + "\n")
+    tail = ResponseTail(os.path.join(root, CHANNEL_FILES[1]))
+    done = "id=%s phase=DONE" % sharedboot.BOUNDARY_STEP_ID
+    began = runtime.now()
+    answered = False
+    while True:
+        if not answered:
+            tail.poll()
+            terminal = tail.first_terminal(sharedboot.BOUNDARY_STEP_ID)
+            if terminal is not None:
+                if terminal.get("verdict") != "OK":
+                    return "the menu return answered %s %s" % (terminal.get("verdict"),
+                                                               terminal.get("msg", ""))
+                answered = True
+        if answered:
+            try:
+                with open(os.path.join(root, CHANNEL_FILES[2]), encoding="utf-8",
+                          errors="replace") as fh:
+                    closed = done in fh.read()
+            except OSError:
+                closed = False
+            if closed and sharedboot.settled_end(boot.read_log(), boot.next_start) is not None:
+                logger.info("SharedBoot", "main menu reached boot=%s wall=%.1fs"
+                            % (boot.boot_id, runtime.now() - began))
+                return ""
+        code = runtime.poll_exit(boot.proc)
+        if code is not None:
+            return "KSP exited (%s) on the way to the main menu" % code
+        elapsed = runtime.now() - began
+        if elapsed > sharedboot.BOUNDARY_WAIT_SECONDS:
+            return "no main menu within %.0f s" % elapsed
+        runtime.sleep(hlib.seam_poll_interval(elapsed))
+
+
+def _judge_shared_lane(spec: Dict, verdict: "hlib.Verdict", end: SharedLaneEnd, logger
+                       ) -> Tuple["hlib.Verdict", Dict]:
+    """The verdict a shared lane reports, and its result keys. Anything but a clean PASS
+    is provisional: INVALID(shared-boot-refly), read by no counter, and the lane flies
+    again alone (_pipeline_join)."""
+    record = end.record()
+    teardown_only: List[str] = []
+    earlier: List[str] = []
+    if end.log_slice is not None:
+        teardown_only = sharedboot.teardown_only_patterns(
+            spec, end.log_slice.before_teardown.decode("utf-8", "replace"),
+            end.log_slice.data.decode("utf-8", "replace"))
+        earlier = sharedboot.earlier_forbidden_patterns(
+            spec, end.earlier.decode("utf-8", "replace"))
+    reason = sharedboot.provisional_reason(verdict.verdict, verdict.subkind, end.error,
+                                           teardown_only, earlier)
+    if not reason:
+        return verdict, {"sharedBoot": record}
+    record.update({"verdict": verdict.verdict, "subkind": verdict.subkind, "reason": reason})
+    logger.warn("SharedBoot", "PROVISIONAL scenario=%s boot=%s lane=%d: %s; the lane flies "
+                              "again alone" % (spec.get("id"), end.boot_id, end.index, reason))
+    return (hlib.Verdict(hlib.VERDICT_INVALID, sharedboot.PROVISIONAL_SUBKIND, False, reason),
+            {hlib.RESULT_MODE_KEY: hlib.RESULT_MODE_SHARED_PROVISIONAL, "sharedBoot": record})
 
 
 class HoldContext:
@@ -5847,7 +6172,8 @@ def _verify_classify_finish(spec: Dict, profile, attempt: int, started: str,
                             drive: "DriveResult", run_save_name: str, verify_root: str,
                             prior_boot_crashed: bool, seed_capture: "SeedCapture",
                             run_id: str, logger,
-                            post_quit_copy: Optional["_PostQuitCopy"] = None) -> Dict:
+                            post_quit_copy: Optional["_PostQuitCopy"] = None,
+                            shared_end: Optional["SharedLaneEnd"] = None) -> Dict:
     """Everything after the lane's KSP exited: the verifier chain, classification
     and the result / artifact writes. ``verify_root`` is the instance dir on the
     serial path, or the private post-quit copy (same layout) on the pipelined one;
@@ -5906,10 +6232,13 @@ def _verify_classify_finish(spec: Dict, profile, attempt: int, started: str,
         logger.warn("Classify", "XPASS bugId=%s scenario=%s: confirm bug closed, remove expectedFail key"
                     % (bug_id, scenario_id))
 
+    result_extra = None
+    if shared_end is not None:
+        verdict, result_extra = _judge_shared_lane(spec, verdict, shared_end, logger)
     return _finish_result(spec, profile, attempt, started, start_wall, runtime,
                           verdict, admission_rec, drive, facts, run_save_name,
                           verify_root, logger, run_id=run_id,
-                          post_quit_copy=post_quit_copy)
+                          post_quit_copy=post_quit_copy, result_extra=result_extra)
 
 
 def _terminal_result(spec, profile, attempt, started, start_wall, runtime, verdict,
@@ -7164,7 +7493,7 @@ def load_all_results(results_dir: Optional[str] = None) -> List[Dict]:
         ok, _ = hlib.check_schema(obj)
         # An attended hold run asserted nothing: no coverage, flake or duration
         # reader may count it (watchlane / design "Attended hold mode").
-        if ok and not hlib.is_hold_result(obj):
+        if ok and not hlib.is_uncounted_result(obj):
             out.append(obj)
     return out
 
@@ -7573,6 +7902,12 @@ def run(argv: Optional[Sequence[str]] = None, runtime: Optional[Runtime] = None)
                              "touches (plus the mission venv when it holds an autopilot "
                              "lane); launch nothing, take no lock. Exits 0 when every one "
                              "admits, else 1")
+    parser.add_argument("--shared-boot", type=int, nargs="?", metavar="N",
+                        const=sharedboot.DEFAULT_LANES_PER_BOOT,
+                        help="fly up to N lanes (default %d) in one KSP process where that is "
+                             "sound; a lane that is not a clean PASS there flies again alone "
+                             "before it counts (tools/shared_boot_plan.py lists the lanes)"
+                             % sharedboot.DEFAULT_LANES_PER_BOOT)
     parser.add_argument("--serial-verify", action="store_true",
                         help="verify each lane before the next one stages (the pre-2026-10-14 "
                              "path); same as %s=1" % hlib.SERIAL_VERIFY_ENV)
@@ -7629,6 +7964,13 @@ def run(argv: Optional[Sequence[str]] = None, runtime: Optional[Runtime] = None)
             parser.error("--lease and --instance-dir are mutually exclusive")
         if args.hold:
             parser.error("--hold cannot run under a lease (it needs the whole machine)")
+    if args.shared_boot is not None:
+        if not 2 <= args.shared_boot <= sharedboot.MAX_LANES_PER_BOOT:
+            parser.error("--shared-boot takes 2 to %d lanes" % sharedboot.MAX_LANES_PER_BOOT)
+        if slot is not None or args.hold or not hlib.pipelined_verify_enabled(
+                os.environ, args.serial_verify):
+            parser.error("--shared-boot needs the pipelined selection loop: not with --slot, "
+                         "--hold, --serial-verify or %s" % hlib.SERIAL_VERIFY_ENV)
     if args.hold:
         if slot is not None:
             parser.error("--hold cannot run in a slot (it needs the owner at the screen)")
@@ -8336,7 +8678,8 @@ class _PipelineLane:
 
 def _pipeline_join(lane: _PipelineLane, queue, umbrella_root: str, logger,
                    allow_retry: bool = True,
-                   no_retry_reason: str = "the machine lock was lost") -> int:
+                   no_retry_reason: str = "the machine lock was lost",
+                   session: Optional[SharedSession] = None) -> int:
     """Wait for a lane's post-quit work, fold its result into the scenario and
     either queue the retry at the FRONT (it flies next, i.e. right after the lane
     that was flying meanwhile) or finalize. Returns the exit-code contribution.
@@ -8344,7 +8687,11 @@ def _pipeline_join(lane: _PipelineLane, queue, umbrella_root: str, logger,
     A worker that RAISED still yields a row: its buffered lines are kept and
     ``fail`` writes INVALID(post-quit-error) naming the exception, so a harness
     defect can never read as a verdict the chain did not reach. Re-entrant: a call
-    interrupted part-way (Ctrl-C inside the join) is resumed by the next call."""
+    interrupted part-way (Ctrl-C inside the join) is resumed by the next call.
+
+    With a shared-boot ``session`` a provisional lane is queued again as a NEW scenario at
+    the end (so whatever stops the selection treats it as not flown), and a retry goes to
+    the end too: neither may break up the lanes of a live boot."""
     scen, deferred = lane.scen, lane.deferred
     target = scen.deferred if scen is not None else logger
     if not lane.joined:
@@ -8365,11 +8712,29 @@ def _pipeline_join(lane: _PipelineLane, queue, umbrella_root: str, logger,
         # A spec-invalid row: no scenario, no Cost line, exactly as serial.
         lane.recorded = True
         return 0
+    if (lane.result or {}).get(hlib.RESULT_MODE_KEY) == hlib.RESULT_MODE_SHARED_PROVISIONAL:
+        if not scen.finalized:
+            scen.finalized = True
+            scen.deferred.replay(logger)
+            scen.deferred = _BufferedLogger()
+            if session is not None and allow_retry:
+                session.owed[scen.spec.get("id")] = lane.result["sharedBoot"]
+                session.undecided.add(scen.spec.get("id"))
+                queue.append(("new", scen.spec))
+            else:
+                logger.warn("SharedBoot", "scenario=%s has NO verdict: its flight alone was "
+                                          "not flown (%s)" % (scen.spec.get("id"),
+                                                              no_retry_reason))
+                return 1
+        return 0
     if not lane.recorded:
         lane.retry = scen.state.record(lane.result, scen.deferred)
         lane.recorded = True
         if lane.retry and allow_retry:
-            queue.appendleft(("retry", scen))
+            if session is not None:
+                queue.append(("retry", scen))
+            else:
+                queue.appendleft(("retry", scen))
             return 0
         if lane.retry:
             scen.deferred.warn("Retry", "retry scenario=%s attempt=2 NOT flown: %s; "
@@ -8377,6 +8742,11 @@ def _pipeline_join(lane: _PipelineLane, queue, umbrella_root: str, logger,
                                % (scen.spec.get("id"), no_retry_reason))
     elif ("retry", scen) in queue:
         return 0  # its owed retry is queued; whoever empties the queue closes it
+    if session is not None and scen.spec.get("id") in session.undecided:
+        session.undecided.discard(scen.spec.get("id"))
+        scen.deferred.info("SharedBoot", sharedboot.outcome_line(
+            scen.spec.get("id"), session.owed[scen.spec.get("id")],
+            (scen.state.last_result or {}).get("verdict") or "none"))
     return _pipeline_finalize(scen, umbrella_root, logger)
 
 
@@ -8462,6 +8832,12 @@ def _pipeline_drain(worker, flown, queue, active, umbrella_root: str, logger,
     queue.clear()
 
 
+def _shared_session(args, runtime) -> Optional[SharedSession]:
+    per_boot = getattr(args, "shared_boot", None)
+    return (SharedSession(per_boot, runtime)
+            if isinstance(per_boot, int) and per_boot > 1 else None)
+
+
 def _run_selection_pipelined(selected, registry, bug_ids, umbrella_root, args, runtime,
                              logger, lock_path, expr) -> Tuple[int, bool]:
     """The selection loop with pipelined post-quit verification. Returns
@@ -8495,6 +8871,13 @@ def _run_selection_pipelined(selected, registry, bug_ids, umbrella_root, args, r
     exit_code = 0
     ran_any = False
     ran_count = 0
+    session = _shared_session(args, runtime)
+    if session is not None:
+        selected = sharedboot.order_selection(selected)
+        shareable = sum(1 for spec in selected if not sharedboot.ineligible_reason(spec))
+        logger.info("SharedBoot", "on: up to %d lanes per KSP; %d of %d selected lane(s) may "
+                                  "share, flown first and grouped by boot"
+                    % (session.per_boot, shareable, len(selected)))
     queue = deque(("new", spec) for spec in selected)
     worker = None
     flown = None
@@ -8506,7 +8889,7 @@ def _run_selection_pipelined(selected, registry, bug_ids, umbrella_root, args, r
             # inside the join leaves the lane where _pipeline_drain finds it.
             if worker is not None:
                 exit_code = max(exit_code, _pipeline_join(worker, queue, umbrella_root,
-                                                          logger))
+                                                          logger, session=session))
                 worker = None
             if flown is not None:
                 pending, flown = flown, None
@@ -8515,7 +8898,7 @@ def _run_selection_pipelined(selected, registry, bug_ids, umbrella_root, args, r
                     # Its finish reads the live instance: land it before anything
                     # stages over that.
                     exit_code = max(exit_code, _pipeline_join(worker, queue, umbrella_root,
-                                                              logger))
+                                                              logger, session=session))
                     worker = None
             if not queue:
                 continue
@@ -8563,6 +8946,8 @@ def _run_selection_pipelined(selected, registry, bug_ids, umbrella_root, args, r
                 # Unstarted lanes are dropped; a queued attempt-2 retry of a lane
                 # that already flew stays, so that scenario still gets its terminal.
                 dropped = sum(1 for k, _ in queue if k == "new")
+                if session is not None and session.undecided:
+                    exit_code = 1
                 kept = deque((k, it) for k, it in queue if k != "new")
                 queue.clear()
                 queue.extend(kept)
@@ -8615,11 +9000,19 @@ def _run_selection_pipelined(selected, registry, bug_ids, umbrella_root, args, r
             attempt = scen.state.attempts_run + 1
             active = scen
             logger.info("Lane", hlib.format_lane_begin_message(scenario_id, attempt))
+            shared = None
+            if session is not None:
+                if kind == "new":
+                    shared = session.lane(scen.spec, queue[0][1] if queue
+                                          and queue[0][0] == "new" else None)
+                if shared is None and session.close("the next lane flies alone", logger):
+                    prior_ksp_killed = True
             deferred = run_attempt(scen.spec, scen.instance_dir, umbrella_root, runtime,
                                    attempt, scen.state.prior_boot_crashed, logger,
                                    run_ordinal=scen.state.run_ordinal,
                                    defer_post_quit=True,
-                                   wait_for_prior_ksp=prior_ksp_killed)
+                                   wait_for_prior_ksp=prior_ksp_killed or session is not None,
+                                   **({"shared": shared} if shared is not None else {}))
             prior_ksp_killed = deferred.ksp_killed
             scen.dll_sha_by_run[deferred.run_id] = _instance_dll_sha(scen.instance_dir)
             logger.info("Lane", hlib.format_lane_end_message(deferred.run_id, scenario_id,
@@ -8632,6 +9025,13 @@ def _run_selection_pipelined(selected, registry, bug_ids, umbrella_root, args, r
         _pipeline_drain(worker, flown, queue, active, umbrella_root, logger,
                         "the selection stopped (%s)" % type(exc).__name__)
         raise
+    finally:
+        if session is not None:
+            session.close("the selection ended", logger)
+            if session.undecided:
+                logger.warn("SharedBoot", "NO verdict: %s flew only in a shared boot and the "
+                                          "flight alone was not finished"
+                            % ", ".join(sorted(session.undecided)))
     return exit_code, ran_any
 
 

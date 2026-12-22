@@ -684,7 +684,7 @@ For 1.0.6 (rungs 1, 2, 4):
   2026-12-20 (`2026-12-20_1335`, attempt 1) and harvested into `station-phasing-recorded`: the
   coast is one on-rails orbit segment of 4721.26 s at SMA 692185.95 (2.45 laps, wholeRevs 2), A
   on SMA 699745.83 and B on 684611.9, one committed unsealed tree of seven recordings.
-  Step 5's fixture, authored 2026-12-22, not flown: `PHC-1-station-direct-coast-record`, the
+  Step 5's fixture, flown green `2026-12-22_0559`: `PHC-1-station-direct-coast-record`, the
   same flight with no whole lap (about 872 s on rails, 0.45 of a lap), to be harvested into
   `station-direct-recorded`.
 - Step 4 (rung 2 on recorded whole-lap coasts), BUILT 2026-12-21: gap 8; the A to B to A return constraint (5.4).
