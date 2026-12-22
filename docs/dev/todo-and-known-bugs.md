@@ -87,8 +87,9 @@ Small items, listed only here ("once" = read once, not checked again):
 - Outside flight the loss notes the departure of a ship no recording covers (`ShipLostNote` -> `NoteUnrecordedVesselDestroyed`, the note flight's `OnVesselWillDestroy` writes), so a later rewind removes it or holds it until then. A removal that throws still names the ship in the message.
 - The guards in front of the removal (ghost map vessel or camera drone, a ship on the ground, the held-ship rule, one single place that removes) are source-gated in `TimeJumpOtherShipPathTests`; SOI-4's `cell=kept` is their live half.
 - Not said in advance: a jump with no dialog (Real Spawn Control, the Tracking Station's Warp to Spawn) and a Warp to Time that rewinds first (the world after the rewind is another one) only post the message.
-- Flights owed: `SOI-4-clock-jump-other-ships` on the commit BEFORE the fix (its three cells, expected 0 / 3; a green run there means the defect does not exist and the fix must not merge), then on the branch tip (6 / 0 and 1 / 0), and `SOI-5-clock-jump-crew-loss-career` on the branch tip (1 / 0: the reputation taken for a dead kerbal, warp against jump). `cell=impact` with `goneByWarp=False` means stock does not remove a ship under the ground at the Space Center: then the jump must not either, and the wording of the next line goes back. Not flown by any lane: the 1 kPa loss in flight, the message and the dialog line on screen, the placement jump (source-gated only).
-- The claim "stock deletes nothing at the Space Center or in the Tracking Station" (`PredictedCrashReconcilerHost.cs` header, `docs/parsek-recording-finalization-design.md` "Takeover And Reconcile") was wrong for the ground half of `CheckKill` by stock's code; both are corrected as read, with SOI-4's `cell=impact` owed as the live proof.
+- Flown 2026-12-22, build 1130ec69b, both lanes red only from wrong expectations of their crew cell. SOI-4's `ClockJumpOtherShips` 6 of 6: all four position gaps 0.0 m; `cell=impact goneByWarp=True goneByJump=True`, so stock's own warp at the Space Center does destroy the ship (`crashed through terrain on Mun`) and the jump is right to; the held and the landed ship lived. The crew cell: warp and jump cost the same, `killedByWarp=2 killedByJump=2`, `repChargedByWarp=-20.0 repChargedByJump=-20.0`. It expected one death report (stock sends two, STOCK-CHARGES-A-RAILS-DEATH-TWICE) and equal net changes (`repChangeWarp=-17.0 repChangeJump=-20.0`: the warp leg, flown first, earned the first-time rewards, a Mun fly-by +1 and leaving Kerbin +2). The cell now asks for as many reports in both and the same charge, and only logs the net change.
+- Flights owed: SOI-4 and SOI-5 again with the corrected cell, and SOI-4's three first cells on the commit BEFORE the fix (expected 0 / 3), whose result is not on file. Not flown by any lane: the 1 kPa loss in flight, the message and the dialog line on screen, the placement jump (source-gated only), and whether a jump earns first-time rewards such as a fly-by (the warp had already taken them).
+- The claim "stock deletes nothing at the Space Center or in the Tracking Station" (`PredictedCrashReconcilerHost.cs` header, `docs/parsek-recording-finalization-design.md` "Takeover And Reconcile") was wrong for the ground half of `CheckKill`; both are corrected, and SOI-4's `cell=impact` proved it at the Space Center.
 
 ---
 
@@ -102,10 +103,18 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
+## STOCK-CHARGES-A-RAILS-DEATH-TWICE: stock takes 20 reputation, not 10, for one kerbal on a ship it removes under time warp [OBSERVATION 2026-12-22, stock behaviour, not a Parsek bug]
+
+- Seen in SOI-4 / SOI-5 (build 1130ec69b): two death reports and -20.0 reputation for one kerbal, under stock's warp and in Parsek's jump alike. Cause (decompiled): `Vessel.CheckKill` calls `MurderCrew` and then `Die`, which calls `MurderCrew` again; `Reputation.OnCrewKilled` charges every report. Parsek's jump runs the same two calls on purpose, so it costs what warp costs.
+- The ledger's row for such a death on a recorded flight holds what stock charged, 20: the store merges the two reports of one tick into one event (`hits=2`) and `KerbalDeathRepPenalty.Decide` files its whole loss (`KerbalDeathPenaltyPerLossTests.OneKerbalReportedTwiceInOneTick_TheRowHoldsWhatStockCharged`). A death no recording covers, as in the two lanes, files no row; nothing was given back there (`repChangeJump=-20.0` after the ledger patch).
+- One gap, by reading, rare: `Decide` stops once the counted reports reach the number of dead kerbals. If one kerbal of a flight dies by himself (one report) and another later with a ship stock removes this way (two reports), the second event alone counts for two, and the first loss gets no row. Fix (S): count dead kerbals by the names the reports carry, not by reports.
+
+---
+
 ## SHIP-LOST-IN-WARP-OUTSIDE-FLIGHT-NOT-NOTED: a ship no recording covers that stock deletes under time warp at the Space Center or in the Tracking Station comes back after a rewind
 
 - By reading, 2026-12-22 (while building CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI). `NoteUnrecordedVesselDestroyed` is called by `ParsekFlight.OnVesselWillDestroy` and, for clock jumps, by `TimeJumpManager.ApplyShipLoss`. Nothing listens to `onVesselWillDestroy` at the Space Center or in the Tracking Station, where the ground half of `Vessel.CheckKill` runs too, so that loss leaves no departure: a rewind to after the loss, onto an older save, can keep the ship.
-- Needs SOI-4's `cell=impact` first (does stock delete there at all). Fix: the same note from a handler in those two scenes; mind that `CheckKill`'s removal and Parsek's own despawns share the event (`ParsekRemovalContractGuard`).
+- Stock does delete there: SOI-4's `cell=impact`, flown 2026-12-22 (`crashed through terrain on Mun`, at the Space Center). Fix: the same note from a handler in those two scenes; mind that `CheckKill`'s removal and Parsek's own despawns share the event (`ParsekRemovalContractGuard`).
 
 ---
 

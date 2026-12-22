@@ -14,9 +14,9 @@ namespace Parsek
     /// <para>FLIGHT only (decompiled): <c>FlightGlobals.FixedUpdate</c> sets
     /// <c>FlightGlobals.ready</c> only with an active vessel, and this host gates on it, so a
     /// host in the Tracking Station or at the Space Center would never run a pass. Of
-    /// <c>Vessel.CheckKill</c> only the half for air over 1 kPa needs <c>ready</c>; by stock's
-    /// code the terrain half also deletes a ship in those two scenes (lane SOI-4's cell
-    /// <c>impact</c> is its live proof). A vessel stock deleted anywhere is reconciled on the
+    /// <c>Vessel.CheckKill</c> only the half for air over 1 kPa needs <c>ready</c>; the
+    /// terrain half also deletes a ship in those two scenes (flown at the Space Center, lane
+    /// SOI-4's cell <c>impact</c>). A vessel stock deleted anywhere is reconciled on the
     /// next FLIGHT entry.</para>
     /// <para>Cost: one pass at the settle, then a pass only when the committed list changed,
     /// the clock passed the earliest predicted crash still ahead, or a candidate needs a second
