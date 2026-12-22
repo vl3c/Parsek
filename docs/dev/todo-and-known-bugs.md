@@ -223,31 +223,6 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## SAVE-LOCKED-FILE-DROPS-FLIGHT: one recording file that cannot be written leaves the whole flight in progress out of the save [FILED 2026-12-22 from the project review, finding REC3-1; save, medium-high, rare; offered to the owner's external agent 2026-12-22]
-
-- What: nothing is lost in the session, but F5 then F9, or a crash after an autosave, loses the recording of every vessel of that flight up to the save. A member that loaded without its file makes every later save do the same.
-- Cause: `EnsureRecordingFilesCurrentForSave` returns false and `WriteActiveTreeNode` / `SavePendingTreeNode` (`ParsekScenario.Save.cs`) return before writing the tree.
-- Proof: test `REC3-1`.
-- Fix: retry a sharing violation in `SidecarFileCommitBatch.Apply` as `FileIOUtils.SaveConfigNodeInPlace` does (S), and write the node anyway with the failed member's last good epoch and hashes, as the committed path does (M; only this covers the repeating form).
-
----
-
-## LOAD-UNREADABLE-FILE-DROPS-RECORDING: a file that cannot be read for a moment during a load drops that recording for good [FILED 2026-12-22 from the project review, finding REC3-2; load, medium, rare; offered to the owner's external agent 2026-12-22]
-
-- Cause: `DropFailedSidecarHydrationRecordings` (`ParsekScenario.TreeLoad.cs`, about 453) drops the member and the next save no longer names it. UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD (done v12) fixed committed missions only.
-- Proof: test `REC3-2`.
-- Fix (M): keep the dropped member's node verbatim beside the tree and write it back, or set the whole active tree aside as the committed path does.
-
----
-
-## FOLDER-NAME-DOUBLE-SLASH: a mission or folder name with // in it is cut off on the next load [FILED 2026-12-22 from the project review, finding REC3-3; saves, low-medium; offered to the owner's external agent 2026-12-22]
-
-- What: one mission renamed "Mun // 1" is enough: its three folders all come back as "Mun". No recording is lost.
-- Cause: stock's ConfigNode reader cuts a value at `//`; `RecordingGroupStore.IsInvalidGroupName` (about 793) allows it.
-- Proof: test `REC3-3`. Fix (S): refuse `//` there, and check the other typed names that are saved.
-
----
-
 ## ~~REFLY-DIALOG-ESC-LOCKS-CONTROLS: Esc on the "Revert during Re-Fly" dialog leaves the ship with every control locked~~ DONE 2026-12-22 (branch claude/review-stuck-controls) [FILED 2026-12-22 from the project review, findings RWD2-1 and RWD2-2; Re-Fly, dialogs, high, narrow trigger]
 
 - What: the game runs on with no controls, no pause menu, no quicksave; the way out is Alt+F12's lock clear. The Seal confirmation leaks its lock too. "Continue Flying" leaves the game paused with no menu until Esc.
