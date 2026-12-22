@@ -1,6 +1,8 @@
 # =====================================================================================
 # B49K: B49 with a loose Kerbin orbit held for 3 revolutions before the escape burn.
-# AUTHORED 2026-12-22, NEVER FLOWN (B49 flew first and found the target fault). Step 1 of docs/dev/plans/plan-reaim-moon-launch.md
+# LIVE-PROVEN 2026-12-22 on its first flight (2026-12-22_1828, PASS attempt 1, 2,030 s, head
+# d308345606, DLL sha256 prefix 7ba650a3de9f4147). Harvested as `minmus-kpark-duna-recorded`.
+# Step 1 of docs/dev/plans/plan-reaim-moon-launch.md
 # (todo REAIM-MOON-LAUNCH). READ B49's HEADER FIRST: ship, method, Ike, coasts, checklist
 # and the reasons for each gate are there. Only what differs is here.
 #
@@ -25,19 +27,19 @@
 #                 on the way out. A park orbit of Minmus either side costs 5 m/s more.
 #                 Dates to avoid: near 5,247,900 (way out) and 5,261,750 (way in).
 #
-# MUST SHOW on the first flight, besides the required tokens: `Organized: rows=2` (the
-# Kerbin park is an orbit of its own, so the version-4 rules cut once), and the mission row
-# `parentParkRevolutions` near 3. Pin the rows and the count window then.
-# WALL TIME: about 20 to 30 minutes.
+# PINNED from the first flight: `Organized: rows=2` (the Kerbin park is an orbit of its own,
+# so the version-4 rules cut once, at UT 5,472,370.9 where the braking burn starts) and two
+# recording files. As flown: Minmus SOI exit 5,287,996, Kerbin SOI exit 5,652,514, Duna SOI
+# 11,671,599, end 11,719,814 in Duna orbit. WALL TIME: 2,030 s.
 #
 # HARVEST: B49's command with --target-name minmus-kpark-duna-recorded.
 # =====================================================================================
 schema = 1
 id = "B49K-minmus-kerbin-park-duna-transfer"
 tier = "operator"
-description = "AUTHORED 2026-12-22, NEVER FLOWN. B49 with a loose 150 x 8,000 km Kerbin orbit held for three revolutions between the return from Minmus and the burn for Duna. Produces `minmus-kpark-duna-recorded`, the moon launch the planner aims by half today (REAIM-MOON-LAUNCH step 1)."
+description = "LIVE-PROVEN 2026-12-22 (2026-12-22_1828, PASS attempt 1). B49 with a loose 150 x 8,000 km Kerbin orbit held for three revolutions between the return from Minmus and the burn for Duna. Produces `minmus-kpark-duna-recorded`, the moon launch the planner aims by half today (REAIM-MOON-LAUNCH step 1)."
 instanceProfile = "stock-minimal"
-tags = ["B49K", "minmus", "kerbin", "duna", "moon-launch", "parking-orbit", "interplanetary", "kerbin-moon", "orbit", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "orbit-start", "crewed", "authored"]
+tags = ["B49K", "minmus", "kerbin", "duna", "moon-launch", "parking-orbit", "interplanetary", "kerbin-moon", "orbit", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "orbit-start", "crewed", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/minmus-park-kerbalx"
@@ -178,7 +180,7 @@ D14 = ["minmus", "kerbin", "duna", "warp-rails", "warp-high", "scene-flight", "s
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 1, max = 4 }
+count = { min = 2, max = 2 }
 
 [expectations.logContracts]
 required  = [
@@ -190,7 +192,7 @@ required  = [
   "CommitTreeFlight: starting tree commit at UT=",
   "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Duna",
   "Split rules v4: judged lines=[1-9]",
-  "Organized: rows=[1-9][0-9]* \\(judged=[1-9][0-9]* eva-or-debris=[0-9]+\\) still-pending=0",
+  "Organized: rows=2 \\(judged=2 eva-or-debris=0\\) still-pending=0 cuts placed=1",
 ]
 # A second visit to a moon, or a pass through Ike, makes the recording another shape than
 # the one this lane is for.

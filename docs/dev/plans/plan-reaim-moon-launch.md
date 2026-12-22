@@ -1,7 +1,7 @@
 # Plan: looped missions that leave a moon for another planet (track S, step S5, first shape)
 
-Status 2026-12-22: DESIGN and measurement; the recording lanes of step 1 are authored. Nothing in
-playback changed and nothing was flown. Todo
+Status 2026-12-22: DESIGN and measurement; step 1 is done (B49, B49K and B50 flew green and are
+harvested). Nothing in playback changed. Todo
 REAIM-MOON-LAUNCH, weakness W3a (and W3g, section 9) of
 `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`. Every number is from
 `ReaimMoonLaunchTests` (stock 1.12.5 bodies, a synthetic flight built by `MoonLaunchFixture`,
@@ -186,10 +186,10 @@ was left out for four reasons:
 
 ## 8. Build steps
 
-1. **Fixture and lanes** (section 11), with the refusal pinned as flown. AUTHORED 2026-12-22:
-   the recording lanes B49, B49K and B50. B49 flew twice the same day, INVALID both times (the
-   mission never targeted Duna; fixed, section 11). Left: fly them, harvest the three fixtures, then the
-   loop lanes V49M, V49K and V50M.
+1. **Fixture and lanes** (section 11), with the refusal pinned as flown. DONE 2026-12-22 for the
+   recording lanes: B49 (`2026-12-22_1806`), B49K (`_1828`) and B50 (`_1904`) flew green and gave
+   `minmus-duna-recorded`, `minmus-kpark-duna-recorded` and `mun-duna-recorded`. Left: the loop lanes
+   V49M, V49K and V50M.
 2. **Classifier.** `LaunchMoon` and the refusals of section 2, reported but not acted on: the builder
    keeps today's unit and logs `[Reaim] ... moon launch recognized moon=Minmus planet=Kerbin
    target=Duna`. Every existing fixture's plan must be bit-identical.

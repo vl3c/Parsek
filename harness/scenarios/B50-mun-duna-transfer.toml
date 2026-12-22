@@ -1,6 +1,8 @@
 # =====================================================================================
 # B50: B49 from Mun orbit: Mun -> low Kerbin periapsis -> Duna orbit.
-# AUTHORED 2026-12-22, NEVER FLOWN. Step 1 of docs/dev/plans/plan-reaim-moon-launch.md
+# LIVE-PROVEN 2026-12-22 on its first flight (2026-12-22_1904, PASS attempt 1, 579 s, head
+# d308345606, DLL sha256 prefix 7ba650a3de9f4147). Harvested as `mun-duna-recorded`.
+# Step 1 of docs/dev/plans/plan-reaim-moon-launch.md
 # (todo REAIM-MOON-LAUNCH). READ B49's HEADER FIRST: method, Ike, coasts, checklist and
 # the reasons for each gate are there. Only what differs is here.
 #
@@ -27,17 +29,18 @@
 # moves by 32 m/s. The next good dates are one Mun orbit (138,984 s) away.
 # The Mun stays 2.4 of its SOI radii off on the rest of the fall, 5.1 on the way out.
 #
-# MUST SHOW on the first flight, besides the required tokens: `Organized: rows=1`. Pin it
-# and the count window then. WALL TIME: about 12 to 20 minutes (the fall is 5 h, not 51).
+# PINNED from the first flight: `Organized: rows=1` and one recording file. As flown: Mun SOI
+# exit 5,298,727, Kerbin periapsis burn 5,317,938, Kerbin SOI exit 5,402,609, Duna SOI
+# 11,090,517, end 11,143,100 in Duna orbit. WALL TIME: 579 s.
 #
 # HARVEST: B49's command with --target-name mun-duna-recorded.
 # =====================================================================================
 schema = 1
 id = "B50-mun-duna-transfer"
 tier = "operator"
-description = "AUTHORED 2026-12-22, NEVER FLOWN. B49 from Mun orbit: a crewed Kerbal X waits for the Duna window (one clock jump, before recording), drops to a 150 km Kerbin periapsis, burns there for Duna and parks in a 300 x 1,500 km orbit; one recording, committed at Duna. Produces `mun-duna-recorded` (REAIM-MOON-LAUNCH step 1)."
+description = "LIVE-PROVEN 2026-12-22 (2026-12-22_1904, PASS attempt 1). B49 from Mun orbit: a crewed Kerbal X waits for the Duna window (one clock jump, before recording), drops to a 150 km Kerbin periapsis, burns there for Duna and parks in a 300 x 1,500 km orbit; one recording, committed at Duna. Produces `mun-duna-recorded` (REAIM-MOON-LAUNCH step 1)."
 instanceProfile = "stock-minimal"
-tags = ["B50", "mun", "kerbin", "duna", "moon-launch", "interplanetary", "kerbin-moon", "orbit", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "orbit-start", "crewed", "authored"]
+tags = ["B50", "mun", "kerbin", "duna", "moon-launch", "interplanetary", "kerbin-moon", "orbit", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "orbit-start", "crewed", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-park-kerbalx"
@@ -145,7 +148,7 @@ D14 = ["mun", "kerbin", "duna", "warp-rails", "warp-high", "scene-flight", "sand
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 1, max = 3 }
+count = { min = 1, max = 1 }
 
 [expectations.logContracts]
 required  = [
@@ -157,7 +160,7 @@ required  = [
   "CommitTreeFlight: starting tree commit at UT=",
   "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Duna",
   "Split rules v4: judged lines=[1-9]",
-  "Organized: rows=[1-9][0-9]* \\(judged=[1-9][0-9]* eva-or-debris=[0-9]+\\) still-pending=0",
+  "Organized: rows=1 \\(judged=1 eva-or-debris=0\\) still-pending=0 cuts placed=0",
 ]
 # A second visit to a moon, or a pass through Ike, makes the recording another shape than
 # the one this lane is for.

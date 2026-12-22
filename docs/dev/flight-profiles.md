@@ -24,8 +24,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 189 |
 | seam-only lanes | 732 |
-| LIVE-PROVEN date in status row | 796 |
-| no LIVE-PROVEN date | 125 |
+| LIVE-PROVEN date in status row | 799 |
+| no LIVE-PROVEN date | 122 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -46,7 +46,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | ASR | 10 | 5 | 5 | - | - | 5 | 10 |
 | AST | 4 | - | 4 | - | - | 4 | 4 |
 | AT | 1 | - | 1 | - | - | - | 1 |
-| B | 45 | 1 | 13 | 26 | 5 | 44 | 32 |
+| B | 45 | 1 | 13 | 26 | 5 | 44 | 35 |
 | BAY | 1 | - | - | 1 | - | 1 | 1 |
 | BDOCK | 2 | - | 1 | 1 | - | 2 | 2 |
 | BOAT | 1 | - | - | 1 | - | 1 | 1 |
@@ -451,13 +451,13 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 626 | 155 | 550 | RF 31, FW 29, B 28, RW 28, V 28, QL 26, PP 25, EVA 23 +133 |
-| Mun | 102 | 16 | 91 | RW 24, FW 8, V 8, B 6, CS 5, MRW 5, RSQ 5, SOI 5, CT 4 +25 |
-| Minmus | 18 | 7 | 12 | B 7, V 6, MRW 2, AP 1, GA 1, TP 1 |
+| Kerbin | 626 | 155 | 553 | RF 31, FW 29, B 28, RW 28, V 28, QL 26, PP 25, EVA 23 +133 |
+| Mun | 102 | 16 | 92 | RW 24, FW 8, V 8, B 6, CS 5, MRW 5, RSQ 5, SOI 5, CT 4 +25 |
+| Minmus | 18 | 7 | 14 | B 7, V 6, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 13 | 4 | 7 | V 8, B 4, FAR 1 |
 | Gilly | 7 | 2 | 5 | V 4, B 2, FAR 1 |
-| Duna | 40 | 14 | 27 | V 14, B 8, FAR 4, TP 3, AT 1, CN 1, DUP 1, FLY 1, FORGE 1 +6 |
+| Duna | 40 | 14 | 30 | V 14, B 8, FAR 4, TP 3, AT 1, CN 1, DUP 1, FLY 1, FORGE 1 +6 |
 | Ike | 14 | 3 | 14 | V 4, FAR 3, B 2, CHEAT 1, DUP 1, FLY 1, FW 1, RF 1 |
 | Dres | 8 | 6 | 2 | B 5, V 2, FORGE 1 |
 | Jool | 49 | 18 | 43 | V 25, B 18, SPW 2, FAR 1, OC 1, S 1, TP 1 |
@@ -1181,10 +1181,10 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | B46-minmus-mun-transfer | operator | minmus-park-kerbalx | b30_mun_minmus | Kerbin, Mun, Minmus | - | - | LIVE-PROVEN 2026-11-16 |
 | B47-jool-moon-tour | operator | jool-orbit-recorded | b47_jool_moon_tour | Jool, Laythe, Vall, Tylo | - | - | LIVE-PROVEN 2026-11-15 |
 | B48-jool-laythe-bop-continuation | operator | jool-laythe-recorded | b26_laythe_vall | Jool, Laythe, Vall, Bop | - | - | LIVE-PROVEN 2026-11-16 |
-| B49-minmus-duna-transfer | operator | minmus-park-kerbalx | b49_moon_kerbin_planet | Kerbin, Minmus, Duna | time-jump | - | FLOWN 2026-12-22, INVALID TWICE, FIXED, N... |
-| B49K-minmus-kerbin-park-duna-transfer | operator | minmus-park-kerbalx | b49_moon_kerbin_planet | Kerbin, Minmus, Duna | time-jump | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| B49-minmus-duna-transfer | operator | minmus-park-kerbalx | b49_moon_kerbin_planet | Kerbin, Minmus, Duna | time-jump | - | LIVE-PROVEN 2026-12-22 |
+| B49K-minmus-kerbin-park-duna-transfer | operator | minmus-park-kerbalx | b49_moon_kerbin_planet | Kerbin, Minmus, Duna | time-jump | - | LIVE-PROVEN 2026-12-22 |
 | B5-mun-flyby | nightly | b2-lko-craft | b5_mun_flyby | Kerbin, Mun | - | - | Cross-SOI cohesive coast recording (Kerbi... |
-| B50-mun-duna-transfer | operator | mun-park-kerbalx | b49_moon_kerbin_planet | Kerbin, Mun, Duna | time-jump | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| B50-mun-duna-transfer | operator | mun-park-kerbalx | b49_moon_kerbin_planet | Kerbin, Mun, Duna | time-jump | - | LIVE-PROVEN 2026-12-22 |
 | B6-minmus-flyby | nightly | b2-lko-craft | b6_minmus_flyby | Kerbin, Minmus | - | - | LIVE-PROVEN 2026-10-01 |
 | B7-duna-flyby | nightly | b2-lko-craft | b7_duna_flyby | Kerbin, Duna | - | - | Multi-SOI interplanetary recording (Kerbi... |
 
