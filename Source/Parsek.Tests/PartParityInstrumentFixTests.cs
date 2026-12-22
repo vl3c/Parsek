@@ -94,7 +94,7 @@ namespace Parsek.Tests
         }
 
         private static string Src(string file)
-            => File.ReadAllText(Path.Combine("..", "..", "..", "..", "..", "Source", "Parsek", "TestCommands", file));
+            => SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine("..", "..", "..", "..", "..", "Source", "Parsek", "TestCommands", file)));
 
         [Fact]
         public void LiveWiring_RepairsLeaksBeforeTheRecords_AndStampsBothRoutes()

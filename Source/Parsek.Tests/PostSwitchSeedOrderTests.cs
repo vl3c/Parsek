@@ -181,8 +181,8 @@ namespace Parsek.Tests
         {
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string text = System.IO.File.ReadAllText(System.IO.Path.Combine(
-                root, "Source", "Parsek", "Recording", "FlightRecorder.PointCommit.cs"));
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "Recording", "FlightRecorder.PointCommit.cs")));
             int start = text.IndexOf("internal void SeedTrajectoryPoint(", StringComparison.Ordinal);
             Assert.True(start >= 0, "SeedTrajectoryPoint not found");
             int end = text.IndexOf("ParsekLog.Verbose(\"Recorder\",", start, StringComparison.Ordinal);

@@ -8,6 +8,8 @@ that hosts the runners): about once a minute, while GitHub lists at least one
 PC_RUNNER_HEARTBEAT = "<unix time> <online runners> <busy runners>". A fresh
 heartbeat sends the jobs to the PC; a missing, stale or unreadable one sends
 them to ubuntu-latest, so a PC that is off, asleep or offline costs nothing.
+So does a heartbeat with every runner busy: a job sent to the PC then waits in
+its queue, and with many pull requests open that wait passed an hour.
 
 Inputs (environment): CI_LOCAL_RUNNER (`off` = always cloud, `force` = always
 the PC, anything else or unset = automatic), PC_RUNNER_HEARTBEAT, IS_FORK
@@ -65,6 +67,8 @@ def decide(mode, heartbeat, is_fork, now):
         return CLOUD, "PC heartbeat is %d s in the future" % -age
     if online < 1:
         return CLOUD, "PC heartbeat reports no runner online"
+    if busy >= online:
+        return CLOUD, "all %d PC runner(s) busy (heartbeat %d s old)" % (online, max(age, 0))
     return PC_LABELS, "PC heartbeat %d s old, %d runner(s) online, %d busy" % (max(age, 0), online, busy)
 
 

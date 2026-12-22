@@ -203,16 +203,7 @@ namespace Parsek.Tests
         }
 
         private static string StripComments(string source)
-        {
-            var sb = new StringBuilder(source.Length);
-            foreach (string line in source.Split('\n'))
-            {
-                int idx = line.IndexOf("//", StringComparison.Ordinal);
-                sb.Append(idx >= 0 ? line.Substring(0, idx) : line);
-                sb.Append('\n');
-            }
-            return sb.ToString();
-        }
+            => SourceScanText.StripCSharpComments(source);
 
         private static string MethodBody(string source, string signature)
         {

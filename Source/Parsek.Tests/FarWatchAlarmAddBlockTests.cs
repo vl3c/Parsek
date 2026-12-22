@@ -79,7 +79,7 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek"));
-            string src = File.ReadAllText(Path.Combine(root, "Patches", "FarWatchAlarmAddPatch.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Patches", "FarWatchAlarmAddPatch.cs")));
             Assert.Contains("[HarmonyPatch(typeof(AlarmClockUIAddPane), \"LateUpdate\")]", src);
             Assert.Contains("[HarmonyPatch(typeof(AlarmClockUIAddPane), \"AddAlarm\")]", src);
             int first = src.IndexOf("FarWatchAlarmAddPane.IsBlocked(__instance, out typeName)", StringComparison.Ordinal);

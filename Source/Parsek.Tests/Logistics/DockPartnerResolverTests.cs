@@ -243,15 +243,7 @@ namespace Parsek.Tests.Logistics
         }
 
         private static string StripLineComments(string src)
-        {
-            var sb = new System.Text.StringBuilder(src.Length);
-            foreach (string line in src.Split('\n'))
-            {
-                int c = line.IndexOf("//", StringComparison.Ordinal);
-                sb.Append(c >= 0 ? line.Substring(0, c) : line).Append('\n');
-            }
-            return sb.ToString();
-        }
+            => SourceScanText.StripCSharpComments(src);
 
         private static int CountOccurrences(string text, string needle)
         {

@@ -80,7 +80,7 @@ namespace Parsek.Tests
         {
             string path = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", "GhostMapPresence.StateVectors.cs"));
-            string source = SourceTextCache.ReadAllText(path).Replace("\r", "");
+            string source = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(path));
             int start = source.IndexOf("internal static StateVectorWorldFrame ResolveStateVectorWorldPosition(\n",
                 StringComparison.Ordinal);
             Assert.True(start >= 0, "ResolveStateVectorWorldPosition not found");

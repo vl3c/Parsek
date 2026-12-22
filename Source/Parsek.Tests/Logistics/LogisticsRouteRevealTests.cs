@@ -147,7 +147,7 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void TheMissionsRouteButtonAndTheDrawHooksAreWired()
         {
-            string missions = MissionsWindowUISourceFiles.ReadAll(SourceDir()).Replace("\r\n", "\n");
+            string missions = SourceScanText.StripCSharpComments(SourceScanText.NormalizeLineEndings(MissionsWindowUISourceFiles.ReadAll(SourceDir())));
             int at = missions.IndexOf("private void DrawMissionRouteButton(", StringComparison.Ordinal);
             Assert.True(at >= 0, "DrawMissionRouteButton not found");
             string body = missions.Substring(at, missions.IndexOf("\n        }\n", at, StringComparison.Ordinal) - at);
@@ -156,7 +156,7 @@ namespace Parsek.Tests.Logistics
             Assert.Contains("GUILayout.Width(LoopGridColumnCWidth)", body);
             Assert.DoesNotContain("DrawLoopedByRouteLabel", missions);
 
-            string logistics = LogisticsWindowUISourceFiles.ReadAll(SourceDir()).Replace("\r\n", "\n");
+            string logistics = SourceScanText.StripCSharpComments(SourceScanText.NormalizeLineEndings(LogisticsWindowUISourceFiles.ReadAll(SourceDir())));
             int layout = logistics.IndexOf("ApplyPendingRevealExpansion();", StringComparison.Ordinal);
             int scroll = logistics.IndexOf("ApplyPendingRevealScroll();", StringComparison.Ordinal);
             int view = logistics.IndexOf("scrollPos = GUILayout.BeginScrollView(scrollPos, GUILayout.ExpandHeight(true));",

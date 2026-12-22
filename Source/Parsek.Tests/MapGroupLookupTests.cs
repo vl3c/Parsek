@@ -824,6 +824,25 @@ namespace Parsek.Tests
             }
         }
 
+        // The stripped form of a file's LF text. A second copy of the tree whose file reads back
+        // as the same text (the CRLF copy below) gets the first copy's stripped instance: the
+        // strip is a function of the text, and the per-text results below are kept by instance.
+        private static readonly Dictionary<string, KeyValuePair<string, string>> StrippedByFile =
+            new Dictionary<string, KeyValuePair<string, string>>(StringComparer.Ordinal);
+
+        private static string StrippedOf(string rel, string text)
+        {
+            lock (StrippedByFile)
+            {
+                if (StrippedByFile.TryGetValue(rel, out KeyValuePair<string, string> known)
+                    && string.Equals(known.Key, text, StringComparison.Ordinal))
+                    return known.Value;
+                string stripped = SourceScanText.StripCSharpComments(text);
+                if (known.Key == null) StrippedByFile[rel] = new KeyValuePair<string, string>(text, stripped);
+                return stripped;
+            }
+        }
+
         /// <summary>Every .cs file under <paramref name="dir"/> (bin/ and obj/ left out), read as
         /// the gate reads a checkout (LF text, comment-stripped), keyed by its relative path.</summary>
         private static Dictionary<string, string> ProductionSources(string dir)
@@ -834,7 +853,7 @@ namespace Parsek.Tests
                 string rel = path.Substring(dir.Length + 1).Replace(Path.DirectorySeparatorChar, '/');
                 if (rel.StartsWith("bin/", StringComparison.Ordinal) || rel.StartsWith("obj/", StringComparison.Ordinal))
                     continue;
-                files[rel] = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(path));
+                files[rel] = StrippedOf(rel, SourceScanText.ReadSourceText(path));
             }
             Assert.True(files.ContainsKey(RendererMain), "renderer not found");
             Assert.True(files.ContainsKey(ForwardArcsFile), "forward arcs partial not found");

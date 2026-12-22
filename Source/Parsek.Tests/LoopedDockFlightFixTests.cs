@@ -242,7 +242,7 @@ namespace Parsek.Tests
         public void Lsd1_StationPieceLinkedToTheDockedStation_LocksWithALiveApproach()
         {
             LoadedFixture f = Load("bdock-relative-recorded", Lsd1Tree);
-            if (f == null) { output.WriteLine("SKIP: bdock-relative-recorded fixture not found"); return; }
+            Assert.True(f != null, "the committed bdock-relative-recorded fixture is missing");
 
             GhostPlaybackLogic.LoopUnit unit = SingleUnit(MissionLoopUnitBuilder.Build(
                 new List<Mission> { LoopMission(f, Lsd1Tree) }, new[] { f.Tree }, f.Committed, 30.0, f.Source));
@@ -290,7 +290,7 @@ namespace Parsek.Tests
         public void Lsd1_ApproachRun_MeetsAtTheFirstPieceAndReadsAcrossThePieces()
         {
             LoadedFixture f = Load("bdock-relative-recorded", Lsd1Tree);
-            if (f == null) { output.WriteLine("SKIP: bdock-relative-recorded fixture not found"); return; }
+            Assert.True(f != null, "the committed bdock-relative-recorded fixture is missing");
             GhostPlaybackLogic.LoopUnit unit = SingleUnit(MissionLoopUnitBuilder.Build(
                 new List<Mission> { LoopMission(f, Lsd1Tree) }, new[] { f.Tree }, f.Committed, 30.0, f.Source));
             LoopStationApproachPlan plan = unit.StationApproach;
@@ -358,7 +358,7 @@ namespace Parsek.Tests
             // the docked station itself is not live (only the piece is), so the loop stays
             // cancelled.
             LoadedFixture f = Load("bdock-relative-recorded", Lsd1Tree);
-            if (f == null) { output.WriteLine("SKIP: bdock-relative-recorded fixture not found"); return; }
+            Assert.True(f != null, "the committed bdock-relative-recorded fixture is missing");
             VesselNameStore.ResetForTesting();
             VesselLaunchIdentity.GuidLinkRule = null;
 
@@ -376,7 +376,7 @@ namespace Parsek.Tests
         public void Lsd2_TheTimingOnlyTreeStillLocks()
         {
             LoadedFixture f = Load("bdock-recorded", Lsd2Tree);
-            if (f == null) { output.WriteLine("SKIP: bdock-recorded fixture not found"); return; }
+            Assert.True(f != null, "the committed bdock-recorded fixture is missing");
 
             GhostPlaybackLogic.LoopUnit unit = SingleUnit(MissionLoopUnitBuilder.Build(
                 new List<Mission> { LoopMission(f, Lsd2Tree) }, new[] { f.Tree }, f.Committed, 30.0, f.Source));
@@ -523,7 +523,7 @@ namespace Parsek.Tests
         public void Lsd2_FlightPeriodReRead_KeepsTheCommittedLaunch()
         {
             LoadedFixture f = Load("bdock-recorded", Lsd2Tree);
-            if (f == null) { output.WriteLine("SKIP: bdock-recorded fixture not found"); return; }
+            Assert.True(f != null, "the committed bdock-recorded fixture is missing");
             StationLiveOrbit baseOrbit = f.Source.Live[StationPid];
             Mission mission = LoopMission(f, Lsd2Tree);
 
@@ -552,7 +552,7 @@ namespace Parsek.Tests
             // station tolerance, so it is released and the next window is k=4 d=2 at 86588.77,
             // the flight's numbers. A period re-read alone keeps it (the cell above).
             LoadedFixture f = Load("bdock-recorded", Lsd2Tree);
-            if (f == null) { output.WriteLine("SKIP: bdock-recorded fixture not found"); return; }
+            Assert.True(f != null, "the committed bdock-recorded fixture is missing");
             StationLiveOrbit baseOrbit = f.Source.Live[StationPid];
             Mission mission = LoopMission(f, Lsd2Tree);
 
@@ -575,7 +575,7 @@ namespace Parsek.Tests
             // within tolerance.
             const double phase = 485.0;
             LoadedFixture f = Load("bdock-recorded", Lsd2Tree);
-            if (f == null) { output.WriteLine("SKIP: bdock-recorded fixture not found"); return; }
+            Assert.True(f != null, "the committed bdock-recorded fixture is missing");
             StationLiveOrbit baseOrbit = f.Source.Live[StationPid];
             Mission mission = LoopMission(f, Lsd2Tree);
 
@@ -726,7 +726,7 @@ namespace Parsek.Tests
         public void LaunchCommitment_ClearedOnLoad()
         {
             LoadedFixture f = Load("bdock-recorded", Lsd2Tree);
-            if (f == null) { output.WriteLine("SKIP: bdock-recorded fixture not found"); return; }
+            Assert.True(f != null, "the committed bdock-recorded fixture is missing");
             MissionRelaunchSchedule s = BuildSchedule(f, LoopMission(f, Lsd2Tree));
             Assert.NotNull(StationLaunchCommitment.LaunchesForTesting("fx"));
             Assert.Same(s.ResolvedStationLaunches, StationLaunchCommitment.LaunchesForTesting("fx"));

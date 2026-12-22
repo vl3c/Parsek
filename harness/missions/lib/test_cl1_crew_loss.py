@@ -1351,9 +1351,11 @@ class SpecContractTests(unittest.TestCase):
         # nothing. Every pattern here must stay plain ASCII (project rule) and must
         # compile.
         contracts = self.spec["expectations"]["logContracts"]
+        self.assertTrue(contracts["required"])
+        self.assertTrue(contracts["forbidden"])
         for pattern in contracts["required"] + contracts["forbidden"]:
             re.compile(pattern)
-            pattern.encode("ascii")
+            self.assertTrue(pattern.isascii(), pattern)
 
     def test_no_required_pattern_hard_codes_a_unicode_arrow_or_dash(self):
         for pattern in self.spec["expectations"]["logContracts"]["required"]:

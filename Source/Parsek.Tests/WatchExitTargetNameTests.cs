@@ -53,7 +53,7 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", "WatchModeController.cs");
-            string src = File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(path));
             int exit = src.IndexOf("private void RestoreCameraAfterWatchExit(", StringComparison.Ordinal);
             Assert.True(exit >= 0);
             int line = src.IndexOf("Exiting watch mode for recording #", exit, StringComparison.Ordinal);

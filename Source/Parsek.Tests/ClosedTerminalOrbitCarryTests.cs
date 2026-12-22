@@ -470,7 +470,7 @@ namespace Parsek.Tests
         {
             string path = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", folder, file));
-            return Regex.Replace(File.ReadAllText(path), @"//[^\r\n]*", string.Empty).Replace("\r", "");
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)).Replace("\r", "");
         }
 
         private static string Body(string source, string signature)
