@@ -665,14 +665,17 @@ namespace Parsek.Display
         /// <summary>
         /// PURE (design-map-lines-by-section.md 3.8): is this traced leg of the run drawn where each
         /// of its samples was in space, instead of glued to the turning planet? Yes for a coast on
-        /// one orbit of the head's group (<see cref="MapLineGroups.IsCoastOnOneOrbit"/>) that its own
-        /// recording's conics (<paramref name="ownSegs"/>) do not bracket: the conic anchor
+        /// one orbit of the head's group (<see cref="MapLineGroups.IsCoastOnOneOrbit"/>) and for a
+        /// stretch that leads into an orbit of it (<see cref="MapLineGroups.LeadsIntoOrbit"/>: glued
+        /// to the planet its end would miss that orbit by the planet's turn since the head), when its
+        /// own recording's conics (<paramref name="ownSegs"/>) do not bracket it: the conic anchor
         /// (<see cref="IsRunLegAnchorCandidate"/>) places one they do. No with no group.
         /// </summary>
         internal static bool DecideLegInSpace(ForwardRunWindow run, List<OrbitSegment> ownSegs,
             string bodyName, double legStartUT, double legEndUT)
             => run.Group != null
-               && MapLineGroups.IsCoastOnOneOrbit(run.Group, bodyName, legStartUT, legEndUT)
+               && (MapLineGroups.IsCoastOnOneOrbit(run.Group, bodyName, legStartUT, legEndUT)
+                   || MapLineGroups.LeadsIntoOrbit(run.Group, bodyName, legStartUT, legEndUT))
                && !IsRunLegAnchorCandidate(ownSegs, bodyName, legStartUT, legEndUT);
 
         /// <summary>The role of the run made of <paramref name="members"/> on its line, with
