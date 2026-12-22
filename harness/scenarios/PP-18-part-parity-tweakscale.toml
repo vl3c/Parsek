@@ -1,0 +1,144 @@
+schema = 1
+id = "PP-18-part-parity-tweakscale"
+tier = "operator"
+# PART GHOST PARITY OF PARTS RESIZED WITH TWEAKSCALE (todo TWEAKSCALE-SUPPORT). PP-17's shape
+# on the modded-parts install, with the sweep's `skins=scaled` selection: every case is a real
+# part authored at size 0.5 or 2 beside its Parsek ghost in LKO.
+#
+# THE INSTALL. `modded-parts` carries TweakScale Rescaled, one of the two forks.
+#
+# WHAT IT READS. The ghost builder reads the size from the saved TweakScale module and
+# multiplies the ghost's model by it (docs/dev/mod-compatibility-notes.md, "TweakScale -
+# resized parts"). The sweep asks the installed module which fork it is and writes the size the
+# way that fork saves it, so one flight covers ONE fork: the other needs its own install.
+# A part the mod's own patches do not resize has no scaled case, and a label with no planned
+# case at all fails the completeness gate. `setupFaults=0` is what proves the mod resized the
+# REAL part: a model still at size 1 is the setup fault `skin-not-applied`.
+#
+# WHAT IT CANNOT READ. A strut's or fuel line's drawn line (a case vessel has one part), a
+# wheel's rolling, a landing on a resized part, and a RealChute part (PP-16 / PP-17's install). Struts and fuel
+# lines get no case at all: Rescaled's `Squad_Ignored.cfg` takes its module off them.
+#
+# NINE LABELS, one per selection (the sweep takes one `filter=` glob). A `states=` label plans
+# state cases only and an `fx=` label plume cases only, so the lights, the panel and the wheels
+# each have a second, stowed label (`...0`).
+#
+# GATES. PP-17's: the instrument gates (controls, completeness, the Python recompute) gate; the
+# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`). The log pins:
+# each label done in its one run step with `crashed=0` and `controls=ok`, the size written on
+# the real part by a known fork, the ghost resized, no size left unwritten, no
+# `[Parsek][ERROR]`.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-17's host and steps, narrowed
+# sweeps. (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is
+# the measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's
+# `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
+# (8) Tier: operator, 478 s. (9) flight_efficiency.py check owed.
+#
+# LIVE-PROVEN 2026-12-22 (run 2026-12-22_0403, PASS attempt 1, 478 s).
+#
+# FIRST FLIGHT 2026-12-22 (run `2026-12-22_0304`): INVALID(parity-incomplete). A tenth label
+# (`strutConnector`) planned no case and was removed, and the ghost's `resized x2` line was
+# rate-limited behind the `x0.5` one (its key now carries the size). NOT YET GREEN.
+description = "LIVE-PROVEN 2026-12-22 (todo TWEAKSCALE-SUPPORT): part ghost parity of parts resized with TweakScale to half and double size on modded-parts (four variant tanks, a radial tank, lights, a solar panel, rover wheels, one engine's plume), photographed beside their Parsek ghosts in LKO over nine name-filtered skins=scaled PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-parts"
+tags = ["part-parity", "ghost-visual", "modded-parts", "flown", "PP-18"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The size lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Four tanks, each a stock variant part too (at its base variant).
+  { cmd = "PartParitySweep", args = { label = "pp18tank", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp18tank", op = "run", filter = "fuelTank*", skins = "scaled", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  # A radially attached part.
+  { cmd = "PartParitySweep", args = { label = "pp18rad", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp18rad", op = "run", filter = "radialRCSTank", skins = "scaled", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  # Lights, off, then lit.
+  { cmd = "PartParitySweep", args = { label = "pp18lit0", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp18lit0", op = "run", filter = "spotLight1*", skins = "scaled", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  { cmd = "PartParitySweep", args = { label = "pp18lit", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp18lit", op = "run", filter = "spotLight1*", states = "lit", skins = "scaled", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  # A deploying solar panel, folded, then open.
+  { cmd = "PartParitySweep", args = { label = "pp18sol0", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp18sol0", op = "run", filter = "solarPanelOX10C", skins = "scaled", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  { cmd = "PartParitySweep", args = { label = "pp18sol", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp18sol", op = "run", filter = "solarPanelOX10C", states = "deployed", skins = "scaled", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  # Rover wheels as placed, then the one that deploys (roverWheelM1-F) deployed.
+  { cmd = "PartParitySweep", args = { label = "pp18whl0", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp18whl0", op = "run", filter = "roverWheel*", skins = "scaled", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  { cmd = "PartParitySweep", args = { label = "pp18whl", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp18whl", op = "run", filter = "roverWheel*", states = "deployed", skins = "scaled", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  # One engine's plume at each throttle the FX rules press.
+  { cmd = "PartParitySweep", args = { label = "pp18eng", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp18eng", op = "run", filter = "liquidEngine2.v2", fx = "plume", skins = "scaled", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY until two matching reading runs pin a baseline (design Appendix F).
+gating = false
+
+[expectations.logContracts]
+required = [
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp18tank op=run ok=true label=pp18tank done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp18tank elapsed=[0-9.]+s label=pp18tank done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp18rad op=run ok=true label=pp18rad done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp18rad elapsed=[0-9.]+s label=pp18rad done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp18lit0 op=run ok=true label=pp18lit0 done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp18lit0 elapsed=[0-9.]+s label=pp18lit0 done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp18lit op=run ok=true label=pp18lit done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp18lit elapsed=[0-9.]+s label=pp18lit done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp18sol0 op=run ok=true label=pp18sol0 done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp18sol0 elapsed=[0-9.]+s label=pp18sol0 done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp18sol op=run ok=true label=pp18sol done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp18sol elapsed=[0-9.]+s label=pp18sol done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp18whl0 op=run ok=true label=pp18whl0 done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp18whl0 elapsed=[0-9.]+s label=pp18whl0 done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp18whl op=run ok=true label=pp18whl done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp18whl elapsed=[0-9.]+s label=pp18whl done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp18eng op=run ok=true label=pp18eng done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp18eng elapsed=[0-9.]+s label=pp18eng done=true ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case [^ ]+: authored size factor=0\\.5 by=(Lisias|Rescaled) defaultSize=[^ ]+ written=true",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case [^ ]+: authored size factor=2 by=(Lisias|Rescaled) defaultSize=[^ ]+ written=true",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\] +Part '[^']+' pid=[0-9]+: resized x0\\.5 by=(Lisias|Rescaled), model node scale ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\] +Part '[^']+' pid=[0-9]+: resized x2 by=(Lisias|Rescaled), model node scale ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "authored size factor=[^ ]+ by=[A-Za-z]+ defaultSize=[^ ]+ written=false",
+]
+
+[runtime]
+# Boot and load ~180 s, the load 300, the warp 120, nine resets 120 each, eight 300 s run steps
+# and one of 540 s (4440 at worst; the selections are small), plus boot.
+budgetSeconds = 4740
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

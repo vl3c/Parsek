@@ -48,7 +48,7 @@ Lambert" ruling still holds.
 | Work | Where | Next |
 |---|---|---|
 | Dropped stages turn with a looped landing ship (W1 riders) | MERGED, PR #3358 | the PARSEK-FAIL (anomaly) of lane W1E-eve3-landing-loop flown 2026-12-20 on an earlier head is still to be read and filed if it is real |
-| Fixture T5.0f, two stations with a whole-lap phasing coast | MERGED, PR #3359 (fixture `station-phasing-recorded`) | the direct-hop flight for T2.5: lane `PHC-1-station-direct-coast-record` authored 2026-12-22, flight owed |
+| Fixture T5.0f, two stations with a whole-lap phasing coast | MERGED, PR #3359 (fixture `station-phasing-recorded`) | the direct-hop flight for T2.5: lane `PHC-1-station-direct-coast-record` flown green `2026-12-22_0559`, fixture `station-direct-recorded` follows with its route lane |
 | Close `SPLIT-RULE-MUTATIONS-UNCAUGHT` (docs only) | MERGED, PR #3361 | nothing |
 | A two-station route's ghost docks a few hundred metres off the destination port | todo `ROUTE-APPROACH-ANCHORED-TO-START-STATION` | its own thread; fix and lane |
 | A faithful looped Eve mission's map icons jump after a short time jump | todo `V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP` | its own thread; lane V8F red on main since #3298 |
@@ -64,7 +64,7 @@ a refinery's input charged (#3331); the forward jump no longer turns orbits (#33
 
 | Step | Tasks | What the player gets | Waits on |
 |---|---|---|---|
-| R1 | T5.0f (PR #3359, merged 2026-12-20; the direct-hop lane PHC-1 authored 2026-12-22, flight owed) | the fixture rung 2 is built on | nothing |
+| R1 | T5.0f (PR #3359, merged 2026-12-20; the direct-hop lane PHC-1 flown green `2026-12-22_0559`) | the fixture rung 2 is built on | nothing |
 | R2 | `ROUTE-APPROACH-ANCHORED-TO-START-STATION` | the route ship docks at the destination's port, not beside it | nothing (in flight) |
 | R3 | T2.4, lock step 4 | rung 2: a route waits extra whole laps of a coast it already flew, so two stations line up sooner (built 2026-12-21, lane LSD-11) | R1 |
 | R4 | T2.5, lock step 5 | rung 2 on a direct transfer under one lap | R3 |

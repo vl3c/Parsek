@@ -199,7 +199,8 @@ namespace Parsek.Tests
         // Review of PR 3390, item 1: in FLIGHT the walk reads only what the flight engine skips.
         // A lander lands, one kerbal goes EVA and stays, the ship flies home; after a rewind the
         // ship's ghost replays past the EVA, so its line must too. The Tracking Station's set hides
-        // a parent once a child starts and must not be what FLIGHT reads.
+        // a parent once its continuation starts and must not be what FLIGHT reads; the kerbal is no
+        // continuation, so it keeps the ship too (todo TS-EVA-HIDES-SHIP).
         [Fact]
         public void FlightSuppressedSet_KeepsTheShipWhoseKerbalWentEvaAndStayed()
         {
@@ -214,8 +215,13 @@ namespace Parsek.Tests
             eva.Points.Add(new TrajectoryPoint { ut = 400.0, bodyName = "Mun" });
             eva.Points.Add(new TrajectoryPoint { ut = 600.0, bodyName = "Mun" });
             var committed = new List<Recording> { ship, eva };
+            Assert.Empty(GhostMapPresence.ComputeMapSuppressedRecordingIds(committed, 500.0));
 
-            // The Tracking Station keeps its own rule.
+            // The Tracking Station keeps its own rule for a later leg of the ship.
+            var later = new Recording { RecordingId = "later", ParentRecordingId = "ship" };
+            later.Points.Add(new TrajectoryPoint { ut = 450.0, bodyName = "Mun" });
+            later.Points.Add(new TrajectoryPoint { ut = 1000.0, bodyName = "Kerbin" });
+            committed.Add(later);
             Assert.Contains("ship", GhostMapPresence.ComputeMapSuppressedRecordingIds(committed, 500.0));
             // FLIGHT never applies it.
             var flight = GhostTrajectoryPolylineRenderer.ComputeFlightPolylineSuppressedIds(committed);

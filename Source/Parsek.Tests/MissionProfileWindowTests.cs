@@ -218,6 +218,9 @@ namespace Parsek.Tests
             Assert.Equal("865", group.Left);
             Assert.Equal(burns[2].Result, group.Result);
             Assert.Contains("Open it to see each burn", group.Hover);
+            // The group row's result is its last burn's, and the hover says that orbit.
+            Assert.Contains("Open it to see each burn. Orbit after: Ap ", group.Hover);
+            Assert.Empty(MissionProfileFixtureTests.MissingFromHover(group));
 
             // The window shows the group closed: its burns stay hidden until the caret opens it.
             HashSet<string> starts = MissionProfileWindowUI.StartsCollapsedKeysOf(p.Rows);
@@ -290,6 +293,27 @@ namespace Parsek.Tests
                 ProfileLabels.BurnGroupHover("Landing burns (4)", 4, 68, 178, "211"));
         }
 
+        // catches: the removed result column coming back into the window, or its width taken from
+        // the Element column (owner report 2026-12-21).
+        [Fact]
+        public void Window_DrawsNoResultColumn()
+        {
+            string source = SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "UI", "MissionProfileWindowUI.cs")));
+            Assert.DoesNotContain("Orbit / result", source);
+            Assert.DoesNotContain("ColW_Result", source);
+            Assert.DoesNotContain("row.Result", source);
+            Assert.Contains("GUILayout.Label(\"Element\", header, GUILayout.ExpandWidth(true))", source);
+        }
+
+        // The gallery's Mun return reads the same way: nothing of a result is lost to the hover.
+        [Fact]
+        public void GalleryMunReturn_HoversSayEveryResult()
+        {
+            Assert.All(GuiMockProfileStates.BuildMunReturn().Rows, r => Assert.True(
+                MissionProfileFixtureTests.MissingFromHover(r).Length == 0, r.Element + " | " + r.Result + " | " + r.Hover));
+        }
+
         [Fact]
         public void CollapseKey_IsScopedByMission()
         {
@@ -307,16 +331,20 @@ namespace Parsek.Tests
         public void ChangeSignature_MovesWithEveryInput_AndIgnoresIncludeOrder()
         {
             var keys = new List<string> { "a", "b" };
-            int baseSig = MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "M", keys, 1);
+            int baseSig = MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "M", keys, 1, GameCalendar.StockKerbin);
             Assert.Equal(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "M",
-                new List<string> { "b", "a" }, 1));
-            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(2, 1, true, "M", keys, 1));
-            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 2, true, "M", keys, 1));
-            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, false, "M", keys, 1));
-            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "N", keys, 1));
+                new List<string> { "b", "a" }, 1, GameCalendar.StockKerbin));
+            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(2, 1, true, "M", keys, 1, GameCalendar.StockKerbin));
+            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 2, true, "M", keys, 1, GameCalendar.StockKerbin));
+            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, false, "M", keys, 1, GameCalendar.StockKerbin));
+            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "N", keys, 1, GameCalendar.StockKerbin));
             Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "M",
-                new List<string> { "a" }, 1));
-            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "M", keys, 2));
+                new List<string> { "a" }, 1, GameCalendar.StockKerbin));
+            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "M", keys, 2, GameCalendar.StockKerbin));
+            // The calendar setting (Kerbin to Earth) re-splits the Time cells.
+            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "M", keys, 1, GameCalendar.StockEarth));
+            Assert.NotEqual(StructureListWindowUI.ComputeChangeSignature(1, true, "M", keys, 1, GameCalendar.StockKerbin),
+                StructureListWindowUI.ComputeChangeSignature(1, true, "M", keys, 1, GameCalendar.StockEarth));
         }
 
         [Fact]

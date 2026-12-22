@@ -8,7 +8,8 @@ tier = "operator"
 # T2.5 / T5.0f). Step 4 repeats a whole recorded lap; a direct hop has none, so step 5 needs
 # a flight of this shape and `station-phasing-recorded` (PHC-0) cannot stand in for it.
 #
-# AUTHORED 2026-12-22, NEVER FLOWN (tag `pending-flight`). PHC-0's lane and mission with
+# LIVE-PROVEN on its first flight, 2026-12-22_0559 (PASS attempt 1, 1136 s, 37cf40fb): coast on
+# rails 1152.47 to 2022.99 (870.5 s, 0.45 of a lap), dock at B 2674.77. PHC-0's lane and mission with
 # other numbers only: no C# and no mission change.
 #
 # THE HOST: `station-pair-lko` (harness/tools/build_station_pair_lko.py is the authority;
@@ -104,7 +105,7 @@ tier = "operator"
 description = "PHC-1 (plan-route-destination-lock step 5, plan-routes-1-0-6 T5.0f / T2.5): records the fixture station-direct-recorded. Station B is phased a little ahead on the shared orbit by the seam; a tug docks with Station A and takes 75 Ore, undocks, flies an RCS transfer 15 km down in two burns half a lap apart, its coast of about 872 s (0.45 of a lap) on rails, the seam lowers Station B onto its orbit as it passes under, and the tug docks with B and delivers the 75 Ore; the tree is committed unsealed."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "direct-hop", "dock", "undock", "mechjeb", "rcs",
-        "warp-rails", "fixture-producer", "harvest", "PHC-1", "pending-flight"]
+        "warp-rails", "fixture-producer", "harvest", "PHC-1", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/station-pair-lko"
