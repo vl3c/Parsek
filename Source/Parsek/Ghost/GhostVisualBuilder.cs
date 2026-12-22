@@ -1529,8 +1529,9 @@ namespace Parsek
                 hasRobotArmScannerDeploy, robotArmScannerAnimCandidates);
             if (hasModPartModules)
             {
-                BuildModPartSpins(prefab, persistentId, partName, modelRoot, modelNode.transform,
+                BuildModPartSpins(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform,
                     cloneMap, deployableInfo, ref synthesizedMotionInfos);
+                PoseAdjustableLegs(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
                 heatInfo = TryBuildModPartGlow(prefab, modelNode.transform, partName, persistentId);
             }
 

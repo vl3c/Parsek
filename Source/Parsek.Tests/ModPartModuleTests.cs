@@ -658,24 +658,43 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(2f, 2f, 0.1f, true, 2)]
-        [InlineData(0.1f, 2.2f, 2f, true, 0)]
-        [InlineData(2f, 0.1f, 2f, true, 1)]
-        [InlineData(2f, 2f, 1.5f, false, -1)]
-        [InlineData(4f, 1f, 0.1f, false, -1)]
-        [InlineData(0f, 0f, 0f, false, -1)]
-        public void ThePropellerAxis_IsTheDiscsThinOne(float x, float y, float z, bool found, int axis)
-        {
-            Assert.Equal(found, GhostVisualBuilder.TryPickDiscAxis(x, y, z, out int picked));
-            if (found) Assert.Equal(axis, picked);
-        }
+        [InlineData("0,1,0", 0f, 1f, 0f)]
+        [InlineData("0, 0, -1", 0f, 0f, -1f)]
+        [InlineData("1,x,0", 1f, 0f, 0f)]
+        [InlineData("0,1", 0f, 0f, 1f)]
+        [InlineData("", 0f, 0f, 1f)]
+        [InlineData(null, 0f, 0f, 1f)]
+        public void ThePropellerAxis_IsTheModulesOwn(string text, float x, float y, float z)
+            => Assert.Equal(new UnityEngine.Vector3(x, y, z), GhostVisualBuilder.ParsePropAxis(text));
+
+        [Theory]
+        [InlineData("False", "False", 600f)]
+        [InlineData("True", "False", -600f)]
+        [InlineData("False", "True", -600f)]
+        [InlineData("True", "True", 600f)]
+        [InlineData(null, null, 600f)]
+        public void AMirroredOrReversedPropeller_TurnsTheOtherWay(string mirror, string reverse, float rate)
+            => Assert.Equal(rate, GhostVisualBuilder.ResolvePropDegreesPerSecond(10f, mirror, reverse));
 
         [Fact]
-        public void TheMirroredPropeller_TurnsTheOtherWay()
+        public void ThePropellerBlades_AreACommaList()
         {
-            Assert.Equal(600f, GhostVisualBuilder.ResolvePropDegreesPerSecond(10f, "False"));
-            Assert.Equal(-600f, GhostVisualBuilder.ResolvePropDegreesPerSecond(10f, "True"));
-            Assert.Equal(600f, GhostVisualBuilder.ResolvePropDegreesPerSecond(10f, null));
+            Assert.Equal(new[] { "Blade001", "Blade002" }, GhostVisualBuilder.SplitTransformNames("Blade001, Blade002,"));
+            Assert.Equal(new[] { "LowerFan" }, GhostVisualBuilder.SplitTransformNames("LowerFan"));
+            Assert.Empty(GhostVisualBuilder.SplitTransformNames(null));
+        }
+
+        [Theory]
+        [InlineData("0", 0f, 0.83f, true, 0f)]
+        [InlineData("50", 0f, 0.8f, true, 0.4f)]
+        [InlineData("100", 0.1f, 0.9f, true, 0.9f)]
+        [InlineData("140", 0f, 0.8f, true, 0.8f)]
+        [InlineData(null, 0f, 0.8f, false, 0f)]
+        [InlineData("NaN", 0f, 0.8f, false, 0f)]
+        public void ALegStandsWhereItsSavedExtensionPutsIt(string saved, float min, float max, bool ok, float travel)
+        {
+            Assert.Equal(ok, GhostVisualBuilder.TryResolveLegTravel(saved, min, max, out float actual));
+            Assert.Equal((double)travel, actual, 5);
         }
 
         [Theory]
@@ -683,6 +702,7 @@ namespace Parsek.Tests
         [InlineData("ModuleDeployableEngine", true)]
         [InlineData("ModuleMultiStateEngine", true)]
         [InlineData("WBIPropSpinner", true)]
+        [InlineData("ModuleAdjustableLeg", true)]
         [InlineData("ModuleAnimateGeneric", false)]
         [InlineData("ModuleActiveRadiator", false)]
         [InlineData(null, false)]

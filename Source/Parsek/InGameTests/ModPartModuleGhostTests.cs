@@ -222,7 +222,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "A Near Future propeller turns with its engine and shows the blurred disc from 30 percent")]
+            Description = "A Near Future propeller turns with its engine and swaps its blades for the blurred disc from 30 percent")]
         public void PropellerTurnsAndBlurs()
         {
             Part prefab = FindPrefab(ModPartModuleTable.PropSpinnerModuleName);
@@ -234,13 +234,35 @@ namespace Parsek.InGameTests
             {
                 List<ModSpinGhostInfo> spins = state.synthesizedMotionInfos?.modSpins;
                 InGameAssert.IsTrue(spins != null && spins.Count > 0, prefab.partInfo.name + " has no propeller");
-                InGameAssert.IsTrue(spins[0].bodies.Count == 1, "the blurred disc gives the spin axis");
+                InGameAssert.IsTrue(spins[0].bodies.Count == 2, "the rotor and its blurred disc turn");
                 InGameAssert.IsFalse(spins[0].blurredBlades[0].gameObject.activeSelf, "no blur before the start");
                 Play(rec, state, t0 + 15.0);
                 InGameAssert.IsTrue(spins[0].spinning && !spins[0].blurred, "slow: turning, blades shown");
                 Play(rec, state, t0 + 25.0);
                 InGameAssert.IsTrue(spins[0].blurredBlades[0].gameObject.activeSelf, "fast: the blurred disc shows");
+                InGameAssert.IsTrue(spins[0].standardBlades != null, "the module's blade list resolves");
+                foreach (Transform blade in spins[0].standardBlades)
+                    InGameAssert.IsFalse(blade.gameObject.activeSelf, "fast: " + blade.name + " hides");
             });
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "A Station Parts adjustable base stands on its legs as far out as its save says")]
+        public void AdjustableLegsStandAsSaved()
+        {
+            Part prefab = FindPrefab(ModPartModuleTable.AdjustableLegModuleName);
+            double t0 = Planetarium.GetUniversalTime();
+            float Size(string extension)
+            {
+                float size = 0f;
+                WithGhost(Fixture(prefab, t0, (ModPartModuleTable.AdjustableLegModuleName, "LegExtension", extension)),
+                    state => size = DrawnSize(state));
+                return size;
+            }
+            float up = Size("0"), down = Size("100");
+            ParsekLog.Info("TestRunner", string.Format(CultureInfo.InvariantCulture,
+                "ModPartModules legs '{0}': retracted={1:F3} extended={2:F3}", prefab.partInfo.name, up, down));
+            InGameAssert.IsTrue(down > up + 0.05f, prefab.partInfo.name + " must be larger with a leg out");
         }
     }
 }

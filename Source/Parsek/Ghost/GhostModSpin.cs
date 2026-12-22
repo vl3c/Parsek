@@ -257,14 +257,14 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void WritePropBlur(ModSpinGhostInfo spin)
         {
-            SetTransformsActive(spin.standardBlades, !spin.blurred);
-            SetTransformsActive(spin.blurredBlades, spin.blurred);
+            if (spin.standardBlades != null) SetTransformsActive(spin.standardBlades, !spin.blurred);
+            if (spin.blurredBlades != null) SetTransformsActive(spin.blurredBlades, spin.blurred);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void SetTransformsActive(List<Transform> transforms, bool active)
         {
-            for (int i = 0; transforms != null && i < transforms.Count; i++)
+            for (int i = 0; i < transforms.Count; i++)
                 if (transforms[i] != null) transforms[i].gameObject.SetActive(active);
         }
 

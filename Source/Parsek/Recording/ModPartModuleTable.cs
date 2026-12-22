@@ -206,6 +206,10 @@ namespace Parsek
         // Near Future Aeronautics and Launch Vehicles.
         internal const string MultiStateEngineModuleName = "ModuleMultiStateEngine";
         internal const string PropSpinnerModuleName = "WBIPropSpinner";
+        /// <summary>Station Parts Expansion Redux's adjustable base legs, posed from the snapshot.</summary>
+        internal const string AdjustableLegModuleName = "ModuleAdjustableLeg";
+        /// <summary>The emissive alpha of a HeatGlow row's Medium state (its events fire at 0.4 and 0.8).</summary>
+        internal const float GlowMediumAlpha = 0.5f;
         /// <summary>The recorded engine power from which <c>WBIPropSpinner</c> shows the blurred disc.</summary>
         internal const float PropBlurPower = 0.3f;
 

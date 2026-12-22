@@ -27,7 +27,8 @@ namespace Parsek
         internal static bool IsModPartVisualModuleName(string name)
             => ModPartModuleTable.TryGetRow(name, out _)
                 || ModPartModuleTable.TryGetEngineClipRow(name, out _)
-                || string.Equals(name, ModPartModuleTable.PropSpinnerModuleName, StringComparison.Ordinal);
+                || string.Equals(name, ModPartModuleTable.PropSpinnerModuleName, StringComparison.Ordinal)
+                || string.Equals(name, ModPartModuleTable.AdjustableLegModuleName, StringComparison.Ordinal);
 
         /// <summary>The owning row of a family on the prefab, with its module.</summary>
         private static bool TryFindModPartModule(
@@ -156,8 +157,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A HeatGlow row's glow: the same cold / medium / hot emissive ramp a ModuleAnimateHeat
-        /// part without colour keys uses, on the part's own emissive materials.
+        /// A HeatGlow row's glow on the part's own emissive materials. SystemHeat keeps the
+        /// emissive colour white and ramps its alpha, so the glow has the texture's own colours.
         /// </summary>
         private static HeatGhostInfo TryBuildModPartGlow(
             Part prefab, Transform modelNode, string partName, uint persistentId)
@@ -169,6 +170,14 @@ namespace Parsek
                 LogModPartMiss(partName, persistentId, ModPartModuleTable.SystemHeatColorAnimatorModuleName,
                     "no emissive material");
                 return null;
+            }
+            for (int i = 0; i < materials.Count; i++)
+            {
+                HeatMaterialState state = materials[i];
+                if (state.emissiveProperty == null) continue;
+                state.mediumEmission = new Color(1f, 1f, 1f, ModPartModuleTable.GlowMediumAlpha);
+                state.hotEmission = Color.white;
+                materials[i] = state;
             }
             ParsekLog.VerboseRateLimited("GhostVisual", $"mod-glow-{partName}",
                 $"    Mod glow '{partName}' pid={persistentId}: materials={materials.Count}", 60.0);
@@ -219,7 +228,7 @@ namespace Parsek
 
         /// <summary>The part's turning transforms: a centrifuge's by the table, a propeller's by its module.</summary>
         private static void BuildModPartSpins(
-            Part prefab, uint persistentId, string partName, Transform modelRoot, Transform modelNode,
+            Part prefab, ConfigNode partNode, uint persistentId, string partName, Transform modelRoot, Transform modelNode,
             Dictionary<Transform, Transform> cloneMap, DeployableGhostInfo deployable,
             ref SynthesizedMotionGhostInfos synth)
         {
@@ -231,12 +240,16 @@ namespace Parsek
                     prefab, persistentId, partName, modelRoot, modelNode, cloneMap, deployable, row);
                 if (spin != null) spins.Add(spin);
             }
+            List<ConfigNode> savedProps = SnapshotModulesNamed(partNode, ModPartModuleTable.PropSpinnerModuleName);
+            int prop = 0;
             for (int m = 0; m < prefab.Modules.Count; m++)
             {
                 PartModule module = prefab.Modules[m];
                 if (module == null || !string.Equals(
                     module.moduleName, ModPartModuleTable.PropSpinnerModuleName, StringComparison.Ordinal)) continue;
-                ModSpinGhostInfo spin = BuildPropSpin(module, persistentId, partName, modelRoot, modelNode, cloneMap);
+                ConfigNode saved = prop < savedProps.Count ? savedProps[prop] : null;
+                prop++;
+                ModSpinGhostInfo spin = BuildPropSpin(module, saved, persistentId, partName, modelRoot, modelNode, cloneMap);
                 if (spin != null) spins.Add(spin);
             }
             if (spins.Count == 0) return;
@@ -285,71 +298,131 @@ namespace Parsek
         }
 
         private static ModSpinGhostInfo BuildPropSpin(
-            PartModule module, uint persistentId, string partName, Transform modelRoot, Transform modelNode,
-            Dictionary<Transform, Transform> cloneMap)
+            PartModule module, ConfigNode saved, uint persistentId, string partName, Transform modelRoot,
+            Transform modelNode, Dictionary<Transform, Transform> cloneMap)
         {
             var info = new ModSpinGhostInfo { partPersistentId = persistentId, followsEngine = true };
             info.standardBlades = ResolveModPartTransforms(
-                ModPartMember.ReadText(module, "standardBladesName"), modelRoot, modelNode, cloneMap);
+                SplitTransformNames(ModPartMember.ReadText(module, "standardBladesName")),
+                modelRoot, modelNode, cloneMap);
             string blurredName = ModPartMember.ReadText(module, "blurredRotorName");
-            info.blurredBlades = ResolveModPartTransforms(blurredName, modelRoot, modelNode, cloneMap);
+            info.blurredBlades = ResolveModPartTransforms(
+                SplitTransformNames(blurredName), modelRoot, modelNode, cloneMap);
             // Without a disc to show, the blades stay.
             if (info.blurredBlades == null) info.standardBlades = null;
             SetModPartTransformsActive(info.blurredBlades, false);
 
+            Vector3 axis = ParsePropAxis(ModPartMember.ReadText(module, "rotorRotationAxis"));
+            string mirror = saved?.GetValue("mirrorRotation") ?? ModPartMember.ReadText(module, "mirrorRotation");
+            string reverse = saved?.GetValue("reverseThrust") ?? ModPartMember.ReadText(module, "reverseThrust");
             string rotorName = ModPartMember.ReadText(module, "rotorTransformName");
-            Transform rotor = ResolveModPartTransform(rotorName, modelRoot, modelNode, cloneMap, out Transform source);
-            Transform disc = string.IsNullOrEmpty(blurredName) ? null : FindTransformRecursive(modelRoot, blurredName);
+            Transform rotor = ResolveModPartTransform(rotorName, modelRoot, modelNode, cloneMap, out _);
             if (rotor == null || !ModPartMember.TryReadFloat(module, "rotorRPM", out float rpm))
                 LogModPartMiss(partName, persistentId, module.moduleName, $"no rotor '{rotorName ?? "<none>"}' or no rate");
-            else if (!TryResolveDiscAxis(source, disc, out Vector3 axis))
-                LogModPartMiss(partName, persistentId, module.moduleName, "the blurred disc gives no spin axis");
             else
-                info.bodies.Add(new ModSpinBody
-                {
-                    t = rotor, restRotation = rotor.localRotation, axisLocal = axis,
-                    degreesPerSecond = ResolvePropDegreesPerSecond(
-                        rpm, ModPartMember.ReadText(module, "mirrorRotation")),
-                });
+                info.bodies.Add(PropBody(rotor, axis, ResolvePropDegreesPerSecond(rpm, mirror, reverse)));
+            // The disc is the rotor's sibling and turns by its own rate, about the same axis values
+            // in its own frame.
+            if (info.blurredBlades != null && ModPartMember.TryReadFloat(module, "blurredRotorRPM", out float discRpm)
+                && discRpm != 0f)
+                info.bodies.Add(PropBody(
+                    info.blurredBlades[0], axis, ResolvePropDegreesPerSecond(discRpm, mirror, reverse)));
 
             if (info.bodies.Count == 0 && info.blurredBlades == null) return null;
             ParsekLog.VerboseRateLimited("GhostVisual", $"mod-prop-{partName}",
-                $"    Mod propeller '{partName}' pid={persistentId}: bodies={info.bodies.Count} " +
+                $"    Mod propeller '{partName}' pid={persistentId}: rotor='{rotorName}' bodies={info.bodies.Count} " +
                 $"blades={(info.standardBlades != null ? info.standardBlades.Count : 0)} " +
                 $"blurred={(info.blurredBlades != null ? info.blurredBlades.Count : 0)}", 60.0);
             return info;
         }
 
-        /// <summary>Pure: <c>WBIPropSpinner</c>'s rate, rotorRPM * 60 degrees per second, turned round when mirrored.</summary>
-        internal static float ResolvePropDegreesPerSecond(float rotorRpm, string mirrorRotation)
-            => rotorRpm * 60f * (string.Equals(mirrorRotation, "True", StringComparison.OrdinalIgnoreCase) ? -1f : 1f);
+        private static ModSpinBody PropBody(Transform t, Vector3 axis, float degreesPerSecond)
+            => new ModSpinBody
+            {
+                t = t, restRotation = t.localRotation, axisLocal = axis, degreesPerSecond = degreesPerSecond,
+            };
 
-        /// <summary>
-        /// The rotor's spin axis in its own frame: the thin axis of the blurred disc's mesh, which
-        /// lies in the plane the blades sweep. The module's own axis is not known to Parsek.
-        /// </summary>
-        private static bool TryResolveDiscAxis(Transform rotor, Transform disc, out Vector3 axis)
+        /// <summary>Pure: <c>WBIPropSpinner</c>'s rate, its rpm field * 60 degrees per second, turned
+        /// round by the saved mirrorRotation and again by reverseThrust.</summary>
+        internal static float ResolvePropDegreesPerSecond(float rpm, string mirrorRotation, string reverseThrust)
+            => rpm * 60f * (IsTrueText(mirrorRotation) ? -1f : 1f) * (IsTrueText(reverseThrust) ? -1f : 1f);
+
+        private static bool IsTrueText(string text)
+            => text != null && string.Equals(text.Trim(), "True", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Pure: <c>rotorRotationAxis</c>, "x,y,z" in the rotor's own frame. Anything but three
+        /// parts is the module's default 0,0,1, and a part that is no number keeps the default's.</summary>
+        internal static Vector3 ParsePropAxis(string text)
         {
-            axis = Vector3.zero;
-            MeshFilter mesh = disc != null ? disc.GetComponentInChildren<MeshFilter>(true) : null;
-            if (rotor == null || mesh == null || mesh.sharedMesh == null) return false;
-            Vector3 size = Vector3.Scale(mesh.sharedMesh.bounds.size, mesh.transform.lossyScale);
-            if (!TryPickDiscAxis(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z), out int thin)) return false;
-            Vector3 local = Vector3.zero;
-            local[thin] = 1f;
-            axis = rotor.InverseTransformDirection(mesh.transform.TransformDirection(local)).normalized;
-            return true;
+            var axis = new Vector3(0f, 0f, 1f);
+            string[] parts = text != null ? text.Split(',') : new string[0];
+            if (parts.Length != 3) return axis;
+            for (int i = 0; i < 3; i++)
+                if (float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out float v)) axis[i] = v;
+            return axis;
         }
 
-        /// <summary>Pure: a disc's axis (0 x, 1 y, 2 z): the one thinner than half of both others,
-        /// which themselves are alike. False for any other shape.</summary>
-        internal static bool TryPickDiscAxis(float x, float y, float z, out int axis)
+        /// <summary>Pure: a transform name field that holds a comma separated list.</summary>
+        internal static List<string> SplitTransformNames(string names)
         {
-            float[] s = { x, y, z };
-            axis = x <= y && x <= z ? 0 : y <= z ? 1 : 2;
-            float a = s[(axis + 1) % 3], b = s[(axis + 2) % 3];
-            float small = Math.Min(a, b), large = Math.Max(a, b);
-            return small > 0f && s[axis] < 0.5f * small && large < 1.5f * small;
+            var list = new List<string>();
+            string[] parts = names != null ? names.Split(',') : new string[0];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string name = parts[i].Trim();
+                if (name.Length > 0) list.Add(name);
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// Station Parts' adjustable legs (<c>ModuleAdjustableLeg</c>): each saved module puts its
+        /// extender where the mod's load does. The mesh and the foot are the extender's children.
+        /// An extension changed during the recording is not followed, and the foot's tilt is not saved.
+        /// </summary>
+        private static void PoseAdjustableLegs(
+            Part prefab, ConfigNode partNode, uint persistentId, string partName, Transform modelRoot,
+            Transform modelNode, Dictionary<Transform, Transform> cloneMap)
+        {
+            List<ConfigNode> saved = SnapshotModulesNamed(partNode, ModPartModuleTable.AdjustableLegModuleName);
+            int leg = 0, posed = 0;
+            for (int m = 0; m < prefab.Modules.Count; m++)
+            {
+                PartModule module = prefab.Modules[m];
+                if (module == null || !string.Equals(
+                    module.moduleName, ModPartModuleTable.AdjustableLegModuleName, StringComparison.Ordinal)) continue;
+                ConfigNode node = leg < saved.Count ? saved[leg] : null;
+                leg++;
+                if (node == null) continue;
+                string extenderName = ModPartMember.ReadText(module, "ExtenderTransformName");
+                string baseName = ModPartMember.ReadText(module, "BaseTransformName");
+                Transform extender = ResolveModPartTransform(extenderName, modelRoot, modelNode, cloneMap, out _);
+                Transform legBase = string.IsNullOrEmpty(baseName) ? null : FindTransformRecursive(modelRoot, baseName);
+                if (extender == null || legBase == null
+                    || !ModPartMember.TryReadFloat(module, "ExtenderMin", out float min)
+                    || !ModPartMember.TryReadFloat(module, "ExtenderMax", out float max)
+                    || !TryResolveLegTravel(node.GetValue("LegExtension"), min, max, out float travel))
+                {
+                    LogModPartMiss(partName, persistentId, module.moduleName,
+                        $"leg {leg}: no extender '{extenderName}', base '{baseName}' or extension");
+                    continue;
+                }
+                extender.localPosition = legBase.localPosition - Vector3.forward * travel;
+                posed++;
+            }
+            if (posed > 0)
+                ParsekLog.VerboseRateLimited("GhostVisual", $"mod-legs-{partName}",
+                    $"    Mod legs '{partName}' pid={persistentId}: posed={posed} of {leg}", 60.0);
+        }
+
+        /// <summary>Pure: how far a leg's extender stands below its base, from the saved 0 to 100.</summary>
+        internal static bool TryResolveLegTravel(string legExtension, float min, float max, out float travel)
+        {
+            travel = 0f;
+            if (!float.TryParse(legExtension, NumberStyles.Float, CultureInfo.InvariantCulture, out float percent)
+                || float.IsNaN(percent)) return false;
+            travel = (max - min) * (Math.Max(0f, Math.Min(100f, percent)) / 100f) + min;
+            return true;
         }
 
         private static void SetModPartTransformsActive(List<Transform> transforms, bool active)
@@ -368,14 +441,12 @@ namespace Parsek
         }
 
         private static List<Transform> ResolveModPartTransforms(
-            string name, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap)
+            List<string> names, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap)
         {
-            if (string.IsNullOrEmpty(name)) return null;
             var result = new List<Transform>();
-            List<Transform> sources = FindTransformsRecursive(modelRoot, name);
-            for (int i = 0; i < sources.Count; i++)
+            for (int i = 0; i < names.Count; i++)
             {
-                Transform ghost = ResolveGhostTransformForPrefabTransform(sources[i], modelRoot, modelNode, cloneMap);
+                Transform ghost = ResolveModPartTransform(names[i], modelRoot, modelNode, cloneMap, out _);
                 if (ghost != null) result.Add(ghost);
             }
             return result.Count > 0 ? result : null;
