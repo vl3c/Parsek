@@ -16,10 +16,18 @@ namespace Parsek
         internal readonly IGhostLaneWatch Watch;
         internal readonly IGhostWorldLookup GhostWorlds;
 
-        internal ParsekFlightPlaybackLane(IGhostLaneWatch watch, IGhostWorldLookup ghostWorlds)
+        // The timeline whose recordings this lane resolves by id (focus trees, anchor and parent
+        // recordings, tail-lift plans). Recording and tree ids of another timeline never resolve
+        // through it, so a lane states its catalog and has no default. Never null on a lane that
+        // positions ghosts.
+        internal readonly IPlaybackCatalog Catalog;
+
+        internal ParsekFlightPlaybackLane(
+            IGhostLaneWatch watch, IGhostWorldLookup ghostWorlds, IPlaybackCatalog catalog)
         {
             Watch = watch;
             GhostWorlds = ghostWorlds;
+            Catalog = catalog;
         }
 
         // Cache to avoid reconstructing Orbit objects every frame
@@ -29,7 +37,10 @@ namespace Parsek
         internal readonly Dictionary<long, OrbitCacheElements> orbitCacheSources =
             new Dictionary<long, OrbitCacheElements>();
 
-        // Diagnostic logging guards (log once per state transition, not per frame)
+        // Diagnostic logging guards (log once per state transition, not per frame). A new set joins
+        // ClearForTeardown. The two below hold orbit cache keys, so ClearIndexKeyedState drops them too;
+        // loggedRelativeStart and loggedAnchorNotFound are built from a recording index as well but
+        // outlast an index shift: a stale key there costs one diagnostic line.
         internal HashSet<long> loggedOrbitSegments = new HashSet<long>();
         internal HashSet<long> loggedOrbitRotationSegments = new HashSet<long>();
 
@@ -43,7 +54,6 @@ namespace Parsek
         internal readonly HashSet<long> loggedAnchorNotFound = new HashSet<long>();
         // Phase 4 HR-9: per-(recordingId, sectionIndex) dedup so an unrecognised
         // FrameTag warns once per session instead of every per-frame dispatch.
-        // Cleared in the same Cleanup hooks as the other per-session log state.
         internal readonly HashSet<string> unknownFrameTagWarned =
             new HashSet<string>(StringComparer.Ordinal);
 
@@ -189,6 +199,52 @@ namespace Parsek
             }
 
             ghostPosEntries.Add(entry);
+        }
+
+        // The lane's resets. Three members are deliberately in none of them: the position entries
+        // (emptied every frame, by Update and after the camera pre-cull), the loop units (set again
+        // every frame) and the attitude seams (they prune their own ghosts). A positioner's own caches
+        // go through ParsekFlightGhostPositioner.ClearOrbitPlaybackCaches, which a site calls first.
+
+        /// <summary>Drops every cached orbit with the elements it was built from.</summary>
+        internal void ClearOrbitCache()
+        {
+            orbitCache?.Clear();
+            orbitCacheSources?.Clear();
+        }
+
+        /// <summary>Every ghost of this lane is gone: the orbit cache and all seven log-once
+        /// sets.</summary>
+        internal void ClearForTeardown(string reason)
+        {
+            int logKeys = loggedOrbitSegments.Count + loggedOrbitRotationSegments.Count
+                + loggedRelativeStart.Count + loggedRecordedRelativeStart.Count
+                + loggedRelativeBodyFixedPrimaryStart.Count + loggedAnchorNotFound.Count
+                + unknownFrameTagWarned.Count;
+            ClearOrbitCache();
+            loggedOrbitSegments.Clear();
+            loggedOrbitRotationSegments.Clear();
+            loggedRelativeStart.Clear();
+            loggedRecordedRelativeStart.Clear();
+            loggedRelativeBodyFixedPrimaryStart.Clear();
+            loggedAnchorNotFound.Clear();
+            unknownFrameTagWarned.Clear();
+            ParsekLog.Verbose("Flight", "Playback lane cleared: reason=" + (reason ?? "(none)")
+                + " logKeys=" + logKeys.ToString(CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>The recording indices the orbit keys are built from no longer name the same
+        /// recordings: the orbit cache and the two orbit log-once sets. <paramref name="index"/> is
+        /// where the list shifted, -1 when no index did (the manual preview's stop).</summary>
+        internal void ClearIndexKeyedState(string reason, int index)
+        {
+            int logKeys = loggedOrbitSegments.Count + loggedOrbitRotationSegments.Count;
+            ClearOrbitCache();
+            loggedOrbitSegments.Clear();
+            loggedOrbitRotationSegments.Clear();
+            ParsekLog.Verbose("Flight", "Playback lane index keys cleared: reason=" + (reason ?? "(none)")
+                + " index=" + index.ToString(CultureInfo.InvariantCulture)
+                + " logKeys=" + logKeys.ToString(CultureInfo.InvariantCulture));
         }
 
         internal static string ShortRecordingId(string recordingId)

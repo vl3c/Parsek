@@ -943,7 +943,7 @@ namespace Parsek
         // positioner and the playback host share per engine. Created on first use.
         private ParsekFlightPlaybackLane lane;
         internal ParsekFlightPlaybackLane Lane =>
-            lane ?? (lane = new ParsekFlightPlaybackLane(this, this));
+            lane ?? (lane = new ParsekFlightPlaybackLane(this, this, RecordingPlaybackCatalog.Own));
 
         // The IGhostPositioner the engine is built with: ghost placement and the positioning caches
         // only it reads (ParsekFlightGhostPositioner). Created on first use; holds this host and its lane.
@@ -1772,16 +1772,10 @@ namespace Parsek
 
             // Clear ParsekFlight-local state after engine disposal
             Positioner.ClearOrbitPlaybackCaches();
-            Lane.loggedOrbitSegments.Clear();
-            Lane.loggedOrbitRotationSegments.Clear();
+            Lane.ClearForTeardown("scene-teardown");
             nearbySpawnCandidates.Clear();
             proximityVelocitySamples.Clear();
             notifiedSpawnRecordingIds.Clear();
-            Lane.loggedRelativeStart.Clear();
-            Lane.loggedRecordedRelativeStart.Clear();
-            Lane.loggedRelativeBodyFixedPrimaryStart?.Clear();
-            Lane.loggedAnchorNotFound.Clear();
-            Lane.unknownFrameTagWarned.Clear();
             PlaybackHost.ClearGhostSkipReasonLogState();
             ui?.Cleanup();
         }
@@ -3022,8 +3016,7 @@ namespace Parsek
             Positioner.ClearOrbitPlaybackCaches();
             Positioner.ShiftLoopSeamTracesAfterDelete(index);
             mapMarkers?.ClearMapMarkerCache();
-            Lane.loggedOrbitSegments.Clear();
-            Lane.loggedOrbitRotationSegments.Clear();
+            Lane.ClearIndexKeyedState("committed-recording-removed", index);
             if (removed != null)
                 policy.RemovePendingSpawn(removed.RecordingId);
             ParsekLog.Verbose("Flight",
@@ -3049,8 +3042,7 @@ namespace Parsek
             Positioner.ClearOrbitPlaybackCaches();
             Positioner.ShiftLoopSeamTracesAfterInsert(index);
             mapMarkers?.ClearMapMarkerCache();
-            Lane.loggedOrbitSegments.Clear();
-            Lane.loggedOrbitRotationSegments.Clear();
+            Lane.ClearIndexKeyedState("committed-recording-inserted", index);
             ParsekLog.Verbose("Flight",
                 $"Committed recording inserted at #{index} - reindexed engine, held, map and watch state " +
                 $"(ghostStates={engine.ghostStates.Count}, committed={RecordingStore.CommittedRecordings.Count})");

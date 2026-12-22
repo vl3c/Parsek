@@ -14,20 +14,15 @@ namespace Parsek
     {
         private readonly ParsekFlight host;
 
-        // The engine this positioner places ghosts for: its caches, entries and log-once sets.
+        // The engine this positioner places ghosts for: its caches, entries, log-once sets and the
+        // catalog it resolves recordings by id through.
         // Held as a field, so a second positioner on the same host reads its own lane.
         private readonly ParsekFlightPlaybackLane lane;
 
-        // The recordings this positioner resolves by id (focus tree, diagnostic parent lookup,
-        // the pending tree of the anchor resolver context). Never null.
-        private readonly IPlaybackCatalog catalog;
-
-        internal ParsekFlightGhostPositioner(
-            ParsekFlight host, ParsekFlightPlaybackLane lane, IPlaybackCatalog catalog = null)
+        internal ParsekFlightGhostPositioner(ParsekFlight host, ParsekFlightPlaybackLane lane)
         {
             this.host = host;
             this.lane = lane;
-            this.catalog = catalog ?? RecordingPlaybackCatalog.Own;
         }
 
         // M4b phasing-knob body-fixed derotation: the time shift (seconds) of the positioning call
