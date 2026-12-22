@@ -177,7 +177,7 @@ Not released yet.
   instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 - **A looped trip that ends in orbit at another planet no longer jumps where it arrives:** its
   transfer meets the recorded arrival at the planet's edge. (REAIM-SOI-EDGE-ARRIVAL-JUMP)
-- **A looped trip into orbit around a tilted planet such as Eve or Moho now arrives without a jump,**
+- **A looped trip into orbit around a tilted planet like Eve or Moho now arrives without a jump,**
   its path bending slightly on the way as you flew it. (REAIM-TRANSFER-PLANE-KINK)
 - **A looped landing on another planet no longer starts down before its ship arrives,** also after
   a park around the Sun; a docking after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
