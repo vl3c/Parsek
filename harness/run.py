@@ -222,6 +222,8 @@ RP_SIDECAR_BY_PRESET = {
     "placed-part-hold": None,
     # PLH-2's placed part whose recording ends Landed just above the terrain: one committed tree, no RP.
     "placed-part-spawn": None,
+    # OPM-1's orbiters of Sarnus, Urlum and Eeloo: three committed single-recording trees, no RP.
+    "outer-planets": None,
 }
 INJECTION_PRESETS = tuple(RP_SIDECAR_BY_PRESET)
 

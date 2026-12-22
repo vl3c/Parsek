@@ -295,8 +295,7 @@ namespace Parsek.Tests
             Built b = BuildLikeTheWindow(trees, MunScienceTree, id => MissionNameOf(trees, id));
             Assert.Equal("1d 2h", RowOf(b.Profile, "Transfer to Mun").Duration);
             Assert.Contains("1d 2h", RowOf(b.Profile, "Transfer to Mun").Hover);
-            b.Request.SecondsPerDay = 86400;
-            b.Request.DaysPerYear = 365;
+            b.Request.Calendar = GameCalendar.StockEarth;
             MissionProfile earth = MissionProfileBuilder.BuildProfile(b.Request);
             Assert.Equal("T+18:22:02", RowOf(earth, "Touchdown").Time);
             Assert.Equal("8h 37m", RowOf(earth, "Transfer to Mun").Duration);

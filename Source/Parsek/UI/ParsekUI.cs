@@ -1961,14 +1961,14 @@ namespace Parsek
 
         // Auto is resolved separately by callers; falls through to seconds if called directly.
         internal static double ConvertFromSeconds(double seconds, LoopTimeUnit unit)
-            => unit == LoopTimeUnit.Min ? seconds / 60.0
-             : unit == LoopTimeUnit.Hour ? seconds / 3600.0
+            => unit == LoopTimeUnit.Min ? seconds / ParsekTimeFormat.SecsPerMinute
+             : unit == LoopTimeUnit.Hour ? seconds / ParsekTimeFormat.SecsPerHour
              : seconds;
 
         // Auto is resolved separately by callers; falls through to seconds if called directly.
         internal static double ConvertToSeconds(double value, LoopTimeUnit unit)
-            => unit == LoopTimeUnit.Min ? value * 60.0
-             : unit == LoopTimeUnit.Hour ? value * 3600.0
+            => unit == LoopTimeUnit.Min ? value * ParsekTimeFormat.SecsPerMinute
+             : unit == LoopTimeUnit.Hour ? value * ParsekTimeFormat.SecsPerHour
              : value;
 
         internal static string FormatLoopValue(double value, LoopTimeUnit unit)

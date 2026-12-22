@@ -1217,9 +1217,9 @@ class RunnerRebindTests(unittest.TestCase):
 # 3858f43d...).
 # Re-pinned 2026-11-15 for one new field only (B5Params escape_extra_park_orbits): with
 # its default repr removed the trace hashes to the previous pin fbf99b5c...b65c.
-# Re-pinned 2026-12-21 for one new field only (B5Params descent_air_floor): with its
+# Re-pinned 2026-12-21 for new fields only (B5Params descent_air_floor, park_rails_dwell): with their
 # default repr removed the trace hashes to the previous pin fd4d3260...7acb.
-B5_LANDING_TRACE_DIGEST = "d58c6e09f19e45393e56ced9afc121a9bf08ebe6292f6329479beccf0cca321d"
+B5_LANDING_TRACE_DIGEST = "bf0df79b3ddc4f1f43c8fdd0f176b8b6bfc7ad6fd5facdcecdb56397be3383b0"
 # Re-pinned 2026-11-15 for one new field only (B5Params escape_extra_park_orbits): with
 # its default repr removed the trace hashes to the previous pin 9bae0487...78e8.
 # Re-pinned 2026-11-17 for new fields only (B4Params start_in_orbit, start_body,
@@ -1227,9 +1227,9 @@ B5_LANDING_TRACE_DIGEST = "d58c6e09f19e45393e56ced9afc121a9bf08ebe6292f6329479be
 # start_streak, start_gate_frames, start_entry_body / _situation / _periapsis / _apoapsis,
 # LAY-1's orbit-start opt-in): with those fields' default reprs removed the trace hashes
 # to the previous pin 5ddd95e5...8c75.
-# Re-pinned 2026-12-21 for one new field only (B5Params descent_air_floor): with its
+# Re-pinned 2026-12-21 for new fields only (B5Params descent_air_floor, park_rails_dwell): with their
 # default repr removed the trace hashes to the previous pin dc848442...e34b.
-MOR_TRACE_DIGEST = "19a88df952b138c9c480253c4d34511e3841184d92fb0362815af606a68b2823"
+MOR_TRACE_DIGEST = "8227a4eb1fc1066db544e75292fc3c064b180d7752ab5a912f619d5c3a7a0d4a"
 # Re-pinned 2026-11-15 for one new field only (B5Params escape_extra_park_orbits): with
 # its default repr removed the trace hashes to the previous pin 048c388f...90ae.
 # Re-pinned 2026-11-17 for new fields only (B4Params start_in_orbit, start_body,
@@ -1237,9 +1237,9 @@ MOR_TRACE_DIGEST = "19a88df952b138c9c480253c4d34511e3841184d92fb0362815af606a68b
 # start_streak, start_gate_frames, start_entry_body / _situation / _periapsis / _apoapsis,
 # LAY-1's orbit-start opt-in): with those fields' default reprs removed the trace hashes
 # to the previous pin e6849f99...2221.
-# Re-pinned 2026-12-21 for one new field only (B5Params descent_air_floor): with its
+# Re-pinned 2026-12-21 for new fields only (B5Params descent_air_floor, park_rails_dwell): with their
 # default repr removed the trace hashes to the previous pin dc49c7fc...c258.
-MSC_TRACE_DIGEST = "979d72ea68fd91a108b3b051906e65a98a9e2df79236a2925f4ee6f6e1c43db2"
+MSC_TRACE_DIGEST = "2400a0f8cc03c43122714e914f19aa9f505742c92edd2981c0787a48716fabd9"
 MLR_RELEASE_OFF_ACTIONS_DIGEST = (
     "19c29a559fca2e2e26938935b0eb6d27d4a583846d1ad4f5a5da6609d2d82f67")
 

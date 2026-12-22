@@ -1210,8 +1210,7 @@ namespace Parsek
             bool rewatchTitle = rewatchFacts.Mode == RewatchOverlayMode.Show;
             string[] titleLines = rewatchTitle
                 ? RewatchDecisions.BuildOverlayTitleLines(rewatchFacts.MissionName, vesselName,
-                    RewatchDecisions.FormatMissionClock(rewatchFacts.ElapsedSeconds, ParsekTimeFormat.SecsPerDay,
-                        ParsekTimeFormat.DaysPerYear),
+                    RewatchDecisions.FormatMissionClock(rewatchFacts.ElapsedSeconds),
                     text => titleStyle.CalcSize(new GUIContent(text)).x, boxW - WatchOverlayTitlePadding)
                 : BuildWatchOverlayTitleLines(vesselName, distText, modeLabel,
                     text => titleStyle.CalcSize(new GUIContent(text)).x, boxW - WatchOverlayTitlePadding);

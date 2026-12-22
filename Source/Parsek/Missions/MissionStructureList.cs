@@ -153,16 +153,13 @@ namespace Parsek
         /// <summary>"T+h:mm:ss" under a day, then "T+40d h:mm:ss", then "T+2y 371d h:mm:ss"
         /// in the calendar handed in; "T-" before the reference. Zero parts stay once a larger
         /// unit shows. Whole seconds, truncated toward zero. InvariantCulture.</summary>
-        internal static string FormatElapsed(double seconds, int secondsPerDay, int daysPerYear)
+        internal static string FormatElapsed(double seconds, GameCalendar calendar)
         {
             if (double.IsNaN(seconds) || double.IsInfinity(seconds))
                 return StructureLocationFormatter.Missing;
             string sign = seconds < 0 ? "T-" : "T+";
             long total = (long)Math.Floor(Math.Abs(seconds));
-            string prefix = ElapsedCalendar.Prefix(total, secondsPerDay, daysPerYear, out long rem);
-            long h = rem / 3600;
-            long m = (rem / 60) % 60;
-            long s = rem % 60;
+            string prefix = ElapsedCalendar.Prefix(total, calendar, out long h, out long m, out long s);
             return sign + prefix + h.ToString(CultureInfo.InvariantCulture) + ":"
                 + m.ToString("00", CultureInfo.InvariantCulture) + ":"
                 + s.ToString("00", CultureInfo.InvariantCulture);
@@ -175,7 +172,7 @@ namespace Parsek
         /// </summary>
         internal static string[] FormatStepTimes(
             List<StructureStep> steps, Func<double, string> dateFormatter,
-            int secondsPerDay, int daysPerYear)
+            GameCalendar calendar)
         {
             if (steps == null) return new string[0];
             var cells = new string[steps.Count];
@@ -196,7 +193,7 @@ namespace Parsek
                         : ut.ToString("F0", CultureInfo.InvariantCulture);
                     continue;
                 }
-                cells[i] = FormatElapsed(ut - reference, secondsPerDay, daysPerYear);
+                cells[i] = FormatElapsed(ut - reference, calendar);
             }
             return cells;
         }
@@ -217,7 +214,7 @@ namespace Parsek
         /// with none. Pure.
         /// </summary>
         internal static string[][] FormatSubStepTimes(List<StructureStep> steps,
-            int secondsPerDay, int daysPerYear)
+            GameCalendar calendar)
         {
             if (steps == null) return new string[0][];
             var cells = new string[steps.Count][];
@@ -230,7 +227,7 @@ namespace Parsek
                 for (int j = 0; j < subs.Count; j++)
                     cells[i][j] = double.IsNaN(reference) || double.IsNaN(subs[j].UT)
                         ? StructureLocationFormatter.Missing
-                        : FormatElapsed(subs[j].UT - reference, secondsPerDay, daysPerYear);
+                        : FormatElapsed(subs[j].UT - reference, calendar);
             }
             return cells;
         }

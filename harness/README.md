@@ -1719,7 +1719,7 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 
 **kRPC ports.** Each profile owns a block of 20 ports: stock-minimal 50000,
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
-50100, modded-realchute 50120; copy k uses
+50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2019,7 +2019,9 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-compat`, then `modded-restock`, then `c1-career` (V's career mirror, whose
   only lanes sit on an operator-local fixture), then `steam-mirror` (a permanent copy of V's
   Steam install with all its mods), then `modded-realchute` (modded-restock plus RealChute,
-  operator lane PP-16 only); inside that, spec file order. A test pins that every
+  operator lanes PP-16 / PP-17 only), then `modded-parts` (modded-restock plus the pinned part
+  mods, operator part parity lanes only), then `modded-planets` (modded-compat plus Outer Planets
+  Mod, operator lane OPM-1 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
