@@ -566,7 +566,7 @@ namespace Parsek.Tests
                 0.0, 0.001, new double[] { 0.0007 }, new double[] { 1e-12 }, 0.0, 8);
             Assert.False(double.IsNaN(schedule.FirstLaunchUT));
 
-            // currentUT astronomically beyond what 8192 launches at ~0.001 spacing can reach.
+            // currentUT astronomically beyond what MaxScheduleSteps launches at ~0.001 spacing can reach.
             Assert.True(schedule.TryResolveActiveLaunch(1e9, out double launchUT, out long parkedIdx));
             Assert.True(launchUT <= 1e9);
             Assert.False(double.IsNaN(launchUT)); // parked at the last cached launch

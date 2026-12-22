@@ -22,19 +22,25 @@ namespace Parsek
         /// <c>changed = false</c> (and <paramref name="committed"/> = the trimmed
         /// text) for empty / whitespace-only input (the empty-name guard: a blank
         /// name must never overwrite the route's name) and for a same-as-current
-        /// value after trimming (a no-op edit). The caller writes
-        /// <see cref="Route.Name"/> = <paramref name="committed"/> and logs only when
-        /// <c>changed</c> is true.
+        /// value after trimming (a no-op edit), and for a name holding "//", which stock's
+        /// ConfigNode reader would cut on the next load (todo FOLDER-NAME-DOUBLE-SLASH). The
+        /// caller writes <see cref="Route.Name"/> = <paramref name="committed"/> and logs
+        /// only when <c>changed</c> is true.
         /// </summary>
         /// <param name="current">The route's current name (may be null).</param>
         /// <param name="typed">The raw text typed into the rename field (may be null).</param>
         /// <param name="committed">The trimmed candidate name.</param>
         /// <returns><c>true</c> when the trimmed name is a non-empty change worth
-        /// writing; <c>false</c> on an empty / whitespace / unchanged input.</returns>
+        /// writing; <c>false</c> on an empty / whitespace / unchanged input or one
+        /// holding "//".</returns>
         internal static bool ComputeRouteRename(string current, string typed, out string committed)
         {
             committed = (typed ?? string.Empty).Trim();
             if (string.IsNullOrEmpty(committed))
+                return false;
+            // The same test as RecordingGroupStore.ContainsConfigNodeComment, kept inline so this
+            // pure helper references no store.
+            if (committed.IndexOf("//", System.StringComparison.Ordinal) >= 0)
                 return false;
             return !string.Equals(committed, current, System.StringComparison.Ordinal);
         }

@@ -147,6 +147,8 @@ Not released yet.
   so its correction burns stay done. (TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT)
 - **A looped mission to another planet no longer jumps millions of km at each planet after its
   first loop:** every loop draws its own transfer. (REAIM-STALE-ORBIT-CACHE-SEAM-JUMP)
+- **A looped mission or supply route no longer stops for good after its 8192nd launch,** and
+  looped moon missions no longer cause a hitch late in a career. (LOOP-SCHEDULE-STOPS-AT-8192)
 - **Fewer hitches with the Missions window open:** a mission is worked out again only when
   something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
 - **The Recordings window no longer slows a large career to a crawl** once a flight has left a
@@ -203,6 +205,15 @@ Not released yet.
   and Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
 - **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**
   for the rest of that flight. (MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS)
+
+### Saving and loading
+
+- **A file another program holds for a moment no longer drops your flight from a save:** the save
+  waits briefly, then writes the rest of the flight anyway. (SAVE-LOCKED-FILE-DROPS-FLIGHT)
+- **A piece of a flight whose file cannot be read during a load is kept, not lost:** a later load
+  reads it again once the file is fine. (LOAD-UNREADABLE-FILE-DROPS-RECORDING)
+- **Mission, folder, route and ship names you type with "//" in them are refused,** because the
+  save file would cut them short. (FOLDER-NAME-DOUBLE-SLASH)
 
 ### Installing Parsek into a running career
 

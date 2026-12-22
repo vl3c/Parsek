@@ -653,15 +653,15 @@ namespace Parsek.MapRender
             // GhostMapPresence (already [ERS-exempt]-allowlisted), so the new read stays inside the exempt
             // file. windowIndex is the synodic window (-1 for non-re-aim / declined / pre-first-window).
             List<OrbitSegment> recorded = traj.OrbitSegments;
-            // An overlap copy keeps the recorded segments, the ones it was created on: the re-aim window is
-            // picked from the live UT for the primary cycle, so it can be another launch's transfer. A
-            // self-overlapping unit is never re-aimed; the only copy this decides for is the
-            // boundary-overlap secondary, the next launch flying ahead of the primary.
-            long windowIndex = -1;
-            List<OrbitSegment> effective = overlapCopy
-                ? recorded
-                : GhostMapPresence.ResolveEffectiveMapOrbitSegments(
-                    idx, traj.RecordingId, recorded, currentUT, units, out windowIndex);
+            // An overlap copy asks for its OWN cycle's window, never the primary's (another launch's
+            // transfer). A self-overlapping unit is never re-aimed, so the copy this decides for is the
+            // boundary-overlap secondary, the next launch flying ahead of the primary: it draws the same
+            // list it keeps when it becomes the primary.
+            long copyCycle = overlapCopy && GhostMapPresence.TryGetOverlapCycleForPid(pid, out _, out long ownCycle)
+                ? ownCycle
+                : GhostPlaybackLogic.PrimaryCopyCycle;
+            List<OrbitSegment> effective = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
+                idx, traj.RecordingId, recorded, currentUT, units, out long windowIndex, copyCycle);
             // Reference inequality == "this build used re-aimed segments" (the resolver returns the recorded
             // list unchanged for faithful members / declined windows). Stored with the cached entry so the
             // per-frame skip decision uses the SAME resolve - not a second Ut->window mapping.

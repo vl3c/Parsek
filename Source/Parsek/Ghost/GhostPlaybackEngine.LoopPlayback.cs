@@ -928,6 +928,11 @@ namespace Parsek
                 effectiveCadence,
                 GhostPlayback.MaxOverlapGhostsPerRecording, out firstCycle, out lastCycle);
 
+            // The slot's copy flies its own cycle's window, the older copies theirs (each asked for in
+            // UpdateExpireAndPositionOverlaps, from the slot's trajectory).
+            IPlaybackTrajectory slotTraj = traj;
+            traj = CopyTrajectory(index, slotTraj, lastCycle);
+
             List<GhostPlaybackState> overlaps;
             if (!overlapGhosts.TryGetValue(index, out overlaps))
             {
@@ -956,7 +961,7 @@ namespace Parsek
                     ctx.currentUT, lastCycle, scheduleStartUT, cycleDuration, duration))
             {
                 EndNewestCopy(
-                    index, traj, flags, ctx, primaryState, lastCycle,
+                    index, traj, slotTraj, flags, ctx, primaryState, lastCycle,
                     duration, cycleDuration, playbackStartUT, scheduleStartUT,
                     suppressVisualFx,
                     keepCadence ? GhostPlaybackLogic.OldestDrawnFallCycle(lastCycle) : long.MinValue, ends);
@@ -1157,7 +1162,7 @@ namespace Parsek
                 return;
 
             // Update overlap ghosts (older cycles)
-            UpdateExpireAndPositionOverlaps(index, traj, flags, ctx, overlaps,
+            UpdateExpireAndPositionOverlaps(index, slotTraj, flags, ctx, overlaps,
                 duration, cycleDuration, playbackStartUT, scheduleStartUT, suppressVisualFx,
                 keepCadence ? GhostPlaybackLogic.OldestDrawnFallCycle(lastCycle) : long.MinValue,
                 ends: ends);
@@ -1168,7 +1173,7 @@ namespace Parsek
         /// exceeds duration (triggers explosion + camera event), removes null entries,
         /// and positions remaining overlaps at their current loop UT.
         /// </summary>
-        private void UpdateExpireAndPositionOverlaps(int index, IPlaybackTrajectory traj,
+        private void UpdateExpireAndPositionOverlaps(int index, IPlaybackTrajectory slotTraj,
             TrajectoryPlaybackFlags flags, FrameContext ctx,
             List<GhostPlaybackState> overlaps,
             double duration, double cycleDuration,
@@ -1196,6 +1201,7 @@ namespace Parsek
                 }
 
                 long cycle = ovState.loopCycleIndex;
+                IPlaybackTrajectory traj = CopyTrajectory(index, slotTraj, cycle);
                 if (GhostPlaybackLogic.IsFallCopyPastCap(cycle, oldestDrawnCycle))
                 {
                     EndFallCopyQuietly(

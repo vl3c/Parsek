@@ -5884,6 +5884,10 @@ RELAUNCH_OLD_FILE_TEXT = "written by run.py between two boots (relaunchOldFile)\
 RELAUNCH_HOLD_FILE_KEY = "relaunchHoldFile"
 _RELAUNCH_FILE_KEYS: Tuple[str, ...] = (RELAUNCH_OLD_FILE_KEY, RELAUNCH_HOLD_FILE_KEY)
 _RELAUNCH_FILE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$")
+# The same hold for ONE step of a running game (lane QL-20): run.py opens the file before it
+# writes the step's command and lets it go once the step has answered. The path may name a
+# captured handle (a recording's file is named by its fresh id).
+HOLD_FILE_KEY = "holdFile"
 # One line in front of every boot after the first in a stitched log. No `[Parsek]` in it,
 # so the C# log validator never parses it as a Parsek line; a logContract may pin it to
 # order a boot's lines (`\[harness\] ---- relaunch: boot 2 `).
@@ -5975,6 +5979,36 @@ def validate_load_fault_steps(steps: Sequence[Dict]) -> List[str]:
                 % (i, LOADGAME_LOAD_FAULT_KEY, RELAUNCH_AFTER_KEY,
                    prev.get("cmd") or prev.get("phase"),
                    LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON))
+    return errors
+
+
+def validate_hold_file_steps(steps: Sequence[Dict], step_labels: Dict) -> List[str]:
+    """The `holdFile` rules: only on a seam step; a plain relative path inside the save folder,
+    judged with every ``${ref.field}`` standing for one file name part; each reference names an
+    earlier step that expects OK; and never while a `relaunchHoldFile` is still held, because
+    the drive holds one file at a time."""
+    errors: List[str] = []
+    for i, step in enumerate(steps or []):
+        if not isinstance(step, dict) or HOLD_FILE_KEY not in step:
+            continue
+        where = "driver.steps[%d].%s" % (i, HOLD_FILE_KEY)
+        if step.get("phase") == "mission":
+            errors.append("%s: a mission-phase step writes nothing to the seam, so nothing "
+                          "would release the file" % where)
+        rel = step.get(HOLD_FILE_KEY)
+        if (not isinstance(rel, str)
+                or not _RELAUNCH_FILE_RE.match(HANDLE_REF_RE.sub("x", rel))):
+            errors.append("%s: %r must be a plain relative path inside the save folder "
+                          "('/' separators, no '..')" % (where, rel))
+            continue
+        for _token, ref, _field in find_handle_refs(rel):
+            fault = handle_ref_fault(ref, i, steps, step_labels)
+            if fault:
+                errors.append("%s: %s" % (where, fault))
+        prev = steps[i - 1] if i > 0 else None
+        if isinstance(prev, dict) and RELAUNCH_HOLD_FILE_KEY in prev:
+            errors.append("%s: the step before it holds a %s until this step answers; one "
+                          "file is held at a time" % (where, RELAUNCH_HOLD_FILE_KEY))
     return errors
 
 
@@ -11007,6 +11041,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
 
     # Two-boot lanes: the `relaunchAfter` step key (validate_relaunch_steps).
     errors.extend(validate_relaunch_steps(steps, driver, run_save_name))
+    errors.extend(validate_hold_file_steps(steps, step_labels))
     # LoadGame loadFault= only on a load from the main menu (validate_load_fault_steps).
     errors.extend(validate_load_fault_steps(steps))
 
