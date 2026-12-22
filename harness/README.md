@@ -468,6 +468,13 @@ in `docs/dev/todo-and-known-bugs.md`), and what `run.py` does about them:
   `instance-locked`): the verifiers never judge a flight with stale rules. Log:
   `[Build] tests prebuild ok wall=...` or `tests prebuild REFUSED ...` with the
   build output tail.
+- **Focused discovery.** `dotnet test --filter` still discovers every test of
+  `Parsek.Tests` (52,500 of them, most of the 17 to 18 s a verifier took in December
+  2026). `analyze-recordings.ps1`, `validate-ksp-log.ps1` and `inject-recordings.ps1`
+  therefore set `PARSEK_TEST_ONLY_CLASS` to the one class they run, and
+  `Source/Parsek.Tests/TestShardFramework.cs` discovers only that class (an unknown
+  name fails the run). They also pass `RunConfiguration.TreatNoTestsAsError=true`: a
+  filter that matches nothing used to exit 0.
 - **Analyzer and log validation run concurrently** once prebuilt
   (`hlib.verifiers_may_overlap`): with `-NoBuild` the two `dotnet test` runs share
   no build outputs, and the analyzer writes only under the produced save's
