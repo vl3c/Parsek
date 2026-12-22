@@ -698,7 +698,7 @@ namespace Parsek.Tests
                 // write path (RecordLineIntent) is pinned to one call site by the sibling cell below.
                 if (string.Equals(Path.GetFileName(file), "MapRenderTrace.cs", StringComparison.Ordinal))
                     continue;
-                MatchCollection hits = stampRe.Matches(File.ReadAllText(file));
+                MatchCollection hits = stampRe.Matches(SourceTextCache.ReadAllText(file));
                 if (hits.Count == 0)
                     continue;
                 Assert.True(
@@ -760,7 +760,7 @@ namespace Parsek.Tests
                 // one channel.
                 if (string.Equals(Path.GetFileName(file), "MapRenderTrace.cs", StringComparison.Ordinal))
                     continue;
-                MatchCollection hits = stampRe.Matches(File.ReadAllText(file));
+                MatchCollection hits = stampRe.Matches(SourceTextCache.ReadAllText(file));
                 if (hits.Count == 0)
                     continue;
                 Assert.True(
@@ -865,7 +865,7 @@ namespace Parsek.Tests
             {
                 if (string.Equals(Path.GetFileName(file), "MapRenderTrace.cs", StringComparison.Ordinal))
                     continue;   // the declaration itself
-                callSites += callRe.Matches(File.ReadAllText(file)).Count;
+                callSites += callRe.Matches(SourceTextCache.ReadAllText(file)).Count;
             }
             Assert.True(callSites == 1,
                 "RecordLineIntent must have EXACTLY one production call site (GhostOrbitLinePatch's "

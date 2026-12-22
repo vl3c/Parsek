@@ -1396,7 +1396,7 @@ namespace Parsek.Tests
             foreach (string file in EnumerateSeamSourceFiles())
             {
                 string body = StripCommentLinesForCensus(
-                    System.IO.File.ReadAllText(file).Replace("\r\n", "\n"));
+                    SourceTextCache.ReadAllText(file).Replace("\r\n", "\n"));
                 setSites += CountOccurrencesForCensus(body, "detachedBatchArmed = true");
                 clearSites += CountOccurrencesForCensus(body, "detachedBatchArmed = false");
             }

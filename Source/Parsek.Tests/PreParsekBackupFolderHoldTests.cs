@@ -211,7 +211,7 @@ namespace Parsek.Tests
         public void ShouldKeepBackupHold_EndsInTheBackupFolderCheck_AndTheMessageFollowsTheArm()
         {
             string path = Path.Combine(RepoRoot(), "Source", "Parsek", "Controllers", "ParsekScenario.InertPassthrough.cs");
-            string prepared = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            string prepared = SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
 
             int keepSig = prepared.IndexOf("private bool ShouldKeepBackupHold(ConfigNode loadedNode)", StringComparison.Ordinal);
             Assert.True(keepSig >= 0, "ShouldKeepBackupHold not found");

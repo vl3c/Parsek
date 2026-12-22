@@ -2065,7 +2065,9 @@ namespace Parsek.Tests
                 if (rel.StartsWith("bin/", StringComparison.OrdinalIgnoreCase)
                     || rel.StartsWith("obj/", StringComparison.OrdinalIgnoreCase))
                     continue;
-                string prepared = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+                string raw = SourceTextCache.ReadAllText(path);
+                if (!SourceScanText.HoldsAny(raw, "StartAndFocusVessel")) continue;
+                string prepared = SourceScanText.StripCommentsAndMaskLiterals(raw);
                 int count = pattern.Matches(prepared).Count;
                 if (count > 0)
                     actual[rel] = count;

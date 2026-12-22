@@ -1306,7 +1306,7 @@ namespace Parsek.Tests
             if (name == LogisticsWindowUISourceFiles.MainFileName)
                 return SourceScanText.StripCommentsAndMaskLiterals(
                     LogisticsWindowUISourceFiles.ReadAll(Path.GetDirectoryName(path)));
-            return SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            return SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
         }
 
         /// <summary>The whole RecordingsTableUI partial class, prepared: the main file and its
