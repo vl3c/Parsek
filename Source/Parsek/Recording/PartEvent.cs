@@ -164,7 +164,15 @@ namespace Parsek
         /// </summary>
         ModuleSpinStarted = 49,
         /// <summary>The spin was switched off: <c>value</c> 1 ramps down from the event, 0 = already stopped.</summary>
-        ModuleSpinStopped = 50
+        ModuleSpinStopped = 50,
+        /// <summary>
+        /// A mod part module's own clip beside its deploy clip was played (DMagic's laser, drill and
+        /// sample clips). <c>moduleIndex</c> is the clip's slot in the module's table row
+        /// (<see cref="ModPartModuleRow.clips"/>), <c>value</c> the level 0 to 1 the clip was sent to
+        /// and holds, or <see cref="ModClipEvents.PlayedOnce"/> for one run through. One event per
+        /// change, never sampled poses. Not a deploy event: the part's deploy state is another thing.
+        /// </summary>
+        ModuleClipPlayed = 51
     }
 
     /// <summary>
