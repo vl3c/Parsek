@@ -679,7 +679,7 @@ namespace Parsek.Tests
                 new TrajectoryPoint { ut = 500.0, bodyName = "Kerbin", rotation = new UnityEngine.Quaternion(0, 0, 0, 1) },
             };
 
-            ParkedSplitSaveOverlay overlay = ParkedSplitSaveOverlay.Apply(fairing, parked, null, null, null, null, null);
+            ParkedSplitSaveOverlay overlay = ParkedSplitSaveOverlay.Apply(fairing, parked, null, null, null, null, null, null);
             Save();
             Assert.Equal(5, fairing.Points.Count);
             overlay.Restore();

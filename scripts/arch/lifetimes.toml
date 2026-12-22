@@ -937,6 +937,13 @@ ic = "process: constant culture"
 SeamStepPendingProvider = "process: installed once by the armed command seam's Awake, null in every player build"
 
 [[type]]
+name = "Parsek.ClaimedVesselHoldGhost"
+default = "save"
+reason = "the stand-in ghosts of vessels a rewind or Re-Fly holds back"
+[type.fields]
+rewindSaveVessels = "save: the last Rewind-to-Launch's vessel copies; dropped by the Cold reset (ResetSaveScopedSessionState) and at a Re-Fly's load"
+
+[[type]]
 name = "Parsek.Rendering.TerrainCacheBuckets"
 reason = "the terrain height cache"
 [type.fields]

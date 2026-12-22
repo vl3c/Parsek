@@ -34,6 +34,7 @@ namespace Parsek
         private readonly List<OrbitSegment> orbitSegments;
         private readonly List<PartEvent> partEvents;
         private readonly List<FlagEvent> flagEvents;
+        private readonly List<SegmentEvent> segmentEvents;
         private readonly List<TrackSection> trackSections;
         private readonly double explicitEndUT;
         // A target that waited for its files when the overlay went on (Recording.SidecarUnreadableKept).
@@ -53,6 +54,7 @@ namespace Parsek
             orbitSegments = new List<OrbitSegment>(target.OrbitSegments);
             partEvents = new List<PartEvent>(target.PartEvents);
             flagEvents = new List<FlagEvent>(target.FlagEvents);
+            segmentEvents = new List<SegmentEvent>(target.SegmentEvents);
             trackSections = new List<TrackSection>(target.TrackSections);
             explicitEndUT = target.ExplicitEndUT;
             unreadableKept = target.SidecarUnreadableKept;
@@ -109,6 +111,7 @@ namespace Parsek
             IList<OrbitSegment> parkedOrbitSegments,
             IList<PartEvent> parkedPartEvents,
             IList<FlagEvent> parkedFlagEvents,
+            IList<SegmentEvent> parkedSegmentEvents,
             IList<TrackSection> parkedTrackSections,
             List<PartEvent> terminalEvents)
         {
@@ -119,7 +122,7 @@ namespace Parsek
             try
             {
                 overlay.ApplyCore(parkedPoints, parkedOrbitSegments, parkedPartEvents,
-                    parkedFlagEvents, parkedTrackSections, terminalEvents);
+                    parkedFlagEvents, parkedSegmentEvents, parkedTrackSections, terminalEvents);
             }
             catch
             {
@@ -136,6 +139,7 @@ namespace Parsek
             IList<OrbitSegment> parkedOrbitSegments,
             IList<PartEvent> parkedPartEvents,
             IList<FlagEvent> parkedFlagEvents,
+            IList<SegmentEvent> parkedSegmentEvents,
             IList<TrackSection> parkedTrackSections,
             List<PartEvent> terminalEvents)
         {
@@ -163,6 +167,13 @@ namespace Parsek
             var sortedFlagEvents = FlightRecorder.StableSortByUT(target.FlagEvents, e => e.ut);
             target.FlagEvents.Clear();
             target.FlagEvents.AddRange(sortedFlagEvents);
+            if (parkedSegmentEvents != null && parkedSegmentEvents.Count > 0)
+            {
+                target.SegmentEvents.AddRange(parkedSegmentEvents);
+                var sortedSegmentEvents = FlightRecorder.StableSortByUT(target.SegmentEvents, e => e.ut);
+                target.SegmentEvents.Clear();
+                target.SegmentEvents.AddRange(sortedSegmentEvents);
+            }
 
             AddedPoints = parkedPoints != null ? parkedPoints.Count : 0;
             AddedPartEvents = parkedEvents.Count;
@@ -182,6 +193,7 @@ namespace Parsek
             ReplaceContents(target.OrbitSegments, orbitSegments);
             ReplaceContents(target.PartEvents, partEvents);
             ReplaceContents(target.FlagEvents, flagEvents);
+            ReplaceContents(target.SegmentEvents, segmentEvents);
             ReplaceContents(target.TrackSections, trackSections);
             target.ExplicitEndUT = explicitEndUT;
             // The save in between may have joined the target's files with its new data and written

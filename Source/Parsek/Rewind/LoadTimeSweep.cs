@@ -994,8 +994,7 @@ namespace Parsek
                 if (rp.RewindPointId == null || !ids.Contains(rp.RewindPointId)) continue;
 
                 RewindPointReaper.ReleaseQuicksaveFile(rp);
-                scenario.RewindPoints.RemoveAt(i);
-                RecordingsTableUI.ClearRewindSlotCanInvokeLogState(rp.RewindPointId);
+                RewindPointReaper.RemoveRewindPointAt(scenario.RewindPoints, i);
                 RewindPointReaper.ClearBranchPointBackref(rp);
                 ParsekLog.Info(RewindTag,
                     $"Purged session-prov rp={rp.RewindPointId ?? "<no-id>"} " +

@@ -954,6 +954,7 @@ namespace Parsek
                 Id = source.Id,
                 UT = source.UT,
                 Type = source.Type,
+                UnknownTypeNumber = source.UnknownTypeNumber,
                 ParentRecordingIds = source.ParentRecordingIds != null
                     ? new List<string>(source.ParentRecordingIds)
                     : new List<string>(),

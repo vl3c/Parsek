@@ -9,13 +9,13 @@
 # reds nothing. A count may fall without a re-pin; the slack is not enforced until
 # someone re-pins, so re-pin in the PR that lowers a count, and raise one only for a
 # deliberate change the PR explains.
-# 52 backward module pairs, 441 type pairs.
+# 51 backward module pairs, 439 type pairs.
 # Pinned from Parsek.dll 2026-12-22
 
 [[backward]]
 edge = "Rewind -> Controllers"
 layers = "features -> entry"
-count = 49
+count = 50
 pairs = [
     "EffectiveState -> ParsekScenario",
     "HighLogic_LoadScene_Patch -> ParsekFlight",
@@ -41,6 +41,7 @@ pairs = [
     "RevertInterceptor -> ParsekFlight",
     "RevertInterceptor -> ParsekScenario",
     "RewindCarry -> ParsekScenario",
+    "RewindInvoker -> ClaimedVesselHoldGhost",
     "RewindInvoker -> ParsekFlight",
     "RewindInvoker -> ParsekFlightPlaybackHost",
     "RewindInvoker -> ParsekScenario",
@@ -219,7 +220,7 @@ pairs = [
 [[backward]]
 edge = "Recording -> Rewind"
 layers = "model -> features"
-count = 38
+count = 39
 pairs = [
     "BackgroundRecorder -> ChildSlot",
     "BackgroundRecorder -> ReFlyAnchorSelection",
@@ -258,6 +259,7 @@ pairs = [
     "TreeDiscardPurge -> ReFlyRevertButtonGate",
     "TreeDiscardPurge -> ReFlySessionMarker",
     "TreeDiscardPurge -> RewindPoint",
+    "TreeDiscardPurge -> RewindPointReaper",
     "TreeDiscardPurge -> SupersedeCommit",
 ]
 
@@ -446,20 +448,6 @@ pairs = [
 ]
 
 [[backward]]
-edge = "Rewind -> UI"
-layers = "features -> presentation"
-count = 7
-pairs = [
-    "LoadTimeSweep -> RecordingsTableUI",
-    "MergeDialog -> ParsekTimeFormat",
-    "MergeDialog -> RecordingsTableUI",
-    "RewindContext -> BudgetSummary",
-    "RewindLauncher -> BudgetSummary",
-    "RewindPointAuthor -> RecordingsTableUI",
-    "RewindPointReaper -> RecordingsTableUI",
-]
-
-[[backward]]
 edge = "Core -> Rewind"
 layers = "floor -> features"
 count = 6
@@ -576,6 +564,17 @@ pairs = [
     "OrbitSegmentCheckpointBridge -> SectionAnnotationStore",
     "RecordingSidecarStore -> SectionAnnotationStore",
     "RecordingSidecarStore -> SmoothingPipeline",
+]
+
+[[backward]]
+edge = "Rewind -> UI"
+layers = "features -> presentation"
+count = 4
+pairs = [
+    "MergeDialog -> ParsekTimeFormat",
+    "RewindContext -> BudgetSummary",
+    "RewindLauncher -> BudgetSummary",
+    "RewindPointReaper -> RecordingsTableUI",
 ]
 
 [[backward]]
@@ -799,14 +798,6 @@ layers = "model -> entry"
 count = 1
 pairs = [
     "FlightRecorder -> PhysicsFramePatch",
-]
-
-[[backward]]
-edge = "Recording -> UI"
-layers = "model -> presentation"
-count = 1
-pairs = [
-    "TreeDiscardPurge -> RecordingsTableUI",
 ]
 
 [[backward]]

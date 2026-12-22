@@ -1525,6 +1525,17 @@ namespace Parsek
             second.RouteConnectionWindows = moved.Count > 0 ? moved : null;
         }
 
+        /// <summary>Appends a later piece's route windows (a merge); returns how many.</summary>
+        internal int AppendRouteConnectionWindowsFrom(Recording later)
+        {
+            int count = later?.RouteConnectionWindows?.Count ?? 0;
+            if (count == 0) return 0;
+            if (RouteConnectionWindows == null)
+                RouteConnectionWindows = new List<RouteConnectionWindow>();
+            RouteConnectionWindows.AddRange(later.RouteConnectionWindows);
+            return count;
+        }
+
         /// <summary>
         /// Split step: partitions <see cref="RouteHarvestWindows"/> between this recording
         /// (the earlier half) and <paramref name="second"/> (the later half of a cut at
