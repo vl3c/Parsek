@@ -4852,6 +4852,20 @@ in FLIGHT and TRACKSTATION; lanes H44, S1.6, GC-4, GUI-9, CN-5, RF-7M, RF-8, FAR
 V23T. Plan note: P3-04 says the positioner calls `GhostMapPresence.FindBodyByName`; it has its own
 `FindBodyByName(List<CelestialBody>, string)`, and the forwarder stays for the presence partials.
 
+## MP-SNAPSHOT-UNPACK-LIMIT: a snapshot file cannot unpack to more than its header says [DONE 2026-12-22, multiplayer R3E-30, branch `mp/r3e-30-unpack-limit`; no player-visible change]
+
+`SnapshotSidecarCodec` checked a `.craft` sidecar's length only after the whole stream was in
+memory, so a small file that declared 1 KB could unpack to gigabytes. In a race such a file comes
+from another player. `TryInflate` now fills one buffer of the declared length (16 MiB at most, the
+cap the header and the writer already had) and reads one byte more; a stream with fewer or more
+bytes is refused with the same reason as before, `uncompressed length mismatch`. No limit was
+lowered: a file loads exactly when its declared length is its real one, which was the rule already.
+`TrajectorySidecarV2` stops the same way and is unchanged. Proof: `SnapshotSidecarCodecTests` (a
+64 MiB bomb behind 1 KB, a length off by one, a cut file, a stream of short reads, a payload of
+exactly 16 MiB, and every
+snapshot of the committed fixture saves equal to an unbounded read). The rival loader (plan R3W-04)
+turns the refusal into an unplayable flight.
+
 ## MP-RIVAL-FLIGHT: a rival's flight as the ghost engine reads it, `RivalFlight` [BUILT 2026-12-22, branch `mp/r3w-02-rival-flight`; multiplayer R3W-02, design 15.5; no player-visible change, nothing plays it until R3W-09]
 
 What: `RaceWorld/RivalFlight.cs` (first file of the module `RaceWorld`) implements
