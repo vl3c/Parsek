@@ -5,17 +5,6 @@ using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
-    /// <summary>What lies under a name where a file was to be written.</summary>
-    internal enum RaceFileState
-    {
-        Absent,
-        /// <summary>A file with exactly the bytes of the write.</summary>
-        Same,
-        Other,
-        /// <summary>It cannot be read now.</summary>
-        Unknown,
-    }
-
     /// <summary>
     /// The local race directory of one save, <c>saves/&lt;save&gt;/Parsek/Race/</c>. The path is
     /// built here and not taken from <c>RecordingPaths</c>, because RaceWorld names the Recording
@@ -115,36 +104,13 @@ namespace Parsek
             catch (Exception ex)
             {
                 trail?.AddTemporary(temporary);
-                TryDeleteFile(temporary);
+                RaceWriteTrail.TryDeleteFile(temporary);
                 // A network folder can report a failure for a rename that happened. The bytes hold
                 // this race's or player's own id, so the same bytes are this very write.
-                RaceFileState there = Compare(path, bytes);
+                RaceFileState there = RaceWriteTrail.Compare(path, bytes);
                 reason = there == RaceFileState.Same ? null
                     : there == RaceFileState.Other ? RaceReadReasons.AlreadyExists : ReasonOf(ex);
                 return reason == null;
-            }
-        }
-
-        internal static RaceFileState Compare(string path, byte[] bytes)
-        {
-            try
-            {
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
-                    FileShare.ReadWrite | FileShare.Delete))
-                {
-                    if (stream.Length != bytes.Length)
-                        return RaceFileState.Other;
-                    foreach (byte b in bytes)
-                    {
-                        if (stream.ReadByte() != b)
-                            return RaceFileState.Other;
-                    }
-                    return RaceFileState.Same;
-                }
-            }
-            catch (Exception ex)
-            {
-                return ReasonOf(ex) == RaceReadReasons.NotFound ? RaceFileState.Absent : RaceFileState.Unknown;
             }
         }
 
@@ -156,28 +122,6 @@ namespace Parsek
             // Noted first: a folder can report a failure for a step that happened.
             made?.Add(directory);
             Directory.CreateDirectory(directory);
-        }
-
-        /// <summary>
-        /// True when the file is not there afterwards. That its whole folder is out of reach reads the
-        /// same: in a shared folder the caller asks for the root too (<see cref="RaceWriteTrail"/>).
-        /// </summary>
-        internal static bool TryDeleteFile(string path)
-        {
-            try
-            {
-                File.Delete(path);
-                return true;
-            }
-            catch (DirectoryNotFoundException)
-            {
-                return true;
-            }
-            catch (Exception ex)
-            {
-                ParsekLog.Warn("Race", "A race file could not be removed: " + ex.GetType().Name);
-                return false;
-            }
         }
 
         /// <summary>
