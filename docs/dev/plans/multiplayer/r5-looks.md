@@ -1,7 +1,8 @@
 # Looks: suits, ghost kerbals and player colors - implementation plan
 
 Status line: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). Done: R5-01 (#2712), R5-02
-(#3405). In an open pull request: R5-03 (#3414); in review: R5-07. Design sections covered: 7.4 in full;
+(#3405). In an open pull request: R5-03 (#3434, with main merged in); in review: R5-07, R5-04
+with R5-05. Design sections covered: 7.4 in full;
 7.2 and 7.3 where a look is picked, changed or moved by the clash rule; edge cases 4, 6, 7a and 29
 of section 8; the look rows of section 12; additions A4 and the style half of A5 (15.11); spike S3.
 Phase R5 (with the A4 and A5 seams landing earlier, see section 5).
@@ -367,7 +368,7 @@ change it.
   Constructor order P2c-02, P2c-04, P2a-02, R5-03, R3W-09, R3W-14 (A3); R5-03 lands before
   R3W-15 (OV-43) and before P2b-02 opens its window. **PC:** no. **S3:** none.
 - **Risk:** low; null sources reproduce today's engine.
-- **As built (2026-12-22, #3414, open):**
+- **As built (2026-12-22, #3414, contained in #3434, open):**
   - The engine's optional constructor arguments are, in order, the catalog (P2a-02),
     `buildOptionsSource`, `styleSource`; R3W-14's budget comes after them.
   - The options are asked for once per build, when it begins. A build under way keeps them; a dropped
@@ -415,13 +416,25 @@ change it.
   **S3:** S3a (colors only).
 - **Risk:** medium; stock may reassign the color in a path this plan has not read (scene
   switch to map, target selection); the in-game test watches three frames and a map toggle.
+- **As built** (`18e6470f4`, in review with R5-05): the NAME half only; the color half, with its xUnit
+  and in-game cells and the S1.6 and H44 re-pins, is R3W-18's. So this pull request has no PC run.
+  - `GhostMapPresence.ComposeGhostVesselName(name, style)` REPLACES `BuildGhostProtoVesselName(name)`;
+    a null style gives the old text to the byte.
+  - It has three kinds of own callers, not two: the map vessel build, the refresh after a rename, and
+    both places where the Tracking Station names its focus target, the first of which spelled the
+    prefix out by itself.
+  - The rename refresh passes a null style, so a rival's vessel must never sit in
+    `GhostMapPresence`'s own collections: it would lose its owner's name at the next rename (R3W-18).
+  - For the color half (decompiled): `OrbitRenderer.Start` is the only stock code that colors a
+    vessel's own orbit renderer, and `SetColor` keeps the color on that renderer and touches no shared
+    material, so one map vessel cannot tint another.
 
 ### R5-05 Parsek-drawn map overlays take the style (conditional, A5)
 
-Not in the first build (2026-12-22): R3 question 2 is settled without a Parsek-drawn marker. A
-rival's icon is its map vessel's own from the pad to the landing (R3W-33), and R5-04 already gives
-that vessel the color and the name. Lands only if a rival lane later draws trajectory polylines or
-its icon ends up drawn through `MapMarkerRenderer`.
+The seam is built (2026-12-22, `18e6470f4`, in review with R5-04) and nobody uses it yet: a rival's
+icon is its map vessel's own from the pad to the landing (R3W-33), and R5-04 with R3W-18 gives that
+vessel the name and the color. It gets its first caller only if a rival lane later draws trajectory
+lines or its icon ends up drawn through `MapMarkerRenderer`.
 
 - **Change:** `MapMarkerRenderer.DrawMarker` / `DrawMarkerAtScreen` take an optional
   `PlaybackTrajectoryStyle style = null`: icon tint (`MapMarkerRenderer.cs:350`), label color
@@ -434,6 +447,11 @@ its icon ends up drawn through `MapMarkerRenderer`.
 - **Uncalled-method check (A1):** reached by an existing production path (optional
   parameters on the existing draw methods, null from the own callers; the three resolvers
   are called inside them).
+- **As built:** the optional style is on `MapMarkerRenderer.DrawMarker` / `DrawMarkerAtScreen` and on
+  the two line builders of `GhostTrajectoryPolylineRenderer`, `BuildContinuousMapLine` and
+  `RebuildLineForMode` (not on `ApplyStockOrbitLineStyle`). A mode flip rebuilds a line, so a caller
+  with a style passes it to both. A line takes half the style's color, as stock does for an orbit
+  line.
 - **Registers:** `docs/dev/design-gui-inventory.md` (map markers may be tinted per player).
 - **Size:** S. **Depends on:** R5-03. **PC:** no. **S3:** none.
 - **Risk:** low.
@@ -524,9 +542,9 @@ Lands only with R3W-26 (watching a live rival ghost).
   place of the neutral placeholder. `RivalMapPresence` (R3W-18) already composes the map name
   through `GhostMapPresence.ComposeGhostVesselName` and sets the orbit color through R5-04's helper
   from its tick (OV-44), so the map and Tracking Station show `Ghost: Ana - Kerbal X` and R3W-16's
-  flight label `Ana - Kerbal X` with no change there. R3W-21's missing-part strip keeps every part
-  `RaceLookTable.IsKerbalEvaPartName` accepts (OV-56, 9.3); if R3W-21 landed before R5-07, this
-  task adds that kerbal EVA exception to the strip, with R3W-21's kept-part xUnit cell. If rivals
+  flight label `Ana - Kerbal X` with no change there. The missing-part strip keeps every part
+  `RaceLookTable.IsKerbalEvaPartName` accepts (OV-56, 9.3; built with R3W-04, which keeps every
+  kerbal on EVA). If rivals
   are drawn at the KSC scene, the same source goes to that build call (`ParsekKSC.cs:1607`; 9.6).
 - **Proof:** in-game `RaceLooksFlight` `RivalEvaGhostInRivalLook` (FLIGHT, race save with the
   R3 injected rival folder plus one EVA flight recorded in `kerbalEVAVintage`): on a
@@ -847,7 +865,7 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
    every part with no `PartLoader` entry, so a rival EVA in `kerbalEVAVintage` on a machine
    without Making History becomes `unplayable:no-parts`. Assumed: the strip keeps names
    `RaceLookTable.IsKerbalEvaPartName` accepts (R5-09), and R3W-21 should say so.
-   Settled: R3W-21 keeps those names; if it lands first, R5-09 adds the exception (OV-56).
+   Settled (OV-56) and built: R3W-04's strip keeps every kerbal on EVA.
 4. **Colors on markers need the entry layer.** `MapMarkerRenderer` is in Controllers
    (it sits in `Controllers/`), so `RaceWorld` cannot call it without a backward pair. Any rival
    marker is drawn by a scene controller with a style RaceWorld hands it.

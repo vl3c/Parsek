@@ -502,12 +502,18 @@ Lands in R3E-01's pull request.
     `crew` values of the parts, and stored science data sits in module nodes. Encodes with a new
     bytes-returning `SnapshotSidecarCodec.Encode(ConfigNode)` that `Write` (`:183`) then calls, so
     the file format stays one code path.
+  - **Every recording gets a ghost file, alias mode included** (R3W-04, 2026-12-22): when the ghost
+    looks like the vessel Parsek writes no `_ghost.craft` (42 of 737 committed recordings), and the
+    rival's loader reads that file only. So the public ghost of an alias recording is made from its
+    vessel snapshot and written as `_ghost.craft` like any other; a recording with neither snapshot is
+    `notReady`, never shared without its ghost.
   - `PublicRecording.GhostName` = `Name64` of the derived bytes. The source instance caches
     `(recordingId, kind, sourceHash) -> (name, bytes)` so the projection runs once per source
     version; bounded by the ERS size.
 - **Proof:** `PublicGhostProjectionTests` (`VesselSnapshotBuilder` snapshot with crew, a crew
   inventory node and stored science -> none of the three; over the committed career fixtures, read
-  through `FixtureCorpus`, no output holds a name of the save's roster; alias and separate give
+  through `FixtureCorpus`, no output holds a name of the save's roster and every recording with a
+  snapshot has a ghost, the alias ones too; alias and separate give
   equal bytes for equal snapshots; two runs give equal bytes; a cache hit logs no re-encode);
   `SnapshotSidecarCodecTests` gains `Encode` equals the bytes `Write` puts on disk.
 - **Registers:** none beyond log tags.

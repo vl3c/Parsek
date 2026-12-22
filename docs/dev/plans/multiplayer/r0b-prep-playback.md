@@ -1,7 +1,8 @@
 # Playback prerefactors P2c, P2a, P2b (phase R0b) - implementation plan
 
 Status line: PLAN (2026-11-14, reviewed 2026-12-22). All of P2c, P2a and P2b-01 are
-merged (`task-index.md` section A; P2a-02 last, #3403); left are P2b-02 to P2b-10. Design sections 15.5,
+merged (`task-index.md` section A; P2a-02 last, #3403); P2b-02 to P2b-08 are built and in review; left
+are P2b-09 and P2b-10. Design sections 15.5,
 15.6, 15.11 (rows P2a, P2b, P2c). Phase R0b.
 
 ## 1. Goal and scope
@@ -805,6 +806,15 @@ tasks meet:
   copy.
 - **Risk:** medium; this is the per-frame re-apply path, and a wrong lane argument would only show
   in a flight.
+- **As built** (`3501918b8`, in review with P2b-08):
+  - The re-apply takes the lane AND the positioner built on it (`ApplyGhostPosEntries`, each
+    `Reapply*Entry`, `ApplyGhostReapplyTransform`): the positioner's catalog, attitude ease and
+    log-once sets decide the pose, so another engine's entries must not go through
+    `ParsekFlight.Positioner`. `ClampGhostsToTerrain` takes the lane alone.
+  - `AttitudeSeams` moved from the playback host to the lane.
+  - **No H15 step was added.** LT-5 has flown and pinned both late-update categories,
+    `GhostReapplyFrame` and `ChainTipBlockedGhost`, since 2026-11-16; the text above is out of date.
+  - The proof compares the bodies with the replaced field reads normalized to one token.
 
 **P2b-08 Watch and ghost-world queries on the lane**
 
@@ -837,6 +847,13 @@ tasks meet:
 - **PC:** yes, with P2b-07 (one run).
 - **Risk:** medium; interface dispatch replaces direct calls on the zone path, and the null
   handling must equal today's.
+- **As built** (`cb64a5047`): `IGhostLaneWatch` has `TryGetWatchedGhostAnchorWorldPosition`,
+  `WatchedGhostObject` (null when nothing is watched) and `ApplyZoneRendering`, and NO
+  `IsWatchingGhost`: main's attitude hand-off reads the watched object, and the anchor read already
+  answers "nothing watched". The positioner now reads only `Log` from its host. The `Watch` in-game
+  category is hosted by CN-2.
+- **For R3W-09** (written there): its own positioner, its own watch and ghost lookup, its own
+  rate-limit keys, and no `CoastLineEndGhost` on the rival engine.
 
 **P2b-09 The catalog moves onto the lane**
 
@@ -979,8 +996,8 @@ in-game test, so no batch tally (`CommittedBatchTallySourceSyncTests`) and no la
 | PlaybackFidelity | relative and body-fixed playback | H36 (nightly) |
 | GhostMap, MapRender | map state vectors and render anchors | H44, S1.6, S1.7 |
 | StandaloneLoopMap | loop units through the lane | SLM-1, SLM-1T, SLM-2 (operator) |
-| Watch | watch query seam | LT-1, V*M lanes |
-| GhostReapplyFrame, ChainTipBlockedGhost | late-update re-apply through the lane | H15 (nightly), steps added by P2b-07; GS-8 for a cell H15 cannot host |
+| Watch | watch query seam | CN-2 |
+| GhostReapplyFrame, ChainTipBlockedGhost | late-update re-apply through the lane | LT-5 (nightly), since 2026-11-16 |
 
 ### 6.4 The P2b flight proof
 
@@ -1035,22 +1052,23 @@ daily tier took 12 min 35 s on three copies against about 25 minutes one lane at
 half): about 13 minutes plus the two unmeasured lanes, and never less than the longest lane
 (GS-12, 432 s).
 
-Paths with no lane before P2b-07, said rather than stretched: the ghost position re-apply in
-late update (`GhostReapplyFrame`, `ChainTipBlockedGhost`; P2b-07 adds their steps to H15, which
-flies beside the set, below); a non-loop Relative section placed by the FLIGHT positioner (LT-2
+Paths with no lane, said rather than stretched (the re-apply in late update has one after all: LT-5
+hosts `GhostReapplyFrame` and `ChainTipBlockedGhost`): a non-loop Relative section placed by the FLIGHT positioner (LT-2
 covers the same recorded-anchor resolver at the KSC only); a Re-Fly ghost placed through an anchor
 (RF-8 shows the sibling ghost during a Re-Fly, H11 the anchor resolver without playback; RW-5, RW-6
 and RW-7 are ledger lanes on another install with no measured p50).
 
 After P2b-07 (with P2b-08) a shorter list flies the same way: S1.4-injected-playback,
-H11-pipeline-anchor, H15-corpus-ghost-visuals (with the two late-update categories
-`GhostReapplyFrame` and `ChainTipBlockedGhost`), H36-playback-fidelity, S1.7-maprender-parity,
-LT-1-long-tail-flight, LT-5-long-tail-playback-flight and W1-watch-distance-cutoff, and three for
+H11-pipeline-anchor, H36-playback-fidelity, S1.7-maprender-parity,
+LT-1-long-tail-flight, LT-5-long-tail-playback-flight (with the two late-update categories
+`GhostReapplyFrame` and `ChainTipBlockedGhost`), CN-2-ghost-commnet-live-probe (the `Watch` category;
+it takes H15's place here, since H15 was named for the two categories LT-5 already hosts) and
+W1-watch-distance-cutoff (it leaves the watch at 205 km), and three for
 what main built since this list was written (2026-12-22): FW-1-far-watch-drone-swap (a ghost
 positioned while the active vessel is the camera drone; p50 64 s), FW-22-watch-coasts-to-later-recording
 (the coast between two recordings; p50 443 s) and MRW-1-rewatch-the-loop (ghosts and the watch in a
-Mission Rewatch; 479 s). All three are operator lanes on `stock-minimal`, by name on a lease. H15
-flies again after P2b-10, with the set, and so do these three.
+Mission Rewatch; 479 s). All three are operator lanes on `stock-minimal`, by name on a lease. These
+three fly again after P2b-10, with the set.
 
 P2c and P2a need no full run either: their in-game categories and the lanes named per task,
 flown once after Tracks A, C and D merge, by name on a leased copy: S1.4, S1.6, S1.7, H11, H27,

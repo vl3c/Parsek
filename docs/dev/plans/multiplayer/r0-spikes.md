@@ -1046,7 +1046,8 @@ difficulty panel is up, and step (g) proves the skin copy the Space Race window 
 
 - **Question:** when a docking or an EVA beside a lander plays from body-fixed copies
   instead of the anchor, how far apart do the two ghosts drift at contact. Settles 15.5's
-  accepted error; soft for R3W-04, which is built: S10b now checks what was built.
+  accepted error; soft for R3W-04, which is built and measured without the game (within 0.5 m of the own ghost and
+  0.05 m a frame at contact, over nine committed saves): S10b is now the look at it.
 - **Change:** `Source/Parsek/InGameTests/Spikes/S10/SpikeS10Flatten.cs`: under
   `PARSEK_SPIKE=S10b`, a hand-applied patch forces the candidate check at
   `GhostPlaybackEngine.SectionPositioning.cs:118` to true for every recording (so each

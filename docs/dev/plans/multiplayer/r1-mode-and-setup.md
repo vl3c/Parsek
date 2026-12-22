@@ -1,7 +1,8 @@
 # Race mode, mark and setup - implementation plan
 
 Status: IN PROGRESS (resumed 2026-12-21; reviewed against today's main 2026-12-22). R1-02 to R1-07,
-R1-16 and R1-24 are merged; R1-08 with R1-09 and R1-25 are in review. Task status is in
+R1-16 and R1-24 are merged; R1-08 with R1-09, R1-25 and R1-10 are in review; R1-11 is being built.
+Task status is in
 `task-index.md`. Design sections covered: 6.1, 6.2, 7.1, 7.2, 7.3
 (slot assignment only), 7.4 (look assignment only), 7.12 (the progression settings and the
 launch warning, R1-21 and R1-22), 15.1 to 15.4, 15.7, 15.8, 15.12, 15.14, addition A7, and
@@ -100,13 +101,14 @@ and accepts only `kind = HUMAN`.
 - **Spike S6**, for what the decompile does not answer (design section 12, the rows "Multiplayer in
   the main menu" and "Create a save from code"): the Start New window and the setup dialog at the
   main menu, the difficulty panel opened from the dialog and back, and the content table reads. It
-  gates R1-10, R1-14, R1-15 (through R1-14), R1-19 and R1-20. It no longer gates R1-03, R1-05 or
-  R1-06 (2026-12-22): the decompiled stock code answers that a `None` scenario's node survives
+  gates R1-14, R1-15 (through R1-14), R1-19 and R1-20. R1-10 is soft on it: it is built on the
+  create path the `NewGame` verb has flown for months, and RACE-1 proves the rest. It no longer
+  gates R1-03, R1-05 or R1-06 (2026-12-22): the decompiled stock code answers that a `None` scenario's node survives
   (section 3.8), and R1-03's cell `MarkSurvivesSaveLoad` is the live proof. A task it gates can be
   written ahead; it merges after S6's answer.
-- **Spike S4a** gates only R1-20 here (the turn-back). It no longer gates R1-04 (2026-12-22): the
-  decompile shows which ways in still hold the old game at the scene request (section 3.8), and
-  R1-04 decides twice.
+- **Spike S4a** flew on 2026-12-22 and gates nothing any more. It proved the turn-back R1-20 needs,
+  and that at a request into FLIGHT `HighLogic.CurrentGame` is still the old game, which R1-04's
+  `EntersFlightCache` already handles.
 - **T-01** (test-and-harness): the headless `SaveWriterDriver` that R1-12's golden generator
   runs through (OV-15).
 - **T-13** (test-and-harness): lane RACE-1, which carries the gate and join assertions of the
@@ -534,9 +536,9 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     to non-race change by any route (main menu, the in-game load, a harness `LoadGame` that
     skips the main menu), as do entering and race A to race B. R2-01 adds one call in this
     handler, on every request (the main menu included): the wanted sites state from the
-    decision, then `RaceSites.Reconcile`. If S5 asks for the lazy copy build, R2-07 adds
-    its scene-ready tick to this addon. R1 adds neither the call nor the tick and no empty
-    hook method (A1).
+    decision, then `RaceSites.Reconcile`. R2-04 adds a scene-ready step to this addon (the
+    launch points are read again and the Space Center camera is lowered). R1 adds neither the call
+    nor the step and no empty hook method (A1).
   - `ParsekRaceScenario.OnLoad`: when `RaceGate.HasRaceMark`, cross-checks its parsed link
     against `RaceGate.CurrentLink` and warns on a mismatch. `ParsekRaceScenario.Link` is null
     while R1-03's module holds the node verbatim (Parsek inert, or the mark unreadable), so the
@@ -560,8 +562,8 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
 - **Size:** M. **Depends on:** R1-02, R1-03 (carries R1-24). **PC:** yes, the in-game tests.
 - **Risk:** medium; a load path nobody read could still show the old game at the request. The
   second decision corrects the gate within that scene, and the in-game tests on each path (Resume,
-  quickload, revert) show it. What moves the world (R2-01, R2-02) still waits for S4a, because a
-  late correction is too late for terrain.
+  quickload, revert) show it. What moves the world (R2-01, R2-02) takes the first decision, because
+  a late correction is too late for terrain; S4a showed that it comes in time (2026-12-22).
 - **As built (2026-12-22, #3411, merged; carries R1-24):**
   - `RaceGate.Decide` is pure. `Apply(next, out previous)` and `Clear(out previous)` are the only
     writers and return a `RaceGateTransition`: `None`, `Entered`, `Left` or `Switched`. There is one
@@ -798,9 +800,8 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     (written by R3E-17), `lastStandingDigest` (R3E-04), `firstImportDone` (false written by
     R1-11's join, true by R3E-18) and the `SHOW` block (kept as the node read). A typed
     reader, setter or accessor lands with its first caller (R3W-13 the SHOW reader, R4-10
-    the SHOW setter, R3E-04 / R3E-17 / R3E-18 their keys). R1-19 adds the manifest keys
-    `contentTableId`, `PART_SETS` and `allowUnscoredPlay` and the link keys
-    `contentTableId`, `partSets`, `allowUnscoredPlay` (design 6.1) to these codecs and to
+    the SHOW setter, R3E-04 / R3E-17 / R3E-18 their keys). R1-10 added `PART_SETS` and the link's `partSets`; R1-19 adds
+    `contentTableId` and `allowUnscoredPlay` to both files (design 6.1), to these codecs and to
     R1-10's writers, with their first callers.
   - `RaceCore/RaceTimestamp.cs`: parse `yyyy-MM-ddTHH:mm:ssZ` (design 6.5), called by the
     manifest reads. `Format` lands with R1-10's writers. A stamp is the PC clock as it is, in
@@ -974,7 +975,7 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     port with `IRaceTransport` and moves this check and the adapter onto it in the same
     PR (OV-25).
   - `RaceCore/RaceCalendar.cs`: the minimal date rule under R4-01's name and reason
-    (OV-30): `TryAcceptDateRule(dateUnit, calendar, out reason)` refuses a `dateUnit`
+    (OV-30): `TryAcceptDateRule(dateUnit, out reason)` refuses a `dateUnit`
     other than `SECOND` with `date-unit-not-second`; R1 does not check `calendar`. R4-01
     extends this file (calendar rules, `calendar-unknown`, the second comparison and the
     display arithmetic) and adds no second rule.
@@ -999,9 +1000,9 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     `Parsek/Race/local.cfg`, the local `race.cfg` copy and `Race/own/player.cfg`, and saves
     `persistent.sfs`; then the shared folder, `players/<id>/player.cfg` first and `race.cfg` last
     (safe-write), since `race.cfg` is what makes the folder a race; then
-    `NewSaveStarter.StartGame(game)`. When a shared write fails, the reason shows and the save
-    stays: it is listed by Continue, and opening it finishes the folder (R3E-20 puts back a missing
-    `race.cfg`, R1-18 moves the race to another folder). P10-01 has no callback
+    `NewSaveStarter.StartGame(game)`. **All or nothing** (2026-12-22; it replaces "the save stays"):
+    when any step fails, a shared write included, Create removes the new save and its own shared
+    files, touches nothing that was there before, and the reason shows. P10-01 has no callback
     parameter; the step is plain code between the two calls (`onGameNewStart` has fired by
     then, as in stock's order). The save name is `<race name> - <display name>`, sanitized
     and capped by the path budget; an existing save folder (through
@@ -1020,8 +1021,11 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     save as tool-used at seam arming (OV-33).
   - What the writers refuse, because the file would not read back (R1-08 as built): a typed name
     with a brace, `//`, a control character or more than 64 characters; a folder path with `//` in it
-    (a network share is written with backslashes). Reasons `name-characters`, `name-too-long`,
-    `folder-characters`, the same words in the dialog (R1-15, R1-17, R1-18). Every file ends with a
+    (a network share is written with backslashes). Also an invisible character in a name (zero-width
+    characters, direction marks: Unicode's Format class), because two players' names could then look
+    the same; the build at 142beeee2 does not refuse those yet. Reasons `race-name-*`,
+    `display-name-*` and `folder-characters`, the same words in the dialog (R1-15, R1-17, R1-18).
+    Every file ends with a
     line end, or its last value is read as cut.
 - **Proof:** xUnit `RaceFolderCheckTests`, `RaceCalendarTests` (the `date-unit-not-second` refusal;
   R4-01 adds its cells) and `RaceInstallCheckTests` (every refusal reason, path budget edges, the
@@ -1035,9 +1039,9 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   `CustomParameterNode`, leaves the copy and the digest unchanged; changing an `AdvancedParams`
   value (`GKerbalLimits`) or a `CommNetParams` value (`plasmaBlackout`) changes the digest and names
   that key; `de-DE` culture gives the same digest), the `RaceLinkCodecTests` and
-  `RaceTimestampTests` round trips (their writers land here), `RaceSetupPlanTests` over the pure
-  part of `ParsekRaceSetup` (request to files plan; the write order, `race.cfg` last; a shared write
-  that fails after the save exists leaves the save and names the reason),
+  `RaceTimestampTests` round trips (their writers land here), `RaceCreatePlanTests` (request to files plan) and `RaceSetupRunTests` (the write order, `race.cfg`
+  last; a step that fails, a shared write among them, leaves neither a save nor a shared file and
+  names the reason; an existing save or race is never touched),
   `TestCommandRaceSetupTests` (every arg, every
   refusal) and a harness `RaceSetupSourceSyncTests` cell like `NewGameSourceSyncTests`. Harness lane
   RACE-1 (T-13). Logs: `[Race] Create: raceId=.. folder=.. save=.. slot=0 look=..`, `[Race] Create
@@ -1047,12 +1051,31 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   the `lanecatalog.py` operation map; `TestCommands` placement is automatic (its folder
   rule); the delete gate (expect no change); `lifetimes.toml` (no statics expected);
   `headless_pins.toml` (`RaceCalendar`); `log_tags.json`.
-- **Size:** M. **Depends on:** R1-08, R1-09, R1-25, P10-01, S6 (steps (c) and (d): create and start
-  from the menu, the forty-three values; the task can be written ahead). **PC:** yes, through RACE-1
-  (T-13).
+- **Size:** M. **Depends on:** R1-08, R1-09, R1-25, P10-01; soft: S6 (steps (c) and (d)). **PC:**
+  yes, through RACE-1 (T-13).
 - **Risk:** high; the first Parsek code that creates a save, and the race mark must be on
   disk before `SpaceCenterMain` reads `persistent.sfs`; RACE-1 asserts the gate line in the
   Space Center scene of the new save.
+- **As built** (`aa3c34860`, `142beeee2`, in review; todo id `MP-RACE-CREATE`):
+  - `ParsekRaceSetup.TryPrepare` runs every check with nothing made; `Create` is that plus `Run`,
+    the writes and their undoing. `RaceCreatePlan` (pure) holds the bytes of the three files.
+  - Order: the save (stock's create, the three local files, the mark, `persistent.sfs` read back to
+    see that it holds the mark), then the shared `player.cfg`, then `race.cfg`. `start-failed` is the
+    one failure that undoes nothing: the race and its save are whole and open from the menu. Only a
+    crash of the game between stock's first write of the save and ours leaves something, an ordinary
+    save with no race.
+  - Reasons: one token each in `RaceSetupReasons.All`, mirrored by `hlib.RACESETUP_CREATE_REASONS`,
+    with a detail after a space where a cause is known; `left-behind` is added when the undoing
+    could not remove everything. Names: `race-name-empty`, `-too-long`, `-characters` and the same
+    three for `display-name-`. No path is logged or sent over the seam.
+  - **A folder with players but no `race.cfg` is refused** (`folder-has-players`): it is a race
+    whose file is gone or still on its way, and R3E-20 puts it back.
+  - `RaceCore/RacePartSets.cs` landed here, not later: `PART_SETS` in `race.cfg` and in the mark. A
+    request that names no set gets the creator's installed ones; the seam's `parts=mh|bg|rsp|
+    installed`.
+  - The ports have ONE write member, `SafeWriteNew`: it creates a file and never replaces one, and
+    `UndoWrites` removes only what the same object wrote. A task that must REPLACE a file (R1-18's
+    `local.cfg`, R3E's own mirror) adds a replacing write with its first use.
 
 ### R1-11 Join a race and start over in my seat
 
@@ -1064,7 +1087,12 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   its seat, site and look are not known to be free, so the page says so and Join waits for
   Check to read it, or for the player's "join anyway"), creates the save, and writes the new
   `players/<p_id>/player.cfg` with `joinedRealTime` last (full review F11: a seat is taken only when
-  there is a save to play it). The save comes from the manifest's `gameMode` and `DIFFICULTY` node
+  there is a save to play it). All or nothing like Create: a step that fails leaves no save and no
+  player folder, and says why. It goes through R1-10's `Run` steps and `RaceSetupReasons`, whose
+  words gain the join's own (`race-missing`, `race-full`, `display-name-taken` and the like). The
+  folder check is the reverse of Create's: `race.cfg` must be there and read. A display name is
+  compared with the taken ones after trimming and without regard to case, and a name with an
+  invisible character is refused (R1-10), so two names never look alike. The save comes from the manifest's `gameMode` and `DIFFICULTY` node
   (the mode's default `GameParameters` with R1-10's forty-three `RaceDifficulty.Keys` values
   applied, S6) through the same P10-01 sequence as Create (`CreateGame`, its own before-start step,
   `StartGame`; no callback parameter); the `local.cfg` it writes carries `firstImportDone = false`
@@ -1237,7 +1265,12 @@ Singleplayer / Multiplayer before the career type selection".
   only firsts nobody has yet. The page says once that mode, end date, "no retakes", shared launch
   sites, the part sets and "allow play without scoring" never change after Create. The form state
   is a pure `RaceCore/RaceSetupForm.cs` (field values to a `RaceCreateRequest` plus the first
-  refusal); Create calls `IRaceSetupHost.Create`, which calls `ParsekRaceSetup.Create`.
+  refusal); Create calls `IRaceSetupHost.Create`, which calls `ParsekRaceSetup.Create`; Check and the
+  problem line call `ParsekRaceSetup.TryPrepare`, which makes nothing. Each `RaceSetupReasons` token
+  has one line of plain text here, and a test finds a token without one. The part sets come from
+  `RacePartSets`, and an untouched page passes none, which means the installed ones. After a create
+  that failed the form stays filled in, since nothing was left behind; after `start-failed` the page
+  says that the race is ready and opens from Continue.
   Confirmations use the stock confirmation dialog (design section 0). R1-20 lands after this page
   and adds its question to it (the warning dialog, and `content-differs` in the page's problem
   line); this page does not wait for it (2026-12-22), so the screens can come right after MS-1d.
@@ -1327,7 +1360,9 @@ Singleplayer / Multiplayer before the career type selection".
   how the ruling "typed or pasted in the setup window and in Settings" is met: the field is reached
   from Settings, and it is the same field. A name or look change writes `local.cfg` and goes out
   with the player's next standing; `player.cfg` is a write-once join record and is not touched
-  (2026-12-22). Nothing else is offered: mode, end date, "no retakes" and shared launch sites are
+  (2026-12-22). `local.cfg` exists already and R1-10's ports only create files, so this task adds the
+  replacing write to `IRaceFolder` (temporary file, then a swap, the old file whole until then), with
+  `RaceFreeze` asked first. The folder field uses R1-10's reason words. Nothing else is offered: mode, end date, "no retakes" and shared launch sites are
   fixed for good after Create, and the creator is a player like the others (owner, 2026-11-15).
   R4-09 adds the Sync now button (calling `RequestSyncNow`) and the sync status text to this
   section (OV-40); rivals' times are R4.
@@ -1383,14 +1418,13 @@ the stock tree only in the first build, one checkbox per part set, and the creat
     folders, ReStock, ReStock+ and their dependencies, the harness stack), or a database tree that
     differs from the raw stock file's nodes, each named in the refusal. The dump of the clean
     install is committed as `Source/Parsek.Tests/Fixtures/RaceContent/race-content-1.dump.cfg`.
-  - The manifest keys `contentTableId`, `PART_SETS`, `allowUnscoredPlay` (default true) and the
-    link keys `contentTableId`, `partSets`, `allowUnscoredPlay` (design 6.1), as edits to R1-08's
+  - The manifest and link keys `contentTableId` and `allowUnscoredPlay` (default true; design 6.1;
+    `PART_SETS` and `partSets` are R1-10's, built), as edits to R1-08's
     read codecs, R1-10's writers and R1-03's link codec; `RaceInstallCheck` refuses an unknown
     table (`content-table-unknown`, through `RaceContentTables.IsKnown`, the way R4-02 refuses an
-    unknown ladder). Create writes `race-content-1` and the request's sets and setting. Seam verb
-    `RaceSetup action=create` gains `parts=` (a comma list of `mh`, `bg`, `rsp`; left out means
-    none, so a lane never depends on what is installed; the page passes the installed ones, R1-15)
-    and `unscored=on|off` (on by default), in R1-10's files.
+    unknown ladder). Create writes `race-content-1` and the request's setting. Seam verb
+    `RaceSetup action=create` gains `unscored=on|off` (on by default), in R1-10's files (`parts=` is
+    there: `mh`, `bg`, `rsp` or `installed`; left out means none).
 - **Proof:** xUnit `GameplayFingerprintTests` (a cosmetic key changes nothing; each listed
   value changes the hash; an added module is named and leaves the hash; a variant with other
   values gets its own fingerprint; `de-DE` gives the same hash), `RaceContentTableTests`
@@ -1398,8 +1432,8 @@ the stock tree only in the first build, one checkbox per part set, and the creat
   every name is in dot form; every part's node is in the table's tree; the fingerprints
   recomputed from the dump's part configs equal the table's; ids are unique),
   `RaceInstallCheckTests` gains `content-table-unknown`, `RaceManifestWriteTests` and
-  `RaceLinkCodecTests` the new keys and their defaults, `TestCommandRaceSetupTests` the two
-  args. Harness: `test_build_content_table.py` beside the script. Logs: `[Race]
+  `RaceLinkCodecTests` the new keys and their defaults, `TestCommandRaceSetupTests` the
+  new arg. Harness: `test_build_content_table.py` beside the script. Logs: `[Race]
   Content table: id=.. parts=.. nodes=..` once per process.
 - **Registers:** `headless_pins.toml` (`GameplayFingerprint`, `RaceContentTables`); the seam
   contract's `RaceSetup` rows; `harness/README.md` names the new script test; the lane
@@ -1443,7 +1477,7 @@ the stock tree only in the first build, one checkbox per part set, and the creat
     not asked twice.
   - Load: an edit to R2-02's `Patches/RaceLoadGatePatch.cs` prefix, after its Kerbin check.
     `Refuse`: the same refusal as a modified Kerbin (screen message, back to the main menu,
-    the save untouched, R2-02's fallback included). `Warn`: the prefix returns false and
+    the save untouched). `Warn`: the prefix returns false and
     shows one stock `PopupDialog` with Continue and Cancel; Continue arms a one-shot pass for
     that game and calls `Game.Start()` again; Cancel stays at the main menu (the turn-back
     of S4a). A quickload or scene change inside the same race save in the same process does
@@ -1464,7 +1498,7 @@ the stock tree only in the first build, one checkbox per part set, and the creat
 - **Proof:** xUnit `RaceContentCheckTests`: each difference kind found and named; an extra branch, a
   missing counted part and a cosmetic change are not differences; entry cost compared in Career with
   the bypass off, not in Science or with it on; Sandbox compares parts only; `Describe` gives three
-  and a count under `de-DE`; `Decide` for both states. `RaceSetupPlanTests` and `RaceJoinPlanTests`
+  and a count under `de-DE`; `Decide` for both states. `RaceCreatePlanTests` and `RaceJoinPlanTests`
   cells for both states: off refuses with no file written; on warns, Continue writes, Cancel writes
   nothing. R2-02's load gate cells: off refuses, on warns, the pass after Continue, no second
   warning in the session, the seam answer used once and the default `cancel` when none was armed.
@@ -1484,11 +1518,11 @@ the stock tree only in the first build, one checkbox per part set, and the creat
   (`RaceContentCheck`); `log_tags.json`; the seam contract (`design-autotest-command-seam.md`)
   and the hlib arg tables with their source-sync cells for `unscoredConfirm`;
   `lifetimes.toml` (`RaceLoadGatePatch`'s seam answer, `process`).
-- **Size:** M. **Depends on:** R1-19, R1-11, R2-02, S4a (the turn-back), S6 (step (f)). **PC:** yes.
-- **Risk:** medium; restarting a load after a dialog is new, so S4a's turn-back step must
-  show `Game.Start()` can run again. Fallback: the save loads, the warning shows at the
-  first Space Center entry, and Cancel returns to the main menu with R2-02's copy-aside, so
-  the save is untouched.
+- **Size:** M. **Depends on:** R1-19, R1-11, R2-02, S6 (step (f)). **PC:** yes.
+- **Risk:** medium; restarting a load after a dialog is new. S4a (2026-12-22) proved the turn-back and
+  that another save loads after it; that `Game.Start()` can run again for the SAME game after
+  Continue is this task's first check. Fallback: the save loads and the warning shows at the first
+  Space Center entry.
 
 ### R1-21 The progression settings are held
 
@@ -1568,7 +1602,7 @@ design 7.12).
   test game the test-tools mark does not stop a flight from scoring. No format bump (an
   additive key, design save-format policy).
 - **Proof:** `RaceManifestWriteTests` gains a round trip with the key and a cell that a
-  manifest without it reads as `False`; `RaceSetupPlanTests`: a request from
+  manifest without it reads as `False`; `RaceCreatePlanTests`: a request from
   `RaceSetupForm` never carries `testGame`, a seam request does; `TestCommandRaceSetupTests`
   and the `RaceCommand status` formatter cells; RACE-1 (T-13) asserts `testGame=True` for
   the created race and each join. Log: the `[Race] Create:` line gains `testGame=..`. A
@@ -1582,7 +1616,7 @@ design 7.12).
 - **Size:** S. **Depends on:** R1-10, R1-06 (the scanner the grep cell extends). Lands in R1-12's
   pull request (2026-12-22). **PC:** no (rides T-13).
 - **Risk:** low; the one thing to keep true is that no player path can set the key, which
-  `RaceSetupPlanTests` and the grep cell pin.
+  `RaceCreatePlanTests` and the grep cell pin.
 
 ### R1-24 A race save is not the same as an active race
 
@@ -1769,8 +1803,8 @@ Hot files that force an order:
 - `TestCommandVerbs.cs` and `harness/lib/hlib.py`: R1-08 (`RaceCommand action=status`),
   R1-10 (`RaceSetup action=create`), R1-11 (`action=join`), in that order; then T-12
   (`set-folder`) and T-19 (`sync`, `offline`, `online`) (OV-01, OV-48).
-- `ParsekRaceBoot.cs`: R1-04 creates it; R2-01 adds the `RaceSites.Reconcile` call, R2-07
-  the fallback tick if S5 asks for it.
+- `ParsekRaceBoot.cs`: R1-04 creates it; R2-01 adds the `RaceSites.Reconcile` call, R2-04
+  the scene-ready step.
 - `RaceCore/RacePorts.cs`, `RaceManifest.cs`, `RaceSlots.cs`: later tasks of this plan
   (R1-09, R1-10, R1-11) and R3E-01 add members to them with their first callers (A1).
 - `UI/RaceSetupDialog.cs`: R1-15, R1-17 and R1-26 add pages to the shell of R1-14; each page is
@@ -1817,7 +1851,7 @@ Unit (xUnit, headless, `Source/Parsek.Tests/`):
 | `RaceTimestampTests`, `RaceIdsTests` | design 6.5 stamps; ids safe on Windows and Linux alike (the short id and its clash cells land with it in R3E-01) |
 | `RaceSlotsTests` | design 7.3 and 7.4 assignment, simultaneous join, fifth folder, names, the `status` seat lines (R1-09); start over (R1-11) |
 | `RaceFolderCheckTests`, `RaceCalendarTests`, `RaceInstallCheckTests` | every refusal of design 7.2; `date-unit-not-second` under R4-01's rule; the empty Kerbin slot; the 250-character budget |
-| `RaceSetupPlanTests`, `RaceJoinPlanTests`, `RaceModDiffTests` | the files and save a create or join will write, before any I/O; the joiner's mod differences |
+| `RaceCreatePlanTests`, `RaceSetupRunTests`, `RaceJoinPlanTests`, `RaceModDiffTests` | the files and save a create or join will write, before any I/O; the joiner's mod differences |
 | `TestCommandRaceCommandTests`, `TestCommandRaceSetupTests` | the `status`, `create` and `join` actions parse with T-11 / T-12's argument names; every refusal |
 | `RaceSaveListingTests`, `RaceSetupDialogModelTests`, `RaceSetupFormTests`, `RaceJoinFormTests`, `RacePlayerSettingsTests` | the dialog and Settings logic without drawing |
 | `SaveFormatTests`, `SaveFormatGoldenGateTests`, `FormatGoldenRaceTests`, `RaceFormatPinTests` (R1-12's cells) | the two rows at 1, pinned to `RaceFormat.LinkCurrent` and `RaceFormat.Current`, and the frozen race folder |

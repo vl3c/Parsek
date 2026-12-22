@@ -307,9 +307,9 @@ the one test of design 7.8.
 - **Change:** dates compare to the exact second of game time (owner, 2026-11-15, replacing
   ruling D1's whole days and ties split by day); the calendar only formats dates for
   display. R1-10 creates `RaceCore/RaceCalendar.cs` first, under this task's name and
-  reason (OV-30, A4): `TryAcceptDateRule(dateUnit, calendar, out reason)` refuses any
-  `dateUnit` other than `SECOND` with reason `date-unit-not-second` and does not check
-  `calendar`; `RaceInstallCheck` calls it. The `dateUnit` key stays so a later format could
+  reason (OV-30, A4): `TryAcceptDateRule(dateUnit, out reason)` refuses any
+  `dateUnit` other than `SECOND` with reason `date-unit-not-second` (this task adds the
+  `calendar` argument); `RaceInstallCheck` calls it. The `dateUnit` key stays so a later format could
   add a unit. This task's pull request extends the rule only:
   `RaceCalendarKind { Kerbin, Earth }` and a refusal of any calendar other than `KERBIN` /
   `EARTH` with reason `calendar-unknown`; the `date-unit-not-second` rule and its reason
