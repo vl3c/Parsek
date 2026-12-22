@@ -980,7 +980,6 @@ namespace Parsek
             lastUnitSelection.Clear();
             unitLineEndHolds.Clear();
             censusUnexplainedSince.Clear();
-            censusPartCounts.Clear();
             if (insert)
             {
                 IndexShift.DictAfterInsert(ghostStates, pivot);

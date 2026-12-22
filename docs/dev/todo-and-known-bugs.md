@@ -21,9 +21,15 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## LOOPED-RECORDING-GHOST-INVISIBLE-AFTER-A-HIDDEN-END: a recording looped on its own may show no ghost from its second pass on [FILED 2026-12-22 by the reviewer of PR 3461; OPEN; read from the code, NOT yet seen in game; flight scene]
+
+- Who meets it: a single recording set to loop (Recordings window), not a mission loop, whose pass ends in a crash or is followed by a wait. Mission loops build the ghost again on every launch.
+- Cause, as read: the end of a pass calls `GhostPlaybackLogic.HideAllGhostParts`, which switches off the ghost's `ghost_visuals` container. The next pass keeps the same ghost (`ReusePrimaryGhostAcrossCycle`), and `ReactivateGhostPartHierarchyForLoopRewind` switches on the parts inside the container but not the container itself. Nothing else in `Source/Parsek` switches it on.
+- Next: confirm it in game first (a looped crash through two passes with `ghostRenderTracing` on; the census would read `missing` with `no-visible-parts`), then switch the container on in the same helper.
+
 ## FLIGHT-GHOST-CENSUS-READING-RUNS: the flight ghost census is report-only until its lanes are read [FILED 2026-12-22; OPEN; test tooling]
 
-- Built 2026-12-22 (`docs/dev/plans/flight-ghost-census.md`, branch `claude/project-thread-75fbhs`): the `[GhostCensus]` log line and the harness row `flightCensus`, declared without `gating` on GS-8, GS-9, GS-12, GS-13, LDL-1, WL-1, V12, V22M and V23M.
+- Built 2026-12-22 (`docs/dev/plans/flight-ghost-census.md`, branch `claude/project-thread-75fbhs`): the `[GhostCensus]` log line and the harness row `flightCensus`, declared without `gating` on GS-8, GS-9, GS-12, GS-13, LDL-1, V12, V22M and V23M (not WL-1: a generated watch lane, and LDL-1 is its loop).
 - Left: fly each lane once and read `missing`, `neverDrawn`, `reasons` and `partsShort`. A real finding gets its own entry. A lane whose facets match gets `allowedSkipReasons` from what it measured and `gating = true`, with the run id in `FLIGHTCENSUS_ARMED_SPECS`.
 
 ## ~~TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND: a dropped booster's ghost comes to rest in the air, by the height of the ground above sea level~~ DONE 2026-12-22 (found by a reviewer the same day, 1.0.6; branch `claude/review-booster-tail`; xUnit in `RecordingFinalizationCacheProducerTests`, `TerrainCorrectorTailLiftTests`, `GhostPositionerUnitTests`, `FlightRecorderTerrainTests`; lane LH-1 extended: red on the old build 2026-12-22, green on the fix)

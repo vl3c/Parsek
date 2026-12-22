@@ -65,13 +65,6 @@ forbidden = [
   "dumpmapgeometry rejected reason=",
 ]
 
-# The flight-scene ghost census (docs/dev/plans/flight-ghost-census.md): no recording a
-# clock puts on screen may be missing, and a drawn ghost shows every part it still has.
-# REPORT-ONLY until a reading run's facets match.
-[expectations.flightCensus]
-missing = { max = 0 }
-partsWhole = true
-
 [runtime]
 budgetSeconds = 900
 

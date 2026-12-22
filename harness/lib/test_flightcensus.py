@@ -181,8 +181,7 @@ class WiringTests(unittest.TestCase):
         "GS-8-kerbalx-zone-round-trip.toml", "GS-9-kerbalx-repeat-rewind.toml",
         "GS-12-kerbalx-loop-cycles.toml", "GS-13-mun-v3-chain-loop-replay.toml",
         "LDL-1-looped-debris-no-rewind.toml", "V12-eeloo-player-loop.toml",
-        "V22M-kerbin-splashdown-player-loop.toml", "V23M-mun-landing-player-loop.toml",
-        "WL-1-liftoff-kerbin.toml"})
+        "V22M-kerbin-splashdown-player-loop.toml", "V23M-mun-landing-player-loop.toml"})
 
     def test_rosters(self):
         armed, declared = set(), set()

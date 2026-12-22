@@ -15,14 +15,6 @@ namespace Parsek
             internal string Reason;
         }
 
-        private struct CensusPartCount
-        {
-            internal GameObject Ghost;
-            internal int EventCursor;
-            internal int Attached;
-            internal int Visible;
-        }
-
         // Non-null only while a census pass is reading this frame, so every note site costs one
         // null check on the other frames.
         private CensusNote[] censusNotes;
@@ -34,7 +26,6 @@ namespace Parsek
         private readonly List<FlightGhostCensusRow> censusRows = new List<FlightGhostCensusRow>();
         private readonly Dictionary<int, float> censusUnexplainedSince = new Dictionary<int, float>();
         private readonly Dictionary<int, string> censusNamedRows = new Dictionary<int, string>();
-        private readonly Dictionary<int, CensusPartCount> censusPartCounts = new Dictionary<int, CensusPartCount>();
 
         /// <summary>Arms this frame's reason notes when a census pass is due.</summary>
         private void BeginGhostCensusFrame(int trajectoryCount)
@@ -63,7 +54,6 @@ namespace Parsek
             censusLastRows = null;
             censusUnexplainedSince.Clear();
             censusNamedRows.Clear();
-            censusPartCounts.Clear();
         }
 
         /// <summary>
@@ -142,11 +132,11 @@ namespace Parsek
 
             GhostPlaybackState primary;
             ghostStates.TryGetValue(i, out primary);
-            CountCensusMesh(i, primary, ref input, ref row);
+            CountCensusMesh(primary, ref input, ref row);
             if (overlapGhosts.TryGetValue(i, out List<GhostPlaybackState> copies) && copies != null)
             {
                 for (int c = 0; c < copies.Count; c++)
-                    CountCensusMesh(-1, copies[c], ref input, ref row);
+                    CountCensusMesh(copies[c], ref input, ref row);
             }
             if (input.NotedState == FlightGhostCensusState.None && input.DrawnMeshes == 0)
                 NoteCensusStateReason(i, primary, ref input);
@@ -188,17 +178,17 @@ namespace Parsek
 
         /// <summary>
         /// Adds one ghost's mesh to the entry's facts. The first drawn mesh gives the row its part
-        /// counts. <paramref name="cacheIndex"/> is the slot of a primary ghost, whose count is kept
-        /// until its part-event cursor or its object changes; -1 for a loop copy.
+        /// counts. They are read off the scene on every look and never kept: a part can vanish
+        /// with no part event behind it, and that is what the census is for.
         /// </summary>
         private void CountCensusMesh(
-            int cacheIndex, GhostPlaybackState state, ref FlightGhostCensusInput input,
+            GhostPlaybackState state, ref FlightGhostCensusInput input,
             ref FlightGhostCensusRow row)
         {
             if (state == null || state.ghost == null || state.endedCopyHeld || !IsGhostMeshActive(state))
                 return;
             int attached = state.logicalPartIds != null ? state.logicalPartIds.Count : 0;
-            int visible = ReadVisiblePartCount(cacheIndex, state, attached);
+            int visible = CountVisibleGhostParts(state.ghost);
             if (visible == 0)
             {
                 input.MeshUpWithoutParts = true;
@@ -213,24 +203,6 @@ namespace Parsek
                     : attached;
             }
             input.DrawnMeshes++;
-        }
-
-        private int ReadVisiblePartCount(int cacheIndex, GhostPlaybackState state, int attached)
-        {
-            // An end or a pause hides the parts without moving the cursor: always counted afresh.
-            bool cacheable = cacheIndex >= 0 && !state.pauseHidden && !state.explosionFired;
-            if (cacheable && censusPartCounts.TryGetValue(cacheIndex, out CensusPartCount cached)
-                && cached.Ghost == state.ghost && cached.EventCursor == state.partEventIndex
-                && cached.Attached == attached && cached.Visible == attached)
-                return cached.Visible;
-            int visible = CountVisibleGhostParts(state.ghost);
-            if (cacheable)
-                censusPartCounts[cacheIndex] = new CensusPartCount
-                {
-                    Ghost = state.ghost, EventCursor = state.partEventIndex,
-                    Attached = attached, Visible = visible
-                };
-            return visible;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
