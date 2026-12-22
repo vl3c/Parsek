@@ -1,0 +1,441 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// Which space center stands when (multiplayer R2-01, design 7.3, 15.7): the pure decision, its
+    /// log line, and every way from one scene or save to another. The ways are modelled after the
+    /// decompiled KSP 1.12.5: what each leaves in <c>CurrentGame</c>, the flight cache and
+    /// <c>onGameStatePostLoad</c> when it asks for the scene, which is all the host has to go by.
+    /// </summary>
+    [Collection("Sequential")]
+    public class RaceSitesTests : IDisposable
+    {
+        private const string Table = RaceFormat.SiteTableKerbinEquator1;
+        private readonly List<string> logLines = new List<string>();
+
+        public RaceSitesTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekGameModeGate.ResetForTesting();
+            ParsekGameModeGate.SaveFolderOverrideForTesting = "sites test";
+            BackToStock();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+        }
+
+        public void Dispose()
+        {
+            BackToStock();
+            ParsekGameModeGate.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private static void BackToStock()
+        {
+            RaceGate.Clear(out _);
+            RaceSites.Reconcile(SitesState.Stock, "test");
+        }
+
+        private string[] SitesLines() => logLines.Where(l => l.Contains("[RaceSites]")).ToArray();
+
+        // ------------------------------------------------------------------ the decision
+
+        [Theory]
+        [InlineData(-1, -1, "Nothing", -1)]
+        [InlineData(-1, 0, "Apply", 0)]
+        [InlineData(-1, 2, "Apply", 2)]
+        [InlineData(0, 0, "Nothing", 0)]
+        [InlineData(2, 2, "Nothing", 2)]
+        [InlineData(0, -1, "Restore", -1)]
+        [InlineData(2, -1, "Restore", -1)]
+        [InlineData(2, 1, "RestoreThenApply", 1)]
+        [InlineData(0, 3, "RestoreThenApply", 3)]
+        [InlineData(3, 0, "RestoreThenApply", 0)]
+        public void Decide_Table(int applied, int wanted, string action, int result)
+        {
+            SitesDecision d = RaceSitesPlan.Decide(Slot(applied), Slot(wanted));
+            Assert.Equal(action, d.Action.ToString());
+            Assert.True(d.Result.SameAs(Slot(result)), d.Result.ToString());
+            Assert.Null(d.Reason);
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(2)]
+        public void Decide_AnUnknownTable_IsRefused_AndChangesNothing(int applied)
+        {
+            SitesDecision d = RaceSitesPlan.Decide(Slot(applied), new SitesState("kerbin-equator-9", 2));
+            Assert.Equal(SitesAction.Refuse, d.Action);
+            Assert.True(d.Result.SameAs(Slot(applied)));
+            Assert.Equal("unknown-site-table", d.Reason);
+        }
+
+        private static SitesState Slot(int slot) => slot < 0 ? SitesState.Stock : new SitesState(Table, slot);
+
+        // ------------------------------------------------------------------ the log line
+
+        /// <summary>Lane RACE-1 asserts these lines.</summary>
+        [Fact]
+        public void ReconcileLines_OnePerSceneOfARace_AndTheMainMenuAfterIt()
+        {
+            var game = new Session();
+            game.Resume(RaceSlot2);
+            game.Launch();
+            game.MainMenu();
+            game.Resume(RaceSlot1);
+            game.SeamLoad(RaceSlot2);
+            game.SeamLoad(SinglePlayer);
+            Assert.Equal(new[]
+            {
+                "Reconcile: scene=SPACECENTER applied=stock wanted=kerbin-equator-1/2 action=Apply executed=False",
+                "Reconcile: scene=FLIGHT applied=kerbin-equator-1/2 wanted=kerbin-equator-1/2 action=Nothing",
+                "Reconcile: scene=MAINMENU applied=kerbin-equator-1/2 wanted=stock action=Restore executed=False",
+                "Reconcile: scene=SPACECENTER applied=stock wanted=kerbin-equator-1/1 action=Apply executed=False",
+                "Reconcile: scene=SPACECENTER applied=kerbin-equator-1/1 wanted=kerbin-equator-1/2 action=RestoreThenApply executed=False",
+                "Reconcile: scene=SPACECENTER applied=kerbin-equator-1/2 wanted=stock action=Restore executed=False",
+            }, SitesLines().Select(l => l.Substring(l.IndexOf("Reconcile:", StringComparison.Ordinal))).ToArray());
+            Assert.All(SitesLines(), l => Assert.Contains("[INFO]", l));
+        }
+
+        [Fact]
+        public void ASinglePlayerSession_LogsNothing()
+        {
+            var game = new Session();
+            foreach (Save save in new[] { SinglePlayer, SinglePlayerInert, Mission })
+            {
+                game.Resume(save);
+                foreach (Action<Session> way in WaysInsideASave.Values)
+                    way(game);
+                game.MainMenu();
+            }
+            Assert.Empty(SitesLines());
+        }
+
+        // ------------------------------------------------------------------ every way in
+
+        [Fact]
+        public void EveryWayBetweenSavesAndScenes_EndsWithTheSitesOfTheSaveEntered()
+        {
+            int checks = 0;
+            foreach (Save from in AllSaves)
+                foreach (Save to in AllSaves)
+                    foreach (KeyValuePair<string, Action<Session, Save>> between in WaysBetweenSaves)
+                    {
+                        BackToStock();
+                        var game = new Session();
+                        game.Resume(from);
+                        between.Value(game, to);
+                        AssertSites(to, from.Name + " -> " + between.Key + " -> " + to.Name);
+                        foreach (KeyValuePair<string, Action<Session>> inside in WaysInsideASave)
+                        {
+                            inside.Value(game);
+                            AssertSites(to, from.Name + " -> " + between.Key + " -> " + to.Name + ", " + inside.Key);
+                            checks++;
+                        }
+                        game.MainMenu();
+                        AssertSites(null, "main menu after " + to.Name);
+                    }
+            Assert.Equal(AllSaves.Length * AllSaves.Length * WaysBetweenSaves.Count * WaysInsideASave.Count, checks);
+            // No scene was ever built for a game other than the one it then loaded.
+            Assert.DoesNotContain(logLines, l => l.Contains("Loaded game wants other sites"));
+        }
+
+        /// <summary>
+        /// A race whose site table this build does not know, reached although it should have been
+        /// refused: nothing is changed, every line warns, and the next save gets its own sites.
+        /// </summary>
+        [Fact]
+        public void ARefusedRace_ChangesNothing_AndTheNextSaveIsRight()
+        {
+            Save unknown = Race("unknown table", "race_x", "1");
+            unknown.Mark.SetValue(RaceLinkCodec.KeySiteTableId, "kerbin-equator-9");
+
+            var game = new Session();
+            game.Resume(RaceSlot2);
+            logLines.Clear();
+            game.SeamLoad(unknown);
+            string line = Assert.Single(SitesLines());
+            Assert.Contains("[WARN]", line);
+            Assert.EndsWith("applied=kerbin-equator-1/2 wanted=kerbin-equator-9/1 action=Refuse reason=unknown-site-table", line);
+            game.MainMenu();
+            AssertSites(null, "main menu after the refusal");
+            game.Resume(SinglePlayer);
+            AssertSites(SinglePlayer, "single player after the refusal");
+        }
+
+        /// <summary>A load turned back before its scene request (stock's own refusals, and the one
+        /// R2-02 adds) leaves the sites alone, and its announced game is not taken for the next.</summary>
+        [Fact]
+        public void ALoadThatAsksForNoScene_ChangesNothing()
+        {
+            var game = new Session();
+            game.TurnedBack(RaceSlot2);
+            AssertSites(null, "turned back at the main menu");
+            game.Resume(SinglePlayer);
+            game.TurnedBack(RaceSlot1);
+            AssertSites(SinglePlayer, "turned back in game");
+            game.Go(GameScenes.EDITOR);
+            AssertSites(SinglePlayer, "the scene after it");
+            Assert.Empty(SitesLines());
+        }
+
+        /// <summary>The net under the model: a scene built for the wrong game is warned about once,
+        /// and the next scene request puts the sites right.</summary>
+        [Fact]
+        public void AWrongGameAtTheRequest_IsWarnedAbout_AndTheNextSceneIsRight()
+        {
+            var game = new Session();
+            game.Resume(RaceSlot2);
+            game.UnannouncedLoad(SinglePlayer);
+            Assert.Contains("[WARN]", SitesLines().Last());
+            Assert.EndsWith("Loaded game wants other sites: scene=SPACECENTER applied=kerbin-equator-1/2 "
+                + "wanted=stock due=Restore (at the next scene request)", SitesLines().Last());
+            game.Go(GameScenes.EDITOR);
+            AssertSites(SinglePlayer, "the scene after it");
+        }
+
+        private static void AssertSites(Save save, string where)
+        {
+            SitesState expected = save == null || save.Slot < 0 ? SitesState.Stock : new SitesState(Table, save.Slot);
+            SitesDecision standing = RaceSites.Reconcile(expected, "assert");
+            Assert.True(standing.Action == SitesAction.Nothing, where + ": not " + expected + ", " + standing.Action);
+        }
+
+        // ------------------------------------------------------------------ the saves
+
+        private sealed class Save
+        {
+            internal string Name;
+            internal ConfigNode Mark;
+            internal Game.Modes Mode = Game.Modes.CAREER;
+            internal bool Inert;
+            /// <summary>The home slot its sites belong to; -1 for stock Kerbin.</summary>
+            internal int Slot = -1;
+
+            internal ParsekRaceBoot.GameFacts Facts() => new ParsekRaceBoot.GameFacts
+            {
+                HasGame = true, RaceNode = Mark, ActiveGameMode = ParsekGameModeGate.IsActiveMode(Mode),
+                ParsekInert = Inert, SaveFolder = "sites test",
+            };
+
+            internal ConfigNode GameNode()
+            {
+                var game = new ConfigNode("GAME");
+                game.AddValue("Mode", Mode.ToString());
+                if (Mark != null)
+                    game.AddNode(Mark);
+                return game;
+            }
+        }
+
+        private static Save Race(string name, string raceId, string slot)
+        {
+            ConfigNode mark = RaceLinkCodecTests.BuildLinkNode();
+            mark.SetValue(RaceLinkCodec.KeyRaceId, raceId);
+            mark.SetValue(RaceLinkCodec.KeySiteSlot, slot);
+            return new Save { Name = name, Mark = mark, Slot = int.Parse(slot) };
+        }
+
+        private static readonly Save SinglePlayer = new Save { Name = "single player" };
+        private static readonly Save SinglePlayerInert = new Save { Name = "single player, Parsek off", Inert = true };
+        private static readonly Save Mission = new Save { Name = "mission", Mode = Game.Modes.MISSION };
+        private static readonly Save RaceSlot1 = Race("race a slot 1", "race_a", "1");
+        private static readonly Save RaceSlot2 = Race("race a slot 2", "race_a", "2");
+
+        private static readonly Save[] AllSaves = BuildSaves();
+
+        private static Save[] BuildSaves()
+        {
+            Save inert = Race("race a slot 2, Parsek off", "race_a", "2");
+            inert.Inert = true;
+            // A mark in a game mode Parsek never runs in is no race (RaceGate, inactive-mode).
+            Save missionMark = Race("mission with a mark", "race_a", "2");
+            missionMark.Mode = Game.Modes.MISSION;
+            missionMark.Slot = -1;
+            return new[]
+            {
+                SinglePlayer, SinglePlayerInert, Mission, RaceSlot1, RaceSlot2, inert, missionMark,
+                Race("race a slot 0", "race_a", "0"), Race("race b slot 2", "race_b", "2"),
+            };
+        }
+
+        // ------------------------------------------------------------------ the ways
+
+        private static readonly Dictionary<string, Action<Session, Save>> WaysBetweenSaves =
+            new Dictionary<string, Action<Session, Save>>
+            {
+                ["main menu, Resume or new game"] = (g, s) => { g.MainMenu(); g.Resume(s); },
+                ["main menu, a flight save"] = (g, s) => { g.MainMenu(); g.ResumeInFlight(s); },
+                ["main menu, a turned back load first"] = (g, s) => { g.MainMenu(); g.TurnedBack(RaceSlot1); g.Resume(s); },
+                ["a direct load in game (seam LoadGame, Game.Start)"] = (g, s) => g.SeamLoad(s),
+                // The file can come from another save's folder, copied by hand.
+                ["quickload of a Space Center save"] = (g, s) => g.QuickloadAtSpaceCenter(s),
+                ["quickload of a flight save"] = (g, s) => g.QuickloadInFlight(s),
+                ["a flight first, then a quickload of a Space Center save"] = (g, s) => { g.Launch(); g.QuickloadAtSpaceCenter(s); },
+            };
+
+        private static readonly Dictionary<string, Action<Session>> WaysInsideASave =
+            new Dictionary<string, Action<Session>>
+            {
+                ["editor"] = g => g.Go(GameScenes.EDITOR),
+                ["launch"] = g => g.Launch(),
+                ["revert to launch"] = g => g.RevertToLaunch(),
+                ["revert to editor"] = g => g.RevertToEditor(),
+                ["launch again"] = g => g.Launch(),
+                ["flight quickload"] = g => g.QuickloadInFlight(g.Current),
+                ["back to the Space Center"] = g => g.Go(GameScenes.SPACECENTER),
+                ["Tracking Station"] = g => g.Go(GameScenes.TRACKSTATION),
+                ["fly a vessel"] = g => g.Launch(),
+                ["quickload of a Space Center save"] = g => g.QuickloadAtSpaceCenter(g.Current),
+                ["rewind"] = g => g.Rewind(),
+                ["Re-Fly"] = g => g.StartAndFocus(g.Current),
+                ["Mission Rewatch"] = g => { g.Rewind(); g.StartAndFocus(g.Current); },
+                ["Mission Rewatch return"] = g => g.Rewind(),
+                ["teleport test mode, Parsek off"] = g => { g.WithParsekOff(x => { x.StartAndFocus(x.Current); x.Go(GameScenes.SPACECENTER); }); },
+                ["teleport test mode left"] = g => g.StartAndFocus(g.Current),
+            };
+
+        /// <summary>One KSP process: the statics stock leaves behind at each scene request.</summary>
+        private sealed class Session
+        {
+            private readonly ParsekRaceBoot boot = new ParsekRaceBoot();
+            private Save flightCache;
+            private FlightDriver.StartupBehaviours startup = FlightDriver.StartupBehaviours.NEW_FROM_FILE;
+            private Save announced;
+            private int announcedFrame = -1;
+            private int frame;
+
+            private void Announce(Save save)
+            {
+                announced = save;
+                announcedFrame = frame;
+            }
+
+            internal Save Current { get; private set; }
+
+            /// <summary>The request, then the load of <paramref name="entered"/> by the new scene.</summary>
+            private void Request(GameScenes scene, Save entered)
+            {
+                Save read = ParsekRaceBoot.EntersFlightCache(scene, startup) ? flightCache ?? Current : Current;
+                ParsekRaceBoot.GameFacts said = default(ParsekRaceBoot.GameFacts);
+                if (announced != null)
+                {
+                    said = ParsekRaceBoot.ReadAnnouncedGame(announced.GameNode());
+                    said.ParsekInert = announced.Inert;
+                }
+                boot.DecideAtRequest(scene, scene == GameScenes.MAINMENU
+                    ? default(ParsekRaceBoot.GameFacts)
+                    : ParsekRaceBoot.Entered(scene, said, announcedFrame == frame, read.Facts()));
+                frame++;
+                Current = entered;
+                if (entered == null)
+                    return;
+                if (scene == GameScenes.FLIGHT)
+                    flightCache = entered;
+                ParsekRaceBoot.ApplyAfterLoad(ParsekRaceBoot.DecideFor(entered.Facts()), scene.ToString());
+                RaceSites.CheckLoadedGame(ParsekRaceBoot.WantedSites(), scene.ToString());
+            }
+
+            /// <summary>MainMenu.Start clears both games.</summary>
+            internal void MainMenu()
+            {
+                Request(GameScenes.MAINMENU, null);
+                flightCache = null;
+            }
+
+            /// <summary>Leave for a scene of the same save: persistent.sfs is written, then read.</summary>
+            internal void Go(GameScenes scene) => Request(scene, Current);
+
+            /// <summary>MainMenu.OnLoadDialogPipelineFinished; a new game does the same.</summary>
+            internal void Resume(Save save)
+            {
+                Current = save;
+                Announce(save);
+                Request(GameScenes.SPACECENTER, save);
+            }
+
+            internal void ResumeInFlight(Save save)
+            {
+                Current = save;
+                Announce(save);
+                StartAndFocus(save);
+            }
+
+            /// <summary>The seam's LoadGame and NewGame: CurrentGame is set, nothing is announced.</summary>
+            internal void SeamLoad(Save save)
+            {
+                Current = save;
+                Request(GameScenes.SPACECENTER, save);
+            }
+
+            /// <summary>FlightDriver.StartWithNewLaunch and StartAndFocusVessel(string, int): the
+            /// cache still holds an older flight until the scene's Start.</summary>
+            internal void Launch()
+            {
+                startup = FlightDriver.StartupBehaviours.NEW_FROM_FILE;
+                Request(GameScenes.FLIGHT, Current);
+            }
+
+            /// <summary>FlightDriver.StartAndFocusVessel(Game, int).</summary>
+            internal void StartAndFocus(Save save)
+            {
+                flightCache = save;
+                startup = FlightDriver.StartupBehaviours.RESUME_SAVED_CACHE;
+                Request(GameScenes.FLIGHT, save);
+            }
+
+            internal void QuickloadInFlight(Save save)
+            {
+                Announce(save);
+                StartAndFocus(save);
+            }
+
+            /// <summary>QuickSaveLoad.onQuickloadPipelineFinished, KSCPauseMenu.onPipelineFinished:
+            /// CurrentGame is still the old game.</summary>
+            internal void QuickloadAtSpaceCenter(Save save)
+            {
+                Announce(save);
+                Request(GameScenes.SPACECENTER, save);
+            }
+
+            internal void RevertToLaunch()
+            {
+                Announce(Current);
+                StartAndFocus(Current);
+            }
+
+            /// <summary>FlightDriver.RevertToPrelaunch.</summary>
+            internal void RevertToEditor()
+            {
+                Announce(flightCache);
+                Request(GameScenes.EDITOR, Current);
+            }
+
+            /// <summary>RewindLauncher: CurrentGame is set to the rewind save's game.</summary>
+            internal void Rewind() => Request(GameScenes.SPACECENTER, Current);
+
+            /// <summary>The save with Parsek switched off in it, then on again.</summary>
+            internal void WithParsekOff(Action<Session> play)
+            {
+                Save on = Current;
+                Current = new Save { Name = on.Name, Mark = on.Mark, Mode = on.Mode, Slot = on.Slot, Inert = true };
+                play(this);
+                Current = on;
+            }
+
+            /// <summary>Announced, then no scene request.</summary>
+            internal void TurnedBack(Save save)
+            {
+                Announce(save);
+                frame++;
+            }
+
+            /// <summary>No stock path does this: persistent.sfs replaced and the scene asked for
+            /// with neither CurrentGame nor the event saying so.</summary>
+            internal void UnannouncedLoad(Save save) => Request(GameScenes.SPACECENTER, save);
+        }
+    }
+}

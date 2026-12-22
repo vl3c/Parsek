@@ -22,11 +22,13 @@ namespace Parsek.Tests
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekGameModeGate.ResetForTesting();
             RaceGate.Clear(out _);
+            RaceSites.Reconcile(SitesState.Stock, "test");
         }
 
         public void Dispose()
         {
             RaceGate.Clear(out _);
+            RaceSites.Reconcile(SitesState.Stock, "test");
             ParsekGameModeGate.ResetForTesting();
             ParsekLog.ResetTestOverrides();
         }
@@ -120,6 +122,42 @@ namespace Parsek.Tests
                     Assert.Equal(
                         scene == GameScenes.FLIGHT && startup == FlightDriver.StartupBehaviours.RESUME_SAVED_CACHE,
                         ParsekRaceBoot.EntersFlightCache(scene, startup));
+        }
+
+        [Fact]
+        public void Entered_TheGameAnnouncedInTheSameFrame_ExceptForAFlight()
+        {
+            ParsekRaceBoot.GameFacts read = Facts(Mark("race_a")), announced = Facts(Mark("race_b"));
+            foreach (GameScenes scene in Enum.GetValues(typeof(GameScenes)))
+            {
+                Assert.Same(scene == GameScenes.FLIGHT ? read.RaceNode : announced.RaceNode,
+                    ParsekRaceBoot.Entered(scene, announced, true, read).RaceNode);
+                Assert.Same(read.RaceNode, ParsekRaceBoot.Entered(scene, announced, false, read).RaceNode);
+                Assert.Same(read.RaceNode,
+                    ParsekRaceBoot.Entered(scene, default(ParsekRaceBoot.GameFacts), true, read).RaceNode);
+            }
+        }
+
+        [Fact]
+        public void ReadAnnouncedGame_TakesTheGameNodeOrARootThatHoldsIt()
+        {
+            ParsekGameModeGate.SaveFolderOverrideForTesting = Folder;
+            ConfigNode mark = Mark("race_a");
+            var root = new ConfigNode("root");
+            ConfigNode game = root.AddNode("GAME");
+            game.AddValue("Mode", "CAREER");
+            game.AddNode(mark);
+            foreach (ConfigNode node in new[] { root, game })
+            {
+                ParsekRaceBoot.GameFacts facts = ParsekRaceBoot.ReadAnnouncedGame(node);
+                Assert.True(facts.HasGame && facts.ActiveGameMode && !facts.ParsekInert);
+                Assert.Equal(mark.ToString(), facts.RaceNode.ToString());
+            }
+            game.SetValue("Mode", "MISSION");
+            Assert.False(ParsekRaceBoot.ReadAnnouncedGame(root).ActiveGameMode);
+
+            Assert.False(ParsekRaceBoot.ReadAnnouncedGame(null).HasGame);
+            Assert.False(ParsekRaceBoot.ReadAnnouncedGame(new ConfigNode("root")).HasGame);
         }
 
         // ------------------------------------------------------------------ apply and clear
