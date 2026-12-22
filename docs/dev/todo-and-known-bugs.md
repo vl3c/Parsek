@@ -2012,7 +2012,7 @@ Green today: rover routes on Kerbin (RVR lanes, with the middle-stop render RVR-
 - B12. The depot route with two delivering stops (owed by #3296, ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY, repeated-docking plan PR 6): per run the depot loses what the stations gain. Blocker: no fixture has a depot and two delivering stations (`station-pair-lko` has two stations only); #3311 did not build it, despite its title.
 - B13. A multi-stop route whose middle stop is a FOREIGN station (a vessel outside the route's tree), owed by the struck ROUTE-MIDDLE-STOP-STATION-GHOST.
 
-Old test-program entries to re-read against this list before anyone works on them, because part of each is already done: INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER, HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND, FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS, FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH (IR-5 flew the Mun half), FIXTURE-DEPOT-ROUTE-RECORDED-LANE-PENDING, FIXTURE-DUNA-PARK-RECORDED-LANE-PENDING. Also open in this area: ROUTE-CREATION-TREE-IDS-UNREAD, LOOPED-DOCK-LIVE-STATION (leftovers), and the cleanups and reviews of section D. ROUTE-LOOP-TRIM was closed on 2026-12-17; its owed lanes are B1 (LSD-5), B4 (a lane that applies a trim through the window) and B11 (the mining-start clamp).
+Old test-program entries to re-read against this list before anyone works on them, because part of each is already done: INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER, HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND, FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS, FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH (IR-5 flew the Mun half), FIXTURE-DEPOT-ROUTE-RECORDED-LANE-PENDING, FIXTURE-DUNA-PARK-RECORDED-LANE-PENDING. Also open in this area: LOOPED-DOCK-LIVE-STATION (leftovers), and the cleanups and reviews of section D. ROUTE-LOOP-TRIM was closed on 2026-12-17; its owed lanes are B1 (LSD-5), B4 (a lane that applies a trim through the window) and B11 (the mining-start clamp).
 
 ### C. Owner decisions of 2026-12-16 (decision cards, 12:54Z to 13:07Z)
 
@@ -5046,10 +5046,8 @@ static overview line is retired outright, with no dead code left:
   and four xUnit classes that tested only the line.
 - Untouched: the ghost polyline's own drawing, `drewNonOrbitalLegRecordings` (still the sole
   ownership source) and `GhostMapPresence.NotePaintedRecordingLine`.
-- Kept on the wire, now with no runtime reader: `Route.CreationTreeRecordingIds`
-  (`CREATION_TREE_RECORDINGS`), read and written by `RouteCodec` and present in the format golden
-  and the committed route fixtures. Dropping it is not part of this fix; todo
-  ROUTE-CREATION-TREE-IDS-UNREAD.
+- Kept on the wire by this fix with no runtime reader: `Route.CreationTreeRecordingIds`
+  (`CREATION_TREE_RECORDINGS`); removed 2026-12-22, todo ROUTE-CREATION-TREE-IDS-UNREAD.
   `Route.DispatchWindowPeriod` stays as before (informational, reported into the manifest).
 - Harness: `rendercompose.py` loses the two window keys `routeLineBuilds` /
   `routeCoDrawViolations`, the three record parsers and the overview-line half of RC-ROUTE (the
@@ -5110,7 +5108,7 @@ asserts only that every view was taken): `interbody-route-recorded` has no deriv
 instant (the Duna route's anchor is not computable from the committed bytes: `loopAnchorUT = -1`
 and per-tick re-aim windows), so a behavioural map lane of that ship needs one first.
 
-## ROUTE-CREATION-TREE-IDS-UNREAD: `Route.CreationTreeRecordingIds` is saved and loaded but nothing reads it [FILED 2026-11-12 with ROUTE-LINE-DETACHED-SEGMENTS; OPEN]
+## ~~ROUTE-CREATION-TREE-IDS-UNREAD~~: `Route.CreationTreeRecordingIds` is saved and loaded but nothing reads it [FILED 2026-11-12 with ROUTE-LINE-DETACHED-SEGMENTS; FIXED 2026-12-22 (1.0.6)]
 
 **Fact.** `Route.CreationTreeRecordingIds` (persisted as `CREATION_TREE_RECORDINGS` by
 `RouteCodec`) had one runtime reader, the supply route overview line. That line is retired, so
@@ -5123,8 +5121,10 @@ feature's keys is not a shape change when their absence already means the featur
 old saves load with the key ignored and drop it on the next save, committed fixtures and the
 frozen golden keep the inert lines, and no format number moves.
 
-**Why it is not done yet.** The retirement was kept to the map line; the field and its save /
-load are untouched there.
+**Done.** The field, the builder's capture and its `creationTreeRecordings=` log token, the codec
+key and the trim copy are gone; no format number moved. The M-MIS-9 freeze never read the field:
+it compares with the route's `SourceRefs` and the base ids of its excluded keys. xUnit
+`RouteCodecTests.RetiredCreationTreeNode_LoadsIgnored_AndIsNotWrittenBack`.
 
 ## ~~REFLY-ANCHOR-EPSILON-1300KM~~: Re-Fly render anchors in RW-5 / RW-6 / RW-7 carried offsets of 64 km to 22,820 km [FILED 2026-11-12 from the first real run index (`run_index.py health-regressions`), runs `2026-11-11_0218_RW-5`, `2026-11-10_2237_RW-6`, `2026-11-11_0140_RW-7`. CAUSE FOUND 2026-11-12 (a frame defect in the seed epsilon, reproduced headless and confirmed from the PC logs). FIXED 2026-11-12 headless; open only for the live proof below]
 

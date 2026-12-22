@@ -166,7 +166,7 @@ Open:
 - `LOOPED-DOCK-LIVE-STATION`: steps 1 to 7 merged; leftovers of the live-station approach routes use.
 - `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`, `WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE`:
   looped-docking leftovers.
-- `ROUTE-CREATION-TREE-IDS-UNREAD`.
+- ~~`ROUTE-CREATION-TREE-IDS-UNREAD`~~: fixed 2026-12-22 (the unread field and its save key are gone).
 - Route items inside umbrella entries: `NEXT-TESTS-TO-BUILD-2026-11-11` (linked round-trip routes and
   the "every N loops" cadence, live, which is B8; a live claw grab of a derelict and a route through
   it), `TEST-GAP-AUDIT-2026-10-31-RESIDUE` (route render lanes that still pin counts; fixes proven
