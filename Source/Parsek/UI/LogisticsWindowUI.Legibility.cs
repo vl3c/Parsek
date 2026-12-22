@@ -405,9 +405,10 @@ namespace Parsek
                 countdown.Branch, countdown.Seconds, leg.RunScheduled, warned);
             leg.NextTooltip = LogisticsRoutePresentation.FormatNextTooltip(
                 countdown.Branch, nextUT, leg.RunScheduled, warned, formatDate);
+            double nextTransit = RouteOrchestrator.NextRunTransitSeconds(route, currentUT);
             leg.NextLine = LogisticsRoutePresentation.FormatNextLine(
                 countdown.Branch, nextUT, leg.RunScheduled,
-                route.TransitDuration > 0.0 ? ParsekTimeFormat.FormatDuration(route.TransitDuration) : null,
+                nextTransit > 0.0 ? ParsekTimeFormat.FormatDuration(nextTransit) : null,
                 formatDate);
 
             // The classification is logged once per refresh per route, and at once when

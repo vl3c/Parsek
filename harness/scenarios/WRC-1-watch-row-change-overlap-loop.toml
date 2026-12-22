@@ -93,8 +93,9 @@ tier = "operator"
 # explicit-UT WarpToUT; (3) the 1x dwell is 65 s, the least that brackets the predicted row
 # change (+-5 s, one lock step) and the second row's end plus its 3 s hold; the 10x leg is
 # the 325 s of the first row; (4) no burn; (5) no coast; (6) deterministic seam steps, a
-# refused verb fails the run, retry `once`; (7) recordings pinned 2..2 (the
-# host's two; the loop and the watch record nothing); (8) operator until flown, 177 s
+# refused verb fails the run, retry `once`; (7) recordings pinned 3..3 (the
+# host's two, plus since #3142 the segment the load's resumed spawn continues in, because the
+# host's row was committed under split rules v1; the loop and the watch record nothing); (8) operator until flown, 177 s
 # measured (one load, ~33 s at 10x, 65 s at 1x); (9) flight_efficiency.py after the first
 # green flight: run on 2026-11-26_2012, the 1x leg is 65 of its 121 s of seam steps; the anchor
 # is now measured (440.74), so 795 -> 845 would keep both ends at 1x and save about 15 s, left
@@ -153,7 +154,7 @@ D14 = ["kerbin", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 2, max = 2 }
+count = { min = 3, max = 3 }
 
 [expectations.logContracts]
 required = [
@@ -193,7 +194,7 @@ tombstones    = { max = 0 }
 [expectations.recordings.structure]
 committedTrees = { min = 1, max = 1 }
 trees          = { min = 1, max = 1 }
-recordings     = { min = 2, max = 2 }
+recordings     = { min = 3, max = 3 }
 
 [runtime]
 budgetSeconds = 1500
