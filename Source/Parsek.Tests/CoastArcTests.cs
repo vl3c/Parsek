@@ -41,6 +41,10 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
+        private static ParsekFlightGhostPositioner OwnCatalogPositioner() =>
+            new ParsekFlightGhostPositioner(null,
+                new ParsekFlightPlaybackLane(null, null, RecordingPlaybackCatalog.Own));
+
         // --- the orbit ---
 
         private static readonly CoastArcBody Mun = new CoastArcBody(
@@ -363,7 +367,7 @@ namespace Parsek.Tests
             CelestialBody mun = InstallMun();
             List<TrajectoryPoint> frames = Coast();
             CoastArcScope scope = CoastArcScope.ForSection(Section(frames));
-            var positioner = new ParsekFlightGhostPositioner(null, null);
+            var positioner = OwnCatalogPositioner();
             for (float t = 0.125f; t < 1f; t += 0.125f)
             {
                 ParsekFlightPlaybackLane.GhostPosEntry entry = Entry(mun, frames[3], frames[4], t);
@@ -388,7 +392,7 @@ namespace Parsek.Tests
             // The far watch, the distance LOD and the explosion anchor read this one.
             InstallMun();
             List<TrajectoryPoint> frames = Coast();
-            var positioner = new ParsekFlightGhostPositioner(null, null);
+            var positioner = OwnCatalogPositioner();
             double ut = frames[3].ut + 0.5 * Step;
             int cachedIndex = 0;
             Assert.True(positioner.TryResolvePointWorldPosition(frames, ref cachedIndex, ut, out Vector3d drawn,
@@ -570,7 +574,7 @@ namespace Parsek.Tests
             Vector3d truth = World(OnOrbit(ut, lift: 20.0));
 
             // Flight: the drawn lander.
-            Assert.True(new ParsekFlightGhostPositioner(null, null).TryResolveRecordedRelativeAnchorPose(
+            Assert.True(OwnCatalogPositioner().TryResolveRecordedRelativeAnchorPose(
                 "lander", "mothership", 1, ut, out ParsekFlight.RelativeAnchorPose flight));
             Assert.InRange((flight.worldPos + d - truth).magnitude, 0.0, 0.005);
 
@@ -622,7 +626,7 @@ namespace Parsek.Tests
             TrackSection section = lander.TrackSections[0];
             RecordingTree tree = TreeOf(lander);
             RecordingStore.AddCommittedTreeForTesting(tree);
-            var positioner = new ParsekFlightGhostPositioner(null, null);
+            var positioner = OwnCatalogPositioner();
             double ut = frames[3].ut + 0.5 * Step;
             TrajectoryPoint offset = section.frames.Single(p => Math.Abs(p.ut - ut) < 1e-9);
             var d = new Vector3d(offset.latitude, offset.longitude, offset.altitude);
@@ -686,7 +690,7 @@ namespace Parsek.Tests
             // The player's default is verbose logging on; nothing prints again inside its interval.
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.ClockOverrideForTesting = () => 1024.0;
-            var positioner = new ParsekFlightGhostPositioner(null, null);
+            var positioner = OwnCatalogPositioner();
             double ut = frames[3].ut + 0.5 * Step;
             bool resolved = true;
             for (int i = 0; i < 10; i++)

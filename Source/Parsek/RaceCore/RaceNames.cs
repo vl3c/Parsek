@@ -82,6 +82,21 @@ namespace Parsek
             return Clean(Cut(raceName, forNames - player.Length) + SaveNameSeparator + player);
         }
 
+        /// <summary>
+        /// <see cref="BuildSaveName"/>'s name, with a number after it when <paramref name="isTaken"/>
+        /// says it is in use. After 99 the last one comes back, taken: the caller refuses it.
+        /// </summary>
+        internal static string BuildFreshSaveName(string raceName, string displayName, int maxLength, Func<string, bool> isTaken)
+        {
+            string name = BuildSaveName(raceName, displayName, maxLength);
+            for (int n = 2; n <= 99 && isTaken(name); n++)
+            {
+                string number = " " + n.ToString(CultureInfo.InvariantCulture);
+                name = BuildSaveName(raceName, displayName, maxLength - number.Length) + number;
+            }
+            return name;
+        }
+
         private static string Cut(string text, int length)
         {
             if (text.Length <= length)

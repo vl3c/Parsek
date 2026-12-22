@@ -1194,6 +1194,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #   RaceSetup action=create race= name= folder= mode= preset= [look= sites= noRetakes=
     #     parts= endDate= as=], Space Center only, TWO-PHASE like NewGame: a multiplayer race
     #     made in the shared folder and the save it is played in, entered.
+    #   RaceSetup action=join folder= name=|startOverPlayerId= [look= anyway= as=] (R1-11), the
+    #     same way: a seat in the race of that folder, or a new save for a seat the player has.
     "RaceSetup",
 )
 
@@ -6525,18 +6527,25 @@ def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
 # RaceSetup: mirrored from TestCommands/TestCommandRaceSetup.cs (RaceSetupSourceSyncTests). `mode`
 # is read by validate_race_setup_step and not by UiAction's closed-arg row, as for NewGame.
 RACESETUP_VERB = "RaceSetup"
-RACESETUP_ACTIONS: Tuple[str, ...] = ("create",)
+RACESETUP_ACTIONS: Tuple[str, ...] = ("create", "join")
 RACESETUP_REQUIRED_KEYS: Tuple[str, ...] = ("race", "name", "folder", "mode", "preset")
 RACESETUP_OPTIONAL_KEYS: Tuple[str, ...] = ("look", "sites", "noRetakes", "parts", "endDate", "as")
+RACESETUP_START_OVER_KEY = "startOverPlayerId"
+RACESETUP_ANYWAY_KEY = "anyway"
+# Starting over (startOverPlayerId=) takes the seat's own name and look.
+RACESETUP_JOIN_REQUIRED_KEYS: Tuple[str, ...] = ("folder", "name")
+RACESETUP_JOIN_OPTIONAL_KEYS: Tuple[str, ...] = ("look", RACESETUP_START_OVER_KEY,
+                                                 RACESETUP_ANYWAY_KEY, "as")
 RACESETUP_ARG_KEYS: Tuple[str, ...] = (("action",) + RACESETUP_REQUIRED_KEYS
-                                       + RACESETUP_OPTIONAL_KEYS)
+                                       + RACESETUP_OPTIONAL_KEYS
+                                       + (RACESETUP_START_OVER_KEY, RACESETUP_ANYWAY_KEY))
 RACESETUP_SWITCH_VALUES: Tuple[str, ...] = ("off", "on")
 RACESETUP_PART_TOKENS: Tuple[str, ...] = ("mh", "bg", "rsp")
 RACESETUP_PARTS_INSTALLED = "installed"
 RACESETUP_ARG_INVALID_REASON = "racesetup-arg-invalid"
 RACESETUP_NOT_ACTIVE_REASON = "racesetup-not-active"
 # RaceSetupReasons.All (RaceCore/RaceSetupReasons.cs), the setup dialog's own words, in order.
-RACESETUP_CREATE_REASONS: Tuple[str, ...] = (
+RACESETUP_REASONS: Tuple[str, ...] = (
     "race-name-empty", "race-name-too-long", "race-name-characters", "race-name-invisible",
     "display-name-empty", "display-name-too-long", "display-name-characters",
     "display-name-invisible",
@@ -6544,19 +6553,22 @@ RACESETUP_CREATE_REASONS: Tuple[str, ...] = (
     "making-history-missing", "date-unit-not-second", "file-not-readable",
     "folder-path-unsafe", "folder-characters", "folder-path-too-long", "folder-missing",
     "folder-not-writable", "folder-unreadable", "folder-has-race", "folder-has-players",
+    "folder-no-race", "race-unreadable", "race-format-newer", "difficulty-unreadable",
+    "players-arriving", "race-full", "display-name-taken", "look-taken", "player-unknown",
+    "player-unreadable", "ladder-unknown", "site-table-unknown",
     "install-unreadable", "save-path-too-long", "save-name-unusable", "save-exists",
     "race-frozen",
-    "save-not-created", "save-not-written", "folder-not-written", "start-failed",
+    "save-not-created", "save-not-written", "folder-not-written", "seat-taken", "start-failed",
 )
-# The last four come after the first write, as ERROR; every other one can be a REJECTED.
-RACESETUP_ERROR_ONLY_REASONS: Tuple[str, ...] = RACESETUP_CREATE_REASONS[-4:]
+# The last five come after the first write, as ERROR; every other one can be a REJECTED.
+RACESETUP_ERROR_ONLY_REASONS: Tuple[str, ...] = RACESETUP_REASONS[-5:]
 
 
 def validate_race_setup_step(index: int, step_args: Dict, run_save_name: Optional[str],
                              snapshot_saves: Iterable[str] = ()) -> List[str]:
     """Pre-launch shape check for one ``RaceSetup`` step. What the race itself refuses (a name, the
-    look's range, the date, the folder) is left alone: a lane may drive each refusal. ``as=`` is
-    REQUIRED of a lane, in ``<runSaveName>-<suffix>`` form and listed in ``[fixture]
+    look's range, the date, the folder, the seat) is left alone: a lane may drive each refusal.
+    ``as=`` is REQUIRED of a lane, in ``<runSaveName>-<suffix>`` form and listed in ``[fixture]
     snapshotSaves``: the verb refuses a save that exists, and that list is what removes the one an
     earlier flight left."""
     where = "driver.steps[%d].args" % index
@@ -6565,17 +6577,30 @@ def validate_race_setup_step(index: int, step_args: Dict, run_save_name: Optiona
     if action is None or str(action) == "":
         errors.append("%s.action: %s REQUIRES it; the seam answers REJECTED missing-arg"
                       % (where, RACESETUP_VERB))
-    elif action not in RACESETUP_ACTIONS:
+        return errors
+    if action not in RACESETUP_ACTIONS:
         errors.append("%s.action: %r must be one of %s; the seam answers REJECTED unknown-action"
                       % (where, action, " or ".join(repr(v) for v in RACESETUP_ACTIONS)))
-    for key in RACESETUP_REQUIRED_KEYS:
-        if step_args.get(key) is None:
-            errors.append("%s.%s: %s REQUIRES it; the seam answers REJECTED missing-arg"
-                          % (where, key, RACESETUP_VERB))
+        return errors
+    joins = action == RACESETUP_ACTIONS[1]
+    starts_over = joins and step_args.get(RACESETUP_START_OVER_KEY) is not None
+    required = RACESETUP_JOIN_REQUIRED_KEYS if joins else RACESETUP_REQUIRED_KEYS
+    for key in required:
+        if step_args.get(key) is None and not (starts_over and key == "name"):
+            errors.append("%s.%s: %s action=%s REQUIRES it; the seam answers REJECTED missing-arg"
+                          % (where, key, RACESETUP_VERB, action))
+    if starts_over:
+        for key in ("name", "look"):
+            if step_args.get(key) is not None:
+                errors.append("%s.%s: the seat of %s keeps its own; the seam answers REJECTED %s"
+                              % (where, key, RACESETUP_START_OVER_KEY, RACESETUP_ARG_INVALID_REASON))
+    read = ("action",) + required + (RACESETUP_JOIN_OPTIONAL_KEYS if joins
+                                     else RACESETUP_OPTIONAL_KEYS)
     for key, values in (("mode", NEWGAME_MODE_VALUES), ("preset", NEWGAME_PRESET_VALUES),
-                        ("sites", RACESETUP_SWITCH_VALUES), ("noRetakes", RACESETUP_SWITCH_VALUES)):
+                        ("sites", RACESETUP_SWITCH_VALUES), ("noRetakes", RACESETUP_SWITCH_VALUES),
+                        (RACESETUP_ANYWAY_KEY, RACESETUP_SWITCH_VALUES)):
         raw = step_args.get(key)
-        if raw is not None and raw not in values:
+        if key in read and raw is not None and raw not in values:
             errors.append("%s.%s: %r must be one of %s (case-sensitive); the seam answers REJECTED "
                           "%s" % (where, key, raw, " or ".join(repr(v) for v in values),
                                   RACESETUP_ARG_INVALID_REASON))
@@ -6584,13 +6609,14 @@ def validate_race_setup_step(index: int, step_args: Dict, run_save_name: Optiona
         errors.append("%s.look: %r is not a whole number; the seam answers REJECTED %s"
                       % (where, look, RACESETUP_ARG_INVALID_REASON))
     parts = step_args.get("parts")
-    if parts is not None and parts != RACESETUP_PARTS_INSTALLED \
+    if "parts" in read and parts is not None and parts != RACESETUP_PARTS_INSTALLED \
             and any(t not in RACESETUP_PART_TOKENS for t in str(parts).split(",")):
         errors.append("%s.parts: %r must be %r or a comma list of %s; the seam answers REJECTED %s"
                       % (where, parts, RACESETUP_PARTS_INSTALLED, ", ".join(RACESETUP_PART_TOKENS),
                          RACESETUP_ARG_INVALID_REASON))
     end = step_args.get("endDate")
-    if end is not None and not re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", str(end)):
+    if "endDate" in read and end is not None \
+            and not re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", str(end)):
         errors.append("%s.endDate: %r must read yyyy-MM-ddTHH:mm:ssZ; the seam answers REJECTED %s"
                       % (where, end, RACESETUP_ARG_INVALID_REASON))
     save = str(step_args.get("as") or "")
@@ -6603,8 +6629,8 @@ def validate_race_setup_step(index: int, step_args: Dict, run_save_name: Optiona
         errors.append("%s.as: %r must be listed in fixture.%s, which removes the one an earlier "
                       "flight left (the seam answers REJECTED save-exists)"
                       % (where, save, SNAPSHOT_SAVES_KEY))
-    for key in sorted(str(k) for k in step_args if k not in RACESETUP_ARG_KEYS):
-        errors.append("%s.%s: %s does not read it" % (where, key, RACESETUP_VERB))
+    for key in sorted(str(k) for k in step_args if k not in read):
+        errors.append("%s.%s: %s action=%s does not read it" % (where, key, RACESETUP_VERB, action))
     return errors
 
 
@@ -16653,7 +16679,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "newgame-switch-segment-session": "driver-gate",
     "newgame-merge-journal": "driver-gate",
     "newgame-as-arg-invalid": "driver-arg",
-    # RaceSetup (RACESETUP_CREATE_REASONS less the four that come after the first write). A choice
+    # RaceSetup (RACESETUP_REASONS less the five that come after the first write). A choice
     # the spec makes is the arg's fault; the folder, the install and the saves are the state's.
     "racesetup-arg-invalid": "driver-arg",
     "race-name-empty": "driver-arg",
@@ -16679,6 +16705,18 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "folder-unreadable": "driver-gate",
     "folder-has-race": "driver-gate",
     "folder-has-players": "driver-gate",
+    "folder-no-race": "driver-gate",
+    "race-unreadable": "driver-gate",
+    "race-format-newer": "driver-gate",
+    "difficulty-unreadable": "driver-gate",
+    "players-arriving": "driver-gate",
+    "race-full": "driver-gate",
+    "display-name-taken": "driver-arg",
+    "look-taken": "driver-arg",
+    "player-unknown": "driver-arg",
+    "player-unreadable": "driver-gate",
+    "ladder-unknown": "driver-gate",
+    "site-table-unknown": "driver-gate",
     "install-unreadable": "driver-gate",
     "save-path-too-long": "driver-gate",
     "save-name-unusable": "driver-arg",

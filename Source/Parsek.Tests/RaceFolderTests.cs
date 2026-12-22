@@ -332,6 +332,18 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AnUndo_ThatALongLockStops_CanBeFinished_FoldersToo()
+        {
+            var trail = new RaceWriteTrail(root, null, ms => { });
+            string path = Path.Combine(root, "players", "p_1", "player.cfg"), reason;
+            Assert.True(RaceFolder.TryWriteNewFile(path, Bytes, trail, out reason), reason);
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Assert.False(trail.Undo());
+            Assert.True(trail.Undo());
+            Assert.Empty(Entries());
+        }
+
+        [Fact]
         public void AnUndo_WaitsForABriefLock()
         {
             FileStream held = null;

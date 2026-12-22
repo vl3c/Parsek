@@ -173,6 +173,17 @@ namespace Parsek.Tests
             Assert.StartsWith("file-not-readable race.cfg:", Refused(r => { }, i => i.ParsekVersion = "1//2"));
         }
 
+        // No accepted name is known to change; the comparison is for one nobody thought of.
+        [Fact]
+        public void ANameThatReadsBackDifferent_IsRefusedByName()
+        {
+            string reason;
+            Assert.True(RaceCreatePlan.IsSame("name", "a b", "a b", out reason));
+            Assert.Null(reason);
+            Assert.False(RaceCreatePlan.IsSame("name", "a\u00a0b", "a b", out reason));
+            Assert.Equal("differs:name", reason);
+        }
+
         [Fact]
         public void EveryAcceptedName_ReadsBackAsTyped()
         {
@@ -205,15 +216,16 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Reasons_AreDistinct_AndLeftBehindIsOnlyEverAdded()
+        public void Reasons_AreDistinct_AndSomeAreOnlyEverAdded()
         {
             Assert.Equal(RaceSetupReasons.All.Length, RaceSetupReasons.All.Distinct().Count());
-            Assert.DoesNotContain(RaceSetupReasons.LeftBehind, RaceSetupReasons.All);
+            string[] added = { RaceSetupReasons.LeftBehind, RaceSetupReasons.NothingShared };
+            Assert.Empty(RaceSetupReasons.All.Intersect(added));
             foreach (System.Reflection.FieldInfo field in typeof(RaceSetupReasons).GetFields(
                 System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic))
             {
-                if (field.IsLiteral && !field.Name.EndsWith("Prefix") && field.Name != nameof(RaceSetupReasons.LeftBehind))
-                    Assert.Contains((string)field.GetRawConstantValue(), RaceSetupReasons.All);
+                if (field.IsLiteral && !field.Name.EndsWith("Prefix"))
+                    Assert.Contains((string)field.GetRawConstantValue(), RaceSetupReasons.All.Concat(added));
             }
         }
     }
@@ -235,7 +247,7 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
-        private sealed class FakeSave : IRaceNewSave
+        internal sealed class FakeSave : IRaceNewSave
         {
             internal readonly List<string> Steps = new List<string>();
             internal readonly InMemoryRaceFolder Folder = new InMemoryRaceFolder();
@@ -377,6 +389,28 @@ namespace Parsek.Tests
             Assert.Equal("discard", save.Steps.Last());
         }
 
+        // The game stops dead after the race mark (no shared file yet) or after the shared player.cfg.
+        [Theory]
+        [InlineData(0, null)]
+        [InlineData(1, "folder-has-players")]
+        public void WhatACrashLeaves_IsARaceSaveWithNoRaceInTheFolder(int sharedFiles, string createAgain)
+        {
+            var whole = new InMemoryRaceFolder();
+            var save = new FakeSave();
+            RaceCreatePlan plan = RaceCreatePlanTests.Plan();
+            string reason;
+            Assert.True(ParsekRaceSetup.Run(plan, save, whole, out reason), reason);
+            var crashed = new InMemoryRaceFolder();
+            foreach (string path in whole.Writes.Take(sharedFiles))
+                crashed.Files[path] = whole.Files[path];
+
+            Assert.Equal("no-race:not-found",
+                RaceSession.Open(plan.Link, save.Folder).Runtime.ReadStatus(crashed).Folder);
+            Assert.Equal(createAgain, RaceFolderCheck.CheckForCreate(crashed, 20));
+            crashed.Files.Clear();
+            Assert.Null(RaceFolderCheck.CheckForCreate(crashed, 20));
+        }
+
         [Fact]
         public void AGameThatDoesNotStart_KeepsTheRaceAndItsSave()
         {
@@ -444,11 +478,20 @@ namespace Parsek.Tests
         [Fact]
         public void DateRuleAndMakingHistory()
         {
-            var race = new RaceManifest { DateUnit = "SECOND" };
+            var race = new RaceManifest
+            {
+                DateUnit = "SECOND", LadderId = "standard-1", SiteTableId = "kerbin-equator-1", PartSets = new[] { "restock-plus" },
+            };
             Assert.Null(RaceInstallCheck.Check(race, false));
             race.AlternateSites = true;
             Assert.Equal("making-history-missing", RaceInstallCheck.Check(race, false));
             Assert.Null(RaceInstallCheck.Check(race, true));
+            race.PartSets = new[] { "restock-plus", "near-future" };
+            Assert.Equal("part-set-unknown", RaceInstallCheck.Check(race, true));
+            race.SiteTableId = "kerbin-equator-2";
+            Assert.Equal("site-table-unknown", RaceInstallCheck.Check(race, true));
+            race.LadderId = "standard-2";
+            Assert.Equal("ladder-unknown", RaceInstallCheck.Check(race, true));
             race.DateUnit = "DAY";
             Assert.Equal("date-unit-not-second", RaceInstallCheck.Check(race, true));
             string reason;

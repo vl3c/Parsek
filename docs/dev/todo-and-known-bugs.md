@@ -4646,8 +4646,8 @@ can share. Close this entry when P2c-01 and P2c-04 have both landed.
   `ResetPerFramePlaybackCounters` as before, while a budget passed in is never reset by an engine
   (its owner, R3W-09, resets it once per frame). `frameSpawnCount` stays the engine's own count for
   its frame log lines; the throttle line prints the budget's numbers with unchanged text. Tests:
-  `GhostSpawnFrameBudgetTests`. Owed: in-game `GhostPlayback` (lane S1.4) and `GhostLifecycle`
-  (LT-5).
+  `GhostSpawnFrameBudgetTests`. In-game `GhostPlayback` (lane S1.4) passed on 2026-12-22; owed:
+  `GhostLifecycle` (LT-5).
 
 ## ~~RACE-0-ALT-PIN-FROM-ONE-FLIGHT~~: RACE-0's confirming flight read PARSEK-FAIL on a launch-site altitude window sized from one flight [FILED 2026-11-17 from run `2026-11-17_0317` (PC, scratch build ca454c963, PARSEK-FAIL(expectation)). FIXED 2026-11-17, branch `mp/t-07c-race-0-widen-alt-windows`; harness spec only, not a Parsek defect; third flight `2026-11-17_0340` PASS; low]
 
@@ -4692,9 +4692,9 @@ builder takes the focus tree from `catalog.TryFindFocusTree(rec.RecordingId, rec
 `catalog.PendingTree`; the private `TryFindFocusTree(Recording)` copy is deleted. Proof: two
 fake-catalog cells in `ProductionAnchorWorldFrameResolverTests` (a tree only the catalog holds
 resolves; a tree only the store holds fails `focus-tree-missing`). Owed on the PC: in-game
-`MapRender` and `GhostMap`, lanes S1.6, S1.7 and H44.
+`MapRender`, lane S1.7 (`GhostMap`, S1.6 and H44, passed on 2026-12-22).
 
-## MP-P2B-PLAYBACK-LANE: the per-engine ghost playback state moves off `ParsekFlight`, so a second engine for rivals can run beside the player's own [FILED 2026-12-22 for the multiplayer prerefactor P2b (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2b-01 to P2b-10). IN PROGRESS: P2b-02 to P2b-06 done on branch `mp/p2b-02-playback-lane`, P2b-07 and P2b-08 on `mp/p2b-07-lane-late-update`; P2b-09 and P2b-10 open; refactor, no product change]
+## MP-P2B-PLAYBACK-LANE: the per-engine ghost playback state moves off `ParsekFlight`, so a second engine for rivals can run beside the player's own [FILED 2026-12-22 for the multiplayer prerefactor P2b (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2b-01 to P2b-10). DONE 2026-12-22, lanes owed: P2b-02 to P2b-06 on branch `mp/p2b-02-playback-lane`, P2b-07 and P2b-08 on `mp/p2b-07-lane-late-update`, P2b-09 and P2b-10 on `mp/p2b-09-lane-resets`; refactor, no product change]
 
 `ParsekFlightPlaybackLane` (`Source/Parsek/Controllers/`, reached as `ParsekFlight.Lane`) holds what
 one playback engine positions its ghosts with:
@@ -4724,11 +4724,26 @@ one playback engine positions its ghosts with:
   and the zone rendering with its watch cutoff and protection) and `GhostWorlds`
   (`IGhostWorldLookup`: a ghost's position by recording id, for the trace). `ParsekFlight` implements
   both for its own lane. The positioner now reads nothing but `Log` from its host.
+- P2b-09: the recording catalog (`IPlaybackCatalog`) is the lane's `Catalog`: the own lane is built with
+  `RecordingPlaybackCatalog.Own`, the positioner reads `lane.Catalog` and takes no catalog of its own,
+  and the playback host's Re-Fly anchor candidates read `host.Lane.Catalog`. A lane has no default
+  catalog, so a second engine cannot fall back to the player's timeline by leaving it out.
+- P2b-10: the lane owns its resets. `ClearForTeardown(reason)` (scene teardown,
+  `DestroyAllTimelineGhosts`) drops the orbit cache and the seven log-once sets,
+  `ClearIndexKeyedState(reason, index)` (a committed recording removed or inserted, the manual
+  preview's stop) the orbit cache and the two orbit sets, `ClearOrbitCache()` is the lane half of
+  `Positioner.ClearOrbitPlaybackCaches()`. The first two log one line. No reset touches the position
+  entries, the loop units or the attitude seams, as before: the first two are renewed every frame and
+  the seams prune themselves. Kept as it was: `loggedRelativeStart` and `loggedAnchorNotFound` are
+  built from a recording index too but are not dropped when the list shifts, so one diagnostic line can
+  be missing or repeated after an optimizer cut. `ParsekFlightPlaybackLaneTests` holds each reset to its members, a
+  second lane to keeping everything, and a new lane member to being in a reset or named as kept.
 
 Proof per step: `scripts/refactor/il_compare.py --fold Parsek.ParsekFlight=Parsek.ParsekFlightPlaybackLane`
 reports no moved-body difference; P2b-07 replaces field reads with parameters, which no fold covers,
-so its bodies are compared with those reads normalized to one token. The clears stay where they were until P2b-10. Lanes are owed after
-P2b-07 with P2b-08 and after P2b-10 (section 6.4 of the plan), none before.
+so its bodies are compared with those reads normalized to one token, and so are P2b-09's; P2b-10
+changes only the bodies at the clear sites. Lanes are owed once for the whole series, after P2b-10
+(section 6.4 of the plan).
 
 ## MP-P2A-PLAYBACK-CATALOG: playback looks recordings up by id through one port, so a second playback lane can answer from its own data [FILED 2026-11-16 for the multiplayer prerefactor P2a (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2a-01 to P2a-07). DONE 2026-12-22, all six tasks built: P2a-05 (branch `mp/p2a-05-anchor-resolver-catalog`), P2a-03 done (branch `mp/p2a-03-positioner-catalog`), P2a-04 done (branch `mp/p2a-04-tail-lift-catalog`), P2a-06 done (branch `mp/p2a-06-anchor-world-frame-catalog`), P2a-07 done (branch `mp/p2a-07-map-state-vectors-catalog`), P2a-02 done (branch `mp/p2a-02-engine-catalog`); refactor, no product change]
 
@@ -4739,15 +4754,15 @@ trees-then-pending-then-list recording lookup, and routed `RecordedRelativeAncho
 through them (trailing optional catalog; null reads `Own`). Proof: `RecordingPlaybackCatalogTests`
 (truth table, plus a sweep that drives verbatim copies of the deleted resolver lookups and the
 catalog over the same 14 fixtures), fake-catalog cells in
-`RecordedRelativeAnchorPoseResolverTests`. Owed on the PC: in-game `Pipeline-Anchor` and
-`GhostMap`, lanes H11 and H44. P2a-03 added the committed-first containment tree lookup
+`RecordedRelativeAnchorPoseResolverTests`. In-game `GhostMap` (lane H44)
+and `Pipeline-Anchor` (H11) passed on 2026-12-22. P2a-03 added the committed-first containment tree lookup
 (`TryFindTreeHolding`, `CatalogTreeOrder.CommittedFirstContainsKey`) and the committed-list
 recording scope (`CatalogRecordingScope.CommittedListOnly`), and routed the flight positioner
 through them: a `catalog` field from a trailing optional constructor parameter (null reads `Own`),
 the relative-anchor focus tree, the Trace-Sep parent lookup, and the pending tree of
 `BuildFlightRelativeAnchorResolverContext` (now a catalog parameter). Proof: truth-table rows and
 sweeps against verbatim copies of the replaced lookups, a fake-catalog positioner cell. Owed on
-the PC: in-game `Pipeline-Anchor` and `PlaybackFidelity`, lanes H11, LT-1 and H36. P2a-04
+the PC: in-game `PlaybackFidelity`, lanes LT-1 and H36 (H11 passed on 2026-12-22). P2a-04
 routed the tail-lift recording lookup (`ParsekFlightGhostPositioner.ResolveRecordingById`)
 through `CommittedListOnly` inside its try/catch; `ResolveTailLiftPlan` and
 `ParsekFlight.ResolveEffectiveAltitudeWithTailLift` take a trailing optional catalog (null reads
@@ -4755,8 +4770,8 @@ through `CommittedListOnly` inside its try/catch; `ResolveTailLiftPlan` and
 plan caches (keyed by recording id, shared by every catalog) are unchanged, and the tail-lift
 file left the ERS allowlist (its last raw read moved into the catalog). Proof: a sweep of the
 production lookup against a verbatim copy of the removed walk over 16 fixtures, fake-catalog
-plan cells and a source gate on the three calls in `FlightRecorderTerrainTests`. Owed on the PC:
-in-game `GhostPlayback`, lane S1.4. P2a-02 (last) is below.
+plan cells and a source gate on the three calls in `FlightRecorderTerrainTests`. In-game
+`GhostPlayback`, lane S1.4, passed on 2026-12-22. P2a-02 (last) is below.
 
 ## MP-P2A-PLAYBACK-CATALOG, P2a-02 as built: the ghost playback engine reads the catalog [DONE 2026-12-22, branch `mp/p2a-02-engine-catalog`; refactor, no product change; closes MP-P2A-PLAYBACK-CATALOG above]
 
@@ -4780,8 +4795,8 @@ beside them.
 Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the deleted lookup
 (`RecordingPlaybackCatalogTests`), fake-catalog cells in `GhostPlaybackEngineTests`, and
 `PlaybackCatalogEngineTests` (an IL gate that no engine or positioner call leaves the catalog out,
-and the no-tree answer of the three reads). Owed on the PC: in-game `GhostPlayback` and
-`Pipeline-Anchor`, lanes S1.4 and H11.
+and the no-tree answer of the three reads). In-game `GhostPlayback` and `Pipeline-Anchor`, lanes
+S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 
 ## MP-RACE-LOOK-TABLE, R5-07 as built: the four race looks as data [BUILT 2026-12-22, branch `mp/r5-07-look-table`; no player-visible change; H15 at `total=8` owed on the PC, colors wait for spike S3]
 
@@ -4810,6 +4825,39 @@ it), so the next one begins anew and asks again; a ghost handed over at a chain 
 options it was built with. The style is asked only when the fallback sphere is made. Neither is
 asked per frame (`PlaybackTrajectoryStyleTests` gates it over the IL). Nothing implements the two
 sources yet: the rival lane does (plan R3W-15, R5-09), and R5-04 is the style's next reader.
+S1.4 (42/40/0/2), S1.6 (29/17/0/12), H15 (7/7) and H44 (29/10/0/19) passed on the PC on 2026-12-22 on
+this branch's build.
+
+## MP-A5-MAP-VESSEL-STYLE, R5-04 as built: a ghost map vessel's name takes a style [DONE 2026-12-22 for the name, branch `mp/r5-04-map-style`; no product change; the orbit color lands with R3W-18]
+
+`GhostMapPresence.ComposeGhostVesselName(name, style)` replaces `BuildGhostProtoVesselName(name)`:
+`Ghost: `, then the style's label prefix, then the name (`Ghost: Ana - Kerbal X`). Every own site
+passes null and gets the text it had: the ghost ProtoVessel build, the in-place refresh after a
+rename, and the Tracking Station's focus target, whose first name was a literal of its own. A rival's
+map vessel is in none of the collections the refresh walks, so a rename cannot strip its prefix.
+
+Open, in R3W-18's pull request (its tick is the first caller): `GhostMapVessels.ApplyOrbitStyle`,
+`NeedsOrbitColor`, their xUnit cells and the in-game `GhostMap.StyledGhostMapVesselKeepsColor`.
+Decompiled KSP 1.12.5 for that task: `OrbitRenderer.Start` is the only stock code that colors a
+vessel's own orbit renderer (0.71 grey), `OrbitRendererBase.SetColor` keeps the color on that
+renderer (`nodeColor` for the icon, half of it for the line) and touches no material, so coloring one
+map vessel cannot tint another.
+
+## MP-A5-MAP-OVERLAY-STYLE, R5-05 as built: Parsek's map markers and trajectory lines can take a style [DONE 2026-12-22, branch `mp/r5-04-map-style`; seam only, no product change]
+
+`MapMarkerRenderer.DrawMarker` / `DrawMarkerAtScreen` and the two line builders of
+`GhostTrajectoryPolylineRenderer` (`BuildContinuousMapLine`, `RebuildLineForMode`) take an optional
+`PlaybackTrajectoryStyle`. No caller passes one, so in the flight map, the Tracking Station and a
+Mission Rewatch an own ghost's icon, label and lines are drawn as before. With a style the icon, the
+fallback diamond and the label take its color, the label its prefix (worded like
+`ComposeGhostVesselName`), and a line takes half its color as stock does for an orbit line, so both
+match the styled ghost's own map vessel.
+
+Nothing colored is shared: a line's color is on its own vertices (decompiled Vectrosity
+`VectorLine.SetColor` writes the line's `m_lineColors` and no material), and a marker sets the GUI
+color and the label style's color again for each draw. A mode flip destroys a line and builds a new
+one, so a caller with a style passes it to `RebuildLineForMode` too. Whether anything ever passes a
+style is open: the plan gives a rival its map vessel's own icon (R3W-33, R3W-18) and no path line.
 
 ## MP-P2A-PLAYBACK-CATALOG, P2a-07 as built: the map's body-fixed anchor pid lookup reads the catalog [DONE 2026-11-16, branch `mp/p2a-07-map-state-vectors-catalog`; refactor, no product change; part of MP-P2A-PLAYBACK-CATALOG above]
 
@@ -4821,10 +4869,10 @@ that walk is deleted. The file stays in `scripts/ers-els-audit-allowlist.txt`: t
 active Re-Fly suppression reads (create time and `TrySuppressStateVectorUpdateForActiveReFly`)
 of `CommittedTrees`, the pending tree and `CommittedRecordings`, which the plan leaves for P3,
 remain. Proof: three cells in
-`GhostMapPresenceTests` pinning the order through `ResolveBodyFixedPrimaryAnchorPid`. Owed on
-the PC: in-game `GhostMap`, lanes H44 and S1.6.
+`GhostMapPresenceTests` pinning the order through `ResolveBodyFixedPrimaryAnchorPid`. In-game
+`GhostMap`, lanes H44 and S1.6, passed on the PC on 2026-12-22.
 
-## MP-FOREIGN-MAP-POSE: a foreign lane's ghost shows its map icon where its lane says it is [DONE 2026-12-22, multiplayer R3W-33, branch `mp/r3w-33-foreign-map-pose`; no change in single player; the PC runs below are owed]
+## MP-FOREIGN-MAP-POSE: a foreign lane's ghost shows its map icon where its lane says it is [DONE 2026-12-22, multiplayer R3W-33, branch `mp/r3w-33-foreign-map-pose`; no change in single player; flown green on the PC the same day]
 
 The icon placement pass finds a ghost's pose through its committed recording, and a rival's ghost has
 none, so off a drawable orbit (pad, ascent, below the atmosphere top, landed) it was always refused
@@ -4844,8 +4892,9 @@ its orbit driver in IDLE, so the icon drive that re-applies the pose never runs,
 `TryLoadGhostProtoVessel` on a carrier orbit, as the own whole-life ghosts are built. The unused
 builder was reachable from one in-game test only.
 
-Proof: `ForeignGhostPoseTests`. Owed on the PC: the new GhostMap cell `ForeignPoseIsDrawn` (S1.6,
-H44's scene skip) and `RaceRivalLane.LandedMapVesselIsInert`, rebuilt on the orbit build.
+Proof: `ForeignGhostPoseTests`. Passed on the PC on 2026-12-22: the new GhostMap cell
+`ForeignPoseIsDrawn` (S1.6 at 29/17/0/12, with H44's scene skip at 29/10/0/19) and
+`RaceRivalLane.LandedMapVesselIsInert`, rebuilt on the orbit build.
 
 ## MP-P3-GHOST-MAP-VESSELS, P3-04 as built: the ghost ProtoVessel mechanics live in `GhostMapVessels` [DONE 2026-11-17, branch `mp/p3-04-proto-mechanics-to-service`; refactor, no product change; part of the P3 track of `docs/dev/plans/multiplayer/r0b-prep-map-watch-codec.md`]
 
@@ -4874,7 +4923,7 @@ through `UnregisterAllOwnTimeline` (both `Pids.Clear()` mutants red it) and cell
 headless members. Pins unchanged (uncalled 374, cross-type static writes 55, no lifetime or layer
 change); `lifetimes.toml` notes for `Pids` / `foreignOwners` now say the own teardown keeps foreign
 pids. Owed on the PC: in-game `GhostMap`, `MapPresence`, `MapRender`, `MapView`, `GhostMapOrbits`
-in FLIGHT and TRACKSTATION; lanes H44, S1.6, GC-4, GUI-9, CN-5, RF-7M, RF-8, FAR-1, V14T, V21T,
+in FLIGHT and TRACKSTATION; lanes H44 and S1.6 (both passed on 2026-12-22), GC-4, GUI-9, CN-5, RF-7M, RF-8, FAR-1, V14T, V21T,
 V23T. Plan note: P3-04 says the positioner calls `GhostMapPresence.FindBodyByName`; it has its own
 `FindBodyByName(List<CelestialBody>, string)`, and the forwarder stays for the presence partials.
 
@@ -4919,7 +4968,9 @@ for the map.
 Gates: `RivalFlightTests`; `TrajectoryRecordingCastGateTests` lists every production cast back to a
 `Recording` with what a rival gets there (accepted losses: a part held in hand, nozzle glow carried
 over from an earlier piece of the flight, a placed ground part before its first sample). In-game
-cell `RaceRivalLane.RivalFlightFromOwnRecording`, never flown.
+cell `RaceRivalLane.RivalFlightFromOwnRecording`, passed on the PC on 2026-12-22 in two builds. Its
+recording had no orbit segments in either, so a coast bridge on a rival's flight is still unproven in
+the game; multiplayer T-47 brings a flown flight with one.
 
 ## MP-RIVAL-POLICY: what happens when a rival's flight is over, `RivalPlaybackPolicy` [BUILT 2026-12-22, branch `mp/r3w-06-rival-policy-and-frame`; multiplayer R3W-06, design 7.7; no player-visible change, nothing constructs it in play until R3W-09]
 
@@ -4981,8 +5032,8 @@ Decided in it:
   holds it would not read again.
 - **No path is logged or sent over the seam.**
 
-Owed by R1-11: a refused player folder may be a record still arriving, so its site and look are not
-free yet. (What the writers owed is in MP-RACE-CREATE below.)
+~~Owed by R1-11: a refused player folder may be a record still arriving, so its site and look are not
+free yet.~~ Done, MP-RACE-JOIN below. (What the writers owed is in MP-RACE-CREATE.)
 
 Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `RaceSlotsTests`,
 `RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
@@ -5028,7 +5079,8 @@ Decided in it:
   files, the race mark, `persistent.sfs` read back), then the shared folder, `race.cfg` last because
   it is what makes the folder a race. A step that fails removes the save and this create's own shared
   files; `left-behind` is added to the reason when it could not, a drive or share that dropped
-  included. A lock a sync program holds for a moment is waited out, 150 ms at most.
+  included. A lock a sync program holds for a moment is waited out on the main thread, which stands
+  still for at most 150 ms per rename and per undo (the main menu, never a flight).
 - **What a crash of the game leaves**, because nothing undoes it. Before our write of
   `persistent.sfs`: an ordinary save with no race. After it: a race save whose race is not in the
   folder (`no-race:not-found`); the player deletes it, or creates again under another name. After the
@@ -5056,6 +5108,71 @@ Gates: `RaceCreatePlanTests`, `RaceSetupRunTests`, `RaceFolderCheckTests`, `Race
 `RaceManifestWriteTests`, `RaceDifficultyTests`, `RaceFolderWriteTests`, `TestCommandRaceSetupTests`,
 harness `RaceSetupSourceSyncTests`. Owed: the in-game proof, lane RACE-1 (T-13).
 
+## MP-RACE-JOIN: a player joins a race, or starts over in his seat [BUILT 2026-12-22, branch `mp/r1-11-join-race`; multiplayer R1-11, design 6.1 to 6.5, 7.2 to 7.4; no player-visible change: only the seam verb `RaceSetup action=join` reaches it until the setup dialog (R1-15)]
+
+What: `ParsekRaceSetup.Join` makes the save of a race that is already in the shared folder.
+`RaceJoinPlan` (pure) picks the seat, site and look, refuses with one reason or builds the bytes;
+the write order and undo are the create's (`RaceSavePlan` is the shared half).
+
+Decided in it:
+
+- **All or nothing.** The save first, then the one shared write, `players/<id>/player.cfg`. Then the
+  players are read again; when somebody who joined at the same moment holds that seat, everything is
+  undone and the join runs again with what is free now, three times at most.
+- **Who has a seat is `RaceSlots.RacePlayers`:** the player at site 0 always (the creator; his seat
+  is kept while his record is not there, and a fast clock costs him nothing), then whoever has
+  shared, then join time, then player id. Shared means `standings/` holds a file; a listing that
+  fails counts as shared. All of it lies in the shared folder, so every PC seats the same four, and a
+  late record with an early join time never pushes out a player who has shared.
+- **Of two on one site the later one moves before his first launch** (owner, 2026-12-22). The rule
+  is `RaceSlots.Settle`: join time, then player id; whoever has shared stays. A launch that is not
+  shared yet is known to the player's own PC only: it ends his own move and changes no seat.
+  `moveToSlot` of `RaceCommand action=status` tells it.
+- **A join never ends as the second player at a site.** Somebody who was there first, or who has
+  shared from it, keeps it: the joiner is undone (`seat-taken`) and tries the next free site, and
+  with none left he is refused (`race-full`).
+- **A `race.cfg` without `PART_SETS` is refused** (`race-unreadable missing:PART_SETS`): it would read
+  as a race with no extra parts.
+- **A player folder that does not read keeps its seat**, and so does a creator whose record has not
+  come. A join is then refused (`players-arriving`) unless the player says to join anyway, and site 0
+  is never handed out.
+- **Starting over keeps the seat, the site, the look and the name.** It writes nothing to the shared
+  folder, always makes a new save, and never deletes a file of any player.
+- **The record names its race** (`raceId` in `player.cfg`), and a record of another race has no seat,
+  site, look or name here: a creator whose race lost its folder joins the one that stayed under his
+  own name. A record that names no race counts.
+- **Install differences are told by name** and refuse nothing, except Making History when the race
+  uses the other launch sites.
+
+Owed: R1-27 moves a seated player's own mark to `moveToSlot`; R3E-18 narrows "shared" to a standing
+that lists a flight; once standings carry a look block, starting over must take the name, look and
+site from the newest standing, not from `player.cfg`; the in-game proof, lane RACE-1 (T-13).
+
+Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests`, `RaceModDiffTests`,
+`RaceDifficultyTests`, `TestCommandRaceSetupTests`, harness `RaceSetupSourceSyncTests`.
+
+## MP-RACE-FORMATS: the race formats are registered and frozen in a golden folder [BUILT 2026-12-22, branch `mp/r1-11-join-race`; multiplayer R1-12; no player-visible change]
+
+What: `SaveFormat.All` has the rows `race-link` (the race mark) and `race-exchange` (`race.cfg`,
+`player.cfg`), both at 1, and `Fixtures/FormatGolden/v4/` is a race creator's save as this build
+writes it. The single-player folders `v1` to `v3` are untouched.
+
+Until the branch is merged the folder may still be renumbered or rewritten with
+`PARSEK_WRITE_FORMAT_GOLDEN=v4` (main may take the number first); after that it is frozen. A key added
+later (`testGame`, R1-23) is additive and needs no new folder.
+
+Gates: `FormatGoldenRaceTests`, `SaveFormatGoldenGateTests`, `RaceFormatPinTests`, `SaveFormatTests`.
+
+## IR-6B-QUIT-EXCEPTION-PATTERN: lane IR-6b goes red on stock exceptions thrown while the game quits [FILED 2026-12-22 from the PC proof of the merge of main into `multiplayer` (1982e0536, PARSEK-FAIL(expectation)). OPEN; harness spec only, not a Parsek defect and not from the merge; low; the fix belongs on main]
+
+`IR-6b-route-warp-runs-folded` forbids `NullReferenceException` anywhere in the log. In that flight
+the pattern hit two stock exceptions logged after the quit line, from `CrewHatchController` and
+`KnowledgeBase`, with no Parsek code in either stack. Everything the lane measures had passed.
+
+Fix, on main: ignore everything after the quit line. The harness's exception scan already counts
+those apart (`hlib.UNITY_QUIT_MARKERS`, `after_quit`), but a `logContracts.forbidden` pattern reads the
+whole log. No other spec forbids the bare exception name.
+
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 
 `tools/campaign_runner.py` stages each CS lane from the previous lane's fresh save instead of its
@@ -5078,6 +5195,11 @@ committed fixture. Three gaps keep a full replay from chaining every edge:
   harvest asked for a `"cs-career-ts1" = ["Jumping Flea"]` row in
   `harness/fixtures/shared-ships.toml`; it was not added, and whether a chained stage needs it
   is open.
+- The same runner under a copy lease (`run --lease`, multiplayer T-60): `cs-lease-1`, CS-4 to CS-4b,
+  both stages green on 2026-12-22. Left from its review, all small: a second leased campaign in one
+  worktree writes its run folder before it refuses; a retry after a lost lease is recorded INVALID;
+  `resume --lease` marks the plan as leased for good; a campaign resumed after a new provision can
+  span two DLLs without saying so.
 
 Done 2026-11-16 on the same branch: CS-4b's and CS-6b's `GuidDiffers` lines no longer pin the
 committed predecessor's own Flea guid and UT (they are regexed), so a chained CS-4b / CS-6b can

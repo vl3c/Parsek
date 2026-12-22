@@ -153,7 +153,7 @@ namespace Parsek.InGameTests
                     if (g == null || !GhostMapPresence.IsGhostMapVessel(g.persistentId)) continue;
                     string recId = GhostMapPresence.FindRecordingIdByVesselPid(g.persistentId);
                     if (recId == null || !d.CoveredLegIds.Contains(recId)) continue;
-                    InGameAssert.AreEqual(GhostMapPresence.BuildGhostProtoVesselName(name), g.vesselName,
+                    InGameAssert.AreEqual(GhostMapPresence.ComposeGhostVesselName(name, null), g.vesselName,
                         "ghost proto of leg " + recId);
                     ghosts++;
                 }
@@ -320,7 +320,7 @@ namespace Parsek.InGameTests
                     "the rename dialog control lock is still held after a ghost accept");
                 InGameAssert.AreNotEqual(name, ghost.vesselName, "stock's accept body ran on the ghost ProtoVessel");
                 // Refreshed in place before the unlock (the stock panel re-reads the name then).
-                InGameAssert.AreEqual(GhostMapPresence.BuildGhostProtoVesselName(name), ghost.vesselName,
+                InGameAssert.AreEqual(GhostMapPresence.ComposeGhostVesselName(name, null), ghost.vesselName,
                     "ghost proto name right after the accept");
 
                 VesselNameDecision d = VesselNameStore.ResolveDecision(identity);
@@ -335,7 +335,7 @@ namespace Parsek.InGameTests
                     InGameAssert.AreEqual(chosen, ghost.vesselType, "ghost proto type");
                 // The per-tick refresh keeps both (nothing reverts them a few frames later).
                 for (int i = 0; i < 5; i++) yield return null;
-                InGameAssert.AreEqual(GhostMapPresence.BuildGhostProtoVesselName(name), ghost.vesselName, "ghost proto name");
+                InGameAssert.AreEqual(GhostMapPresence.ComposeGhostVesselName(name, null), ghost.vesselName, "ghost proto name");
                 if (d.TypeRow.CoveredLegIds.Contains(rec.RecordingId))
                     InGameAssert.AreEqual(chosen, ghost.vesselType, "ghost proto type after the per-tick refresh");
                 ParsekLog.Info("TestRunner", string.Format(CultureInfo.InvariantCulture,

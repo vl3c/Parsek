@@ -47,20 +47,35 @@ namespace Parsek
         internal readonly DateTime JoinedRealTime;
 
         /// <summary>
+        /// Not in the file: the player has shared a standing (<see cref="RacePlayerFolders"/>). It is
+        /// read from the shared folder for every player, this PC's own too, because the seats go by it
+        /// and every PC has to give the same ones. That somebody launched and has not shared is known
+        /// to his own PC only and never belongs here.
+        /// </summary>
+        internal readonly bool HasShared;
+
+        /// <summary>
         /// The race the record was written for; null when the file does not say. Two races made in one
         /// synced folder at the same moment leave both their creators' records in it.
         /// </summary>
         internal readonly string RaceId;
 
         internal PlayerManifest(string playerId, string displayName, int look, int siteSlot, DateTime joinedRealTime,
-            string raceId = null)
+            string raceId = null, bool hasShared = false)
         {
+            HasShared = hasShared;
             RaceId = raceId;
             PlayerId = playerId;
             DisplayName = displayName;
             Look = look;
             SiteSlot = siteSlot;
             JoinedRealTime = joinedRealTime;
+        }
+
+        /// <summary>The same join brought up to date.</summary>
+        internal PlayerManifest AsNow(string displayName, int look, int siteSlot, bool hasShared)
+        {
+            return new PlayerManifest(PlayerId, displayName, look, siteSlot, JoinedRealTime, RaceId, hasShared);
         }
     }
 
@@ -107,6 +122,9 @@ namespace Parsek
         internal const string NodePartSets = "PART_SETS";
         internal const string KeySet = "SET";
         internal const string NodeModList = "MOD_LIST";
+        internal const string NodeMod = "MOD";
+        internal const string KeyModId = "id";
+        internal const string KeyModVersion = "version";
 
         internal const string KeyDisplayName = "displayName";
         internal const string KeyKind = "kind";
@@ -123,7 +141,7 @@ namespace Parsek
         internal const string ReasonKindUnsupported = "kind-unsupported";
 
         /// <summary>The longest race name or display name; a longer one is a damaged or made-up file.</summary>
-        internal const int MaxNameLength = 64;
+        internal const int MaxNameLength = RaceText.MaxNameLength;
 
         internal static bool TryReadRace(ConfigNode node, out RaceManifest manifest, out string reason)
         {
@@ -157,8 +175,14 @@ namespace Parsek
                 reason = RaceLinkCodec.MissingPrefix + NodeDifficulty;
                 return false;
             }
+            // Without it a race with extra parts would read as one with none.
             ConfigNode sets = node.GetNode(NodePartSets);
-            m.PartSets = sets != null ? sets.GetValues(KeySet) : new string[0];
+            if (sets == null)
+            {
+                reason = RaceLinkCodec.MissingPrefix + NodePartSets;
+                return false;
+            }
+            m.PartSets = sets.GetValues(KeySet);
             m.ParsekVersion = node.GetValue(KeyParsekVersion);
             m.ModList = node.GetNode(NodeModList);
             manifest = m;

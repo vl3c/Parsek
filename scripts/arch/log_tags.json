@@ -1293,15 +1293,15 @@
    "levels": {
     "ERROR": 3,
     "INFO": 258,
-    "VERBOSE": 207,
+    "VERBOSE": 209,
     "WARN": 126
    },
    "modules": {
-    "Controllers": 570,
+    "Controllers": 572,
     "Ghost": 8,
     "Logistics": 16
    },
-   "sites": 594
+   "sites": 596
   },
   "FlightGhostPosition": {
    "levels": {
@@ -2761,7 +2761,7 @@
   "Race": {
    "levels": {
     "ERROR": 5,
-    "INFO": 17,
+    "INFO": 13,
     "VERBOSE": 3,
     "WARN": 5
    },
@@ -2770,7 +2770,7 @@
     "RaceCore": 2,
     "RaceWorld": 9
    },
-   "sites": 30
+   "sites": 24
   },
   "RaceLooks": {
    "levels": {
@@ -4256,7 +4256,7 @@
  "totals": {
   "forwarders": 75,
   "nonLiteralSites": 235,
-  "sites": 12642,
-  "tags": 362
+  "sites": 12630,
+  "tags": 360
  }
 }

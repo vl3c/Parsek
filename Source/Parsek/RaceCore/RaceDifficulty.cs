@@ -73,6 +73,20 @@ namespace Parsek
             }
         }
 
+        /// <summary>Reads a value <see cref="AddTo"/> wrote back as a <paramref name="type"/>, bool or float.</summary>
+        internal static bool TryParse(string text, Type type, out object value)
+        {
+            float number;
+            value = null;
+            if (type == typeof(bool))
+                value = text == "True" ? true : text == "False" ? false : (object)null;
+            else if (type == typeof(float)
+                && float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out number)
+                && !float.IsNaN(number) && !float.IsInfinity(number))
+                value = number;
+            return value != null;
+        }
+
         /// <summary>SHA-256, lower-case hex, of the node's <c>key = value</c> lines in order.</summary>
         internal static string Digest(ConfigNode difficulty)
         {
