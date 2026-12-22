@@ -5017,6 +5017,43 @@ Gates: `RaceExportSourceTests` (a fully filled recording and the largest career 
 second copy of the key list; every key the save writes is named shared or private),
 `PublicStateDigestTests`, `OwnMirrorTests`.
 
+## MP-RIVAL-POLICY: what happens when a rival's flight is over, `RivalPlaybackPolicy` [BUILT 2026-12-22, branch `mp/r3w-06-rival-policy-and-frame`; multiplayer R3W-06, design 7.7; no player-visible change, nothing constructs it in play until R3W-09]
+
+`RaceWorld/RivalPlaybackPolicy.cs` listens to its engine's created, destroyed and completed events. A
+completion destroys the ghost; nothing is spawned, held, handed to a next piece or looped, so
+`IsGhostHeld` and `ResolveChainNextIndex` are null, which the engine reads as "nothing" and "none".
+Each of the three events writes one `[RivalLane]` Verbose line with the player and the recording.
+
+There is no watch query: rival ghosts cannot be watched in the first build. R3W-26 adds the query
+together with the exit from the watch, which has to come before the destroy.
+
+Gate: `RivalPlaybackPolicyTests`. In-game cell `RaceRivalLane.RivalPolicyOnTestEngine`, never flown.
+
+## MP-RIVAL-LANE-FRAME: which rival flights a frame plays, leaves out and opens, `RivalLaneFrame` [BUILT 2026-12-22, branch `mp/r3w-06-rival-policy-and-frame`; multiplayer R3W-07; no player-visible change, nothing calls it in play until R3W-09]
+
+`RaceWorld/RivalLaneFrame.cs`, pure. One verdict per flight: play, unplayable, hidden, window, pending or
+not-drawn (`RivalFlight.IsNotDrawnAt`). Every verdict but play is `HostFiltered` for the engine; the cause
+is logged by this file, one line when a flight's verdict changes and one summary for flights judged the
+first time. `SelectOpens` picks the pending ones, flights under way first, then the soonest to start.
+
+An opened flight past its end is NOT skipped. A `HostFiltered` skip destroys the ghost with no ending and
+no completion, so a rival that crashed would vanish without its explosion and the policy would never run.
+
+A flight the rival flew on from keeps its predicted crash in the tree file. `RivalFlightHeader.EndIsLinkedOldTip`
+carries that to the engine (`endIsLinkedOldTip`), which then plays no explosion there. The reason for every
+other flag of the own lane that stays at its default is in `ComputeFlags`. Two of them are losses: at a cut
+between two pieces of one flight, and where a kerbal leaves a seat, the next rival ghost appears after a
+short blank, because the header names no previous piece.
+
+Owed: R3W-03 must fill `EndIsLinkedOldTip` from the loaded tree with `LinkedOldTip.Is(row, the tree's rows)`;
+left false, a rival blows up in mid-flight where a flight was flown on.
+
+Owed: a payload that fails to load must make its flight unplayable (R3W-04, R3W-10). `RivalFlight`'s
+header is fixed at construction today, so a failed flight would stay pending and, at one open a frame,
+keep every flight behind it closed.
+
+Gate: `RivalLaneFrameTests`. In-game cell `RaceRivalLane.RivalFrameFlagsAndOpens`, never flown.
+
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 
 `tools/campaign_runner.py` stages each CS lane from the previous lane's fresh save instead of its
