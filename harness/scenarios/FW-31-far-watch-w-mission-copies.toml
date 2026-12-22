@@ -95,7 +95,7 @@ id = "FW-31-far-watch-w-mission-copies"
 # mission spans about 800 s and its copies overlap. Flight 3 owed.
 # RE-PINNED 2026-12-22 (todo OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP): the last two required
 # patterns read the map spine's log (tag MapRender, verbose, about once in 2 s per ghost and 5 s
-# for the summary). A copy on the head's clock would read driveUT == headUT. Refly owed.
+# for the summary). A copy on the head's clock would read driveUT == headUT.
 # WITHOUT THE PROBE (2026-12-22): flight `2026-12-22_0427` INVALID(driver-verdict-mismatch), the
 # second W refused `not-watching`. Kerbal X Probe (pid 2614652043) flies 16 m beside Kerbal X, so the
 # recording is Relative to it, and since the lone-station schedule (PR #3349, owner ruling Q6: a
@@ -103,6 +103,9 @@ id = "FW-31-far-watch-w-mission-copies"
 # `lone station schedule: station=2614652043 period=1956.91s`, cadence 1956.9 for the asked 490,
 # `overlaps=no`. The Probe is taken out before the load, as in FW-37, so the recording is Absolute
 # and the mission has no constraint again.
+# FLIGHTS 2026-12-22: `_0939` PARSEK-FAIL, a real one: the far watch dropped copy 1 for copy 2 on
+# the physics tick copy 2 launched beside the ship, before the second W (todo
+# FAR-WATCH-DROPS-COPY-AT-A-LAUNCH). `_0952` PASS on the fix.
 # GUESSED (the next flight confirms): the dish's retract animation length (a few seconds;
 # the recording stops 12 s after the press, and the span pin admits an end anywhere in
 # 1200-1229, so a short animation that leaves a 1-2 s trim still passes), the cycle numbers
@@ -123,9 +126,9 @@ id = "FW-31-far-watch-w-mission-copies"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch W on a looped MISSION that overlaps itself, built in the lane on eva2-lko-crewed (FW-22's prefix): Kerbal X recorded in orbit for about 800 s (one recording; its dish retracted 12 s before the stop so the commit's boring-tail trim keeps the coast), looped every 490 s (a quarter orbit; an orbit-only mission is unconstrained, so it overlaps). During a far watch on copy 0 (half an orbit away) W moves to copy 1 990 km from it and the drone follows; W again moves to copy 2 beside the ship and the 150 km rule hands back to the near watch. Not yet green (flight 2 found the coast trimmed; reshaped 2026-12-02)."
+description = "Far watch W on a looped MISSION that overlaps itself, built in the lane on eva2-lko-crewed (FW-22's prefix): Kerbal X recorded in orbit for about 800 s (one recording; its dish retracted 12 s before the stop so the commit's boring-tail trim keeps the coast), looped every 490 s (a quarter orbit; an orbit-only mission is unconstrained, so it overlaps). During a far watch on copy 0 (half an orbit away) W moves to copy 1 990 km from it and the drone follows; W again moves to copy 2 beside the ship and the 150 km rule hands back to the near watch. Live-proven 2026-12-02; green on main's station-timed loops 2026-12-22 without the Probe."
 instanceProfile = "stock-minimal"
-tags = ["FW-31", "far-watch", "loop-playback", "watch-mode", "kerbin", "pending-flight"]
+tags = ["FW-31", "far-watch", "loop-playback", "watch-mode", "kerbin", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"

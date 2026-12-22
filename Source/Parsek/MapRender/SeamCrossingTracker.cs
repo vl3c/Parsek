@@ -165,6 +165,8 @@ namespace Parsek.MapRender
             /// <summary>What the map vessel last showed for another flight, until it shows this
             /// one's: a kept vessel can carry the old orbit, and its seed, into the first frames.</summary>
             internal OrbitSegment? Before;
+            /// <summary>A frame that still showed it was passed over.</summary>
+            internal bool Waited;
             /// <summary>The flight has gone on to another map vessel while this one is still there.</summary>
             internal bool HandedOver;
         }
@@ -246,7 +248,7 @@ namespace Parsek.MapRender
                 st.Reaimed = true;
                 // After a wait a leg ahead was reached by a change: only a leg behind is a start.
                 if (st.DrawnLeg < 0)
-                    st.Leg = NearestLegAround(st.Legs, st.Leg, s.Conic.bodyName, ahead: !st.Before.HasValue);
+                    st.Leg = NearestLegAround(st.Legs, st.Leg, s.Conic.bodyName, ahead: !st.Waited);
             }
             st.Before = null;
             if (st.Reaimed)
@@ -265,7 +267,7 @@ namespace Parsek.MapRender
             int due = LegAt(st.Legs, st.Leg, s.HeadUT);
             if (SameOrbit(st.Before.Value, s.Conic) && !(due >= 0 && SameOrbit(st.Legs[due], s.Conic))
                 && ++st.LateFrames <= LateBodyChangeFrames)
-                return true;
+                return st.Waited = true;
             st.LateFrames = 0;
             return false;
         }

@@ -24,8 +24,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 184 |
 | seam-only lanes | 720 |
-| LIVE-PROVEN date in status row | 782 |
-| no LIVE-PROVEN date | 122 |
+| LIVE-PROVEN date in status row | 783 |
+| no LIVE-PROVEN date | 121 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -125,7 +125,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | MRW | 18 | - | - | 18 | - | 8 | 18 |
 | MS | 1 | - | 1 | - | - | - | 1 |
 | MV | 1 | - | - | 1 | - | - | 1 |
-| OC | 2 | - | 1 | 1 | - | - | 1 |
+| OC | 2 | - | 1 | 1 | - | - | 2 |
 | OPM | 1 | - | - | 1 | - | - | 1 |
 | OSC | 1 | - | 1 | - | - | - | 1 |
 | PAD | 1 | - | 1 | - | - | - | 1 |
@@ -451,7 +451,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 612 | 152 | 539 | RF 30, FW 28, RW 28, V 28, B 25, PP 25, QL 25, EVA 21 +133 |
+| Kerbin | 612 | 152 | 540 | RF 30, FW 28, RW 28, V 28, B 25, PP 25, QL 25, EVA 21 +133 |
 | Mun | 98 | 15 | 88 | RW 24, V 8, FW 7, B 5, CS 5, MRW 5, RSQ 5, CT 4, TP 4 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -460,7 +460,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Duna | 37 | 11 | 27 | V 14, B 5, FAR 4, TP 3, AT 1, CN 1, DUP 1, FLY 1, FORGE 1 +6 |
 | Ike | 14 | 3 | 14 | V 4, FAR 3, B 2, CHEAT 1, DUP 1, FLY 1, FW 1, RF 1 |
 | Dres | 8 | 6 | 2 | B 5, V 2, FORGE 1 |
-| Jool | 49 | 18 | 42 | V 25, B 18, SPW 2, FAR 1, OC 1, S 1, TP 1 |
+| Jool | 49 | 18 | 43 | V 25, B 18, SPW 2, FAR 1, OC 1, S 1, TP 1 |
 | Laythe | 29 | 15 | 29 | B 14, V 11, FAR 1, LAY 1, SPW 1, TP 1 |
 | Vall | 11 | 5 | 11 | B 5, V 5, TP 1 |
 | Tylo | 13 | 6 | 13 | B 6, V 6, SPW 1 |
@@ -2007,7 +2007,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | OC-1-overlap-cap-per-recording | nightly | pad-runway-pair +inj overlap-cap | seam | Kerbin | warp | - | LIVE-PROVEN 2026-09-27 |
-| OC-2-mission-copies-cross-soi-apart | operator | kerbin-return-recorded | seam | Kerbin, Jool | warp, time-jump | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| OC-2-mission-copies-cross-soi-apart | operator | kerbin-return-recorded | seam | Kerbin, Jool | warp, time-jump | - | LIVE-PROVEN 2026-12-22 |
 
 ### OPM (1)
 

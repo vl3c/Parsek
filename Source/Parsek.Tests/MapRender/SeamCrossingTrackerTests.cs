@@ -864,6 +864,18 @@ namespace Parsek.Tests.MapRender
             Assert.Equal("u1", OneVerdict(SeamCrossingTracker.VerdictClean).Cycle);
         }
 
+        // A re-aimed leg can start before the recorded instant: seen on the first frame, it is where
+        // the launch starts, on a map vessel that showed another launch too.
+        [Fact]
+        public void AReaimedLaunchFirstSeenOnALegAhead_StartsThere()
+        {
+            List<OrbitSegment> legs = FlyBy();
+            See(Aimed(550, legs[2], legs, "u0", 1000));
+            See(Aimed(195, legs[1], legs, "u1", 5000));
+            See(Aimed(205, legs[1], legs, "u1", 5000));
+            Assert.Empty(found);
+        }
+
         // An orbit that never turns is the launch's own in the end.
         [Fact]
         public void AReaimedLaunchThatKeepsTheLastOnesOrbit_IsTakenOnItAfterTheWait()

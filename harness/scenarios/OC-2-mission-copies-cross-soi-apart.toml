@@ -4,7 +4,7 @@ id = "OC-2-mission-copies-cross-soi-apart"
 # TWO COPIES OF A LOOPED FLY-BY THAT IS NOT RE-AIMED CHANGE SPHERES OF INFLUENCE AT THEIR
 # OWN TIMES, AND THE CROSSING CENSUS MEASURES EACH CHANGE.
 #
-# AUTHORED 2026-12-22, NEVER FLOWN (branch `claude/seam-census-every-jump`, plan
+# LIVE-PROVEN 2026-12-22 on its first flight (`2026-12-22_0936`, 130 s; PR #3427, plan
 # `docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md` row S4, todos
 # FLYBY-SEAM-CENSUS-MISSES-JUMPS and OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP).
 #
@@ -39,9 +39,8 @@ id = "OC-2-mission-copies-cross-soi-apart"
 #      Keeping a second copy whose planets do not line up is todo FLYBY-SEAM-CENSUS-MISSES-JUMPS'
 #      W3 half; when that lands, this lane's jump count is the reading that changes.
 #
-# NOT READ FROM A FLIGHT (the first one confirms): that a copy's icon or line is on its orbit
-# within 30 drawn frames of each jump, the drawn orbits' own elements, and that no gated
-# anomaly is raised while the map is open across the jumps (V8F flies the same shape closed).
+# READ FROM THE FIRST FLIGHT: ratios 45.1 (o0 leaving Jool), 55.9 (o1 leaving Jool) and 320.3
+# (o0 entering Kerbin), all read at the recorded seam; no gated anomaly with the map open.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: V20M flies this host on the automatic interval (20 copies); a second interval in
@@ -51,13 +50,13 @@ id = "OC-2-mission-copies-cross-soi-apart"
 #   4/5 not applicable (no burn, no b5 coast).
 #   6 fail fast: retry "none", the outcome is deterministic.
 #   7 windows: the census count is exact.
-#   8 tier: operator until measured; estimated wall 2.5 min (72 s of 1x dwell, boot and load).
+#   8 tier: operator; measured wall 113 to 130 s (72 s of 1x dwell, boot and load).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Two copies of a looped return from Jool that is not re-aimed cross spheres of influence at their own times (interval 20,000,000 s on kerbin-return-recorded): at each crossing the other copy still reads the body it is around, the seam prediction evaluates both copies, and the crossing census measures all three changes and counts all three as jumps. Authored 2026-12-22, never flown."
+description = "Two copies of a looped return from Jool that is not re-aimed cross spheres of influence at their own times (interval 20,000,000 s on kerbin-return-recorded): at each crossing the other copy still reads the body it is around, the seam prediction evaluates both copies, and the crossing census measures all three changes and counts all three as jumps. Live-proven 2026-12-22."
 instanceProfile = "stock-minimal"
-tags = ["OC-2", "player-loop", "loop-playback", "self-overlap", "seam-census", "jool", "kerbin", "map-render", "pending-flight"]
+tags = ["OC-2", "player-loop", "loop-playback", "self-overlap", "seam-census", "jool", "kerbin", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/kerbin-return-recorded"

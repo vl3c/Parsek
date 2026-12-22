@@ -1021,7 +1021,9 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     orbit, live time is taken for recorded time, so it does not go on with an earlier flight before
     that. A recording with no recorded orbit has no legs, so nothing in it is counted; an orbit no leg
     has the epoch of (a terminal coast) is on no leg. A flight reads its recordings' legs once, when it
-    enters them. A burn inside a hole of up to 600 s before a change is not known, so its distance
+    enters them. A re-aimed launch whose first frame on a kept map vessel
+    is not on an orbit, and whose first drawn frame still shows the last launch's, is placed by that
+    orbit and can lose its changes. A burn inside a hole of up to 600 s before a change is not known, so its distance
     counts in the gap (toward `jump`), and a predicted tail that changes body before the next
     recording's first orbit counts its own changes (toward `unmeasured`).
   - REPORT-ONLY: the crossing lines are plain Verbose lines under `mapRenderTracing`, not
