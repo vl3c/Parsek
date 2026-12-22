@@ -24,8 +24,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 185 |
 | seam-only lanes | 731 |
-| LIVE-PROVEN date in status row | 791 |
-| no LIVE-PROVEN date | 125 |
+| LIVE-PROVEN date in status row | 793 |
+| no LIVE-PROVEN date | 123 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -72,7 +72,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | DUP | 1 | - | 1 | - | - | - | 1 |
 | DV | 1 | - | 1 | - | - | 1 | 1 |
 | ESC | 1 | 1 | - | - | - | - | 1 |
-| EVA | 23 | 1 | 21 | 1 | - | 1 | 21 |
+| EVA | 23 | 1 | 21 | 1 | - | 1 | 22 |
 | EX | 2 | - | 2 | - | - | - | 2 |
 | FAR | 6 | - | - | 6 | - | - | 6 |
 | FFC | 1 | - | - | 1 | - | - | 1 |
@@ -209,7 +209,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | WF | 1 | - | - | 1 | - | - | 1 |
 | WL | 3 | - | - | 3 | - | - | 3 |
 | WR | 1 | - | - | 1 | - | 1 | 1 |
-| WRC | 2 | - | - | 2 | - | - | 1 |
+| WRC | 2 | - | - | 2 | - | - | 2 |
 | WTT | 3 | - | - | 3 | - | - | 3 |
 | ZF | 1 | - | 1 | - | - | - | 1 |
 
@@ -451,7 +451,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 622 | 152 | 546 | RF 31, FW 28, RW 28, V 28, QL 26, B 25, PP 25, EVA 23 +133 |
+| Kerbin | 622 | 152 | 548 | RF 31, FW 28, RW 28, V 28, QL 26, B 25, PP 25, EVA 23 +133 |
 | Mun | 100 | 15 | 90 | RW 24, V 8, FW 7, B 5, CS 5, MRW 5, RSQ 5, SOI 5, CT 4 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -1396,7 +1396,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | EVA-20-construction-pickup-multipart-debris | nightly | eva-construct-pad | seam | Kerbin | rewind-to-launch, reload, save, warp | - | LIVE-PROVEN 2026-12-09 |
 | EVA-21-eva-spawn-standin-away | nightly | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, save, warp, scene-change | - | LIVE-PROVEN 2026-12-22 |
 | EVA-22-flag-credit-after-rewind | nightly | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, save, warp, scene-change | - | LIVE-PROVEN 2026-12-22 |
-| EVA-23-flag-credit-at-space-center | nightly | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, save, warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| EVA-23-flag-credit-at-space-center | nightly | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, save, warp | - | LIVE-PROVEN 2026-12-22 |
 | EVA-3-multi-kerbal | nightly | eva3-pad-3crew | seam | Kerbin | - | - | LIVE-PROVEN 2026-07-24 |
 | EVA-4-atmo-chute | nightly | b1-pad-craft | eva4_atmo_chute | Kerbin | - | - | LIVE-PROVEN 2026-07-24 |
 | EVA-5-ground-science-place-pickup | nightly | gloops-airshow | seam | Kerbin | warp | - | EXTENDED 2026-12-13 FOR THE HELD PART AND... |
@@ -1452,7 +1452,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FLY-4-alarm-jump-from-ts | nightly | eva2-lko-crewed | seam | Kerbin | vessel-switch | - | LIVE-PROVEN 2026-11-20 |
 | FLY-5-alarm-jump-from-ksc | nightly | eva2-lko-crewed | seam | Kerbin | vessel-switch | - | LIVE-PROVEN 2026-11-20 |
 | FLY-6-ts-fly-optimizer-chain | nightly | duna-ike-recorded | seam | Duna, Ike | vessel-switch | - | LIVE-PROVEN 2026-11-30 |
-| FLY-7-ts-fly-slow-load | operator | eva2-lko-crewed | seam | Kerbin | vessel-switch | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| FLY-7-ts-fly-slow-load | operator | eva2-lko-crewed | seam | Kerbin | vessel-switch | - | FLOWN RED 2026-12-22, AS EXPECTED |
 
 ### FORGE (10)
 
@@ -2480,7 +2480,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | SB-1-spawn-active-vessel-blocker | nightly | miner-rover-landed | seam | Kerbin | - | SpawnActiveVesselBlocker | LIVE-PROVEN 2026-10-24 |
-| SB-2-spawn-behind-parked-plane | operator | mallard-splashed | seam | Kerbin | - | SpawnBehindPlane | AUTHORED 2026-12-22, NEVER FLOWN |
+| SB-2-spawn-behind-parked-plane | operator | mallard-splashed | seam | Kerbin | - | SpawnBehindPlane | FLOWN RED 2026-12-22, AS EXPECTED |
 
 ### SCI (1)
 
@@ -2846,7 +2846,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | WRC-1-watch-row-change-overlap-loop | operator | air-circuit-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-26 |
-| WRC-2-watch-older-copy-ship-change | operator | air-circuit-recorded | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| WRC-2-watch-older-copy-ship-change | operator | air-circuit-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-22 |
 
 ### WTT (3)
 
