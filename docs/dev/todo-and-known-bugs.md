@@ -3941,7 +3941,7 @@ fake-catalog cells in `ProductionAnchorWorldFrameResolverTests` (a tree only the
 resolves; a tree only the store holds fails `focus-tree-missing`). Owed on the PC: in-game
 `MapRender` and `GhostMap`, lanes S1.6, S1.7 and H44.
 
-## MP-P2A-PLAYBACK-CATALOG: playback looks recordings up by id through one port, so a second playback lane can answer from its own data [FILED 2026-11-16 for the multiplayer prerefactor P2a (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2a-01 to P2a-07). IN PROGRESS: P2a-05 done (branch `mp/p2a-05-anchor-resolver-catalog`), P2a-03 done (branch `mp/p2a-03-positioner-catalog`), P2a-04 done (branch `mp/p2a-04-tail-lift-catalog`), P2a-06 done (branch `mp/p2a-06-anchor-world-frame-catalog`), P2a-07 done (branch `mp/p2a-07-map-state-vectors-catalog`); P2a-02 open; refactor, no product change]
+## MP-P2A-PLAYBACK-CATALOG: playback looks recordings up by id through one port, so a second playback lane can answer from its own data [FILED 2026-11-16 for the multiplayer prerefactor P2a (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2a-01 to P2a-07). DONE 2026-12-22, all six tasks built: P2a-05 (branch `mp/p2a-05-anchor-resolver-catalog`), P2a-03 done (branch `mp/p2a-03-positioner-catalog`), P2a-04 done (branch `mp/p2a-04-tail-lift-catalog`), P2a-06 done (branch `mp/p2a-06-anchor-world-frame-catalog`), P2a-07 done (branch `mp/p2a-07-map-state-vectors-catalog`), P2a-02 done (branch `mp/p2a-02-engine-catalog`); refactor, no product change]
 
 `IPlaybackCatalog` and its own-timeline `RecordingPlaybackCatalog.Own` (both in
 `Source/Parsek/Recording/`) carry each lookup family as a named variant that keeps its search
@@ -3967,8 +3967,32 @@ plan caches (keyed by recording id, shared by every catalog) are unchanged, and 
 file left the ERS allowlist (its last raw read moved into the catalog). Proof: a sweep of the
 production lookup against a verbatim copy of the removed walk over 16 fixtures, fake-catalog
 plan cells and a source gate on the three calls in `FlightRecorderTerrainTests`. Owed on the PC:
-in-game `GhostPlayback`, lane S1.4. Each later P2a task adds its variant's rows; the entry
-closes when P2a-07 and the last of P2a-02 to P2a-04 land.
+in-game `GhostPlayback`, lane S1.4. P2a-02 (last) is below.
+
+## MP-P2A-PLAYBACK-CATALOG, P2a-02 as built: the ghost playback engine reads the catalog [DONE 2026-12-22, branch `mp/p2a-02-engine-catalog`; refactor, no product change; closes MP-P2A-PLAYBACK-CATALOG above]
+
+`GhostPlaybackEngine` holds an `IPlaybackCatalog` from a fourth constructor the others chain to
+with `RecordingPlaybackCatalog.Own`. The loop-anchored debris chain takes its tree from
+`TryFindTreeHolding(id, CatalogTreeOrder.PendingFirstNonNull, ...)` (pending tree first, then the
+committed trees, a non-null value under the id), and the two private lookups in
+`GhostPlaybackEngine.SectionPositioning.cs` are deleted. The static coverage helpers around it take
+a trailing optional catalog (null reads `Own`, which is what the KSC, map and watch callers want);
+every engine instance call and the flight positioner's four calls pass their own.
+
+Three reads of the player's committed trees by tree id stay outside the catalog
+(`GhostPlaybackLogic.GetNozzleGlowSplitParent`, `GetHeldDismountTree` / `GetSeatDismountParent`,
+`IsCommittedTreeActiveRecording`). The engine reaches the first two for any trajectory at spawn, but
+only through `ResolveNozzleGlowHistoryRecording`, which answers null for a trajectory that is no
+`Recording`; the others take a `Recording` from the player's own committed list. A rival flight is
+no `Recording` (plan R3W-02), so it gets the no-tree answer. A type that made another timeline's
+flight a `Recording` would have to revisit them, and `RecordingChainQueries.GetChainPredecessor`
+beside them.
+
+Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the deleted lookup
+(`RecordingPlaybackCatalogTests`), fake-catalog cells in `GhostPlaybackEngineTests`, and
+`PlaybackCatalogEngineTests` (an IL gate that no engine or positioner call leaves the catalog out,
+and the no-tree answer of the three reads). Owed on the PC: in-game `GhostPlayback` and
+`Pipeline-Anchor`, lanes S1.4 and H11.
 
 ## MP-P2A-PLAYBACK-CATALOG, P2a-07 as built: the map's body-fixed anchor pid lookup reads the catalog [DONE 2026-11-16, branch `mp/p2a-07-map-state-vectors-catalog`; refactor, no product change; part of MP-P2A-PLAYBACK-CATALOG above]
 
