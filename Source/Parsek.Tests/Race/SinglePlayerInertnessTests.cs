@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Parsek.TestCommands;
 using Parsek.Tests.Generators;
 using Xunit;
 
@@ -37,11 +38,14 @@ namespace Parsek.Tests.Race
             ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.CAREER;
             ParsekGameModeGate.SaveFolderOverrideForTesting = Folder;
             RaceGate.Clear(out _);
+            RaceFreeze.ResetForTesting();
         }
 
         public void Dispose()
         {
+            RaceSession.Current?.Detach();
             RaceGate.Clear(out _);
+            RaceFreeze.ResetForTesting();
             ParsekGameModeGate.ResetForTesting();
             RecordingPaths.SaveRootOverrideForTesting = null;
             SaveWriterDriver.ResetAllStores();
@@ -74,6 +78,21 @@ namespace Parsek.Tests.Race
                     SaveFolder = Folder,
                 };
             }
+
+            /// <summary>The race host at a scene request.</summary>
+            public void Request(GameScenes scene)
+            {
+                Boot.DecideAtRequest(scene, Facts());
+                RaceFreeze.WritesAllowed(out _);
+            }
+
+            /// <summary>The race host one frame after that scene's load.</summary>
+            public void Loaded(GameScenes scene)
+            {
+                ParsekRaceBoot.ApplyAfterLoad(ParsekRaceBoot.DecideFor(Facts()), scene.ToString());
+                Assert.Null(ParsekRaceBoot.ReconcileSession(false));
+                RaceFreeze.WritesAllowed(out _);
+            }
         }
 
         private sealed class Entry
@@ -99,7 +118,7 @@ namespace Parsek.Tests.Race
                     {
                         foreach (GameScenes scene in new[]
                             { GameScenes.SPACECENTER, GameScenes.EDITOR, GameScenes.FLIGHT, GameScenes.TRACKSTATION })
-                            v.Boot.DecideAtRequest(scene, v.Facts());
+                            v.Request(scene);
                     },
                 }
             },
@@ -107,7 +126,7 @@ namespace Parsek.Tests.Race
                 "ParsekRaceBoot.HandleLevelLoaded", new Entry
                 {
                     Ungated = "makes the gate's decision again after the load",
-                    Invoke = v => ParsekRaceBoot.ApplyAfterLoad(ParsekRaceBoot.DecideFor(v.Facts()), "SPACECENTER"),
+                    Invoke = v => v.Loaded(GameScenes.SPACECENTER),
                 }
             },
             {
@@ -138,6 +157,26 @@ namespace Parsek.Tests.Race
                         }
                         v.Module.OnSave(saved);
                         Assert.Equal((v.Mark ?? new ConfigNode("SCENARIO")).ToString(), saved.ToString());
+                    },
+                }
+            },
+            {
+                "ParsekRaceScenario.OnDestroy", new Entry
+                {
+                    Ungated = "drops the session its own load opened, whatever the gate says by then; none outside an active race",
+                    Invoke = v => v.Module.OnDestroy(),
+                }
+            },
+            {
+                "ParsekTestCommandAddon.RaceCommandImpl", new Entry
+                {
+                    Ungated = "answers in every save, a single-player one too; reads the shared folder of an active race only",
+                    Invoke = v =>
+                    {
+                        Assert.Null(RaceRuntime.Current);
+                        Assert.EndsWith(" session=false", TestCommandRaceCommand.FormatStatusLine(
+                            TestCommandRaceCommand.BuildStatusPayload(RaceGate.HasRaceMark, RaceGate.IsRaceActive,
+                                RaceGate.CurrentReason, RaceGate.CurrentLink, null, null)));
                     },
                 }
             },
@@ -241,7 +280,7 @@ namespace Parsek.Tests.Race
         public void EveryRaceEntryPoint_ReadsTheGateFirst_OrSaysWhyNot()
         {
             List<SourceEntry> derived = DeriveEntries(RaceEntrySources());
-            Assert.True(derived.Count >= 7, "only " + derived.Count + " race entry points were derived; the parse broke");
+            Assert.True(derived.Count >= 9, "only " + derived.Count + " race entry points were derived; the parse broke");
             List<string> problems = EntryProblems(derived, Entries.ToDictionary(e => e.Key, e => e.Value.Ungated));
             Assert.True(problems.Count == 0,
                 "A race entry point reads RaceGate.HasRaceMark or RaceGate.IsRaceActive in its first statement, or its "
@@ -541,8 +580,8 @@ namespace Parsek
             var visit = new Visit();
             foreach (GameScenes scene in new[] { GameScenes.FLIGHT, GameScenes.SPACECENTER, GameScenes.TRACKSTATION })
             {
-                visit.Boot.DecideAtRequest(scene, visit.Facts());
-                ParsekRaceBoot.ApplyAfterLoad(ParsekRaceBoot.DecideFor(visit.Facts()), scene.ToString());
+                visit.Request(scene);
+                visit.Loaded(scene);
             }
             return string.Join("\n", logLines);
         }
