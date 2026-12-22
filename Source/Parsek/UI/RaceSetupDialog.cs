@@ -13,6 +13,8 @@ namespace Parsek
     {
         internal UISkinDef Skin;
         internal Texture Sandbox, Science, Career, Multiplayer;
+        /// <summary>One for each look of <see cref="RaceLookTable"/>; null where this install has none.</summary>
+        internal Texture[] Suits;
     }
 
     /// <summary>The main menu, as the pages need it. A page's task adds what its buttons do here.</summary>
@@ -27,6 +29,15 @@ namespace Parsek
         bool CanContinue { get; }
 
         void Continue(RaceSaveRow save);
+
+        /// <summary>What this install has, for the Create pages; null when it cannot be read.</summary>
+        RaceInstall ReadInstall(Game.Modes mode, GameParameters parameters, out string reason);
+
+        /// <summary>Every check of <see cref="Create"/>, with nothing made. Each of these gives a <see cref="RaceSetupReasons"/> reason.</summary>
+        bool CheckCreate(RaceCreateRequest request, Game.Modes mode, GameParameters parameters, out string reason);
+
+        /// <summary>Makes the race and starts its game.</summary>
+        bool Create(RaceCreateRequest request, Game.Modes mode, GameParameters parameters, out string reason);
     }
 
     /// <summary>
@@ -38,12 +49,12 @@ namespace Parsek
     /// <para>One page is open at a time and every way off it goes through <see cref="Press"/>. Decompiled
     /// KSP 1.12.5: <c>PopupDialog.OnDismiss</c> runs on Escape only, never for a button, so the one
     /// input lock is released here for all of them; and a <c>DialogGUITextInput</c> hands its text over
-    /// only when it loses the focus, so a page with fields reads them in <see cref="Press"/> before it
-    /// closes. What a player typed or picked is kept in this object, not in the window.</para>
+    /// only when it loses the focus, so a page with fields reads them (<see cref="ReadFields"/>) before
+    /// it closes or is asked anything. What a player typed or picked is kept in this object, not in the window.</para>
     ///
     /// <para>If a page cannot be built, stock's own new game window opens in its place.</para>
     /// </summary>
-    internal sealed class RaceSetupDialog
+    internal sealed partial class RaceSetupDialog
     {
         private const string Tag = "StartNew";
         internal const string LockId = "ParsekRaceSetup";
@@ -86,6 +97,7 @@ namespace Parsek
 
         internal void Press(RaceSetupAct act)
         {
+            ReadFields();
             RaceSetupPage from = Page, to = RaceSetupFlow.Next(from, act);
             if (to == from)
                 return;
@@ -171,6 +183,7 @@ namespace Parsek
             keys = null;
             firstKey = null;
             typedText.Clear();
+            fields.Clear();
             art = host.ReadArt();
 
             string title;
@@ -185,6 +198,14 @@ namespace Parsek
                 case RaceSetupPage.Multiplayer:
                     title = "Multiplayer";
                     parts = MultiplayerPage();
+                    break;
+                case RaceSetupPage.CreateGame:
+                    title = "New Multiplayer Game (1/2)";
+                    parts = ToFit(CreateGamePage(), 460f);
+                    break;
+                case RaceSetupPage.CreateRules:
+                    title = "New Multiplayer Game (2/2)";
+                    parts = ToFit(CreateRulesPage(), 470f);
                     break;
                 case RaceSetupPage.Continue:
                     title = "Continue a Multiplayer Game";
@@ -216,6 +237,7 @@ namespace Parsek
             // Names other people typed are shown as they are, never read as text styles.
             foreach (DialogGUILabel label in typedText)
                 label.text.richText = false;
+            PrepareFields();
 
             keys = MenuNavigation.SpawnMenuNavigation(window.gameObject, Navigation.Mode.Automatic, hasText: true, limitCheck: true);
             // The first arrow key would land on the first button, also when it is greyed.
@@ -383,12 +405,12 @@ namespace Parsek
             return label;
         }
 
-        private DialogGUIBase PictureBox(Func<bool> shown, Texture icon, string about)
+        private DialogGUIBase PictureBox(Func<bool> shown, Texture icon, string about, int style = WhiteText)
         {
             return new DialogGUIBox("", -1f, 100f, shown,
                 new DialogGUIHorizontalLayout(false, false, 2f, new RectOffset(8, 8, 8, 8), TextAnchor.MiddleLeft,
                     new DialogGUIImage(new Vector2(96f, 96f), Vector2.zero, Color.white, icon),
-                    new DialogGUILabel(about, art.Skin.customStyles[WhiteText], true, true)));
+                    new DialogGUILabel(about, art.Skin.customStyles[style], true, true)));
         }
 
         /// <summary>A button with its explanation; greyed, and saying so, while it leads nowhere.</summary>

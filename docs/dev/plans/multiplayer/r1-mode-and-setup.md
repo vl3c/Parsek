@@ -1196,7 +1196,7 @@ Singleplayer / Multiplayer before the career type selection".
     |---|---|---|---|
     | 1 Start New Game | 190 high | Singleplayer, Multiplayer, Cancel | R1-14 |
     | 2 Multiplayer | 230 high | Create a game, Join a game, Continue a game, Back, Cancel | R1-14 |
-    | 3, 4 New Multiplayer Game (1/2), (2/2) | 400, 420 high | the creator's choices | R1-15 |
+    | 3, 4 New Multiplayer Game (1/2), (2/2) | 460, 470 high | the creator's choices | R1-15 |
     | 5, 6 Join (1/2), (2/2) | 220, 460 high | the folder, then the race and your seat | R1-17 |
     | 7 Continue | 400 high | the saved multiplayer games | R1-26 |
 
@@ -1270,68 +1270,88 @@ Singleplayer / Multiplayer before the career type selection".
 
 ### R1-15 The Create page
 
-- **Change:** `RaceSetupDialog`'s two Create pages (R1-14's table). Page 3: game name, your name,
-  the mode with stock's own icon and text, the shared folder with Check, Difficulty. Page 4: your
-  look, the end date, "no retakes", extra launch sites, the part sets, "allow play without
-  scoring", the calendar line, the first problem in stock's warning color. The creator's choices
-  are the owner's rulings (owner, 2026-11-15): the game name (shown later in the Join page, the
-  Space Race window and each player's save name, `<race name> - <display name>`); game mode (three
-  toggles, picked once for everyone); the full stock difficulty panel (S6 proved it, so the
-  presets are only what is left when the panel fails to open; question 2). The Difficulty button hides
-  this window, opens the panel and shows the window again when it closes, which is how stock's own
-  new-game window does it; the shared folder path, typed or pasted into a text field
-  (`DialogGUITextInput`, no browse button and no folder picker) with a Check button and its result
-  line (a stock text field hands over its text when it loses the focus, so Check and Next read the
-  form after that), and under the field, always shown, the sentence "Set this folder to always stay
-  on this PC." (review 2026-12-22, design 7.2); the shared launch sites toggle, off by default
-  (greyed with the reason when Making History is missing; on means joining needs the expansion).
-  The stock panel shows its own "allow other launch sites" when the expansion is installed
-  (DifficultyOptionsMenu.cs:2469) and there is one switch, not two (full review F13): our toggle
-  sets the panel's value before it opens and takes the panel's value when it closes; an optional
-  end date (a real date and time, typed in the creator's local time and stored in UTC; none means
-  the game never ends); "no retakes", off by default; display name; look (four toggles); the
-  calendar line, read-only (question 3: the day length is the creator's own game setting, shown,
-  with no field; it only formats dates, since dates compare to the exact second). There is no
-  seat-count field (always four), no password field (anyone with the folder may join) and no test
-  game field (only the test tools make a test game, R1-23). Three part set checkboxes (Making
-  History, Breaking Ground, ReStock+); the ones the creator has installed are ticked at first
-  (owner, 2026-12-22), a set that is not installed is not ticked and says "(not installed)", and an
-  installed set the creator unticks says "(installed, will not score)", because the choice is final
-  and a creator should not find out at the first launch. One line says the base game's parts always
-  count; and "Allow play without scoring", ticked by default (owner, 2026-11-15), with one line
-  under it saying what each state does (design 7.2; a popup shows no hover text). The line under
-  "no retakes" says both halves: a lead cannot be taken back, and someone who joins late can win
-  only firsts nobody has yet. The page says once that mode, end date, "no retakes", shared launch
-  sites, the part sets and "allow play without scoring" never change after Create. The form state
-  is a pure `RaceCore/RaceSetupForm.cs` (field values to a `RaceCreateRequest` plus the first
-  refusal); Create calls `IRaceSetupHost.Create`, which calls `ParsekRaceSetup.Create`; Check and the
-  problem line call `ParsekRaceSetup.TryPrepare`, which makes nothing. Each `RaceSetupReasons` token
-  has one line of plain text here, and a test finds a token without one. The part sets come from
-  `RacePartSets`, and an untouched page passes none, which means the installed ones. After a create
-  that failed the form stays filled in, since nothing was left behind; after `start-failed` the page
-  says that the race is ready and opens from Continue.
-  Confirmations use the stock confirmation dialog (design section 0). R1-20 lands after this page
-  and adds its question to it (the warning dialog, and `content-differs` in the page's problem line);
-  this page does not wait for it (2026-12-22), so the screens can come right after MS-1d.
+- **Change:** `RaceSetupDialog`'s two Create pages (R1-14's table). The creator's choices are the
+  owner's rulings (2026-11-15).
+  - **Page 3:** the game's name (shown later in the Join page, the Space Race window and each
+    player's save name, `<race name> - <display name>`); your name; the type of game with stock's own
+    icon and text (three toggles, picked once for everyone); an optional end date (typed in the
+    creator's local time, stored in UTC; none means the game never ends); the shared folder, typed or
+    pasted (`DialogGUITextInput`, no browse button and no folder picker), with, always shown under it,
+    the sentence "Set this folder to always stay on this PC." (review 2026-12-22, design 7.2), and
+    Check with its answer; Difficulty.
+  - Difficulty opens the full stock panel in the page's place and the page comes back when it closes,
+    as stock's own new-game window does it (S6 proved it, so the presets are only what is left when
+    the panel fails to open; question 2). The stock panel shows its own "allow other launch sites"
+    when the expansion is installed (DifficultyOptionsMenu.cs:2469) and there is one switch, not two
+    (full review F13): our toggle sets the panel's value before it opens and takes the panel's value
+    when it closes.
+  - **Page 4:** first **your color and suit**, in those words: a row of four PICTURES OF THE SUITS,
+    each with its player color under it and stock's name of the suit; the player clicks one (owner,
+    2026-12-22, about the spike's "Look of your space center: 1 of 4" with Previous and Next: "where
+    does the player select their color?"). Then the part sets, the other launch sites (greyed with the
+    reason when Making History is missing; on means joining needs the expansion), "no retakes", the
+    calendar line (question 3: read-only, the creator's own game setting; it only formats dates) and
+    Create, with what it answered in stock's warning color.
+  - Three part set checkboxes (Making History, Breaking Ground, ReStock+), and one line says that the
+    base game's parts always count. The installed ones are ticked at first (owner, 2026-12-22); one
+    that is not installed is not ticked and says "(not installed)", and an installed one the creator
+    unticks says "(installed, will not score)", because the choice is final.
+  - The line under "no retakes" says both halves: a lead cannot be taken back, and someone who joins
+    late can win only firsts nobody has yet. The page says once that only the player's own name, color
+    and suit can change after Create.
+  - No seat-count field (always four), no password field (anyone with the folder may join) and no test
+    game field (only the test tools make a test game, R1-23).
+  - The form is pure (`RaceCore/RaceSetupForm.cs`: field values to a `RaceCreateRequest`). Create calls
+    `IRaceSetupHost.Create`, which calls `ParsekRaceSetup.Create`; Check and Next call
+    `ParsekRaceSetup.TryPrepare`, which makes nothing. Each `RaceSetupReasons` token has one line of
+    plain text (`RaceCore/RaceSetupText.cs`), and a test finds a token without one. After a create that
+    failed the form stays filled in, since nothing was left behind; after `start-failed` the page says
+    that the game is ready and opens from Continue.
+- **The suit pictures** (decompiled KSP 1.12.5; no stock art is in the repo). Stock's suit picker has
+  no still pictures: `HelmetSuitPickerWindow.SetupPreview` photographs live `KerbalPreview` models with
+  a camera of its own, only for the suits whose expansion is installed (`GetAvailableSuits`), and
+  `SuitCombo.sprite` is only the crew list icon of extra suits from `SUITCOMBOS` configs. So the pages
+  show what the crew list shows on the button that opens the picker (`KSP.UI.CrewListItem.SetKerbal`
+  over `ProtoCrewMember.GetKerbalIconSuitPath`): `kerbalicon_suit` and `kerbalicon_suit_slim` from
+  `AssetBase.GetTexture` (the base game's own, loaded before the main menu),
+  `kerbalicon_suit_vintage` through `MissionsUtils.METexture` and `kerbalicon_suit_future` through
+  `SerenityUtils.SerenityTexture`. The last two are in the bundle of Making History and of Breaking
+  Ground and null without it. A suit with no picture shows its color as the whole tile, with its name,
+  and is picked like any other; one line per main menu says what was found (`[StartNew] Suit
+  pictures: Base=.. Slim=.. Vintage=.. Future=..`). A player without the expansion wears a replacement
+  suit in the game too (R5, spike S3).
+- **Decided while building** (2026-12-22):
+  - The end date is on page 3, not on page 4, so both pages keep about one height, and everything that
+    can be wrong is on the page whose Next checks it. Dates are typed `2027-01-31` (its last minute) or
+    `2027-01-31 20:00`.
+  - An untouched page passes the ticked sets by name, not "none": what the page shows is what the race
+    gets, also if the install were read differently a second time.
+  - **"Allow play without scoring" is not on the page yet.** `RaceCreateRequest` and the manifest have
+    no such field before R1-19 (`allowUnscoredPlay`). The task that adds the field adds the row, under
+    "no retakes", ticked at first (owner, 2026-11-15), with one line under it saying what each state
+    does (design 7.2).
+  - R1-20 adds its question here (the warning dialog, and `content-differs` in the answer line).
+  - Where a page is higher than the screen at this UI scale, all but its buttons scroll.
 - **Decided by S6** (flown 2026-12-22):
   - Our page comes back straight from the panel's own callback. **Always take the settings object the
     panel hands BACK**: a click on a preset replaces the one we gave it, and Cancel returns another one.
     After Cancel the values are the old ones; Escape also returns to our page.
   - Stock's text field is enough for the folder: a path of 200 characters pastes with Ctrl+V and stays.
-    No paste button. Reading the clipboard can fail once while another program holds it.
+    No paste button. Reading the clipboard can fail once while another program holds it. A stock text
+    field hands over its text when it loses the focus, so every button reads the fields first.
   - Create goes through `ParsekRaceSetup.Create`. A bad folder is refused and leaves no save.
   - Stock's own panel runs off the screen at UI scale 1.5 on 1280x720 and at scale 2 on both sizes the
     spike flew. Accept and Cancel are then out of reach and only Escape leaves it, with the old values.
     That is stock's own fault and the same in single player: the page says nothing about it.
-- **Proof:** xUnit `RaceSetupFormTests` (every field's refusal, the request built from a valid
-  form, the part sets and "allow play without scoring" carried into the request with their
-  defaults: the installed sets ticked, for an install with none, one and all three of them; play
-  without scoring on; the launch-sites value before and after the panel); the pages driven through
-  the seam by T-43's RACE-19 (create through the dialog path); RACE-1 (T-13) keeps proving the
-  core. Adds `IRaceSetupHost.Create`, its first caller (A1).
+- **Proof:** xUnit `RaceSetupFormTests`, `RaceSetupTextTests` (the request from every field, the
+  installed sets ticked for an install with none, one and all three, the launch-sites value after the
+  panel, an end that does not read, a line for every reason); in game `RaceSetupMenu`'s
+  `CreatePagesOpen` (RACE-21: both pages, the pictures, the panel and back, a refusal, UI scale 1.5 and
+  2, a picture of each); a create through the pages by T-43's RACE-19; RACE-1 (T-13) keeps proving the
+  core.
 - **Registers:** `design-gui-inventory.md` (the page); todo and a CHANGELOG entry under
   `1.1.0`.
-- **Size:** M. **Depends on:** R1-14, R1-19. **PC:** yes.
+- **Size:** M. **Depends on:** R1-14; its last row on R1-19. **PC:** yes.
 - **Risk:** low to medium; S6 flew every part of it. Built right after R1-14 (milestone MS-1e).
 
 ### R1-16 Lift the load-and-start route beside P10's core

@@ -21,12 +21,20 @@ namespace Parsek.Tests
         [InlineData("Multiplayer", "Back", "StartNew")]
         [InlineData("Continue", "Back", "Multiplayer")]
         [InlineData("Continue", "Load", "Closed")]
+        [InlineData("Multiplayer", "Create", "CreateGame")]
+        [InlineData("CreateGame", "Next", "CreateRules")]
+        [InlineData("CreateRules", "Back", "CreateGame")]
+        [InlineData("CreateGame", "Back", "Multiplayer")]
+        [InlineData("CreateRules", "Started", "Closed")]
         // An act that is not on the page does nothing.
         [InlineData("Closed", "Load", "Closed")]
         [InlineData("Closed", "Back", "Closed")]
         [InlineData("StartNew", "Load", "StartNew")]
         [InlineData("Multiplayer", "Open", "Multiplayer")]
         [InlineData("Continue", "Singleplayer", "Continue")]
+        [InlineData("CreateGame", "Started", "CreateGame")]
+        [InlineData("CreateRules", "Next", "CreateRules")]
+        [InlineData("StartNew", "Create", "StartNew")]
         public void Next(string page, string act, string expected)
         {
             Assert.Equal(expected, RaceSetupFlow.Next(Parse<RaceSetupPage>(page), Parse<RaceSetupAct>(act)).ToString());
@@ -48,8 +56,8 @@ namespace Parsek.Tests
             foreach (RaceSetupPage page in Pages)
                 Assert.Contains(Pages, from => from != page && Acts.Any(act => RaceSetupFlow.Next(from, act) == page));
             Assert.True(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Continue));
-            // R1-15 and R1-17 turn these.
-            Assert.False(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Create));
+            Assert.True(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Create));
+            // R1-17 turns this.
             Assert.False(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Join));
         }
 
@@ -99,6 +107,21 @@ namespace Parsek.Tests
 
             public void Continue(RaceSaveRow save)
             {
+            }
+
+            public RaceInstall ReadInstall(Game.Modes mode, GameParameters parameters, out string reason)
+            {
+                throw new NotSupportedException();
+            }
+
+            public bool CheckCreate(RaceCreateRequest request, Game.Modes mode, GameParameters parameters, out string reason)
+            {
+                throw new NotSupportedException();
+            }
+
+            public bool Create(RaceCreateRequest request, Game.Modes mode, GameParameters parameters, out string reason)
+            {
+                throw new NotSupportedException();
             }
         }
 

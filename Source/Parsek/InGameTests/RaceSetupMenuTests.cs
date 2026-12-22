@@ -5,14 +5,15 @@ using System.IO;
 using System.Linq;
 using KSP.UI;
 using Parsek.TestCommands;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Parsek.InGameTests
 {
     /// <summary>
-    /// The window behind Start New and its pages at the live main menu (multiplayer R1-14). The xUnit
-    /// suite proves which page follows what; only the game proves that stock's parts build them, that
+    /// The window behind Start New and its pages at the live main menu (multiplayer R1-14, R1-15).
+    /// The xUnit suite proves which page follows what; only the game proves that stock's parts build them, that
     /// every way out wakes the menu, and what they look like: each page is photographed into
     /// <c>Screenshots/</c>, where the harness collects from. Hosted by RACE-21.
     /// </summary>
@@ -27,7 +28,7 @@ namespace Parsek.InGameTests
 
         [InGameTest(Category = "RaceSetupMenu", Scene = GameScenes.MAINMENU,
             Description = "Start New opens the Singleplayer / Multiplayer window; Singleplayer leads to stock's own "
-                + "new game window, Multiplayer to the page with Create and Join greyed and Continue live; Back, "
+                + "new game window, Multiplayer to the page with Create and Continue live and Join greyed; Back, "
                 + "Cancel and Escape each wake the menu again. Photographs every page, also at UI scale 1.5 and 2.")]
         public IEnumerator PagesOpenAndCloseCleanly()
         {
@@ -49,9 +50,8 @@ namespace Parsek.InGameTests
                 yield return Shot("r114-start-new-multiplayer");
                 yield return Click("Next");
                 InGameAssert.AreEqual(RaceSetupPage.Multiplayer, dialog.Page, "Next with Multiplayer picked");
-                InGameAssert.IsFalse(Live("Create a game"), "Create is greyed until R1-15");
+                InGameAssert.IsTrue(Live("Create a game") && Live("Continue a game"), "Create and Continue are live");
                 InGameAssert.IsFalse(Live("Join a game"), "Join is greyed until R1-17");
-                InGameAssert.IsTrue(Live("Continue a game"), "Continue is live");
                 CheckFits();
                 yield return Shot("r114-multiplayer");
 
@@ -116,10 +116,113 @@ namespace Parsek.InGameTests
             ParsekLog.Info(Tag, "PagesOpenAndCloseCleanly: every page opened and every way out woke the menu");
         }
 
+        [InGameTest(Category = "RaceSetupMenu", Scene = GameScenes.MAINMENU,
+            Description = "The Create pages over a folder of the cell's own: a bad folder is refused in words, stock's "
+                + "difficulty panel comes back to the page, the four suits are shown as pictures with their colors, "
+                + "what was typed is kept, and nothing is made. Photographs both pages, also at UI scale 1.5 and 2.")]
+        public IEnumerator CreatePagesOpen()
+        {
+            yield return WaitFor(() => Ours != null && Ours.Installed, "Parsek to take Start New");
+            RaceSetupDialog dialog = Ours.Dialog;
+            string lockBefore = InputLockManager.lockStack.Count + " locks", savesBefore = Saves();
+            string shared = NewFolder(), empty = Path.Combine(shared, "empty");
+            try
+            {
+                Directory.CreateDirectory(empty);
+                yield return ToMultiplayer();
+                yield return Click("Create a game");
+                InGameAssert.AreEqual(RaceSetupPage.CreateGame, dialog.Page, "Create opens its first page");
+                Type(0, "Mun or <b>Bust</b>");
+                Type(1, "Jeb's Garage");
+                Type(3, Path.Combine(shared, "missing"));
+                yield return Click("Next");
+                InGameAssert.AreEqual(RaceSetupPage.CreateGame, dialog.Page, "Next stays while the folder is missing");
+                InGameAssert.IsTrue(Shows(RaceSetupText.Reasons[RaceSetupReasons.FolderMissing]), "the refusal is in words");
+                CheckFits();
+                yield return Shot("r115-create-1-refused");
+
+                // ---- stock's difficulty panel in the page's place, left by Escape
+                Type(3, empty);
+                yield return Frames(2);
+                // The one button whose text follows a value.
+                Parts(dialog.Popup).OfType<DialogGUIButton>().First(b => b.GetString != null)
+                    .uiItem.GetComponent<Button>().onClick.Invoke();
+                yield return Frames(5);
+                PopupDialog panel = Find("GameDifficulty");
+                InGameAssert.IsNotNull(panel, "stock's difficulty panel opens");
+                InGameAssert.IsTrue(dialog.Popup == null && Holds(RaceSetupDialog.LockId), "our page steps aside and the menu sleeps");
+                yield return Shot("r115-difficulty");
+                panel.OnDismiss();
+                panel.Dismiss();
+                yield return Frames(5);
+                InGameAssert.IsTrue(dialog.Page == RaceSetupPage.CreateGame && dialog.Popup != null, "the page comes back");
+                InGameAssert.AreEqual(empty, Field(3).text, "what was typed is kept over the panel");
+
+                yield return Click("Check");
+                InGameAssert.IsTrue(Shows(RaceSetupText.FolderReady), "an empty folder is ready");
+                yield return Shot("r115-create-1");
+                yield return Click("Next");
+                InGameAssert.AreEqual(RaceSetupPage.CreateRules, dialog.Page, "Next with everything in order");
+                CheckSuits(-1);
+                CheckFits();
+                yield return Shot("r115-create-2");
+                Suits()[1].toggle.isOn = true;
+                yield return Frames(3);
+                yield return Shot("r115-create-2-second-suit");
+                yield return Click("Back");
+                InGameAssert.AreEqual("Mun or <b>Bust</b>", Field(0).text, "what was typed is kept over Back");
+                yield return Click(Cancel);
+                CheckAwake("Cancel on Create", lockBefore);
+
+                foreach (float scale in new[] { 1.5f, 2f })
+                {
+                    UIMasterController.Instance.SetScale(scale);
+                    yield return Frames(5);
+                    yield return ToMultiplayer();
+                    yield return Click("Create a game");
+                    CheckFits();
+                    yield return Shot("r115-create-1" + Suffix(scale));
+                    yield return Click("Next");
+                    CheckFits();
+                    yield return Shot("r115-create-2" + Suffix(scale));
+                    yield return Click(Cancel);
+                }
+                InGameAssert.AreEqual(savesBefore, Saves(), "no page makes a save");
+                InGameAssert.AreEqual(0, Directory.GetFileSystemEntries(empty).Length, "no page leaves a file in the folder");
+            }
+            finally
+            {
+                LeavePages(shared);
+            }
+            ParsekLog.Info(Tag, "CreatePagesOpen: both pages opened, refused in words and kept what was typed");
+        }
+
+        private static string Suffix(float scale)
+        {
+            return scale > 1.6f ? "-scale-2" : "-scale-1-5";
+        }
+
+        private static string NewFolder()
+        {
+            return Path.Combine(Path.GetTempPath(), "parsek-r115-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+        }
+
+        private static string Saves()
+        {
+            return string.Join("|", Directory.GetDirectories(Path.Combine(KSPUtil.ApplicationRootPath, "saves")).OrderBy(d => d).ToArray());
+        }
+
+        private static void LeavePages(string shared)
+        {
+            Ours.Dialog.Close();
+            UIMasterController.Instance.SetScale(GameSettings.UI_SCALE);
+            Directory.Delete(shared, true);
+        }
+
         private static IEnumerator AtScale(float scale)
         {
             RaceSetupDialog dialog = Ours.Dialog;
-            string suffix = scale > 1.6f ? "-scale-2" : "-scale-1-5";
+            string suffix = Suffix(scale);
             UIMasterController.Instance.SetScale(scale);
             yield return Frames(5);
             yield return StartNew();
@@ -147,6 +250,50 @@ namespace Parsek.InGameTests
             yield return Frames(5);
             InGameAssert.AreEqual(RaceSetupPage.StartNew, Ours.Dialog.Page, "Start New opens our window");
             InGameAssert.IsNotNull(Ours.Dialog.Popup, "Start New opens our window");
+        }
+
+        private static IEnumerator ToMultiplayer()
+        {
+            yield return StartNew();
+            Toggle("Multiplayer").toggle.isOn = true;
+            yield return Click("Next");
+        }
+
+        private static TMP_InputField Field(int index)
+        {
+            return Parts(Ours.Dialog.Popup).OfType<DialogGUITextInput>().ElementAt(index).uiItem.GetComponent<TMP_InputField>();
+        }
+
+        private static void Type(int field, string text)
+        {
+            Field(field).text = text;
+        }
+
+        private static bool Shows(string text)
+        {
+            return Parts(Ours.Dialog.Popup).OfType<DialogGUILabel>().Any(l => l.text != null && l.text.text.Contains(text));
+        }
+
+        private static List<DialogGUIToggleButton> Suits()
+        {
+            return Parts(Ours.Dialog.Popup).OfType<DialogGUIToggleButton>().ToList();
+        }
+
+        /// <summary>Four looks, the base game's two with a picture, and <paramref name="taken"/> alone greyed.</summary>
+        private static void CheckSuits(int taken)
+        {
+            List<DialogGUIToggleButton> suits = Suits();
+            InGameAssert.AreEqual(RaceLookTable.LookCount, suits.Count, "one tile for each look");
+            for (int i = 0; i < suits.Count; i++)
+            {
+                InGameAssert.AreEqual(i != taken, suits[i].toggle.interactable, "look " + i + " can be picked");
+                var parts = new List<DialogGUIBase>();
+                Walk(suits[i], parts);
+                bool picture = parts.OfType<DialogGUIImage>().First().image != Texture2D.whiteTexture;
+                ParsekLog.Info(Tag, "suit " + i + " picture=" + picture + " text="
+                    + string.Join(" / ", parts.OfType<DialogGUILabel>().Select(l => l.OptionText).ToArray()));
+                InGameAssert.IsTrue(picture || i > 1, "the base game has the picture of suit " + i);
+            }
         }
 
         private static IEnumerator Click(string text)

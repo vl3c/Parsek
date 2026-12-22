@@ -5039,6 +5039,29 @@ Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `Ra
 `RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
 `RaceCommandSourceSyncTests`. The in-game proof rides on lane RACE-1 (T-13).
 
+## MP-CREATE-JOIN-PAGES: create a multiplayer game from the main menu [BUILT 2026-12-22, branch `mp/r1-15-create-join-pages`; multiplayer R1-15, design 7.2; in-game proof owed, lane RACE-21]
+
+What: the two Create pages of the setup dialog (`UI/RaceSetupDialog.Create.cs`) over a pure form
+(`RaceCore/RaceSetupForm.cs`) and one text for each reason of a refusal (`RaceCore/RaceSetupText.cs`).
+The checks and the create itself are `ParsekRaceSetup`'s.
+
+Decided in it:
+
+- **The suit row says "Your color and suit" and shows four pictures** (owner, 2026-12-22), the ones
+  stock's crew list has. The vintage and the future one are in their expansion's bundle: without it
+  the player color fills the tile, and the suit can still be picked.
+- **Next on the first page runs every check of the create,** so the second page has nothing that can
+  be wrong but a folder that changed meanwhile.
+- **Stock's difficulty panel stands in the page's place,** and the settings that count are the ones it
+  hands back. If it cannot open, its four presets stand on the page.
+- **A page higher than the screen scrolls, its buttons do not.**
+
+Left: "allow play without scoring" waits for its key (R1-19); the tree and part check (R1-20). Owed on
+the PC: RACE-21, once also on an install without expansions (the color blocks), and stock's panel at
+UI scale 1.5 and 2 stays stock's own fault.
+
+Gates: `RaceSetupFormTests`, `RaceSetupTextTests`, `RaceSetupFlowTests`; in game `RaceSetupMenu`.
+
 ## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, design 7.1, 7.2; in-game proof owed, lane RACE-21]
 
 What: `Controllers/ParsekRaceMenu.cs` puts `UI/RaceSetupDialog.cs` behind the main menu's Start New.
@@ -5053,7 +5076,7 @@ Decided in it:
 - **One input lock for all pages, given back in `Press`,** because stock's `OnDismiss` runs on Escape
   only. A window something else closes gives it back too.
 - **A button whose page has not landed is greyed** by the flow itself: `RaceSetupFlow.Next` answers
-  the same page. R1-15 and R1-17 add their page there and nowhere else.
+  the same page. Built since: Create (R1-15).
 - **The window logs under `StartNew`, not `Race`.** Every harness lane boots through the main menu, and
   a race line in a single-player lane reds `run_index.py race-leaks` and RACE-20. Only the Continue
   page logs under `Race`.

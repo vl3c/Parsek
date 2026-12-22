@@ -259,7 +259,7 @@ namespace Parsek
             return null;
         }
 
-        private static RaceInstall ReadInstall(Game.Modes mode, GameParameters parameters, out string reason)
+        internal static RaceInstall ReadInstall(Game.Modes mode, GameParameters parameters, out string reason)
         {
             try
             {

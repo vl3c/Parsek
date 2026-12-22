@@ -1280,7 +1280,10 @@ must know stands on the page.
   is typed in the creator's local time, stored in UTC, and shown to each player in their own
   local time;
 - house rules: "no retakes" (7.11), off unless the creator turns it on;
-- their own display name and look;
+- their own display name, and their look: "your color and suit", a row of four pictures of the
+  suits, each with its player color and name, and the player clicks one (owner, 2026-12-22). The
+  pictures are the ones stock's crew list shows. The vintage and the future suit's come with their
+  expansion; without it the color fills the picture's place and the suit can be picked all the same;
 - the race's calendar: the creator's own stock calendar setting (Kerbin or Earth days),
   shown in the dialog and written into the manifest, with no field of its own; it only sets
   how dates are displayed (6.6).

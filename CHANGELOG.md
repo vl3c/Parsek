@@ -8,8 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
-- **Start New now first asks Singleplayer or Multiplayer.** Singleplayer opens KSP's own window;
-  Multiplayer lists the multiplayer games on this PC. (MP-START-NEW-WINDOW)
+- **Start New now asks Singleplayer or Multiplayer.** In Multiplayer you create or continue a game
+  that friends share through a synced folder. (MP-CREATE-JOIN-PAGES)
 
 ## 1.0.6
 

@@ -10,6 +10,10 @@ namespace Parsek
         /// <summary>What Start New opens: Singleplayer or Multiplayer.</summary>
         StartNew,
         Multiplayer,
+        /// <summary>The first page of Create: the names, the type of game, the end and the folder.</summary>
+        CreateGame,
+        /// <summary>The second one: the creator's look and the rules.</summary>
+        CreateRules,
         Continue,
     }
 
@@ -23,6 +27,10 @@ namespace Parsek
         Create,
         Join,
         Continue,
+        /// <summary>To the second page of Create, once the first one holds.</summary>
+        Next,
+        /// <summary>The game of a create is running.</summary>
+        Started,
         Load,
         Back,
         Cancel,
@@ -34,7 +42,7 @@ namespace Parsek
     {
         /// <summary>
         /// The page after <paramref name="act"/>. The same page when the act is not on it, or when it
-        /// leads to a page that is not built yet: Create (R1-15) and Join (R1-17).
+        /// leads to a page that is not built yet: Join (R1-17).
         /// </summary>
         internal static RaceSetupPage Next(RaceSetupPage page, RaceSetupAct act)
         {
@@ -47,20 +55,40 @@ namespace Parsek
                 case RaceSetupAct.Multiplayer:
                     return page == RaceSetupPage.StartNew ? RaceSetupPage.Multiplayer : page;
                 case RaceSetupAct.Create:
+                    return page == RaceSetupPage.Multiplayer ? RaceSetupPage.CreateGame : page;
                 case RaceSetupAct.Join:
                     return page;
+                case RaceSetupAct.Next:
+                    return page == RaceSetupPage.CreateGame ? RaceSetupPage.CreateRules : page;
+                case RaceSetupAct.Started:
+                    return page == RaceSetupPage.CreateRules ? RaceSetupPage.Closed : page;
                 case RaceSetupAct.Continue:
                     return page == RaceSetupPage.Multiplayer ? RaceSetupPage.Continue : page;
                 case RaceSetupAct.Load:
                     return page == RaceSetupPage.Continue ? RaceSetupPage.Closed : page;
                 case RaceSetupAct.Back:
-                    return page == RaceSetupPage.Continue ? RaceSetupPage.Multiplayer
-                        : page == RaceSetupPage.Multiplayer ? RaceSetupPage.StartNew : page;
+                    return Before(page);
                 case RaceSetupAct.Cancel:
                 case RaceSetupAct.Escape:
                     return RaceSetupPage.Closed;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(act));
+            }
+        }
+
+        private static RaceSetupPage Before(RaceSetupPage page)
+        {
+            switch (page)
+            {
+                case RaceSetupPage.Multiplayer:
+                    return RaceSetupPage.StartNew;
+                case RaceSetupPage.CreateGame:
+                case RaceSetupPage.Continue:
+                    return RaceSetupPage.Multiplayer;
+                case RaceSetupPage.CreateRules:
+                    return RaceSetupPage.CreateGame;
+                default:
+                    return page;
             }
         }
 
