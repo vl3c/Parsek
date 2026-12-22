@@ -1,7 +1,7 @@
 # Race test and harness machinery - implementation plan
 
 Status: PLAN (2026-11-14, reviewed 2026-12-22). Merged: T-01 to T-07, T-38, T-45, T-49, T-54, T-59
-(pull requests in `task-index.md` section A). In an open pull request: T-60 (#3402). Design sections
+and T-60 (pull requests in `task-index.md` section A). In review: T-10 and T-44. Design sections
 covered: 11 (in full), the gates of 6.4, 10 (log tags as test anchors), 15.8, 15.10 (harness-made
 opponents, the seed only), 15.14. Phases: R0b (the day-one tasks), then alongside R1 to R6; one
 optional task (T-34) on the parallel runner, which is on main.
@@ -557,6 +557,9 @@ Dropped: replaced by R1-06 (OV-12).
 - **Registers:** none.
 - **Size:** S. **Depends on:** T-01, R1-04. **PC:** no.
 - **Risk:** low.
+- **As built** (`6ed630878`, in review with T-44): the entries are the `Entries` table in
+  `Race/SinglePlayerInertnessTests.cs`; a task that adds a race entry adds its row there, and the
+  derived list reds when it does not.
 
 ### T-11 Seam verb `RaceSetup action=create|join`
 
@@ -645,7 +648,11 @@ Dropped: replaced by R1-06 (OV-11).
   a capital letter, a payload file that unpacks to more than it declares or than the limit
   (R3E-30), a newest standing whose files have not all arrived beside an older complete one
   (R3E-18), two players with one site slot (R1-27), a deleted `race.cfg` (R3E-20), a standing whose
-  own hash line does not match (R3E-28), a stamp in the future, two machines with one seq. This is
+  own hash line does not match (R3E-28), a stamp in the future, two machines with one seq; and, from
+  the PC review (2026-12-22), a file over its size limit, too many rows, a NaN and an infinite
+  number (in a standing, a tree file and a trajectory), a NUL or `con` recording id, a name with
+  text tags and a line break, a bad file that is repaired later (R3E-19), and a fifth folder with an
+  early join time (R1-09). This is
   the one shared-folder builder of the race work: R3E-05's `SharedFolderBuilder` is dropped and its
   shapes are listed here, R3E's tests use this builder with R1-08's in-memory `IRaceFolder`, and
   R3W-05's `RivalCacheBuilder` builds its content through it (OV-17). The R6-11 folders (no
@@ -706,7 +713,8 @@ Dropped: replaced by R1-06 (OV-11).
   race folder and gets its history back (R3E-29); a first sync of a long race (200 recordings)
   that ends within a bounded number of steps, no step over its budget and the count shown going up
   each time (R3E-16); a refused rival file that stays refused after the machine reloads its state
-  (R3E-19); the later of two same-moment joiners moving (R1-27).
+  (R3E-19), and applies once the file is repaired; an older save opened and left through three scene
+  changes, which withdraws nothing (R3E-17); the later of two same-moment joiners moving (R1-27).
 - **Proof:** the tests; each seed printed on failure. Anti-vacuity: over the committed seed
   set, a count per fake-store control (delay, reorder, drop, partial, placeholder, conflict
   copy, foreign edit, delete) that it fired at least once, red when one never fires. A
@@ -1047,9 +1055,14 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Change:** `Source/Parsek.Tests/Race/TwoMachineChangedFileTests.cs` on T-18's simulator
   and T-31's generator: the 11 scenario (machine 1 saw the real standing and keeps it;
   machine 2 applies the changed one and shows the receipt disagreement; after the writer's
-  heal (R3E-20) both boards agree), plus the keep rule after the end date (R3E-21, R6-03).
+  heal (R3E-20) both boards agree), plus the keep rule after the end date (R3E-21, R6-03). And the
+  case where the two machines hold the same files and only their past differs (R3E-19): a payload
+  file is bad for a while, only machine 1 polls in that time and withdraws the standing, the
+  writer's game repairs the file, then both sync: both boards are equal and no mark is left. The same
+  with the bad file in the middle of the chain.
 - **Proof:** the tests; a failing seed prints its schedule; a mutation cell (a test-only
-  witness that forgets the first receipt) must red the disagreement cell.
+  witness that forgets the first receipt) must red the disagreement cell, and one whose refusals
+  never end must red the repaired-file case.
 - **Registers:** none.
 - **Size:** S. **Depends on:** T-31, R3E-19, R3E-20, R6-03. **PC:** no.
 - **Risk:** low.
@@ -1190,8 +1203,10 @@ so it is flown last, and only in such a window (2026-12-22).
 
 - **Change:**
   - A lane-health rule: no line with a race log tag (`[Race`, read from
-    `scripts/arch/log_tags.json` by module) appears in any lane without the tag `race`; a
-    planted-red cell (a fake run log with one race line under a non-race lane) must red it.
+    `scripts/arch/log_tags.json` by module) appears in any lane without the tag `race`, with ONE
+    exception: the gate's idle line, `[Race] Gate: not a race save reason=no-mark`, once per scene,
+    is what a single-player save prints. A planted-red cell (a fake run log with one race line under
+    a non-race lane) must red it.
   - Lane `RACE-20-single-player-hosts`, operator, on a single-player save: hosts the race
     categories that have single-player halves, one `RunTests` step per category in that
     category's scene (`batchVacuityOptOut = true` with its reason): `RaceLooks` in
@@ -1207,6 +1222,10 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Registers:** `harness/README.md` lane health, catalog, status.
 - **Size:** S. **Depends on:** R1-04, R1-06. **PC:** yes.
 - **Risk:** low.
+- **As built** (`b14627503`, in review): the rule is `run_index.py race-leaks` (pure half
+  `harness/lib/runindex.py`). RACE-20 is written on `b1-pad-craft` (stock-minimal, operator, tag
+  `race`) and has never flown; it has NO `RunTests` step yet, because none of its three categories
+  exists. R5-14, R3E-08 and R3E-13 each add theirs with the category's first test.
 
 ### T-45 Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer`
 
@@ -1242,9 +1261,20 @@ so it is flown last, and only in such a window (2026-12-22).
   rival (R5-09), an unknown-part rival (R3W-21), a landed vessel and an orbit leftover, a
   look change at a later standing (edge 29), and a scale folder of 3 rivals x 200 flights
   (R3W-32). Each is written through T-16 and kept current by T-17's test.
-- **Proof:** T-17's currency test; each folder reads back through the production reader.
+  One folder is not made up but FLOWN, `flown-coast-and-quiet-end` (PC review F4): what main adds to
+  a flight for its own ghosts reaches a rival only through the exported file, and the hand-made
+  flights have neither shape. Two harvested saves (`harvest_bdock_station.py`, T-59) go through the
+  production exporter: an ascent with an unrecorded coast between two pieces, as
+  `MAPBR-1-rewatch-seam-bridge-later-piece` flies it, and a stage that lands under its parachutes,
+  as `ASR-2-chute-stage-ends-landed` does (`quietEnd`). RACE-10's in-game cells
+  `RaceRivalLane.RivalCoastIsBridged` (the rival's ghost is above the ground all through the hole, on
+  the bridge the own ghost gets) and `RaceRivalLane.RivalStageEndsQuietly` (no explosion) play it.
+  Until it has flown, coast bridges on a rival's flight are unproven in the game.
+- **Proof:** T-17's currency test; each folder reads back through the production reader; the two
+  in-game cells.
 - **Registers:** fixtures README.
-- **Size:** M. **Depends on:** T-16. **PC:** no.
+- **Size:** M. **Depends on:** T-16; soft: T-59 and R3W-09 (the flown folder and its two cells are a
+  second pull request of this task, after both). **PC:** yes, for the flown folder.
 - **Risk:** low; the scale folder is the largest committed fixture of the race work, so its
   size is checked when it is written.
 
@@ -1546,7 +1576,8 @@ In MS-3, not MS-1d (2026-12-22): the variants say more once rivals live in the w
   `sharedFolderPath` (design 6.1) to `${raceShared}` (supervisor ruling 2026-11-16: no
   committed fixture carries a path from the PC that flew the lane) and refuses a local.cfg
   whose other values still look like an absolute path; T-48's overlay can substitute the
-  token with the staged folder.
+  token with the staged folder. It also has to drop `saveFolder` from that file once R3E-20 writes
+  it, or a staged copy would read as the copy of a save that is still there and pause.
 - **Proof:** cells of the flag (copy, prune, refuse a folder outside `results/`).
 - **Registers:** `harness/README.md` fixtures section.
 - **Size:** S. **Depends on:** T-03, T-05; soft: T-21 (chain facets). **PC:** no.
@@ -1574,7 +1605,7 @@ now, so the scripted careers would rarely start.
 - **Size:** S-M. **Depends on:** T-49, T-54 (both merged). **PC:** yes, one short range.
 - **Risk:** medium; `run.py`, the lease library and the runner meet here, and a sibling session
   must never lose its copy to a campaign.
-- **As built (2026-12-22, #3402, open):** `run --lease` and `resume --lease` as above. The runner
+- **As built (2026-12-22, #3402, merged):** `run --lease` and `resume --lease` as above. The runner
   keeps the lease alive between and during lanes; one leased campaign per worktree, by
   `results/campaign/.lease-runner.lock`. A lease that ends, or a copy whose DLL is not the lease's,
   stops the ladder after the lane in hand with exit code 3, and `resume` goes on. Tests:

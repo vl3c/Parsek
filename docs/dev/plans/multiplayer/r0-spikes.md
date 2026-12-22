@@ -361,17 +361,17 @@ Common to every spike task below:
   `harness/README.md:3087` section gains the new flags.
 - **Procedure:** spike instance at the Space Center with kRPC up, machine lock held by
   the owner (no `run.py` / `provision.py` in flight). Every scan call passes the spike
-  profile's ports, `--rpc-port 50060 --stream-port 50061`: the tool defaults to 50000 /
-  50001, and the spike profiles use kRPC ports 50060 and 50080, away from the harness
-  profiles' ports. One degree of Kerbin is about
-  10.5 km. (1) Stock KSC grid: `--spot -0.0737,-74.6438 --spot-radius-km 6 --spot-step
-  0.002` (about 21 m, about 330,000 samples, about 40 s at the measured 8,000 samples/s;
-  0.001 deg is 1.3 million samples, about 3 minutes, if the ring metric needs it).
-  (2) Each target: a 1-D pass along the KSC row latitude at 0.005 deg over +-3.5 deg of
-  longitude around the ideal, then a dense square at 0.002 deg, radius 6 km, around each
-  of the two best row candidates. Total under 15 minutes of game time.
-  (3) Offline: rescore with S4a's measured decal radius and the stock KSC's own ring jump
-  as the reference.
+  profile's ports, `--rpc-port 50140 --stream-port 50141`: the tool defaults to 50000 /
+  50001, and the spike profiles use kRPC ports 50140 and 50160, away from the harness
+  profiles' ports (50060 and 50080, written here first, belong to `modded-restock` and
+  `c1-career` now, and 50100 and 50120 are taken too, `harness/lib/slots.py`). One degree of Kerbin
+  is about 10.5 km. (1) Stock KSC grid: `--spot -0.0737,-74.6438 --spot-radius-km 6 --spot-step
+  0.002` (about 21 m, about 330,000 samples, about 40 s at the measured 8,000 samples/s; 0.001 deg
+  is 1.3 million samples, about 3 minutes, if the ring metric needs it). (2) Each target: a 1-D pass
+  along the KSC row latitude at 0.005 deg over +-3.5 deg of longitude around the ideal, then a dense
+  square at 0.002 deg, radius 6 km, around each of the two best row candidates. Total under 15
+  minutes of game time. (3) Offline: rescore with S4a's measured decal radius and the stock KSC's
+  own ring jump as the reference.
 - **Pass:** for each site a centre on the KSC row with (a) every footprint sample dry,
   (b) ring-jump p95 no worse than 1.5 times the stock KSC's own p95 at the same ring, (c)
   no sea within 1 km of the footprint edge, (d) within 3.5 deg of the ideal. The report
@@ -1057,7 +1057,7 @@ Sessions (one KSP process each, on the spike instance unless named):
 | Session | Spikes | Game | Notes |
 |---------|--------|------|-------|
 | A | S10a (fixtures), S1b tooling PR, KSCSwitcher source read | none | agent work |
-| B | S1b scan | spike-r0, kRPC | needs one kRPC port pair (spike-r0's 50060 / 50061: `--rpc-port 50060 --stream-port 50061`) |
+| B | S1b scan | spike-r0, kRPC | needs one kRPC port pair (spike-r0's 50140 / 50141: `--rpc-port 50140 --stream-port 50141`) |
 | C1 | S4a, then S4b, S5, S2 | spike-r0 | one process, Space Center and flight |
 | C2 | S9, S6, S7 | second copy (spike-r0-nodlc is fine; S6 lane can use any, except step (f), which runs on spike-r0-content, a `stock-tree` copy) | no kRPC needed; seam only |
 | C3 | S3 | spike-r0 then spike-r0-nodlc | needs both instances |

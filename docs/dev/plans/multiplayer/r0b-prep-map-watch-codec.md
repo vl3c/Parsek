@@ -485,7 +485,9 @@ section 9), and any change to what is written to disk.
 ### P3b: the lane-qualified watch target (deferred)
 
 Written 2026-11-14, before the far watch and Mission Rewatch. Do not build from this text as it
-is: read `docs/dev/design-far-watch.md` and today's `WatchModeController`, then rewrite it.
+is: read `docs/dev/design-far-watch.md` and today's `WatchModeController` (about 3700 lines and
+several files more than in November), then rebuild the site tables and rewrite it. Its proof set
+gains the far watch, coast and rewatch lanes named in `r0b-prep-playback.md` section 6.4.
 
 Deferred out of R0b (question 10.2, Q-07, answered 2026-11-14: later, not in the first
 build): planned work, built when watching a rival flight is scheduled. What waits with it:

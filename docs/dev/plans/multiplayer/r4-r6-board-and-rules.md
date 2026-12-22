@@ -1,13 +1,12 @@
 # The board and the rules (R4, R6) - implementation plan
 
-Status: PLAN (2026-11-14, reviewed 2026-12-22). R4-08 is merged; nothing else here is started.
-Design sections covered: 6.5, 6.6, 7.8, 7.9, 7.10,
-7.11, 7.12 (the scoring and display half), 7.13, 7.14, section 8 cases 7, 10, 11, 12, 14, 19,
-20, 21, 28, section 11 (board, verification, no retakes, end date, two dates), 15.10 (checks
-pipeline, house rules as functions), 15.12, 15.14 (the GUI gates and the uncalled ratchet),
-addition A6, and the 2026-11-15 rulings on counted parts and save marks (R6-12). Inputs
-captured by other slices: A1, A3. Phases: R4 "have a race" and R6
-(end date, disclosure, no retakes, notes, poll tuning).
+Status: PLAN (2026-11-14, reviewed 2026-12-22). R4-08 is merged; the rest waits for R1-08 and the
+export. Design sections covered: 6.5, 6.6, 7.8, 7.9, 7.10, 7.11, 7.12 (the scoring and display
+half), 7.13, 7.14, section 8 cases 7, 10, 11, 12, 14, 19, 20, 21, 28, section 11 (board,
+verification, no retakes, end date, two dates), 15.10 (checks pipeline, house rules as functions),
+15.12, 15.14 (the GUI gates and the uncalled ratchet), addition A6, and the 2026-11-15 rulings on
+counted parts and save marks (R6-12). Inputs captured by other slices: A1, A3. Phases: R4 "have a
+race" and R6 (end date, disclosure, no retakes, notes, poll tuning).
 
 ## 1. Goal and scope
 
@@ -22,11 +21,10 @@ Built here:
   per-player records it reads, built from R3E-18's verdicts and R1-08's manifests; the holder-change
   events and their message text, appended to `SyncResult.Messages`; the window's row model. In `UI`:
   the shared table-window chrome (A6) and `SpaceRaceWindowUI` (Flight and Space Center), its
-  launcher in the main window (race saves only), its hover text, click-to-watch (the hover half; the
-  camera half waits with P3b), its gallery mock states and every GUI registration a new window
-  trips; the Sync now button and sync status text in R1-18's Settings section. On R1-08's
-  `RaceRuntime` facade: `CurrentBoard`, the SHOW setter, the watch stub (if R3W-26 has not landed),
-  `KnownBodies`.
+  launcher in the main window (race saves only), its hover text, the "where to see this flight"
+  hover of a cell (the click comes with P3b and R3W-26), its gallery mock states and every GUI
+  registration a new window trips; the Sync now button and sync status text in R1-18's Settings
+  section. On R1-08's `RaceRuntime` facade: `CurrentBoard`, the SHOW setter, `KnownBodies`.
 - **R6.** The tool-mark check (a tool marks every milestone its flight reaches afterwards,
   across the recordings of its tree) and the debug-completion drop (OV-34); the "no
   retakes" house rule over `SEEN` receipts and `since`; the end date (last complete standing
@@ -83,7 +81,7 @@ which writes `local.cfg` through the `RaceLocal` codec (read side R1-08, write s
     A standing's recording rows are in the standing itself (`StandingRows`, R3E-01), so the board
     is built from one whole file per player and never waits for a ghost file (R3E-18);
   - R3 rival world: the scene calls on the facade (R3W-08), the SHOW reader (R3W-13), the
-    watch call that fills R4-11's stub (R3W-26).
+    watch call, if it is ever scheduled (R3W-26).
 - **Look of the window:** owner ruling 2026-12-22, the multiplayer screens must look like stock KSP.
   The setup pages are stock popups (R1-14); the Space Race window stays an IMGUI window on
   Parsek's table chrome, drawn with a skin copied from stock (R4-09).
@@ -602,8 +600,10 @@ date scores or not. Parsek's other windows keep the plain skin.
   it names no store. This task adds `RaceRuntime.CurrentBoard` (the last `SyncResult`'s
   board, players and rules) on R1-08's facade, its first caller (OV-39). In R1-18's
   Multiplayer section of Settings it adds a `Sync now` button and the sync status text
-  (the last `SyncResult.Status` of R3E-16: offline, exporting n, "receiving 120 of 900 files", up to
-  date, and R3E-20's "paused: written from two computers", which Sync now ends), read through
+  (the last `SyncResult.Status` of R3E-16: offline, exporting n, "receiving 120 of 900 files", the
+  "waiting: ..." states of a held export, so that a pause never reads as "up to date", up to
+  date, and R3E-20's two pauses, "written from two computers" and "this save is a copy of ...", which
+  Sync now ends), read through
   the facade beside `CurrentBoard` (OV-40). The button is `RequestSyncNow()`'s first
   production caller, so this task adds that member (and its `SyncNow` tick) to R3E-17's
   driver file as an edit in this pull request (A1); R3E-17 specifies it.
@@ -681,17 +681,14 @@ date scores or not. Parsek's other windows keep the plain skin.
   `FlewBefore(dayNumber)` ("Rewind, or rewatch one of your flights from day 30, to see it"; full
   review F15: a Mission Rewatch of an own flight of that day draws the rival's ghost too),
   `NotInThisScene` (the Space Center shows no rival ghosts in the first build, owner, 2026-11-15;
-  rival buildings show there), `CannotWatchHere`. The window turns a cell into a click target;
-  `Watch` calls `RaceRuntime.TryWatchRivalFlight(playerId, recordingId)`; every other outcome is
-  the hover sentence. `TryWatchRivalFlight` on R1-08's facade is added by whichever of this task
-  and R3W-26 lands first (A1): if this task is first it adds a stub that answers "not available"
-  (OV-39), called by the window, so the hover is shown, and R3W-26 fills it; if R3W-26 is first,
-  this task only calls it. The hover half ships now. The camera half waits with P3b, which is
-  deferred out of R0b and built when watching a rival flight is scheduled (with R3W-26 and R5-06);
+  rival buildings show there), `CannotWatchHere`. Every outcome is a hover sentence and nothing
+  else: the cell is not a click target and there is no stub (2026-12-22, PC review: a click that
+  answers "not available" is worse than none). `Watch` reads "Flying now: look for it on the map".
+  The camera half waits with P3b, which is deferred out of R0b and built when watching a rival
+  flight is scheduled (with R3W-26, which brings the click and `TryWatchRivalFlight`, and R5-06);
   the first race build has no Watch camera for rivals.
-- **Proof:** `WatchCellDecisionTests` (truth table over scene x live x past / future); a
-  stub test when this task adds the stub (the outcome reads "not available"); log
-  `[RaceBoard]` Verbose `Watch requested: player=.. rec=.. outcome=..`. The camera half, when
+- **Proof:** `WatchCellDecisionTests` (truth table over scene x live x past / future) and the
+  sentences' budget in `TooltipEchoBudgetTests`. The camera half, when
   scheduled, adds an in-game cell that asserts the watch target id through `UiAction
   op=state`; its feel is on the one owner list.
 - **Registers:** none new.
@@ -1060,7 +1057,7 @@ Hot files (one task at a time):
 - `UI/SettingsWindowUI.cs`: R1-18's Multiplayer section first, then R4-09's `Sync now`
   button and status text.
 - `RaceWorld/RaceRuntime.cs` (R1-08's facade): R4-09 (`CurrentBoard`), R4-10 (SHOW
-  setter), R4-11 or R3W-26, whichever lands first (`TryWatchRivalFlight`), R6-06
+  setter), R6-06
   (`MissingPartsOf` / `KnownBodies`), R6-12 (`UncountedInstalledParts`), beside R3W-08's scene
   calls.
 - Other plans' files this plan edits (A1: a member lands with its first production

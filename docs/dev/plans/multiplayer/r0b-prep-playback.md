@@ -157,8 +157,10 @@ Callers that thread a catalog:
 
 ### 3.3 P2b facts: every member and every reference site
 
-Line numbers here are from before main was merged on 2026-12-21: run the grep again before the
-window opens. What main added since (checked 2026-12-22), and which task takes it:
+Line numbers here are from before main was merged on 2026-12-21, and so are the site tables: the
+engine is 27 files now, the positioner 13, the watch controller 15 (counted 2026-12-22). P2b-07 and
+P2b-08 rebuild the table of their own sites as their first step. What main added since (checked
+2026-12-22), and which task takes it:
 
 - `orbitCacheSources` (`ParsekFlight.cs:3747`, `Dictionary<long, OrbitCacheElements>`), the
   elements each cached `Orbit` was built from: read by the positioner (`.Orbit.cs` 408, 986, 1008,
@@ -760,6 +762,23 @@ proven alone:
 - **Size:** S. **Depends on:** P2b-01, P2b-05. **PC:** no.
 - **Risk:** low.
 
+**As built, P2b-02 to P2b-06** (one branch, `0bc53a3dd` to `c47c0e629`, in review; todo id
+`MP-P2B-PLAYBACK-LANE`). Everything is fold-proven, 0 moved-body differences. What P2b-07 and later
+tasks meet:
+
+- `ParsekFlight.Lane` is the lazy `ParsekFlightPlaybackLane`. It holds the seven log-once sets,
+  `orbitCache` with `orbitCacheSources`, `GhostPosEntry`, its list, `AddOrReplaceGhostPosEntry`, the
+  two reapply stamps, `ShortRecordingId` and `cachedLoopUnits`.
+- `GhostPosMode` (the mode an entry carries) and `RelativeAnchorPoseSnapshot` stay nested in
+  `ParsekFlight`; through them and `LoopUnitSet` the lane and its entry join the dependency knot (491
+  -> 493 types, re-pinned). Moving them out is not needed for a second lane.
+- P2b-04 needed a SECOND fold, `ParsekFlightGhostPositioner` onto the lane, beside the one named
+  there: the positioner had members of its own that moved.
+- The positioner's constructor is `(host, lane, catalog)`, nine calls updated, tests included. A
+  source gate keeps `host.Lane` out of the positioner's files.
+- `builtLoopUnits` stays on the playback host; `CurrentCachedLoopUnits` forwards to the lane.
+- The line numbers in the task texts are from November. Search by name.
+
 **P2b-07 The late-update helpers take the lane**
 
 - **Change:** `ParsekFlightPlaybackHost.ApplyGhostPosEntries` (`ParsekFlightPlaybackHost.cs:69`),
@@ -1001,7 +1020,7 @@ the runner orders by; the generated lane catalog `docs/dev/flight-profiles.md` l
 | LT-2-long-tail-spacecenter | a non-loop Relative section with `anchorRecordingId`, placed through the recorded-anchor pose resolver by the KSC positioner (D3 `relative-anchored-nonloop`) | nightly | 53 s |
 | SLM-1-standalone-loop-map-position | a standalone loop's map ghost at the loop clock UT (loop units through the lane, `StandaloneLoopMap`) | operator | not measured |
 | LT-5-long-tail-playback-flight | active ghosts, loop-unit and overlap cells (`GhostLifecycle`) | nightly | 70 s |
-| W1-watch-distance-cutoff | the Watch camera following a ghost, refused at 1,064 km and entered at 0.46 km (the 300 km cutoff) | operator | 147 s |
+| W1-watch-distance-cutoff | the Watch camera following a ghost, refused at 1,064 km and entered at 0.46 km (the cutoff is 200 km, exit 205 km, since 2026-11-30) | operator | 147 s |
 | S1.7-maprender-parity | the flight map render spine: descent, dock-undock, overlap, parent-anchored and BG-on-rails cells, the polyline (`MapRender`) | daily | 69 s |
 | H44-ghost-map-trackstation | Tracking Station ghost map presence, polyline legs, marker hold (`GhostMap`, TRACKSTATION) | nightly | 67 s |
 | TP-1-mun-loop-map-pictures | the picture lane: the looped Mun mission on the open flight map, captured at transfer, arrival and park | operator | not measured |
@@ -1026,8 +1045,12 @@ and RW-7 are ledger lanes on another install with no measured p50).
 After P2b-07 (with P2b-08) a shorter list flies the same way: S1.4-injected-playback,
 H11-pipeline-anchor, H15-corpus-ghost-visuals (with the two late-update categories
 `GhostReapplyFrame` and `ChainTipBlockedGhost`), H36-playback-fidelity, S1.7-maprender-parity,
-LT-1-long-tail-flight, LT-5-long-tail-playback-flight and W1-watch-distance-cutoff. H15 flies
-again after P2b-10, with the set.
+LT-1-long-tail-flight, LT-5-long-tail-playback-flight and W1-watch-distance-cutoff, and three for
+what main built since this list was written (2026-12-22): FW-1-far-watch-drone-swap (a ghost
+positioned while the active vessel is the camera drone; p50 64 s), FW-22-watch-coasts-to-later-recording
+(the coast between two recordings; p50 443 s) and MRW-1-rewatch-the-loop (ghosts and the watch in a
+Mission Rewatch; 479 s). All three are operator lanes on `stock-minimal`, by name on a lease. H15
+flies again after P2b-10, with the set, and so do these three.
 
 P2c and P2a need no full run either: their in-game categories and the lanes named per task,
 flown once after Tracks A, C and D merge, by name on a leased copy: S1.4, S1.6, S1.7, H11, H27,

@@ -1,7 +1,7 @@
 # Looks: suits, ghost kerbals and player colors - implementation plan
 
-Status line: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). Done: R5-01 (#2712).
-In open pull requests: R5-02 (#3405), R5-03 (#3414). Design sections covered: 7.4 in full;
+Status line: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). Done: R5-01 (#2712), R5-02
+(#3405). In an open pull request: R5-03 (#3414); in review: R5-07. Design sections covered: 7.4 in full;
 7.2 and 7.3 where a look is picked, changed or moved by the clash rule; edge cases 4, 6, 7a and 29
 of section 8; the look rows of section 12; additions A4 and the style half of A5 (15.11); spike S3.
 Phase R5 (with the A4 and A5 seams landing earlier, see section 5).
@@ -304,7 +304,7 @@ change it.
   clones before this point, the hook moves to a post-pass over the part's renderers).
 - **Risk:** medium; `AddPartVisuals` is long and the color-changer clone of a Future suit
   must see the dressed material, which the in-game test checks.
-- **As built (open as pull request #3405; it differs from the text above):**
+- **As built (merged, #3405; it differs from the text above):**
   - The signature gained the ghost's own asset owner: `Material[] DressMaterials(string partName,
     Part prefab, Renderer source, Material[] materials, GhostAssetOwner owner)`.
   - Four call sites, not two, each right after a renderer copy: `GhostVisualBuilder.cs`,
@@ -466,18 +466,17 @@ Lands only with R3W-26 (watching a live rival ghost).
   look reads as look 0 with one `[RaceLooks]` Warn.
 - **Proof:** xUnit `RaceLookTableTests`: four distinct colors; the eight part names
   classified by gender and suit; round trip look -> part -> look; out-of-range look.
-- **Uncalled-method check (A1):** lands with its first caller. Its only callers in its own
-  change would be xUnit cells (`Parsek.Tests`), which do not count. This task is written and
-  reviewed as specified here, but `RaceLookTable.cs` is created in the pull request of the
-  first task that calls it from production or from an in-game cell: it lands with its first
-  caller, R5-08 or R4-10, whichever merges first. Normally that host is R5-08
-  (it lands before R5-11, which already carries R5-10, and a pull request holds at most
-  two tasks), with only the members R5-08 calls; each later
-  caller adds the members it reads, with their `RaceLookTableTests` cells (the UI colors
-  with their first reader, R5-09's style source or R4-10; `IsKerbalEvaPartName` with R5-08,
-  or with R3W-21 if that lands later).
+- **Uncalled-method check (A1):** its in-game cell is the live caller (see "As built"); a member
+  no cell reaches lands with its first reader, with its `RaceLookTableTests` cell.
+- **As built** (`e794763e9`, `935c53461`, in review): its own pull request after all, because it has
+  an in-game cell of its own as first caller, `GhostVisuals.RaceLookPartsMatchStock` (the stock EVA
+  part names of the table exist in this install; hosted by H15, pinned `total=8`, not flown at 8
+  yet). The player color is ONE number, `0xRRGGBB`, not three bytes; a reader that needs Unity's
+  `Color` converts it on its side. Readers to come: R5-08, R4-10, R5-09, R3W-21. Todo id
+  `MP-RACE-LOOK-TABLE`.
 - **Registers:** RaceCore headless pins (expect none); no lifetimes (constants).
-- **Size:** S. **Depends on:** R1-03 (the RaceCore module rule). **PC:** no. **S3:** S3a
+- **Size:** S. **Depends on:** R1-03 (the RaceCore module rule). **PC:** yes (one run of the cell).
+  **S3:** S3a
   (colors), S3b
   (which base suit a replacement uses).
 - **Risk:** low.
@@ -506,7 +505,7 @@ Lands only with R3W-26 (watching a live rival ghost).
 - **Uncalled-method check (A1):** live through its in-game cell in the same change (the cell
   constructs the dresser, and the build reaches `SubstitutePartName`
   and `DressMaterials` through the interface; InGameTests is a root). Its first production
-  caller is R5-09. It carries R5-07's members it calls.
+  caller is R5-09. R5-07's table is merged before it.
 - **Registers:** H15's `total=` re-pinned; writer gate untouched (no save write); lifetimes
   none (instance state).
 - **Size:** M. **Depends on:** R5-02, R5-07, R5-12, S3. **PC:** yes. **S3:** S3b, S3c, S3d
@@ -716,11 +715,11 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
 | Engine and style (after P2c-04, P2a-02) | R5-03 | `GhostPlaybackEngine.cs`, `GhostPlaybackEngine.GhostVisuals.cs`, new `Core/PlaybackTrajectoryStyle.cs`, `test_archview.py` (Core count and list) |
 | Map vessel style (after P3-04; helper lands in R3W-18) | R5-04 | `GhostMapPresence.cs` (name composer beside the prefix), `GhostMapVessels.cs` (orbit color helper) |
 | Conditional overlays | R5-05, R5-06 (with P3b, R3W-26) | `MapMarkerRenderer.cs`, `LegDraw.cs`, `WatchModeController.cs` |
-| Race rules (after R1-03; R5-07 merges in R5-08's pull request, R5-10 in R5-11's) | R5-07 -> R5-10 | `RaceCore/RaceLookTable.cs`, `RaceCore/RaceLookDress.cs` |
+| Race rules (after R1-03; R5-10 merges in R5-11's pull request) | R5-07 -> R5-10 | `RaceCore/RaceLookTable.cs`, `RaceCore/RaceLookDress.cs` |
 | Content (after S3) | R5-12 | `GameData/Parsek/Suits/`, `release.py`, `Parsek.csproj`, `provlib.py` |
 | Race runtime | R5-08, then R5-11 (after R1-03, R1-08, R1-09) and R5-09 | `RaceWorld/RaceLookDresser.cs`, `RaceWorld/RaceLooks.cs`, R3W-09's `ParsekFlightRivalLane.cs`, R3W-20's `ParsekTrackingStationRivalLane.cs`, R3W-15's rival style source |
 
-- R5-01, R5-07 (once R1-03 is in; merged with its first caller) and R5-12's art work can
+- R5-01, R5-07 (once R1-03 is in) and R5-12's art work can
   run at the same time. R5-03 can be built beside R5-02 once R5-01 is in (different files),
   but lands after P2c-04 and P2a-02.
 - **Hot files.** `GhostVisualBuilder.cs` (R5-01, R5-02; also any ghost-visual fix in
@@ -783,8 +782,8 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
 - **Code facts ratchets:** the "methods the roots do not reach" count does not rise (ruling
   A1; each task's "Uncalled-method check" line). R5-01, R5-02, R5-03, R5-05 and R5-06 are
   optional parameters on existing methods reached by today's callers with a neutral null;
-  R5-08 and R5-12 are live through their in-game cells; R5-07 merges in R5-08's pull
-  request and R5-10 in R5-11's; R5-04's orbit color helper lands in R3W-18's pull request.
+  R5-08 and R5-12 are live through their in-game cells; R5-07 is live through its own cell
+  and R5-10 merges in R5-11's pull request; R5-04's orbit color helper lands in R3W-18's pull request.
   `ResolveBuildPartName` keeps
   `AdvanceTimelineGhostBuild` out of the complexity watch band.
 - **Lifetimes:** no new statics planned. The dresser cache and `RaceLooks` are instances;

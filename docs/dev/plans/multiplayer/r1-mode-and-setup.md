@@ -1,8 +1,7 @@
 # Race mode, mark and setup - implementation plan
 
-Status: IN PROGRESS (resumed 2026-12-21; reviewed against today's main 2026-12-22). R1-02, R1-07
-and R1-16 are merged; R1-03 (#2697), R1-05 (#2699), R1-06 (#2701) and R1-04 with R1-24 (#3411) are
-open pull requests. Task status is in
+Status: IN PROGRESS (resumed 2026-12-21; reviewed against today's main 2026-12-22). R1-02 to R1-07,
+R1-16 and R1-24 are merged; R1-08 with R1-09 and R1-25 are in review. Task status is in
 `task-index.md`. Design sections covered: 6.1, 6.2, 7.1, 7.2, 7.3
 (slot assignment only), 7.4 (look assignment only), 7.12 (the progression settings and the
 launch warning, R1-21 and R1-22), 15.1 to 15.4, 15.7, 15.8, 15.12, 15.14, addition A7, and
@@ -563,7 +562,7 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   second decision corrects the gate within that scene, and the in-game tests on each path (Resume,
   quickload, revert) show it. What moves the world (R2-01, R2-02) still waits for S4a, because a
   late correction is too late for terrain.
-- **As built (2026-12-22, #3411, open; carries R1-24):**
+- **As built (2026-12-22, #3411, merged; carries R1-24):**
   - `RaceGate.Decide` is pure. `Apply(next, out previous)` and `Clear(out previous)` are the only
     writers and return a `RaceGateTransition`: `None`, `Entered`, `Left` or `Switched`. There is one
     `Switched`: a race save followed by a race save whose mark differs in ANY of its fields (the
@@ -824,7 +823,7 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     (`RaceSession.Current?.Runtime`) with no backing static; its first caller is the
     `status` action below. R3W-08 and the R4 / R6 tasks
     extend these two types (the first caller of a facade member adds it: R4-09
-    `CurrentBoard`, R4-10 the SHOW setter, R4-11 the watch stub, R6-06 `KnownParts` /
+    `CurrentBoard`, R4-10 the SHOW setter, R3W-26 `TryWatchRivalFlight`, R6-06 `KnownParts` /
     `KnownBodies`, OV-39). `ParsekRaceScenario.OnLoad` builds and attaches the session
     when the gate says `IsRaceActive`; `OnDestroy` detaches. A missing `local.cfg` gives a session
     with no folder ("ask for the folder again", design 15.7).
@@ -854,22 +853,46 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   session's in-game proof rides on T-13's lane RACE-1).
 - **Risk:** medium; reading `local.cfg` on every scene's `OnLoad` is a small file read on
   the main thread from the LOCAL directory, which design 15.9 allows.
+- **As built with R1-09** (`948d7b910`, `499c91a35`, in review; later tasks follow this):
+  - `race.cfg` and `player.cfg` must carry `raceFormat`, read first: a newer one is refused as
+    `format-newer` before any other key is judged. `local.cfg` honours one when it is there.
+    Reasons: `missing:<key>`, `bad-value:<key>`, `kind-unsupported`, `player-id-mismatch`. Look and
+    slot are 0..3, a name is at most 64 characters (`MaxNameLength`). A file over 256 KB, 10000
+    lines or 16 levels is not parsed.
+  - The session is opened and dropped by `ParsekRaceBoot.ReconcileSession` after the load, not by
+    `ParsekRaceScenario.OnLoad`: Parsek can turn off or on late in a load. A driver that needs "the
+    session starts now" hooks there.
+  - The ports are `IRaceFolder.TryRead(path, maxBytes, ...)` and `IRaceSharedFolder.TryList(dir,
+    maxEntries, ...)` / `TryRead`; no member throws, each says why it could not. R1-10's write
+    members and R3E-01's `List`, `Exists`, `Move`, `Delete` take the same form. Paths are checked by
+    `RacePathRules`; `RacePlayerFolders` lists at most 256 entries and opens only exact player ids.
+  - `RaceClash` carries `SameSiteAs`, `LaterAtSite`, `Look`, `LookChanged`.
+  - `RaceIds` uses P7-01's floor check, which accepts `NUL`, `con` and trailing dots. The local ids
+    (`race_`, `p_` and 32 hex) cannot be such a name; recording and tree ids from a rival can, so
+    R3E-01 has a stricter check of its own.
 
 ### R1-09 Seats, slots, looks and names (`RaceSlots`)
 
 - **Change:** `RaceCore/RaceSlots.cs`, pure over a list of `PlayerManifest` values: `OrderPlayers`
   (by `joinedRealTime`, ties by `playerId`); `RacePlayers` (the first four; a fifth and later
-  folder is ignored and reported); `FirstFreeSlot` (0, 1, 2, 3 order, design 7.3); `FreeLooks` and
-  `FirstFreeLook` (design 7.4); `ResolveClashes` returning, for the local player, `SameSiteAs` and
-  a changed look when this player is the later joiner with a taken look. A same-moment space center
-  clash is only reported here, and both keep the slot until R1-27, which lets the later one move.
-  The slot, look and name of another player are the ones in their newest standing's `LOOK` block
-  when there is one, else the ones in `player.cfg` (R3E-18 passes them in; before R3 there is no
+  folder is ignored and reported). **A seated player keeps the seat** (reviews of 2026-12-22): from
+  R3E-18 on, which can say who has shared, players with a complete standing come first in that
+  order and the join time ranks only the rest. A `player.cfg` that arrives late with an early join
+  time, or one written by a slow clock, would otherwise push out somebody who has raced for days.
+  Players who share have always imported first (`firstImportDone`), so a fifth learns that the game
+  is full before writing any standing: told once, "This game already has four players.", and the
+  own save plays on without sharing. The order decides seats only, never who moves at one site
+  (R1-27) or who changes a look, which stay with the join time; `FirstFreeSlot` (0, 1, 2, 3 order,
+  design 7.3); `FreeLooks` and `FirstFreeLook` (design 7.4); `ResolveClashes` returning, for the
+  local player, `SameSiteAs` and a changed look when this player is the later joiner with a taken
+  look. A same-moment space center clash is only reported by this task; the rule is the owner's
+  answer of 2026-12-22, the later one moves before the first launch, and R1-27 builds the move. The
+  slot, look and name of another player are the ones in their newest standing's `LOOK` block when
+  there is one, else the ones in `player.cfg` (R3E-18 passes them in; before R3 there is no
   standing); `IsNameTaken` (trimmed, case-insensitive, invariant). `StartOverSeat(playerId)` (keeps
   id, slot and look) is specified here and lands with its first caller, R1-11's `StartOver` (A1).
-  Seats are always four, with no setting, and there is no member that removes a player: a player
-  who stops playing keeps the seat, the space center, flights, flags and points (owner,
-  2026-11-15).
+  Seats are always four, with no setting, and there is no member that removes a player: a player who
+  stops playing keeps the seat, the space center, flights, flags and points (owner, 2026-11-15).
   - First caller (A1): `RaceCommand action=status` gains the session's shared folder: the
     seats (`OrderPlayers`, `RacePlayers`, a fifth folder reported), the free slot and free
     looks, the local player's clash outcome (`ResolveClashes`) and whether its display
@@ -881,8 +904,9 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   (slot 1 held) gives 0 then 2; two simultaneous joins on one slot: the later one gets the "same
   site" flag; a slot given by a standing wins over the one in `player.cfg`; two on one look: the
   later one gets the first free look; ties broken by player id; five folders: the latest is
-  ignored; name clash rules; the start-over cell lands with R1-11; `status` output cells over
-  `InMemoryRaceFolder` and a fake shared folder.
+  ignored; five folders of which the one with the EARLIEST join time has no standing and the others
+  have: that one is ignored (lands with R3E-18); name clash rules; the start-over cell lands with
+  R1-11; `status` output cells over `InMemoryRaceFolder` and a fake shared folder.
 - **Registers:** the `status` contract text (seat lines); `headless_pins.toml`.
 - **Size:** S to M. **Depends on:** R1-08. Lands in R1-08's pull request (2026-12-22). **PC:** no.
 - **Risk:** low; pure rules. R3E-18 calls `ResolveClashes` again after each import.
@@ -994,10 +1018,16 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     lane names it in advance). Refusal reasons are the setup dialog's (design 7.2) verbatim,
     so a lane can drive each. Budget 300 s. The verb marks nothing itself: R3E-08 marks the
     save as tool-used at seam arming (OV-33).
+  - What the writers refuse, because the file would not read back (R1-08 as built): a typed name
+    with a brace, `//`, a control character or more than 64 characters; a folder path with `//` in it
+    (a network share is written with backslashes). Reasons `name-characters`, `name-too-long`,
+    `folder-characters`, the same words in the dialog (R1-15, R1-17, R1-18). Every file ends with a
+    line end, or its last value is read as cut.
 - **Proof:** xUnit `RaceFolderCheckTests`, `RaceCalendarTests` (the `date-unit-not-second` refusal;
   R4-01 adds its cells) and `RaceInstallCheckTests` (every refusal reason, path budget edges, the
   Kerbin slot passing), `RaceManifestWriteTests` (write then read gives the same value, the four
-  optional `local.cfg` keys included; byte pin of a canonical `race.cfg`), `RaceDifficultyTests`
+  optional `local.cfg` keys included; byte pin of a canonical `race.cfg`; each refused character, 64
+  and 65 characters, a network path with backslashes round trips), `RaceDifficultyTests`
   (the key list in its order, pinned against a reflection read of the stock classes' public
   fields and saved properties, less the named exclusions, `FlightParams` by its three names, so a
   new stock setting reds; the Hard preset's copy says False for those three; the digest of
@@ -1030,25 +1060,36 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   while a seat is free, with no password (owner, 2026-11-15). It reads `race.cfg` and the player
   folders through `IRaceSharedFolder`, runs the install checks (Making History when the race shares
   launch sites), refuses a full race or a taken name, takes `FirstFreeSlot` and the chosen free
-  look, creates the save, and writes the new `players/<p_id>/player.cfg` with `joinedRealTime` last
-  (full review F11: a seat is taken only when there is a save to play it). The save comes from the
-  manifest's `gameMode` and `DIFFICULTY` node (the mode's default `GameParameters` with R1-10's
-  forty-three `RaceDifficulty.Keys` values applied, S6) through the same P10-01 sequence as Create
-  (`CreateGame`, its own before-start step, `StartGame`; no callback parameter); the `local.cfg` it
-  writes carries `firstImportDone = false` (OV-27; R3E-18 sets it true). A display name that is
-  taken by a player folder with no standing (a join that broke off, or a player who has not flown
-  yet) is offered as "start over as" without the warning, because nothing is lost by it.
-  `StartOver(playerId)`: same, with the existing id, slot and look, and a fresh save name; it
-  touches none of the shared folder's player files (`player.cfg` is write-once). Seam verb
-  `RaceSetup`, action `join` (OV-01), in the files R1-10 created: T-11's argument names `folder`,
-  `name`, `look`, `as`, plus `startOverPlayerId` for start over (accepted departure, A3). First
-  callers landing here (A1): `RaceSlots.StartOverSeat` (R1-09's file) and `RaceCore/RaceModDiff.cs`
-  (the mod differences, listed as information).
+  look (a player folder that cannot be read yet may be a join still on its way: while there is one,
+  its seat, site and look are not known to be free, so the page says so and Join waits for
+  Check to read it, or for the player's "join anyway"), creates the save, and writes the new
+  `players/<p_id>/player.cfg` with `joinedRealTime` last (full review F11: a seat is taken only when
+  there is a save to play it). The save comes from the manifest's `gameMode` and `DIFFICULTY` node
+  (the mode's default `GameParameters` with R1-10's forty-three `RaceDifficulty.Keys` values
+  applied, S6) through the same P10-01 sequence as Create (`CreateGame`, its own before-start step,
+  `StartGame`; no callback parameter); the `local.cfg` it writes carries `firstImportDone = false`
+  (OV-27; R3E-18 sets it true). A display name that is taken by a player folder with no standing (a
+  join that broke off, or a player who has not flown yet) is offered as "start over as" without the
+  warning, because nothing is lost by it. `StartOver(playerId)`: same, with the existing id, slot
+  and look, and a fresh save name; it touches none of the shared folder's player files (`player.cfg`
+  is write-once). Seam verb `RaceSetup`, action `join` (OV-01), in the files R1-10 created: T-11's
+  argument names `folder`, `name`, `look`, `as`, plus `startOverPlayerId` for start over (accepted
+  departure, A3). First callers landing here (A1): `RaceSlots.StartOverSeat` (R1-09's file),
+  `RaceCore/RaceModDiff.cs` (the mod differences, listed as information) and `RaceCore/RaceText.cs`:
+  `Clean(string text, int maxLength, int maxLines)` for every text that comes from another player
+  (PC review F11: a name `<size=80><color=red>Ana` would redraw labels, board and messages). It
+  drops `<` and `>` (KSP's text and its `<<1>>` patterns read both), control characters and line
+  breaks past `maxLines`, trims, and cuts at `maxLength`: 64 for a player or game name, 100 for a
+  vessel, mission or site name, 400 in 8 lines for a plaque (default numbers). An empty result reads
+  "(no name)". Here for the names the Join page shows; R3E-18 calls it for all the rest, and brings
+  the file itself when it lands first.
 - **Proof:** xUnit `RaceJoinPlanTests` (late join takes slot 1 then 2; the "no retakes"
   late-join note flag is set when the race has standings; full race; taken name; start
-  over keeps the seat; the same name with an empty folder offers it without the warning; `player.cfg`
+  over keeps the seat; the same name with an empty folder offers it without the warning; an
+  unreadable player folder is reported and not passed over; `player.cfg`
   is written after the save; mod differences listed; `firstImportDone = false` written);
-  `RaceSlotsTests` gains the start-over cell, `RaceModDiffTests` the diff;
+  `RaceSlotsTests` gains the start-over cell, `RaceModDiffTests` the diff, `RaceTextTests` the
+  cleaning (tags, `<<1>>`, tabs, line breaks, lengths, an empty result);
   `TestCommandRaceSetupTests` gains the join cells. Harness lane RACE-1 (T-13). Logs:
   `[Race] Join: raceId=.. playerId=.. slot=.. look=.. late=..`, `[Race] Join refused:
   reason=..`.
@@ -1241,19 +1282,21 @@ Singleplayer / Multiplayer before the career type selection".
 
 - **Change:** `RaceSetupDialog`'s two Join pages (R1-14's table). Page 5: folder field and Check,
   with the same sentence under it as the Create page ("Set this folder to always stay on this
-  PC."). Page 6: race summary (name, mode, end date in this player's local time, house rules, seats
-  with look and name); display name field; look toggles with taken looks greyed; the site the
-  player will get; the mod differences as information; the late-join "no retakes" note (one fixed
-  sentence when the race's `noRetakes` is set; no list of rows, R6-09 is dropped); a "start over
-  as" choice per existing player with the warning text of design 7.2, confirmed through the stock
-  confirmation dialog. Calls `IRaceSetupHost.Join` / `StartOver`, which this task adds (their first
-  caller, A1). The page has no password field: anyone with the folder may join while a seat is free
-  (owner, 2026-11-15). The race summary shows the game name and the fixed settings, the ticked part
-  sets among them (a set this install lacks named as information, design 7.2) and whether play
-  without scoring is allowed. R1-20's check runs in `ParsekRaceSetup.Join` once it lands, and that
-  task adds its refusal and its warning to this page. When the manifest says `testGame = True`
-  (R1-23), the summary's first line reads the game name followed by the words "Test game"
-  ("<name> - Test game").
+  PC."), and after Check how many players it found: "3 players found. If a friend is missing, wait
+  until your sync program has finished, then press Check again." (PC review I3: a half-synced
+  folder looks like free seats). Page 6: race summary (name, mode, end date in this player's local
+  time, house rules, seats with look and name); display name field; look toggles with taken looks
+  greyed; the site the player will get; the mod differences as information; the late-join "no
+  retakes" note (one fixed sentence when the race's `noRetakes` is set; no list of rows, R6-09 is
+  dropped); a "start over as" choice per existing player with the warning text of design 7.2,
+  confirmed through the stock confirmation dialog. Calls `IRaceSetupHost.Join` / `StartOver`, which
+  this task adds (their first caller, A1). The page has no password field: anyone with the folder
+  may join while a seat is free (owner, 2026-11-15). The race summary shows the game name and the
+  fixed settings, the ticked part sets among them (a set this install lacks named as information,
+  design 7.2) and whether play without scoring is allowed. R1-20's check runs in
+  `ParsekRaceSetup.Join` once it lands, and that task adds its refusal and its warning to this page.
+  When the manifest says `testGame = True` (R1-23), the summary's first line reads the game name
+  followed by the words "Test game" ("<name> - Test game").
 - **Proof:** xUnit `RaceJoinFormTests` (a cell pins a test game's first summary line as
   "<name> - Test game"); the page driven by T-43's RACE-19 (a join through
   the dialog into the race RACE-19 created, a second save on one install).
@@ -1620,6 +1663,13 @@ end (section 3.1). A share sent in between would exist in the shared folder and 
 - **Size:** S to M. **Depends on:** R1-04, R1-06. Before R1-10, the first task that writes a race
   file. **PC:** yes, in-game.
 - **Risk:** medium; a writer that forgets to ask. The source gate is the answer.
+- **As built** (`52cded0b5`, `38c3b8c0f`, in review): `RaceFreeze.Install(Func<bool>)` takes the
+  probe; the reasons are `none`, `rewatch`, `inert`. Two things for every later writer. A rewatch
+  ends INSIDE `ParsekScenario.OnLoad`, so a write made from a load callback can still meet the
+  freeze: writers run from ticks, never from `OnLoad`. And the freeze line is asked for at each scene
+  request and after each load, so its log order is fixed there. The gate is
+  `GrepAuditTests.RaceFreezeViolations`; the in-game cell `RaceMode.FrozenWhileRewatching` has not
+  flown.
 
 ### R1-26 The Continue page
 
@@ -1639,6 +1689,8 @@ stock Resume Saved AND from Start New, Multiplayer).
   | its `Parsek/Race/` folder, or `local.cfg` in it, is missing | yes, named after the save | yes | "Asks for the shared folder after loading." (design 15.7; R3E-29 brings the history back) |
   | the mark was written by a newer Parsek | yes, greyed | no | "Made by a newer Parsek. Update Parsek to play it." |
   | the mark cannot be read | yes, greyed | no | "Its multiplayer data cannot be read." |
+  | a copy of another save here with the same race and player | yes | yes | "A copy of <save>.
+  Sharing is paused in it." (R3E-20) |
   | a changed Kerbin or tech tree | yes | asks stock, then the load gate answers (R2-02, R1-20) | - |
   | no `persistent.sfs`, or a pre-Parsek backup copy | no | - | - |
 

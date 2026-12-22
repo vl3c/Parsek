@@ -1,6 +1,7 @@
 # The four sites (R2) - implementation plan
 
-Status: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main), not started. Design
+Status: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). No R2 task is started; what
+it builds on, the launch area (P1-02, P1-03) and the race gate (R1-04), is merged. Design
 sections covered: `docs/dev/design-competitive-multiplayer.md` 7.3 in full, the site rows of
 section 12, 7.14 (science parity), 15.6 and 15.7 where they name the sites, section 8 cases 16,
 16a, 22, 23, 24, 25, 26 and 31, prerefactor P1 (consumer side). Phase R2 ("the world of the race,
