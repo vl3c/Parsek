@@ -365,6 +365,25 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AFlightWithAKeyManyTimes_IsRefusedInTime()
+        {
+            ConfigNode file = FileOf(Rec("a"), Rec("b"), Rec("c"));
+            for (int i = 0; i < 100000; i++)
+                NodeOf(file, "a").AddValue("vesselName", "x");
+            for (int i = 0; i < 100000; i++)
+                NodeOf(file, "a").AddValue("treeId", "t1");
+            NodeOf(file, "b").AddNode("SURFACE_POSITION");
+            NodeOf(file, "b").AddNode("SURFACE_POSITION");
+            byte[] bytes = Bytes(file);
+            Stopwatch clock = Stopwatch.StartNew();
+            List<RivalFlightHeader> headers;
+            string reason;
+            Assert.True(Read(bytes, StandingOf("a", "b", "c"), out headers, out reason), reason);
+            Assert.Equal("a:unreadable b:unreadable c:ok", Outcome(headers));
+            Assert.True(clock.Elapsed.TotalSeconds < 5, clock.Elapsed.ToString());
+        }
+
+        [Fact]
         public void WhatIsNotShared_IsNotRead()
         {
             ConfigNode file = FileOf(Rec("a"));
@@ -443,7 +462,10 @@ namespace Parsek.Tests
             {
                 RecordingStore.ResetForTesting();
                 EffectiveState.ResetCachesForTesting();
-                foreach (RecordingTree tree in FixtureCorpus.HarnessScenarioNode(save).GetNodes("RECORDING_TREE").Select(RecordingTree.Load))
+                // A save made in flight holds the mission being flown a second time, which a load puts in the
+                // place of the first.
+                foreach (RecordingTree tree in FixtureCorpus.HarnessScenarioNode(save).GetNodes("RECORDING_TREE")
+                    .Where(n => n.GetValue("isActive") != "True").Select(RecordingTree.Load))
                 {
                     RecordingStore.AddCommittedTreeInternal(tree);
                     foreach (Recording rec in tree.Recordings.Values)

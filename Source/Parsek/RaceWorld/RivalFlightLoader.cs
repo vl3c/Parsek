@@ -189,17 +189,37 @@ namespace Parsek
                     withoutRow++;
                     continue;
                 }
-                if (row.Node != null)
+                if (row.Node != null || row.Reason != null)
                 {
                     row.Refuse(ReasonDuplicate, null);
                     continue;
                 }
-                row.Node = load.AddNode(RaceTreeFile.NodeRecording);
-                RaceTreeFile.Cut(node, row.Node);
+                var cut = new ConfigNode(RaceTreeFile.NodeRecording);
+                RaceTreeFile.Cut(node, cut);
+                // The reader takes the first of a key and passes over the rest. No writer repeats one, and
+                // thousands of them would each cost a move of all the others when it is taken out.
+                if (HasRepeats(cut))
+                {
+                    row.Refuse(ReasonUnreadable, "a key twice");
+                    continue;
+                }
+                row.Node = load.AddNode(cut);
                 row.RecordedName = row.Node.GetValue("vesselName");
                 row.Node.RemoveValues("vesselName");
             }
             return withoutRow;
+        }
+
+        private static bool HasRepeats(ConfigNode node)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (ConfigNode.Value value in node.values)
+                if (!seen.Add(value.name))
+                    return true;
+            foreach (ConfigNode child in node.nodes)
+                if (!seen.Add(child.name) || HasRepeats(child))
+                    return true;
+            return false;
         }
 
         // Everything a header takes is judged as text, before it is read: the save's reader takes a
