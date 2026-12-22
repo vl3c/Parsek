@@ -13,8 +13,9 @@ import importlib.util
 import math
 import os
 import re
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 HARNESS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(HARNESS_ROOT, "tools")
@@ -189,8 +190,7 @@ class CsFleaProbeCraftTests(unittest.TestCase):
         self.assertRegex(self.text, r"(?m)^ship = CS Flea Probe$")
 
     def test_the_spec_launches_this_craft_from_this_fixture_and_decouples_its_stand(self):
-        with open(SPEC, "rb") as fh:
-            spec = tomllib.load(fh)
+        spec = load_toml(SPEC)
         self.assertEqual("fixtures/saves/cs-career-mun4", spec["fixture"]["saveTemplate"])
         steps = spec["driver"]["steps"]
         editors = [s["args"]["craft"] for s in steps if s.get("cmd") == "GoToEditor"]

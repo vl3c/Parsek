@@ -15,7 +15,6 @@ import shutil
 import sys
 import tempfile
 import time
-import tomllib
 import unittest
 import unittest.mock
 import uuid
@@ -35,6 +34,7 @@ import parallel  # noqa: E402
 import parallel_runner as pr  # noqa: E402
 import slots as slotslib  # noqa: E402
 import tier_runner  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 P = parallel
 
@@ -113,8 +113,7 @@ class ExclusiveTests(unittest.TestCase):
 
     def test_committed_lt1_and_gui7_carry_the_key(self):
         for name in ("LT-1-long-tail-flight.toml", "GUI-7-census-flight-recording.toml"):
-            with open(os.path.join(HARNESS_ROOT, "scenarios", name), "rb") as fh:
-                s = tomllib.load(fh)
+            s = load_toml(os.path.join(HARNESS_ROOT, "scenarios", name))
             self.assertIs(s["runtime"]["exclusive"], True, name)
             self.assertIn("spec key", P.exclusive_reason(s))
 
@@ -800,6 +799,7 @@ class ShellSmokeTests(unittest.TestCase):
         self.assertEqual(sorted(r["lane"] for r in self.child_records()), ["A", "B"])
 
     def test_stale_stop_request_is_cleared_at_run_and_resume_start(self):
+        os.environ["FAKE_CHILD_SLEEP"] = "0"  # no overlap is measured here
         path = os.path.join(self.harness, "results", "stop-request")
         with open(path, "w") as fh:
             fh.write("stop\n")
