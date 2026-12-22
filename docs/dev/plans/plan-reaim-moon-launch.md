@@ -1,0 +1,289 @@
+# Plan: looped missions that leave a moon for another planet (track S, step S5, first shape)
+
+Status 2026-12-22: DESIGN and measurement. Nothing in playback changed and nothing was flown. Todo
+REAIM-MOON-LAUNCH, weakness W3a (and W3g, section 9) of
+`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`. Every number is from
+`ReaimMoonLaunchTests` (stock 1.12.5 bodies, a synthetic flight built by `MoonLaunchFixture`,
+committed through the real commit and split pass, built by the real loop-unit builder) unless a line
+says otherwise. "Day" is a Kerbin day of 6 h.
+
+## 1. What happens today
+
+There are two cases, and they fail in different ways.
+
+| Flight | Rows after the commit | Today |
+|---|---|---|
+| Mun or Minmus, pad or orbit, straight to Duna | one space row Moon > Kerbin > Sun > Duna | refused, loops un-aimed |
+| The same with a burn at a low Kerbin periapsis on the way | one space row, the same bodies | refused, loops un-aimed |
+| The same with a kept Kerbin parking orbit | cut at the capture burn: Moon > Kerbin, then Kerbin > Sun > Duna | AIMED, but the moon side is ignored |
+
+**The refusal.** `ReaimClassifier.Classify` takes the first ancestor of the launch body as the common
+ancestor. From a moon that is Kerbin, so the "target" is the Sun:
+`target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)`
+(`ReaimClassifier.cs:203`). The phase lock declines too (`UnsupportedCrossParent`). The unit then
+runs on the bare recorded span: a new copy every 14 days, up to 20 in the air, starting when the
+recording ends. Duna is 719 to 864 of its SOI radii away from the point where each copy's Sun arc
+ends, and the moon is wherever it happens to be when a copy leaves it.
+
+**The half-aimed case is new information.** Split rule 4 cuts at a braking burn into a kept Kerbin
+orbit, so the row that carries the transfer starts at Kerbin and classifies `Kerbin -> Duna`. The
+builder then snaps the launch to whole KERBIN days (`MissionLoopUnitBuilder.cs:1710`, log
+`PAD-ALIGN launch to Kerbin rotation: siderealDay=21549.4s`) although the pad is on a moon. The Sun
+leg meets Duna. The moon side does not line up: over 20 loops the moon stands up to 41.3 of its SOI
+radii (92,756 km) from its recorded place when the ghost leaves Minmus, up to 9.8 (23,885 km) for the
+Mun, and the pad's turn is up to 168 degrees off the recorded climb. No log line says so.
+
+A Kerbin launch that swings past the Mun on the way has the same blind spot: it classifies, and the
+Mun's place is not looked at (read from code, not tested here).
+
+## 2. Classify in the frame of the two planets
+
+- `LaunchBody` becomes the PLANET (the ancestor of the first body whose parent is the root). A new
+  field `LaunchMoon` holds the moon, null for every plan of today. `CommonAncestor` stays the Sun.
+- Everything before the first Sun segment belongs to the replayed launch side: the moon's segments,
+  the climb round Kerbin, a Kerbin parking orbit or periapsis burn. Nothing there is re-solved.
+- The recorded departure stays the start of the Sun leg, `RecordedSoiExitUT` stays the Kerbin SOI
+  edge. Lambert's first point stays Kerbin.
+- The launch moon is read from the MISSION (its first recording's body), not from the transfer row,
+  so the half-aimed case above gets the same plan as the one-row case.
+
+Refused, each with its own reason: a launch body two levels below the planet (none in stock); any
+other moon before the Sun leg (a Mun fly-by from Minmus); a return to the launch moon; a moon whose
+planet is not a child of the root.
+
+## 3. What the launch must meet
+
+| Period | Kerbin launch | Mun launch | Minmus launch |
+|---|---|---|---|
+| Pad: the launch body's rotation | 21,549 s | 138,984 s | 40,400 s |
+| The moon's place round Kerbin | none | 138,984 s, the same period | 1,077,310 s |
+| The planets' window | synodic | synodic | synodic |
+
+The Mun is tidally locked, and stock sets a locked body's rotation period to its orbit period
+(`CelestialBody.CBUpdate`, decompiled 1.12.5: `if (tidallyLocked) rotationPeriod = orbit.period`). So
+for the Mun one whole orbit restores the pad and the place at once. Minmus is not locked. Three
+Minmus orbits are 80 Minmus days within 68.5 s, but that grid is 150 days wide, too coarse for a
+window.
+
+Sensitivity: one SOI radius of displacement is 11.6 degrees (1.2 h) of the Mun's orbit and 2.7
+degrees (2.3 h) of Minmus's.
+
+## 4. How closely they can be met
+
+Worst value over windows 1 to 20 after the recorded one. "Place" is the moon's displacement from its
+recorded place when the ghost leaves it, in moon SOI radii. "Off" is how far the Kerbin departure is
+from the exact window. The pad column is the pad's turn against the recorded climb.
+
+Mun:
+
+| Schedule | Place | Pad | Off: Duna / Eve / Dres / Jool |
+|---|---|---|---|
+| Exact window, no other rule | 9.9 | 173 to 178 deg | 0 |
+| Today's fixed cadence, whole Kerbin days | 9.6 to 9.9 | 152 to 178 deg | 6.8 / 9.0 / 6.2 / 5.3 d |
+| Fixed cadence, whole Mun days | 0 | 0 | 45.3 / 42.0 / 3.5 / 50.9 d |
+| Each window its own launch, whole Mun days | 0 | 0 | 3.1 / 3.1 / 3.2 / 3.1 d |
+| The same, waiting in a recorded Kerbin parking orbit | 0 | 0 | 0 |
+| Each window its own launch, departure turned (section 6) | 0 | 0 | 2.9 / 3.1 / 3.1 / 3.0 d |
+
+Minmus:
+
+| Schedule | Place | Pad | Off: Duna / Eve / Dres / Jool |
+|---|---|---|---|
+| Exact window, no other rule | 41.8 | 18 to 179 deg | 0 |
+| Today's fixed cadence, whole Kerbin days | 41.8 | 170 to 177 deg | 6.8 / 9.0 / 6.2 / 5.3 d |
+| Fixed cadence, whole Minmus days | 41.8 | 0 | 10.5 / 17.2 / 0.1 / 8.4 d |
+| Fixed cadence, whole Minmus orbits | 0 | 37 to 177 deg | 235 / 366 / 424 / 366 d |
+| Each window its own launch, whole Minmus orbits | 0 | 159 to 179 deg | 24.0 / 24.7 / 24.6 / 24.9 d |
+| The same, plus whole revolutions in the Minmus parking orbit | 0.10 | 0 | 24.0 / 24.7 / 24.6 / 24.9 d |
+| The same, waiting in a recorded Kerbin parking orbit too | 0.10 | 0 | 0 |
+| Each window its own launch, departure turned (section 6) | 0 | not read, see section 6 | 23.2 / 24.9 / 21.3 / 22.0 d |
+
+The zero place of the per-window rows is by construction (the launch is chosen for it). What the
+days off the window cost the drawn transfer, as extra change of the excess speed against the
+exact window (planar solve, recorded flight time): Mun per window, at most 24 m/s at either end;
+Mun fixed cadence by loop 20, up to 1,020 m/s (Jool departure) and 654 m/s (Eve arrival); Minmus per
+window, up to 259 / 33 / 869 / 953 m/s at departure for Duna / Eve / Dres / Jool and 193 / 386 / 47 /
+70 m/s at arrival. The path still meets the planet: the leg is solved for the real departure.
+
+Reading:
+
+1. A fixed cadence is never right for Minmus. For the Mun it is exact at the moon and drifts off the
+   window by 2.3 d per loop to Duna (Kerbin launches drift 0.34 d per loop today, W12).
+2. A launch time chosen per window is the answer for both. Minmus also needs the parking wait.
+3. A recorded Kerbin parking orbit takes back everything: it is the shape that can be met exactly.
+4. The Dres and Jool rows are the grid only. Those flights last longer than one window, so the loop
+   runs every 2nd (Dres) or 4th (Jool) window, and `PadAlignLaunch` declines them today.
+
+The Minmus parking wait needs a recorded stable orbit of at least one revolution there. A pad launch
+straight to escape has no wait place: pad and place cannot both be met, so it stays as today.
+
+## 5. What the player sees
+
+| Mission | Today | After the build |
+|---|---|---|
+| Mun to a planet | 20 copies going nowhere | one copy per window, off the pad as flown, meets the planet; leaves up to 3.2 d from the best day |
+| Minmus to a planet, with an orbit round Minmus | the same | the same; the ghost circles Minmus up to 13 times more than recorded; up to 25 d from the best day |
+| Either, with a Kerbin parking orbit | meets the planet; jumps by up to 9.8 (Mun) or 41 (Minmus) SOI radii on leaving the moon | no jump at the moon; the wait is in the Kerbin orbit |
+| Minmus pad straight to escape | refused | refused, as today, with a reason that names the missing parking orbit |
+
+What stays, as for a Kerbin launch today: one jump of a Kerbin SOI radius at the Kerbin SOI edge, and
+an escape that leaves in the recorded direction. Step S3 removes that, see section 6.
+
+Reader surfaces. The moon and Kerbin segments stay body-relative and unchanged, so the map, the
+Tracking Station, flight and the watch draw them as they do now; the loop clock alone moves. What
+needs a look:
+
+| Surface | Change |
+|---|---|
+| Window clock (all scenes) | a per-window launch and a per-window parking wait, answered by the one clock every reader asks |
+| `ReaimPlaybackResolver` (`:677`) | the departure per window from a list, not `first + k * synodic` |
+| `ReaimWindowDigest` (`:40`) | mix in the launch moon and the launch list, so a cached window is not reused |
+| Render manifest (`RenderCompositionRecorder.cs:991`) | `LaunchBody` reads Kerbin; add the moon |
+| Flight positioner (`ParsekFlightGhostPositioner.Loop.cs:120`) | trace only, no change |
+| Missions window countdown | reads the clock; its period text must not promise an even interval |
+
+## 6. The departure turn (`plan-reaim-departure-restitch.md`)
+
+**A turn on its own is not possible here.** S3 turns the launch side about Kerbin's axis and keeps the
+departure instant. From a moon the turned escape would start where the moon is not. S3 must decline
+these missions with its `launch-moon` reason, and it must ask the MISSION's launch body: the
+half-aimed case of section 1 has no moon in the transfer row, and S3's plan lists moon launches as
+"not re-aimed at all today", which is not true for that case.
+
+**A turn together with the launch time is possible.** The moon goes round Kerbin by itself. If the
+ghost leaves later by `theta / 360 * P_moon`, the moon, its climb and the escape have all turned by
+theta. So the launch shift IS the turn.
+
+- Mun: exact, because its orbit lies in Kerbin's equator and its pad turns with it. Each window has an
+  instant within half a Mun orbit at which the escape points where the new leg goes: at most 3.2 d off
+  the window, bearing met to 0.1 degree (the scan step). The up-down part of the direction stays, as
+  in S3 section 5.
+- Minmus: turn about MINMUS's orbit axis (6 degrees off Kerbin's), or the exit misses the moon. That
+  tips the escape, so 5 to 13 degrees of bend stay. At most 25 d off. The pad still needs the parking
+  wait, whose half revolution of rounding adds up to 0.1 SOI of place.
+- The stored orbits then need a node turn by theta, as in S3. Pad and climb data need none.
+
+**The repay does not carry over.** S3 launches earlier and stands still at the SOI edge for up to six
+hours. Half a Mun orbit is 19 h and half a Minmus orbit is 150 h: too long to stand still. A moon
+launch has to leave earlier AND not wait, which is the option S3 keeps "as a later refinement". It
+needs the per-window departure of step 3 below. Build S3 first; S5 then supplies the shift instead of
+the repay.
+
+## 7. Why the classifier part was not built now
+
+The Mun with whole-Mun-day launches is the only case whose windows line up with today's planner. It
+was left out for four reasons:
+
+1. It drifts 2.3 d per loop, 45 to 51 d by loop 20, and step 3 replaces it.
+2. A route built on such a flight runs on the bare span clock today. Aiming it moves it to the window
+   clock, and its saved cycle counters would point at the wrong loops (section 10).
+3. A parking orbit at the moon is cut to one revolution by the loiter cut. The cut is not a whole
+   number of moon orbits, so it would break the very thing the schedule had lined up.
+4. No recorded flight of the shape exists to check any of it.
+
+## 8. Build steps
+
+1. **Fixture and lanes** (section 11), with the refusal pinned as flown.
+2. **Classifier.** `LaunchMoon` and the refusals of section 2, reported but not acted on: the builder
+   keeps today's unit and logs `[Reaim] ... moon launch recognized moon=Minmus planet=Kerbin
+   target=Duna`. Every existing fixture's plan must be bit-identical.
+3. **Per-window departures.** Give `ReaimWindowSchedule` a list of departures instead of
+   `first + k * synodic`; the relaunch schedule machinery already serves uneven launches to every
+   clock. Fill it with today's even values first and prove every unit bit-identical. S3's later
+   refinement and S10 (W12, slow drift) need the same list.
+4. **Mun.** Launch k = the whole number of Mun orbits nearest window k, never before the first-play
+   floor. Refuse the loiter cut at the launch moon unless the cut is a whole number of moon orbits
+   within half a parking revolution (0.27 SOI for the Mun, 0.19 for Minmus).
+5. **Minmus.** Pad on the last whole Minmus day that leaves room, then whole extra revolutions in its
+   parking orbit (at most 13), so that the exit falls on a whole Minmus orbit. An extra-lap wait
+   already exists for routes (rung 2, `LaunchTimingEntry`); use that clock, not a new one. This is one
+   more wait for the shared schedule of S6 / R7.
+6. **Kerbin parking orbit.** Take the moon orbit BEFORE the window and spend the rest there, whole
+   revolutions, per window. This replaces the Kerbin-day snap of the half-aimed case.
+7. **Turn.** After S3: pick the shift by bearing instead of by whole orbits (section 6).
+8. **Flights longer than a window** (Dres, Jool): choose among the windows the loop really flies. The
+   launch hold must be refused for a moon launch: its repay would be up to a moon day.
+
+Each step keeps a refused shape exactly as it is, with its reason logged.
+
+## 9. Arrivals with no captured orbit (W3g)
+
+Checked by reading and by one test each. The research doc's reading was right and
+`design-mission-periodicity.md` was wrong: the approach hyperbola is an orbit segment at the target,
+so it IS the arrival leg.
+
+| Arrival | Classifier | Rotation hold | Orbit-arrival turn | Landing turn |
+|---|---|---|---|---|
+| Aerocapture, then an orbit | accepts | taken, on Duna's rotation | declines, `landing` | declines, `not-landing` |
+| Direct entry and landing | accepts | taken | declines, `landing` | ELIGIBLE |
+| Either, never on rails inside the target's SOI | DECLINES, `no target arrival leg after the heliocentric coast` | none | none | none |
+
+So the only gap in play is aerocapture: it is aimed and it enters the air over the recorded ground,
+but both turns pass it by, so the one-SOI jump at the target's edge stays. It falls between two
+rules: it has an atmosphere pass, so it is no plain orbit arrival, and it ends in orbit, so it is no
+landing. Fix candidate: let the landing turn take an arrival whose last contact with the body frame is
+an atmosphere pass that returns to space. The captured orbit after the pass must then turn as well.
+
+## 10. Supply routes (needed from Logistics, not touched here)
+
+- A route whose recorded flight is a moon launch to a planet: when step 4 aims it, the unit's clock
+  changes from the span to the windows. `RouteOrchestrator.ReconcileCursorClock` carries cursors over
+  only for the landing reserve. It needs the same service for this change, or the step must keep an
+  EXISTING route on its old clock and aim only new ones.
+- Deliveries then come once per window, not once per recorded span. Uneven intervals must read well
+  in the route's period text.
+
+## 11. The recorded fixture and the lanes
+
+No committed save or lane starts at a moon and goes to another planet. The nearest are
+`minmus-park-kerbalx` (Kerbal X upper stage, 38 km Minmus orbit, about 2,110 m/s, UT 277,205; flown
+by B46), `mun-park-kerbalx` (B30) and the relay lanes B28 / B29.
+
+**Ship.** `minmus-park-kerbalx` is enough for the cheap way out: Minmus return burn 159 m/s, burn at a
+100 km Kerbin periapsis 130 to 180 m/s, Duna capture into a 60 x 1,600 km ellipse (under Ike) 300 to
+400 m/s, corrections up to 450 m/s. A low circular Kerbin orbit on the way costs 907 m/s more and does not fit;
+a loose one (100 x 8,000 km, under the Mun) costs about 100 m/s and does.
+
+**Mission script**: new `b49_moon_kerbin_planet`, composed from flown parts:
+
+1. orbit start (B46's entry gate);
+2. return burn with MechJeb's moon return to a 100 km Kerbin periapsis (`ACTION_MJ_PLAN_MOON_RETURN`,
+   flown by B11's return);
+3. coast to the Kerbin SOI, then a periapsis node sized for the Duna excess speed
+   (`escape_node_plan` with Kerbin as the home body, B29's stage-1 arithmetic);
+4. Sun-frame corrections and the elliptical capture (B29's tail, `captureEllipticalApoapsisMeters`).
+
+New is only step 3's second use inside one flight and a periapsis brake for lane B49K. MechJeb's own
+interplanetary planner is not usable here: it refuses a moon start
+(MECHJEB-INTERPLANETARY-PLANNER-REJECTS-MOON-ORIGIN).
+
+**Recording lanes** (tier operator):
+
+| Lane | Flight | Product |
+|---|---|---|
+| B49 | Minmus orbit, Kerbin periapsis burn, Duna orbit | `minmus-duna-recorded`, the refused shape |
+| B49K | the same with the loose Kerbin orbit and 3 revolutions there | `minmus-kpark-duna-recorded`, the half-aimed shape |
+| B50 | B49 from `mun-park-kerbalx` | `mun-duna-recorded` |
+
+The wait for the window is flown BEFORE recording starts, or 1,600 Minmus revolutions go into the
+recording. From the model flight: `WarpToUT` to 5,249,000, then `StartRecording`; Minmus burn at
+5,253,099, Minmus exit 5,262,703, Kerbin periapsis 5,457,254, Kerbin exit 5,538,655, Duna entry
+11,410,258. Correct these once against the first flight.
+
+B49 must log: `SOI change boundary suppressed in tree mode: Minmus to Kerbin`, `... Kerbin to Sun`,
+`... Sun to Duna`, `terminalState=Orbiting terminalOrbitBody=Duna`, and `Organized: rows=1` for B49 (no
+cut), 2 for B49K.
+
+**Loop lanes** (V46M's shape: load, `MissionConfig loop=true`, `StartLoopPlayback`, warp, quit). L, E,
+D, A, F are the recording's start, moon exit, Kerbin exit, Duna entry and end; the numbers are the
+model flight's (L 5,242,297, F 11,462,074).
+
+| Lane | Warp targets | Must prove |
+|---|---|---|
+| V49M now | none (copy 0 leaves Minmus at F + (E - L) = 11,482,480) | the refusal: `[ReaimDiag] ... startBody=Minmus supported=False reason='target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)'` and `not re-aim (no member yields a re-aim transfer); faithful` |
+| V49K now | none | the half-aimed state: `ENGAGED re-aim Kerbin->Duna via Sun` with `PAD-ALIGN launch to Kerbin rotation: siderealDay=21549.4s` |
+| V49M after step 5 | launch 24,593,897 (L + 479 Minmus days), Minmus exit 24,654,226 (13 extra revolutions, 66 s from the exact place), Kerbin exit 24,930,178, Duna entry 30,801,781; stop 60 s before and after each | `ENGAGED re-aim Kerbin->Duna via Sun` with `moon launch moon=Minmus`; the map seam census reads the Minmus exit under 0.2 of its SOI radius; no `loop-seam-teleport` there |
+| V50M after step 4 | L, E, D, A each plus 141 Mun orbits (19,596,797 s) | the same for the Mun, with the exit at 0 |
+
+The census has to look at the moon's edge as well: it finds the next body after the drawn leg, and
+S4's change makes it measure every crossing. Check that it covers Minmus to Kerbin before arming.

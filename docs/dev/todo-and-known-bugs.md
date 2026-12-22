@@ -1485,6 +1485,17 @@ Seen and fixed (log level and volume only; every decision is unchanged):
 
 ---
 
+## REAIM-MOON-LAUNCH: a looped mission from the Mun or Minmus to another planet is not aimed, or is aimed with its start out of place [FILED 2026-12-22 from weakness W3a (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), step S5 of track S; DESIGNED and measured 2026-12-22, not built; missions, re-aim, medium]
+
+- What happens, straight from the moon (from the pad or from orbit, also with a burn at a low Kerbin periapsis): the classifier refuses the flight (`target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)`), so a copy starts every 14 days, up to 20 at once, and each flies to where Duna was (719 to 864 of Duna's SOI radii off).
+- What happens with a Kerbin parking orbit on the way: the commit cuts the flight at the braking burn, the second row starts at Kerbin, and the loop is aimed as a Kerbin launch. It meets Duna, but the launch is snapped to Kerbin's day: the ghost leaves Minmus up to 41 of its SOI radii from where Minmus is (Mun: 9.8), and the pad has turned up to 168 degrees. No line says so.
+- Fix: design and build steps in `docs/dev/plans/plan-reaim-moon-launch.md`. In short: classify in the frame of the two planets, give each window its own launch time (whole moon orbits), wait whole revolutions round Minmus for its pad and round Kerbin for the window. Step 1 is a recorded fixture (lanes B49, B49K, B50, V49M, V49K, V50M); none exists.
+- Not built on purpose: the Mun alone would line up with today's fixed cadence, but it drifts 2.3 days off the window per loop, would change the clock of a supply route built on such a flight, and has no recorded flight to check it on.
+- Also found (W3g): a looped aerocapture is aimed and keeps its ground, but neither turn takes it (`landing`, then `not-landing`), so its one-SOI jump at the target's edge stays. Plan section 9.
+- Tests: `ReaimMoonLaunchTests` (synthetic flights, `Generators/MoonLaunchFixture`) pins the refusal, the half-aimed case, the planner table and the W3g answers.
+
+---
+
 ## REAIM-SOI-EDGE-ARRIVAL-JUMP: a looped re-aimed interplanetary ghost jumps about one SOI radius where it enters the target [FILED 2026-12-19 from weakness W1 (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`); orbit arrivals BUILT 2026-12-19 on branch `claude/w1-arrival-shell-1797682913` (PR #3315), first flights 2026-12-19 (V10 red on the census, instrument fixed, re-flight owed); owner rulings 2026-12-18 / 2026-12-19; missions, re-aim, medium]
 
 - What happens: re-aim solves each window's heliocentric leg from the launch planet's centre to the target's centre and replays the recorded capture from its recorded SOI entry point, so at the target the icon and its line jump about one SOI radius (48,000 km at Duna). The owner accepted this seam on 2026-11-07 (`done/plans/reaim-interplanetary-transfers.md`) and reopened it for orbit arrivals on 2026-12-18.
