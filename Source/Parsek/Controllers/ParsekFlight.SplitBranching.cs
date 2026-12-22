@@ -318,34 +318,14 @@ namespace Parsek
         {
             if (source != null)
             {
-                target.Points.AddRange(source.Points);
-                target.OrbitSegments.AddRange(source.OrbitSegments);
-                target.PartEvents.AddRange(source.PartEvents);
-                target.FlagEvents.AddRange(source.FlagEvents);
-                target.SegmentEvents.AddRange(source.SegmentEvents);
-                target.TrackSections.AddRange(source.TrackSections);
+                RecordedDataAppend.Append(target, source);
                 if (source.ForeignAnchors != null && source.ForeignAnchors.Count > 0)
                     target.ForeignAnchors = ForeignAnchorList.Union(
                         target.ForeignAnchors, source.ForeignAnchors);
-                // STABLE sort: same-UT events preserve insertion order (#287).
-                var sortedAppend = FlightRecorder.StableSortPartEventsByUT(target.PartEvents);
-                target.PartEvents.Clear();
-                target.PartEvents.AddRange(sortedAppend);
-                var sortedFlagAppend = FlightRecorder.StableSortByUT(target.FlagEvents, e => e.ut);
-                target.FlagEvents.Clear();
-                target.FlagEvents.AddRange(sortedFlagAppend);
-                var sortedSegAppend = FlightRecorder.StableSortByUT(target.SegmentEvents, e => e.ut);
-                target.SegmentEvents.Clear();
-                target.SegmentEvents.AddRange(sortedSegAppend);
                 ApplyCapturedLogisticsMetadataToRecording(
                     target,
                     source,
                     "AppendCapturedDataToRecording");
-                // Mark dirty so the next OnSave persists the appended data to
-                // the .prec sidecar. Without this, data lives only in memory
-                // and is lost on scene reload (see Recording.MarkFilesDirty
-                // docstring and CHANGELOG 2026-04-09 bug #273).
-                target.MarkFilesDirty();
             }
             target.ExplicitEndUT = endUT;
         }
