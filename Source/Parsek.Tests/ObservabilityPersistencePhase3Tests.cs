@@ -424,7 +424,7 @@ namespace Parsek.Tests
             Assert.False(RewindInvoker.CanInvoke(rp, out string reason));
 
             Assert.Contains("Missing parts: missingPart", reason);
-            Assert.True(rp.Corrupted);
+            Assert.False(rp.Corrupted);
             Assert.Contains(logLines, line =>
                 line.Contains("[WARN][Rewind]") &&
                 line.Contains("Precondition failed") &&

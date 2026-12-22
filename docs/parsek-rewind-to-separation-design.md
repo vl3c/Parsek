@@ -678,7 +678,7 @@ File: `Source/Parsek/RewindPoint.cs`.
 | `PidSlotMap` | `Dictionary<uint, int>` | `Vessel.persistentId` → `ChildSlot.SlotIndex`. Primary match for post-load strip. |
 | `RootPartPidMap` | `Dictionary<uint, int>` | Root `Part.persistentId` → `ChildSlot.SlotIndex`. Fallback when KSP reassigned a vessel persistentId between save and load. |
 | `SessionProvisional` | `bool` | `true` while the creating session still owns the RP. Normal split RPs created outside a re-fly session remain `true` with `CreatingSessionId == null` only until their owning tree is accepted; load-time sweep retains them during merge-dialog scene loads, and the tree-commit path promotes them to persistent. Session-scoped RPs flip `false` at `TagRpsForReap` during merge. |
-| `Corrupted` | `bool` | `true` when quicksave validation failed (file missing at deferred save, all slots undetectable, PartLoader deep-parse failed). RP kept for diagnostic visibility; Rewind button disabled. |
+| `Corrupted` | `bool` | `true` when quicksave validation failed (file missing at deferred save, all slots undetectable, quicksave damaged or unparsable; not for missing parts, 7.29). RP kept for diagnostic visibility; Rewind button disabled. |
 | `CreatingSessionId` | `string` | Session GUID when the RP was created inside an active session; `null` otherwise. |
 | `CreatedRealTime` | `string` | Wall-clock ISO-8601 UTC timestamp. |
 | `FocusSlotIndex` | `int` | (v0.9.1) Slot index (0-based, into `ChildSlots`) of the vessel that was the active focus at split time. `-1` means "no focus signal available" — either a legacy RP that predates this field, OR a new RP where no slot was focused at split time (rare: e.g. background joint break, or a split where the player was focused on an unrelated vessel outside the split). Used by `IsUnfinishedFlight`'s `TerminalOutcomeQualifies` to gate stable-terminal qualification: focus-continuation slots are excluded from auto-UF for `Orbiting` / `SubOrbital`. `Crashed` terminals qualify regardless of focus (an EVA kerbal never qualifies, §1.5). `FocusSlotIndex == -1` short-circuits Orbiting/SubOrbital to false (the conservative choice when no focus signal is available), preserving v0.9.0 Crashed-only behavior for legacy RPs and avoiding retroactive flooding from background-only splits. The Re-Fly merge auto-seal contract (§4.9) treats the merge-time slot as `focusSlotOverride`, which routes around this static field. |
@@ -1085,7 +1085,7 @@ File: `Source/Parsek/RewindInvoker.cs`.
 3. RP is not `Corrupted`.
 4. Quicksave file exists on disk at the expected path (`ResolveAbsoluteQuicksavePath`).
 5. No active re-fly session (`ParsekScenario.Instance.ActiveReFlySessionMarker == null`).
-6. Deep-parse precondition passes: the quicksave is loaded as a ConfigNode and every `PART` node's `name` must resolve via `PartLoader.getPartInfoByName`. Cached per RP for 60 seconds via `PreconditionCache`. Missing parts mark the RP `Corrupted`.
+6. Deep-parse precondition passes: the quicksave is loaded as a ConfigNode and every `PART` node's `name` must resolve via `PartLoader.getPartInfoByName`. Cached per RP for 60 seconds via `PreconditionCache`. Missing parts refuse the invoke without marking the RP (7.29).
 7. (Section 2.12 Rule 1, designed 2026-10-19.) The selected slot's retire set holds no sealing row (`SupersedeCommit.RetireSetHoldsSealingRow`). Unfinished Flights already hides such a slot; the re-check catches a ledger that changed after the row was drawn. Reason `recordingAction:<Type>:<ActionId>`.
 8. (Section 1.8, owner rulings 2026-11-30, as built.) No later committed mission used the selected slot's vessel and no supply route delivers to it (`SlotInteractionSeal.IsSlotSealed`). Checked after precondition 7. Player reason "A later mission used this vessel - its flight is sealed" or "A supply route delivers to this vessel - delete the route to re-fly it"; logged `reason=claimedByCommittedFlight` / `routeDeliversToVessel`.
 
@@ -1791,7 +1791,7 @@ Forced to 0 during save (`RewindPointAuthor.ExecuteDeferredBody` step 2). **Ship
 Settings → Diagnostics shows total RP disk usage with a 10-second cache. **Shipped (test)**: `DiskUsageDiagnosticsTests`.
 
 ### 7.29 Mod part missing on re-fly load
-Deep-parse precondition (`RewindInvoker.CanInvoke` step 6) walks the quicksave's PART nodes through `PartLoader.getPartInfoByName`. Any missing part marks the RP `Corrupted` and disables the Rewind button. **Shipped (test)**: `RewindTests` precondition matrix.
+Deep-parse precondition (`RewindInvoker.CanInvoke` step 6) walks the quicksave's PART nodes through `PartLoader.getPartInfoByName`. Any missing part disables the Rewind button and names the parts, but does not mark the RP `Corrupted`: it says nothing about the file, and the point works again once the mod is back (2026-12-22, todo MISSING-MOD-DISABLES-REWIND-POINT; until 1.0.5 the mark was permanent). A load drops the mark older versions left on a point whose file is still named and which has a usable slot (`ParsekScenario.DropRecheckableCorruptedMarks`); the gate marks a damaged file again. **Shipped (test)**: `RewindTests` precondition matrix.
 
 ### 7.30 Cannot hide Unfinished Flights group
 `GroupHierarchyStore.CanHide` denies. UI hide checkbox is not drawn for the virtual group. **Shipped (test)**: `UnfinishedFlightsGroupCannotHideTests`.
@@ -1813,7 +1813,7 @@ Old RPs retained; no reclassify. `[Rewind] Verbose` notes the mismatch.
 Rename persists through the generic `Recording.VesselName` path. Hide warns via `ScreenMessages` + refuses. **Shipped (test)**: `RenameOnUnfinishedFlightTests`.
 
 ### 7.34 Corrupted quicksave on invocation
-RP marked Corrupted via `HandleQuicksaveMissing` at CanInvoke time (file missing) or via `PartLoaderPrecondition.MarkCorrupted` (parse failure / missing parts). Rewind button disabled with the precondition reason. **Shipped (test)**: `RewindTests`.
+RP marked Corrupted via `HandleQuicksaveMissing` at CanInvoke time (file missing) or via `PartLoaderPrecondition.MarkCorrupted` (damaged file / parse failure; missing parts do not mark, 7.29). Rewind button disabled with the precondition reason. **Shipped (test)**: `RewindTests`.
 
 ### 7.35 Auto-save concurrent with RP save
 One-frame defer + root-save-then-move + KSP's serial save pipeline. Auto-save is blocked during the synchronous `GamePersistence.SaveGame` inside the deferred body. **Shipped (integration)**.

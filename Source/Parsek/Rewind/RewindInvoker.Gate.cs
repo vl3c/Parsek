@@ -539,9 +539,15 @@ namespace Parsek
 
                     if (missing.Count > 0)
                     {
+                        // A part this install lacks says nothing about the file: the point works
+                        // again once the mod is back, so it is refused without the lasting mark
+                        // (todo MISSING-MOD-DISABLES-REWIND-POINT). The cache's TTL retries it.
                         result.Passed = false;
                         result.Reason = $"Missing parts: {string.Join(", ", missing.ToArray())}";
-                        MarkCorrupted(rp, result.Reason);
+                        ParsekLog.WarnRateLimited(InvokeTag,
+                            "missing-parts|" + rp.RewindPointId + "|" + result.Reason,
+                            $"Precondition failed: rp={rp.RewindPointId} reason='{result.Reason}' " +
+                            "(not marked Corrupted)");
                     }
                 }
                 catch (Exception ex) when (RewindPointQuicksaveReader.IsReadEnvironmentFailure(ex))

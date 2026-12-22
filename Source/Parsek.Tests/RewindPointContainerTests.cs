@@ -170,7 +170,59 @@ namespace Parsek.Tests
 
             Assert.False(RewindInvoker.CanInvoke(rp, out string reason));
             Assert.Equal("Missing parts: gonePart", reason);
-            Assert.True(rp.Corrupted);
+            Assert.False(rp.Corrupted);
+            Assert.Contains(logLines, l => l.Contains("[WARN][Rewind]")
+                && l.Contains("Missing parts: gonePart") && l.Contains("(not marked Corrupted)"));
+        }
+
+        // catches (todo MISSING-MOD-DISABLES-REWIND-POINT): one start without a part mod closing a
+        // healthy point for good.
+        [Fact]
+        public void CanInvoke_MissingPartThatComesBack_MakesThePointUsableAgain()
+        {
+            var rp = Rp();
+            InstallScenario(rp);
+            RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting = name => name != "modPart";
+            StoreCompressed("GAME\n{\n\tFLIGHTSTATE\n\t{\n\t\tVESSEL\n\t\t{\n\t\t\tPART\n\t\t\t{\n"
+                + "\t\t\t\tname = modPart\n\t\t\t}\n\t\t}\n\t}\n}\n");
+            Assert.False(RewindInvoker.CanInvoke(rp, out _));
+
+            // The save is written and read, the game restarts, the mod is back.
+            var saved = new ConfigNode("X");
+            rp.SaveInto(saved);
+            RewindPoint reloaded = RewindPoint.LoadFrom(saved.GetNodes()[0]);
+            InstallScenario(reloaded);
+            RewindInvoker.PreconditionCache.InvalidateForTesting();
+            RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting = _ => true;
+
+            Assert.True(RewindInvoker.CanInvoke(reloaded, out string reason), reason);
+        }
+
+        // catches: a mark an older version saved (it wrote no reason) keeping a healthy point
+        // closed, or the drop reaching a mark nothing sets again.
+        [Fact]
+        public void DropRecheckableCorruptedMarks_DropsOnlyWhatTheGateJudgesAgain()
+        {
+            RewindPoint healthy = Rp(), allSlotsDisabled = Rp(), fileGone = Rp(), unmarked = Rp();
+            healthy.Corrupted = allSlotsDisabled.Corrupted = fileGone.Corrupted = true;
+            foreach (ChildSlot slot in allSlotsDisabled.ChildSlots)
+                slot.Disabled = true;
+            fileGone.QuicksaveFilename = null;
+
+            Assert.Equal(1, ParsekScenario.DropRecheckableCorruptedMarks(
+                new List<RewindPoint> { healthy, allSlotsDisabled, fileGone, unmarked, null }));
+
+            Assert.False(healthy.Corrupted);
+            Assert.True(allSlotsDisabled.Corrupted);
+            Assert.True(fileGone.Corrupted);
+            Assert.Contains(logLines, l => l.Contains("[Rewind]")
+                && l.Contains("Corrupted mark dropped for a new check"));
+
+            // A damaged file is marked again by the gate's next question.
+            InstallScenario(healthy);
+            FlipCrc(StoreCompressed());
+            Assert.False(RewindInvoker.CanInvoke(healthy, out _));
+            Assert.True(healthy.Corrupted);
         }
 
         // catches: a damaged compressed point offered for Re-Fly (or deleted) instead of refused.
