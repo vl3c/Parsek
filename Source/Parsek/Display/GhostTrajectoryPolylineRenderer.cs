@@ -1549,7 +1549,8 @@ namespace Parsek.Display
                 public LoopTurnBack turnBack;
                 // The segment list the conic anchor and the head publish bracket the leg with: a
                 // landing-turned re-aim window's turned list for a leg on its target body (todo
-                // MAP-REAIM-LANDING-LEG-UNTURNED, SelectLegAnchorSegments), null (the recording's own
+                // MAP-REAIM-LANDING-LEG-UNTURNED, SelectLegAnchorSegments), a departure-turned one's for
+                // a leg on its launch planet, null (the recording's own
                 // segments) for every other leg.
                 public List<OrbitSegment> anchorSegments;
             }
@@ -2323,6 +2324,10 @@ namespace Parsek.Display
                     List<OrbitSegment> landingTurnAnchorSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
                         recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
                         out string landingTurnBody);
+                    // The same for the launch planet's legs of a window whose departure turned.
+                    List<OrbitSegment> launchTurnAnchorSegs = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
+                        recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
+                        out string launchTurnBody);
 
                     for (int li = 0; li < set.legs.Length; li++)
                     {
@@ -2413,7 +2418,7 @@ namespace Parsek.Display
                             turnBack = ResolveLegLoopTurnBack(
                                 recordingIndex, currentUT, headUT, committed, loopUnits),
                             anchorSegments = SelectLegAnchorSegments(
-                                landingTurnAnchorSegs, landingTurnBody, leg.bodyName),
+                                landingTurnAnchorSegs, landingTurnBody, launchTurnAnchorSegs, launchTurnBody, leg.bodyName),
                             // Phase 5b tangent-seam wiring: evaluate the orbit<->landing G1 seam after
                             // the draw for the stitched descent member's seam-entry leg (owned draw,
                             // tracing on). Pure gate; false for every other population.
@@ -4054,6 +4059,8 @@ namespace Parsek.Display
                         string memberReaimBody = null;
                         List<OrbitSegment> memberLandingTurnSegs = null;
                         string memberLandingTurnBody = null;
+                        List<OrbitSegment> memberLaunchTurnSegs = null;
+                        string memberLaunchTurnBody = null;
                         if (loopUnits != null
                             && loopUnits.TryGetUnitForMember(member.index, out GhostPlaybackLogic.LoopUnit memberUnit)
                             && memberUnit.IsReaim && memberUnit.ReaimPlan.HasValue)
@@ -4065,6 +4072,9 @@ namespace Parsek.Display
                             memberLandingTurnSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
                                 member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,
                                 loopUnits, out memberLandingTurnBody);
+                            memberLaunchTurnSegs = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
+                                member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,
+                                loopUnits, out memberLaunchTurnBody);
                         }
                         for (int li = 0; li < memberSet.legs.Length; li++)
                         {
@@ -4132,7 +4142,8 @@ namespace Parsek.Display
                                 turnBack = ResolveLegLoopTurnBack(
                                     member.index, currentUT, headUT, committed, loopUnits),
                                 anchorSegments = SelectLegAnchorSegments(
-                                    memberLandingTurnSegs, memberLandingTurnBody, leg.bodyName),
+                                    memberLandingTurnSegs, memberLandingTurnBody,
+                                    memberLaunchTurnSegs, memberLaunchTurnBody, leg.bodyName),
                             });
                             frameForwardLegs++;
                             // PAINTED publish (V1-REPLAY-LINE-BLINK), keyed on the MEMBER whose leg this

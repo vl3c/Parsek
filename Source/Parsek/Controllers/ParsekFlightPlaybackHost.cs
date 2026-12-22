@@ -2673,9 +2673,7 @@ namespace Parsek
             in GhostPlaybackLogic.LoopUnit unit, IPlaybackTrajectory piece, long window, out long windowIndex)
         {
             windowIndex = -1;
-            Parsek.Reaim.LaterPieceSet set = unit.ReaimPlan.HasValue ? unit.ReaimPlan.Value.LaterPieces : null;
-            if (set == null || !set.SwitchOn || !unit.ReaimSchedule.HasValue
-                || unit.LaterPieceTransferSegments == null || string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId))
+            if (!TurnsPieces(unit))
                 return piece;
             return Parsek.Reaim.ReaimPlaybackResolver.Shared.ResolvePieceForFrame(
                 unit.ResolveReaimMemberKey(unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments),
@@ -2683,20 +2681,33 @@ namespace Parsek
                 window, out windowIndex);
         }
 
-        // The later pieces of a turned arrival's vessel line (W1 step D, todo REAIM-LATER-PIECE-TURN):
-        // only on a unit whose piece set is switched on (any other returns 0 without touching a
-        // trajectory); each turned piece takes the transfer member's window psi through the pieces'
-        // own link, because a landing turn leaves the unit's S4 transfer id unset.
+        private static bool TurnsPieces(in GhostPlaybackLogic.LoopUnit unit)
+            => unit.ReaimPlan.HasValue && unit.ReaimPlan.Value.SubstitutesPieces && unit.ReaimSchedule.HasValue
+                && unit.LaterPieceTransferSegments != null && !string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId);
+
+        // The later pieces of a turned arrival's vessel line (W1 step D, todo REAIM-LATER-PIECE-TURN) and
+        // the launch pieces of a turned departure, dropped stages included (they are not unit members, but
+        // ride a member's clock): only on a unit with a piece set switched on (any other returns 0 without
+        // touching a trajectory); each turned piece takes the transfer member's window angle through the
+        // pieces' own link, because a landing turn leaves the unit's S4 transfer id unset.
         internal static int SubstituteLaterPieces(
             in GhostPlaybackLogic.LoopUnit unit, double currentUT, IList<IPlaybackTrajectory> trajectories)
         {
-            Parsek.Reaim.LaterPieceSet set = unit.ReaimPlan.HasValue ? unit.ReaimPlan.Value.LaterPieces : null;
-            if (set == null || !set.SwitchOn || !unit.ReaimSchedule.HasValue
-                || unit.LaterPieceTransferSegments == null || string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId))
+            if (!TurnsPieces(unit))
                 return 0;
             Parsek.Reaim.ReaimMemberKey transferKey = unit.ResolveReaimMemberKey(
                 unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments);
             long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
+            return SubstitutePieces(unit, unit.ReaimPlan.Value.LaterPieces, transferKey, window, trajectories)
+                + SubstitutePieces(unit, unit.ReaimPlan.Value.LaunchPieces, transferKey, window, trajectories);
+        }
+
+        private static int SubstitutePieces(
+            in GhostPlaybackLogic.LoopUnit unit, Parsek.Reaim.LaterPieceSet set,
+            in Parsek.Reaim.ReaimMemberKey transferKey, long window, IList<IPlaybackTrajectory> trajectories)
+        {
+            if (set == null || !set.SwitchOn)
+                return 0;
             int substituted = 0;
             for (int k = 0; k < set.TurnedIndices.Length; k++)
             {
@@ -2712,7 +2723,9 @@ namespace Parsek
                 trajectories[idx] = sub;
                 substituted++;
                 ParsekLog.VerboseRateLimited("Reaim", $"sub-piece-{idx}",
-                    $"re-aim later piece={idx} id={inner.RecordingId} window={windowIndex} turned with the arrival");
+                    set.Use == Parsek.Reaim.LaterPieceUse.Launch
+                        ? $"re-aim launch piece={idx} id={inner.RecordingId} window={windowIndex} turned with the departure"
+                        : $"re-aim later piece={idx} id={inner.RecordingId} window={windowIndex} turned with the arrival");
             }
             return substituted;
         }

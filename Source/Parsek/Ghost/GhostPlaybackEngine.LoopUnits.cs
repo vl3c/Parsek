@@ -604,6 +604,10 @@ namespace Parsek
                 bodyFixedShift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
                     ctx.currentUT, knobLaunchUT, spanLoopUT, unit.SpanStartUT);
             }
+            // A re-aimed loop has no schedule; past its cut parking orbit the same derotation keeps
+            // the recorded burn on the orbit it leaves (0 before the cut and past the SOI exit).
+            else if (!descentMember && unit.RelaunchSchedule == null)
+                bodyFixedShift = LaunchCutShift(i, traj, unit, spanLoopUT, unitCycle);
             // (5d) The station approach carrier is drawn at its skewed recorded UT: the body-fixed
             // shift becomes the knob's less the skew, so its body-fixed samples land at their
             // recorded inertial positions of that UT. Inactive frames leave the shift untouched.
@@ -678,7 +682,7 @@ namespace Parsek
             {
                 UpdateBoundaryOverlapSecondary(
                     i, traj, f, syncCtx, suppressGhosts, suppressVisualFx,
-                    boundarySecondaryLoopUT, boundarySecondaryCycle);
+                    boundarySecondaryLoopUT, boundarySecondaryCycle, unit);
             }
             else if (!keepFallCopies && overlapGhosts.ContainsKey(i))
             {
@@ -1101,7 +1105,7 @@ namespace Parsek
                 }
                 UpdateBoundaryOverlapSecondary(
                     i, traj, f, ctx, suppressGhosts, suppressVisualFx,
-                    boundarySecondaryLoopUT, boundarySecondaryCycle);
+                    boundarySecondaryLoopUT, boundarySecondaryCycle, unit);
                 CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
                 return;
             }
@@ -1330,10 +1334,13 @@ namespace Parsek
         private void UpdateBoundaryOverlapSecondary(
             int index, IPlaybackTrajectory traj, TrajectoryPlaybackFlags flags, FrameContext ctx,
             bool suppressGhosts, bool suppressVisualFx,
-            double secondaryLoopUT, long secondaryCycle)
+            double secondaryLoopUT, long secondaryCycle, in GhostPlaybackLogic.LoopUnit unit)
         {
             // The slot's trajectory is the continuing instance N's window; this ghost flies N+1's.
             traj = CopyTrajectory(index, traj, secondaryCycle);
+            // Its own place on the launch side, which can already be past the cut parking orbit.
+            double launchCutShift = unit.RelaunchSchedule == null
+                ? LaunchCutShift(index, traj, unit, secondaryLoopUT, secondaryCycle, secondGhost: true) : 0.0;
 
             // Warp suppression: the secondary is the in-SOI launching ghost (moving), so hide its MESH at high warp
             // (mirrors the moving overlap-mesh gate). Destroy it so it re-spawns cleanly when warp drops.
@@ -1373,6 +1380,7 @@ namespace Parsek
                 overlaps.Add(sec);
             }
 
+            sec.bodyFixedShiftSeconds = launchCutShift;
             PositionBoundaryOverlapSecondaryAt(index, traj, ctx, sec, secondaryLoopUT, suppressVisualFx);
         }
 

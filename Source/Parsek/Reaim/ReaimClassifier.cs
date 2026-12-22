@@ -110,6 +110,34 @@ namespace Parsek.Reaim
         // digest: with the switch off it moves no clock and no solve.
         public LaterPieceSet LaterPieces;
 
+        // The launch end's twin (OrbitDepartureTurn.IdentifyLaunchPieces, plan
+        // plan-reaim-departure-restitch.md, P4): every other member and every dropped stage with
+        // orbits about the launch planet, turned by the window's psiD; null when the departure turn is
+        // not eligible. Not in the window digest: with the switch off it moves no clock and no solve.
+        public LaterPieceSet LaunchPieces;
+
+        /// <summary>True when either piece set is substituted at playback.</summary>
+        internal bool SubstitutesPieces
+            => (LaterPieces != null && LaterPieces.SwitchOn) || (LaunchPieces != null && LaunchPieces.SwitchOn);
+
+        /// <summary>The switched-on set that turns <paramref name="recordingId"/> (no recording is in
+        /// both: <see cref="OrbitDepartureTurn.IdentifyLaunchPieces"/>), with its cache digest and
+        /// recording; false for every other recording.</summary>
+        internal bool TryGetSubstitutedPiece(
+            string recordingId, out LaterPieceSet set, out ulong digest, out Recording piece)
+        {
+            set = LaterPieces;
+            if (set != null && set.TryGetSubstitutedPiece(recordingId, out digest, out piece))
+                return true;
+            set = LaunchPieces;
+            if (set != null && set.TryGetSubstitutedPiece(recordingId, out digest, out piece))
+                return true;
+            set = null;
+            digest = 0UL;
+            piece = null;
+            return false;
+        }
+
         internal static ReaimMissionPlan Unsupported(string launchBody, string reason)
         {
             return new ReaimMissionPlan { Supported = false, LaunchBody = launchBody, Reason = reason };

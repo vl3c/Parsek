@@ -63,7 +63,7 @@ namespace Parsek.Tests
             ParsekLog.SuppressLogging = true;
         }
 
-        private sealed class InertPositioner : IGhostPositioner
+        internal sealed class InertPositioner : IGhostPositioner
         {
             private readonly List<string> sink;
             internal InertPositioner(List<string> sink) { this.sink = sink; }

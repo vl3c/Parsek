@@ -277,6 +277,7 @@ namespace Parsek.Tests
             c.In.HasLaunchStation = true;
             c.Probe.LoopAnchorVesselId = 42u;
             c.In.LaunchDaySeconds = 0.0;
+            c.In.LaunchOrbitOnly = true;
             c.In.RecordedSoiExitUT = double.NaN;
             c.Probe.TrackSections.Add(Frames(ReferenceFrame.Absolute, "Kerbin", 2000.0, 2100.0));
             c.Transfer.TrackSections.Add(Frames(ReferenceFrame.Relative, "Kerbin", 460.0, 500.0, "probe"));
@@ -291,6 +292,7 @@ namespace Parsek.Tests
                 ("launch-station", () => c.In.HasLaunchStation = false),
                 ("loop-anchor", () => c.Probe.LoopAnchorVesselId = 0u),
                 ("launch-day", () => c.In.LaunchDaySeconds = KerbinDay),
+                ("launch-orbit-only", () => c.In.LaunchOrbitOnly = false),
                 ("exit-state", () => c.In.RecordedSoiExitUT = Exit),
                 ("launch-data-after-exit", () => c.Probe.TrackSections.RemoveAt(1)),
                 ("piece-not-turnable", () => c.Transfer.TrackSections.RemoveAt(4)),
@@ -348,6 +350,10 @@ namespace Parsek.Tests
             "jool-vall-recorded 6ec68e87 ELIGIBLE",
             "moho-orbit-recorded da917056 ELIGIBLE",
         };
+
+        /// <summary>The committed fixtures with a mission whose departures may turn.</summary>
+        internal static IEnumerable<string> EligibleFixtures()
+            => Census.Where(r => r.EndsWith(" ELIGIBLE", StringComparison.Ordinal)).Select(r => r.Split(' ')[0]).Distinct();
 
         /// <summary>
         /// Every re-aimed unit the committed fixtures build, with its departure turn decision and the

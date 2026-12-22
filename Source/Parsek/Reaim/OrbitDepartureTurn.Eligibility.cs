@@ -101,6 +101,9 @@ namespace Parsek.Reaim
             /// <summary>The constraint extraction, or a supply route's origin, names a station at the
             /// launch planet.</summary>
             public bool HasLaunchStation;
+            /// <summary>No member or loop rider touches the launch planet's ground or air
+            /// (<see cref="ReasonLaunchOrbitOnly"/>).</summary>
+            public bool LaunchOrbitOnly;
             /// <summary>A member or loop rider is drawn past the timing span.</summary>
             public bool FallsPastSpan;
             public Recording TransferMember;
@@ -119,7 +122,7 @@ namespace Parsek.Reaim
         /// <summary>
         /// Null when the unit's departures may turn, else the first failing reason in the fixed order:
         /// no transfer member; not about the system root; a solar park; a moon at the launch end; a
-        /// station there; a loop anchor on any member; the launch day; no recorded orbit reaching a
+        /// station there; a loop anchor on any member; the launch day; no ground or air data there; no recorded orbit reaching a
         /// valid SOI exit; launch-side data the repaid clock would misplace; a recording, then a
         /// dropped stage, the turn cannot carry; a fall past the span. <paramref name="detail"/> names
         /// the recording or branch point that declined, for the log. Pure.
@@ -151,6 +154,8 @@ namespace Parsek.Reaim
             double day = Math.Abs(i.LaunchDaySeconds);
             if (!(day > 0.0) || !(day <= MaxLaunchDaySeconds))
                 return ReasonLaunchDay;
+            if (i.LaunchOrbitOnly)
+                return ReasonLaunchOrbitOnly;
             if (!HasExitState(i))
                 return ReasonExitState;
 

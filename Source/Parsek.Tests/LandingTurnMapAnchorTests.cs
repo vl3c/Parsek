@@ -82,9 +82,11 @@ namespace Parsek.Tests
                 ReadCode("Source", "Parsek", "MapRender", "TracedPathTreatment.cs"));
 
             string poly = ReadCode("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.cs");
-            Assert.Contains("anchorSegments = SelectLegAnchorSegments( landingTurnAnchorSegs, landingTurnBody, leg.bodyName),", poly);
-            Assert.Contains("anchorSegments = SelectLegAnchorSegments( memberLandingTurnSegs, memberLandingTurnBody, leg.bodyName),", poly);
+            Assert.Contains("anchorSegments = SelectLegAnchorSegments( landingTurnAnchorSegs, landingTurnBody, launchTurnAnchorSegs, launchTurnBody, leg.bodyName),", poly);
+            Assert.Contains("anchorSegments = SelectLegAnchorSegments( memberLandingTurnSegs, memberLandingTurnBody, memberLaunchTurnSegs, memberLaunchTurnBody, leg.bodyName),", poly);
             Assert.Contains("GhostMapPresence.ResolveLandingTurnedMapOrbitSegments( recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,", poly);
+            Assert.Contains("GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments( recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out string launchTurnBody);", poly);
+            Assert.Contains("GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments( member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT, loopUnits, out memberLaunchTurnBody);", poly);
             Assert.Contains("GhostMapPresence.ResolveLandingTurnedMapOrbitSegments( member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,", poly);
             Assert.Contains("turnBack: p.turnBack, anchorSegments: p.anchorSegments, inSpaceHeadUT: inSpaceUT) : TryDrawLeg(", poly);
             Assert.Contains("seamSpinSeconds: p.seamSpinSeconds, anchorSegments: p.anchorSegments, inSpaceHeadUT: inSpaceUT);", poly);

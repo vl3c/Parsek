@@ -56,6 +56,10 @@ namespace Parsek.Reaim
             // window and the body-fixed turn it took. Unset on a member's entry.
             public OrbitArrivalTurn.TurnedPieceSurface PieceSurface;
             public double PieceBodyFixedTurnDeg;
+            // The angle that surface's inertial data turned by, and about which body: the arrival's
+            // psi at the target, or psiD at the launch planet.
+            public double PieceTurnDeg;
+            public string PieceTurnBody;
             // Least-recently-used stamp (useClock at the last read or the build).
             public long LastUse;
         }

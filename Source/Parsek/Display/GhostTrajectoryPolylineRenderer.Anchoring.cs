@@ -85,6 +85,16 @@ namespace Parsek.Display
                 ? landingTurned
                 : null;
 
+        /// <summary><see cref="SelectLegAnchorSegments(List{OrbitSegment}, string, string)"/> for both
+        /// ends of a window: the landing's list for a leg on its target, the departure's
+        /// (<see cref="GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments"/>) for a leg on its launch
+        /// planet. PURE.</summary>
+        internal static List<OrbitSegment> SelectLegAnchorSegments(
+            List<OrbitSegment> landingTurned, string landingTurnBody,
+            List<OrbitSegment> launchTurned, string launchTurnBody, string legBodyName)
+            => SelectLegAnchorSegments(landingTurned, landingTurnBody, legBodyName)
+                ?? SelectLegAnchorSegments(launchTurned, launchTurnBody, legBodyName);
+
         /// <summary>Finite-component guard for a Vector3d (KSP's Vector3d has no instance IsFinite).</summary>
         private static bool IsFiniteVec(Vector3d v)
             => !double.IsNaN(v.x) && !double.IsInfinity(v.x)

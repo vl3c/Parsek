@@ -192,7 +192,8 @@ namespace Parsek
                 ArrivalTurnSource arrivalTurnSource = null,
                 DescentCaptureShiftSource descentCaptureShiftSource = null,
                 string laterPieceTransferRecordingId = null,
-                IReadOnlyList<OrbitSegment> laterPieceTransferSegments = null)
+                IReadOnlyList<OrbitSegment> laterPieceTransferSegments = null,
+                double launchCutShiftEndUT = double.NaN)
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -238,7 +239,17 @@ namespace Parsek
                 UnreservedPhaseAnchorUT = unreservedPhaseAnchorUT;
                 ArrivalTurnSource = arrivalTurnSource;
                 DescentCaptureShiftSource = descentCaptureShiftSource;
+                LaunchCutShiftEndUT = launchCutShiftEndUT;
             }
+
+            /// <summary>
+            /// Where the launch-side loiter cut's body-fixed shift ends
+            /// (<see cref="ResolveLaunchCutShiftSeconds"/>, decided by
+            /// <see cref="DecideLaunchCutShiftEndUT"/>): the recorded sphere-of-influence exit of a
+            /// re-aimed loop that cuts its parking orbit at the launch planet, NaN (no shift) on every
+            /// other unit. Runtime-only, never persisted.
+            /// </summary>
+            internal double LaunchCutShiftEndUT { get; }
 
             /// <summary>
             /// The per-window capture shift source (W1 landings PR A3,
@@ -1494,7 +1505,8 @@ namespace Parsek
         /// <summary>
         /// Resolves the body-fixed time shift for committed member <paramref name="committedIndex"/>
         /// at the current frame: 0 unless the member belongs to a loop unit whose schedule carries
-        /// the M4b phasing knob and a launch is active at <paramref name="currentUT"/>.
+        /// the M4b phasing knob and a launch is active at <paramref name="currentUT"/>, or to a
+        /// re-aimed loop past a cut parking orbit (<see cref="ResolveLaunchCutShiftSeconds"/>).
         /// <paramref name="loopUT"/> must be the same span-clock loopUT the caller renders at.
         /// The surface seam for map markers / tracking-station sampling (the flight engine computes
         /// the same value inline from the unit it already holds). Pure.
@@ -1506,7 +1518,7 @@ namespace Parsek
                 return 0.0;
             MissionRelaunchSchedule sched = unit.RelaunchSchedule;
             if (sched == null)
-                return 0.0;
+                return ResolveLaunchCutShiftSeconds(unit, loopUT);
             if (!sched.TryResolveActiveLaunch(currentUT, out double launchUT, out long launchCycle)
                 || !sched.LaunchRetimesCoast(launchCycle))
                 return 0.0;

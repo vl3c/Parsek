@@ -89,10 +89,10 @@ namespace Parsek
                 LogMapEffectiveSegments(committedIndex, "RE-AIMED", reaimed, unit.ReaimPlan.Value.CommonAncestor);
                 return reaimed;
             }
-            // A later piece of the turned arrival's vessel line (W1 step D): only on a unit whose
-            // piece set is switched on (both switches ship off); else the recorded list, unchanged.
-            Parsek.Reaim.LaterPieceSet pieces = unit.ReaimPlan.Value.LaterPieces;
-            if (pieces != null && pieces.SwitchOn && unit.LaterPieceTransferSegments != null
+            // A later piece of the turned arrival's vessel line (W1 step D) or a launch piece of a
+            // turned departure: only on a unit with a piece set switched on; else the recorded list,
+            // unchanged.
+            if (unit.ReaimPlan.Value.SubstitutesPieces && unit.LaterPieceTransferSegments != null
                 && Parsek.Reaim.ReaimPlaybackResolver.Shared.TryResolvePieceWindowSegments(
                     unit.ResolveReaimMemberKey(unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments),
                     unit.LaterPieceTransferSegments, recordingId, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
@@ -154,6 +154,56 @@ namespace Parsek
                 return null;
             targetBody = body;
             return reaimed;
+        }
+
+        /// <summary>
+        /// The launch end's twin of <see cref="ResolveLandingTurnedMapOrbitSegments"/>: the drawn
+        /// segment list of member <paramref name="committedIndex"/> when its window turned its launch
+        /// orbits by psiD (<c>OrbitDepartureTurn</c>), with the launch planet in
+        /// <paramref name="launchBody"/>; null (and a null body) for every other member and window, and
+        /// for all of them while the switch is off. A launch burn's line is anchored to the orbits
+        /// either side of it, so it must read the turned ones or it swings psiD off them. A window can
+        /// turn both ends: the two lists are then the same one, asked for with two bodies.
+        /// </summary>
+        internal static List<OrbitSegment> ResolveLaunchTurnedMapOrbitSegments(
+            int committedIndex, string recordingId, List<OrbitSegment> recorded,
+            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out string launchBody)
+        {
+            launchBody = null;
+            if (!Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn
+                || string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null
+                || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
+                || !unit.IsReaim || !unit.ReaimPlan.HasValue || !unit.ReaimSchedule.HasValue)
+                return null;
+            Parsek.Reaim.ReaimMissionPlan plan = unit.ReaimPlan.Value;
+            if (!plan.DepartureTurnEligible)
+                return null;
+            long window = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT);
+            Parsek.Reaim.ReaimPlaybackResolver resolver = Parsek.Reaim.ReaimPlaybackResolver.Shared;
+            List<OrbitSegment> turned;
+            if (plan.TryGetSubstitutedPiece(recordingId, out Parsek.Reaim.LaterPieceSet set, out _, out _))
+            {
+                if (set.Use != Parsek.Reaim.LaterPieceUse.Launch || unit.LaterPieceTransferSegments == null
+                    || string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId)
+                    || !resolver.TryResolvePieceWindowSegments(
+                        unit.ResolveReaimMemberKey(unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments),
+                        unit.LaterPieceTransferSegments, recordingId, plan, unit.ReaimSchedule.Value,
+                        window, out turned, out long _))
+                    return null;
+            }
+            else
+            {
+                Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
+                if (!resolver.TryResolveWindowSegments(
+                        key, recorded, plan, unit.ReaimSchedule.Value, window, out turned, out long _)
+                    || !resolver.TryGetWindowDecision(
+                        key, recorded, plan, unit.ReaimSchedule.Value, window,
+                        out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision)
+                    || decision.DepartureTurnDeg == 0.0)
+                    return null;
+            }
+            launchBody = plan.LaunchBody;
+            return turned;
         }
 
         // A switched-on later piece of a landing-turned window (W1 step E2): its turned segment list

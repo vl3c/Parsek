@@ -121,15 +121,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The transfer member a switched-on later-piece set turns with (W1 step E2): the committed
-        /// recording at <paramref name="transferMemberIndex"/> when the plan's set is switched on,
+        /// The transfer member the switched-on pieces turn with (W1 step E2; the launch pieces too): the
+        /// committed recording at <paramref name="transferMemberIndex"/> when a set is switched on,
         /// else null. The landing turn leaves the unit's S4 transfer id unset, so the piece readers
         /// need their own link to the window they turn by. Pure.
         /// </summary>
         internal static Recording ResolveLaterPieceTransfer(
             IReadOnlyList<Recording> committed, int transferMemberIndex, ReaimMissionPlan? plan)
         {
-            if (!plan.HasValue || plan.Value.LaterPieces == null || !plan.Value.LaterPieces.SwitchOn)
+            if (!plan.HasValue || !plan.Value.SubstitutesPieces)
                 return null;
             if (committed == null || transferMemberIndex < 0 || transferMemberIndex >= committed.Count)
                 return null;
@@ -217,9 +217,20 @@ namespace Parsek
         {
             if (!plan.HasValue || !schedule.HasValue || committed == null)
                 return plan;
-            LaterPieceSet set = plan.Value.LaterPieces;
-            if (set == null || !set.SwitchOn)
+            if (!plan.Value.SubstitutesPieces)
                 return plan;
+            ReaimMissionPlan stamped = plan.Value;
+            stamped.LaterPieces = StampPieceDigests(committed, plan.Value.LaterPieces, plan.Value, schedule.Value);
+            stamped.LaunchPieces = StampPieceDigests(committed, plan.Value.LaunchPieces, plan.Value, schedule.Value);
+            return stamped;
+        }
+
+        private static LaterPieceSet StampPieceDigests(
+            IReadOnlyList<Recording> committed, LaterPieceSet set, ReaimMissionPlan plan,
+            ReaimWindowPlanner.ReaimWindowSchedule schedule)
+        {
+            if (set == null || !set.SwitchOn)
+                return set;
             var digests = new ulong[set.TurnedIds.Length];
             for (int k = 0; k < set.TurnedIndices.Length; k++)
             {
@@ -227,12 +238,10 @@ namespace Parsek
                 Recording piece = idx >= 0 && idx < committed.Count ? committed[idx] : null;
                 if (piece == null)
                     continue;
-                ulong h = ReaimWindowDigest.Compute(piece.OrbitSegments, plan.Value, schedule.Value);
+                ulong h = ReaimWindowDigest.Compute(piece.OrbitSegments, plan, schedule);
                 digests[k] = OrbitArrivalTurn.MixPieceShape(h, piece);
             }
-            ReaimMissionPlan stamped = plan.Value;
-            stamped.LaterPieces = set.WithSwitch(true, digests);
-            return stamped;
+            return set.WithSwitch(true, digests);
         }
     }
 }

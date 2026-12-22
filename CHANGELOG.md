@@ -12,6 +12,8 @@ Not released yet.
 
 - **A looped flight to another planet now shows its climb from the pad and its launch burns** on
   every run, not only the first. (REAIM-LOOP-CLIMB-NOT-IN-WINDOW)
+- **A looped flight to another planet burns on its parking orbit,** not hundreds of km off it, when
+  the loop skips part of a long wait there. (REAIM-CUT-PARKING-BURN-OFF-ORBIT)
 - **The Tracking Station no longer shows ghosts of ships that docked, undocked or flew on later,**
   or that you terminated or recovered. (TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS)
 - **A rewatch or rewind no longer shows a ship's map icon before that ship has separated.**

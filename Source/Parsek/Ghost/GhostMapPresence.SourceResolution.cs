@@ -560,9 +560,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when <paramref name="traj"/> is a later piece whose loop unit turns it this window
-        /// (todo REAIM-LATER-PIECE-TURN): the turned wrapper itself, or a committed recording its
-        /// unit's switched-on later-piece set substitutes. The terminal-orbit synthesis reads a
+        /// True when <paramref name="traj"/> is a later piece (todo REAIM-LATER-PIECE-TURN) or a launch
+        /// piece whose loop unit turns it this window: the turned wrapper itself, or a committed
+        /// recording a switched-on piece set of its unit substitutes. The terminal-orbit synthesis reads a
         /// recording's own terminal elements, which are the RECORDED (unturned) orbit, so it is
         /// refused for such a piece (fail closed: the map keeps the turned segments, the Placed
         /// source or no vessel, never an unturned conic). A null <paramref name="loopUnits"/>
@@ -578,8 +578,7 @@ namespace Parsek
             if (!loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
                 || !unit.IsReaim || !unit.ReaimPlan.HasValue)
                 return false;
-            Parsek.Reaim.LaterPieceSet pieces = unit.ReaimPlan.Value.LaterPieces;
-            return pieces != null && pieces.SwitchOn && pieces.TryGetSubstitutedPiece(traj.RecordingId, out _);
+            return unit.ReaimPlan.Value.TryGetSubstitutedPiece(traj.RecordingId, out _, out _, out _);
         }
 
         internal static bool IsTerminalOrbitSynthesisSafeForLoopMember(IPlaybackTrajectory traj)

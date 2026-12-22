@@ -68,6 +68,7 @@ namespace Parsek
                     // its arrival hold makes its cycles non-uniform, so no fall copy is drawn per
                     // launch (LandingTurnTests.DroppedStage.cs pins both).
                     string landingRiderBody = null;
+                    GhostPlaybackLogic.LoopUnit? launchCutUnit = null;
 
                     // Edge 9: when the loop-sync parent is itself a Mission loop unit member, its timing
                     // is governed by the unit's SHARED span clock, not its own per-recording loop
@@ -253,6 +254,8 @@ namespace Parsek
                             state = null;
                             ghostActive = false;
                         }
+                        if (parentUnit.RelaunchSchedule == null)
+                            launchCutUnit = parentUnit;
                         landingRiderBody = GhostPlaybackLogic.ResolveLandingTurnRiderBody(
                             parentUnit.ArrivalTurnSource, traj.RecordingId, parentCycle);
                         if (parentUnit.ArrivalTurnSource != null
@@ -323,6 +326,11 @@ namespace Parsek
                         // A turned rider is stamped before anything places it or measures its
                         // distance, the state created inside the render included (review C3).
                         SetLandingRiderScope(state, landingRiderBody, ctx.currentUT);
+                        // Dropped after a re-aimed loop's cut parking orbit, it moves with the ship.
+                        double launchCutShift = launchCutUnit.HasValue
+                            ? LaunchCutShift(i, traj, launchCutUnit.Value, parentLoopUT, parentCycle) : 0.0;
+                        if (state != null && launchCutUnit.HasValue)
+                            state.bodyFixedShiftSeconds = launchCutShift;
                         try
                         {
                             if (RenderInRangeGhost(i, traj, f, syncCtx, suppressVisualFx,
