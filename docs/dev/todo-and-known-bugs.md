@@ -3965,15 +3965,15 @@ trees-then-pending-then-list recording lookup, and routed `RecordedRelativeAncho
 through them (trailing optional catalog; null reads `Own`). Proof: `RecordingPlaybackCatalogTests`
 (truth table, plus a sweep that drives verbatim copies of the deleted resolver lookups and the
 catalog over the same 14 fixtures), fake-catalog cells in
-`RecordedRelativeAnchorPoseResolverTests`. Owed on the PC: in-game `Pipeline-Anchor` and
-`GhostMap`, lanes H11 and H44. P2a-03 added the committed-first containment tree lookup
+`RecordedRelativeAnchorPoseResolverTests`. Owed on the PC: in-game
+`GhostMap`, lane H44 (`Pipeline-Anchor`, H11, passed on 2026-12-22). P2a-03 added the committed-first containment tree lookup
 (`TryFindTreeHolding`, `CatalogTreeOrder.CommittedFirstContainsKey`) and the committed-list
 recording scope (`CatalogRecordingScope.CommittedListOnly`), and routed the flight positioner
 through them: a `catalog` field from a trailing optional constructor parameter (null reads `Own`),
 the relative-anchor focus tree, the Trace-Sep parent lookup, and the pending tree of
 `BuildFlightRelativeAnchorResolverContext` (now a catalog parameter). Proof: truth-table rows and
 sweeps against verbatim copies of the replaced lookups, a fake-catalog positioner cell. Owed on
-the PC: in-game `Pipeline-Anchor` and `PlaybackFidelity`, lanes H11, LT-1 and H36. P2a-04
+the PC: in-game `PlaybackFidelity`, lanes LT-1 and H36 (H11 passed on 2026-12-22). P2a-04
 routed the tail-lift recording lookup (`ParsekFlightGhostPositioner.ResolveRecordingById`)
 through `CommittedListOnly` inside its try/catch; `ResolveTailLiftPlan` and
 `ParsekFlight.ResolveEffectiveAltitudeWithTailLift` take a trailing optional catalog (null reads
@@ -3981,8 +3981,8 @@ through `CommittedListOnly` inside its try/catch; `ResolveTailLiftPlan` and
 plan caches (keyed by recording id, shared by every catalog) are unchanged, and the tail-lift
 file left the ERS allowlist (its last raw read moved into the catalog). Proof: a sweep of the
 production lookup against a verbatim copy of the removed walk over 16 fixtures, fake-catalog
-plan cells and a source gate on the three calls in `FlightRecorderTerrainTests`. Owed on the PC:
-in-game `GhostPlayback`, lane S1.4. P2a-02 (last) is below.
+plan cells and a source gate on the three calls in `FlightRecorderTerrainTests`. In-game
+`GhostPlayback`, lane S1.4, passed on 2026-12-22. P2a-02 (last) is below.
 
 ## MP-P2A-PLAYBACK-CATALOG, P2a-02 as built: the ghost playback engine reads the catalog [DONE 2026-12-22, branch `mp/p2a-02-engine-catalog`; refactor, no product change; closes MP-P2A-PLAYBACK-CATALOG above]
 
@@ -4006,8 +4006,8 @@ beside them.
 Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the deleted lookup
 (`RecordingPlaybackCatalogTests`), fake-catalog cells in `GhostPlaybackEngineTests`, and
 `PlaybackCatalogEngineTests` (an IL gate that no engine or positioner call leaves the catalog out,
-and the no-tree answer of the three reads). Owed on the PC: in-game `GhostPlayback` and
-`Pipeline-Anchor`, lanes S1.4 and H11.
+and the no-tree answer of the three reads). In-game `GhostPlayback` and `Pipeline-Anchor`, lanes
+S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 
 ## MP-A5-TRAJECTORY-STYLE, R5-03 as built: the ghost playback engine takes build options and a style per trajectory [DONE 2026-12-22, branch `mp/r5-03-engine-build-options`; seam only, no product change]
 
@@ -4057,7 +4057,8 @@ its orbit driver in IDLE, so the icon drive that re-applies the pose never runs,
 builder was reachable from one in-game test only.
 
 Proof: `ForeignGhostPoseTests`. Owed on the PC: the new GhostMap cell `ForeignPoseIsDrawn` (S1.6,
-H44's scene skip) and `RaceRivalLane.LandedMapVesselIsInert`, rebuilt on the orbit build.
+H44's scene skip) and `RaceRivalLane.LandedMapVesselIsInert`, rebuilt on the orbit build (its first
+form, on `BuildLanded`, passed on 2026-12-22; that says nothing about the rebuilt one).
 
 ## MP-P3-GHOST-MAP-VESSELS, P3-04 as built: the ghost ProtoVessel mechanics live in `GhostMapVessels` [DONE 2026-11-17, branch `mp/p3-04-proto-mechanics-to-service`; refactor, no product change; part of the P3 track of `docs/dev/plans/multiplayer/r0b-prep-map-watch-codec.md`]
 
@@ -4117,7 +4118,7 @@ for the map.
 Gates: `RivalFlightTests`; `TrajectoryRecordingCastGateTests` lists every production cast back to a
 `Recording` with what a rival gets there (accepted losses: a part held in hand, nozzle glow carried
 over from an earlier piece of the flight, a placed ground part before its first sample). In-game
-cell `RaceRivalLane.RivalFlightFromOwnRecording`, never flown.
+cell `RaceRivalLane.RivalFlightFromOwnRecording`, passed on the PC on 2026-12-22.
 
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 
@@ -4141,6 +4142,11 @@ committed fixture. Three gaps keep a full replay from chaining every edge:
   harvest asked for a `"cs-career-ts1" = ["Jumping Flea"]` row in
   `harness/fixtures/shared-ships.toml`; it was not added, and whether a chained stage needs it
   is open.
+- The same runner under a copy lease (`run --lease`, multiplayer T-60): `cs-lease-1`, CS-4 to CS-4b,
+  both stages green on 2026-12-22. Left from its review, all small: a second leased campaign in one
+  worktree writes its run folder before it refuses; a retry after a lost lease is recorded INVALID;
+  `resume --lease` marks the plan as leased for good; a campaign resumed after a new provision can
+  span two DLLs without saying so.
 
 Done 2026-11-16 on the same branch: CS-4b's and CS-6b's `GuidDiffers` lines no longer pin the
 committed predecessor's own Flea guid and UT (they are regexed), so a chained CS-4b / CS-6b can
