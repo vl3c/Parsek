@@ -113,6 +113,47 @@ class PurePlanTests(unittest.TestCase):
             self.assertIsNone(target, over)
             self.assertIn(word, why, over)
 
+    def test_fall_time_to_altitude_matches_a_stepped_fall(self):
+        mu, radius, _ = mlib.STOCK_BODY_GRAVITY["Duna"]
+        ap, pe, start, floor = 300_000.0, -32_000.0, 299_000.0, 60_000.0
+        ra, rp = radius + ap, radius + pe
+        sma = (ra + rp) / 2.0
+        h = math.sqrt(mu * sma * (1.0 - ((ra - rp) / (ra + rp)) ** 2))
+        r = radius + start
+        v = -math.sqrt(max(0.0, 2.0 * mu / r - mu / sma - (h / r) ** 2))
+        t, dt = 0.0, 0.05
+        while r > radius + floor:
+            v_mid = v + 0.5 * dt * (h * h / r ** 3 - mu / r ** 2)
+            r += dt * v_mid
+            v = v_mid + 0.5 * dt * (h * h / r ** 3 - mu / r ** 2)
+            t += dt
+        self.assertAlmostEqual(
+            t, mlib.fall_time_to_altitude(start, ap, pe, floor, mu, radius), delta=1.0)
+
+    def test_fall_time_refuses_a_conic_that_misses_the_floor(self):
+        mu, radius, _ = mlib.STOCK_BODY_GRAVITY["Duna"]
+        for alt, ap, pe in ((299e3, 300e3, 100e3), (50e3, 300e3, -30e3),
+                            (299e3, -9e6, 30e3), (float("nan"), 300e3, -30e3)):
+            self.assertIsNone(mlib.fall_time_to_altitude(alt, ap, pe, 60e3, mu, radius))
+
+    def test_air_coast_plan_refusals(self):
+        args = dict(now_ut=100.0, altitude=299e3, apoapsis=300e3, periapsis=-32e3,
+                    body="Duna", atmosphere_depth=50e3, floor=60e3,
+                    static_frames=mlib.COAST_STATIC_FRAMES)
+        target, why = mlib.descent_air_coast_warp_plan(**args)
+        self.assertGreater(target, 700.0)
+        self.assertIn("descent-air-coast", why)
+        for over, word in ((dict(floor=50e3), "above the air"),
+                           (dict(atmosphere_depth=float("nan")), "above the air"),
+                           (dict(static_frames=1), "static"),
+                           (dict(body="Kraken"), "Kraken"),
+                           (dict(now_ut=float("nan")), "clock"),
+                           (dict(altitude=59e3), "cross"),
+                           (dict(altitude=62e3), "window")):
+            target, why = mlib.descent_air_coast_warp_plan(**{**args, **over})
+            self.assertIsNone(target, over)
+            self.assertIn(word, why, over)
+
     def test_physics_dwell_index_drops_in_the_tail(self):
         self.assertEqual(mlib.PHYSICS_DWELL_WARP_INDEX,
                          mlib.physics_dwell_warp_index(mlib.PHYSICS_DWELL_TAIL_SECONDS + 1))
@@ -734,6 +775,41 @@ class DescentCoastWarpTests(unittest.TestCase):
             state, actions = mlib.b5_decide(state, _coasting(
                 ut=10.0 + i, atmosphere_depth=70_000.0))
             self.assertEqual([], actions)
+
+    def _air_state(self, **over):
+        params = replace(B13_PARAMS, descent_coast_warp=True, target_body="Duna",
+                         descent_air_floor=60_000.0)
+        return _descent_state(params=params, landing_alt_ref=299_000.0, **over)
+
+    def _air(self, **kw):
+        base = dict(altitude=299_000.0, vertical_speed=-40.0, apoapsis=300_000.0,
+                    periapsis=-32_000.0, atmosphere_depth=50_000.0,
+                    surface_gravity=2.94, body="Duna")
+        base.update(kw)
+        return _coasting(**base)
+
+    def test_the_opt_in_floor_warps_the_coast_above_the_air_once(self):
+        state = self._air_state()
+        for i in range(2):
+            state, actions = mlib.b5_decide(state, self._air(ut=10.0 + i))
+            self.assertEqual([], actions)
+        state, actions = mlib.b5_decide(state, self._air(ut=12.0))
+        self.assertEqual([mlib.ACTION_WARP_TO_UT], kinds(actions))
+        self.assertIn("descent-air-coast", actions[0].text)
+        state, actions = mlib.b5_decide(state, self._air(
+            ut=400.0, altitude=200_000.0, warping_to=state.warp_to_cmd,
+            warp_mode="RAILS", warp_rate=50.0))
+        self.assertEqual([], actions)
+
+    def test_the_opt_in_warp_is_cancelled_below_its_own_floor(self):
+        state = self._air_state(warp_to_cmd=900.0, coast_prev_ap=300_000.0,
+                                coast_prev_pe=-32_000.0,
+                                coast_static_frames=mlib.COAST_STATIC_FRAMES)
+        state, actions = mlib.b5_decide(state, self._air(
+            ut=500.0, altitude=59_000.0, warping_to=900.0, warp_mode="RAILS",
+            warp_rate=50.0))
+        self.assertEqual([mlib.ACTION_CANCEL_WARP], kinds(actions))
+        self.assertIn("60000 m floor", actions[0].text)
 
 
 class B4AscendingCoastHopTests(unittest.TestCase):
