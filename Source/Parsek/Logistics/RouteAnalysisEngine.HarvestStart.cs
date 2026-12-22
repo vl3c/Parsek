@@ -53,7 +53,8 @@ namespace Parsek.Logistics
         /// candidates. The caller passes every cargo window of the flight, not
         /// only the stops still kept: a stop that drops out because T moved past
         /// it is still a dock, and what the tanks gained while docked there is a
-        /// transfer, never mining, so T can only move later. Pure.
+        /// transfer, never mining, so T can only move later. It adds the docks
+        /// whose undock was never recorded (<see cref="OpenDockStays"/>). Pure.
         /// </summary>
         internal static HarvestStartClosure ComputeHarvestStartClosure(
             IList<RouteHarvestWindow> windows,
@@ -140,6 +141,59 @@ namespace Parsek.Logistics
             return false;
         }
 
+        /// <summary>
+        /// The docked stays of the transport's line whose window has no undock (a stay
+        /// another event split, see <see cref="CheckUnclosedWindows"/>), as windows closed at
+        /// the undock the tree holds: the last undock branch point on the line before the
+        /// next completed dock, so another ship leaving the depot during the stay does not end
+        /// it early; no undock on the line reads as docked to the end. Left out: a dock whose
+        /// two vessels never parted (<see cref="CameFromOpenDock"/>: the payload is part of the
+        /// ship) and a grabbed rock with no tanks, which is what the drill mines.
+        /// </summary>
+        private static List<RouteConnectionWindow> OpenDockStays(
+            RecordingTree tree, HashSet<string> carrierLine, List<WindowOnRecording> ordered)
+        {
+            var stays = new List<RouteConnectionWindow>();
+            var undocks = new List<double>();
+            for (int i = 0; tree.BranchPoints != null && i < tree.BranchPoints.Count; i++)
+            {
+                BranchPoint bp = tree.BranchPoints[i];
+                if (bp != null && bp.Type == BranchPointType.Undock
+                    && bp.ParentRecordingIds != null && carrierLine.Overlaps(bp.ParentRecordingIds))
+                    undocks.Add(bp.UT);
+            }
+            undocks.Sort();
+            foreach (string id in carrierLine)
+            {
+                if (!tree.Recordings.TryGetValue(id, out Recording rec) || rec?.RouteConnectionWindows == null)
+                    continue;
+                for (int i = 0; i < rec.RouteConnectionWindows.Count; i++)
+                {
+                    RouteConnectionWindow open = rec.RouteConnectionWindows[i];
+                    if (open == null || open.IsComplete || double.IsNaN(open.DockUT)
+                        || !ordered.Exists(w => w.Window.DockUT > open.DockUT && CameFromOpenDock(open, w.Window))
+                        || (open.TransferKind == RouteConnectionKind.Grapple
+                            && !RouteHarvestAnalysis.HasResourceStorage(open.DockEndpointResources)))
+                        continue;
+                    double end = double.PositiveInfinity;
+                    double nextDockUT = double.PositiveInfinity;
+                    for (int u = 0; u < undocks.Count && undocks[u] <= nextDockUT; u++)
+                    {
+                        if (!(undocks[u] > open.DockUT))
+                            continue;
+                        if (double.IsPositiveInfinity(end))
+                        {
+                            for (int w = ordered.Count - 1; w >= 0 && ordered[w].Window.DockUT >= undocks[u]; w--)
+                                nextDockUT = ordered[w].Window.DockUT;
+                        }
+                        end = undocks[u];
+                    }
+                    stays.Add(new RouteConnectionWindow { WindowId = open.WindowId, DockUT = open.DockUT, UndockUT = end });
+                }
+            }
+            return stays;
+        }
+
         private static bool GainsNeededResource(RouteHarvestWindow w, HashSet<string> needed)
         {
             foreach (KeyValuePair<string, double> kvp in RouteHarvestCapture.ComputeWindowPlausibleHarvest(w))
@@ -178,6 +232,7 @@ namespace Parsek.Logistics
         private static RouteAnalysisResult AnalyzeHarvestStart(
             List<WindowOnRecording> ordered,
             RecordingTree tree,
+            HashSet<string> sourcePathIds,
             RouteTrimChoice trim,
             RouteAnalysisLogMode logMode)
         {
@@ -195,6 +250,8 @@ namespace Parsek.Logistics
             HashSet<string> carrierLine = CarrierLineOf(tree, built, logMode);
             List<HarvestOnRecording> harvests = CollectHarvestWindows(tree, carrierLine);
             List<RouteConnectionWindow> cargoWindows = ConnectionWindowsOf(built);
+            List<RouteConnectionWindow> openStays = OpenDockStays(tree, carrierLine, ordered);
+            cargoWindows.AddRange(openStays);
             // Stops are visits (todo A7); mining between two docks at one vessel already
             // splits them, so a start at T never falls inside a visit.
             List<PerWindowManifests> visitList = MergeVisits(
@@ -239,6 +296,9 @@ namespace Parsek.Logistics
                 return StampTrim(reject, trim);
 
             double startUT = closure.StartUT;
+            reject = CheckUnclosedWindows(tree, sourcePathIds, ordered, startUT, logMode);
+            if (reject != null)
+                return StampTrim(reject, trim);
             List<Dictionary<string, double>> rawBefore = HarvestBeforeEachStop(
                 tree, harvests, carrierLine, kept, cargoWindows, startUT, plausible: false, out int bridges,
                 out List<Dictionary<string, double>> rawConverted);
@@ -323,6 +383,7 @@ namespace Parsek.Logistics
                 $"needed=[{FormatNames(closure.Needed)}] " +
                 $"cheatSkipped={closure.FreeInputsCheatSkipped.ToString(CultureInfo.InvariantCulture)} " +
                 $"dockedSkipped={closure.OpenedWhileDockedSkipped.ToString(CultureInfo.InvariantCulture)} " +
+                $"openStays={openStays.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"bridges={bridges.ToString(CultureInfo.InvariantCulture)} " +
                 $"carrierLine={carrierLine.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"windowsBeforeStart={(visitList.Count - keptVisits.Count).ToString(CultureInfo.InvariantCulture)} " +
