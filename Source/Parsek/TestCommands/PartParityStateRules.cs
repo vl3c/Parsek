@@ -695,13 +695,16 @@ namespace Parsek.TestCommands
             }
 
             // Standalone animate generic: PollAnimateGeneric, only on a part with no dedicated
-            // handler (FlightRecorder.HasDedicatedAnimateHandler). On a part that has one, every
-            // animate generic but the cargo bay's own deploy module is never polled.
+            // handler, or beside the one a cargo bay names when the bay is the only handler
+            // (FlightRecorder.SkipsStandaloneAnimateGeneric).
             bool dedicated = HasDedicatedAnimateHandler(mods);
+            bool besideBay = dedicated && bayDeploy >= 0 && bayDeploy < mods.Count && mods[bayDeploy] != null
+                && mods[bayDeploy].Implements(TypeAnimateGeneric) && !HasDedicatedAnimateHandler(mods, besideBay: true);
             foreach (PartParityStateModule m in mods)
             {
                 if (m == null || !m.Implements(TypeAnimateGeneric)) continue;
-                if (dedicated)
+                if (besideBay && m.Index == bayDeploy) continue;
+                if (dedicated && !besideBay)
                 {
                     if (bay < 0 || m.Index != bayDeploy) acc.Exclude(FamilyAnimateGeneric, m, ExcludeNotPolled);
                     continue;
@@ -953,11 +956,12 @@ namespace Parsek.TestCommands
 
         /// <summary>Mirror of <c>FlightRecorder.HasDedicatedAnimateHandler</c> over module names
         /// and type chains (its FindModuleImplementing checks and its exact names).</summary>
-        internal static bool HasDedicatedAnimateHandler(IList<PartParityStateModule> mods)
+        internal static bool HasDedicatedAnimateHandler(
+            IList<PartParityStateModule> mods, bool besideBay = false)
         {
             if (mods == null) return false;
             foreach (string type in DedicatedHandlerTypes)
-                if (FirstImplementing(mods, type) >= 0) return true;
+                if ((!besideBay || type != TypeCargoBay) && FirstImplementing(mods, type) >= 0) return true;
             foreach (PartParityStateModule m in mods)
             {
                 if (m == null) continue;
