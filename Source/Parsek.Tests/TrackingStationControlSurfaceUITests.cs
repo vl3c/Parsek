@@ -141,6 +141,18 @@ namespace Parsek.Tests
             Assert.Contains("source=atmospheric marker", line);
         }
 
+        // Every close of Parsek's own clears the key first, so an open key with no popup is
+        // stock's Esc. Without this the next frame opened the popup again.
+        [Theory]
+        [InlineData("ghost:42:before-end", false, true)]
+        [InlineData("ghost:42:before-end", true, false)]
+        [InlineData(null, false, false)]
+        [InlineData(null, true, false)]
+        public void WasGhostPopupClosedByStock_ReadsAnOpenKeyWithNoPopup(string key, bool popupOpen, bool expected)
+        {
+            Assert.Equal(expected, ParsekTrackingStation.WasGhostPopupClosedByStock(key, popupOpen));
+        }
+
         [Fact]
         public void ShouldOpenSelectedGhostPopup_UsesSelectionIntent()
         {
@@ -363,6 +375,34 @@ namespace Parsek.Tests
             Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.CheckpointSection, plan.Refusal);
             Assert.Equal("checkpoint-section", GhostMapPlacementResolver.DescribeRefusal(plan.Refusal));
         }
+
+        /// <summary>Why a clicked replay marker cannot be found by the live time: outside the
+        /// original flight the resolver refuses, so the camera takes the marker's drawn place.</summary>
+        [Fact]
+        public void ReplayMarker_IsNotPlacedByTheLiveTime()
+        {
+            var rec = new Recording { RecordingId = "loop", VesselName = "Loop" };
+            rec.Points.Add(new TrajectoryPoint { ut = 100, bodyName = "Kerbin", altitude = 1000 });
+            rec.Points.Add(new TrajectoryPoint { ut = 200, bodyName = "Kerbin", altitude = 9000 });
+            int cache = -1;
+            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.None,
+                GhostMapPlacementResolver.Plan(rec, 150.0, ref cache).Refusal);
+            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.OutsideRecording,
+                GhostMapPlacementResolver.Plan(rec, 5000.0, ref cache).Refusal);
+            Assert.False(ParsekTrackingStation.IsMarkerOnLiveClock(150.0, 5000.0));
+            Assert.True(ParsekTrackingStation.IsMarkerOnLiveClock(150.0, 150.0));
+        }
+
+        [Theory]
+        [InlineData(10, 10, false, (int)ParsekTrackingStation.MarkerFocusSource.DrawnMarker)]
+        [InlineData(11, 10, false, (int)ParsekTrackingStation.MarkerFocusSource.DrawnMarker)]
+        [InlineData(11, 10, true, (int)ParsekTrackingStation.MarkerFocusSource.DrawnMarker)]
+        [InlineData(12, 10, true, (int)ParsekTrackingStation.MarkerFocusSource.RecordingAtLiveTime)]
+        [InlineData(12, 10, false, (int)ParsekTrackingStation.MarkerFocusSource.HoldLastDrawn)]
+        [InlineData(1, int.MinValue, false, (int)ParsekTrackingStation.MarkerFocusSource.HoldLastDrawn)]
+        public void MarkerFocus_FollowsTheDrawnMarker(int frame, int drawnFrame, bool liveClock, int expected)
+            => Assert.Equal(expected, (int)ParsekTrackingStation.DecideMarkerFocusSource(
+                frame, drawnFrame, liveClock));
 
         [Theory]
         [InlineData(EventType.Repaint, false, true)]

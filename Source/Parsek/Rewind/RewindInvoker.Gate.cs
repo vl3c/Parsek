@@ -9,6 +9,10 @@ namespace Parsek
     // The invoke gate: CanInvoke and its evaluation, the future-rewind-point test and its clock read, the decision log line, the invokable-scene test and the cached precondition types (part loader).
     internal static partial class RewindInvoker
     {
+        /// <summary>The player text when a separation's point or slot no longer exists.</summary>
+        internal const string SeparationGoneReason =
+            "This separation can no longer be flown again.";
+
         /// <summary>
         /// Returns <c>true</c> if the Rewind button for <paramref name="rp"/>
         /// should be enabled. Checks five preconditions per §6.3 / §7.22:
@@ -19,9 +23,9 @@ namespace Parsek
         ///   <item><description>No other re-fly session is active (§7.5)</description></item>
         ///   <item><description>Deep-parse precondition passes — every PART node in the quicksave resolves via <see cref="PartLoader.getPartInfoByName"/> (§7.29)</description></item>
         /// </list>
-        /// The result + reason are cached per RP for 60s via
-        /// <see cref="PreconditionCache"/> so repeated UI draws do not re-parse
-        /// the .sfs every frame.
+        /// The deep-parse result is cached per RP in <see cref="PreconditionCache"/>
+        /// (a pass until the file changes or the scene unloads, a failure for 60 s)
+        /// so repeated UI draws do not re-parse the .sfs.
         /// </summary>
         internal static bool CanInvoke(RewindPoint rp, out string reason)
             => CanInvoke(rp, null, out reason);
@@ -45,7 +49,7 @@ namespace Parsek
         {
             if (rp == null)
             {
-                reason = "rewind point is null";
+                reason = SeparationGoneReason;
                 return false;
             }
 
@@ -68,13 +72,13 @@ namespace Parsek
             // (pre-load phase captured, post-load hasn't consumed yet).
             if (RewindInvokeContext.Pending)
             {
-                reason = "Another rewind invocation is already in flight";
+                reason = "Another Re-Fly is starting.";
                 return false;
             }
 
             if (rp.Corrupted)
             {
-                reason = "Rewind point is marked corrupted";
+                reason = "The save for this separation is damaged.";
                 return false;
             }
 
@@ -97,7 +101,7 @@ namespace Parsek
 
             if (string.IsNullOrEmpty(rp.QuicksaveFilename))
             {
-                reason = "Rewind point has no quicksave file";
+                reason = "There is no save for this separation.";
                 return false;
             }
 
@@ -113,7 +117,7 @@ namespace Parsek
             var scenario = ParsekScenario.Instance;
             if (!object.ReferenceEquals(null, scenario) && scenario.ActiveReFlySessionMarker != null)
             {
-                reason = "Another re-fly session is already active";
+                reason = "Another Re-Fly is running. Merge or discard it first.";
                 return false;
             }
 
@@ -143,9 +147,12 @@ namespace Parsek
                 return false;
 
             // Deep-parse PartLoader precondition (cached per RP).
-            if (!PreconditionCache.IsValid(rp))
+            if (!PreconditionCache.IsValid(rp, abs))
             {
+                // Stamped before the read, so a file that changes while it is read is read again.
+                QuicksaveFileStamp stamp = QuicksaveFileStamp.Read(abs);
                 var result = PartLoaderPrecondition.Check(rp, abs);
+                result.File = stamp;
                 PreconditionCache.Store(rp, result);
             }
 
@@ -425,7 +432,9 @@ namespace Parsek
         }
 
         // ----------------------------------------------------------------
-        // Per-RP precondition cache (60s TTL). Populated by CanInvoke.
+        // Per-RP precondition cache. Populated by CanInvoke. An answer about the file's content
+        // is kept while the stored file is the one that was read; a file that could not be read
+        // is asked again after 60 s.
         // ----------------------------------------------------------------
 
         internal struct PreconditionResult
@@ -433,6 +442,49 @@ namespace Parsek
             public bool Passed;
             public string Reason;
             public DateTime CheckedAtUtc;
+            public QuicksaveFileStamp File;
+            /// <summary>The file was missing or could not be read, so the refusal says nothing
+            /// about its content and expires.</summary>
+            public bool NotRead;
+        }
+
+        /// <summary>Which stored file a precondition check read: its path, length and last
+        /// write time. Unknown (never equal to anything) when the file cannot be read.</summary>
+        internal struct QuicksaveFileStamp
+        {
+            private string path;
+            private long length;
+            private long writeTicksUtc;
+
+            internal static QuicksaveFileStamp Read(string absolutePath)
+            {
+                var stamp = new QuicksaveFileStamp();
+                if (string.IsNullOrEmpty(absolutePath))
+                    return stamp;
+                try
+                {
+                    var info = new FileInfo(absolutePath);
+                    if (!info.Exists)
+                        return stamp;
+                    stamp.length = info.Length;
+                    stamp.writeTicksUtc = info.LastWriteTimeUtc.Ticks;
+                    stamp.path = absolutePath;
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    ParsekLog.VerboseRateLimited(InvokeTag, "quicksave-stamp-unreadable",
+                        $"Rewind point file stamp unreadable: {ex.GetType().Name}: {ex.Message}");
+                }
+                return stamp;
+            }
+
+            internal bool IsSameFile(QuicksaveFileStamp other)
+            {
+                return path != null
+                    && string.Equals(path, other.path, StringComparison.Ordinal)
+                    && length == other.length
+                    && writeTicksUtc == other.writeTicksUtc;
+            }
         }
 
         internal static class PreconditionCache
@@ -446,12 +498,30 @@ namespace Parsek
                 cache.Clear();
             }
 
-            internal static bool IsValid(RewindPoint rp)
+            /// <summary>
+            /// True when the cached answer still stands. Every 60 s a pass or a refusal the
+            /// file's content earned (missing parts) is held against the file at
+            /// <paramref name="absolutePath"/> and kept, without a read, while path, length and
+            /// write time are unchanged (todo REWIND-SAVES-REREAD-EACH-MINUTE: an open window asks
+            /// per draw). The check's other input, the loaded parts, changes only with a restart
+            /// or a debug database reload. A file that could not be read is always asked again,
+            /// and a scene unload drops every answer (<see cref="ClearAll"/>).
+            /// </summary>
+            internal static bool IsValid(RewindPoint rp, string absolutePath)
             {
                 if (rp == null || string.IsNullOrEmpty(rp.RewindPointId)) return false;
                 PreconditionResult result;
                 if (!cache.TryGetValue(rp.RewindPointId, out result)) return false;
-                return DateTime.UtcNow - result.CheckedAtUtc < Ttl;
+                DateTime now = DateTime.UtcNow;
+                if (now - result.CheckedAtUtc < Ttl) return true;
+                if (result.NotRead || !result.File.IsSameFile(QuicksaveFileStamp.Read(absolutePath)))
+                    return false;
+                result.CheckedAtUtc = now;
+                cache[rp.RewindPointId] = result;
+                ParsekLog.VerboseRateLimited(InvokeTag, "precondition-kept-" + rp.RewindPointId,
+                    $"Precondition kept without a read: rp={rp.RewindPointId} file unchanged " +
+                    $"passed={result.Passed}", 600.0);
+                return true;
             }
 
             internal static PreconditionResult? Get(RewindPoint rp)
@@ -506,6 +576,7 @@ namespace Parsek
                 if (string.IsNullOrEmpty(absolutePath) || !File.Exists(absolutePath))
                 {
                     result.Passed = false;
+                    result.NotRead = true;
                     result.Reason = "Quicksave file missing on disk";
                     return result;
                 }
@@ -557,6 +628,7 @@ namespace Parsek
                     // the point's content is known, so it fails this check without being marked
                     // Corrupted, and the cache's TTL retries it.
                     result.Passed = false;
+                    result.NotRead = true;
                     result.Reason = ReadFailedQuicksaveReason(ex.Message);
                     ParsekLog.Warn(InvokeTag,
                         $"Precondition failed: rp={rp.RewindPointId} reason='{result.Reason}' " +

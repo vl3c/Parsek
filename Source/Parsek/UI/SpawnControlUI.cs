@@ -588,6 +588,17 @@ namespace Parsek
         /// button is drawn disabled (too fast, leaving now, or already past its UT).</summary>
         internal const string WarpRefusalButtonDisabled = "warp-button-disabled";
 
+        /// <summary>
+        /// Pure: the hover of Warp to Next Spawn, for the button and for the help strip, which
+        /// draws before it: the camera drone's block reason first, then what the button does, or
+        /// why it is greyed when no listed craft can be warped to.
+        /// </summary>
+        internal static string ResolveWarpToNextTooltip(
+            bool droneFlies, NearbySpawnCandidate? next, double currentUT)
+            => droneFlies
+                ? CameraDroneIdentity.BlockedHoverText
+                : SelectiveSpawnUI.FormatNextSpawnTooltip(next, currentUT);
+
         private void DrawSpawnControlBottomBar(List<NearbySpawnCandidate> candidates,
             double currentUT, ParsekFlight flight)
         {
@@ -595,8 +606,8 @@ namespace Parsek
             GUILayout.FlexibleSpace();
 
             var next = SelectiveSpawnUI.FindNextSpawnCandidate(candidates, currentUT, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxRelativeSpeed);
-            string tooltip = next != null
-                ? SelectiveSpawnUI.FormatNextSpawnTooltip(next, currentUT) : "";
+            bool droneFlies = CameraDroneIdentity.Exists;
+            string tooltip = ResolveWarpToNextTooltip(droneFlies, next, currentUT);
 
             // Bottom "hovered control help text" strip (shared house helper). Fixed
             // single-line height, always present, drawn directly above the button row so
@@ -615,9 +626,8 @@ namespace Parsek
             tooltipEcho.Draw(bottomBarEcho);
 
             GUILayout.BeginHorizontal();
-            GUI.enabled = next != null && !CameraDroneIdentity.Exists;
-            if (GUILayout.Button(new GUIContent("Warp to Next Spawn",
-                    CameraDroneIdentity.Exists ? CameraDroneIdentity.BlockedHoverText : tooltip),
+            GUI.enabled = next != null && !droneFlies;
+            if (GUILayout.Button(new GUIContent("Warp to Next Spawn", tooltip),
                 GUILayout.ExpandWidth(true)))
             {
                 ParsekLog.Info("UI", "Real Spawn Control: Warp to Next Spawn clicked");

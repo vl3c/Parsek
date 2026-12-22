@@ -143,6 +143,7 @@ SLOWBOOT_LINES = 8
 SLOWBOOT_LINE_GAP_SECONDS = 0.3
 SLOWBOOT_POST_MENU_SILENCE_SECONDS = 5.0
 # The seam's per-command receipt line (hlib.SEAM_RECEIPT_MARKER) as ParsekLog writes it.
+SHARED_LINE = "[LOG 09:37:43.000] [Parsek][%s][TestCommands] %s\n"
 RECEIPT_LINE = "[LOG 09:37:42.210] [Parsek][INFO][TestCommands] recv id=%s cmd=%s args=%d\n"
 # Mission Rewatch return points (hlib.REWATCH_RETURN_POINT_SEGMENTS) and the marker file
 # (RewatchReturnPoint.MarkerFileName).
@@ -235,6 +236,20 @@ def _append_first_receipt(root, log_path, wait_seconds=5.0):
         time.sleep(0.05)
 
 
+# Shared boot (run.py --shared-boot). With SHARED_ENV set the fake logs a receipt per
+# command, answers FlushAndQuit stay=flush|menu as the seam does, and acts on MissionMark
+# labels, so each spec scripts its own fault:
+#   fake-once       WARN once per process (a latch no save load resets)
+#   fake-leak       WARN, only when another lane flew in this process before
+#   fake-crash      exit(1), only when another lane flew before
+#   fake-refuse     answer ERROR, only when another lane flew before
+#   fake-tail       a line written only by the unload (menu return or quit)
+#   fake-menuerror  stay=menu answers ERROR
+#   fake-menucrash  exit(1) on stay=menu
+#   fake-idledeath  exit(0) once idle at the menu
+SHARED_ENV = "PARSEK_FAKE_SHARED"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", required=True, help="instance KSP root (channel files live here)")
@@ -294,8 +309,27 @@ def main(argv=None):
     landing_scene = DEFAULT_LANDING_SCENE
     run_tests_seen = 0
     memprobe_count = 0
+    shared = bool(os.environ.get(SHARED_ENV))
+    process_lane = 1
+    labels = set()
+    once_logged = False
+    restart_below = None  # stay=menu: read nothing until the command file is shorter
 
     while time.time() < deadline:
+        if restart_below is not None:
+            if "fake-idledeath" in labels:
+                return 0
+            try:
+                size = os.path.getsize(os.path.join(root, COMMANDS))
+            except OSError:
+                size = restart_below
+            if size >= restart_below:
+                time.sleep(0.02)
+                continue
+            restart_below = None
+            processed = set()
+            labels = set()
+            process_lane += 1
         for line in _read_commands(os.path.join(root, COMMANDS)):
             fields = _parse(line)
             cid = fields.get("id")
@@ -309,6 +343,49 @@ def main(argv=None):
                 continue
             processed.add(cid)
             seq += 1
+            if shared:
+                _append(log_path, RECEIPT_LINE % (cid, cmd, len(fields) - 2))
+                label = fields.get("label") if cmd == "MissionMark" else None
+                if label:
+                    labels.add(label)
+                    _append(log_path, SHARED_LINE % ("INFO", "MISSIONMARK label=%s" % label))
+                if label == "fake-once" and not once_logged:
+                    once_logged = True
+                    _append(log_path, SHARED_LINE % ("WARN", "fake once per process"))
+                if process_lane > 1 and label == "fake-leak":
+                    _append(log_path, SHARED_LINE % ("WARN", "fake leak from an earlier lane"))
+                if process_lane > 1 and label == "fake-crash":
+                    return 1
+                if process_lane > 1 and label == "fake-refuse":
+                    _append(responses_path, "id=%s cmd=%s verdict=ERROR seq=%d msg=fake-refuse\n"
+                            % (cid, cmd, seq))
+                    continue
+                if cmd == "FlushAndQuit":
+                    if fields.get("stay") != "menu":
+                        _append(log_path, SHARED_LINE % (
+                            "INFO", "flushandquit: saved=true game-loaded=true; %s"
+                            % ("staying (shared boot)" if fields.get("stay") else "quitting")))
+                    if fields.get("stay") == "flush":
+                        _append(responses_path, "id=%s cmd=%s verdict=OK seq=%d saved=true\n"
+                                % (cid, cmd, seq))
+                        continue
+                    if "fake-tail" in labels:
+                        _append(log_path, SHARED_LINE % ("INFO", "fake unload line"))
+                    if fields.get("stay") == "menu":
+                        if "fake-menucrash" in labels:
+                            return 1
+                        failed = "fake-menuerror" in labels
+                        if not failed:
+                            _append(log_path, SHARED_LINE % (
+                                "INFO", "flushandquit stay=menu: main menu settled elapsed=1.0s, "
+                                        "waiting for the next lane's command channel"))
+                            restart_below = os.path.getsize(os.path.join(root, COMMANDS))
+                        _append(responses_path, "id=%s cmd=%s verdict=%s seq=%d %s\n" % (
+                            cid, cmd, "ERROR" if failed else "OK", seq,
+                            "msg=flushandquit-menu-timeout" if failed else "scene=MAINMENU"))
+                        _append(journal_path, "id=%s phase=DONE seq=%d verdict=OK t=1\n"
+                                % (cid, seq))
+                        break
             _append(journal_path, "id=%s cmd=%s phase=EXECUTED\n" % (cid, cmd))
             # A boot that never settles to FLIGHT: LoadGame reports ERROR and no
             # recording is started (design handoff step 1 test seam).

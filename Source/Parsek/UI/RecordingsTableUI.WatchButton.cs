@@ -201,9 +201,9 @@ namespace Parsek
             if (isWatching)
                 return "Exit watch mode";
             if (isDebris)
-                return "Debris is not watchable";
+                return "Debris cannot be watched";
             if (!hasGhost)
-                return "No active ghost - recording is in the past/future or has no trajectory points";
+                return "This recording has no ghost flying right now.";
             if (!sameBody)
                 return bodyReadingCurrent
                     ? "Ghost is on a different body"
@@ -212,7 +212,7 @@ namespace Parsek
             // Past the near-watch range the far watch decides (design-far-watch.md 12.2): its
             // refusal is the ship-safety reason.
             if (!inRange)
-                return string.IsNullOrEmpty(rangeRefusal) ? "Ghost is beyond the fixed 200 km watch range" : rangeRefusal;
+                return string.IsNullOrEmpty(rangeRefusal) ? "Too far to watch right now." : rangeRefusal;
             return "Follow ghost in watch mode";
         }
 

@@ -10997,6 +10997,12 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # LoadGame loadFault= only on a load from the main menu (validate_load_fault_steps).
     errors.extend(validate_load_fault_steps(steps))
 
+    # FlushAndQuit stay= belongs to run.py --shared-boot: a spec that carried it would
+    # leave KSP running, and the harness would kill it.
+    if any((s or {}).get("cmd") == "FlushAndQuit" and "stay" in ((s or {}).get("args") or {})
+           for s in steps):
+        errors.append("FlushAndQuit stay= is the harness's own (run.py --shared-boot); remove it")
+
     # Exactly one QUIT owner: a FlushAndQuit step XOR autorun.exit = true (N3).
     has_flush = any((s or {}).get("cmd") == "FlushAndQuit" for s in steps)
     autorun_exit = bool(autorun and autorun.get("exit"))
@@ -14723,6 +14729,18 @@ HOLD_VERDICT_OBSERVED = "OBSERVED"
 def is_hold_result(result) -> bool:
     """True for a result record an attended ``--hold`` run wrote."""
     return isinstance(result, dict) and result.get(RESULT_MODE_KEY) == RESULT_MODE_HOLD
+
+
+# A shared-boot lane whose verdict waits for a flight alone (harness/lib/sharedboot.py). The
+# record is kept for the reader, and no counter reads it: the flight alone is the lane's run.
+RESULT_MODE_SHARED_PROVISIONAL = "shared-boot-provisional"
+
+
+def is_uncounted_result(result) -> bool:
+    """True for a record no verdict counter may read: a hold, or a provisional one."""
+    return is_hold_result(result) or (
+        isinstance(result, dict)
+        and result.get(RESULT_MODE_KEY) == RESULT_MODE_SHARED_PROVISIONAL)
 
 # The careerCompare row's PARSEK-FAIL subkind (careercmp.py).
 CAREER_COMPARE_SUBKIND = "career-compare"

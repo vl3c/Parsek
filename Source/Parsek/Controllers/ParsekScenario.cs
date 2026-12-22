@@ -1357,6 +1357,8 @@ namespace Parsek
             ctx.Phase = "reset-dialog";
             mergeDialogPending = false;
             InputLockManager.RemoveControlLock("ParsekMergeDialog");
+            InputLockManager.RemoveControlLock(ReFlyRevertDialog.DialogLockId);
+            InputLockManager.RemoveControlLock(UnfinishedFlightSealHandler.DialogLockId);
 
             // GUI state gallery (design-gui-state-gallery.md 7.5, layer 4). A mock
             // scope is a static on an automation-only type and every exit path clears
@@ -2978,8 +2980,9 @@ namespace Parsek
             ReFlyRevertButtonGate.Unsubscribe();
             // Phase 6 of Rewind-to-Staging: clear the per-RP precondition
             // cache so the dict does not grow unbounded across long sessions
-            // (Fix 8). The cache is 60s-TTL'd anyway but long-lived scene loops
-            // can accumulate entries faster than TTL cleanup.
+            // (Fix 8). Correctness rests on it too: an answer about an unchanged
+            // file has no other end (PreconditionCache.IsValid), so without this
+            // clear a pass or a missing-parts refusal would outlive the scene.
             RewindInvoker.PreconditionCache.ClearAll();
             // Phase 2 (ghost rendering pipeline, design doc §18 Phase 2):
             // drop the in-memory anchor ε map on scenario teardown so a

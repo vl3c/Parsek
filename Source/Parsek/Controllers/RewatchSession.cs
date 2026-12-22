@@ -656,6 +656,7 @@ namespace Parsek
             }
             // The jump to a mission moment (design 13): a queued press, then the warp's drive.
             TickJump();
+            ReassertEndingWarpLock();
             switch (state)
             {
                 case RewatchState.Rewinding:
@@ -1702,6 +1703,24 @@ namespace Parsek
             ParsekLog.Info(Tag, (on ? "Ending: time warp raise blocked (stock TIMEWARP lock " : "Ending: time warp raise unblocked (stock TIMEWARP lock ")
                 + EndingWarpLockId + ", " + (why ?? "") + ")");
         }
+
+        /// <summary>
+        /// Every tick: a countdown's warp lock that is gone from stock's lock list is set again.
+        /// Docking mode picked on the map empties the whole list, and the session's own flag
+        /// still says the lock is on, so <see cref="ApplyEndingWarpLock"/> would do nothing.
+        /// </summary>
+        private static void ReassertEndingWarpLock()
+        {
+            if (!endingWarpLockSet || EndingWarpLockForTesting != null || IsEndingWarpLockHeldCore())
+                return;
+            ApplyEndingWarpLockCore(true);
+            ParsekLog.InfoRateLimited(Tag, "ending-warp-lock-reasserted",
+                "Ending: stock TIMEWARP lock " + EndingWarpLockId + " was cleared by something else: set again");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsEndingWarpLockHeldCore()
+            => InputLockManager.lockStack.ContainsKey(EndingWarpLockId);
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void ApplyEndingWarpLockCore(bool on)
