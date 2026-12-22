@@ -1110,7 +1110,10 @@ Each INCLUDED segment contributes only the phase constraint its own frame impose
    and B is orbit-only for the anchor's own replayed set
    (`LoopTurnBackBodies.DrawnBodiesFor`), so the docking stays on the station. A
    partner beside a ship drawn on the live clock, and the live-anchor loop path (a real
-   vessel), are never turned. A non-loop replay (offset 0) is byte-identical. Player wording: "in a looped replay a burn
+   vessel), are never turned, with one exception: the live station the loop is timed to
+   meet stands where the recording had it in space, so a stretch recorded beside it turns
+   with the ship's own orbit (`GhostPlaybackLogic.MapLockedStations`, todo
+   LOOPED-DOCK-APPROACH-BODY-FIXED-JUMP). A non-loop replay (offset 0) is byte-identical. Player wording: "in a looped replay a burn
    flown near a moon or planet the mission never lands on stays with its orbit; only
    the ground passing below differs from the original flight".
 

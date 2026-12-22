@@ -135,7 +135,7 @@ tier = "operator"
 description = "LSD-7 stations out of step (todo ROUTES-FINISH-1-0-6 C3, lock plan step 3), live-proven, flown green from Station B with the approach re-anchored onto B (2026-12-20_1537, ghostToStation 0.67 m): on bdock-redock-transfer-recorded the route from Station A to Station B is created, the seam moves Station B 30 degrees ahead along its own orbit (SetVesselOrbit op=phase), the destination reading stays Match and Locked (no hold), the station ladder times every run on rung 4 at B's grid (cycle 0 launches at 4222.91), a save and a player's load focused on Station B rebuild the same chain, and the ship docks at 4385.29 next to the player at B (the start station read 162.34 s ahead, the approach re-anchored onto B, ghostToStation under 10 m, the delivery on the loaded path), one FIRED run, A 105, B 90."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "destination-station", "dock", "LSD-7",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
@@ -221,19 +221,19 @@ required = [
   "Station route reading seeded: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=false class=Match [^\\r\\n]* lock=Locked -> the route runs",
   # 4. THE LADDER on rung 4 from the first launch, on B's shifted grid.
   "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD7 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
-  "(?s)MISSIONMARK label=lsd7-active (?:(?!MISSIONMARK label=lsd7-ran ).)*?station ladder schedule: mission=[^ \\r\\n]+ origin=2710512000 T_S=1956\\.[0-9]{2}s biasS=-?[0-9]+\\.[0-9]{2}s dest=2710513000 T_D=1957\\.1[0-9]s biasD=162\\.(?:8|9)[0-9]s tolD=5\\.2[0-9]s strict=1 cap=43200s floor=(?:39|40)[0-9]{2}\\.[0-9]{2} minSpacing=162\\.38s base=\\[none\\] firstCycle=0 firstLaunch=422[23]\\.[0-9]{2} firstRung=4 ",
+  "(?s)MISSIONMARK label=lsd7-active (?:(?!MISSIONMARK label=lsd7-ran ).)*?station ladder schedule: mission=[^ \\r\\n]+ origin=2710512000 T_S=1956\\.[0-9]{2}s biasS=-?[0-9]+\\.[0-9]{2}s dest=2710513000 T_D=1957\\.1[0-9]s biasD=162\\.(?:8|9)[0-9]s tolD=5\\.2[0-9]s strict=1 coast=\\[none\\] cap=43200s floor=(?:39|40)[0-9]{2}\\.[0-9]{2} minSpacing=162\\.38s base=\\[none\\] firstCycle=0 firstLaunch=422[23]\\.[0-9]{2} firstRung=4 ",
   "(?s)MISSIONMARK label=lsd7-phase (?:(?!MISSIONMARK label=lsd7-ran ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=0 due=[0-9]+\\.[0-9]{2} rung=4 extraLaps=0 destErr=-?[0-9]+\\.[0-9]{2} tol=5\\.2[0-9] wait=[0-9]+\\.[0-9]{2} cap=43200 launchUT=422[23]\\.[0-9]{2} from=scan",
   "station approach plan: mode=LiveApproach station=2710513000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=1902b5ead92b41f38d67f75aae94e4ee rampStart=471\\.[56][0-9] meeting=527\\.99 handOverEnd=580\\.97 dock=633\\.95 section=2 dockBp=fea94d8cf31448db849c46a6805a4ff3 hiddenAfterDock=\\[[^\\]\\r\\n]*\\] reanchoredFrom=recording 4d13592ffc0c48978029999056e44069 via docked stack 191b0849fc54442691d5d79e13b1d535 reanchoredFrames=724",
   # 4b. THE LOAD focused on Station B (a player's load, so the routes reload): the same
   # chain again from the floor by the scan, B's moved orbit read back from the save.
   "loadgame focus pid=2710513000 idx=[0-9]+ name='Station B' ",
-  "(?s)loadgame player-load: firing onGameStatePostLoad save=[^ \\r\\n]* name=lsd7-mid (?:(?!MISSIONMARK label=lsd7-ran ).)*?station ladder schedule: mission=[^ \\r\\n]+ origin=2710512000 T_S=1956\\.[0-9]{2}s biasS=-?[0-9]+\\.[0-9]{2}s dest=2710513000 T_D=1957\\.1[0-9]s biasD=162\\.(?:8|9)[0-9]s tolD=5\\.2[0-9]s strict=1 cap=43200s floor=(?:39|40)[0-9]{2}\\.[0-9]{2} minSpacing=162\\.38s base=\\[none\\] firstCycle=0 firstLaunch=422[23]\\.[0-9]{2} firstRung=4 ",
+  "(?s)loadgame player-load: firing onGameStatePostLoad save=[^ \\r\\n]* name=lsd7-mid (?:(?!MISSIONMARK label=lsd7-ran ).)*?station ladder schedule: mission=[^ \\r\\n]+ origin=2710512000 T_S=1956\\.[0-9]{2}s biasS=-?[0-9]+\\.[0-9]{2}s dest=2710513000 T_D=1957\\.1[0-9]s biasD=162\\.(?:8|9)[0-9]s tolD=5\\.2[0-9]s strict=1 coast=\\[none\\] cap=43200s floor=(?:39|40)[0-9]{2}\\.[0-9]{2} minSpacing=162\\.38s base=\\[none\\] firstCycle=0 firstLaunch=422[23]\\.[0-9]{2} firstRung=4 ",
   # 5. THE RUN with the player at B: the start station read where the recording had it
   # (162.34 s ahead along A's orbit, about 359 km), cycle 0 docks at 4385.29 (rung 1 would
   # dock at 4547.63) next to the player and measured there (the first flight read 357806.76 m,
   # the third, focused on A, n/a: the ship was Beyond), the cargo on the loaded path.
   "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?start station read where the recording had it: pid=2710512000 recordedUT=[0-9]+\\.[0-9]{2} ut=4[23][0-9]{2}\\.[0-9]{2} bias=-?[0-9]+\\.[0-9]{2}s lead=162\\.[0-9]{2}s moved=3[4-7][0-9]{4}\\.[0-9]m",
-  "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=LiveApproach origin=(?:skewed-clock|window-end) dockUT=633\\.95 [^\\r\\n]*? ghostToStation=[0-9]\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=LiveApproach origin=(?:skewed-clock|window-end) dockUT=633\\.95 [^\\r\\n]*? ghostToStation=[0-9]\\.[0-9]{2}m [^\\r\\n]*maxSeamJump=[0-9]{1,2}\\.[0-9]{2}m ",
   "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=4385\\.[23][0-9]*",
   "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) [^\\r\\n]* path=loaded ",
   # 6. Ore conserved: A 105, B 90.
@@ -243,6 +243,9 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
+  # No stretch of the approach may start 100 m or more from where the last one drew the ship.
+  # The dock line's maxSeamJump alone can miss it: a loop rebuild may restart that counter.
+  "\\[StationApproach\\] stretch [^\\r\\n]* seamJump=[0-9]{3,}\\.",
   # The approach is re-anchored onto B: never a timing-only plan on the run's dock.
   "station approach plan: mode=TimingOnly station=2710513000 ",
   "setvesselorbit rejected",
