@@ -2774,7 +2774,7 @@ namespace Parsek
                     {
                         try
                         {
-                            altitude = body.TerrainAltitude(latitude, longitude);
+                            altitude = LiveGround.ReadAltitude(body, latitude, longitude);
                             return !double.IsNaN(altitude) && !double.IsInfinity(altitude);
                         }
                         catch

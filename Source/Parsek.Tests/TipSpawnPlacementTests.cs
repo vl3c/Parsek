@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Text.RegularExpressions;
+using HarmonyLib;
 using UnityEngine;
 using Xunit;
 
@@ -315,9 +317,8 @@ namespace Parsek.Tests
         [Fact]
         public void ChainTipSplashed_TerrainCorrectionNeverLiftsTheRecordedDepth()
         {
-            // The chain tip's underground correction reads TerrainAltitude(lat, lon), which
-            // clamps a sea floor to 0: it must never run for a Splashed tip, or a submarine
-            // tip resolved to -50 m is rewritten to +2 m before RespawnVessel.
+            // The chain tip's underground correction must never run for a Splashed tip: its
+            // depth already went through the Splashed rule (owner ruling 2026-11-17).
             Assert.False(TerrainCorrector.ShouldCorrectTerrain(TerminalState.Splashed, -50.0));
             Assert.True(TerrainCorrector.ShouldCorrectTerrain(TerminalState.Landed, 65.0));
 
@@ -607,7 +608,119 @@ namespace Parsek.Tests
             Assert.DoesNotContain("includeLoadedVessels", ksc);
         }
 
+        // ---- ground below the sea-level datum (todo SPAWN-BELOW-ZERO-ALTITUDE) ----
+
+        private static double rawGround;
+
+        // Stock CelestialBody.TerrainAltitude's own contract: no PQS headless, so the ground is
+        // the test's, and the default form clamps it at the datum.
+        public static bool TerrainAltitudePrefix(bool allowNegative, ref double __result)
+        {
+            __result = allowNegative ? rawGround : Math.Max(0.0, rawGround);
+            return false;
+        }
+
+        private static T WithGround<T>(double ground, Func<CelestialBody, T> read)
+        {
+            const string owner = "parsek.tests.groundbelowdatum";
+            var harmony = new Harmony(owner);
+            harmony.Patch(
+                AccessTools.Method(typeof(CelestialBody), nameof(CelestialBody.TerrainAltitude),
+                    new[] { typeof(double), typeof(double), typeof(bool) }),
+                prefix: new HarmonyMethod(typeof(TipSpawnPlacementTests), nameof(TerrainAltitudePrefix)));
+            rawGround = ground;
+            try
+            {
+                CelestialBody mun = BackgroundRecorderCharacterizationSupport.Alive<CelestialBody>();
+                mun.bodyName = "Mun";
+                mun.Radius = 200000.0;
+                return read(mun);
+            }
+            finally
+            {
+                harmony.UnpatchAll(owner);
+            }
+        }
+
+        // catches: a lander that ended in a basin below the datum put 2 m above the datum, up to
+        // 250 m over its own ground on the Mun (CRW-1).
+        [Theory]
+        [InlineData(-200.0, -197.5, -197.5)]  // Mun basin: the recorded height stands
+        [InlineData(-200.0, -203.0, -198.0)]  // underground there: lifted to that ground, not to the datum
+        [InlineData(1500.0, 1502.5, 1502.5)]  // mirror: ground above the datum reads as before
+        [InlineData(1500.0, 1490.0, 1502.0)]
+        public void NudgedLandedSpawn_IsFlooredOnTheRealGround(double ground, double recorded, double expected)
+        {
+            var rec = new Recording
+            {
+                RecordingId = "basin", VesselName = "Lander", TerminalStateValue = TerminalState.Landed
+            };
+            double alt = WithGround(ground, mun =>
+                VesselSpawner.ReFloorNudgedSurfaceSpawnAltitude(rec, 0, mun, 35.3, -76.6, recorded, "test"));
+            Assert.Equal(expected, alt, 6);
+        }
+
+        // catches: a fall over a basin ended at the datum instead of its ground (CRW-3).
+        [Theory]
+        [InlineData(-200.0)]
+        [InlineData(1500.0)]
+        public void LiveGroundAltitude_IsNotClampedAtTheDatum(double ground)
+        {
+            Assert.Equal(ground, WithGround(ground, mun => LiveGround.ReadAltitude(mun, 35.3, -76.6)));
+        }
+
+        // catches: a new clamped read (stock's two-argument form answers 0 for ground below the
+        // datum). The two exemptions ask whether a spot is sea, where the clamp is the question.
+        [Fact]
+        public void Wiring_NoClampedTerrainRead_OutsideTheTwoSeaTests()
+        {
+            string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek"));
+            var exempt = new HashSet<string> { "GhostPlaybackLogic.Splash.cs", "GhostPlaybackEngine.LaunchDust.cs" };
+            int files = 0;
+            var found = new List<string>();
+            foreach (string path in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories))
+            {
+                string relative = path.Substring(root.Length + 1).Replace('\\', '/');
+                if (relative.StartsWith("InGameTests/", StringComparison.Ordinal)
+                    || relative.StartsWith("TestCommands/", StringComparison.Ordinal)
+                    || relative.StartsWith("bin/", StringComparison.Ordinal)
+                    || relative.StartsWith("obj/", StringComparison.Ordinal))
+                    continue;
+                files++;
+                string code = StripLineComments(SourceTextCache.ReadAllText(path));
+                bool hit = HasClampedTerrainRead(code);
+                if (exempt.Contains(Path.GetFileName(path)))
+                    Assert.True(hit, relative + " no longer needs its exemption");
+                else if (hit)
+                    found.Add(relative);
+            }
+            Assert.True(files > 100, "source not found under " + root);
+            Assert.True(found.Count == 0,
+                "read LiveGround.ReadAltitude instead: " + string.Join("; ", found.ToArray()));
+        }
+
         // ---- source helpers ----
+
+        /// <summary>A <c>.TerrainAltitude(</c> call with exactly two arguments.</summary>
+        private static bool HasClampedTerrainRead(string code)
+        {
+            const string call = ".TerrainAltitude(";
+            for (int at = code.IndexOf(call, StringComparison.Ordinal); at >= 0;
+                at = code.IndexOf(call, at + 1, StringComparison.Ordinal))
+            {
+                int depth = 1, commas = 0;
+                for (int i = at + call.Length; i < code.Length && depth > 0; i++)
+                {
+                    if (code[i] == '(') depth++;
+                    else if (code[i] == ')') depth--;
+                    else if (code[i] == ',' && depth == 1) commas++;
+                }
+                if (commas == 1)
+                    return true;
+            }
+            return false;
+        }
 
         private static string ParsekSource(string folder, string file)
         {

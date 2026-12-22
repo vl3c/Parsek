@@ -160,6 +160,8 @@ Not released yet.
   keeps its crew alive and comes back after a rewind. (PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE)
 - **A ship you leave falling toward the Mun or another airless body now crashes when it hits the
   ground,** not an orbit later or as a ship around Kerbin. (LEFT-SHIP-CRASH-PREDICTED-LATE)
+- **A lander left in a deep basin of the Mun, Vall or Eeloo comes back on the ground,** not in the
+  air above it. (SPAWN-BELOW-ZERO-ALTITUDE)
 
 ### Fast-forward
 

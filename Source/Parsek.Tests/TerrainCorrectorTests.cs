@@ -48,9 +48,8 @@ namespace Parsek.Tests
         [Fact]
         public void ShouldCorrectTerrain_Splashed_KeepsItsRecordedDepth_False()
         {
-            // Owner ruling 2026-11-17: the terrain correction reads TerrainAltitude(lat, lon)
-            // (a sea floor clamps to 0), so running it on a Splashed chain tip lifted a
-            // submarine recorded 50 m down to 2 m above the water.
+            // Owner ruling 2026-11-17: a Splashed end keeps its recorded depth, so the terrain
+            // correction never runs on it.
             bool result = TerrainCorrector.ShouldCorrectTerrain(TerminalState.Splashed, -50.0);
             Assert.False(result);
 

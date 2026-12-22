@@ -189,11 +189,14 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## SPAWN-BELOW-ZERO-ALTITUDE: a lander left in a deep basin of the Mun, Vall or Eeloo comes back in the air and falls [FILED 2026-12-22 from the project review, findings CRW-1 and CRW-3; vessel spawn, medium-high, few places]
+## ~~SPAWN-BELOW-ZERO-ALTITUDE: a lander left in a deep basin of the Mun, Vall or Eeloo comes back in the air and falls [FILED 2026-12-22 from the project review, findings CRW-1 and CRW-3; vessel spawn, medium-high, few places]~~ DONE 2026-12-22 (branch `claude/review-endings`; xUnit; flight owed)
 
 - Cause: stock `TerrainAltitude(lat, lon)` returns 0 for ground below zero altitude unless `allowNegative` is passed. Landed reads without it: `VesselSpawner.EndOfRecording.cs` about 760, 1296, 1386, 1898; `VesselGhoster.cs` 1630; the end-height capture in `ParsekFlightMergeFlow.cs` 1855 and `ParsekFlight.TerminalOrbit.cs` 1133. `IncompleteBallisticSceneExitFinalizer.cs` 2786 has the same gap, so ABANDONED-STAGE-L7's fix never works in the game and a predicted crash ends at height 0.
 - Proof: tests `CRW-1`, `CRW-3`. Flight: a multi-part lander near 35.34, -76.64 on the Mun, rewind, warp past its end.
 - Fix (S): pass `true` in all of them, through one helper.
+- Built: `LiveGround.ReadAltitude` (always `allowNegative`) is read by the landed spawn, walkback, placed-part and chain-tip placement, both end-height captures and the scene-exit terrain reader. `TipSpawnPlacementTests.Wiring_NoClampedTerrainRead_OutsideTheTwoSeaTests` refuses a new clamped read; the two left (splash and launch dust) ask whether a spot is sea.
+- A recording made before this keeps its stored end height (0 over such ground): only the reads at spawn time changed, and those decide the landed spawn's height.
+- Flight owed (no lane: `CheatTeleport` cannot land a craft, so it needs a flown landing near 35.34, -76.64): the Proof flight above, with no `Clamped altitude for LANDED spawn` line and the lander standing.
 
 ---
 

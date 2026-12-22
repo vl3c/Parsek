@@ -1627,7 +1627,7 @@ namespace Parsek
                 return;
             }
 
-            double pqsTerrain = body.TerrainAltitude(tp.latitude, tp.longitude);
+            double pqsTerrain = LiveGround.ReadAltitude(body, tp.latitude, tp.longitude);
             // Use the shared underground safety floor (2 m) so the snapshot-alt
             // path matches what ClampAltitudeForLanded would apply downstream.
             // Review finding: the previous hard-coded 0.5 m value was consistent
