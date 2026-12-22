@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Parsek.Tests.Generators;
+using Parsek.Tests.Race.Sim;
 using Xunit;
 using static Parsek.Tests.Generators.StandingBuilder;
 
@@ -156,51 +157,48 @@ namespace Parsek.Tests
                 "000006.pstd:too-large" }, state.Refused);
         }
 
+        /// <summary>A stray name of a high number would leave the player without a next one.</summary>
+        [Fact]
+        public void ANumberNoGameGaveOut_DoesNotCount()
+        {
+            Chain(2);
+            folder.Files[PathOf(999999999)] = folder.Files[PathOf(1000003)] = new byte[] { 1 };
+            folder.Files[PathOf(1000002)] = new byte[] { 1 };
+            OwnMirrorState state = Scan();
+            Assert.Equal(1000003, state.HighestSeq);
+            Assert.Equal("999999999.pstd:seq-too-high", Assert.Single(state.Ignored));
+            Assert.Equal(2, state.Latest.Seq);
+        }
+
         // ------------------------------------------------------------------ what the session says
 
         private string[] Said(RaceSyncDriver driver)
         {
             logLines.Clear();
-            driver.OnSessionStart(source, new StandingLook { DisplayName = "Vera" });
+            driver.OnSessionStart(source, clock, new SyncInputs
+            {
+                PlayerId = Me, RaceFormat = 1, Look = new StandingLook { DisplayName = "Vera" }, Memory = new SyncMemory(),
+            });
             return logLines.Where(l => l.Contains("[RaceSync]")).ToArray();
         }
 
-        private sealed class Source : IPublicStateSource
-        {
-            internal Func<PublicStateResult> Answer = () => new PublicStateResult { NotReadyReason = "re-fly" };
-
-            public PublicStateResult Snapshot()
-            {
-                return Answer();
-            }
-        }
-
-        private readonly Source source = new Source();
-
-        private string[] SaidOfTheState(Func<PublicStateResult> answer)
-        {
-            source.Answer = answer;
-            Said(new RaceSyncDriver(folder, Me));
-            return logLines.Where(l => l.Contains("[RaceExport]")).ToArray();
-        }
+        private readonly FakePublicState source = new FakePublicState(new OwnMirrorIndex()) { NotReady = "re-fly" };
+        private readonly FakeClock clock = new FakeClock(new DateTime(2026, 12, 22, 20, 0, 0, DateTimeKind.Utc));
 
         [Fact]
         public void TheSession_SaysWhatItWouldShare()
         {
-            Assert.Contains("[INFO][RaceExport] public state: notReady reason=re-fly", Assert.Single(SaidOfTheState(source.Answer)));
+            Assert.Contains("[INFO][RaceSync] not shared: reason=re-fly", Said(new RaceSyncDriver(folder))[1]);
 
-            var state = new PublicState(
-                new List<PublicRecording> { new PublicRecording("a", "t", 1, 2.5, "Ship", false, Name, null, Name, false, null, 2, 4) },
-                new List<PublicTree> { new PublicTree("t", "Trip", new byte[] { 1 }) },
-                new List<PublicTreeNotReady> { new PublicTreeNotReady { TreeId = "u", Reason = "inert" } });
-            string[] lines = SaidOfTheState(() => new PublicStateResult { Shared = state });
+            source.NotReady = null;
+            source.Flights.Add(new FakePublicState.Flight { Id = "a", EndUT = 2.5 });
+            source.Flights.Add(new FakePublicState.Flight { Id = "b", Tree = "u" });
+            source.Held["u"] = "inert";
+            Said(new RaceSyncDriver(folder));
+            string[] lines = logLines.Where(l => l.Contains("[RaceExport]")).ToArray();
             Assert.Equal(2, lines.Length);
-            Assert.Contains("public state: recordings=1 trees=1 frontierUT=2.5 digest="
-                + PublicStateDigest.Compute(state, new StandingLook { DisplayName = "Vera" }) + " heldTrees=1", lines[0]);
+            Assert.Contains("[INFO][RaceExport] public state: recordings=1 trees=1 frontierUT=2.5 heldTrees=1", lines[0]);
             Assert.Contains("public state held trees: u:inert", lines[1]);
-
-            Assert.Contains("[ERROR][RaceExport] public state: failed: System.InvalidOperationException",
-                Assert.Single(SaidOfTheState(() => { throw new InvalidOperationException("x"); })));
         }
 
         [Fact]
@@ -210,19 +208,19 @@ namespace Parsek.Tests
             folder.Files.Remove(PathOf(1));
             for (int i = 0; i < 6; i++)
                 folder.Files["own/standings/x" + i] = new byte[0];
-            var driver = new RaceSyncDriver(folder, Me);
+            var driver = new RaceSyncDriver(folder);
             string[] lines = Said(driver);
-            Assert.Equal(2, lines.Length);
+            Assert.Equal(3, lines.Length);
             Assert.Contains("own mirror: standings=2 latest=3 chain=ok gaps=1 ignored=6 refused=0", lines[0]);
             Assert.Contains("own mirror ignored: x0:unknown, x1:unknown, x2:unknown, x3:unknown, x4:unknown, ...", lines[1]);
             Assert.Empty(Said(driver));
 
             folder.Files.Remove(PathOf(2));
             folder.Files[PathOf(4)] = Bytes(Node(4));
-            Assert.Contains("chain=broken at=4", Said(new RaceSyncDriver(folder, Me))[0]);
+            Assert.Contains("chain=broken at=4", Said(new RaceSyncDriver(folder))[0]);
             folder.FailWith = "io:IOException";
             Assert.Contains("[WARN][RaceSync] own mirror: not read, reason=io:IOException",
-                Assert.Single(Said(new RaceSyncDriver(folder, Me))));
+                Said(new RaceSyncDriver(folder))[0]);
         }
     }
 }

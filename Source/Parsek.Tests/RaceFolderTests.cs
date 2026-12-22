@@ -194,6 +194,27 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Replace_WritesWhole_OverWhatIsThere_AndNotWhileFrozen()
+        {
+            var folder = new RaceFolder(root);
+            string reason;
+            Assert.True(folder.Replace("own/deep/index.cfg", new byte[] { 1 }, out reason), reason);
+            Assert.True(folder.Replace("own/deep/index.cfg", new byte[] { 2, 3 }, out reason), reason);
+            string path = Path.Combine(root, "own", "deep", "index.cfg");
+            Assert.Equal(new byte[] { 2, 3 }, File.ReadAllBytes(path));
+            Assert.Equal(path, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(path))));
+            Assert.False(folder.Replace("../x", new byte[1], out reason));
+            Assert.Equal("unsafe-path", reason);
+            Directory.CreateDirectory(Path.Combine(root, "own", "taken"));
+            Assert.False(folder.Replace("own/taken", new byte[1], out reason));
+            Assert.StartsWith("io:", reason);
+            rewatching = true;
+            Assert.False(folder.Replace("own/deep/index.cfg", new byte[1], out reason));
+            Assert.Equal("frozen:rewatch", reason);
+            Assert.Equal(new byte[] { 2, 3 }, File.ReadAllBytes(path));
+        }
+
+        [Fact]
         public void ASharedFolderThatIsNotThere_IsNotMade()
         {
             string gone = Path.Combine(root, "gone");

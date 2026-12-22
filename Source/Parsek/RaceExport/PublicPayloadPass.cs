@@ -6,28 +6,27 @@ using System.Globalization;
 namespace Parsek
 {
     /// <summary>
-    /// Derives every file of a state that is not derived yet, one small step at a time. The caller
-    /// takes as many steps in a frame as it has time for, then asks the source again: its next
-    /// snapshot says the names.
+    /// Derives every file of a state that has no name yet, one small step at a time. The caller takes
+    /// as many steps in a frame as it has time for, then asks the source again: its next snapshot says
+    /// the names of the files that were kept.
     /// </summary>
     internal sealed class PublicPayloadPass
     {
         private readonly Queue<PublicPayloadJob> waiting = new Queue<PublicPayloadJob>();
-        private readonly PublicPayloadNames names;
-        private readonly Action<PublicPayloadJob> derived;
+        private readonly PublicPayloadFailures failures;
+        private readonly Func<PublicFile, string> keep;
         private readonly Stopwatch clock = new Stopwatch();
         private int files, failed, steps;
         private long bytes;
         private double longestMs;
         private bool logged;
 
-        /// <param name="derived">Gets every file as soon as it is there, and is the only one who does:
-        /// nothing keeps its bytes. Null to have the names alone.</param>
-        internal PublicPayloadPass(PublicState state, PublicPayloadNames names, Func<string, double> gravParameterOf,
-            Action<PublicPayloadJob> derived)
+        /// <param name="keep"><see cref="IPublicStateSource.Derive"/>.</param>
+        internal PublicPayloadPass(PublicState state, PublicPayloadFailures failures, Func<string, double> gravParameterOf,
+            Func<PublicFile, string> keep)
         {
-            this.names = names;
-            this.derived = derived;
+            this.failures = failures;
+            this.keep = keep;
             foreach (PublicRecording rec in state.Recordings)
             {
                 if (rec.PrecName == null)
@@ -54,20 +53,25 @@ namespace Parsek
             if (!done)
                 return true;
             waiting.Dequeue();
+            string from = PublicPayloadJob.From(job.Source, job.SourceHash);
             if (job.Reason != null)
             {
                 failed++;
-                names.Failed(job.Source, job.Id, job.SourceHash, job.Reason);
+                failures.Add(job.Id, from, job.Reason, job.CanPass, job.Detail);
+                return true;
+            }
+            string refused = keep(new PublicFile { Id = job.Id, Suffix = job.Suffix, Hash = job.Name, From = from, Bytes = job.Bytes });
+            if (refused != null)
+            {
+                failed++;
+                failures.Add(job.Id, from, refused, true, null);
                 return true;
             }
             files++;
             bytes += job.Bytes.Length;
-            names.Derived(job.Source, job.Id, job.SourceHash, job.Name);
             ParsekLog.Verbose(PublicPayloadJob.Tag, string.Format(CultureInfo.InvariantCulture,
-                "payload derived: file={0} source={1} hash={2} bytes={3}",
-                RaceFileNames.Payload(job.Id, job.Name, job.Suffix), job.Source, job.SourceHash, job.Bytes.Length));
-            if (derived != null)
-                derived(job);
+                "payload derived: file={0} from={1} bytes={2}",
+                RaceFileNames.Payload(job.Id, job.Name, job.Suffix), from, job.Bytes.Length));
             return true;
         }
 

@@ -144,13 +144,12 @@ namespace Parsek.Tests
     [Collection("Sequential")]
     public class PublicGhostProjectionTests : IDisposable
     {
-        private readonly List<string> logLines = new List<string>();
         private readonly string temp = Path.Combine(Path.GetTempPath(), "parsek-public-ghost-" + Guid.NewGuid().ToString("N"));
 
         public PublicGhostProjectionTests()
         {
             ParsekLog.ResetTestOverrides();
-            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.TestSinkForTesting = line => { };
             ParsekLog.VerboseOverrideForTesting = true;
             Directory.CreateDirectory(Path.Combine(temp, "Parsek", "Recordings"));
         }
@@ -391,7 +390,7 @@ namespace Parsek.Tests
             ConfigNode craft = VesselSnapshotBuilder.ProbeShip("Probe", 7).Build();
             PublicGhostJob alias = Job("a", true, craft), own = Job("a", false, craft), renamed = null;
             craft.SetValue("name", "Another name");
-            PublicStateDigestTests.UnderOddCulture(() => renamed = Job("a", false, craft));
+            StandingDigestTests.UnderOddCulture(() => renamed = Job("a", false, craft));
             Assert.NotEqual(own.SourceHash, renamed.SourceHash);
             Assert.Equal(alias.Bytes, own.Bytes);
             // A new name for the craft is no new look.
@@ -479,7 +478,9 @@ namespace Parsek.Tests
             PublicPayloadFixtures.Run(text, temp);
             Assert.Equal("ghost-unreadable", text.Reason);
             Assert.Null(text.Bytes);
-            Assert.Contains(logLines, l => l.Contains("[WARN][RaceExport]") && l.Contains("rec=gone") && l.Contains("reason=file-missing"));
+            // The file may be there another time; the same bytes will not read better.
+            Assert.True(gone.CanPass);
+            Assert.False(text.CanPass);
         }
 
         // ------------------------------------------------------------------ every committed flight

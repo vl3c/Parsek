@@ -17,7 +17,8 @@ namespace Parsek
 
         /// <summary>
         /// The highest number any standing's NAME here carries, a file that does not read included:
-        /// that number was given out, so the next standing goes after it.
+        /// that number was given out, so the next standing goes after it. One no game can have given out
+        /// (<see cref="OwnMirror.IgnoredSeqTooHigh"/>) does not count.
         /// </summary>
         internal int HighestSeq;
 
@@ -49,6 +50,14 @@ namespace Parsek
 
         internal const string ReasonOtherPlayer = "other-player";
         internal const string ReasonOtherSeq = "other-seq";
+        /// <summary>
+        /// Its number lies more than <see cref="MaxSeqStep"/> above the one before it: no game gave it
+        /// out. Followed as if one had, a single stray name (<c>999999999.pstd</c>) would leave the player
+        /// without a next number.
+        /// </summary>
+        internal const string IgnoredSeqTooHigh = "seq-too-high";
+        /// <summary>Far more standings than a race has, and a thousandth of the numbers there are.</summary>
+        internal const int MaxSeqStep = 1000000;
 
         internal static OwnMirrorState Scan(IRaceFolder folder, string playerId)
         {
@@ -78,6 +87,11 @@ namespace Parsek
             var proofs = new Dictionary<int, string>();
             foreach (int seq in seqs)
             {
+                if (seq - state.HighestSeq > MaxSeqStep)
+                {
+                    state.Ignored.Add(RaceFileNames.Standing(seq) + ":" + IgnoredSeqTooHigh);
+                    continue;
+                }
                 state.HighestSeq = seq;
                 byte[] bytes;
                 Standing standing = null;

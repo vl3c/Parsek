@@ -646,6 +646,40 @@ Lands in R3E-01's pull request.
 - **Size:** M (the golden folder may be its own pull request; R3E-28 lands in the first).
   **Depends on:** R3E-03, R3E-26, R1-03, R1-08, R1-12, T-01. **PC:** no.
 - **Risk:** medium; golden folders are frozen, so the first one must be right.
+- **As built** (branch `mp/r3e-04-write-standing`; todo id `MP-STANDING-EXPORT`), where the text above
+  is wrong:
+  - **No `IRacePayload`, no `OwnPayloadReader`.** R3E-03 and R3E-26 derive the files in small steps and
+    keep no bytes, so each one is written in the callback of `IPublicStateSource.Derive(state, keep)`
+    and has a name only once the own mirror holds it. A source file with other bytes than the recording
+    names is refused by the job itself (`file-missing`, `RaceExportSourceTests`). R3E-20 puts a payload
+    file back from the own mirror, or lets the next export derive it again. R3W declares the rival read
+    half when it needs one.
+  - **The digest is `StandingCodec.Digest(Standing)`**, of standings that were READ, over the text of
+    their public part; `PublicStateDigest` is gone. The newest own standing answers what was shared last.
+    `lastStandingDigest` is asked only when the mirror holds no standing, so a game that ends between the
+    standing and `local.cfg` writes no second one.
+  - **A mission that is not ready and that the newest own standing lists holds the whole export back**
+    (`shared-tree:<reason>`). Left out, as R3E-02 has it, it would read as withdrawn. One that was
+    never shared is left out. R3E-27 replaces the hold: until it lands, a shared flight whose
+    files are damaged for good stops this player's sharing.
+  - **A mission that waits for its merge is not ready** (`not-merged`, `EffectiveState.TreeAwaitingMerge`):
+    its committed flights are out of ERS until the merge.
+  - **No export in the FLIGHT scene.** A quickload or a mission flown on takes that mission's committed
+    flights out of ERS while it is flown, and nothing marks them. R3E-17's flight ticks need an answer
+    to that first. The other scenes export once, when their load is over.
+  - **`own/index.cfg`** holds `indexVersion` and per file its name, proof and the save's bytes it comes from
+    (`Prec:<hash>`, `Ghost:<hash>`, `Vessel:<hash>`). It is written at the end of a derive round and every
+    64 files; losing it costs deriving again. `copiedOut` and `unkeptSince` come with their tasks. A
+    change that derives other bytes from the same recording raises `OwnMirrorIndex.Version`.
+  - **First seen** is keyed by flight id with its dates, by the id of a flight that left, and one key for
+    everything else; ledger ids join with R3E-11. It lives in `SyncMemory`, which `ParsekRaceBoot` keeps
+    across scenes until the main menu, with the one `RaceExportSource` of the visit.
+  - **The number** skips a stray name more than 1,000,000 above the one before it
+    (`OwnMirror.MaxSeqStep`), so `999999999.pstd` does not use up the numbers. R3E-16's shared
+    listing needs the same rule.
+  - `SyncPorts` has `Local`, `Clock` and `Source`. `SyncInputs.RaceFormat` is 0 when `race.cfg` did not
+    read, and nothing is written then (`no-race-file`).
+  - `IRaceFolder.Replace` is new, for `own/index.cfg` and `local.cfg` alone.
 
 ### R3E-05 Synthetic shared-folder builder (test only)
 
@@ -1623,6 +1657,10 @@ the full one then marked "changed" against an innocent player. Lands in R3E-04's
   good one reads; the proof line survives the `ConfigNode` reader as a comment.
 - **Registers:** part of golden `v5`. **Size:** S. **Depends on:** R3E-01. **PC:** no.
 - **Risk:** low.
+- **As built** (with R3E-04): `StandingCodec.WithProof` adds the line and `TryRead` refuses with
+  `still-arriving` before it parses. A file that is no standing at all reads the same way, since
+  nothing tells it from a half one. The writer uses one line end (LF), and a sync program that changes
+  line ends would make every standing unreadable, which is right: its bytes are what the chain proves.
 
 ### R3E-29 The own shared history comes back from the folder
 

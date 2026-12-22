@@ -5179,8 +5179,8 @@ Gates: `RaceFileNamesTests`, `StandingCodecTests`, `OwnMirrorTests`, `RaceFolder
 
 What: the new module `RaceExport`. `RaceExportSource` reads the effective recordings and their
 missions into a `PublicState`; `RaceTreeProjection` makes each mission's public tree file;
-`PublicStateDigest` is the one hash an unchanged state is known by. `RaceSyncDriver` logs it once per
-session (`[RaceExport] public state: ...`).
+`RaceSyncDriver` logs what it found once per session (`[RaceExport] public state: ...`). The hash an
+unchanged state is known by is `StandingCodec.Digest` since R3E-04.
 
 Decided in it:
 
@@ -5202,18 +5202,18 @@ Decided in it:
 - **When the first recording of a mission is not shared**, the earliest shared one is written as the
   root: the reader drops a tree whose root is missing.
 
-Owed: which reader keys R3W-03 needs beyond this list; `PROOFS` (R3E-04);
+Owed: which reader keys R3W-03 needs beyond this list;
 `recordedVesselGuid` and `vesselPersistentId` (R3E-25).
 
 Gates: `RaceExportSourceTests` (a fully filled recording and the largest career fixture against a
 second copy of the key list; every key the save writes is named shared or private),
-`PublicStateDigestTests`, `OwnMirrorTests`.
+`StandingDigestTests`, `OwnMirrorTests`.
 
 ## MP-PUBLIC-GHOST: the look of a flight as rivals get it [BUILT 2026-12-22, branch `mp/r3e-03-public-payload`; multiplayer R3E-03, design 4.3, 6.3, 7.6; no player-visible change: nothing writes it anywhere until R3E-04]
 
 What: `PublicGhostProjection` makes the shared `_ghost.craft` from the snapshot the ghost is drawn
 from. `PublicPayloadJob` does it in small steps, `PublicPayloadPass` runs the jobs of every flight
-without a name, `PublicPayloadNames` keeps the names, and `RaceExportSource` says them
+without a name, the own index (R3E-04) keeps the names, and `RaceExportSource` says them
 (`PublicRecording.GhostName`). `PortableDeflate` compresses.
 
 Decided in it:
@@ -5240,9 +5240,6 @@ Gates: `PublicGhostProjectionTests`, `PublicPayloadRoundTripTests` (every fixtur
 loader), `PortableDeflateTests`, `SnapshotSidecarCodecTests`, `RaceExportSourceTests`. In-game cell `RaceExchange.SharedFilesAreDerivedInSteps`, never flown (lane
 RACE-9; its save needs a committed flight or the cell skips itself).
 
-Owed: R3E-04 drives `RaceExportSource.Derive` some milliseconds a frame and writes the files. Nothing in
-the game calls it yet but the in-game cell.
-
 ## MP-PUBLIC-TRAJECTORY: the path of a flight as rivals get it [BUILT 2026-12-22, branch `mp/r3e-03-public-payload`; multiplayer R3E-26, design 4.3, 6.1, 7.6; no player-visible change: nothing writes it anywhere until R3E-04]
 
 What: `PublicTrajectoryJob` decodes the save's `.prec`, `PublicTrajectoryProjection` takes out what is
@@ -5262,6 +5259,37 @@ private, and the job encodes a new file. `PublicRecording.PrecName` is its name.
 
 Gates: `PublicTrajectoryProjectionTests`, `PublicPayloadRoundTripTests` (the loaded flight plays as the one
 loaded from the save's own files; every number field of every row is judged alike by writer and loader).
+
+## MP-STANDING-EXPORT: a player's flights are written as a standing beside the save [BUILT 2026-12-22, branch `mp/r3e-04-write-standing`; multiplayer R3E-04 and R3E-28, design 6.1, 6.3, 6.5, 7.5; no player-visible change: only a race save writes, into its own `Parsek/Race/own/`, and nothing leaves the PC until R3E-16]
+
+What: `RaceSync.Run` is one run of the exchange. Its export stage writes the shared files of new
+flights, then the tree files with their `PROOFS`, then the standing that names them.
+`StandingCodec.Write` makes the text and its last line, which proves the rest. `RaceSyncDriver` runs it when a
+scene's load is over and derives about 2 ms a frame (`[RaceSync] exported seq=...`, `nothing new`,
+`not shared: reason=...`).
+
+Decided in it:
+
+- **A standing never names a file that is not there.** A flight has names only while the own index knows
+  its files, the index only knows files the folder lists, and a file enters it after its write. A game that
+  ends anywhere leaves files the next export uses.
+- **What was shared last is read from the newest own standing**, not from `local.cfg`.
+- **A mission that was shared and is not ready holds the whole export back**, or rivals would read it as
+  withdrawn. R3E-27 shares it as it was instead.
+- **Nothing is exported in flight.** A mission flown on, and a quickload into one, take its committed
+  flights out of the effective ones until the merge. A mission that waits for its merge is `not-merged`.
+- **The stamp is when the newest change was first seen**, never before the standing it repeats, unless that one is
+  ahead of the clock. More than 5 minutes ahead of it, a standing with the note `clock-set-right` follows.
+- **A failure that lies in a file's bytes is final** for those bytes; a file that was missing, held or
+  could not be written is tried again at the next scene. Each is a WARN once.
+
+Owed: R3E-27 (until then a shared flight whose files are damaged for good stops this player's
+sharing); R3E-17 (ticks after a commit and in flight, and the standing of an older save, which is written at
+once today); R3E-18 (a game that just joined must not write before its first import; today it does);
+R3E-21 (a `.tmp` file that a crash leaves stays).
+
+Gates: `RaceSyncExportTests`, `StandingCodecRoundTripTests`, `OwnMirrorIndexTests`, `StandingDigestTests`,
+`RaceExportSourceTests`, `FormatGoldenRaceExchangeTests` (golden `v5`).
 
 ## MP-RACE-JOIN: a player joins a race, or starts over in his seat [BUILT 2026-12-22, branch `mp/r1-11-join-race`; multiplayer R1-11, design 6.1 to 6.5, 7.2 to 7.4; no player-visible change: only the seam verb `RaceSetup action=join` reaches it until the setup dialog (R1-15)]
 

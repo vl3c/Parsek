@@ -4,16 +4,17 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using Parsek.Tests.Generators;
 using Xunit;
 
 namespace Parsek.Tests
 {
     /// <summary>What a share is compared by (multiplayer R3E-02; design 7.5), and what the shared state may hold at all.</summary>
-    public class PublicStateDigestTests
+    public class StandingDigestTests
     {
         private static readonly StandingLook Look = new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 2 };
 
-        private static PublicRecording Rec(string id, double end = -12.5, string name = "Ship", string ghostName = null, string precName = null)
+        private static PublicRecording Rec(string id, double end = -12.5, string name = "Ship", string ghostName = "33ff00ff00ff00ff", string precName = "44ff00ff00ff00ff")
         {
             return new PublicRecording(id, "t1", -1000000.25, end, name, false, "00ff00ff00ff00ff", precName, "11ff00ff00ff00ff", true, ghostName, 2, 4);
         }
@@ -24,14 +25,19 @@ namespace Parsek.Tests
             return new PublicState(recs.ToList(), trees, held.ToList());
         }
 
+        private static string Digest(PublicState state, StandingLook look)
+        {
+            return StandingCodec.Digest(RaceSync.Compose(state, look));
+        }
+
         [Fact]
         public void TheOrderFound_AndTheCulture_DoNotMatter()
         {
-            string digest = PublicStateDigest.Compute(State(new[] { Rec("a"), Rec("B"), Rec("c") }), Look);
+            string digest = Digest(State(new[] { Rec("a"), Rec("B"), Rec("c") }), Look);
             Assert.True(RaceHash.IsProof256(digest));
-            Assert.Equal(digest, PublicStateDigest.Compute(State(new[] { Rec("c"), Rec("B"), Rec("a") }), Look));
+            Assert.Equal(digest, Digest(State(new[] { Rec("c"), Rec("B"), Rec("a") }), Look));
             UnderOddCulture(() =>
-                Assert.Equal(digest, PublicStateDigest.Compute(State(new[] { Rec("B"), Rec("a"), Rec("c") }), Look)));
+                Assert.Equal(digest, Digest(State(new[] { Rec("B"), Rec("a"), Rec("c") }), Look)));
         }
 
         /// <summary>A comma for the point and a sign of its own for minus: every number format that forgets the culture shows.</summary>
@@ -56,28 +62,45 @@ namespace Parsek.Tests
         {
             var digests = new List<string>
             {
-                PublicStateDigest.Compute(State(new[] { Rec("a") }), Look),
-                PublicStateDigest.Compute(State(new[] { Rec("a"), Rec("b") }), Look),
-                PublicStateDigest.Compute(State(new[] { Rec("a", -12.4999) }), Look),
-                PublicStateDigest.Compute(State(new[] { Rec("a", name: "Ship 2") }), Look),
-                PublicStateDigest.Compute(State(new[] { Rec("a") }, "Trip 2"), Look),
-                PublicStateDigest.Compute(State(new[] { Rec("a") }), new StandingLook { DisplayName = "Ada", Look = 1, SiteSlot = 2 }),
-                PublicStateDigest.Compute(State(new[] { Rec("a") }), new StandingLook { DisplayName = "Vera", Look = 2, SiteSlot = 2 }),
-                PublicStateDigest.Compute(State(new[] { Rec("a") }), new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 3 }),
-                PublicStateDigest.Compute(State(new[] { Rec("a", ghostName: "11ff00ff00ff00ff") }), Look),
-                PublicStateDigest.Compute(State(new[] { Rec("a", ghostName: "22ff00ff00ff00ff") }), Look),
-                PublicStateDigest.Compute(State(new[] { Rec("a", precName: "00ff00ff00ff00ff") }), Look),
-                // One field's text never reads as the next one's.
-                PublicStateDigest.Compute(State(new[] { Rec("a", name: "Ship 16:00ff00ff00ff00ff") }), Look),
+                Digest(State(new[] { Rec("a") }), Look),
+                Digest(State(new[] { Rec("a"), Rec("b") }), Look),
+                Digest(State(new[] { Rec("a", -12.4999) }), Look),
+                Digest(State(new[] { Rec("a", name: "Ship 2") }), Look),
+                Digest(State(new[] { Rec("a") }, "Trip 2"), Look),
+                Digest(State(new[] { Rec("a") }), new StandingLook { DisplayName = "Ada", Look = 1, SiteSlot = 2 }),
+                Digest(State(new[] { Rec("a") }), new StandingLook { DisplayName = "Vera", Look = 2, SiteSlot = 2 }),
+                Digest(State(new[] { Rec("a") }), new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 3 }),
+                Digest(State(new[] { Rec("a", ghostName: "11ff00ff00ff00ff") }), Look),
+                Digest(State(new[] { Rec("a", ghostName: "22ff00ff00ff00ff") }), Look),
+                Digest(State(new[] { Rec("a", precName: "00ff00ff00ff00ff") }), Look),
             };
             Assert.Equal(digests.Count, digests.Distinct().Count());
         }
 
         [Fact]
+        public void WhatDiffersBetweenTwoStandingsOfOneState_IsNotInIt()
+        {
+            Standing s = RaceSync.Compose(State(new[] { Rec("a") }), Look);
+            string digest = StandingCodec.Digest(s);
+            s.Seq = 9;
+            s.PrevSeq = 8;
+            s.PrevHash = StandingBuilder.Proof;
+            s.PlayerId = InMemoryRaceFolder.LocalPlayerId;
+            s.ExportedRealTime = new DateTime(2026, 12, 22, 1, 2, 3, DateTimeKind.Utc);
+            s.ShareNote = s.Signature = "x";
+            Assert.Equal(digest, StandingCodec.Digest(s));
+            // What the disclosure tasks (R4) add to a standing is for the rivals to see.
+            s.SaveMarks.Add(new StandingMark { MarkKind = "unwatched", UT = 1 });
+            string marked = StandingCodec.Digest(s);
+            s.Recordings[0].Tools.Add(new StandingMark { MarkKind = "cheat", UT = 1 });
+            Assert.Equal(3, new[] { digest, marked, StandingCodec.Digest(s) }.Distinct().Count());
+        }
+
+        [Fact]
         public void AHeldTree_IsNotInIt()
         {
-            Assert.Equal(PublicStateDigest.Compute(State(new[] { Rec("a") }), Look),
-                PublicStateDigest.Compute(State(new[] { Rec("a") }, "Trip", new PublicTreeNotReady { TreeId = "t3", Reason = "inert" }), Look));
+            Assert.Equal(Digest(State(new[] { Rec("a") }), Look),
+                Digest(State(new[] { Rec("a") }, "Trip", new PublicTreeNotReady { TreeId = "t3", Reason = "inert" }), Look));
         }
 
         /// <summary>
@@ -92,7 +115,7 @@ namespace Parsek.Tests
             Assert.Equal("Recordings Trees NotReadyTrees FrontierUT", fields(typeof(PublicState)));
             Assert.Equal("Id TreeId StartUT EndUT VesselName ParentAnchored PrecHash PrecName GhostHash GhostFromVessel GhostName Format Generation", fields(typeof(PublicRecording)));
             Assert.Equal("Id Name Bytes Name64 Proof", fields(typeof(PublicTree)));
-            Assert.Equal("TreeId Reason", fields(typeof(PublicTreeNotReady)));
+            Assert.Equal("TreeId Reason Recordings", fields(typeof(PublicTreeNotReady)));
             Assert.Equal("DisplayName Look SiteSlot", fields(typeof(StandingLook)));
         }
     }

@@ -1,13 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 
 namespace Parsek
 {
     /// <summary>
-    /// Runs the exchange of one session (design 15.3). So far it says, once per session, what is
-    /// there to exchange: the standings this player shared before and what they would share now. It
-    /// writes nothing.
+    /// Runs the exchange of one session (design 15.3): once per session it shares what is new into the
+    /// own mirror. The files of new flights take longer than a frame, so the caller asks
+    /// <see cref="Step"/> each frame until there is nothing left, and may stop at any point: what is
+    /// written by then is used the next time.
     /// </summary>
     internal sealed class RaceSyncDriver
     {
@@ -18,14 +20,21 @@ namespace Parsek
         /// <summary>File names listed in one log line.</summary>
         private const int MaxListed = 5;
 
-        private readonly IRaceFolder folder;
-        private readonly string playerId;
-        private bool started;
+        /// <summary>What a frame gives to deriving.</summary>
+        private const double StepMs = 2.0;
+        /// <summary>A game that ends while deriving derives at most this many files a second time.</summary>
+        private const int FilesPerSave = 64;
 
-        internal RaceSyncDriver(IRaceFolder folder, string playerId)
+        private readonly IRaceFolder folder;
+        private readonly Stopwatch frame = new Stopwatch();
+        private SyncPorts ports;
+        private SyncInputs inputs;
+        /// <summary>The deriving under way; null when there is none.</summary>
+        private Func<bool> derive;
+
+        internal RaceSyncDriver(IRaceFolder folder)
         {
             this.folder = folder;
-            this.playerId = playerId;
         }
 
         /// <summary>
@@ -33,38 +42,144 @@ namespace Parsek
         /// earlier: stock loads the scenario modules in the save's own order, so while the race's
         /// loads the recordings may still be the last game's.
         /// </summary>
-        internal void OnSessionStart(IPublicStateSource source, StandingLook look)
+        /// <param name="start">All but <see cref="SyncInputs.Mirror"/>, which is read here.</param>
+        internal void OnSessionStart(IPublicStateSource source, IRaceClock clock, SyncInputs start)
         {
-            if (started)
+            if (inputs != null)
                 return;
-            started = true;
-            LogOwnMirror(OwnMirror.Scan(folder, playerId));
-            PublicStateResult result;
+            inputs = start;
+            ports = new SyncPorts { Local = folder, Clock = clock, Source = source };
+            Guarded(() =>
+            {
+                inputs.Mirror = OwnMirror.Scan(folder, inputs.PlayerId);
+                LogOwnMirror(inputs.Mirror);
+                ReadFiles();
+                source.RetryFailed();
+                SyncResult result = Run();
+                if (result.Status == SyncStatus.Deriving)
+                    derive = source.Derive(result.State, Keep);
+            });
+        }
+
+        /// <summary>A frame's worth of the work. False when there is none left.</summary>
+        internal bool Step()
+        {
+            if (derive == null)
+                return false;
+            Guarded(() =>
+            {
+                string frozen;
+                if (!RaceFreeze.WritesAllowed(out frozen))
+                {
+                    derive = null;
+                    ParsekLog.Info(Tag, "deriving stopped, reason=" + RaceReadReasons.FrozenPrefix + frozen);
+                    return;
+                }
+                frame.Restart();
+                while (derive())
+                {
+                    if (frame.Elapsed.TotalMilliseconds >= StepMs)
+                        return;
+                }
+                derive = null;
+                SaveFiles();
+                // Each file is there or has failed, and a failed one holds its mission back.
+                if (Run().Status == SyncStatus.Deriving)
+                    ParsekLog.Warn(Tag, "not shared: files are missing after deriving them");
+            });
+            return derive != null;
+        }
+
+        /// <summary>The whole model is behind these calls. A fault in it costs a share, not the scene.</summary>
+        private void Guarded(Action work)
+        {
             try
             {
-                result = source.Snapshot();
+                work();
             }
             catch (Exception ex)
             {
-                // The whole model is behind this call. A fault in it costs a share, not the scene.
-                ParsekLog.Error(ExportTag, "public state: failed: " + ex);
-                return;
+                derive = null;
+                ParsekLog.Error(Tag, "failed: " + ex);
             }
-            LogPublicState(result, look);
         }
 
-        private static void LogPublicState(PublicStateResult result, StandingLook look)
+        private SyncResult Run()
         {
-            PublicState state = result.Shared;
-            if (state == null)
-            {
-                ParsekLog.Info(ExportTag, "public state: notReady reason=" + result.NotReadyReason);
+            SyncResult result = RaceSync.Run(ports, inputs);
+            if (result.State != null)
+                LogPublicState(result.State);
+            if (result.Status == SyncStatus.Waiting)
+                ParsekLog.Info(Tag, "not shared: reason=" + result.Reason);
+            else if (result.Status == SyncStatus.Unchanged)
+                ParsekLog.Info(Tag, "nothing new: digest=" + result.Digest);
+            if (result.Digest != null)
+                NoteDigest(result.Digest);
+            return result;
+        }
+
+        private string Keep(PublicFile file)
+        {
+            string reason = RaceSync.KeepPayload(folder, inputs.Memory.Files, file);
+            if (reason == null && ++inputs.Memory.UnsavedFiles >= FilesPerSave)
+                SaveFiles();
+            return reason;
+        }
+
+        private void ReadFiles()
+        {
+            SyncMemory memory = inputs.Memory;
+            if (memory.FilesRead)
                 return;
+            memory.FilesRead = true;
+            byte[] bytes;
+            string reason;
+            bool read = folder.TryRead(RacePaths.OwnIndex, StandingCodec.MaxBytes, out bytes, out reason)
+                && memory.Files.TryRead(bytes, out reason);
+            if (!read && reason != RaceReadReasons.NotFound)
+                ParsekLog.Info(Tag, "own index not used, reason=" + reason);
+        }
+
+        private void SaveFiles()
+        {
+            SyncMemory memory = inputs.Memory;
+            if (memory.UnsavedFiles == 0)
+                return;
+            byte[] bytes;
+            string reason;
+            if (memory.Files.TryWrite(out bytes, out reason) && folder.Replace(RacePaths.OwnIndex, bytes, out reason))
+                memory.UnsavedFiles = 0;
+            else
+                ParsekLog.Warn(Tag, "own index not written, reason=" + reason);
+        }
+
+        /// <summary>Notes in <c>local.cfg</c> what was shared last. Whatever else the file holds stays.</summary>
+        private void NoteDigest(string digest)
+        {
+            if (inputs.LastStandingDigest == digest)
+                return;
+            byte[] bytes;
+            string reason;
+            ConfigNode node;
+            if (folder.TryRead(RaceManifestCodec.LocalFileName, RaceCfgText.MaxBytes, out bytes, out reason)
+                && RaceCfgText.TryParse(bytes, out node, out reason)
+                && RaceManifestCodec.TryReadLocal(node, out _, out reason))
+            {
+                node.SetValue(RaceManifestCodec.KeyLastStandingDigest, digest, true);
+                if (RaceCfgText.TryFormat(node, out bytes, out reason))
+                    folder.Replace(RaceManifestCodec.LocalFileName, bytes, out reason);
             }
+            if (reason == null)
+                inputs.LastStandingDigest = digest;
+            else
+                ParsekLog.Info(Tag, "last digest not noted, reason=" + reason);
+        }
+
+        private static void LogPublicState(PublicState state)
+        {
             ParsekLog.Info(ExportTag, string.Format(CultureInfo.InvariantCulture,
-                "public state: recordings={0} trees={1} frontierUT={2:R} digest={3} heldTrees={4}",
-                state.Recordings.Count, state.Trees.Count, state.FrontierUT,
-                PublicStateDigest.Compute(state, look), state.NotReadyTrees.Count));
+                "public state: recordings={0} trees={1} frontierUT={2:R} heldTrees={3}",
+                state.Recordings.Count, state.Trees.Count, state.FrontierUT, state.NotReadyTrees.Count));
             var held = new List<string>();
             foreach (PublicTreeNotReady tree in state.NotReadyTrees)
                 held.Add(tree.TreeId + ":" + tree.Reason);

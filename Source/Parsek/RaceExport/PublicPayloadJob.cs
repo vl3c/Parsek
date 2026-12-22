@@ -43,6 +43,16 @@ namespace Parsek
         internal byte[] Bytes { get; private set; }
         internal string Name { get; private set; }
         internal string Reason { get; private set; }
+        internal string Detail { get; private set; }
+
+        /// <summary>The failure lies outside the file's bytes, so the same file may be read another time.</summary>
+        internal bool CanPass => Reason == ReasonFileMissing || Reason == ReasonFileUnread;
+
+        /// <summary>How the exchange names the bytes of the save a file is derived from. It is written into the own index.</summary>
+        internal static string From(SidecarKind source, string sourceHash)
+        {
+            return source + ":" + sourceHash;
+        }
 
         /// <summary>One piece of the work. True when there is nothing left to do.</summary>
         internal bool Step()
@@ -85,8 +95,7 @@ namespace Parsek
         protected void Fail(string reason, string detail)
         {
             Reason = reason;
-            ParsekLog.Warn(Tag, "payload not derived: rec=" + Id + " source=" + Source
-                + " hash=" + SourceHash + " reason=" + reason + " detail=" + (detail ?? "none"));
+            Detail = detail;
         }
 
         /// <summary>The save's own file whose bytes the recording names, or null after a <see cref="Fail"/>.</summary>

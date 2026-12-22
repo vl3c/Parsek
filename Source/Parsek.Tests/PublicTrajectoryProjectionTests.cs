@@ -15,13 +15,12 @@ namespace Parsek.Tests
     [Collection("Sequential")]
     public class PublicTrajectoryProjectionTests : IDisposable
     {
-        private readonly List<string> logLines = new List<string>();
         private readonly string temp = Path.Combine(Path.GetTempPath(), "parsek-public-prec-" + Guid.NewGuid().ToString("N"));
 
         public PublicTrajectoryProjectionTests()
         {
             ParsekLog.ResetTestOverrides();
-            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.TestSinkForTesting = line => { };
             ParsekLog.VerboseOverrideForTesting = true;
             RecordingStore.SuppressLogging = true;
             Directory.CreateDirectory(Path.Combine(temp, "Parsek", "Recordings"));
@@ -124,7 +123,7 @@ namespace Parsek.Tests
         public void AnotherSave_AndAnotherPurse_AreTheSameFile()
         {
             PublicTrajectoryJob first = Share(Flight(Point(10), Point(11)), 3), second = null;
-            PublicStateDigestTests.UnderOddCulture(() => second = Share(Flight(Point(10, 1), Point(11, 2)), 9));
+            StandingDigestTests.UnderOddCulture(() => second = Share(Flight(Point(10, 1), Point(11, 2)), 9));
             Assert.NotEqual(first.SourceHash, second.SourceHash);
             Assert.Equal(first.Name, second.Name);
             Assert.Equal(first.Bytes, second.Bytes);
@@ -178,7 +177,6 @@ namespace Parsek.Tests
                 File.WriteAllBytes(Head("a"), whole.Take(length).ToArray());
                 Assert.Equal("trajectory-unreadable", ShareFile("a", temp).Reason);
             }
-            Assert.All(logLines.Where(l => l.Contains("payload not derived")), l => Assert.Contains("[WARN][RaceExport]", l));
         }
 
         [Fact]

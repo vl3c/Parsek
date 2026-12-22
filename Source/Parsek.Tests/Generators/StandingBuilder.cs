@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Parsek.Tests.Generators
 {
-    /// <summary>Standing files as a writer of this format makes them (design 6.1), by hand until the exporter does.</summary>
+    /// <summary>Standing files as a writer of this format makes them (design 6.1), by hand, so that the writer is not proved by itself.</summary>
     internal static class StandingBuilder
     {
         internal const string TreeId = "0123456789abcdef0123456789abcdef";
@@ -78,7 +78,7 @@ namespace Parsek.Tests.Generators
 
         internal static byte[] Bytes(ConfigNode file)
         {
-            return Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(file));
+            return StandingCodec.WithProof(Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(file)));
         }
     }
 }

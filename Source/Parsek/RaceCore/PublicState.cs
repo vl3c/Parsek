@@ -15,15 +15,14 @@ namespace Parsek
         internal readonly bool ParentAnchored;
         /// <summary>With <see cref="Id"/>, the key of the trajectory bytes the save itself holds.</summary>
         internal readonly string PrecHash;
-        /// <summary>The name of the shared trajectory file; null until its bytes were derived
-        /// (<c>PublicPayloadPass</c>).</summary>
+        /// <summary>The name of the shared trajectory file; null while the own mirror does not hold it
+        /// (<see cref="OwnMirrorIndex"/>).</summary>
         internal readonly string PrecName;
         /// <summary>With <see cref="Id"/>, the key of the snapshot bytes the save itself holds.</summary>
         internal readonly string GhostHash;
         /// <summary>The ghost looks like the craft, so the save holds the craft's snapshot alone.</summary>
         internal readonly bool GhostFromVessel;
-        /// <summary>The name of the shared ghost file; null until its bytes were derived
-        /// (<c>PublicPayloadPass</c>).</summary>
+        /// <summary>The name of the shared ghost file; null while the own mirror does not hold it.</summary>
         internal readonly string GhostName;
         /// <summary>The layout of the SHARED trajectory file, whatever layout the save's own has.</summary>
         internal readonly int Format;
@@ -48,7 +47,8 @@ namespace Parsek
         }
     }
 
-    /// <summary>One mission and its tree file.</summary>
+    /// <summary>One mission and its tree file. The file is whole once every flight in it has its names:
+    /// it holds their files' proofs.</summary>
     internal sealed class PublicTree
     {
         internal readonly string Id;
@@ -72,6 +72,8 @@ namespace Parsek
     {
         internal string TreeId;
         internal string Reason;
+        /// <summary>Its flights that count now, not fit to share; null when the mission could not be read.</summary>
+        internal IReadOnlyList<PublicRecording> Recordings;
     }
 
     /// <summary>
