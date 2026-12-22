@@ -195,7 +195,7 @@ def make_shots(root, name="2026-09-11_0548_SYN-1-census-widgets_shots",
     for d in (zynthia, qorvex):
         with open(os.path.join(path, d["label"] + ".gui.json"), "w",
                   encoding="utf-8") as fh:
-            json.dump(d, fh)
+            fh.write(json.dumps(d))
         if with_png:
             # One bright band per tab, inside the grid's own rect
             # [280,43,680,21], so `grid_label_runs` has something real to read.
@@ -421,7 +421,7 @@ class EscapingTests(unittest.TestCase):
             d["roots"][0]["children"][-1]["tooltip"] = self.NASTY
             with open(os.path.join(shots, "syn-widgets-zynthia-advanced.gui.json"), "w",
                       encoding="utf-8") as fh:
-                json.dump(d, fh)
+                fh.write(json.dumps(d))
             model = gmi.build_model([shots], make_scenarios(root), with_photos=False)
             html = gmi.render_html(model)
             self.assertNotIn("<img src=x", html)
@@ -520,7 +520,7 @@ class FontDeltaTests(unittest.TestCase):
         d["roots"][0]["fontStyle"] = "bold"
         d["roots"][0]["children"][-1]["fontSize"] = 10
         with open(path, "w", encoding="utf-8") as fh:
-            json.dump(d, fh)
+            fh.write(json.dumps(d))
         model = gmi.build_model([shots], make_scenarios(root), with_photos=False)
         cap = [c for c in model["captures"] if c["tab"] == "zynthia"][0]
         self.assertEqual((cap["roots"][0]["fs"], cap["roots"][0]["fw"]), (16, "b"))
@@ -1216,7 +1216,7 @@ class EndToEndRenderTests(unittest.TestCase):
             fh.write("{ not json")
         with open(os.path.join(self.shots, "syn-wrongschema.gui.json"), "w",
                   encoding="utf-8") as fh:
-            json.dump({"schema": "something/9", "roots": []}, fh)
+            fh.write(json.dumps({"schema": "something/9", "roots": []}))
         model = gmi.build_model([self.shots], self.scen, with_photos=False)
         self.assertEqual(len(model["captures"]), 2)
 
@@ -1665,7 +1665,7 @@ class TabNameResolutionTests(unittest.TestCase):
                 assert grid["kind"] == "buttongrid", grid["kind"]
                 grid["textValue"] = newtv
                 with open(f, "w", encoding="utf-8") as fh:
-                    json.dump(d, fh)
+                    fh.write(json.dumps(d))
             dirs.append(path)
         return gmi.build_model(dirs, make_scenarios(self.root), with_photos=False)
 
@@ -1965,7 +1965,7 @@ class RichTextTests(unittest.TestCase):
             d = json.load(fh)
         d["roots"][0]["children"][-1]["text"] = nasty
         with open(path, "w", encoding="utf-8") as fh:
-            json.dump(d, fh)
+            fh.write(json.dumps(d))
         self.nasty = nasty
         self.model = gmi.build_model([shots], make_scenarios(root), with_photos=False)
         self.html = gmi.render_html(self.model)
@@ -2091,7 +2091,7 @@ class DialogCaptureTests(unittest.TestCase):
             d["label"] = label
             d["screenshotHint"] = label + ".png"
             with open(path, "w", encoding="utf-8") as fh:
-                json.dump(d, fh)
+                fh.write(json.dumps(d))
         return gmi.build_model([shots], make_scenarios(root),
                                with_photos=with_photos)
 
@@ -2152,7 +2152,7 @@ class CensusFrameSizeTests(unittest.TestCase):
             node("label", [1500, 900, 190, 21], "far row"),
         ], grid_value="Zynthia", screen=screen)
         with open(os.path.join(path, label + ".gui.json"), "w", encoding="utf-8") as fh:
-            json.dump(d, fh)
+            fh.write(json.dumps(d))
         tiny_png(os.path.join(path, label + ".png"), screen[0], screen[1],
                  bands=((300, 48, 380, 60),))
 
@@ -2433,7 +2433,7 @@ class MutationPinningTests(unittest.TestCase):
                 if second_differs and path is late:
                     d["roots"][0]["children"][-1]["text"] = "a genuinely new row"
                 with open(f, "w", encoding="utf-8") as fh:
-                    json.dump(d, fh)
+                    fh.write(json.dumps(d))
         return gmi.build_model([early, late], make_scenarios(self.root),
                                with_photos=False)
 
@@ -2641,7 +2641,7 @@ def make_mock_shots(root, name="2026-09-21_2200_SYN-2-gallery-mock_shots",
     for d in (lost, hold):
         with open(os.path.join(path, d["label"] + ".gui.json"), "w",
                   encoding="utf-8") as fh:
-            json.dump(d, fh)
+            fh.write(json.dumps(d))
         if with_png:
             tiny_png(os.path.join(path, d["label"] + ".png"))
     return path
@@ -3263,7 +3263,7 @@ class RetiredStateTests(unittest.TestCase):
         for verdict, want in (("PASS", True), ("PARSEK-FAIL", False),
                               ("INVALID", False)):
             with open(res, "w", encoding="utf-8") as fh:
-                json.dump({"verdict": verdict}, fh)
+                fh.write(json.dumps({"verdict": verdict}))
             self.assertIs(gmi.run_complete(shots), want, verdict)
         with open(res, "w", encoding="utf-8") as fh:
             fh.write("{not json")
@@ -3288,7 +3288,7 @@ class RetiredEndToEndTests(unittest.TestCase):
         if verdict is not None:
             with open(self.new[:-len("_shots")] + ".json", "w",
                       encoding="utf-8") as fh:
-                json.dump({"verdict": verdict}, fh)
+                fh.write(json.dumps({"verdict": verdict}))
         return gmi.build_model([self.old, self.new], make_scenarios(self.root),
                                with_photos=False)
 
@@ -3460,7 +3460,7 @@ class NewestTabNameTests(unittest.TestCase):
             d = json.load(fh)
         d["roots"][0]["children"][0]["textValue"] = newtv
         with open(f, "w", encoding="utf-8") as fh:
-            json.dump(d, fh)
+            fh.write(json.dumps(d))
         # the older directory is listed FIRST either way: order must not matter
         dirs = sorted([base, other])
         model = gmi.build_model(dirs, make_scenarios(self.root), with_photos=False)
@@ -3519,7 +3519,7 @@ class HoverFromTheLogTests(unittest.TestCase):
             src["label"] = "syn-widgets-idle-advanced"
             with open(os.path.join(path, "syn-widgets-idle-advanced.gui.json"),
                       "w", encoding="utf-8") as fh:
-                json.dump(src, fh)
+                fh.write(json.dumps(src))
             shutil.copyfile(
                 os.path.join(path, "syn-widgets-zynthia-advanced.png"),
                 os.path.join(path, "syn-widgets-idle-advanced.png"))
@@ -3698,7 +3698,7 @@ class WindowSummaryTests(unittest.TestCase):
                      grid_value="Zynthia", utc="2026-09-21T21:06:10Z")
         with open(os.path.join(second, extra["label"] + ".gui.json"), "w",
                   encoding="utf-8") as fh:
-            json.dump(extra, fh)
+            fh.write(json.dumps(extra))
         with open(os.path.join(second, "KSP.log"), encoding="utf-8") as fh:
             log = fh.read()
         log += ("[LOG 00:00:09] [Parsek][INFO][TestCommands] capturescreenshot "

@@ -24,6 +24,7 @@ for _p in (HARNESS_ROOT, HERE, TOOLS_DIR):
 
 import hlib  # noqa: E402
 import savepatch  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 SPLASHDOWN_SFS = os.path.join(HARNESS_ROOT, "fixtures", "saves",
                               "kerbin-splashdown-recorded", "persistent.sfs")
@@ -263,12 +264,10 @@ class CommittedSpecUsageTests(unittest.TestCase):
     under the machine lock."""
 
     def test_every_declaring_spec_patches_its_own_fixture(self):
-        import tomllib
         scenarios = os.path.join(HARNESS_ROOT, "scenarios")
         declaring = []
         for name in sorted(n for n in os.listdir(scenarios) if n.endswith(".toml")):
-            with open(os.path.join(scenarios, name), "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(os.path.join(scenarios, name))
             fixture = spec.get("fixture") or {}
             entries = savepatch.declared_part_inventory(fixture)
             if not entries:

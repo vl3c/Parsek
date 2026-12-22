@@ -18,8 +18,9 @@ Runnable with the stdlib runner only::
 """
 
 import os
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENARIOS_DIR = os.path.join(os.path.dirname(HERE), "scenarios")
@@ -100,8 +101,7 @@ class CommittedSpecsWaitForFlightReadyTests(unittest.TestCase):
         self.assertTrue(names)
         offenders = []
         for name in names:
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             steps = (spec.get("driver") or {}).get("steps") or []
             for rewind, jump in unguarded_time_steps(steps):
                 offenders.append("%s: step %d (%s) follows InvokeRewind step %d"

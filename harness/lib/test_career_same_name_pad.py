@@ -34,10 +34,7 @@ import importlib.util
 import os
 import unittest
 
-try:
-    import tomllib
-except ImportError:  # pragma: no cover - Python < 3.11
-    import tomli as tomllib  # type: ignore
+from _fixture_corpus import load_toml
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _HARNESS = os.path.dirname(_HERE)
@@ -220,8 +217,7 @@ class L6SpecFixtureSyncTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        with open(SPEC_PATH, "rb") as fh:
-            cls.spec = tomllib.load(fh)
+        cls.spec = load_toml(SPEC_PATH)
 
     def test_the_spec_stages_this_fixture(self):
         self.assertEqual("fixtures/saves/%s" % FIXTURE_NAME,

@@ -13,8 +13,9 @@ import importlib.util
 import math
 import os
 import re
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 HARNESS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO_ROOT = os.path.dirname(HARNESS_ROOT)
@@ -119,8 +120,7 @@ class CsOrbiterCraftTests(unittest.TestCase):
                 self.assertIn("\tlink = %s\n" % token, text)
 
     def test_the_spec_flies_this_craft_after_researching_both_nodes(self):
-        with open(SPEC, "rb") as fh:
-            spec = tomllib.load(fh)
+        spec = load_toml(SPEC)
         self.assertEqual("fixtures/saves/cs-career-mc1", spec["fixture"]["saveTemplate"])
         steps = spec["driver"]["steps"]
         editor = next(i for i, s in enumerate(steps) if s.get("cmd") == "GoToEditor")
@@ -131,8 +131,7 @@ class CsOrbiterCraftTests(unittest.TestCase):
         self.assertEqual(list(TECH_RESEARCHED_BY_THE_LANE), researched)
 
     def test_the_mission_stages_match_the_craft(self):
-        with open(SPEC, "rb") as fh:
-            params = tomllib.load(fh)["driver"]["missionParams"]
+        params = load_toml(SPEC)["driver"]["missionParams"]
         # MechJeb stops after the Swivel stage; the machine's one owed reentry stage
         # is the pod separation; the chute is the mission's deploy, never a stage.
         self.assertEqual(self.b.STAGE_SWIVEL, params["autostageLimit"])
@@ -229,8 +228,7 @@ class CsMunFlybyCraftTests(unittest.TestCase):
         self.assertEqual([], self.b.check())
 
     def test_the_spec_flies_this_craft_and_stops_autostage_above_the_pod(self):
-        with open(MUN_SPEC, "rb") as fh:
-            spec = tomllib.load(fh)
+        spec = load_toml(MUN_SPEC)
         self.assertEqual("fixtures/saves/cs-career-ts1", spec["fixture"]["saveTemplate"])
         steps = spec["driver"]["steps"]
         editor = next(i for i, s in enumerate(steps) if s.get("cmd") == "GoToEditor")
@@ -341,16 +339,14 @@ class CsMunLanderCraftTests(unittest.TestCase):
         # CS-7's first flight (2026-10-27_2326) flew this craft and ran out of charge;
         # the lane now flies `--variant solar` from CS-6c's save. This cut stays
         # derivable (cs-career-mun2 / mun3 carry it) and stays out of the spec.
-        with open(CS7_SPEC, "rb") as fh:
-            spec = tomllib.load(fh)
+        spec = load_toml(CS7_SPEC)
         steps = spec["driver"]["steps"]
         editor = next(i for i, s in enumerate(steps) if s.get("cmd") == "GoToEditor")
         self.assertEqual(self.b.SOLAR_SHIP_NAME, steps[editor]["args"]["craft"])
         self.assertNotEqual(self.b.LANDER_SHIP_NAME, steps[editor]["args"]["craft"])
 
     def test_cs6b_researches_the_same_node(self):
-        with open(CS6B_SPEC, "rb") as fh:
-            steps = tomllib.load(fh)["driver"]["steps"]
+        steps = load_toml(CS6B_SPEC)["driver"]["steps"]
         researched = [s["args"]["node"] for s in steps if s.get("cmd") == "KscAction"
                       and s["args"].get("action") == "research-node"]
         self.assertEqual(list(TECH_RESEARCHED_FOR_CS7), researched)
@@ -490,8 +486,7 @@ class CsMunScienceCraftTests(unittest.TestCase):
                 self.assertIn("\tlink = %s\n" % token, text)
 
     def test_the_spec_flies_this_craft_and_stops_autostage_above_the_pod(self):
-        with open(CS6C_SPEC, "rb") as fh:
-            spec = tomllib.load(fh)
+        spec = load_toml(CS6C_SPEC)
         self.assertEqual("fixtures/saves/cs-career-mun3", spec["fixture"]["saveTemplate"])
         steps = spec["driver"]["steps"]
         editor = next(i for i, s in enumerate(steps) if s.get("cmd") == "GoToEditor")
@@ -878,8 +873,7 @@ class CsMunSolarLanderCraftTests(unittest.TestCase):
             self.assertGreater(o["peak"], 3.0 * self.b.SOLAR_HEAT_CEILING)
 
     def test_the_spec_flies_the_builders_loft(self):
-        with open(CS7_SPEC, "rb") as fh:
-            params = tomllib.load(fh)["driver"]["missionParams"]
+        params = load_toml(CS7_SPEC)["driver"]["missionParams"]
         loft = self.b.SOLAR_LOFT
         self.assertEqual(0, params["ascentType"])
         self.assertEqual(self.b.SOLAR_TARGET_APOAPSIS_M, params["targetApoapsisMeters"])
@@ -891,8 +885,7 @@ class CsMunSolarLanderCraftTests(unittest.TestCase):
             self.assertEqual(float(loft[field]), float(params[key]), key)
 
     def test_the_spec_flies_this_craft_from_cs6cs_save(self):
-        with open(CS7_SPEC, "rb") as fh:
-            spec = tomllib.load(fh)
+        spec = load_toml(CS7_SPEC)
         # The ladder is a chain: CS-7 flies from CS-6c's produced save, which holds
         # every node the craft needs, so CS-7 runs no KSC step.
         self.assertEqual("fixtures/saves/cs-career-mun4", spec["fixture"]["saveTemplate"])
@@ -900,8 +893,7 @@ class CsMunSolarLanderCraftTests(unittest.TestCase):
         editor = next(i for i, s in enumerate(steps) if s.get("cmd") == "GoToEditor")
         self.assertEqual("CS Mun Solar Lander", steps[editor]["args"]["craft"])
         self.assertFalse(any(s.get("cmd") == "KscAction" for s in steps[:editor]))
-        with open(CS6C_SPEC, "rb") as fh:
-            cs6c_steps = tomllib.load(fh)["driver"]["steps"]
+        cs6c_steps = load_toml(CS6C_SPEC)["driver"]["steps"]
         researched = [s["args"]["node"] for s in cs6c_steps
                       if s.get("cmd") == "KscAction"
                       and s["args"].get("action") == "research-node"]

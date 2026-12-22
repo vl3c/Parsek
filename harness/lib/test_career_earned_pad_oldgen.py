@@ -17,8 +17,9 @@ import importlib.util
 import os
 import re
 import sys
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _HARNESS = os.path.dirname(_HERE)
@@ -152,8 +153,7 @@ class GC3SpecFixtureSyncTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        with open(SPEC_PATH, "rb") as fh:
-            cls.spec = tomllib.load(fh)
+        cls.spec = load_toml(SPEC_PATH)
         cls.builder = _load_builder()
         cls.lines = _lines(FIXTURE_SFS)
         cls.rows = _ledger_rows(_lines(FIXTURE_LEDGER))

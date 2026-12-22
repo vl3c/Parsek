@@ -37,6 +37,7 @@ import hlib  # noqa: E402
 import savepatch  # noqa: E402
 import build_career_pad_craft as nodebase  # noqa: E402
 import build_rover_relay_c_recorded as relayc  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 FIXTURE_NAME = "rover-relay-c-recorded"
 FIXTURE_SFS = os.path.join(HARNESS_ROOT, "fixtures", "saves", FIXTURE_NAME,
@@ -1494,11 +1495,9 @@ class CommittedSpecUsageTests(unittest.TestCase):
     }
 
     def _specs(self):
-        import tomllib
         scenarios = os.path.join(HARNESS_ROOT, "scenarios")
         for name in sorted(n for n in os.listdir(scenarios) if n.endswith(".toml")):
-            with open(os.path.join(scenarios, name), "rb") as fh:
-                yield name, tomllib.load(fh)
+            yield name, load_toml(os.path.join(scenarios, name))
 
     def test_live_state_only_names_derived_fixtures_and_pids(self):
         for name, spec in self._specs():

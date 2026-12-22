@@ -13,6 +13,8 @@ import os
 import re
 import unittest
 
+from _fixture_corpus import load_toml
+
 HARNESS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILDER = os.path.join(HARNESS_ROOT, "tools", "build_psub_craft.py")
 CRAFT = os.path.join(HARNESS_ROOT, "fixtures", "saves", "bdock-forge-base", "Ships", "VAB",
@@ -104,9 +106,7 @@ class PsubCraftShapeTests(unittest.TestCase):
                 self.assertGreater(math.cos(az) * dx + math.sin(az) * dz, 0.0, tank.key)
 
     def test_the_forge_launches_this_craft_by_name(self):
-        import tomllib
-        with open(FORGE_SPEC, "rb") as fh:
-            spec = tomllib.load(fh)
+        spec = load_toml(FORGE_SPEC)
         self.assertEqual(builder.SHIP_NAME, spec["driver"]["missionParams"]["craftName"])
         self.assertEqual("fixtures/saves/bdock-forge-base", spec["fixture"]["saveTemplate"])
 

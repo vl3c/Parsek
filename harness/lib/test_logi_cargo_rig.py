@@ -17,8 +17,9 @@ Stdlib only; no KSP, no network. ASCII only.
 
 import importlib.util
 import os
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _HARNESS = os.path.dirname(_HERE)
@@ -35,8 +36,7 @@ def _load_builder():
 
 
 def _read_toml(path):
-    with open(path, "rb") as fh:
-        return tomllib.load(fh)
+    return load_toml(path)
 
 
 class CraftDriftTests(unittest.TestCase):

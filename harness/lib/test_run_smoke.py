@@ -33,6 +33,7 @@ import ast
 import copy
 import hashlib
 import inspect
+import functools
 import io
 import json
 import os
@@ -55,8 +56,14 @@ import hlib  # noqa: E402
 import oracle  # noqa: E402
 import rendercompose  # noqa: E402
 import run  # noqa: E402
+import _fixture_corpus as corpus  # noqa: E402
 import savepatch  # noqa: E402
 import status  # noqa: E402
+
+
+def setUpModule():
+    corpus.share_toml(run)
+
 
 FAKE_KSP = os.path.join(HERE, "_fake_ksp.py")
 FAKE_MISSION = os.path.join(HERE, "_fake_mission.py")
@@ -299,7 +306,7 @@ class FakeRuntime(run.Runtime):
         else:  # "ok"
             block = self._career_block_json()
         with open(os.path.join(out_dir, "%s.analysis.json" % leaf), "w", encoding="utf-8") as fh:
-            json.dump({"careerSave": block}, fh)
+            fh.write(json.dumps({"careerSave": block}))
         return run.ToolResult(0, False)
 
     def run_log_validate(self, log_path, killed, no_recording, timeout, background_end=False):
@@ -325,7 +332,7 @@ def _write_manifest(instance_dir, profile):
         "devSourcedMods": {},
     }
     with open(os.path.join(parsek_gd, "provision-manifest.json"), "w", encoding="utf-8") as fh:
-        json.dump(manifest, fh)
+        fh.write(json.dumps(manifest))
 
 
 def _make_spec(save_template, run_tests_budget, run_budget):
@@ -2519,7 +2526,7 @@ class ReadMissionVerdictSchemaGateTests(unittest.TestCase):
     def _write(self, obj):
         p = os.path.join(self.tmp, "m.json")
         with open(p, "w", encoding="utf-8") as fh:
-            json.dump(obj, fh)
+            fh.write(json.dumps(obj))
         return p
 
     def test_correct_schema_returns_verdict(self):
@@ -4585,7 +4592,7 @@ class ProducedSaveSnapshotSmokeTests(unittest.TestCase):
             with open(os.path.join(run.RESULTS_DIR,
                                    "%s.json" % name[:-len(run.SAVE_SNAPSHOT_DIR_SUFFIX)]),
                       "w", encoding="utf-8") as fh:
-                json.dump({"schema": hlib.SCHEMA_VERSION, "scenarioId": sid}, fh)
+                fh.write(json.dumps({"schema": hlib.SCHEMA_VERSION, "scenarioId": sid}))
             os.utime(d, (1000 + i, 1000 + i))
         bystander = os.path.join(run.RESULTS_DIR, "old0_SMOKE-fake_shots")
         os.makedirs(bystander, exist_ok=True)
@@ -4626,7 +4633,7 @@ class ProducedSaveSnapshotSmokeTests(unittest.TestCase):
         os.makedirs(shots_tmp, exist_ok=True)
         json_path = os.path.join(run.RESULTS_DIR, "old9_SMOKE-fake.json")
         with open(json_path, "w", encoding="utf-8") as fh:
-            json.dump({"schema": hlib.SCHEMA_VERSION, "scenarioId": "SMOKE-fake"}, fh)
+            fh.write(json.dumps({"schema": hlib.SCHEMA_VERSION, "scenarioId": "SMOKE-fake"}))
 
         result, _ = self._run("pass")
         self.assertTrue(result["snapshot"]["ran"], result["snapshot"]["reason"])
@@ -4924,7 +4931,7 @@ class MachineLockWiringTests(unittest.TestCase):
         path = self._lock()
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as fh:
-            json.dump(payload, fh)
+            fh.write(json.dumps(payload))
         return path
 
     def _read(self):
@@ -8249,6 +8256,18 @@ def _split_parts(text):
     return tuple(p for p in text.replace("\\", "/").split("/") if p)
 
 
+@functools.lru_cache(maxsize=4)
+def _module_functions(text):
+    return {n.name: n for n in ast.parse(text).body if isinstance(n, ast.FunctionDef)}
+
+
+@functools.lru_cache(maxsize=512)
+def _function_nodes(fn):
+    """(every node of ``fn`` in walk order, {child: parent})."""
+    nodes = list(ast.walk(fn))
+    return nodes, {child: node for node in nodes for child in ast.iter_child_nodes(node)}
+
+
 class _InstanceReadWalker:
     """Fail-closed AST walk of every value derived from the instance root in the
     post-quit call graph of run.py (following calls into run.py / hlib functions).
@@ -8279,8 +8298,7 @@ class _InstanceReadWalker:
         # sources: {"run": text, "hlib": text}
         self.modules = {}
         for mod, text in sources.items():
-            tree = ast.parse(text)
-            self.modules[mod] = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+            self.modules[mod] = _module_functions(text)
         self.files, self.dirs = _copy_set()
         self.problems = []
         self.reads = set()
@@ -8303,15 +8321,12 @@ class _InstanceReadWalker:
             return
         self._seen.add(key)
         fn = self.modules[mod][fn_name]
-        parents = {}
-        for node in ast.walk(fn):
-            for child in ast.iter_child_nodes(node):
-                parents[child] = node
+        nodes, parents = _function_nodes(fn)
         taint = dict(bindings)
         changed = True
         while changed:
             changed = False
-            for node in ast.walk(fn):
+            for node in nodes:
                 if isinstance(node, ast.Assign) and len(node.targets) == 1 \
                         and isinstance(node.targets[0], ast.Name):
                     rel = self._eval(node.value, taint, "%s.%s" % (mod, fn_name), report=False)
@@ -8320,7 +8335,7 @@ class _InstanceReadWalker:
                         taint[name] = rel
                         changed = True
         where = "%s.%s" % (mod, fn_name)
-        for node in ast.walk(fn):
+        for node in nodes:
             if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) \
                     and node.id in taint:
                 self._usage(node, taint[node.id], taint, parents, mod, where)
@@ -8497,10 +8512,7 @@ def _collect_logs_problems(text):
         names = {n.id for n in ast.walk(fn) if isinstance(n, ast.Name)}
         if "ksp_dir" not in params and "ksp_dir" not in names:
             continue
-        parents = {}
-        for node in ast.walk(fn):
-            for child in ast.iter_child_nodes(node):
-                parents[child] = node
+        nodes, parents = _function_nodes(fn)
         taint = {"ksp_dir": ()}
 
         def chain(expr, rel):
@@ -8936,7 +8948,7 @@ class PartParityHarvestSmokeTests(unittest.TestCase):
             doc = json.load(fh)
         doc["views"][1]["realPx"] += 3
         with open(path, "w", encoding="utf-8") as fh:
-            json.dump(doc, fh)
+            fh.write(json.dumps(doc))
         result = self._run(self._spec())
         self.assertEqual((hlib.VERDICT_INVALID, "parity-instrument"),
                          (result["verdict"], result["subkind"]))
