@@ -616,6 +616,16 @@ stays in the clause and gets the amber line, unless a cargo warning is shown. A 
 in orbit is not built dry: its stays are all kept, and the build would leave the scratch route's station
 reading in the session. While a body is not loaded the window reads as before.
 
+**The candidate rows and an offered part (2026-12-22, after the merge with the direct hop).** A
+candidate's `Transit` cell and the part a refused flight offers read the run as the created route flies
+it, measured by the Create Route window's own dry build (`RouteTrimService.FlownRunSeconds`) at most
+4 candidates per refresh and remembered until the committed recordings, the flight or the part change
+(`Logistics/CandidateRunLengths.cs`); a row not measured yet shows the recorded run. Before, the row
+said 162.74 s and the window it opened 116.02 s. The countdown and the arrival read `Route.RunSeconds`
+for the next launch on every basis, a re-aimed early launch and a ladder launch's extra laps included.
+The part "from B" of `rover-relay-c-trimmed-only` (lane RVR-26) holds no docked wait: 61.64 s recorded,
+shown and flown.
+
 **Numbers.** `rover-relay-c-recorded`: 162.74 -> 116.02 s, docks at launch + 44.38 and + 116.02.
 `rover-relay-recorded`: 151.44 -> 103.66 s. No other committed route fixture holds a middle stop on the
 ground.

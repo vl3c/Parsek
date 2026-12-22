@@ -12,12 +12,21 @@ namespace Parsek
     {
         private static double CandidateTransit(RouteCandidate candidate)
         {
-            // CRE-2: the player-shown transit must match the route's ACTUAL span,
+            // CRE-2: the recorded run must match the route's ACTUAL span,
             // which the builder computes as [root.StartUT .. undockUT] (the full
             // rendered path), NOT the leaf dock-child span (src.EndUT - src.StartUT).
             // Reuse the single span helper so display and creation never diverge.
             if (candidate?.Analysis == null) return 0.0;
             return RouteCreationDialog.ComputeRootToUndockSpan(candidate.Analysis, candidate.Tree);
+        }
+
+        // The length the created route's runs have: the recorded span less the docked time its
+        // loop leaves out. The recorded span until the flight is measured.
+        internal static double CandidateRunSeconds(CandidateRunLengths runs, RouteCandidate candidate)
+        {
+            RecordingTree tree = candidate?.Tree;
+            return runs.Of(tree?.Id, tree, RouteTrimChoice.Describe(candidate?.OfferedTrim),
+                CandidateTransit(candidate), () => RouteTrimService.FlownRunSeconds(tree, candidate.OfferedTrim));
         }
 
         private static string FormatOrigin(Route route)

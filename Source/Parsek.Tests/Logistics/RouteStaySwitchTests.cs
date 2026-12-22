@@ -615,6 +615,99 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(line, after);
         }
 
+        // catches: the candidate row promising the recorded run while the Create Route window and
+        // the route made from it fly the shorter one.
+        [Fact]
+        public void CandidateRow_ShowsTheRunTheRouteWillFly()
+        {
+            StoreRelay(RouteStatus.Paused);
+            RecordingTree tree = RecordingStore.CommittedTrees.Single();
+            var candidate = new RouteCandidate
+            {
+                Tree = tree, Analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet)
+            };
+            var runs = new CandidateRunLengths();
+            runs.BeginSweep(1);
+            Assert.Equal(Cut, LogisticsWindowUI.CandidateRunSeconds(runs, candidate), 3);
+        }
+
+        // catches: a flight offered only in part (its last stop cannot be told) showing the
+        // recorded length of that part, docked time included.
+        [Fact]
+        public void OfferedPart_ShowsAndFliesTheRunWithoutItsDockedWait()
+        {
+            StoreRelay(RouteStatus.Paused);
+            RouteStore.ResetForTesting();
+            RecordingTree tree = RecordingStore.CommittedTrees.Single();
+            AddStopThatCannotBeTold(tree);
+            RouteAnalysisResult whole = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
+            Assert.False(whole.IsEligible);
+            RouteTrimService.TrimOfferSearch search = RouteTrimService.SearchOffer(tree, whole);
+            int choices = 60, builds = 4;
+            search.Step(ref choices, ref builds);
+            RouteCandidate offer = search.Offer;
+            Assert.True(offer != null, whole.Status + " tried " + search.Tried);
+            Assert.StartsWith("start=Default end=dock-274.18", RouteTrimChoice.Describe(offer.OfferedTrim));
+
+            var runs = new CandidateRunLengths();
+            runs.BeginSweep(1);
+            Assert.Equal(Cut, LogisticsWindowUI.CandidateRunSeconds(runs, offer), 3);
+
+            Route route = RouteCreationService.CreatePausedFromCandidate(offer, null,
+                LogisticsWindowUI.ResolveWindowCreateInterval(offer), Game.Modes.SANDBOX, 9000.0, offer.OfferedTrim).Route;
+            Assert.NotNull(route);
+            Assert.Equal(Recorded, route.TransitDuration, 3);
+            Assert.Equal(Cut, route.RunSeconds, 3);
+            Assert.Equal(Cut, route.DispatchInterval, 3);
+        }
+
+        // A third dock 5 s after the undock at A, at a vessel nobody can name. It moves cargo: a
+        // dock that moves none is no stop, and the search would not see it.
+        private static void AddStopThatCannotBeTold(RecordingTree tree)
+        {
+            RouteConnectionWindow a = tree.Recordings.Values
+                .SelectMany(r => r.RouteConnectionWindows ?? new List<RouteConnectionWindow>())
+                .Single(w => w.WindowId.StartsWith("dock-274.18"));
+            Recording tail = tree.Recordings["ec4bf428ea0048adbeaede46aa2f6b49"];
+            RouteConnectionWindow w = a.DeepClone();
+            w.WindowId = "w-unknown";
+            w.DockUT = a.UndockUT + 5.0;
+            w.UndockUT = a.UndockUT + 9.0;
+            w.EndpointAtDock = null;
+            w.TransferTargetVesselPid = 777u;
+            tail.RouteConnectionWindows = new List<RouteConnectionWindow> { w };
+        }
+
+        // ------------------------------------------------------------------
+        // The countdown and the arrival
+        // ------------------------------------------------------------------
+
+        // catches: the Next cell or the arrival naming the recorded timing on a route whose runs
+        // leave out the docked wait, or naming the short timing for a run that still ends on the
+        // old one.
+        [Fact]
+        public void CountdownAndArrival_FollowTheRunThatIsFlown()
+        {
+            Route route = StoreRelay(RouteStatus.Active);
+            Tick(Anchor + 10.0, Anchor + 100.0);
+            Assert.Equal(Recorded - 100.0, SecondsToDelivery(route, Anchor + 100.0), 3);
+            Assert.Equal(Recorded, RouteOrchestrator.NextRunTransitSeconds(route, Anchor + 100.0), 3);
+
+            Tick(Anchor + 101.0, Anchor + 170.0);
+            double launch = Anchor + Recorded;
+            Assert.Equal(launch + Cut - (Anchor + 170.0), SecondsToDelivery(route, Anchor + 170.0), 3);
+            Assert.Equal(Cut, RouteOrchestrator.NextRunTransitSeconds(route, Anchor + 170.0), 3);
+            // Inside the 10 s wait at B, and after the cut.
+            Tick(Anchor + 171.0, launch + 60.0);
+            Assert.Equal(Cut - 60.0, SecondsToDelivery(route, launch + 60.0), 3);
+        }
+
+        private static double SecondsToDelivery(Route route, double ut)
+        {
+            Assert.True(RouteOrchestrator.TryComputeSecondsToNextDockCrossing(route, ut, out double seconds));
+            return seconds;
+        }
+
         // catches (ruling O9): a wait the route has to keep shown like one it leaves out.
         [Fact]
         public void TrimWindow_SaysWhichWaitIsKept()

@@ -82,6 +82,49 @@ namespace Parsek.Tests.Logistics
                 && l.Contains("whole=UntrackedCargoGain"));
         }
 
+        // catches: the offered part losing time to a stay outside it (B is its start depot, A its
+        // end), or the row, the Create Route window and the route naming different lengths.
+        [Fact]
+        public void OfferedPart_HoldsNoWait_AndRunsAsRecorded()
+        {
+            GhostPlaybackLogic.ResetForTesting();
+            RecordingStore.ResetForTesting();
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = new RouteStaySwitchTests.Bodies();
+            try
+            {
+                RecordingTree tree = Load();
+                foreach (Recording rec in tree.Recordings.Values)
+                    RecordingStore.AddCommittedInternal(rec);
+                RecordingStore.CommittedTrees.Add(tree);
+                var search = RouteTrimService.SearchOffer(
+                    tree, RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet));
+                int choices = 60, builds = 4;
+                search.Step(ref choices, ref builds);
+                var runs = new CandidateRunLengths();
+                runs.BeginSweep(1);
+                Assert.Equal(61.64, LogisticsWindowUI.CandidateRunSeconds(runs, search.Offer), 3);
+
+                Route route = RouteCreationService.CreatePausedFromCandidate(search.Offer, null,
+                    LogisticsWindowUI.ResolveWindowCreateInterval(search.Offer), Game.Modes.SANDBOX, 410.4,
+                    search.Offer.OfferedTrim).Route;
+                Assert.False(route.HasCutRun);
+                Assert.Empty(route.StayCutPlan.Cuts);
+                // The dock whose undock was never recorded is no wait of this run.
+                Assert.Empty(RouteTrimService.Preview(tree, search.Offer.OfferedTrim).KeptStays);
+                Assert.True(RouteOrchestrator.TrySendOneCycleNow(route, 420.0));
+                Assert.True(RouteOrchestrator.TryComputeSecondsToNextDockCrossing(route, 430.0, out double seconds));
+                Assert.Equal(51.64, seconds, 3);
+                Assert.Equal(61.64, RouteOrchestrator.NextRunTransitSeconds(route, 430.0), 3);
+            }
+            finally
+            {
+                RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
+                RouteStore.ResetForTesting();
+                RecordingStore.ResetForTesting();
+                GhostPlaybackLogic.ResetForTesting();
+            }
+        }
+
         // catches: the create press building another route than the lane's log lines and tank
         // reads expect.
         [Fact]

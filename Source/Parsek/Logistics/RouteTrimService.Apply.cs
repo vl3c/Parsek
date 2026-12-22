@@ -222,6 +222,17 @@ namespace Parsek.Logistics
             }
         }
 
+        /// <summary>
+        /// Seconds one run of the route <paramref name="choice"/> would build on
+        /// <paramref name="tree"/> takes to play, the docked time its loop leaves out taken off:
+        /// what the Create Route window shows for the same ticks. NaN when no route is built.
+        /// </summary>
+        internal static double FlownRunSeconds(RecordingTree tree, RouteTrimChoice choice)
+        {
+            RouteTrimPreview preview = Preview(tree, choice);
+            return preview.Eligible ? preview.TransitSeconds : double.NaN;
+        }
+
         private static bool TouchesOrbit(Route route)
         {
             if (!route.IsKscOrigin && !route.IsHarvestOrigin && !route.Origin.IsSurface)

@@ -682,7 +682,7 @@ namespace Parsek
                 wrapCellStyle, GUILayout.Width(ColW_WouldDeliver));
 
             // Transit: read-only, under the route tables' Every column.
-            GUILayout.Label(new GUIContent(FormatDuration(CandidateTransit(candidate)),
+            GUILayout.Label(new GUIContent(FormatDuration(display?.RunSeconds ?? CandidateTransit(candidate)),
                     candidate.OfferedTrim != null
                         ? LogisticsRoutePresentation.PartOfFlightTransitTooltip
                         : LogisticsRoutePresentation.CandidateTransitTooltip),

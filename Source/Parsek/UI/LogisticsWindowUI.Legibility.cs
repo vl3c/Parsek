@@ -99,6 +99,7 @@ namespace Parsek
         private void RebuildCandidateDisplayCache(List<RouteCandidate> candidates)
         {
             candidateDisplayCache.Clear();
+            candidateRuns.BeginSweep(RecordingStore.StateVersion);
             int resolved = 0;
             int missionNamed = 0;
             for (int i = 0; candidates != null && i < candidates.Count; i++)
@@ -127,12 +128,14 @@ namespace Parsek
                         "From " + FormatCandidateOrigin(cand.Analysis, cand.Tree) + " to " + destLong + ".",
                         TooltipEchoBox.BudgetChars(DefaultWindowWidth, TooltipEchoBox.SingleLine)),
                     DestinationName = destName,
+                    RunSeconds = CandidateRunSeconds(candidateRuns, cand),
                     Cargo = LogisticsDeliveryPresentation.FormatCandidateCargo(
                         cand.Analysis.ResourceDeliveryManifest, cand.Analysis.InventoryDeliveryManifest,
                         cand.Analysis.ResourceLoadManifest, cand.Analysis.InventoryLoadManifest,
                         destShort),
                 };
             }
+            candidateRuns.EndSweep();
             // Rebuilt about once a second while the window is open: rate limited on the
             // summary text, so a changed count prints at once.
             string cacheSummary =
