@@ -12,8 +12,6 @@ namespace Parsek
     /// </summary>
     internal sealed class PublicPayloadPass
     {
-        internal const string Tag = "RaceExport";
-
         private readonly Queue<PublicPayloadJob> waiting = new Queue<PublicPayloadJob>();
         private readonly PublicPayloadNames names;
         private readonly Action<PublicPayloadJob> derived;
@@ -65,7 +63,7 @@ namespace Parsek
             files++;
             bytes += job.Bytes.Length;
             names.Derived(job.Source, job.Id, job.SourceHash, job.Name);
-            ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+            ParsekLog.Verbose(PublicPayloadJob.Tag, string.Format(CultureInfo.InvariantCulture,
                 "payload derived: file={0} source={1} hash={2} bytes={3}",
                 RaceFileNames.Payload(job.Id, job.Name, job.Suffix), job.Source, job.SourceHash, job.Bytes.Length));
             if (derived != null)
@@ -78,7 +76,7 @@ namespace Parsek
             if (logged)
                 return;
             logged = true;
-            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+            ParsekLog.Info(PublicPayloadJob.Tag, string.Format(CultureInfo.InvariantCulture,
                 "payloads derived: files={0} failed={1} bytes={2} steps={3} longestStepMs={4:F1}",
                 files, failed, bytes, steps, longestMs));
         }

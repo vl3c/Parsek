@@ -9,6 +9,8 @@ namespace Parsek
     /// </summary>
     internal static class RacePayloadLimits
     {
+        /// <summary>Why a file past one of these is not shared.</summary>
+        internal const string ReasonTooLarge = "too-large";
         /// <summary>
         /// Largest value a file may hold. Vectors are floats once they are placed, so a finite number
         /// whose square is not a finite float becomes an infinite length there.

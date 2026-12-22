@@ -97,13 +97,8 @@ namespace Parsek
             return new PublicRecording(rec.RecordingId, tree.Id, rec.StartUT, rec.EndUT,
                 names.OfVessel(rec, rec.VesselName), rec.ParentAnchorRecordingId != null,
                 rec.PrecHash, Names.Of(SidecarKind.Prec, rec.RecordingId, rec.PrecHash),
-                ghostHash, ghostFromVessel, Names.Of(GhostKind(ghostFromVessel), rec.RecordingId, ghostHash),
+                ghostHash, ghostFromVessel, Names.Of(PublicGhostJob.SourceKind(ghostFromVessel), rec.RecordingId, ghostHash),
                 RaceFormat.RecordingLayout, RecordingSchema.CurrentRecordingSchemaGeneration);
-        }
-
-        internal static SidecarKind GhostKind(bool fromVessel)
-        {
-            return fromVessel ? SidecarKind.Vessel : SidecarKind.Ghost;
         }
 
         /// <summary>
@@ -167,7 +162,7 @@ namespace Parsek
             {
                 double span = rec.EndUT - rec.StartUT;
                 string ghostHash;
-                SidecarKind ghostKind = GhostKind(GhostSource(rec, out ghostHash));
+                SidecarKind ghostKind = PublicGhostJob.SourceKind(GhostSource(rec, out ghostHash));
                 string reason = !RaceFileNames.IsSafeSharedId(rec.RecordingId) ? ReasonUnsafeId
                     : rec.FilesDirty ? ReasonFilesDirty
                     : !SidecarContentHash.IsWellFormed(rec.PrecHash) ? ReasonNoTrajectory

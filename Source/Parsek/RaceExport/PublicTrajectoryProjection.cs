@@ -94,7 +94,7 @@ namespace Parsek
                 : !known ? ReasonUnreadable
                 : !named ? ReasonNoBody
                 : !solved ? ReasonBadOrbit
-                : spans > RacePayloadLimits.MaxSpans ? PublicPayloadJob.ReasonTooLarge
+                : spans > RacePayloadLimits.MaxSpans ? RacePayloadLimits.ReasonTooLarge
                 : samples + spans == 0 ? ReasonEmpty : null;
         }
 

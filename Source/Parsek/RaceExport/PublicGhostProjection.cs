@@ -140,7 +140,7 @@ namespace Parsek
             if (Reason == null && partNames.Count == 0)
                 Reason = ReasonNoParts;
             if (Reason == null && partNames.Count > RacePayloadLimits.MaxPartNames)
-                Reason = PublicPayloadJob.ReasonTooLarge;
+                Reason = RacePayloadLimits.ReasonTooLarge;
             return true;
         }
 

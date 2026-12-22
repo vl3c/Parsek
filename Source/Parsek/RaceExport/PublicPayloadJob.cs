@@ -16,7 +16,7 @@ namespace Parsek
         internal const string ReasonFileMissing = "file-missing";
         /// <summary>The file cannot be read now; another program may hold it.</summary>
         internal const string ReasonFileUnread = "file-unread";
-        internal const string ReasonTooLarge = "too-large";
+        internal const string Tag = "RaceExport";
 
         /// <summary>
         /// Bytes compressed in one step. With 32 KiB the compressor's step is no longer than the one
@@ -74,7 +74,7 @@ namespace Parsek
         {
             if (bytes.Length > maxBytes)
             {
-                Fail(ReasonTooLarge, "bytes=" + bytes.Length.ToString(CultureInfo.InvariantCulture));
+                Fail(RacePayloadLimits.ReasonTooLarge, "bytes=" + bytes.Length.ToString(CultureInfo.InvariantCulture));
                 return;
             }
             Bytes = bytes;
@@ -84,7 +84,7 @@ namespace Parsek
         protected void Fail(string reason, string detail)
         {
             Reason = reason;
-            ParsekLog.Warn(PublicPayloadPass.Tag, "payload not derived: rec=" + Id + " source=" + Source
+            ParsekLog.Warn(Tag, "payload not derived: rec=" + Id + " source=" + Source
                 + " hash=" + SourceHash + " reason=" + reason + " detail=" + (detail ?? "none"));
         }
 
@@ -111,8 +111,14 @@ namespace Parsek
         private const int ReadStep = 64 * 1024;
 
         internal PublicGhostJob(string id, bool fromVessel, string sourceHash)
-            : base(RaceExportSource.GhostKind(fromVessel), id, sourceHash)
+            : base(SourceKind(fromVessel), id, sourceHash)
         {
+        }
+
+        /// <summary>Which of the save's files the ghost comes from.</summary>
+        internal static SidecarKind SourceKind(bool fromVessel)
+        {
+            return fromVessel ? SidecarKind.Vessel : SidecarKind.Ghost;
         }
 
         internal override string Suffix => RaceFileNames.GhostSuffix;
@@ -150,7 +156,7 @@ namespace Parsek
             byte[] shared = projection.ToArray();
             if (shared.Length > SnapshotSidecarCodec.MaxPayloadBytes)
             {
-                Fail(ReasonTooLarge, null);
+                Fail(RacePayloadLimits.ReasonTooLarge, null);
                 yield break;
             }
             string unsafeText = SnapshotSidecarCodec.DescribeUnsafeText(shared);
@@ -249,14 +255,14 @@ namespace Parsek
             long work = PublicTrajectoryProjection.LoadWork(flight, !plan.SectionAuthoritative, parentAnchored);
             if (work > RacePayloadLimits.MaxTrajectoryWork)
             {
-                Fail(ReasonTooLarge, "work=" + work.ToString(CultureInfo.InvariantCulture));
+                Fail(RacePayloadLimits.ReasonTooLarge, "work=" + work.ToString(CultureInfo.InvariantCulture));
                 yield break;
             }
             yield return true;
             byte[] body = TrajectorySidecarV2.EncodeBody(carrier, plan);
             if (body.Length > TrajectorySidecarV2.MaxBodyBytes)
             {
-                Fail(ReasonTooLarge, null);
+                Fail(RacePayloadLimits.ReasonTooLarge, null);
                 yield break;
             }
             yield return true;
