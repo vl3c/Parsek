@@ -28,6 +28,8 @@ Not released yet.
   the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
 - **The far camera stays on the copy of a looped mission you watch** when a newer copy launches
   beside your ship. (FAR-WATCH-DROPS-COPY-AT-A-LAUNCH)
+- **A rocket on its launch clamps can no longer be pulled out of place** when you stop watching a
+  far ghost right after you started. (FAR-WATCH-PULLS-A-CLAMPED-SHIP)
 - **A watched loop that ends in orbit keeps flying at its end,** and a watch left with no ghost of
   the mission to follow ends by itself after 45 s. (LOOP-WATCH-HOLD-HAS-NO-LIMIT)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
@@ -88,6 +90,18 @@ Not released yet.
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
 - **A big ship's ghost no longer vanishes as a load or staging finishes,** and its undocks show as
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
+- **The map stays usable when a ship of a looped mission you focused ends its flight** while newer
+  ones fly on. (MAP-COPY-BOOKKEEPING)
+- **A looping ghost starts each run with the lights it was recorded with and a clean heat shield.**
+  (LOOP-RESET-KEEPS-OLD-COLOURS)
+- **A looping ghost's old crash no longer explodes when you leave time warp,** in flight and at the
+  Space Center.
+- **Watching an older copy of a loop, the camera stays on it when your ship changes,** and the
+  Watching box shows its distance. (WATCH-CAMERA-ON-NEWEST-COPY)
+- **The watch camera and the map keep time with a ghost on the Auto loop** while a mission loops
+  beside it.
+- **A flight to another planet whose loop you turn off and on again no longer shows its old path**
+  on the map. (REAIM-MAP-LEG-TURN-LEFTOVERS)
 - **Esc now closes the ghost popup in the Tracking Station,** which came straight back.
 - **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
 - **A part a kerbal held before an F5 still shows in the replay after an F9.** (FLT-2)

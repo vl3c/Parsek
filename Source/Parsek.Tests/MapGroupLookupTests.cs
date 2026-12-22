@@ -2057,7 +2057,7 @@ namespace Parsek.Tests
                 "pendingForwardArcs in NoteMapGroupAsked");
 
             // 11. The overlap fact asked through the allocating predicate.
-            AssertReds(real, ForwardArcsFile, arcs.Replace("GhostMapPresence.IsStandaloneOverlapRecording(member.rec, member.index, committed)",
+            AssertReds(real, ForwardArcsFile, arcs.Replace("GhostMapPresence.IsStandaloneOverlapRecording(member.rec, member.index, committed, loopUnits)",
                 "GhostMapPresence.IsOverlapRecording(member.rec, member.index, committed, loopUnits)"),
                 "overlap fact not asked through GhostMapPresence.IsStandaloneOverlapRecording");
 
