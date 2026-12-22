@@ -969,7 +969,6 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.PendingStopIndex):
                 case nameof(Route.BackingMissionTreeId):
                 case nameof(Route.ExcludedIntervalKeys):
-                case nameof(Route.CreationTreeRecordingIds):
                 case nameof(Route.RecordedDockUT):
                 case nameof(Route.RecordedOriginUndockUT):
                 case nameof(Route.SpanStartFloorUT):
@@ -1201,8 +1200,7 @@ namespace Parsek.Tests.Logistics
                 if (m.Name == nameof(Route.RecordingIds) || m.Name == nameof(Route.SourceRefs)
                     || m.Name == nameof(Route.Origin) || m.Name == nameof(Route.Stops)
                     || m.Name == nameof(Route.CostManifest) || m.Name == nameof(Route.InventoryCostManifest)
-                    || m.Name == nameof(Route.HarvestCaps) || m.Name == nameof(Route.ExcludedIntervalKeys)
-                    || m.Name == nameof(Route.CreationTreeRecordingIds))
+                    || m.Name == nameof(Route.HarvestCaps) || m.Name == nameof(Route.ExcludedIntervalKeys))
                     continue; // reference-typed: compared through the codec below
                 Assert.True(Equals(Read(m, trimmed.Route), Read(m, whole.Route)), "differs: " + m.Name);
             }

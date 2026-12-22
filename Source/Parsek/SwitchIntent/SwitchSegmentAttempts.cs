@@ -302,6 +302,10 @@ namespace Parsek
             RepairActiveAndRootAfterSegmentDiscard(
                 segmentTree, ownedIds, session.ParentRecordingId, sessionIdStr);
 
+            // Before the map rebuild: a recording with an ending is not background recorded.
+            ReopenRecordingClosedByDiscardedSwitch(
+                segmentTree, session, isCommittedRestoreClone, sessionIdStr);
+
             // A removed background-recorded child must not keep its pid in the background
             // map, and a parent whose continuation went away is a line end again.
             segmentTree.RebuildBackgroundMap();
@@ -367,6 +371,68 @@ namespace Parsek
                 $"prunedTreeId={segmentTree.Id ?? "<null>"} " +
                 $"prunedTreeRemainingRecordings={(segmentTree.Recordings?.Count ?? 0)}");
             return RecordingStore.SwitchSegmentDiscardDisposition.PendingTreePrune;
+        }
+
+        /// <summary>
+        /// Why the ending a discarded switch gave a background member's recording stays, or null
+        /// when the recording is reopened. Only a member of the tree still flying is: a stashed
+        /// tree was finalized at the scene exit, so a reopened row there would never get an
+        /// ending again, and a committed-restore clone is dropped whole. A vessel that left the
+        /// world while the discarded switch flew (it docked away) keeps the ending too: nothing is
+        /// left to record, and the next commit would end the open row Destroyed with its crew dead.
+        /// Pure.
+        /// </summary>
+        internal static string ClassifyReopenAfterDiscard(
+            string endingStampedRecordingId, Recording rec, bool treeStillFlying,
+            bool committedRestoreClone, bool vesselInWorld)
+        {
+            if (string.IsNullOrEmpty(endingStampedRecordingId))
+                return "switch-stamped-no-ending";
+            if (committedRestoreClone)
+                return "committed-restore-clone";
+            if (!treeStillFlying)
+                return "tree-not-flying";
+            if (rec == null)
+                return "recording-gone";
+            if (!rec.TerminalStateValue.HasValue)
+                return "no-ending";
+            if (!vesselInWorld)
+                return "vessel-gone";
+            return null;
+        }
+
+        /// <summary>
+        /// The scoped discard's undo of the ending the switch gave the vessel's own recording
+        /// (<see cref="SwitchSegmentSession.EndingStampedRecordingId"/>).
+        /// </summary>
+        private static void ReopenRecordingClosedByDiscardedSwitch(
+            RecordingTree segmentTree, SwitchSegmentSession session,
+            bool isCommittedRestoreClone, string sessionIdStr)
+        {
+            string stampedId = session.EndingStampedRecordingId;
+            Recording rec = null;
+            if (!string.IsNullOrEmpty(stampedId))
+                segmentTree.Recordings?.TryGetValue(stampedId, out rec);
+            bool treeStillFlying =
+                ReferenceEquals(segmentTree, ParsekFlight.Instance?.ActiveTreeForSerialization)
+                && !ReferenceEquals(segmentTree, PendingTreeSlot.PendingTree);
+            bool vesselInWorld = false;
+            if (rec != null && treeStillFlying)
+            {
+                GhostPlaybackLogic.InvalidateVesselCache();
+                vesselInWorld = GhostPlaybackLogic.RealVesselExistsForRecording(rec);
+            }
+            string keepReason = ClassifyReopenAfterDiscard(
+                stampedId, rec, treeStillFlying, isCommittedRestoreClone, vesselInWorld);
+            if (keepReason != null)
+            {
+                ParsekLog.Verbose("SwitchSegment",
+                    $"switch-closed recording not reopened: reason={keepReason} " +
+                    $"recId={stampedId ?? "<none>"} sessionId={sessionIdStr}");
+                return;
+            }
+            PredictedEndingTakeover.ReopenSwitchClosedRecording(
+                rec, "switch-segment-discard sess=" + sessionIdStr);
         }
 
         /// <summary>

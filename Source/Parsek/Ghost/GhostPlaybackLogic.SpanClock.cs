@@ -190,7 +190,9 @@ namespace Parsek
                 double unreservedCadenceSeconds = double.NaN,
                 double unreservedPhaseAnchorUT = double.NaN,
                 ArrivalTurnSource arrivalTurnSource = null,
-                DescentCaptureShiftSource descentCaptureShiftSource = null)
+                DescentCaptureShiftSource descentCaptureShiftSource = null,
+                string laterPieceTransferRecordingId = null,
+                IReadOnlyList<OrbitSegment> laterPieceTransferSegments = null)
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -229,6 +231,8 @@ namespace Parsek
                 StationApproach = stationApproach;
                 this.memberHiddenPartPids = memberHiddenPartPids;
                 TransferMemberSegments = transferMemberSegments;
+                LaterPieceTransferRecordingId = laterPieceTransferRecordingId;
+                LaterPieceTransferSegments = laterPieceTransferSegments;
                 this.reaimMemberKeys = reaimMemberKeys;
                 UnreservedCadenceSeconds = unreservedCadenceSeconds;
                 UnreservedPhaseAnchorUT = unreservedPhaseAnchorUT;
@@ -633,6 +637,19 @@ namespace Parsek
             /// when no scene drew it (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE). Read-only.
             /// </summary>
             internal IReadOnlyList<OrbitSegment> TransferMemberSegments { get; }
+
+            /// <summary>
+            /// The transfer member whose window turns this unit's switched-on later pieces (W1 step E2):
+            /// its recording id and recorded orbit segments, the key every piece reader resolves the
+            /// transfer window through. Set only when the plan's later-piece set is switched on;
+            /// null otherwise. Separate from <see cref="TransferMemberRecordingId"/>, which names the
+            /// S4 descent-trigger transfer and stays null on a landing-turn unit.
+            /// </summary>
+            internal string LaterPieceTransferRecordingId { get; }
+
+            /// <summary>The recorded orbit segments of <see cref="LaterPieceTransferRecordingId"/>, or
+            /// null with it. Read-only.</summary>
+            internal IReadOnlyList<OrbitSegment> LaterPieceTransferSegments { get; }
 
             /// <summary>
             /// Precomputed loop seam explanations for this unit (design 7.3), sorted by

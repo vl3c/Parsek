@@ -281,7 +281,7 @@ namespace Parsek
             build.KerbalCount = kerbalActions.Count;
 
             // 3d. The reputation penalty stock already applied for a crew death on this
-            // recording (one row per vessel loss, magnitude read off the captured
+            // recording (one row per captured loss, magnitude read off the captured
             // VesselLoss event - never synthesized). Separate producer: see the method's
             // docstring for why it must not ride inside CreateKerbalAssignmentActions.
             var deathRepActions = BuildKerbalDeathRepPenaltyActions(
@@ -333,7 +333,8 @@ namespace Parsek
         /// (never ensured: <see cref="PeekReputationSeedOriginForPreview"/>). Writes no
         /// ledger row, no seed, no recording, no pending-science or payout state. The
         /// commit-time optimizer split that runs between this preview and the real filing
-        /// moves rows between the halves of a recording but changes no amount and no UT.
+        /// moves rows between the halves of a recording but changes no amount and no UT (a
+        /// kerbal-death loss before the cut goes to the half that holds the dead crew).
         /// </summary>
         internal static TreeCommitRowPreview BuildTreeCommitRowsPreview(RecordingTree tree)
         {

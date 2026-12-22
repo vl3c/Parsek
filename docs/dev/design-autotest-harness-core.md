@@ -1788,6 +1788,12 @@ attempt may run KSP more than once on the SAME install, staged once.
   `hlib.RELAUNCH_OLD_FILE_AGE_SECONDS` (30 days) in the past, the shape of a file moved during
   the previous boot. It is the one thing written between the boots, and never over an existing
   file.
+- **A file in use at the next boot.** The other companion key, `relaunchHoldFile` (2026-12-22,
+  MRW-19), takes the same kind of path. `run.hold_file` opens the file with share mode 0
+  (`CreateFileW`; a plain handle off Windows, which locks nothing) once the boot's process is
+  down, and `run.release_held_file` closes it when the next boot's `LoadGame` has answered,
+  met or not, and on every other way out of the drive. A file that is not there is a Warn
+  (`file NOT held`), so the lane's own expectations red.
 - **Between the boots.** `drive_seam` (`_relaunch_between_boots`) moves the finished
   boot's `KSP.log` / `Player.log` aside as `KSP.boot<N>.log` / `Player.boot<N>.log` and
   relaunches through the attempt's own launch path (same exe, env, args, launch spacing,

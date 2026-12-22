@@ -409,6 +409,25 @@ namespace Parsek.Tests
                 + LoadReconcilePolicy.Decide(LoadKind.QuickloadFlight, LoadStateCategory.UntaggedLedgerRowsAfterCutoff).Reason);
         }
 
+        // catches: a load kind added to or dropped from ParsekScenario.ClearDockMarksUndoneByLoad,
+        // which reads this cell (todo DOCK-MARK-SURVIVES-UNDONE-DOCK).
+        [Theory]
+        [InlineData("Cold", "Save", "RecordingTreeRecordCodec")]
+        [InlineData("PlainRewind", "ReconcileAtCutoff", "ClearDockMarksUndoneByRewind")]
+        [InlineData("ReFlyStart", "MemoryUndoRevertedFlight", "ClearDockMarksUndoneByReFlyStart")]
+        [InlineData("DiscardReFly", "MemoryUndoRevertedFlight", "ClearDockMarksUndoneByLoad")]
+        [InlineData("StockRevert", "MemoryUndoRevertedFlight", "ClearDockMarksUndoneByLoad")]
+        [InlineData("QuickloadFlight", "MemoryUndoRevertedFlight", "ClearDockMarksUndoneByLoad")]
+        [InlineData("InSessionOther", "Memory", "scene change")]
+        public void DockSupersedeMarksCells_NameTheirPass(string kind, string action, string pass)
+        {
+            var d = LoadReconcilePolicy.Decide(
+                (LoadKind)Enum.Parse(typeof(LoadKind), kind), LoadStateCategory.DockSupersedeMarks);
+            Assert.Equal(action, d.Action.ToString());
+            Assert.Contains(pass, d.Reason);
+            Assert.False(LoadReconcilePolicy.IsConsumedEarly(LoadStateCategory.DockSupersedeMarks));
+        }
+
         [Fact]
         public void InSessionHandoffCells_HoldTheDecisionsStepAAndStepBRead()
         {
@@ -499,8 +518,8 @@ namespace Parsek.Tests
                 other++;
                 Assert.DoesNotContain("an F9 at the Space Center", o);
             }
-            Assert.Equal(10, quickload);
-            Assert.Equal(10, other);
+            Assert.Equal(11, quickload);
+            Assert.Equal(11, other);
             // No other kind carries the notes.
             foreach (LoadKind kind in AllKinds())
             {

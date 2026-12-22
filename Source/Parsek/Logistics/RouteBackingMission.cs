@@ -748,10 +748,11 @@ namespace Parsek.Logistics
         // harvest windows from (RouteAnalysisEngine.CarrierLineOf): walked back from
         // each arrival recording with the transport scope of its cargo window
         // nearest lastDockUT (none: a merge with several parents ends the walk).
-        private static HashSet<string> CollectHarvestCarrierLine(
+        internal static HashSet<string> CollectHarvestCarrierLine(
             RecordingTree tree, IList<string> arrivalRecordingIds, double lastDockUT)
         {
             var line = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> flippedWindowIds = RouteAnalysisEngine.CollectFlippedWindowIds(tree);
             for (int i = 0; i < arrivalRecordingIds.Count; i++)
             {
                 Recording arrival = FindRecording(tree, arrivalRecordingIds[i]);
@@ -771,7 +772,9 @@ namespace Parsek.Logistics
                     }
                 }
                 line.UnionWith(RouteHarvestAnalysis.CollectCarrierLineIds(tree, arrival,
-                    RouteHarvestAnalysis.ToScopeSet(window?.TransportPartPersistentIds), out string stopReason));
+                    RouteHarvestAnalysis.ToScopeSet(IsFlipped(window, flippedWindowIds)
+                        ? window.EndpointPartPersistentIds
+                        : window?.TransportPartPersistentIds), out string stopReason));
                 ParsekLog.Verbose(Tag,
                     $"CollectHarvestCarrierLine: tree={tree.Id ?? "<null>"} arrival={arrival.RecordingId} " +
                     $"window={window?.WindowId ?? "<none>"} legs={line.Count.ToString(CultureInfo.InvariantCulture)} " +
@@ -924,7 +927,9 @@ namespace Parsek.Logistics
         /// the transport docks back into does not pull the depot's own legs onto the line.
         /// When that does not single one parent out, every parent is followed and the dock
         /// counts in <paramref name="unresolvedMerges"/>; the callers then refuse to tell
-        /// an undock's children apart where more than one of them is on the line. Null
+        /// an undock's children apart where more than one of them is on the line. A dock
+        /// flown from the station's half (<see cref="RouteAnalysisEngine.CollectFlippedWindowIds"/>)
+        /// names the transport as its target, so there the target's parent is followed. Null
         /// when there is no such branch point. Pure.
         /// </summary>
         private static HashSet<string> ResolveTransporterLine(
@@ -938,9 +943,10 @@ namespace Parsek.Logistics
             if (lastDock == null)
                 return null;
 
+            HashSet<string> flippedWindowIds = RouteAnalysisEngine.CollectFlippedWindowIds(tree);
             var line = new HashSet<string>(StringComparer.Ordinal);
             var stack = new Stack<string>();
-            PushTransportParents(tree, lastDock, stack, ref unresolvedMerges);
+            PushTransportParents(tree, lastDock, stack, flippedWindowIds, ref unresolvedMerges);
             while (stack.Count > 0)
             {
                 string id = stack.Pop();
@@ -954,7 +960,7 @@ namespace Parsek.Logistics
                     stack.Push(prev.RecordingId);
                 BranchPoint bp = FindParentBranchPoint(tree, rec);
                 if (bp != null)
-                    PushTransportParents(tree, bp, stack, ref unresolvedMerges);
+                    PushTransportParents(tree, bp, stack, flippedWindowIds, ref unresolvedMerges);
             }
             if (lastDock.ChildRecordingIds != null)
             {
@@ -969,7 +975,8 @@ namespace Parsek.Logistics
         // the one whose vessel is not the dock target; otherwise (or when the target does
         // not single one out, counted as unresolved) every parent.
         private static void PushTransportParents(
-            RecordingTree tree, BranchPoint bp, Stack<string> stack, ref int unresolvedMerges)
+            RecordingTree tree, BranchPoint bp, Stack<string> stack, HashSet<string> flippedWindowIds,
+            ref int unresolvedMerges)
         {
             if (bp?.ParentRecordingIds == null)
                 return;
@@ -982,13 +989,15 @@ namespace Parsek.Logistics
                 int candidates = 0;
                 if (bp.TargetVesselPersistentId != 0u)
                 {
+                    bool transportIsTarget = IsFlippedDock(tree, bp, flippedWindowIds);
                     for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
                     {
                         string id = bp.ParentRecordingIds[p];
                         if (string.IsNullOrEmpty(id))
                             continue;
                         Recording rec = FindRecording(tree, id);
-                        if (rec != null && rec.VesselPersistentId == bp.TargetVesselPersistentId)
+                        bool isTarget = rec != null && rec.VesselPersistentId == bp.TargetVesselPersistentId;
+                        if (isTarget != transportIsTarget)
                             continue;
                         transport = id;
                         candidates++;
@@ -2489,7 +2498,8 @@ namespace Parsek.Logistics
             }
 
             // Station parts the docked stretch hides.
-            HashSet<uint> stationParts = FindStationPartPids(docked, dockUT);
+            HashSet<uint> stationParts = FindStationPartPids(
+                docked, dockUT, RouteAnalysisEngine.CollectFlippedWindowIds(tree));
             if (stationParts != null && stationParts.Count > 0)
             {
                 for (int d = 0; d < docked.Count; d++)
@@ -2811,10 +2821,37 @@ namespace Parsek.Logistics
             }
         }
 
+        private static bool IsFlipped(RouteConnectionWindow window, HashSet<string> flippedWindowIds)
+        {
+            return flippedWindowIds != null && !string.IsNullOrEmpty(window?.WindowId)
+                && flippedWindowIds.Contains(window.WindowId);
+        }
+
+        // True when the window recorded at this Dock branch point was flown from the station's half.
+        private static bool IsFlippedDock(RecordingTree tree, BranchPoint dock, HashSet<string> flippedWindowIds)
+        {
+            if (flippedWindowIds == null || dock.ChildRecordingIds == null)
+                return false;
+            for (int c = 0; c < dock.ChildRecordingIds.Count; c++)
+            {
+                List<RouteConnectionWindow> windows =
+                    FindRecording(tree, dock.ChildRecordingIds[c])?.RouteConnectionWindows;
+                for (int w = 0; windows != null && w < windows.Count; w++)
+                {
+                    if (IsFlipped(windows[w], flippedWindowIds)
+                        && Math.Abs(windows[w].DockUT - dock.UT) <= StopDockMatchToleranceSeconds)
+                        return true;
+                }
+            }
+            return false;
+        }
+
         // The station part pids of the docked stretch: the endpoint part set of the route
-        // connection window recorded at this dock, less any transport part. Null when no
-        // window names the station's parts.
-        private static HashSet<uint> FindStationPartPids(List<Recording> docked, double dockUT)
+        // connection window recorded at this dock, less any transport part (the other way
+        // round when the dock was flown from the station's half). Null when no window names
+        // the station's parts.
+        private static HashSet<uint> FindStationPartPids(
+            List<Recording> docked, double dockUT, HashSet<string> flippedWindowIds)
         {
             for (int d = 0; d < docked.Count; d++)
             {
@@ -2828,9 +2865,12 @@ namespace Parsek.Logistics
                         continue;
                     if (!double.IsNaN(win.DockUT) && Math.Abs(win.DockUT - dockUT) > StopDockMatchToleranceSeconds)
                         continue;
-                    var pids = new HashSet<uint>(win.EndpointPartPersistentIds);
-                    if (win.TransportPartPersistentIds != null)
-                        pids.ExceptWith(win.TransportPartPersistentIds);
+                    bool flipped = IsFlipped(win, flippedWindowIds);
+                    List<uint> station = flipped ? win.TransportPartPersistentIds : win.EndpointPartPersistentIds;
+                    List<uint> transport = flipped ? win.EndpointPartPersistentIds : win.TransportPartPersistentIds;
+                    var pids = new HashSet<uint>(station);
+                    if (transport != null)
+                        pids.ExceptWith(transport);
                     return pids;
                 }
             }

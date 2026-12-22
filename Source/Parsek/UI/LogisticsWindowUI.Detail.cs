@@ -605,7 +605,7 @@ namespace Parsek
             GUILayout.Label("Name:", detailStyle, GUILayout.Width(46f));
             GUI.SetNextControlName(controlName);
             renamingRouteText = GUILayout.TextField(renamingRouteText ?? string.Empty, GUILayout.ExpandWidth(true));
-            renamingRouteRect = GUILayoutUtility.GetLastRect();
+            EditFieldClickAway.CaptureLastControl(ref renamingRouteRect);
             DrawDetailSlotSpacer();
             GUILayout.EndHorizontal();
 
@@ -638,12 +638,12 @@ namespace Parsek
         /// rename edit state. Tolerates a null route (the field id resolved to nothing)
         /// by just clearing.
         /// </summary>
-        private void CommitRouteRename(Route route)
+        private void CommitRouteRename(Route route, bool releaseKeyboard = true)
         {
             // A rename left open when a rewatch started is dropped, never committed.
             if (route == null || RewatchEditLock.RefuseEdit("logistics-rename"))
             {
-                ClearRouteRename();
+                ClearRouteRename(releaseKeyboard);
                 return;
             }
 
@@ -662,16 +662,17 @@ namespace Parsek
                 ParsekLog.Verbose("UI",
                     $"Logistics: rename no-op route={ShortId(route.Id)} typed='{renamingRouteText}' (empty/whitespace/unchanged)");
             }
-            ClearRouteRename();
+            ClearRouteRename(releaseKeyboard);
         }
 
-        private void ClearRouteRename()
+        private void ClearRouteRename(bool releaseKeyboard = true)
         {
             renamingRouteId = null;
             renamingRouteText = null;
             renamingRouteFocused = false;
             renamingRouteRect = default;
-            GUIUtility.keyboardControl = 0;
+            if (releaseKeyboard)
+                GUIUtility.keyboardControl = 0;
         }
 
         /// <summary>

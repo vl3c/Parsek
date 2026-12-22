@@ -760,7 +760,7 @@ build; the Mission fields are runtime only. Step 7's per-run charge is the next 
 | LSD-10 (LSD-6's timing half + B6) | 3 | same | rung 1, approach plan on B's dock, cargo at the visible dock; D moved mid-wait; load mid-wait | green `2026-12-20_1047` |
 | LSD-7 | 3 | same | out of step: rung 4, no hold | green `2026-12-20_1124` |
 | LSD-8 | 3 | `bdock-redock-transfer-recorded` (`station-pair-lko` has no route flight) | warp across three runs = one jump of three start laps: same cycles, rungs, cargo | green `2026-12-20_1035` |
-| rung 2 lane | 4, 5 | new fixture (T5.0f `station-phasing-recorded`, from lane PHC-0) | free laps on a different-orbit pair | fixture committed (PHC-0 `2026-12-20_1335`); step 4 lane `LSD-11-route-extra-laps` live-proven `2026-12-22_0045`; step 5 built, its lane LSD-12 needs the direct-hop flight: lane `PHC-1-station-direct-coast-record` authored 2026-12-22, flight owed |
+| rung 2 lane | 4, 5 | new fixture (T5.0f `station-phasing-recorded`, from lane PHC-0) | free laps on a different-orbit pair | fixture committed (PHC-0 `2026-12-20_1335`); step 4 lane `LSD-11-route-extra-laps` live-proven `2026-12-22_0045`; step 5 built, its direct-hop flight green (PHC-1 `2026-12-22_0559`); its lane LSD-12 owed on the fixture `station-direct-recorded` harvested from it |
 | three-station lane | 6 | T5.0b fixture | per-leg ladder, docked wait at B | in 1.0.6 (owner 2026-12-20), not started |
 
 ## 10. Risks and unverified points
@@ -770,7 +770,8 @@ build; the Mission fields are runtime only. Step 7's per-run charge is the next 
 - A TimingOnly plan (every committed station fixture: the approach was anchored in-tree to the
   start station's piece) docks up to tolD off on rung 1 and 2 (about 16 s in low Kerbin orbit), not
   closed to zero; rung 4 has leftover 0. B6 measures it. If it misses, the fix is in loop playback
-  of in-tree Relative sections (LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED, nearest entry).
+  of in-tree Relative sections (LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED, nearest entry, built
+  2026-12-22: the section turns with its anchor by the phasing knob).
 - How a rung-4 departure is drawn when the recorded stretch near S is anchored to S's own in-tree
   recording: maybe at the live S, then a jump, rather than "where S was" (rev 2 risk; Fable 12).
   LSD-7 looks at it.

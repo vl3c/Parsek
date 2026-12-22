@@ -25,20 +25,19 @@ namespace Parsek.MapRender
     /// tracing-gated. Consumes the loop units from the scene adapter (the
     /// <see cref="MissionLoopUnitBuilder.Build"/> output), not the engine passthrough.</para>
     ///
-    /// <para><b>Shadow scope: faithful + overlap single-instance members — decided PER MEMBER.</b>
-    /// Re-aim is per member, not per mission (design §4): only the heliocentric (Sun-relative) member
-    /// is re-synthesized, so ONLY it is skipped; the Kerbin-departure and destination-arrival members
-    /// of the SAME re-aimed mission are faithful and ARE shadowed (they render their recorded surface
-    /// tracks). OVERLAP members (a looped mission whose launch cadence is shorter than its span, so it
-    /// relaunches and several staggered instances run at once) are NOW shadowed too (integration #2):
-    /// the MAP has no per-instance model — an overlapping mission renders as exactly ONE ghost at the
-    /// SELECTED cycle's span-clock head-UT, chosen by the SAME pure span clock
-    /// (<see cref="GhostPlaybackLogic.ResolveTrackingStationSampleUT"/>) the legacy single head uses
-    /// (the unit's <c>CadenceSeconds</c>, raised to at least the span, gives a single span instance).
-    /// The N simultaneous instances are flight-MESH-only (<c>GhostPlaybackEngine.overlapGhosts</c>),
-    /// out of scope here. Re-aim skips still carry a logged reason. Both the faithful same-body case
-    /// (Mun/Minmus) AND the faithful departure/arrival members of an interplanetary mission are
-    /// validated here.</para>
+    /// <para><b>Shadow scope: every map ghost, decided PER MEMBER and PER COPY.</b>
+    /// Re-aim is per member, not per mission (design section 4): only the heliocentric (Sun-relative)
+    /// member is re-synthesized, so ONLY it can be skipped; the Kerbin-departure and
+    /// destination-arrival members of the SAME re-aimed mission are faithful and ARE shadowed (they
+    /// render their recorded surface tracks). Re-aim skips carry a logged reason.</para>
+    ///
+    /// <para><b>One clock per ghost.</b> The recording's one map vessel is sampled at the recording's
+    /// span clock (<see cref="GhostPlaybackLogic.ResolveTrackingStationSampleUT"/>). A mission that
+    /// relaunches before the previous flight ends has one map vessel per live copy
+    /// (<c>GhostMapPresence.overlapInstanceVessels</c>), each replaying its own launch cycle, so each
+    /// copy is sampled at its own instant
+    /// (<see cref="GhostMapPresence.TryResolveOverlapCopySampleUT"/>). The span clock has one head for
+    /// all copies: sampled through it, every copy follows one copy's orbit.</para>
     /// </summary>
     internal static class ShadowRenderDriver
     {
@@ -49,11 +48,8 @@ namespace Parsek.MapRender
             Faithful = 0,
             /// <summary>Re-aim member: raw recording lacks the synthesized transfer → skip (later phase).</summary>
             SkipReaim = 1,
-            /// <summary>Overlap member classification (RETAINED for <see cref="ClassifyScope"/> + its tests).
-            /// PRODUCTION NO LONGER ACTS ON THIS: integration #2 lifted the RunFrame overlap skip, so an
-            /// overlap member now flows through the normal assemble→sample→decide path and renders one ghost
-            /// at the span-clock head-UT (the map has no per-instance model). The enum value stays so the pure
-            /// classifier and its unit tests keep documenting the overlap predicate.</summary>
+            /// <summary>Member of a mission that overlaps itself. Counted for diagnostics only: nothing is
+            /// skipped, and each copy is sampled at its own clock (the class comment).</summary>
             SkipOverlap = 2,
         }
 
@@ -399,7 +395,7 @@ namespace Parsek.MapRender
                 return;
             }
 
-            int shadowed = 0, skipReaim = 0, overlapShadowed = 0, unresolved = 0;
+            int shadowed = 0, skipReaim = 0, overlapShadowed = 0, overlapOwnClock = 0, unresolved = 0;
             if (pids != null)
             {
                 List<uint> framePids = CopyFramePids(pids, runFramePidScratch);
@@ -413,20 +409,22 @@ namespace Parsek.MapRender
                     }
 
                     // Resolve this member's trimmed render window (interval-level start/end trim if it
-                    // belongs to a unit). Integration #2: overlap members are NO LONGER skipped here. On
-                    // the map there is no per-instance model — an overlapping mission renders as exactly
-                    // ONE ghost at the SELECTED cycle's span-clock head-UT, which ChainSampler.Sample
-                    // resolves through the SAME pure clock (ResolveTrackingStationSampleUT, driven by the
-                    // unit's span-raised CadenceSeconds) the legacy single head uses. So an overlap member
-                    // flows through the normal assemble→sample→decide path like any faithful single
-                    // instance. Re-aim is still decided PER ACTIVE SEGMENT after Decide (below).
+                    // belongs to a unit). An overlap member is not skipped; each of its copies is sampled
+                    // at its own clock below. Re-aim is decided PER ACTIVE SEGMENT after Decide (below).
                     ShadowScope scope = ClassifyOverlapForMember(
                         units, idx, out double wStart, out double wEnd, traj.StartUT, traj.EndUT);
                     if (scope == ShadowScope.SkipOverlap)
-                        overlapShadowed++; // counted for diagnostics; it now PROCEEDS, not skipped
+                        overlapShadowed++; // counted for diagnostics; it PROCEEDS, not skipped
+
+                    // THE CLOCK: an overlap copy replays its own launch cycle, everything else the
+                    // recording's span clock.
+                    bool ownClock = GhostMapPresence.TryResolveOverlapCopySampleUT(
+                        pid, currentUT, units, out double ownClockUT);
+                    if (ownClock)
+                        overlapOwnClock++;
 
                     GhostRenderChain chain = GetOrBuildChain(
-                        pid, traj, idx, wStart, wEnd, currentUT, units, surface,
+                        pid, traj, idx, wStart, wEnd, currentUT, units, surface, ownClock,
                         out bool chainHasReaimedSegments, out PhaseChain phaseChain);
 
                     // THE SPINE (migration plan section 5 / Phase 3, UNCONDITIONAL since the Phase-5b flag
@@ -434,7 +432,7 @@ namespace Parsek.MapRender
                     // the FENCED exception fallback below - phaseChain is null exactly when the factory
                     // threw (GetOrBuildChain swallows the throw so a phase-chain build can never
                     // destabilize the live render), and that fallback WARNS loudly once per pid. Both
-                    // paths run the SAME span clock + coverage classify + 3-case Decide, and the factory
+                    // paths run the SAME clock + coverage classify + 3-case Decide, and the factory
                     // geometry byte-matches the assembler (Phase-2 parity). The director's prior-intent
                     // gap-hold is shared (one priorIntentByPid map).
                     priorIntentByPid.TryGetValue(pid, out GhostRenderIntent prior);
@@ -442,7 +440,9 @@ namespace Parsek.MapRender
                     GhostRenderIntent intent;
                     if (phaseChain != null)
                     {
-                        sample = ChainSampler.Sample(phaseChain, currentUT, units);
+                        sample = ownClock
+                            ? ChainSampler.SampleAtOwnClock(phaseChain, ownClockUT)
+                            : ChainSampler.Sample(phaseChain, currentUT, units);
                         intent = GhostRenderDirector.Decide(sample, prior, traj.VesselName);
                     }
                     else
@@ -453,7 +453,9 @@ namespace Parsek.MapRender
                         // (NOT tracing-gated - it is a correctness signal - but one-shot so it cannot
                         // flood). This is the ONLY route to the assembler sample post-5b.
                         WarnSpineAssemblerFallback(pid, traj.RecordingId, currentUT);
-                        sample = ChainSampler.Sample(chain, currentUT, units);
+                        sample = ownClock
+                            ? ChainSampler.SampleAtOwnClock(chain, ownClockUT)
+                            : ChainSampler.Sample(chain, currentUT, units);
                         intent = GhostRenderDirector.Decide(sample, prior, traj.VesselName);
                     }
                     // M-A7 render-composition DWELL capture (capture point 3): the Director stamp is
@@ -549,7 +551,7 @@ namespace Parsek.MapRender
                     // Phase 5b: the GhostRenderReconciler.NoteIntent write was removed here - its store
                     // lost its last production reader at the Phase-8 unwiring (the intent-vs-old-truth
                     // comparator); the reconciler type + pure predicates stay for their unit tests.
-                    EmitLocateIntent(pid, currentUT, sample, intent);
+                    EmitLocateIntent(pid, currentUT, sample, intent, ownClock ? traj : null, idx, units);
                     shadowed++;
                 }
             }
@@ -560,14 +562,15 @@ namespace Parsek.MapRender
                 new FrameSummary
                 {
                     Ghosts = pids?.Count ?? 0, Shadowed = shadowed, SkipReaim = skipReaim,
-                    OverlapShadowed = overlapShadowed, Unresolved = unresolved,
+                    OverlapShadowed = overlapShadowed, OverlapOwnClock = overlapOwnClock,
+                    Unresolved = unresolved,
                 },
                 FrameSummaryFormatter, 5.0);
         }
 
         private struct FrameSummary
         {
-            public int Ghosts, Shadowed, SkipReaim, OverlapShadowed, Unresolved;
+            public int Ghosts, Shadowed, SkipReaim, OverlapShadowed, OverlapOwnClock, Unresolved;
         }
 
         private static readonly string FrameSummaryKey =
@@ -575,8 +578,8 @@ namespace Parsek.MapRender
 
         private static readonly System.Func<FrameSummary, string> FrameSummaryFormatter =
             f => string.Format(CultureInfo.InvariantCulture,
-                "shadow frame ghosts={0} shadowed={1} skipReaim={2} overlapShadowed={3} unresolved={4}",
-                f.Ghosts, f.Shadowed, f.SkipReaim, f.OverlapShadowed, f.Unresolved);
+                "shadow frame ghosts={0} shadowed={1} skipReaim={2} overlapShadowed={3} overlapOwnClock={4} unresolved={5}",
+                f.Ghosts, f.Shadowed, f.SkipReaim, f.OverlapShadowed, f.OverlapOwnClock, f.Unresolved);
 
         // PURE, COVERAGE-AWARE: decide whether to skip the ACTIVE heliocentric (star-relative) segment of a
         // re-aim OWNER. The skip-lift (the critical fix from review): once the Director feeds the re-aimed
@@ -617,9 +620,8 @@ namespace Parsek.MapRender
         }
 
         // Resolve a member's window (trimmed if it belongs to a unit) and classify its overlap scope
-        // (re-aim is decided per active segment via ShouldSkipReaimSegment after Decide). Integration #2:
-        // the RunFrame caller no longer DROPS a SkipOverlap member — the scope is used only for a
-        // diagnostic counter; the member proceeds through the normal pipeline. The window resolution
+        // (re-aim is decided per active segment via ShouldSkipReaimSegment after Decide). The scope is
+        // used only for a diagnostic counter; every member proceeds. The window resolution
         // (trimmed MemberStartUT/MemberEndUT) is the load-bearing output now.
         private static ShadowScope ClassifyOverlapForMember(
             GhostPlaybackLogic.LoopUnitSet units, int idx,
@@ -642,7 +644,7 @@ namespace Parsek.MapRender
         private static GhostRenderChain GetOrBuildChain(
             uint pid, IPlaybackTrajectory traj, int idx, double wStart, double wEnd,
             double currentUT, GhostPlaybackLogic.LoopUnitSet units,
-            GhostTrajectoryPolylineRenderer.BodySurfaceProvider surface,
+            GhostTrajectoryPolylineRenderer.BodySurfaceProvider surface, bool overlapCopy,
             out bool chainHasReaimedSegments, out PhaseChain phaseChain)
         {
             // Resolve the EFFECTIVE OrbitSegments for THIS frame: a re-aim owner's in-window heliocentric
@@ -651,8 +653,15 @@ namespace Parsek.MapRender
             // GhostMapPresence (already [ERS-exempt]-allowlisted), so the new read stays inside the exempt
             // file. windowIndex is the synodic window (-1 for non-re-aim / declined / pre-first-window).
             List<OrbitSegment> recorded = traj.OrbitSegments;
-            List<OrbitSegment> effective = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
-                idx, traj.RecordingId, recorded, currentUT, units, out long windowIndex);
+            // An overlap copy keeps the recorded segments, the ones it was created on: the re-aim window is
+            // picked from the live UT for the primary cycle, so it can be another launch's transfer. A
+            // self-overlapping unit is never re-aimed; the only copy this decides for is the
+            // boundary-overlap secondary, the next launch flying ahead of the primary.
+            long windowIndex = -1;
+            List<OrbitSegment> effective = overlapCopy
+                ? recorded
+                : GhostMapPresence.ResolveEffectiveMapOrbitSegments(
+                    idx, traj.RecordingId, recorded, currentUT, units, out windowIndex);
             // Reference inequality == "this build used re-aimed segments" (the resolver returns the recorded
             // list unchanged for faithful members / declined windows). Stored with the cached entry so the
             // per-frame skip decision uses the SAME resolve - not a second Ut->window mapping.
@@ -928,20 +937,30 @@ namespace Parsek.MapRender
         }
 
         // §13 locate + intent diagnostic (design §13), rate-limited per pid so a steady chain does not
-        // spam. Emits the located segment, coverage tri-state, active treatment, and drive UT.
+        // spam. Emits the located segment, coverage tri-state, active treatment, and drive UT; for an
+        // overlap copy (copyTraj non-null) also its launch cycle and where the recording's span clock,
+        // which the copy must not follow, is at this instant (FW-31 gates on the two UTs of that line).
         // Runs once per ghost per frame: the key is cached per pid and the line is formatted only
         // when the limiter writes it, so a suppressed call allocates nothing.
         private static void EmitLocateIntent(
-            uint pid, double currentUT, GhostSample sample, GhostRenderIntent intent)
+            uint pid, double currentUT, GhostSample sample, GhostRenderIntent intent,
+            IPlaybackTrajectory copyTraj, int copyIndex, GhostPlaybackLogic.LoopUnitSet units)
         {
             if (!ParsekLog.IsVerboseEnabled)
                 return;
+            long copyCycle = 0;
+            bool isCopy = copyTraj != null && GhostMapPresence.TryGetOverlapCycleForPid(pid, out _, out copyCycle);
+            double headUT = isCopy
+                ? GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                    copyIndex, copyTraj.StartUT, copyTraj.EndUT, currentUT, units, out _)
+                : double.NaN;
             ParsekLog.VerboseRateLimitedComposed("MapRender", LocateIntentKeys.Get(pid),
                 new LocateIntentLine
                 {
                     Pid = pid, Coverage = sample.Coverage, SegmentIndex = sample.SegmentIndex,
                     Treatment = intent.Treatment, Visible = intent.Visible, DriveUT = intent.DriveUT,
                     FrameBodyName = intent.FrameBodyName,
+                    IsCopy = isCopy, CopyCycle = copyCycle, HeadUT = headUT,
                 },
                 LocateIntentFormatter, 2.0);
         }
@@ -955,6 +974,9 @@ namespace Parsek.MapRender
             public bool Visible;
             public double DriveUT;
             public string FrameBodyName;
+            public bool IsCopy;
+            public long CopyCycle;
+            public double HeadUT;
         }
 
         internal static readonly LogKeyCache<uint> LocateIntentKeys = new LogKeyCache<uint>(
@@ -963,7 +985,10 @@ namespace Parsek.MapRender
         private static readonly System.Func<LocateIntentLine, string> LocateIntentFormatter =
             l => string.Format(CultureInfo.InvariantCulture,
                 "shadow pid={0} coverage={1} segIdx={2} treatment={3} visible={4} driveUT={5:F3} body={6}",
-                l.Pid, l.Coverage, l.SegmentIndex, l.Treatment, l.Visible, l.DriveUT, l.FrameBodyName ?? "?");
+                l.Pid, l.Coverage, l.SegmentIndex, l.Treatment, l.Visible, l.DriveUT, l.FrameBodyName ?? "?")
+                + (l.IsCopy
+                    ? string.Format(CultureInfo.InvariantCulture, " copyCycle={0} headUT={1:F3}", l.CopyCycle, l.HeadUT)
+                    : "");
 
         private static void PruneStaleState(IReadOnlyCollection<uint> livePids)
         {
@@ -1013,9 +1038,9 @@ namespace Parsek.MapRender
         /// test can assert the one-shot guard fires once per pid). Cleared by <see cref="Reset"/>.</summary>
         internal static int SpineFallbackWarnedPidCountForTesting => spineFallbackWarnedPids.Count;
 
-        // Isolated Unity-native read (Time.frameCount): only ever JIT-compiled in-game, since the unit
-        // tests exercise DecideForGhost / ClassifyScope directly and never call RunFrame.
-        private static int UnityFrame() => UnityEngine.Time.frameCount;
+        // Time.frameCount through the tracer's isolated read, whose test override lets RunFrame run
+        // headless (OverlapCopySampleClockTests).
+        private static int UnityFrame() => MapRenderTrace.CurrentFrameCount();
 
         /// <summary>
         /// Read-only: the Director's most recent <see cref="GhostRenderIntent"/> for

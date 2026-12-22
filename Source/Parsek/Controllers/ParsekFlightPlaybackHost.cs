@@ -2612,7 +2612,7 @@ namespace Parsek
                             $"re-aim member={memberIdx} id={inner.RecordingId} window={windowIndex} heliocentric leg substituted");
                     }
                 }
-                substituted += SubstituteLaterPieces(unit, currentUT);
+                substituted += SubstituteLaterPieces(unit, currentUT, cachedTrajectories);
             }
             if (substituted > 0)
                 ParsekLog.VerboseRateLimited("Reaim", "sub-summary",
@@ -2620,30 +2620,32 @@ namespace Parsek
         }
 
         // The later pieces of a turned arrival's vessel line (W1 step D, todo REAIM-LATER-PIECE-TURN):
-        // only on a unit whose piece set is switched on (both switches ship off, so this returns 0
-        // without touching a trajectory); each turned piece takes the transfer member's window psi.
-        private int SubstituteLaterPieces(in GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        // only on a unit whose piece set is switched on (any other returns 0 without touching a
+        // trajectory); each turned piece takes the transfer member's window psi through the pieces'
+        // own link, because a landing turn leaves the unit's S4 transfer id unset.
+        internal static int SubstituteLaterPieces(
+            in GhostPlaybackLogic.LoopUnit unit, double currentUT, IList<IPlaybackTrajectory> trajectories)
         {
             Parsek.Reaim.LaterPieceSet set = unit.ReaimPlan.HasValue ? unit.ReaimPlan.Value.LaterPieces : null;
             if (set == null || !set.SwitchOn || !unit.ReaimSchedule.HasValue
-                || unit.TransferMemberSegments == null || string.IsNullOrEmpty(unit.TransferMemberRecordingId))
+                || unit.LaterPieceTransferSegments == null || string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId))
                 return 0;
             Parsek.Reaim.ReaimMemberKey transferKey = unit.ResolveReaimMemberKey(
-                unit.TransferMemberRecordingId, unit.TransferMemberSegments);
+                unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments);
             int substituted = 0;
             for (int k = 0; k < set.TurnedIndices.Length; k++)
             {
                 int idx = set.TurnedIndices[k];
-                if (idx < 0 || idx >= cachedTrajectories.Count || cachedTrajectories[idx] == null)
+                if (idx < 0 || idx >= trajectories.Count || trajectories[idx] == null)
                     continue;
-                IPlaybackTrajectory inner = cachedTrajectories[idx];
+                IPlaybackTrajectory inner = trajectories[idx];
                 IPlaybackTrajectory sub = Parsek.Reaim.ReaimPlaybackResolver.Shared.ResolvePieceForFrame(
-                    transferKey, unit.TransferMemberSegments, inner, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
+                    transferKey, unit.LaterPieceTransferSegments, inner, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
                     unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
                     currentUT, out long windowIndex);
                 if (ReferenceEquals(sub, inner))
                     continue;
-                cachedTrajectories[idx] = sub;
+                trajectories[idx] = sub;
                 substituted++;
                 ParsekLog.VerboseRateLimited("Reaim", $"sub-piece-{idx}",
                     $"re-aim later piece={idx} id={inner.RecordingId} window={windowIndex} turned with the arrival");

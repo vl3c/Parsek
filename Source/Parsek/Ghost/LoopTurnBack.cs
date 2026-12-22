@@ -100,15 +100,11 @@ namespace Parsek
             return key;
         }
 
-        /// <summary>A re-aim window carries no sections; its recorded data is its inner
-        /// trajectory's. Pure.</summary>
+        /// <summary>A re-aim window carries no sections, and a turned later piece may carry
+        /// turned copies of them; the recorded data of both is the wrapped recording's (its id and
+        /// section list are what the set was built from). Pure.</summary>
         internal static IPlaybackTrajectory Unwrap(IPlaybackTrajectory traj)
-        {
-            int guard = 0;
-            while (traj is Parsek.Reaim.ReaimedTrajectory window && window.Inner != null && guard++ < 8)
-                traj = window.Inner;
-            return traj;
-        }
+            => Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(traj);
 
         /// <summary>
         /// True when this set was built from the same member trajectories (ids and section
@@ -142,6 +138,10 @@ namespace Parsek
     {
         public double ReplayOffsetSeconds;
         public LoopTurnBackBodies Bodies;
+        /// <summary>The phasing knob's shift (seconds) of the placement: how much later than
+        /// recorded a retimed coast (extra laps, a cut) makes it, the flight engine's
+        /// GhostPlaybackState.bodyFixedShiftSeconds; 0 without a retimed coast.</summary>
+        public double KnobShiftSeconds;
         /// <summary>The station ladder's start station of the placement's carrier (unset for
         /// every other placement): a Relative section anchored to it is drawn where the
         /// recording had the station, not where the live one is (<see cref="StartStationPhase"/>).</summary>
@@ -150,6 +150,9 @@ namespace Parsek
         /// began, GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds; 0 for every other
         /// placement): an orbit is read at the drawn UT plus it, everything else at the drawn UT.</summary>
         public double CoastLeadSeconds;
+        /// <summary>The body whose conics the placement's trajectory hands out already turned (a
+        /// turned later piece of a re-aimed arrival; null for every other placement).</summary>
+        public string TurnedConicBody;
 
         /// <summary>The UT an orbit is read at for a placement drawn at <paramref name="drawnUT"/>. Pure.</summary>
         internal double OrbitUT(double drawnUT) => drawnUT + CoastLeadSeconds;
@@ -245,18 +248,19 @@ namespace Parsek
                 anchorRecordingId, bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies);
         }
 
-        /// <summary>The anchored turn-back alone (no knob): the replay offset when
-        /// <paramref name="anchorRecordingId"/> is drawn turned on <paramref name="bodyName"/>,
-        /// else 0. Pure.</summary>
-        internal double AnchoredTurnBackFor(string anchorRecordingId, string bodyName)
-        {
-            return ResolveAnchoredShiftSeconds(anchorRecordingId, bodyName, 0.0, ReplayOffsetSeconds, Bodies);
-        }
+        /// <summary><see cref="ShiftFor(string, double)"/> with this placement's own
+        /// <see cref="KnobShiftSeconds"/>. Pure.</summary>
+        internal double BodyFixedShiftFor(string bodyName) => ShiftFor(bodyName, KnobShiftSeconds);
+
+        /// <summary><see cref="AnchoredShiftFor(string, string, double)"/> with this placement's
+        /// own <see cref="KnobShiftSeconds"/>. Pure.</summary>
+        internal double AnchoredBodyFixedShiftFor(string anchorRecordingId, string bodyName)
+            => AnchoredShiftFor(anchorRecordingId, bodyName, KnobShiftSeconds);
 
         /// <summary>
         /// The turn-back alone (no knob): the replay offset for an orbit-only body, else 0.
-        /// For placements the phasing knob never shifted (checkpoint frames, a tail's
-        /// continuity anchor), so knob loops keep today's behaviour there. Pure.
+        /// For the one placement drawn without the phasing knob, a checkpoint section's (todo
+        /// LOOP-KNOB-CHECKPOINT-CONIC-UNSHIFTED). Pure.
         /// </summary>
         internal double TurnBackOnlyFor(string bodyName)
         {

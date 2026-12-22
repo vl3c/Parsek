@@ -163,6 +163,7 @@ contractParameterStateField = "process: reflection cache of a stock field"
 contractParameterStateReflectionWarnEmitted = "process: once-per-process Warn latch"
 contractDateFinishedField = "process: reflection cache of a stock field"
 contractStateField = "process: reflection cache of a stock field"
+partTestTargetPartField = "process: reflection cache of a stock field"
 contractStateReflectionWarnEmitted = "process: once-per-process Warn latch"
 ContractReEvaluationDeferForTesting = "test-hook"
 IC = "process: constant culture"
@@ -580,6 +581,14 @@ reason = "the time jump's record of its last clock set, read only by the map ren
 LastClockSetFrame = "scene: the frame the last jump set the clock; stamped by every jump path, cleared by ForgetLastClockSet on every scene switch (ParsekScenario.OnGameSceneSwitchClearEscrow, the event on which the map render probe drops its samples)"
 LastClockSetPreJumpUT = "scene: the clock before the last jump; stamped and cleared with LastClockSetFrame"
 LastClockSetUT = "scene: the clock the last jump left; stamped and cleared with LastClockSetFrame"
+ShipHeldRule = "process: dependency-inversion rule installed once by ClaimedVesselJumpHoldInstaller.Install"
+ShipLostNote = "process: dependency-inversion note installed once by ClaimedVesselJumpHoldInstaller.Install"
+
+[[type]]
+name = "Parsek.WarpToTimeController"
+reason = "the save Warp to Time makes before it leaves a flight"
+[type.fields]
+SaveBeforeLeaving = "process: dependency-inversion rule installed once by ClaimedVesselJumpHoldInstaller.Install"
 
 [[type]]
 name = "Parsek.GhostAudioCensus"
@@ -754,7 +763,13 @@ placedFinalPoseHoldPids = "scene: map icons step 9, the Placed map vessels held 
 flightPlacedMapVessels = "scene: map icons step 8, the flight map vessels in Placed mode by committed index; cleared with each ghost map vessel, by ClearFlightMapPresenceState and by ResetForTesting, shifted with the committed list"
 flightLoopKeptMapVessels = "scene: map icons step 10, the committed indices whose flight map vessel was kept across a loop unit member's ghost destroy; cleared with each ghost map vessel, by ClearFlightMapPresenceState, RemoveAllGhostVessels and ResetForTesting, shifted with the committed list"
 trackingStationPlacedTrajectories = "scene: map icons step 8, the Tracking Station map vessels in Placed mode by committed index; cleared with each ghost map vessel, by RemoveAllGhostVessels and by ResetForTesting, shifted with the committed list"
+overlapCopyByPid = "scene: the pid index of the per-launch overlap map vessels (OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP); written with the vessel map it mirrors, cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting, shifted with the committed list"
+overlapReseedDeclinedByPid = "scene: the recorded segment each overlap map vessel's orbit re-seed was last declined for; dropped with the vessel, cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
+overlapScheduleByIndex = "process: the overlap schedules resolved this frame by committed index; an entry answers only for the same recording object and loop-unit set, and the first ask of another frame empties it"
+overlapScheduleFrame = "process: the frame overlapScheduleByIndex was filled in"
+lastOverlapSweepGameSeconds = "scene: the game seconds the last overlap sweep spanned, written by every sweep; zeroed by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
 keptHiddenRateKeys = "process: map icons step 10, the composed rate key of each committed index's kept-hidden log line, built once per index; each entry is a pure function of its index, so no load or list shift makes it wrong"
+mapLoopUnits = "scene: the loop units of the latest map lifecycle pass, read by the conic seeds for a member's phasing knob; every lifecycle pass overwrites it before it seeds a conic, cleared by RemoveAllGhostVessels and by ResetForTesting"
 placedModePassKeys = "scoped: the key list RunFlightMapPlacedModePass reuses each frame; taken out of the field for the pass and handed back empty in its finally"
 
 [[type]]
@@ -1077,6 +1092,11 @@ diskFolderBytes = "process: the entry gate's disk cache (folder bytes)"
 name = "Parsek.RewatchHooks"
 default = "process"
 reason = "the Mission Rewatch session's entry points for the far watch and the Missions window, installed once by the session's static initialiser and never changed"
+
+[[type]]
+name = "Parsek.RewatchPutBackGate"
+default = "process"
+reason = "the save folders a crashed rewatch left that are not put back yet (design-mission-rewatch.md 6.4), keyed by folder name and of no loaded save; every main menu rebuilds the list"
 
 [[type]]
 name = "Parsek.RewatchReturnPoint"

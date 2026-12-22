@@ -443,6 +443,91 @@ namespace Parsek.Tests
             Assert.Equal(GameScenes.LOADING, SceneExitInterceptor.s_AllowNextLoadSceneDestination);
         }
 
+        // ---------- KSP's vessel id tables after a refused exit -----------
+
+        [Theory]
+        [InlineData(false, GameScenes.FLIGHT, true)]
+        [InlineData(true, GameScenes.FLIGHT, false)]
+        [InlineData(false, GameScenes.SPACECENTER, false)]
+        [InlineData(false, GameScenes.TRACKSTATION, false)]
+        public void IdTables_AreRefilledOnlyWhenALoadOutOfFlightDidNotRun(
+            bool loadRan, GameScenes loadedScene, bool expected)
+        {
+            Assert.Equal(expected, SceneExitInterceptor.ShouldRefillVesselIdTables(loadRan, loadedScene));
+        }
+
+        [Fact]
+        public void RunPostChoice_RefillsTheIdTablesOnlyWhenTheSaveFailed()
+        {
+            // The save step clears the tables itself, so a failed one keeps the player in a
+            // flight whose tables are empty.
+            var refills = new List<string>();
+            SceneExitInterceptor.RefillVesselIdTablesForTesting = refills.Add;
+
+            SceneExitInterceptor.SafeWritePersistentForTesting = _ => true;
+            SceneExitInterceptor.RunPostChoice(GameScenes.MAINMENU, _ => { });
+            Assert.Empty(refills);
+
+            SceneExitInterceptor.SafeWritePersistentForTesting = _ => false;
+            SceneExitInterceptor.RunPostChoice(GameScenes.MAINMENU, _ => { });
+            Assert.Equal(new[] { "save-failed" }, refills);
+        }
+
+        [Theory]
+        [InlineData(true, false, 0)]
+        [InlineData(false, false, 1)]
+        [InlineData(false, true, 0)]
+        public void RunPostChoice_SaveFailed_ClosesThePauseMenuStockLeftOpen(bool saved, bool keyReleased, int closes)
+        {
+            int closed = 0;
+            SceneExitInterceptor.RefillVesselIdTablesForTesting = _ => { };
+            SceneExitInterceptor.SafeWritePersistentForTesting = _ => saved;
+            RevertInterceptor.PauseMenuOpenForTesting = () => true;
+            RevertInterceptor.PauseKeyReleasedForTesting = () => keyReleased;
+            RevertInterceptor.ClosePauseMenuForTesting = () => closed++;
+            try
+            {
+                SceneExitInterceptor.RunPostChoice(GameScenes.MAINMENU, _ => { });
+            }
+            finally
+            {
+                RevertInterceptor.ResetTestOverrides();
+            }
+            Assert.Equal(closes, closed);
+        }
+
+        [Fact]
+        public void LoadScenePostfix_RefillsAfterARefusedLoadAndNotAfterOneThatRan()
+        {
+            var refills = new List<string>();
+            SceneExitInterceptor.RefillVesselIdTablesForTesting = refills.Add;
+            GameScenes priorScene = HighLogic.LoadedScene;
+            HighLogic.LoadedScene = GameScenes.FLIGHT;
+            try
+            {
+                HighLogic_LoadScene_Patch.Postfix(GameScenes.SPACECENTER, __runOriginal: true);
+                Assert.Empty(refills);
+
+                HighLogic_LoadScene_Patch.Postfix(GameScenes.SPACECENTER, __runOriginal: false);
+                Assert.Equal(new[] { "scene-load-refused dest=SPACECENTER" }, refills);
+            }
+            finally
+            {
+                HighLogic.LoadedScene = priorScene;
+            }
+        }
+
+        [Fact]
+        public void AddIfMissing_KeepsARowThatIsThereAndSkipsIdZero()
+        {
+            var table = new DictionaryValueList<uint, string>();
+            Assert.True(SceneExitInterceptor.AddIfMissing(table, 7u, "first"));
+            Assert.False(SceneExitInterceptor.AddIfMissing(table, 7u, "second"));
+            Assert.False(SceneExitInterceptor.AddIfMissing(table, 0u, "none"));
+            Assert.Equal(1, table.Count);
+            Assert.Equal("first", table[7u]);
+        }
+
         // ---------- SafeWritePersistent test seam -----------------------
 
         [Fact]
@@ -506,6 +591,32 @@ namespace Parsek.Tests
                     && l.Contains("SafeWritePersistent: skipped dest=EDITOR")
                     && l.Contains("stock revert (Prelaunch)"));
                 Assert.DoesNotContain(logLines, l => l.Contains("persistent.sfs written"));
+            }
+            finally
+            {
+                RevertDetector.ResetForTesting();
+            }
+        }
+
+        // "written" says whether persistent.sfs now holds the scene being left; the return value
+        // is true after a failed save too, for every destination but MAINMENU.
+        [Theory]
+        [InlineData(false, false, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        public void SafeWritePersistent_Written_IsTrueOnlyAfterARealWrite(
+            bool saveThrows, bool revertPending, bool expectedWritten)
+        {
+            SceneExitInterceptor.PersistentSaveStepForTesting = _ =>
+            {
+                if (saveThrows) throw new IOException("save volume is full");
+            };
+            try
+            {
+                RevertDetector.SetPendingForTesting(revertPending ? RevertKind.Launch : RevertKind.None);
+
+                Assert.True(SceneExitInterceptor.SafeWritePersistent(GameScenes.SPACECENTER, out bool written));
+                Assert.Equal(expectedWritten, written);
             }
             finally
             {

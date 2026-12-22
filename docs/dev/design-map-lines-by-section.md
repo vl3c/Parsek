@@ -570,7 +570,9 @@ MapDrawWindow ResolveMapDrawWindow(MapLineGroup? group, double headUT,
 ```
 
 - `ComputeForwardWindow` still runs: it feeds the fallback, `curIdx`, the logging and the
-  `BeforeDataStart` skip, which stays an early return in both paths.
+  `BeforeDataStart` skip, which stays an early return in both paths. The walk gives the same
+  answer earlier (`IsRunNotStarted`, before the content hash) for a run no loop drives, once its
+  legs are built (todo PER-FRAME-COSTS-2026-12-22).
 - With a group, none of the other early returns fires: not `IconOnClosedOrbit` (the stay's ellipse
   is stock's, and the pass goes on to draw the orbit change ahead on it, R4), and not
   `NoCurrentElement` or the no-bracket case (a line flown all in physics has no orbit segment, and

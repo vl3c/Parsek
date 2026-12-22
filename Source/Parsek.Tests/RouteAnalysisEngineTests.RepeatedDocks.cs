@@ -355,18 +355,109 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("every stop is at the origin vessel origin=start-docked"));
         }
 
-        // D6: the re-dock flown from the station half. The second window names the ship as
-        // its endpoint; it is kept a second stop (the transport fallback).
+        // D6 (owner ruling 2026-12-20 "Same station stop"): the re-dock flown from the station's
+        // half is that station's stop: put 100 in, the station gives 30 back, one stop of 70.
         [Fact]
-        public void RD_RoleFlippedRedock_StaysASecondStop()
+        public void RD_RoleFlippedRedock_IsThatStationsStop()
         {
+            RouteConnectionWindow flipped = RdFlippedWindow("a2-flipped", 300.0, 360.0, toShip: 30.0);
             RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeRecording(AwKscRecording(
-                RdWindow("a1", 100.0, 160.0, deliver: Rd("LiquidFuel", 100.0)),
-                RdFlippedWindow("a2-flipped", 300.0, 360.0, toShip: 30.0)));
+                RdWindow("a1", 100.0, 160.0, deliver: Rd("LiquidFuel", 100.0)), flipped));
+
+            Assert.True(result.IsEligible, $"got {result.Status}");
+            RouteAnalysisStop stop = Assert.Single(result.Stops);
+            Assert.Equal(RdStationAPid, stop.EndpointAtDock.VesselPersistentId);
+            Assert.Equal(new[] { "a1", "a2-flipped" }, WindowIds(stop.MemberWindows));
+            Assert.Equal(70.0, stop.ResourceDeliveryManifest["LiquidFuel"], 6);
+            Assert.Null(stop.ResourceLoadManifest);
+            Assert.Contains(logLines, l => l.Contains("dock flown from the station's half, sides swapped " +
+                "window=a2-flipped stationWindow=a1 stationPid=9101"));
+            // The recorded window is read through a copy.
+            Assert.Equal(RdShipPid, flipped.TransferTargetVesselPid);
+            Assert.Equal(new List<uint> { RdStationAPart }, flipped.TransportPartPersistentIds);
+        }
+
+        // The mirror: the first dock is the one flown from the station's half. Which side is the
+        // ship is told by another stop's dock, or by the recording the flight starts on.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void RD_FlippedThenNormal_IsThatStationsStop(bool toldByAnotherStop)
+        {
+            var windows = new List<RouteConnectionWindow>
+            {
+                RdFlippedWindow("a1-flipped", 100.0, 160.0, toShip: 30.0),
+                RdWindow("a2", 300.0, 360.0, deliver: Rd("LiquidFuel", 100.0))
+            };
+            if (toldByAnotherStop)
+                windows.Add(RdWindow("b1", 500.0, 560.0, deliver: Rd("LiquidFuel", 20.0), atB: true));
+            RecordingTree tree = BuildShuttleTree(kscOrigin: true, out Recording source);
+            source.RouteConnectionWindows = windows;
+            if (!toldByAnotherStop)
+                tree.Recordings[tree.RootRecordingId].VesselPersistentId = RdShipPid;
+
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeTree(tree);
+
+            Assert.True(result.IsEligible, $"got {result.Status}");
+            Assert.Equal(toldByAnotherStop ? 2 : 1, result.Stops.Count);
+            RouteAnalysisStop stop = result.Stops[0];
+            Assert.Equal(new[] { "a1-flipped", "a2" }, WindowIds(stop.MemberWindows));
+            Assert.Equal(100.0, stop.DockUT);
+            Assert.Equal(RdStationAPid, stop.EndpointAtDock.VesselPersistentId);
+            Assert.Equal(70.0, stop.ResourceDeliveryManifest["LiquidFuel"], 6);
+        }
+
+        // Which of two crossed docks the station flew, from each fact the flight's first recording
+        // can give, in both orders; with none, the side that flew more docks, then the earlier one.
+        [Theory]
+        [InlineData("root")]
+        [InlineData("depot")]
+        [InlineData("parts")]
+        [InlineData("pid")]
+        public void RD_FindFlipped_ReadsTheShipFromTheStart(string known)
+        {
+            RouteConnectionWindow flipped = RdFlippedWindow("flipped", 100.0, 160.0, toShip: 30.0);
+            RouteConnectionWindow normal = RdWindow("normal", 300.0, 360.0, deliver: Rd("LiquidFuel", 100.0));
+            var ship = new RouteVisits.ShipEvidence
+            {
+                RootPartUId = known == "root" ? RdShipRoot : 0u,
+                DepotRootPartUId = known == "depot" ? RdStationARoot : 0u,
+                Parts = known == "parts" ? new List<uint> { RdShipPart } : null,
+                Pid = known == "pid" ? RdShipPid : 0u
+            };
+            Assert.Equal(new[] { 1, -1 }, RouteVisits.FindFlipped(new[] { flipped, normal }, ship));
+            Assert.Equal(new[] { -1, 0 }, RouteVisits.FindFlipped(new[] { normal, flipped }, ship));
+        }
+
+        [Fact]
+        public void RD_FindFlipped_NothingKnown_MoreDocksThenTheEarlier()
+        {
+            RouteConnectionWindow flipped = RdFlippedWindow("flipped", 100.0, 160.0, toShip: 30.0);
+            RouteConnectionWindow normal = RdWindow("normal", 300.0, 360.0, deliver: Rd("LiquidFuel", 100.0));
+            RouteConnectionWindow again = RdWindow("again", 500.0, 560.0, deliver: Rd("LiquidFuel", 10.0));
+            var unknown = default(RouteVisits.ShipEvidence);
+            Assert.Equal(new[] { 1, -1, -1 }, RouteVisits.FindFlipped(new[] { flipped, normal, again }, unknown));
+            Assert.Equal(new[] { -1, 0 }, RouteVisits.FindFlipped(new[] { flipped, normal }, unknown));
+            Assert.Null(RouteVisits.FindFlipped(new[] { normal, again }, unknown));
+        }
+
+        // Mining between keeps two stops (owner decision 2), both at the station: the flipped
+        // one is never a stop at the ship itself.
+        [Fact]
+        public void RD_MiningBeforeAFlippedRedock_TwoStopsAtTheStation()
+        {
+            Recording rec = AwKscRecording(
+                RdWindow("a1", 100.0, 160.0, deliver: Rd("LiquidFuel", 50.0)),
+                RdFlippedWindow("a2-flipped", 500.0, 560.0, toShip: -20.0));
+            rec.RouteHarvestWindows = new List<RouteHarvestWindow> { RdMiningWindow(200.0, 400.0, 80.0) };
+
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeRecording(rec);
 
             Assert.True(result.IsEligible, $"got {result.Status}");
             Assert.Equal(2, result.Stops.Count);
-            Assert.Equal(RdShipPid, result.Stops[1].EndpointAtDock.VesselPersistentId);
+            foreach (RouteAnalysisStop stop in result.Stops)
+                Assert.Equal(RdStationAPid, stop.EndpointAtDock.VesselPersistentId);
+            Assert.Equal(20.0, result.Stops[1].ResourceDeliveryManifest["LiquidFuel"], 6);
         }
 
         // 2.e: A, B, A is three stops and stays three stops.

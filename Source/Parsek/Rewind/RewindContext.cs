@@ -317,6 +317,16 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The restored-world inventory parked for <paramref name="context"/>, left in its slot;
+        /// null when none is parked or it was parked for another context.
+        /// </summary>
+        internal static RewindSpawnScope.RewindSaveInventory PeekPendingRestoredWorldInventory(string context)
+        {
+            return string.Equals(state.PendingRestoredWorldContext, context, System.StringComparison.Ordinal)
+                ? state.PendingRestoredWorldInventory : null;
+        }
+
+        /// <summary>
         /// Takes the parked restored-world inventory for <paramref name="context"/> and clears
         /// the slot. One parked for another context is dropped (logged) and null returned.
         /// </summary>

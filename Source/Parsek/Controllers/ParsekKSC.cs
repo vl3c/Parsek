@@ -542,6 +542,10 @@ namespace Parsek
             passGhostChains = null;
             passGhostChainsBuilt = false;
 
+            // The cached map the flight pass and the Tracking Station read; asking per recording
+            // builds a set and a list for each (todo PER-FRAME-COSTS-2026-12-22).
+            var timelineInactiveIds = EffectiveState.ComputeTimelineInactiveRecordingIds(
+                committed, supersedes, retirements);
             var structuralPass = new KscStructuralPassCounts();
             for (int i = 0; i < committed.Count; i++)
             {
@@ -564,9 +568,9 @@ namespace Parsek
                     && PlaybackScopeTracker.IsHistoricalNeverReplayed(
                         rec.RecordingId, currentUT, kscActivationStartUT);
 
-                TimelineInactiveReason inactiveReason;
-                bool inactive = IsTimelineInactiveForKsc(rec, supersedes, retirements, out inactiveReason);
-                if (inactive)
+                TimelineInactiveReason inactiveReason = TimelineInactiveReason.None;
+                if (!string.IsNullOrEmpty(rec.RecordingId)
+                    && timelineInactiveIds.TryGetValue(rec.RecordingId, out inactiveReason))
                 {
                     if (kscGhosts.ContainsKey(i))
                     {
@@ -3069,6 +3073,8 @@ namespace Parsek
             // Null roster (defensive, not expected at KSC): pass a null
             // resolver to keep the legacy blind swap rather than emptying
             // every reserved seat with a misleading "not in roster" reason.
+            // An EVA vessel is the kerbal himself, so the swap never leaves his seat empty: when
+            // his stand-in is away he comes back himself, as the in-flight end spawn brings him.
             var replacements = CrewReservationManager.CrewReplacements;
             if (replacements.Count > 0)
             {
@@ -3086,7 +3092,7 @@ namespace Parsek
                 else
                     ParsekLog.Verbose("KSCSpawn",
                         $"Crew swap: {replacements.Count} reservation(s) exist but " +
-                        $"no matches in snapshot for #{recIdx} \"{rec.VesselName}\"");
+                        $"no seat changed in snapshot for #{recIdx} \"{rec.VesselName}\"");
             }
 
             // Correct unsafe snapshot situation before spawning (#169).
@@ -3314,6 +3320,8 @@ namespace Parsek
                         surfaceRelativeRotation: surfaceRelativeRotationArg,
                         orbitOverride: orbitalSpawnOrbit,
                         nameSource: rec);
+                    if (spawnedPid == 0 && rec.VesselSpawned && rec.SpawnAbandoned)
+                        return; // refused for good (an EVA with no kerbal left)
                     if (spawnedPid == 0)
                     {
                         ParsekLog.Warn("KSCSpawn",
@@ -3375,7 +3383,7 @@ namespace Parsek
                     (isEva ? $" eva={rec.EvaCrewName}" : "") +
                     " — will appear in Tracking Station");
             }
-            else
+            else if (!(rec.VesselSpawned && rec.SpawnAbandoned))
             {
                 ParsekLog.Warn("KSCSpawn",
                     $"Spawn FAILED for #{recIdx} \"{rec.VesselName}\" — spawn path returned 0");

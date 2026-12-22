@@ -56,6 +56,7 @@ namespace Parsek.Tests
             "ParsekFlight.ClaimedVesselLeave.cs",
             "ParsekFlight.Finalization.cs",
             "ParsekFlight.GroundPartPlacement.cs",
+            "ParsekFlight.SceneEntry.cs",
             "ParsekFlight.TailLift.cs",
             "ParsekFlight.TerminalEvents.cs",
             "ParsekFlight.TerminalOrbit.cs",

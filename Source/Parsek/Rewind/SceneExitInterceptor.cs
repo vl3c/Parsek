@@ -1,5 +1,6 @@
 using System;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 
 namespace Parsek
@@ -122,6 +123,7 @@ namespace Parsek
             CommitWithoutDialogForTesting = null;
             SaveFileLoadIntentRealtimeForTesting = null;
             SaveFileLoadIntentFrameForTesting = null;
+            RefillVesselIdTablesForTesting = null;
             NoSaveSceneExit.ResetForTesting();
         }
 
@@ -739,8 +741,24 @@ namespace Parsek
         /// </summary>
         internal static bool SafeWritePersistent(GameScenes destination)
         {
+            return SafeWritePersistent(destination, out _);
+        }
+
+        /// <summary>
+        /// The same write, for a caller that must know whether persistent.sfs now holds the scene
+        /// being left: <paramref name="written"/> is false when the save threw or stock refused it,
+        /// and when it was skipped because the file holds a rewind's or a revert's game. The return
+        /// value alone does not say so: it is true after a failed save for every destination but
+        /// MAINMENU.
+        /// </summary>
+        internal static bool SafeWritePersistent(GameScenes destination, out bool written)
+        {
+            written = false;
             if (SafeWritePersistentForTesting != null)
-                return SafeWritePersistentForTesting(destination);
+            {
+                written = SafeWritePersistentForTesting(destination);
+                return written;
+            }
 
             if (RewindContext.IsRewinding && RewindContext.RewindGameWrittenToPersistent)
             {
@@ -805,6 +823,7 @@ namespace Parsek
                 if (PersistentSaveStepForTesting != null)
                 {
                     PersistentSaveStepForTesting(destination);
+                    written = true;
                     ParsekLog.Info("SceneExit",
                         $"SafeWritePersistent: persistent.sfs written dest={destination}");
                     return true;
@@ -815,13 +834,18 @@ namespace Parsek
                         "SafeWritePersistent: HighLogic.CurrentGame is null - skipping save");
                     return true;
                 }
-                GamePersistence.SaveGame(
+                string savedAs = GamePersistence.SaveGame(
                     HighLogic.CurrentGame.Updated(),
                     "persistent",
                     HighLogic.SaveFolder,
                     SaveMode.OVERWRITE);
-                ParsekLog.Info("SceneExit",
-                    $"SafeWritePersistent: persistent.sfs written dest={destination}");
+                written = !string.IsNullOrEmpty(savedAs);
+                if (written)
+                    ParsekLog.Info("SceneExit",
+                        $"SafeWritePersistent: persistent.sfs written dest={destination}");
+                else
+                    ParsekLog.Warn("SceneExit",
+                        $"SafeWritePersistent: stock wrote no persistent.sfs dest={destination}");
                 return true;
             }
             catch (Exception ex)
@@ -840,6 +864,20 @@ namespace Parsek
                     "save cycle will eventually persist)");
                 return true;
             }
+        }
+
+        /// <summary>
+        /// The save of a flight that is left for the Space Center without stock's pause menu
+        /// (<c>WarpToTimeController.LeaveFlightForWarp</c>): whether persistent.sfs now holds it.
+        /// When not, the caller stays in flight, so KSP's id tables, emptied for the save, are
+        /// filled again.
+        /// </summary>
+        internal static bool TryWritePersistentToLeaveFlight()
+        {
+            SafeWritePersistent(GameScenes.SPACECENTER, out bool written);
+            if (!written)
+                RefillVesselIdTables("save-failed");
+            return written;
         }
 
         // INTERNAL, not private, for exactly one automation reader: `UiAction op=raise
@@ -902,10 +940,83 @@ namespace Parsek
         internal static void RunPostChoice(GameScenes destination, Action<GameScenes> loadScene)
         {
             if (!SafeWritePersistent(destination))
+            {
+                RefillVesselIdTables("save-failed");
+                RevertInterceptor.CloseLeftoverPauseMenu("Scene exit save failed", null);
                 return;
+            }
             s_AllowNextLoadScene = true;
             s_AllowNextLoadSceneDestination = destination;
             loadScene(destination);
+        }
+
+        /// <summary>Test seam: replaces the live refill in <see cref="RefillVesselIdTables"/>.</summary>
+        internal static Action<string> RefillVesselIdTablesForTesting;
+
+        /// <summary>
+        /// Pure: whether a scene load leaves the flight running with KSP's id tables emptied.
+        /// The pause menu's exits clear them just before the load, on the promise that the scene
+        /// is about to go; a load that is refused in FLIGHT breaks that promise.
+        /// </summary>
+        internal static bool ShouldRefillVesselIdTables(bool loadRan, GameScenes loadedScene)
+            => !loadRan && loadedScene == GameScenes.FLIGHT;
+
+        /// <summary>
+        /// Puts every vessel and part of the running flight back into FlightGlobals'
+        /// persistentId tables (<c>FindVessel</c>, <c>FindLoadedPart</c>,
+        /// <c>FindUnloadedPart</c>), by the rule stock's <c>AddVessel</c> fills them. Rows
+        /// already there are left alone, so a second call adds nothing.
+        /// </summary>
+        internal static void RefillVesselIdTables(string why)
+        {
+            if (RefillVesselIdTablesForTesting != null)
+            {
+                RefillVesselIdTablesForTesting(why);
+                return;
+            }
+            try
+            {
+                RefillVesselIdTablesCore(out int vessels, out int loadedParts, out int unloadedParts);
+                ParsekLog.Info("SceneExit", "KSP's vessel id tables refilled, the flight goes on: " +
+                    $"why={why} vessels={vessels} loadedParts={loadedParts} unloadedParts={unloadedParts}");
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("SceneExit",
+                    $"KSP's vessel id tables were not refilled why={why}: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void RefillVesselIdTablesCore(out int vessels, out int loadedParts, out int unloadedParts)
+        {
+            vessels = loadedParts = unloadedParts = 0;
+            if (FlightGlobals.fetch == null) return;
+            foreach (Vessel vessel in FlightGlobals.Vessels)
+            {
+                if (vessel == null) continue;
+                if (AddIfMissing(FlightGlobals.PersistentVesselIds, vessel.persistentId, vessel)) vessels++;
+                if (vessel.loaded)
+                {
+                    foreach (Part part in vessel.parts)
+                        if (part != null && AddIfMissing(FlightGlobals.PersistentLoadedPartIds, part.persistentId, part))
+                            loadedParts++;
+                }
+                else if (vessel.protoVessel != null)
+                {
+                    foreach (ProtoPartSnapshot part in vessel.protoVessel.protoPartSnapshots)
+                        if (part != null && AddIfMissing(FlightGlobals.PersistentUnloadedPartIds, part.persistentId, part))
+                            unloadedParts++;
+                }
+            }
+        }
+
+        /// <summary>Adds a row for <paramref name="id"/> unless it is 0 or already has one.</summary>
+        internal static bool AddIfMissing<T>(DictionaryValueList<uint, T> table, uint id, T value)
+        {
+            if (id == 0 || table.ContainsKey(id)) return false;
+            table.Add(id, value);
+            return true;
         }
     }
 
@@ -1223,6 +1334,18 @@ namespace Parsek
                 postChoice: SceneExitInterceptor.BuildPostChoice(scene));
 
             return false;   // block stock LoadScene; dialog drives it
+        }
+
+        /// <summary>
+        /// Runs after the load, or after its refusal by any prefix (the dialog above, a failed
+        /// save, another mod): on a refusal in flight the id tables stock cleared are refilled.
+        /// </summary>
+        [HarmonyPostfix]
+        internal static void Postfix(GameScenes scene, bool __runOriginal)
+        {
+            if (!SceneExitInterceptor.ShouldRefillVesselIdTables(__runOriginal, HighLogic.LoadedScene)) return;
+            if (ParsekGameModeGate.CheckInert("HighLogic_LoadScene_Patch.Postfix")) return;
+            SceneExitInterceptor.RefillVesselIdTables("scene-load-refused dest=" + scene);
         }
     }
 }
