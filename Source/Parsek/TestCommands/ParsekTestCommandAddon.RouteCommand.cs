@@ -142,12 +142,40 @@ namespace Parsek.TestCommands
             RouteAnalysisResult analysis = null;
             bool eligible = false;
             bool alreadyPromoted = false;
+            RouteTrimChoice trim = null;
+            List<string> cargoWindowIds = null;
+            string trimEligible = "<not-asked>";
+            string trimRefusal = null;
             if (treeFound && !dismissed && treeSealed)
             {
                 analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
                 eligible = analysis != null && analysis.IsEligible;
                 if (eligible)
                     alreadyPromoted = IsSourceAlreadyPromoted(analysis);
+                // A flight refused whole can still be a route in part: the asked-for part is
+                // analysed, as the Create Route window does for the part it offers.
+                if (trimArgs.Any)
+                    cargoWindowIds = RouteTrimService.CargoWindowIds(tree, analysis);
+                if (!eligible && cargoWindowIds != null && cargoWindowIds.Count > 0)
+                {
+                    if (!TestCommandRouteCommand.TryResolveTrimChoice(trimArgs, cargoWindowIds, out trim))
+                    {
+                        RejectTrimArgs(TestCommandRouteCommand.ActionCreate, cmd);
+                        return;
+                    }
+                    RouteAnalysisResult part = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic, trim);
+                    eligible = part != null && part.IsEligible;
+                    trimEligible = Bool(eligible);
+                    if (eligible)
+                    {
+                        analysis = part;
+                        alreadyPromoted = RouteCandidateFinder.TreeBacksRoute(treeArg, RouteStore.CommittedRoutes);
+                    }
+                    else if (!RouteTrimChoice.IsDefaultChoice(trim))
+                    {
+                        trimRefusal = RouteTrimService.RefusalOf(part);
+                    }
+                }
             }
 
             RouteCreateRefusal refusal = TestCommandRouteCommand.ClassifyCreateRefusal(
@@ -155,14 +183,16 @@ namespace Parsek.TestCommands
 
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "routecommand create gate tree={0} treeFound={1} dismissed={2} sealed={3} " +
-                "eligible={4} status={5} alreadyPromoted={6} refusal={7}",
+                "eligible={4} status={5} alreadyPromoted={6} refusal={7} trimEligible={8}",
                 treeArg, treeFound, dismissed, treeSealed, eligible,
                 analysis != null ? analysis.Status.ToString() : "<not-analysed>",
-                alreadyPromoted, refusal));
+                alreadyPromoted, refusal, trimEligible));
 
             if (refusal != RouteCreateRefusal.None)
             {
-                string msg = TestCommandRouteCommand.RefusalMsg(
+                string msg = trimRefusal != null
+                    ? TestCommandRouteCommand.TrimRefusedMsg(RouteTrimRefusals.NotEligible, trimRefusal)
+                    : TestCommandRouteCommand.RefusalMsg(
                     refusal,
                     analysis != null ? analysis.Status : RouteAnalysisStatus.Eligible);
                 ParsekLog.Warn(Tag, $"routecommand rejected reason={msg} tree={treeArg}");
@@ -170,13 +200,10 @@ namespace Parsek.TestCommands
                 return;
             }
 
-            var candidate = new RouteCandidate { Tree = tree, Analysis = analysis };
+            var candidate = new RouteCandidate { Tree = tree, Analysis = analysis, OfferedTrim = trim };
 
-            RouteTrimChoice trim = null;
-            List<string> cargoWindowIds = null;
-            if (trimArgs.Any)
+            if (trimArgs.Any && trim == null)
             {
-                cargoWindowIds = RouteTrimService.CargoWindowIds(analysis);
                 if (!TestCommandRouteCommand.TryResolveTrimChoice(trimArgs, cargoWindowIds, out trim))
                 {
                     RejectTrimArgs(TestCommandRouteCommand.ActionCreate, cmd);
@@ -450,7 +477,7 @@ namespace Parsek.TestCommands
             RouteAnalysisResult defaultAnalysis = tree != null
                 ? RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic)
                 : null;
-            List<string> cargoWindowIds = RouteTrimService.CargoWindowIds(defaultAnalysis);
+            List<string> cargoWindowIds = RouteTrimService.CargoWindowIds(tree, defaultAnalysis);
             RouteTrimChoice choice = null;
             if (tree != null && cargoWindowIds.Count > 0
                 && !TestCommandRouteCommand.TryResolveTrimChoice(args, cargoWindowIds, out choice))

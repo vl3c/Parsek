@@ -32,6 +32,22 @@ namespace Parsek.Logistics
             internal const string EndStopDeliversNothing = "end-stop-delivers-nothing";
             internal const string ConvertedInputNotMined = "converted-input-not-mined";
             internal const string UntrackedGainInFlight = "untracked-gain-in-flight";
+
+            /// <summary>True for a refusal that is about the start itself, whatever the end.</summary>
+            internal static bool IsAboutStart(string refusal)
+            {
+                switch (refusal)
+                {
+                    case StartWindowNoLoad:
+                    case StartWindowNotDockingPort:
+                    case StartWindowMalformed:
+                    case StartIsDefaultOrigin:
+                    case StartOverlapsNextDock:
+                        return true;
+                    default:
+                        return false;
+                }
+            }
         }
 
         private static RouteAnalysisResult AnalyzeTrimmed(

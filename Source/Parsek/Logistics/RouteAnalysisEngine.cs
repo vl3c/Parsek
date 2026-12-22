@@ -408,10 +408,35 @@ namespace Parsek.Logistics
             RouteAnalysisLogMode logMode = RouteAnalysisLogMode.Diagnostic,
             RouteTrimChoice trim = null)
         {
+            RouteAnalysisResult reject = TryCollectOrderedWindows(tree, logMode,
+                out List<WindowOnRecording> ordered, out Recording originRec, out HashSet<string> sourcePathIds);
+            if (reject != null)
+                return reject;
+
+            // A trim choice other than Default takes its own path; Default (or
+            // no choice) runs exactly the untrimmed analysis.
+            if (!RouteTrimChoice.IsDefaultChoice(trim))
+                return AnalyzeTrimmed(ordered, originRec, tree, sourcePathIds, trim, logMode);
+
+            return AnalyzeWindows(ordered, originRec, tree, sourcePathIds, logMode);
+        }
+
+        /// <summary>
+        /// Every completed window of the tree's source path in dock order, read from the
+        /// ship's side, with the recording the flight's origin is read from. Returns the
+        /// reject when there is none or they cannot be ordered, else null.
+        /// </summary>
+        private static RouteAnalysisResult TryCollectOrderedWindows(
+            RecordingTree tree, RouteAnalysisLogMode logMode,
+            out List<WindowOnRecording> ordered, out Recording originRec, out HashSet<string> sourcePathIds)
+        {
+            ordered = null;
+            originRec = null;
+            sourcePathIds = null;
             if (tree?.Recordings == null || tree.Recordings.Count == 0)
                 return MissingProof(logMode);
 
-            HashSet<string> sourcePathIds = CollectSourcePathRecordingIds(tree);
+            sourcePathIds = CollectSourcePathRecordingIds(tree);
             if (sourcePathIds == null || sourcePathIds.Count == 0)
                 return MissingProof(logMode);
 
@@ -442,7 +467,7 @@ namespace Parsek.Logistics
                 return MissingProof(logMode);
 
             if (!TryOrderWindows(windows, logMode, $"tree={tree.Id ?? "<none>"}",
-                    out List<WindowOnRecording> ordered, out RouteAnalysisResult unorderable))
+                    out ordered, out RouteAnalysisResult unorderable))
                 return unorderable;
 
             // Resolve the ORIGIN recording for the workflow gate: the tree ROOT
@@ -451,7 +476,7 @@ namespace Parsek.Logistics
             // legacy single-recording case where the source IS the root). Same
             // walk as RouteCreationFormatters.ResolveOriginIdentity so the gate
             // and the display classification cannot diverge.
-            Recording originRec = ordered[0].Source;
+            originRec = ordered[0].Source;
             if (!string.IsNullOrEmpty(tree.RootRecordingId)
                 && tree.Recordings.TryGetValue(tree.RootRecordingId, out Recording rootRec)
                 && rootRec != null)
@@ -459,13 +484,7 @@ namespace Parsek.Logistics
                 originRec = rootRec;
             }
             ordered = ReadFromTheShipsSide(ordered, originRec, logMode);
-
-            // A trim choice other than Default takes its own path; Default (or
-            // no choice) runs exactly the untrimmed analysis.
-            if (!RouteTrimChoice.IsDefaultChoice(trim))
-                return AnalyzeTrimmed(ordered, originRec, tree, sourcePathIds, trim, logMode);
-
-            return AnalyzeWindows(ordered, originRec, tree, sourcePathIds, logMode);
+            return null;
         }
 
         /// <summary>
@@ -940,17 +959,23 @@ namespace Parsek.Logistics
                 // filter, so their proof gate is unmoved in effect.
 
                 // M3 (plan D2/D4 item 1/6): build BOTH transfer directions up front.
-                built.Add(new PerWindowManifests
-                {
-                    Source = source,
-                    Window = window,
-                    Resources = BuildResourceDeliveryManifest(window, source?.RecordingId, logMode),
-                    Inventory = BuildInventoryDeliveryManifest(window),
-                    LoadResources = BuildResourceLoadManifest(window, source?.RecordingId, logMode),
-                    LoadInventory = BuildInventoryLoadManifest(window)
-                });
+                built.Add(BuildOneWindow(ordered[i], logMode));
             }
             return null;
+        }
+
+        private static PerWindowManifests BuildOneWindow(WindowOnRecording w, RouteAnalysisLogMode logMode)
+        {
+            string sourceId = w.Source?.RecordingId;
+            return new PerWindowManifests
+            {
+                Source = w.Source,
+                Window = w.Window,
+                Resources = BuildResourceDeliveryManifest(w.Window, sourceId, logMode),
+                Inventory = BuildInventoryDeliveryManifest(w.Window),
+                LoadResources = BuildResourceLoadManifest(w.Window, sourceId, logMode),
+                LoadInventory = BuildInventoryLoadManifest(w.Window)
+            };
         }
 
         /// <summary>
@@ -1651,7 +1676,7 @@ namespace Parsek.Logistics
                         ? w.LoadResources
                         : null,
                     InventoryLoadManifest = wHasInventoryLoad ? w.LoadInventory : null,
-                    EndpointAtDock = w.Window.EndpointAtDock.Value,
+                    EndpointAtDock = w.Window.EndpointAtDock ?? default(RouteEndpoint),
                     DockUT = w.Window.DockUT,
                     SourceRecording = w.Source,
                     MemberWindows = VisitWindows(w),
