@@ -901,6 +901,13 @@ namespace Parsek
             return BuildExcludeCrewSet(rec);
         }
 
+        private static TrajectoryPoint? LastPointOrNull(Recording rec)
+        {
+            return rec.Points != null && rec.Points.Count > 0
+                ? (TrajectoryPoint?)rec.Points[rec.Points.Count - 1]
+                : null;
+        }
+
         /// <summary>
         /// Checks bounding box overlap collisions (the KSC exclusion zone is a retirement,
         /// settled before this runs by TryRetireEndedFlightAtKsc). On bounding-box
@@ -934,11 +941,14 @@ namespace Parsek
             // Applies to EVA kerbals too (#264) — the previous skip was based on the
             // assumption that EVAs spawn exactly where recorded, which was broken before
             // the #264 fix landed.
-            Bounds spawnBounds = SpawnCollisionDetector.ComputeVesselBounds(rec.VesselSnapshot);
+            // The box is turned with the craft (todo SPAWN-BOX-IGNORES-ROTATION): the attitude it
+            // is spawned with, at the end point and on every walkback step alike.
+            SpawnBox spawnBox = ResolveSpawnBox(rec, rec.VesselSnapshot, LastPointOrNull(rec), body,
+                placedByOrbit: orbitRoute != null);
             if (isEva)
             {
                 ParsekLog.VerboseRateLimited("Spawner", "eva-bounds-" + index,
-                    $"CheckSpawnCollisions: EVA bounds={spawnBounds.size} for #{index} ({rec.VesselName})");
+                    $"CheckSpawnCollisions: EVA bounds={spawnBox.Local.size} for #{index} ({rec.VesselName})");
             }
             // The active vessel blocks every spawn, EVA or not (todo
             // GC9-SPAWN-IGNORES-ACTIVE-VESSEL): a vessel the player parked on the spawn spot
@@ -948,7 +958,7 @@ namespace Parsek
             // inside the vessel the player flies either.
             var (overlap, overlapDist, blockerName, blockerVessel) =
                 SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                    spawnPos, spawnBounds, 5f, exemptVesselPid,
+                    spawnPos, spawnBox, 5f, exemptVesselPid,
                     spawningRecording: rec, site: "end-of-recording");
             if (overlap)
             {
@@ -981,7 +991,7 @@ namespace Parsek
                     // Re-check overlap after recovery — another vessel may still block
                     var (stillOverlap, recheckDist, recheckName, _) =
                         SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                            spawnPos, spawnBounds, 5f, exemptVesselPid,
+                            spawnPos, spawnBox, 5f, exemptVesselPid,
                             spawningRecording: rec, site: "end-of-recording-post-recovery");
                     if (!stillOverlap)
                     {
@@ -997,7 +1007,7 @@ namespace Parsek
                 // An orbit-route spawn is placed by its orbit, not by a recorded point, so it
                 // moves along its own orbit instead of walking back (owner ruling 2026-11-21).
                 if (orbitRoute != null)
-                    return ResolveOrbitRouteOverlap(rec, index, body, spawnBounds, exemptVesselPid,
+                    return ResolveOrbitRouteOverlap(rec, index, body, spawnBox, exemptVesselPid,
                         blockerName, overlapDist, spawnLat, spawnLon, spawnAlt, spawnPos, orbitRoute);
 
                 // Walkback: if the recording has enough trajectory points that place on the
@@ -1013,7 +1023,7 @@ namespace Parsek
                 {
                     double walkLat, walkLon, walkAlt;
                     bool walked = TryWalkbackForEndOfRecordingSpawn(
-                        rec, index, spawnBounds, body, out walkLat, out walkLon, out walkAlt,
+                        rec, index, spawnBox, body, out walkLat, out walkLon, out walkAlt,
                         exemptVesselPid, walkPoints);
                     if (walked)
                     {
@@ -1096,9 +1106,10 @@ namespace Parsek
                 Clearance = new OrbitSpawnClearanceResult { Outcome = OrbitSpawnClearanceOutcome.Clear },
             };
             (bool blocked, double lat, double lon, double alt, Vector3d pos) collision;
-            Bounds spawnBounds = SpawnCollisionDetector.ComputeVesselBounds(rec.VesselSnapshot);
+            SpawnBox spawnBox = ResolveSpawnBox(rec, rec.VesselSnapshot, LastPointOrNull(rec), body,
+                placedByOrbit: true);
             if (SpawnCollisionDetector.TryResolveRockAtOrbitSpawn(
-                    orbit, body, spawnUT, spawnBounds, OrbitRouteCollisionPadding, exemptVesselPid, rec,
+                    orbit, body, spawnUT, spawnBox, OrbitRouteCollisionPadding, exemptVesselPid, rec,
                     "end-of-recording", OrbitRouteLogContext(rec, index), out route.Clearance))
             {
                 collision = route.Clearance.CanSpawn
@@ -1140,12 +1151,12 @@ namespace Parsek
         /// retry path when none is clear within the bound.
         /// </summary>
         private static (bool blocked, double lat, double lon, double alt, Vector3d pos) ResolveOrbitRouteOverlap(
-            Recording rec, int index, CelestialBody body, Bounds spawnBounds, uint exemptVesselPid,
+            Recording rec, int index, CelestialBody body, SpawnBox spawnBox, uint exemptVesselPid,
             string blockerName, float overlapDist,
             double spawnLat, double spawnLon, double spawnAlt, Vector3d spawnPos, OrbitRouteSpawn route)
         {
             route.Clearance = SpawnCollisionDetector.SearchClearOrbitPhase(
-                route.Orbit, body, route.UT, spawnBounds, OrbitRouteCollisionPadding, exemptVesselPid, rec,
+                route.Orbit, body, route.UT, spawnBox, OrbitRouteCollisionPadding, exemptVesselPid, rec,
                 "end-of-recording", OrbitRouteLogContext(rec, index), blockerName);
             if (!route.Clearance.CanSpawn)
                 return BlockOrbitRouteSpawn(rec, index, route.Clearance.BlockerName ?? blockerName,
@@ -1213,7 +1224,7 @@ namespace Parsek
         /// subdivision so fast-moving trajectories don't skip 10-50 m per iteration. (#264)
         /// </summary>
         internal static bool TryWalkbackForEndOfRecordingSpawn(
-            Recording rec, int index, Bounds spawnBounds, CelestialBody body,
+            Recording rec, int index, SpawnBox spawnBox, CelestialBody body,
             out double walkLat, out double walkLon, out double walkAlt,
             uint exemptVesselPid = 0,
             List<TrajectoryPoint> walkPoints = null)
@@ -1244,7 +1255,7 @@ namespace Parsek
                 (worldPos, candidateUT) =>
                 {
                     var (ov, _, _, _) = SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                        worldPos, spawnBounds, 5f, exemptVesselPid,
+                        worldPos, spawnBox, 5f, exemptVesselPid,
                         spawningRecording: rec, site: "end-of-recording-walkback",
                         candidateUT: candidateUT);
                     return ov;

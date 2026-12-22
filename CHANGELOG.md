@@ -277,6 +277,8 @@ Not released yet.
   ground,** not an orbit later or as a ship around Kerbin. (LEFT-SHIP-CRASH-PREDICTED-LATE)
 - **A lander left in a deep basin of the Mun, Vall or Eeloo comes back on the ground,** not in the
   air above it. (SPAWN-BELOW-ZERO-ALTITUDE)
+- **A plane or rover no longer comes back inside a craft parked in front of or behind it;** it
+  appears a little back along its own path instead. (SPAWN-BOX-IGNORES-ROTATION)
 - **A kerbal left on EVA comes back even if his stand-in is flying another ship by then,** and an
   EVA with nobody in it is never put in the world. (CREWLESS-EVA-SPAWN)
 - **A missing part mod no longer closes a Re-Fly point for good:** install the mod again and it

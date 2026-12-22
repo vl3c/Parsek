@@ -327,12 +327,26 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## SPAWN-BOX-IGNORES-ROTATION: a plane or rover can come back inside a craft parked in front of or behind it [FILED 2026-12-22 from the project review, finding CRW-2; vessel spawn, low-medium]
+## ~~SPAWN-BOX-IGNORES-ROTATION: a plane or rover can come back inside a craft parked in front of or behind it~~ DONE 2026-12-22 (branch `claude/review-spawn-box`, a flight owed) [FILED 2026-12-22 from the project review, finding CRW-2; vessel spawn, low-medium]
 
-- Cause: `SpawnCollisionDetector.ResolveSpawnOverlapBox` (about 1243) turns the test box along local up and ignores the recorded rotation. The 5 m padding covers rovers.
-- Wider than filed (geometry read 2026-12-22): the snapshot's position is the root part's, for a plane its cockpit at the nose, and the box's centre offset along the plane's length goes down instead of back. Around the Mallard's cockpit the box reaches about 8 m along one horizontal axis and 19 m along the other, on any heading, while the plane reaches 24 m behind its cockpit. So a craft standing under the rear fuselage is missed from 8 m behind the cockpit on one heading and from about 20 m on all; a craft in front is seen.
-- Proof: by reading. Flight: lane `SB-2-spawn-behind-parked-plane` (two Mallards in line, cockpits 16 m apart), authored, never flown. Expected red on 7f21d8fad: `SpawnBehindPlane fixture: ... endpointCheckBlocked=False`, `placed: penetratingPairs=<over 0>`, the cell FAILED with `the recorded plane appeared inside the plane parked behind it`.
-- Fix (S-M): use the spawn's world rotation for the box and its centre, and a cube when it is unknown.
+- Was: `SpawnCollisionDetector.ResolveSpawnOverlapBox` stood the craft's box on its tail whatever its attitude and centred it from the root part, a plane's cockpit. A Mallard reaches 24 m behind its cockpit; the box reached 8 m or 19 m, and which of the two depended on the planet's rotation at that moment. Flown red 2026-12-22 on 6889e9293e, lane SB-2 (two Mallards in line, cockpits 16 m apart): `endpointCheckBlocked=False`, `penetratingPairs=21` (up to 1.04 m deep), 25 parts destroyed within 6 s.
+- Built: the box carries the world attitude the spawn writes (`SpawnBox`, `VesselSpawner.ResolveSpawnBox`), about the root part for a landed craft and the centre of mass for one placed by an orbit; an unknown attitude takes the enclosing cube. Every check that reads the box goes through it: the end of a recording with its walkback and orbit clearance, chain tips with theirs, and the asteroid push-out. What happens to a blocked spawn is unchanged.
+- Sweep over every landed or splashed end in the committed fixtures against its recorded neighbours (`SpawnBoxRotationTests`): one answer changes. The kerbal 9.5 m from his Kerbal X in `duna-park-recorded` was blocked at 4 of 24 planet rotations by a corner of the old box and is now always clear; rovers 0.2 to 1.3 m apart stay blocked, craft 13 m or more apart stay clear.
+- Owed: SB-2 on the fix (`endpointCheckBlocked=True`, `penetratingPairs=0`, `partsDestroyed=0`), and the guards SB-1, H20, EX-2, SPW-11, SPW-5, EVA-9, EVA-10.
+
+---
+
+## SPAWN-AT-SPACE-CENTER-FIXED-GAP: two long planes that come back at the Space Center or in the Tracking Station can still stand inside each other [FILED 2026-12-22, by reading, from SPAWN-BOX-IGNORES-ROTATION and finding CRW-2; vessel spawn, low]
+
+- With nothing loaded there is no collision box: `VesselSpawner.ComputeDeOverlappedLandedSpawn` keeps 15 m from root part to root part (`DefaultLandedSpawnSeparationMeters`), whatever the ships' size. A Mallard is 30 m long and 27 m wide.
+- Fix (S-M): take the distance from the two snapshots' spawn boxes. Not flown.
+
+---
+
+## WALKBACK-SNAPS-TALL-SHIP-DOWN: a tall upright ship that walks back from a blocked landing spot may be put into the ground [FILED 2026-12-22, by reading, from SPAWN-BOX-IGNORES-ROTATION; vessel spawn, low-medium]
+
+- `VesselSpawner.TryWalkbackForEndOfRecordingSpawn` lowers a landed spawn whose root part is over 5 m above the ground (`WalkbackSurfaceSnapThresholdMeters`) to 1 m above it. The root of an upright rocket or lander is often its pod, well over 5 m up while its legs stand on the ground.
+- Check first: whether the ground seating after the spawn lifts it again, and fly it. Fix (S): compare the ship's lowest part, not its root.
 
 ---
 

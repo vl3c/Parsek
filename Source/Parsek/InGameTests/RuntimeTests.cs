@@ -12855,7 +12855,10 @@ namespace Parsek.InGameTests
                 Vector3d endpointWorldPos = body.GetWorldSurfacePosition(targetLat, targetLon, endpointAlt);
                 var (endpointOverlap, _, endpointBlockerName, _) =
                     Parsek.SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                        endpointWorldPos, kerbalBounds, EvaSpawnOverlapPaddingMeters);
+                        endpointWorldPos,
+                        Parsek.VesselSpawner.ResolveSpawnBox(
+                            rec, snapshot, rec.Points[pointCount - 1], body, placedByOrbit: false),
+                        EvaSpawnOverlapPaddingMeters);
                 if (!endpointOverlap)
                 {
                     // No blocker at the endpoint means the spawner will place the kerbal at the
@@ -13107,7 +13110,10 @@ namespace Parsek.InGameTests
                 Vector3d endpointWorldPos = body.GetWorldSurfacePosition(targetLat, targetLon, endpointAlt);
                 var (endpointOverlap, _, endpointBlockerName, endpointBlocker) =
                     Parsek.SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                        endpointWorldPos, spawnBounds, EvaSpawnOverlapPaddingMeters);
+                        endpointWorldPos,
+                        Parsek.VesselSpawner.ResolveSpawnBox(
+                            rec, donor, rec.Points[pointCount - 1], body, placedByOrbit: false),
+                        EvaSpawnOverlapPaddingMeters);
                 if (!endpointOverlap)
                 {
                     InGameAssert.Skip(
