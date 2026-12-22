@@ -193,7 +193,7 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Patches", "FarWatchCareerFencePatches.cs");
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(path));
         }
 
         [Fact]

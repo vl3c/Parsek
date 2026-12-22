@@ -43,8 +43,9 @@ concurrency:
 # publishes a heartbeat about once a minute while GitHub sees one of them
 # online (scripts/ci-runner-heartbeat.sh writes the repository variable
 # PC_RUNNER_HEARTBEAT). A heartbeat under three minutes old sends both C# jobs
-# to the PC; a stale or missing one sends them to GitHub's ubuntu-latest, so a
-# PC that is off or asleep needs no action. The repository variable
+# to the PC; a stale or missing one, or one with every runner busy, sends them
+# to GitHub's ubuntu-latest, so a PC that is off, asleep or full needs no
+# action. The repository variable
 # CI_LOCAL_RUNNER overrides it: `off` always uses the cloud, `force` always
 # the PC.
 #
@@ -153,12 +154,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          # Full history: the compiled-IL step's architecture cells (the metrics
-          # row's text scan among them) read the same history the DLL-free map
-          # reads in the arch job. The reason that first forced depth 0,
-          # `SbrDwellCompatibilityTests` replaying a pinned old sha, lives in
-          # the harness jobs' checkout now; see the comment there.
-          fetch-depth: 0
+          # A pull request needs only its own tree: no compiled-IL cell reads
+          # the git history (the history cells run in the arch job). The metrics
+          # row on a main push does, file contents included (renames and the
+          # CHANGELOG's patches), so that run takes the full history (0).
+          fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
 
       # Private KSP/Unity/mod reference DLLs (see the ksp-refs README).
       # Authenticated via a read-only deploy key stored as a repo secret;
@@ -213,19 +213,26 @@ jobs:
       # test_far_watch_sites.py (the far-watch site and handler gates over
       # scripts/arch/far_watch_sites.toml, design-far-watch.md 11.4), which
       # read the same parse through ilgraph.load_parsed, so the DLL is
-      # disassembled and parsed once for all. About two and a half minutes.
+      # disassembled and parsed once for all. About one and a half minutes.
       # test_iltags.py (the log-tag map the harness lane health reads,
-      # scripts/arch/logtags.py) disassembles the DLL once more for its own
-      # stack walk, about 40 s.
+      # scripts/arch/logtags.py) walks the same disassembly for its own stack
+      # tracking.
+      # On a main push the step also leaves its text model, semantic result and
+      # facts in PARSEK_ARCH_CACHE for the metrics row below
+      # (scripts/arch/jobcache.py). They are pickles, so the folder must stay
+      # inside this job: RUNNER_TEMP, which the runner empties for every job,
+      # never actions/cache.
       - name: Architecture semantic graph (compiled IL)
         env:
           PARSEK_ARCH_IL: ${{ github.workspace }}/Source/Parsek/bin/Debug/Parsek.dll
+          PARSEK_ARCH_CACHE: ${{ github.event_name == 'push' && format('{0}/arch-cache', runner.temp) || '' }}
         run: python3 -m unittest discover -s scripts/arch -p 'test_[fims]*.py' -q
 
       # The metrics history row for this main commit (scripts/arch/metrics.py,
       # README "Metrics history"): the text scan, the semantic graph, the code
-      # facts with test reach, and the size counts, in one process over the
-      # DLLs the build step made (about 170 s). Main pushes only: a pull
+      # facts with test reach, and the size counts, over the DLLs the build
+      # step made and the results the step above left (about a minute, most of
+      # it the test DLL's facts). Main pushes only: a pull
       # request keeps no row, and the compiled-IL step above already proves
       # one can be built. The history gates nothing, so this step and the
       # upload are continue-on-error and can never turn the required `tests`
@@ -235,6 +242,8 @@ jobs:
         id: metrics_row
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         continue-on-error: true
+        env:
+          PARSEK_ARCH_CACHE: ${{ runner.temp }}/arch-cache
         run: |
           mkdir -p "$RUNNER_TEMP/metrics-row"
           python3 scripts/arch/metrics.py --sha "$GITHUB_SHA" --date "$(git show -s --format=%cI "$GITHUB_SHA")" \
@@ -304,12 +313,12 @@ jobs:
 
       # cloud-test.sh cds into the test output folder before it starts xunit,
       # so the results path must be absolute; with shards it writes the merged
-      # results there. Three shards on GitHub's runners (16 GB): together they
-      # peak at about 7 GB. One (the serial run) on the PC, whose runners are
-      # throttled at 6 GB and killed at 8 GB (scripts/ci-runner-hardening.conf):
-      # two shards peak at about 6.7 GB together, which no mono heap setting
-      # lowers (the tests' own live data), so the PC stays serial unless the
-      # repository variable CI_PC_TEST_SHARDS asks for more. The build runs with no compiler server and
+      # results there. Three shards on GitHub's runners (16 GB), two on the PC,
+      # whose runners are throttled at 6 GB and killed at 8 GB
+      # (scripts/ci-runner-hardening.conf): measured 2026-12-22 on a 4-core
+      # box, three shards peak at 3.8 GB together and two at 3.1 GB. The
+      # repository variable CI_PC_TEST_SHARDS sets another count for the PC
+      # ("1" is the serial run). The build runs with no compiler server and
       # no reused MSBuild nodes: by default the compiler server outlives the
       # build (measured 3.9 GB resident) and would sit in the runner's memory
       # for the whole test run. Walls and peaks in todo
@@ -317,24 +326,30 @@ jobs:
       - name: Build + run xUnit suite
         env:
           KSPDIR: ${{ github.workspace }}/ksp-refs
-          CLOUD_TEST_SHARDS: ${{ runner.environment == 'github-hosted' && '3' || vars.CI_PC_TEST_SHARDS || '1' }}
+          CLOUD_TEST_SHARDS: ${{ runner.environment == 'github-hosted' && '3' || vars.CI_PC_TEST_SHARDS || '2' }}
           UseSharedCompilation: "false"
           MSBUILDDISABLENODEREUSE: "1"
         run: scripts/cloud-test.sh -xml "$RUNNER_TEMP/xunit-results.xml"
 
       # The slowest tests and classes of the run above, in the job summary,
       # and the owner's budget: a test over 10 s that
-      # scripts/slow-tests-allowlist.txt does not pin fails the job. Runs
+      # scripts/slow-tests-allowlist.txt does not pin fails the job. The PC
+      # runs up to three test jobs at once and the times are wall time, so a
+      # test over 10 s is first run again on its own (--recheck, on the DLLs
+      # already built), and only one that is over 10 s again fails. Runs
       # after a red test step too, so a slow test shows with the failure; a
       # missing results file (the build failed) fails this step as well.
       - name: Slowest tests and the 10 s budget
         if: success() || failure()
-        run: python3 scripts/ci_test_timings.py "$RUNNER_TEMP/xunit-results.xml" --top 25 --summary "$GITHUB_STEP_SUMMARY" --budget 10 --allowlist scripts/slow-tests-allowlist.txt
+        env:
+          KSPDIR: ${{ github.workspace }}/ksp-refs
+        run: python3 scripts/ci_test_timings.py "$RUNNER_TEMP/xunit-results.xml" --top 25 --summary "$GITHUB_STEP_SUMMARY" --budget 10 --allowlist scripts/slow-tests-allowlist.txt --recheck scripts/cloud-test.sh
 
   # The harness suites: stdlib-only Python, no KSP reference DLLs, no secrets.
   # Always on GitHub's hosted runners. harness/lib (about 6,000 tests, six and
-  # a half minutes in one process) runs in three shards by test class, about
-  # two and a half minutes each; the two small suites ride in the last shard.
+  # a half minutes in one process) runs in three shards by test class, balanced
+  # by the measured seconds in scripts/harness-shard-weights.txt, about two
+  # minutes each; the two small suites ride in the last shard.
   harness:
     name: tests (harness ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
@@ -344,18 +359,41 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     steps:
-      # FULL HISTORY, and one committed test cell depends on it.
+      # FULL HISTORY, and two committed test cells depend on it.
       # `SbrDwellCompatibilityTests` proves the recover mission's optional
       # `preRecoverDwellSeconds` left `L3-career-science-recover`'s pinned
       # timeline untouched by REPLAYING both machines - the committed one and
       # the one `git show 96ac15dfb:harness/missions/lib/mlib.py` produces -
       # over one scripted flight. `actions/checkout` defaults to depth 1, so
       # that sha would not resolve and the class would SELF-SKIP on every CI
-      # run: the claim would read green while proving nothing.
+      # run: the claim would read green while proving nothing. (The science-mode
+      # twin in test_science_bench_recover_science_mode.py pins its own sha.)
+      # `blob:none` leaves old file contents out: every commit is here, this
+      # tree's files come with the checkout, and git fetches an old file from
+      # the public repository when something asks for it. Full contents are
+      # over 800 MB, 40 to 60 s per job.
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 0
+          filter: blob:none
+
+      # The old files those two cells replay, fetched here so that a failed
+      # download reds the job instead of turning into a skip. The shas are read
+      # from the tests, so moving a baseline needs no change here.
+      - name: Fetch the old mission libraries the replay cells read
+        if: matrix.shard == 3
+        run: |
+          shas=$(sed -n 's/^    BASELINE_SHA = "\([0-9a-f]*\)"$/\1/p' harness/missions/lib/test_science_bench_recover*.py)
+          [ "$(echo "$shas" | wc -w)" -ge 2 ] || { echo "::error::expected the two pinned BASELINE_SHA lines, found: $shas"; exit 1; }
+          for sha in $shas; do
+            for attempt in 1 2 3; do
+              if git cat-file -p "$sha:harness/missions/lib/mlib.py" > /dev/null; then continue 2; fi
+              echo "attempt $attempt: could not read mlib.py at $sha"; sleep 5
+            done
+            echo "::error::harness/missions/lib/mlib.py at $sha is not available; its replay cells would self-skip"
+            exit 1
+          done
 
       # The three harness Python suites (stdlib-only, no venv needed). These were
       # NEVER run in CI before 2026-08-26 - Actions ran only cloud-test.sh, so a
@@ -364,8 +402,8 @@ jobs:
       # on main indefinitely (todo: HARNESS-PYTHON-SUITES-NEVER-RUN-IN-CI, and it
       # happened: the science-pad ULP drift). Gate on exit codes, never on test
       # counts. The shard script discovers exactly as `unittest discover` does
-      # and deals whole test classes round-robin, so the three shards together
-      # are the whole suite. Two cells self-skip with stated platform reasons
+      # and gives each whole test class to exactly one shard, so the three
+      # together are the whole suite. Two cells self-skip with stated platform reasons
       # (one Windows-only by construction, one defeated by root); Actions
       # runners are non-root, so only the Windows-only cell skips here.
       - name: Harness Python suites (shard ${{ matrix.shard }}/3)
@@ -373,20 +411,22 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           cd harness
-          python3 ../scripts/ci_unittest_shard.py -s lib --shard "$SHARD/3" -q
+          python3 ../scripts/ci_unittest_shard.py -s lib --shard "$SHARD/3" --weights ../scripts/harness-shard-weights.txt -q
           if [ "$SHARD" = "3" ]; then
             python3 -m unittest discover -s missions/lib -q
             python3 -m unittest discover -s provision -q
           fi
 
-  # The architecture map: DLL-free, stdlib-only, about 2.5 minutes, in its
-  # own job.
+  # The architecture map: DLL-free, stdlib-only, under a minute after the
+  # checkout, in its own job.
   arch:
     name: tests (arch map)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # Full history for the co-change cells.
+      # Full history, file contents included: the co-change cells read renames
+      # and changed line counts over 18 months, and a blob:none clone would
+      # fetch those contents one commit at a time.
       - uses: actions/checkout@v4
         with:
           persist-credentials: false

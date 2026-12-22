@@ -34,7 +34,8 @@ namespace Parsek
         /// No section holds the UT, but it sits on a seam between two authored surfaces: at or
         /// just past a section's end (within <see cref="DebrisRelativeCoveragePrimitives.UtEpsilon"/>,
         /// the same tolerance the orbit-tail dispatch waits before it takes over), or inside a gap
-        /// of at most <see cref="SectionSeamMaxGapSeconds"/> to the next section. Playback draws
+        /// of at most <see cref="SectionSeamMaxGapSeconds"/> to the next section, or to the
+        /// recording's own end after the last one. Playback draws
         /// it from the flat points across the seam (Relative endpoints through their body-fixed
         /// shadow, <see cref="FlatPointFrameDispatch"/>), so the ghost does not blink out.
         /// </summary>
@@ -223,6 +224,7 @@ namespace Parsek
             if (sectionIndex < 0 || sectionIndex >= traj.TrackSections.Count)
                 return ParentAnchoredDebrisCoverageDiagnostic.Create(
                     IsOnAuthoredSectionSeam(traj.TrackSections, playbackUT)
+                        || IsOnRowEndSeam(traj, playbackUT)
                         ? CoveredBySectionSeamReason
                         : NoCoveringSectionReason);
 
@@ -327,6 +329,50 @@ namespace Parsek
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// True when <paramref name="playbackUT"/> lies between the last section's end and the
+        /// recording's own end, at most <see cref="SectionSeamMaxGapSeconds"/> apart, and that
+        /// section's surface reaches its end. A row closed by an event (an EVA, a dock, a split)
+        /// ends at the event's UT while its last section closes at the vessel's last sample, a
+        /// tick or two before; the next recording starts at the event. Retiring the ghost there
+        /// also ends a watch on it, a frame before its hand-over to that recording (todo
+        /// WATCH-LOST-IN-ROW-END-HOLE). An orbit segment past the section is the orbit-tail
+        /// dispatch's to draw, never this seam's. Pure.
+        /// </summary>
+        internal static bool IsOnRowEndSeam(IPlaybackTrajectory traj, double playbackUT)
+        {
+            if (traj?.TrackSections == null || traj.TrackSections.Count == 0
+                || !DebrisRelativeCoveragePrimitives.IsFiniteUT(playbackUT))
+            {
+                return false;
+            }
+
+            TrackSection last = traj.TrackSections[traj.TrackSections.Count - 1];
+            double endUT = last.endUT;
+            double rowEndUT = traj.EndUT;
+            if (!DebrisRelativeCoveragePrimitives.IsFiniteUT(endUT)
+                || !DebrisRelativeCoveragePrimitives.IsFiniteUT(rowEndUT)
+                || endUT < ResolveTrackSectionsEndUT(traj)
+                || playbackUT < endUT
+                || playbackUT > rowEndUT + DebrisRelativeCoveragePrimitives.UtEpsilon
+                || rowEndUT - endUT
+                    > SectionSeamMaxGapSeconds + DebrisRelativeCoveragePrimitives.UtEpsilon)
+            {
+                return false;
+            }
+
+            if (traj.OrbitSegments != null)
+            {
+                for (int i = 0; i < traj.OrbitSegments.Count; i++)
+                {
+                    if (traj.OrbitSegments[i].endUT > endUT)
+                        return false;
+                }
+            }
+
+            return SectionSurfaceReachesUT(last, endUT);
         }
 
         private static bool SectionSurfaceReachesUT(TrackSection section, double edgeUT)

@@ -34,14 +34,15 @@ must NEVER read as "zero rows" (parsed=False, and with a block declared the
 evaluator raises a named mismatch).
 """
 
+import functools
 import gzip
 import importlib.util
 import os
 import re
-import tomllib
 import unittest
 
 import saveparse
+from _fixture_corpus import load_toml
 
 LIB_DIR = os.path.dirname(os.path.abspath(__file__))
 HARNESS_ROOT = os.path.dirname(LIB_DIR)
@@ -68,12 +69,18 @@ def _read(path):
         return fh.read()
 
 
+@functools.lru_cache(maxsize=None)
+def _committed_snapshot(path):
+    """The parsed snapshot (frozen) of one committed fixture save, parsed once: three
+    sweeps read every fixture."""
+    return saveparse.parse_parsek_scenario(_read(path))
+
+
 def load_spec(name):
     """One committed scenario spec, so a cell can assert against the REAL
     declared window rather than a literal of its own (which would stay green
     when the committed spec drifts)."""
-    with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-        return tomllib.load(fh)
+    return load_toml(os.path.join(SCENARIOS_DIR, name))
 
 
 # ---------------------------------------------------------------------------
@@ -1092,6 +1099,12 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # two stations; harness/tools/build_station_pair_lko.py, the LSD-5 host), so it
         # carries the base's node.
         "station-pair-lko": True,
+        # The three dkn-* hosts are lab-lko-sandbox with every vessel replaced
+        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 / 2 / 3 hosts), so they
+        # carry the base's node.
+        "dkn-claw-lko": True,
+        "dkn-drift-dock-lko": True,
+        "dkn-drift-dock-descent": True,
         # lab-lko-relay is lab-lko-seeded's orbit with lab-pad-seeded's lab and CommNet
         # ground stations off (same builder, the LAB-11 host), so it carries the node too.
         "lab-lko-relay": True,
@@ -1201,6 +1214,41 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "branchPoints": {},
             "minAuthoritativeSidecars": 4,
             "recordingIds": ["05ceee33806d4079a1d9d125a1359115"],
+            "schemaGeneration": 4,
+        },
+        # --- THE DIRECT DUNA LANDING (W1 STEP E2) -----------------------
+        # PROVENANCE: duna-direct-landing-recorded <- B17L-duna-direct-landing,
+        # run 2026-12-21_2208, PASS attempt 1 (wall 2601 s, branch
+        # claude/b17l-duna-landing-1797864508 head fd9d5bdec0, automation DLL
+        # sha256 prefix b185502860d98d4d), --keep-parsek --expect-situation
+        # LANDED, from the run's own `_save` snapshot. B17's DD1 direct
+        # Kerbin->Duna flight, captured into a ~864 km Duna park held 5700 s
+        # under physics warp, deorbited, coasted down to the air on RAILS
+        # (descentAirRailsFloorMeters), then landed by MechJeb on Duna (lat
+        # 0.814, lon -127.158, 14 parts intact) and committed. Split rule v4 cut
+        # the vessel line into ascent / circularization / orbit (Kerbin to the
+        # Duna park, the park included) / deorbit / reentry / surface, plus the
+        # booster debris (Destroyed). The rails coast leaves the deorbit row two
+        # frameless OrbitalCheckpoint sections on a Duna conic (9166065.9-
+        # 9169062.2 and 9169064.8-9169311.9), the later piece the landing's
+        # re-aim turn needs. The save also carries the tree a SECOND
+        # time as `isActive = True` (the live landed probe kept recording after
+        # the commit and FlushAndQuit wrote it, as in duna-ike-recorded);
+        # saveparse dedupes it, so `trees` stays 1.
+        "duna-direct-landing-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 7,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Landed": 1, "Destroyed": 1},
+            "branchPoints": {"JointBreak": 1},
+            "minAuthoritativeSidecars": 23,
+            "recordingIds": ["0c8368939292431e8dbf43db1e011f29",
+                             "2c56b1bc481e49f497172b234ca69bc6",
+                             "3d48ea63d91b4ef484fdb9936a438474",
+                             "492edadb9e1349518390427d6a8aff3b",
+                             "969581eb797845a59f7daca9f32900c4",
+                             "b0fe960c660a485e81984b3f6b243b43",
+                             "e2dc8fe2a5954d3c80293443e14f137e"],
             "schemaGeneration": 4,
         },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: DUNA + IKE IN ONE TREE --
@@ -3265,6 +3313,38 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "df77e350f78143209bd507497cd4dce2"],
             "schemaGeneration": 4,
         },
+        # PROVENANCE: moho2-landing-stock <- the operator's own "Moho 2 - PL"
+        # (12 recordings, tree c173a6905c994264a42b29064bc70996), a direct Moho
+        # landing (SOI entry to touchdown about 27 min, no parking at Moho),
+        # built by tools/build_stock_landing_copy.py over fresh-sandbox from the
+        # local fixture c1-moho2 (staged read-only, --no-quicksaves). Four
+        # ReStock+ parts mapped to stock: restock-fuel-tank-0625-5 ->
+        # miniFuelTank, restock-reactionwheel-radial-1 -> sasModule,
+        # restock-reactionwheel-1875-1 -> advSasModule, restock-antenna-stack-3
+        # -> HighGainAntenna; one --keep-string `same-recording` (the
+        # spawnSuppressedByRewindReason token). Six continuations reuse the
+        # head's _vessel.craft, so the sidecar floor is the committed count.
+        "moho2-landing-stock": {
+            "trees": 1, "committedTrees": 1, "recordings": 12,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 3, "Landed": 1, "Orbiting": 2},
+            "branchPoints": {"JointBreak": 5},
+            "minAuthoritativeSidecars": 30,
+            "recordingIds": ["073f1920edbb4ebfa0a9da931f7e73ee",
+                             "0b9533ac4b8940269e616f39209a1c92",
+                             "176a39f697354235b5cfb18869655793",
+                             "34f9e78b6b6c4d2793ee3ac738adff24",
+                             "4a79b540f84a48ac80daeb48cc125056",
+                             "75bf30bd245c4f7fbd348db08e33a646",
+                             "b3c89e30dfab4b1793e4cde20398b3c2",
+                             "b3f026e652114baf911bf62bd290cbf4",
+                             "b42390283a814e478caf5e34765d11f4",
+                             "bbdc6f08533a40fe864720396083cfcb",
+                             "f8fbe03c0d094328938e13908dbd3e2d",
+                             "fc85fc82ad6e47d49698e65bdbd7ee9d"],
+            "schemaGeneration": 4,
+        },
         # --- THE HELIOCENTRIC-PARKING DEPARTURE ---------------------------
         # PROVENANCE: duna-park-recorded <- THE SAME OPERATOR SAVE as
         # `duna-one-recorded` above (snapshot
@@ -4790,7 +4870,7 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     def test_recorded_fixtures_carry_their_pinned_payload(self):
         for name, want in sorted(self.RECORDED_FIXTURES.items()):
             path = os.path.join(FIXTURE_SAVES_DIR, name, "persistent.sfs")
-            snap = saveparse.parse_parsek_scenario(_read(path))
+            snap = _committed_snapshot(path)
             obs = saveparse.observed_structure_facets(snap)
             structure = obs["recordings"]["structure"]
             with self.subTest(fixture=name):
@@ -4881,7 +4961,7 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     def test_every_persistent_sfs_parses_with_pinned_counts(self):
         for name, has_scenario in sorted(self.EXPECTED_SCENARIO_PRESENCE.items()):
             path = os.path.join(FIXTURE_SAVES_DIR, name, "persistent.sfs")
-            snap = saveparse.parse_parsek_scenario(_read(path))
+            snap = _committed_snapshot(path)
             with self.subTest(fixture=name):
                 self.assertTrue(snap.parsed, "%s: %s" % (name, snap.error))
                 self.assertEqual(has_scenario, snap.scenario_found, name)
@@ -4956,7 +5036,7 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             path = os.path.join(FIXTURE_SAVES_DIR, name, "persistent.sfs")
             if not os.path.isfile(path):
                 continue
-            snap = saveparse.parse_parsek_scenario(_read(path))
+            snap = _committed_snapshot(path)
             if snap.parsed and snap.scenario_found:
                 readings[name] = snap.ghost_chain_nodes
         self.assertTrue(readings)
@@ -5832,8 +5912,7 @@ class InFlightCopyCensusTests(unittest.TestCase):
     def test_the_v3c_spec_windows_pass_on_the_doubled_save(self):
         # The flight's red: trees 3 > 2, recordings 7 > 4, Orbiting 3 > 2,
         # Destroyed 2 > 1, JointBreak 2 > 1 - every one of them the attempt's copy.
-        with open(os.path.join(SCENARIOS_DIR, "V3C-flight-arrival-companion.toml"), "rb") as fh:
-            spec = tomllib.load(fh)
+        spec = load_toml(os.path.join(SCENARIOS_DIR, "V3C-flight-arrival-companion.toml"))
         exp = spec["expectations"]
         snap = saveparse.parse_parsek_scenario(
             _census_save(V3C_INJECTED, V3C_COMMITTED_V3, V3C_ATTEMPT_V3))

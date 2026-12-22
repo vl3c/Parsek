@@ -86,6 +86,12 @@ namespace Parsek.TestCommands
         /// message (shown) or null (hidden by <c>RewatchModNoticePatch</c>).
         /// </summary>
         ModNotice,
+        /// <summary>
+        /// The stock notice hiding (design 16): stock's own lab transmission error message (a
+        /// listed source, posted off the lab part's prefab, which changes nothing) and a mailbox
+        /// message through stock's <c>MessageSystem.AddMessage</c>, then whether each showed.
+        /// </summary>
+        ScienceNotice,
     }
 
     /// <summary>What a pending Rewatch step does on this poll.</summary>
@@ -198,7 +204,7 @@ namespace Parsek.TestCommands
         internal static readonly string[] ToValues = { "next", "last" };
         internal static readonly string[] ShowValues = { "open", "close", "toggle" };
         internal static readonly string[] AwaitValues = { "arrive", "start" };
-        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked", "vkey", "mod-notice" };
+        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked", "vkey", "mod-notice", "science-notice" };
 
         /// <summary>A gate's answer in the gates probe: greyed with the rewatch's text, greyed for another reason, or open.</summary>
         internal const string GateRewatch = "rewatch";
@@ -713,6 +719,20 @@ namespace Parsek.TestCommands
             payload.Add(new KeyValuePair<string, string>("hidden", shown ? "false" : "true"));
         }
 
+        /// <summary>The science-notice probe found no science lab prefab or no stock message UI.</summary>
+        internal const string NoStockNoticeSourceReason = "no-stock-notice-source";
+        /// <summary>The science-notice probe's own text, in the message and in the mail title.</summary>
+        internal const string ScienceNoticeProbeText = "PARSEK-SCIENCE-NOTICE-PROBE";
+
+        /// <summary>Pure: the science-notice probe's payload: each half hidden when nothing of it showed.</summary>
+        internal static void AddScienceNoticePayload(List<KeyValuePair<string, string>> payload,
+            bool inVisitFlight, bool screenShown, bool mailShown)
+        {
+            payload.Add(new KeyValuePair<string, string>("rewatch", inVisitFlight ? "true" : "false"));
+            payload.Add(new KeyValuePair<string, string>("screenHidden", screenShown ? "false" : "true"));
+            payload.Add(new KeyValuePair<string, string>("mailHidden", mailShown ? "false" : "true"));
+        }
+
         private static string TryParseProbe(string tree, string check, string target, out Args args)
         {
             args = default(Args);
@@ -736,6 +756,7 @@ namespace Parsek.TestCommands
                 case "part-menu-blocked": args.Check = RewatchProbeCheck.PartMenuBlocked; break;
                 case "vkey": args.Check = RewatchProbeCheck.VKey; break;
                 case "mod-notice": args.Check = RewatchProbeCheck.ModNotice; break;
+                case "science-notice": args.Check = RewatchProbeCheck.ScienceNotice; break;
                 case "switch": args.Check = RewatchProbeCheck.Switch; break;
                 case "exitwatch": args.Check = RewatchProbeCheck.ExitWatch; break;
                 case "gates": args.Check = RewatchProbeCheck.Gates; break;

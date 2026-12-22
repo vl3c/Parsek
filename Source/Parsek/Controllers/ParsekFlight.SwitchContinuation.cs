@@ -138,6 +138,19 @@ namespace Parsek
                 return;
             }
 
+            // A claw moves the focus BEFORE the couple when the recorded ship is the one
+            // absorbed (a port does it after): keep the recorder live for the OnPartCouple that
+            // follows in the same stock call.
+            if (recorder != null && recorder.IsRecording && !recorder.IsBackgrounded
+                && ClawGrabScope.CoversSwitch(recorder.RecordingVesselId, newVessel.persistentId))
+            {
+                ParsekLog.Info("Flight",
+                    $"OnVesselSwitchComplete: claw grab in progress (recordedPid={recorder.RecordingVesselId}, " +
+                    $"newPid={newVessel.persistentId}) - recorder kept for the couple");
+                PostSwitchAutoRecorder.DisarmPostSwitchAutoRecord("claw grab in progress");
+                return;
+            }
+
             // Don't arm/start during pending board merge — the board handler in Update() owns this.
             if (recorder != null && recorder.ChainToVesselPending)
             {

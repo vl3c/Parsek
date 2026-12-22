@@ -23,7 +23,7 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string path = Path.Combine(projectRoot, "Source", "Parsek", "UI", "TimelineWindowUI.cs");
             Assert.True(File.Exists(path), $"TimelineWindowUI.cs not found at {path}");
-            return SourceScanText.StripCSharpComments(File.ReadAllText(path));
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         // catches: the removed Timeline "Archived" filter button coming back.

@@ -113,10 +113,30 @@ namespace Parsek.Tests
                 lines.Add(path + ".Count = " + index);
                 return;
             }
-            for (Type t = type; t != null && t != typeof(object) && t != typeof(ValueType); t = t.BaseType)
-                foreach (FieldInfo field in t.GetFields(Fields))
-                    if (!field.IsStatic)
-                        Write(lines, seen, path + "." + field.Name, field.GetValue(value));
+            foreach (KeyValuePair<string, FieldInfo> field in InstanceFields(type))
+            {
+                // Write skips a null, so its path is not built.
+                object held = field.Value.GetValue(value);
+                if (held != null) Write(lines, seen, path + field.Key, held);
+            }
+        }
+
+        // The instance fields of a type and its bases, each with its ".name" suffix, found once.
+        private static readonly Dictionary<Type, KeyValuePair<string, FieldInfo>[]> FieldsByType =
+            new Dictionary<Type, KeyValuePair<string, FieldInfo>[]>();
+
+        private static KeyValuePair<string, FieldInfo>[] InstanceFields(Type type)
+        {
+            lock (FieldsByType)
+            {
+                if (FieldsByType.TryGetValue(type, out KeyValuePair<string, FieldInfo>[] known)) return known;
+                var found = new List<KeyValuePair<string, FieldInfo>>();
+                for (Type t = type; t != null && t != typeof(object) && t != typeof(ValueType); t = t.BaseType)
+                    foreach (FieldInfo field in t.GetFields(Fields))
+                        if (!field.IsStatic)
+                            found.Add(new KeyValuePair<string, FieldInfo>("." + field.Name, field));
+                return FieldsByType[type] = found.ToArray();
+            }
         }
 
         private sealed class ByReference : IEqualityComparer<object>

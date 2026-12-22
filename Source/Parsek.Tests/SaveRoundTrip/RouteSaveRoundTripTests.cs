@@ -52,7 +52,7 @@ namespace Parsek.Tests.SaveRoundTrip
                     // The codec keeps a station ladder point only with a known rung (1, 2, 4;
                     // 0 for a virtual base), so the filler writes known rungs.
                     .Fill("LadderBaseRung", () => (byte)2)
-                    .Fill("LadderNextRung", () => (byte)4)
+                    .Fill("LadderNextRung", () => (byte)2)
                     .Then(o => SortInventory(((Route)o).InventoryCostManifest)),
                 new FieldSpec(typeof(RouteStop))
                     .Then(o =>
@@ -80,7 +80,9 @@ namespace Parsek.Tests.SaveRoundTrip
                         var item = (InventoryPayloadItem)o;
                         item.IdentityHash = VesselSnapshotOps.ComputeInventoryPayloadKindKey(item.StoredPartSnapshot);
                     }),
+                // Only a RouteRunTable row holds folded runs; the event tests build that one.
                 new FieldSpec(typeof(RouteEvent))
+                    .Fill("RunTable", () => null)
                     .Then(o =>
                     {
                         var e = (RouteEvent)o;

@@ -259,7 +259,7 @@ namespace Parsek
                 return false;
 
             var (_, view) = GetMissionView(tree);
-            var windows = MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+            var windows = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, GetCompositionRoots(tree), committed, excludedIntervalKeys,
                 null, out _, out _);
 
@@ -491,21 +491,20 @@ namespace Parsek
         /// <summary>
         /// A single-unit "~" approximate period: "~6h", "~1.6d", "~36m", "~9s", "~2.1y". Picks the
         /// largest unit at which the value is &gt;= 1 and shows one decimal (dropping a trailing
-        /// ".0"). Respects the player's day length. Pure; non-positive / NaN -&gt; "~0s".
+        /// ".0"). Follows the game's calendar. Pure; non-positive / NaN -&gt; "~0s".
         /// </summary>
         internal static string FormatPeriodCompact(double seconds)
         {
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds <= 0.0)
                 return "~0s";
-            double secsPerDay = ParsekTimeFormat.SecsPerDay;
-            double secsPerYear = ParsekTimeFormat.SecsPerYear;
+            GameCalendar cal = ParsekTimeFormat.Calendar;
             double value;
             string unit;
-            if (seconds >= secsPerYear) { value = seconds / secsPerYear; unit = "y"; }
-            else if (seconds >= secsPerDay) { value = seconds / secsPerDay; unit = "d"; }
-            else if (seconds >= 3600.0) { value = seconds / 3600.0; unit = "h"; }
-            else if (seconds >= 60.0) { value = seconds / 60.0; unit = "m"; }
+            if (seconds >= cal.Year) { value = seconds / cal.Year; unit = "y"; }
+            else if (seconds >= cal.Day) { value = seconds / cal.Day; unit = "d"; }
+            else if (seconds >= cal.Hour) { value = seconds / cal.Hour; unit = "h"; }
+            else if (seconds >= cal.Minute) { value = seconds / cal.Minute; unit = "m"; }
             else { value = seconds; unit = "s"; }
             string num = value.ToString("0.0", ic);
             if (num.EndsWith(".0"))

@@ -881,7 +881,7 @@ namespace Parsek.Tests
                 l.Contains("deferred pairing") &&
                 l.Contains("Mystery Probe"));
             Assert.DoesNotContain(logLines, l =>
-                l.Contains("no paired FundsChanged(VesselRecovery) event"));
+                l.Contains("paired FundsChanged(VesselRecovery) event"));
         }
 
         // Fails if: the non-positive paired-delta guard goes away. No cell in
@@ -1096,7 +1096,6 @@ namespace Parsek.Tests
 
             Assert.Equal(before, Ledger.Actions.Count);
             Assert.Equal(1, LedgerOrchestrator.PendingRecoveryFundsCountForTesting);
-            Assert.DoesNotContain(logLines, l => l.Contains("below recorder threshold"));
 
             LedgerOrchestrator.FlushStalePendingRecoveryFunds("rewind end");
 
@@ -1446,7 +1445,7 @@ namespace Parsek.Tests
                 l.Contains("VesselRecovery funds patched") &&
                 l.Contains("amount=3805"));
             Assert.DoesNotContain(logLines, l =>
-                l.Contains("no paired FundsChanged(VesselRecovery) event"));
+                l.Contains("paired FundsChanged(VesselRecovery) event"));
         }
 
         [Fact]

@@ -109,7 +109,7 @@ namespace Parsek.Tests
             {
                 string candidate = Path.Combine(dir, "Source", "Parsek", "Controllers", "ParsekScenario.cs");
                 if (File.Exists(candidate))
-                    return ParsekScenarioSourceFiles.ReadText(candidate);
+                    return SourceScanText.StripCSharpComments(ParsekScenarioSourceFiles.ReadText(candidate));
                 dir = Path.GetDirectoryName(dir);
             }
             throw new FileNotFoundException(

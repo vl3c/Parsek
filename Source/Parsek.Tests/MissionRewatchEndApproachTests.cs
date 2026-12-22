@@ -827,10 +827,10 @@ namespace Parsek.Tests
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string dir = System.IO.Path.Combine(root, "Source", "Parsek", "Controllers");
-            string approach = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "RewatchSession.EndApproach.cs"));
+            string approach = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(dir, "RewatchSession.EndApproach.cs")));
             Assert.Contains("SetWarpRateSilent(result.RateIndex, result.Instant);", approach);
             Assert.DoesNotContain("SetWarpRate(result.RateIndex", approach);
-            string jump = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "RewatchSession.Jump.cs"));
+            string jump = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(dir, "RewatchSession.Jump.cs")));
             int core = jump.IndexOf("private static void SetWarpRateSilentCore(int index, bool instant)", StringComparison.Ordinal);
             Assert.True(core > 0);
             Assert.True(jump.IndexOf("TimeWarp.SetRate(index, instant, false);", core, StringComparison.Ordinal) > core);
@@ -892,11 +892,12 @@ namespace Parsek.Tests
         {
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Source", "Parsek", "Controllers", "FarWatchController.Gaps.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(root, "Source", "Parsek", "Controllers", "FarWatchController.Gaps.cs")));
             int keep = src.IndexOf("FarWatchGapDecisions.KeepsDroneAtRewatchEnd(rewatch, RewatchSession.State == RewatchState.Ending)", StringComparison.Ordinal);
             int place = src.IndexOf("PlaceDroneOnEndOrbit(\"past-end\"", StringComparison.Ordinal);
             Assert.True(keep > 0 && place > keep, "keep=" + keep + " place=" + place);
-            Assert.True(src.IndexOf("else", keep, StringComparison.Ordinal) < place);
+            int otherwise = src.IndexOf("else", keep, StringComparison.Ordinal);
+            Assert.True(otherwise > keep && otherwise < place);
         }
 
         // catches: the hold dropped from the two no-target returns of the follow tick.
@@ -905,7 +906,7 @@ namespace Parsek.Tests
         {
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Source", "Parsek", "Controllers", "FarWatchController.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(root, "Source", "Parsek", "Controllers", "FarWatchController.cs")));
             int lost = src.IndexOf("follow watch lost its watch-mode target", StringComparison.Ordinal);
             Assert.True(lost > 0);
             int hold = src.IndexOf("HoldRewatchDroneWithoutTarget(\"watch-target-lost\")", lost, StringComparison.Ordinal);
@@ -915,7 +916,7 @@ namespace Parsek.Tests
             int hold2 = src.IndexOf("HoldRewatchDroneWithoutTarget(\"ghost-recording-gone\")", gone, StringComparison.Ordinal);
             int end2 = src.IndexOf("RequestEnd(FarWatchEndReason.GhostGone)", gone, StringComparison.Ordinal);
             Assert.True(gone > 0 && hold2 > 0 && hold2 < end2);
-            string session = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Source", "Parsek", "Controllers", "RewatchSession.cs"));
+            string session = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(root, "Source", "Parsek", "Controllers", "RewatchSession.cs")));
             Assert.Contains("TickEndApproach();", session);
         }
     }

@@ -1,0 +1,113 @@
+schema = 1
+id = "MRW-18-rewatch-return-terrain-steam-mods"
+# =====================================================================================
+# MISSION REWATCH ON THE MODDED STEAM COPY: A SHIP THAT LEAVES KERBIN AND COMES BACK MEETS
+# KERBIN'S TERRAIN AT THE SOI ENTRY, NOT IN ONE LONG FRAME AT THE PARACHUTES.
+#
+# AUTHORED 2026-12-21, LIVE-PROVEN 2026-12-22 `2026-12-22_0248` PASS attempt 1 (todo REWATCH-RETURN-TERRAIN-REBUILD, owner report on his
+# Steam rewatch of "Duna 4 - CL Test 1": "got a short freeze after kerbin return parachute
+# deploy"). His log: Kerbin's terrain sphere, left from high up, stayed started, so the return
+# never ran stock's `PQS.UpdateQuadsInit` again; Parallax, which loads a body's scatters from that
+# call, threw in `ScatterData.InitializeDistribute` 9 km above the ground and stock rebuilt the
+# whole sphere there (`PQS Kerbin: Restarted`, a 2.13 s frame). The far watch now resets a left
+# body's sphere (`terrain of the left body reset`) when Parallax is loaded.
+#
+# HOST: steam-mirror (Parallax Continued; stock-minimal and c1-career have no Parallax, where
+# the reset is off by design) with the operator-local fixture `mun9-c1` (GITIGNORED; staged from
+# the owner's Steam career, see MRW-14), tree f03dbc4a7d8c40398dacc4bf079a8d64. MRW-14's two
+# jumps: Kerbin to Jebediah on the Mun, then the Mun to the ship's parachutes at Kerbin.
+#
+# WHAT IT PROVES:
+#   1. Leaving Kerbin resets its sphere (`body=Kerbin now=Mun`), leaving the Mun the Mun's.
+#   2. After the Mun -> Kerbin crossing the sphere starts there (`Update Quads Init: Kerbin`)
+#      and Parallax loads Kerbin's scatters, before the jump arrives at the parachutes.
+#   3. No Parallax scatter throw and no `PQS <body>: Restarted` anywhere, through 60 s at 1x
+#      from the parachutes down.
+#   4. op=stop restores the folder and careerCompare is clean.
+#
+# FIRST FLIGHT READ: 60 s is enough, the ship was at 5,738 m at the end (the owner's freeze was
+# at 9 km); longest log gap of the return 0.27 s. Not flown: the control, a DLL before the fix on
+# this save, which should log the throw and `PQS Kerbin: Restarted`.
+#
+# Fast-lane checklist: one host, two jumps, 60 s at 1x (the stretch under test), retry none,
+# tier operator (local fixture, steam-mirror; flies only when the owner is not playing).
+# =====================================================================================
+tier = "operator"
+description = "Mission Rewatch on steam-mirror (Parallax) over the owner's Mun 9 flight (operator-local fixture mun9-c1): leaving Kerbin and the Mun resets each left body's terrain sphere, so the return starts Kerbin's at the SOI entry and nothing is rebuilt near the ground at the parachutes (no Parallax scatter throw, no 'PQS Kerbin: Restarted'); op=stop restores the folder and careerCompare is clean."
+instanceProfile = "steam-mirror"
+tags = ["MRW-18", "rewatch", "far-watch", "mun", "kerbin", "career", "save-compare",
+        "warp-rails", "operator-local-fixture", "steam-mods", "performance", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/mun9-c1"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+
+# Budget: LoadGame 420 + SaveGame 120 + Rewatch start 420 + two jumps 300 each + the 1x stretch
+# 180 + Rewatch stop 420 + SaveGame 120 = about 2280; runtime 2700.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 420 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },                 expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },                      expect = "OK" },
+  { cmd = "SaveGame",   args = { name = "mrw18-ref" },                                           expect = "OK", budget = 120 },
+  { cmd = "Rewatch",    args = { op = "start", tree = "f03dbc4a7d8c40398dacc4bf079a8d64" }, label = "rw", expect = "OK", budget = 420 },
+  { cmd = "Rewatch",    args = { op = "jump", row = "event:c3e5cd8b4fbf487bb6276da03140f7c8:PartPlaced:3400072.82" },        label = "j1", expect = "OK", budget = 300 },
+  { cmd = "Rewatch",    args = { op = "jump", row = "event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:3430372.27" }, label = "j2", expect = "OK", budget = 300 },
+  # From the parachutes down at 1x: where the owner's frame stood for 2.13 s.
+  { cmd = "WarpToUT",   args = { ut = "3430432", maxRate = "1" },                     label = "dn",  expect = "OK", budget = 180 },
+  { cmd = "Rewatch",    args = { op = "status" },                                     label = "st",  expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "stop" },                                       label = "out", expect = "OK", budget = 420 },
+  { cmd = "SaveGame",   args = { name = "mrw18-after" },                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                        expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw18-ref", candidate = "mrw18-after" } ]
+minCompared = { kerbals = 1, vessels = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  # 1. Each left body's sphere is reset once the main body has changed.
+  "\\[FarWatch\\] terrain of the left body reset body=Kerbin now=Mun ms=[0-9]+\\.[0-9]",
+  "\\[FarWatch\\] terrain of the left body reset body=Mun now=Kerbin ms=[0-9]+\\.[0-9]",
+  # 2. The return starts Kerbin's sphere, with its scatters, before the jump arrives.
+  "(?s)\\[FarWatch\\] terrain of the left body reset body=Mun now=Kerbin .*?Update Quads Init: Kerbin\\s.*?\\[Scatter Manager\\] body loading Kerbin.*?\\[Rewatch\\] Jump arrived row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:",
+  "\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
+  "\\[Rewatch\\] Jump cancelled reason=",
+  "\\[Rewatch\\] Jump refused reason=",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[FarWatch\\] terrain reset threw",
+  # 3. The defect: Parallax throws near the ground and stock rebuilds the sphere there.
+  "Parallax\\.ScatterData\\.InitializeDistribute",
+  "PQS [A-Za-z]+: Restarted",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
