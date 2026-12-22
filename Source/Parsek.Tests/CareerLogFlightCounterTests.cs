@@ -291,7 +291,7 @@ namespace Parsek.Tests
             string path = Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Crew", "KerbalsModule.Roster.cs");
-            string src = File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             int start = src.IndexOf("public FlightCounterAdvance AdvanceFlightCounters(", StringComparison.Ordinal);
             Assert.True(start >= 0, "real facade AdvanceFlightCounters not found");
             int end = src.IndexOf("public bool TryCreateGeneratedStandIn(", start, StringComparison.Ordinal);

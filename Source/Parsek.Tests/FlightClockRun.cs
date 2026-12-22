@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 
 namespace Parsek.Tests
 {
@@ -96,25 +95,36 @@ namespace Parsek.Tests
         // rows still ahead at the last patch (compared below without the assignments).
         private static readonly string[] ClockOnlyFields =
         {
-            @"\.walkClockUT = ", @"\.postWalkCount = ", @"\.postWalkCountAfterReservationReleaseTrigger",
-            @"\.lastTriggeredReservationReleaseUT",
-            @"SpendableCurve", @"\.rowEffects",
-            @"^orchestrator\.committedFutureActionIdsAtLastPatch",
+            ".walkClockUT = ", ".postWalkCount = ", ".postWalkCountAfterReservationReleaseTrigger",
+            ".lastTriggeredReservationReleaseUT",
+            "SpendableCurve", ".rowEffects",
         };
+        private const string ClockOnlyStatic = "orchestrator.committedFutureActionIdsAtLastPatch";
+
+        private static bool IsClockOnly(string line)
+        {
+            if (line.StartsWith(ClockOnlyStatic, StringComparison.Ordinal)) return true;
+            foreach (string field in ClockOnlyFields)
+                if (line.IndexOf(field, StringComparison.Ordinal) >= 0) return true;
+            return false;
+        }
 
         /// <summary>The career at this clock: the state dump without the fields above, then what
         /// the game reads of them.</summary>
         internal List<string> Career()
         {
             List<string> lines = CareerStateDump.Capture();
-            lines.RemoveAll(l => ClockOnlyFields.Any(f => Regex.IsMatch(l, f)));
+            lines.RemoveAll(IsClockOnly);
+            bool renamed = false;
             for (int i = 0; i < Ledger.Actions.Count; i++)
             {
                 string id = Ledger.Actions[i].ActionId;
-                if (!loadedIds.Contains(id))
-                    lines = lines.ConvertAll(l => l.Replace(id, "added row " + i));
+                if (loadedIds.Contains(id)) continue;
+                lines = lines.ConvertAll(l => l.Replace(id, "added row " + i));
+                renamed = true;
             }
-            lines.Sort(StringComparer.Ordinal);
+            // The capture is sorted already; only a renamed row can move.
+            if (renamed) lines.Sort(StringComparer.Ordinal);
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             foreach (double ut in Ledger.Actions.Select(a => a.UT).Concat(new[] { Clock }).Distinct())
             {

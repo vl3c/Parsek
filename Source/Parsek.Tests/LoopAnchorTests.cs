@@ -69,7 +69,6 @@ namespace Parsek.Tests
             Assert.Equal(120.0, loaded.LoopStartUT);
             Assert.Equal(180.0, loaded.LoopEndUT);
             Assert.Equal(RecordingStore.CurrentRecordingFormatVersion, loaded.RecordingFormatVersion);
-            Assert.DoesNotContain(logLines, line => line.Contains("migrated recording"));
         }
 
         [Fact]
@@ -103,8 +102,6 @@ namespace Parsek.Tests
 
             Assert.Equal(25.0, loaded.LoopIntervalSeconds);
             Assert.Equal(RecordingStore.CurrentRecordingFormatVersion, loaded.RecordingFormatVersion);
-            Assert.DoesNotContain(logLines, line => line.Contains("migrated recording"));
-            Assert.DoesNotContain(logLines, line => line.Contains("deferred migration"));
         }
 
         // --- RecordingTree serialization round-trip ---

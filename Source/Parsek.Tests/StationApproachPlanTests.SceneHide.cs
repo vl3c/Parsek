@@ -197,7 +197,7 @@ namespace Parsek.Tests
         {
             var all = new List<string> { AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".." };
             all.AddRange(parts);
-            string text = File.ReadAllText(Path.Combine(all.ToArray()));
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(all.ToArray())));
             return Regex.Replace(text, @"//[^\n]*", "");
         }
 

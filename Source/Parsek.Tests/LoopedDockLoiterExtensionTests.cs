@@ -160,7 +160,7 @@ namespace Parsek.Tests
         public void Lsd2_KnobExtension_LagsTheClockByWholeRevs_AndTheShipDocksOnTheStation()
         {
             L.LoadedFixture f = L.Load("bdock-recorded", Lsd2Tree);
-            if (f == null) { output.WriteLine("SKIP: bdock-recorded fixture not found"); return; }
+            Assert.True(f != null, "the committed fixture bdock-recorded must be found");
             L.SetStation(f, StationPid, 1997.26, 0.0, f.Source.Live[StationPid]);
             GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, Lsd2Tree);
             MissionRelaunchSchedule s = unit.RelaunchSchedule;
@@ -219,7 +219,7 @@ namespace Parsek.Tests
         public void Lsd1_KnobExtension_RunsTheApproachOnceOnThePassThatMeetsTheStation()
         {
             L.LoadedFixture f = L.Load("bdock-relative-recorded", Lsd1Tree);
-            if (f == null) { output.WriteLine("SKIP: bdock-relative-recorded fixture not found"); return; }
+            Assert.True(f != null, "the committed fixture bdock-relative-recorded must be found");
             GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, Lsd1Tree);
             MissionRelaunchSchedule s = unit.RelaunchSchedule;
             double launch = s.NextLaunchAfter(f.SaveUT);

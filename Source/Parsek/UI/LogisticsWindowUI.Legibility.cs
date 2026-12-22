@@ -405,9 +405,10 @@ namespace Parsek
                 countdown.Branch, countdown.Seconds, leg.RunScheduled, warned);
             leg.NextTooltip = LogisticsRoutePresentation.FormatNextTooltip(
                 countdown.Branch, nextUT, leg.RunScheduled, warned, formatDate);
+            double nextTransit = RouteOrchestrator.NextRunTransitSeconds(route, currentUT);
             leg.NextLine = LogisticsRoutePresentation.FormatNextLine(
                 countdown.Branch, nextUT, leg.RunScheduled,
-                route.TransitDuration > 0.0 ? ParsekTimeFormat.FormatDuration(route.TransitDuration) : null,
+                nextTransit > 0.0 ? ParsekTimeFormat.FormatDuration(nextTransit) : null,
                 formatDate);
 
             // The classification is logged once per refresh per route, and at once when
@@ -614,7 +615,8 @@ namespace Parsek
 
         /// <summary>
         /// The Route History's change signature: the route event log's version, whether the
-        /// route still resolves, and its name (the title follows a rename). An in-memory compare value, read on Layout passes only.
+        /// route still resolves, its name (the title follows a rename), and the calendar its
+        /// Time cells are printed in. An in-memory compare value, read on Layout passes only.
         /// </summary>
         internal static int RouteHistorySignature(string routeId, out string routeName)
         {
@@ -623,8 +625,12 @@ namespace Parsek
                 && route != null;
             if (found && RouteStore.TryGetRoute(routeId, out Route named))
                 routeName = named.Name;
-            return LogisticsRoutePresentation.RouteHistoryChangeSignature(
-                RouteEventLog.StateVersion, found, routeName);
+            unchecked
+            {
+                return LogisticsRoutePresentation.RouteHistoryChangeSignature(
+                    RouteEventLog.StateVersion, found, routeName) * 31
+                    + ParsekTimeFormat.Calendar.GetHashCode();
+            }
         }
 
         /// <summary>

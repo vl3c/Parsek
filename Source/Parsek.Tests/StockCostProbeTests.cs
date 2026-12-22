@@ -258,8 +258,8 @@ namespace Parsek.Tests
         [Fact]
         public void Source_TimersAreNeverAStartupPatch_AndRemoveOnlyTheirOwnMethods()
         {
-            string text = File.ReadAllText(Path.Combine(RepoRoot(), "Source", "Parsek", "Diagnostics",
-                "StockCostTimers.cs"));
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(RepoRoot(), "Source", "Parsek", "Diagnostics",
+                "StockCostTimers.cs")));
             string code = StripLineComments(text);
             // A [HarmonyPatch] class would be applied by ParsekHarmony's startup sweep.
             Assert.DoesNotContain("[HarmonyPatch", code);
@@ -277,7 +277,7 @@ namespace Parsek.Tests
         [Fact]
         public void Source_TheWindowPutsTheTimersOnAtArmAndTakesThemOffAtClose()
         {
-            string text = StripLineComments(File.ReadAllText(Path.Combine(RepoRoot(), "Source", "Parsek",
+            string text = StripLineComments(SourceTextCache.ReadAllText(Path.Combine(RepoRoot(), "Source", "Parsek",
                 "TestCommands", "ParsekTestCommandAddon.FrameProbe.cs")));
             int arm = text.IndexOf("private void FrameProbeImpl(", StringComparison.Ordinal);
             int reset = text.IndexOf("private void ResetFrameProbeState()", StringComparison.Ordinal);
@@ -306,15 +306,7 @@ namespace Parsek.Tests
         }
 
         private static string StripLineComments(string text)
-        {
-            var lines = text.Replace("\r\n", "\n").Split('\n');
-            for (int i = 0; i < lines.Length; i++)
-            {
-                int c = lines[i].IndexOf("//", StringComparison.Ordinal);
-                if (c >= 0) lines[i] = lines[i].Substring(0, c);
-            }
-            return string.Join("\n", lines);
-        }
+            => SourceScanText.StripCSharpComments(text);
 
         private static void SpinTicks(long ticks)
         {

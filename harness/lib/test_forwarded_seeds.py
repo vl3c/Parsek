@@ -8,7 +8,6 @@ split's one seed. The pids are the measured ones.
 """
 import os
 import sys
-import tomllib
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,13 +19,13 @@ for _p in (HERE, HARNESS_ROOT):
 import hlib  # noqa: E402
 import mutlib  # noqa: E402
 import run as harness_run  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 RF9_SPEC = os.path.join(HARNESS_ROOT, "scenarios", "RF-9-atmosphere-exit-split-stays-open.toml")
 
 
 def load_rf9():
-    with open(RF9_SPEC, "rb") as fh:
-        return tomllib.load(fh)
+    return load_toml(RF9_SPEC)
 
 
 def validate(spec):

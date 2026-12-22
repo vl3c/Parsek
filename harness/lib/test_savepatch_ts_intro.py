@@ -23,7 +23,8 @@ for _p in (HARNESS_ROOT, HERE, TOOLS_DIR):
 
 import hlib  # noqa: E402
 import savepatch  # noqa: E402
-import tomllib  # noqa: E402
+import _fixture_corpus as corpus  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 SCENARIOS_DIR = os.path.join(HARNESS_ROOT, "scenarios")
 
@@ -135,11 +136,8 @@ class CommittedSpecTests(unittest.TestCase):
 
     def test_each_declaring_spec_patches_its_template(self):
         found = 0
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             fixture = spec.get("fixture", {}) or {}
             if not savepatch.declared_ts_intro_done(fixture):
                 continue

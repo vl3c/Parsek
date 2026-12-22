@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
@@ -19,6 +20,8 @@ namespace Parsek
         public float LastPitch, LastHdg;                   // what the ease wrote last
         public WatchCameraMode FromMode, ToMode;
         public string Context;
+        public bool PitchRangeWidened;                     // FlightCamera.minPitch is lowered for this ease
+        public float StockMinPitch;
     }
 
     /// <summary>
@@ -31,12 +34,45 @@ namespace Parsek
     /// </summary>
     internal static class WatchCameraModeEase
     {
+        /// <summary>The ease context of a V press.</summary>
+        internal const string ToggleContext = "toggle";
+
         /// <summary>Seconds when stock's orientation sharpness is unreadable.</summary>
         internal const float DefaultSeconds = 1f;
 
         /// <summary>Bounds on the ease's time, whatever stock's sharpness reads.</summary>
         internal const float MinSeconds = 0.25f;
         internal const float MaxSeconds = 2f;
+
+        /// <summary>
+        /// While an automatic change's ease (<see cref="ToggleContext"/> is V's) is under stock's
+        /// lowest pitch, the lowest pitch follows it: stock's
+        /// UpdateCameraTransform shows no view under <c>FlightCamera.minPitch</c>, so the camera
+        /// would jump to the limit at once. <see cref="ReleasePitchRange"/> puts stock's value back.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void HoldPitchRange(ref WatchCameraEaseState ease, FlightCamera cam)
+        {
+            if (!ease.PitchRangeWidened)
+            {
+                if (!(ease.LastPitch < cam.minPitch) || ease.Context == ToggleContext)
+                    return;
+                ease.PitchRangeWidened = true;
+                ease.StockMinPitch = cam.minPitch;
+            }
+            cam.minPitch = Math.Min(ease.StockMinPitch, ease.LastPitch);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void ReleasePitchRange(ref WatchCameraEaseState ease)
+        {
+            if (!ease.PitchRangeWidened)
+                return;
+            ease.PitchRangeWidened = false;
+            FlightCamera cam = FlightCamera.fetch;
+            if (cam != null)
+                cam.minPitch = ease.StockMinPitch;
+        }
 
         /// <summary>Under this many degrees in both angles there is nothing to ease.</summary>
         internal const float NegligibleDeg = 0.2f;

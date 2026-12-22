@@ -41,8 +41,8 @@ def real_tree_facts(il_path):
     cells here and test_ilanalysis' ratchets read the same model."""
     key = str(Path(il_path).resolve())
     if key not in _REAL_FACTS:
-        rules, tooling, _forbidden, _allowed = archview.load_rules(archview.DEFAULT_MODULES)
-        facts = ilfacts.build(ilgraph.load_parsed(il_path), ilfacts.source_type_modules(test_semantic.REAL_SOURCE, rules))
+        tooling = archview.load_rules(archview.DEFAULT_MODULES)[1]
+        facts = ilfacts.real_tree(il_path, test_semantic.REAL_SOURCE, archview.DEFAULT_MODULES)
         _REAL_FACTS.clear()
         _REAL_FACTS[key] = (facts, tooling)
     return _REAL_FACTS[key]

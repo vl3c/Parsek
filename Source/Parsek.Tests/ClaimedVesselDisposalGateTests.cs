@@ -195,7 +195,7 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Patches", "GhostTrackingStationPatch.cs");
-            string src = File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             Assert.Contains("RefuseTrackingStationDisposal(selected, \"Delete\")", src);
             Assert.Contains("RefuseTrackingStationDisposal(selected, \"Recover\")", src);
         }

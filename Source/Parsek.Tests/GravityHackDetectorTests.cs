@@ -189,7 +189,7 @@ namespace Parsek.Tests
             string path = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", "ParsekScenario.cs"));
-            string source = File.ReadAllText(path);
+            string source = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(path));
             int awake = source.IndexOf("public override void OnAwake()", StringComparison.Ordinal);
             int gate = source.IndexOf("if (!ParsekGameModeGate.CheckInert(\"ParsekScenario.OnAwake\"))", awake, StringComparison.Ordinal);
             int restore = source.IndexOf("GravityHackDetector.RestoreActiveHack(\"ParsekScenario.OnAwake\");", awake, StringComparison.Ordinal);

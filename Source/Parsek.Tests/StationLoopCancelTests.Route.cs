@@ -92,6 +92,8 @@ namespace Parsek.Tests
                 spanStartUT: 1000.0, spanEndUT: 1300.0,
                 cadenceSeconds: 300.0, phaseAnchorUT: 1000.0);
             RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => unit;
+            // The window counts below decide where a tick stops, not a loaded machine's clock.
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
             RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, e) =>
             {
                 originDebits++;

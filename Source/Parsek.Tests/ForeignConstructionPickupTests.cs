@@ -368,7 +368,7 @@ namespace Parsek.Tests
             {
                 string candidate = System.IO.Path.Combine(dir, "Source", "Parsek", fileName);
                 if (System.IO.File.Exists(candidate))
-                    return System.IO.File.ReadAllText(candidate);
+                    return SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(candidate));
                 dir = System.IO.Path.GetDirectoryName(dir);
             }
             throw new System.IO.FileNotFoundException(fileName + " not found above " +

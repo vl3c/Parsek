@@ -229,8 +229,9 @@ namespace Parsek.Tests
                 // The declaration file itself names every site; it is the table, not a
                 // wiring site, so it is excluded by name rather than by a heuristic.
                 if (Path.GetFileName(path) == "GuiMockSession.cs") continue;
-                string prepared =
-                    SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+                string raw = SourceTextCache.ReadAllText(path);
+                if (!SourceScanText.HoldsAny(raw, "GuiMockSession.Suppressed(")) continue;
+                string prepared = SourceScanText.StripCommentsAndMaskLiterals(raw);
                 foreach (var pair in ScanSuppressionSites(prepared))
                 {
                     int prior;
@@ -292,7 +293,7 @@ namespace Parsek.Tests
                                        relativePath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(path),
                 "source moved, this gate is vacuous: " + path);
-            return SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            return SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
         }
 
         private static string ResolveRepoRoot()

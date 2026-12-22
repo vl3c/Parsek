@@ -638,9 +638,11 @@ class Cl2LogContractHygieneTests(unittest.TestCase):
         cls.contracts = _read_spec(SPEC_PATH)["expectations"]["logContracts"]
 
     def test_every_pattern_compiles_and_is_ascii(self):
+        self.assertTrue(self.contracts["required"])
+        self.assertTrue(self.contracts["forbidden"])
         for pattern in self.contracts["required"] + self.contracts["forbidden"]:
             re.compile(pattern)
-            pattern.encode("ascii")
+            self.assertTrue(pattern.isascii(), pattern)
 
     def test_no_required_pattern_hard_codes_a_unicode_arrow(self):
         for pattern in self.contracts["required"]:
