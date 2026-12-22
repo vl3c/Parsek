@@ -675,7 +675,7 @@ namespace Parsek.Tests
         {
             string path = System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Recording", "FlightRecorder.cs");
-            string src = System.IO.File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             foreach (var pair in new[] {
                 new[] { "public void OnVesselGoOnRails(", "SettleForPackedVessel(onRailsUT, \"go-on-rails\")",
                         "StartNewTrackSection(currentEnv, ReferenceFrame.OrbitalCheckpoint" },

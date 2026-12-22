@@ -63,7 +63,7 @@ namespace Parsek.Tests
             int dieSites = 0;
             foreach (string path in Directory.GetFiles(ghostDir, "GhostMapPresence*.cs"))
             {
-                string text = File.ReadAllText(path);
+                string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
                 foreach (Match m in Regex.Matches(text, @"Die\(\) threw[^;]*;"))
                 {
                     dieSites++;

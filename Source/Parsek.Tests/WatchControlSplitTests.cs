@@ -683,9 +683,9 @@ namespace Parsek.Tests
         [Fact]
         public void UpdateWatchCamera_CallsTheFollowAfterTheEndHold()
         {
-            string src = SourceTextCache.ReadAllText(System.IO.Path.Combine(
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
-                "Source", "Parsek", "Controllers", "WatchModeController.cs"));
+                "Source", "Parsek", "Controllers", "WatchModeController.cs")));
             int body = src.IndexOf("internal void UpdateWatchCamera()", StringComparison.Ordinal);
             Assert.True(body >= 0);
             int hold = src.IndexOf("if (ProcessWatchEndHoldTimer())", body, StringComparison.Ordinal);

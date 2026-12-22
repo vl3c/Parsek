@@ -49,7 +49,7 @@ namespace Parsek
             (new[] { "ScienceSubject", "ScienceLab", "ProgressReward", "RecoveryScope", "DeployedScienceSubmit", "SentinelDetection", "OrbitalSurveyCredit", "FreeTechUnlock", "MilestoneKindCapture" }, "science and milestone rewards"),
             (new[] { "RecoveryPayoutScope", "RecoveryFundsEffectScope" }, "vessel recovery funds"),
             (new[] { "HackGravity" }, "the Hack Gravity cheat block"),
-            (new[] { "PhysicsFrame", "PartMassivePartCheck", "CheatTeleport", "DockingNodeUndockIntent", "FlagPickUp", "EvaConstructionPickup" }, "flight recording"),
+            (new[] { "PhysicsFrame", "PartMassivePartCheck", "CheatTeleport", "DockingNodeUndockIntent", "FlagPickUp", "EvaConstructionPickup", "ClawGrab" }, "flight recording"),
             (new[] { "Revert", "HighLogic_LoadScene", "FloatingOrigin", "VesselCycleReFly", "ParsekRemoval" }, "revert, rewind and scene changes"),
             (new[] { "FlightResultsDialogLog" }, "diagnostic logging"),
             (new[] { "VesselRenameAccept", "PartVesselNamingAccept", "VesselRenameDialog" }, "vessel names"),

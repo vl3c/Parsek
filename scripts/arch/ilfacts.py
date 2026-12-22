@@ -184,21 +184,13 @@ def _interfaces(header):
 def _namespace_spans(stripped):
     """[(start, end, name)] for block and file-scoped namespace declarations."""
     spans = []
+    closing = None
     for match in NAMESPACE_RE.finditer(stripped):
-        if match.group(2) == ";":
-            spans.append((match.start(), len(stripped), match.group(1)))
-            continue
-        open_index = match.end() - 1
-        depth = 0
         end = len(stripped)
-        for i in range(open_index, len(stripped)):
-            if stripped[i] == "{":
-                depth += 1
-            elif stripped[i] == "}":
-                depth -= 1
-                if depth == 0:
-                    end = i
-                    break
+        if match.group(2) != ";":
+            if closing is None:
+                closing = archview.closing_braces(stripped)
+            end = closing.get(match.end() - 1, end)
         spans.append((match.start(), end, match.group(1)))
     return spans
 
@@ -207,15 +199,17 @@ def _namespace_at(spans, offset):
     return ".".join(name for start, end, name in spans if start <= offset < end)
 
 
-def declared_type_paths(stripped):
+def declared_type_paths(stripped, declarations=None):
     """Full IL-style paths (`Ns.Outer/Inner`) of the types a stripped C# file declares.
 
     Classes, structs, interfaces and enums with their nesting (names shorter
     than four characters are skipped, as archview does), plus top-level
-    delegates, which a nested-type lookup never needs.
+    delegates, which a nested-type lookup never needs. `declarations` is
+    archview.type_declarations of the same text when the caller holds it.
     """
     spans = _namespace_spans(stripped)
-    declarations = archview.type_declarations(stripped)
+    if declarations is None:
+        declarations = archview.type_declarations(stripped)
     paths = []
     for declaration in declarations:
         chain = [declaration["name"]]
@@ -255,7 +249,8 @@ def declared_by_file(source_root):
         rows = []
         for rel in rels:
             text = (source_root / rel).read_text(encoding="utf-8-sig", errors="replace")
-            rows.append((rel.as_posix(), declared_type_paths(archview.strip_comments_and_strings(text))))
+            stripped, _drops, declarations = archview.scan_source(text)
+            rows.append((rel.as_posix(), declared_type_paths(stripped, declarations)))
         _DECLARED_CACHE.clear()
         _DECLARED_CACHE[key] = rows
     return _DECLARED_CACHE[key]
@@ -312,6 +307,18 @@ def module_for(path, table):
         if modules:
             return next(iter(modules)) if len(modules) == 1 else None
     return None
+
+
+def real_tree(dll, source_root, modules):
+    """The facts of a built assembly over its source tree's module map, through the job
+    cache: the compiled-IL suite and the metrics row read the same model."""
+    import jobcache  # noqa: PLC0415
+
+    def measured():
+        rules = archview.load_rules(modules)[0]
+        return build(ilgraph.load_parsed(dll), source_type_modules(source_root, rules))
+
+    return jobcache.cached("facts", dll, source_root, modules, measured)
 
 
 # --- the facts model ---------------------------------------------------------

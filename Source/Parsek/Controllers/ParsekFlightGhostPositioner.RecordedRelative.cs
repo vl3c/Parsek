@@ -651,7 +651,7 @@ namespace Parsek
             // The section's body-fixed shadow follows the section's anchor (loop turn-back).
             string savedRelativeAnchor = activeRelativeAnchorRecordingId;
             activeRelativeAnchorRecordingId =
-                GhostPlaybackLogic.NormalizeTurnBackAnchorId(target.Section.anchorRecordingId);
+                GhostPlaybackLogic.TurnBackAnchorKey(target.Section);
             try
             {
                 InterpolateAndPosition(

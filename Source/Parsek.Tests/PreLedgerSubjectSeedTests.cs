@@ -460,7 +460,8 @@ namespace Parsek.Tests
             Assert.True(Ledger.SaveToFile(LedgerPath));
             string text = File.ReadAllText(LedgerPath);
             Assert.Contains(PreLedgerSubjectSeed.NodeName, text);
-            Assert.True(text.IndexOf("id = a", StringComparison.Ordinal)
+            int firstSubject = text.IndexOf("id = a", StringComparison.Ordinal);
+            Assert.True(firstSubject >= 0 && firstSubject
                 < text.IndexOf("id = z@x", StringComparison.Ordinal), "subjects are written in ordinal order");
 
             Ledger.ResetForTesting();

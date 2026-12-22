@@ -349,6 +349,29 @@ pairs = [
 ]
 
 [[backward]]
+edge = "Missions -> UI"
+layers = "features -> presentation"
+count = 16
+pairs = [
+    "MissionControlStockAnnotation -> ReservationExplanation",
+    "MissionControlStockAnnotation -> ReservationText",
+    "MissionControlStockAnnotation -> StockUiDecoration",
+    "MissionControlStockAnnotation -> StockUiDecorationKind",
+    "MissionControlStockAnnotation -> StockUiDecorationQuery",
+    "MissionControlStockAnnotation -> StockUiItem",
+    "MissionControlStockAnnotation -> StockUiReserveButtons",
+    "MissionControlStockAnnotation -> StockUiText",
+    "MissionControlStockUi -> ReservationExplanation",
+    "MissionControlStockUi -> StockUiDecoration",
+    "MissionControlStockUi -> StockUiDecorationKind",
+    "MissionControlStockUi -> StockUiDecorationQuery",
+    "MissionControlStockUi -> StockUiGreyedButton",
+    "MissionControlStockUi -> StockUiReasonTooltip",
+    "ProfileLabels -> ParsekTimeFormat",
+    "StructureTimeFormatter -> ParsekTimeFormat",
+]
+
+[[backward]]
 edge = "GameActions -> Controllers"
 layers = "model -> entry"
 count = 14
@@ -367,27 +390,6 @@ pairs = [
     "LiveOnlyIncome -> LoadKind",
     "RecoveryDispatchScope -> ParsekScenario",
     "StockShadowTakeBack -> LoadKind",
-]
-
-[[backward]]
-edge = "Missions -> UI"
-layers = "features -> presentation"
-count = 14
-pairs = [
-    "MissionControlStockAnnotation -> ReservationExplanation",
-    "MissionControlStockAnnotation -> ReservationText",
-    "MissionControlStockAnnotation -> StockUiDecoration",
-    "MissionControlStockAnnotation -> StockUiDecorationKind",
-    "MissionControlStockAnnotation -> StockUiDecorationQuery",
-    "MissionControlStockAnnotation -> StockUiItem",
-    "MissionControlStockAnnotation -> StockUiReserveButtons",
-    "MissionControlStockAnnotation -> StockUiText",
-    "MissionControlStockUi -> ReservationExplanation",
-    "MissionControlStockUi -> StockUiDecoration",
-    "MissionControlStockUi -> StockUiDecorationKind",
-    "MissionControlStockUi -> StockUiDecorationQuery",
-    "MissionControlStockUi -> StockUiGreyedButton",
-    "MissionControlStockUi -> StockUiReasonTooltip",
 ]
 
 [[backward]]

@@ -104,7 +104,7 @@ namespace Parsek.Tests
             string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 System.AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Patches", "FarWatchPauseMenuPatch.cs"));
-            string src = System.IO.File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             int click = src.IndexOf("action == PauseMenuButtonAction.LeaveRewatch)", System.StringComparison.Ordinal);
             Assert.True(click >= 0, "LeaveRewatch click branch not found");
             int ret = src.IndexOf("return;", click, System.StringComparison.Ordinal);

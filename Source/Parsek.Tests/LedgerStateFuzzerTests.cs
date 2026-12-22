@@ -248,46 +248,43 @@ namespace Parsek.Tests
 
         private void AssertFinite(int iteration, double? cutoff)
         {
-            string where = " (iteration=" + iteration.ToString(IC)
-                + ", cutoff=" + (cutoff.HasValue ? cutoff.Value.ToString("R", IC) : "null") + ")";
+            AssertFiniteDouble(funds.GetRunningBalance(), "funds.runningBalance", iteration, cutoff);
+            AssertFiniteDouble(funds.GetAvailableFunds(), "funds.availableFunds", iteration, cutoff);
+            AssertFiniteDouble(funds.GetInitialFunds(), "funds.initialFunds", iteration, cutoff);
+            AssertFiniteDouble(funds.GetTotalEarnings(), "funds.totalEarnings", iteration, cutoff);
+            AssertFiniteDouble(funds.GetTotalCommittedSpendings(), "funds.totalSpendings", iteration, cutoff);
 
-            AssertFiniteDouble(funds.GetRunningBalance(), "funds.runningBalance" + where);
-            AssertFiniteDouble(funds.GetAvailableFunds(), "funds.availableFunds" + where);
-            AssertFiniteDouble(funds.GetInitialFunds(), "funds.initialFunds" + where);
-            AssertFiniteDouble(funds.GetTotalEarnings(), "funds.totalEarnings" + where);
-            AssertFiniteDouble(funds.GetTotalCommittedSpendings(), "funds.totalSpendings" + where);
-
-            AssertFiniteDouble(science.GetRunningScience(), "science.runningScience" + where);
-            AssertFiniteDouble(science.GetAvailableScience(), "science.availableScience" + where);
-            AssertFiniteDouble(science.GetTotalEffectiveEarnings(), "science.totalEarnings" + where);
-            AssertFiniteDouble(science.GetTotalCommittedSpendings(), "science.totalSpendings" + where);
+            AssertFiniteDouble(science.GetRunningScience(), "science.runningScience", iteration, cutoff);
+            AssertFiniteDouble(science.GetAvailableScience(), "science.availableScience", iteration, cutoff);
+            AssertFiniteDouble(science.GetTotalEffectiveEarnings(), "science.totalEarnings", iteration, cutoff);
+            AssertFiniteDouble(science.GetTotalCommittedSpendings(), "science.totalSpendings", iteration, cutoff);
             foreach (var kvp in science.GetAllSubjects())
             {
-                AssertFiniteDouble(kvp.Value.CreditedTotal, "science.subject[" + kvp.Key + "].credited" + where);
-                AssertFiniteDouble(kvp.Value.MaxValue, "science.subject[" + kvp.Key + "].max" + where);
+                AssertFiniteDouble(kvp.Value.CreditedTotal, "science.subject.credited", iteration, cutoff, kvp.Key);
+                AssertFiniteDouble(kvp.Value.MaxValue, "science.subject.max", iteration, cutoff, kvp.Key);
             }
 
-            AssertFiniteFloat(reputation.GetRunningRep(), "reputation.runningRep" + where);
+            AssertFiniteDouble(reputation.GetRunningRep(), "reputation.runningRep", iteration, cutoff);
 
             // Kerbal reservations legitimately carry PositiveInfinity as the
             // "never freed" sentinel; NaN is always a defect.
             foreach (var kvp in kerbals.Reservations)
             {
-                Assert.False(double.IsNaN(kvp.Value.ReservedUntilUT),
-                    "kerbals.reservation[" + kvp.Key + "].reservedUntilUT is NaN" + where);
+                if (double.IsNaN(kvp.Value.ReservedUntilUT))
+                    Assert.True(false, "kerbals.reservation[" + kvp.Key + "].reservedUntilUT is NaN" + At(iteration, cutoff));
             }
         }
 
-        private static void AssertFiniteDouble(double value, string label)
-        {
-            Assert.False(double.IsNaN(value), label + " is NaN");
-            Assert.False(double.IsInfinity(value), label + " is Infinity");
-        }
+        // A failure message is built only for a failure: these run about 100,000 times.
+        private static string At(int iteration, double? cutoff)
+            => " (iteration=" + iteration.ToString(IC)
+                + ", cutoff=" + (cutoff.HasValue ? cutoff.Value.ToString("R", IC) : "null") + ")";
 
-        private static void AssertFiniteFloat(float value, string label)
+        private static void AssertFiniteDouble(double value, string label, int iteration, double? cutoff,
+            string subject = null)
         {
-            Assert.False(float.IsNaN(value), label + " is NaN");
-            Assert.False(float.IsInfinity(value), label + " is Infinity");
+            if (double.IsNaN(value) || double.IsInfinity(value))
+                Assert.True(false, label + (subject != null ? "[" + subject + "]" : "") + (double.IsNaN(value) ? " is NaN" : " is Infinity") + At(iteration, cutoff));
         }
 
         // =====================================================================
@@ -316,10 +313,9 @@ namespace Parsek.Tests
                     RecalculationEngine.Recalculate(modules, permuted, cutoff);
                     string shuffled = Snapshot();
 
-                    Assert.True(baseline == shuffled,
-                        "equal-UT permutation changed career state (iteration=" + iteration.ToString(IC)
-                        + ", cutoff=" + (cutoff.HasValue ? cutoff.Value.ToString("R", IC) : "null") + ")\n"
-                        + "baseline: " + baseline + "\nshuffled: " + shuffled);
+                    if (baseline != shuffled)
+                        Assert.True(false, "equal-UT permutation changed career state" + At(iteration, cutoff)
+                            + "\nbaseline: " + baseline + "\nshuffled: " + shuffled);
                 }
             }
 
@@ -349,10 +345,9 @@ namespace Parsek.Tests
                     RecalculationEngine.Recalculate(modules, ledger.Actions, cutoff);
                     string second = Snapshot();
 
-                    Assert.True(first == second,
-                        "second Recalculate changed career state (iteration=" + iteration.ToString(IC)
-                        + ", cutoff=" + (cutoff.HasValue ? cutoff.Value.ToString("R", IC) : "null") + ")\n"
-                        + "first:  " + first + "\nsecond: " + second);
+                    if (first != second)
+                        Assert.True(false, "second Recalculate changed career state" + At(iteration, cutoff)
+                            + "\nfirst:  " + first + "\nsecond: " + second);
                 }
 
                 // The caller's list must never be mutated by a walk (the engine injects
@@ -377,12 +372,9 @@ namespace Parsek.Tests
                 {
                     RecalculationEngine.Recalculate(modules, ledger.Actions, cutoff);
 
-                    string where = " (iteration=" + iteration.ToString(IC)
-                        + ", cutoff=" + (cutoff.HasValue ? cutoff.Value.ToString("R", IC) : "null") + ")";
-
-                    Assert.True(funds.HasSeed, "FundsInitial did not survive the cutoff" + where);
-                    Assert.True(science.HasSeed, "ScienceInitial did not survive the cutoff" + where);
-                    Assert.True(reputation.HasSeed, "ReputationInitial did not survive the cutoff" + where);
+                    if (!funds.HasSeed || !science.HasSeed || !reputation.HasSeed)
+                        Assert.True(false, "a seed row did not survive the cutoff: funds=" + funds.HasSeed
+                            + " science=" + science.HasSeed + " reputation=" + reputation.HasSeed + At(iteration, cutoff));
 
                     Assert.Equal(ledger.SeedFunds, funds.GetInitialFunds(), 3);
                 }
@@ -453,8 +445,8 @@ namespace Parsek.Tests
                 var els1Set = new HashSet<GameAction>(els1);
                 foreach (var row in els2)
                 {
-                    Assert.True(els1Set.Contains(row),
-                        "adding tombstones ADDED an effective row (" + row.ActionId
+                    if (!els1Set.Contains(row))
+                        Assert.True(false, "adding tombstones ADDED an effective row (" + row.ActionId
                         + ") at iteration " + iteration.ToString(IC));
                 }
 
@@ -468,8 +460,8 @@ namespace Parsek.Tests
                 var els3Set = new HashSet<GameAction>(els3);
                 foreach (var row in els2)
                 {
-                    Assert.True(els3Set.Contains(row),
-                        "appending ledger rows REMOVED an effective row (" + row.ActionId
+                    if (!els3Set.Contains(row))
+                        Assert.True(false, "appending ledger rows REMOVED an effective row (" + row.ActionId
                         + ") at iteration " + iteration.ToString(IC));
                 }
             }
@@ -481,8 +473,6 @@ namespace Parsek.Tests
         private static void AssertOrderPreservingSubset(
             IReadOnlyList<GameAction> els, IReadOnlyList<GameAction> source, int iteration, string label)
         {
-            string where = " (iteration=" + iteration.ToString(IC) + ", " + label + ")";
-
             // Reference containment plus order preservation in a single walk: every
             // ELS row must be findable in the source AFTER the previously matched row.
             int cursor = 0;
@@ -503,9 +493,10 @@ namespace Parsek.Tests
                     cursor++;
                 }
 
-                Assert.True(found,
-                    "ELS row " + i.ToString(IC) + " (" + row.ActionId
-                    + ") is not a same-order member of Ledger.Actions" + where);
+                if (!found)
+                    Assert.True(false, "ELS row " + i.ToString(IC) + " (" + row.ActionId
+                        + ") is not a same-order member of Ledger.Actions (iteration=" + iteration.ToString(IC)
+                        + ", " + label + ")");
             }
         }
 

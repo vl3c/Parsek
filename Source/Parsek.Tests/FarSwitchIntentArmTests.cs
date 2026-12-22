@@ -162,7 +162,9 @@ namespace Parsek.Tests
             {
                 string rel = file.Substring(src.Length + 1).Replace('\\', '/');
                 if (rel.StartsWith("InGameTests/", StringComparison.Ordinal)) continue;
-                string code = ParsekDialogNamePrefixSourceGateTests.StripComments(File.ReadAllText(file));
+                string raw = SourceTextCache.ReadAllText(file);
+                if (!SourceScanText.HoldsAny(raw, ".ArmStockActionIntent(")) continue;
+                string code = ParsekDialogNamePrefixSourceGateTests.StripComments(raw);
                 int n = CountOf(code, ".ArmStockActionIntent(");
                 if (n > 0) found[rel] = n;
             }

@@ -247,8 +247,8 @@ namespace Parsek.Tests
                 "..", "..", "..", "..", ".."));
 
         private static string ReadSource(params string[] parts)
-            => File.ReadAllText(Path.Combine(new[] { RepoRoot(), "Source", "Parsek" }
-                .Concat(parts).ToArray()));
+            => SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(new[] { RepoRoot(), "Source", "Parsek" }
+                .Concat(parts).ToArray())));
 
         [Fact]
         public void TheDrawnButtonAndTheSeamShareOneClickBodyAndOneResolver()

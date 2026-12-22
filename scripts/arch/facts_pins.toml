@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 395
+bound = 397
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -286,6 +286,7 @@ keys = [
     "Parsek.MapRenderTrace::RecordRenderIntent(uint32,bool,string,float64)",
     "Parsek.MapRenderTrace::TryGetFreshRenderIntent(string,int32,Parsek.MapRenderTrace/RenderIntentRecord&)",
     "Parsek.MarkerValidator::ResetTestOverrides()",
+    "Parsek.MeasuredOrbit::SelectUsable(System.Collections.Generic.IList`1<Parsek.MeasuredOrbit/Sample>,float64,float64,System.Collections.Generic.IList`1<float64>,System.Collections.Generic.IList`1<Parsek.MeasuredOrbit/FiringSpan>)",
     "Parsek.MergeDialog::AdoptExistingSourceVesselsForRetainedParentChainTips(Parsek.RecordingTree,System.Collections.Generic.Dictionary`2<string,bool>,string)",
     "Parsek.MergeDialog::ResetTestOverrides()",
     "Parsek.MergeDialog::TryCommitReFlySupersede()",
@@ -293,6 +294,7 @@ keys = [
     "Parsek.MilestoneStore::SaveMilestoneFile()",
     "Parsek.MissionGroupLink::IsMissionRootGroup(string)",
     "Parsek.MissionPeriodicity::NextJointNearCoincidenceUT(float64,float64,float64,System.Collections.Generic.IReadOnlyList`1<float64>,System.Collections.Generic.IReadOnlyList`1<float64>,int32,float64&,bool&)",
+    "Parsek.MissionRelaunchSchedule::get_HasPhasingKnob()",
     "Parsek.MissionRelaunchSchedule::get_LadderProbeCount()",
     "Parsek.MissionRelaunchSchedule::get_LadderResolvedCount()",
     "Parsek.MissionStructureListBuilder::SubjectSituationText(string)",
@@ -545,4 +547,5 @@ keys = [
     "Parsek.UnfinishedFlightClassifier::TryQualify",
     "Parsek.VesselIdentity::Resolve",
     "Parsek.VesselSpawner::SpawnOrRecoverIfTooClose",
+    "Parsek.WatchModeController::EnterWatchMode",
 ]
