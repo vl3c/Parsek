@@ -233,6 +233,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `SnapshotBaseline` | 7 | 7 | 0 | 0 | 0 | 7 | H32 | A |
 | `SnapshotSidecars` | 2 | 2 | 2 | 2 | 0 | 2 | ST-3-snapshot-sidecars-bdock (single-category, authored 2026-09-26 by coverage wave 5 on `bdock-recorded`, the one committed Storage-shaped host with a committed AliasVessel recording: every snapshot sidecar probed as DeflateV1 and decoded, a live vessel snapshot round-tripped through the product writer and reader, and an AliasVessel copy run through the product save (no `_ghost.craft`) and load (ghost restored from the vessel). LIVE-PROVEN: reading `2026-09-25_2158` and armed `2026-09-25_2203`, both PASS attempt 1, executes 2 of 2 - the whole category at FLIGHT with zero skips, `total=2 passed=2 failed=0 skipped=0` pinned whole. Its own category so `Storage`'s whole-pinned tally on ST-1 / ST-2 does not move) | A |
 | `SoiCrossingPlayback` | 3 | 3 | 0 | 0 | 0 | 3 | S1.8 | A |
+| `SpaceRace` | 1 | 0 | 1 | 0 | 0 | 1 | NOT DRIVEN (multiplayer R4-02, 2026-12-22). One SPACECENTER cell, `LadderMembersExistInStock`: every milestone id of the race ladder `standard-1` is in stock's live progress tree under the id the ledger records it by (`QualifyMilestoneId`), so a misspelt one cannot score nothing in silence. Needs no race save. Self-skips without stock's progress tracking, and after its checks when a planet pack leaves out a body the ladder names. Its own category so no pinned `BATCH_COMPLETE` tally moves. NEVER FLOWN; RACE-9 (T-29) will host it. Bucket **B** until a lane drives it | B |
 | `SpawnActiveVesselBlocker` | 1 | 1 | 0 | 0 | 0 | 1 | SB-1-spawn-active-vessel-blocker (authored 2026-10-24 with the fix for GC9-SPAWN-IGNORES-ACTIVE-VESSEL and LIVE-PROVEN the same day: first flight `2026-10-24_1043` PASS attempt 1 measured `total=1 passed=1 failed=0 skipped=0`, pinned whole, over `miner-rover-landed`'s parked rover outside the KSC zones). One FLIGHT cell: a non-EVA Landed recording whose endpoint sits under the active vessel is blocked by it and walks back instead of spawning inside it. Self-skips off solid ground, inside a KSC exclusion zone, or when the endpoint is clear. Its own category so no pinned `BATCH_COMPLETE` tally moves | A |
 | `SpawnCollision` | 2 | 2 | 0 | 0 | 0 | 2 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips) | A |
 | `SpawnHealth` | 3 | 3 | 3 | 3 | 0 | 0 | H16 | A |
@@ -270,10 +271,10 @@ Two limits of this table, stated so nobody over-reads it:
 ## Triage
 
 Totals, re-derived from the table on 2026-12-22 (the merge of main into `multiplayer`, then its open tasks):
-**175 categories / 839 declarations**. Buckets **A 134 categories (495 declarations)**,
-**B 34 categories (324 declarations)**, **C 7 categories (20 declarations)**. The branch adds
-thirteen declarations to main's 173 / 826: `GhostMap` +3 (P3-01, R3W-33) and the categories `RaceRivalLane` 2
-and `RaceMode` 5 (R1-03, R1-04, R1-25) in **B**, and `GhostVisuals` +3 (R5-01, R5-02, R5-07) in **A**. Main's own totals:
+**176 categories / 840 declarations**. Buckets **A 134 categories (495 declarations)**,
+**B 35 categories (325 declarations)**, **C 7 categories (20 declarations)**. The branch adds
+fourteen declarations to main's 173 / 826: `GhostMap` +3 (P3-01, R3W-33) and the categories `RaceRivalLane` 2,
+`RaceMode` 5 (R1-03, R1-04, R1-25) and `SpaceRace` 1 (R4-02) in **B**, and `GhostVisuals` +3 (R5-01, R5-02, R5-07) in **A**. Main's own totals:
 
 Totals, re-derived from the table on 2026-12-22: **173 categories / 826 declarations**.
 Buckets **A 134 categories (492 declarations)**, **B 32 categories (314 declarations)**,

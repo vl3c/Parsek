@@ -859,9 +859,9 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 71 | 0% | 0% | 0% | 3,173 | 0% | 0% | 0 |
-| RaceWorld | 75 | 3% | 1% | 1% | 1,898 | 3% | 1% |  |
+| RaceCore * | 127 | 0% | 0% | 0% | 5,841 | 0% | 0% | 0 |
 | Core * | 313 | 5% | 2% | 3% | 15,711 | 6% | 2% | 14 |
+| RaceWorld | 89 | 7% | 6% | 1% | 2,662 | 13% | 12% |  |
 | LogIO | 294 | 9% | 6% | 3% | 10,759 | 14% | 9% |  |
 | Trajectory * | 370 | 17% | 14% | 3% | 26,716 | 19% | 8% | 80 |
 | Missions * | 1,369 | 10% | 4% | 6% | 123,648 | 20% | 4% | 174 |
@@ -878,7 +878,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Display | 372 | 24% | 19% | 5% | 33,216 | 48% | 42% |  |
 | Ghost | 4,294 | 33% | 25% | 9% | 331,790 | 56% | 46% |  |
 | UI | 2,430 | 35% | 23% | 13% | 136,258 | 56% | 41% |  |
-| Controllers | 5,032 | 42% | 29% | 13% | 374,239 | 64% | 48% |  |
+| Controllers | 5,051 | 42% | 29% | 13% | 374,936 | 64% | 48% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,254 | 66% | 49% | 17% | 56,455 | 80% | 65% |  |
 At the pin: 315 leaks in 141 methods, 36 seam calls.
@@ -915,7 +915,7 @@ rules is headless however long its leak list.
   the codecs of the mark and of the race files over ConfigNode, the race
   format constants, the seat rules, the folder ports, the checks and the plan
   of a new race, the child handler contract, the race gate's decision, the
-  race freeze and the look table. It names no game type and has no leaks. Only the floor,
+  race freeze, the look table, the race calendar and the ladder. It names no game type and has no leaks. Only the floor,
   the UI and the entry layer may name it, and it names nothing above the
   floor (the `[forbidden]` edges in `modules.toml`, design 15.4).
 
