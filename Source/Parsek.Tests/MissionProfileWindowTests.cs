@@ -331,20 +331,20 @@ namespace Parsek.Tests
         public void ChangeSignature_MovesWithEveryInput_AndIgnoresIncludeOrder()
         {
             var keys = new List<string> { "a", "b" };
-            int baseSig = MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "M", keys, 1, 21600);
+            int baseSig = MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "M", keys, 1, GameCalendar.StockKerbin);
             Assert.Equal(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "M",
-                new List<string> { "b", "a" }, 1, 21600));
-            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(2, 1, true, "M", keys, 1, 21600));
-            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 2, true, "M", keys, 1, 21600));
-            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, false, "M", keys, 1, 21600));
-            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "N", keys, 1, 21600));
+                new List<string> { "b", "a" }, 1, GameCalendar.StockKerbin));
+            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(2, 1, true, "M", keys, 1, GameCalendar.StockKerbin));
+            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 2, true, "M", keys, 1, GameCalendar.StockKerbin));
+            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, false, "M", keys, 1, GameCalendar.StockKerbin));
+            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "N", keys, 1, GameCalendar.StockKerbin));
             Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "M",
-                new List<string> { "a" }, 1, 21600));
-            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "M", keys, 2, 21600));
+                new List<string> { "a" }, 1, GameCalendar.StockKerbin));
+            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "M", keys, 2, GameCalendar.StockKerbin));
             // The calendar setting (Kerbin to Earth) re-splits the Time cells.
-            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "M", keys, 1, 86400));
-            Assert.NotEqual(StructureListWindowUI.ComputeChangeSignature(1, true, "M", keys, 1, 21600),
-                StructureListWindowUI.ComputeChangeSignature(1, true, "M", keys, 1, 86400));
+            Assert.NotEqual(baseSig, MissionProfileWindowUI.ComputeChangeSignature(1, 1, true, "M", keys, 1, GameCalendar.StockEarth));
+            Assert.NotEqual(StructureListWindowUI.ComputeChangeSignature(1, true, "M", keys, 1, GameCalendar.StockKerbin),
+                StructureListWindowUI.ComputeChangeSignature(1, true, "M", keys, 1, GameCalendar.StockEarth));
         }
 
         [Fact]

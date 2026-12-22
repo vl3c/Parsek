@@ -107,6 +107,9 @@ namespace Parsek
                 case PartEventType.CargoBayClosed:
                 case PartEventType.WheelBroken:
                 case PartEventType.WheelRepaired:
+                case PartEventType.ModuleSpinStarted:
+                case PartEventType.ModuleSpinStopped:
+                case PartEventType.ModuleClipPlayed:
                 case PartEventType.LightOn:
                 case PartEventType.LightOff:
                 case PartEventType.LightBlinkEnabled:
@@ -174,6 +177,10 @@ namespace Parsek
             if (fact.hasShroud) SetOn(shown.jettisonedShrouds, pid, fact.spawnShroudJettisoned);
             if (fact.hasFairing) SetOn(shown.deployedFairings, pid, fact.spawnFairingDeployed);
             if (fact.hasWheelDamage) SetOn(shown.damagedWheelParts, pid, spawn.wheelDamaged);
+            if (fact.hasModSpin && spawn.modSpinning.HasValue)
+                SetOn(shown.spinningParts, pid, spawn.modSpinning.Value);
+            if (fact.hasModBreak) SetOn(shown.brokenDeployables, pid, spawn.deployableBroken);
+            ApplySpawnModClips(shown, fact, spawn);
             if (fact.hasGear && spawn.gearDeployed.HasValue)
                 SetOn(shown.deployedGear, pid, spawn.gearDeployed.Value);
             if (fact.hasTrackedCargoBay && spawn.cargoBayOpen.HasValue)
@@ -185,7 +192,15 @@ namespace Parsek
 
             SetModuleOn(shown.deployedLadders, pid, fact.ladderIndex, spawn.ladderExtended);
             SetModuleOn(shown.deployedAnimationGroups, pid, fact.animationGroupIndex, spawn.animationGroupDeployed);
-            SetModuleOn(shown.deployedAnimateGenericModules, pid, fact.animateGenericIndex, spawn.animateGenericDeployed);
+            if (fact.animateGenericIndexes == null || spawn.deployModuleStates == null)
+                SetModuleOn(shown.deployedAnimateGenericModules, pid, fact.animateGenericIndex, spawn.animateGenericDeployed);
+            else
+            {
+                for (int i = 0; i < spawn.deployModuleStates.Count; i++)
+                    if (fact.animateGenericIndexes.Contains(spawn.deployModuleStates[i].Key))
+                        SetModuleOn(shown.deployedAnimateGenericModules, pid,
+                            spawn.deployModuleStates[i].Key, spawn.deployModuleStates[i].Value);
+            }
             if (fact.aeroSurfaceIndex >= 0)
                 SetModuleOn(shown.deployedAeroSurfaceModules, pid, fact.aeroSurfaceIndex, spawn.surfaceDeployed);
             else
@@ -205,6 +220,13 @@ namespace Parsek
                 FlightRecorder.DecodeEngineKey(heatKeys[i], out uint heatPid, out _);
                 if (heatPid == pid) shown.animateHeatLevels.Remove(heatKeys[i]);
             }
+            // A mod clip's level the snapshot does save is put back by ApplySpawnModClips.
+            var clipKeys = new List<ulong>(shown.modClipLevels.Keys);
+            for (int i = 0; i < clipKeys.Count; i++)
+            {
+                FlightRecorder.DecodeEngineKey(clipKeys[i], out uint clipPid, out _);
+                if (clipPid == pid) shown.modClipLevels.Remove(clipKeys[i]);
+            }
             if (fact.chuteOutsideSnapshotReader)
                 shown.parachuteStates.Remove(pid);
             if (!fact.deployableOutsideSnapshotReader) return;
@@ -215,6 +237,22 @@ namespace Parsek
                 if (module.Value == PromotionModuleFamily.RobotArmScanner)
                     shown.deployedRobotArmScannerModules.Remove(
                         FlightRecorder.EncodeEngineKey(pid, module.Key));
+            }
+        }
+
+        /// <summary>The mod clip levels the start snapshot saves, over the live part's own limits.</summary>
+        private static void ApplySpawnModClips(
+            PartTrackingSets shown, PromotionPartFacts fact, SnapshotPartBaseline spawn)
+        {
+            if (fact.savedModClips == null || spawn.modClipNumbers == null) return;
+            for (int i = 0; i < fact.savedModClips.Count; i++)
+            {
+                int slot = fact.savedModClips[i].Key;
+                int saved = spawn.modClipNumbers.FindIndex(n => n.Key == slot);
+                if (saved >= 0)
+                    ModClipEvents.SetLevel(shown.modClipLevels, FlightRecorder.EncodeEngineKey(fact.pid, slot),
+                        System.Math.Min(System.Math.Max(
+                            spawn.modClipNumbers[saved].Value / fact.savedModClips[i].Value, 0f), 1f));
             }
         }
 
@@ -359,6 +397,9 @@ namespace Parsek
                 case PartEventType.DeployableBroken:
                     shown.brokenDeployables.Add(pid);
                     shown.extendedDeployables.Remove(pid);
+                    if (fact.hasModBreak)
+                        foreach (int index in fact.moduleFamilies.Keys)
+                            shown.deployedAnimateGenericModules.Remove(FlightRecorder.EncodeEngineKey(pid, index));
                     break;
                 case PartEventType.GearDeployed:
                 case PartEventType.GearRetracted:
@@ -371,6 +412,15 @@ namespace Parsek
                 case PartEventType.WheelBroken:
                 case PartEventType.WheelRepaired:
                     SetOn(shown.damagedWheelParts, pid, evt.eventType == PartEventType.WheelBroken);
+                    break;
+                case PartEventType.ModuleSpinStarted:
+                case PartEventType.ModuleSpinStopped:
+                    SetOn(shown.spinningParts, pid, evt.eventType == PartEventType.ModuleSpinStarted);
+                    break;
+                case PartEventType.ModuleClipPlayed:
+                    if (ModClipEvents.IsHeldLevel(evt.value))
+                        ModClipEvents.SetLevel(shown.modClipLevels,
+                            FlightRecorder.EncodeEngineKey(pid, evt.moduleIndex), evt.value);
                     break;
                 case PartEventType.LightOn:
                 case PartEventType.LightOff:
@@ -409,6 +459,8 @@ namespace Parsek
         private static void ApplyRecordedDeploy(
             PartTrackingSets shown, PromotionPartFacts fact, int moduleIndex, bool extended)
         {
+            // Any deploy opinion on a broken mod part is its repair.
+            if (fact.hasModBreak) shown.brokenDeployables.Remove(fact.pid);
             if (moduleIndex == 0 && fact.hasDeployable)
             {
                 shown.brokenDeployables.Remove(fact.pid);
@@ -498,6 +550,7 @@ namespace Parsek
                 else if (name == "ModuleProceduralFairing")
                     fairingDeployed |= modules[i].GetValue("fsm") == "st_flight_deployed";
             }
+            shroudJettisoned |= ReadSavedModPartState(partNode, ModPartStateFamily.Shroud, false) == ModPartStateRead.On;
 
             bool IsTrue(string raw) => raw != null && bool.TryParse(raw.Trim(), out bool value) && value;
         }
@@ -520,7 +573,11 @@ namespace Parsek
                     deployable != null && deployable.moduleName == "ModuleRobotArmScanner",
                 hasGear = p.FindModuleImplementing<ModuleWheels.ModuleWheelDeployment>() != null,
                 hasWheelDamage = p.FindModuleImplementing<ModuleWheels.ModuleWheelDamage>() != null,
-                hasShroud = p.FindModuleImplementing<ModuleJettison>() != null,
+                hasShroud = p.FindModuleImplementing<ModuleJettison>() != null
+                    || ModPartModulePoll.OwnsFamily(p, ModPartStateFamily.Shroud),
+                hasModSpin = ModPartModulePoll.HasSpinModule(p),
+                hasModBreak = ModPartModulePoll.HasBreakModule(p),
+                savedModClips = ModPartModulePoll.SavedClipLimits(p),
                 hasFairing = p.FindModuleImplementing<ModuleProceduralFairing>() != null,
                 hasSnapshotReadableLight = HasSnapshotReadableLight(p),
             };
@@ -561,14 +618,31 @@ namespace Parsek
             var light = p.FindModuleImplementing<ModuleLight>();
             if (light != null) return light.moduleName == "ModuleLight";
             var colorChanger = p.FindModuleImplementing<ModuleColorChanger>();
-            return colorChanger != null && colorChanger.moduleName == "ModuleColorChanger"
-                && colorChanger.toggleInFlight;
+            if (colorChanger == null) return ModPartModulePoll.OwnsFamily(p, ModPartStateFamily.Light);
+            return colorChanger.moduleName == "ModuleColorChanger" && colorChanger.toggleInFlight;
         }
 
         private static void CollectModuleFamilies(Part p, PromotionPartFacts fact)
         {
             bool dedicated = FlightRecorder.HasDedicatedAnimateHandler(p);
             var seen = new HashSet<PromotionModuleFamily>();
+            // A covered mod deploy module poses the part in place of its ModuleAnimateGeneric and
+            // is tracked in the same set, so it is a module of the AnimateGeneric family.
+            var definite = new List<int>();
+            int generics = 0;
+            List<KeyValuePair<int, bool>> modDeploys = dedicated ? null : ModPartModulePoll.ReadDeployModules(p);
+            if (modDeploys != null)
+            {
+                generics = modDeploys.Count;
+                for (int i = 0; i < modDeploys.Count; i++)
+                {
+                    fact.moduleFamilies[modDeploys[i].Key] = PromotionModuleFamily.AnimateGeneric;
+                    if (modDeploys[i].Value) definite.Add(modDeploys[i].Key);
+                }
+                seen.Add(PromotionModuleFamily.AnimateGeneric);
+                if (modDeploys[0].Value) fact.animateGenericIndex = modDeploys[0].Key;
+                dedicated = true;
+            }
             for (int m = 0; m < p.Modules.Count; m++)
             {
                 PartModule module = p.Modules[m];
@@ -576,6 +650,12 @@ namespace Parsek
                     continue;
 
                 fact.moduleFamilies[m] = family;
+                if (family == PromotionModuleFamily.AnimateGeneric)
+                {
+                    generics++;
+                    if (FlightRecorder.TryClassifyAnimateGenericState(module as ModuleAnimateGeneric, out _, out _))
+                        definite.Add(m);
+                }
                 // The snapshot reader takes the part's first module of the family.
                 if (!seen.Add(family) || !IsLiveStateDefinite(module, family)) continue;
                 switch (family)
@@ -587,6 +667,7 @@ namespace Parsek
                     case PromotionModuleFamily.ControlSurface: fact.controlSurfaceIndex = m; break;
                 }
             }
+            if (generics > 1) fact.animateGenericIndexes = definite;
             // The reader's one surface opinion is the aero surface's when the part has one.
             if (seen.Contains(PromotionModuleFamily.AeroSurface)) fact.controlSurfaceIndex = -1;
         }

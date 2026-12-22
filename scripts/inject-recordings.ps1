@@ -51,6 +51,7 @@ $injectFilterByPreset = @{
     "eva-coast-map"         = "InjectEvaCoastMap"
     "placed-part-hold"      = "InjectPlacedPartHold"
     "placed-part-spawn"     = "InjectPlacedPartSpawn"
+    "outer-planets"         = "InjectOuterPlanets"
 }
 
 # Per-preset default save name, applied only when -SaveName is not given. Keeps a
@@ -94,6 +95,7 @@ $defaultSaveByPreset = @{
     "eva-coast-map"         = "eva-coast-map-fixture"
     "placed-part-hold"      = "placed-part-hold-fixture"
     "placed-part-spawn"     = "placed-part-spawn-fixture"
+    "outer-planets"         = "outer-planets-fixture"
 }
 
 $ErrorActionPreference = "Stop"

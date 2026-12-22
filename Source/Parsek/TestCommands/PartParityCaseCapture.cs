@@ -710,7 +710,7 @@ namespace Parsek.TestCommands
             PartParitySweepArgs a = ctx.Args;
             s.Add(Kv("filter", a.Filter));
             s.Add(Kv("source", a.Sources != null ? string.Join(",", a.Sources.ToArray()) : "*"));
-            s.Add(Kv("skins", a.Skins == PartParitySkinSelection.All ? "all" : "default"));
+            s.Add(Kv("skins", PartParitySkinRules.SelectionToken(a.Skins)));
             s.Add(Kv("shard", a.ShardK.ToString(Ic) + "/" + a.ShardN.ToString(Ic)));
             s.Add(Kv("limit", a.Limit.ToString(Ic)));
             s.Add(Kv("controls", a.Controls ? "true" : "false"));
@@ -723,7 +723,10 @@ namespace Parsek.TestCommands
             s.Add(Kv("unity", Application.unityVersion));
             s.Add(Kv("skinsNote", a.Skins == PartParitySkinSelection.All
                 ? "every ModulePartVariants VARIANT and every ModuleB9PartSwitch SUBTYPE (one module at a time); other switchers default skin only"
-                : "the base skin of each part only"));
+                : a.Skins == PartParitySkinSelection.Scaled
+                    ? "each part with a resize module at " + string.Join(" and ",
+                        Array.ConvertAll(PartParitySkinRules.ScaleFactors, PartParitySkinRules.FormatScale)) + " times its prefab size"
+                    : "the base skin of each part only"));
         }
 
         private static KeyValuePair<string, string> Kv(string k, string v) => new KeyValuePair<string, string>(k, v ?? string.Empty);

@@ -17,9 +17,8 @@ namespace Parsek
             "Predicted: the recording stopped before this; read from the orbit predicted then.";
 
         internal static string PredictedTailSentence(double seconds,
-            int secondsPerDay = ElapsedCalendar.KerbinSecondsPerDay,
-            int daysPerYear = ElapsedCalendar.KerbinDaysPerYear)
-            => "The last " + ProfileLabels.Duration(seconds, secondsPerDay, daysPerYear)
+            GameCalendar calendar = default(GameCalendar))
+            => "The last " + ProfileLabels.Duration(seconds, calendar)
                + " is predicted: the recording stopped; read from the orbit predicted then.";
 
         // ------------------------------------------------------------------ hovers
@@ -51,15 +50,14 @@ namespace Parsek
             if (line.Reflown) sb.Append(' ').Append(ReflownSentence(ctx, line.ReflownUT));
             if (line.ExcludedSpans.Count > 0) sb.Append(' ').Append(ExcludedSentence);
             if (lonePhase != null && lonePhase.Kind == ProfilePhaseKind.EvaSurface) sb.Append(' ').Append(SurfaceEvaSentence);
-            if (lonePhase != null) AppendPhaseExtras(sb, lonePhase, ctx.Request.SecondsPerDay, ctx.Request.DaysPerYear);
+            if (lonePhase != null) AppendPhaseExtras(sb, lonePhase, ctx.Request.Calendar);
             return sb.ToString();
         }
 
         // The counts and the predicted-time sentence of a phase's hover (PhaseHover), for a
         // header that stands in for a phase row left out.
         internal static void AppendPhaseExtras(StringBuilder sb, ProfilePhase p,
-            int secondsPerDay = ElapsedCalendar.KerbinSecondsPerDay,
-            int daysPerYear = ElapsedCalendar.KerbinDaysPerYear)
+            GameCalendar calendar = default(GameCalendar))
         {
             int burns = 0, evas = 0, flags = 0;
             foreach (ProfileEvent e in p.Events)
@@ -76,7 +74,7 @@ namespace Parsek
                 .Append(parts.Count > 1 ? ", " + string.Join(", ", parts.GetRange(1, parts.Count - 1).ToArray()) : "").Append('.');
             if (p.PredictedSeconds > 0)
                 sb.Append(' ').Append(p.PredictedSeconds >= p.Duration - 1e-6 ? PredictedSentence
-                    : PredictedTailSentence(p.PredictedSeconds, secondsPerDay, daysPerYear));
+                    : PredictedTailSentence(p.PredictedSeconds, calendar));
         }
 
         private static string StartWord(string startEvent)
@@ -125,7 +123,7 @@ namespace Parsek
                 sb.Append(" No rule named this span: ").Append(p.UnclassifiedReason ?? "unknown").Append('.');
             if (p.PredictedSeconds > 0)
                 sb.Append(' ').Append(p.PredictedSeconds >= p.Duration - 1e-6 ? PredictedSentence
-                    : PredictedTailSentence(p.PredictedSeconds, ctx.Request.SecondsPerDay, ctx.Request.DaysPerYear));
+                    : PredictedTailSentence(p.PredictedSeconds, ctx.Request.Calendar));
             if (p.Clipped) sb.Append(' ').Append(ExcludedSentence);
             return sb.ToString();
         }

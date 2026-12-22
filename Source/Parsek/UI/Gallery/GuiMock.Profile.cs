@@ -132,8 +132,7 @@ namespace Parsek.UI.Gallery
                 Tree = tree,
                 BodyFacts = MissionProfileBuilder.StockBodyFacts,
                 DateFormatter = MissionProfileWindowUI.FormatDate,
-                SecondsPerDay = MissionProfileWindowUI.ReadSecondsPerDay(),
-                DaysPerYear = MissionProfileWindowUI.ReadDaysPerYear(),
+                Calendar = MissionProfileWindowUI.ReadCalendar(),
             });
         }
 
@@ -152,8 +151,7 @@ namespace Parsek.UI.Gallery
                 Tree = tree,
                 BodyFacts = MissionProfileBuilder.StockBodyFacts,
                 DateFormatter = MissionProfileWindowUI.FormatDate,
-                SecondsPerDay = MissionProfileWindowUI.ReadSecondsPerDay(),
-                DaysPerYear = MissionProfileWindowUI.ReadDaysPerYear(),
+                Calendar = MissionProfileWindowUI.ReadCalendar(),
             });
         }
 

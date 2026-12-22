@@ -177,6 +177,33 @@ namespace Parsek
             return lo;
         }
 
+        /// <summary>
+        /// Pure: the spans of two clips one deploy plays together, and the motion's length. Both
+        /// start with the deploy. On the way back a shorter SECOND clip waits and ends with the
+        /// first (DMagic's bay door closes behind its instrument), while a shorter FIRST clip starts
+        /// back at once.
+        /// </summary>
+        internal static float SpanTwoClips(
+            float firstSeconds, float secondSeconds, out DeployClipSpan first, out DeployClipSpan second)
+        {
+            first = default;
+            second = default;
+            if (!(firstSeconds > 0f) || !(secondSeconds > 0f)) return Math.Max(firstSeconds, secondSeconds);
+            if (firstSeconds > secondSeconds)
+                second.share = secondSeconds / firstSeconds;
+            else if (firstSeconds < secondSeconds)
+                first = new DeployClipSpan { share = firstSeconds / secondSeconds, backAtOnce = true };
+            return Math.Max(firstSeconds, secondSeconds);
+        }
+
+        /// <summary>Pure: where a clip stands, 0 to 1, when its motion stands at <paramref name="fraction"/>.</summary>
+        internal static float ClipFraction(DeployClipSpan span, float fraction, bool retracting)
+        {
+            if (!(span.share > 0f) || span.share >= 1f) return fraction;
+            float start = retracting && span.backAtOnce ? 1f - span.share : 0f;
+            return Math.Min(Math.Max((fraction - start) / span.share, 0f), 1f);
+        }
+
         /// <summary>True when a transform carries a sampled clip shape.</summary>
         internal static bool HasDeployCurve(DeployableTransformState ts)
             => ts.curveFractions != null && ts.curveFractions.Length >= 2

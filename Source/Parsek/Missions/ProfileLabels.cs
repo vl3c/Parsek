@@ -139,11 +139,10 @@ namespace Parsek
         /// <summary>The hover of a burn group row: <c>"Landing burns (4): 1m 8s of engine
         /// time over 2m 58s, 211 m/s spent. Open it to see each burn."</c> Pure.</summary>
         internal static string BurnGroupHover(string label, int count, double engineSeconds, double spanSeconds,
-            string spent, int secondsPerDay = ElapsedCalendar.KerbinSecondsPerDay,
-            int daysPerYear = ElapsedCalendar.KerbinDaysPerYear)
+            string spent, GameCalendar calendar = default(GameCalendar))
         {
-            string text = (label ?? "") + ": " + Duration(engineSeconds, secondsPerDay, daysPerYear)
-                          + " of engine time over " + Duration(spanSeconds, secondsPerDay, daysPerYear);
+            string text = (label ?? "") + ": " + Duration(engineSeconds, calendar)
+                          + " of engine time over " + Duration(spanSeconds, calendar);
             if (!string.IsNullOrEmpty(spent)) text += ", " + spent + " m/s spent";
             return text + ". Open it to see each burn.";
         }
@@ -151,8 +150,7 @@ namespace Parsek
         /// <summary>The label of one event row. <paramref name="name"/> is the vessel, kerbal or
         /// partner text the line builder resolved for it (null when none).</summary>
         internal static string EventLabel(ProfileEvent e, string name, string endBody,
-            int secondsPerDay = ElapsedCalendar.KerbinSecondsPerDay,
-            int daysPerYear = ElapsedCalendar.KerbinDaysPerYear)
+            GameCalendar calendar = default(GameCalendar))
         {
             switch (e.Kind)
             {
@@ -170,7 +168,7 @@ namespace Parsek
                 case ProfileEventKind.Docking: return Named("Docked: ", name, "Docked");
                 case ProfileEventKind.Undocking: return Named("Undocked: ", name, "Undocked");
                 case ProfileEventKind.SwitchedTo: return Named("Switched to ", name, "Switched");
-                case ProfileEventKind.Eva: return EvaLabel(e, name, secondsPerDay, daysPerYear);
+                case ProfileEventKind.Eva: return EvaLabel(e, name, calendar);
                 case ProfileEventKind.Board: return Named("Boarded: ", name, "Boarded");
                 case ProfileEventKind.PartPlaced: return Named("Part placed: ", name, "Part placed");
                 case ProfileEventKind.InventoryTransfer: return "Inventory transfer";
@@ -218,11 +216,11 @@ namespace Parsek
             return text + ".";
         }
 
-        private static string EvaLabel(ProfileEvent e, string name, int secondsPerDay, int daysPerYear)
+        private static string EvaLabel(ProfileEvent e, string name, GameCalendar calendar)
         {
             string head = Named("EVA: ", name, "EVA");
             if (e.Anchor == null || !e.Anchor.Collapsed || double.IsNaN(e.Anchor.EndUT)) return head;
-            return head + " (" + Duration(e.Anchor.EndUT - e.UT, secondsPerDay, daysPerYear) + "), boarded";
+            return head + " (" + Duration(e.Anchor.EndUT - e.UT, calendar) + "), boarded";
         }
 
         private static string Named(string head, string name, string bare)
@@ -275,21 +273,22 @@ namespace Parsek
         internal static string DeltaV(double mps)
             => double.IsNaN(mps) ? Missing : Math.Round(mps).ToString("N0", Ic);
 
-        /// <summary><see cref="Duration(double, int, int)"/> in the Kerbin calendar.</summary>
+        /// <summary><see cref="Duration(double, GameCalendar)"/> in the game's own calendar.</summary>
         internal static string Duration(double seconds)
-            => Duration(seconds, ElapsedCalendar.KerbinSecondsPerDay, ElapsedCalendar.KerbinDaysPerYear);
+            => Duration(seconds, ParsekTimeFormat.Calendar);
 
         /// <summary>"18s", "3m 52s", "2h 26m", "4d 2h", "2y 371d": the top two units in the
         /// calendar handed in, a zero second unit kept ("3d 0h"), floored.</summary>
-        internal static string Duration(double seconds, int secondsPerDay, int daysPerYear)
+        internal static string Duration(double seconds, GameCalendar calendar)
         {
             if (double.IsNaN(seconds) || double.IsInfinity(seconds)) return Missing;
             long s = (long)Math.Floor(Math.Max(0, seconds));
-            if (s < 60) return s.ToString(Ic) + "s";
-            if (s < 3600) return (s / 60).ToString(Ic) + "m " + (s % 60).ToString(Ic) + "s";
-            string prefix = ElapsedCalendar.Prefix(s, secondsPerDay, daysPerYear, out long rem);
-            if (prefix.Length == 0) return (s / 3600).ToString(Ic) + "h " + ((s / 60) % 60).ToString(Ic) + "m";
-            return prefix.IndexOf('y') >= 0 ? prefix.TrimEnd() : prefix + (rem / 3600).ToString(Ic) + "h";
+            calendar = calendar.OrKerbin;
+            string prefix = ElapsedCalendar.Prefix(s, calendar, out long h, out long m, out long sec);
+            if (s < calendar.Minute) return sec.ToString(Ic) + "s";
+            if (s < calendar.Hour) return m.ToString(Ic) + "m " + sec.ToString(Ic) + "s";
+            if (prefix.Length == 0) return h.ToString(Ic) + "h " + m.ToString(Ic) + "m";
+            return prefix.IndexOf('y') >= 0 ? prefix.TrimEnd() : prefix + h.ToString(Ic) + "h";
         }
 
         internal static string Inclination(double deg)

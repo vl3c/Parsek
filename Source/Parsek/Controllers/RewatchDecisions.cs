@@ -646,12 +646,15 @@ namespace Parsek
 
         /// <summary>
         /// The mission clock from the root's launch: <c>T-0:10</c> on the pad, <c>T+1:23</c>,
-        /// <c>T+1:02:03</c>, <c>T+3d 1:02:03</c>, <c>T+2y 371d 1:02:03</c> (days of
-        /// <paramref name="secondsPerDay"/> and years of <paramref name="daysPerYear"/>, the
-        /// player's Kerbin or Earth calendar; the Profile's Time column splits them the same
-        /// way). Whole seconds; the last second before the launch reads T-0:01, the launch T+0:00.
+        /// <c>T+1:02:03</c>, <c>T+3d 1:02:03</c>, <c>T+2y 371d 1:02:03</c>, in the units of the
+        /// game's calendar (the Profile's Time column splits them the same way). Whole seconds;
+        /// the last second before the launch reads T-0:01, the launch T+0:00.
         /// </summary>
-        internal static string FormatMissionClock(double elapsedSeconds, int secondsPerDay, int daysPerYear)
+        internal static string FormatMissionClock(double elapsedSeconds)
+            => FormatMissionClock(elapsedSeconds, ParsekTimeFormat.Calendar);
+
+        /// <summary>The same clock on a given calendar. Pure.</summary>
+        internal static string FormatMissionClock(double elapsedSeconds, GameCalendar calendar)
         {
             if (double.IsNaN(elapsedSeconds) || double.IsInfinity(elapsedSeconds))
                 return "T+?";
@@ -662,10 +665,7 @@ namespace Parsek
             long s = (long)mag;
             if (s == 0)
                 before = false;
-            string prefix = ElapsedCalendar.Prefix(s, secondsPerDay, daysPerYear, out long rem);
-            long h = rem / 3600;
-            long m = (rem % 3600) / 60;
-            long sec = rem % 60;
+            string prefix = ElapsedCalendar.Prefix(s, calendar, out long h, out long m, out long sec);
             var ic = CultureInfo.InvariantCulture;
             string body;
             if (prefix.Length > 0)

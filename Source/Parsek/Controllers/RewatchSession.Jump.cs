@@ -261,8 +261,7 @@ namespace Parsek
             lastJumpArrivedUT = double.NaN;
             lastJumpCancelReason = null;
             ApplyRailsModeForJump();
-            string clock = RewatchDecisions.FormatMissionClock(request.RowUT - rootStartUT, ReadSecsPerDay(),
-                ReadDaysPerYear());
+            string clock = RewatchDecisions.FormatMissionClock(request.RowUT - rootStartUT);
             string message = RewatchJumpDrive.FormatStartMessage(request.Label, request.Body, clock);
             ParsekLog.Info(Tag, string.Format(ic,
                 "Jump {0} row={1} label=\"{2}\" body={3} targetUT={4} fromUT={5} rowUT={6} lead={7} spanS={8} seams={9} watched={10} source={11}",
@@ -703,32 +702,6 @@ namespace Parsek
             catch (Exception ex)
             {
                 ParsekLog.Warn(Tag, "Jump: the rails warp mode step threw " + ex.GetType().Name + ": " + ex.Message);
-            }
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static int ReadSecsPerDay()
-        {
-            try
-            {
-                return ParsekTimeFormat.SecsPerDay;
-            }
-            catch (Exception)
-            {
-                return 21600;
-            }
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static int ReadDaysPerYear()
-        {
-            try
-            {
-                return ParsekTimeFormat.DaysPerYear;
-            }
-            catch (Exception)
-            {
-                return 426;
             }
         }
     }

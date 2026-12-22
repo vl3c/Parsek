@@ -211,23 +211,22 @@ namespace Parsek
             return ComputeChangeSignature(RecordingStore.StateVersion,
                 EffectiveState.CurrentSupersedeStateVersion(),
                 mission != null, mission?.Name, mission?.ExcludedIntervalKeys, DisplayNames.Version,
-                ReadSecondsPerDay());
+                ParsekTimeFormat.Calendar);
         }
 
         /// <summary>
         /// The rebuild signature (design 6): the Log's signature (committed recordings, the
         /// mission's presence, name and include set, display names) plus the supersede
-        /// version the effective id set reads and the calendar (its day length tells Kerbin's
-        /// from Earth's). Pure; an in-memory compare value.
+        /// version the effective id set reads and the calendar the rows' times are written in. Pure; an in-memory compare value.
         /// </summary>
         internal static int ComputeChangeSignature(int stateVersion, int supersedeVersion,
             bool missionFound, string missionName, ICollection<string> excludedIntervalKeys,
-            int displayNamesVersion, int secondsPerDay)
+            int displayNamesVersion, GameCalendar calendar)
         {
             unchecked
             {
                 int h = LogTableWindowFrame.ComputeChangeSignature(stateVersion, missionFound,
-                    missionName, excludedIntervalKeys, displayNamesVersion, secondsPerDay);
+                    missionName, excludedIntervalKeys, displayNamesVersion, calendar);
                 return h * 31 + supersedeVersion;
             }
         }
@@ -861,21 +860,8 @@ namespace Parsek
             }
         }
 
-        /// <summary>Seconds in a day of the player's calendar (Kerbin's headless): what both
-        /// windows hand to the pure row formatters, which read no game settings.</summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static int ReadSecondsPerDay()
-        {
-            try { return ParsekTimeFormat.SecsPerDay; }
-            catch (Exception) { return ElapsedCalendar.KerbinSecondsPerDay; }
-        }
-
-        /// <summary>Days in a year of the player's calendar (Kerbin's headless).</summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static int ReadDaysPerYear()
-        {
-            try { return ParsekTimeFormat.DaysPerYear; }
-            catch (Exception) { return ElapsedCalendar.KerbinDaysPerYear; }
-        }
+        /// <summary>The calendar both windows hand to the pure row builders, which read no game
+        /// settings. Here for the state gallery, whose files may name UI types only.</summary>
+        internal static GameCalendar ReadCalendar() => ParsekTimeFormat.Calendar;
     }
 }

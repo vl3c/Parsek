@@ -181,7 +181,7 @@ Columns:
 - **Name** - vessel name; double-click to rename the ship (the same rename as its Missions-tab row).
 - **Phase** - colored label (`atmo`, `exo`, `space`, `approach`, `surface`), with the body path when the flight changed bodies (`Kerbin -> Mun exo`). A row cut at a maneuver or an atmosphere entry shows what it was cut as instead (`Kerbin reentry`, `Mun descent`, `Kerbin transfer`), and keeps that name even when the flight later turned out differently; the section header above it says what really happened. Sorting by Phase still sorts by the plain phase.
 - **Site** - launch site name.
-- **Launch** - KSP calendar format.
+- **Launch** - KSP calendar format. Every Parsek date, duration and typed route interval counts in the game's own calendar: Kerbin or Earth days as set in KSP, or the days and years of a calendar mod such as Kronometer.
 - **Duration** - compact format (e.g. "56s", "2m 30s", "1h 15m"). On a folder or flight row it is the time the flights inside cover, from the earliest launch to the latest end.
 - **Status** - `future` / `active` / countdown `T-Xd Xh Xm Xs` for unspawned recordings, `past` or a terminal state (`Orbiting`, `Landed`, `Splashed`, `Docked`, `Recovered`, `Destroyed`) for finished ones, debris included. Color-coded. Hovering shows where the flight ended (for example `Ends: Shores, Kerbin`), the vessel an EVA started from, the highest altitude and speed it reached, and chain status when flying alongside an active ghost.
 - Recordings themselves cannot be deleted; use **Archive** to hide one.

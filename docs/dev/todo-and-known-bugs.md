@@ -21,10 +21,74 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~PARITY-SWEEP-OUT-OF-MEMORY~~: a long part parity step ran KSP out of memory [FILED and FIXED 2026-12-22 from lane PP-20, run `2026-12-22_0118`; harness seam, medium; xUnit `PartParityMotionRoutingTests`; PP-20 ran all 1625 cases in run `2026-12-22_0311`]
+
+A step's case queue kept every flown case, and each case holds its 512 px pictures. PP-20's third step reached 353 cases and a 4 GB managed heap, threw `OutOfMemoryException` in a capture and crashed in `GetPixels32`. The queue now drops the flown cases after each wave (`PartParitySweepRunner.DropTaken`).
+
+## ~~SECOND-ANIMATION-OF-A-PART~~: a part with two animations replays only the first [FILED 2026-12-22 from lane PP-23, run `2026-12-22_0108`; FIXED 2026-12-22, PROVEN by PP-23 the same day; xUnit `DeployClipsTests`, in-game `ModPartModules` cell `EachModuleMovesItsOwnClip`; ghosts, recording splits, low]
+
+A ghost part held one deploy clip (`DeployableGhostInfo`, keyed by part), built from the part's first standalone `ModuleAnimateGeneric`, and `DeployableExtended` / `DeployableRetracted` moved it whatever `moduleIndex` they carried. So opening the second door of `sspx-core-5-1` (modules 4 and 5, `Door1Open` / `Door2Open`) opened the first door on the ghost, and moving `sspx-extendable-tube-125-1` / `-25-1` (module 1 `ArmTube`, module 2 `ExtendTube`) moved the arm instead of the tube.
+
+Fix: a part with several recorded deploy modules has one info per module (`DeployableGhostInfo.clips`), and an event moves the info of its own index; the spawn and loop stow, the snapshot baseline (each module's saved `animTime`), the look-ahead and its floors, and the parity drivers go by module too. A part with one deploy module pays one null check. Old recordings gain it, since they carry the index. Two recorded changes, both only on parts with several modules: a split seeds each module's state instead of the part's last one (`RecordingOptimizer.TransientVisualStateKey`), and every Deploy row of `ModPartModuleTable` on a part records.
+
+A transform two clips carry (the tube's `Box001`) follows the layer rule in `GhostPlaybackLogic.DeployClips.cs`; what of it is read from stock and what is assumed of Unity's Animation is in `docs/dev/mod-compatibility-notes.md`, "Several clips on one part". PP-23 (run `2026-12-22_0341`): both doors of the core and both tubes match the real parts in every end pose. The motion between the poses is not compared.
+
+## ~~MOD-PART-MODULE-REPLAY~~: parts that move on their mod's own module stood still on replays [FILED 2026-12-21 from the owner's request (rank 5 of PART-MOD-SUPPORT-PRIORITY); BUILT 2026-12-22, PR 3394; xUnit `ModPartModuleTests`; in-game category `ModPartModules` (8 tests, skip without the mods), lane PP-23 LIVE-PROVEN 2026-12-22, run `2026-12-22_0426`; mods, ghosts, recording, medium]
+
+Station Parts Expansion Redux habitats and centrifuges, Near Future's curved solar panels, engine shrouds, mode clips, propellers, reactor panels and cabin light, and the glow SystemHeat gives radiators all run on PartModules of the mods, which no poller matched and no ghost builder read.
+
+Fix: one table, `ModPartModuleTable` (`Source/Parsek/Recording/`), names each module, its state field (live by reflection and in the saved node), its clip and which end of the clip is deployed. Both recorders poll the cached table modules (`ModPartModulePoll`; no cache and one null check on a vessel without one) and write the event types the game's own modules use, so seeds, rails-span diffs, promotion, splits, loops and rewinds come with them. Only the centrifuge spin is new: `ModuleSpinStarted = 49` and `ModuleSpinStopped = 50`, one event each, additive (no format bump; an older Parsek ignores them and shows the centrifuge standing). Clips, shrouds and propellers that follow an engine record nothing: the ghost plays them from the recorded engine events.
+
+What a replayed stock radiator lost with SystemHeat: nothing in its motion. SystemHeat renames `ModuleActiveRadiator`, which Parsek never read; the panels fold through stock's `ModuleDeployableRadiator`, which it leaves alone. Only the glow its own colour animator paints was missing.
+
+First flight 2026-12-22 (PP-23, 110 parts, run `2026-12-22_0108`, PARSEK-FAIL on one in-game cell): deploys, centrifuges, lights and shrouds match. Fixed from its pictures and from the mods' code: B9 surface textures were not drawn (every Station Parts part whose default surface is a texture; `GhostVisualBuilder.ApplyB9MaterialRules`), adjustable legs stood up to 6 cm off or at the wrong length (`PoseAdjustableLegs`), propellers turned about a guessed axis and kept their blades under the disc (`BuildPropSpin`), radiators glowed orange. The red cell `HabitatInflatesOnItsEvent` measured a skinned mesh by bounds that do not follow its bones; it bakes the mesh now.
+
+Second flight (run `2026-12-22_0132`, the fixes above): 90 of 110 cases pass, all 7 in-game cells pass (red only on the lane's old total of 6). It found one more cause: transforms B9's `ModuleB9DisableTransform` switches off were drawn on the ghost, a white plate over the cargo containers' flag, a white end cap on two adapters and a second dome on the big laboratory (`GhostB9Subtypes.DisabledTransformNames`; gone in the third flight). Left as they are: the tilt of an adjustable leg's foot on a slope, which the mod does not save; the end-cap ring of `sspx-attach-375-1`, where the mod's own model draws three rings in one place; faint window edges on `sspx-greenhouse-375-1`; and SECOND-ANIMATION-OF-A-PART.
+
+PP-22 (run `2026-12-22_0248`, stowed Near Future power parts) found the lamps of the six nuclear fuel containers red on every ghost, where the real ones show amber for fuel and dark for no waste. The ghost now colours them from the snapshot's amounts (`GhostVisualBuilder.ApplyResourceLamps`); all six match in run `2026-12-22_0410`.
+
+PP-20 (run `2026-12-22_0311`, PASS, 1625 stowed Station Parts cases) found the foot pads of the eight adjustable bases it flagged turned about the leg on the ghost: the mod turns them outwards every frame, the model does not. The ghost now turns them the same way (`PoseAdjustableLegs`). Run `2026-12-22_0426`: three of the five bases match in every view; on `sspx-adjusting-base-1875-1` and `-25-1` the real pads still sit a few degrees off (the mod turns a pad towards that same goal at 30 degrees a second, so probably still turning when photographed; not measured), left as it is. Its other flagged parts look alike: a ring under `sspx-attach-375-1` draws brighter with the same mesh, material and place on both sides (the three coincident rings above), and the 3.75 m greenhouse's glass differs slightly in shade.
+
+Third flight (run `2026-12-22_0341`, PASS) and the last one (run `2026-12-22_0426`, PASS, the final build): all 8 in-game cells pass. Not flown: a whole recorded station flight with a centrifuge started and stopped and a hot radiator; the cells cover both parts one at a time. Known gaps and the facts still missing: `docs/dev/mod-compatibility-notes.md`, "Part modules of Station Parts Expansion Redux, Near Future and SystemHeat".
+
+## ~~B9-SHROUD-RECORDED-AS-THROWN~~: a stacked engine with a B9 switch lost its shroud at the start of every recording [FILED and FIXED 2026-12-22 from lane PP-24 (run `2026-12-22_0218`); xUnit `JettisonCarryOffTests`; PROVEN by PP-24, run `2026-12-22_0352`; mods, recording, small]
+
+Seen: 15 Near Future engines and mounts photographed on a stack drew no shroud on the real part and a full one on the ghost. The real part's shroud was there but not looked at: when a switch recalculates drag cubes, B9PartSwitch (`PartExtensions.FixModuleJettison`, decompiled) puts a copy of the shroud on the part below, `<name>(Clone)`, takes the original back under the engine and switches it off, with `isJettisoned` still false.
+
+The picture was a fault of the test, but the recorder reads the same object: the hidden-shroud fallback of `PartStatePoller.PollJettisons` found the original switched off and would write `ShroudJettisoned` on its first poll (read from the code; no recorded flight of it was looked at). Fix: a switched-off shroud whose copy is drawn on the bottom-node part is not thrown (`FindShroudCopyOnBottomPart`). When that part leaves, its node reads empty, no copy is found and the event is written then. The parity rig reads the copy as the shroud, and a stowed stacked case now runs the recorder's poll once, so a wrong event shows as a missing shroud. PP-24 again (run `2026-12-22_0352`): all 18 stacked shroud cases match.
+
+## ~~DMAGIC-SCIENCE-REPLAY~~: DMagic Orbital Science parts stayed folded on replays [FILED and BUILT 2026-12-22 from the owner's request ("support and meshes, animations and effects"), rank 4 of PART-MOD-SUPPORT-PRIORITY, branch `mods-dmagic-pc`; xUnit `DMagicPartModuleTests`; in-game category `DMagicPartModules` (5 tests, skip without the mod), lanes PP-26 / PP-27 LIVE-PROVEN 2026-12-22, runs `2026-12-22_0358` / `2026-12-22_0423`; mods, ghosts, recording, medium]
+
+What: the mod's science parts unfold, turn, blink and drill on its own PartModules, which no poller matched and no ghost builder read.
+
+Fix: fifteen modules added to `ModPartModuleTable`. Their deploy flag flips at the button press, so their rows are `startMarked` (the event marks the clip's start). Clips beside the deploy clip are `ModClipRow`s, played by `Ghost/GhostModClip.cs` and sampled by `GhostVisualBuilder.ModPartClips.cs`: one-shots and sample levels record one additive event each (`ModuleClipPlayed = 51`), loops follow the deploy events. What each module records and what is not replayed: `docs/dev/mod-compatibility-notes.md`, "DMagic Orbital Science".
+
+The first Universal Storage's thirteen parts (`dmUSAccGrav`, `dmUSPresTemp`, `dmUSAsert`, `dmUSAtmosSense`, `dmUSGoo`, `dmUSMat`, `dmUSGoreSat`, `dmUSImagingPlatform`, `dmUSMagBoom`, `USRPWS`, `dmUSScope`, `dmUSSoilMoisture`, `dmUSSolarParticles`) were left folded at first and are in since the second step, with no new event or key. Each module's one `IsDeployed` event moves the instrument clip and the bay clip `Take 001` as one motion (`AddSecondDeployClip`, `GhostPlaybackLogic.SpanTwoClips`). On `dmUSAccGrav` and `dmUSPresTemp` two modules play one clip with a flag each: the first owns it, and the recorder reads all the flags and the clip's playing speed (`ModPartModuleRow.SharedClipState`).
+
+First flights 2026-12-22: PP-26 PASS (run `2026-12-22_0358`, 23 stowed cases, no difference). PP-27 PARSEK-FAIL (run `2026-12-22_0401`): 4 of 5 in-game cells pass and one stops at `dmUSPresTemp`; both findings are faults of the test, not of the replay.
+- `EveryDeployingPartOpensAndFolds`: the Universal Storage parts load without that mod, but the clip `Take 001` of `dmUSPresTemp` is in Universal Storage's own bay model, so neither the real part nor the ghost can move. The cell now leaves a part out when no model of its prefab carries the clip, with a log line. The 30 parts before it opened and folded.
+- `dmSIGINT.End` with its shroud thrown drew no dish on the real part and one on the ghost. The sweep pressed `ModuleJettison.Jettison`, a button the mod switches off; the mod's own button (`DMSIGINT.jettison`) also shows the dish it hides under the shroud. The ghost was right. The sweep now presses the mod's button (`PartParityStateDriver.FindShroudOwner`).
+
+Second flight with both corrections: PP-27 PASS (run `2026-12-22_0423`), 5 of 5 cells, 31 parts open and fold, `dmUSPresTemp` left out with its log line, and the signals dish matches stowed and with its shroud thrown. Again PASS on the final build, with the start seed of a bay whose sensors disagree (run `2026-12-22_0452`, 273 s).
+
+Not proven: the Universal Storage bay clip `Take 001` and the door's timing at both ends (read from the mod's code; the bay models are on no install of this PC), and the motion between two end poses, which no picture compares.
+
+## DMAGIC-ASTEROID-CORRECTION-UNTAGGED: DMagic's asteroid science correction is a fixed row no flight owns [FILED 2026-12-22 from reading the mod and the ledger for DMAGIC-SCIENCE-REPLAY; OPEN; mods, ledger, low]
+
+- What the mod does: `DMagic.Scenario.DMRecoveryWatcher` (decompiled `DMRecoveryWatcher.cs:53`; Space Center and Tracking Station) hears `OnScienceRecieved` and, for a subject on its asteroid list, calls `AddScience(-(sci - num), ScienceTransmission)`. The amount is not multiplied by the career's science gain, and it can also be positive.
+- What Parsek does: `GameStateRecorder.OnScienceChanged` (`GameStateRecorder.cs:1149`) sees the change but forwards only `StrategyInput` to the ledger (`:1253`), and `ConvertStrategyExchangeScience` (`GameStateEventConverter.cs:1655`) returns null for `ScienceTransmission`, so there is no named row. The next `KspStatePatcher.PatchScience` (`KspStatePatcher.Science.cs:74`) measures the difference as a leak and `FileStockPoolAdjustment` (`KspStatePatcher.PoolGuards.cs:467`) files one untagged `StockPoolAdjustment`. The pool is right, in both handler orders: `StockPoolReferenceTests.AModsScienceCorrectionInsideTheAward_IsFiledOnce_InEitherHandlerOrder`.
+- The gap: that row is fixed and belongs to no recording. When a Re-Fly supersedes the flight that earned the science, or `ScienceModule.ProcessEarning` (`ScienceModule.cs:525`) caps the earning after a rewind, the earning shrinks and the correction does not, so science is lost (a positive correction leaves science behind).
+- Not fixed because a right fix ties the correction to its earning row so that both shrink together. It has to hold in both handler orders, for earnings written straight to the ledger and for those waiting in `PendingScienceSubjects`, and for the reconcile that pairs the rows with the pool; that is a ledger design step, not a patch for one mod.
+- To do: decide whether a mod's correction inside stock's award belongs in the earning row's science gain multiplier, then a unit test for supersede and for the cap. Reachable only with the mod, asteroid science and a later Re-Fly or early re-earn.
+
+## LEASE-ON-A-NEW-PROFILE-UNSEEN: a KSP copy leased on a profile an older checkout does not know is invisible to it [FILED 2026-12-22 after four copies were leased at once with a limit of three; harness, small; OPEN]
+
+`leases.slot_from_lease_name` (`harness/lib/leases.py`) returns None for a lease file whose profile is not in that checkout's `slots.py` table, so `ksp_lease.py status`, the `--cap` count of `claim` and the machine-wide runs' "no live lease" check all skip it. While `modded-planets` and `modded-parts` were on a branch only, every other worktree could claim one copy too many. Merging main into a worktree ends it for these two; the next new profile brings it back. Fix: a file with the lease prefix and suffix and an unknown profile counts as a live lease until its time runs out, and `status` lists it as unknown to this checkout.
+
 ## ~~MISSION-CLOCK-YEARS-DAYS~~: the Mission Profile showed `T+7655:51:18` and the rewatch box `T+1223d`, with the hours cut off, on a mission of over two years [FILED 2026-12-21 from the owner's Mission Rewatch of "Duna 4 - CL Test 1" ("lets consider (undecided yet) if we should put a normal readable mission elapsed time (years, days etc.)"); FIXED 2026-12-21, owner ruling 2026-12-22 (card); branch `claude/project-thread-69p761` (1.0.6); xUnit; UI, low]
 
 - Cause: `StructureTimeFormatter.FormatElapsed` left hours unbounded and `RewatchDecisions.FormatMissionClock` left days unbounded. The box also lost the clock itself: `<vessel>, <clock>` did not fit the 300-unit box, the label wraps, and the wrapped part fell outside its 22-unit line (the owner's screenshot reads `Duna 4 - CL Test 1 Lander, T+1224d`).
-- Fix: both split days and years through one helper (`ElapsedCalendar.Prefix`) in the player's calendar and keep the clock to the second: `T+5:00:00`, `T+40d 0:00:00`, `T+2y 371d 1:51:18`, zero parts kept. The Profile's durations read `2y 371d` from a year on. `Missions` is a headless module, so the calendar is handed in as numbers (`MissionProfileRequest.SecondsPerDay` / `DaysPerYear`); the day length joined both windows' change signatures, so switching KSP's calendar re-splits an open window. Time columns 130 wide. `BuildOverlayTitleLines` gives the clock its own third line when the vessel with the clock does not fit.
+- Fix: both split days and years through one helper (`ElapsedCalendar.Prefix`) in the player's calendar and keep the clock to the second: `T+5:00:00`, `T+40d 0:00:00`, `T+2y 371d 1:51:18`, zero parts kept. The Profile's durations read `2y 371d` from a year on. `Missions` is a headless module, so the calendar is handed in (`MissionProfileRequest.Calendar`, stock's or a mod's); the day length joined both windows' change signatures, so switching KSP's calendar re-splits an open window. Time columns 130 wide. `BuildOverlayTitleLines` gives the clock its own third line when the vessel with the clock does not fit.
 - Tests: `StructureListFormatterTests`, `MissionRewatchFinishTests` (clock, three-line title, box height), `MissionPhaseAnalyzerTests` (durations), `MissionProfileFixtureTests` (re-pinned cells, the Earth calendar), `MissionProfileWindowTests` (signature).
 - Pictures: GUI-4 `2026-12-22_0214` and GUI-1 `_0218`, no Time cell clipped; none of them holds a time of a year or more, so the longest form is only measured by the column width. To undo it, revert its one commit.
 
@@ -237,6 +301,20 @@ Not test order: the tick flies 13 owed windows under the catch-up's wall-clock b
 - Fix: classify the converter's reputation take (the strategy-sourced reputation debit row at the award's moment) as a take on `ReputationChanged` legs and run the fold for them too, under the same attribution rule (only when the take sits within 0.1 s of the row's moment and nothing else is ambiguous); the hidden-timeline probe folds the same way. xUnit beside `PostWalkConverterFundsFoldTests`.
 
 ---
+
+## ~~TWEAKSCALE-SUPPORT~~: replays drew every part resized with TweakScale at its default size [FILED and BUILT 2026-12-22, rank 1 of PART-MOD-SUPPORT-PRIORITY, branch `mods-tweakscale`; xUnit `GhostPartScaleTests`, `PartParitySkinRulesTests`; part parity lane PP-18 LIVE-PROVEN 2026-12-22, run `2026-12-22_0403` (TweakScale Rescaled); mods, ghosts, medium]
+
+What: both TweakScale mods (Lisias' TweakScale and TweakScale Rescaled) resize a part by scaling its `model` transform at runtime. The ghost is built from the part's prefab, so a resized part replayed at its default size.
+
+Fix: `GhostPartScaleFields.ReadSaved` reads the size from the first saved `TweakScale` module: `currentScaleFactor` when it is above 0, else `currentScale / defaultScale` when both are, else no resize. `GhostVisualBuilder.ApplyPartScale` multiplies the ghost's model node by it (never sets it, so a mirrored part keeps its negative axis); variants, B9 subtypes, bones, effect mounts and moving parts hang under that node and follow. The spawn overlap box and the splash size use the same number. Plume rules differ per fork and are applied per fork; a node either fork could have written gets its size and leaves its plumes alone. No recording or save format change: the size is in the snapshot already, so old recordings show it too. Facts, rules and assumptions: `docs/dev/mod-compatibility-notes.md`, "TweakScale - resized parts".
+
+Tests: the sweep's `skins=scaled` cases are live and also cover `states=`, `fx=` and `motion=` at sizes 0.5 and 2. PP-18-part-parity-tweakscale: nine labels on `modded-parts` (tanks, a radial tank, lights off and lit, a solar panel folded and open, rover wheels as placed and deployed, one engine's plume). One flight covers the one fork that install carries.
+
+First flight 2026-12-22 (run `2026-12-22_0304`, TweakScale Rescaled): INVALID(parity-incomplete), two test faults. A tenth label asked for `strutConnector`, which Rescaled's `Squad_Ignored.cfg` leaves out, so it planned no case (label removed); and the ghost's `resized x2` log line was rate-limited behind the same part's `x0.5` line (the key now carries the size). All 36 part cases look alike by eye at both sizes; seven wheel cases carry the free-fall droop of unresized wheels.
+
+Second flight (run `2026-12-22_0403`): PASS, same pictures. The other fork (Lisias') is not flown: it needs its own install.
+
+Open items, none answered from code yet: whether either mod changes `Part.scaleFactor` or a live strut or fuel line (the ghost assumes not, and draws the line as stock's formula then would); the real wheel radius and piston travel (the ghost follows stock's code); a RealChute part resized by both mods; parts held by a kerbal or stored in an inventory; the decouple burst of a resized decoupler, whose emitter still takes the unscaled place and size (`GhostVisualBuilder.TransientFx.cs`); the slower animations of Lisias' version on large parts; its scaling of procedural fairings; SmokeScreen plumes under Rescaled.
 
 ## ~~REALCHUTE-SUPPORT~~: RealChute canopies never opened on replays [FILED and FIXED 2026-12-20 from the owner's request ("lets make sure we support it", card "Core plus VAB looks", step 1 of 2; rank 3 of PART-MOD-SUPPORT-PRIORITY); xUnit `RealChuteSupportTests`; in-game category `RealChuteGhostVisual` (5 tests, 7 with REALCHUTE-VAB-LOOKS, skip without RealChute); harness install `modded-realchute` and part parity lanes PP-16 (air, plus the in-game category) / PP-17 (stowed) AUTHORED 2026-12-20, NOT FLOWN; mods, ghosts, recording, medium]
 
@@ -1442,11 +1520,13 @@ All six questions this entry opened with are answered. Nothing here waits on the
 
 Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checked in the game, C3 is built, every item of B has a green lane, the two C5 items have landed, section D is done, and the owner has flown routes at stations, between moons and to another planet in his career without filing a new route bug.
 
-## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS), the rest not built; mods, ghosts, medium]
+## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, the rest not built here; mods, ghosts, medium]
 
 What: the ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. Order: 1 TweakScale, 2 KAS check, 3 RealChute canopies on replays, 4 DMagic Orbital Science and Station Science, 5 the Near Future family with Nertea's other packs, 6 part packs (measure only), 7 Kerbal Planetary Base Systems, 8 Waterfall-style engine plumes on replays, 9 SCANsat, 10 Infernal Robotics Next, 11 skin and recolour switchers, 12 procedural parts (only if players ask). KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 
 Next step when resumed: one test install with TweakScale, the Near Future family, SystemHeat, Station Parts Expansion and a few part packs, then the existing part parity sweeps, to turn ranks 5 and 6 into measured gaps (plan section 6).
+
+Progress 2026-12-22: the test install is written as the harness profile `modded-parts` (`harness/provision/profiles/modded-parts.toml`): modded-restock plus eleven pinned mods, TweakScale Rescaled 3.3.2.1, Station Parts Expansion Redux 2.0.11, SystemHeat 0.9.1 and the eight Near Future packs; kRPC ports from 50140. Its lanes are PP-20 to PP-25: Station Parts Expansion Redux (PP-20 stowed, PP-23 states), Near Future Construction, Launch Vehicles and Spacecraft (PP-21, PP-24), and the other Near Future packs with SystemHeat (PP-22, PP-25), part verdicts report-only. All flown green 2026-12-22 with PP-18. Gap in what they measure: `PartParityStateRules` plans stock deploying modules and their subclasses only, so the mods' own modules (`ModuleDeployableHabitat`, `ModuleDeployableCentrifuge`, `ModuleAdjustableLeg`, `ModuleCurvedSolarPanel`, `ModuleMultiJettison`, `WBIPropSpinner`, `ModuleDeployableEngine`, `ModuleMultiStateEngine`, `ModuleAdvancedColorChanger`) get no state case and no exclusion line; the `ModPartModules` cells of PP-23 cover those the ghost replays. A twelfth pinned mod, DMagic Orbital Science 1.4.3, and its lanes PP-26 / PP-27 joined the same day (DMAGIC-SCIENCE-REPLAY). The provisioner now installs a bare `.dll` a pin declares and refuses two owners of one GameData entry (`docs/dev/design-autotest-stack-setup.md`, "Pinned optional mods").
 
 ## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request ("launch sites and bases anywhere, colonies, launch-site mods"); list settled 2026-12-16 ("we will see later what we build"); nothing built; mods, launch sites, logistics, medium]
 
@@ -2774,7 +2854,7 @@ What decides it (next PP-7 and PP-9 on a DLL with the line; read per case):
 - The new line: `firedNotDrawn` non-empty is divergence 2 (cross-check `[GhostVisual] RCS '<part>' midx=..: nozzle mask usable ... nozzles=N mapped=0x..`); `drawnNotFired` non-empty on `route=event` and empty on `route=start` is the event mask window; `nozzlePower` differing between the routes says the same.
 - Sidecar: `fx.rcs.fired` / `fx.rcs.nozzles` per case, and each view's reported `directionDeg` and `crossSectionOffset` per route; a gap equal on both routes with clean lines is divergence 1, a one-nozzle case (`fired` of length 1) with a direction gap points at divergence 3.
 
-Proposal (recording change, owner to rule): a new additive part event beside `RCSNozzles`, e.g. `RCSNozzleLevels = 49` (no format bump), holding each lit nozzle's force share quantized to 2 bits (4 levels) packed in the float's 24 exact bits (12 nozzles; larger blocks keep the shared power), written under the mask's own debounce and drop coalescing, only when the levels differ (straight-block translation writes none). Playback draws each lit nozzle at its level's power on stock's curve. Cost: at most one more event per mask write (BDOCK-1 wrote 678 masks, about 19 KB). Owner question: build it, or accept the gap on angled blocks.
+Proposal (recording change, owner to rule): a new additive part event beside `RCSNozzles`, e.g. `RCSNozzleLevels = 51` (no format bump), holding each lit nozzle's force share quantized to 2 bits (4 levels) packed in the float's 24 exact bits (12 nozzles; larger blocks keep the shared power), written under the mask's own debounce and drop coalescing, only when the levels differ (straight-block translation writes none). Playback draws each lit nozzle at its level's power on stock's curve. Cost: at most one more event per mask write (BDOCK-1 wrote 678 masks, about 19 KB). Owner question: build it, or accept the gap on angled blocks.
 
 Flights owed: PP-7 (stock-minimal) and PP-9 (modded-restock) on this branch's DLL. If they read clean, `harness/partparity/accepted.toml`'s `rcsblock.v2--angled--rcs-fire--822797e8` `fx:colour` and `rcsblock.01.small--angled--rcs-fire--b379820e` `fx:cross-section` / `fx:direction` can go; if they still fail, re-point them to this id. `rcsblock.v2--angled--rcs-fire--822797e8` `color-blob` is the nozzle glow: it stays, re-pointed or re-kinded (`accepted`) under the 2026-12-11 ruling. accepted.toml is left to the owner.
 
@@ -3666,17 +3746,59 @@ a stock table or a comment:
   policy forbids new repair paths for pre-1.0 data).
 - Comments (7) and the `ParsekKSC.Decisions` log text "off Kerbin".
 
-## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request (analyse which body mods, other star systems and interstellar play Parsek could support); SAVED FOR LATER ANALYSIS by the owner 2026-12-16 ("Nothing now" on the scope card, then a PR to keep the list for later analysis); nothing built; mods, medium]
+## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request (analyse which body mods, other star systems and interstellar play Parsek could support); SAVED FOR LATER ANALYSIS by the owner 2026-12-16 ("Nothing now" on the scope card, then a PR to keep the list for later analysis); RESUMED 2026-12-21, calendar mods BUILT (rank 2) and Outer Planets Mod (rank 1) both flown green 2026-12-22; mods, medium]
 
 What: the ranked list is `docs/dev/plans/planet-mod-support-priority.md` (code reading only, nothing
-flown). Top of the list: add-on planet packs (Outer Planets Mod and the like, measure only), calendar
-mods (Kronometer, RSS DateTimeFormatter: `ParsekTimeFormat` assumes a 6 h / 426 d or 24 h / 365 d
-calendar), RSS alone with KSC Switcher, then GPP and rescales. Bottom: interstellar engines that change
+flown). Top of the list: add-on planet packs (Outer Planets Mod and the like, measure only), ~~calendar
+mods (Kronometer, RSS DateTimeFormatter)~~ (done, below), RSS alone with KSC Switcher, then GPP and rescales. Bottom: interstellar engines that change
 an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model.
 Ghost solar panels and smoke lighting read `Planetarium.fetch.Sun`, wrong in another star system.
 
-Next step when resumed: the owner reviews and reorders the list; then the small fixes (calendar,
-the Sun reads, the remaining "Kerbin" fallbacks) and an Outer Planets Mod test install.
+~~Calendar mods~~ DONE 2026-12-22 (owner go 2026-12-21): `ModdedCalendarTests`, and in game with Kronometer
+1.12.0.2 in OPM-1 (category `ModdedCalendar`, run `2026-12-22_0139`): dates, durations and Warp to
+time agree with the text the game itself prints, on the lengths Kronometer ships (stock's), on ten-hour
+days and on fractional lengths:
+- `ParsekTimeFormat.Calendar` (`Core/GameCalendar.cs`) reads `KSPUtil.dateTimeFormatter`'s Minute, Hour,
+  Day and Year on every call. Stock's own formatter reads as the two fixed stock calendars; a mod's
+  that throws, or whose lengths are not positive and ordered, reads as the stock calendar the player's
+  setting picks, with one `[Calendar]` Warn. Consumers: every `ParsekTimeFormat` text, route interval
+  typing, loop periods, the time filter presets, the rewatch, Log and far-watch clocks, the Profile's
+  durations. Hour and minute lengths are followed too, so a duration agrees with the date beside it.
+- Warp to time checks its target against the game's own printed date and corrects it
+  (`WarpToTimeMath.MatchPrintedDate`), because the interface has whole seconds only while a pack can
+  count in fractions, or number its first year otherwise. A print that is not year, day, hour and
+  minute (a calendar with months or real dates) leaves the plain sum: Year 1 / Day 1 is UT 0.
+- The Timeline, Kerbals, Missions, Log, Route History and Profile windows rebuild their cached text
+  when the calendar changes. No saved field depends on it: routes and loops store seconds. The Warp to
+  time boxes are remembered as typed (Year, Day, Hour, Minute) and mean the date in today's calendar.
+- Left fixed on purpose: `ParsekStartMoment`, `SplitRuleV4`, `EscapeTrajectoryTerminal`.
+  `CareerStartSnapshot`'s "first day" follows the calendar, as it did for Kerbin and Earth.
+- Closed by the owner's ruling of 2026-12-22 (MISSION-CLOCK-YEARS-DAYS): the Profile's and the Log's
+  times and durations, and the rewatch clock, count in the game's calendar, stock's or a mod's.
+- OPEN: read what RSS DateTimeFormatter prints.
+
+Next step: the owner reviews and reorders the list; then the small fixes (the Sun reads, the
+remaining "Kerbin" fallbacks).
+
+RANK 1 FLOWN GREEN 2026-12-22 (owner approval 2026-12-21; harness and tests only, no product change).
+OPM-1 `2026-12-22_0139` PASS attempt 1: replays in orbit of Sarnus, Urlum and Eeloo stand on their recorded
+orbits on the map, in the Tracking Station, under a far watch and (Sarnus) in a Mission Rewatch, and the
+preset's radii and orbits match the mod's bodies. FW-5, a stock Mun far watch, is green on the same
+install (`2026-12-22_0149`). Not flown: a recording made around a body of the pack. Built: install profile `modded-planets`, preset `outer-planets`,
+in-game category `OuterPlanetsReplay`, lane `OPM-1-outer-planets-replays`. The Outer Planets Mod 2.2.12
+pin installs `OPM` and `CTTP`; the zip's `Nereid` folder is an optional extra and stays out. Code audit for Outer Planets Mod, found and NOT fixed (rows and stored
+points only, no wrong placement of a replay found):
+- `SplitRuleV4.BodyOf` / `IsParentOf` (`Recording/SplitRuleV4.Facts.cs` 134, 256) read a frozen stock table, so a
+  burn around a body of the pack reads `unknown-side` and is never cut: a capture, an aerobraking and a
+  landing burn at Duna are each cut, the same flight at Urlum is not. An SOI change into or out of
+  such a body does not count either, contrary to design 3.1.
+- The same table keeps Eeloo as a planet of the Sun: an Eeloo departure to Sarnus is cut where the
+  departure to its stock parent is held (`G1a`), and an orbit around the Sun that crosses stock Eeloo's
+  place reads as meeting Eeloo (a Sun burn is cut, a Kerbin departure reads `G1:Eeloo`). A fix is a new
+  rule version.
+- `SessionMerger.GetBodyRadius` (`Recording/SessionMerger.cs` 54) gives an unknown body 600 km, so on a
+  small moon of the pack a body-fixed step reads too long and `HeadStepIsContinuous`
+  (`Recording/SessionMerger.FlatHead.cs` 236) refuses a real flat head: the merge then drops those points.
 
 ## SUBMARINE-TEST-KIT: no lane puts a vessel under the water [FILED 2026-11-17 (owner request), branch `wip/sub`, harness only, no C# change; FORGED 2026-11-18: FORGE-psub-pad PASS (run 2026-11-18_0056), `psub-pad` and `psub-splashed` committed, hand-over steps 1-3 done, SUB-1..3 tier operator; READ 2026-11-18 (hand-over a000551b): SUB-1 (run 2026-11-18_0110) and SUB-2 (_0112) PASS and pinned, SUB-3 (_0115 / _0117) INVALID x2 on a psub_dive rise defect, fixed; RE-FLOWN 2026-11-20 (run 2026-11-20_2149) PASS, LIVE-PROVEN; OPEN: SUB-3's gate decision (step 4)]
 

@@ -30,9 +30,9 @@ namespace Parsek
 
             // The two time texts of the window, in the request's calendar.
             public string Elapsed(double ut)
-                => StructureTimeFormatter.FormatElapsed(ut - MissionStart, Request.SecondsPerDay, Request.DaysPerYear);
+                => StructureTimeFormatter.FormatElapsed(ut - MissionStart, Request.Calendar);
             public string Duration(double seconds)
-                => ProfileLabels.Duration(seconds, Request.SecondsPerDay, Request.DaysPerYear);
+                => ProfileLabels.Duration(seconds, Request.Calendar);
         }
 
         private static void EmitRows(ProfileRowContext ctx)
@@ -324,7 +324,7 @@ namespace Parsek
                 row.Spent = ProfileLabels.Missing;
             if (!double.IsNaN(last.LeftRecorded)) row.Left = ProfileLabels.DeltaV(last.LeftRecorded);
             row.Hover = ProfileLabels.BurnGroupHover(label, count, seconds, BurnEnd(last) - first.UT,
-                spentKnown ? row.Spent : null, ctx.Request.SecondsPerDay, ctx.Request.DaysPerYear);
+                spentKnown ? row.Spent : null, ctx.Request.Calendar);
             ctx.Profile.Rows.Add(row);
             if (last.After.IsKnown)
             {
@@ -406,7 +406,7 @@ namespace Parsek
                 return;
             string name = e.Anchor?.RefName;
             string label = ProfileLabels.EventLabel(e, name, line.Plan.EndBody,
-                ctx.Request.SecondsPerDay, ctx.Request.DaysPerYear);
+                ctx.Request.Calendar);
             string key = UniqueKey(ctx, "event:" + line.LineId + ":" + e.Kind + ":" + e.UT.ToString("F2", Ic));
             MissionProfileLine child = ChildLineOf(line, e);
             if (e.Kind == ProfileEventKind.Eva && child != null && child.IsPerson
