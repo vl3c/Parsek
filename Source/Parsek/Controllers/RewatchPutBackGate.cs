@@ -40,7 +40,9 @@ namespace Parsek
     /// save tries again right there and is refused, with one message, while it is still not back.
     /// Other saves load as always. After <see cref="RewatchRecovery.RefusalsBeforeLastTry"/>
     /// refusals spread over <see cref="RewatchRecovery.SecondsBeforeLastTry"/> the next try is the
-    /// last one and nothing waits any more, so the player is never locked out.
+    /// last one and nothing waits any more, so the player is not locked out. The one exception: a
+    /// give-up that can be recorded nowhere (<see cref="RewatchReturnPoint.GiveUp"/>), because a later
+    /// start would put the old save over whatever was played in between.
     /// </summary>
     internal static class RewatchPutBackGate
     {
@@ -170,19 +172,20 @@ namespace Parsek
                     return "'" + folder + "' was put back as it was before the rewatch, but for "
                         + (finish.ProblemPath ?? "one file") + ". A full copy is in " + KeptPath(finish.KeptAt) + ".";
                 case RewatchFinishResult.KeptAside:
-                    return KeptMessage(folder, finish.KeptAt);
+                    return finish.FolderGone
+                        ? "The save folder '" + folder + "' is gone. Your save from before its rewatch is in " + KeptPath(finish.KeptAt) + "."
+                        : KeptMessage(folder, finish.KeptAt);
                 case RewatchFinishResult.Pending:
-                    string file = finish.ProblemPath ?? "a file";
-                    return "'" + folder + "' is still being put back after a rewatch: "
-                        + (finish.ProblemHeld || finish.ProblemPath == null ? file + " is in use by another program."
-                            : file + " could not be written (is the disk full?).")
+                    return "'" + folder + "' is still being put back after a rewatch: " + (finish.ProblemPath ?? "a file")
+                        + (finish.ProblemHeld ? " is in use by another program."
+                            : " could not be read or written (is the disk full?).")
                         + " Try again in a moment.";
                 default:
                     return null;
             }
         }
 
-        internal static string KeptMessage(string folder, string keptAt)
+        private static string KeptMessage(string folder, string keptAt)
         {
             return "'" + folder + "' could not be put back as it was before the rewatch. It loads as it is now. "
                 + "Your save from before is in " + KeptPath(keptAt) + ".";

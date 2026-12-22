@@ -7,11 +7,13 @@ SURFACE CHANGE 2026-12-22, a save that waits for its put-back after a crashed re
 REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START, `docs/dev/design-mission-rewatch.md` 6.4): one screen
 message producer joins (3.14, **109** producers, was 108), no window, dialog, overlay or control.
 Load on such a save at the main menu is refused and says `'<save>' is still being put back after a
-rewatch: <file> is in use by another program. Try again in a moment.` (`... could not be written (is
-the disk full?). ...`). A click that finishes it posts the recovery's own text, or, on the last try,
+rewatch: <file> is in use by another program. Try again in a moment.` (`... could not be read or
+written (is the disk full?). ...` unless another program really holds the file). A click that finishes it posts the recovery's own text, or, on the last try,
 `'<save>' was put back as it was before the rewatch, but for <file>. A full copy is in <folder>.` or
 `'<save>' could not be put back as it was before the rewatch. It loads as it is now. Your save from
-before is in <folder>.`; the main menu's recovery now also shows that last text for a save it gives up.
+before is in <folder>.`; the main menu's recovery now also shows that last text for a save it gives up, or, when the
+save folder itself is gone, `The save folder '<save>' is gone. Your save from before its rewatch is in
+<folder>.` (the same producer, no new one).
 
 SURFACE CHANGE 2026-12-22, ships lost in a clock jump (owner ruling 2026-12-22, todo
 CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI): one screen message joins (3.14, **108** producers, was 107):

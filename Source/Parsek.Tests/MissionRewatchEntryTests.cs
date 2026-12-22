@@ -293,23 +293,31 @@ namespace Parsek.Tests
                 && l.Contains("stillTheVisits=True"));
         }
 
-        // catches: the recovery trusting size and time (its decision keeps the full compare): a
-        // same-size change whose time was set back before the visit is seen, and the folder
-        // reads as changed outside the visit, so nothing is restored over it.
-        [Fact]
-        public void Recovery_KeepsTheFullCompareForItsDecision()
+        // The recovery's decision reads every file. Other bytes under a date before the visit that
+        // is not the recorded one: somebody put another file there, nothing is restored over it.
+        // Other bytes under exactly the recorded size and date: what a power loss leaves (the
+        // file system kept the entry, not the data). Nobody plays or copies a file and gets its
+        // old date to the tick, and the restore would leave the file alone anyway, so it is
+        // counted as damaged and does not cost the player the rest of his career.
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(-60, 0)]
+        public void Recovery_KeepsTheFullCompareForItsDecision(int secondsFromTheRecordedDate, int expected)
         {
             DateTime old = DateTime.UtcNow.AddHours(-2);
             string save = MakeFolder("e6", 8, 128, old);
             string root = Path.Combine(tempDir, "Rewatch");
             Assert.Null(RewatchReturnPoint.Prepare(save, Path.Combine(root, "e6"),
                 NewMarker("e6", "crashed", DateTime.UtcNow.AddMinutes(-1)), null));
+            File.WriteAllText(Path.Combine(save, "persistent.sfs"), "GAME { UT = 8 }");
             Rewrite(Rec(save, 5));
-            File.SetLastWriteTimeUtc(Rec(save, 5), old);
+            File.SetLastWriteTimeUtc(Rec(save, 5), old.AddSeconds(secondsFromTheRecordedDate));
             byte[] edited = File.ReadAllBytes(Rec(save, 5));
-            Assert.Equal(0, RewatchRecoveryAddon.RunRecovery(root, "this-process", false, f => Path.Combine(tempDir, "saves", f)));
+            Assert.Equal(expected, RewatchRecoveryAddon.RunRecovery(root, "this-process", false, f => Path.Combine(tempDir, "saves", f)));
             Assert.Equal(edited, File.ReadAllBytes(Rec(save, 5)));
-            Assert.Contains(logLines, l => l.Contains("recovery: folder=e6 changed before the visit started"));
+            Assert.Equal(expected == 1 ? "GAME { UT = 1 }" : "GAME { UT = 8 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.Contains(logLines, l => l.Contains("recovery: compared folder=e6") && l.Contains(" damagedCopies=" + expected));
+            Assert.Equal(expected == 0, logLines.Exists(l => l.Contains("recovery: folder=e6 changed before the visit started")));
         }
 
         [Fact]

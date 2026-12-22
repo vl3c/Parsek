@@ -53,11 +53,17 @@ namespace Parsek
         internal const string FileNodeName = "FILE";
 
         /// <summary>
-        /// The recovery rule a marker written by this build is judged by: an unlisted file older
-        /// than the visit does not count (6.4). A marker with no key, or with a number this build
-        /// does not know, is judged by the older, stricter rule: such a file means skip.
+        /// The recovery rule a marker written by this build is judged by (6.4): the dates of the
+        /// listed files alone, because a save this build has not put back does not open.
         /// </summary>
-        internal const int CurrentRecoveryRule = 2;
+        internal const int CurrentRecoveryRule = 3;
+        /// <summary>
+        /// 1.0.5's rule: an unlisted file older than the visit does not count, but that build let a
+        /// save load while its put-back was unfinished, so a file only later play makes means skip.
+        /// A marker with no key (1.0.4), or with a number this build does not know, also skips on
+        /// an old unlisted file.
+        /// </summary>
+        internal const int RecoveryRule105 = 2;
 
         internal RewatchMarkerPhase Phase = RewatchMarkerPhase.Unknown;
         internal string SaveFolder;
@@ -389,8 +395,11 @@ namespace Parsek
         Sweep,
         /// <summary>Phase Copying: the folder holds at most the entry save; delete (Info).</summary>
         SweepCopying,
-        /// <summary>The save folder is gone: Warn, delete.</summary>
-        SweepNoFolder,
+        /// <summary>
+        /// The save folder is gone (renamed, deleted, or its drive is not there): Warn, keep the
+        /// copy, which may be the only good one, and give the point up for good.
+        /// </summary>
+        KeepNoFolder,
         /// <summary>An unfinished visit: put the folder back.</summary>
         Restore,
         /// <summary>The folder changed before the visit started: Warn, keep the copy, give the point up for good.</summary>
@@ -492,7 +501,7 @@ namespace Parsek
                     if (string.Equals(markerProcessSessionId, thisProcessSessionId, StringComparison.Ordinal))
                         return RewatchRecoveryAction.LeaveToSession;
                     if (!folderExists)
-                        return RewatchRecoveryAction.SweepNoFolder;
+                        return RewatchRecoveryAction.KeepNoFolder;
                     return folderStillTheVisits ? RewatchRecoveryAction.Restore : RewatchRecoveryAction.SkipFolderChanged;
                 default:
                     return RewatchRecoveryAction.KeepUnreadable;
@@ -533,16 +542,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure (6.4): the file has exactly the size and date recorded at the entry. When its bytes
+        /// are other ones all the same, the file or its copy was damaged (a power loss keeps a
+        /// file's entry and loses its data): nobody changed it before the visit.
+        /// </summary>
+        internal static bool HasRecordedSizeAndDate(RewatchFileEntry m, RewatchFileEntry c)
+        {
+            return m != null && c != null && m.MTimeUtcTicks > 0
+                && c.Size == m.Size && c.MTimeUtcTicks == m.MTimeUtcTicks;
+        }
+
+        /// <summary>
         /// Pure (6.4): the folder is still the visit's when every LISTED file the plan would put
         /// back (resized or with other content) was last written at or after the visit started.
         /// A missing file carries no time and does not count against it. A file the marker does
         /// not list never counts either: one with an older time is left alone by the restore, and
-        /// the visit itself makes such files (a moved or copied file keeps its old time). That
-        /// holds only for a marker of <see cref="RewatchMarker.CurrentRecoveryRule"/>: with any
-        /// other <paramref name="recoveryRule"/> such a file means no, because the build that
-        /// wrote the marker skipped on it without a trace, and the player may have gone on
-        /// playing that save since. For the same reason such a marker also says no when the
-        /// folder holds a file only play after the visit makes (<see cref="IsPlayedOnEvidence"/>).
+        /// the visit itself makes such files (a moved or copied file keeps its old time). An
+        /// older build's marker is judged more strictly, because that build let the save load
+        /// while the marker still stood, and the player may have gone on playing it since: a file
+        /// only play after the visit makes (<see cref="IsPlayedOnEvidence"/>) means no, and for
+        /// any <paramref name="recoveryRule"/> but 1.0.5's so does an old unlisted file, on which
+        /// 1.0.4 skipped without a trace.
         /// </summary>
         internal static bool IsFolderStillTheVisits(RewatchRestorePlan plan, IList<RewatchFileEntry> current,
             long startedUtcTicks, int recoveryRule)
@@ -550,7 +570,8 @@ namespace Parsek
             if (plan == null)
                 return false;
             if (recoveryRule != RewatchMarker.CurrentRecoveryRule
-                && (plan.LeftAlone.Count > 0 || plan.Delete.Exists(IsPlayedOnEvidence)))
+                && (plan.Delete.Exists(IsPlayedOnEvidence)
+                    || (recoveryRule != RewatchMarker.RecoveryRule105 && plan.LeftAlone.Count > 0)))
                 return false;
             var cur = new Dictionary<string, RewatchFileEntry>(RewatchRestorePlan.PathComparerFor(current));
             if (current != null)
