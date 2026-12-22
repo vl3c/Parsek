@@ -197,6 +197,7 @@ namespace Parsek.Tests
             "fw24",
             "fw24-switch-link-105",
             "moho2-landing-stock",
+            "station-direct-recorded",
             "station-phasing-recorded",
         };
 

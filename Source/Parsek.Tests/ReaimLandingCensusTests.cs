@@ -281,12 +281,14 @@ namespace Parsek.Tests
             }
             string got = units.ToString(CultureInfo.InvariantCulture) + " units digest="
                 + digest.ToString("x16", CultureInfo.InvariantCulture);
+            // 133 units since the committed fixture station-direct-recorded (its one tree); without
+            // it the other 132 read the earlier digest unchanged.
             // 132 units since the derived fixture rover-relay-c-trimmed-only (a unit for each of its
             // three trees); without it the other 129 read the earlier digest unchanged.
             // 129 units since the committed fixture moho2-landing-stock (a faithful unit: its
             // transfer leaves a five-revolution solar park); the other 128 read the earlier digest
             // unchanged, and the landing piece switch moves nothing here (same digest off and on).
-            Assert.Equal("132 units digest=6935532fe512bf90", got);
+            Assert.Equal("133 units digest=ecd303999551630e", got);
             Assert.Equal(new[] { "duna-direct-landing-recorded" }, turned.Distinct());
         }
     }
