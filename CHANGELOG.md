@@ -337,6 +337,8 @@ Not released yet.
   at your own ship. (ROUTES-FINISH-1-0-6)
 - **A supply route between orbiting stations waits for the line-up that docks soonest,** as flown or
   with extra laps of any coast; with none in 2 days it leaves at once. (ROUTES-FINISH-1-0-6)
+- **Changing how often a route between orbiting stations runs no longer delivers at once:** the
+  ship under way flies on, and the next one leaves after the change. (ROUTES-FINISH-1-0-6)
 - **A route ship flying from one station to another now docks at the destination's port,** not
   a few hundred metres away. (ROUTE-APPROACH-ANCHORED-TO-START-STATION)
 - **A looped ship on its way to dock at a real station no longer jumps far away for 20 seconds**

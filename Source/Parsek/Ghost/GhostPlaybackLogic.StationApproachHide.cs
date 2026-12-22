@@ -75,30 +75,67 @@ namespace Parsek
         /// flight frame's UT is used there too. <paramref name="loopUT"/> for every other member,
         /// outside the approach and on an overlapping unit. The skew moves in
         /// <see cref="StationApproachMapStepSeconds"/> steps. <paramref name="live"/> is asked only
-        /// in the hand-over and final stretches. Pure over <paramref name="live"/>.
+        /// in the hand-over and final stretches. In a direct hop's extra laps the skewed instant
+        /// is one of the held clock's: the returned UT is then exactly the held one, and how far
+        /// round the ship is goes to <paramref name="coastLeadSeconds"/>, so UT plus lead moves with
+        /// the live clock and only the skew's steps move the sample against it. The lead is 0
+        /// outside a hold and for every member but the carrier.
+        /// Pure over <paramref name="live"/>.
         /// </summary>
         internal static double ResolveStationApproachMapUT(
             LoopUnit unit, int memberIndex, double currentUT, double loopUT,
-            IStationApproachLiveQuery live, out bool docked)
+            IStationApproachLiveQuery live, out bool docked, out double coastLeadSeconds)
         {
             docked = false;
+            coastLeadSeconds = 0.0;
             LoopStationApproachPlan plan = unit.StationApproach;
             if (plan == null || memberIndex != plan.CarrierIndex || UnitMemberOverlaps(unit))
                 return loopUT;
             LoopStationApproachFrame frame =
                 GhostPlaybackEngine.ResolveStationApproachFrame(unit, memberIndex, currentUT, loopUT);
             if (!frame.IsActive)
+            {
+                coastLeadSeconds = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT);
                 return loopUT;
+            }
             if (frame.Stretch == StationApproachStretch.Docked)
                 return frame.PositionUT;
             bool held = frame.IsLiveStretch && live != null && live.IsStationLive(plan, currentUT);
             double skew = held ? frame.AppliedLeftoverSeconds : frame.PositionUT - loopUT - frame.WrapSeconds;
-            double mapUT = loopUT + frame.WrapSeconds
-                + Math.Round(skew / StationApproachMapStepSeconds) * StationApproachMapStepSeconds;
+            double steppedSkew = Math.Round(skew / StationApproachMapStepSeconds) * StationApproachMapStepSeconds;
+            double mapUT;
+            if (TryResolveHeldApproachTimeline(unit, currentUT, loopUT, out LoopApproachTimeline timeline))
+            {
+                mapUT = timeline.ToRecordedUT(timeline.NowUT + steppedSkew);
+                coastLeadSeconds = timeline.CoastLeadAt(timeline.NowUT + steppedSkew);
+            }
+            else
+            {
+                mapUT = loopUT + frame.WrapSeconds + steppedSkew;
+            }
             if (double.IsNaN(plan.DockUT) || mapUT < plan.DockUT)
                 return mapUT;
             docked = held;
             return plan.DockUT;
+        }
+
+        /// <summary>
+        /// The approach's timeline of a launch that holds its clock (a direct hop's extra laps), read
+        /// the way <see cref="GhostPlaybackEngine.ResolveStationApproachFrame(in LoopUnit, int, double, double)"/>
+        /// reads it. False for every other launch, and when the timeline does not play
+        /// <paramref name="loopUT"/> now. Pure.
+        /// </summary>
+        private static bool TryResolveHeldApproachTimeline(
+            in LoopUnit unit, double currentUT, double loopUT, out LoopApproachTimeline timeline)
+        {
+            timeline = LoopApproachTimeline.Recorded;
+            if (!TryGetActiveCoastHold(unit, currentUT, out _, out _)
+                || !unit.RelaunchSchedule.TryResolveActiveLaunch(currentUT, out double launchUT, out long cycleIndex))
+                return false;
+            timeline = ResolveLaunchApproachTimeline(
+                unit.RelaunchSchedule, cycleIndex, currentUT, launchUT, unit.SpanStartUT, unit.SpanEndUT, loopUT,
+                ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT));
+            return timeline.Active;
         }
 
         // The composed rate-limit keys of the scene hide line, one per member index, built once so

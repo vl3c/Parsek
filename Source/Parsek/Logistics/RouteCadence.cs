@@ -248,6 +248,13 @@ namespace Parsek.Logistics
         /// with <c>DispatchInterval</c>; a re-aim unit's does not - the build
         /// discards the interval, so pre/post units index windows identically
         /// and the pre-mutation basis probe is safe).</para>
+        ///
+        /// <para><b>A station ladder is not rebased.</b> Its cursors count the launches of its
+        /// chain, which the interval only spaces, so they and the chain base stay: a run under way
+        /// keeps its launch and nothing delivered is owed again. The announced launch was spaced by
+        /// the old interval and is forgotten once the chain has a base, and the next build searches
+        /// for it from its own clock (<c>MissionRelaunchSchedule.LadderEarliest</c>). Starting the
+        /// chain over from the kept loop anchor would put launches in the past.</para>
         /// </summary>
         internal static bool ApplyMultiplier(Route route, int newMultiplier, double currentUT)
         {
@@ -280,6 +287,12 @@ namespace Parsek.Logistics
             {
                 GhostPlaybackLogic.LoopUnit? unitOpt =
                     RouteOrchestrator.ResolveLoopUnit(route, currentUT);
+                MissionRelaunchSchedule ladder = unitOpt?.RelaunchSchedule;
+                if (ladder != null && ladder.IsStationLadder)
+                {
+                    ApplyMultiplierToLadder(route, clamped, ladder, currentUT);
+                    return true;
+                }
                 if (unitOpt.HasValue
                     && RouteLoopClock.DeriveWindowBasis(unitOpt.Value) == RouteWindowBasis.ReaimWindows)
                 {
@@ -378,6 +391,29 @@ namespace Parsek.Logistics
                 $"span={FormatR(route.RunSeconds)} " +
                 $"lastObservedLoopCycleIndex {prevObserved.ToString(System.Globalization.CultureInfo.InvariantCulture)}->-1 (rebase)");
             return true;
+        }
+
+        // The chain is recorded first, so a launch since the last tick is in the base.
+        private static void ApplyMultiplierToLadder(
+            Route route, int multiplier, MissionRelaunchSchedule ladder, double currentUT)
+        {
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            RouteOrchestrator.RecordLadderBase(route, ladder, currentUT);
+            int oldN = route.CadenceMultiplier;
+            double oldInterval = route.DispatchInterval;
+            route.CadenceMultiplier = multiplier;
+            route.DispatchInterval = DeriveDispatchInterval(multiplier, route.TransitDuration);
+            string announced = RouteLadderChain.Format(
+                route.LadderNextCycle, route.LadderNextRung, route.LadderNextLaps, route.LadderNextUT);
+            if (route.HasLadderBase)
+                route.ClearLadderNext();
+            ParsekLog.Info("Route",
+                $"RouteCadence: route {ShortId(route.Id)} cadence {oldN.ToString(ic)}x->{multiplier.ToString(ic)}x " +
+                $"interval {FormatR(oldInterval)}->{FormatR(route.DispatchInterval)} " +
+                $"span={FormatR(route.TransitDuration)} station ladder kept at ut={FormatR(currentUT)}: base " +
+                $"{RouteLadderChain.Format(route.LadderBaseCycle, route.LadderBaseRung, route.LadderBaseLaps, route.LadderBaseUT)} " +
+                $"lastObservedLoopCycleIndex={route.LastObservedLoopCycleIndex.ToString(ic)} " +
+                $"announced [{announced}] {(route.HasLadderNext ? "kept" : "searched again")}");
         }
 
         private static string ShortId(string id)

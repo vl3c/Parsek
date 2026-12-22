@@ -4,6 +4,19 @@ using System.Globalization;
 
 namespace Parsek
 {
+    /// <summary>The clock a caller samples a station approach's carrier on, which tells its coast
+    /// lead at a held instant: every instant of a hold reads the same recorded UT.</summary>
+    internal enum CoastLeadClock
+    {
+        /// <summary>The map's and the Tracking Station's: the approach correction in steps
+        /// (<see cref="GhostPlaybackLogic.ResolveStationApproachMapUT"/>).</summary>
+        Map,
+        /// <summary>The flight ghost's own drawn instant.</summary>
+        Flight,
+        /// <summary>The loop clock without the approach correction (the Space Center).</summary>
+        Plain,
+    }
+
     // The coast lead of a direct hop's extra laps (StationLadderCoast.HoldUT): while the loop
     // clock waits at one recorded instant of the coast, the ship goes on round its orbit. The
     // clock's own number is SpanLoopFrame.CoastLeadSeconds; this file is what every drawing asks,
@@ -36,26 +49,74 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The coast lead of a station approach's carrier sampled at <paramref name="sampleUT"/> on
+        /// <paramref name="clock"/>. The approach moves the carrier along its flight against the loop
+        /// clock, inside the hold too, so its lead is the corrected instant's, not the clock's.
+        /// False (the unit's own lead applies) for every other member, on the plain clock, and when
+        /// that clock does not read <paramref name="sampleUT"/> now. Asks for the live station only
+        /// in the hand-over and final stretches.
+        /// </summary>
+        private static bool TryGetApproachCarrierCoastLead(
+            in LoopUnit unit, int memberIndex, double currentUT, double sampleUT, CoastLeadClock clock,
+            out double leadSeconds)
+        {
+            leadSeconds = 0.0;
+            if (clock == CoastLeadClock.Plain || unit.StationApproach == null
+                || unit.StationApproach.CarrierIndex != memberIndex || UnitMemberOverlaps(unit)
+                || !TryGetActiveCoastHold(unit, currentUT, out _, out _))
+                return false;
+            SpanLoopFrame span = ComputeScheduledSpanLoopFrame(
+                currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT - unit.SpanStartUT,
+                unit.RelaunchSchedule, null, 0.0);
+            if (!span.Resolved)
+                return false;
+            double drawnUT;
+            if (clock == CoastLeadClock.Flight)
+            {
+                LoopStationApproachFrame frame = GhostPlaybackEngine.ResolveStationApproachFrame(
+                    unit, memberIndex, currentUT, span.LoopUT);
+                if (!frame.IsActive)
+                    return false;
+                drawnUT = frame.PositionUT;
+                leadSeconds = frame.CoastLeadSeconds;
+            }
+            else
+            {
+                drawnUT = ResolveStationApproachMapUT(
+                    unit, memberIndex, currentUT, span.LoopUT, SceneStationApproachLiveQuery,
+                    out _, out leadSeconds);
+            }
+            if (Math.Abs(drawnUT - sampleUT) <= CoastLeadAgreeSeconds)
+                return true;
+            leadSeconds = 0.0;
+            return false;
+        }
+
+        /// <summary>
         /// The coast lead member <paramref name="committedIndex"/> is drawn with at
         /// <paramref name="loopUT"/>: the unit's (<see cref="ComputeUnitCoastLeadSeconds"/>) for a
         /// member that flies an orbit there (<see cref="MemberFliesOrbitAt"/>), else 0: a member
         /// on a surface or point section stays where it is. Debris that rides a
-        /// member's clock counts as one; 0 for everything else. The companion of
-        /// <see cref="ComputeUnitMemberBodyFixedShiftSeconds"/>. Pure.
+        /// member's clock counts as one; 0 for everything else. A station approach's carrier takes
+        /// the lead of the instant <paramref name="clock"/> draws it at
+        /// (<see cref="TryGetApproachCarrierCoastLead"/>). The companion of
+        /// <see cref="ComputeUnitMemberBodyFixedShiftSeconds"/>.
         /// </summary>
         internal static double ComputeUnitMemberCoastLeadSeconds(
             int committedIndex, double currentUT, double loopUT, LoopUnitSet units,
-            IPlaybackTrajectory traj)
+            IPlaybackTrajectory traj, CoastLeadClock clock = CoastLeadClock.Map)
         {
             if (units == null || traj == null
                 || !(units.TryGetUnitForMember(committedIndex, out LoopUnit unit)
                     || (traj.LoopSyncParentIdx >= 0
                         && units.TryGetUnitForMember(traj.LoopSyncParentIdx, out unit))))
                 return 0.0;
+            if (TryGetApproachCarrierCoastLead(unit, committedIndex, currentUT, loopUT, clock, out double lead))
+                return lead != 0.0 && MemberFliesOrbitAt(traj, loopUT) ? lead : 0.0;
             return ComputeUnitMemberCoastLeadSeconds(unit, currentUT, loopUT, traj);
         }
 
-        /// <summary>The same for a member of a unit the caller already holds. Pure.</summary>
+        /// <summary>The same for a member drawn on the unit's plain clock. Pure.</summary>
         internal static double ComputeUnitMemberCoastLeadSeconds(
             in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj)
         {

@@ -92,7 +92,7 @@ namespace Parsek.Tests.Logistics
             var mission = new Mission("m-" + route.Id, "tree-1", route.Name);
             RouteBackingMission.CopyLadderChain(route, mission, ut);
             Assert.False(mission.RouteLadderBaseDeferred, "the synthetic ticks always carry a usable UT");
-            IReadOnlyList<StationCommittedLaunch> pins = StationLaunchCommitment.For(mission.Id, Spacing);
+            IReadOnlyList<StationCommittedLaunch> pins = StationLaunchCommitment.For(mission.Id, route.DispatchInterval);
             if (pins == null && mission.RouteLadderNextSet)
                 pins = new[] { mission.RouteLadderNext };
             var constraints = new List<PhaseConstraint>
@@ -102,10 +102,10 @@ namespace Parsek.Tests.Logistics
             };
             Assert.True(MissionPeriodicity.TryBuildRelaunchSchedule(
                 constraints, Support.Supported, 0.0, Floor, null, out MissionRelaunchSchedule s,
-                Spacing, committedLaunches: pins, ladderBase: mission.RouteLadderBase, ladderTag: mission.Id,
+                route.DispatchInterval, committedLaunches: pins, ladderBase: mission.RouteLadderBase, ladderTag: mission.Id,
                 ladderBuildUT: mission.RouteLadderBuildUT));
             Assert.True(s.IsStationLadder);
-            StationLaunchCommitment.Publish(mission.Id, Spacing, s.ResolvedStationLaunches);
+            StationLaunchCommitment.Publish(mission.Id, route.DispatchInterval, s.ResolvedStationLaunches);
             double cadence = Math.Max(300.0, s.MinIntervalSeconds);
             return new GhostPlaybackLogic.LoopUnit(
                 ownerIndex: 0, memberIndices: new[] { 0 }, spanStartUT: 0.0, spanEndUT: 300.0,
@@ -502,6 +502,89 @@ namespace Parsek.Tests.Logistics
             Assert.True(RouteCadence.ApplyMultiplier(windowed, 3, 7200.0));
             Assert.Contains(logLines, l => l.Contains("WINDOWED rebase"));
             Assert.False(windowed.HasLadderBase);
+        }
+
+        // catches: a cadence change that forgets the chain and starts it over from the loop anchor.
+        // The new chain's launches then lie in the past at other times: a ship appears in
+        // mid-flight and its cargo is delivered at once. The chain goes on instead: what has flown
+        // stays and is not owed again, a run under way still delivers, and the next launch is at
+        // or after the change, the new interval after the last one.
+        [Theory]
+        [InlineData(1, 12, 10.0)]
+        [InlineData(1, 7, 10.0)]
+        [InlineData(1, 12, 200.0)]
+        [InlineData(1, 40, 200.0)]
+        [InlineData(20, 1, 200.0)]
+        [InlineData(20, 1, 5000.0)]
+        [InlineData(20, 1, 10.0)]
+        public void CadenceChangeOnALadder_KeepsWhatFlew_AndLaunchesNothingBeforeTheChange(
+            int fromN, int toN, double afterLaunch)
+        {
+            var env = new OpenEnv();
+            InstallLadderResolver();
+            InstallFakeDelivery();
+            Route added = LadderRoute();
+            added.CadenceMultiplier = fromN;
+            added.DispatchInterval = fromN * Spacing;
+            RouteStore.AddRoute(added);
+            double ut = Floor + 1.0;
+            for (; Live().LadderBaseCycle < 3; ut += 50.0)
+                RouteOrchestrator.Tick(ut, env);
+            double lastLaunch = Live().LadderBaseUT, now = lastLaunch + afterLaunch;
+            RouteOrchestrator.Tick(now, env);
+            Route r = Live();
+            Assert.Equal(3L, r.LadderBaseCycle);
+            double[] before = DeliveredRunUTs();
+            bool underWay = afterLaunch < DockOffset;
+            Assert.Equal(underWay ? 3 : 4, before.Length);
+
+            Assert.True(RouteCadence.ApplyMultiplier(r, toN, now));
+            Assert.Equal(toN * Spacing, r.DispatchInterval);
+
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(r, now);
+            Assert.True(unit.RelaunchSchedule.TryGetLadderLaunchAtOrBefore(now, out LadderLaunch flying));
+            Assert.Equal(lastLaunch, flying.LaunchUT);
+            Assert.Equal(3L, flying.Cycle);
+            Assert.True(unit.RelaunchSchedule.TryGetLadderLaunchAfter(now, out LadderLaunch next));
+            Assert.Equal(4L, next.Cycle);
+            Assert.True(next.LaunchUT >= lastLaunch + toN * Spacing - 1e-6, "next launch " + next.LaunchUT);
+
+            RouteOrchestrator.Tick(now + 1.0, env);
+            Assert.Equal(before, DeliveredRunUTs());
+            for (ut = now + 26.0; ut <= next.LaunchUT + DockOffset + 1.0; ut += 25.0)
+                RouteOrchestrator.Tick(ut, env);
+            RouteOrchestrator.Tick(next.LaunchUT + DockOffset + 1.0, env);
+            var expected = before.ToList();
+            if (underWay)
+                expected.Add(lastLaunch + DockOffset);
+            expected.Add(next.LaunchUT + DockOffset);
+            double[] runs = DeliveredRunUTs();
+            Assert.Equal(expected.Count, runs.Length);
+            for (int i = 0; i < runs.Length; i++)
+                Assert.Equal(expected[i], runs[i], 2);
+        }
+
+        // catches: a route still waiting for its first launch losing the one it announced to a
+        // cadence change, or getting one before the change. The interval says nothing about it.
+        [Fact]
+        public void CadenceChangeBeforeTheFirstLaunch_KeepsTheAnnouncedOne()
+        {
+            var env = new OpenEnv();
+            InstallLadderResolver();
+            InstallFakeDelivery();
+            RouteStore.AddRoute(LadderRoute());
+            RouteOrchestrator.Tick(1500.0, env);
+            Route r = Live();
+            Assert.False(r.HasLadderBase);
+            double announced = r.LadderNextUT;
+            Assert.True(RouteCadence.ApplyMultiplier(r, 12, 1500.0));
+            Assert.Equal(announced, r.LadderNextUT);
+            Assert.True(BuildUnit(r, 1500.0).RelaunchSchedule.TryGetLadderLaunch(0, out LadderLaunch first));
+            Assert.Equal(announced, first.LaunchUT);
+            RouteOrchestrator.Tick(1501.0, env);
+            Assert.Empty(DeliveredRunUTs());
+            RouteOrchestrator.Tick(announced + DockOffset + 1.0, env);
+            Assert.Equal(new[] { announced + DockOffset }, DeliveredRunUTs());
         }
 
         // catches: a route whose unit stops being a ladder (a station moved, the lattice is

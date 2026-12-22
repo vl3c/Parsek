@@ -2987,7 +2987,7 @@ namespace Parsek
                 && unit.StationApproach != null && unit.StationApproach.CarrierIndex == i)
             {
                 double approachUT = ResolveStationApproachMapUT(
-                    unit, i, liveUT, loopUT, SceneStationApproachLiveQuery, out bool docked);
+                    unit, i, liveUT, loopUT, SceneStationApproachLiveQuery, out bool docked, out _);
                 if (docked)
                 {
                     LogSceneStationApproachHide(i, unit.StationApproach, unitCycle, loopUT);
