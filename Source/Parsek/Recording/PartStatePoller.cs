@@ -925,13 +925,13 @@ namespace Parsek
                 if (p == null) continue;
 
                 // Avoid duplicate events for modules already tracked via dedicated handlers.
-                if (FlightRecorder.HasDedicatedAnimateHandler(p)) continue;
+                if (FlightRecorder.SkipsStandaloneAnimateGeneric(p, out int bayModuleIndex)) continue;
                 if (ModPartModulePoll.OwnsDeploy(modPartModules, p)) continue;
 
                 for (int m = 0; m < p.Modules.Count; m++)
                 {
                     ModuleAnimateGeneric animateModule = p.Modules[m] as ModuleAnimateGeneric;
-                    if (animateModule == null) continue;
+                    if (animateModule == null || m == bayModuleIndex) continue;
                     if (string.IsNullOrEmpty(animateModule.animationName)) continue;
 
                     bool isDeployed;
