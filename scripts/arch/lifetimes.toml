@@ -771,6 +771,7 @@ reason = "the ghost map vessel guard state"
 Pids = "scene: guard set of live ghost map vessels; each own-timeline teardown (UnregisterAllOwnTimeline) drops the own pids and keeps every pid a foreign lane owns, so it ends a teardown empty only while no foreign owner exists (always, in single player)"
 teardownDepth = "scoped: depth counter, back to 0 at the end of each teardown"
 foreignOwners = "scene: owner of a non-own ghost map pid; empty in single player; the own-timeline teardown keeps every entry, so only Unregister of that pid (the owning lane's own removal) or ResetForTesting drops one"
+foreignPoseProvider = "scene: the foreign lane that answers where its ghosts are; null in single player; its lane unregisters it, and RemoveAllGhostVessels(sceneTeardown: true) clears it at every scene exit"
 
 [[type]]
 name = "Parsek.WatchModeController"
