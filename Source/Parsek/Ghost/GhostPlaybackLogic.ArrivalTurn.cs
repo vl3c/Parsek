@@ -24,15 +24,25 @@ namespace Parsek
         /// unit is rebuilt whenever the committed set changes and a reference would read as a hold
         /// change on every rebuild.</para>
         ///
-        /// <para>Only a landing-turn unit carries one (W1 landings PR E1,
-        /// <c>MissionLoopUnitBuilder.BuildLandingArrivalTurnSource</c>, answering from the re-aim
-        /// resolver's cached window entry); every other unit carries null, so its clock is
-        /// byte-identical. The answer is supplied at construction; a null answer, a 0, a NaN or an
-        /// infinite angle is "no turn" and the hold is returned bit-equal.</para>
+        /// <para>It answers the LAUNCH turn psiD_N too (<see cref="LaunchTurnDegrees"/>,
+        /// plan-reaim-departure-restitch.md section 3): copy N flies with the launch planet psiD_N
+        /// degrees further round than the untouched copy would have it. That is a launch
+        /// psiD_N / 360 of its day later, which the clock takes as earlier by the rest of the day
+        /// (<see cref="ComputePerLoopLaunchAdvanceSeconds"/>, the one place it is applied).
+        /// The two answers are independent: an orbit arrival waits for no turn, so a unit that turns
+        /// only its launch must keep answering 0 for the arrival.</para>
+        ///
+        /// <para>Only a landing-turn unit carries one, and a departure-turn unit while
+        /// <see cref="Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn"/> (<c>MissionLoopUnitBuilder.BuildWindowTurnSource</c>,
+        /// answering from the re-aim resolver's cached window entry); every other unit carries null,
+        /// so its clock is byte-identical. The answers are supplied at construction; a null answer,
+        /// a 0, a NaN or an infinite angle is "no turn" and the clock is returned bit-equal.</para>
         /// </summary>
         internal sealed class ArrivalTurnSource
         {
             private readonly Func<long, double> turnDegreesForWindow;
+
+            private readonly Func<long, double> launchTurnDegreesForWindow;
 
             private readonly HashSet<string> turnedRiderIds;
 
@@ -42,8 +52,12 @@ namespace Parsek
                 Parsek.Reaim.ReaimMemberKey memberKey,
                 Func<long, double> turnDegreesForWindow,
                 string targetBody = null,
-                IReadOnlyList<string> turnedRiderIds = null)
+                IReadOnlyList<string> turnedRiderIds = null,
+                Func<long, double> launchTurnDegreesForWindow = null,
+                bool unturnedLaunchIsAligned = false)
             {
+                this.launchTurnDegreesForWindow = launchTurnDegreesForWindow;
+                UnturnedLaunchIsAligned = unturnedLaunchIsAligned;
                 MemberId = memberId;
                 MemberSegments = memberSegments;
                 MemberKey = memberKey;
@@ -60,6 +74,12 @@ namespace Parsek
                 Token = (memberId ?? "?") + "#"
                     + memberKey.Digest.ToString("x16", CultureInfo.InvariantCulture);
             }
+
+            /// <summary>True for a pad-snapped unit: its launches already fall on whole launch-planet
+            /// days, so a window with no launch turn launches at its nominal start, an advance of
+            /// EXACTLY 0. The formula cannot say so: the displacement's remainder rounds to either
+            /// side of a whole day, and a hair under one reads as a launch a day early.</summary>
+            internal bool UnturnedLaunchIsAligned { get; }
 
             /// <summary>The landing's target body (the body a turned rider's orbit pieces are
             /// turned on); null when the source names none.</summary>
@@ -93,14 +113,23 @@ namespace Parsek
             /// answer). Never throws on a throwing answer: a throw is "no turn" for drawing and
             /// clock together.
             /// </summary>
-            internal double TurnDegrees(long window)
+            internal double TurnDegrees(long window) => Answer(turnDegreesForWindow, window);
+
+            /// <summary>
+            /// The launch turn psiD_N in degrees for window <paramref name="window"/>: how much
+            /// further round its axis the launch planet is when copy N flies, positive with the
+            /// planet's own spin. 0 on the same terms as <see cref="TurnDegrees"/>.
+            /// </summary>
+            internal double LaunchTurnDegrees(long window) => Answer(launchTurnDegreesForWindow, window);
+
+            private static double Answer(Func<long, double> degreesForWindow, long window)
             {
-                if (turnDegreesForWindow == null || window < 0)
+                if (degreesForWindow == null || window < 0)
                     return 0.0;
                 double psi;
                 try
                 {
-                    psi = turnDegreesForWindow(window);
+                    psi = degreesForWindow(window);
                 }
                 catch (Exception)
                 {

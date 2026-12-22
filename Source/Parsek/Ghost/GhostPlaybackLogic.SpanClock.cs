@@ -252,8 +252,9 @@ namespace Parsek
             /// <summary>
             /// The per-window arrival turn source (W1 landings PR C): the one object every clock
             /// reader of this unit asks for psi_N, so the hold each reader adds
-            /// (<see cref="ApplyArrivalTurnToHold"/>) is the same. Set only on a landing-turn unit
-            /// (<c>MissionLoopUnitBuilder.BuildLandingArrivalTurnSource</c>); null on every other unit
+            /// (<see cref="ApplyArrivalTurnToHold"/>) and the launch advance each reads are the same.
+            /// Set only on a landing-turn unit, and on a departure-turn unit while that switch is on
+            /// (<c>MissionLoopUnitBuilder.BuildWindowTurnSource</c>); null on every other unit
             /// (no turn, every clock byte-identical); never persisted.
             /// </summary>
             internal ArrivalTurnSource ArrivalTurnSource { get; }
@@ -1269,19 +1270,36 @@ namespace Parsek
         /// &lt;= 0, a non-rotating launch body: no pad realignment possible, no advance) or a NaN
         /// <paramref name="phaseAnchorUT"/> / <paramref name="spanStartUT"/> (matching the
         /// <see cref="ComputeArrivalAlignHoldSeconds"/> NaN guard). Pure; no Unity (xUnit-testable).
+        ///
+        /// <para>LAUNCH TURN (plan-reaim-departure-restitch.md section 3): a window that turns its
+        /// launch side by psiD_N wants the planet psiD_N further round during the same replay, so its
+        /// advance is <c>(delta_N - psiD_N / 360 * T) mod T</c>
+        /// (<see cref="Parsek.Reaim.OrbitDepartureTurn.TurnedLaunchAdvanceSeconds"/>). This is the one
+        /// place the clock applies it; the capped, overlap and first-instance advances all build on
+        /// this value. A pad-snapped unit's untouched advance is exactly 0
+        /// (<see cref="ArrivalTurnSource.UnturnedLaunchIsAligned"/>), and a window with no turn
+        /// returns delta_N bit-equal.</para>
         /// </summary>
         internal static double ComputePerLoopLaunchAdvanceSeconds(
             double phaseAnchorUT, double spanStartUT, long cycleIndex, double cadence,
-            double launchBodyRotationPeriod)
+            double launchBodyRotationPeriod, ArrivalTurnSource arrivalTurnSource = null)
         {
             double tSid = Math.Abs(launchBodyRotationPeriod);
             if (double.IsNaN(tSid) || double.IsInfinity(tSid) || tSid <= 0.0)
                 return 0.0;
             if (double.IsNaN(phaseAnchorUT) || double.IsNaN(spanStartUT))
                 return 0.0;
-            double offN = (phaseAnchorUT - spanStartUT) + cycleIndex * cadence;
-            double d = offN % tSid;
-            return (d + tSid) % tSid;
+            double raw = 0.0;
+            if (arrivalTurnSource == null || !arrivalTurnSource.UnturnedLaunchIsAligned)
+            {
+                double offN = (phaseAnchorUT - spanStartUT) + cycleIndex * cadence;
+                double d = offN % tSid;
+                raw = (d + tSid) % tSid;
+            }
+            return arrivalTurnSource == null
+                ? raw
+                : Parsek.Reaim.OrbitDepartureTurn.TurnedLaunchAdvanceSeconds(
+                    raw, arrivalTurnSource.LaunchTurnDegrees(cycleIndex), launchBodyRotationPeriod);
         }
 
         /// <summary>
@@ -1315,7 +1333,7 @@ namespace Parsek
             ArrivalTurnSource arrivalTurnSource = null)
         {
             double delta = ComputePerLoopLaunchAdvanceSeconds(
-                phaseAnchorUT, spanStartUT, win, cadence, launchBodyRotationPeriod);
+                phaseAnchorUT, spanStartUT, win, cadence, launchBodyRotationPeriod, arrivalTurnSource);
             if (!(delta > 0.0))
                 return 0.0; // degenerate / NaN / already-aligned -> no advance (and nothing to cap)
 
@@ -1379,7 +1397,7 @@ namespace Parsek
             ArrivalTurnSource arrivalTurnSource = null)
         {
             double rawDelta = ComputePerLoopLaunchAdvanceSeconds(
-                phaseAnchorUT, spanStartUT, win, cadence, launchBodyRotationPeriod);
+                phaseAnchorUT, spanStartUT, win, cadence, launchBodyRotationPeriod, arrivalTurnSource);
             if (!(rawDelta > 0.0))
                 return 0.0; // degenerate / NaN / already-aligned -> no advance (and no boundary overlap)
 
@@ -1824,14 +1842,17 @@ namespace Parsek
             // phaseInCycle = 0 of cycle N+1 the new primary has phaseFromLaunch = 0 + delta_{N+1} = advNext. Equal -
             // the secondary of cycle N hands off seamlessly to the primary of cycle N+1 (same instance, same loopUT).
             //
-            // launchAdvance == 0 (not engaged / degenerate / already aligned with delta 0) collapses BOTH regimes to
-            // the plain clock (advNext is 0 so region B never fires, phaseFromLaunch == phaseInCycle), byte-identical.
+            // Not engaged / degenerate: both advances are 0 and both regimes collapse to the plain clock. ONE of the
+            // two can be 0 on an engaged unit whose launches turn window by window (a pad-snapped unit's declined
+            // window has an advance of exactly 0 next to a turned one's hours): the branch must run for the NEXT
+            // instance's advance alone, or its early launch is skipped and the ship appears at the nominal start
+            // already that far into its flight. With launchAdvance 0, region A is phaseFromLaunch == phaseInCycle.
             double effectiveLaunchAdvance = launchAdvance;
             double phaseFromLaunch = phaseInCycle;
             // True when regime (a)'s OLD single-output region-B early-launch flip fired (the PRIMARY became the next
             // instance N+1 on an already-aligned loop). False for region A and for regime (b) (primary stays on N).
             bool earlyNextFlip = false;
-            if (launchAdvance > 0.0)
+            if (launchAdvance > 0.0 || advNext > 0.0)
             {
                 bool inBorrowWindow = advNext > 0.0 && phaseInCycle >= cycleDuration - advNext;
                 if (inBorrowWindow && !boundaryOverlapEngagedNext)
@@ -1895,8 +1916,8 @@ namespace Parsek
                 // boundary (cadence == span). The ghost is still mid-loop, just showing the prior cycle's last
                 // frame, so the tail flag stays false.
                 isInInterCycleTail = false;
-                // This branch is reached only when launchAdvance <= 0 (not engaged), where hasSecondary is already
-                // false; emit no secondary at a rollback.
+                // The phase is at the start of the cycle here, a whole cycle short of the next instance's borrow
+                // window, so hasSecondary is already false; emit no secondary at a rollback.
                 return new SpanLoopFrame(true, loopUT, cycleIndex, isInInterCycleTail, false, secondaryLoopUT, secondaryCycleIndex);
             }
 
@@ -1942,7 +1963,8 @@ namespace Parsek
             ArrivalTurnSource arrivalTurnSource = null)
         {
             rawAdvance = launchHoldEngaged
-                ? ComputePerLoopLaunchAdvanceSeconds(phaseAnchorUT, spanStartUT, window, cycleDuration, launchBodyRotationPeriod)
+                ? ComputePerLoopLaunchAdvanceSeconds(
+                    phaseAnchorUT, spanStartUT, window, cycleDuration, launchBodyRotationPeriod, arrivalTurnSource)
                 : 0.0;
             cappedAdvance = launchHoldEngaged
                 ? ComputeCappedLaunchAdvanceSeconds(

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
@@ -53,7 +54,7 @@ namespace Parsek
                     foreach (string name in partNode.GetValues("crew"))
                     {
                         if (!string.IsNullOrEmpty(name))
-                            CleanUpReplacement(name, roster);
+                            CleanUpReplacement(name, roster, snapshot);
                     }
                 }
             }
@@ -659,10 +660,6 @@ namespace Parsek
         #region Private Methods
 
         /// <summary>
-        /// Remove a replacement kerbal from the roster if they're still Available.
-        /// If the replacement is Assigned (on a mission), leave them as a "real" kerbal.
-        /// </summary>
-        /// <summary>
         /// The mapping half of <see cref="CleanUpReplacement"/>: drop the
         /// original-to-stand-in entry and hand back the stand-in name, WITHOUT
         /// touching the rescue-placed marker (see the contract note in
@@ -687,7 +684,17 @@ namespace Parsek
             return true;
         }
 
-        private static void CleanUpReplacement(string originalName, KerbalRoster roster)
+        /// <summary>
+        /// Drops the stand-in mapping of a kerbal named in <paramref name="snapshot"/> and
+        /// removes his stand-in from the roster when he is unused: Available, not seated in the
+        /// snapshot and aboard no ship. The status alone does not say that: a rewind frees
+        /// everybody (<see cref="RescueOrphanedCrew"/>), and stock makes the crew of a ship
+        /// created outside the launch flow Assigned only at the next save
+        /// (KerbalRoster.ValidateAssignments). A seated kerbal who leaves the roster is a null in
+        /// the crew of the ship that names him (ProtoPartSnapshot reads the roster by name), and
+        /// is made again as another random kerbal of that name.
+        /// </summary>
+        private static void CleanUpReplacement(string originalName, KerbalRoster roster, ConfigNode snapshot)
         {
             if (!TryRemoveReplacementMappingPreservingRescueMarker(
                     originalName, out string replacementName))
@@ -724,7 +731,13 @@ namespace Parsek
                 return;
             }
 
+            string seat = null;
             if (replacement.rosterStatus == ProtoCrewMember.RosterStatus.Available)
+                seat = ExtractCrewFromSnapshot(snapshot).Contains(replacementName)
+                    ? "seated in this snapshot"
+                    : DescribeShipCarrying(replacementName);
+
+            if (replacement.rosterStatus == ProtoCrewMember.RosterStatus.Available && seat == null)
             {
                 roster.Remove(replacement);
                 CrewLog($"Removed replacement '{replacementName}' (was unused)");
@@ -732,9 +745,62 @@ namespace Parsek
             else
             {
                 CrewLog($"Kept replacement '{replacementName}' " +
-                    $"(status: {replacement.rosterStatus} — now a real kerbal)");
+                    $"(status: {replacement.rosterStatus}{(seat != null ? ", " + seat : "")} — now a real kerbal)");
             }
         }
+
+        /// <summary>
+        /// <c>aboard "name" (pid=N)</c> for the first real ship that carries the kerbal, or null:
+        /// the live vessels, then the saved ones (the live list can be empty at the Space Center).
+        /// Ghost map vessels are no ships.
+        /// </summary>
+        private static string DescribeShipCarrying(string kerbalName)
+        {
+            string live = null;
+            try
+            {
+                live = DescribeLiveShipCarryingCore(kerbalName);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Verbose("CrewReservation",
+                    $"Live vessels not readable ({ex.GetType().Name}); reading the saved ones for '{kerbalName}'");
+            }
+            if (live != null)
+                return live;
+
+            List<ProtoVessel> saved = HighLogic.CurrentGame?.flightState?.protoVessels;
+            for (int v = 0; saved != null && v < saved.Count; v++)
+            {
+                ProtoVessel pv = saved[v];
+                if (pv?.protoPartSnapshots == null || GhostMapPresence.IsGhostMapVessel(pv.persistentId))
+                    continue;
+                for (int p = 0; p < pv.protoPartSnapshots.Count; p++)
+                    if (pv.protoPartSnapshots[p]?.protoCrewNames?.Contains(kerbalName) == true)
+                        return DescribeShip(pv.vesselName, pv.persistentId);
+            }
+            return null;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string DescribeLiveShipCarryingCore(string kerbalName)
+        {
+            List<Vessel> vessels = FlightGlobals.Vessels;
+            for (int v = 0; vessels != null && v < vessels.Count; v++)
+            {
+                Vessel vessel = vessels[v];
+                if (vessel == null || GhostMapPresence.IsGhostMapVessel(vessel.persistentId))
+                    continue;
+                List<ProtoCrewMember> crew = vessel.GetVesselCrew();
+                for (int c = 0; c < crew.Count; c++)
+                    if (crew[c] != null && crew[c].name == kerbalName)
+                        return DescribeShip(vessel.vesselName, vessel.persistentId);
+            }
+            return null;
+        }
+
+        private static string DescribeShip(string name, uint pid) =>
+            $"aboard \"{name ?? "(unnamed)"}\" (pid={pid})";
 
         /// <summary>
         /// Removes EVA vessels whose crew is reserved (in the replacements dict).

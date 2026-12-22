@@ -2617,6 +2617,9 @@ namespace Parsek
             // From here on an onVesselSwitching in this scene is a real focus change;
             // the scene-entry initial focus fired before this point and was ignored.
             ParsekScenario.NoteFlightSceneReadyForVesselSwitchFlag();
+            // The load a Fly click asked for is over: its intent has its limit from now on.
+            // Before every early return below.
+            StockActionIntentLoadTie.NoteFlightReady(Time.realtimeSinceStartup);
             LogFlightReadyFocus();
             // A loaded game never holds a camera drone: every save strips it (design 9). The one
             // drone a load brings on purpose is a Mission Rewatch flight start's own

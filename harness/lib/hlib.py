@@ -3440,6 +3440,12 @@ SWITCHCLICK_FLY_ERROR_REASONS: Tuple[str, ...] = (
 SWITCHCLICK_SITE_SCENE_DEFERS: Dict[str, str] = {
     "map": "not-in-flight", "ts": "not-in-trackstation", "ksc": "not-at-space-center"}
 SWITCHCLICK_FLY_ROUTE = "stock-fly-control"
+# site=ts / site=ksc only: hold the main thread for so many whole seconds inside stock's
+# FLIGHT load request, as a slow PC does (todo FLY-INTENT-EXPIRES-ON-SLOW-LOAD). Mirrors
+# LoadStallArgKey / MaxLoadStallSeconds / LoadStallArgInvalidReason of the C# table.
+SWITCHCLICK_LOAD_STALL_KEY = "loadStallSeconds"
+SWITCHCLICK_LOAD_STALL_VALUES: Tuple[str, ...] = tuple(str(n) for n in range(1, 61))
+SWITCHCLICK_LOAD_STALL_INVALID_REASON = "load-stall-arg-invalid"
 
 # career-ledger B.4: RunTests' `strict` arg, the per-scenario seam for
 # LedgerGroundTruthDiff.StrictPerIdentityForTesting (which promotes the ground-truth
@@ -8346,6 +8352,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     RECORDINGSTATE_AWAIT_RECORDER_LIVE_KEY: ("RecordingState",
                                              RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES),
     SWITCHCLICK_SITE_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_SITE_VALUES),
+    SWITCHCLICK_LOAD_STALL_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_LOAD_STALL_VALUES),
     RUNTESTS_STRICT_KEY: ("RunTests", RUNTESTS_STRICT_VALUES),
     LISTHANDLES_KIND_KEY: ("ListHandles", LISTHANDLES_KIND_VALUES),
     UIACTION_OP_KEY: ("UiAction", UIACTION_OP_VALUES),
@@ -15811,6 +15818,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # target-not-found / -name-ambiguous / -is-ghost are arg-class because each one means
     # the SPEC named the wrong thing, the same call `unknown-target` gets for KscAction.
     "site-arg-invalid": "driver-arg",
+    "load-stall-arg-invalid": "driver-arg",
     "target-arg-missing": "driver-arg",
     "pid-arg-invalid": "driver-arg",
     "vessel-arg-invalid": "driver-arg",

@@ -4327,7 +4327,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # then PASS 7/7 after both fixes), so its tally is now pinned WHOLE and it
         # has left INTERIM_PIN_IDS - see that set's comment for the measurement.
         # 2026-11-29: an eighth cell (RCS power below the recorder deadband draws no puffs).
-        "H36-playback-fidelity":     ("PlaybackFidelity", 11, "FLIGHT"),
+        "H36-playback-fidelity":     ("PlaybackFidelity", 12, "FLIGHT"),
         # P8's live half. LIVE-PROVEN 2026-08-12 on the re-fly (`total=5 passed=5 failed=0
         # skipped=0`) after a first flight that red 3/5 on one product defect and one
         # fixture bug; the pin is whole and the id has left INTERIM_PIN_IDS.
@@ -12137,6 +12137,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         # Priority register C4 (2026-09-23, `d5-debris`): the two D5 debris lanes on
         # the kx machine's close-cut opt-in.
         "GS-10-kerbalx-debris-ttl.toml": "calibration-discipline - AUTHORED 2026-09-23 (D5 staging-debris-ttl: GS-7's crash lane with round 1's close cut, the kx machine's impactCutAtLastBoosterDrop opt-in); operator tier is GS-7's cadence (a 12-minute crash + rewind + watch flight), and the discipline is recorded in its status row, not a debt",
+        "SB-2-spawn-behind-parked-plane.toml": "tier=operator by the calibration discipline (expected red until the spawn box follows the craft's rotation), NOT debt; todo SPAWN-BOX-IGNORES-ROTATION: category SpawnBehindPlane on `mallard-splashed`, two Mallards in line with cockpits 16 m apart, the front one put there by the end-of-recording spawn; no parts may overlap or be destroyed; AUTHORED 2026-12-22, NEVER FLOWN; owed: the first flight",
+        "FLY-7-ts-fly-slow-load.toml": "tier=operator by the calibration discipline, NOT debt; todo FLY-INTENT-EXPIRES-ON-SLOW-LOAD: FLY-3's Tracking Station Fly on an orbiting ship in no tree with the FLIGHT load held for 15 s of real time (`loadStallSeconds`); the click must still open a segment; LIVE-PROVEN 2026-12-22 on cf155c340, red on 6889e9293e (the click dropped at 16.2 s)",
         "SOI-5-clock-jump-crew-loss-career.toml": "tier=operator by the calibration discipline (stock's rails warp is the lane's own truth and nobody has measured it), NOT debt; todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI: on `fresh-career` at the Space Center, a pod with one kerbal hits the Mun under a rails warp and then in a forward clock jump, the death reports and the reputation taken compared; flown 2026-12-22 (build 1130ec69b), the jump cost what the warp cost (2 reports, 20 reputation each), and green on its re-flight that day (build d18f8d5a9)",
         "SOI-4-clock-jump-other-ships.toml": "tier=operator by the calibration discipline (what stock's rails warp makes of the same ship is the lane's own truth and nobody has measured it), NOT debt; todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI: at the Space Center on `mun-escape-probe-stack`, the real forward and epoch-shift clock jumps past an unloaded ship's Mun exit, over a Mun fly-by and into one, over an impact on the Mun and through thick air over Kerbin, each compared with a rails warp over the same time by the ClockJumpOtherShips batch; LIVE-PROVEN 2026-12-22 (build d18f8d5a9); owed: the ordinary promotion call",
         "SOI-3-bg-probe-mun-exit-on-rails.toml": "tier=operator by the calibration discipline (whether the decoupled probe is packed when it crosses and how many recordings the commit leaves are stock physics and Parsek behaviour nobody has measured on this by-construction host, first run is a reading), NOT debt; test gap batch 3 (2026-11-20): a BACKGROUND vessel crossing the Mun SOI exit ON RAILS, the probe core decoupled off the Kerbal X stack on `mun-escape-probe-stack` and rails-warped across, gated on the on-rails background SOI line, the same pid's Mun and Kerbin checkpoint closes touching at one UT, and the BgSoiCrossingPlayback batch; AUTHORED 2026-11-20, NEVER FLOWN; owed: the first flight, then the ordinary promotion call; FIRST GREEN FLIGHT 2026-11-21 (`2026-11-21_1138`, runner run b3-flights-4); owed: the ordinary promotion call",
@@ -12148,6 +12150,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MFL-1-map-no-line-for-live-committed-vessel.toml": "tier=operator by the calibration discipline (LF-5's host flight without the loop, the committed coast watched in map view and in the Tracking Station with both vessels live), NOT debt; todo MAP-FORWARD-LINE-OF-LIVE-VESSEL: no ghost line for a committed recording whose ghost the player cannot see; AUTHORED 2026-12-21; owed: the ordinary promotion call",
         "LF-5-map-fall-conic-turns.toml": "tier=operator by the calibration discipline (ASR-4's host flight, then the committed probe's coast looped at 60 s and watched in map view and in the Tracking Station, where the turned seeds print on the map's own cadence), NOT debt; todo LOOP-FALL-KSC-TS-SINGLE-COPY option B: a looped ground-ending predicted conic is seeded turned with the planet on the map; AUTHORED 2026-12-10, LIVE-PROVEN 2026-12-10 (`2026-12-10_2326`, third flight, first two driver-INVALID on scene steps); owed: the ordinary promotion call",
         "SPL-1-ghost-splash-mallard.toml": "tier=operator by the calibration discipline (first flight 2026-11-28_1642 red on a Parsek defect, the afloat row's waterline re-splashes, fixed by the re-arm hysteresis; the splash UT rides the PhaseLock anchor WRC-1 measured), NOT debt; part parity P9 Y6 (design-part-ghost-parity.md G.10, todo GHOST-NO-WATER-SPLASH), authored 2026-11-28 on branch `p9-splash` over WRC-1's steps on `air-circuit-recorded`; LIVE-PROVEN 2026-11-28 (run 2026-11-28_1711, PASS, 134 s, second flight); owed: the ordinary promotion call",
+        "WRC-2-watch-older-copy-ship-change.toml": "tier=operator by the calibration discipline (WRC-1's predicted loop anchor, and whether the floating cockpit's hatch lets a kerbal out), NOT debt; todo WATCH-CAMERA-ON-NEWEST-COPY: WRC-1's host and loop, launch 0 watched, a kerbal leaves the player's ship while launches 1 and 2 fly; the camera must stay on launch 0's copy; LIVE-PROVEN 2026-12-22",
         "WRC-1-watch-row-change-overlap-loop.toml": "tier=operator by the calibration discipline (the loop anchor and with it the UT of the watched row change are predicted from the PhaseLock rule, first run is a calibration reading), NOT debt; todo OVERLAP-PRIMARY-HELD-PAST-ITS-RECORDED-END (owner ruling 2026-11-24, branch `loop-own-end`): AIR-1's harvest `air-circuit-recorded` (the Mallard's circuit cut into a 362 s flight row and a 34 s afloat row) looped at 120 s and one launch watched across its row change at 1x, the hand-off landing on the same launch's copy of the next row; AUTHORED 2026-11-26, LIVE-PROVEN 2026-11-26 (run 2026-11-26_2012, PASS attempt 1, 175 s, second flight); owed: the ordinary promotion call",
         "GS-12-kerbalx-loop-cycles.toml": "calibration-discipline - AUTHORED 2026-09-24 (ghost-replay Tier C item 12: GS-4's flight, then the committed mission looped in three stages through the kx machine's loopStages opt-in); operator tier is GS-4's cadence plus the warped loop block, and its status row records what has flown, not a debt",
         "GS-11-kerbalx-debris-promotion.toml": "calibration-discipline - AUTHORED 2026-09-23 (D5 staging-debris-promotion: GS-10's close cut plus the promoteDebrisVesselName switch to a just-dropped booster inside its TTL); operator tier is GS-7's cadence; its status row records what has flown, not a debt",
@@ -22735,6 +22738,20 @@ class SwitchClickFlySourceSyncTests(unittest.TestCase):
         for reason in hlib.SWITCHCLICK_FLY_ERROR_REASONS:
             self.assertNotIn(reason, hlib._SEAM_REFUSAL_SUBKINDS, reason)
         self.assertNotIn("site-not-implemented", hlib._SEAM_REFUSAL_SUBKINDS)
+
+    def test_the_load_stall_mirrors_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandSimulateSwitchClick.FlySites.cs")
+        self.assertIn('LoadStallArgKey = "%s";' % hlib.SWITCHCLICK_LOAD_STALL_KEY, text)
+        self.assertIn('LoadStallArgInvalidReason = "%s";'
+                      % hlib.SWITCHCLICK_LOAD_STALL_INVALID_REASON, text)
+        self.assertIn("MaxLoadStallSeconds = %s;" % hlib.SWITCHCLICK_LOAD_STALL_VALUES[-1], text)
+        self.assertEqual("1", hlib.SWITCHCLICK_LOAD_STALL_VALUES[0])
+        self.assertEqual("driver-arg", hlib._SEAM_REFUSAL_SUBKINDS[
+            hlib.SWITCHCLICK_LOAD_STALL_INVALID_REASON])
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.SimulateSwitchClickFly.cs")
+        # Held inside stock's own load request, after the read of the armed intent.
+        listener = applier[applier.index("void OnFlyClickSceneLoadRequested("):]
+        self.assertLess(listener.index("IsSiteIntentFor("), listener.index("StallFlyClickLoad();"))
 
     def test_the_budget_mirrors_the_c_sharp(self):
         text = self._source("TestCommands", "TestCommandDispatcher.cs")
