@@ -429,6 +429,12 @@ default = "load-transition"
 reason = "armed by DiscardReFlyHandler after its LoadGame, consumed scene-checked by the next OnLoad"
 
 [[type]]
+name = "Parsek.StockActionIntentLoadTie"
+reason = "the Fly click on its way to the FLIGHT load it started"
+[type.fields]
+current = "load-transition: armed by a stock Fly click, dropped by any scene load that is not the click's own, cleared when the intent is spent"
+
+[[type]]
 name = "Parsek.InSessionStagedStateHandoff"
 default = "load-transition"
 reason = "captured by ParsekScenario.OnDestroy, consumed once by every OnLoad"
@@ -1114,6 +1120,17 @@ name = "Parsek.RewatchReturnPoint"
 reason = "the Mission Rewatch return point I/O; only the static below is tagged"
 [type.fields]
 RootOverrideForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.RewatchInUseLock"
+default = "process"
+reason = "the open handle on the running rewatch's return point (design-mission-rewatch.md 6.4), taken at the entry and let go wherever the point is deleted or moved; never of a loaded save"
+
+[[type]]
+name = "Parsek.RewatchOwnSave"
+reason = "the return point's copy as a save of its own; only the static below is tagged"
+[type.fields]
+StepForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.FarWatchAwardScope"

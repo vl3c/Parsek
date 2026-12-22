@@ -21,6 +21,17 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~FAR-WATCH-PULLS-A-CLAMPED-SHIP: a far watch that ends before the ship was unloaded pulls a rocket on its launch clamps out of place~~ DONE 2026-12-22 (filed the same day from lane FW-30's INVALID at 7f21d8fad6; far watch, rare in unmodded play; branch `claude/review-clamp-far-watch`, 1.0.6; xUnit `FarWatchClampedShipTests`; lane FW-38 never flown)
+
+- What happened: FW-30's ship is one leftover launch clamp on the pad. The far watch ended at once (`ghost came near the ship`), and after the hand-back the clamp stood 299 m up. The next watch read that as its rest height, found no ground under it (`terrain under the ship never answered in 1500 ticks; releasing the hold`), let go of it, and it moved another 29.6 km.
+- Cause, from stock code (decompiled 1.12.5) and that log: `LaunchClamp.SetJoint` pins the clamp to a fixed world point. Stock removes the pin on `OnVesselPack`, a message that only the root part's object gets (`Vessel.GoOnRails`), so the clamps of a real rocket keep their first pin for as long as the ship is loaded. `FloatingOrigin.setOffset` moves bodies and vessels, not pins. Stock itself never shifts the origin beside a landed ship (`Krakensbane.SafeToEngage`); the far watch does (`RecentreOriginOnDrone`, since PR #3011). At the hand-back the drone stands 300 m above the ship, so the pins end up 300 m above the ground and pull when the ship comes off rails.
+- Who meets it: a landed ship with clamps (or a base docked to one), or with a standing kerbal beside it (`KerbalEVA.anchorJoint` is not removed on rails either), that is still loaded when the watch hands back. In unmodded play stock unloads the ship within a few ticks of the first follow, so the watch must end before that; with a mod that widens the unload range it would be every watch. A ship that unloaded is rebuilt with fresh pins (FW-6, FW-22, FW-24 green). Ground anchors, deployed science and flags remove their own pins on rails.
+- Fix: (1) a landed or splashed ship that is still loaded when the hand-back starts unloads first: the drone goes past the ship's own unload range, stock unloads it, then the drone goes beside it and it loads with fresh pins (`BeginShipUnloadFirst` / `StepShipUnloadFirst`, design-far-watch.md 7.2 step 1). Not for debris stock has marked for its KSC clean-up (it would be removed at the unload), nor when the drone would leave half the body's sphere of influence behind. (2) A ship whose ground never answers is never released: the player gets the camera and the map, the ship stays on rails with its controls locked (as in stock's own ground wait) until the ground answers (`TickGroundHold`), and the ground ray starts 500 m up and reaches past the height the ship rested at.
+- Not covered: the drone lost to a crash while the ship is still loaded (`ResolveAbort`) and the in-game test runner's reset hand focus straight back to the loaded ship, with no unload. A ship whose ground never answers at all stays on rails until the player leaves the scene.
+- Flown 2026-12-22: on 980497856 FW-38's Kerbal X was thrown off the pad at up to 1,695 m/s, was 1.6 km away after 50 physics ticks and lost 4 of its 73 parts; on the fix (8f72e6611, b8062843b) it stands within 0.04 m and 0.01 m with all 73. FW-30, re-timed for PR 3098's loop turn-back, is green on both (copies at 318 km and 80.2 km); FW-6, FW-22 and FW-24 too. FW-20's `CameraSurvivesGhostRetire` was red on main as well (PR 3397 keeps the camera beside a ghost not drawn yet); the cell now waits for the ghost.
+
+---
+
 ## ~~SAVE-LOCKED-FILE-DROPS-FLIGHT~~: one recording file that cannot be written leaves the whole flight in progress out of the save [FILED 2026-12-22 from the project review, finding REC3-1; FIXED 2026-12-22 on branch `flight-file-loss` (1.0.6); xUnit `UnwritableFlightMemberTests`, `SidecarLockRetryTests`, `SaveActiveTreeSidecarPlanTests`; save, medium-high, rare]
 
 - What: nothing was lost in the session, but F5 then F9, or a crash after an autosave, lost the recording of every vessel of that flight up to the save. A member that loaded without its file (`trajectory-missing`, no data) made every later save do the same.
@@ -179,13 +190,14 @@ Small items, listed only here ("once" = read once, not checked again):
   - ~~SCN-1: a held vessel's stand-in ghost can show the shape from an older rewind.~~ DONE 2026-12-22: `ClaimedVesselHoldGhost.DropRewindSaveVessels` empties the copies on a cold load and at a Re-Fly start (`ClaimedVesselHoldGhostTests`). Owes a flight: Rewind-to-Launch with a claimed station, then a Re-Fly; expect `Rewind-save copies dropped` and a ghost shown `from=despawn`.
   - SCN-2: a throw in an in-session load skips the restore loop. SCN-3: the hydration repair forgets `VesselSnapshotGivenAway`; Test. SCN-4: pairwise id search on load. SCN-5 (once): five summaries on the wrong method.
 - Ghosts, map and Tracking Station
-  - GPE1-5: an old loop crash explodes when warp drops; no overshoot check (engine, `ParsekKSC`). Test. GPE1-6: the watch host counts mission members in the Auto loop queue; `TryGetLoopSchedule`. Test.
+  - ~~GPE1-5: an old loop crash explodes when warp drops.~~ DONE 2026-12-22 (branch `claude/review-small-b`): a loop end more than 2 real seconds past (2 s of game time at 1x, scaled by the warp rate so a crash in view at warp still plays) goes by with no explosion, splash or crash hold, in flight and at the Space Center (`GhostPlaybackEngine.IsCycleEndTooOldForEffects`). Tests `LoopCrashAgeTests`.
+  - ~~GPE1-6: the watch host counts mission members in the Auto loop queue.~~ DONE 2026-12-22 (branch `claude/review-small-b`): `ParsekFlightPlaybackHost.TryGetLoopSchedule` and the map's overlap schedule (`TryResolveOverlapScheduleAnchor`, `IsStandaloneOverlapRecording`) leave the loop-unit members out, as the engine and the Space Center do. The host also no longer refills the frame's `cachedTrajectories` to answer, which dropped the re-aimed members from it. Tests `AutoLoopQueueUnitExclusionTests`.
   - GPE2-5, PAT-3, PAT-6 (once): one recording that throws stops the ghosts after it (flight, Space Center) or breaks the Tracking Station (`GhostTrackingStationInitPatch.Prefix`). No known trigger. Tests for the first two.
   - ARC-1: the Tracking Station lifts the historical gate for every mission during a Re-Fly; `GhostMapPresence.SourceResolution.cs` 2565, use `IsInReFlySessionTree`. Test, reach not shown.
   - PAT-2: a Space Center ghost beyond 25 km is toggled every frame. PAT-4: a loop whose parts are all missing is rebuilt and logged every frame. Both `ParsekKSC.cs`.
   - PAT-5: map Switch-To through the dialog skips `SetNeutralControls`; `MapFocusObjectOnSelectPatch.ArmIntentAndSwitchTo`. PAT-7: the crash check does not wait 10 s after an error; `PredictedCrashReconcilerHost`.
   - ~~STA-2: docking mode on the map drops the watch control lock.~~ DONE 2026-12-22: both watches put their lock back on the next frame (`ReassertWatchModeControlLock`, `FarWatchController.ReassertInputLock`), and so does a Mission Rewatch's end countdown (`RewatchSession.ReassertEndingWarpLock`, unit test only); FLIGHTUIMODE was not added to the masks because it also blocks the maneuver editor. Flown 2026-12-22, lane CN-2: red on c9fba3777 (`watchLockAfterFrames=False`), green on d34aa4a02. ~~STA-3: Esc does not close the Tracking Station ghost popup.~~ DONE 2026-12-22: `ParsekTrackingStation.WasGhostPopupClosedByStock` clears the selection. Flown 2026-12-22, lane H23: red on c9fba3777 (the popup came back), green on d34aa4a02 (`escClosed=true`).
-  - Log noise and garbage: GPE1-1, GPE1-4, MAP2-5, REC2-7, PERF-8, and once: GPE1-7, GPE2-3, GPE2-4, MAP1-6.
+  - Log noise and garbage: ~~GPE1-1~~ (DONE 2026-12-22: `Auto loop queue rebuilt` is written when the queue changes), GPE1-4, MAP2-5, REC2-7, PERF-8, and once: GPE1-7, GPE2-3, GPE2-4, MAP1-6.
 - Career, rewind and routes
   - GAP1-3: a one-shot strategy can count as active for good after a rewind and block a slot; `StrategyReservationPredicates.EvaluateActivation`. Test.
   - ~~GAP4-3 (once): experience banked in a lab is not recorded, so a rewind removes it; `ExtractJustArchivedCareerEntries`.~~ DONE 2026-12-22: the recovery takes every career-log run since the kerbal's last recovery or death, so a lab's entries get a row with the recovery's own. `CrewFlightLogSnapshotTests.Recovery_TakesEveryEntryArchivedSinceTheLastFinishedFlight`. A recovery no recording owns still gets its bare `Recover` back after a rewind when a lab visit came before it: `KerbalsModule.LastFlightEntries` judges the last flight only (the lab's own entries of such an unowned trip are not put back, as before). A kerbal who died and respawned keeps his old level in one case (known limit, not touched).
@@ -319,8 +331,9 @@ Small items, listed only here ("once" = read once, not checked again):
 - Cause: stock `PauseMenu.saveAndExit` clears the persistentId tables before the scene load that `SceneExitInterceptor` blocks; nothing refills them.
 - Proof: by reading; the look on the map needs a flight.
 - Fix (S): refill the three tables from `FlightGlobals.Vessels` whenever the dialog ends with the player still in flight.
-- Built: a scene load that is refused in flight refills the three tables at once (`HighLogic_LoadScene_Patch.Postfix`, `VesselIdTables.Refill`, by stock `AddVessel`'s rule, rows already there kept), so Esc, a refused merge and a failed save are all covered; a failed save behind the dialog refills them too.
+- Built: a scene load that is refused in flight refills the three tables at once (`HighLogic_LoadScene_Outcome_Patch`, `VesselIdTables.Refill`, by stock `AddVessel`'s rule, rows already there kept), so Esc, a refused merge and a failed save are all covered; a failed save behind the dialog refills them too.
 - Proof: `SceneExitInterceptorTests`. Flown 2026-12-22, lane ESC-1: red on c9fba3777 (`merge dialog closed via=esc: vesselFound=False partFound=False`), green on d34aa4a02.
+- Corrected 2026-12-22 (branch claude/review-refill-only-refused): the first version asked Harmony for `__runOriginal` in the POSTFIX, which the installed Harmony 2.2.1 always answers with false, so every load into FLIGHT was taken for a refused one and the tables were refilled in the old scene (`scene-load-refused dest=FLIGHT` in every flight log of the day; no effect seen: a destroyed vessel takes its own row out again, stock `FlightGlobals.RemoveVessel`). A last prefix of its own now hands the answer over in `__state`. Never released. Tests: `LoadSceneOutcomePair_UnderHarmony_RefillsAfterARefusedLoadOnly` (real Harmony, red with the old read) and `NoHarmonyPostfixOrFinalizer_ReadsRunOriginal`.
 
 ---
 
@@ -341,12 +354,16 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## FLY-INTENT-EXPIRES-ON-SLOW-LOAD: when a load takes over 10 seconds, Fly on a ship no mission owns may record nothing [FILED 2026-12-22 from the project review, finding FLT-4; flight entry, medium on slow installs; NEEDS A FLIGHT before any fix]
+## ~~FLY-INTENT-EXPIRES-ON-SLOW-LOAD: when a load takes over 10 seconds, Fly on a ship no mission owns may record nothing [FILED 2026-12-22 from the project review, finding FLT-4; flight entry, medium on slow installs]~~ DONE 2026-12-22 (branch `claude/review-slow-load-fly`; xUnit; FLY-7 red on the old code, green on the fix)
 
-- Cause: `StockActionIntentMarker` (about 85) drops the Fly click after 10 s of real time, and nothing else arms a recording for a ship in orbit.
-- Checked 2026-12-22: the code path is real, but no lane or doc says how long click to flight takes on a real install, so it is not proven that it ever happens. The intent lines now print it: `ageS=` on `intent kept-armed on OnLoad` and on `cleared: ... reason=...`.
-- Flight: a steam-mirror Tracking Station Fly on an unrecorded ship in orbit. `reason=stale-intent ageS=<over 10>` and no recording prove it.
-- If proven: start the clock at the load (S). Arming the first-change watch at every flight entry would also start recordings on plain loads, so not that.
+- Cause: `StockActionIntentMarker` dropped the Fly click after 10 s of real time, and nothing else arms a recording for a ship in orbit.
+- No lane or doc says how long click to flight takes on a real install; `ageS=` on `intent kept-armed on OnLoad` and on `cleared: ... reason=...` prints it.
+- The age was checked at `ParsekScenario.OnLoad` and again at the consume; only a ship in orbit or in the air is hit (a landed one starts recording at its take-off, click or not).
+- Flown red 2026-12-22 on 6889e9293e, lane `FLY-7-ts-fly-slow-load` (FLY-3 with the flight load held 15 s by the test command): `cleared: ... reason=stale-intent ageS=16.2`, `recordingstate recording=false`, 0 recordings.
+- What the limit was for: a click that starts no flight (stock's Tracking Station Fly on an object that is not Owned only posts a message) must not be picked up by a later one. Real time was a stand-in for that, wrong both ways: a fast player could still carry such a click into the next load.
+- Built: `StockActionIntentLoadTie` ties a Fly click to the one FLIGHT load it starts. Every stock Fly control starts it in the frame of the click, so a click with no load in its frame, any other scene load after it, and a later flight load all drop it; the load itself has no limit. The 10 s now run from that flight's `onFlightReady`, where only a tree restore is left to wait for. A marker read from a file counts only inside its own load. The map Switch-To is unchanged (consumed inside its click, 2 s). `StockActionIntentLoadTieTests`.
+- First version flown red on 068c145b2 (FLY-7 and FLY-1): it learned that the load ran from `__runOriginal` in a Harmony postfix, which is always false there, so every click was dropped. It now hears it from `HighLogic_LoadScene_Outcome_Patch` (entry MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS).
+- Flown green 2026-12-22 on cf155c340: FLY-7 (`cleared: ... reason=consumed-into-segment ageS=17.9`), with FLY-1 to FLY-6, S0.8, S0.14 and S0.16 as guards.
 
 ---
 
@@ -370,15 +387,17 @@ Small items, listed only here ("once" = read once, not checked again):
 - Also found, and the likely road in play: after a Rewind-to-Launch the kerbal's stand-in flies another ship, and `ParsekKSC.SpawnAtKscEnd` emptied the EVA's one seat to avoid seating the stand-in twice. In flight the kerbal spawns as himself.
 - Flown 2026-12-22, EVA-21. Old code (b4815247f): `stand-in 'Mitcal Kerman' for reserved 'Jebediah Kerman' is Assigned`, seat left empty in PART[0], then `Vessel spawned for #9 "Jebediah Kerman"`; the save holds a spacewalk vessel with nobody in it, Jeb Available. First fix (1e6a1877c): still red, the seat emptied by the same line, then `Spawn ABANDONED (RespawnVessel) for EVA rec=... no kerbal left in the snapshot`. It read `Recording.EvaCrewName`, which is set only when a kerbal leaves a ship already being recorded; EVA-21 starts recording with Jeb outside. EVA-7 passed on that fix (a stand-in at home still takes the seat).
 - Built: at the Space Center an EVA's kerbal keeps his own seat when his stand-in is away. `SwapReservedCrewInSnapshot` decides it from the snapshot itself (every part a kerbalEVA, `VesselSnapshotOps.IsEvaVesselSnapshot`). It is the only spawn path that swaps crew in a snapshot; flight, Tracking Station and chain tips seat the recorded kerbal. A kerbal in a ship's external seat is ship crew as before. An EVA left with nobody (he is dead or aboard another live ship) is refused by both spawn paths after their last crew pass and settled as abandoned (`VesselSpawner.TryRefuseCrewlessEvaSpawn`); a later load asks again.
+- Changed later on 2026-12-22 (REWIND-CREW-XP-LOST-TO-STAND-IN): the Space Center no longer swaps crew at all, so the special case for an EVA is gone; the refusal of an EVA with nobody in it stays.
 - Second fix flown green 2026-12-22 (EVA-21, build 1130ec69b): `'Jebediah Kerman' keeps his own seat in PART[0]`, then `Vessel respawned (sit=LANDED`; the save holds Jeb outside on his own.
 
 ---
 
 ## SPAWN-BOX-IGNORES-ROTATION: a plane or rover can come back inside a craft parked in front of or behind it [FILED 2026-12-22 from the project review, finding CRW-2; vessel spawn, low-medium]
 
-- Cause: `SpawnCollisionDetector.ResolveSpawnOverlapBox` (about 1243) turns the test box along local up and ignores the recorded rotation. The 5 m padding covers rovers; two Mallards nose to tail are missed at about 21.5 to 27 m.
-- Proof: by reading. Flight: a second Mallard parked 24 m behind a recorded landing.
-- Fix (S-M): use the spawn's world rotation for the box, and a cube when it is unknown.
+- Cause: `SpawnCollisionDetector.ResolveSpawnOverlapBox` (about 1243) turns the test box along local up and ignores the recorded rotation. The 5 m padding covers rovers.
+- Wider than filed (geometry read 2026-12-22): the snapshot's position is the root part's, for a plane its cockpit at the nose, and the box's centre offset along the plane's length goes down instead of back. Around the Mallard's cockpit the box reaches about 8 m along one horizontal axis and 19 m along the other, on any heading, while the plane reaches 24 m behind its cockpit. So a craft standing under the rear fuselage is missed from 8 m behind the cockpit on one heading and from about 20 m on all; a craft in front is seen.
+- Proof: by reading. Flight: lane `SB-2-spawn-behind-parked-plane` (two Mallards in line, cockpits 16 m apart), flown RED 2026-12-22 on 6889e9293e as expected: `SpawnBehindPlane fixture: ... endpointCheckBlocked=False`, `placed: penetratingPairs=<over 0>`, the cell FAILED with `the recorded plane appeared inside the plane parked behind it`.
+- Fix (S-M): use the spawn's world rotation for the box and its centre, and a cube when it is unknown.
 
 ---
 
@@ -456,16 +475,38 @@ Small items, listed only here ("once" = read once, not checked again):
 - Cause: a kerbal's open flight log is only in the roster (stock `ProtoCrewMember`, node `FLIGHT_LOG`), and the rewind loads the roster of the launch.
 - Built: every recorded vessel snapshot carries one optional node, `PARSEK_CREW_FLIGHT_LOG`, with each kerbal's open entries at that moment (`CrewFlightLogSnapshot`, the way `PARSEK_CREW_INVENTORY` already travels). Both spawn primitives give a seated kerbal the entries his live open log lacks, under that log's own flight number, never twice, and nothing when his career log already holds one of them. An empty open log is first raised to the recorded flight number. No node (an older recording): as before. Log: `[CrewFlightLog] Restore: '<name>' outcome=`.
 - With the entries back, stock's own checks at the recovery (the "returned from" world firsts, a tourist's trip) read them too, as they would have without the rewind.
-- Kept as it was: a seat flown by a stand-in and spawned with the original gives nothing (the deeds are the stand-in's), and a level-up in a lab before the recorded end is lost with the rewind when no recovery recorded it.
+- Kept as it was: a seat flown by a stand-in and spawned with the original gives nothing (the deeds are the stand-in's; todo STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL), and a level-up in a lab before the recorded end is lost with the rewind when no recovery recorded it.
 - A ship stock is unloading reads loaded with no parts, so its crew is read from its protoVessel (`VesselUnloadState.ReadCrew`, also for the crew inventories). An entry whose kerbal is not in the spawned ship logs `outcome=NotAboard`.
 - Tests: `CrewFlightLogSnapshotTests`, `VesselUnloadStateTests.ReadCrew_MidUnload_TakesTheCrewFromTheProtoVessel`. Flight: `EVA-22-flag-credit-after-rewind` (Jeb plants a flag on a recorded EVA, commit, rewind, spawned in the Tracking Station, recovered), flown 2026-12-22: green on 925430b8e; red on 0336111a2, where the saved career log lacks the flag.
 
 ---
 
-## REWIND-CREW-XP-LOST-TO-STAND-IN: a flight that ends while you are at the Space Center gives the kerbal's stand-in the seat, and the kerbal's open deeds go to nobody [FILED 2026-12-22, by reading, while authoring EVA-22; career, medium]
+## ~~REWIND-CREW-XP-LOST-TO-STAND-IN: a flight that ends while you are at the Space Center gives the kerbal's stand-in the seat, and the kerbal's open deeds go to nobody~~ DONE 2026-12-22 (FILED 2026-12-22, by reading, while authoring EVA-22; career, medium; branch `claude/review-standin-seat`, option A; xUnit; flights owed)
 
-- What: the fix above works when the ship is spawned in a flight or in the Tracking Station. At the Space Center `ParsekKSC.SpawnAtKscEnd` first swaps every held kerbal for his stand-in (`CrewReservationManager.SwapReservedCrewInSnapshot`; EVA-7's log: `Snapshot swap: 'Jebediah Kerman' -> 'Mitcal Kerman'`). The recorded entries are keyed by the original, who is not aboard, so nothing is restored: log `[CrewFlightLog] Restore: 'Jebediah Kerman' outcome=NotAboard`.
-- Not decided: whether the original should keep his seat there, as in the other two scenes (his stand-in is usually free), or should get his entries without being aboard. An owner question; not built.
+- Story: Jeb flies a recorded flight, committed with him aboard. The player rewinds (always to the Space Center) and warps past the flight's end there. The ship came back with Jeb's stand-in in his seat, or with the seat empty when the stand-in was away; Jeb stayed held at the complex and his deeds of that flight were lost.
+- Built: the Space Center seats the kerbals who flew the recording, as the flight and Tracking Station spawns do (`ParsekKSC.SeatRecordedCrew`). It no longer reads today's stand-in map, so `CrewReservationManager.SwapReservedCrewInSnapshot` (v1 todo 167) is gone with its EVA special case. A seat a stand-in flew is recorded under its owner's name and goes back to that stand-in through the snapshot's seat record (`KerbalsModule.SeatStandInsWhoFlew`): just dropping the swap would have put Jeb in a ship he never flew while his own flight is still ahead (two rewinds in a row). The dead and already-aboard checks of the spawn primitives are unchanged. Log: `[KSCSpawn] Crew seats for #i "<ship>": the crew who flew it: <names> (standIns=N)`.
+- Why no new ruling: the user guide ("the original crew board it") and game-actions design 9.1 already say it, the other two scenes do it, and the ruling of 2026-11-04 (a death belongs to who flew) already reads a seat by who sat in it.
+- Not a hold released early: a seated kerbal stays held until the ship is recovered.
+- Review follow-up, same day: the spawn that seats a held kerbal removed his stand-in from the roster whenever the roster called him Available, and after a rewind it calls everybody so. Now that stand-ins get their own seats, that deleted Mitcal while he sat in B when Jeb's flight A ended, or left a null in the crew when both flew one ship. `CrewReservationManager.CleanUpReplacement` (every caller) keeps a stand-in who is seated in the snapshot or aboard any real ship, live or saved: `Kept replacement '<name>' (status: Available, aboard "B" (pid=N) ...)`. The mapping is dropped as before.
+- And `VesselSpawner.AssignSpawnedCrew` marks the crew of a ship that loaded Assigned, as stock does where it crews a ship (`Part.AddCrewmember`, `RecoverAsset`); stock's next save did it anyway (`KerbalRoster.ValidateAssignments`), but until then the launch dialog at the Space Center offered a kerbal who sat in a ship that had just come back. Log: `Spawned crew Available -> Assigned (RespawnVessel): <names>`.
+- Tests: `KscCrewSwapTests`, `GapDeadEvaSpawnPathTests`, `CrewInventorySnapshotTests`. Flown 2026-12-22, all green on 7fda48a63: `EVA-23-flag-credit-at-space-center` (old code c39e90a61 red on `[CrewFlightLog] Restore: 'Jebediah Kerman' outcome=NotAboard`), and the re-pinned EVA-7 (old code red, the inventory goes to 'Mitcal Kerman') and EVA-21.
+
+---
+
+## STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL: in a flight and in the Tracking Station, a ship a stand-in flew comes back with the original kerbal aboard [FILED 2026-12-22, by reading, from REWIND-CREW-XP-LOST-TO-STAND-IN; career, medium-low; NEEDS A FLIGHT before any fix]
+
+- Story: Jeb's flight A is committed with him aboard. After a rewind his stand-in Mitcal flies B, which ends before A does. After a second rewind, to before B, B's end arrives in a flight or in the Tracking Station: B comes back with Jeb in Mitcal's seat, although Jeb's own flight is still ahead. When A ends, Jeb is already aboard B, so A comes back with an empty seat (`Crew dedup: 'Jebediah Kerman' is already aboard ...`), and Mitcal's deeds on B go to nobody (`Restore: 'Mitcal Kerman' outcome=NotAboard`).
+- Cause: the recorder writes the slot owner's name in a stand-in's seat and names the stand-in only in the seat record (`PARSEK_SEATED_STANDINS`), which `VesselSpawner.SpawnOrRecoverIfTooClose` and the chain-tip spawns (`VesselGhoster`) never read. The Space Center spawn reads it.
+- Fix (S-M): call `KerbalsModule.SeatStandInsWhoFlew` on the spawn copy in `VesselSpawner.PrepareSnapshotForSpawn` and in the chain-tip spawns. Not inside `RespawnVessel` / `SpawnAtPosition`: those also put back held and claimed live ships.
+- Proof: a lane on EVA-21's route, with the stand-in's ship recorded, committed and rewound, its end crossed in the Tracking Station.
+
+---
+
+## STAND-IN-WHO-FLEW-IS-DELETED: a stand-in who flew a committed flight, and is now home, is removed from the roster like an unused one [FILED 2026-12-22, by reading, from REWIND-CREW-XP-LOST-TO-STAND-IN; career, low]
+
+- What: game-actions design 9.4 keeps a stand-in who was used in a recording (retired) and deletes an unused one. `KerbalsModule.IsKerbalInAnyRecording` answers from the crew names of the snapshots, where a stand-in's seat carries his owner's name, so a stand-in who flew and lived reads as unused. `ApplyToRoster` then deletes him when the owner is free again, and `CrewReservationManager.CleanUpReplacement` removes him, when he is at home, at every spawn that seats his owner (`Removed replacement '<name>' (was unused)`). While the owner is held he is made again under the same name with new random stats; his banked experience comes back from the ledger.
+- Not this entry any more: a stand-in ABOARD a ship. That one was deleted too, with his seat, and is kept since the review follow-up of REWIND-CREW-XP-LOST-TO-STAND-IN. What is left is a stand-in at the complex: his ship was recovered, or its end is still ahead (he then comes back in it with the new random stats).
+- Fix (S): count the names of the seat record as used, in the crew names the walk reads and in `CleanUpReplacement`. It changes who is retired in existing careers, so read a real save with it first.
 
 ---
 
@@ -476,11 +517,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## REWATCH-PUT-BACK-KEEP-BOTH: a save played on after a crashed rewatch, with Parsek removed, is still overwritten by the put-back [FILED 2026-12-22 from the put-back study, steps 3 and 4; rewatch, save safety, medium, very rare]
+## ~~REWATCH-PUT-BACK-KEEP-BOTH: a save played on after a crashed rewatch, with Parsek removed, is still overwritten by the put-back~~ DONE 2026-12-22 (put-back study steps 3 and 4; rewatch, save safety; design `docs/dev/design-mission-rewatch.md` 6.4; xUnit `RewatchPutBackTests.KeepBoth.cs`)
 
-- What is left after REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START. The dates of the files decide whose the folder is, so a save played on without Parsek (or in an older build) reads as the visit's leftover and the old career goes over it. A clock set back, or a sync tool's own dates, read a true leftover as the player's and the career ends in `RewatchKept`.
-- Also: a save folder renamed after the crash, or with a brace or a space at an end of its name, reads as gone, so it is not put back; since 2026-12-22 its copy is kept in `RewatchKept` and the main menu names it, no longer deleted. A second KSP on the same install can put a running rewatch's save back; after a failed leave in the rewatch's own session only a restart tries again.
-- Fix (M): a stamp of the visit in `persistent.sfs` itself, compared with `savedAtUT`; when the save holds newer play, or the folder changed or is gone, the copy becomes a save of its own beside it (`<save> (before rewatch <date>)`); an `in-use.lock` file held open by the session; the same gate for a Load in the session that failed. Lane MRW-20 (played on between the two boots).
+Fix: every save of a rewatch's rewound world carries `rewatchVisit`, so the career file itself says whether it is the visit's leftover; a clock that left `savedAtUT` is play without Parsek. Newer play, a new game, a renamed or missing folder: nothing is overwritten and the copy becomes the save `<save> (before rewatch <date time>)`. An odd file date no longer leaves the save rewound, a brace in the folder's name no longer reads as gone, a second KSP leaves a running rewatch's save alone (`in-use.lock`), and a Load click in the session whose put-back failed tries again. Markers of older builds keep their rules, but a clock past `savedAtUT`, or a `Restoring` marker of 1.0.5 whose career is not back, keeps both.
+What holds for a crash in a rewatch of 1.0.5 or older: its files cannot tell a week played with Parsek removed from the rewatch's leftover, so the old career is still put back under the save's name, but the replaced folder is first kept whole as the save `<save> (after rewatch <date time>)` (once, also after a plain crash); if that cannot be made, nothing is put back over it. A return point the other KSP finished means nothing is pending, and waiting for that game is no try; a copy with files gone says which.
+Red before the fix, in xUnit: the played-on, new-game, odd-date, brace, second-KSP, 1.0.5 and Load-click cases, and (review follow-up) the older marker's replaced week, its retry after a held file, the other game that left normally, and the copy with holes. Flown 2026-12-22: MRW-20 red on aa357facb (`Recovered unfinished rewatch` over the played save) and green on b02e017ae, with MRW-1, MRW-2, MRW-4 and MRW-19 green on it too. No lane covers an older build's marker or two running KSPs.
 
 ---
 
@@ -509,11 +550,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ## REWIND-FAILURE-LEFTOVERS: a rewind or Re-Fly that fails half way can leave the wrong world as the save [FILED 2026-12-22 from the project review, findings RWD1-4, RWD1-5 and RWD1-6; three parts built 2026-12-22, OPEN for the Discard Re-Fly retry; rewind, medium, rare]
 
-- Built, RWD1-5 (owner ruling 2026-12-22, "Retry briefly, then stop"): a rewind first checks that it can write `persistent.sfs` (`RewindLauncher.RefuseWhileSaveFileInUse`, 10 tries of 25 ms). Held to the end, it stops before anything changes, with one message. A file taken between that check and the write stops it too. The replay scope and an earlier rewind's held vessel copies are put back, and KSP's vessel id tables, which `GamePersistence.LoadGame` filled with the parsed save's rows, are emptied and refilled (`VesselIdTables.Rebuild`), on the null and the throw exit too. A live Re-Fly has ended by then and the message says so: it cannot end later, because the save's preprocessing (spawned vessels to strip, claims, spawn lineage) and the rewind-point capture read the recordings without it. Any other write failure goes on as before.
+- Built, RWD1-5 (owner ruling 2026-12-22, "Retry briefly, then stop"): a rewind first checks that it can write `persistent.sfs` (`RewindLauncher.RefuseWhileSaveFileInUse`, 10 tries of 25 ms). Held to the end, it stops before anything changes, with one message. A file taken between that check and the write stops it too. The replay scope and an earlier rewind's held vessel copies are put back, and KSP's vessel id tables, which `GamePersistence.LoadGame` filled with the parsed save's rows, are emptied and refilled (`VesselIdTables.Rebuild`), on the null and the throw exit too. The same repair runs where a Re-Fly or a Discard Re-Fly stops at its load (`RewindInvoker.StartInvoke`, `RevertInterceptor.TryLoadGameAndAssign`, and a discard whose scene does not open): stock's `LoadGame` empties the tables whatever it makes of the file, and the player stays in the running scene. A live Re-Fly has ended by then and the message says so: it cannot end later, because the save's preprocessing (spawned vessels to strip, claims, spawn lineage) and the rewind-point capture read the recordings without it. Any other write failure goes on as before.
 - Built, RWD1-6: every failure after a Re-Fly's load, the failed restore of the recordings included, takes one exit (`RewindInvoker.FailAfterLoad`): a message and the career recalculation. A step that throws after the session marker is written is logged and the Re-Fly goes on (`RunStepOfLiveSession`). The wait for the flight is over after 300 frames and 10 s, both, and the recorder's own wait for the Re-Fly start is as long. Still so after such a failure: no vessel holds, and no way back to the save from before the Re-Fly.
 - Built, RWD1-4: a throw in the rewind load's career recalculation is logged and the load goes on, so the rewind always ends. No real trigger known; the deferred recalculation is left as it is.
 - To do, after the supply route PR that changes `RevertInterceptor.cs`: the same retry for the rewound save of a Discard Re-Fly (about line 590). A Discard is never refused.
-- Tests: `RewindFailureExitTests`, `ParsekScenarioOnLoadStepOrderTests.RewindRecalcFault`. No lane holds the save file or breaks a load; the normal paths are in the rewind and Re-Fly lanes. The id tables after a stopped rewind have not been seen in the game.
+- Tests: `RewindFailureExitTests`, `ParsekScenarioOnLoadStepOrderTests.RewindRecalcFault`. No lane holds the save file or breaks a load; the normal paths are in the rewind and Re-Fly lanes. The id tables after a stopped rewind or Re-Fly have not been seen in the game.
 
 ---
 
@@ -576,28 +617,32 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## WATCH-CAMERA-ON-NEWEST-COPY: while you watch an older copy of an overlapping loop, a vessel change ties the camera to the newest copy [FILED 2026-12-22 from the project review, findings GAP2-1 and GAP2-2; watch, low-medium]
+## ~~WATCH-CAMERA-ON-NEWEST-COPY: while you watch an older copy of an overlapping loop, a vessel change ties the camera to the newest copy~~ DONE 2026-12-22 (branch `claude/review-small-b`, a flight owed) [FILED 2026-12-22 from the project review, findings GAP2-1 and GAP2-2; watch, low-medium]
 
-- What: the view turns with the other ghost and can go black when that one is hidden (needs a flight). The Watching box always shows the newest copy's distance.
-- Cause: `WatchModeController.OnVesselSwitchComplete` (about 5217) and `DrawWatchModeOverlay` (about 1181) read `ghostStates[watchedRecordingIndex]`.
-- Proof: by reading. Flight: `kerbin-splashdown-overlap-loop`, an older copy past 190 km. Fix (S): `FindWatchedGhostState()` and `ResolveWatchedStateReadOnly()`.
-
----
-
-## MAP-COPY-BOOKKEEPING: copies of an overlapping mission loop lose their label, can leak, and can break the map camera [FILED 2026-12-22 from the project review, findings MAP1-1, MAP1-2 and MAP1-5; map, medium]
-
-- MAP1-5 (by reading): when the map is focused on an older copy that ends, `RemoveOverlapInstance` (`GhostMapPresence.OverlapInstances.cs` 740) calls `Die()` without `RetargetPlanetariumCameraOffDyingGhost`. GHOST-MAP-SINGLE-REMOVAL-CAMERA-NRE (done v12) saw stock's map throw every frame for that.
-- MAP1-1, MAP1-2: a removed row leaks its copies, and an inserted row makes the copies lose their recording. Tests `MAP1-1`, `MAP1-2`.
-- Fix (S): the retarget call; destroy the copies first in `HandleCommittedRecordingRemoving`; add the shifted copies when the pid index is rebuilt.
+- Cause: `WatchModeController.OnVesselSwitchComplete` and `DrawWatchModeOverlay` read `ghostStates[watchedRecordingIndex]`, the row's newest launch.
+- Built: both read `ResolveWatchedStateReadOnly()`. `FindWatchedGhostState()` was not used in the handler: it adopts another launch and retargets by itself. While the camera waits on its anchor (the hold at an end, or the wait for the next launch's ghost) a ship change puts it back on that anchor.
+- Tests: `WatchVesselSwitchRetargetTests` (the box by its source: OnGUI does not run headless).
+- Flown 2026-12-22, green: lane `WRC-2-watch-older-copy-ship-change` (a kerbal leaves the ship while launch 0 of WRC-1's loop is watched): `Watch focus (vessel-switch): ... source=overlap cycle=0`; the code before the fix (46ac55fb6^) logs `source=primary` there. The Watching box prints nothing to the log: a look at its distance stays owed.
 
 ---
 
-## MAP-COPIES-ON-NEWEST-ORBIT: older copies of a looped mission are drawn on the newest copy's orbit [FILED 2026-12-22 from the project review, finding MAP1-3; map, medium]
+## ~~MAP-COPY-BOOKKEEPING: copies of an overlapping mission loop lose their label, can leak, and can break the map camera~~ DONE 2026-12-22 (branch `claude/review-small-b`, a flight owed) [FILED 2026-12-22 from the project review, findings MAP1-1, MAP1-2 and MAP1-5; map, medium]
 
-- Cause: `ShadowRenderDriver.RunFrame` seeds every copy at the shared time, and `GhostOrbitLinePatch.cs` (547-592) applies it to copies too.
-- Proof: by reading. Flight: V17M, compare each copy's body and orbit with its own cycle time. Fix: skip that seed for copies (S), or seed at each copy's own time.
+- MAP1-5: `RemoveOverlapInstance` calls `RetargetPlanetariumCameraOffDyingGhost` before `Die()`, as the single removal does (GHOST-MAP-SINGLE-REMOVAL-CAMERA-NRE, done v12, saw stock's map throw every frame without it).
+- MAP1-1: `HandleCommittedRecordingRemoving` destroys the removed row's copies first; the reindex only forgot them.
+- MAP1-2 (a shifted copy lost its recording) was fixed by PR #3427 (`ShiftIndexKeyedPresence`, OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP).
+- Tests: `OverlapCopyBookkeepingTests`. Owed, a flight: the map focused on an older copy until it ends (FW-31's looped mission).
 
 ---
+
+## ~~MAP-COPIES-ON-NEWEST-ORBIT: older copies of a looped mission are drawn on another copy's orbit~~ CLOSED 2026-12-22 as a duplicate of OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP, fixed by PR #3427 [FILED 2026-12-22 from the project review, finding MAP1-3; map, medium]
+
+- The second fix built for it on branch `claude/review-small-b` was removed again. Lanes: OC-2 loops V20M's recording and gates each of two copies on its own body at its own time (Jool, Sun, Kerbin), FW-31 gates the clock; V20M is unchanged.
+- V20M's runs of 2026-08-27 had read this defect on every copy (`body=Jool sma=590325785`, 36 of 41 created on another orbit) and filed it as an instrument limit (TIMEJUMP-CANNOT-OBSERVE-LIVE-FRAME-OVERLAP-PROTOS-ON-LONG-PITCH-SUBJECTS, done v11).
+
+---
+
+## REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet a map line can be drawn off its orbit [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
 
 ## ~~REAIM-WINDOW-PICK-IGNORES-EARLY-LAUNCH~~: a looped flight to another planet that launches early reads the previous window until its nominal launch time [FOUND and FIXED 2026-12-22 by step P1 of `docs/dev/plans/plan-reaim-departure-restitch.md`; branch `claude/s3-p1-window-1797937154` (1.0.6); xUnit `ReaimWindowForCopyTests`; nothing visible today; re-aim, map, flight, low]
 
@@ -620,9 +665,9 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ## REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet a map line can be drawn off its orbit or for the previous window [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
 
-- MAP2-1: `ResolveLandingTurnedMapOrbitSegments` returns nothing for an orbit arrival, so a burn between two target orbits is anchored to the unturned ones. MAP2-2: the anchor slides a long leg on a tilted orbit. MAP2-3: two caches key a window by number only, so a loop turned off and on shows the old path.
+- MAP2-1: `ResolveLandingTurnedMapOrbitSegments` returns nothing for an orbit arrival, so a burn between two target orbits is anchored to the unturned ones. MAP2-2: the anchor slides a long leg on a tilted orbit. ~~MAP2-3: two caches key a window by number only, so a loop turned off and on shows the old path.~~ DONE 2026-12-22 (branch `claude/review-small-b`): the Director's chain key and the run arcs' key carry the window's plan digest (`GhostMapPresence.ResolveReaimWindowDigest`), for a turned later piece its transfer member's, in orbit and in landing loops; tests `ReaimWindowCacheKeyTests`.
 - Left from REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS: the 3D ghost of an orbit arrival stands still during the capture burn.
-- Proof: tests `MAP2-1`, `MAP2-2`, `MAP2-3`. Fix: return the turned list for every turned window and turn the leg before anchoring (one change); put the `ReaimWindowDigest` digest in both keys.
+- Proof: tests `MAP2-1`, `MAP2-2`. Fix: return the turned list for every turned window and turn the leg before anchoring (one change).
 
 ---
 
@@ -633,10 +678,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## LOOP-RESET-KEEPS-OLD-COLOURS: a looping ghost starts its next run with lit cabin lights and a charred heat shield [FILED 2026-12-22 from the project review, findings GPE2-1 and GPE2-2; ghosts, medium]
+## ~~LOOP-RESET-KEEPS-OLD-COLOURS: a looping ghost starts its next run with lit cabin lights and a charred heat shield~~ DONE 2026-12-22 (branch `claude/review-small-b`) [FILED 2026-12-22 from the project review, findings GPE2-1 and GPE2-2; ghosts, medium]
 
-- Cause: `ResetForLoopCycle` clears the state but writes no material. GPE2-2 (ReStock's scanner screen): `CollectGhostOwnedMaterials` misses deploy-driven colours, so the reentry build disconnects them.
-- Proof: tests `GPE2-1`, `GPE2-2` (apply one; they share a helper). Fix (S): call `ResetColorChangersToBuild` in the baseline reapply before the snapshot baselines and drop the seam's own call (`GhostSeamHandoverTests` pins the order); list those materials too.
+- GPE2-1: `ResetForLoopCycle` cleared the state but wrote no material. `ReapplySpawnTimeModuleBaselinesForLoopCycle` now calls `ResetColorChangersToBuild` before the snapshot baselines, which light a lamp that was on at the start again; the seam handover's own call is gone, it runs the same reset.
+- GPE2-2 (ReStock's scanner screen): `CollectGhostOwnedMaterials` lists the colours a deployable's clip drives, so the reentry build no longer disconnects them.
+- Tests: `LoopCycleColourResetTests`. Flown 2026-12-22, H36 green 12 / 12 and red on the old code: its new cell `LoopCycleResetPutsPartColoursBack` reads both colours off a real ghost's material after the loop reset; the code before the fix (562ebeeda^) fails it with `the new loop cycle keeps the last cycle's lit cabin light`. GPE2-2 needs a ReStock install and is not in it.
 
 ---
 
@@ -2404,7 +2450,7 @@ Flown 2026-12-22. Old code (154399c47), MRW-19: `Return restore failed ... Shari
 
 Review of the branch, 2026-12-22, two more ways to lose a career, both red in xUnit first. (1) A marker that could not be read was given up with no trace when its copy could not be moved either; the save opened and a later start put the old career over it. Now the give-up leaves a note in the save folder, a held marker is read again, and a give-up that nothing can record keeps the save closed. (2) The copy of a save folder that was renamed, or on a drive that was not there, was deleted; it is kept, and the main menu says where. Also: a full disk is no longer called "in use by another program"; a file or copy damaged by a power loss no longer gives the career up; a 1.0.5 marker is not put back over a new recording or a new named save (`recoveryRule = 3`). A re-flight of MRW-4 and MRW-19 on this commit is owed.
 
-What still overwrites newer play is REWATCH-PUT-BACK-KEEP-BOTH.
+What still overwrote newer play was REWATCH-PUT-BACK-KEEP-BOTH, done the same day.
 
 ## ~~FAR-WATCH-POLE-GHOST-ENDS-WATCH~~: watching a ghost at rest near a pole of a slowly turning body ended the watch, and left a Rewatch [FILED 2026-12-15 from the watch / Rewatch code review (finding A1), FIXED 2026-12-15, branch `watch-review-drone` (1.0.5); design `docs/dev/design-far-watch.md` 6.3 step 4; xUnit `CameraDroneHoldableStateTests`; far watch, rewatch, medium]
 

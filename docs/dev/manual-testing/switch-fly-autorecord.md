@@ -24,7 +24,7 @@ confirm the expected log lines fired.
    - Recordings table shows a new in-progress recording for that vessel (NEW
      recording id, not a resume of an existing one).
    - `KSP.log` contains `[SwitchIntentPatch] TS Fly intent armed:` followed
-     within 10 seconds by `[SwitchSegment] armed:` with `entryReason=TrackingStationFly`.
+     once the flight has loaded by `[SwitchSegment] armed:` with `entryReason=TrackingStationFly`.
    - The first-modification watcher does NOT fire (no `Auto-record started
      (post-switch ...)` line for this switch).
 

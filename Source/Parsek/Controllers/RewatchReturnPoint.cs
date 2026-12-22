@@ -194,10 +194,11 @@ namespace Parsek
 
         /// <summary>
         /// Gives a return point up for good (6.4): no later start restores from it, whatever the
-        /// folder holds then, and it is never deleted. The marker's phase is written first, then
-        /// the whole directory is moved out of the return points' root under its own name, so
-        /// the save can be rewatched again; a crash between the two leaves the phase, and the
-        /// next start only moves. When the marker cannot be written a note in the save folder
+        /// folder holds then, and its copy is never lost. The marker's phase is written first, then
+        /// the copy becomes a save of its own beside the save (<paramref name="keepAsSave"/>, which
+        /// returns its name or null). When it cannot, the whole directory is moved out of
+        /// the return points' root under its own name. Either way the save can be rewatched again;
+        /// a crash in between leaves the phase, and the next start goes on from there. When the marker cannot be written a note in the save folder
         /// stands for it: going on playing needs that folder writable, so a save that can be
         /// played on can also record the skip. <paramref name="noteInSave"/> is false for a save
         /// folder that is gone: a note would make it anew. Returns the kept directory's name, or
@@ -206,7 +207,7 @@ namespace Parsek
         /// not open. Never throws.
         /// </summary>
         internal static string GiveUp(string saveDir, string pointDir, RewatchMarker marker, string reason,
-            out bool final, out bool held, bool noteInSave = true)
+            Func<string> keepAsSave, out bool final, out bool held, out string ownSave, bool noteInSave = true)
         {
             string recorded = null;
             held = false;
@@ -233,10 +234,11 @@ namespace Parsek
                 }
             }
             DeleteStaging(saveDir);
-            string kept = MoveToKept(pointDir, marker.StartedUtcTicks);
+            ownSave = keepAsSave();
+            string kept = ownSave == null ? MoveToKept(pointDir, marker.StartedUtcTicks) : null;
             string line = "recovery: skip is final folder=" + Path.GetFileName(pointDir) + " reason=" + reason
-                + " recorded=" + (recorded ?? "none") + " keptAs=" + (kept ?? "-");
-            final = recorded != null || kept != null;
+                + " recorded=" + (recorded ?? "none") + " keptAs=" + (kept ?? "-") + " ownSave=" + (ownSave ?? "-");
+            final = recorded != null || kept != null || ownSave != null;
             if (!final)
                 ParsekLog.Warn(RewatchDecisions.Tag, line + ": nothing could be written; the save does not open until something can");
             else
@@ -302,6 +304,7 @@ namespace Parsek
                 string target = name;
                 for (int n = 2; Directory.Exists(Path.Combine(keptRoot, target)) || File.Exists(Path.Combine(keptRoot, target)); n++)
                     target = name + "-" + n.ToString(ic);
+                RewatchInUseLock.Release(pointDir);
                 Directory.Move(full, Path.Combine(keptRoot, target));
                 return target;
             }
@@ -575,6 +578,47 @@ namespace Parsek
                 visitStartedUtcTicks: marker.StartedUtcTicks);
         }
 
+        /// <summary>
+        /// What the save folder's career file says about itself (6.4). Throws when another program
+        /// holds it past the usual tries.
+        /// </summary>
+        internal static RewatchCareerFacts ReadCareerFacts(string saveDir, bool sameAsCopy)
+        {
+            var facts = new RewatchCareerFacts { SameAsCopy = sameAsCopy, ClockUT = double.NaN, SavedAtUT = double.NaN };
+            string path = Path.Combine(saveDir, RewatchRestorePlan.CareerFileName);
+            // Stock's parser throws on an emptied file.
+            var file = new FileInfo(path);
+            if (!file.Exists || file.Length == 0)
+                return facts;
+            ConfigNode root = null;
+            try
+            {
+                FileIOUtils.RetryWhileHeld(last => root = ConfigNode.Load(path), new FileIOUtils.HeldFileBudget());
+            }
+            catch (Exception ex) when (!(ex is IOException) && !(ex is UnauthorizedAccessException))
+            {
+                // Text the parser gives up on: nothing is known of it, so it may be anybody's play.
+                ParsekLog.Warn(RewatchDecisions.Tag, "recovery: the career file cannot be parsed " + ex.GetType().Name + ": " + ex.Message);
+                facts.HasGame = true;
+                return facts;
+            }
+            ConfigNode game = root != null ? root.GetNode("GAME") : null;
+            if (game == null)
+                return facts;
+            facts.HasGame = true;
+            ConfigNode parsek = SavedAtUTStamp.FindParsekScenarioNode(game);
+            facts.VisitStamp = RewatchVisitStamp.Read(parsek);
+            facts.SavedAtUT = ReadDouble(parsek, SavedAtUTStamp.Key);
+            facts.ClockUT = ReadDouble(game.GetNode("FLIGHTSTATE"), "UT");
+            return facts;
+        }
+
+        private static double ReadDouble(ConfigNode node, string key)
+        {
+            double value;
+            return node != null && double.TryParse(node.GetValue(key), NumberStyles.Float, ic, out value) ? value : double.NaN;
+        }
+
         // ------------------------------------------------------------------ prepare (5.2 steps 3-4)
 
         internal struct CopyStats
@@ -675,6 +719,7 @@ namespace Parsek
         {
             try
             {
+                RewatchInUseLock.Release(pointDir);
                 if (Directory.Exists(pointDir))
                     DeleteTree(pointDir);
                 ParsekLog.Verbose(RewatchDecisions.Tag, "return point discarded reason=" + (reason ?? "(none)")
@@ -702,6 +747,7 @@ namespace Parsek
                 marker.RecoveryRule = RewatchMarker.CurrentRecoveryRule;
                 marker.Files.Clear();
                 WriteMarker(pointDir, marker);
+                RewatchInUseLock.Take(pointDir);
                 // An older give-up's note must not speak for this visit.
                 string oldNote = Path.Combine(saveDir, UndatedSkipNoteRelativePath);
                 if (File.Exists(oldNote))

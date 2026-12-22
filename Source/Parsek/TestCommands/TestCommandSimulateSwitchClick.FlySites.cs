@@ -139,6 +139,36 @@ namespace Parsek.TestCommands
         /// <summary>The verb's budget ran out.</summary>
         internal const string FlyTimeoutReason = "fly-timeout";
 
+        // ----- The slow PC (todo FLY-INTENT-EXPIRES-ON-SLOW-LOAD) -----
+
+        /// <summary>Optional argument of the two fly sites: whole seconds the main thread is
+        /// held when stock requests the FLIGHT load, as a slow disk holds it.</summary>
+        internal const string LoadStallArgKey = "loadStallSeconds";
+
+        /// <summary>The longest stall. The verb's budget covers it plus an ordinary load.</summary>
+        internal const int MaxLoadStallSeconds = 60;
+
+        /// <summary>REJECTED: the value is no whole number from 1 to
+        /// <see cref="MaxLoadStallSeconds"/>, or the site has no scene load to hold.</summary>
+        internal const string LoadStallArgInvalidReason = "load-stall-arg-invalid";
+
+        /// <summary>True with 0 for an absent argument, true with the seconds for a valid one.
+        /// The map site switches in place, so there a present argument is refused.</summary>
+        internal static bool TryParseLoadStall(SwitchClickSite site, string raw, out int seconds)
+        {
+            seconds = 0;
+            if (raw == null)
+                return true;
+            if (!IsFlySite(site))
+                return false;
+            if (!int.TryParse(raw, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out int parsed)
+                || parsed < 1 || parsed > MaxLoadStallSeconds)
+                return false;
+            seconds = parsed;
+            return true;
+        }
+
         /// <summary>The fly-site REJECTED vocabulary, in gate order.</summary>
         internal static readonly string[] FlyRejectReasons =
         {

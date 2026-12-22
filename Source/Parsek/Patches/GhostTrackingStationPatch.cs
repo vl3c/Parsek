@@ -690,8 +690,8 @@ namespace Parsek.Patches
     /// which transitions to FLIGHT. The Prefix arms BEFORE the save+scene-transition
     /// so the serialized marker survives into FLIGHT. The method is <c>void</c>, so
     /// there is no synchronous early-return signal a Postfix could read for refusal
-    /// cleanup; cross-run-orphan + TTL handle the leak case where the scene
-    /// transition never completes.
+    /// cleanup; <see cref="StockActionIntentLoadTie"/> keeps the marker to the
+    /// load this click starts, so one that starts none (an object not Owned) leaks nowhere.
     /// </summary>
     [HarmonyPatch(typeof(SpaceTracking), "FlyVessel")]
     // Both this Prefix and the sibling GhostTrackingFlyPatch's Prefix are owned by

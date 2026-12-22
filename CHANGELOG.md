@@ -28,6 +28,8 @@ Not released yet.
   the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
 - **The far camera stays on the copy of a looped mission you watch** when a newer copy launches
   beside your ship. (FAR-WATCH-DROPS-COPY-AT-A-LAUNCH)
+- **A rocket on its launch clamps can no longer be pulled out of place** when you stop watching a
+  far ghost right after you started. (FAR-WATCH-PULLS-A-CLAMPED-SHIP)
 - **A watched loop that ends in orbit keeps flying at its end,** and a watch left with no ghost of
   the mission to follow ends by itself after 45 s. (LOOP-WATCH-HOLD-HAS-NO-LIMIT)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
@@ -88,6 +90,18 @@ Not released yet.
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
 - **A big ship's ghost no longer vanishes as a load or staging finishes,** and its undocks show as
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
+- **The map stays usable when a ship of a looped mission you focused ends its flight** while newer
+  ones fly on. (MAP-COPY-BOOKKEEPING)
+- **A looping ghost starts each run with the lights it was recorded with and a clean heat shield.**
+  (LOOP-RESET-KEEPS-OLD-COLOURS)
+- **A looping ghost's old crash no longer explodes when you leave time warp,** in flight and at the
+  Space Center.
+- **Watching an older copy of a loop, the camera stays on it when your ship changes,** and the
+  Watching box shows its distance. (WATCH-CAMERA-ON-NEWEST-COPY)
+- **The watch camera and the map keep time with a ghost on the Auto loop** while a mission loops
+  beside it.
+- **A flight to another planet whose loop you turn off and on again no longer shows its old path**
+  on the map. (REAIM-MAP-LEG-TURN-LEFTOVERS)
 - **Esc now closes the ghost popup in the Tracking Station,** which came straight back.
 - **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
 - **A part a kerbal held before an F5 still shows in the replay after an F9.** (FLT-2)
@@ -100,6 +114,8 @@ Not released yet.
 
 - **After a crash in a rewatch, your save opens only once it is really put back;** a message says
   which file another program is using. (REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START)
+- **What you played on after a crash in a rewatch is kept, and so is your save from before it:**
+  you then have two saves. (REWATCH-PUT-BACK-KEEP-BOTH)
 - **No more short beep in a rewatch each time a kerbal leaves or boards a ship.**
   (REWATCH-EVA-BLEEP)
 - **A rewatch's `>>>` warp starts at full speed, slows faster and stops 5 s before the moment**
@@ -185,6 +201,8 @@ Not released yet.
   discarded flight.** (VESSEL-NAME-STALE-COVERED-IDS)
 - **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
   to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
+- **Fly on a ship in orbit now records also when the flight takes over 10 seconds to load.**
+  (FLY-INTENT-EXPIRES-ON-SLOW-LOAD)
 - **Flying an Unfinished Flight a second time no longer shows your first attempt's ghost** beside
   your ship. (SECOND-REFLY-SHOWS-FIRST-ATTEMPT)
 - **A Re-Fly that cannot start after loading now says so** and puts your career right; slow PCs
@@ -222,6 +240,10 @@ Not released yet.
 
 - **Kerbals still out on a mission when you rewind keep the experience they had earned on it** once
   their ship is back and you recover it. (REWIND-LOSES-OPEN-CREW-XP)
+- **A ship that comes back while you are at the Space Center now has its own crew aboard,**
+  not their stand-ins or an empty seat. (REWIND-CREW-XP-LOST-TO-STAND-IN)
+- **The crew of a ship that just came back are no longer offered for your next launch,** and a
+  stand-in aboard a ship is no longer deleted when the kerbal he stands in for returns.
 - **Experience a kerbal banked in a lab is no longer lost by a later rewind** once he is recovered.
   (GAP4-3)
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
