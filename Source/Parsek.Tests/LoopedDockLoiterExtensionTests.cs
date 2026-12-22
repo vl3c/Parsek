@@ -209,6 +209,22 @@ namespace Parsek.Tests
             Assert.True(worst < 0.25, "station phase against the map ghost " + worst.ToString("R"));
         }
 
+        // catches: the station lock of a timing-only recording (LSD-2) with no station velocity, so
+        // only the miss distance decides whether the station has moved.
+        [Fact]
+        public void Lsd2_TheLockReadsTheStationSpeed()
+        {
+            L.LoadedFixture f = L.Load("bdock-recorded", Lsd2Tree);
+            Assert.True(f != null, "the committed fixture bdock-recorded must be found");
+            BuildUnit(f, Lsd2Tree);
+            string line = logLines.Last(l => l.Contains("StationMeeting:"));
+            output.WriteLine(line);
+            Assert.Contains("source=relative", line);
+            double speed = DockBranchStationConstraintTests.ParseSpeedDelta(line, out StationVelocitySource from);
+            Assert.Equal(StationVelocitySource.SectionSamples, from);
+            Assert.InRange(speed, 0.0, StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond);
+        }
+
         // catches: a loop clock that drops the knob's loiter extension (the ghost a parking orbit
         // or more early at the station), and a timing-only approach whose skew restarts on each
         // pass of the wrapped rev (a drawn-UT jump at every wrap).
