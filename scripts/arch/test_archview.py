@@ -4308,13 +4308,15 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The playback lane (ParsekFlightPlaybackLane, P2b-02 to P2b-06) names LoopUnitSet through
         # GhostPlaybackLogic, and its entry names two types nested in ParsekFlight, so both join:
         # two more, 501. It must not call the positioner: that reference takes the semantic residue to 124.
+        # The race session and its facade (R1-08) are a pair of their own, one more 2:
+        # RaceSession owns its RaceRuntime, and RaceRuntime.Current forwards to it.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
         # The multiplayer line's three on top of main's eight: 499; the lane's two: 501.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [501, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [501, 9, 4, 3, 2, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then

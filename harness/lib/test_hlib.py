@@ -1309,7 +1309,9 @@ class SpecValidationRejectTests(unittest.TestCase):
         # key, rebound and read (KEY-1 / KEY-2).
         # 76 / 4 after SetVesselOrbit, an ADDITION by one: a non-active orbiting vessel moved
         # off its orbit on rails and back (LSD-5, todo LSD5-SEPRATRON-NO-PUSH).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 76)
+        # 77 / 4 after RaceCommand, an ADDITION by one: the multiplayer race of the loaded save
+        # (action=status, plan R1-08 / R1-09).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 77)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -20448,6 +20450,41 @@ class TrackingStationRouteSourceSyncTests(unittest.TestCase):
         for reason in hlib.TSROUTE_POST_ACT_REASONS:
             self.assertNotIn(reason, hlib._SEAM_REFUSAL_SUBKINDS)
             self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+
+class RaceCommandSourceSyncTests(unittest.TestCase):
+    """`RaceCommand`. Reads OUTSIDE harness/: the verb and the action table of the
+    comment-stripped TestCommands/TestCommandRaceCommand.cs. Nothing else would catch a spec
+    naming an action the seam does not know: `action` has no single owner verb."""
+
+    PATH = os.path.join(PARSEK_SOURCE_DIR, "TestCommands", "TestCommandRaceCommand.cs")
+
+    def test_the_verb_and_the_actions_mirror_the_c_sharp(self):
+        self.assertTrue(os.path.isfile(self.PATH), "the C# RaceCommand half moved: %s" % self.PATH)
+        with open(self.PATH, encoding="utf-8-sig") as fh:
+            text = _strip_cs_comment_lines(fh.read())
+        consts = dict(re.findall(r'internal const string (\w+) = "([^"]*)";', text))
+        self.assertEqual(consts["Verb"], hlib.RACECOMMAND_VERB)
+        self.assertIn(hlib.RACECOMMAND_VERB, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertEqual("action", consts["ActionKey"])
+        table = re.search(r"KnownActions = \{([^}]*)\}", text).group(1)
+        self.assertEqual([consts[n.strip()] for n in table.split(",")],
+                         list(hlib.RACECOMMAND_ACTIONS))
+        for name in ("MissingArgReason", "UnknownActionReason"):
+            self.assertEqual("driver-arg", hlib.classify_seam_refusal_subkind(consts[name]))
+
+    def test_roles_follow_the_read_only_action(self):
+        self.assertEqual(("status",), hlib.RACECOMMAND_ACTIONS,
+                         "an action that changes anything makes RaceCommand world-mutating")
+        self.assertEqual(hlib.TAIL_ROLE_INERT, hlib.SEAM_VERB_TAIL_ROLE["RaceCommand"])
+        self.assertFalse(hlib.post_mission_step_gates("RaceCommand"))
+
+    def test_the_step_check(self):
+        check = hlib.validate_race_command_step
+        self.assertEqual([], check(3, {"action": "status"}))
+        self.assertIn("missing-arg", check(3, {})[0])
+        self.assertIn("unknown-action", check(3, {"action": "Status"})[0])
+        self.assertIn("args.folder", check(3, {"action": "status", "folder": "x"})[0])
 
 
 class MemoryProbeSourceSyncTests(unittest.TestCase):
