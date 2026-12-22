@@ -909,8 +909,7 @@ removal brings the flag back when replay reaches its moment.
 `FlagSite.PickUp` notes the flag and the active EVA kerbal for the duration of the call; the flag's
 `onVesselWillDestroy` inside it then appends a `FLAG_PICKED_UP` segment event (body, position, name;
 `FlagPickUp`) to the recording of that kerbal, foreground or background tree member, besides the
-tombstone. The foreground case writes the active tree recording directly, because the mid-flight
-serialization flush does not move the recorder's segment events and an F5 would miss it. When replay reaches the event (`GhostPlaybackLogic.ApplyFlagPickUps`, run before the
+tombstone. The foreground case writes the active tree recording directly when there is one. When replay reaches the event (`GhostPlaybackLogic.ApplyFlagPickUps`, run before the
 plants of the same walk so a catch-up walk never plants a flag it would take down), it writes the
 same tombstone at the pick-up UT and takes down a standing flag at that spot. A walk that finds the
 tombstone already written (the live pick-up itself, an earlier walk, a loop cycle) does nothing. So
@@ -983,9 +982,10 @@ run is not cut), `RecordingOptimizer.SplitAtUT` re-states the open hold's last s
 second piece (`HeldPartTrack.SeedSecondPieceAtSplit`), so that piece's ghost draws the part from its
 first frame. A merge simply keeps both copies.
 
-**Known limit.** The recorder's segment events reach the tree recording when the recorder stops, not at
-a mid-flight save (the same as `TIME_JUMP`), so an F5 taken while a part is held and then loaded with F9
-loses the samples written before the F5: the replay of that stretch shows the kerbal without the part.
+**An F5 inside a hold.** The save flush moves the recorder's segment events to the tree recording with
+the other lists, so an F9 keeps the samples written before the F5. Stock does not save an open
+placement, so the resume writes a `HELD_PART_RELEASED` at the resume UT when the last held-part event
+is still a pose (`HeldPartTrack.CloseOpenHoldAtResume`).
 
 **Scenarios, step by step.**
 

@@ -464,6 +464,16 @@ namespace Parsek
             bool treeTrimmed = ParsekScenario.TrimForQuickloadResume(
                 ActiveTree, activeRec, resumeUT, trimScope, quicksaveFacts);
             quickloadResumeCutUT = resumeUT;
+            // Stock never saves the placement a kerbal had open, so a hold the save carries as
+            // still open ended at the load. Without this the ghost holds the part to its end.
+            if (HeldPartTrack.CloseOpenHoldAtResume(activeRec.SegmentEvents, resumeUT, out string heldPart))
+            {
+                activeRec.MarkFilesDirty();
+                ParsekLog.Info("Recorder",
+                    $"Held part: released part='{heldPart}' reason=quickload-resume " +
+                    $"rec='{activeRec.RecordingId}' " +
+                    $"ut={resumeUT.ToString("F2", CultureInfo.InvariantCulture)}");
+            }
 
             bool hasTailEnv = TryGetTailTrackSectionEnvironment(activeRec, out SegmentEnvironment tailEnv);
             if (hasTailEnv)

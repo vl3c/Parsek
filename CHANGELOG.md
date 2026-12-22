@@ -83,6 +83,8 @@ Not released yet.
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
 - **Esc now closes the ghost popup in the Tracking Station,** which came straight back.
 - **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
+- **A part a kerbal held before an F5 still shows in the replay after an F9,** and so does a part
+  that broke before it. (FLT-2)
 
 ### Mission Rewatch
 

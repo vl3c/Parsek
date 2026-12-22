@@ -43,7 +43,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 Small items, listed only here ("once" = read once, not checked again):
 
 - Recording and saving
-  - FLT-2 / REC1-1 / ARC-2: an F5 while recording leaves out time-jump, held-part and breakage events, so an F9 loses them; `ParsekFlight.FlushRecorderIntoActiveTreeForSerialization`, `ParkedSplitSaveOverlay`. Trap: a resume must then write a HeldPartReleased. Tests.
+  - ~~FLT-2 / REC1-1 / ARC-2: an F5 while recording leaves out time-jump, held-part and breakage events, so an F9 loses them; `ParsekFlight.FlushRecorderIntoActiveTreeForSerialization`, `ParkedSplitSaveOverlay`. Trap: a resume must then write a HeldPartReleased. Tests.~~ DONE 2026-12-22: the save flush and the parked-split overlay move the segment events too, and a resume from an F5 writes the release of a part still held there (`HeldPartTrack.CloseOpenHoldAtResume`). `SaveFlushSegmentEventsTests`, `QuickloadResumeTests`. Flight owed: F5 while a kerbal holds a part, F9; expect `Held part: released` with `reason=quickload-resume` and the ghost holding the part up to the F5.
   - REC1-2: every part loss recomputes the predicted end; `FlightRecorder.PartEvents.cs`.
   - REC1-3 (once), FLT-5 (once): the part poll and the post-switch watch allocate each physics frame; `FlightRecorder.Sampling.cs`, `ParsekFlightPostSwitchAutoRecord.cs`.
   - REC1-5: a load that resumes a lander standing on an airless body writes a short orbit through the ground; `FlightRecorder.StartRecording.cs` 246.
