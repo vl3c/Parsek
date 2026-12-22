@@ -2969,9 +2969,8 @@ namespace Parsek
         // elements by another route entirely and is still a raw-frame (frame-naive
         // longitude) reader - pre-existing, recorded in todo-and-known-bugs.md
         // under Finding A, and NOT covered here.
-        // Known measure-zero divergence: for an EXACTLY equatorial
-        // retrograde eccentric orbit the degenerate-node argPe branch below measures
-        // CCW from +x where KSP flips on direction of motion, yielding 360-argPe.
+        // An exactly equatorial orbit has no node: as in stock the node is +x and the
+        // argument of periapsis runs along the motion, so a retrograde one is not mirrored.
         // Internal (not private) purely so the Kepler core is reachable from
         // Parsek.Tests through InternalsVisibleTo("Parsek.Tests"); see
         // BallisticExtrapolatorKeplerTests.

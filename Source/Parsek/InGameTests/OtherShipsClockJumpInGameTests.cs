@@ -25,8 +25,10 @@ namespace Parsek.InGameTests
     /// thick-air rule does not run at the Space Center.</para>
     /// <para>The category <c>ClockJumpCrewLoss</c> is one cell with a kerbal aboard the ship that
     /// hits the Mun: the dead crew and, in a career, the reputation stock takes for it must be
-    /// the same after the jump as after the warp. SOI-4 flies it in a sandbox game (no
-    /// reputation), SOI-5 in a career.</para>
+    /// the same in the jump as in the warp. Stock reports each kerbal of such a ship killed
+    /// twice and charges both reports (<c>Vessel.CheckKill</c> calls <c>MurderCrew</c>, and
+    /// <c>Vessel.Die</c> calls it again), so the cell compares the two legs and pins no number.
+    /// SOI-4 flies it in a sandbox game (no reputation), SOI-5 in a career.</para>
     /// </summary>
     public class OtherShipsClockJumpInGameTests
     {
@@ -230,27 +232,30 @@ namespace Parsek.InGameTests
                 PastTheImpactSeconds, warp.Gone, jump.Gone, warp.Killed, jump.Killed, warp.Status, jump.Status,
                 FormatReputation(warp.Charged), FormatReputation(jump.Charged),
                 FormatReputation(warp.Change), FormatReputation(jump.Change)));
-            InGameAssert.IsTrue(warp.Gone && warp.Killed == 1,
-                "the cell's own premise: stock's rails warp loses the ship and its one kerbal");
+            InGameAssert.IsTrue(warp.Gone && warp.Killed > 0,
+                "the cell's own premise: stock's rails warp loses the ship and its kerbal");
             InGameAssert.IsTrue(jump.Gone, "the jump kept a crewed ship that rails warp loses");
-            InGameAssert.AreEqual(warp.Killed, jump.Killed, "kerbals reported killed");
+            InGameAssert.AreEqual(warp.Killed, jump.Killed, "death reports");
             InGameAssert.AreEqual(warp.Status, jump.Status, "the kerbal's roster status");
             if (Reputation.Instance == null)
                 yield break;
             InGameAssert.IsTrue(warp.Charged < -1f, "the cell's own premise: stock takes reputation for a dead kerbal");
             InGameAssert.IsTrue(Math.Abs(warp.Charged - jump.Charged) < ReputationTolerance, "the reputation stock took");
-            InGameAssert.IsTrue(Math.Abs(warp.Change - jump.Change) < ReputationTolerance, "the reputation left afterwards");
+            // The net change is logged only: the warp leg runs first and earns the new career's
+            // first-time rewards (a Mun fly-by, leaving Kerbin), which the jump leg cannot earn again.
         }
 
         /// <summary>What one leg of the crew cell cost.</summary>
         private sealed class CrewLoss
         {
             internal bool Gone;
+            /// <summary>Stock's crew-killed reports, two for each kerbal lost this way.</summary>
             internal int Killed;
             internal string Status;
             /// <summary>What stock took for the death (its curve depends on the pool, hence the tolerance).</summary>
             internal float Charged;
-            /// <summary>The pool after the leg less the pool before it, ledger patch included.</summary>
+            /// <summary>The pool after the leg less the pool before it, first-time rewards and ledger
+            /// patch included. Logged, never compared.</summary>
             internal float Change;
         }
 

@@ -3,8 +3,12 @@ id = "MRW-19-rewatch-put-back-held-file"
 # =====================================================================================
 # A SAVE THAT A CRASHED REWATCH LEFT OPENS ONLY ONCE IT IS BACK.
 #
-# AUTHORED 2026-12-22, NEVER FLOWN (tag `pending-flight`; todo
-# REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START, docs/dev/design-mission-rewatch.md 6.4).
+# LIVE-PROVEN 2026-12-22 on its first flight (PASS attempt 1 on 1130ec69b; todo
+# REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START, docs/dev/design-mission-rewatch.md 6.4):
+# `Load refused folder=b1-pad-craft ... file=persistent.loadmeta held=True`, REJECTED, then
+# `Put-back finished ... result=PutBack refusedLoads=1`, careers equal. The old code 154399c47
+# read as below: INVALID, boot 2's first LoadGame answered OK in the rewound world (UT 3.6),
+# `Return restore failed ... Sharing violation`.
 #
 # THE CASE: KSP dies mid-rewatch, and at the next start another program (a sync tool, a virus
 # scan) has one of the save's files open. MRW-4's two-boot shape, with `relaunchHoldFile =
@@ -39,9 +43,9 @@ id = "MRW-19-rewatch-put-back-held-file"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch crash recovery with a file in use on b1-pad-craft (two boots): B1's pad hop, Rewatch op=start then op=abandon quits mid-rewatch; run.py holds persistent.loadmeta open across the relaunch, so boot 2's main menu cannot put the save back and its Load is refused with one message (REJECTED rewatch-put-back-waiting); with the file free the next Load puts the save back first and opens it equal to the save before the entry (careerCompare). Authored 2026-12-22, never flown."
+description = "Mission Rewatch crash recovery with a file in use on b1-pad-craft (two boots): B1's pad hop, Rewatch op=start then op=abandon quits mid-rewatch; run.py holds persistent.loadmeta open across the relaunch, so boot 2's main menu cannot put the save back and its Load is refused with one message (REJECTED rewatch-put-back-waiting); with the file free the next Load puts the save back first and opens it equal to the save before the entry (careerCompare). LIVE-PROVEN 2026-12-22."
 instanceProfile = "stock-minimal"
-tags = ["MRW-19", "rewatch", "two-boot", "relaunch", "crash-recovery", "save-compare", "pending-flight"]
+tags = ["MRW-19", "rewatch", "two-boot", "relaunch", "crash-recovery", "save-compare", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/b1-pad-craft"

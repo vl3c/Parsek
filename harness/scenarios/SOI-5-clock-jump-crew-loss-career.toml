@@ -3,25 +3,29 @@ id = "SOI-5-clock-jump-crew-loss-career"
 tier = "operator"
 # =====================================================================================
 # SOI-5: A KERBAL LOST IN A CLOCK JUMP COSTS THE CAREER WHAT A RAILS WARP TAKES FOR HIM.
-# AUTHORED 2026-12-22, NEVER FLOWN.
+# AUTHORED 2026-12-22, FLOWN 2026-12-22, NOT YET GREEN.
 # =====================================================================================
+#
+# FLOWN 2026-12-22 (build 1130ec69b): the jump cost what the warp cost, `killedByWarp=2
+# killedByJump=2` and `repChargedByWarp=-20.0 repChargedByJump=-20.0`. Red only from two wrong
+# expectations of the cell: one death report per kerbal, and equal net changes
+# (`repChangeWarp=-17.0 repChangeJump=-20.0`: the warp leg runs first and earns the new career's
+# first-time rewards, a Mun fly-by +1 and leaving Kerbin +2). Owed: the re-flight.
 #
 # WHAT IT PROVES (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI, owner ruling 2026-12-22, "Lost, as in
 # normal warp"). SOI-4 shows in a sandbox game that the ship and its kerbal are gone after both;
 # a sandbox has no reputation. Here the same cell (category `ClockJumpCrewLoss`, SPACECENTER) runs
 # in a career: a pod with one new kerbal hits the Mun about 13000 s in, once under stock's rails warp
 # and then, on the same clock, in the real forward jump, 20000 s each. Compared: the ship gone,
-# kerbals reported killed, his roster status, the reputation stock took for the death
-# (`repCharged...`, reason VesselLoss, by stock's own `Reputation.OnCrewKilled`), and the pool after
-# Parsek's ledger patch less the pool before (`repChange...`).
+# death reports, his roster status and the reputation stock took for the death (`repCharged...`,
+# reason VesselLoss, by stock's own `Reputation.OnCrewKilled`). Logged, not compared: the pool after
+# Parsek's ledger patch less the pool before (`repChange...`), which holds first-time rewards too.
 #
-# OUTCOMES. PASS: both charges near -10 and within 0.5 of each other (stock's curve depends on
-# the pool), both pool changes within 0.5. `goneByWarp=False`: stock does not remove a ship under
-# the ground at the Space Center; SOI-4's `cell=impact` says the same and the jump must not either.
-# Equal charges with unequal pool changes: the ledger patch treats a death in a jump
-# differently, a Parsek finding. Two pool changes near 0 with charges near -10 PASS here (warp and
-# jump agree) but mean that the ledger gives back the reputation of a death outside a
-# recording: file it.
+# OUTCOMES. PASS: as many reports in both and both charges within 0.5 of each other (stock's
+# curve depends on the pool). Stock reports a kerbal of a ship it removes on rails twice
+# (`Vessel.CheckKill` calls `MurderCrew`, `Vessel.Die` calls it again) and charges 10 for each, so
+# one kerbal costs 20. A `repChangeJump` well above `repChargedByJump` would mean that the ledger
+# gives back the reputation of a death outside a recording: file it.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"). 1 Nothing is flown; no career
 # host batches at the Space Center with a clean pool. 2-3 No waits: the cell warps itself at 1000x
@@ -61,7 +65,7 @@ count = { min = 0, max = 0 }
 required = [
   # Interim pin: total exact, the split regexed until the first green flight (INTERIM_PIN_IDS).
   "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=ClockJumpCrewLoss scene=SPACECENTER",
-  "\\[ClockJumpOtherShips\\] crew loss, clock jump against warp: jump=20000 goneByWarp=True goneByJump=True killedByWarp=1 killedByJump=1 statusAfterWarp=Dead statusAfterJump=Dead repChargedByWarp=-[0-9]+\\.[0-9] repChargedByJump=-[0-9]+\\.[0-9] repChangeWarp=",
+  "\\[ClockJumpOtherShips\\] crew loss, clock jump against warp: jump=20000 goneByWarp=True goneByJump=True killedByWarp=([1-9][0-9]*) killedByJump=\\1 statusAfterWarp=Dead statusAfterJump=Dead repChargedByWarp=-[0-9]+\\.[0-9] repChargedByJump=-[0-9]+\\.[0-9] repChangeWarp=",
   "\\[TimeJump\\] Time jump \\(forward\\): ship pid=[0-9]+ name=ClockJump crew jump type=Ship crew=1 lost at UT=[0-9.]+ body=Mun cause=ground gone=True",
 ]
 forbidden = [

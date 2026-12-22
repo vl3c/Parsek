@@ -101,7 +101,8 @@ namespace Parsek
                 throw new IOException("only the marker's swap backup is there");
             if (!File.Exists(tmp))
                 return;
-            RewatchMarker m = ReadMarkerFile(tmp);
+            bool held;
+            RewatchMarker m = ReadMarkerFile(tmp, out held);
             if (m == null && Directory.Exists(Path.Combine(pointDir, CopyDirName)))
                 throw new IOException("the marker's temp file is unreadable beside a copy");
             if (m == null || (m.Phase != RewatchMarkerPhase.Restoring && m.Phase != RewatchMarkerPhase.Skipped))
@@ -113,20 +114,30 @@ namespace Parsek
 
         internal static RewatchMarker ReadMarker(string pointDir)
         {
-            return ReadMarkerFile(Path.Combine(pointDir, MarkerFileName));
+            bool held;
+            return ReadMarker(pointDir, out held);
         }
 
-        private static RewatchMarker ReadMarkerFile(string path)
+        /// <summary>The marker, or null; <paramref name="held"/>: another program still held its file after the tries.</summary>
+        internal static RewatchMarker ReadMarker(string pointDir, out bool held)
         {
+            return ReadMarkerFile(Path.Combine(pointDir, MarkerFileName), out held);
+        }
+
+        private static RewatchMarker ReadMarkerFile(string path, out bool held)
+        {
+            held = false;
             if (!File.Exists(path))
                 return null;
             try
             {
-                ConfigNode root = ConfigNode.Load(path);
+                ConfigNode root = null;
+                FileIOUtils.RetryWhileHeld(last => root = ConfigNode.Load(path), new FileIOUtils.HeldFileBudget());
                 return RewatchMarker.FromNode(root);
             }
             catch (Exception ex)
             {
+                held = FileIOUtils.IsHeldFile(ex);
                 ParsekLog.Warn(RewatchDecisions.Tag, "marker unreadable file=" + Path.GetFileName(Path.GetDirectoryName(path)) + "/" + MarkerFileName
                     + " " + ex.GetType().Name);
                 return null;
@@ -141,11 +152,44 @@ namespace Parsek
             return Path.Combine(Path.Combine(saveDir, "Parsek"), "rewatch-skipped-" + startedUtcTicks.ToString(ic) + ".txt");
         }
 
-        /// <summary>The recovery gave this return point up at some start: by its marker, or by the note in the save folder.</summary>
+        /// <summary>
+        /// The note for a return point given up while its marker could not be read, relative to the
+        /// save folder. With no start to name, it holds the moment of the give-up and speaks for
+        /// every visit started before it; the next visit deletes it.
+        /// </summary>
+        internal const string UndatedSkipNoteRelativePath = "Parsek/rewatch-skipped.txt";
+        private const string UndatedSkipNoteKey = "givenUpUtcTicks=";
+
+        /// <summary>The recovery gave this return point up at some start: by its marker, or by a note in the save folder.</summary>
         internal static bool IsSkipped(string saveDir, RewatchMarker marker)
         {
             return marker != null && (marker.Phase == RewatchMarkerPhase.Skipped
-                || File.Exists(SkipNotePath(saveDir, marker.StartedUtcTicks)));
+                || File.Exists(SkipNotePath(saveDir, marker.StartedUtcTicks))
+                || UndatedSkipNoteCovers(saveDir, marker.StartedUtcTicks));
+        }
+
+        /// <summary>
+        /// The undated note speaks for a visit started at <paramref name="startedUtcTicks"/>
+        /// (<c>long.MinValue</c>: not known). One that cannot be read does: a skip keeps the copy.
+        /// </summary>
+        internal static bool UndatedSkipNoteCovers(string saveDir, long startedUtcTicks)
+        {
+            string path = Path.Combine(saveDir, UndatedSkipNoteRelativePath);
+            if (!File.Exists(path))
+                return false;
+            try
+            {
+                string text = File.ReadAllText(path);
+                int at = text.IndexOf(UndatedSkipNoteKey, StringComparison.Ordinal);
+                long givenUp;
+                return at < 0 || !long.TryParse(text.Substring(at + UndatedSkipNoteKey.Length).Trim(), NumberStyles.Integer, ic, out givenUp)
+                    || startedUtcTicks <= givenUp;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(RewatchDecisions.Tag, "recovery: the skip note could not be read " + ex.GetType().Name + ": " + ex.Message);
+                return true;
+            }
         }
 
         /// <summary>
@@ -155,12 +199,17 @@ namespace Parsek
         /// the save can be rewatched again; a crash between the two leaves the phase, and the
         /// next start only moves. When the marker cannot be written a note in the save folder
         /// stands for it: going on playing needs that folder writable, so a save that can be
-        /// played on can also record the skip. Returns the kept directory's name, or null while
-        /// it is still in the root. Never throws.
+        /// played on can also record the skip. <paramref name="noteInSave"/> is false for a save
+        /// folder that is gone: a note would make it anew. Returns the kept directory's name, or
+        /// null while it is still in the root. With <paramref name="final"/> false nothing took the
+        /// skip (<paramref name="held"/>: because another program held the note), so the save must
+        /// not open. Never throws.
         /// </summary>
-        internal static string GiveUp(string saveDir, string pointDir, RewatchMarker marker, string reason)
+        internal static string GiveUp(string saveDir, string pointDir, RewatchMarker marker, string reason,
+            out bool final, out bool held, bool noteInSave = true)
         {
             string recorded = null;
+            held = false;
             if (marker.Phase == RewatchMarkerPhase.Skipped)
                 recorded = "marker";
             else
@@ -177,34 +226,57 @@ namespace Parsek
                     marker.Phase = was;
                     ParsekLog.Warn(RewatchDecisions.Tag, "recovery: the skip could not be written to the marker folder="
                         + Path.GetFileName(pointDir) + " " + ex.GetType().Name + ": " + ex.Message);
-                    recorded = WriteSkipNote(saveDir, marker.StartedUtcTicks) ? "note" : null;
+                    string note = SkipNotePath(saveDir, marker.StartedUtcTicks);
+                    if (noteInSave && (File.Exists(note) || WriteSkipNote(note,
+                        "recoverySkipped startedUtcTicks=" + marker.StartedUtcTicks.ToString(ic), out held)))
+                        recorded = "note";
                 }
             }
             DeleteStaging(saveDir);
             string kept = MoveToKept(pointDir, marker.StartedUtcTicks);
             string line = "recovery: skip is final folder=" + Path.GetFileName(pointDir) + " reason=" + reason
                 + " recorded=" + (recorded ?? "none") + " keptAs=" + (kept ?? "-");
-            if (recorded == null && kept == null)
-                ParsekLog.Warn(RewatchDecisions.Tag, line + ": nothing could be written; the next start judges the folder again");
+            final = recorded != null || kept != null;
+            if (!final)
+                ParsekLog.Warn(RewatchDecisions.Tag, line + ": nothing could be written; the save does not open until something can");
             else
                 ParsekLog.Info(RewatchDecisions.Tag, line);
             return kept;
         }
 
-        private static bool WriteSkipNote(string saveDir, long startedUtcTicks)
+        /// <summary>
+        /// <see cref="GiveUp"/> for a return point whose marker cannot be read: the directory is
+        /// moved, or else the undated note is written. The marker may read again at a later
+        /// start, so with neither (<paramref name="final"/> false) the save must not open.
+        /// </summary>
+        internal static string GiveUpUnread(string saveDir, string pointDir, out bool final, out bool held)
         {
+            long now = DateTime.UtcNow.Ticks;
+            held = false;
+            // No marker says when the visit started: the kept name carries the moment it was given up.
+            string kept = MoveToKept(pointDir, now);
+            // A save folder that is gone takes no note: that would make it anew.
+            bool noted = kept == null && Directory.Exists(saveDir) && WriteSkipNote(Path.Combine(saveDir, UndatedSkipNoteRelativePath),
+                "recoverySkipped " + UndatedSkipNoteKey + now.ToString(ic), out held);
+            final = kept != null || noted;
+            ParsekLog.Warn(RewatchDecisions.Tag, "recovery: folder=" + Path.GetFileName(pointDir)
+                + " given up with no readable marker recorded=" + (noted ? "note" : "none") + " keptAs=" + (kept ?? "-")
+                + (final ? "" : ": nothing could be written; the save does not open until something can"));
+            return kept;
+        }
+
+        private static bool WriteSkipNote(string path, string text, out bool held)
+        {
+            held = false;
             try
             {
-                string path = SkipNotePath(saveDir, startedUtcTicks);
-                if (!File.Exists(path))
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(path));
-                    File.WriteAllText(path, "recoverySkipped startedUtcTicks=" + startedUtcTicks.ToString(ic));
-                }
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(path, text);
                 return true;
             }
             catch (Exception ex)
             {
+                held = FileIOUtils.IsHeldFile(ex);
                 ParsekLog.Warn(RewatchDecisions.Tag, "recovery: the skip note could not be written "
                     + ex.GetType().Name + ": " + ex.Message);
                 return false;
@@ -354,8 +426,9 @@ namespace Parsek
         /// the recorded date needs no copy. Counts what it hashed and compared for the summary line.
         /// A file that cannot be read, on either side, is tried again for a moment: another
         /// program holding one file open for a second must not decide the player's save. After
-        /// that the recovery's decision (<see cref="JudgeUnreadableByDate"/>) judges it by size and
-        /// date, and the restore reads it as different, so its copy is put back.
+        /// that the recovery's decision (<see cref="ForRecoveryDecision"/>) judges it by size and
+        /// date, and the restore reads it as different, so its copy is put back. The decision also
+        /// reads other bytes under the recorded size and date as damage, not as a change.
         /// </summary>
         internal sealed class ContentCheck
         {
@@ -365,11 +438,13 @@ namespace Parsek
             internal long HashedBytes;
             internal int ComparedFiles;
             internal long ComparedBytes;
-            /// <summary>The recovery's decision: a file that cannot be read is judged by its date.</summary>
-            internal bool JudgeUnreadableByDate;
+            /// <summary>The recovery's decision: a file that cannot be read, or whose bytes are not
+            /// those of its recorded size and date, is judged by its date.</summary>
+            internal bool ForRecoveryDecision;
             internal int Unreadable;
             internal string FirstUnreadable;
-            /// <summary>Files whose copy is missing or resized, judged by size and date.</summary>
+            /// <summary>Files judged by size and date because their copy is missing or resized, or
+            /// because they or their copy hold other bytes under the recorded size and date.</summary>
             internal int DamagedCopies;
             private readonly long startedUtcTicks;
             private int retriesLeft = UnreadableRetriesPerPass;
@@ -387,7 +462,14 @@ namespace Parsek
                 {
                     try
                     {
-                        return ReadAndCompare(m, c);
+                        if (ReadAndCompare(m, c))
+                            return true;
+                        if (!ForRecoveryDecision || !RewatchRecovery.HasRecordedSizeAndDate(m, c))
+                            return false;
+                        DamagedCopies++;
+                        ParsekLog.Verbose(RewatchDecisions.Tag, "other bytes under the recorded size and date path=" + m.Path
+                            + "; damaged, not changed before the visit");
+                        return true;
                     }
                     catch (RewatchCopyDamagedException ex)
                     {
@@ -406,7 +488,7 @@ namespace Parsek
                         Unreadable++;
                         if (FirstUnreadable == null)
                             FirstUnreadable = m.Path + " (" + ex.GetType().Name + ")";
-                        return JudgeUnreadableByDate && RewatchRecovery.IsUnreadableFileUnchanged(m, c, startedUtcTicks);
+                        return ForRecoveryDecision && RewatchRecovery.IsUnreadableFileUnchanged(m, c, startedUtcTicks);
                     }
                 }
             }
@@ -487,7 +569,7 @@ namespace Parsek
             out List<RewatchFileEntry> current, out ContentCheck check)
         {
             current = ListFolder(saveDir, hash: false);
-            check = new ContentCheck(saveDir, pointDir, marker.StartedUtcTicks) { JudgeUnreadableByDate = true };
+            check = new ContentCheck(saveDir, pointDir, marker.StartedUtcTicks) { ForRecoveryDecision = true };
             Dictionary<string, bool> same = CheckContent(marker.Files, current, long.MinValue, check, null, null, null);
             return RewatchRestorePlan.Compute(marker.Files, current, long.MinValue, SameFrom(same),
                 visitStartedUtcTicks: marker.StartedUtcTicks);
@@ -620,6 +702,13 @@ namespace Parsek
                 marker.RecoveryRule = RewatchMarker.CurrentRecoveryRule;
                 marker.Files.Clear();
                 WriteMarker(pointDir, marker);
+                // An older give-up's note must not speak for this visit.
+                string oldNote = Path.Combine(saveDir, UndatedSkipNoteRelativePath);
+                if (File.Exists(oldNote))
+                {
+                    FileIOUtils.ClearReadOnly(oldNote);
+                    File.Delete(oldNote);
+                }
                 string saved = entrySave != null ? entrySave() : null;
                 if (entrySave != null && string.IsNullOrEmpty(saved))
                 {
@@ -728,8 +817,12 @@ namespace Parsek
             try
             {
                 var budget = new FileIOUtils.HeldFileBudget();
-                marker.Phase = RewatchMarkerPhase.Restoring;
-                FileIOUtils.RetryWhileHeld(last => WriteMarker(pointDir, marker), budget);
+                // A marker that already says so needs no write, which a full disk would refuse.
+                if (marker.Phase != RewatchMarkerPhase.Restoring)
+                {
+                    marker.Phase = RewatchMarkerPhase.Restoring;
+                    FileIOUtils.RetryWhileHeld(last => WriteMarker(pointDir, marker), budget);
+                }
                 DeleteStaging(saveDir);
 
                 long trustBefore = RewatchRestorePlan.StatTrustBefore(marker.StartedUtcTicks);
@@ -853,7 +946,18 @@ namespace Parsek
                 }
 
                 marker.Phase = RewatchMarkerPhase.Restored;
-                FileIOUtils.RetryWhileHeld(last => WriteMarker(pointDir, marker), budget);
+                try
+                {
+                    FileIOUtils.RetryWhileHeld(last => WriteMarker(pointDir, marker), budget);
+                }
+                catch (Exception ex)
+                {
+                    // The save is back, but a marker left Restoring would put it back again later. A
+                    // full disk refuses the write, not the delete, and a point with no marker is swept.
+                    ParsekLog.Warn(RewatchDecisions.Tag, "Return restore: the finished marker could not be written folder=" + folder
+                        + " " + ex.GetType().Name + ": " + ex.Message + "; the marker is deleted instead");
+                    FileIOUtils.RetryWhileHeld(last => File.Delete(Path.Combine(pointDir, MarkerFileName)), budget);
+                }
                 // The save is back and the marker says so: a copy that cannot be deleted now
                 // (another program holds one of its files) is swept at the next start.
                 outcome.Ok = true;
