@@ -663,6 +663,38 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// The Discard Re-fly's route state is copied before the write splices the session's node
+        /// over the rewind point's, is the landed file's own when the write failed, travels with
+        /// the intent, and OnLoad takes it from there.
+        /// </summary>
+        [Fact]
+        public void DiscardHandler_CopiesTheRewindPointsRoutesBeforeTheSplice_AndOnLoadTakesThem()
+        {
+            string body = PreparedMethodBody(InterceptorPath, "internal static void DiscardReFlyHandler(");
+            string flat = Collapse(body);
+
+            int copy = IndexOrFail(flat,
+                "ConfigNode landedRouteState = Logistics.RouteStore.CopySavedRouteState(rewindPointNode);");
+            int write = IndexOrFail(flat, "WriteRewindPointGameAsPersistent(");
+            int failed = IndexOrFail(flat,
+                "if (!persistentWritten && loadGameHook == null) landedRouteState = "
+                + "Logistics.RouteStore.CopySavedRouteState( ParsekScenario.TryLoadCarryForwardSourceParsekNode(out _));");
+            int arm = IndexOrFail(flat, "ReadLoadedGameUT(), landedRouteState);");
+            Assert.True(copy < write && write < failed && failed < arm);
+
+            string onLoad = Collapse(PreparedMethodBody(ScenarioPath, "public override void OnLoad(ConfigNode node)"));
+            Assert.Contains("out RevertTarget discardReFlyIntentTarget, out ctx.DiscardReFlyRouteState,", onLoad);
+
+            // The copy goes with the intent: an inert load and the main menu drop both.
+            int inertClear = IndexOrFail(onLoad, "DiscardReFlyLoadIntent.Clear(");
+            Assert.True(IndexOrFail(onLoad, "ParsekGameModeGate.CheckInert(") < inertClear
+                && inertClear < IndexOrFail(onLoad, "DiscardReFlyLoadIntent.TryConsume("));
+            Assert.Equal(1, Occurrences(
+                PreparedMethodBody(ScenarioPath, "private void OnMainMenuTransition(GameScenes newScene)"),
+                "DiscardReFlyLoadIntent.Clear("));
+        }
+
+        /// <summary>
         /// The Discard Re-fly writes the loaded rewind-point game to persistent.sfs after the
         /// load-failure return and before the scene request (the scene start reloads that file),
         /// and puts a detached tree back committed before it arms the scene exit that drops the

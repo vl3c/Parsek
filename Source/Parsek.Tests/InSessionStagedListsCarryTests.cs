@@ -981,7 +981,7 @@ namespace Parsek.Tests
             Assert.Null(memory.ActiveReFlySessionMarker);
             GameScenes scene = DiscardReFlyLoadIntent.ExpectedSceneFor(target);
             HighLogic.LoadedScene = scene;
-            bool discard = DiscardReFlyLoadIntent.TryConsume(scene, "test", out _);
+            bool discard = DiscardReFlyLoadIntent.TryConsume(scene, "test", out _, out _);
             Assert.True(discard);
             EarlyLoadKind early = LoadReconcilePolicy.ClassifyEarly(true, false, false, discard, false, false);
             Assert.Equal(EarlyLoadKind.DiscardReFly, early);

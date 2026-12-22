@@ -25,13 +25,15 @@ namespace Parsek.Logistics
         internal const string StatusFromNewerRowReason = "back-to-save-newer-row";
 
         /// <summary>
-        /// Per route, the latest PLAYER pause / resume row that is newer than the loaded save: kept
+        /// Per route, the latest pause / resume the PLAYER PRESSED that is newer than the loaded save: kept
         /// at the cutoff, stamped after the save's own clock (<paramref name="saveClockUT"/>, before
         /// any floor raise) and not held by the save's own <c>ROUTE_EVENT_LOG</c>
         /// (<paramref name="savedEvents"/>; null counts every such row as not held). A row the save
-        /// holds is already in the status the save's copy carries, whatever its UT. Source-validity
-        /// rows are skipped, as in the row derivation. Empty when the cutoff is not above the save
-        /// clock. Pure.
+        /// holds is already in the status the save's copy carries, whatever its UT. Every other
+        /// pause / resume row is the result of something the loaded world does not hold (an armed
+        /// run that ended in a pause, a source that went missing, an endpoint found by a re-scan)
+        /// and is skipped (<see cref="IsPlayerPressRow"/>). Empty when the cutoff is not above the
+        /// save clock. Pure.
         /// </summary>
         internal static Dictionary<string, RouteEvent> SelectPlayerStateRowsNewerThanTheSave(
             IReadOnlyList<RouteEvent> keptEvents, double saveClockUT, double cutoffUT,
@@ -45,7 +47,7 @@ namespace Parsek.Logistics
                 RouteEvent e = unheld[i];
                 if (e.Type != RouteEventType.RoutePaused && e.Type != RouteEventType.RouteResumed)
                     continue;
-                if (RouteRewindClassifier.IsAutoLifecycleRow(e))
+                if (!IsPlayerPressRow(e))
                     continue;
                 if (newest.TryGetValue(e.RouteId, out RouteEvent best)
                     && (e.UT < best.UT || (e.UT == best.UT && e.Sequence < best.Sequence)))
@@ -53,6 +55,19 @@ namespace Parsek.Logistics
                 newest[e.RouteId] = e;
             }
             return newest;
+        }
+
+        /// <summary>
+        /// True for a pause / resume row written by the player's own Pause or Activate press. A
+        /// row with no reason counts as a press, as in the row derivation. A pause armed for the
+        /// end of a run writes no row at its press, so its later "...-then-paused" row is not one.
+        /// </summary>
+        private static bool IsPlayerPressRow(RouteEvent e)
+        {
+            string reason = e.RouteEndpointReason;
+            return string.IsNullOrEmpty(reason)
+                || string.Equals(reason, RouteOrchestrator.PlayerPauseReason, StringComparison.Ordinal)
+                || string.Equals(reason, RouteOrchestrator.PlayerActivateReason, StringComparison.Ordinal);
         }
 
         /// <summary>

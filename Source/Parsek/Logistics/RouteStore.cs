@@ -1289,6 +1289,29 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// A detached copy of the route state a saved <c>ParsekScenario</c> node carries, in the
+        /// shape the in-session reconcile reads it from a load's own node: the <c>ROUTES</c> and
+        /// <c>ROUTE_EVENT_LOG</c> children and the route state floor. Null for a null parent. For
+        /// a load whose file carries another save's routes (Discard Re-fly).
+        /// </summary>
+        internal static ConfigNode CopySavedRouteState(ConfigNode parent)
+        {
+            if (parent == null)
+                return null;
+            var copy = new ConfigNode("SAVED_ROUTE_STATE");
+            ConfigNode routes = parent.GetNode(RoutesParentNodeName);
+            if (routes != null)
+                copy.AddNode(routes.CreateCopy());
+            ConfigNode events = parent.GetNode(RouteEventLog.NodeName);
+            if (events != null)
+                copy.AddNode(events.CreateCopy());
+            string floor = parent.GetValue(StateFloorValueName);
+            if (floor != null)
+                copy.AddValue(StateFloorValueName, floor);
+            return copy;
+        }
+
+        /// <summary>
         /// Decodes the committed routes the <c>ROUTES</c> child of <paramref name="parent"/>
         /// carries WITHOUT touching the store: a read-only view of a loaded save's route state
         /// (the in-session load route reconcile and both rewind exits read each route's loop

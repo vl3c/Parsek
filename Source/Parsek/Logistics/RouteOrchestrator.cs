@@ -280,13 +280,13 @@ namespace Parsek.Logistics
             // M6 hold reasons: activation resets loop observation, so a
             // prior-session hold must not present as current. (Pause keeps the
             // hold - it answers "why wasn't this delivering".)
-            route.ClearHold("player-activate");
+            route.ClearHold(PlayerActivateReason);
 
-            route.TransitionTo(RouteStatus.Active, "player-activate");
+            route.TransitionTo(RouteStatus.Active, PlayerActivateReason);
             // Route-timeline events: the durable resume marker. Recorded explicitly
             // because the next RouteDispatched row can be arbitrarily far away (or
             // never come, on a route that blocks on eligibility after resume).
-            EmitRouteLifecycleMarker(route, currentUT, RouteEventType.RouteResumed, "player-activate");
+            EmitRouteLifecycleMarker(route, currentUT, RouteEventType.RouteResumed, PlayerActivateReason);
             ParsekLog.Info(Tag,
                 $"TryActivate: route={ShortIdForLog(route)} now Active " +
                 $"nextDispatchUT={route.NextDispatchUT.ToString("R", IC)} " +
@@ -535,12 +535,18 @@ namespace Parsek.Logistics
                 ParsekLog.Info(Tag,
                     $"TryPause: route={ShortIdForLog(route)} cleared pending Send Once arm");
             }
-            route.TransitionTo(RouteStatus.Paused, "player-pause");
+            route.TransitionTo(RouteStatus.Paused, PlayerPauseReason);
             // Route-timeline events: record the pause point so the route event timeline
             // carries the player's pause history (retired at rewind past it).
-            EmitRouteLifecycleMarker(route, currentUT, RouteEventType.RoutePaused, "player-pause");
+            EmitRouteLifecycleMarker(route, currentUT, RouteEventType.RoutePaused, PlayerPauseReason);
             return true;
         }
+
+        /// <summary>Reason of a pause the player pressed, on the transition and its history row.</summary>
+        internal const string PlayerPauseReason = "player-pause";
+
+        /// <summary>Reason of an activation the player pressed, on the transition and its history row.</summary>
+        internal const string PlayerActivateReason = "player-activate";
 
         /// <summary>Transition reason of a Send arm taken back before its run launched.</summary>
         internal const string SendOnceCancelledReason = "send-once-cancelled";

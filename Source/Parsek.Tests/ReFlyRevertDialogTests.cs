@@ -592,7 +592,7 @@ namespace Parsek.Tests
                 && l.Contains("expectedScene=EDITOR"));
 
             // The discard's own load (the editor) consumes it exactly once.
-            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.EDITOR, "test", out RevertTarget target));
+            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.EDITOR, "test", out RevertTarget target, out _));
             Assert.Equal(RevertTarget.Prelaunch, target);
             Assert.False(DiscardReFlyLoadIntent.IsArmed);
         }

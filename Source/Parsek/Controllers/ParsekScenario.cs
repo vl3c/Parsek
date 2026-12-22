@@ -1157,6 +1157,7 @@ namespace Parsek
                 PreParsekBackup.DropUnusedAutomationFault("an inert load makes no backup attempt");
                 InSessionStagedStateHandoff.Drop(InSessionStagedStateHandoff.DropInertGameMode);
                 SaveFileLoadIntent.Clear("inert-game-mode");
+                DiscardReFlyLoadIntent.Clear("inert-game-mode");
                 // The deferral list names the previous save's contracts; an inert game must
                 // never drain it (the drain is subscribed process-wide on onContractsLoaded).
                 RescueAcceptDeferrals.Clear("inert-game-mode");
@@ -1434,6 +1435,7 @@ namespace Parsek
             bool classifyReFlyInvoke = RewindInvokeContext.Pending;
             bool classifyDiscardReFly = DiscardReFlyLoadIntent.TryConsume(
                 HighLogic.LoadedScene, "ParsekScenario.OnLoad", out RevertTarget discardReFlyIntentTarget,
+                out ctx.DiscardReFlyRouteState,
                 HighLogic.CurrentGame?.flightState != null
                     ? HighLogic.CurrentGame.flightState.universalTime
                     : double.NaN);
@@ -2308,6 +2310,8 @@ namespace Parsek
             // revert or the Discard Re-fly load runs the go-back rewind's reconcile keyed to the
             // loaded save, and any other in-session load does when route state lies after the
             // save. Removes events only, never adds one, so it is OnLoad-safe.
+            // The Discard Re-fly's node carries the abandoned session's routes, so that load
+            // reads the copy its handler took of the rewind point's.
             ctx.Phase = "route-load-reconcile";
             double loadedSaveUTForRoutes = KerbalsModule.ReadLoadedSaveUT();
             try
@@ -2317,7 +2321,8 @@ namespace Parsek
                     Logistics.RouteLoadReconcile.ResolveCutoffUT(
                         refinedLoadKind, loadedSaveUTForRoutes, revertPruneCutoffUTForRoutes),
                     loadedSaveUTForRoutes,
-                    node);
+                    Logistics.RouteLoadReconcile.ResolveSavedRouteNode(
+                        refinedLoadKind, node, ctx.DiscardReFlyRouteState));
             }
             catch (Exception ex)
             {
@@ -2868,6 +2873,9 @@ namespace Parsek
             internal string Status;
             internal int LoadedRecordingCount;
             internal bool StoppedInPrologue;
+            // Discard Re-fly: the routes of the world this load lands in (the node's own are the
+            // abandoned session's), or null.
+            internal ConfigNode DiscardReFlyRouteState;
             // A Cold load's copy of the node it was handed, taken before the save-scoped reset.
             internal ConfigNode ColdLoadNodeCopy;
             // Set once the Cold load's last save-scoped store (the routes) has loaded.

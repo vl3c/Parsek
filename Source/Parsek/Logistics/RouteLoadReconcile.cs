@@ -56,7 +56,8 @@ namespace Parsek.Logistics
     /// anchor, partner alternation cursor, cycle counters; <see cref="RestoreLoopPositionFromSave"/>),
     /// and with it whether the route ran and which vessels it served
     /// (<see cref="RestorePlayerStateFromSave"/>, <see cref="RestoreEndpointIdentitiesFromSave"/>). An in-session
-    /// load reads that copy from its OnLoad node; the two rewind exits run the same restore
+    /// load reads that copy from its OnLoad node, Discard Re-fly from the copy its handler took
+    /// (<see cref="ResolveSavedRouteNode"/>); the two rewind exits run the same restore
     /// through <see cref="RestoreLoopPositionAtRewindExit"/>.</para>
     ///
     /// <para>OnLoad-safe: removes route events and mutates Route instances only, never
@@ -126,19 +127,38 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// The UT the loaded world sits at. The loaded save's own clock
-        /// (<c>flightState.universalTime</c>, <paramref name="loadedSaveUT"/>), except a stock
-        /// revert takes the earlier of it and the revert prune's launch boundary
-        /// (<paramref name="revertPruneCutoffUT"/>, <c>ParsekScenario.ResolveRevertPruneCutoff</c>):
-        /// a revert to the editor can hand OnLoad a game still carrying the revert-moment clock.
-        /// NaN when neither is usable.
+        /// The UT the loaded world sits at: the loaded save's own clock
+        /// (<c>flightState.universalTime</c>, <paramref name="loadedSaveUT"/>). That holds for both
+        /// stock reverts too: a revert to launch loads the game captured at the flight's start, and
+        /// a revert to the editor writes the pre-launch game to persistent.sfs, which the editor's
+        /// start loads. The revert prune's launch boundary
+        /// (<paramref name="revertPruneCutoffUT"/>, <c>ParsekScenario.ResolveRevertPruneCutoff</c>)
+        /// stands in only for a revert whose save clock is unreadable: it can fall back to an
+        /// older launch, whose UT would retire rows the loaded world holds and leave the save's
+        /// route copy unread. NaN when neither is usable.
         /// </summary>
         internal static double ResolveCutoffUT(LoadKind kind, double loadedSaveUT, double revertPruneCutoffUT)
         {
-            bool saveUsable = IsUsableCutoffUT(loadedSaveUT);
-            if (kind == LoadKind.StockRevert && IsUsableCutoffUT(revertPruneCutoffUT))
-                return saveUsable ? Math.Min(loadedSaveUT, revertPruneCutoffUT) : revertPruneCutoffUT;
-            return saveUsable ? loadedSaveUT : double.NaN;
+            if (IsUsableCutoffUT(loadedSaveUT))
+                return loadedSaveUT;
+            return kind == LoadKind.StockRevert && IsUsableCutoffUT(revertPruneCutoffUT)
+                ? revertPruneCutoffUT
+                : double.NaN;
+        }
+
+        /// <summary>
+        /// The node an in-session load's reconcile reads the save's routes from: the load's own
+        /// (<paramref name="loadedNode"/>), except on Discard Re-fly. The file that load reads
+        /// carries the rewind point's world around the abandoned session's Parsek node
+        /// (<see cref="RevertInterceptor.SpliceLiveParsekScenarioNode"/>), so its routes are the
+        /// session's; <paramref name="discardReFlyRouteState"/> is the copy the discard took of the
+        /// routes that belong to the world it lands in. Null (no copy) restores nothing from a
+        /// save: the kept rows and the cursor reset decide. Pure.
+        /// </summary>
+        internal static ConfigNode ResolveSavedRouteNode(
+            LoadKind kind, ConfigNode loadedNode, ConfigNode discardReFlyRouteState)
+        {
+            return kind == LoadKind.DiscardReFly ? discardReFlyRouteState : loadedNode;
         }
 
         /// <summary>
@@ -479,6 +499,11 @@ namespace Parsek.Logistics
                 kept.WindowAnchorCycleIndex = saved.WindowAnchorCycleIndex;
                 // The save's warp catch-up seed request goes with the save's cursors.
                 kept.CursorSeedPending = saved.CursorSeedPending;
+                // Broken at the save, so its cursors stood still there and the time owes nothing;
+                // healthy now, so no recovery (RouteStore.RevalidateSources) will ask for the seed.
+                if (kept.IsLoopRoute && RouteStore.IsSourceProblemStatus(saved.Status)
+                    && !RouteStore.IsSourceProblemStatus(kept.Status))
+                    RouteOrchestrator.MarkCursorSeedPending(kept, "source-missing-at-save");
                 // The clock the save's cursors count travels with them (W1 landings PR M), so the
                 // next tick converts them if the unit's clock is another.
                 kept.BackingCadenceSeconds = saved.BackingCadenceSeconds;

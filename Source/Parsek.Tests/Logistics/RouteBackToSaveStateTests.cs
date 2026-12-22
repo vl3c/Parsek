@@ -12,8 +12,9 @@ namespace Parsek.Tests.Logistics
     /// ROUTE-STATE-KEPT-WHEN-GOING-BACK): whether it runs, its Send and pause-after-run arms, and
     /// the vessels it serves (<see cref="RouteLoadReconcile.RestorePlayerStateFromSave"/>,
     /// <see cref="RouteLoadReconcile.RestoreEndpointIdentitiesFromSave"/>). The cells run on the
-    /// three exits that keep the route store in memory (a stock revert, the go-back rewind and the
-    /// Re-Fly start), except the kept newer rows, which only a go-back window leaves. Fixture: the recorded flight spans [1000, 1300], one run per 300 s, the save is
+    /// four exits that keep the route store in memory (a stock revert, the go-back rewind, the
+    /// Re-Fly start and Discard Re-fly, whose loaded file carries the abandoned session's own
+    /// routes), except the kept newer rows, which only a go-back window leaves. Fixture: the recorded flight spans [1000, 1300], one run per 300 s, the save is
     /// at 5000, and the phase anchor is the one <c>MissionLoopUnitBuilder</c> derives (the route's
     /// anchor, never before the span's end), so a route running on a never-activated anchor owes
     /// every run since 1300.
@@ -25,7 +26,7 @@ namespace Parsek.Tests.Logistics
         private const double SaveUT = 5000.0;
         private readonly List<string> logLines = new List<string>();
 
-        public enum Exit { Revert, GoBack, ReFlyStart }
+        public enum Exit { Revert, GoBack, ReFlyStart, DiscardReFly }
 
         public RouteBackToSaveStateTests()
         {
@@ -54,6 +55,7 @@ namespace Parsek.Tests.Logistics
             RouteStore.ResetForTesting();
             Ledger.ResetForTesting();
             RewindContext.ResetForTesting();
+            DiscardReFlyLoadIntent.ResetForTesting();
             CrewReservationManager.ResetReplacementsForTesting();
             GroupHierarchyStore.ResetForTesting();
             GroupHierarchyStore.ResetGroupsForTesting();
@@ -168,6 +170,9 @@ namespace Parsek.Tests.Logistics
                     RouteLoadReconcile.ReconcileAtInSessionLoad(
                         LoadKind.StockRevert, SaveUT, SaveUT, savedRoutes);
                     break;
+                case Exit.DiscardReFly:
+                    DiscardReFly(ParsekNode(savedRoutes));
+                    break;
                 case Exit.GoBack:
                     RouteLoadReconcile.ReconcileAtGoBackRewind(SaveUT, savedRoutes, SaveUT);
                     break;
@@ -177,6 +182,47 @@ namespace Parsek.Tests.Logistics
                     break;
             }
             return RouteStore.CommittedRoutes.FirstOrDefault(r => r.Id == RouteId);
+        }
+
+        private static ConfigNode ParsekNode(params Route[] routes)
+        {
+            var node = new ConfigNode("SCENARIO");
+            node.AddValue("name", "ParsekScenario");
+            ConfigNode list = node.AddNode("ROUTES");
+            foreach (Route r in routes)
+                r.SerializeInto(list.AddNode("ROUTE"));
+            return node;
+        }
+
+        // The session's autosave right before the discard: its routes and events as they are now.
+        private static ConfigNode SessionAutosaveNode()
+        {
+            var node = new ConfigNode("SCENARIO");
+            node.AddValue("name", "ParsekScenario");
+            RouteStore.SaveRoutesTo(node);
+            return node;
+        }
+
+        // The discard as RevertInterceptor.DiscardReFlyHandler and OnLoad run it: the rewind
+        // point's routes are copied, the session's node is spliced over them in the file the scene
+        // loads, and the load reads that file's node.
+        private static void DiscardReFly(ConfigNode rewindPointNode)
+        {
+            ConfigNode copy = RouteStore.CopySavedRouteState(rewindPointNode);
+            Assert.Null(RevertInterceptor.SpliceLiveParsekScenarioNode(rewindPointNode, SessionAutosaveNode()));
+            DiscardReFlyLoadIntent.Arm(RevertTarget.Launch, "sess-discard", SaveUT, copy);
+            LandDiscard(rewindPointNode);
+        }
+
+        private static void LandDiscard(ConfigNode loadedNode)
+        {
+            Assert.True(DiscardReFlyLoadIntent.TryConsume(
+                GameScenes.SPACECENTER, "test", out _, out ConfigNode routeState, SaveUT));
+            Assert.Equal(RouteLoadReconcileOutcome.Reconciled, RouteLoadReconcile.ReconcileAtInSessionLoad(
+                LoadKind.DiscardReFly,
+                RouteLoadReconcile.ResolveCutoffUT(LoadKind.DiscardReFly, SaveUT, double.NaN),
+                SaveUT,
+                RouteLoadReconcile.ResolveSavedRouteNode(LoadKind.DiscardReFly, loadedNode, routeState)));
         }
 
         private static int RunsFlown(double toUT)
@@ -208,6 +254,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void ActivatedAfterTheSave_IsPausedAgainAndFliesNothing(Exit exit)
         {
             Route route = AddNewRoute();
@@ -231,6 +278,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void SentOnceAfterTheSave_DoesNotBecomeARunningRoute(Exit exit)
         {
             Route route = AddNewRoute();
@@ -251,6 +299,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void PausedAfterTheSave_IsRunningAgainFromItsSavedLoopPosition(Exit exit)
         {
             Route route = AddNewRoute();
@@ -273,6 +322,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void EndpointLostAfterTheSave_IsRunningAgain(Exit exit)
         {
             Route route = AddNewRoute();
@@ -288,6 +338,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void EndpointLostAtTheSave_IsLostAgainWithItsBaseline(Exit exit)
         {
             Route route = AddNewRoute();
@@ -304,6 +355,122 @@ namespace Parsek.Tests.Logistics
         }
 
         // ------------------------------------------------------------------
+        // Discard Re-fly: the loaded file holds the abandoned session's routes
+        // ------------------------------------------------------------------
+
+        // catches: a route the player had paused before the rewind point coming back running
+        // because the session activated it. The kept pause row alone says Paused; the session's
+        // copy in the loaded file overruled it.
+        [Fact]
+        public void PausedBeforeTheRewindPoint_ActivatedInTheReFly_IsPausedAfterTheDiscard()
+        {
+            Route route = AddNewRoute();
+            InstallLoop();
+            Assert.True(RouteOrchestrator.TryActivate(route, 4000.0));
+            Assert.True(RouteOrchestrator.TryPause(route, 4500.0));
+            Route saved = SnapshotAsSaved(route);
+            Assert.True(RouteOrchestrator.TryActivate(route, 5200.0));
+
+            Route live = GoBack(Exit.DiscardReFly, saved);
+
+            Assert.Equal(RouteStatus.Paused, live.Status);
+            Assert.Equal(4000.0, live.LoopAnchorUT);
+            Assert.Equal(0, RunsFlown(5900.0));
+        }
+
+        // catches: the runs the session flew after the rewind point counted as flown. Their cargo
+        // is not in the world the discard lands in.
+        [Fact]
+        public void RunsFlownInTheReFly_FlyAgainAfterTheDiscard()
+        {
+            Route route = AddNewRoute();
+            InstallLoop();
+            Assert.True(RouteOrchestrator.TryActivate(route, 4900.0));
+            Route saved = SnapshotAsSaved(route);
+            Assert.Equal(2, RunsFlown(5400.0));                // docks at 5050 and 5350
+            Assert.Equal(2, route.CompletedCycles);
+
+            Route live = GoBack(Exit.DiscardReFly, saved);
+
+            Assert.Equal(-1, live.LastObservedLoopCycleIndex);
+            Assert.Equal(0, live.CompletedCycles);
+            Assert.Equal(2, RunsFlown(5400.0));
+        }
+
+        // catches: the session's node used when no copy of the rewind point's routes was taken.
+        [Fact]
+        public void DiscardWithNoCopy_KeepsTheRowDerivation()
+        {
+            Route route = AddNewRoute();
+            Assert.True(RouteOrchestrator.TryActivate(route, 4000.0));
+            Assert.True(RouteOrchestrator.TryPause(route, 4500.0));
+            Assert.True(RouteOrchestrator.TryActivate(route, 5200.0));
+            ConfigNode file = ParsekNode();
+            Assert.Null(RevertInterceptor.SpliceLiveParsekScenarioNode(file, SessionAutosaveNode()));
+            DiscardReFlyLoadIntent.Arm(RevertTarget.Launch, "sess-discard", SaveUT);
+
+            LandDiscard(file);
+
+            Assert.Equal(RouteStatus.Paused, Live().Status);
+        }
+
+        // catches: the session's floor and event log read instead of the rewind point's. The point
+        // was written at 5000 inside a go-back window that ends at 5100 and holds a dispatch at
+        // 5060; the session's clock passed the floor, so its own node carries none.
+        [Fact]
+        public void RewindPointInsideAGoBackWindow_KeepsItsFloorAndItsRows()
+        {
+            Route route = AddNewRoute();
+            RouteEventLog.Add(new RouteEvent
+            {
+                Type = RouteEventType.RouteDispatched, UT = 5060.0, RouteId = RouteId, RouteCycleId = "cycle-0",
+            });
+            RouteStore.StateFloorUT = 5100.0;
+            ConfigNode rewindPoint = SessionAutosaveNode();
+            RouteStore.StateFloorUT = double.NaN;
+            RouteEventLog.Add(new RouteEvent
+            {
+                Type = RouteEventType.RouteDispatched, UT = 5400.0, RouteId = RouteId, RouteCycleId = "cycle-1",
+            });
+
+            DiscardReFly(rewindPoint);
+
+            Assert.Equal(5100.0, RouteStore.StateFloorUT);
+            Assert.Equal(5060.0, Assert.Single(RouteEventLog.Events).UT);
+        }
+
+        // catches: a copy outliving its discard. Any other load, a failed dispatch and a save
+        // change drop it with the intent.
+        [Fact]
+        public void ParkedRoutes_AreDroppedWithTheIntent()
+        {
+            ConfigNode copy = RouteStore.CopySavedRouteState(ParsekNode(AddNewRoute()));
+            DiscardReFlyLoadIntent.Arm(RevertTarget.Launch, "sess-1", SaveUT, copy);
+            Assert.False(DiscardReFlyLoadIntent.TryConsume(GameScenes.FLIGHT, "test", out _, out ConfigNode stale));
+            Assert.Null(stale);
+
+            DiscardReFlyLoadIntent.Arm(RevertTarget.Launch, "sess-2", SaveUT, copy);
+            DiscardReFlyLoadIntent.Clear("main-menu");
+            DiscardReFlyLoadIntent.Arm(RevertTarget.Launch, "sess-3");
+            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.SPACECENTER, "test", out _, out ConfigNode next));
+            Assert.Null(next);
+
+            Assert.Null(RouteStore.CopySavedRouteState(null));
+        }
+
+        // Every other in-session load reads its own node, a parked copy or not.
+        [Fact]
+        public void SavedRouteNode_IsTheLoadsOwnExceptOnDiscardReFly()
+        {
+            var own = new ConfigNode("own");
+            var parked = new ConfigNode("parked");
+            foreach (LoadKind kind in (LoadKind[])Enum.GetValues(typeof(LoadKind)))
+                Assert.Same(kind == LoadKind.DiscardReFly ? parked : own,
+                    RouteLoadReconcile.ResolveSavedRouteNode(kind, own, parked));
+            Assert.Null(RouteLoadReconcile.ResolveSavedRouteNode(LoadKind.DiscardReFly, own, null));
+        }
+
+        // ------------------------------------------------------------------
         // Edited, trimmed or created after the save
         // ------------------------------------------------------------------
 
@@ -313,6 +480,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void ActivatedAndRetimedAfterTheSave_IsPausedAgain(Exit exit)
         {
             Route route = AddNewRoute();
@@ -336,6 +504,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void PausedAndTrimmedAfterTheSave_RunsAgainOnItsTrimmedStops(Exit exit)
         {
             Route route = AddNewRoute();
@@ -357,6 +526,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void RouteTheSaveDoesNotHold_KeepsTheRowDerivation(Exit exit)
         {
             Route held = AddNewRoute();
@@ -384,6 +554,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void SendArmedAtTheSave_FliesItsOneRunAgain(Exit exit)
         {
             Route route = AddNewRoute();
@@ -407,6 +578,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void SendRunUnderWayAtTheSave_IsUnderWayAgain(Exit exit)
         {
             Route route = AddNewRoute();
@@ -438,6 +610,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void SelfTimerRunInTransitAtTheSave_StillArrives(Exit exit)
         {
             Route route = AddNewRoute();
@@ -469,6 +642,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void FlightMissingNow_KeepsTheProblemAndRecoversToTheSavedStatus(Exit exit)
         {
             Route route = AddNewRoute();
@@ -488,6 +662,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void FlightMissingAtTheSave_GetsTheStatusItWouldHaveRecoveredTo(Exit exit)
         {
             Route route = AddNewRoute();
@@ -504,11 +679,39 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(RouteStatus.Active, live.PreMissingStatus);
         }
 
+        // catches: every run missed while the flight was missing at the save flown at once. The
+        // route recovered after the save, where the recovery asked for the seed; its cursors go
+        // back to where they stood when it broke.
+        [Theory]
+        [InlineData(Exit.Revert)]
+        [InlineData(Exit.GoBack)]
+        [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
+        public void FlightMissingAtTheSave_OwesNoRunMissedWhileItWasMissing(Exit exit)
+        {
+            Route route = AddNewRoute();
+            InstallLoop();
+            Assert.True(RouteOrchestrator.TryActivate(route, 1900.0));
+            route.LastObservedLoopCycleIndex = 0;              // broke after its first run
+            route.Status = RouteStatus.MissingSourceRecording;
+            route.PreMissingStatus = RouteStatus.Active;
+            Route saved = SnapshotAsSaved(route);
+            route.Status = RouteStatus.Active;
+
+            Route live = GoBack(exit, saved);
+
+            Assert.Equal(RouteStatus.Active, live.Status);
+            Assert.True(live.CursorSeedPending);
+            // The dock that last passed before the save, then the ones at 5050 and 5350.
+            Assert.Equal(3, RunsFlown(5400.0));
+        }
+
         // catches: one half of a linked pair taking the other's state, or the pair losing its link.
         [Theory]
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void LinkedPair_EachHalfTakesItsOwnSavedState(Exit exit)
         {
             Route a = AddNewRoute();
@@ -594,8 +797,28 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(RouteStatus.Active, Live().Status);
         }
 
+        // catches: a pause that ended an armed run overruling the save. The player pressed Send
+        // before the save; the run flew after it and is not in the loaded world, so it is owed.
         [Fact]
-        public void NewerRowSelection_TakesTheLatestPlayerRowOnly()
+        public void KeptPauseOfAFinishedSend_DoesNotOverruleTheSave()
+        {
+            Route route = AddNewRoute();
+            Assert.True(RouteOrchestrator.TrySendOneCycleNow(route, 4950.0));
+            Route saved = SnapshotAsSaved(route);
+            RouteEventLog.Add(new RouteEvent
+            {
+                Type = RouteEventType.RoutePaused, UT = 5050.0, RouteId = RouteId,
+                RouteEndpointReason = RouteOrchestrator.DeliveredThenPausedReason,
+            });
+
+            GoBackToWindowSave(saved, new List<RouteEvent>());
+
+            Assert.Equal(RouteStatus.Active, Live().Status);
+            Assert.True(Live().SendOnceArmed && Live().PauseAfterCurrentCycle);
+        }
+
+        [Fact]
+        public void NewerRowSelection_TakesTheLatestPlayerPressOnly()
         {
             RouteEvent Row(RouteEventType type, double ut, string reason) => new RouteEvent
             {
@@ -607,6 +830,11 @@ namespace Parsek.Tests.Logistics
                 Row(RouteEventType.RouteResumed, 5040.0, "player-activate"),
                 Row(RouteEventType.RoutePaused, 5020.0, "player-pause"),
                 Row(RouteEventType.RoutePaused, 5080.0, "AutoPause:SourceChanged"),
+                Row(RouteEventType.RoutePaused, 5081.0, "delivered-then-paused"),
+                Row(RouteEventType.RoutePaused, 5082.0, "delivered-partial-then-paused"),
+                Row(RouteEventType.RoutePaused, 5083.0, "delivered-replay-then-paused"),
+                Row(RouteEventType.RoutePaused, 5084.0, "blocked-then-paused"),
+                Row(RouteEventType.RouteResumed, 5085.0, "endpoint-rescan"),
                 Row(RouteEventType.RouteDispatched, 5090.0, null),
             };
 
@@ -642,6 +870,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void DestinationTakenOverAfterTheSave_IsTheRecordedDepotAgain(Exit exit)
         {
             Route route = AddNewRoute();
@@ -660,6 +889,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void OriginTakenOverAfterTheSave_IsTheRecordedDepotAgain_AdoptedPartsStay(Exit exit)
         {
             Route route = AddNewRoute();
@@ -685,6 +915,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void TakenOverBeforeTheSave_StaysTakenOver_AndNothingIsLogged(Exit exit)
         {
             Route route = AddNewRoute();
@@ -700,6 +931,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(Exit.Revert)]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
+        [InlineData(Exit.DiscardReFly)]
         public void OriginMovedByATrimAfterTheSave_KeepsItsOwnVessel(Exit exit)
         {
             Route route = AddNewRoute();
