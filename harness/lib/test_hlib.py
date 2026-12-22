@@ -5199,8 +5199,13 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # skips without RealChute, and modded-realchute installs it; `total=7` from 2026-12-20,
     # todo REALCHUTE-VAB-LOOKS). Not an H-series id;
     # CommittedBatchTallySourceSyncTests gates its `total=`. It leaves on its first green flight.
+    # OPM-1-outer-planets-replays ENTERED on 2026-12-21 (todo PLANET-MOD-SUPPORT-PRIORITY: the
+    # new OuterPlanetsReplay category, `total=2` literal with the split regexed, batched in
+    # FLIGHT and again in TRACKSTATION; 2 / 0 predicted in both on modded-planets, every cell
+    # skips without Outer Planets Mod). Not an H-series id. It leaves on its first green flight.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
+        "OPM-1-outer-planets-replays",
         "PP-16-part-parity-realchute-air",
         "RW-28-cheat-rows-kept-on-rewind",
     }
@@ -11374,6 +11379,13 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-11-part-parity-mod-parts.toml": "tier=operator by PURPOSE, NOT debt: PP-2's shape on modded-compat narrowed with `source=UtilityWeight,SHED` to the two pinned part mods the owner asked for (Utility Weight 2.0.0, PicoPort 0.1.6.4; design-part-ghost-parity.md section 10): their parts in every skin beside their Parsek ghosts, the live proof of the B9 subtype TRANSFORM offsets on ghosts (todo GHOST-B9-SUBTYPE-TRANSFORMS), judged by the partParity verifier row; parity verdicts are report-only. AUTHORED 2026-11-26 (branch `mod-parts`), LIVE-PROVEN 2026-11-27 (`2026-11-27_1808` / `_1810`, tag `flown`), `pp11` baseline pinned from those two runs",
         "PP-16-part-parity-realchute-air.toml": "tier=operator by PURPOSE, NOT debt: PP-6's air chute label on modded-realchute (todo REALCHUTE-SUPPORT, owner request 2026-12-20): every RealChute canopy of the install (RealChute's four parts and the five stock chutes its patch converts) opened for real to semi and full over the KSC showcase band from a pad host beside its Parsek ghosts, plus the RealChuteGhostVisual in-game category; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-20, never flown",
         "PP-17-part-parity-realchute-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-realchute (todo REALCHUTE-SUPPORT, owner request 2026-12-20): the RealChute parts and the patched stock chutes stowed in every skin beside their Parsek ghosts in LKO over three filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-20, never flown",
+        "PP-20-part-parity-sspx-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Station Parts Expansion Redux stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-22, never flown",
+        "PP-21-part-parity-nf-structure-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Construction, Launch Vehicles and Spacecraft stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-22, never flown",
+        "PP-22-part-parity-nf-power-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-22, never flown",
+        "PP-23-part-parity-sspx-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Station Parts Expansion Redux in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-22, never flown",
+        "PP-24-part-parity-nf-structure-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Construction, Launch Vehicles and Spacecraft in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-22, never flown",
+        "PP-25-part-parity-nf-power-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-22, never flown",
+        "OPM-1-outer-planets-replays.toml": "tier=operator by PURPOSE, NOT debt: the planet pack lane (todo PLANET-MOD-SUPPORT-PRIORITY, owner approval 2026-12-21) on modded-planets (modded-compat plus Outer Planets Mod): three injected recordings in orbit of Sarnus, Urlum and Eeloo replayed on the flight map, under a far watch, in the Tracking Station and in a Mission Rewatch. AUTHORED 2026-12-21, NEVER FLOWN; owed: the install, its first flight, and its offline body numbers checked against the game's",
         "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst and dust reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air and every ModuleSurfaceFX engine's launch dust on the ground and over the sea, real against ghost from the b1-pad-craft pad host over two labels, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); owed: its first flight, nothing else",
         "PP-14-part-parity-motion-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's orbit MOTION reading run on stock-minimal (design-part-ghost-parity.md Appendix H, H.4, H.7 row M6): every transforming stock part pressed for real in LKO and photographed live through its motion beside its event-route ghost posed at each real frame's UT and progress, over two `motion=all` PartParitySweep steps on PP-3's host, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-27 (`2026-11-27_2359`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
         "PP-15-part-parity-motion-modded.toml": "tier=operator by PURPOSE, NOT debt: PP-14's orbit motion reading run on modded-compat (ReStock, ReStock+, Waterfall, B9PartSwitch; design-part-ghost-parity.md Appendix H, H.4, H.7 row M6) over two `motion=all` PartParitySweep steps on PP-4's host; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-28 (`2026-11-28_0007`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
@@ -22008,6 +22020,86 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
             text = f.read()
         self.assertIn("B9 TRANSFORM offsets applied={applied} ", text)
         self.assertIn('"GhostVisual"', text)
+
+
+class PartParityPartModLanesShapeTests(unittest.TestCase):
+    """PP-20 to PP-25 (todo PART-MOD-SUPPORT-PRIORITY): three groups of the pinned part mods on
+    modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
+    narrowed by `source=`, resumable steps inside the S8 cap, report-only, never flown."""
+
+    GROUPS = {
+        "sspx": "StationPartsExpansionRedux",
+        "nf-structure": "NearFutureConstruction,NearFutureLaunchVehicles,NearFutureSpacecraft",
+        "nf-power": "NearFutureSolar,NearFutureElectrical,NearFuturePropulsion,"
+                    "NearFutureAeronautics,NearFutureExploration,SystemHeat",
+    }
+
+    def _lanes(self):
+        for i, (group, source) in enumerate(self.GROUPS.items()):
+            yield 20 + i, "PP-%d-part-parity-%s-stowed.toml" % (20 + i, group), source, "skins"
+            yield 23 + i, "PP-%d-part-parity-%s-states.toml" % (23 + i, group), source, "states"
+
+    def test_each_lane_sweeps_its_mods_in_resumable_steps(self):
+        for number, name, source, axis in self._lanes():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                label = "pp%d" % number
+                self.assertEqual("modded-parts", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual("fixtures/saves/eva2-lko-crewed", spec["fixture"]["saveTemplate"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
+                self.assertEqual({"label": label, "op": "reset"}, sweeps[0]["args"])
+                self.assertEqual(3, len(sweeps[1:]))
+                for step in sweeps[1:]:
+                    # Identical arguments: a changed one is another selection, not a resume.
+                    self.assertEqual({"label": label, "op": "run", "source": source, axis: "all",
+                                      "controls": "true", "maxSeconds": "480"}, step["args"])
+                    self.assertEqual(hlib.MAX_DEFERRED_STEP_BUDGET_SECONDS, step["budget"])
+                self.assertEqual([label], partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                self.assertNotIn(name, PartParityArmedRosterTests.PARTPARITY_ARMED_SPECS)
+                total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+                self.assertEqual("none", spec["retry"]["policy"])
+                self.assertEqual(0, spec["expectations"]["recordings"]["count"]["max"])
+                self.assertNotIn("flown", spec["tags"])
+                self.assertIn("NEVER FLOWN", spec["description"])
+
+    def test_the_groups_cover_every_pinned_mod_that_ships_parts(self):
+        # TweakScale scales other mods' parts and ships none; its lane is its own.
+        with open(os.path.join(HARNESS_ROOT, "provision", "pins.toml"), "rb") as fh:
+            pins = tomllib.load(fh)
+        added = (self._pinned_folders("modded-parts", pins)
+                 - self._pinned_folders("modded-restock", pins))
+        # Bundled resources and plugins, and TweakScale: no parts of their own to sweep.
+        no_parts = {"TweakScale", "TSSafetyNet", "999_Scale_Redist.dll", "CommunityResourcePack",
+                    "DynamicBatteryStorage", "DeployableEngines", "NearFutureProps",
+                    "WildBlueIndustries"}
+        swept = {s for source in self.GROUPS.values() for s in source.split(",")}
+        self.assertEqual(added - no_parts, swept)
+
+    def _pinned_folders(self, profile, pins):
+        path = os.path.join(HARNESS_ROOT, "provision", "profiles", profile + ".toml")
+        with open(path, "rb") as fh:
+            mods = tomllib.load(fh)["optionalMods"]
+        return {f for m in mods if m.get("pin") for f in pins[m["pin"]]["gamedataFolders"]}
+
+    def test_each_lane_pins_its_own_label_and_a_states_lane_its_counts_line(self):
+        for number, name, _source, axis in self._lanes():
+            with self.subTest(lane=name):
+                required = load_spec(name)["expectations"]["logContracts"]["required"]
+                pins = [p for p in required if hlib.PARTPARITY_STEP_LINE_LITERAL in p]
+                self.assertEqual(1, len(pins), required)
+                line = ("[Parsek][INFO][PartParity] PartParity step label=pp%d op=run ok=true "
+                        "label=pp%d done=true next=178 cases=178 complete=178 crashed=0 "
+                        "setupFaults=1 controls=ok wall=301.4" % (number, number))
+                self.assertTrue(re.search(pins[0], line))
+                self.assertIsNone(re.search(pins[0], line.replace("label=pp%d" % number, "label=pp2")))
+                self.assertIsNone(re.search(pins[0], line.replace("controls=ok", "controls=bad")))
+                self.assertIsNone(re.search(pins[0], line.replace("crashed=0", "crashed=2")))
+                counts = [p for p in required if "state cases:" in p]
+                self.assertEqual(1 if axis == "states" else 0, len(counts), required)
 
 
 class PartParityStateLaneShapeTests(unittest.TestCase):

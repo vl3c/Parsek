@@ -1,7 +1,9 @@
 # Plan: which popular part mods to support next (todo PART-MOD-SUPPORT-PRIORITY)
 
 Status: PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later").
-Rank 3 (RealChute) built 2026-12-20 on request; the rest not built. The ranking below is the owner's order of 2026-12-16 (13:46Z to 13:56Z);
+Rank 3 (RealChute) built 2026-12-20 on request; the test install of section 6 (`modded-parts`)
+and its parity lanes PP-20 to PP-25 written 2026-12-22, not provisioned, not flown; the rest
+not built. The ranking below is the owner's order of 2026-12-16 (13:46Z to 13:56Z);
 the per-mod gaps are read from Parsek's code and notes plus the mods' public pages, and are
 not yet checked in the mods' source or in game. Working copy of the same list:
 https://claude.ai/artifact/CzNgq5CMoBiUfzQ3iweqVF

@@ -70,11 +70,67 @@ class PinnedModPinTests(unittest.TestCase):
                 provlib.validate_pinned_mod_pin("x", dict(self.GOOD, gamedataFolders=folders)),
                 folders)
 
+    def test_a_bare_dll_name_is_a_valid_entry(self):
+        self.assertIsNone(provlib.validate_pinned_mod_pin(
+            "x", dict(self.GOOD, gamedataFolders=["TweakScale", "999_Scale_Redist.dll"])))
+
     def test_profile_pinned_mods_keeps_profile_order_and_skips_unpinned(self):
         prof = {"optionalMods": [
             {"name": "B", "pin": "b"}, {"name": "Dev", "required": False}, {"name": "A", "pin": "a"}]}
         self.assertEqual([("B", "b"), ("A", "a")], provlib.profile_pinned_mods(prof))
         self.assertEqual([], provlib.profile_pinned_mods({}))
+
+
+class PinnedModConflictTests(unittest.TestCase):
+    """Every GameData entry has one owner: a folder bundled in two zips is installed from
+    one pin only, and no pin replaces a dev-sourced mod, the stack or the stock payload."""
+
+    @staticmethod
+    def _run(folders_by_pin, dev=(), opts=()):
+        pins = {k: {"kind": "gamedata-mod", "gamedataFolders": v} for k, v in folders_by_pin.items()}
+        prof = {"devSourcedMods": list(dev),
+                "optionalMods": list(opts) + [{"name": k, "pin": k} for k in folders_by_pin]}
+        return provlib.pinned_mod_conflicts(pins, prof)
+
+    def test_disjoint_pins_do_not_clash(self):
+        self.assertEqual([], self._run({"a": ["A", "x.dll"], "b": ["B"]}, dev=["C"]))
+
+    def test_a_folder_declared_by_two_pins_is_named_with_both(self):
+        got = self._run({"a": ["A", "SystemHeat"], "b": ["systemheat"]})
+        self.assertEqual(1, len(got))
+        self.assertIn("GameData/systemheat of pin [b]", got[0])
+        self.assertIn("pin [a]", got[0])
+
+    def test_a_dev_sourced_copy_is_never_overwritten(self):
+        got = self._run({"a": ["B9PartSwitch"]}, dev=["B9PartSwitch"])
+        self.assertEqual(1, len(got))
+        self.assertIn("devSourcedMods", got[0])
+        self.assertEqual(1, len(self._run({"a": ["Old"]}, opts=[{"name": "Old", "required": False}])))
+
+    def test_the_stack_and_the_stock_payload_are_never_overwritten(self):
+        for folder in ("Squad", "SquadExpansion", "kRPC", "MechJeb2", "Parsek"):
+            self.assertEqual(1, len(self._run({"a": [folder]})), folder)
+
+    def test_no_committed_profile_clashes(self):
+        pins = _load("pins.toml")
+        for name in sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml")):
+            self.assertEqual([], provlib.pinned_mod_conflicts(pins, _load("profiles/" + name)), name)
+
+
+class ProfilePinsAreFilledTests(unittest.TestCase):
+
+    def test_no_profile_names_an_open_pin(self):
+        # A profile whose zips have no URL or digest cannot be provisioned; this suite says
+        # so before DOWNLOAD aborts EC-13.
+        pins = _load("pins.toml")
+        for name in sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml")):
+            for _opt, key in provlib.profile_pinned_mods(_load("profiles/" + name)):
+                pin = pins[key]
+                with self.subTest(profile=name, pin=key):
+                    for k in ("version", "downloadUrl", "sha256"):
+                        self.assertFalse(provlib.is_open_pin(pin.get(k)), k)
+                    self.assertFalse(any(provlib.is_open_pin(f) for f in pin["gamedataFolders"]))
+                    self.assertIsNotNone(provlib.artifact_cache_key(pin["sha256"]))
 
 
 class PinnedModArtifactTests(unittest.TestCase):
@@ -129,9 +185,63 @@ class PinnedModArtifactTests(unittest.TestCase):
                           for o in _load("profiles/" + n).get("optionalMods", []))]
         self.assertEqual(["modded-realchute.toml"], holders)
 
+    def test_the_outer_planets_pin_carries_the_owners_download(self):
+        # Pinned on 2026-12-21 from the download hashed on the owner's PC; one zip, three
+        # folders, the texture pack CTTP bundled (so no pin of its own).
+        pin = self.pins["outerplanetsmod"]
+        self.assertEqual("2.2.12", pin["version"])
+        self.assertEqual("092805fb869c9984e7c469b7a3fc432fff4e07f2e6d44615e49c4523afac561e",
+                         pin["sha256"])
+        self.assertEqual(["OPM", "CTTP", "Nereid"], pin["gamedataFolders"])
+        self.assertNotIn("communityterraintexturepack", self.pins)
+
+    def test_the_part_mod_pins_carry_the_owners_downloads(self):
+        # Pinned on 2026-12-21 from the downloads hashed on the owner's PC, each hashing to
+        # CKAN's recorded digest. Shared folders the packs bundle belong to one pin each.
+        want = {
+            "tweakscale_rescaled": ("3.3.2.1", "669199d6ec88eab5335ee96fc0066c6ac035edc332e079c627c636078847d38d",
+                                    ["TweakScale", "TSSafetyNet", "999_Scale_Redist.dll"]),
+            "stationpartsexpansionredux": ("2.0.11", "280645b70c3a93dd62ec8874608904e16fc5e2a3309452a096f1a88b103962c3",
+                                           ["StationPartsExpansionRedux"]),
+            "systemheat": ("0.9.1", "0f1698b53664dc77ec4d8f63e34c6aa9249432955a652e987d5031145a7a878d",
+                           ["SystemHeat"]),
+            "nearfutureelectrical": ("2.0.1", "f57098df49448d130b1500a8f0eeae4117cfc3510796b1d1a44e16a7466a5aa1",
+                                     ["NearFutureElectrical", "CommunityResourcePack", "DynamicBatteryStorage"]),
+            "nearfuturesolar": ("1.3.3", "4dab8ed0b69bad969a75e89668a95ddc912b7618c7de5f6e87fe570adba6c4df",
+                                ["NearFutureSolar"]),
+            "nearfuturepropulsion": ("1.3.6", "fa2248d698032dbcebce31a00cdd23833950ba378485369b569bcebc033763f8",
+                                     ["NearFuturePropulsion"]),
+            "nearfuturespacecraft": ("1.4.6", "d187b4cca119d7e6a1e8afa37e1644c4ea529d51c3672241e5b697a487afaa5c",
+                                     ["NearFutureSpacecraft", "NearFutureProps"]),
+            "nearfutureconstruction": ("1.3.3", "306bbfabe7aaa93bfc35b99c2a997bf9c45f6b268cacc8fdb862f7b224b789c2",
+                                       ["NearFutureConstruction"]),
+            "nearfuturelaunchvehicles": ("2.2.2", "c1787124ba17e9aa04d0a33cd328f4bab893d29b30c2f2dff0ad7037cf481894",
+                                         ["NearFutureLaunchVehicles", "DeployableEngines"]),
+            "nearfutureaeronautics": ("2.1.2", "af96cbe643a2039819eb0a650ff55f972869fa20548d34450631114c954fbc24",
+                                      ["NearFutureAeronautics", "WildBlueIndustries"]),
+            "nearfutureexploration": ("1.1.3", "b4560cbeb7b9e2695bde45f5e27b193af066a82f155857e85948d2ffb60a03b1",
+                                      ["NearFutureExploration"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-parts.toml"}, holders)
+
+    def test_only_modded_planets_pins_the_planet_pack(self):
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = [n for n in names
+                   if any(o.get("pin") == "outerplanetsmod"
+                          for o in _load("profiles/" + n).get("optionalMods", []))]
+        self.assertEqual(["modded-planets.toml"], holders)
+
     def test_both_modded_profiles_pin_the_mod_parts(self):
         for prof in ("profiles/modded-compat.toml", "profiles/modded-restock.toml",
-                     "profiles/modded-realchute.toml"):
+                     "profiles/modded-realchute.toml", "profiles/modded-parts.toml",
+                     "profiles/modded-planets.toml"):
             opts = {o["name"]: o for o in _load(prof)["optionalMods"]}
             self.assertEqual("utilityweight", opts["UtilityWeight"]["pin"], prof)
             self.assertEqual("picoport", opts["PicoPort"]["pin"], prof)
@@ -195,6 +305,20 @@ class PinnedModZipPlanTests(unittest.TestCase):
         self.assertEqual(
             [("SpaceTuxLibrary/Plugins/KSP_Log.dll", "GameData/SpaceTuxLibrary/Plugins/KSP_Log.dll")],
             provlib.plan_pinned_mod_install(["SpaceTuxLibrary/Plugins/KSP_Log.dll"], ["SpaceTuxLibrary"]))
+
+    def test_a_declared_bare_dll_lands_directly_in_gamedata(self):
+        names = ["GameData/TweakScale/Scale.dll", "GameData/999_Scale_Redist.dll",
+                 "GameData/ModuleManager.4.2.3.dll", "GameData/999_Scale_Redist.dll.txt",
+                 "GameData/999_Scale_Redist.dll/x.cfg", "LICENSE"]
+        folders = ["TweakScale", "999_Scale_Redist.dll"]
+        plan = provlib.plan_pinned_mod_install(names, folders)
+        self.assertEqual([(n, n) for n in names[:2]], plan)
+        self.assertEqual([], provlib.pinned_mod_missing_entries(plan, folders))
+        self.assertEqual(["TSSafetyNet"], provlib.pinned_mod_missing_entries(
+            plan, folders + ["TSSafetyNet"]))
+        # Rooted without GameData/, the same file is wrapped.
+        self.assertEqual([("999_Scale_Redist.dll", "GameData/999_Scale_Redist.dll")],
+                         provlib.plan_pinned_mod_install(["999_Scale_Redist.dll"], folders))
 
     def test_folder_match_is_exact(self):
         self.assertEqual([], provlib.plan_pinned_mod_install(
@@ -291,6 +415,121 @@ class PinnedModInstallShellTests(unittest.TestCase):
         self.assertEqual(("pr", "1.0", self.sha), (rec["pin"], rec["version"], rec["sha256"]))
         self.assertEqual(self.provision._content_tree_hash(self._inst("PR"), ctx), rec["treeHash"])
         self.assertTrue(any("re-hash" in l and "OK" in l for l in ctx.log_lines))
+
+    def test_one_zip_with_several_folders_installs_each_and_records_each(self):
+        # Outer Planets Mod's shape: three declared folders beside bundled mods the profile
+        # sources elsewhere, which stay in the zip.
+        self.zip = _zip([
+            ("GameData/OPM/OPM.cfg", b"opm"),
+            ("GameData/CTTP/tex/a.dds", b"dds"),
+            ("GameData/Nereid/n.cfg", b"nereid"),
+            ("GameData/ModuleManager.4.2.2.dll", b"bundled mm"),
+            ("GameData/Kopernicus/k.cfg", b"bundled kopernicus"),
+        ])
+        self.sha = self.provision.sha256_bytes(self.zip)
+        self.pins["pr"].update(sha256=self.sha, gamedataFolders=["OPM", "CTTP", "Nereid"])
+        self._seed(self.zip)
+        ctx = self._ctx()
+        self.provision._install_pinned_mods(ctx)
+        self.assertFalse(ctx.aborted, ctx.abort_reason)
+        self.assertEqual(["CTTP", "Nereid", "OPM"], sorted(os.listdir(self._inst())))
+        self.assertEqual(["CTTP", "Nereid", "OPM"], sorted(ctx.pinned_mods))
+        for folder, rec in ctx.pinned_mods.items():
+            self.assertEqual(self.provision._content_tree_hash(self._inst(folder), ctx),
+                             rec["treeHash"], folder)
+
+    def _tweakscale_shape(self):
+        self.zip = _zip([
+            ("GameData/PR/Scale.dll", b"scale"),
+            ("GameData/999_Redist.dll", b"redist"),
+            ("GameData/ModuleManager.4.2.3.dll", b"bundled mm"),
+        ])
+        self.sha = self.provision.sha256_bytes(self.zip)
+        self.pins["pr"].update(sha256=self.sha, gamedataFolders=["PR", "999_Redist.dll"])
+        self._seed(self.zip)
+
+    def test_a_bare_dll_is_installed_recorded_and_verified(self):
+        self._tweakscale_shape()
+        ctx = self._ctx()
+        self.provision._install_pinned_mods(ctx)
+        self.assertFalse(ctx.aborted, ctx.abort_reason)
+        self.assertEqual(["999_Redist.dll", "PR"], sorted(os.listdir(self._inst())))
+        dll = self._inst("999_Redist.dll")
+        self.assertTrue(os.path.isfile(dll))
+        self.assertTrue(ctx.pinned_mods["999_Redist.dll"]["treeHash"])
+        manifest = {"pinnedMods": ctx.pinned_mods}
+        drift = []
+        self.provision._verify_pinned_mods(ctx, manifest, lambda *a: drift.append(a))
+        self.assertEqual([], drift)
+        with open(dll, "wb") as fh:
+            fh.write(b"changed")
+        self.provision._verify_pinned_mods(ctx, manifest, lambda *a: drift.append(a))
+        self.assertEqual(["pinnedMods.999_Redist.dll"], [d[0] for d in drift])
+        os.remove(dll)
+        self.provision._verify_pinned_mods(ctx, manifest, lambda *a: drift.append(a))
+        self.assertIsNone(drift[-1][2])
+        # A second install replaces the file and the folder.
+        self.provision._install_pinned_mods(ctx)
+        with open(dll, "rb") as fh:
+            self.assertEqual(b"redist", fh.read())
+
+    def test_a_declared_name_the_zip_lacks_aborts_before_anything_is_deleted(self):
+        self._tweakscale_shape()
+        ctx = self._ctx()
+        self.provision._install_pinned_mods(ctx)
+        self.pins["pr"]["gamedataFolders"] = ["PR", "TSSafetyNet"]
+        ctx = self._ctx()
+        self.provision._install_pinned_mods(ctx)
+        self.assertTrue(ctx.aborted)
+        self.assertIn("TSSafetyNet", ctx.abort_reason)
+        self.assertIn("GameData/999_Redist.dll", ctx.abort_reason)
+        self.assertTrue(os.path.isfile(self._inst("PR", "Scale.dll")))
+
+    def test_a_clash_with_a_dev_sourced_mod_aborts_download_and_install(self):
+        self._seed(self.zip)
+        self.profile["devSourcedMods"] = ["PR"]
+        for phase in (self.provision.phase_download, self.provision._install_pinned_mods):
+            ctx = self._ctx()
+            phase(ctx)
+            self.assertTrue(ctx.aborted)
+            self.assertIn("EC-13", ctx.abort_reason)
+        self.assertEqual([], self.downloads)
+        self.assertFalse(os.path.exists(self._inst("PR")))
+
+    def test_the_unpacked_size_is_read_from_the_cached_zip_for_the_declared_names_only(self):
+        self._tweakscale_shape()
+        ctx = self._ctx(dry_run=True)
+        self.assertEqual(len(b"scale") + len(b"redist"),
+                         self.provision._pinned_mod_unpacked_bytes(ctx, "pr"))
+        self.provision._install_pinned_mods(ctx)
+        self.assertTrue(any("unpacked bytes=11" in l for l in ctx.log_lines), ctx.log_lines)
+        self.pins["pr"]["sha256"] = "a" * 64
+        self.assertIsNone(self.provision._pinned_mod_unpacked_bytes(ctx, "pr"))
+
+    def test_the_free_space_check_counts_the_pinned_mods(self):
+        self._tweakscale_shape()
+        saved = self.provision._measure_copy_bytes
+        self.provision._measure_copy_bytes = lambda ctx, mods: 100
+        try:
+            ctx = self._ctx()
+            self.assertTrue(self.provision._precheck_free_space(ctx))
+        finally:
+            self.provision._measure_copy_bytes = saved
+        self.assertTrue(any("estimate=111 (pinned mods 11)" in l for l in ctx.log_lines),
+                        ctx.log_lines)
+
+    def test_download_keeps_a_pinned_mod_zip_in_the_shared_cache_only(self):
+        self._seed(self.zip)
+        self.provision._download = lambda ctx, url: self.fail("downloaded " + url)
+        saved = provlib.pinned_release_artifacts
+        provlib.pinned_release_artifacts = lambda pins: []
+        try:
+            ctx = self._ctx()
+            self.provision.phase_download(ctx)
+        finally:
+            provlib.pinned_release_artifacts = saved
+        self.assertFalse(ctx.aborted, ctx.abort_reason)
+        self.assertFalse(os.path.exists(os.path.join(self.provision.CACHE_DIR, "pr-1.0.zip")))
 
     def test_a_corrupt_cache_entry_aborts_ec3_and_extracts_nothing(self):
         self._seed(b"not the pinned bytes")
