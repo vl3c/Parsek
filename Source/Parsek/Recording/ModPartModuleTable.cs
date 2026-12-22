@@ -81,9 +81,11 @@ namespace Parsek
         internal string oneWayField;
 
         /// <summary>Deploy rows: a config field naming a second clip the deploy plays with the first (the
-        /// door of a bay). A ghost part has one deploy pose, so a module that names one is not
-        /// covered yet (todo SECOND-ANIMATION-OF-A-PART). Null for none.</summary>
+        /// door of a bay). One state moves both, so one event does, and the ghost writes both from
+        /// one motion (<see cref="DeployClipSpan"/>). Null for none.</summary>
         internal string secondClipField;
+        /// <summary>The config bool without which the module leaves <see cref="secondClipField"/> alone.</summary>
+        internal string secondClipFlag;
 
         /// <summary>Deploy rows: a saved bool that is True while the part is broken: DeployableBroken,
         /// and no deploy opinion. Null for none.</summary>
@@ -117,6 +119,15 @@ namespace Parsek
             if (string.Equals(text, offValue, StringComparison.OrdinalIgnoreCase)) return ModPartStateRead.Off;
             return ModPartStateRead.NoOpinion;
         }
+
+        /// <summary>
+        /// Pure: the state of one clip several start-marked modules play, each with a flag of its own.
+        /// A module's retract folds the clip and clears only its own flag, and a reading can set a flag
+        /// without playing anything, so the flags alone do not say it: the clip's speed keeps the last
+        /// command (below 0 = a retract). An unreadable speed leaves the flags.
+        /// </summary>
+        internal static ModPartStateRead SharedClipState(bool anyFlagOn, float? clipSpeed)
+            => anyFlagOn && !(clipSpeed < 0f) ? ModPartStateRead.On : ModPartStateRead.Off;
 
         /// <summary>
         /// Pure: the state of a saved MODULE node of this module. A shroud whose
@@ -189,6 +200,8 @@ namespace Parsek
         internal bool oneWayOnly;
         /// <summary>DeployLoop: starts with the deploy clip instead of after it.</summary>
         internal bool startsWithDeploy;
+        /// <summary>The config bool without which the module leaves the clip alone. Null for none.</summary>
+        internal string flagGate;
     }
 
     /// <summary>One lamp of a Light row: a glowing object and a Unity light, by model name.</summary>
@@ -270,7 +283,11 @@ namespace Parsek
                 stateField = "animState", shaderProperty = "_EmissiveColor", transformName = "25mPodAdvanced",
             },
             // DMagic Orbital Science. IsDeployed flips at the press, before the clip plays.
-            DMagicRow("DMModuleScienceAnimate", ScienceClips()),
+            DMagicRow("DMModuleScienceAnimate", ScienceClips(new ModClipRow
+            {
+                kind = ModClipKind.DeployLoop, clipField = "looperAnimation", speed = 2.5f, speedField = "animSpeed",
+                returnSpeed = 2.5f, startsWithDeploy = true, flagGate = "USScience",
+            })),
             DMagicRow("DMXRayDiffract", ScienceClips()),
             DMagicRow("DMUniversalStorageScience", ScienceClips()),
             DMagicRow("DMBioDrill", ScienceClips(new ModClipRow
@@ -319,7 +336,7 @@ namespace Parsek
             {
                 moduleName = "DMAsteroidScanner", family = ModPartStateFamily.Deploy,
                 stateField = "IsDeployed", clipField = "animationName", startMarked = true,
-                secondClipField = "USBayAnimation",
+                secondClipField = "USBayAnimation", secondClipFlag = "USScience",
                 spinField = "fullyDeployed", savedSpinField = "IsDeployed", spinBodies = new[]
                 {
                     new ModSpinBodyRow { transformName = "DishArmTransform", degreesPerSecond = 20f, unwindRate = 20f },
@@ -468,7 +485,7 @@ namespace Parsek
                 moduleName = moduleName, family = ModPartStateFamily.Deploy,
                 stateField = "IsDeployed", clipField = "animationName", startMarked = true,
                 speedField = "animSpeed", oneWayField = "oneWayAnimation", clips = clips,
-                secondClipField = "bayAnimation",
+                secondClipField = "bayAnimation", secondClipFlag = "USScience",
                 spinField = spinBodies.Length > 0 ? "fullyDeployed" : null,
                 savedSpinField = spinBodies.Length > 0 ? "IsDeployed" : null,
                 spinBodies = spinBodies.Length > 0 ? spinBodies : null,
@@ -520,6 +537,11 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>Whether the module's deploy row is a start-marked one, which shares its clip with
+        /// every other such module of the part.</summary>
+        internal static bool IsStartMarkedDeploy(string moduleName)
+            => TryGetRow(moduleName, ModPartStateFamily.Deploy, out ModPartModuleRow row) && row.startMarked;
+
         /// <summary>The turning transforms of a part, by its runtime name.</summary>
         internal static bool TryGetSpinPart(string partName, out ModSpinBodyRow[] bodies)
         {
@@ -533,9 +555,9 @@ namespace Parsek
         /// reader and the ghost builder share: a family is a stock module's where the part has one.
         /// Every deploy module owns its row, since each clip has its own pose on the ghost; of the
         /// other families only the first does, because a part's ghost has one shroud state, one
-        /// lamp and one glow. Two DMagic modules (<see cref="ModPartModuleRow.startMarked"/>) on one
-        /// part share its clip, each with a state of its own, so neither owns it
-        /// (todo SECOND-ANIMATION-OF-A-PART).
+        /// lamp and one glow. Several DMagic modules (<see cref="ModPartModuleRow.startMarked"/>) on one
+        /// part all play the same clip, so the first owns it and answers for the others
+        /// (<see cref="ModPartModuleRow.SharedClipState"/>).
         /// </summary>
         internal static bool TryGetOwningRow(
             IList<string> moduleNames, int moduleIndex, ModPartStateFamily family, bool stockDeployFamily,
@@ -550,9 +572,8 @@ namespace Parsek
             {
                 case ModPartStateFamily.Deploy:
                     if (stockDeployFamily) return false;
-                    for (int i = 0; found.startMarked && i < moduleNames.Count; i++)
-                        if (i != moduleIndex && TryGetRow(moduleNames[i], family, out ModPartModuleRow other)
-                            && other.startMarked) return false;
+                    for (int i = 0; found.startMarked && i < moduleIndex; i++)
+                        if (IsStartMarkedDeploy(moduleNames[i])) return false;
                     break;
                 case ModPartStateFamily.Shroud:
                     if (moduleNames.Contains("ModuleJettison")) return false;

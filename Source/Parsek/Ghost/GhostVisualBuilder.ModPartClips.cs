@@ -64,9 +64,15 @@ namespace Parsek
                 CollectPartOwnedMaterialProperties(heatInfo, lightInfo, colorChangerInfos).Keys);
             string partKey = prefab.partInfo?.name ?? prefab.name;
             if (deployable != null && row.startMarked)
+            {
                 AppendModPartDeployColors(
                     GetModClipSamples(modelRoot, partKey, ResolveModPartClipName(row, module)),
-                    modelRoot, modelNode, cloneMap, materials, deployable);
+                    modelRoot, modelNode, cloneMap, materials, deployable, deployable.firstClipSpan);
+                if (deployable.secondClip != null)
+                    AppendModPartDeployColors(
+                        GetModClipSamples(modelRoot, partKey, deployable.secondClip),
+                        modelRoot, modelNode, cloneMap, materials, deployable, deployable.secondClipSpan);
+            }
 
             var clips = new List<ModClipGhostInfo>();
             for (int c = 0; row.clips != null && c < row.clips.Length; c++)
@@ -149,7 +155,8 @@ namespace Parsek
         /// <summary>The colours a start-marked deploy clip animates, written with its pose.</summary>
         private static void AppendModPartDeployColors(
             ModClipSamples samples, Transform modelRoot, Transform modelNode,
-            Dictionary<Transform, Transform> cloneMap, HashSet<Material> ownedMaterials, DeployableGhostInfo deployable)
+            Dictionary<Transform, Transform> cloneMap, HashSet<Material> ownedMaterials, DeployableGhostInfo deployable,
+            DeployClipSpan span)
         {
             Renderer[] renderers = null;
             for (int i = 0; samples != null && i < samples.colors.Count; i++)
@@ -162,7 +169,7 @@ namespace Parsek
                 if (deployable.colors == null) deployable.colors = new List<DeployableColorState>();
                 deployable.colors.Add(new DeployableColorState
                 {
-                    material = material, property = track.property, stowed = stowed, deployed = deployed,
+                    material = material, property = track.property, stowed = stowed, deployed = deployed, span = span,
                 });
             }
         }

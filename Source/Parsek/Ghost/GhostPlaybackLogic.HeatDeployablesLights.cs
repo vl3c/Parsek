@@ -227,6 +227,7 @@ namespace Parsek
             int segment = 0;
             float segmentU = 0f;
             bool[] shared = info.sharedTransforms;
+            bool retracting = info.transitionTargetFraction < 0.5f;
 
             for (int i = 0; i < info.transforms.Count; i++)
             {
@@ -253,7 +254,8 @@ namespace Parsek
                     if (!ReferenceEquals(ts.curveFractions, segmentKeys))
                     {
                         segmentKeys = ts.curveFractions;
-                        segment = FindDeployCurveSegment(segmentKeys, fraction, out segmentU);
+                        segment = FindDeployCurveSegment(
+                            segmentKeys, ClipFraction(ts.span, fraction, retracting), out segmentU);
                     }
                     EvaluateDeployCurveSegment(ts, segment, segmentU,
                         out Vector3 pos, out Quaternion rot, out Vector3 scale);
@@ -263,15 +265,16 @@ namespace Parsek
                 }
                 else
                 {
-                    ts.t.localPosition = Vector3.Lerp(ts.stowedPos, ts.deployedPos, fraction);
-                    ts.t.localRotation = Quaternion.Slerp(ts.stowedRot, ts.deployedRot, fraction);
-                    ts.t.localScale = Vector3.Lerp(ts.stowedScale, ts.deployedScale, fraction);
+                    float share = ClipFraction(ts.span, fraction, retracting);
+                    ts.t.localPosition = Vector3.Lerp(ts.stowedPos, ts.deployedPos, share);
+                    ts.t.localRotation = Quaternion.Slerp(ts.stowedRot, ts.deployedRot, share);
+                    ts.t.localScale = Vector3.Lerp(ts.stowedScale, ts.deployedScale, share);
                 }
             }
 
             if (info.colors != null && info.colors.Count > 0)
             {
-                WriteDeployableColors(info.colors, fraction, atStowed, atDeployed);
+                WriteDeployableColors(info.colors, fraction, atStowed, atDeployed, retracting);
                 applied = true;
             }
 
@@ -307,14 +310,15 @@ namespace Parsek
         [System.Runtime.CompilerServices.MethodImpl(
             System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static void WriteDeployableColors(
-            List<DeployableColorState> colors, float fraction, bool atStowed, bool atDeployed)
+            List<DeployableColorState> colors, float fraction, bool atStowed, bool atDeployed, bool retracting)
         {
             float t = atStowed ? 0f : (atDeployed ? 1f : fraction);
             for (int i = 0; i < colors.Count; i++)
             {
                 DeployableColorState c = colors[i];
                 if (c.material == null || string.IsNullOrEmpty(c.property)) continue;
-                c.material.SetColor(c.property, ResolveDeployableColor(c.stowed, c.deployed, t));
+                c.material.SetColor(c.property,
+                    ResolveDeployableColor(c.stowed, c.deployed, ClipFraction(c.span, t, retracting)));
             }
         }
 

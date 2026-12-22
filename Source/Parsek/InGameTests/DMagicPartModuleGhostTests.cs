@@ -29,7 +29,7 @@ namespace Parsek.InGameTests
                 for (int m = 0; m < names.Count; m++)
                     if (ModPartModuleTable.TryGetOwningRow(
                             names, m, ModPartStateFamily.Deploy, stockDeploy, out ModPartModuleRow row)
-                        && row.startMarked && !ModPartModulePoll.WaitsForSecondClip(row, prefab.Modules[m]))
+                        && row.startMarked)
                         found.Add((prefab, prefab.Modules[m], row));
             }
             if (found.Count == 0) InGameAssert.Skip(SkipReason);

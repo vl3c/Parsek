@@ -40,8 +40,7 @@ namespace Parsek
             bool stockDeploy = family == ModPartStateFamily.Deploy && FlightRecorder.HasDedicatedAnimateHandler(prefab);
             for (int m = 0; m < names.Count; m++)
             {
-                if (!ModPartModuleTable.TryGetOwningRow(names, m, family, stockDeploy, out row)
-                    || ModPartModulePoll.WaitsForSecondClip(row, prefab.Modules[m])) continue;
+                if (!ModPartModuleTable.TryGetOwningRow(names, m, family, stockDeploy, out row)) continue;
                 module = prefab.Modules[m];
                 return true;
             }
@@ -73,6 +72,7 @@ namespace Parsek
             DeployableGhostInfo info = ResolveSampledStatesToDeployableInfo(
                 SampleModPartClipStates(prefab, clip, row.StowedTime, row.deployedTime),
                 modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
+            info = AddSecondDeployClip(info, prefab, module, row, clip, modelNode, persistentId, partName);
             if (info != null && row.startMarked)
                 info.clipLengthSeconds = ResolveModPartClipSeconds(info.clipLengthSeconds, row.speedField, 1f, module);
             else if (info != null)
@@ -281,8 +281,7 @@ namespace Parsek
             bool stockDeploy = FlightRecorder.HasDedicatedAnimateHandler(prefab);
             for (int m = 0; m < names.Count; m++)
                 if (ModPartModuleTable.TryGetOwningRow(names, m, ModPartStateFamily.Deploy, stockDeploy, out row)
-                    && row.spinField != null
-                    && !ModPartModulePoll.WaitsForSecondClip(row, prefab.Modules[m])) return true;
+                    && row.spinField != null) return true;
             row = null;
             return false;
         }
