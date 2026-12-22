@@ -429,6 +429,12 @@ default = "load-transition"
 reason = "armed by DiscardReFlyHandler after its LoadGame, consumed scene-checked by the next OnLoad"
 
 [[type]]
+name = "Parsek.StockActionIntentLoadTie"
+reason = "the Fly click on its way to the FLIGHT load it started"
+[type.fields]
+current = "load-transition: armed by a stock Fly click, dropped by any scene load that is not the click's own, cleared when the intent is spent"
+
+[[type]]
 name = "Parsek.InSessionStagedStateHandoff"
 default = "load-transition"
 reason = "captured by ParsekScenario.OnDestroy, consumed once by every OnLoad"

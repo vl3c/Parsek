@@ -40,10 +40,8 @@ id = "EVA-7-crew-inventory-spawn-after-rewind"
 #    "Jebediah Kerman"` -> `ApplyToRosterKerbal: '<seated>' roster inventory replaced
 #    (storedParts=1, ...)` -> `RestoreForSpawn: '<vessel>' seated=1 restored=1 noEntry=0
 #    applyFailed=0 unseated=0 (SpawnAtPosition|RespawnVessel)` -> `[KSCSpawn] Vessel
-#    spawned for #i`. The seated name and the vessel name are regexed: EVA-6 measured the
-#    ordinary D12 crew swap on this spawn (`Snapshot swap: 'Jebediah Kerman' ->
-#    '<stand-in>'`), and the inventory follows the SEAT (the swap renames the captured
-#    key), so noEntry=0 / unseated=0 hold whether or not a stand-in takes the seat.
+#    spawned for #i`. The seated name is Jeb's since 2026-12-22 (todo
+#    REWIND-CREW-XP-LOST-TO-STAND-IN): who flew it comes back, at the Space Center too.
 #  - EXACTLY ONCE: two `RestoreForSpawn: '<name>' seated=` lines anywhere in the log are
 #    forbidden (the placed part is crewless, so it writes neither a capture node nor a
 #    restore line; the fixture's own pre-capture recordings would log the different
@@ -55,12 +53,11 @@ id = "EVA-7-crew-inventory-spawn-after-rewind"
 # CrewInventory tokens were a prediction from the source and the run measured each as
 # predicted: `captured 1 crew inventory(ies) (1 from live module)` for the EVA kerbal,
 # `storedParts=1`, and `seated=1 restored=1 noEntry=0 applyFailed=0 unseated=0
-# (RespawnVessel)` exactly once. The spawned seat went to a STAND-IN by design: the
-# ordinary D12 swap (`Snapshot swap: 'Jebediah Kerman' -> 'Mitcal Kerman'`) put Mitcal in
-# the seat, and the recorded inventory followed the seat (`ApplyToRosterKerbal: 'Mitcal
-# Kerman' ... storedParts=1`), which is why the seated and vessel names stay regexed. A red
-# on storedParts= reads as the end snapshot not carrying the post-placement inventory; a
-# red on noEntry= / unseated= as the stand-in rename not moving the captured key.
+# (RespawnVessel)` exactly once. A red on storedParts= reads as the end snapshot not carrying
+# the post-placement inventory.
+# RE-PINNED 2026-12-22, RE-FLIGHT OWED: until then the Space Center put Jeb's stand-in in the
+# seat (`Snapshot swap: 'Jebediah Kerman' -> 'Mitcal Kerman'`, `ApplyToRosterKerbal: 'Mitcal
+# Kerman' ... storedParts=1`), so on c39e90a61 the RESTORE token below is the expected red.
 # The FIRST flight, 2026-09-27_1344, was INVALID driver-unresolved-handle before any
 # Parsek verdict: the `EvaGroundScience place` step timed out (`placement-timeout ...
 # onTerrain=false collisions=1`), a seam placement flake EVA-6 shares (todo
@@ -161,9 +158,9 @@ required = [
   "startrecording recordingId=([0-9a-f]+) [\\s\\S]*MISSIONMARK label=eva7-rewound-count-11-[^\\r\\n]*-\\1-false-0(?:-|\\s)[\\s\\S]*\\[KSCSpawn\\] Attempting spawn for #([0-9]+) \\\"Jebediah Kerman\\\" \\(id=\\1\\)[\\s\\S]*\\[KSCSpawn\\] Vessel spawned for #\\2 \\\"Jebediah Kerman\\\" pid=([0-9]+) sit=LANDED [\\s\\S]*MISSIONMARK label=eva7-kscspawn-count-11-[^\\r\\n]*-\\1-true-\\3(?:-|\\s)",
   # CAPTURE: the EVA kerbal's inventory read from his own loaded module.
   "\\[CrewInventory\\] CaptureFromLiveVessel: captured 1 crew inventory\\(ies\\) \\(1 from live module\\) for pid=[0-9]+ vessel='Jebediah Kerman'",
-  # RESTORE, inside Jeb's KSC spawn: the recorded ONE-part inventory (post-placement), not
-  # the TWO-part roster the rewind restored.
-  "\\[KSCSpawn\\] Attempting spawn for #([0-9]+) \\\"Jebediah Kerman\\\" \\(id=[0-9a-f]+\\)[\\s\\S]*?\\[CrewInventory\\] ApplyToRosterKerbal: '[^'\\r\\n]+' roster inventory replaced \\(storedParts=1, droppedLiveInstance=(?:True|False)\\)[\\s\\S]*?\\[CrewInventory\\] RestoreForSpawn: '[^'\\r\\n]*' seated=1 restored=1 noEntry=0 applyFailed=0 unseated=0 \\((?:SpawnAtPosition|RespawnVessel)\\)[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #\\1 \\\"Jebediah Kerman\\\" pid=[0-9]+ sit=LANDED",
+  # RESTORE, inside Jeb's KSC spawn, onto Jeb: the recorded ONE-part inventory
+  # (post-placement), not the TWO-part roster the rewind restored.
+  "\\[KSCSpawn\\] Attempting spawn for #([0-9]+) \\\"Jebediah Kerman\\\" \\(id=[0-9a-f]+\\)[\\s\\S]*?\\[KSCSpawn\\] Crew seats for #\\1 \\\"Jebediah Kerman\\\": the crew who flew it: Jebediah Kerman \\(standIns=0\\)[\\s\\S]*?\\[CrewInventory\\] ApplyToRosterKerbal: 'Jebediah Kerman' roster inventory replaced \\(storedParts=1, droppedLiveInstance=(?:True|False)\\)[\\s\\S]*?\\[CrewInventory\\] RestoreForSpawn: '[^'\\r\\n]*' seated=1 restored=1 noEntry=0 applyFailed=0 unseated=0 \\((?:SpawnAtPosition|RespawnVessel)\\)[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #\\1 \\\"Jebediah Kerman\\\" pid=[0-9]+ sit=LANDED",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

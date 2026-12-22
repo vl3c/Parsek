@@ -1413,6 +1413,13 @@ not reachable from either site, because a fresh FLIGHT load has no live tree. Pu
 `ParsekTestCommandAddon.SimulateSwitchClickFly.cs`, mirrored by
 `SwitchClickFlySourceSyncTests` (`hlib.SWITCHCLICK_FLY_*`).
 
+**`loadStallSeconds=<1..60>`** (both Fly sites, lane FLY-7, todo FLY-INTENT-EXPIRES-ON-SLOW-LOAD)
+plays a slow PC: the verb sleeps the main thread that many whole seconds inside its own
+`onGameSceneLoadRequested` listener, after stock saved the armed intent and before the flight
+loads. Real time passes, game time does not. It logs `switchclick fly load stalled site=
+seconds= heldS=`. Absent = no stall. Any other value, or the argument on the map site, is
+REJECTED `load-stall-arg-invalid`.
+
 Three of the map site's refusals deserve their reasons stated:
 
 - **The dialog cases are refusals, never driven dialogs.** The real Prefix has three dialog

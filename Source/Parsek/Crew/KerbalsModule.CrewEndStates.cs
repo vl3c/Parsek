@@ -126,6 +126,70 @@ namespace Parsek
             seats.AddValue(SeatedStandInValueName, entry);
         }
 
+        /// <summary>
+        /// The inverse of <see cref="ReverseMapCrewNamesInSnapshot"/>, for a spawn copy: gives the
+        /// seats stand-ins flew back to them. The recorder writes the slot owner's name in such a
+        /// seat and keeps the seat record beside it; the owner was not aboard, and his own
+        /// committed flight may still be ahead. A seat with no record stays with the kerbal named
+        /// in it. The crew inventory captured with the seat follows its name.
+        /// <para>The record names no seat. When the owner was aboard as well, his name is there once
+        /// more than he has stand-ins recorded: each stand-in takes one seat, in order, and the
+        /// owner keeps the last, so nobody is seated twice.</para>
+        /// Returns the number of seats given back.
+        /// </summary>
+        internal static int SeatStandInsWhoFlew(ConfigNode snapshot, string contextForLog)
+        {
+            string[] record = snapshot?.GetNode(SeatedStandInNodeName)?.GetValues(SeatedStandInValueName);
+            if (record == null || record.Length == 0)
+                return 0;
+
+            var seatsToGive = new List<KeyValuePair<string, string>>(record.Length);
+            for (int i = 0; i < record.Length; i++)
+            {
+                int bar = record[i] == null ? -1 : record[i].IndexOf('|');
+                if (bar > 0 && bar < record[i].Length - 1)
+                    seatsToGive.Add(new KeyValuePair<string, string>(
+                        record[i].Substring(0, bar), record[i].Substring(bar + 1)));
+            }
+            var inventoriesToGive = new List<KeyValuePair<string, string>>(seatsToGive);
+
+            // One pass over the names as recorded: a stand-in who owns a slot of his own is
+            // never renamed again after he got his seat.
+            int seated = 0;
+            ConfigNode[] parts = snapshot.GetNodes("PART");
+            for (int p = 0; p < parts.Length; p++)
+            {
+                string[] crew = parts[p].GetValues("crew");
+                for (int i = 0; i < crew.Length; i++)
+                {
+                    string standIn = TakeStandInOf(seatsToGive, crew[i]);
+                    if (standIn == null) continue;
+                    parts[p].SetValue("crew", standIn, i);
+                    seated++;
+                    ParsekLog.Info(Tag,
+                        $"SeatStandInsWhoFlew: '{standIn}' flew the seat recorded under '{crew[i]}' " +
+                        $"in PART[{p.ToString(CultureInfo.InvariantCulture)}] and takes it ({contextForLog ?? "no-context"})");
+                }
+            }
+            CrewInventorySnapshot.RenameKerbals(snapshot, name => TakeStandInOf(inventoriesToGive, name));
+            return seated;
+        }
+
+        /// <summary>Takes the first stand-in recorded for <paramref name="ownerName"/> off the
+        /// list, or returns null when none is left for him.</summary>
+        private static string TakeStandInOf(List<KeyValuePair<string, string>> seats, string ownerName)
+        {
+            for (int i = 0; i < seats.Count; i++)
+            {
+                if (!string.Equals(seats[i].Key, ownerName, System.StringComparison.Ordinal))
+                    continue;
+                string standIn = seats[i].Value;
+                seats.RemoveAt(i);
+                return standIn;
+            }
+            return null;
+        }
+
         internal static int ReverseMapCrewNamesInSnapshot(
             ConfigNode snapshot,
             IReadOnlyDictionary<string, string> replacements,

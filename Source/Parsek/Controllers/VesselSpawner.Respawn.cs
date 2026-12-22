@@ -175,6 +175,7 @@ namespace Parsek
                 if (HighLogic.LoadedSceneIsFlight)
                     SpawnedHarvesterRestore.Arm(pv.vesselRef, runningHarvesters, "RespawnVessel");
 
+                AssignSpawnedCrew(spawnNode, "RespawnVessel");
                 CrewFlightLogSnapshot.RestoreForSpawnLive(spawnNode, "RespawnVessel");
 
                 GameEvents.onNewVesselCreated.Fire(pv.vesselRef);
