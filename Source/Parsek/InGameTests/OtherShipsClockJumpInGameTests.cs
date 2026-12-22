@@ -18,18 +18,25 @@ namespace Parsek.InGameTests
     /// warp, never Parsek's own propagation. The escape cell uses the fixture's own saved ship
     /// (<c>mun-escape-probe-stack</c>, leaving the Mun 900 s after the save); the two Mun
     /// encounter cells add an unloaded single-part vessel through stock's <c>Game.AddVessel</c>.</para>
-    /// <para>Two more cells hold the loss rule (owner ruling 2026-12-22, "Lost, as in normal warp"):
-    /// a ship whose path hits the Mun is gone after the warp and after the jump, and a ship that
-    /// dips to 15 km over Kerbin lives through both, because stock's thick-air rule does not run at
-    /// the Space Center.</para>
+    /// <para>Three more cells hold the loss rule (owner ruling 2026-12-22, "Lost, as in normal warp"):
+    /// a ship whose path hits the Mun is gone after the warp and after the jump; a ship on that
+    /// same path that a committed future flight holds, and a landed one, live through the jump;
+    /// and a ship that dips to 15 km over Kerbin lives through warp and jump, because stock's
+    /// thick-air rule does not run at the Space Center.</para>
+    /// <para>The category <c>ClockJumpCrewLoss</c> is one cell with a kerbal aboard the ship that
+    /// hits the Mun: the dead crew and, in a career, the reputation stock takes for it must be
+    /// the same after the jump as after the warp. SOI-4 flies it in a sandbox game (no
+    /// reputation), SOI-5 in a career.</para>
     /// </summary>
     public class OtherShipsClockJumpInGameTests
     {
         private const string Category = "ClockJumpOtherShips";
+        private const string CrewCategory = "ClockJumpCrewLoss";
         private const string Tag = "ClockJumpOtherShips";
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         private const string ProbePart = "probeCoreOcto.v2";
+        private const string PodPart = "mk1pod.v2";
         /// <summary>The encounter craft would stand here (undeflected) this long after the cell starts.</summary>
         private const double EncounterLeadSeconds = 14400.0;
         /// <summary>Its undeflected distance from the Mun then, straight out from Kerbin.</summary>
@@ -136,6 +143,194 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(goneByWarp, "stock's rails warp at the Space Center did not remove a ship under the "
                 + "ground: then the jump must not either (TimeJumpManager.ShipLosses.cs)");
             InGameAssert.IsTrue(goneByJump, "the jump kept a ship that rails warp loses");
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.SPACECENTER,
+            Description = "A ship on its way into the Mun that a committed future flight holds, and a landed ship, live through a forward jump")]
+        public IEnumerator ForwardJumpKeepsAHeldShipAndALandedOne()
+        {
+            CelestialBody mun = FlightGlobals.GetBodyByName("Mun");
+            if (!ProbePartExists() || mun == null || mun.orbit == null)
+            {
+                InGameAssert.Skip("No stock Mun or no part named " + ProbePart + " on this install");
+                yield break;
+            }
+
+            double t0 = Planetarium.GetUniversalTime();
+            List<KeyValuePair<Vessel, Orbit>> world = SnapshotUnloadedOrbits();
+            Func<uint, string, IList<string>, bool, double, ReFlyHoldEntry> savedUse =
+                ClaimedVesselDisposalGate.FutureUseOverrideForTesting;
+            bool heldAlive, landedAlive;
+            ProtoVessel held = AddProbe("held jump", EncounterOrbit(mun, ImpactOffsetMeters));
+            ProtoVessel landed = null;
+            try
+            {
+                landed = AddLandedProbe("landed jump", mun.referenceBody);
+                yield return new WaitForSecondsRealtime(0.5f);
+                InGameAssert.IsFalse(IsGone(held) || IsGone(landed), "both ships must exist before the jump");
+                InGameAssert.IsTrue(landed.vesselRef.LandedOrSplashed, "the second ship must stand on the ground");
+                // The real rule and the real gate, with the scan's answer for this one ship.
+                uint heldPid = held.vesselRef.persistentId;
+                ClaimedVesselDisposalGate.FutureUseOverrideForTesting = (pid, guid, crew, spaceObject, ut) =>
+                    pid == heldPid
+                        ? new ReFlyHoldEntry { Pid = pid, FirstClaimUT = t0 + PastTheMunSeconds, Evidence = ReFlyInvokeHold.EvidenceFlies }
+                        : null;
+                TimeJumpManager.ExecuteForwardJump(t0 + PastTheImpactSeconds);
+                heldAlive = !IsGone(held);
+                landedAlive = !IsGone(landed);
+            }
+            finally
+            {
+                ClaimedVesselDisposalGate.FutureUseOverrideForTesting = savedUse;
+                RestoreWorld(t0, world);
+                RemoveProbe(held);
+                RemoveProbe(landed);
+            }
+            ParsekLog.Info(Tag, string.Format(IC,
+                "clock jump keeps: cell=kept kind=forward jump={0:F0} heldAlive={1} landedAlive={2}",
+                PastTheImpactSeconds, heldAlive, landedAlive));
+            InGameAssert.IsTrue(heldAlive, "the jump removed a ship that a committed future flight holds");
+            InGameAssert.IsTrue(landedAlive, "the jump removed a ship that stands on the ground");
+        }
+
+        [InGameTest(Category = CrewCategory, Scene = GameScenes.SPACECENTER,
+            Description = "A crewed ship that hits the Mun costs the same crew and the same reputation in a forward jump as under rails warp")]
+        public IEnumerator ForwardJumpLosesACrewAsRailsWarpDoes()
+        {
+            CelestialBody mun = FlightGlobals.GetBodyByName("Mun");
+            if (PartLoader.getPartInfoByName(PodPart) == null || mun == null || mun.orbit == null)
+            {
+                InGameAssert.Skip("No stock Mun or no part named " + PodPart + " on this install");
+                yield break;
+            }
+
+            double t0 = Planetarium.GetUniversalTime();
+            List<KeyValuePair<Vessel, Orbit>> world = SnapshotUnloadedOrbits();
+            float reputationBefore = ReadReputation();
+            var warp = new CrewLoss();
+            var jump = new CrewLoss();
+            try
+            {
+                // One after the other on one clock, not over the same time as the other cells: a
+                // career's ledger would count the first death again if the clock went back between.
+                yield return RunCrewLeg("crew warp", mun, warp, jumped: false);
+                yield return RunCrewLeg("crew jump", mun, jump, jumped: true);
+            }
+            finally
+            {
+                TimeWarp.SetRate(0, true);
+                RestoreWorld(t0, world);
+                if (Reputation.Instance != null)
+                    using (SuppressionGuard.Resources())
+                        Reputation.Instance.SetReputation(reputationBefore, TransactionReasons.None);
+            }
+            ParsekLog.Info(Tag, string.Format(IC,
+                "crew loss, clock jump against warp: jump={0:F0} goneByWarp={1} goneByJump={2} killedByWarp={3} killedByJump={4} " +
+                "statusAfterWarp={5} statusAfterJump={6} repChargedByWarp={7} repChargedByJump={8} repChangeWarp={9} repChangeJump={10}",
+                PastTheImpactSeconds, warp.Gone, jump.Gone, warp.Killed, jump.Killed, warp.Status, jump.Status,
+                FormatReputation(warp.Charged), FormatReputation(jump.Charged),
+                FormatReputation(warp.Change), FormatReputation(jump.Change)));
+            InGameAssert.IsTrue(warp.Gone && warp.Killed == 1,
+                "the cell's own premise: stock's rails warp loses the ship and its one kerbal");
+            InGameAssert.IsTrue(jump.Gone, "the jump kept a crewed ship that rails warp loses");
+            InGameAssert.AreEqual(warp.Killed, jump.Killed, "kerbals reported killed");
+            InGameAssert.AreEqual(warp.Status, jump.Status, "the kerbal's roster status");
+            if (Reputation.Instance == null)
+                yield break;
+            InGameAssert.IsTrue(warp.Charged < -1f, "the cell's own premise: stock takes reputation for a dead kerbal");
+            InGameAssert.IsTrue(Math.Abs(warp.Charged - jump.Charged) < ReputationTolerance, "the reputation stock took");
+            InGameAssert.IsTrue(Math.Abs(warp.Change - jump.Change) < ReputationTolerance, "the reputation left afterwards");
+        }
+
+        /// <summary>What one leg of the crew cell cost.</summary>
+        private sealed class CrewLoss
+        {
+            internal bool Gone;
+            internal int Killed;
+            internal string Status;
+            /// <summary>What stock took for the death (its curve depends on the pool, hence the tolerance).</summary>
+            internal float Charged;
+            /// <summary>The pool after the leg less the pool before it, ledger patch included.</summary>
+            internal float Change;
+        }
+
+        private const float ReputationTolerance = 0.5f;
+
+        private static float ReadReputation()
+        {
+            return Reputation.Instance != null ? Reputation.Instance.reputation : 0f;
+        }
+
+        private static string FormatReputation(float value)
+        {
+            return Reputation.Instance != null ? value.ToString("F1", IC) : "none";
+        }
+
+        private static IEnumerator RunCrewLeg(string name, CelestialBody mun, CrewLoss result, bool jumped)
+        {
+            KerbalRoster roster = HighLogic.CurrentGame.CrewRoster;
+            ProtoCrewMember kerbal;
+            using (SuppressionGuard.Crew())
+            {
+                kerbal = roster.GetNewKerbal(ProtoCrewMember.KerbalType.Crew);
+                kerbal.rosterStatus = ProtoCrewMember.RosterStatus.Assigned;
+            }
+            float pool = ReadReputation();
+            float before = pool;
+            EventData<EventReport>.OnEvent onKilled = report =>
+            {
+                if (report.sender == kerbal.name)
+                    result.Killed++;
+            };
+            EventData<float, TransactionReasons>.OnEvent onReputation = (now, reason) =>
+            {
+                if (reason == TransactionReasons.VesselLoss)
+                    result.Charged += now - pool;
+                pool = now;
+            };
+            ProtoVessel ship = null;
+            GameEvents.onCrewKilled.Add(onKilled);
+            GameEvents.OnReputationChanged.Add(onReputation);
+            try
+            {
+                double target = Planetarium.GetUniversalTime() + PastTheImpactSeconds;
+                ship = AddProbe(name, EncounterOrbit(mun, ImpactOffsetMeters), PodPart, VesselType.Ship, kerbal);
+                yield return new WaitForSecondsRealtime(0.5f);
+                InGameAssert.IsFalse(IsGone(ship), "the ship must exist before the time skip");
+                InGameAssert.AreEqual(1, ship.vesselRef.GetVesselCrew().Count, "the ship must have its one kerbal aboard");
+                if (jumped)
+                {
+                    TimeJumpManager.ExecuteForwardJump(target);
+                    // Read before the next fixed update, so stock's own check cannot stand in.
+                    result.Gone = IsGone(ship);
+                }
+                else
+                {
+                    float deadline = Time.realtimeSinceStartup + WarpTimeoutSeconds;
+                    TimeWarp.SetRate(WarpRateIndex, true);
+                    while (Planetarium.GetUniversalTime() < target)
+                    {
+                        InGameAssert.IsTrue(Time.realtimeSinceStartup < deadline,
+                            "rails warp did not reach the target UT in time");
+                        yield return new WaitForFixedUpdate();
+                    }
+                    TimeWarp.SetRate(0, true);
+                    result.Gone = IsGone(ship);
+                }
+                // The ledger patches the pools after both.
+                yield return new WaitForSecondsRealtime(FrameShiftSettleSeconds);
+                result.Status = kerbal.rosterStatus.ToString();
+                result.Change = ReadReputation() - before;
+            }
+            finally
+            {
+                TimeWarp.SetRate(0, true);
+                GameEvents.onCrewKilled.Remove(onKilled);
+                GameEvents.OnReputationChanged.Remove(onReputation);
+                RemoveProbe(ship);
+                using (SuppressionGuard.Crew())
+                    roster.Remove(kerbal);
+            }
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.SPACECENTER,
@@ -302,11 +497,36 @@ namespace Parsek.InGameTests
 
         private static ProtoVessel AddProbe(string cell, Orbit orbit)
         {
+            return AddProbe(cell, orbit, ProbePart, VesselType.Probe);
+        }
+
+        private static ProtoVessel AddProbe(
+            string cell, Orbit orbit, string part, VesselType type, params ProtoCrewMember[] crew)
+        {
+            return HighLogic.CurrentGame.AddVessel(ProbeNode(cell, orbit, part, type, crew));
+        }
+
+        private static ConfigNode ProbeNode(
+            string cell, Orbit orbit, string part, VesselType type, params ProtoCrewMember[] crew)
+        {
             uint flightId = ShipConstruction.GetUniqueFlightID(HighLogic.CurrentGame.flightState);
-            ConfigNode partNode = ProtoVessel.CreatePartNode(ProbePart, flightId);
-            ConfigNode vesselNode = ProtoVessel.CreateVesselNode(
-                "ClockJump " + cell, VesselType.Probe, orbit, 0, new[] { partNode });
-            return HighLogic.CurrentGame.AddVessel(vesselNode);
+            ConfigNode partNode = ProtoVessel.CreatePartNode(part, flightId, crew);
+            return ProtoVessel.CreateVesselNode("ClockJump " + cell, type, orbit, 0, new[] { partNode });
+        }
+
+        /// <summary>A probe standing on the ground. Its orbit, which stock ignores on the ground,
+        /// is one that goes far under it, as every landed ship's is.</summary>
+        private static ProtoVessel AddLandedProbe(string cell, CelestialBody body)
+        {
+            const double latitude = 10.0, longitude = -80.0;
+            var orbit = new Orbit(0.0, 0.99, body.Radius / 1.99, 0.0, 0.0, Math.PI, Planetarium.GetUniversalTime(), body);
+            ConfigNode node = ProbeNode(cell, orbit, ProbePart, VesselType.Probe);
+            node.SetValue("sit", Vessel.Situations.LANDED.ToString());
+            node.SetValue("landed", "True");
+            node.SetValue("lat", latitude.ToString("R", IC));
+            node.SetValue("lon", longitude.ToString("R", IC));
+            node.SetValue("alt", (Math.Max(0.0, body.TerrainAltitude(latitude, longitude)) + 1.0).ToString("R", IC));
+            return HighLogic.CurrentGame.AddVessel(node);
         }
 
         private static void RemoveProbe(ProtoVessel probe)

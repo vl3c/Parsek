@@ -5203,10 +5203,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # skips without RealChute, and modded-realchute installs it; `total=7` from 2026-12-20,
     # todo REALCHUTE-VAB-LOOKS). Not an H-series id;
     # CommittedBatchTallySourceSyncTests gates its `total=`. It leaves on its first green flight.
-    # SOI-4-clock-jump-other-ships ENTERED on 2026-12-22 (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI:
-    # the ClockJumpOtherShips category's five SPACECENTER cells, `total=5` literal with the
-    # split regexed). It leaves on its first green flight.
-
+    # SOI-5-clock-jump-crew-loss-career ENTERED on 2026-12-22 (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI:
+    # ClockJumpCrewLoss in a career, `total=1` literal with the split regexed). It leaves on
+    # its first green flight. SOI-4 names two categories: see
+    # MultiCategoryBatchWiringGroupTests.INTERIM_PIN_IDS.
     # OPM-1-outer-planets-replays ENTERED on 2026-12-21 (todo PLANET-MOD-SUPPORT-PRIORITY: the
     # new OuterPlanetsReplay category, `total=2` literal with the split regexed, batched in
     # FLIGHT and again in TRACKSTATION; 2 / 0 predicted in both on modded-planets, every cell
@@ -5221,7 +5221,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "FGV-1-fairing-ghost-visual",
         "PP-16-part-parity-realchute-air",
         "RW-28-cheat-rows-kept-on-rewind",
-        "SOI-4-clock-jump-other-ships",
+        "SOI-5-clock-jump-crew-loss-career",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -8187,6 +8187,11 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         }),
         # 2026-09-25 coverage wave 4: the D15 / D16 storage-and-timeline lane,
         # pinned whole off reading run 2026-09-25_2043.
+        # The crew cell is a category of its own so SOI-5 can fly it alone in a career.
+        "SOI-4-clock-jump-other-ships": ("SPACECENTER", {
+            "ClockJumpCrewLoss": 1,
+            "ClockJumpOtherShips": 6,
+        }),
         "ST-1-storage-timeline-ingame": ("FLIGHT", {
             "Timeline": 1,
             "Storage": 4,
@@ -8211,7 +8216,9 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # constituents appended that day, and LEFT the same day: reading runs
     # 2026-11-16_2036 (LT-5) and 2026-11-16_2038 (AH-1), both PASS attempt 1, ran
     # every appended cell with zero skips and both specs pinned every line whole.
-    INTERIM_PIN_IDS: set = set()
+    # SOI-4 ENTERED on 2026-12-22 (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI, never flown). It
+    # leaves on its first green flight.
+    INTERIM_PIN_IDS: set = {"SOI-4-clock-jump-other-ships"}
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
@@ -12118,6 +12125,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         # Priority register C4 (2026-09-23, `d5-debris`): the two D5 debris lanes on
         # the kx machine's close-cut opt-in.
         "GS-10-kerbalx-debris-ttl.toml": "calibration-discipline - AUTHORED 2026-09-23 (D5 staging-debris-ttl: GS-7's crash lane with round 1's close cut, the kx machine's impactCutAtLastBoosterDrop opt-in); operator tier is GS-7's cadence (a 12-minute crash + rewind + watch flight), and the discipline is recorded in its status row, not a debt",
+        "SOI-5-clock-jump-crew-loss-career.toml": "tier=operator by the calibration discipline (stock's rails warp is the lane's own truth and nobody has measured it), NOT debt; todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI: on `fresh-career` at the Space Center, a pod with one kerbal hits the Mun under a rails warp and then in a forward clock jump, the dead kerbal and the reputation taken compared; authored 2026-12-22, never flown",
         "SOI-4-clock-jump-other-ships.toml": "tier=operator by the calibration discipline (what stock's rails warp makes of the same ship is the lane's own truth and nobody has measured it), NOT debt; todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI: at the Space Center on `mun-escape-probe-stack`, the real forward and epoch-shift clock jumps past an unloaded ship's Mun exit, over a Mun fly-by and into one, over an impact on the Mun and through thick air over Kerbin, each compared with a rails warp over the same time by the ClockJumpOtherShips batch; AUTHORED 2026-12-22, NEVER FLOWN; owed: one flight on the commit before the fix (expected red, 0 of 3), one on the branch tip (5 of 5), then the ordinary promotion call",
         "SOI-3-bg-probe-mun-exit-on-rails.toml": "tier=operator by the calibration discipline (whether the decoupled probe is packed when it crosses and how many recordings the commit leaves are stock physics and Parsek behaviour nobody has measured on this by-construction host, first run is a reading), NOT debt; test gap batch 3 (2026-11-20): a BACKGROUND vessel crossing the Mun SOI exit ON RAILS, the probe core decoupled off the Kerbal X stack on `mun-escape-probe-stack` and rails-warped across, gated on the on-rails background SOI line, the same pid's Mun and Kerbin checkpoint closes touching at one UT, and the BgSoiCrossingPlayback batch; AUTHORED 2026-11-20, NEVER FLOWN; owed: the first flight, then the ordinary promotion call; FIRST GREEN FLIGHT 2026-11-21 (`2026-11-21_1138`, runner run b3-flights-4); owed: the ordinary promotion call",
         "SOI-2-mun-exit-formation-wingman.toml": "tier=operator by the calibration discipline (whether the dropped stack stays inside the pack distance through the crossing and which frame its section holds are stock physics and Parsek behaviour nobody has measured, first run is a reading), NOT debt; todo NEXT-TESTS-TO-BUILD-2026-11-11 item 9 (2026-11-17), the RECORDER-PHYSICS-SOI-NO-SECTION-SPLIT residue: SOI-1's Mun escape on `mun-park-kerbalx` with the new formation opt-in, the pod dropping its lander stack 25 s before the SOI exit so a LOADED background wingman crosses in physics, gated on the background off-rails SOI line and the background section-split line for the same pid; LIVE-PROVEN 2026-11-17 (run 2026-11-17_1422, PASS attempt 1, 291 s, first flight); owed: the ordinary promotion call",

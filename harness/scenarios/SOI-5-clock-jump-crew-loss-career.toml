@@ -1,0 +1,81 @@
+schema = 1
+id = "SOI-5-clock-jump-crew-loss-career"
+tier = "operator"
+# =====================================================================================
+# SOI-5: A KERBAL LOST IN A CLOCK JUMP COSTS THE CAREER WHAT A RAILS WARP TAKES FOR HIM.
+# AUTHORED 2026-12-22, NEVER FLOWN.
+# =====================================================================================
+#
+# WHAT IT PROVES (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI, owner ruling 2026-12-22, "Lost, as in
+# normal warp"). SOI-4 shows in a sandbox game that the ship and its kerbal are gone after both;
+# a sandbox has no reputation. Here the same cell (category `ClockJumpCrewLoss`, SPACECENTER) runs
+# in a career: a pod with one new kerbal hits the Mun about 13000 s in, once under stock's rails warp
+# and then, on the same clock, in the real forward jump, 20000 s each. Compared: the ship gone,
+# kerbals reported killed, his roster status, the reputation stock took for the death
+# (`repCharged...`, reason VesselLoss, by stock's own `Reputation.OnCrewKilled`), and the pool after
+# Parsek's ledger patch less the pool before (`repChange...`).
+#
+# OUTCOMES. PASS: both charges near -10 and within 0.5 of each other (stock's curve depends on
+# the pool), both pool changes within 0.5. `goneByWarp=False`: stock does not remove a ship under
+# the ground at the Space Center; SOI-4's `cell=impact` says the same and the jump must not either.
+# Equal charges with unequal pool changes: the ledger patch treats a death in a jump
+# differently, a Parsek finding. Two pool changes near 0 with charges near -10 PASS here (warp and
+# jump agree) but mean that the ledger gives back the reputation of a death outside a
+# recording: file it.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"). 1 Nothing is flown; no career
+# host batches at the Space Center with a clean pool. 2-3 No waits: the cell warps itself at 1000x
+# (20 s). 4-5 No burns, no coasts. 6 Every seam step answers or the run is driver INVALID by name.
+# 7 No recording is made: count 0. 8 Tier: operator until the first green flight. 9 Measure with
+# tools/flight_efficiency.py after it.
+# =====================================================================================
+description = "At the Space Center on fresh-career: a pod with one kerbal hits the Mun under stock's rails warp and then in the real forward clock jump; the kerbal, his roster status and the reputation taken must be the same."
+instanceProfile = "stock-minimal"
+tags = ["SOI5", "ingame-batch", "time-jump", "career", "mun", "kerbin", "reading-run"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "RunTests",       args = { category = "ClockJumpCrewLoss" },               expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["mun", "kerbin", "warp-rails", "scene-ksc", "career"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  # Interim pin: total exact, the split regexed until the first green flight (INTERIM_PIN_IDS).
+  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=ClockJumpCrewLoss scene=SPACECENTER",
+  "\\[ClockJumpOtherShips\\] crew loss, clock jump against warp: jump=20000 goneByWarp=True goneByJump=True killedByWarp=1 killedByJump=1 statusAfterWarp=Dead statusAfterJump=Dead repChargedByWarp=-[0-9]+\\.[0-9] repChargedByJump=-[0-9]+\\.[0-9] repChangeWarp=",
+  "\\[TimeJump\\] Time jump \\(forward\\): ship pid=[0-9]+ name=ClockJump crew jump type=Ship crew=1 lost at UT=[0-9.]+ body=Mun cause=ground gone=True",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[ClockJumpOtherShips\\] could not remove the encounter vessel",
+]
+
+[runtime]
+# LoadGame 660, RunTests 180 + 60, the other three steps at 120.
+budgetSeconds = 1260
+
+[retry]
+# A reading run: a red is an answer, a second flight adds nothing.
+policy = "once"
+
+[expectedFail]
+bugId = ""

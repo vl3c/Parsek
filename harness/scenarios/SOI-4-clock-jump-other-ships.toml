@@ -17,7 +17,7 @@ tier = "operator"
 # (SPACECENTER, where every ship is unloaded) rails-warps the real ship past the change, keeps
 # the orbit stock gave it, puts the clock and every ship's orbit back, runs the REAL jump over the
 # same time and compares the two orbits at one UT (50 km allowed; the predicted miss is 490 to
-# 22 000 km), then puts clock and ships back again, so the cells run in any order. Five cells:
+# 22 000 km), then puts clock and ships back again, so the cells run in any order. Six cells:
 #   (1) `escape`: the fixture's own saved ship `Kerbal X`, on a Mun hyperbola that leaves the
 #       Mun at about UT 1316.9, forward jump of 40000 s.
 #   (2) `flyby`: an added unloaded probe on a Kerbin ellipse that enters the Mun's sphere after
@@ -29,6 +29,14 @@ tier = "operator"
 #       warp and gone after the jump (read before the next fixed update).
 #   (5) `air`: a probe that dips to 15 km over Kerbin, forward jump of 6000 s. Stock's rule for
 #       air over 1 kPa needs `FlightGlobals.ready`, so at the Space Center it lives through both.
+#   (6) `kept`: two probes and one forward jump of 20000 s, no warp. One is on the path of
+#       `impact` and a committed future flight holds it (the real rule and gate, the timeline scan's
+#       answer supplied by the cell); one stands on the ground. Both must live.
+# Then the category `ClockJumpCrewLoss`, one cell:
+#   (7) `crew`: a pod with one kerbal hits the Mun, once under rails warp and then, on the same
+#       clock, in a forward jump of 20000 s each. One kerbal killed and Dead in both. This game is a
+#       sandbox, so there is no reputation to compare (`repCharged...=none`): lane SOI-5 flies
+#       the same cell in a career.
 #
 # THE SAME LANE FLIES THE UNFIXED AND THE FIXED CODE. It ships as its own commit before the fix.
 #   (A) On the commit BEFORE the fix, expected RED: `total=3 passed=0 failed=3`, with
@@ -36,17 +44,18 @@ tier = "operator"
 #       jumpBody=Kerbin with a gap near 10 000 km (sma 7.24 Mm against warp's 12.2 Mm), and
 #       `cell=inside` with a gap near 500 km. That run confirms the bug.
 #       (That commit holds cells 1 to 3 only.)
-#   (B) On the branch tip, expected PASS 5 / 0, each gap under 50 km, one
+#   (B) On the branch tip, expected PASS 6 / 0 and 1 / 0, each gap under 50 km, one
 #       `Time jump (<kind>): ship pid=... changes sphere ...` line per change and one
 #       `Time jump (forward): ship pid=... lost at UT=... body=Mun cause=ground gone=True`.
 #       `cell=impact` with goneByWarp=False: stock does not remove a ship under the ground at the
-#       Space Center, so the jump must not either (TimeJumpManager.ShipLosses.cs).
+#       Space Center, so the jump must not either (TimeJumpManager.ShipLosses.cs), and the crew
+#       cell fails on its own premise for the same reason.
 #   (C) If (A) comes back GREEN, stock follows the change by itself: the bug does not exist, the
 #       fix must not merge, and the todo entry is corrected instead.
 #   (D) A failure of the cell's own premise ("where stock's rails warp takes the ship") is a
 #       test outcome, not a Parsek finding: read the `ship orbit after warp:` line.
 #
-# NOT COVERED: the loss in air over 1 kPa in flight, a crewed loss, the dialog line; the
+# NOT COVERED: the loss in air over 1 kPa in flight, the dialog line; the
 # placement jump (Real Spawn Control "Ready" / "Leaves"), which needs a recorded partner in
 # flight and runs the same call right before its clock set
 # (`TimeJumpOtherShipPathTests.EveryJumpCarriesTheOtherShipsRightBeforeItSetsTheClock`).
@@ -61,7 +70,7 @@ tier = "operator"
 #   8 Tier: operator until the first green flight, then by its measured p50.
 #   9 Measure with tools/flight_efficiency.py after that flight.
 # =====================================================================================
-description = "At the Space Center on mun-escape-probe-stack: the real forward and epoch-shift clock jumps past an unloaded ship's Mun exit, over a whole Mun fly-by and into one, over an impact on the Mun and through thick air over Kerbin, each compared with what stock's own rails warp makes of the same ship over the same time. Red before the fix for CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI (the ship keeps its old conic), green after it."
+description = "At the Space Center on mun-escape-probe-stack: the real forward and epoch-shift clock jumps past an unloaded ship's Mun exit, over a whole Mun fly-by and into one, over an impact on the Mun (unmanned, then with a kerbal aboard) and through thick air over Kerbin, each compared with what stock's own rails warp makes of the same ship over the same time; and a jump that must spare a ship a committed future flight holds and a landed one. Red before the fix for CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI (the ship keeps its old conic), green after it."
 instanceProfile = "stock-minimal"
 tags = ["SOI4", "ingame-batch", "time-jump", "cross-soi", "on-rails-soi", "mun", "kerbin", "reading-run"]
 
@@ -79,7 +88,7 @@ steps = [
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
   # The save opens in FLIGHT on the escaping ship; at the Space Center it is unloaded.
   { cmd = "ExitToSpaceCenter",                                                       expect = "OK", budget = 120 },
-  { cmd = "RunTests",       args = { category = "ClockJumpOtherShips" },             expect = "OK", budget = 300 },
+  { cmd = "RunTests",       args = { category = "ClockJumpOtherShips,ClockJumpCrewLoss" }, expect = "OK", budget = 480 },
   { cmd = "FlushAndQuit",                                                            expect = "OK" },
 ]
 
@@ -95,12 +104,17 @@ count = { min = 0, max = 0 }
 [expectations.logContracts]
 required = [
   # Interim pin: total exact, the split regexed until the first green flight (INTERIM_PIN_IDS).
-  "BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=0 category=ClockJumpOtherShips scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=0 category=ClockJumpOtherShips scene=SPACECENTER",
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=escape kind=forward jump=40000 warpBody=Kerbin jumpBody=Kerbin gapMeters=[0-9]+\\.[0-9]",
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=flyby kind=forward jump=40000 warpBody=Kerbin jumpBody=Kerbin gapMeters=[0-9]+\\.[0-9]",
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=inside kind=epoch-shift jump=14400 warpBody=Mun jumpBody=Mun gapMeters=[0-9]+\\.[0-9]",
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=impact kind=forward jump=20000 goneByWarp=True goneByJump=True",
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=air kind=forward jump=6000 warpBody=Kerbin jumpBody=Kerbin gapMeters=[0-9]+\\.[0-9]",
+  "\\[ClockJumpOtherShips\\] clock jump keeps: cell=kept kind=forward jump=20000 heldAlive=True landedAlive=True",
+  "\\[TimeJump\\] Time jump \\(forward\\): ship pid=[0-9]+ name=ClockJump held jump body=Kerbin left on its old orbit verdict=EndsInAirOrGround fate=KeptHeld",
+  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=ClockJumpCrewLoss scene=SPACECENTER",
+  "\\[ClockJumpOtherShips\\] crew loss, clock jump against warp: jump=20000 goneByWarp=True goneByJump=True killedByWarp=1 killedByJump=1 statusAfterWarp=Dead statusAfterJump=Dead repChargedByWarp=none repChargedByJump=none",
+  "\\[TimeJump\\] Time jump \\(forward\\): ship pid=[0-9]+ name=ClockJump crew jump type=Ship crew=1 lost at UT=[0-9.]+ body=Mun cause=ground gone=True",
   "\\[TimeJump\\] Time jump \\(forward\\): ship pid=[0-9]+ name=ClockJump impact jump type=Probe crew=0 lost at UT=[0-9.]+ body=Mun cause=ground gone=True",
 ]
 forbidden = [
@@ -109,8 +123,8 @@ forbidden = [
 ]
 
 [runtime]
-# LoadGame 660, RunTests 300 + 60, the other four steps at 120.
-budgetSeconds = 1500
+# LoadGame 660, RunTests 480 + 60, the other four steps at 120.
+budgetSeconds = 1680
 
 [retry]
 # A reading run: on the unfixed code the red is the wanted answer, a second flight adds nothing.
