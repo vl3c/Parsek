@@ -8,10 +8,17 @@ tier = "operator"
 # Station B on the same orbit, stays docked there for five laps on rails, flies back and
 # docks at A with cargo again. No committed fixture holds a stay of whole laps inside a run.
 #
-# NEVER FLOWN (authored 2026-12-22, tag `pending-flight`).
+# NEVER GREEN (authored 2026-12-22, tag `pending-flight`): three attempts on 2026-12-22, all
+# INVALID, all the mission's fault. Two were ended by the mission's own warp guard: a rails
+# warp to a UT reads as physics warp in its last seconds. The third flew the stay and the
+# return lap, arrived 824 m away behind Station A's port, and MechJeb's docking autopilot
+# stopped 2.1 m from the port and burned its RCS fuel out there. The mission now lets that
+# warp reading through, flies to the front of the port before the autopilot, watches the
+# return dock for a stall (one retry), and accepts an arrival within 1,400 m. The rework has
+# not flown.
 #
 # DRY CHECK: every log pattern was run (`re.search`) against lines built from the C# format
-# strings with the values derived here. None has met a real log yet.
+# strings with the values derived here.
 #
 # THE HOST: `station-pair-rcs-lko` (harness/tools/build_station_pair_lko.py is the authority),
 # `station-pair-lko` with Station A's Ore cut to its first tank and an RCS ring with 40
@@ -34,10 +41,11 @@ tier = "operator"
 #      the track per lap, so after five laps A is up to about 5 km ahead of or behind B. The
 #      tug draws 100 m clear, burns its RCS once to the orbit that closes the measured lead
 #      in one lap (about 5 km / (3 pi) = 530 m of semi-major axis, 0.3 m/s), rails-warps that
-#      lap and docks from a few hundred metres, at 2 m/s until 60 m. Within 300 m of A it
-#      docks at once and there is no return lap.
+#      lap and arrives within about 1,400 m of A, on any side. It then flies on RCS (3 m/s at
+#      most, never within 30 m of the port) to 50 m in front of A's port and docks from there
+#      as the first docks do. Within 300 m of A there is no return lap.
 #   3. Post-mission seam steps: the tug's last 5 Ore back into Station A's first tank, the
-#      undock, a rails warp to UT 17720, the parked reads, commit, quit. NO seal and NO route
+#      undock, a rails warp to UT 20750, the parked reads, commit, quit. NO seal and NO route
 #      (RDK-0's convention). The 5 Ore are on purpose: a dock without cargo is not a stop, and
 #      the run would end at B with the stay outside it.
 #   4. What the fixture then holds: one tree whose cargo windows are A (20 Ore loaded), B (15
@@ -46,24 +54,25 @@ tier = "operator"
 # THE NUMBERS, derived (none measured):
 #   Ore: A 75 -> 55 -> 60; the tug 0 -> 20 -> 5 -> 0; B 0 -> 15. A + B + tug = 75 at every read.
 #   Times: dock A about UT 460, dock B about 700 to 900, the stay from there to about 10,500
-#        to 10,700, the return lap about 1,940 s, dock A again about 12,700 to 13,200.
+#        to 10,700, the return lap about 1,940 s, dock A again about 12,800 to 13,600.
 #   The mission's game-time bound (mlib.spair_game_time_bound; every give-up in a row) is UT
-#        17673; the first post-mission wait is past it plus 30 s.
+#        20673; the first post-mission wait is past it plus 30 s.
 #   Recordings: the tug root, then a dock child and two undock children per dock: 10. Names:
 #        `LSD5 Tug` 4, `Station A` 4, `Station B` 2. Up to 12 are allowed: the return burn is a
 #        cut candidate of split rules version 4.
-#   Wall time: about 1,300 s: three docks as RDK-0's 752 s, the stay about 200 s and the return
-#        lap about 45 s at 50x, a slower last dock, the last warp about 95 s.
+#   Wall time: about 1,500 to 1,900 s: three docks as RDK-0's 752 s, the stay about 200 s and the return
+#        lap about 45 s at 50x, up to 600 s to the front of the port, the last warp about 160 s.
 #
-# FIRST-FLIGHT WATCH ITEMS (the mission log's gate lines carry each number):
+# WATCH ITEMS FOR THE FIRST FLIGHT OF THE REWORK (the mission log's gate lines carry each number):
 #   - the target vessel's orbit is read through kRPC while the station is unloaded: `rtLead`
 #     and `rtTargetSma` must be finite, or SP-RT-ALIGN gives up after 120 s;
-#   - `rtMiss` after the burn: over 300 m it burns again (three at most), over 1,500 m it
+#   - `rtMiss` after the burn: over 1,400 m it burns again (three at most), over 1,500 m it
 #     gives up. The cut leads by 0.5 s of the measured rate;
 #   - Station B stands beside the tug during the return burn (100 m clear, pushing along the
 #     orbit): look for a contact;
-#   - the third dock starts further out than any lane before it (the return keeps the radial
-#     offset the tug left with);
+#   - SP-RT-FRONT's `front leg=` lines: the port's position must shrink toward 50 m with the
+#     axis pointing back at the tug, `rtFrontLeg` going around -> front; `rtDocks=2` is the
+#     one retry after a stall;
 #   - ElectricCharge and MonoPropellant over 3.5 game hours docked with SAS on;
 #   - `staySeconds` about 9,790, and the stay's log pattern (its two UT windows).
 #
@@ -87,10 +96,10 @@ tier = "operator"
 #   6 fail fast: every mission phase has a named give-up, the return burn refuses an unread
 #     lead; retry once, since docks vary.
 #   7 tight windows: Ore pinned by `expect` reads and by the moves; the stay's two UTs.
-#   8 tier operator until the first green flight; expected under the 1,800 s longhaul floor.
+#   8 tier operator until the first green flight; expected near the 1,800 s longhaul floor.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NEVER FLOWN (authored 2026-12-22). STY-0 (todo ROUTES-FINISH-1-0-6, plan-routes-1-0-6 T5.0c): records the fixture station-stay-recorded. A tug docks with Station A and takes 20 Ore, docks with Station B on the same orbit and gives it 15, stays docked five laps on rails, undocks, flies back over one phasing lap, docks with Station A and returns 5 Ore, undocks; the tree is committed unsealed."
+description = "NEVER GREEN (authored 2026-12-22, three attempts INVALID that day, mission reworked since). STY-0 (todo ROUTES-FINISH-1-0-6, plan-routes-1-0-6 T5.0c): records the fixture station-stay-recorded. A tug docks with Station A and takes 20 Ore, docks with Station B on the same orbit and gives it 15, stays docked five laps on rails, undocks, flies back over one phasing lap, docks with Station A and returns 5 Ore, undocks; the tree is committed unsealed."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "round-trip", "docked-stay", "dock", "undock", "mechjeb", "rcs",
         "warp-rails", "fixture-producer", "harvest", "STY-0", "pending-flight"]
@@ -128,7 +137,7 @@ steps = [
   { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "2710012003", resource = "Ore", amount = "5" }, label = "tr", expect = "OK" },
   { cmd = "MissionMark",         args = { label = "sty0-undock" }, expect = "OK" },
   { cmd = "PartAction",          args = { button = "undock" }, label = "und", expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "17720", maxRate = "50" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",            args = { ut = "20750", maxRate = "50" }, expect = "OK", budget = 540 },
   { cmd = "MissionMark",         args = { label = "sty0-parked" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:60", tolerance = "0.01" }, label = "rfa", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:15", tolerance = "0.01" }, label = "rfb", expect = "OK" },
@@ -168,17 +177,23 @@ secondTransferAmount   = 15
 stayLaps               = 5
 stayTimeoutSeconds     = 10000
 # The return to Station A: 100 m clear of B, a burn prograde or retrograde to the orbit that
-# closes A's lead in one lap, that lap on rails, then the dock.
+# closes A's lead in one lap, that lap on rails, RCS to 50 m in front of A's port, the dock.
 returnToFirstTarget             = true
 returnMinSeparationMeters       = 100
 returnDirectMeters              = 300
 returnCutLeadSeconds            = 0.5
-returnToleranceMeters           = 300
+# One smallest burn moves the arrival by about 1,350 m; the flight to the front of A's port
+# covers this much.
+returnToleranceMeters           = 1400
 returnMaxMissMeters             = 1500
 returnArriveLeadSeconds         = 20
 returnCoastTimeoutSeconds       = 2100
-returnFarSpeedMetersPerSec      = 2.0
-returnNearDistanceMeters        = 60
+returnFrontDistanceMeters       = 50
+returnFrontClearanceMeters      = 30
+returnFrontSpeedMetersPerSec    = 3.0
+returnFrontTimeoutSeconds       = 900
+returnStallMeters               = 0.05
+returnStallSeconds              = 30
 phasingSeparationTimeoutSeconds = 300
 phasingAlignErrorDegrees        = 3
 phasingAlignTimeoutSeconds      = 120
@@ -242,8 +257,8 @@ forbidden = [
 
 [runtime]
 # A LoadGame (300 s), the mission (up to 5,400 s wall: three MechJeb docks at 1x, the stay and
-# the return lap natively warped), a rails warp of about 4,500 game s at 50x, a commit and a
-# save. About 1,300 s expected.
+# the return lap natively warped), a rails warp of about 7,500 game s at 50x, a commit and a
+# save. About 1,500 to 1,900 s expected.
 budgetSeconds = 6000
 
 [retry]

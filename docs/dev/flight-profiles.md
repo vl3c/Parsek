@@ -2650,7 +2650,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| STY-0-station-stay-round-trip-record | operator | station-pair-rcs-lko | station_pair_dock | Kerbin | save, warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| STY-0-station-stay-round-trip-record | operator | station-pair-rcs-lko | station_pair_dock | Kerbin | save, warp | - | NEVER GREEN: THREE ATTEMPTS INVALID ON 20... |
 
 ### SUB (3)
 

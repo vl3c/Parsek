@@ -25,7 +25,8 @@ how), on a rails warp.
 The recording lanes of todo ROUTES-FINISH-1-0-6 turn on one other third leg each:
 `redockFirstTarget` (RDK-3: two docks with the first station before the second one),
 `returnToFirstTarget` with `stayLaps` (STY-0: laps docked at the second station on rails,
-then a one-lap phasing return to the first) and `redockFromStation` (RDK-4: the second
+then a one-lap phasing return to the first, flown to the front of its port under RCS before
+the docking autopilot takes over) and `redockFromStation` (RDK-4: the second
 station flies onto the tug). STY-0's stay and return lap are the only other rails warps.
 
 A THIN shell: every decision is the pure ``mlib.spair_decide`` (which delegates both
@@ -85,9 +86,11 @@ SPEC = mission_runner.MissionSpec(
     evaluate=evaluate,
     make_control=make_control,
     # A 1x proximity operation, except the phasing coast, the docked stay and the return
-    # lap (mlib's per-state predicate); never physics warp.
+    # lap (mlib's per-state predicate). A rails warp to a UT reads as physics warp of up to
+    # stock's 4x in its last game seconds, so that is let through in those phases alone.
     allow_rails_warp=mlib.spair_rails_warp_permitted,
-    max_physics_warp=0.0,
+    max_physics_warp=lambda state: (mlib.STOCK_PHYSICS_WARP_CEILING
+                                    if mlib.spair_rails_warp_permitted(state) else 0.0),
     settle_frames=0,
 )
 

@@ -28,6 +28,7 @@ import os
 import sys
 import tomllib
 import unittest
+from unittest import mock
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _MISSIONS = os.path.dirname(_HERE)                       # harness/missions
@@ -91,8 +92,14 @@ def _s(ut, **kw):
     return snap(ut=ut, **kw)
 
 
-def _approach(ut, dist):
-    return _s(ut, docking_state="Ready", target_set=True, target_distance=dist)
+def _approach(ut, dist, **kw):
+    return _s(ut, docking_state="Ready", target_set=True, target_distance=dist, **kw)
+
+
+def _docking(ut, dist, **kw):
+    """A frame with the docking autopilot on; the altitude moves, so the telemetry never
+    reads frozen."""
+    return _approach(ut, dist, mj_docking_enabled=True, altitude=100000.0 + ut, **kw)
 
 
 def _docked(ut):
@@ -669,7 +676,9 @@ class SPairShellTests(unittest.TestCase):
     def test_the_shell_warps_only_in_the_phasing_coast(self):
         allow = station_pair_dock.SPEC.allow_rails_warp
         self.assertIs(allow, mlib.spair_rails_warp_permitted)
-        self.assertEqual(station_pair_dock.SPEC.max_physics_warp, 0.0)
+        with mock.patch.object(mlib, "spair_rails_warp_permitted", return_value=True):
+            self.assertEqual(station_pair_dock.SPEC.max_physics_warp(object()), 4.0)
+        self.assertEqual(station_pair_dock.SPEC.max_physics_warp(object()), 0.0)
         for phase in mlib.SPAIR_PHASES:
             with self.subTest(phase=phase):
                 st = dataclasses.replace(mlib.spair_initial_state(PARAMS), phase=phase)
@@ -1095,18 +1104,24 @@ def _stay_flight(lead=4000.0, station_sma=START_SMA + 60.0, cut_sma=None,
     return f, t
 
 
+# The tug on the front point: the port 50 m dead ahead, facing it, nothing moving.
+AT_FRONT = {"target_port_position": (0.0, 50.0, 0.0), "target_port_axis": (0.0, -1.0, 0.0),
+            "target_port_velocity": (0.0, 0.0, 0.0)}
+
+
+def _fronted(ut):
+    return [_approach(ut + i, 50.0, **AT_FRONT) for i in range(mlib.SPAIR_STEADY_FRAMES)]
+
+
 def _return_tail(t, sma, distance=400.0):
     arrive = t + 10 + mlib.spair_orbit_period(sma, MU) - 20.0
-    return [_orb(t + 1000, sma, warp_mode="RAILS", warping_to=arrive),
-            _orb(arrive, sma, target_distance=distance),               # -> SP-TARGET3
-            _approach(arrive + 1, distance), _approach(arrive + 2, distance - 1),
-            _s(arrive + 3, docking_state="Ready", target_set=True, mj_docking_enabled=True,
-               target_distance=distance - 2),
-            _s(arrive + 200, docking_state="Ready", target_set=True,
-               mj_docking_enabled=True, target_distance=55.0),
-            _s(arrive + 201, docking_state="Ready", target_set=True,
-               mj_docking_enabled=True, target_distance=54.0),
-            _docked(arrive + 300), _s(arrive + 305, docking_state="Docked")]
+    return ([_orb(t + 1000, sma, warp_mode="RAILS", warping_to=arrive),
+             _orb(arrive, sma, target_distance=distance),              # -> SP-TARGET3
+             _approach(arrive + 1, distance)]                          # -> SP-RT-FRONT
+            + _fronted(arrive + 2)                                     # -> DOCK (leg 3)
+            + [_approach(arrive + 6, 49.0),
+               _docking(arrive + 7, 48.0), _docking(arrive + 100, 5.0),
+               _docked(arrive + 300), _s(arrive + 305, docking_state="Docked")])
 
 
 def _fly_stay(params=STAY, **kw):
@@ -1154,7 +1169,9 @@ class SPairItineraryTests(unittest.TestCase):
             mlib.spair_game_time_bound(0.0, STAY) - base,
             STAY.stay_timeout + STAY.xfer_separation_timeout + STAY.return_coast_timeout
             + mlib.SPAIR_RT_MAX_BURNS * (STAY.xfer_align_timeout + STAY.xfer_burn_timeout
-                                         + STAY.xfer_settle_seconds))
+                                         + STAY.xfer_settle_seconds)
+            + mlib.SPAIR_RT_MAX_DOCKS * STAY.return_front_timeout
+            + (mlib.SPAIR_RT_MAX_DOCKS - 1) * STAY.bdock.dock_timeout)
         self.assertAlmostEqual(mlib.spair_game_time_bound(0.0, FLIP) - base,
                                FLIP.switch_timeout)
 
@@ -1260,7 +1277,7 @@ class SPairStayTests(unittest.TestCase):
         i = st.phases_reached.index(mlib.SPAIR_STAY)
         self.assertEqual([p for p in st.phases_reached[i:] if p.startswith("SP-RT-")],
                          [mlib.SPAIR_RT_SEP, mlib.SPAIR_RT_ALIGN, mlib.SPAIR_RT_BURN,
-                          mlib.SPAIR_RT_COAST])
+                          mlib.SPAIR_RT_COAST, mlib.SPAIR_RT_FRONT])
 
     def test_the_stay_warps_whole_laps_of_the_pairs_orbit_before_the_undock(self):
         st, log = _fly_stay()
@@ -1285,18 +1302,26 @@ class SPairStayTests(unittest.TestCase):
                 self.assertAlmostEqual(st.rt_target_sma,
                                        START_SMA + 60.0 - lead / (3 * mlib.math.pi))
 
-    def test_the_last_dock_runs_fast_then_at_the_ordinary_speed(self):
+    def test_every_dock_runs_at_the_ordinary_speed(self):
         _st, log = _fly_stay()
         speeds = [a.value for _ph, acts in log for a in acts
                   if a.kind == mlib.ACTION_MJ_ENABLE_DOCKING]
-        self.assertEqual(speeds, [0.5, 0.5, 2.0, 0.5])
+        self.assertEqual(speeds, [0.5, 0.5, 0.5])
 
-    def test_a_missed_cut_burns_again(self):
+    def test_only_a_miss_past_what_the_front_flight_covers_burns_again(self):
+        # One smallest burn moves the arrival by about 1,350 m: a miss that size is flown.
+        self.assertGreater(STAY.return_tolerance, 1350.0)
+        self.assertLessEqual(STAY.return_tolerance, STAY.return_max_miss)
+        self.assertLess(STAY.return_max_miss / STAY.return_front_speed,
+                        STAY.return_front_timeout)
         target = mlib.spair_return_target_sma(START_SMA + 60.0, 4000.0)
-        f, t = _stay_flight(cut_sma=target - 50.0)     # 471 m past the station a lap on
-        st, _log = _walk(f, STAY)
-        self.assertEqual(st.phase, mlib.SPAIR_RT_ALIGN)
-        self.assertAlmostEqual(st.rt_miss, -50.0 * 3 * mlib.math.pi, places=3)
+        for short, phase in ((1350.0, mlib.SPAIR_RT_COAST), (1450.0, mlib.SPAIR_RT_ALIGN)):
+            with self.subTest(short=short):
+                f, _t = _stay_flight(cut_sma=target - short / (3 * mlib.math.pi))
+                st, _log = _walk(f, STAY)
+                self.assertAlmostEqual(st.rt_miss, -short, places=3)
+                self.assertEqual(st.phase, phase)
+                self.assertEqual(st.rail_issues, 1 if phase == mlib.SPAIR_RT_COAST else 0)
 
     def test_a_miss_over_the_limit_after_the_last_burn_gives_up(self):
         f, t = _stay_flight()
@@ -1346,7 +1371,8 @@ class SPairStayTests(unittest.TestCase):
         state_fields = {f.name for f in dataclasses.fields(mlib.SPairState)}
         shown = {name for name, _label in mlib.MACHINE_DIFF_FIELDS}
         for name in ("rail_target_ut", "rail_issues", "stay_start_ut", "stay_seconds",
-                     "rt_burns", "rt_lead", "rt_target_sma", "rt_miss"):
+                     "rt_burns", "rt_lead", "rt_target_sma", "rt_miss", "rt_front_leg",
+                     "rt_docks"):
             self.assertIn(name, state_fields)
             self.assertIn(name, shown)
 
@@ -1411,6 +1437,249 @@ class SPairStayTests(unittest.TestCase):
                 self.assertEqual(got.verdict, mlib.MISSION_FLAKE)
                 self.assertEqual(got.flake_phase, phase)
                 self.assertIn(words, got.flake_reason)
+
+
+def _dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def _rotate(v, q):
+    """``v`` turned by the unit quaternion ``q`` (w, x, y, z)."""
+    w, u = q[0], q[1:]
+
+    def cross(a, b):
+        return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0])
+
+    t = tuple(2.0 * c for c in cross(u, v))
+    return tuple(a + w * b + c for a, b, c in zip(v, t, cross(u, t)))
+
+
+class SPairFrontTests(unittest.TestCase):
+    """SP-RT-FRONT: the flight to the front of the port before the return dock, and the
+    return dock's stall watch."""
+
+    PORT = (0.0, 0.0, 1.0)                    # the port's axis in the simulated world
+    ATTITUDES = ((1.0, 0.0, 0.0, 0.0), (0.5, 0.5, 0.5, 0.5), (0.6, 0.0, -0.8, 0.0))
+
+    def _enter(self, ut=0.0):
+        """The state on SP-TARGET3 of the return, handed over to SP-RT-FRONT."""
+        st = dataclasses.replace(mlib.spair_initial_state(STAY), phase=mlib.SPAIR_TARGET3,
+                                 phase_entry_ut=ut, leg=3, returned=True)
+        return mlib.spair_decide(st, _approach(ut, 824.0))
+
+    def _fly(self, st, start, velocity, attitude, ut=0.0):
+        """A point tug under the emitted RCS translation, one poll of delay, in the tide
+        of a 100 km orbit (x radial, z along the track). (state, end UT, closest pass to
+        the port, last position)."""
+        inverse = (attitude[0],) + tuple(-c for c in attitude[1:])
+        r, v = list(start), list(velocity)
+        n = 2 * mlib.math.pi / START_LAP
+        pending, closest, dt = mlib.ZERO_TRANSLATION, float("inf"), 0.1
+        end = ut + 1000.0
+        while ut < end:
+            frame = _approach(
+                ut, _dot(r, r) ** 0.5,
+                target_port_position=_rotate(tuple(-c for c in r), inverse),
+                target_port_velocity=_rotate(tuple(-c for c in v), inverse),
+                target_port_axis=_rotate(self.PORT, inverse))
+            st, actions = mlib.spair_decide(st, frame)
+            if st.phase != mlib.SPAIR_RT_FRONT:
+                return st, ut, closest, r
+            push, pending = pending, next(
+                a.translation for a in actions if a.kind == mlib.ACTION_SET_TRANSLATION)
+            # kRPC's up is -z; about 1.8 m/s^2 sideways and 3.6 along the axis at full.
+            force = _rotate((1.8 * push[0], 3.6 * push[1], -1.8 * push[2]), attitude)
+            for _ in range(5):
+                tide = (3 * n * n * r[0] + 2 * n * v[2], -n * n * r[1], -2 * n * v[0])
+                for i in range(3):
+                    v[i] += (force[i] + tide[i]) * dt
+                    r[i] += v[i] * dt
+                closest = min(closest, _dot(r, r) ** 0.5)
+            ut += 0.5
+        self.fail("never reached the front point: %s at %r" % (st.rt_front_leg, r))
+
+    def test_the_return_flies_to_the_front_before_the_autopilot(self):
+        st, actions = self._enter()
+        self.assertEqual(st.phase, mlib.SPAIR_RT_FRONT)
+        self.assertEqual([a.kind for a in actions], [
+            mlib.ACTION_SET_SAS, mlib.ACTION_SET_RCS,
+            mlib.ACTION_TARGET_NEAREST_NAMED_VESSEL, mlib.ACTION_SET_TARGET_DOCKING_PORT])
+        self.assertEqual((actions[2].text, actions[3].value), ("Station A", 1.0))
+
+    def test_from_any_side_it_ends_in_front_and_never_near_the_station(self):
+        for attitude in self.ATTITUDES:
+            for start, velocity in (
+                    ((0.0, 0.0, -824.0), (0.3, 0.0, 1.0)),     # attempt 3: behind the port
+                    ((300.0, 0.0, -1400.0), (1.0, 0.0, 0.0)),  # the widest arrival
+                    ((0.0, 0.0, 1500.0), (0.0, 0.0, -1.0)),
+                    ((-400.0, 100.0, 10.0), (1.0, 0.0, 0.5)),
+                    ((3.0, 0.0, -120.0), (0.0, 0.0, 0.0))):
+                with self.subTest(attitude=attitude, start=start):
+                    st, ut, closest, r = self._fly(self._enter()[0], start, velocity,
+                                                   attitude)
+                    self.assertEqual(st.phase, mlib.BDOCK_DOCK)
+                    self.assertGreater(closest, 28.0)
+                    self.assertLess(_dot((r[0], r[1], r[2] - 50.0),
+                                         (r[0], r[1], r[2] - 50.0)) ** 0.5, 6.0)
+                    self.assertLess(ut, STAY.return_front_timeout)
+
+    def test_from_the_port_it_backs_out_along_the_axis(self):
+        st, _ut, closest, _r = self._fly(self._enter()[0], (0.4, 0.0, 2.1),
+                                         (0.0, 0.0, 0.0), self.ATTITUDES[1])
+        self.assertEqual(st.phase, mlib.BDOCK_DOCK)
+        self.assertGreater(closest, 2.0)
+
+    def test_the_way_round(self):
+        way = lambda r: mlib.spair_front_waypoint(  # noqa: E731
+            tuple(-c for c in r), self.PORT, 50.0, 30.0)
+        self.assertEqual(way((0.0, 0.0, 200.0))[1], "front")
+        goal, leg = way((0.0, 0.0, -824.0))
+        self.assertEqual(leg, "around")
+        self.assertAlmostEqual(_dot(goal[:2], goal[:2]) ** 0.5, 60.0)
+        self.assertAlmostEqual(goal[2], 874.0)
+        goal, leg = way((0.0, 0.0, -20.0))                      # close behind: away first
+        self.assertEqual((leg, goal[0], goal[1]), ("clear", 0.0, 0.0))
+        self.assertLess(goal[2], 0.0)
+        self.assertIsNone(mlib.spair_front_waypoint(mlib.NAN3, self.PORT, 50.0, 30.0))
+
+    def test_the_translation_has_the_klaw_lanes_signs(self):
+        # Right is +x, forward +y, up -z; the station drifting away is chased.
+        still = (0.0, 0.0, 0.0)
+        push = mlib.spair_front_translation
+        for i, sign in ((0, 1), (1, 1), (2, -1)):
+            to = tuple(100.0 if k == i else 0.0 for k in range(3))
+            drift = tuple(1.0 if k == i else 0.0 for k in range(3))
+            self.assertEqual([c * sign for c in push(to, still, 3.0)],
+                             [0.4 if k == i else 0.0 for k in range(3)])
+            self.assertAlmostEqual(push(still, drift, 3.0)[i] * sign, 0.25)
+        self.assertEqual(push(mlib.NAN3, still, 3.0), mlib.ZERO_TRANSLATION)
+
+    def test_a_drift_through_the_front_point_is_not_an_arrival(self):
+        st, _a = self._enter()
+        moving = dict(AT_FRONT, target_port_velocity=(0.0, -1.0, 0.0))
+        for i in range(8):
+            st, _a = mlib.spair_decide(st, _approach(1.0 + i, 50.0, **moving))
+        self.assertEqual(st.phase, mlib.SPAIR_RT_FRONT)
+
+    def test_an_unread_port_is_asked_for_again_and_never_flown_at(self):
+        st, _a = self._enter()
+        asks = 0
+        for i in range(1, 25):
+            st, actions = mlib.spair_decide(st, _approach(float(i), 824.0))
+            self.assertEqual(actions[0].translation, mlib.ZERO_TRANSLATION)
+            asks += any(a.kind == mlib.ACTION_SET_TARGET_DOCKING_PORT for a in actions)
+        self.assertEqual(asks, 2)
+        st, actions = mlib.spair_decide(st, _approach(901.0, 824.0))
+        self.assertEqual((st.verdict, st.flake_phase),
+                         (mlib.MISSION_FLAKE, mlib.SPAIR_RT_FRONT))
+        self.assertIn("never reached the point 50 m in front of 'Station A'",
+                      st.flake_reason)
+        self.assertEqual(actions[0].translation, mlib.ZERO_TRANSLATION)
+
+    def _to_dock(self, st, ut):
+        for f in _fronted(ut) + [_approach(ut + 4, 50.0)]:
+            st, actions = mlib.spair_decide(st, f)
+        self.assertEqual(st.phase, mlib.BDOCK_DOCK)
+        self.assertEqual([a.kind for a in actions], [mlib.ACTION_MJ_ENABLE_DOCKING])
+        return st
+
+    def _hold(self, st, ut, distance=2.1, seconds=40, wobble=0.02):
+        """Hold the autopilot on at ``distance``, RCS burning; until the phase ends."""
+        for i in range(seconds):
+            st, actions = mlib.spair_decide(st, _docking(
+                ut + i, distance + (wobble if i % 2 else 0.0), monopropellant=60.0 - i))
+            if st.phase != mlib.BDOCK_DOCK or st.done:
+                return st, actions, ut + i
+        return st, [], ut + seconds
+
+    def test_a_stalled_return_dock_backs_off_once_then_fails_named(self):
+        st = self._to_dock(self._enter()[0], 1.0)
+        st, actions, ut = self._hold(st, 100.0)
+        self.assertEqual((st.phase, ut), (mlib.SPAIR_RT_FRONT, 130.0))
+        self.assertIsNone(st.verdict)
+        self.assertEqual(actions[0].kind, mlib.ACTION_MJ_DISABLE_DOCKING)
+        st = self._to_dock(st, 200.0)
+        self.assertEqual(st.rt_docks, 2)
+        st, actions, ut = self._hold(st, 300.0)
+        self.assertEqual(ut, 330.0)
+        self.assertEqual((st.verdict, st.flake_phase), (mlib.MISSION_FLAKE, mlib.BDOCK_DOCK))
+        self.assertIn("the return dock stalled: 2.1", st.flake_reason)
+        self.assertIn("attempt 2 of 2", st.flake_reason)
+        self.assertEqual([a.kind for a in actions], [mlib.ACTION_MJ_DISABLE_DOCKING])
+
+    def test_a_closing_docked_or_unread_dock_is_no_stall(self):
+        fresh = self._to_dock(self._enter()[0], 1.0)
+        st = fresh
+        for i in range(60):                                     # 1 cm/s
+            st, _a = mlib.spair_decide(st, _docking(100.0 + i, 3.0 - 0.01 * i))
+        self.assertEqual(st.phase, mlib.BDOCK_DOCK)
+        st, _a, _ut = self._hold(fresh, 100.0, seconds=29)
+        st, _a = mlib.spair_decide(st, _docking(129.0, float("nan")))
+        st, _a, _ut = self._hold(st, 130.0, seconds=29)
+        self.assertEqual(st.phase, mlib.BDOCK_DOCK)
+        st, _a = mlib.spair_decide(st, dataclasses.replace(
+            _docked(165.0), mj_docking_enabled=True, target_distance=2.1))
+        self.assertEqual(st.phase, mlib.SPAIR_SETTLE3)
+
+    def test_the_other_docks_have_no_stall_watch_and_no_front_flight(self):
+        flight = [_docking(107.0 + i, 2.1, monopropellant=60.0 - i) for i in range(50)]
+        st, _log = _walk(FLIGHT[:3] + flight, STAY)
+        self.assertEqual((st.phase, st.leg), (mlib.BDOCK_DOCK, 1))
+        for params in (REDOCK, STAY):
+            st, log = _walk(FLIGHT[:14], params)
+            self.assertEqual((st.phase, st.leg), (mlib.BDOCK_DOCK, 2))
+            ports = [a for _ph, acts in log for a in acts
+                     if a.kind == mlib.ACTION_SET_TARGET_DOCKING_PORT]
+            self.assertEqual([a.value for a in ports], [None, None])
+
+
+    def test_the_shell_flies_the_round_trip_and_logs_the_front_flight(self):
+        f, t = _stay_flight()
+        lines, clock = [], FakeClock()
+        mission_runner.run_mission(
+            station_pair_dock.SPEC, STAY_PARAMS, "127.0.0.1", 50000, 50001,
+            "unused/result.json", 90000.0,
+            control=FakeMissionControl(f + _return_tail(t, f[-1].apoapsis + RADIUS)),
+            log=mission_runner.MissionLogger(sink=lines.append, clock=clock), clock=clock,
+            sleep=lambda _s: None, writer=ResultSink())
+        front = [line for line in lines if "] front leg=" in line]
+        self.assertTrue(front, lines[-5:])
+        self.assertTrue(any("MISSION-OK" in line for line in lines), lines[-5:])
+
+
+class SPairTargetPortReadTests(unittest.TestCase):
+
+    def _control(self):
+        return mission_runner.KrpcMissionControl(use_mechjeb=True, read_docking=True)
+
+    def test_the_reads_start_with_the_returns_own_port_target(self):
+        control = self._control()
+        control._conn = type("C", (), {"space_center": type("S", (), {
+            "active_vessel": mock.MagicMock(), "target_vessel": None})()})()
+        with mock.patch.object(control, "_set_target_docking_port_live"), \
+                mock.patch.object(control, "_capture_dock_side_parts"):
+            control.perform(mlib.Action(mlib.ACTION_SET_TARGET_DOCKING_PORT))
+            self.assertFalse(control._read_target_port_on)
+            control.perform(mlib.Action(mlib.ACTION_SET_TARGET_DOCKING_PORT, value=1.0))
+            self.assertTrue(control._read_target_port_on)
+
+    def test_the_port_reads_in_the_tugs_axes_and_a_fault_is_unread(self):
+        tug, port = mock.MagicMock(), mock.MagicMock()
+        tug.velocity.return_value = (1.0, 2.0, 3.0)
+        port.part.vessel.velocity.return_value = (1.5, 2.0, 2.0)
+        port.position.return_value = (0.0, 50.0, 0.0)
+        port.direction.return_value = (0.0, -1.0, 0.0)
+        sc = type("S", (), {"target_docking_port": port,
+                            "transform_direction": staticmethod(lambda d, _a, _b: d)})()
+        control = self._control()
+        self.assertEqual(control._read_target_port(sc, tug), (
+            (0.0, 50.0, 0.0), (0.5, 0.0, -1.0), (0.0, -1.0, 0.0)))
+        port.direction.side_effect = RuntimeError("gone")
+        for target in (port, None):
+            sc.target_docking_port = target
+            got = control._read_target_port(sc, tug)
+            self.assertTrue(all(mlib.math.isnan(c) for t in got for c in t))
 
 
 class _FakeOrbit:

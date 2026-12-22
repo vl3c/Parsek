@@ -508,6 +508,10 @@ class KrpcMissionControl(MissionControl):
         # other mission's read_snapshot stays byte-identical (NaN sentinels). About eight
         # RPCs per poll while a target vessel is set.
         self._read_target_orbit_on = bool(read_target_orbit)
+        # The targeted port's position, velocity and axis: off until a mission sets the
+        # port target with value 1.0 (station_pair_dock's return). About six RPCs per poll.
+        self._read_target_port_on = False
+        self._warned_target_port_read = False
         # OPT-IN landing telemetry (B13/B14 LANDING lane): MechJeb
         # LandingAutopilot.Enabled (the OBSERVED channel the descent supervisor
         # gates on), its Status string (diagnosability) and the surface
@@ -824,6 +828,7 @@ class KrpcMissionControl(MissionControl):
             target_ca_distance = float("nan")
             target_sma = float("nan")
             target_lead = float("nan")
+            target_port = (mlib.NAN3, mlib.NAN3, mlib.NAN3)
             node_next_pe = float("nan")
             docking_state = ""
             target_set = False
@@ -845,6 +850,8 @@ class KrpcMissionControl(MissionControl):
                 target_ca_ut, target_ca_distance = self._read_target_closest_approach(sc, v)
                 if self._read_target_orbit_on:
                     target_sma, target_lead = self._read_target_orbit(sc, v)
+                if self._read_target_port_on:
+                    target_port = self._read_target_port(sc, v)
                 node_next_pe = self._read_node_next_pe(nodes)
                 mj_rv_enabled, mj_dock_enabled = self._read_docking_ap_enabled()
                 docking_state = self._read_docking_state(v)
@@ -1178,6 +1185,9 @@ class KrpcMissionControl(MissionControl):
                 target_ca_distance=target_ca_distance,
                 target_sma=target_sma,
                 target_lead=target_lead,
+                target_port_position=target_port[0],
+                target_port_velocity=target_port[1],
+                target_port_axis=target_port[2],
                 node_next_pe=node_next_pe,
                 docking_state=docking_state,
                 target_set=target_set,
@@ -2593,6 +2603,8 @@ class KrpcMissionControl(MissionControl):
                 _stdout_sink(mlib.format_mission_log_line(
                     "Warn", "Target", "set_target_vessel: no captured station handle"))
         elif kind == mlib.ACTION_SET_TARGET_DOCKING_PORT:
+            if action.value:
+                self._read_target_port_on = True
             self._set_target_docking_port_live(sc)
             self._capture_dock_side_parts(sc, v)
         elif kind == mlib.ACTION_MJ_ENABLE_RENDEZVOUS:
@@ -4338,6 +4350,30 @@ class KrpcMissionControl(MissionControl):
             return float(target_orbit.semi_major_axis), lead
         except Exception:
             return float("nan"), float("nan")
+
+    def _read_target_port(self, sc, v):
+        """(position, velocity, axis) of the targeted docking port in the active vessel's
+        axes, as TelemetrySnapshot.target_port_* names them; the velocity as
+        _read_klaw_target takes it. NaN triples with no port target or on any fault, which
+        is named once per run."""
+        try:
+            port = sc.target_docking_port
+            if port is None:
+                return mlib.NAN3, mlib.NAN3, mlib.NAN3
+            frame = v.reference_frame
+            nrf = v.orbit.body.non_rotating_reference_frame
+            theirs, ours = port.part.vessel.velocity(nrf), v.velocity(nrf)
+            rel = tuple(float(a) - float(b) for a, b in zip(theirs, ours))
+            return (tuple(float(c) for c in port.position(frame)),
+                    tuple(float(c) for c in sc.transform_direction(rel, nrf, frame)),
+                    tuple(float(c) for c in port.direction(frame)))
+        except Exception as exc:  # noqa: BLE001
+            if not self._warned_target_port_read:
+                self._warned_target_port_read = True
+                _stdout_sink(mlib.format_mission_log_line(
+                    "Warn", "Target", "target port state unreadable (%s: %s); logged once "
+                    "per run" % (type(exc).__name__, str(exc)[:120])))
+            return mlib.NAN3, mlib.NAN3, mlib.NAN3
 
     def _read_docking_ap_enabled(self) -> Tuple[bool, bool]:
         """(rendezvous_enabled, docking_enabled) MechJeb AP Enabled latches.
@@ -6299,6 +6335,16 @@ def _fly_loop_body(control, state, decide, log, deadline, clock, sleep,
                    _fmt(snapshot.target_angular_velocity),
                    snapshot.sas_enabled, snapshot.rcs_enabled,
                    snapshot.docking_ap_status or "?", snapshot.mj_docking_enabled,
+                   _fmt(snapshot.ut)))
+        if state.phase == mlib.SPAIR_RT_FRONT:
+            log.verbose_rate_limited(
+                "front", state.phase,
+                "front leg=%s port=%s portVel=%s portAxis=%s angVel=%s mono=%s ut=%s"
+                % (state.rt_front_leg or "?",
+                   *(",".join(_fmt(c) for c in t) for t in (
+                       snapshot.target_port_position, snapshot.target_port_velocity,
+                       snapshot.target_port_axis)),
+                   _fmt(snapshot.angular_velocity), _fmt(snapshot.monopropellant),
                    _fmt(snapshot.ut)))
         # DESCENT diagnostic (the B13/B14 landing lane; same rationale as the
         # MATCH-VELOCITY and DOCK lines above -- a phase whose actor is a MechJeb
