@@ -21,7 +21,6 @@ namespace Parsek.Tests
         {
             ParsekLog.ResetTestOverrides();
             ParsekGameModeGate.ResetForTesting();
-            ParsekGameModeGate.SaveFolderOverrideForTesting = "sites test";
             BackToStock();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
         }
@@ -197,6 +196,37 @@ namespace Parsek.Tests
             AssertSites(SinglePlayer, "the scene after it");
         }
 
+        /// <summary>
+        /// Whether Parsek is off in a save goes by its folder, and at every Resume stock still names
+        /// the previous save's folder when it announces the game. Read at that moment, a race
+        /// resumed after a save Parsek is held off in would start with the race inactive, and the
+        /// held save after any other would start with it active.
+        /// </summary>
+        [Fact]
+        public void AResume_IsJudgedByTheFolderItEnters_NotByThePreviousSaves()
+        {
+            Save held = Race("race b slot 1, Parsek off", "race_b", "1");
+            held.Inert = true;
+            var game = new Session();
+            game.Resume(held);
+            game.MainMenu();
+            // The hold outlives the main menu; only a load releases it.
+            Assert.True(PreParsekBackup.IsHoldActiveFor(held.Name));
+            AssertRequestStandsAfterTheLoad(game, RaceSlot2, active: true);
+
+            game.MainMenu();
+            PreParsekBackup.ArmHold(held.Name, "test");
+            AssertRequestStandsAfterTheLoad(game, held, active: false);
+        }
+
+        private void AssertRequestStandsAfterTheLoad(Session game, Save save, bool active)
+        {
+            logLines.Clear();
+            game.Resume(save);
+            Assert.Contains("mark=True active=" + active, Assert.Single(logLines, l => l.Contains("Gate: race save")));
+            Assert.DoesNotContain(logLines, l => l.Contains("corrected after load"));
+        }
+
         private static void AssertSites(Save save, string where)
         {
             SitesState expected = save == null || save.Slot < 0 ? SitesState.Stock : new SitesState(Table, save.Slot);
@@ -208,18 +238,16 @@ namespace Parsek.Tests
 
         private sealed class Save
         {
+            /// <summary>Also its save folder.</summary>
             internal string Name;
             internal ConfigNode Mark;
             internal Game.Modes Mode = Game.Modes.CAREER;
+            /// <summary>Its load turns Parsek off in the folder it is loaded from.</summary>
             internal bool Inert;
             /// <summary>The home slot its sites belong to; -1 for stock Kerbin.</summary>
             internal int Slot = -1;
 
-            internal ParsekRaceBoot.GameFacts Facts() => new ParsekRaceBoot.GameFacts
-            {
-                HasGame = true, RaceNode = Mark, ActiveGameMode = ParsekGameModeGate.IsActiveMode(Mode),
-                ParsekInert = Inert, SaveFolder = "sites test",
-            };
+            internal ParsekRaceBoot.GameFacts Facts() => ParsekRaceBoot.FactsOf(Mark, Mode);
 
             internal ConfigNode GameNode()
             {
@@ -267,7 +295,8 @@ namespace Parsek.Tests
         private static readonly Dictionary<string, Action<Session, Save>> WaysBetweenSaves =
             new Dictionary<string, Action<Session, Save>>
             {
-                ["main menu, Resume or new game"] = (g, s) => { g.MainMenu(); g.Resume(s); },
+                ["main menu, Resume"] = (g, s) => { g.MainMenu(); g.Resume(s); },
+                ["main menu, a new game"] = (g, s) => { g.MainMenu(); g.SeamLoad(s); },
                 ["main menu, a flight save"] = (g, s) => { g.MainMenu(); g.ResumeInFlight(s); },
                 ["main menu, a turned back load first"] = (g, s) => { g.MainMenu(); g.TurnedBack(RaceSlot1); g.Resume(s); },
                 ["a direct load in game (seam LoadGame, Game.Start)"] = (g, s) => g.SeamLoad(s),
@@ -298,41 +327,55 @@ namespace Parsek.Tests
                 ["teleport test mode left"] = g => g.StartAndFocus(g.Current),
             };
 
-        /// <summary>One KSP process: the statics stock leaves behind at each scene request.</summary>
+        /// <summary>One KSP process: the statics stock leaves behind at each scene request, the save
+        /// folder included.</summary>
         private sealed class Session
         {
             private readonly ParsekRaceBoot boot = new ParsekRaceBoot();
             private Save flightCache;
             private FlightDriver.StartupBehaviours startup = FlightDriver.StartupBehaviours.NEW_FROM_FILE;
-            private Save announced;
+            private ParsekRaceBoot.AnnouncedGame announced;
             private int announcedFrame = -1;
             private int frame;
 
+            internal Session()
+            {
+                Enter("the save before");
+            }
+
+            private static void Enter(string folder) => ParsekGameModeGate.SaveFolderOverrideForTesting = folder;
+
+            private static bool ParsekIsOff
+                => PreParsekBackup.IsHoldActiveFor(ParsekGameModeGate.SaveFolderOverrideForTesting);
+
+            /// <summary>The host's handler: what it keeps is what it can know at this moment.</summary>
             private void Announce(Save save)
             {
-                announced = save;
+                announced = ParsekRaceBoot.ReadAnnouncedGame(save.GameNode());
                 announcedFrame = frame;
             }
 
             internal Save Current { get; private set; }
 
             /// <summary>The request, then the load of <paramref name="entered"/> by the new scene.</summary>
-            private void Request(GameScenes scene, Save entered)
+            private void Request(GameScenes scene, Save entered, bool misread = false)
             {
                 Save read = ParsekRaceBoot.EntersFlightCache(scene, startup) ? flightCache ?? Current : Current;
-                ParsekRaceBoot.GameFacts said = default(ParsekRaceBoot.GameFacts);
-                if (announced != null)
-                {
-                    said = ParsekRaceBoot.ReadAnnouncedGame(announced.GameNode());
-                    said.ParsekInert = announced.Inert;
-                }
                 boot.DecideAtRequest(scene, scene == GameScenes.MAINMENU
                     ? default(ParsekRaceBoot.GameFacts)
-                    : ParsekRaceBoot.Entered(scene, said, announcedFrame == frame, read.Facts()));
+                    : ParsekRaceBoot.Entered(scene, announced, announcedFrame == frame, read.Facts()));
+                announced = default(ParsekRaceBoot.AnnouncedGame);
                 frame++;
                 Current = entered;
+                if (!misread)
+                    Assert.Equal(entered != null && entered.Slot >= 0 && !ParsekIsOff, RaceGate.IsRaceActive);
                 if (entered == null)
                     return;
+                // ParsekScenario.OnLoad.
+                if (entered.Inert)
+                    PreParsekBackup.ArmHold(ParsekGameModeGate.SaveFolderOverrideForTesting, "test");
+                else
+                    PreParsekBackup.ClearHold("test");
                 if (scene == GameScenes.FLIGHT)
                     flightCache = entered;
                 ParsekRaceBoot.ApplyAfterLoad(ParsekRaceBoot.DecideFor(entered.Facts()), scene.ToString());
@@ -349,11 +392,13 @@ namespace Parsek.Tests
             /// <summary>Leave for a scene of the same save: persistent.sfs is written, then read.</summary>
             internal void Go(GameScenes scene) => Request(scene, Current);
 
-            /// <summary>MainMenu.OnLoadDialogPipelineFinished; a new game does the same.</summary>
+            /// <summary>MainMenu.OnLoadDialogPipelineFinished: the game is announced before
+            /// <c>HighLogic.SaveFolder</c> is set, so the folder is still the previous save's.</summary>
             internal void Resume(Save save)
             {
                 Current = save;
                 Announce(save);
+                Enter(save.Name);
                 Request(GameScenes.SPACECENTER, save);
             }
 
@@ -361,13 +406,16 @@ namespace Parsek.Tests
             {
                 Current = save;
                 Announce(save);
+                Enter(save.Name);
                 StartAndFocus(save);
             }
 
-            /// <summary>The seam's LoadGame and NewGame: CurrentGame is set, nothing is announced.</summary>
+            /// <summary>The seam's LoadGame and NewGame, and stock's new game: CurrentGame and the
+            /// folder are set, nothing is announced.</summary>
             internal void SeamLoad(Save save)
             {
                 Current = save;
+                Enter(save.Name);
                 Request(GameScenes.SPACECENTER, save);
             }
 
@@ -435,7 +483,7 @@ namespace Parsek.Tests
 
             /// <summary>No stock path does this: persistent.sfs replaced and the scene asked for
             /// with neither CurrentGame nor the event saying so.</summary>
-            internal void UnannouncedLoad(Save save) => Request(GameScenes.SPACECENTER, save);
+            internal void UnannouncedLoad(Save save) => Request(GameScenes.SPACECENTER, save, misread: true);
         }
     }
 }

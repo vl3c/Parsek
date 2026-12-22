@@ -128,21 +128,22 @@ namespace Parsek.Tests
         [Fact]
         public void Entered_TheGameAnnouncedInTheSameFrame_ExceptForAFlight()
         {
-            ParsekRaceBoot.GameFacts read = Facts(Mark("race_a")), announced = Facts(Mark("race_b"));
+            ParsekRaceBoot.GameFacts read = Facts(Mark("race_a"));
+            var announced = new ParsekRaceBoot.AnnouncedGame
+                { HasGame = true, RaceNode = Mark("race_b"), Mode = Game.Modes.CAREER };
             foreach (GameScenes scene in Enum.GetValues(typeof(GameScenes)))
             {
                 Assert.Same(scene == GameScenes.FLIGHT ? read.RaceNode : announced.RaceNode,
                     ParsekRaceBoot.Entered(scene, announced, true, read).RaceNode);
                 Assert.Same(read.RaceNode, ParsekRaceBoot.Entered(scene, announced, false, read).RaceNode);
                 Assert.Same(read.RaceNode,
-                    ParsekRaceBoot.Entered(scene, default(ParsekRaceBoot.GameFacts), true, read).RaceNode);
+                    ParsekRaceBoot.Entered(scene, default(ParsekRaceBoot.AnnouncedGame), true, read).RaceNode);
             }
         }
 
         [Fact]
         public void ReadAnnouncedGame_TakesTheGameNodeOrARootThatHoldsIt()
         {
-            ParsekGameModeGate.SaveFolderOverrideForTesting = Folder;
             ConfigNode mark = Mark("race_a");
             var root = new ConfigNode("root");
             ConfigNode game = root.AddNode("GAME");
@@ -150,12 +151,13 @@ namespace Parsek.Tests
             game.AddNode(mark);
             foreach (ConfigNode node in new[] { root, game })
             {
-                ParsekRaceBoot.GameFacts facts = ParsekRaceBoot.ReadAnnouncedGame(node);
-                Assert.True(facts.HasGame && facts.ActiveGameMode && !facts.ParsekInert);
-                Assert.Equal(mark.ToString(), facts.RaceNode.ToString());
+                ParsekRaceBoot.AnnouncedGame said = ParsekRaceBoot.ReadAnnouncedGame(node);
+                Assert.True(said.HasGame);
+                Assert.Equal(Game.Modes.CAREER, said.Mode);
+                Assert.Equal(mark.ToString(), said.RaceNode.ToString());
             }
             game.SetValue("Mode", "MISSION");
-            Assert.False(ParsekRaceBoot.ReadAnnouncedGame(root).ActiveGameMode);
+            Assert.Equal(Game.Modes.MISSION, ParsekRaceBoot.ReadAnnouncedGame(root).Mode);
 
             Assert.False(ParsekRaceBoot.ReadAnnouncedGame(null).HasGame);
             Assert.False(ParsekRaceBoot.ReadAnnouncedGame(new ConfigNode("root")).HasGame);

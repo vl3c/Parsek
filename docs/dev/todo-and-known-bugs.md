@@ -4894,8 +4894,15 @@ Decided in it:
   `onGameStatePostLoad` with the new one in the same call, so the race gate reads that first. It
   matters for a save file copied by hand from another save's folder: a single-player game loaded that
   way would have been built at the race's site.
+- **The folder is read at the request, never at the announcement.** Every Resume from the main menu
+  fires `onGameStatePostLoad` while `HighLogic.SaveFolder` still names the previous save (decompiled
+  `MainMenu.OnLoadDialogPipelineFinished`), and whether Parsek is off in a save goes by its folder. So
+  only the race mark and the game mode are kept from the announcement.
 - **A net.** After each load a Warn `Loaded game wants other sites` says that a scene was built for the
-  wrong game. No known way in causes it.
+  wrong game; the next scene change puts it right. One way in is known: a Space Center save copied by
+  hand from another save's folder and loaded in flight. When Parsek drops an unchanged recording on the
+  way out (`SceneExitInterceptor.SafeWritePersistent`), it writes the flight's own game over the
+  `persistent.sfs` stock has just written, so the flight's game is the one that loads.
 - **A refusal changes nothing.** An unknown site table logs `action=Refuse`; turning the load back is
   R2-02's.
 

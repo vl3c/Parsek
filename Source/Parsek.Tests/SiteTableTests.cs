@@ -82,6 +82,31 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>The strip reaches the margin past each end and the half width plus the margin to
+        /// each side: the two lengths swapped would still pass at the sides, but not at the ends.</summary>
+        [Fact]
+        public void TheRunwayStrip_ReachesItsMarginPastTheEnds_AndHalfWidthPlusMarginToTheSides()
+        {
+            const double degreesPerMeter = 180.0 / (System.Math.PI * KerbinRadius);
+            foreach (SiteRow r in Rows)
+            {
+                double north = r.RunwayEndLatitude - r.RunwayThresholdLatitude;
+                double east = r.RunwayEndLongitude - r.RunwayThresholdLongitude;
+                double length = System.Math.Sqrt(north * north + east * east);
+                north *= degreesPerMeter / length;
+                east *= degreesPerMeter / length;
+                foreach (double sign in new[] { -1.0, 1.0 })
+                {
+                    double lat = sign < 0 ? r.RunwayThresholdLatitude : r.RunwayEndLatitude;
+                    double lon = sign < 0 ? r.RunwayThresholdLongitude : r.RunwayEndLongitude;
+                    Assert.True(InAnArea(r, lat + sign * 48.0 * north, lon + sign * 48.0 * east));
+                    Assert.False(InAnArea(r, lat + sign * 52.0 * north, lon + sign * 52.0 * east));
+                    Assert.True(InAnArea(r, lat + sign * 83.0 * east, lon - sign * 83.0 * north));
+                    Assert.False(InAnArea(r, lat + sign * 87.0 * east, lon - sign * 87.0 * north));
+                }
+            }
+        }
+
         private static bool InAnArea(SiteRow row, double latitude, double longitude)
             => row.LaunchAreas.Any(a => LaunchAreaGeometry.Contains(a, latitude, longitude, KerbinRadius));
     }
